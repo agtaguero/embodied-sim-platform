@@ -1,0 +1,269 @@
+{
+  "schema": "native-provider-layout-validation.v1",
+  "base_commit": "e5145ba",
+  "full_suite_run": false,
+  "batch": "semantic",
+  "targeted_tests": {
+    "passed": 208,
+    "files": [
+      "test_generation_robotwin_semantic.py",
+      "test_generation_robotwin_semantic_audit.py",
+      "test_robotwin_unstable_generation.py",
+      "test_robotwin_generation_assets.py",
+      "test_generation_provider_registry.py",
+      "test_generation_worker.py"
+    ]
+  },
+  "identity": {
+    "changed_providers": [
+      "robotwin_semantic_roles_expert"
+    ],
+    "unchanged_providers": 77,
+    "worker_before": "1ebbc8a551b391a78c3c431a8dc6d630956131c5ccb9e2940559dd43157133e6",
+    "worker_after": "2b5cd0a76d8b333b08610d50c58682ac23fb61cbc2d365fc8812099fde3bff8f",
+    "other_scopes_unchanged": true,
+    "old_plan_rejected": true
+  },
+  "native": {
+    "data_dir": "/home/byd/Projects/sim-platform/.local-data/validation/native-provider-semantic-20261113",
+    "source_checkout": "/tmp/sim-native-provider-layout",
+    "gpu": "1",
+    "export_python": "/home/byd/Projects/sim-platform/.runtimes/envs/policy-robodojo-pi05/bin/python",
+    "recipes": [
+      {
+        "recipe_id": "robotwin.move_playingcard_away.randomized.script.v1",
+        "plan_id": "gplan-ab2a4453084248019694",
+        "request": {
+          "recipe_id": "robotwin.move_playingcard_away.randomized.script.v1",
+          "purpose": "NATIVE_VALIDATION",
+          "target_episodes": 1,
+          "max_candidates": 3,
+          "max_wall_seconds": 600,
+          "max_steps": 2000,
+          "max_bytes": 1073741824,
+          "seed": 42,
+          "split": "TRAIN"
+        },
+        "plan_status": "READY",
+        "reasons": [],
+        "worker_code_sha256": "2b5cd0a76d8b333b08610d50c58682ac23fb61cbc2d365fc8812099fde3bff8f",
+        "recipe_identity": "af03c8485c81a5e0331b90bcf45fc60c47eb096525773265e43b91cde617bf77",
+        "job_id": "gen-977eb217066d4ec29338",
+        "job": {
+          "status": "succeeded",
+          "accepted_episodes": 1,
+          "dataset_id": "dataset-gen-977eb217066d4ec29338",
+          "error": null,
+          "stopped_reason": "target_reached"
+        },
+        "episodes": [
+          {
+            "T": 106,
+            "sha256": "c30004e99a329f1832f84b420bd97205943f845113f96b6b1259bc1f9f015022",
+            "array_fields": 17
+          }
+        ],
+        "validation": {
+          "schema_version": "native-generation-validation.v1",
+          "acceptance_policy": "generation-native-lerobot.v1",
+          "validation_scope": "native_workbench",
+          "native_execution_performed": true,
+          "status": "passed",
+          "minimum_successful_episodes": 1,
+          "accepted_episodes": 1,
+          "target_episodes": 1,
+          "target_reached": true,
+          "quantity_shortfall": null,
+          "recipe_id": "robotwin.move_playingcard_away.randomized.script.v1",
+          "identity_sha256": "af03c8485c81a5e0331b90bcf45fc60c47eb096525773265e43b91cde617bf77",
+          "plan_sha256": "7281b69b0477927cb20ff0c041cb2223d19aa1db1aa39e601a2b83f82dae5cad",
+          "worker_code_sha256": "2b5cd0a76d8b333b08610d50c58682ac23fb61cbc2d365fc8812099fde3bff8f",
+          "job_id": "gen-977eb217066d4ec29338",
+          "job_status": "succeeded",
+          "stopped_reason": "target_reached",
+          "execution_error": null,
+          "worker_returncode": 0,
+          "dataset_id": "dataset-gen-977eb217066d4ec29338",
+          "dataset_sha256": "c2bd4136bf394ed1678e2335df3e77039e6e5f53c6fc497c67f7dea8e6ab9ddf",
+          "export": {
+            "id": "export-64fd284aac1641f3a77cec8abf92b2e9",
+            "sha256": "3605754e5c52bd892fe20b87b966100c9d0eae415a8c413ea1e31c8e44e49ca1",
+            "metadata_sha256": "39cd5d5feea54df832d4b273231272eeda6eaeca6c3e2eee9b0ca0d26fe92ac3",
+            "verification": {
+              "lerobot_version": "0.4.4",
+              "episodes": 1,
+              "frames": 106,
+              "verified": true,
+              "camera_keys": [
+                "observation.images.rgb_front_camera",
+                "next.observation.images.rgb_front_camera",
+                "observation.images.rgb_head_camera",
+                "next.observation.images.rgb_head_camera",
+                "observation.images.rgb_left_camera",
+                "next.observation.images.rgb_left_camera",
+                "observation.images.rgb_right_camera",
+                "next.observation.images.rgb_right_camera"
+              ]
+            }
+          },
+          "recorded_at": "2026-11-13T05:51:43.678289+00:00",
+          "sha256": "af6971e0dcdd143f7a6504268c9b7a9d0f352e4cc7bcfe3eb8b8ee9a9b3e547a"
+        },
+        "current_available": true
+      },
+      {
+        "recipe_id": "robotwin.place_container_plate.randomized.script.v1",
+        "plan_id": "gplan-817e1a84365f4332af72",
+        "request": {
+          "recipe_id": "robotwin.place_container_plate.randomized.script.v1",
+          "purpose": "NATIVE_VALIDATION",
+          "target_episodes": 1,
+          "max_candidates": 3,
+          "max_wall_seconds": 600,
+          "max_steps": 2000,
+          "max_bytes": 1073741824,
+          "seed": 42,
+          "split": "TRAIN"
+        },
+        "plan_status": "READY",
+        "reasons": [],
+        "worker_code_sha256": "2b5cd0a76d8b333b08610d50c58682ac23fb61cbc2d365fc8812099fde3bff8f",
+        "recipe_identity": "5b4ff9fbb7d9747f1b1860dfd3669c61f09e38a0f6ce39d025c137d666db424d",
+        "job_id": "gen-bf7a5b2872734ffda24e",
+        "job": {
+          "status": "succeeded",
+          "accepted_episodes": 1,
+          "dataset_id": "dataset-gen-bf7a5b2872734ffda24e",
+          "error": null,
+          "stopped_reason": "target_reached"
+        },
+        "episodes": [
+          {
+            "T": 138,
+            "sha256": "e610538e679ef2edac5fb3e52ad8b3c5a8e4ead61a67ea4da5c24cef8db85aae",
+            "array_fields": 17
+          }
+        ],
+        "validation": {
+          "schema_version": "native-generation-validation.v1",
+          "acceptance_policy": "generation-native-lerobot.v1",
+          "validation_scope": "native_workbench",
+          "native_execution_performed": true,
+          "status": "passed",
+          "minimum_successful_episodes": 1,
+          "accepted_episodes": 1,
+          "target_episodes": 1,
+          "target_reached": true,
+          "quantity_shortfall": null,
+          "recipe_id": "robotwin.place_container_plate.randomized.script.v1",
+          "identity_sha256": "5b4ff9fbb7d9747f1b1860dfd3669c61f09e38a0f6ce39d025c137d666db424d",
+          "plan_sha256": "ba6fe54055b376e35a35f7074d0b6004b1f9d8a5981442a16db16c74864db7aa",
+          "worker_code_sha256": "2b5cd0a76d8b333b08610d50c58682ac23fb61cbc2d365fc8812099fde3bff8f",
+          "job_id": "gen-bf7a5b2872734ffda24e",
+          "job_status": "succeeded",
+          "stopped_reason": "target_reached",
+          "execution_error": null,
+          "worker_returncode": 0,
+          "dataset_id": "dataset-gen-bf7a5b2872734ffda24e",
+          "dataset_sha256": "ba79f383efb7d8ba6dd01d4553051f2b36004f81f73eb22a4c72b3d8b8f69311",
+          "export": {
+            "id": "export-7166fcbaa86e43fb99dbfb2855e71bfe",
+            "sha256": "1785a3f39debf62502e7437068058b432d1a6b55118b485b0e4febd0bbfd86f6",
+            "metadata_sha256": "22192a14dad3e923dae5c6b5546701ac15a875ef7d3823eae65eb5d760506af7",
+            "verification": {
+              "lerobot_version": "0.4.4",
+              "episodes": 1,
+              "frames": 138,
+              "verified": true,
+              "camera_keys": [
+                "observation.images.rgb_front_camera",
+                "next.observation.images.rgb_front_camera",
+                "observation.images.rgb_head_camera",
+                "next.observation.images.rgb_head_camera",
+                "observation.images.rgb_left_camera",
+                "next.observation.images.rgb_left_camera",
+                "observation.images.rgb_right_camera",
+                "next.observation.images.rgb_right_camera"
+              ]
+            }
+          },
+          "recorded_at": "2026-11-13T05:53:59.767531+00:00",
+          "sha256": "e64d4069f75b079f11c471d23af2ad86b1f10d0b87d71cb2669c20c6316204f0"
+        },
+        "current_available": true
+      }
+    ],
+    "status": "passed"
+  },
+  "preexisting_blocks": [
+    {
+      "recipe_id": "libero.libero_goal.turn_on_the_stove.source_replay.v1",
+      "provider": "libero_suite_source_replay",
+      "status": "READY",
+      "reasons": [],
+      "http": 201
+    },
+    {
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet.source_replay.v1",
+      "provider": "libero_suite_source_replay",
+      "status": "READY",
+      "reasons": [],
+      "http": 201
+    },
+    {
+      "recipe_id": "libero.libero_object.pick_up_the_salad_dressing_and_place_it_in_the_basket.source_replay.v1",
+      "provider": "libero_suite_source_replay",
+      "status": "READY",
+      "reasons": [],
+      "http": 201
+    },
+    {
+      "recipe_id": "libero.STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy.source_replay.v1",
+      "provider": "libero_suite_source_replay",
+      "status": "READY",
+      "reasons": [],
+      "http": 201
+    },
+    {
+      "recipe_id": "robocasa.OpenDrawer.mimicgen.v1",
+      "provider": "robocasa_mimicgen_drawers",
+      "status": "BLOCKED",
+      "reasons": [
+        "官方 MimicGen 输入或版本绑定不可用：Drawer adapted source provenance file differs",
+        "官方 MimicGen 源池完整性检查失败：Drawer input lost its fixed official task/source binding"
+      ],
+      "http": 201
+    },
+    {
+      "recipe_id": "robocasa.CloseDrawer.mimicgen.v1",
+      "provider": "robocasa_mimicgen_drawers",
+      "status": "BLOCKED",
+      "reasons": [
+        "官方 MimicGen 输入或版本绑定不可用：Drawer adapted source provenance file differs",
+        "官方 MimicGen 源池完整性检查失败：Drawer input lost its fixed official task/source binding"
+      ],
+      "http": 201
+    },
+    {
+      "recipe_id": "robocasa.OpenCabinet.mimicgen.v1",
+      "provider": "robocasa_mimicgen_open_cabinet",
+      "status": "BLOCKED",
+      "reasons": [
+        "官方 MimicGen 输入或版本绑定不可用：Task adapted source provenance file differs",
+        "官方 MimicGen 源池完整性检查失败：Task input lost its fixed official task/source binding"
+      ],
+      "http": 201
+    },
+    {
+      "recipe_id": "robocasa.OpenFridge.mimicgen.v1",
+      "provider": "robocasa_mimicgen_open_fridge",
+      "status": "BLOCKED",
+      "reasons": [
+        "官方 MimicGen 输入或版本绑定不可用：Task adapted source provenance file differs",
+        "官方 MimicGen 源池完整性检查失败：Task input lost its fixed official task/source binding"
+      ],
+      "http": 201
+    }
+  ],
+  "limitations": "One success per selected recipe under fixed 3-candidate/600-second budget; not a full benchmark score; export reuses installed official LeRobot environment."
+}

@@ -82,7 +82,7 @@ def frame(env, entities, actors):
 
 @pytest.fixture(autouse=True)
 def only_cpu(monkeypatch):
-    monkeypatch.setattr(native, 'observation_frame', frame)
+    monkeypatch.setattr(native.state, 'observation_frame', frame)
 
 
 @pytest.mark.parametrize('task', native.TASK_ROLES)

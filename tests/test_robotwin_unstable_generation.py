@@ -85,7 +85,7 @@ def harness(tmp_path, monkeypatch, official, provider=recorder, mode='unstable_s
     monkeypatch.setattr(provider, 'robot_entities', lambda robot: [entity])
     monkeypatch.setattr(provider, 'drive_command', lambda entities: {
         k: np.zeros(1, np.float32) for k in ('joint_drive_position', 'joint_drive_velocity', 'feedforward_force')})
-    monkeypatch.setattr(provider, 'observation_frame', lambda env, *a: {
+    monkeypatch.setattr(provider.state if provider is semantic else provider, 'observation_frame', lambda env, *a: {
         'obs__rgb': np.full((2, 2, 3), int(env.done), np.uint8),
         'obs__joint_position': np.asarray([int(env.done)], np.float32)})
     monkeypatch.setitem(sys.modules, 'torch', SimpleNamespace(cuda=SimpleNamespace(is_available=lambda: True)))
@@ -181,7 +181,7 @@ def test_cache_location_does_not_depend_on_source_directory_depth(tmp_path, monk
         expected = tmp_path / 'separate-runtime-root/.cache'
         if binding == 'repository_default':
             spec['execution'].pop('runtime_root')
-            expected = Path(provider.__file__).resolve().parents[2] / '.cache'
+            expected = Path(__file__).resolve().parents[1] / '.cache'
     observed = []
     monkeypatch.setattr(provider, '_activate', lambda source, cache: observed.append((source, cache)))
     provider._generate(spec, tmp_path / 'output', emit)
