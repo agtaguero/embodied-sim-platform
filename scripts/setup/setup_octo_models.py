@@ -69,11 +69,11 @@ def acquire(project, component):
         return value
 
 
-def prepare_tokenizer_cache(project, component):
+def prepare_tokenizer_runtime(project, component):
     """Resolve upstream 't5-base' offline without editing its checkpoint config."""
     project = Path(project).resolve(strict=True)
     source = safe_target(project, f".models/octo/{component['id']}/{component['revision']}")
-    cache = safe_target(project, ".cache/huggingface/octo-native")
+    cache = safe_target(project, ".models/octo/tokenizer-runtime")
     cache.mkdir(parents=True, exist_ok=True)
     with safe_target(cache, ".install.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -107,7 +107,7 @@ def main():
     for name in dict.fromkeys(args.components):
         value = acquire(ROOT, components[name])
         if name == "t5-base":
-            prepare_tokenizer_cache(ROOT, components[name])
+            prepare_tokenizer_runtime(ROOT, components[name])
         print(json.dumps({"id": name, "revision": value["revision"], "files": len(value["files"]),
                           "sha256": value["sha256"], "validation_status": value["validation_status"]}), flush=True)
 

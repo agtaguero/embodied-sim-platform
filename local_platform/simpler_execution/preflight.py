@@ -48,7 +48,7 @@ def model_inputs(project, specification, checkpoint_ids):
     if set(selected) != set(checkpoint_ids):
         raise ValueError("Checkpoint is outside the fixed Octo catalog")
     tokenizer = specification["tokenizer"]
-    cache = safe_target(project, ".cache/huggingface/octo-native")
+    cache = safe_target(project, ".models/octo/tokenizer-runtime")
     with safe_target(cache, ".install.lock").open("rb") as lock:
         fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
         if safe_target(cache, "models--t5-base/refs/main").read_text() != tokenizer["revision"]:

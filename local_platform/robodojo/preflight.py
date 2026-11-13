@@ -80,7 +80,7 @@ def freeze(project, *, configurations, seeds=(0,), asset_component="assets"):
         if _sha(source / name) != expected:
             raise ValueError(f"Fixed policy source bytes differ: {name}")
     runtimes = inspect_runtimes(project)
-    tokenizer = project / ".cache/robodojo-pi05/openpi/big_vision/paligemma_tokenizer.model"
+    tokenizer = project / ".models/robodojo-pi05-tokenizer/openpi/big_vision/paligemma_tokenizer.model"
     if _sha(tokenizer) != policy_spec["tokenizer"]["sha256"]:
         raise ValueError("Policy tokenizer differs from the fixed specification")
     asset_root = project / ".runtimes/assets/robodojo" / ASSET_REVISION

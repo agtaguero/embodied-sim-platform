@@ -35,7 +35,7 @@ def model_project(tmp_path):
     checkpoint = {"id": "octo-small", "revision": "weight-revision", "files": [record]}
     model = tmp_path / ".models/octo/octo-small/weight-revision"
     model.mkdir(parents=True); (model / ".install.lock").touch(); (model / "checkpoint").write_bytes(body)
-    cache = tmp_path / ".cache/huggingface/octo-native"
+    cache = tmp_path / ".models/octo/tokenizer-runtime"
     snapshot = cache / "models--t5-base/snapshots/token-revision"
     snapshot.mkdir(parents=True); (snapshot / "tokenizer.json").write_bytes(token)
     (cache / ".install.lock").touch()

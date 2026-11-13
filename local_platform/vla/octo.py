@@ -73,11 +73,11 @@ def load_policy(project: Path, checkpoint_id: str, *, init_rng: int, policy_setu
         verify_file(safe_target(checkpoint_root, item["path"]), expected)
     tokenizer = specification["tokenizer"]
     snapshot = safe_target(project,
-        f".cache/huggingface/octo-native/models--t5-base/snapshots/{tokenizer['revision']}")
+        f".models/octo/tokenizer-runtime/models--t5-base/snapshots/{tokenizer['revision']}")
     for item in tokenizer["files"]:
         verify_file(safe_target(snapshot, item["path"]), item)
     configure_offline_tokenizer(
-        project / ".cache/huggingface/octo-native", specification["tokenizer"]["revision"])
+        project / ".models/octo/tokenizer-runtime", specification["tokenizer"]["revision"])
     os.environ["XLA_PYTHON_CLIENT_PREALLOCATE"] = "false"
     expose_policy_source(project / ".runtimes/sources/simpler-source",
                          specification["native_policy"]["revision"])

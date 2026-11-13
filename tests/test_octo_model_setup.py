@@ -136,19 +136,26 @@ def test_tokenizer_alias_is_private_verified_and_does_not_replace_existing_revis
     source = tmp_path / ".models/octo/t5-base" / spec["revision"]
     source.mkdir(parents=True)
     (source / "tokenizer.json").write_bytes(b"fixed public checkpoint")
-    cache = setup.prepare_tokenizer_cache(tmp_path, spec)
-    assert cache == tmp_path / ".cache/huggingface/octo-native"
-    assert setup.prepare_tokenizer_cache(tmp_path, spec) == cache
+    cache = setup.prepare_tokenizer_runtime(tmp_path, spec)
+    assert cache == tmp_path / ".models/octo/tokenizer-runtime"
+    assert not (tmp_path / ".cache").exists()
+    # Use a subprocess: configure_offline_tokenizer intentionally sets HF env.
+    import subprocess
+    subprocess.run([sys.executable, "-c",
+                    "from pathlib import Path; from local_platform.vla.octo import configure_offline_tokenizer; "
+                    "import sys; configure_offline_tokenizer(Path(sys.argv[1]), sys.argv[2])",
+                    str(cache), spec["revision"]], check=True)
+    assert setup.prepare_tokenizer_runtime(tmp_path, spec) == cache
     reference = cache / "models--t5-base/refs/main"
     reference.write_text("b" * 40)
     with pytest.raises(ValueError, match="existing tokenizer cache revision"):
-        setup.prepare_tokenizer_cache(tmp_path, spec)
+        setup.prepare_tokenizer_runtime(tmp_path, spec)
     assert reference.read_text() == "b" * 40
     reference.write_text(spec["revision"])
     target = cache / "models--t5-base/snapshots" / spec["revision"] / "tokenizer.json"
     target.write_bytes(b"x" * target.stat().st_size)
     with pytest.raises(ValueError, match="digest mismatch"):
-        setup.prepare_tokenizer_cache(tmp_path, spec)
+        setup.prepare_tokenizer_runtime(tmp_path, spec)
 
 
 def test_policy_package_does_not_import_simulator_initializer(tmp_path, monkeypatch):

@@ -69,7 +69,7 @@ def test_shared_installation_is_verified_once_for_multiple_task_layouts(tmp_path
     assets = tmp_path / ".runtimes/assets/robodojo" / ASSET_REVISION / "Assets"
     assets.mkdir(parents=True)
     (source / "Assets").symlink_to(assets)
-    tokenizer = tmp_path / ".cache/robodojo-pi05/openpi/big_vision/paligemma_tokenizer.model"
+    tokenizer = tmp_path / ".models/robodojo-pi05-tokenizer/openpi/big_vision/paligemma_tokenizer.model"
     tokenizer.parent.mkdir(parents=True)
     tokenizer.write_bytes(b"fixture-tokenizer")
     policy = {"source_revisions": {".": "fixed"}, "files_sha256": {},

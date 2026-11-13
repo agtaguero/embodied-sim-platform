@@ -54,7 +54,7 @@ def setup_paths(root: Path, source: Path) -> None:
     xpolicy = source / "XPolicyLab"
     openpi = xpolicy / "policy/Pi_05/openpi"
     sys.path[:0] = [str(source), str(xpolicy), str(openpi / "src"), str(openpi / "packages/openpi-client/src")]
-    os.environ["OPENPI_DATA_HOME"] = str(root / ".cache/robodojo-pi05/openpi")
+    os.environ["OPENPI_DATA_HOME"] = str(root / ".models/robodojo-pi05-tokenizer/openpi")
     os.environ["HF_HUB_OFFLINE"] = "1"
     os.environ["TRANSFORMERS_OFFLINE"] = "1"
     os.environ["HF_DATASETS_OFFLINE"] = "1"
@@ -63,7 +63,12 @@ def setup_paths(root: Path, source: Path) -> None:
 
 def tokenizer(root: Path, *, install: bool) -> Path:
     entry = SPEC["tokenizer"]
-    target = root / ".cache/robodojo-pi05/openpi/big_vision/paligemma_tokenizer.model"
+    target = root / ".models/robodojo-pi05-tokenizer/openpi/big_vision/paligemma_tokenizer.model"
+    for path in (target, *target.parents):
+        if path == root.parent:
+            break
+        if path.is_symlink():
+            raise ValueError(f"Refusing tokenizer path through a symlink: {path}")
     if target.is_file():
         if digest(target) != entry["sha256"]:
             raise RuntimeError(f"Refusing mismatched tokenizer: {target}")
@@ -74,8 +79,12 @@ def tokenizer(root: Path, *, install: bool) -> Path:
     partial = target.with_suffix(".download")
     if partial.exists():
         raise RuntimeError(f"Inspect interrupted tokenizer download before retrying: {partial}")
-    existing = root / ".models/pi05-libero/tokenizer/paligemma_tokenizer.model"
-    if existing.is_file() and digest(existing) == entry["sha256"]:
+    # Cache is an optional installation input only. Execution never reads it.
+    candidates = [root / ".models/pi05-libero/tokenizer/paligemma_tokenizer.model",
+                  root / ".cache/robodojo-pi05/openpi/big_vision/paligemma_tokenizer.model"]
+    existing = next((path for path in candidates if path.is_file()
+                     and path.stat().st_size == entry["size"] and digest(path) == entry["sha256"]), None)
+    if existing is not None:
         shutil.copyfile(existing, partial)
     else:
         with urllib.request.urlopen(entry["url"], timeout=60) as response, partial.open("xb") as output:
