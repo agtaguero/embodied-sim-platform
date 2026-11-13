@@ -44,7 +44,7 @@ sim-platform/
 运行模型、存储、队列、绑定与批次。库调用应直接导入 `runs.manager.Manager` 或
 `runs.repository.Store`，应用工厂位于 `app.factory.create_app`，避免导入服务器入口
 时创建默认数据库。比较与历史媒体归入 `evaluation/`，发布数据关联归入 `data_assets/`，生成展示/协调归入
-`generation_control/`；模块职责见[后端导航](../local_platform/README.md)。原生执行包及固定身份文件保留原路径。
+`generation_control/`；模块职责见[后端导航](../local_platform/README.md)。独立原生 provider 按已验收批次收拢到同名包，尚未验收的共享模块保留原路径，具体范围见[原生 provider 整理](native-provider-layout.md)和 [MimicGen 局部整理](mimicgen-binding-repair.md)。
 阶段范围、验证与后续边界见[工程精简记录](structure-cleanup.md)。
 
 ## 历史参考工程退役

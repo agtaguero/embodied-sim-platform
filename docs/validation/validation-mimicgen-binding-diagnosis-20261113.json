@@ -73,5 +73,32 @@
   "preparation_tool_tests": {
     "passed": 7,
     "scope": "raw payload and metadata tampering, official annotation boundary, existing destination and official source protection"
+  },
+  "asset_manifest_binding": {
+    "cause": "6aca9b1 also replaced the localized manifest pin with a different checkout value",
+    "previous_pin": "0a76f5cb9f4d2c36c06d06843de334a0bb0b88bc078dd6efeccdfd25f985ff90",
+    "verified_current": {
+      "manifest_path": "/home/byd/Projects/sim-platform/.local-data/generation-inputs/robocasa-mimicgen/assets-manifest.json",
+      "manifest_sha256": "bfc5ef97f6cbcfdbc4518b598fdf99cbae9feea22812d3976e6423c62e962eed",
+      "trees": {
+        "robocasa": {
+          "path": "/home/byd/Projects/sim-platform/.runtimes/sources/robocasa-source/robocasa/models/assets",
+          "relative_path": ".runtimes/sources/robocasa-source/robocasa/models/assets",
+          "resolved_path": "/home/byd/Projects/sim-platform/.runtimes/sources/robocasa-source/robocasa/models/assets"
+        },
+        "robosuite": {
+          "path": "/home/byd/Projects/sim-platform/.runtimes/sources/robocasa-robosuite-source/robosuite/models/assets",
+          "relative_path": ".runtimes/sources/robocasa-robosuite-source/robosuite/models/assets",
+          "resolved_path": "/home/byd/Projects/sim-platform/.runtimes/sources/robocasa-robosuite-source/robosuite/models/assets"
+        }
+      },
+      "file_count": 124376,
+      "size_bytes": 24613429560,
+      "content_digest": "d944ed5b99adb2af9b6a4d597aa755215a7318be6ba1f29bc730fd472365f0b1",
+      "assets_verified": true
+    },
+    "identical_to": "runtime-layout-20261107/mimicgen-manifest/assets-manifest.after.json",
+    "asset_bytes_changed": false,
+    "scope": "selected 3 providers only; shared capability gates unchanged"
   }
 }

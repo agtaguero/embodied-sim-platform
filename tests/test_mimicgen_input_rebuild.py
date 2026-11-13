@@ -56,3 +56,25 @@ def test_prepare_never_overwrites_existing_or_official_source_directory(tmp_path
         prepare(tmp_path, "OpenDrawer", existing)
     with pytest.raises(ValueError, match="new directory"):
         prepare(tmp_path, "OpenDrawer", tmp_path / ".local-data/source-replay/official")
+    with pytest.raises(ValueError, match="new directory"):
+        prepare(tmp_path, "OpenDrawer", tmp_path / ".local-data/generation-inputs/../source-replay/escaped")
+
+
+@pytest.mark.parametrize("reviewed", [None, "b" * 64])
+def test_stale_asset_binding_fails_before_writing_or_preparing(tmp_path, monkeypatch, reviewed):
+    from local_platform import robocasa_assets
+    from local_platform.generation.robocasa_mimicgen_drawers import runtime
+
+    monkeypatch.setattr(runtime, "task_binding", lambda task: (
+        {"sources": {}, "assets_manifest_sha256": "a" * 64}, {}))
+
+    def reject(root, *, expected_manifest_sha256, fresh):
+        assert root == tmp_path and fresh is True
+        assert expected_manifest_sha256 == (reviewed or "a" * 64)
+        raise ValueError("asset mismatch")
+
+    monkeypatch.setattr(robocasa_assets, "identity", reject)
+    output = tmp_path / ".local-data/generation-inputs/new"
+    with pytest.raises(ValueError, match="asset mismatch"):
+        prepare(tmp_path, "OpenDrawer", output, asset_manifest_sha256=reviewed)
+    assert not output.exists()

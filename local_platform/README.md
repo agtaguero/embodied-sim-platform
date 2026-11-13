@@ -30,3 +30,5 @@
 阶段验证和暂未实施的范围见[工程精简记录](../docs/structure-cleanup.md)。
 
 原生模块分批迁移范围与局部验收见 [独立 provider 整理](../docs/native-provider-layout.md)。
+
+双抽屉的输入绑定修复与包结构验收见 [MimicGen 局部整理](../docs/mimicgen-binding-repair.md)。

@@ -2,7 +2,7 @@ import copy
 
 import pytest
 
-from local_platform.generation import robocasa_mimicgen_drawers_lineage as lineage
+from local_platform.generation.robocasa_mimicgen_drawers import lineage
 from local_platform.generation.source_replay import source_family
 
 

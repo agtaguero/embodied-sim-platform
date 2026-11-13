@@ -26,7 +26,7 @@
       "style_ids": -2
     }
   },
-  "assets_manifest_sha256": "0a76f5cb9f4d2c36c06d06843de334a0bb0b88bc078dd6efeccdfd25f985ff90",
+  "assets_manifest_sha256": "bfc5ef97f6cbcfdbc4518b598fdf99cbae9feea22812d3976e6423c62e962eed",
   "runtime_constraints_note": "Tutorial requirements conflict. This isolated compatibility environment preserves RoboCasa numpy2.2.5/torch2.7.1 stack; upstream robomimic exact numerical pins are not satisfied. Only validated task is admitted.",
   "schema_version": "robocasa-mimicgen-drawers-binding.v1",
   "tasks": {
@@ -110,15 +110,15 @@
       "recipe_id": "robocasa.OpenDrawer.mimicgen.v1",
       "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_drawer/OpenDrawer.json",
       "template_sha256": "05dfb29fc6b7873504ef7f4182bbc724c3399737a527ff0a1e8f012a93a11115",
-      "input_provenance": ".local-data/validation/robocasa-mimicgen-g2-drawers-20261028/OpenDrawer/input/provenance.json",
-      "input_provenance_sha256": "7fb3112128af985635f07e2af7cfbe8498279d08db3d78cfdf96c36525c5aec0",
-      "input_sha256": "06bf394558d76af554f82448939165c41ee3ec34ca028919b2b2bba9ff424f85",
+      "input_provenance": ".local-data/generation-inputs/mimicgen-bindings-20261113-v2/OpenDrawer/input/provenance.json",
+      "input_provenance_sha256": "377dd34157410bb25f7ed9ac5fcaa57671f317a985edb82f2351c3ce145c7626",
+      "input_sha256": "6295738957c5d7773515839ec8d5a39fbec29478be2c7f91ae4d83f403ef19d2",
       "prepared": {
-        "path": ".local-data/validation/robocasa-mimicgen-g2-drawers-20261028/OpenDrawer/prepared.hdf5",
-        "sha256": "f8105551aac46be552102fc6bee6aa131ef044cd2d64fd6c9f6102d976634a0f",
+        "path": ".local-data/generation-inputs/mimicgen-bindings-20261113-v2/OpenDrawer/prepared.hdf5",
+        "sha256": "b2c1d571311f3408e228fd3b38718245cab8c20a82c38a93ae4878f345c65f8e",
         "interface_name": "MG_OpenDrawer",
         "interface_type": "robosuite",
-        "source_input_sha256": "06bf394558d76af554f82448939165c41ee3ec34ca028919b2b2bba9ff424f85",
+        "source_input_sha256": "6295738957c5d7773515839ec8d5a39fbec29478be2c7f91ae4d83f403ef19d2",
         "demo_keys": [
           "demo_0",
           "demo_1",
@@ -213,15 +213,15 @@
       "recipe_id": "robocasa.CloseDrawer.mimicgen.v1",
       "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_drawer/CloseDrawer.json",
       "template_sha256": "fca860216bcb3af3be651750e3350986d781c27ac926fab366e49352208c2332",
-      "input_provenance": ".local-data/validation/robocasa-mimicgen-g2-drawers-20261028/CloseDrawer/input/provenance.json",
-      "input_provenance_sha256": "215e1f918217235eed37f831f15081db42aa638957b6a0c2652e3d3d1640b293",
-      "input_sha256": "216a664fd18edad8aac76ca9711e71ee36742162d1d3c52446e3e716c23ab01a",
+      "input_provenance": ".local-data/generation-inputs/mimicgen-bindings-20261113-v2/CloseDrawer/input/provenance.json",
+      "input_provenance_sha256": "8b00d2685d39d1bd49b42d67096819e359379def1113eec797bccaedf761d0f8",
+      "input_sha256": "66f20a5f2dafbe564033b9d6da338a345410fcd818832446719afc6f057396ec",
       "prepared": {
-        "path": ".local-data/validation/robocasa-mimicgen-g2-drawers-20261028/CloseDrawer/prepared.hdf5",
-        "sha256": "4ef7fd864faa5092f4a139f66a40b1f1eb2cb9340fa16a25028888aaa0f501e6",
+        "path": ".local-data/generation-inputs/mimicgen-bindings-20261113-v2/CloseDrawer/prepared.hdf5",
+        "sha256": "92b7f9efb181af9b382e0b4a837d44c165b5b8484ac943f49b987176d15fdf0d",
         "interface_name": "MG_CloseDrawer",
         "interface_type": "robosuite",
-        "source_input_sha256": "216a664fd18edad8aac76ca9711e71ee36742162d1d3c52446e3e716c23ab01a",
+        "source_input_sha256": "66f20a5f2dafbe564033b9d6da338a345410fcd818832446719afc6f057396ec",
         "demo_keys": [
           "demo_0",
           "demo_1",

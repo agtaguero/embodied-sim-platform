@@ -10,12 +10,12 @@ import re
 import subprocess
 import sys
 
-from .dataset import read_json
-from .source_replay import file_hash
-from .. import robocasa_assets as robocasa_mimicgen_assets
-from .robocasa_mimicgen_drawers_source import source_identity
+from ..dataset import read_json
+from ..source_replay import file_hash
+from ... import robocasa_assets as robocasa_mimicgen_assets
+from .source import source_identity
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 DEFINITION = ROOT / 'config/generation/robocasa-mimicgen-drawers.json'
 TASKS = ('OpenDrawer', 'CloseDrawer')
 

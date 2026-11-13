@@ -50,30 +50,36 @@ def compare_demonstrations(original, candidate, *, prepared=False):
         compare(left["data"], right["data"])
 
 
-def prepare(runtime_root, task_id, destination):
+def prepare(runtime_root, task_id, destination, *, asset_manifest_sha256=None):
     from local_platform.generation.dataset import atomic_json
     from local_platform.generation.source_replay import file_hash
     from local_platform.runtime_paths import runtime_source
+    from local_platform import robocasa_assets
 
     if task_id not in TASKS:
         raise ValueError("Unsupported selected task")
     root, destination = Path(runtime_root).resolve(), Path(destination).absolute()
     parent = root / ".local-data/generation-inputs"
-    if (not destination.is_relative_to(parent) or destination == parent
+    if (".." in destination.parts or not destination.is_relative_to(parent) or destination == parent
             or any(p.is_symlink() for p in (destination, *destination.parents))):
         raise ValueError("Use a new directory under runtime .local-data/generation-inputs")
     if destination.exists():
         raise FileExistsError(destination)
     if task_id in TASKS[:2]:
-        from local_platform.generation.robocasa_mimicgen_drawers_runtime import task_binding
-        from local_platform.generation.robocasa_mimicgen_drawers_source import prepare_input
+        from local_platform.generation.robocasa_mimicgen_drawers.runtime import task_binding
+        from local_platform.generation.robocasa_mimicgen_drawers.source import prepare_input
         definition, task = task_binding(task_id)
         repositories = definition["sources"]
+        asset_definition = definition
     else:
         from local_platform.generation.robocasa_mimicgen_open_multi_door_runtime import task_binding
         from local_platform.generation.robocasa_mimicgen_tasks_source import prepare_input
         _, task = task_binding(task_id)
         repositories = task["sources"]
+        asset_definition = task
+    assets = robocasa_assets.identity(
+        root, expected_manifest_sha256=asset_manifest_sha256 or asset_definition["assets_manifest_sha256"],
+        fresh=True)
     paths = {}
     for name, record in repositories.items():
         path = runtime_source(root, record["directory"])
@@ -112,7 +118,8 @@ def prepare(runtime_root, task_id, destination):
                   prepared={**task["prepared"], "path": str(prepared.relative_to(root)),
                             "sha256": file_hash(prepared), "source_input_sha256": source["sha256"]})
     result = dict(task_id=task_id, raw_demonstrations_equal=True, official_preparation_raw_equal=True,
-                  historical_files_unchanged=preserved, binding_update=update)
+                  historical_files_unchanged=preserved, binding_update=update,
+                  assets_manifest_sha256=assets["manifest_sha256"])
     atomic_json(destination / "binding-update.json", result)
     return result
 
@@ -122,8 +129,10 @@ def main():
     parser.add_argument("task", choices=TASKS)
     parser.add_argument("--runtime-root", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--asset-manifest-sha256", help="Explicit reviewed asset pin when replacing a stale binding")
     args = parser.parse_args()
-    print(json.dumps(prepare(args.runtime_root, args.task, args.output_dir), ensure_ascii=False, indent=2))
+    print(json.dumps(prepare(args.runtime_root, args.task, args.output_dir,
+                             asset_manifest_sha256=args.asset_manifest_sha256), ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

@@ -502,7 +502,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None):
                     from .robocasa_mimicgen_tasks_runtime import execution_binding
                     execution.update(execution_binding(runtime_root(), recipe["task_id"]))
                 elif recipe["provider"] == "robocasa_mimicgen_drawers":
-                    from .robocasa_mimicgen_drawers_runtime import execution_binding
+                    from .robocasa_mimicgen_drawers.runtime import execution_binding
                     execution.update(execution_binding(runtime_root(), recipe["task_id"]))
                 else:
                     from .robocasa_mimicgen_runtime import execution_binding

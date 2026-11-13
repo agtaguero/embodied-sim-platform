@@ -12,11 +12,11 @@ import time
 
 import numpy as np
 
-from .dataset import canonical
-from .native import CandidateStop, generation_loop
-from .robocasa_mimicgen import (CAMERAS, RecordingEnv, RecordingInterface,
+from ..dataset import canonical
+from ..native import CandidateStop, generation_loop
+from ..robocasa_mimicgen import (CAMERAS, RecordingEnv, RecordingInterface,
     _official_api, _config, _terminal, _arrays, _profile)
-from .robocasa_mimicgen_drawers_runtime import verify_execution
+from .runtime import verify_execution
 
 
 def generate(spec, output_dir, emit):

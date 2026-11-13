@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import h5py
 import pytest
 
-from local_platform.generation import robocasa_mimicgen_drawers_runtime as runtime
+from local_platform.generation.robocasa_mimicgen_drawers import runtime
 from local_platform.generation.source_replay import file_hash
 
 
