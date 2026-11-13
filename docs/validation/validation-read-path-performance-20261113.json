@@ -67,14 +67,33 @@
   ],
   "cleanup": {
     "journal": ".local-data/maintenance/read-path-performance-20261113",
-    "files_removed": 5919,
-    "bytes_removed": 183880493,
+    "files_removed": 6032,
+    "bytes_removed": 185029208,
     "active_references": 0,
     "preserved": "环境、官方数据、模型、有效验收证据与当前前端构建"
   },
   "integration": {
     "mode": "local ff-only",
+    "code_commit": "2d827dbacee028ef96a3cf505df2697694476a88",
+    "merged_into": "main",
+    "post_merge": {
+      "passed": 9,
+      "failed": 0,
+      "scope": [
+        "SQL 分页与只读 GET",
+        "显式关联修复",
+        "轨迹预览缓存及篡改失效",
+        "批次无变化不写回",
+        "评测录像缓存及篡改失效"
+      ]
+    },
+    "no_merge_commits": true,
+    "task_branch_deleted": true,
+    "worktrees": [
+      "/home/byd/Projects/sim-platform"
+    ],
     "push": false,
-    "worktrees": "仅 sim-platform；合后复核记录见后续追加"
+    "service_restarted": false,
+    "note": "合后验证与清理作为主线小型文档维护，单独按明确文件提交；源码与通过验证的代码提交完全一致。"
   }
 }
