@@ -1,0 +1,64 @@
+{
+  "date": "2026-11-13",
+  "status": "complete",
+  "main_before": "83337eb9b0255406bfc5cb9e4beacbed48f33b67",
+  "authorization": "用户明确要求：清理残余分支；可合入的合入，不能合入的删除，只保留 main。",
+  "scope": "本地分支引用与清理记录；未新增功能或改变源码。",
+  "decisions": [
+    {
+      "branch": "codex/evaluation-artifact-verification",
+      "tip": "e2cfe72a07a02706ed49c15ac7366f9308c8d59a",
+      "decision": "已等价集成，删除残余引用",
+      "evidence": "git cherry main 两笔提交均为 -；main...branch 无不等价右侧提交；RoboTwin 资产修复已在 main 的 58a717f。"
+    },
+    {
+      "branch": "codex/native-synthesis",
+      "tip": "43d34b60b799801da01f342f8e4c7689fb00cb8c",
+      "decision": "已 squash 集成，删除源分支引用",
+      "evidence": "相对共同基点 bd3fa41 的全部 376 个变更路径与合入提交 6aca9b1 逐路径 tree entry 一致（包括删除）；main 后续修复继续保留。既有 checkpoint/2026-11-13-synthesis-source 标签未改动。"
+    },
+    {
+      "branch": "codex/robotwin-asset-identity",
+      "tip": "599acf2903a0258ce28d358e3d92ecb12b03fd73",
+      "decision": "组合候选已被后续主线集成取代，删除引用",
+      "evidence": "385 个原变更路径中 351 个与当前 main 一致，无新增文件遗漏。独立修复的 15 条路径中 13 条完全一致，其余 2 条仅将测试 fixture 导入改为已集成的共享模块 robotwin_asset_fixtures；未覆盖主线后续修复。"
+    },
+    {
+      "branch": "codex/robodojo-native",
+      "tip": "a67a118b685e0c4d1871c95bf1b4cc65eea6902f",
+      "decision": "旧未验收 WIP 不再合入，按用户授权删除引用",
+      "evidence": "2026-11-02 的两笔 chore(wip) 和延期记录；其记录明确 ready/supported/native_execution_validated=false，原生引擎启动失败且 API/UI/完整验收未完成。main 已有后续 RoboDojo 接入和运行布局，旧安装器、worker 与运行时草稿不回灌。"
+    }
+  ],
+  "new_code_merged": false,
+  "backup": {
+    "path": ".local-data/maintenance/branch-cleanup-20261113/residual-branches.bundle",
+    "size_bytes": 1348191,
+    "sha256": "d0cb2a7fffffbd39bf3cdaf5f118273947864bbbe2bcdf4bc10345ebdcf100fe",
+    "verified": true,
+    "kind": "incremental Git bundle",
+    "note": "包含删除前 4 个分支 tip，依赖的 4 个基点均保留在现有 main 历史中；恢复包不是活动分支或 worktree。"
+  },
+  "verification": {
+    "local_branches": [
+      "main"
+    ],
+    "worktrees": [
+      "/home/byd/Projects/sim-platform"
+    ],
+    "code_tree_unchanged": true,
+    "main_tip_unchanged_during_ref_deletion": true,
+    "git_bundle_verify": "passed",
+    "git_diff_check": "passed",
+    "tests": "无代码变化，不重复运行测试；仅新增本清理记录。"
+  },
+  "history_policy": "不创建 merge commit、不重写 main；此次显式删除授权覆盖默认不得强删非祖先分支的约定。",
+  "preserved": [
+    "既有标签与检查点",
+    "环境、模型、资产、数据库和运行数据",
+    "main 的全部现有代码与历史"
+  ],
+  "remote": "未配置远程，未推送",
+  "journal": ".local-data/maintenance/branch-cleanup-20261113/cleanup-journal.json",
+  "documentation_workflow": "仅在 main 进行无交叉的小型清理记录维护，按明确文件提交；不为这次分支清理再创建临时分支。"
+}
