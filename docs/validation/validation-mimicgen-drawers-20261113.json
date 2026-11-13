@@ -182,5 +182,57 @@
     "sha256": "7eca6e42aa48e88edd04b317252447b17c6aa4faaffb34efbc949e1f7bd0f677",
     "seed": 42,
     "candidate_index": 0
+  },
+  "integration": {
+    "commit": "4e5b563",
+    "ff_only": true,
+    "main_smoke_tests_passed": 4,
+    "main_snapshot_equals_validated": true,
+    "promotion": {
+      "status": "passed",
+      "files": 36,
+      "same_data_root": true,
+      "historical_runs": 1142,
+      "job_and_dataset_bindings_recovered": 2,
+      "openapi_equal": true
+    },
+    "postmerge": {
+      "checks": [
+        {
+          "recipe_id": "robocasa.OpenDrawer.mimicgen.v1",
+          "identity": "34734b8cee4bfcdb0839871adedbedfe3c43c5072b4d6a2b97ec3636a6b4081b",
+          "validation": "f7b9cac7ca4d5bd0e2994a51e195a0c8e69954ad672d009e79977465b3e7940a",
+          "main_provider_and_worker_equal": true,
+          "selected_input_bytes_equal": true,
+          "formal_admission_record_readable": true,
+          "frames": 201
+        },
+        {
+          "recipe_id": "robocasa.CloseDrawer.mimicgen.v1",
+          "identity": "70cdd00b2187232c4678eab10417c5d0599b68e66dbecc5ae1fd493d1d6802c8",
+          "validation": "d55905500fea74ea91752ba5a3486d6be81bce3467e81f8593660af023ed1db0",
+          "main_provider_and_worker_equal": true,
+          "selected_input_bytes_equal": true,
+          "formal_admission_record_readable": true,
+          "frames": 122
+        }
+      ],
+      "existing_local_evidence_readable": [
+        "libero.libero_90.KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet.source_replay.v1",
+        "robotwin.adjust_bottle.randomized.script.v1",
+        "robocasa.OpenDrawer.mimicgen.v1",
+        "libero.STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy.source_replay.v1",
+        "robotwin.move_playingcard_away.randomized.script.v1",
+        "robotwin.adjust_bottle.clean.script.v1",
+        "robotwin.place_container_plate.randomized.script.v1",
+        "libero.libero_object.pick_up_the_salad_dressing_and_place_it_in_the_basket.source_replay.v1",
+        "robocasa.CloseDrawer.mimicgen.v1",
+        "libero.libero_goal.turn_on_the_stove.source_replay.v1"
+      ],
+      "promoted_bytes_readable": true,
+      "full_asset_scan_repeated": false,
+      "note": "Formal validation rechecked fresh runtime/assets before and after export. Main code, selected input bytes, manifest pin and runtime configuration equal that validated version; no new generation or environment changes."
+    },
+    "cleanup_logical_bytes": 93762751
   }
 }

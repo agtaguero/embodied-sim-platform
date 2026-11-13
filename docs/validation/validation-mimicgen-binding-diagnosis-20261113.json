@@ -100,5 +100,35 @@
     "identical_to": "runtime-layout-20261107/mimicgen-manifest/assets-manifest.after.json",
     "asset_bytes_changed": false,
     "scope": "selected 3 providers only; shared capability gates unchanged"
-  }
+  },
+  "official_preparation_annotations": [
+    {
+      "task": "OpenDrawer",
+      "datasets_compared": 80,
+      "all_official_annotations_bitwise_equal": true,
+      "changed": [],
+      "comparison": "dtype, shape and exact tobytes() equality"
+    },
+    {
+      "task": "CloseDrawer",
+      "datasets_compared": 80,
+      "all_official_annotations_bitwise_equal": true,
+      "changed": [],
+      "comparison": "dtype, shape and exact tobytes() equality"
+    },
+    {
+      "task": "OpenCabinet",
+      "datasets_compared": 120,
+      "all_official_annotations_bitwise_equal": true,
+      "changed": [],
+      "comparison": "dtype, shape and exact tobytes() equality"
+    },
+    {
+      "task": "OpenFridge",
+      "datasets_compared": 120,
+      "all_official_annotations_bitwise_equal": true,
+      "changed": [],
+      "comparison": "dtype, shape and exact tobytes() equality"
+    }
+  ]
 }

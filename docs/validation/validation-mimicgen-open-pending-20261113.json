@@ -1,0 +1,350 @@
+{
+  "status": "blocked_native_acceptance",
+  "merged_into_main": false,
+  "retained_branch": "codex/mimicgen-bindings",
+  "source_checkout_used": "/tmp/sim-mimicgen-open",
+  "full_suite_run": false,
+  "tests_passed": 70,
+  "changed_providers": [
+    "robocasa_mimicgen_open_cabinet",
+    "robocasa_mimicgen_open_fridge"
+  ],
+  "unchanged_providers": 76,
+  "worker_identity": "28338764e52c9ed50d3cdc857567d010565cb5c9708e316746e1faabecde35b8",
+  "logic_ast_unchanged": true,
+  "raw_demonstrations_unchanged": true,
+  "official_annotation_comparison": [
+    {
+      "task": "OpenDrawer",
+      "datasets_compared": 80,
+      "all_official_annotations_bitwise_equal": true,
+      "changed": [],
+      "comparison": "dtype, shape and exact tobytes() equality"
+    },
+    {
+      "task": "CloseDrawer",
+      "datasets_compared": 80,
+      "all_official_annotations_bitwise_equal": true,
+      "changed": [],
+      "comparison": "dtype, shape and exact tobytes() equality"
+    },
+    {
+      "task": "OpenCabinet",
+      "datasets_compared": 120,
+      "all_official_annotations_bitwise_equal": true,
+      "changed": [],
+      "comparison": "dtype, shape and exact tobytes() equality"
+    },
+    {
+      "task": "OpenFridge",
+      "datasets_compared": 120,
+      "all_official_annotations_bitwise_equal": true,
+      "changed": [],
+      "comparison": "dtype, shape and exact tobytes() equality"
+    }
+  ],
+  "recipes": [
+    {
+      "recipe_id": "robocasa.OpenCabinet.mimicgen.v1",
+      "plan_id": "gplan-663cb36c845a423190b3",
+      "request": {
+        "recipe_id": "robocasa.OpenCabinet.mimicgen.v1",
+        "purpose": "NATIVE_VALIDATION",
+        "target_episodes": 1,
+        "max_candidates": 3,
+        "max_wall_seconds": 600,
+        "max_steps": 2000,
+        "max_bytes": 1073741824,
+        "seed": 42,
+        "split": "TRAIN"
+      },
+      "plan_status": "READY",
+      "reasons": [],
+      "worker_code_sha256": "28338764e52c9ed50d3cdc857567d010565cb5c9708e316746e1faabecde35b8",
+      "recipe_identity": "63a9305ec191447b290bec3b5c9f180b6567a8d6bdc15025fd5a1ab04bd77e8c",
+      "job_id": "gen-38c31078bf0245418f68",
+      "job": {
+        "status": "failed",
+        "accepted_episodes": 0,
+        "dataset_id": "dataset-gen-38c31078bf0245418f68",
+        "error": null,
+        "stopped_reason": "candidate_budget"
+      },
+      "failure": "No successful complete episode within fixed budget",
+      "candidate_outcomes": [
+        {
+          "index": 0,
+          "seed": 3844042475,
+          "status": "rejected",
+          "reason": "native_task_failure",
+          "steps": 474,
+          "complete_episode": true,
+          "executed_stage_indices": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "source_demo_keys": [
+            "demo_9",
+            "demo_1",
+            "demo_7",
+            "demo_7"
+          ],
+          "official_any_step_success": false,
+          "final_native_success": false,
+          "reward_sum": 0.0
+        },
+        {
+          "index": 1,
+          "seed": 1930590470,
+          "status": "rejected",
+          "reason": "native_task_failure",
+          "steps": 380,
+          "complete_episode": true,
+          "executed_stage_indices": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "source_demo_keys": [
+            "demo_4",
+            "demo_5",
+            "demo_4",
+            "demo_1"
+          ],
+          "official_any_step_success": false,
+          "final_native_success": false,
+          "reward_sum": 0.0
+        },
+        {
+          "index": 2,
+          "seed": 2808384333,
+          "status": "rejected",
+          "reason": "native_task_failure",
+          "steps": 558,
+          "complete_episode": true,
+          "executed_stage_indices": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "source_demo_keys": [
+            "demo_3",
+            "demo_3",
+            "demo_6",
+            "demo_1"
+          ],
+          "official_any_step_success": false,
+          "final_native_success": false,
+          "reward_sum": 0.0
+        }
+      ],
+      "native_elapsed_seconds": 72.62865162300295,
+      "completion": {
+        "counts": {
+          "accepted_episodes": 0,
+          "attempted_candidates": 3,
+          "execution_error_candidates": 0,
+          "outcomes": {
+            "EXECUTION_ERROR": 0,
+            "NOT_EVALUATED": 0,
+            "SUCCESS": 0,
+            "TASK_FAILURE": 3
+          },
+          "rejected_candidates": 3,
+          "task_failed_candidates": 3,
+          "unevaluated_candidates": 0
+        },
+        "error": null,
+        "interrupted": false,
+        "plan_sha256": "8a521221cb93bfc32ae70b1b8aec4c3dd2eee9cebbde20f38000d7cd1e5cbbec",
+        "stopped_reason": "candidate_budget",
+        "worker_returncode": 0
+      }
+    },
+    {
+      "recipe_id": "robocasa.OpenFridge.mimicgen.v1",
+      "plan_id": "gplan-b2f9b2fdf4b54d0fac41",
+      "request": {
+        "recipe_id": "robocasa.OpenFridge.mimicgen.v1",
+        "purpose": "NATIVE_VALIDATION",
+        "target_episodes": 1,
+        "max_candidates": 3,
+        "max_wall_seconds": 600,
+        "max_steps": 2000,
+        "max_bytes": 1073741824,
+        "seed": 42,
+        "split": "TRAIN"
+      },
+      "plan_status": "READY",
+      "reasons": [],
+      "worker_code_sha256": "28338764e52c9ed50d3cdc857567d010565cb5c9708e316746e1faabecde35b8",
+      "recipe_identity": "c521aef73d50a4e5f04e710b05b818b2b0fc4d04775f346e4931b474383230e8",
+      "job_id": "gen-32e59ab13e09404b9051",
+      "job": {
+        "status": "succeeded",
+        "accepted_episodes": 1,
+        "dataset_id": "dataset-gen-32e59ab13e09404b9051",
+        "error": null,
+        "stopped_reason": "target_reached"
+      },
+      "episodes": [
+        {
+          "T": 436,
+          "sha256": "bcf62545b328b0f4779301b94db44a57e4ccd82c7a93a9a35c3aa786462299f1",
+          "array_fields": 26
+        }
+      ],
+      "validation": {
+        "schema_version": "native-generation-validation.v1",
+        "acceptance_policy": "generation-native-lerobot.v1",
+        "validation_scope": "native_workbench",
+        "native_execution_performed": true,
+        "status": "passed",
+        "minimum_successful_episodes": 1,
+        "accepted_episodes": 1,
+        "target_episodes": 1,
+        "target_reached": true,
+        "quantity_shortfall": null,
+        "recipe_id": "robocasa.OpenFridge.mimicgen.v1",
+        "identity_sha256": "c521aef73d50a4e5f04e710b05b818b2b0fc4d04775f346e4931b474383230e8",
+        "plan_sha256": "fd851c89a6ec5429a3f6a16cade3ac107ee7db1651d31125b3645e535ef0700b",
+        "worker_code_sha256": "28338764e52c9ed50d3cdc857567d010565cb5c9708e316746e1faabecde35b8",
+        "job_id": "gen-32e59ab13e09404b9051",
+        "job_status": "succeeded",
+        "stopped_reason": "target_reached",
+        "execution_error": null,
+        "worker_returncode": 0,
+        "dataset_id": "dataset-gen-32e59ab13e09404b9051",
+        "dataset_sha256": "0d553198fb4ed1f56796664e76549c171ff8a4e056d5e109d67fc9cacf9487af",
+        "export": {
+          "id": "export-de304b1565d74b588be7d535b57cb057",
+          "sha256": "fd57c4de6687ca69476d604408e2d730d896ae9cc78adcf59686acd693cc8b4d",
+          "metadata_sha256": "4ede3641c9bcb8091704de72d41025eb90c53008779b9545d1fa75c810fdd94e",
+          "verification": {
+            "lerobot_version": "0.4.4",
+            "episodes": 1,
+            "frames": 436,
+            "verified": true,
+            "camera_keys": [
+              "observation.images.rgb_robot0_agentview_left",
+              "next.observation.images.rgb_robot0_agentview_left",
+              "observation.images.rgb_robot0_eye_in_hand",
+              "next.observation.images.rgb_robot0_eye_in_hand"
+            ]
+          }
+        },
+        "recorded_at": "2026-11-13T07:44:57.609966+00:00",
+        "sha256": "aa29f65b777863fd5ddc61e544e5cb3bd1242f64956c6785188a0c824f3e10b8"
+      },
+      "current_available": true,
+      "candidate_outcomes": [
+        {
+          "index": 0,
+          "seed": 3844042475,
+          "status": "rejected",
+          "reason": "native_task_failure",
+          "steps": 471,
+          "complete_episode": true,
+          "executed_stage_indices": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "source_demo_keys": [
+            "demo_3",
+            "demo_2",
+            "demo_5",
+            "demo_2"
+          ],
+          "official_any_step_success": false,
+          "final_native_success": false,
+          "reward_sum": 0.0
+        },
+        {
+          "index": 1,
+          "seed": 1930590470,
+          "status": "rejected",
+          "reason": "native_task_failure",
+          "steps": 441,
+          "complete_episode": true,
+          "executed_stage_indices": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "source_demo_keys": [
+            "demo_4",
+            "demo_2",
+            "demo_3",
+            "demo_5"
+          ],
+          "official_any_step_success": false,
+          "final_native_success": false,
+          "reward_sum": 0.0
+        },
+        {
+          "index": 2,
+          "seed": 2808384333,
+          "status": "accepted",
+          "reason": null,
+          "steps": 436,
+          "complete_episode": true,
+          "executed_stage_indices": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "source_demo_keys": [
+            "demo_6",
+            "demo_3",
+            "demo_8",
+            "demo_5"
+          ],
+          "official_any_step_success": true,
+          "final_native_success": true,
+          "reward_sum": 179.0
+        }
+      ],
+      "native_elapsed_seconds": 55.53667454700917,
+      "completion": {
+        "counts": {
+          "accepted_episodes": 1,
+          "attempted_candidates": 3,
+          "execution_error_candidates": 0,
+          "outcomes": {
+            "EXECUTION_ERROR": 0,
+            "NOT_EVALUATED": 0,
+            "SUCCESS": 1,
+            "TASK_FAILURE": 2
+          },
+          "rejected_candidates": 2,
+          "task_failed_candidates": 2,
+          "unevaluated_candidates": 0
+        },
+        "error": null,
+        "interrupted": false,
+        "plan_sha256": "fd851c89a6ec5429a3f6a16cade3ac107ee7db1651d31125b3645e535ef0700b",
+        "stopped_reason": "target_reached",
+        "worker_returncode": 0
+      }
+    }
+  ],
+  "retention": {
+    "trial_data": "/home/byd/Projects/sim-platform/.local-data/validation/mimicgen-open-layout-20261113",
+    "rebuilt_inputs": "/home/byd/Projects/sim-platform/.local-data/generation-inputs/mimicgen-bindings-20261113-v2",
+    "reason": "OpenFridge successful evidence and exact frozen inputs are required to finish this same batch; retain failure plans and diagnostics for OpenCabinet."
+  },
+  "next": "Investigate only OpenCabinet candidate failures and choose a new bounded local validation plan. Do not widen seed/budget automatically, change the official algorithm, or update global gates.",
+  "retention_check": {
+    "OpenFridge_evidence_and_arrays_readable": true,
+    "publication_duplicate_bytes_removed": 9543634,
+    "trial_retained_for_pending_batch": true
+  }
+}

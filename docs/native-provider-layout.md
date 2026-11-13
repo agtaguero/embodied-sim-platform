@@ -100,3 +100,9 @@ worker 通过。4 个源配方按固定预算串行执行，各 1 个候选成�
 `checkpoint/2026-11-13-native-provider-layout`。本任务完成后释放专用 worktree、
 删除 `codex/native-provider-layout`；其他对话的 storage-dedup worktree 保留，
 不接管其文件或提交。
+
+## 后续绑定排查与整理
+
+上述双抽屉和开门预检问题的后续见 [MimicGen 局部整理](mimicgen-binding-repair.md)：
+双抽屉修复和包结构已验收合入；两个开门 provider 的改动保留在 WIP 分支，
+其中 OpenCabinet 固定 3 候选预算未产生成功轨迹，整批暂不合入。
