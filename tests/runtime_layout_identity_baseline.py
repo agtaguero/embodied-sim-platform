@@ -25,6 +25,15 @@ def retired_provider_identity(provider):
     else:
         historical = before_layout
     assert 'local_platform/runtime_paths.py' in provider_registry.COMMON_SOURCES
+    if provider in {'maniskill_native_port_isaacsim', 'maniskill_native_port_mujoco',
+                    'robotwin_native_port_isaacsim', 'robotwin_native_port_mujoco',
+                    'maniskill_native_augmentation', 'robotwin_native_augmentation', 'maniskill_ycb_geometry',
+                    'portable_mujoco', 'portable_isaacsim'}:
+        # G2 removes these implementations, while the historical snapshot stays
+        # byte-identical. A removed registration cannot admit an old provider.
+        path = provider_registry.ROOT / 'local_platform/generation/providers' / (provider + '.json')
+        assert not path.exists()
+        return historical
     current = provider_registry.code_identity(provider)
     assert current != before_layout
     assert current != historical

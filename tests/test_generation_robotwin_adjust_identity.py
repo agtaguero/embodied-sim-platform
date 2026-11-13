@@ -260,6 +260,10 @@ def test_missing_candidate_boundary_is_fatal(source, monkeypatch, tmp_path):
 
 
 def setup_catalog(monkeypatch, source):
+    # These fixtures isolate the bottle semantic contract. Complete-tree
+    # admission and mutation revocation are covered in test_robotwin_generation_assets.
+    from local_platform.generation import robotwin_generation_assets
+    monkeypatch.setattr(robotwin_generation_assets, "asset_identity", lambda *a: {"fixture": "complete-tree"})
     from local_platform.runners import robotwin
     monkeypatch.setattr(catalog, "_runtime", lambda *a: {"source_path": str(source), "available": True, "reason": ""})
     monkeypatch.setattr(catalog, "_evidence", lambda: {})

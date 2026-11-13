@@ -108,7 +108,7 @@ if versions.get('mani-skill'):
    if path.is_file(): source_hashes[str(file)]=hashlib.sha256(path.read_bytes()).hexdigest()
 result={'python_version':sys.version.split()[0], 'versions':versions}
 if source_hashes: result['native_source_sha256']=hashlib.sha256(json.dumps(source_hashes,sort_keys=True).encode()).hexdigest()
-if versions.get('mani-skill') and 'h5py' in versions:
+if versions.get('mani-skill'):
  result['maniskill_package_asset_root']=str(m.distribution('mani-skill').locate_file('mani_skill/assets').resolve())
 print(json.dumps(result))
 """
@@ -142,8 +142,6 @@ def _runtime(config, runtime_id, packages, source_benchmark=None):
     default = runtime_python(root, runtime_id)
     if runtime_id == "generation-mujoco":
         default = root / ".venv/bin/python"
-    elif runtime_id == "generation-isaacsim":
-        default = runtime_python(root, "isaaclab")
     source = settings.get("source_path", str(runtime_source(root, f"{source_benchmark}-source")) if source_benchmark else "")
     revision = manifest(source_benchmark).get("source", {}).get("revision", "") if source_benchmark else ""
     return probe(str(settings.get("python") or default), tuple(packages), source, revision, int(time.time() / 30))
@@ -177,10 +175,10 @@ def _libero_identity_for_request(cache, source_path, runtime_binding):
     return deepcopy(identity)
 
 
-def resolve_recipe(config, recipe_id):
+def resolve_recipe(config, recipe_id, *, data_root=None):
     """Strict selected-recipe read for plan creation and submission only."""
     try:
-        value = get_catalog(config, refresh=True, recipe_ids=[recipe_id])
+        value = get_catalog(config, refresh=True, recipe_ids=[recipe_id], data_root=data_root)
     except ValueError as exc:
         if str(exc) == "Unknown generation recipe: " + recipe_id:
             return None
@@ -188,7 +186,7 @@ def resolve_recipe(config, recipe_id):
     return next((item for item in value["items"] if item["id"] == recipe_id), None)
 
 
-def get_catalog(config=None, refresh=False, *, recipe_ids=None):
+def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None):
     """Read all capabilities by default, or freshly validate a selected subset.
 
     Filtering happens before runtime, provider and asset/source validation. The
@@ -199,10 +197,9 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                 or any(not isinstance(value, str) or not value for value in recipe_ids)):
             raise ValueError("recipe_ids must be a collection of nonempty recipe IDs")
         recipe_ids = frozenset(recipe_ids)
-    from .portable.task import task_identity
-    from .source_replay import definitions as source_definitions, source_identity as replay_source_identity
-    from .libero_suite_sources import definitions as suite_source_definitions, source_identity as suite_source_identity
-    from .libero_registry_sources import definitions as libero_registry_source_definitions, source_identity as registry_source_identity
+    from .source_replay import source_identity as replay_source_identity
+    from .libero_suite_sources import source_identity as suite_source_identity
+    from .libero_registry_sources import source_identity as registry_source_identity
     config = config or {}
     from . import catalog_identity_cache as catalog_cache
     if refresh:
@@ -219,9 +216,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
         "maniskill_ppo_pusht": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "h5py", "transforms3d"), None),
         "maniskill_ppo_pusht_ee": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "h5py", "transforms3d",
             "pytorch-kinematics", "lxml", "pytorch-seed", "arm-pytorch-utilities", "pyyaml", "matplotlib", "absl-py"), None),
-        "robotwin": ("robotwin", ("numpy", "sapien", "torch", "mplib", "nvidia-curobo"), "robotwin"),
-        "mujoco": ("generation-mujoco", ("numpy", "mujoco"), None),
-        "isaacsim": ("generation-isaacsim", ("numpy", "isaacsim", "mujoco"), None),
+        "robotwin": ("robotwin", ("numpy", "sapien", "torch", "mplib", "nvidia-curobo", "pyyaml"), "robotwin"),
         "libero_replay": ("generation-libero", ("numpy", "h5py", "robosuite", "mujoco", "torch"), "libero"),
         "robocasa_replay": ("generation-robocasa", ("numpy", "pyarrow", "pyyaml", "robosuite", "robocasa", "mujoco"), "robocasa"),
         "robocasa_mimicgen": ("generation-robocasa-mimicgen", ("numpy", "numba", "scipy", "pyarrow", "pyyaml", "h5py", "robosuite", "robocasa", "mujoco", "mimicgen", "robomimic", "torch", "torchvision", "diffusers", "transformers"), None),
@@ -244,6 +239,8 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
     evidence = _evidence()
     identities = {}
     libero_native_identities = {}
+    panda_asset_identities = {}
+    robotwin_asset_identities = {}
     items = []
     known_recipe_ids = set()
 
@@ -259,28 +256,6 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
         execution.update(code_sha256=identities[recipe["provider"]], runtime_root=str(runtime_root()),
                          asset_root=str(runtime_root() / ".runtimes/assets/maniskill"),
                          cache_root=str(runtime_root() / ".cache"))
-        port_reason = ""
-        if recipe.get("task_variant") == "native_asset_port.v1":
-            from .native_ports.assets import read_manifest
-            asset_directory = runtime_root() / ".runtimes/assets/generation-native-ports/maniskill-panda-push-v1"
-            try:
-                _, asset_sha = catalog_cache.asset_identity(
-                    "maniskill-native-port", read_manifest, [asset_directory], execution,
-                    trees=[asset_directory], raw_files=[asset_directory / "manifest.json"])
-                execution.update(native_port_asset_root=str(asset_directory), native_port_asset_sha256=asset_sha)
-            except (ValueError, OSError) as exc:
-                port_reason = "原生任务引擎适配资产不可用：" + str(exc)
-        if recipe.get("task_variant") == "native_asset_dataset_replay.v1":
-            from .robotwin_native_ports.assets import read_manifest
-            asset_directory = runtime_root() / ".runtimes/assets/generation-native-ports/robotwin-aloha-stack-v6"
-            try:
-                _, _, asset_sha = catalog_cache.asset_identity(
-                    "robotwin-native-port", read_manifest, [asset_directory], execution,
-                    trees=[asset_directory], raw_files=[asset_directory / "manifest.json"])
-                execution.update(native_port_asset_root=str(asset_directory), native_port_asset_sha256=asset_sha)
-            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
-                port_reason = "原生 Aloha 引擎适配资产不可用：" + str(exc)
-
         source_reason = ""
         if recipe["method"] == "SOURCE_REPLAY" and recipe.get("source_kind") != "dataset":
             try:
@@ -329,171 +304,183 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                 if recipe["provider"] == "maniskill_source_replay_pokecube_joint":
                     from .source_replay_pokecube_joint.assets import asset_identity
                     execution["pokecube_joint_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"])
+                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
                 elif recipe["provider"] == "maniskill_source_replay_pokecube_pose":
                     from .source_replay_pokecube_pose.assets import asset_identity
                     execution["pokecube_pose_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"])
+                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
                 elif recipe["provider"] == "maniskill_source_replay_rollball_pose":
                     from .source_replay_rollball_pose.assets import asset_identity
                     execution["rollball_pose_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"])
+                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
                 elif recipe["provider"] == "maniskill_source_replay_pusht_pose":
                     from .source_replay_pusht_pose.assets import asset_identity
                     execution["pusht_pose_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"])
+                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
                 elif recipe["provider"] == "maniskill_source_replay_pullcube_pose":
                     from .source_replay_pullcube_pose.assets import asset_identity
                     execution["pullcube_pose_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"])
+                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
                 elif recipe["provider"] == "maniskill_source_replay_pullcube_pos":
                     from .source_replay_pullcube_pos.assets import asset_identity
                     execution["pullcube_pos_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"])
+                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
                 elif recipe["provider"] == "maniskill_source_replay_pullcube_joint":
                     from .source_replay_pullcube_joint.assets import asset_identity
                     execution["pullcube_joint_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"])
+                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
                 elif recipe["provider"] == "maniskill_source_replay_pushcube_pos":
                     from .source_replay_pushcube_pos.assets import asset_identity
                     execution["pushcube_pos_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"])
+                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
                 elif recipe["provider"] == "maniskill_source_replay_pushcube_joint":
                     from .source_replay_pushcube_joint.assets import asset_identity
                     execution["pushcube_joint_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"])
+                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
                 elif recipe["provider"] == "maniskill_source_replay_liftpeg_joint":
                     from .source_replay_liftpeg_joint.assets import asset_identity
                     execution["liftpeg_joint_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"])
+                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
                 elif recipe["provider"] == "maniskill_source_replay_pushcube_pose":
                     from .source_replay_pushcube_pose.assets import asset_identity
                     execution["pushcube_pose_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"])
+                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
                 elif recipe["provider"] == "maniskill_source_replay_pusht_pos":
                     from .source_replay_pusht_pos.assets import asset_identity
                     execution["pusht_pos_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"])
+                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
                 elif recipe["benchmark_id"] == "maniskill":
                     from .source_replay import physx_library_identity
                     from .source_replay_maniskill_layouts import robot_asset_identity
                     execution["physx_gpu_library"] = physx_library_identity(runtime_root())
                     execution["source_robot_assets"] = robot_asset_identity(execution["official_source"]["source"],
-                        execution["asset_root"], execution["maniskill_package_asset_root"])
+                        execution["asset_root"], execution["maniskill_package_asset_root"], fresh=True)
                 if recipe["benchmark_id"] == "libero" and runtime[runtime_key]["available"]:
                     execution["libero_source_identity"] = _libero_identity_for_request(
                         libero_native_identities, execution["source_path"], runtime[runtime_key])
             except (ValueError, OSError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
                 source_reason = str(exc)
+        if recipe["provider"] == "maniskill_motionplanning":
+            try:
+                from .native_maniskill_assets import asset_identity
+                key = (execution["maniskill_package_asset_root"], recipe["robot_id"])
+                if key not in panda_asset_identities:
+                    panda_asset_identities[key] = asset_identity(*key)
+                execution["panda_expert_assets"] = deepcopy(panda_asset_identities[key])
+            except (ValueError, OSError, KeyError, TypeError) as exc:
+                source_reason = "Panda 原生专家资产不可用：" + str(exc)
         if recipe["provider"] == "maniskill_so100_motionplanning":
             try:
                 from .native_so100.assets import asset_identity
-                execution["so100_native_assets"] = asset_identity(execution["maniskill_package_asset_root"])
+                execution["so100_native_assets"] = asset_identity(execution["maniskill_package_asset_root"], fresh=True)
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "SO100 原生专家资产不可用：" + str(exc)
         if recipe["provider"] == "maniskill_xarm6_motionplanning":
             try:
                 from .native_xarm6.assets import asset_identity
                 execution["xarm6_native_assets"] = asset_identity(
-                    execution["asset_root"], execution["maniskill_package_asset_root"])
+                    execution["asset_root"], execution["maniskill_package_asset_root"], fresh=True)
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "xArm6 原生专家资产不可用：" + str(exc)
         if recipe["provider"] == "maniskill_official_ppo":
             try:
                 from .native_ppo.assets import asset_identity
-                execution["ppo_native_assets"] = asset_identity(runtime_root(), execution["maniskill_package_asset_root"])
+                execution["ppo_native_assets"] = asset_identity(runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "官方 PPO 模型或资产不可用：" + str(exc)
         if recipe["provider"] == "maniskill_official_ppo_ee":
             try:
                 from .native_ppo_ee.assets import asset_identity
                 execution["ppo_ee_native_assets"] = asset_identity(
-                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"])
+                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"], fresh=True)
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "官方 EE PPO 模型或 IK 资产不可用：" + str(exc)
         if recipe["provider"] == "maniskill_official_ppo_push":
             try:
                 from .native_ppo_push.assets import asset_identity
                 execution["ppo_push_native_assets"] = asset_identity(
-                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"])
+                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"], fresh=True)
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "官方 PushCube PPO 模型或资产不可用：" + str(exc)
         if recipe["provider"] == "maniskill_official_ppo_pull":
             try:
                 from .native_ppo_pull.assets import asset_identity
                 execution["ppo_pull_native_assets"] = asset_identity(
-                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"])
+                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"], fresh=True)
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "官方 PullCube PPO 模型或资产不可用：" + str(exc)
         if recipe["provider"] == "maniskill_official_ppo_poke":
             try:
                 from .native_ppo_poke.assets import asset_identity
                 execution["ppo_poke_native_assets"] = asset_identity(
-                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"])
+                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"], fresh=True)
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "官方 PokeCube PPO 模型或资产不可用：" + str(exc)
         if recipe["provider"] == "maniskill_official_ppo_roll":
             try:
                 from .native_ppo_roll.assets import asset_identity
                 execution["ppo_roll_native_assets"] = asset_identity(
-                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"])
+                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"], fresh=True)
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "官方 RollBall PPO 模型或资产不可用：" + str(exc)
         if recipe["provider"] == "maniskill_official_ppo_stack":
             try:
                 from .native_ppo_stack.assets import asset_identity
                 execution["ppo_stack_native_assets"] = asset_identity(
-                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"])
+                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"], fresh=True)
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "官方 StackCube PPO 模型或资产不可用：" + str(exc)
         if recipe["provider"] == "maniskill_official_ppo_lift":
             try:
                 from .native_ppo_lift.assets import asset_identity
                 execution["ppo_lift_native_assets"] = asset_identity(
-                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"])
+                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"], fresh=True)
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "官方 LiftPegUpright PPO 模型或资产不可用：" + str(exc)
         if recipe["provider"] == "maniskill_official_ppo_pusht":
             try:
                 from .native_ppo_pusht.assets import asset_identity
                 execution["ppo_pusht_native_assets"] = asset_identity(
-                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"])
+                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"], fresh=True)
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "官方 PushT PPO 模型或 PandaStick 资产不可用：" + str(exc)
         if recipe["provider"] == "maniskill_official_ppo_two_robot_pick":
             try:
                 from .native_ppo_two_robot_pick.assets import asset_identity
                 execution["ppo_two_robot_pick_native_assets"] = asset_identity(
-                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"])
+                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"], fresh=True)
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "官方 TwoRobotPickCube PPO 模型或双 PandaWristCam 资产不可用：" + str(exc)
         if recipe["provider"] == "maniskill_official_ppo_two_robot_stack":
             try:
                 from .native_ppo_two_robot_stack.assets import asset_identity
                 execution["ppo_two_robot_stack_native_assets"] = asset_identity(
-                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"])
+                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"], fresh=True)
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "官方 TwoRobotStackCube PPO 模型或双 PandaWristCam 资产不可用：" + str(exc)
         if recipe["provider"] == "maniskill_official_ppo_anymal_reach":
             try:
                 from .native_ppo_anymal_reach.assets import asset_identity
                 execution["ppo_anymal_reach_native_assets"] = asset_identity(
-                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"])
+                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"], fresh=True)
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "官方 AnymalC-Reach PPO 模型或四足资产不可用：" + str(exc)
-        if recipe["provider"] == "maniskill_ycb_geometry":
+        if recipe["benchmark_id"] == "robotwin" and runtime[runtime_key]["available"]:
             try:
-                from .native_ycb.assets import asset_identity
-                package = Path(execution["maniskill_package_asset_root"]).resolve().parent
-                roots = [Path(execution["asset_root"]).resolve() / "data/assets/mani_skill2_ycb",
-                         package / "assets/robots/panda", package / "utils/scene_builder/table/assets",
-                         package / "utils/building/assets"]
-                execution["ycb_native_assets"] = catalog_cache.asset_identity(
-                    "maniskill-ycb", asset_identity, [execution["asset_root"], execution["maniskill_package_asset_root"]],
-                    execution, trees=roots, raw_files=[roots[0] / "info_pick_v0.json"],
-                    files=[Path(execution["maniskill_package_asset_root"]) / "robots/panda/panda_v3.urdf"])
-            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
-                source_reason = "YCB 原生专家资产不可用：" + str(exc)
+                from local_platform.generation.robotwin_generation_assets import FIELD, asset_identity
+                key = (execution["source_path"], recipe["robotwin_task_config"], recipe["robot_id"])
+                # Share a fresh byte read within this request only, never use a
+                # stat-keyed cache to admit later requests after content changes.
+                if key not in robotwin_asset_identities:
+                    try:
+                        robotwin_asset_identities[key] = asset_identity(*key)
+                    except (ValueError, OSError, KeyError, TypeError) as exc:
+                        robotwin_asset_identities[key] = exc
+                if isinstance(robotwin_asset_identities[key], Exception):
+                    raise robotwin_asset_identities[key]
+                execution[FIELD] = robotwin_asset_identities[key]
+            except (ValueError, OSError, KeyError, TypeError) as exc:
+                source_reason = "RoboTwin 原生资产内容不可用：" + str(exc)
         if recipe["provider"] == "robotwin_adjust_bottle_expert":
             try:
                 from .robotwin_adjust_assets import FIELD, asset_identity
@@ -524,9 +511,14 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                 source_reason = "官方 MimicGen 输入或版本绑定不可用：" + str(exc)
         fingerprint = canonical_hash({"recipe": recipe, "execution": execution})
         validation = evidence.get(recipe["id"], {})
+        if data_root is not None:
+            from .native_validation import read_evidence
+            local = read_evidence(data_root, recipe["id"], fingerprint)
+            if local is not None:
+                validation = local
         validated = (validation.get("identity_sha256") == fingerprint
                      and evidence_meets_minimum(validation, official_mimicgen=official_mimicgen))
-        reason = runtime[runtime_key].get("reason", "") or port_reason or source_reason
+        reason = runtime[runtime_key].get("reason", "") or source_reason
         if not reason and recipe["benchmark_id"] == "maniskill":
             from local_platform.runners.maniskill import missing_assets, task_metadata
             robots = recipe["robot_id"] if isinstance(recipe["robot_id"], list) else [recipe["robot_id"]]
@@ -537,10 +529,13 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                               missing_assets(task_metadata(recipe["task_id"]), runtime_root() / ".runtimes/assets/maniskill", robot)})
             if missing:
                 reason = "缺少生成资产：" + ", ".join(missing)
-        if not reason and recipe["benchmark_id"] == "robotwin" and recipe.get("task_variant") != "native_asset_dataset_replay.v1":
+        if not reason and recipe["benchmark_id"] == "robotwin":
             from local_platform.runners.robotwin import asset_reason
             task = next(task for task in manifest("robotwin")["tasks"] if task["id"] == recipe["task_id"])
             reason = asset_reason(Path(execution["source_path"]), task, recipe["robotwin_task_config"])
+        if not reason and not runtime[runtime_key]["available"]:
+            reason = "生成运行环境尚未就绪"
+        dependency_reason = reason
         if not reason and not validated:
             reason = "该任务／方法／后端尚未完成当前版本的完整轨迹生成验收"
         items.append({**recipe, "execution": execution, "identity_sha256": fingerprint,
@@ -549,10 +544,46 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                       **({"source_episode_count": len(execution.get("mimicgen_input", {}).get("selected_episodes", []))}
                          if official_mimicgen else {}),
                       "available": not reason, "reason": reason,
+                      "dependencies_ready": not dependency_reason, "dependency_reason": dependency_reason,
                       "validation_status": ("validated_partial" if validation.get("status") == "accepted_partial" else "validated") if validated and not reason else
-                          "dependencies_checked" if runtime[runtime_key]["available"] else "missing_runtime",
+                          "dependencies_checked" if not dependency_reason else
+                          "missing_inputs" if runtime[runtime_key]["available"] else "missing_runtime",
                       **(admission_display_fields(validation) if validated else {}),
                       "validation_evidence": validation if validated else None})
+
+    for recipe, runtime_key in recipe_definitions():
+        add(recipe, runtime_key)
+
+    if recipe_ids is not None and recipe_ids - known_recipe_ids:
+        raise ValueError("Unknown generation recipe: " + ", ".join(sorted(recipe_ids - known_recipe_ids)))
+
+    coverage = []
+    for benchmark in ACTIVE_BENCHMARKS:
+        tasks = manifest(benchmark)["tasks"]
+        recipes = [item for item in items if item["benchmark_id"] == benchmark]
+        available = [item for item in recipes if item["available"]]
+        coverage.append({"benchmark_id": benchmark, "total_tasks": len(tasks),
+                         "implemented_script_tasks": len({item["task_id"] for item in recipes if item["method"] == "SCRIPT_PLANNER"}),
+                         "validated_script_tasks": len({item["task_id"] for item in available if item["method"] == "SCRIPT_PLANNER"}),
+                         "implemented_policy_tasks": len({item["task_id"] for item in recipes if item["method"] == "POLICY_ROLLOUT"}),
+                         "validated_policy_tasks": len({item["task_id"] for item in available if item["method"] == "POLICY_ROLLOUT"}),
+                         "validated_augmentation_tasks": len({item["task_id"] for item in available if item["method"] == "DEMO_AUGMENT"}),
+                         "implemented_source_replay_tasks": len({item["task_id"] for item in recipes if item["method"] == "SOURCE_REPLAY"}),
+                         "validated_source_replay_tasks": len({item["task_id"] for item in available if item["method"] == "SOURCE_REPLAY"}),
+                         "remaining_reason": "原生方法须逐任务核实并验收；任务可评测不表示可合成，本版不提供跨引擎合成。"})
+    return {"items": items, "coverage": coverage, "schema_version": "generation-catalog.v1"}
+
+
+def recipe_definitions():
+    """Declared task/method/robot bindings, without runtime or admission checks."""
+    from .source_replay import definitions as source_definitions
+    from .libero_suite_sources import definitions as suite_source_definitions
+    from .libero_registry_sources import definitions as libero_registry_source_definitions
+
+    recipes = []
+
+    def add(recipe, runtime_key):
+        recipes.append((recipe, runtime_key))
 
     task_map = {task["id"]: task for task in manifest("maniskill")["tasks"]}
     for task in SOLVERS:
@@ -637,11 +668,13 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
             "maniskill_replay" if mode == "pd_joint_delta_pos" else "maniskill_ppo_ee")
     from .native_ppo_pusht.assets import MODES as PPO_PUSHT_MODES
     for mode, binding in PPO_PUSHT_MODES.items():
-        add({"id": binding["recipe_id"], "name": f"PushT-v1 · 官方 PPO · {mode}",
+        historical_position = mode == "pd_ee_delta_pos"
+        add({"id": binding["recipe_id"], "name": f"PushT-v1 · 官方 PPO · {mode}" + (" · 历史位置 IK" if historical_position else ""),
              "benchmark_id": "maniskill", "task_id": "PushT-v1", "backend_id": "sapien",
-             "method": "POLICY_ROLLOUT", "provider": "maniskill_official_ppo_pusht", "release": "1.0.0",
+             "method": "POLICY_ROLLOUT", "provider": "maniskill_official_ppo_pusht", "release": "2.0.0" if historical_position else "1.0.0",
              "robot_id": "panda_stick", "control_mode": mode, "sampling_preset": "native_initial_state",
-             "description": "固定官方 PushT PPO；31 维原生 state、七关节 PandaStick、GPU 单环境、100 步时域、原始策略动作与真实终止轨迹。"},
+             "description": "固定官方 PushT PPO；31 维原生 state、七关节 PandaStick、GPU 单环境、100 步时域、原始策略动作与真实终止轨迹。"
+                + ("位置控制显式使用官方 baab60e 三维雅可比伪逆；任务、物理和 reset 仍为3.0.1，不代表完整历史运行时。" if historical_position else "")},
             "maniskill_ppo_pusht" if mode == "pd_joint_delta_pos" else "maniskill_ppo_pusht_ee")
     from .native_ppo_two_robot_pick.assets import MODES as PPO_TWO_ROBOT_PICK_MODES
     for mode, binding in PPO_TWO_ROBOT_PICK_MODES.items():
@@ -669,11 +702,6 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
              "robot_id": "anymal_c", "control_mode": mode, "sampling_preset": "native_initial_state",
              "description": "固定官方四足 PPO；35 维原生 state、12 维原始关节动作、GPU 单环境、200 步时域、根节点相机与原生到达判据。"},
             "maniskill_ppo_anymal_reach")
-    add({"id": "maniskill.PickSingleYCB-v1.geometry.v1", "name": "PickSingleYCB-v1 · 几何规划",
-         "benchmark_id": "maniskill", "task_id": "PickSingleYCB-v1", "backend_id": "sapien",
-         "method": "SCRIPT_PLANNER", "provider": "maniskill_ycb_geometry", "release": "1.0.0",
-         "robot_id": "panda_wristcam", "control_mode": "pd_joint_pos", "sampling_preset": "native_initial_state",
-         "description": "本地几何脚本使用固定 Panda 规划原语；保留原生 YCB 物体采样、腕部相机、控制和成功条件。"}, "maniskill_replay")
     for task in manifest("robotwin")["tasks"]:
         for variant in ("clean", "randomized"):
             semantic = variant == "randomized" and task["id"] in {"move_playingcard_away", "place_container_plate"}
@@ -686,51 +714,6 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                  "robot_id": "aloha-agilex", "control_mode": "native_dense_joint_position_velocity",
                  "sampling_preset": variant, "robotwin_task_config": variant,
                  "description": "原生双臂专家；分别保存实际驱动命令和测量状态，保留全部物理子步。"}, "robotwin")
-    for backend in ("mujoco", "isaacsim"):
-        for method in ("SCRIPT_PLANNER", "DEMO_AUGMENT"):
-            add({"id": f"portable.panda_push_cube.{backend}.{method.lower()}.v1",
-                 "name": f"Panda 推方块 · {backend} · {'脚本生成' if method == 'SCRIPT_PLANNER' else '示范扩增'}",
-                 "benchmark_id": "portable", "task_id": "portable_panda_push_cube_v1", "backend_id": backend,
-                 "method": method, "provider": f"portable_{backend}", "release": "1.0.0",
-                 "robot_id": "panda_7dof_primitive_pusher_v1", "control_mode": "joint_position", "sampling_preset": "object_xy",
-                 "task_spec_sha256": task_identity(),
-                 "source_transfer_policy": "SAME_BINDING", "source_required_fields":
-                    ["command__ee_target_world_m", "obs__joint_position_rad", "state__cube_position_m", "state__tcp_position_m"] if method == "DEMO_AUGMENT" else [],
-                 "description": "同一 Panda 运动链、简化碰撞几何和质量参数的推物体任务；独立任务，不等同于官方机器人资产或 Benchmark 成绩。"}, backend)
-
-    for task, goal in (("PushCube-v1", "goal_region"), ("PickCube-v1", "goal_site")):
-        add({"id": f"maniskill.{task}.augment.v1", "name": f"{task} · 原生示范扩增",
-             "benchmark_id": "maniskill", "task_id": task, "backend_id": "sapien",
-             "method": "DEMO_AUGMENT", "provider": "maniskill_native_augmentation", "release": "1.0.0",
-             "robot_id": "panda", "control_mode": "pd_joint_pos", "sampling_preset": "source_object_goal_xy",
-             "source_transfer_policy": "SAME_BINDING", "source_adapter": "maniskill-panda-object-frame-fk.v1",
-             "source_required_fields": ["command__environment_action", "obs__qpos", "state__articulations_panda",
-                                        "state__actors_cube", "state__actors_" + goal],
-             "description": "从同任务真实示范派生末端目标，按对象/目标参考系分段平移并执行原生 FK/IK；保留源家族和划分。"}, "maniskill")
-
-    for backend in ("mujoco", "isaacsim"):
-        add({"id": f"maniskill.PushCube-v1.{backend}.port.v1", "name": f"PushCube-v1 · 原版资产 {backend} 适配",
-             "benchmark_id": "maniskill", "task_id": "PushCube-v1", "backend_id": backend,
-             "method": "SCRIPT_PLANNER", "provider": "maniskill_native_port_" + backend, "release": "1.0.0",
-             "robot_id": "panda", "control_mode": "pd_joint_pos", "sampling_preset": "native_initial_state_support",
-             "task_variant": "native_asset_port.v1", "official_benchmark_score": False,
-             "description": "使用 ManiSkill 原版 Panda 资产、初始状态范围、控制语义及成功判据；各引擎物理与渲染、适配规划器分别验收，不等同于官方 SAPIEN 成绩。"}, backend)
-
-    for backend, label in (("mujoco", "MuJoCo"), ("isaacsim", "Isaac Sim")):
-        add({"id": f"robotwin.stack_blocks_two.clean.{backend}.port_replay.v1",
-             "name": f"Stack blocks two · 原版资产 {label} 示范重放", "benchmark_id": "robotwin",
-             "task_id": "stack_blocks_two", "backend_id": backend, "robot_id": "aloha-agilex",
-             "method": "SOURCE_REPLAY", "source_kind": "dataset", "provider": "robotwin_native_port_" + backend,
-             "release": "1.0.0", "control_mode": "native_dense_joint_position_velocity",
-             "sampling_preset": "finite_native_dataset", "robotwin_task_config": "clean",
-             "task_variant": "native_asset_dataset_replay.v1", "official_benchmark_score": False,
-             "source_transfer_policy": "REGISTERED_NATIVE_PORT", "source_adapter": "robotwin-native-dense-replay.v1",
-             "source_required_fields": ["command__joint_drive_position", "command__joint_drive_velocity",
-                "command__feedforward_force", "command__valid_substeps", "command__gripper_normalized",
-                "state__object_pose_world_wxyz", "state__object_velocity_world", "state__robot_base_pose_wxyz",
-                "obs__joint_position", "obs__joint_velocity"],
-             "description": f"使用原版 Aloha 资产，单次恢复已验证原生扩增示范初态，重放原始 38 关节位置/速度驱动；重新记录 {label} 物理状态与 RGB。源轨迹有限且不重复，不扩增场景，不等同于官方专家成绩。"}, backend)
-
     from .robocasa_sources import definitions as robocasa_source_definitions
     from .robocasa_registry_sources import definitions as registry_source_definitions
     sources = [(source, source["benchmark_id"] + "_source_replay") for source in source_definitions()]
@@ -782,17 +765,6 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
             "maniskill_ppo_ee" if provider in {"maniskill_source_replay_pokecube_pose", "maniskill_source_replay_rollball_pose", "maniskill_source_replay_pullcube_pose", "maniskill_source_replay_pullcube_pos", "maniskill_source_replay_pushcube_pos", "maniskill_source_replay_pushcube_pose"} else
             "maniskill_replay" if benchmark == "maniskill" else "robocasa_replay" if benchmark == "robocasa" else "libero_replay")
 
-    add({"id": "robotwin.stack_blocks_two.clean.augment.v1", "name": "Stack blocks two · 原生示范扩增",
-         "benchmark_id": "robotwin", "task_id": "stack_blocks_two", "backend_id": "sapien",
-         "method": "DEMO_AUGMENT", "provider": "robotwin_native_augmentation", "release": "1.0.0",
-         "robot_id": "aloha-agilex", "control_mode": "native_dense_joint_position_velocity",
-         "sampling_preset": "source_stack_xy", "robotwin_task_config": "clean",
-         "source_transfer_policy": "SAME_BINDING", "source_adapter": "robotwin-stack-blocks-two-dense-fk.v1",
-         "source_required_fields": ["command__joint_drive_position", "command__joint_drive_velocity", "command__feedforward_force",
-                                    "command__valid_substeps", "obs__joint_position", "obs__joint_velocity",
-                                    "state__actor_pose_wxyz", "state__robot_base_pose_wxyz"],
-         "description": "核对原生源初态和对象句柄，逐物理子步派生双臂 FK/IK 目标；保留全关节驱动、夹爪和源家族。"}, "robotwin")
-
     add({"id": "robocasa.PickPlaceCounterToSink.mimicgen.v1",
          "name": "PickPlaceCounterToSink · 官方 MimicGen",
          "benchmark_id": "robocasa", "task_id": "PickPlaceCounterToSink", "backend_id": "mujoco",
@@ -820,21 +792,4 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
              "sampling_preset": "official_pretrain_mimicgen", "official_source_id": source_id,
              "description": "固定官方源池与同名 MimicGen 模板；保持官方控制、子任务和成功判据，分别验收后开放。"}, "robocasa_mimicgen")
 
-    if recipe_ids is not None and recipe_ids - known_recipe_ids:
-        raise ValueError("Unknown generation recipe: " + ", ".join(sorted(recipe_ids - known_recipe_ids)))
-
-    coverage = []
-    for benchmark in ACTIVE_BENCHMARKS:
-        tasks = manifest(benchmark)["tasks"]
-        recipes = [item for item in items if item["benchmark_id"] == benchmark]
-        available = [item for item in recipes if item["available"]]
-        coverage.append({"benchmark_id": benchmark, "total_tasks": len(tasks),
-                         "implemented_script_tasks": len({item["task_id"] for item in recipes if item["method"] == "SCRIPT_PLANNER"}),
-                         "validated_script_tasks": len({item["task_id"] for item in available if item["method"] == "SCRIPT_PLANNER"}),
-                         "implemented_policy_tasks": len({item["task_id"] for item in recipes if item["method"] == "POLICY_ROLLOUT"}),
-                         "validated_policy_tasks": len({item["task_id"] for item in available if item["method"] == "POLICY_ROLLOUT"}),
-                         "validated_augmentation_tasks": len({item["task_id"] for item in available if item["method"] == "DEMO_AUGMENT"}),
-                         "implemented_source_replay_tasks": len({item["task_id"] for item in recipes if item["method"] == "SOURCE_REPLAY"}),
-                         "validated_source_replay_tasks": len({item["task_id"] for item in available if item["method"] == "SOURCE_REPLAY"}),
-                         "remaining_reason": "人工示范扩增和跨引擎绑定须逐任务实现并验收；原生任务可评测不表示可合成。"})
-    return {"items": items, "coverage": coverage, "schema_version": "generation-catalog.v1"}
+    return recipes

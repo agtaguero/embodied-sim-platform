@@ -21,64 +21,6 @@ from local_platform.resources.repository import ResourceRepository
 from local_platform.server import Manager
 
 
-class ModelLedger:
-    """Synchronous ledger double; real model command transactions have own tests."""
-    def __init__(self, manager, gate):
-        self.store, self.gate, self.manager = manager.store, gate, manager
-        self.lock = threading.RLock()
-        self.plans, self.states, self.attempts, self.receipts = {}, {}, {}, {}
-        self.lose_response = False
-        with self.store.lock, self.store.db:
-            self.store.db.execute("CREATE TABLE IF NOT EXISTS model_generation_plans(id TEXT PRIMARY KEY,created_at TEXT,frozen TEXT,state TEXT,idempotency_key TEXT,request_sha256 TEXT)")
-
-    def make(self, identifier="model-plan"):
-        request = {"name": "model", "target_episodes": 1, "max_candidates": 3, "max_total_seconds": 60,
-            "max_storage_bytes": 4096, "max_attempt_bytes": 1024, "split": "TRAIN"}
-        plan = {"id": identifier, "request": request, "model_id": "fixture-model", "status": "READY",
-                "resource_binding": {"instances": []}}
-        plan["plan_sha256"] = digest(plan)
-        self.plans[identifier], self.states[identifier], self.attempts[identifier] = plan, {"status": "READY", "archived": False}, []
-        with self.store.lock, self.store.db:
-            self.store.db.execute("INSERT INTO model_generation_plans VALUES(?,?,?,?,?,?)", (identifier,"now",json.dumps(plan),json.dumps(self.states[identifier]),None,"x"))
-        return plan
-
-    def _load(self, identifier):
-        return deepcopy(self.plans[identifier]), deepcopy(self.states[identifier])
-
-    def _attempts(self, identifier):
-        return deepcopy(self.attempts[identifier])
-
-    def get_control_receipt(self, key):
-        return self.receipts.get(key)
-
-    def get_plan(self, identifier):
-        attempts = self._attempts(identifier)
-        return {**self.plans[identifier], **self.states[identifier], "attempts": attempts,
-            "published_episodes": sum(bool(a.get("asset_version_id")) for a in attempts),
-            "outcomes": {key: sum(a.get("outcome") == key for a in attempts) for key in ("SUCCESS", "TASK_FAILURE", "EXECUTION_ERROR")},
-            "elapsed_seconds": 0, "reserved_storage_bytes": len(attempts)*2048}
-
-    def command(self, identifier, key, operation):
-        with self.gate.mutation("model", identifier):
-            if key not in self.receipts:
-                self.states[identifier]["status"] = "RUNNING"
-                self.receipts[key] = {"plan_id": identifier, "operation": operation, "idempotency_key": key}
-            if self.lose_response:
-                self.lose_response = False
-                raise OSError("response lost after durable model command")
-            return self.get_plan(identifier)
-
-    def execute_plan(self, identifier, key=None):
-        return self.command(identifier, key, "execute")
-
-    def resume(self, identifier, key=None):
-        return self.command(identifier, key, "resume")
-
-    def cancel(self, identifier):
-        with self.gate.mutation("model", identifier):
-            self.states[identifier]["status"] = "CANCELLED"
-
-
 @pytest.fixture
 def env(tmp_path):
     manager = Manager(tmp_path)
@@ -94,13 +36,12 @@ def env(tmp_path):
     assets = DataAssetService(tmp_path)
     published = PublishedDatasetAssets(assets, generation)
     published.start()
-    model = ModelLedger(manager, gate)
-    service = BatchService(manager, generation, model, assets, published, resources, gate)
+    service = BatchService(manager, generation, assets, published, resources, gate)
     service.start(background=False)
     app = FastAPI()
     mount_generation_batches_api(app, service)
     value = SimpleNamespace(manager=manager, gate=gate, gen=generation, resources=resources, assets=assets,
-        published=published, model=model, service=service, recipes=recipes, client=TestClient(app))
+        published=published, service=service, recipes=recipes, client=TestClient(app))
     yield value
     value.service.close()
     generation.close()
@@ -155,6 +96,52 @@ def test_metadata_options_preview_and_sha_gate_do_not_load_catalog(env, monkeypa
     assert env.client.post("/api/generation-batches", json=request).status_code == 409
 
 
+def test_option_listing_reads_job_ledger_once_and_rechecks_next_request(env, monkeypatch):
+    plans = [plan(env, seed=index) for index in range(12)]
+    env.gen.submit(plans[0]["id"])
+    original = env.gen.list_jobs
+    reads = []
+
+    def counted():
+        reads.append(True)
+        return original()
+
+    monkeypatch.setattr(env.gen, "list_jobs", counted)
+    response = env.client.get("/api/generation-batches/options?page_size=100")
+    assert response.status_code == 200
+    rows = {row["plan_id"]: row for row in response.json()["items"]}
+    assert len(reads) == 1
+    assert not rows[plans[0]["id"]]["available"]
+    assert all(rows[p["id"]]["available"] for p in plans[1:])
+
+    env.gen.submit(plans[1]["id"])
+    reads.clear()
+    response = env.client.get("/api/generation-batches/options?page_size=100")
+    assert response.status_code == 200 and len(reads) == 1
+    rows = {row["plan_id"]: row for row in response.json()["items"]}
+    assert not rows[plans[1]["id"]]["available"]
+
+    # A formerly available row is not authorization after a new submission.
+    env.gen.submit(plans[2]["id"])
+    request = {"name": "stale selection", "members": [ref(plans[2])]}
+    assert env.client.post("/api/generation-batches/preview", json=request).json()["status"] == "BLOCKED"
+    assert env.client.post("/api/generation-batches", json=request).status_code == 409
+
+
+def test_option_listing_preserves_unavailable_rows_when_job_ledger_is_corrupt(env):
+    p = plan(env)
+    broken = env.gen.root / "jobs" / "broken.json"
+    broken.write_text("{")
+    try:
+        response = env.client.get("/api/generation-batches/options")
+        assert response.status_code == 200
+        row = response.json()["items"][0]
+        assert row["plan_id"] == p["id"] and not row["available"]
+        assert row["reasons"]
+    finally:
+        broken.unlink()
+
+
 def test_create_claim_and_duplicate_start_are_idempotent_under_concurrency(env):
     p = plan(env)
     request = {"name": "one", "members": [ref(p)]}
@@ -202,7 +189,7 @@ def test_lost_submit_response_and_restart_keep_intent_budget_and_job(env, monkey
     first = env.service.tick(b["id"])
     assert first["members"][0]["status"] == "ATTENTION"
     env.service.close()
-    env.service = BatchService(env.manager, env.gen, env.model, env.assets, env.published, env.resources, env.gate)
+    env.service = BatchService(env.manager, env.gen, env.assets, env.published, env.resources, env.gate)
     env.service.start(background=False)
     second = env.service.tick(b["id"])
     assert second["members"][0]["current_job_id"] == env.gen.list_jobs()["items"][0]["id"]
@@ -256,7 +243,7 @@ def test_time_deadline_survives_restart_and_waits_for_cancel_drain(env):
     first = env.service.tick(b["id"])["members"][0]["current_job_id"]
     env.gen.executing.add(first)
     env.service.close()
-    env.service = BatchService(env.manager, env.gen, env.model, env.assets, env.published, env.resources, env.gate)
+    env.service = BatchService(env.manager, env.gen, env.assets, env.published, env.resources, env.gate)
     env.service.clock = lambda: 111.
     env.service.start(background=False)
     assert env.service.tick(b["id"])["status"] == "CANCELLING"
@@ -276,25 +263,9 @@ def test_cancel_before_dispatch_never_submits_and_resume_uses_frozen_extra_budge
     assert env.service.tick(b["id"])["usage"]["dispatches"] == 1
 
 
-def test_model_receipt_after_lost_response_does_not_activate_twice_or_reserve_twice(env):
-    p = env.model.make()
-    b = batch(env, [ref(p, "model")], max_dispatches=2)
-    env.model.lose_response = True
-    env.service.action(b["id"], "start")
-    first = env.service.tick(b["id"])
-    assert first["members"][0]["status"] == "ATTENTION"
-    # No attempt is necessary: an exhausted model command can finish before
-    # its response. The command receipt alone proves the intent was consumed.
-    env.model.states[p["id"]]["status"] = "BUDGET_EXHAUSTED"
-    final = env.service.tick(b["id"])
-    assert final["status"] == "PARTIAL" and len(env.model.receipts) == 1
-    env.service.action(b["id"], "resume")
-    resumed = env.service.tick(b["id"])
-    assert resumed["usage"] == {"dispatches": 2, "reserved_output_bytes": 4096}
-    assert len(env.model.receipts) == 2
 
 
-def test_source_dataset_pin_blocks_deletion_until_batch_archive(env):
+def source_input(env):
     source_plan = plan(env)
     source_job = env.gen.submit(source_plan["id"])
     source = complete(env, source_job["id"])
@@ -304,6 +275,11 @@ def test_source_dataset_pin_blocks_deletion_until_batch_archive(env):
     p["request"]["source_dataset_id"] = source["id"]
     p["sha256"] = digest({k: v for k, v in p.items() if k != "sha256"})
     atomic_json(env.gen._resource("plans", p["id"]), p)
+    return p, source
+
+
+def test_source_dataset_pin_blocks_deletion_until_batch_archive(env):
+    p, source = source_input(env)
     b = batch(env, [ref(p)])
     refs = env.gen.dataset_deletion_preview(source["id"])["references"]
     assert {"kind": "data_asset_generation_batch", "id": b["id"]} in refs
@@ -329,12 +305,12 @@ def test_ownership_and_archived_state_survive_reopen(env):
     p = plan(env)
     b = batch(env, [ref(p)])
     other_gate = BatchMutationGate()
-    other = BatchService(env.manager, env.gen, env.model, env.assets, env.published, env.resources, other_gate)
+    other = BatchService(env.manager, env.gen, env.assets, env.published, env.resources, other_gate)
     with pytest.raises(RuntimeError): other.start(background=False)
     other.close()
     env.service.action(b["id"], "archive", "archive")
     env.service.close()
-    env.service = BatchService(env.manager, env.gen, env.model, env.assets, env.published, env.resources, env.gate)
+    env.service = BatchService(env.manager, env.gen, env.assets, env.published, env.resources, env.gate)
     env.service.start(background=False)
     assert env.service.get(b["id"])["archived"] and not env.service.claimed_by("generation", p["id"])
     assert env.gen.submit(p["id"])["status"] == "queued"
@@ -346,55 +322,13 @@ def fixed_input(env, p, family="fixed-family"):
         env.resources.db.execute("INSERT OR IGNORE INTO resources VALUES(?,?,?)", (record["resource_id"], "instance", 2))
         env.resources.db.execute("INSERT OR IGNORE INTO versions VALUES(?,?,?,?)", (record["version_id"], record["resource_id"], 1, json.dumps(record)))
     p["resource_binding"] = {"instances": [{"instance": record, "source_family_id": family}]}
-    if "sha256" in p:
-        p["sha256"] = digest({k: v for k, v in p.items() if k != "sha256"})
-        atomic_json(env.gen._resource("plans", p["id"]), p)
-    else:
-        p["plan_sha256"] = digest({k: v for k, v in p.items() if k != "plan_sha256"})
-        env.model.plans[p["id"]] = deepcopy(p)
+    p["sha256"] = digest({k: v for k, v in p.items() if k != "sha256"})
+    atomic_json(env.gen._resource("plans", p["id"]), p)
     return p
 
 
-def test_fixed_resource_pin_and_archive_claim_race(env):
-    p = fixed_input(env, plan(env))
-    env.gen.resource_bindings = SimpleNamespace(release_plan=lambda _: None)
-    barrier = threading.Barrier(2)
-    def claim():
-        barrier.wait()
-        try: return ("batch", batch(env, [ref(p)]))
-        except HTTPException: return ("blocked", None)
-    def archive():
-        barrier.wait()
-        try: return ("archived", env.gen.archive_plan(p["id"]))
-        except HTTPException: return ("blocked", None)
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        first, second = pool.submit(claim), pool.submit(archive)
-        result = [first.result(), second.result()]
-    assert sum(kind == "blocked" for kind, _ in result) == 1
-    if result[0][0] == "batch":
-        b = result[0][1]
-        assert env.resources.external_incoming(["version-unit"]) == [{"owner_kind": "generation_batch", "owner_id": b["id"], "version_id": "version-unit"}]
-        env.service.action(b["id"], "archive")
-        assert not env.resources.external_incoming(["version-unit"])
 
 
-def test_model_task_failure_is_a_complete_rollout_and_families_are_unique(env):
-    first = fixed_input(env, env.model.make("model-first"))
-    second = fixed_input(env, env.model.make("model-second"))
-    b = batch(env, [ref(first, "model"), ref(second, "model")], max_inflight=2)
-    env.service.action(b["id"], "start")
-    env.service.tick(b["id"])
-    for index, p in enumerate((first, second)):
-        env.model.attempts[p["id"]].append({"id": "attempt-"+str(index), "run_id": "run-"+str(index),
-            "ordinal": 0, "instance_version_id": "version-unit", "status": "PUBLISHED", "outcome": "TASK_FAILURE",
-            "asset_version_id": "version-"+str(index), "asset_id": "asset-"+str(index), "manifest_sha256": "d"*64})
-        env.model.states[p["id"]]["status"] = "COMPLETE"
-    done = env.service.tick(b["id"])
-    assert done["status"] == "COMPLETE"
-    assert done["totals"]["by_unit"] == [{"unit": "complete_rollouts", "target": 2, "produced": 2, "shortfall": 0}]
-    assert done["totals"]["outcomes"]["TASK_FAILURE"] == 2
-    assert done["totals"]["unique_source_families"] == 1
-    assert all(member["accepted_episodes"] == 0 for member in done["members"])
 
 
 def test_mixed_routes_keep_independent_target_units(env):
@@ -403,22 +337,17 @@ def test_mixed_routes_keep_independent_target_units(env):
     replay["recipe"]["method"] = "SOURCE_REPLAY"
     replay["sha256"] = digest({k: v for k, v in replay.items() if k != "sha256"})
     atomic_json(env.gen._resource("plans", replay["id"]), replay)
-    model = env.model.make()
-    result = batch(env, [ref(expert), ref(replay), ref(model, "model")])
-    assert {item["unit"] for item in result["totals"]["by_unit"]} == {"successful_demonstrations", "replayed_episodes", "complete_rollouts"}
+    result = batch(env, [ref(expert), ref(replay)])
+    assert {item["unit"] for item in result["totals"]["by_unit"]} == {"successful_demonstrations", "replayed_episodes"}
 
 
-def test_duplicate_member_cross_split_and_deferred_scope_are_rejected(env):
+def test_duplicate_member_and_retired_resource_bindings_are_rejected(env):
     p = fixed_input(env, plan(env))
     other = fixed_input(env, plan(env, split="DEV"))
     request = {"name": "cross split", "members": [ref(p), ref(other)]}
     assert env.service.preview(request)["status"] == "BLOCKED"
     assert env.client.post("/api/generation-batches", json={"name": "duplicate", "members": [ref(p), ref(p)]}).status_code == 422
-    p["recipe"]["benchmark_id"] = "robodojo"
-    p["sha256"] = digest({k: v for k, v in p.items() if k != "sha256"})
-    atomic_json(env.gen._resource("plans", p["id"]), p)
-    report = env.service.preview({"name": "deferred", "members": [ref(p)]})
-    assert report["status"] == "BLOCKED" and "暂缓" in str(report["reasons"])
+    assert "自定义资源合成已退役" in str(env.service.preview(request)["reasons"])
 
 
 def test_parent_deadline_checked_between_child_dispatches(env, monkeypatch):
@@ -438,7 +367,7 @@ def test_parent_deadline_checked_between_child_dispatches(env, monkeypatch):
 
 
 def test_freeze_crash_recovery_finishes_owned_pins_and_reuses_create_key(env):
-    p = fixed_input(env, plan(env))
+    p, source = source_input(env)
     request = {"name": "restart freeze", "members": [ref(p)]}
     b = env.service.create(request, "frozen-create")
     with env.gate.lock:
@@ -448,15 +377,16 @@ def test_freeze_crash_recovery_finishes_owned_pins_and_reuses_create_key(env):
         with env.service.db:
             env.service._save(b["id"], state)
     env.service.close()
-    env.service = BatchService(env.manager, env.gen, env.model, env.assets, env.published, env.resources, env.gate)
+    env.service = BatchService(env.manager, env.gen, env.assets, env.published, env.resources, env.gate)
     env.service.start(background=False)
     recovered = env.service.create(request, "frozen-create")
     assert recovered["id"] == b["id"] and recovered["status"] == "READY"
-    assert env.resources.external_incoming(["version-unit"])[0]["owner_id"] == b["id"]
+    assert {"kind": "data_asset_generation_batch", "id": b["id"]} in env.gen.dataset_deletion_preview(source["id"])["references"]
 
 
 def test_archive_retry_finishes_pin_cleanup_after_lost_cleanup_response(env, monkeypatch):
-    b = batch(env, [ref(fixed_input(env, plan(env)))])
+    p, source = source_input(env)
+    b = batch(env, [ref(p)])
     original = env.service.adapters.unpin
     failed = [False]
     def once(identifier):
@@ -466,13 +396,13 @@ def test_archive_retry_finishes_pin_cleanup_after_lost_cleanup_response(env, mon
         original(identifier)
     monkeypatch.setattr(env.service.adapters, "unpin", once)
     with pytest.raises(OSError): env.service.action(b["id"], "archive", "archive-key")
-    assert env.resources.external_incoming(["version-unit"])
+    assert env.gen.dataset_deletion_preview(source["id"])["references"]
     assert env.service.action(b["id"], "archive", "archive-key")["archived"]
-    assert not env.resources.external_incoming(["version-unit"])
+    assert not env.gen.dataset_deletion_preview(source["id"])["references"]
 
 
 def test_source_pin_missing_and_plan_corruption_block_before_any_submit(env):
-    p = fixed_input(env, plan(env))
+    p, source = source_input(env)
     b = batch(env, [ref(p)])
     env.service.adapters.unpin(b["id"])
     with pytest.raises(HTTPException): env.service.action(b["id"], "start")
@@ -480,4 +410,96 @@ def test_source_pin_missing_and_plan_corruption_block_before_any_submit(env):
     p["request"]["seed"] += 1
     atomic_json(env.gen._resource("plans", p["id"]), p)
     with pytest.raises(HTTPException): env.service.action(b["id"], "start")
-    assert not env.gen.list_jobs()["items"]
+    assert len(env.gen.list_jobs()["items"]) == 1  # Only the already completed source job.
+
+
+def test_native_rejections_keep_execution_errors_out_of_task_failure_counts(env):
+    p = plan(env, max_candidates=4)
+    b = batch(env, [ref(p)])
+    env.service.action(b["id"], "start")
+    running = env.service.tick(b["id"])
+    job_id = running["members"][0]["current_job_id"]
+    for index, reason in enumerate(("native_execution_error", "native_task_failure", "step_budget", "unstable_initial_scene")):
+        env.gen._candidate(job_id, {"candidate_id": f"candidate-{index:06d}", "index": index,
+            "seed": p["request"]["seed"] + index, "status": "rejected", "reason": reason})
+    published = complete(env, job_id, status="failed", count=0)
+    expected = {"SUCCESS": 0, "TASK_FAILURE": 1, "EXECUTION_ERROR": 1, "NOT_EVALUATED": 2}
+    assert env.gen.job(job_id)["outcomes"] == expected
+    assert published["outcomes"] == expected
+    settled = env.service.tick(b["id"])
+    assert settled["totals"]["outcomes"] == expected
+    assert settled["members"][0]["outcomes"] == expected
+    assert settled["totals"]["attempted_candidates"] == sum(expected.values())
+
+
+@pytest.mark.parametrize("status", ["READY", "RUNNING", "CANCELLING"])
+def test_model_collection_is_rejected_but_legacy_batch_stays_read_only(env, status):
+    p = plan(env)
+    request = {'name': 'retired', 'members': [dict(ref(p), kind='model')]}
+    assert env.client.post('/api/generation-batches', json=request).status_code == 422
+    assert env.client.get('/api/generation-batches/options?kind=model').status_code == 422
+    b = batch(env, [ref(p)])
+    frozen, state = env.service._load(b['id'])
+    frozen['members'][0]['kind'] = 'model'
+    state['status'] = status
+    state['members'][0]['observation'].update(published_episodes=1, outputs=[{'asset_version_id':'historical-version'}])
+    frozen['plan_sha256'] = digest({k:v for k,v in frozen.items() if k != 'plan_sha256'})
+    with env.service.db:
+        env.service.db.execute('UPDATE batches SET frozen=?,state=? WHERE id=?',(json.dumps(frozen),json.dumps(state),b['id']))
+    env.service.close()
+    env.service = BatchService(env.manager, env.gen, env.assets, env.published, env.resources, env.gate)
+    env.service.start(background=False)
+    before = env.service.get(b['id'])
+    assert before['retired'] and before['available_actions'] == []
+    for action in ('start', 'cancel', 'resume', 'archive'):
+        with pytest.raises(HTTPException) as error:
+            env.service.action(b['id'], action)
+        assert error.value.status_code == 409
+    after = env.service.tick(b['id'])
+    assert after['status'] == ('READY' if status == 'READY' else 'BLOCKED')
+    assert after['members'][0]['outputs'] == before['members'][0]['outputs'] == [{'asset_version_id':'historical-version'}]
+    assert after['members'][0]['published_episodes'] == 1
+    assert after['available_actions'] == []
+    assert not env.gen.list_jobs()['items']
+    assert env.service.db.execute('SELECT COUNT(*) FROM claims').fetchone()[0] == 1
+
+
+def test_native_validation_batch_preserves_purpose_and_create_retry_after_claim(env):
+    # No benchmark execution: exercise the same HTTP freeze/create/start chain as
+    # the browser, then inspect the normally queued child's frozen identity.
+    from local_platform.generation.api import mount_generation_api
+    mount_generation_api(env.client.app, env.gen)
+    env.recipes[0].update(available=False, dependencies_ready=True, reason='awaiting current native evidence')
+    request = {'recipe_id':'unit-script', 'purpose':'NATIVE_VALIDATION', 'target_episodes':1,
+               'max_candidates':3, 'max_wall_seconds':600, 'max_bytes':1024*1024}
+    response = env.client.post('/api/generation-plans', json=request)
+    assert response.status_code == 201, response.text
+    p = response.json()
+    assert p['status'] == 'READY' and p['request']['purpose'] == 'NATIVE_VALIDATION'
+    body = {'name':'native batch', 'members':[ref(p)], 'max_inflight':1,
+            'max_elapsed_seconds':690, 'max_dispatches':1, 'max_reserved_output_bytes':1024*1024}
+    assert env.client.post('/api/generation-batches/preview', json=body).json()['status'] == 'READY'
+    headers = {'Idempotency-Key':'browser-native-batch'}
+    saved = env.client.post('/api/generation-batches', json=body, headers=headers)
+    assert saved.status_code == 201, saved.text
+    repeated = env.client.post('/api/generation-batches', json=body, headers=headers)
+    assert repeated.status_code == 201 and repeated.json()['id'] == saved.json()['id']
+    assert env.gen.list_jobs()['items'] == []
+    batch_id = saved.json()['id']
+    assert env.client.post('/api/generation-batches/' + batch_id + '/start').status_code == 202
+    detail = env.service.tick(batch_id)
+    job = env.gen.job(detail['members'][0]['current_job_id'])
+    assert job['purpose'] == 'NATIVE_VALIDATION' and job['plan_id'] == p['id']
+    assert env.gen.plan(job['plan_id'])['sha256'] == p['sha256']
+    assert len(env.gen.list_jobs()['items']) == 1
+
+
+def test_native_validation_batch_rechecks_dependencies_at_actual_dispatch(env):
+    env.recipes[0].update(available=False, dependencies_ready=True)
+    p = plan(env, purpose='NATIVE_VALIDATION')
+    b = batch(env, [ref(p)])
+    env.recipes[0].update(dependencies_ready=False, dependency_reason='asset removed')
+    env.service.action(b['id'], 'start')
+    detail = env.service.tick(b['id'])
+    assert not env.gen.list_jobs()['items']
+    assert detail['members'][0]['reason'] == '生成配方当前不可执行'

@@ -15,7 +15,7 @@ INSTALLERS = {
     "setup_libero.sh": [], "setup_simpler.sh": [], "setup_octo.sh": [], "setup_robocasa.sh": [],
     "setup_robotwin.sh": [], "setup_maniskill.sh": [], "setup_pi05.sh": [],
     "setup_oft.sh": [], "setup_oft_converter.sh": [], "setup_groot17.sh": [], "setup_isaaclab.sh": [],
-    "setup_generation_portable.sh": ["mujoco"], "setup_benchmark_rpc.sh": [],
+    "setup_capture_mujoco.sh": [], "setup_benchmark_rpc.sh": [],
 }
 
 

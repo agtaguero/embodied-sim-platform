@@ -1,0 +1,331 @@
+{
+  "schema_version": "native-synthesis-progress-unit67.v1",
+  "at": 1794433584.9845793,
+  "branch": "codex/native-synthesis",
+  "base": "bd3fa41",
+  "previous_commit": "45e3289",
+  "complete_g2": false,
+  "product_code_changed": false,
+  "worker_code_sha256": "69bcf9179a285bc542c32a396ba19323c8d0a17f1573f4c2821f7b222a2ff0f1",
+  "new_official_ui_readbacks": {
+    "records": [
+      {
+        "job_id": "gen-e94ab87b5b884e26b063",
+        "recipe_id": "robocasa.CloseOven.mimicgen.v1",
+        "batch_id": "gbatch-4e72a0e4b9ff4cdeb612460361b7800d",
+        "member": 22,
+        "plan_id": "gplan-c29feffe5d624786a5c0",
+        "dataset_id": "dataset-gen-e94ab87b5b884e26b063",
+        "evidence_sha256": "43a525857933fb95c1f6a8765e31c68c48fb1d3889d7ae220192f02cebdb0233",
+        "frames": 199,
+        "array_sha256": "e0ea5b792ac96055cd41eb0c8b763a38a9ff6430e92b89f1f6e1431237800670",
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 7
+        },
+        "mimicgen_success_semantics": {
+          "definition": "Unmodified official MimicGen OR of native task predicates after control calls",
+          "official_revision": "b89c3b5e02927ceb8599401cc01551a8da21fbf8",
+          "first_success_step": 181,
+          "successful_control_calls": 19,
+          "official_any_step_success": true,
+          "final_native_success": true,
+          "state_trace_verified": true
+        }
+      },
+      {
+        "job_id": "gen-ca33da42a9bc4e06bbab",
+        "recipe_id": "robocasa.CloseCabinet.mimicgen.v1",
+        "batch_id": "gbatch-6460e6a2801646ce9b6462ca033b2784",
+        "member": 20,
+        "plan_id": "gplan-5bed76eddce74f1bb78d",
+        "dataset_id": "dataset-gen-ca33da42a9bc4e06bbab",
+        "evidence_sha256": "31ec5d2ce8b70d4d959a46970641e7e56b26203c07cebe6ec63f10fcf1984bc0",
+        "frames": 165,
+        "array_sha256": "c43f709d38984e80b284d306b611338b54e686b7452eaafbe20b0de8071ceb2a",
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 72
+        },
+        "mimicgen_success_semantics": {
+          "definition": "Unmodified official MimicGen OR of native task predicates after control calls",
+          "official_revision": "b89c3b5e02927ceb8599401cc01551a8da21fbf8",
+          "first_success_step": 143,
+          "successful_control_calls": 23,
+          "official_any_step_success": true,
+          "final_native_success": true,
+          "state_trace_verified": true
+        }
+      },
+      {
+        "job_id": "gen-80b4f132d5e14893b9e1",
+        "recipe_id": "robocasa.CloseFridge.mimicgen.v1",
+        "batch_id": "gbatch-6460e6a2801646ce9b6462ca033b2784",
+        "member": 21,
+        "plan_id": "gplan-8290621b34e048eaaf48",
+        "dataset_id": "dataset-gen-80b4f132d5e14893b9e1",
+        "evidence_sha256": "eca3e8ff7e70d2d88807616d9076e43cdb68b854acf57f571858dbd7630082ae",
+        "frames": 144,
+        "array_sha256": "8eeb1a636e3320befd65ef532803c6a67e08afa6916ac13e60460fda3261332a",
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 15
+        },
+        "mimicgen_success_semantics": {
+          "definition": "Unmodified official MimicGen OR of native task predicates after control calls",
+          "official_revision": "b89c3b5e02927ceb8599401cc01551a8da21fbf8",
+          "first_success_step": 121,
+          "successful_control_calls": 24,
+          "official_any_step_success": true,
+          "final_native_success": true,
+          "state_trace_verified": true
+        }
+      },
+      {
+        "job_id": "gen-8eb48e669d7845a9b9aa",
+        "recipe_id": "robocasa.OpenToasterOvenDoor.mimicgen.v1",
+        "batch_id": "gbatch-4e72a0e4b9ff4cdeb612460361b7800d",
+        "member": 23,
+        "plan_id": "gplan-aff93313ef0f4ce795bd",
+        "dataset_id": "dataset-gen-8eb48e669d7845a9b9aa",
+        "evidence_sha256": "733f6cbd3749b2f746111ef61dffe43854844babf8c58b818533abc14871c9b9",
+        "frames": 176,
+        "array_sha256": "c19474fffe781e7a2c125657b6ec726bf0e93b0cceaeaf5dea5359ad51a86b03",
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 10
+        },
+        "mimicgen_success_semantics": {
+          "definition": "Unmodified official MimicGen OR of native task predicates after control calls",
+          "official_revision": "b89c3b5e02927ceb8599401cc01551a8da21fbf8",
+          "first_success_step": 172,
+          "successful_control_calls": 5,
+          "official_any_step_success": true,
+          "final_native_success": true,
+          "state_trace_verified": true
+        }
+      }
+    ],
+    "episodes": 4,
+    "frames": 684,
+    "outcomes": {
+      "EXECUTION_ERROR": 0,
+      "NOT_EVALUATED": 0,
+      "SUCCESS": 4,
+      "TASK_FAILURE": 104
+    },
+    "independent_audit": "Passed: frozen/current worker identity, complete arrays and checksums,T/T+1, official0.4.4 readback frame counts, unmodified official native success traces and complete episodes, worker exit0/non-interrupted completion."
+  },
+  "cumulative_robocasa": {
+    "records": 43,
+    "frames": 8112,
+    "source_replay": 12,
+    "mimicgen": 31,
+    "outcomes": {
+      "SUCCESS": 43,
+      "TASK_FAILURE": 191,
+      "EXECUTION_ERROR": 0,
+      "NOT_EVALUATED": 0
+    },
+    "aggregation": "39 previously audited immutable records plus4 newly audited records. No redundant readback of old complete arrays; perform full55 review after all required validations complete.",
+    "prior_report": "docs/validation/validation-native-synthesis-robocasa-recovery-budget-20261112.json",
+    "prior_report_sha256": "c91c484fae18cd6d43734f86fcad93515e0e86e502d9b923f68f9ced4bad2502"
+  },
+  "generation_snapshot": [
+    {
+      "id": "gbatch-4e72a0e4b9ff4cdeb612460361b7800d",
+      "status": "RUNNING",
+      "counts": {
+        "succeeded": 23,
+        "queued": 1,
+        "undispatched": 8
+      }
+    },
+    {
+      "id": "gbatch-6460e6a2801646ce9b6462ca033b2784",
+      "status": "RUNNING",
+      "counts": {
+        "succeeded": 20,
+        "failed": 1,
+        "running": 1,
+        "undispatched": 1
+      }
+    }
+  ],
+  "current_open_cabinet": {
+    "job_id": "gen-9841fe07955741bd9b5e",
+    "recipe_id": "robocasa.OpenCabinet.mimicgen.v1",
+    "status": "running",
+    "outcomes": {
+      "EXECUTION_ERROR": 0,
+      "NOT_EVALUATED": 0,
+      "SUCCESS": 0,
+      "TASK_FAILURE": 18
+    }
+  },
+  "unadmitted_close_blender": {
+    "job_id": "gen-f0e74491874046dfa6c8",
+    "status": "failed",
+    "stopped_reason": "wall_budget",
+    "task_failures": 95,
+    "remaining_candidate_indices": [
+      95,
+      96,
+      97,
+      98,
+      99
+    ],
+    "formal_admission": false,
+    "archive_or_retry_executed": false,
+    "next_action": "Second batch still RUNNING. Wait until terminal and all workers/leases settle; inspect exhausted23-dispatch budget, archive via frontend to release plan claim, then explicit original-job retry outside archived batch with unchanged plan and inherited indices. Follow unit66 correction; do not resume an unfunded batch."
+  },
+  "browser_zoom": {
+    "at": "2026-11-11T21:32:06.298Z",
+    "observed_browsers": [
+      {
+        "id": "1",
+        "name": "Codex MCP Apps",
+        "type": "mcpapps"
+      },
+      {
+        "id": "2",
+        "name": "ChatGPT in-app browser",
+        "type": "iab"
+      }
+    ],
+    "selected_browser": "2",
+    "capabilities": [
+      {
+        "id": "visibility",
+        "description": "Use to show or hide the browser to the user, and to determine the browser's current visibility. Keep browser work in the background unless the user asks to see it or live viewing is useful. When the browser should be visible, call set(true)."
+      },
+      {
+        "id": "viewport",
+        "description": "Controls an explicit browser viewport override for responsive or device-size testing. Use it when a task calls for specific dimensions or breakpoint validation; otherwise leave it unset so the browser uses its normal viewport. Reset temporary overrides before finishing unless the user asked to keep them."
+      }
+    ],
+    "real_browser_zoom_verified": false
+  },
+  "service": {
+    "http": 200,
+    "scope": "RuntimeMaxUSec=infinity\nActiveState=active\n",
+    "manager_pid": 3556600,
+    "service_pid": 3859623,
+    "restart_count": 3,
+    "gate_allowed": true,
+    "peak_native_workers": 1,
+    "violation": false,
+    "gpu_snapshot": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 72989, 8644 MiB\nGPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 72955, 5703 MiB\n",
+    "evaluation_untouched": true
+  },
+  "download": {
+    "same_controller_pid": 3659294,
+    "active_stage": 8,
+    "installed_stage8_sources": [
+      "libero-official-90-063",
+      "libero-official-90-064"
+    ],
+    "received_stage8_bytes": 3047560282,
+    "rate_limit_bytes_per_second": 8388608,
+    "charged_before_midnight_bytes": 7294578311,
+    "native_acceptance": false
+  },
+  "cleanup": {
+    "removed_files": 0,
+    "reason": "Both native batches still running. Protect all current batch data and official sources/cache. No new CPU fixture outputs."
+  },
+  "tests": "Executed new4-record native data audit. No product changes; no repeat of unit58 full CPU/build or unit66 host recovery4-test pass.",
+  "final_phase_coverage": {
+    "verified": 204,
+    "required": 346,
+    "maniskill": 61,
+    "robotwin": 100,
+    "robocasa": 43,
+    "libero": 0
+  },
+  "remaining": [
+    "12 RoboCasa capabilities including unadmitted CloseBlenderLid",
+    "130 LIBERO current-code final-phase frontend validations",
+    "Actual browser zoom verification; only IAB visibility/viewport available",
+    "G0/G1 dependency acceptance, linear main integration and post-merge checks"
+  ],
+  "integration": "No merge, rebase, push or evaluation worktree mutation; retain active feature branch.",
+  "artifacts": [
+    {
+      "path": ".local-data/native-synthesis/setup/audit-unit67-native.py",
+      "sha256": "13f4b96bef579d2c712cce3d83dec1d35b3dbb316c2faa8f41d82290a75aa28c"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit67-native-audit.json",
+      "sha256": "86ce91d475147e1932ff34be8efb6e4d5405fbaf19df53a66b5de26594a1957e"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit67-native-cleanup-plan.json",
+      "sha256": "c366b6b56b092f3b9c0055b872050e795e25d079ccf0205362a66274eb359d00"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit67-live-check.json",
+      "sha256": "5cabe56dafcec1fee1fadc00bf4692917868739dbfac7f4deac8ae8a4e89482a"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit67-robocasa-generation-progress.json",
+      "sha256": "97a9314717d1f0e335388f1790057e890f41e02e356455620172506b2698fd8b"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit67-queue-snapshot.json",
+      "sha256": "53140aa703e43be9b74cb26d56473ab9386d6dca0336e88d3d731c26a27d440d"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit67-download-queue.json",
+      "sha256": "85bc2cb066065237349701d43562ef3ac71bd5194796858914fd2a9726ced08f"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit67-download-stage08.json",
+      "sha256": "d23103e4f2a10b10a83050d8c9825484ffc9f6b1eb5e7aa78d2b38f863655ece"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit67-worker-processes.json",
+      "sha256": "61d53d8103b1986064951565d866c42cacfe92d651b86411054a252e962eac99"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit67-browser/browser-capabilities.json",
+      "sha256": "df122da3481a02f4561f7df6c463982c39b118e6a6f02bef41b278bfcb043aa3"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit67-browser/continuation.json",
+      "sha256": "5e55c9a07a94d56de4ad3eb721f821c05f9dcdf8272a22d535aa84b0945dd75b"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit67-browser/current-ui-state.json",
+      "sha256": "ff94c91c1c65c7ec2c6a62348617bedf6184e6e0c3274bea1c5dcf993758adb3"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit67-browser/gen-80b4f132d5e14893b9e1-registered.png",
+      "sha256": "1b31fff1cb876feedbae3ceb5798af9e2be507198656464f9eaf3f235a995b72"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit67-browser/gen-8eb48e669d7845a9b9aa-registered.png",
+      "sha256": "e6969ecac4d4f4784bb7e34ec794e2db57b7d9236ece837f4f1900a258351bd0"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit67-browser/gen-ca33da42a9bc4e06bbab-registered.png",
+      "sha256": "bcc7993b066690bce82f28611441f664f8ee9f85470d17258987d7dd924bd302"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit67-browser/gen-e94ab87b5b884e26b063-registered.png",
+      "sha256": "444791ef4a82f96f71ea7480d582527703783fe162c9a362d2857b656334a572"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit67-browser/registered-via-ui.json",
+      "sha256": "2d31bff9a8a75bba23a2a8e180e65d83d1ed042da6eba49da7760e814131319b"
+    }
+  ]
+}

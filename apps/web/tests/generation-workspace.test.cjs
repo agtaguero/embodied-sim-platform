@@ -22,29 +22,28 @@ const posts = h => h.requests.filter(r=>r.init.method==='POST')
 test('unified tasks reads every page and preserves independent quantities and data destinations', async () => {
  const h=tasks()
  find(h,'/generations')[0].resolve({items:[job('j')]})
- find(h,'/model-generation/plans?page=1&page_size=100')[0].resolve(page(Array.from({length:100},(_,i)=>plan('p'+i)),101))
- find(h,'/generation-batches?page=1&page_size=100')[0].resolve(page([batch()]))
+ find(h,'/generation-batches?page=1&page_size=100')[0].resolve(page(Array.from({length:100},(_,i)=>batch('p'+i)),101))
  await h.flush()
- assert.equal(find(h,'/model-generation/plans?page=2&page_size=100').length,1)
- find(h,'/model-generation/plans?page=2&page_size=100')[0].resolve(page([plan('p100')],101,2)); await h.flush()
- assert.match(text(h.tree),/共 103 条记录/); assert.match(text(h.tree),/1 \/ 1 成功示范；2 \/ 2 完整模型回合/)
- const pagination=nodes(h.tree).find(n=>n?.type?.name==='Pagination');assert.equal(pagination.props.total,103)
+ assert.equal(find(h,'/generation-batches?page=2&page_size=100').length,1)
+ find(h,'/generation-batches?page=2&page_size=100')[0].resolve(page([batch('p100')],101,2)); await h.flush()
+ assert.match(text(h.tree),/共 102 条记录/); assert.match(text(h.tree),/1 \/ 1 成功示范；2 \/ 2 完整模型回合/)
+ const pagination=nodes(h.tree).find(n=>n?.type?.name==='Pagination');assert.equal(pagination.props.total,102)
  assert.equal(posts(h).length,0);h.unmount()
 })
 
 test('failed/inconsistent page never advertises a partial source as the complete total',async()=>{
- const h=tasks('model')
- find(h,'/model-generation/plans?page=1&page_size=100')[0].resolve(page(Array.from({length:100},(_,i)=>plan('p'+i)),101));await h.flush()
- find(h,'/model-generation/plans?page=2&page_size=100')[0].resolve(page([plan('p0')],101,2));await h.flush()
+ const h=tasks('batch')
+ find(h,'/generation-batches?page=1&page_size=100')[0].resolve(page(Array.from({length:100},(_,i)=>batch('p'+i)),101));await h.flush()
+ find(h,'/generation-batches?page=2&page_size=100')[0].resolve(page([batch('p0')],101,2));await h.flush()
  assert.match(text(h.tree),/任务分页发生变化.*该类型未计入当前列表/);assert.doesNotMatch(text(h.tree),/共 100 条记录/)
- button(h,'重试').props.onClick();await h.flush();find(h,'/model-generation/plans?page=1&page_size=100')[1].resolve(page([plan()]));await h.flush()
+ button(h,'重试').props.onClick();await h.flush();find(h,'/generation-batches?page=1&page_size=100')[1].resolve(page([batch()]));await h.flush()
  assert.match(text(h.tree),/共 1 条记录/);h.unmount()
 })
 
 test('switching task type aborts old traversal and global refresh updates terminal lists',async()=>{
- const h=tasks('model'),old=find(h,'/model-generation/plans?page=1&page_size=100')[0]
+ const h=tasks('batch'),old=find(h,'/generation-batches?page=1&page_size=100')[0]
  h.route('#/data/tasks?kind=generation');assert.equal(old.init.signal.aborted,true)
- old.resolve(page([plan('stale')]));find(h,'/generations')[0].resolve({items:[job('j')]});await h.flush()
+ old.resolve(page([batch('stale')]));find(h,'/generations')[0].resolve({items:[job('j')]});await h.flush()
  assert.doesNotMatch(text(h.tree),/stale/);h.update({refreshToken:1});assert.equal(find(h,'/generations').length,2)
  find(h,'/generations')[1].resolve({items:[]});await h.flush();assert.match(text(h.tree),/没有匹配/);h.unmount()
 })
@@ -53,26 +52,6 @@ test('active task polling stops on leave and terminal sources do not idle poll',
  const h=tasks('generation');find(h,'/generations')[0].resolve({items:[{...job('j'),status:'running'}]});await h.flush();await h.advance(10000)
  assert.equal(find(h,'/generations').length,2);find(h,'/generations')[1].resolve({items:[job('j')]});await h.flush();await h.advance(30000)
  assert.equal(find(h,'/generations').length,2);h.unmount()
-})
-
-test('model creation deduplicates native registrations; global refresh preserves edited draft',async()=>{
- const h=harness('ModelGenerationPanel.tsx',{routeHash:'#/data/create?method=model',refreshToken:0,showNotice(){}})
- find(h,'/model-generation/options')[0].resolve({models:[model('new'),model('old'),model('older')],instances:[]});await h.flush()
- assert.equal(nodes(control(h,'已验证模型')).filter(n=>n?.type==='option').map(n=>n.props.value).join(','),',new')
- control(h,'计划名称').props.onChange({target:{value:'My draft'}});h.update({refreshToken:1})
- assert.equal(find(h,'/model-generation/options').length,2);find(h,'/model-generation/options')[1].resolve({models:[model('new')],instances:[]});await h.flush()
- assert.equal(control(h,'计划名称').props.value,'My draft');assert.equal(posts(h).length,0);h.unmount()
-})
-
-test('model terminal detail refresh and candidate pagination work independently of history',async()=>{
- const h=harness('ModelGenerationPanel.tsx',{routeHash:'#/data/tasks?kind=model&plan_id=p',refreshToken:0,showNotice(){}})
- const result={...plan(),attempts:Array.from({length:21},(_,i)=>({id:'a'+i,ordinal:i,policy_seed:i,run_id:'r'+i,run_status:'succeeded',status:'PUBLISHED',asset_version_id:'v'+i}))}
- find(h,'/model-generation/plans/p')[0].resolve(result);await h.flush()
- assert.equal(nodes(h.tree).some(n=>n?.type?.name==='ModelGenerationHistory'),false);assert.doesNotMatch(text(h.tree),/r20/)
- button(h,'候选与产物').props.onClick();await h.flush();assert.equal(nodes(h.tree).filter(n=>n?.type==='tbody').flatMap(n=>nodes(n).filter(x=>x?.type==='tr')).length,20)
- nodes(h.tree).find(n=>n?.type?.name==='Pagination').props.onPageChange(2);await h.flush();assert.match(text(h.tree),/r20/)
- button(h,'查看发布文件与读回').props.onClick();await h.flush();const params=new URLSearchParams(h.hash.split('?')[1]);assert.equal(params.get('version_id'),'v20');assert.match(params.get('return_to'),/plan_id=p/)
- h.unmount();const fresh=harness('ModelGenerationPanel.tsx',{routeHash:'#/data/tasks?kind=model&plan_id=p',refreshToken:0,showNotice(){}});find(fresh,'/model-generation/plans/p')[0].resolve(plan());await fresh.flush();fresh.update({refreshToken:1});assert.equal(find(fresh,'/model-generation/plans/p').length,2);fresh.unmount()
 })
 
 test('batch creation separates plan selection from budget confirmation, preserving chosen identities',async()=>{
@@ -128,4 +107,57 @@ test('task search is URL-backed, resets pagination and survives detail return wi
  const back=detail.hash;params=new URLSearchParams(back.split('?')[1]);assert.equal(params.get('q'),'Keep');assert.equal(params.get('list_page'),'2');assert.equal(params.has('job_id'),false);detail.unmount()
  const restored=harness('GenerationTasksPanel.tsx',{routeHash:back,refreshToken:0});find(restored,'/generations')[0].resolve({items:jobs});await restored.flush()
  assert.equal(control(restored,'搜索生成任务').props.value,'Keep');const paging=nodes(restored.tree).find(n=>n?.type?.name==='Pagination');assert.equal(paging.props.page,2);assert.equal(paging.props.total,23);restored.unmount()
+})
+
+test('legacy rollout preview and recheck discard responses after version changes and leaving',async()=>{
+ const version=id=>({id,archived:false,availability:'AVAILABLE',integrity:'PASSED',readability:'PASSED',descriptor:{files:[]},rollout_binding:{report:{outcome:'TASK_FAILURE',steps:3,frames:4,model_id:'legacy',policy_seed:42}}})
+ let changed=0
+ const h=harness('RolloutStatus.tsx',{version:version('first'),onChanged:()=>changed++},undefined,'RolloutStatus')
+ button(h,'首帧双相机').props.onClick();await h.flush()
+ const old=find(h,'/data-asset-versions/first/rollout-preview?frame=0')[0]
+ h.update({version:version('second')});assert.equal(old.init.signal.aborted,true)
+ old.resolve({frame:99,agentview_png_base64:'stale',wrist_png_base64:'stale'});await h.flush()
+ assert.equal(nodes(h.tree).filter(n=>n?.type==='img').length,0)
+ button(h,'重新校验与格式读回').props.onClick();await h.flush()
+ const check=find(h,'/data-asset-versions/second/rollout-check')[0]
+ h.unmount();assert.equal(check.init.signal.aborted,true);check.resolve({readability:'PASSED'});await h.flush()
+ assert.equal(changed,0)
+})
+
+test('native method picker excludes retired model collection and keeps explicit native defaults',()=>{
+ const h=harness('GenerationCenter.tsx',{routeHash:'#/data/create',refreshToken:0,showNotice(){}})
+ assert.match(text(h.tree),/原生专家/);assert.match(text(h.tree),/示范回放/);assert.match(text(h.tree),/原生示范扩增/)
+ assert.doesNotMatch(text(h.tree),/模型采集/);assert.equal(h.requests.length,0)
+ h.route('#/data/create?method=recipe&native_method=replay')
+ assert.equal(nodes(h.tree).find(n=>n?.type?.name==='GenerationForm').props.initialMethod,'replay')
+ h.route('#/data/create?method=model');assert.match(text(h.tree),/模型采集已退役/)
+ assert.equal(h.requests.some(r=>r.url.includes('/model-generation')),false);h.unmount()
+})
+
+test('native job registers official readback and refreshes the same completed job',async()=>{
+ const notices=[]
+ const h=harness('GenerationCenter.tsx',{view:'generations',routeHash:'#/data/tasks?job_id=j',refreshToken:0,showNotice:(...a)=>notices.push(a)})
+ find(h,'/generations/j')[0].resolve({...job('j'),purpose:'NATIVE_VALIDATION'});await h.flush()
+ assert.match(text(h.tree),/能力准入还需官方 LeRobot/)
+ button(h,'官方导出、读回并登记验收').props.onClick();await h.flush()
+ const request=find(h,'/generations/j/validation')[0];assert.equal(request.init.method,'POST')
+ assert.equal(button(h,'官方导出、读回并登记验收').props.disabled,true)
+ request.resolve({status:'passed'});await h.flush()
+ assert.equal(find(h,'/generations/j').length,2)
+ find(h,'/generations/j')[1].resolve({...job('j'),purpose:'NATIVE_VALIDATION',native_validation:{status:'passed',accepted_episodes:1,target_episodes:1,recorded_at:'2026-11-10T00:00:00Z',dataset_id:'dataset-j'}});await h.flush()
+ assert.match(text(h.tree),/已登记 1 \/ 1 条成功轨迹证据/)
+ assert.equal(button(h,'官方导出、读回并登记验收'),undefined)
+ assert.equal(notices.length,1);h.unmount()
+})
+
+test('late native acceptance response cannot refresh or notify a different job',async()=>{
+ const notices=[]
+ const h=harness('GenerationCenter.tsx',{view:'generations',routeHash:'#/data/tasks?job_id=j',refreshToken:0,showNotice:(...a)=>notices.push(a)})
+ find(h,'/generations/j')[0].resolve({...job('j'),purpose:'NATIVE_VALIDATION'});await h.flush()
+ button(h,'官方导出、读回并登记验收').props.onClick();await h.flush()
+ const request=find(h,'/generations/j/validation')[0]
+ h.route('#/data/tasks?job_id=next');await h.flush()
+ request.resolve({status:'passed'});await h.flush()
+ assert.equal(notices.length,0);assert.equal(find(h,'/generations/next').length,1)
+ assert.equal(h.hash,'#/data/tasks?job_id=next');h.unmount()
 })

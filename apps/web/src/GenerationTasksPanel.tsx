@@ -4,15 +4,14 @@ import Pagination from './Pagination'
 import { useWorkspaceRoute, workspaceHref, navigateWorkspace } from './workspace-navigation'
 import { dataReturnParams } from './data-workspace-state'
 
-type Kind = 'generation' | 'model' | 'batch'
+type Kind = 'generation' | 'batch'
 type Row = {id: string; kind: Kind; name: string; status: string; created_at: string; quantity: string; outputs: {dataset_id?: string; version_id?: string}[]; archived?: boolean}
 type Source = {items: Row[]; loading: boolean; error: string}
 type Page<T> = {items: T[]; total: number; page: number; pages: number; page_size: number}
 type Generation = {id: string; recipe_id: string; status: string; created_at: string; accepted_episodes: number; requested_episodes: number; dataset_id?: string}
-type Model = {id: string; request: {name: string; target_episodes: number}; status: string; created_at: string; published_episodes: number; archived: boolean; attempts: {asset_version_id?: string}[]}
 type Batch = {id: string; name: string; status: string; created_at: string; archived: boolean; totals: {by_unit: {unit: string; target: number; produced: number}[]}; members: {outputs: {dataset_id?: string; asset_version_id?: string}[]}[]}
-const kinds: Kind[] = ['generation', 'model', 'batch']
-const kindLabels: Record<string, string> = {all: '全部任务', generation: '配方生成', model: '模型采集', batch: '生成批次'}
+const kinds: Kind[] = ['generation', 'batch']
+const kindLabels: Record<string, string> = {all: '全部任务', generation: '配方生成', batch: '生成批次'}
 const statusLabels: Record<string, string> = {queued: '排队中', running: '生成中', succeeded: '已完成', partial: '部分完成', failed: '失败', cancelled: '已取消', interrupted: '已中断', READY: '已冻结，待启动', RUNNING: '执行中', CANCELLING: '停止清理中', CANCELLED: '已停止', COMPLETE: '目标已完成', PARTIAL: '部分完成', BUDGET_EXHAUSTED: '预算耗尽', BLOCKED: '需处理'}
 const unitLabels: Record<string, string> = {successful_demonstrations: '成功示范', complete_rollouts: '完整模型回合', replayed_episodes: '重放轨迹'}
 const active = (row: Row) => ['queued', 'running', 'RUNNING', 'CANCELLING'].includes(row.status)
@@ -42,21 +41,20 @@ async function loadSource(kind: Kind, signal: AbortSignal): Promise<Row[]> {
     const value = await api<{items: Generation[]}>('/generations', {signal})
     return value.items.map(item => ({...item, kind, name: item.recipe_id, quantity: `${item.accepted_episodes || 0} / ${item.requested_episodes} 合格轨迹`, outputs: item.dataset_id ? [{dataset_id: item.dataset_id}] : []}))
   }
-  if (kind === 'model') return (await loadAllTaskPages<Model>('/model-generation/plans', signal)).map(item => ({...item, kind, name: item.request.name || item.id, quantity: `${item.published_episodes} / ${item.request.target_episodes} 完整回合`, outputs: item.attempts.filter(attempt => attempt.asset_version_id).map(attempt => ({version_id: attempt.asset_version_id}))}))
   return (await loadAllTaskPages<Batch>('/generation-batches', signal)).map(item => ({...item, kind, quantity: item.totals.by_unit.map(unit => `${unit.produced} / ${unit.target} ${unitLabels[unit.unit] || unit.unit}`).join('；'), outputs: item.members.flatMap(member => member.outputs.map(output => ({dataset_id: output.dataset_id, version_id: output.asset_version_id})))}))
 }
 
 export default function GenerationTasksPanel({refreshToken = 0}: {refreshToken?: number}) {
   const route = useWorkspaceRoute(), requestedKind = route.params.get('kind') || 'all'
   const kind = kinds.includes(requestedKind as Kind) ? requestedKind as Kind : 'all'
-  const [sources, setSources] = useState<Record<Kind, Source>>({generation: emptySource(), model: emptySource(), batch: emptySource()})
+  const [sources, setSources] = useState<Record<Kind, Source>>({generation: emptySource(), batch: emptySource()})
   const [revision, setRevision] = useState(0)
   const query = route.params.get('q') || ''
   const requestedPage = Math.max(1, Math.trunc(Number(route.params.get('list_page'))) || 1), pageSize = 20
   useEffect(() => {
     const controller = new AbortController(); let timer = 0
     const selectedKinds = kind === 'all' ? kinds : [kind]
-    setSources({generation: emptySource(), model: emptySource(), batch: emptySource()})
+    setSources({generation: emptySource(), batch: emptySource()})
     const load = async () => {
       let hasActive = false
       await Promise.all(selectedKinds.map(async source => {
@@ -79,10 +77,10 @@ export default function GenerationTasksPanel({refreshToken = 0}: {refreshToken?:
   const rows = allRows.filter(item => `${item.name} ${item.id}`.toLowerCase().includes(query.trim().toLowerCase())).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
   const page = Math.min(requestedPage, Math.max(1, Math.ceil(rows.length / pageSize)))
   const loading = selectedKinds.some(source => sources[source].loading), errors = selectedKinds.filter(source => sources[source].error)
-  const href = (item: Row) => workspaceHref('data', 'tasks', {...Object.fromEntries(route.params), ...dataReturnParams(route), kind: item.kind, ...(item.kind === 'generation' ? {job_id: item.id} : item.kind === 'model' ? {plan_id: item.id} : {batch_id: item.id})})
+  const href = (item: Row) => workspaceHref('data', 'tasks', {...Object.fromEntries(route.params), ...dataReturnParams(route), kind: item.kind, ...(item.kind === 'generation' ? {job_id: item.id} : {batch_id: item.id})})
   return <section className="section-panel generation-section" aria-label="统一生成任务">
-    <div className="section-heading"><div><h2>生成任务</h2><p>按类型查看生成、模型采集和批次记录。批次与其成员分别保留，不合并计量单位。</p></div><div className="generation-actions"><button className="text-button" onClick={() => setRevision(value => value + 1)}>刷新任务</button><a className="button secondary" href={workspaceHref('data', 'create')}>新建生成</a></div></div>
-    <div className="generation-body"><nav className="generation-view-tabs" aria-label="生成任务类型">{['all', ...kinds].map(value => <a key={value} className={kind === value ? 'is-active' : ''} aria-current={kind === value ? 'page' : undefined} href={workspaceHref('data', 'tasks', {kind: value})}>{kindLabels[value]}</a>)}</nav>
+    <div className="section-heading"><div><h2>生成任务</h2><p>按类型查看原生生成和批次记录。批次与其成员分别保留，不合并计量单位。</p></div><div className="generation-actions"><button className="text-button" onClick={() => setRevision(value => value + 1)}>刷新任务</button><a className="button secondary" href={workspaceHref('data', 'create')}>新建生成</a></div></div>
+    <div className="generation-body">{requestedKind === 'model' && <p role="alert">模型采集已退役。已有 rollout 保留在数据集中；以下列出当前原生生成任务。</p>}<nav className="generation-view-tabs" aria-label="生成任务类型">{['all', ...kinds].map(value => <a key={value} className={kind === value ? 'is-active' : ''} aria-current={kind === value ? 'page' : undefined} href={workspaceHref('data', 'tasks', {kind: value})}>{kindLabels[value]}</a>)}</nav>
       <label className="generation-task-search">搜索任务名称或 ID<input aria-label="搜索生成任务" value={query} onChange={event => navigateWorkspace('data', 'tasks', {...Object.fromEntries(route.params), q: event.target.value || undefined, list_page: '1'}, true)}/></label>
       {loading && <p role="status">正在读取任务记录及分页…</p>}
       {errors.map(source => <p key={source} role="alert" className="generation-error">{kindLabels[source]}读取失败：{sources[source].error}。该类型未计入当前列表。<button className="text-button" onClick={() => setRevision(value => value + 1)}>重试</button></p>)}

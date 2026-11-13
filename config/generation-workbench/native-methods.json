@@ -1,0 +1,385 @@
+{
+  "schema_version": "native-method-audit.v1",
+  "reviewed_on": "2026-11-10",
+  "scope": "锁定版本源码审计；不表示运行环境已验证，不授予执行资格。not_found 仅指本次核对范围，不能推断所有官方版本均不存在。",
+  "benchmarks": [
+    {
+      "id": "maniskill",
+      "version": "mani-skill 3.0.1 / SAPIEN 3.0.3",
+      "locks": [
+        {
+          "path": "config/runtime-specs/maniskill/requirements.txt",
+          "sha256": "7c091b4902bb54a68dbca5114e2d95a862764bf13f5768fdb1b51935d8cb372f"
+        },
+        {
+          "path": "config/runtime-specs/maniskill/pusht-position-controller.json",
+          "sha256": "005fc4abf87a7ff3315d11480603d23472cca01c2f2178382eec8718d0216d2f"
+        }
+      ],
+      "methods": {
+        "expert": {
+          "status": "documented",
+          "note": "官方 Panda/SO100/xArm6 规划器及固定 PPO 策略；按任务、机器人和控制模式逐项接入，不代表全部任务。 PushT位置PPO v2显式绑定官方baab60e位置IK，任务物理和reset仍为3.0.1；不代表完整历史运行时。",
+          "evidence": [
+            0,
+            1,
+            2,
+            4,
+            5,
+            6
+          ]
+        },
+        "replay": {
+          "status": "documented",
+          "note": "官方 replay_trajectory 支持源轨迹重放；平台仅开放有固定示范源及动作绑定的任务。",
+          "evidence": [
+            3
+          ]
+        },
+        "augmentation": {
+          "status": "not_found",
+          "note": "本次核对的 3.0.1 入口未发现本版要求的原生示范扩增；重放转换与专家重新采样不算示范扩增。",
+          "evidence": [
+            0,
+            3
+          ]
+        }
+      },
+      "evidence": [
+        {
+          "path": "mani_skill/examples/motionplanning/panda/run.py",
+          "sha256": "3ccd29e36e0c7c0fb055cbd72562a59c84ca198348fc50b7081663222097dfb5",
+          "url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/mani_skill/examples/motionplanning/panda/run.py"
+        },
+        {
+          "path": "mani_skill/examples/motionplanning/so100/run.py",
+          "sha256": "a15ae56d76a0f228914037cd0b8b6b5833d4b7f85b654dbfe51753932900487b",
+          "url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/mani_skill/examples/motionplanning/so100/run.py"
+        },
+        {
+          "path": "mani_skill/examples/motionplanning/xarm6/run.py",
+          "sha256": "c9e8e75146acca59576585a9583f64b2f76380cf28f53c0655f636e245d0c522",
+          "url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/mani_skill/examples/motionplanning/xarm6/run.py"
+        },
+        {
+          "path": "mani_skill/trajectory/replay_trajectory.py",
+          "sha256": "ef98ccc7c7f16161a978534be6c159bd25c9f89f12182a97aed2452ddcd34d1e",
+          "url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/mani_skill/trajectory/replay_trajectory.py"
+        },
+        {
+          "path": "examples/baselines/ppo/ppo_fast.py",
+          "sha256": "ffe4f019513de92d2d2e6638126422865bf24e06390f77df68e71a1d2e237f77",
+          "url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/examples/baselines/ppo/ppo_fast.py"
+        },
+        {
+          "path": "mani_skill/agents/controllers/pd_ee_pose.py",
+          "sha256": "324405d63a4d683e5036caccec93a25a2ff069048c7f3eefc3c8d707858afd0e",
+          "url": "https://github.com/mani-skill/ManiSkill/blob/baab60ede2e89167c1b7aaed41a9aa8e690a9d1e/mani_skill/agents/controllers/pd_ee_pose.py"
+        },
+        {
+          "path": "mani_skill/agents/controllers/utils/kinematics.py",
+          "sha256": "7f7a90a7c898e27a629618cbcc2b536d25feb9c8743c9e46b4882b8a39917e96",
+          "url": "https://github.com/mani-skill/ManiSkill/blob/baab60ede2e89167c1b7aaed41a9aa8e690a9d1e/mani_skill/agents/controllers/utils/kinematics.py"
+        }
+      ]
+    },
+    {
+      "id": "robotwin",
+      "version": "ea8b21121ebb3cd201ff5b3fe361944ac94eda3f",
+      "locks": [
+        {
+          "path": "config/runtime-specs/robotwin/source.json",
+          "sha256": "c5dc566a69cf94817944dc6ce1f47302209255f3e7be462eb08933930b3421b8"
+        }
+      ],
+      "methods": {
+        "expert": {
+          "status": "documented",
+          "note": "官方 play_once 规划与成功判定；平台接入 50 个任务的 clean/randomized 两种配置，机器人为 aloha-agilex。",
+          "evidence": [
+            0,
+            1,
+            2
+          ]
+        },
+        "replay": {
+          "status": "documented",
+          "note": "官方采集流程可读取已保存的左右臂路径并重放；平台尚未接入独立示范回放作业。",
+          "evidence": [
+            0
+          ]
+        },
+        "augmentation": {
+          "status": "not_found",
+          "note": "clean/randomized 为专家生成配置；未发现基于源示范的原生扩增入口。",
+          "evidence": [
+            0,
+            1,
+            2
+          ]
+        }
+      },
+      "evidence": [
+        {
+          "path": "scripts/collect_data.py",
+          "sha256": "1b39396f1e987d4d6ef138b32dd14585af66ea5d71467f672168754fe2a31f1b",
+          "url": "https://github.com/RoboTwin-Platform/RoboTwin/blob/ea8b21121ebb3cd201ff5b3fe361944ac94eda3f/scripts/collect_data.py"
+        },
+        {
+          "path": "env_cfg/task_config/demo_clean.yml",
+          "sha256": "3acfcd508078a51e3a48fd7e2f6e61c1b9a6ced0cc44dedd149b55114248e2ab",
+          "url": "https://github.com/RoboTwin-Platform/RoboTwin/blob/ea8b21121ebb3cd201ff5b3fe361944ac94eda3f/env_cfg/task_config/demo_clean.yml"
+        },
+        {
+          "path": "env_cfg/task_config/demo_randomized.yml",
+          "sha256": "2c4637952d5c80b521e4d24a3f9f5257262abcd2f15933616b1e58d2430473c0",
+          "url": "https://github.com/RoboTwin-Platform/RoboTwin/blob/ea8b21121ebb3cd201ff5b3fe361944ac94eda3f/env_cfg/task_config/demo_randomized.yml"
+        }
+      ]
+    },
+    {
+      "id": "robocasa",
+      "version": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07",
+      "locks": [
+        {
+          "path": "config/runtime-specs/robocasa/source.json",
+          "sha256": "ebd99daa960a7d66a49b17dc82e6cc0a6fdcb2698a6442bfaf28f4cd256b955b"
+        },
+        {
+          "path": "config/generation/robocasa-mimicgen.json",
+          "sha256": "dc469f82ece9095cb57685bd2ad915707a6e354e79c96a6d66482fff4df8477e"
+        }
+      ],
+      "methods": {
+        "expert": {
+          "status": "not_found",
+          "note": "官方 collect_demos 是人工示范采集，不登记为自动专家。",
+          "evidence": [
+            3
+          ]
+        },
+        "replay": {
+          "status": "documented",
+          "note": "官方提供数据集回放；平台接入固定源、PandaOmron 和原控制模式的任务子集。",
+          "evidence": [
+            1,
+            2
+          ]
+        },
+        "augmentation": {
+          "status": "documented",
+          "note": "锁定官方文档声明 64/65 原子任务有 MimicGen；平台接入 43 项，均须按当前身份重新验收。",
+          "evidence": [
+            0
+          ]
+        }
+      },
+      "evidence": [
+        {
+          "path": "docs/use_cases/mimicgen.md",
+          "sha256": "050b35aa8ad76c156ecb666277ca2eb5a0ab284f992560f28ce40b26206c03bb",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/docs/use_cases/mimicgen.md"
+        },
+        {
+          "path": "robocasa/scripts/dataset_scripts/playback_dataset.py",
+          "sha256": "9a3556e941f364862177e85d339b519f657d9be8308f76a09c642b560a9ceba7",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/scripts/dataset_scripts/playback_dataset.py"
+        },
+        {
+          "path": "robocasa/scripts/dataset_scripts/playback_dataset_hdf5.py",
+          "sha256": "adebb781648c0f619af84ca91e3678c223c1a6159518f620e881569014badc1f",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/scripts/dataset_scripts/playback_dataset_hdf5.py"
+        },
+        {
+          "path": "robocasa/scripts/collect_demos.py",
+          "sha256": "fe2d13b96afccc2a1fcbe3458d4650598bb1526235d2bdd9f9c1d9b56222bc96",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/scripts/collect_demos.py"
+        }
+      ]
+    },
+    {
+      "id": "libero",
+      "version": "8f1084e3132a39270c3a13ebe37270a43ece2a01",
+      "locks": [
+        {
+          "path": "config/runtime-specs/libero/source.json",
+          "sha256": "3b8d16b53701ea911393a1238225247c4b168c3ed007060242505c0a52a9106e"
+        }
+      ],
+      "methods": {
+        "expert": {
+          "status": "not_found",
+          "note": "采集入口使用键盘／SpaceMouse 人工操作，不能据此登记自动专家。",
+          "evidence": [
+            1
+          ]
+        },
+        "replay": {
+          "status": "documented",
+          "note": "官方 create_dataset 恢复初始状态并逐步执行原始动作；平台按五套任务集、Panda 与固定示范源接入。",
+          "evidence": [
+            0,
+            2
+          ]
+        },
+        "augmentation": {
+          "status": "not_found",
+          "note": "未发现基于源示范的新场景扩增入口；数据集重建不计为扩增。",
+          "evidence": [
+            0,
+            1
+          ]
+        }
+      },
+      "evidence": [
+        {
+          "path": "scripts/create_dataset.py",
+          "sha256": "6ff09687a6ca8cb5df16b828cce2326467099da2b4dd6e5af557644d3e60f37f",
+          "url": "https://github.com/Lifelong-Robot-Learning/LIBERO/blob/8f1084e3132a39270c3a13ebe37270a43ece2a01/scripts/create_dataset.py"
+        },
+        {
+          "path": "scripts/collect_demonstration.py",
+          "sha256": "b0529ba1526eda5d10cc3db85c74628c95fda7a36ea420cb777bba8c44c4d311",
+          "url": "https://github.com/Lifelong-Robot-Learning/LIBERO/blob/8f1084e3132a39270c3a13ebe37270a43ece2a01/scripts/collect_demonstration.py"
+        },
+        {
+          "path": "libero/libero/benchmark/__init__.py",
+          "sha256": "4ce6edbb00b3280692f2e2b2e8a14bf6e2d5878965b0484a386c0355a867ecc5",
+          "url": "https://github.com/Lifelong-Robot-Learning/LIBERO/blob/8f1084e3132a39270c3a13ebe37270a43ece2a01/libero/libero/benchmark/__init__.py"
+        }
+      ]
+    },
+    {
+      "id": "simpler",
+      "version": "eddb5690749a1e34267807c0f7b5eede323918d7 / ManiSkill2_real2sim ef7a4d4fdf4b69f2c2154db5b15b9ac8dfe10682",
+      "locks": [
+        {
+          "path": "config/runtime-specs/simpler/source.json",
+          "sha256": "42582233b5bb16a16b6c5a1ba9f18a5f6026a5c52d4d2bff0a29757d6c141ea9"
+        }
+      ],
+      "methods": {
+        "expert": {
+          "status": "not_found",
+          "note": "锁定入口提供 RT/Octo 等策略评测；未核实当前基准任务的原生专家生成入口。",
+          "evidence": [
+            0,
+            3
+          ]
+        },
+        "replay": {
+          "status": "debug_only",
+          "note": "官方调试脚本将 Fractal/Bridge 动作开环回放到 GraspSingleDummy-v0，用于机器人轨迹对照；不覆盖当前基准任务成功数据，平台未接入。",
+          "evidence": [
+            1,
+            2
+          ]
+        },
+        "augmentation": {
+          "status": "not_found",
+          "note": "未发现原生示范扩增入口；评测场景变化不等于示范扩增。",
+          "evidence": [
+            0,
+            3
+          ]
+        }
+      },
+      "evidence": [
+        {
+          "path": "README.md",
+          "sha256": "81aaa39d59e41c6b60d6ccdf09c17b1f0ca284ce7cb780b62b908afac6c0dc28",
+          "url": "https://github.com/simpler-env/SimplerEnv/blob/eddb5690749a1e34267807c0f7b5eede323918d7/README.md"
+        },
+        {
+          "path": "simpler_env/utils/debug/google_robot_test_dataset_inference_rollout_gt_traj_in_sim.py",
+          "sha256": "747d50cf4106317ab2393d15f75dab77b27202981f87f6c321d2cedf935f83c6",
+          "url": "https://github.com/simpler-env/SimplerEnv/blob/eddb5690749a1e34267807c0f7b5eede323918d7/simpler_env/utils/debug/google_robot_test_dataset_inference_rollout_gt_traj_in_sim.py"
+        },
+        {
+          "path": "simpler_env/utils/debug/widowx_test_dataset_inference_rollout_gt_traj_in_sim.py",
+          "sha256": "397c6fca4a97c60896a4e65f832b1bb21e1ffafe067139e3a679d142254ee4a6",
+          "url": "https://github.com/simpler-env/SimplerEnv/blob/eddb5690749a1e34267807c0f7b5eede323918d7/simpler_env/utils/debug/widowx_test_dataset_inference_rollout_gt_traj_in_sim.py"
+        },
+        {
+          "path": "simpler_env/evaluation/maniskill2_evaluator.py",
+          "sha256": "4cd1daeeec8025447979b17d06271bdf218545105e7e6a641ab6c1ff26e758a2",
+          "url": "https://github.com/simpler-env/SimplerEnv/blob/eddb5690749a1e34267807c0f7b5eede323918d7/simpler_env/evaluation/maniskill2_evaluator.py"
+        },
+        {
+          "path": ".gitmodules",
+          "sha256": "ecbd5bf69492c1ac27e17aa964ebaa6087ddd03178d4d37f81bbfe85e8fac90c",
+          "url": "https://github.com/simpler-env/SimplerEnv/blob/eddb5690749a1e34267807c0f7b5eede323918d7/.gitmodules"
+        }
+      ]
+    },
+    {
+      "id": "robodojo",
+      "version": "f57e1633ffed59761bc8e568cfe7530c4b33381c",
+      "locks": [
+        {
+          "path": "config/runtime-specs/robodojo/source.json",
+          "sha256": "f278615c6ae6cda0c60eba231ecbd3e894a0f242d6d4adfddd3f3f28c4ba99f0"
+        }
+      ],
+      "methods": {
+        "expert": {
+          "status": "not_provided",
+          "note": "锁定版本 README 明确为 eval-only；提供评测客户端、任务和结果，未提供本版原生合成入口。规划基础设施或策略服务器不等于任务专家。",
+          "evidence": [
+            0,
+            1,
+            2,
+            3
+          ]
+        },
+        "replay": {
+          "status": "not_provided",
+          "note": "锁定版本 README 明确为 eval-only；提供评测客户端、任务和结果，未提供本版原生合成入口。规划基础设施或策略服务器不等于任务专家。",
+          "evidence": [
+            0,
+            1,
+            2,
+            3
+          ]
+        },
+        "augmentation": {
+          "status": "not_provided",
+          "note": "锁定版本 README 明确为 eval-only；提供评测客户端、任务和结果，未提供本版原生合成入口。规划基础设施或策略服务器不等于任务专家。",
+          "evidence": [
+            0,
+            1,
+            2,
+            3
+          ]
+        }
+      },
+      "evidence": [
+        {
+          "path": "README.md",
+          "sha256": "bd02716d0cd9aae351307ae77772d20675a3bc2cc1e531cffe0b9644525ac944",
+          "url": "https://github.com/RoboDojo-Benchmark/RoboDojo/blob/f57e1633ffed59761bc8e568cfe7530c4b33381c/README.md"
+        },
+        {
+          "path": "scripts/README.md",
+          "sha256": "d04d344a0d40b4c821354b267abdc329b246a4d514504c1e53307e34b9367049",
+          "url": "https://github.com/RoboDojo-Benchmark/RoboDojo/blob/f57e1633ffed59761bc8e568cfe7530c4b33381c/scripts/README.md"
+        },
+        {
+          "path": "scripts/robodojo.sh",
+          "sha256": "7008023f0fd27fc5f8f2adad30b1286a5e6cce432be981b82cf2ffa3498d6ea3",
+          "url": "https://github.com/RoboDojo-Benchmark/RoboDojo/blob/f57e1633ffed59761bc8e568cfe7530c4b33381c/scripts/robodojo.sh"
+        },
+        {
+          "path": "env/environment/task_env.py",
+          "sha256": "ac816cf26efabbb8ac4276d2a2a09fbd557e3db805514db0c3dd7ac22b58e931",
+          "url": "https://github.com/RoboDojo-Benchmark/RoboDojo/blob/f57e1633ffed59761bc8e568cfe7530c4b33381c/env/environment/task_env.py"
+        },
+        {
+          "path": "task/RoboDojo/task_registry.py",
+          "sha256": "11218028f772d9253ee709a7d85aa72d1e1fd87e4f8d33ee3787d6064438f9ab",
+          "url": "https://github.com/RoboDojo-Benchmark/RoboDojo/blob/f57e1633ffed59761bc8e568cfe7530c4b33381c/task/RoboDojo/task_registry.py"
+        }
+      ]
+    }
+  ]
+}

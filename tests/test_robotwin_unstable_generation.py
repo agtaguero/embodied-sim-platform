@@ -10,7 +10,6 @@ import pytest
 from local_platform.generation import native as loop
 from local_platform.generation import native_robotwin as recorder
 from local_platform.generation import native_robotwin_semantic as semantic
-from local_platform.generation import native_augmentation_robotwin as augmentation
 
 
 @pytest.fixture
@@ -104,12 +103,6 @@ def harness(tmp_path, monkeypatch, official, provider=recorder, mode='unstable_s
         recipe.update(id=f'robotwin.{task}.randomized.script.v1', provider=semantic.PROVIDER,
                       release='1.1.0', benchmark_id='robotwin', backend_id='sapien',
                       sampling_preset='randomized', robotwin_task_config='randomized')
-    if provider is augmentation:
-        recipe.update(method='DEMO_AUGMENT', robotwin_task_config='clean', provider='robotwin_native_augmentation')
-        source_meta = {'provenance': {'source': identity, 'seed': 123, 'candidate_index': 7}}
-        monkeypatch.setattr(provider, 'load_source', lambda *a: (source_meta, {}))
-        monkeypatch.setattr(provider, 'dense_commands', lambda *a: ({}, []))
-        monkeypatch.setattr(provider, 'isolated_seed', lambda seed, torch: loop.isolated_seed(seed))
     spec = {'sha256': 'a' * 64, 'recipe': recipe,
             'request': {'target_episodes': 1, 'max_candidates': 2, 'max_steps': 10, 'max_bytes': 1000000,
                         'max_wall_seconds': 30, 'seed': 42, 'split': 'TRAIN'},
@@ -121,7 +114,7 @@ def harness(tmp_path, monkeypatch, official, provider=recorder, mode='unstable_s
 def test_official_setup_rejection_continues_with_next_seed_and_releases_scene(tmp_path, monkeypatch, official):
     spec, envs, calls, events, emit = harness(tmp_path, monkeypatch, official)
     before = __import__('pathlib').Path.cwd()
-    result = recorder.generate(spec, tmp_path / 'output', emit)
+    result = recorder._generate(spec, tmp_path / 'output', emit)
     assert __import__('pathlib').Path.cwd() == before
     assert [(r['status'], r.get('reason')) for r in result['candidates']] == [
         ('rejected', 'unstable_initial_scene'), ('accepted', None)]
@@ -141,7 +134,7 @@ def test_official_setup_rejection_continues_with_next_seed_and_releases_scene(tm
 @pytest.mark.parametrize('mode', ['same_name', 'subclass', 'unknown', 'unstable_play', 'constructor', 'cleanup'])
 def test_other_exceptions_remain_native_execution_errors(tmp_path, monkeypatch, official, mode):
     spec, envs, calls, events, emit = harness(tmp_path, monkeypatch, official, mode=mode)
-    result = recorder.generate(spec, tmp_path / 'output', emit)
+    result = recorder._generate(spec, tmp_path / 'output', emit)
     first = result['candidates'][0]
     assert first['status'] == 'rejected' and first['reason'] == 'native_execution_error'
     assert 'detail' in first and 'error_type' in first
@@ -150,12 +143,12 @@ def test_other_exceptions_remain_native_execution_errors(tmp_path, monkeypatch, 
     assert not (tmp_path / 'output/episodes/candidate-000000.json').exists()
 
 
-@pytest.mark.parametrize('provider', [recorder, semantic, augmentation])
+@pytest.mark.parametrize('provider', [recorder, semantic])
 def test_all_official_generation_setup_sites_reject_without_training_episode(tmp_path, monkeypatch, official, provider):
     spec, envs, calls, events, emit = harness(tmp_path, monkeypatch, official, provider, 'unstable_setup_always')
     before_cwd = __import__('pathlib').Path.cwd()
     before_random = random.getstate(); before_numpy = np.random.get_state()
-    result = provider.generate(spec, tmp_path / 'output', emit)
+    result = provider._generate(spec, tmp_path / 'output', emit)
     assert result['accepted_episodes'] == 0 and result['stopped_reason'] == 'candidate_budget'
     assert [r['reason'] for r in result['candidates']] == ['unstable_initial_scene'] * 2
     assert all(env.closed for env in envs)
@@ -164,8 +157,6 @@ def test_all_official_generation_setup_sites_reject_without_training_episode(tmp
     after_numpy = np.random.get_state()
     assert before_numpy[0] == after_numpy[0] and before_numpy[2:] == after_numpy[2:]
     np.testing.assert_array_equal(before_numpy[1], after_numpy[1])
-    if provider is augmentation:
-        assert all(call['seed'] == 123 and call['now_ep_num'] == 7 for call in calls)
 
 
 def test_successful_setup_keeps_original_arguments_and_returns_no_diagnostic(official):
@@ -193,5 +184,5 @@ def test_cache_location_does_not_depend_on_source_directory_depth(tmp_path, monk
             expected = Path(provider.__file__).resolve().parents[2] / '.cache'
     observed = []
     monkeypatch.setattr(provider, '_activate', lambda source, cache: observed.append((source, cache)))
-    provider.generate(spec, tmp_path / 'output', emit)
+    provider._generate(spec, tmp_path / 'output', emit)
     assert observed == [(tmp_path, expected)]

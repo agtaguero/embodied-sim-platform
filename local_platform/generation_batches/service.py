@@ -19,11 +19,10 @@ from .models import BatchRequest
 ACTIVE = {"RUNNING", "CANCELLING"}
 BUDGET_NOTES = [
     "初始子计划预算合计是计划规模；每次生成提交或重试重新预留其 max_bytes。",
-    "模型沿用同一候选账本，仅首次预留整个 max_storage_bytes；派发次数和输出预留不退款。",
     "输出额度不等于全部物理磁盘占用，不包含所有中间文件、日志、缓存或模型；原子服务继续执行自身存储门禁。",
     "累计活动时间包含排队、控制服务停机和恢复核对，人工停止后的暂停不计时；截止后取消并等待实际收尾。",
     "最大在途成员数仅限制派发；实际 CPU 槽和排他执行沿用本地容量门禁，不承诺 GPU 或多节点并行。",
-    "成功示范、源轨迹回放和完整模型 rollout 分开计量；同源家族不会因重复执行成为新的独立来源。",
+    "成功示范与源轨迹回放分开计量；同源家族不会因重复执行成为新的独立来源。",
 ]
 
 
@@ -36,9 +35,9 @@ def public_member(member):
 
 
 class BatchService:
-    def __init__(self, manager, generation, model_generation, data_assets, dataset_assets, resource_repo, gate):
+    def __init__(self, manager, generation, data_assets, dataset_assets, resource_repo, gate):
         self.manager, self.gate = manager, gate
-        self.adapters = MemberAdapters(generation, model_generation, manager, data_assets, dataset_assets, resource_repo)
+        self.adapters = MemberAdapters(generation, manager, data_assets, dataset_assets, resource_repo)
         self.directory = Path(manager.directory) / "generation-batches"
         self.directory.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(self.directory / "batches.sqlite3", check_same_thread=False, timeout=10)
@@ -172,13 +171,23 @@ class BatchService:
                 "page": page, "pages": pages, "page_size": page_size}
 
     def options(self, *, page=1, page_size=50, kind=None, q=""):
-        if kind not in {None, "generation", "model"} or not isinstance(q, str) or len(q) > 200:
+        if kind not in {None, "generation"} or not isinstance(q, str) or len(q) > 200:
             raise HTTPException(422, "计划筛选参数无效")
         with self.gate.lock:
             items = []
+            # One request-local ledger read, shared by all metadata rows. The
+            # mutation gate keeps submissions stable during this listing; a
+            # later preview/creation still performs its own current checks.
+            job_error = None
+            try:
+                existing_job_plans = {job["plan_id"] for job in self.adapters.generation.list_jobs()["items"]}
+            except (HTTPException, ValueError, KeyError, OSError) as exc:
+                job_error = exc
             for member_kind, identifier in self.adapters.options(kind):
                 try:
-                    member = self.adapters.inspect(member_kind, identifier)
+                    if job_error is not None:
+                        raise job_error
+                    member = self.adapters.inspect(member_kind, identifier, existing_job_plans=existing_job_plans)
                     owner = self.claimed_by(member_kind, identifier)
                     member["claimed_by"] = owner
                     if owner:
@@ -281,6 +290,8 @@ class BatchService:
             self._save(identifier, state)
 
     def _actions(self, frozen, state):
+        if any(member["kind"] != "generation" for member in frozen["members"]):
+            return []  # Retired mixed batches remain read-only audit records.
         if state["archived"]:
             return []
         if state["status"] == "READY":
@@ -314,6 +325,7 @@ class BatchService:
                     "outcomes": observed.get("outcomes", dict.fromkeys(OUTCOMES, 0)), "outputs": observed.get("outputs", []),
                     "child_jobs": observed.get("child_jobs", []), "attempts": observed.get("attempts", [])})
             return {key: deepcopy(frozen[key]) for key in ("id", "name", "created_at", "plan_sha256", "budgets")} | {
+                "retired": any(member["kind"] != "generation" for member in frozen["members"]),
                 "status": state["status"], "archived": state["archived"], "revision": state["revision"], "epoch": state["epoch"],
                 "reason": state["reason"], "elapsed_seconds": self._elapsed(state), "usage": deepcopy(state["usage"]),
                 "members": members, "totals": {"by_unit": list(units.values()), "unique_source_families": len(families),
@@ -351,6 +363,9 @@ class BatchService:
             raise HTTPException(422, "未知批次操作")
         with self.gate.as_owner(identifier):
             self._assert_owner()
+            frozen, state = self._load(identifier)
+            if any(member["kind"] != "generation" for member in frozen["members"]):
+                raise HTTPException(409, "通用模型采集批次已退役，仅保留历史记录与引用")
             request = {"id": identifier, "operation": operation}
             if self._command(key, identifier, operation, request):
                 if operation == "archive":
@@ -414,13 +429,13 @@ class BatchService:
 
     def _new_intent(self, identifier, frozen, state, index):
         member, entry = frozen["members"][index], state["members"][index]
-        reserve = member["initial_output_bytes"] if member["kind"] == "generation" or not entry.get("intent") else 0
+        reserve = member["initial_output_bytes"]
         if state["usage"]["dispatches"] >= frozen["budgets"]["max_dispatches"]:
             return "max_dispatches"
         if state["usage"]["reserved_output_bytes"] + reserve > frozen["budgets"]["max_reserved_output_bytes"]:
             return "max_reserved_output_bytes"
-        retry_of = entry["current_job_id"] if member["kind"] == "generation" else None
-        operation = "execute" if member["kind"] == "model" and not entry.get("intent") else "resume" if member["kind"] == "model" else "retry" if retry_of else "submit"
+        retry_of = entry["current_job_id"]
+        operation = "retry" if retry_of else "submit"
         intent = {"key": "batch-" + digest([identifier, index, state["epoch"], state["usage"]["dispatches"]]),
                   "operation": operation, "retry_of": retry_of, "status": "pending", "created_at": now()}
         entry.update(intent=intent, eligible_epoch=0)
@@ -454,6 +469,12 @@ class BatchService:
         with self.gate.as_owner(identifier):
             self._assert_owner()
             frozen, state = self._load(identifier)
+            if any(member["kind"] != "generation" for member in frozen["members"]):
+                if state["status"] in ACTIVE:
+                    self._halt(state, "BLOCKED", "retired_model_collection")
+                    with self.db:
+                        self._save(identifier, state)
+                return self.get(identifier)
             if state["status"] not in ACTIVE or state["archived"]:
                 return self.get(identifier)
             if state["status"] == "RUNNING" and self._elapsed(state) >= frozen["budgets"]["max_elapsed_seconds"]:

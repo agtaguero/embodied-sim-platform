@@ -1,0 +1,276 @@
+{
+  "schema_version": "native-synthesis-mimicgen-preflight.v1",
+  "code_commit": "2d01370",
+  "observed_at": 1794367806.4218583,
+  "formal_entry": "Actual IAB registration for RoboTwin third-batch members14 and15; preparing full43 MimicGen plans through frontend",
+  "passed_recipes_this_turn": 2,
+  "episodes": 2,
+  "frames": 829,
+  "total_current_formally_registered_recipes": 135,
+  "records": [
+    {
+      "recipe_id": "robotwin.put_bottles_dustbin.randomized.script.v1",
+      "job_id": "gen-bc5c317b87ab43d68161",
+      "status": "passed",
+      "sha256": "810e6b57016593f5bdec40ad35bb56754f6a1bf2f9c247ec4ba6dd19333a206c",
+      "identity_sha256": "3658810d7ee7792beb1b5ad90b5be1c581725494b4627a6e137b318e8a492dee",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "904e751e7292e90d2ae9a76ed9c3d71b30460de974fc013b5f28fd307ee48cbc",
+      "dataset_id": "dataset-gen-bc5c317b87ab43d68161",
+      "dataset_sha256": "06f5d7146fc320ecc7c59a500ca7625411a885f1cc56ff99731fc1bba3b01f68",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-2c98af3bc86c4084982e6b175265aae6",
+        "metadata_sha256": "bb0bfc4d8f26c0660d8aa80a53f97572cee0d352454321421049cc33f556056f",
+        "sha256": "9c4b11ede85528f36738ba19b90e97f58478bcd3f8b55ac804c4895f39c11c39",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 592,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "robotwin.put_object_cabinet.clean.script.v1",
+      "job_id": "gen-c9939d4505264b5b9571",
+      "status": "passed",
+      "sha256": "7bb577cc25b56ff142836cc7633634746eb5be31cc71f1d5210fd5469cad16d8",
+      "identity_sha256": "aefbf86d37d1e6058263d9f41bfecd7488a8d65d655d7eb6fbe076439fcc977e",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "7209c5244c633f2933bf9fdfaafcf16a5016e0556d344761227c17d57c54228f",
+      "dataset_id": "dataset-gen-c9939d4505264b5b9571",
+      "dataset_sha256": "48b5edb1870b5434a38780b95c6c4bedd305d923b385653d81c588a23b096274",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-0bb32f54daf347d28a685851cc9f31b1",
+        "metadata_sha256": "7b3ebfcbd35f001e4c413c012d80766aeadf7eb508d1d2fffd0d60ec99a3da18",
+        "sha256": "d6d69d1e06c067493999d59eaa91320240a0d09c452db6cba68192aef5e37333",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 237,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    }
+  ],
+  "robotwin_retry_diagnosis": [
+    {
+      "job_id": "gen-cb49034e0fa64889b211",
+      "recipe_id": "robotwin.put_bottles_dustbin.clean.script.v1",
+      "status": "interrupted",
+      "stopped_reason": null,
+      "outcomes": {
+        "EXECUTION_ERROR": 1,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 0,
+        "TASK_FAILURE": 0
+      },
+      "candidate_reasons": {
+        "native_execution_error": 1
+      },
+      "candidate_ledger_sha256": "a8a2877bae3ab7c62c5c0b235f90bfc96fc6ec734b029dbb4457a20d96360ecd",
+      "next_action": "Frontend retry after current batch; preserve original failure/interruption and success predicates"
+    },
+    {
+      "job_id": "gen-a7e2822a058244b9b688",
+      "recipe_id": "robotwin.put_object_cabinet.randomized.script.v1",
+      "status": "failed",
+      "stopped_reason": "candidate_budget",
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 0,
+        "TASK_FAILURE": 10
+      },
+      "candidate_reasons": {
+        "motion_plan_failed": 10
+      },
+      "candidate_ledger_sha256": "e98371682621340769da2956ae31e42ebfaa0c046450a95e94cbabb6ac7f8929",
+      "next_action": "Frontend retry after current batch; preserve original failure/interruption and success predicates"
+    }
+  ],
+  "cleanup": {
+    "removed_files": 2,
+    "logical_bytes": 77287956,
+    "plan_sha256": "5666d81ae260bb0c19f29321fbc0650851dda5356130ea9a1c11a9f12fb43270",
+    "post_cleanup_evidence_reads": 2,
+    "preserved": "Final datasets, official exports, worker originals, failure reproduction, active output, models, inputs and caches"
+  },
+  "ui_ledger_sha256": "92945dc0ef398d8018619f5654b219e15d6809e0e1565e779ad1781e407820c5",
+  "no_product_code_changes": true,
+  "evaluation_resources_untouched": true,
+  "dependency_integration": "G0/G1 still in progress; evaluation worktree progress read only, no integration or history changes",
+  "mimicgen_preflight": {
+    "submitted_at_observed": 1794368278.7302587,
+    "entry": "Actual IAB tab10: selected all43 robocasa mimicgen recipes, clicked preflight/freeze once",
+    "catalog_checked_at": "2026-11-11T03:36:56.659145+00:00",
+    "catalog_sha256": "a029d6a74732b2d8c4f9a8839dcf01b4d5dc063ad3214833582c607fb2102edd",
+    "recipe_ids": [
+      "robocasa.PickPlaceCounterToSink.mimicgen.v1",
+      "robocasa.OpenDrawer.mimicgen.v1",
+      "robocasa.CloseDrawer.mimicgen.v1",
+      "robocasa.CloseFridgeDrawer.mimicgen.v1",
+      "robocasa.OpenFridgeDrawer.mimicgen.v1",
+      "robocasa.SlideDishwasherRack.mimicgen.v1",
+      "robocasa.SlideOvenRack.mimicgen.v1",
+      "robocasa.SlideToasterOvenRack.mimicgen.v1",
+      "robocasa.OpenOven.mimicgen.v1",
+      "robocasa.CloseOven.mimicgen.v1",
+      "robocasa.OpenToasterOvenDoor.mimicgen.v1",
+      "robocasa.CloseToasterOvenDoor.mimicgen.v1",
+      "robocasa.OpenDishwasher.mimicgen.v1",
+      "robocasa.CloseDishwasher.mimicgen.v1",
+      "robocasa.OpenMicrowave.mimicgen.v1",
+      "robocasa.CloseMicrowave.mimicgen.v1",
+      "robocasa.OpenStandMixerHead.mimicgen.v1",
+      "robocasa.CloseStandMixerHead.mimicgen.v1",
+      "robocasa.OpenElectricKettleLid.mimicgen.v1",
+      "robocasa.CloseElectricKettleLid.mimicgen.v1",
+      "robocasa.TurnOnElectricKettle.mimicgen.v1",
+      "robocasa.TurnOnSinkFaucet.mimicgen.v1",
+      "robocasa.TurnOffSinkFaucet.mimicgen.v1",
+      "robocasa.AdjustWaterTemperature.mimicgen.v1",
+      "robocasa.TurnSinkSpout.mimicgen.v1",
+      "robocasa.TurnOnToaster.mimicgen.v1",
+      "robocasa.AdjustToasterOvenTemperature.mimicgen.v1",
+      "robocasa.TurnOnToasterOven.mimicgen.v1",
+      "robocasa.TurnOnMicrowave.mimicgen.v1",
+      "robocasa.TurnOffMicrowave.mimicgen.v1",
+      "robocasa.TurnOnStove.mimicgen.v1",
+      "robocasa.TurnOffStove.mimicgen.v1",
+      "robocasa.PreheatOven.mimicgen.v1",
+      "robocasa.OpenBlenderLid.mimicgen.v1",
+      "robocasa.CloseBlenderLid.mimicgen.v1",
+      "robocasa.TurnOnBlender.mimicgen.v1",
+      "robocasa.CoffeeServeMug.mimicgen.v1",
+      "robocasa.CoffeeSetupMug.mimicgen.v1",
+      "robocasa.StartCoffeeMachine.mimicgen.v1",
+      "robocasa.CloseCabinet.mimicgen.v1",
+      "robocasa.CloseFridge.mimicgen.v1",
+      "robocasa.OpenCabinet.mimicgen.v1",
+      "robocasa.OpenFridge.mimicgen.v1"
+    ],
+    "request_defaults": {
+      "purpose": "NATIVE_VALIDATION",
+      "target_episodes": 1,
+      "max_candidates": 10,
+      "max_wall_seconds": 1800,
+      "max_steps": 2000,
+      "max_bytes": 1073741824,
+      "seed": 42,
+      "split": "TRAIN"
+    },
+    "status": "preflight_running",
+    "batch_created": false,
+    "native_acceptance": false,
+    "plans_observed": [
+      {
+        "id": "gplan-6981cc53a97c4513b21c",
+        "recipe_id": "robocasa.OpenDrawer.mimicgen.v1",
+        "status": "READY",
+        "sha256": "26bfdc028dd0abe713a54e429f87eaf370f486449d8e3d3ff2c9b94241f699aa",
+        "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b"
+      },
+      {
+        "id": "gplan-f9bfe82d2be64bc1aec1",
+        "recipe_id": "robocasa.PickPlaceCounterToSink.mimicgen.v1",
+        "status": "READY",
+        "sha256": "3ce9af5a39d0df84a7cbf5e3553ebf1357d0396684bce05a677fea595fb8456d",
+        "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b"
+      }
+    ],
+    "ui_verified_returned_plans": 2,
+    "ui_tab_id": "10",
+    "next_action": "Keep same frontend request alive; when all43 return, use its save-batches button. Do not reload, cancel, or duplicate preflight."
+  },
+  "batch_snapshot": {
+    "observed_at": 1794368244.7739894,
+    "snapshot_age_seconds_at_report": 150.2,
+    "id": "gbatch-b53166605c0343e590fe95dcd04b7fe2",
+    "status": "RUNNING",
+    "status_counts": {
+      "succeeded": 23,
+      "interrupted": 1,
+      "failed": 1,
+      "running": 1,
+      "PENDING": 6
+    }
+  },
+  "catalog_refresh": {
+    "pid": 3257750,
+    "completed_at": "2026-11-11T03:36:56.659145+00:00",
+    "progress_observation": {
+      "before": {
+        "pid": 3257750,
+        "live": true,
+        "cmdline": "/home/byd/Projects/sim-platform-synthesis/.venv/bin/python -B /home/byd/Projects/sim-platform-synthesis/local_platform/generation_display.py --catalog-worker ",
+        "io": "rchar: 57831263731\nwchar: 4507\nsyscr: 720650\nsyscw: 28\nread_bytes: 8298496000\nwrite_bytes: 0\ncancelled_write_bytes: 0\n",
+        "at": 1794367659.9794295
+      },
+      "after": {
+        "pid": 3257750,
+        "live": true,
+        "cmdline": "/home/byd/Projects/sim-platform-synthesis/.venv/bin/python -B /home/byd/Projects/sim-platform-synthesis/local_platform/generation_display.py --catalog-worker ",
+        "io": "rchar: 98537405224\nwchar: 4999\nsyscr: 1221843\nsyscw: 40\nread_bytes: 9578643456\nwrite_bytes: 0\ncancelled_write_bytes: 0\n",
+        "at": 1794367710.0297446
+      }
+    },
+    "same_worker_completed": true
+  },
+  "service_snapshot": {
+    "host_service_pid": 3247789,
+    "heartbeat_at": 1794368391.6880035,
+    "status": "running",
+    "compute": [
+      {
+        "pid": "3241156",
+        "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "process": "/home/byd/Projects/sim-platform/.runtimes/envs/policy-pi05/bin/python",
+        "memory": "9636 MiB"
+      },
+      {
+        "pid": "3241121",
+        "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "process": "/home/byd/Projects/sim-platform/.runtimes/envs/robotwin/bin/python",
+        "memory": "8009 MiB"
+      }
+    ]
+  },
+  "download_snapshot": {
+    "pid": 3058984,
+    "stage": 3,
+    "received_bytes": 3676704034,
+    "installed_sources_this_stage": 4,
+    "status": "running"
+  },
+  "remaining": [
+    "MimicGen43: complete current frontend preflight, save, execute and officially read back",
+    "RoboTwin22: remaining batches and two unsuccessful third-batch recipes",
+    "Previously saved ManiSkill4, RoboCasa replay12 and LIBERO51 batches",
+    "LIBERO remaining79 frontend plans after source preparation",
+    "Actual browser zoom",
+    "G0/G1 dependency completion and main integration"
+  ]
+}

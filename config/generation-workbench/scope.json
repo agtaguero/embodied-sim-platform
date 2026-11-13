@@ -3,9 +3,9 @@
   "decisions": [
     {
       "benchmark_id": "robodojo",
-      "state": "user_deferred",
-      "decided_on": "2026-11-02",
-      "reason": "用户本轮暂跳过全部 RoboDojo；保留42个任务及原协议分母，不检查环境、不更改驱动或启动相关操作。此为当前范围决定，不是永久不支持。"
+      "state": "active",
+      "decided_on": "2026-11-10",
+      "reason": "G2 纳入全部六个 benchmark 的原生能力核实。保留 RoboDojo 42 个任务及原协议分母；当前未登记生成适配器，不代表官方未提供。"
     }
   ]
 }

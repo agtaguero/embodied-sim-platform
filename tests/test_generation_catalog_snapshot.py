@@ -279,7 +279,7 @@ def test_selected_resolver_forces_fresh_subset_and_only_maps_unknown_id(monkeypa
         return value("selected")
     monkeypatch.setattr(catalog, "get_catalog", strict)
     assert catalog.resolve_recipe({"runtime": "fixed"}, "selected")["id"] == "selected"
-    assert calls == [({"runtime": "fixed"}, {"refresh": True, "recipe_ids": ["selected"]})]
+    assert calls == [({"runtime": "fixed"}, {"refresh": True, "recipe_ids": ["selected"], "data_root": None})]
     def fail(config, **kwargs): raise ValueError("Unknown generation recipe: missing")
     monkeypatch.setattr(catalog, "get_catalog", fail)
     assert catalog.resolve_recipe({}, "missing") is None

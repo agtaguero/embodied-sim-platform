@@ -1,6 +1,6 @@
 """PushT keeps the official state/action contract and its fixed 100-step horizon."""
 import builtins
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 import hashlib
 from types import SimpleNamespace as NS
 
@@ -158,7 +158,8 @@ def test_capture_preserves_native_state31_and_rgb_without_reordering(monkeypatch
 
 
 @pytest.mark.parametrize('foreign_initialization', [False, True])
-def test_generate_can_reach_native_success_at_step100_without_task_mutation(monkeypatch, tmp_path, foreign_initialization):
+@pytest.mark.parametrize('mode', ['pd_joint_delta_pos', 'pd_ee_delta_pos'])
+def test_generate_can_reach_native_success_at_step100_without_task_mutation(monkeypatch, tmp_path, foreign_initialization, mode):
     """Exercise the generation loop with an inert fake native module, without simulation."""
     from local_platform.runners import maniskill
     runtime = tmp_path / 'runtime'
@@ -168,18 +169,23 @@ def test_generate_can_reach_native_success_at_step100_without_task_mutation(monk
     monkeypatch.setenv('MPLCONFIGDIR', str(tmp_path / 'matplotlib'))
     binding = dict(package_root=str(package), runtime_root=str(runtime), source={'sha256': 'source-fixture'},
                    checkpoint={'sha256': 'checkpoint-fixture'}, metadata={'sha256': 'metadata-fixture'},
-                   ik_dependencies={}, initialization_dependencies={'transforms3d': {'module_root': str(tmp_path / 'transforms3d')}})
-    raw = np.linspace(-3, 4, 7, dtype=np.float32)[None, :]
+                   ik_dependencies={key: {'module_root': str(tmp_path / key), 'version': 'fixture'}
+                                    for key in ['pytorch-kinematics', 'lxml']},
+                   position_controller={'revision': 'fixture'},
+                   initialization_dependencies={'transforms3d': {'module_root': str(tmp_path / 'transforms3d')}})
+    dimension = assets.MODES[mode]['action_dimension']
+    raw = np.linspace(-3, 4, dimension, dtype=np.float32)[None, :]
     observed = {}
 
     class Env:
-        single_action_space = NS(shape=(7,))
+        single_action_space = NS(shape=(dimension,))
         control_timestep = .05
         control_freq = 20
         sim_freq = 100
         device = 'fixture-device'
         steps = 0
         closed = False
+        reset_done = False
 
         @property
         def unwrapped(self):
@@ -187,6 +193,7 @@ def test_generate_can_reach_native_success_at_step100_without_task_mutation(monk
 
         def reset(self, *, seed):
             assert seed == 42
+            self.reset_done = True
             return np.zeros((1, 31), dtype=np.float32), {'success': False}
 
         def step(self, command):
@@ -211,6 +218,8 @@ def test_generate_can_reach_native_success_at_step100_without_task_mutation(monk
         euler=NS(__file__=str(tmp_path / ('foreign/euler.py' if foreign_initialization else 'transforms3d/euler.py'))),
         quaternions=NS(__file__=str(tmp_path / 'transforms3d/quaternions.py')))
     modules = {'transforms3d': transforms, 'gymnasium': NS(make=make), 'torch': torch, 'mani_skill.envs': NS(),
+               'pytorch_kinematics': NS(__file__=str(tmp_path / 'pytorch-kinematics/__init__.py')),
+               'lxml': NS(etree=NS(__file__=str(tmp_path / 'lxml/etree.so'))),
                'mani_skill.utils': NS(download_asset=download),
                'mani_skill.utils.registration': NS(REGISTERED_ENVS={'PushT-v1': object()})}
     original_import = builtins.__import__
@@ -224,13 +233,27 @@ def test_generate_can_reach_native_success_at_step100_without_task_mutation(monk
     monkeypatch.setattr(native_ppo_pusht, '_runtime_paths', lambda _: (asset_root, tmp_path))
     monkeypatch.setattr(native_ppo_pusht, 'verify_assets', lambda expected, mode: binding)
     monkeypatch.setattr(native_ppo_pusht, 'validate_native', lambda *args: None)
+    sentinel = object()
+    monkeypatch.setattr(native_ppo_pusht, 'load_compute_ik', lambda bound, actual_torch: sentinel)
+    controller_events = []
+
+    @contextmanager
+    def bind_after_reset(native, bound, actual_torch, method):
+        assert native is env and env.reset_done and env.steps == 0
+        assert bound is binding['position_controller'] and method is sentinel
+        controller_events.append('bound_after_reset')
+        try:
+            yield
+        finally:
+            controller_events.append('restored')
+
+    monkeypatch.setattr(native_ppo_pusht, 'bind_position_ik', bind_after_reset)
     monkeypatch.setattr(native_ppo_pusht, 'load_policy', lambda *args: NS(to=lambda _: None, actor_mean=lambda obs: raw))
     monkeypatch.setattr(native_ppo_pusht, 'capture', lambda env, obs: {'obs__policy_state': native_ppo_pusht.policy_state(obs)})
     monkeypatch.setattr(maniskill, '_verify_native_task', lambda *args: None)
     monkeypatch.setattr(maniskill, '_enable_gpu_physics', lambda *args: None)
     monkeypatch.setattr(native_ppo_pusht, 'generation_loop',
                         lambda spec, output, emit, candidate, **kwargs: candidate(0, 42, float('inf'), 1000000))
-    mode = 'pd_joint_delta_pos'
     recipe = dict(id=assets.MODES[mode]['recipe_id'], task_id='PushT-v1', robot_id='panda_stick',
                   method='POLICY_ROLLOUT', backend_id='sapien', provider=native_ppo_pusht.PROVIDER, control_mode=mode)
     spec = dict(recipe=recipe, request={'max_steps': 150}, execution={'ppo_pusht_native_assets': binding})
@@ -248,6 +271,10 @@ def test_generate_can_reach_native_success_at_step100_without_task_mutation(monk
     np.testing.assert_array_equal(data['command__environment_action'], np.repeat(raw, 100, axis=0))
     assert quality['native_success'] and provenance['horizon'] == 100 and provenance['policy_state_dimension'] == 31
     assert download.prompt_yes_no is original_prompt
+    assert controller_events == (['bound_after_reset', 'restored'] if mode == 'pd_ee_delta_pos' else [])
+    if mode == 'pd_ee_delta_pos':
+        assert provenance['position_controller'] is binding['position_controller']
+        assert 'not a complete historical runtime' in provenance['compatibility_scope']
 
 
 def test_wrong_task_robot_recipe_rejected_before_native_import(monkeypatch):
@@ -263,7 +290,8 @@ def test_wrong_task_robot_recipe_rejected_before_native_import(monkeypatch):
 
     monkeypatch.setattr(builtins, '__import__', without_native)
     for key, value in [('task_id', 'PokeCube-v1'), ('robot_id', 'fetch'), ('control_mode', 'pd_ee_pose'),
-                       ('id', 'maniskill.PickCube-v1.panda.ppo.pd_ee_delta_pos.v1')]:
+                       ('id', 'maniskill.PickCube-v1.panda.ppo.pd_ee_delta_pos.v1'),
+                       ('id', 'maniskill.PushT-v1.panda_stick.ppo.pd_ee_delta_pos.v1')]:
         with pytest.raises(ValueError, match='binding'):
             native_ppo_pusht.generate(dict(recipe=dict(recipe, **{key: value}), request={}, execution={}), None, None)
 

@@ -150,62 +150,6 @@ def test_entry_and_byte_limits_evict_without_changing_values():
     assert len(identity._entries) == 1 and identity._bytes <= 100
 
 
-@pytest.fixture
-def ycb_tree(tmp_path):
-    from local_platform.generation.native_ycb.assets import tree_identity
-    (tmp_path / 'mesh.obj').write_text('mtllib material.mtl\nv 0 0 0\n')
-    (tmp_path / 'material.mtl').write_text('map_Kd texture.png\n')
-    (tmp_path / 'texture.png').write_bytes(b'original texture')
-    def load(): return tree_identity(tmp_path, ('mesh.obj',), fresh=True)
-    return load, lambda: cache.watch(trees=[tmp_path])
-
-
-@pytest.mark.parametrize('mutation', ['vertex', 'mtl_external', 'new_file', 'delete_texture', 'linked_texture'])
-def test_real_ycb_internal_graph_and_hash_caches_follow_complete_mutation(tmp_path, ycb_tree, mutation):
-    reader, snapshot = ycb_tree
-    load = lambda: cache.CACHE.read('ycb', {}, snapshot, reader)
-    before = load(); assert load() == before
-    if mutation == 'vertex': overwrite_same_time(tmp_path / 'mesh.obj', b'mtllib material.mtl\nv 1 0 0\n')
-    elif mutation == 'mtl_external': overwrite_same_time(tmp_path / 'material.mtl', b'map_Kd /outside.png\n')
-    elif mutation == 'new_file': (tmp_path / 'new.stl').write_bytes(b'new')
-    elif mutation == 'delete_texture': (tmp_path / 'texture.png').unlink()
-    else:
-        (tmp_path / 'texture.png').unlink(); (tmp_path / 'texture.png').symlink_to(tmp_path / 'mesh.obj')
-    if mutation in {'vertex', 'new_file'}:
-        assert load() != before and load() == reader()
-    else:
-        with pytest.raises(ValueError): load()
-        with pytest.raises(ValueError): reader()
-
-
-@pytest.mark.parametrize('kind', ['maniskill', 'robotwin'])
-def test_real_native_port_readers_reject_mutation_after_cached_success(tmp_path, kind):
-    if kind == 'maniskill':
-        from local_platform.generation.native_ports.assets import read_manifest
-        files = {'panda.urdf': '<robot><mesh filename="visual.obj"/></robot>', 'panda.srdf': '<robot/>', 'visual.obj': 'v 0 0 0\n'}
-        manifest = {'schema_version': 'maniskill-native-port-assets.v1', 'task_id': 'PushCube-v1', 'robot_id': 'panda',
-                    'source_version': '3.0.1', 'robot_visuals': [{'mesh': 'visual.obj'}], 'table_visuals': [{'mesh': 'visual.obj'}]}
-    else:
-        from local_platform.generation.robotwin_native_ports.assets import read_manifest
-        from local_platform.generation.robotwin_native_ports.source import JOINTS, REVISION
-        physics = {'sapien_version': '3.0.0b1', 'srdf_applied': False, 'active_joint_order': JOINTS,
-                   'continuous_joint_limits': [-float('inf'), float('inf')],
-                   'drive_properties': {j: {'stiffness': 1000, 'damping': 200, 'mode': 'force', 'force_limit': 3.4e38} for j in JOINTS},
-                   'ground': {'material': [0.30000001192092896, 0.30000001192092896, 0.10000000149011612]}}
-        files = {'aloha.urdf': '<robot><mesh filename="visual.obj"/></robot>', 'aloha.srdf': '<robot/>',
-                 'embodiment.yml': 'native: true', 'native-physics.json': json.dumps(physics), 'visual.obj': 'v 0 0 0\n'}
-        manifest = {'schema_version': 'robotwin-native-port-assets.v1', 'task_id': 'stack_blocks_two', 'task_config': 'clean',
-                    'robot_id': 'aloha-agilex', 'source_revision': REVISION, 'robot_visuals': [{'mesh': 'visual.obj'}]}
-    for name, text in files.items(): (tmp_path / name).write_text(text)
-    manifest['files'] = {name: sha(tmp_path / name) for name in files}
-    (tmp_path / 'manifest.json').write_bytes(canonical(manifest))
-    load = lambda: cache.asset_identity(kind, read_manifest, [tmp_path], {'provider': kind}, trees=[tmp_path], raw_files=[tmp_path / 'manifest.json'])
-    assert load() == load() == read_manifest(tmp_path)
-    overwrite_same_time(tmp_path / 'visual.obj', b'v 1 0 0\n')
-    with pytest.raises(ValueError): load()
-    with pytest.raises(ValueError): read_manifest(tmp_path)
-
-
 def test_watch_preserves_symlink_then_parent_path_semantics(tmp_path):
     logical = tmp_path / 'logical'; logical.mkdir()
     physical = tmp_path / 'physical'; (physical / 'deep').mkdir(parents=True)
@@ -245,42 +189,6 @@ def test_mutation_during_cache_hit_rejects_the_old_value(tmp_path):
     with pytest.raises(ValueError, match='changed during'):
         identity.read('test', {}, changing_snapshot, lambda: pytest.fail('cache should have been hit'))
     assert not identity._entries
-
-
-def test_catalog_cached_identity_still_rechecks_evidence_and_runtime(tmp_path, monkeypatch):
-    from local_platform.generation import catalog
-    from local_platform.generation.native_ycb import assets
-    from local_platform.runners import robotwin, maniskill
-    asset = tmp_path / '.runtimes/assets/maniskill'
-    package = tmp_path / 'package'
-    ycb = asset / 'data/assets/mani_skill2_ycb'; ycb.mkdir(parents=True)
-    (ycb / 'info_pick_v0.json').write_text('{"model":{}}')
-    for name in ['assets/robots/panda', 'utils/scene_builder/table/assets', 'utils/building/assets']:
-        (package / name).mkdir(parents=True)
-    (package / 'assets/robots/panda/panda_v3.urdf').write_text('<robot/>')
-    runtime = {'python': '/fixed/python', 'python_version': '3.12', 'versions': {'numpy': '1'},
-               'source_path': '/fixed/source', 'available': True, 'reason': '',
-               'maniskill_package_asset_root': str(package / 'assets')}
-    monkeypatch.setattr(catalog, 'runtime_root', lambda: tmp_path)
-    monkeypatch.setattr(catalog, '_runtime', lambda *args: dict(runtime))
-    monkeypatch.setattr(robotwin, 'source_identity', lambda *args: {'assets': {}})
-    monkeypatch.setattr(robotwin, 'asset_reason', lambda *args: '')
-    monkeypatch.setattr(maniskill, 'missing_assets', lambda *args: [])
-    calls = []
-    def reader(*args): calls.append(1); return {'identity': 'fixed'}
-    monkeypatch.setattr(assets, 'asset_identity', reader)
-    evidence = {}
-    monkeypatch.setattr(catalog, '_evidence', lambda: evidence)
-    def read(): return next(v for v in catalog.get_catalog()['items'] if v['provider'] == 'maniskill_ycb_geometry')
-    first = read(); assert not first['available'] and len(calls) == 1
-    evidence[first['id']] = {'status': 'passed', 'identity_sha256': first['identity_sha256'], 'accepted_episodes': 20}
-    assert read()['available'] and len(calls) == 1
-    evidence.clear()
-    assert not read()['available'] and len(calls) == 1
-    runtime['versions'] = {'numpy': '2'}
-    assert read()['identity_sha256'] != first['identity_sha256'] and len(calls) == 2
-    catalog.get_catalog(refresh=True)
-    assert len(calls) == 3
 
 
 def test_equal_integer_stat_stamps_do_not_hide_changed_bytes(tmp_path, monkeypatch):

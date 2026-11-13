@@ -1,9 +1,9 @@
 {
   "official_task_name": "AdjustWaterTemperature",
   "runtime": {
-    "assets_manifest_sha256": "bfc5ef97f6cbcfdbc4518b598fdf99cbae9feea22812d3976e6423c62e962eed",
+    "assets_manifest_sha256": "0a76f5cb9f4d2c36c06d06843de334a0bb0b88bc078dd6efeccdfd25f985ff90",
     "input_provenance": ".local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/AdjustWaterTemperature/input/provenance.json",
-    "input_provenance_sha256": "09753cdeb74d4b89cb8217d56dc135e5283adc3764eaa9d4eb611b8d84020378",
+    "input_provenance_sha256": "aa76361ea39b7671b25a6753bbe4e8ad57e8b8418d28cad555106f6a1632a9ba",
     "input_sha256": "5ba81c09b98b59d1b84fefd02bfa459d28381e5707590673d5f7888b449d88a3",
     "official_config_class": "AdjustWaterTemperature_Config",
     "official_subtasks": [

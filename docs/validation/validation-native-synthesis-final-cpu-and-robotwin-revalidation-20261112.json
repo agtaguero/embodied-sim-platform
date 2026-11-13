@@ -1,0 +1,555 @@
+{
+  "schema_version": "native-synthesis-progress.v1",
+  "at": 1794461281.0520482,
+  "status": "final_cpu_and_full_asset_bytes_verified_frontend_native_revalidation_running",
+  "base": "78747157684bc46fe887089a847d13fe6af71fdd",
+  "branch": "codex/native-synthesis",
+  "product_code_changed": false,
+  "frontend_code_changed": false,
+  "downloads_bytes": 0,
+  "code_identity": {
+    "at": 1794458292.1769903,
+    "worker_code_sha256": "4a6d7f9d7ba1bb3cb436f65d54de2067ef71ba63a181c46eb88267040f5183f6",
+    "providers": {
+      "robotwin_expert": "4a8a2a08d0f830ee1a4de1cda49631d49016d0599110f2c3728dea20979f115f",
+      "robotwin_semantic_roles_expert": "125dada8257308ba535e1d7025a244079f3bbf590aee11bf93799b9c76c6b9bc",
+      "robotwin_adjust_bottle_expert": "62d7f9bee56800b2d574189120289ab3ab37c3638c004da40ed754f5fbcb471d",
+      "libero_registry_source_replay": "4fd0fa11782d95b6e9f133882491fd50c8833a4fe4db29a3c6ee8ff23588f3b8"
+    },
+    "code_files": {
+      "local_platform/generation/catalog.py": "2d3a791f6f08b1d6495576151ace821a74db12ee56086ede71199ae2c4249077",
+      "local_platform/generation/native_robotwin.py": "77ad0e2c7004479ee6ea91e5cfda5f09269a8b64efc1cb2f9de5cf168a7497d8",
+      "local_platform/generation/native_robotwin_semantic.py": "47fecf86e63b443fcbc4b7a2ae7cc880da4fd29355a70df36dce1584516092b9",
+      "local_platform/generation/robotwin_generation_assets.py": "ecd9401255afa828c4f1a24430fbbf9841ce57e4a619321a8ff1a813c604b011",
+      "local_platform/generation/source_replay_assets.py": "100368ed704d278e832e3aba70de521dbf01917c1aca311b905de95eb3da386c",
+      "local_platform/generation/providers/robotwin_expert.json": "59151600e4c2b8b4596243ba87eb9e3c00b4b734215f36a5491f9744277efaa1",
+      "local_platform/generation/providers/robotwin_semantic_roles_expert.json": "8f00785afc410cba1b91612fa9c36524bce781e0ff91ac8bcd8fa13084890033",
+      "local_platform/generation/providers/robotwin_adjust_bottle_expert.json": "e3a4f4702d7b0d209742aae89574b6e44faf961aaeab4b7cca848efb570df33a"
+    },
+    "runtime_import": {
+      "python": "/home/byd/Projects/sim-platform-synthesis/.runtimes/envs/robotwin/bin/python",
+      "version": "3.11.16",
+      "pyyaml": "6.0.2",
+      "module": "/home/byd/Projects/sim-platform-synthesis/local_platform/generation/robotwin_generation_assets.py",
+      "native_simulator_started": false
+    }
+  },
+  "cpu": {
+    "result": {
+      "code_digest_before": "a8b52fd53d88a6eb387eea99e8e4fedd4b7b9c8ed74614aa909ad88864c9a2a3",
+      "code_digest_after": "a8b52fd53d88a6eb387eea99e8e4fedd4b7b9c8ed74614aa909ad88864c9a2a3",
+      "started_at": 1794458193.7846236,
+      "finished_at": 1794458685.3396292,
+      "seconds": 491.5550057888031,
+      "pid": 197858,
+      "returncode": 0,
+      "stop_reason": null,
+      "command": [
+        "nice",
+        "-n",
+        "15",
+        "ionice",
+        "-c",
+        "3",
+        "/home/byd/Projects/sim-platform-synthesis/.venv/bin/python",
+        "-B",
+        "-m",
+        "pytest",
+        "-q",
+        "--basetemp",
+        "/tmp/sim-g2-81f",
+        "--junitxml",
+        "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/unit81-final-cpu-junit.xml"
+      ],
+      "CUDA_VISIBLE_DEVICES": "",
+      "separate_data_root": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/test-runs/unit81-final-full-data"
+    },
+    "summary": {
+      "passed": 7995,
+      "skipped": 43,
+      "skip_reasons": {
+        "collection skipped": 1,
+        "Optional native LIBERO fixture is not installed": 1,
+        "Pinned ManiSkill source fixture is not installed; no native engine is required": 24,
+        "Pinned ManiSkill source not installed; no native engine is required for this test": 2,
+        "Locked native source is not installed": 1,
+        "Optional pinned LIBERO source is not installed": 1,
+        "Optional official source checkout unavailable": 2,
+        "Optional frozen native OpenPI checkout is not installed": 1,
+        "Locked native evaluator is not installed": 5,
+        "Locked upstream RoboTwin checkout is not installed": 5
+      }
+    },
+    "warnings": 3,
+    "pytest_seconds": 490.14,
+    "skips_are_not_passes": true,
+    "earlier_failed_run_retained": true
+  },
+  "actual_asset_audit": {
+    "started_at": 1794458047.168144,
+    "finished_at": 1794459195.185511,
+    "scope": "Fresh complete byte identity and native resource closure for randomized RoboTwin assets, not native generation or admission",
+    "identity": {
+      "schema_version": "robotwin-generation-assets.v1",
+      "source_path": "/home/byd/Projects/sim-platform/.runtimes/sources/robotwin-source",
+      "variant": "randomized",
+      "robot_id": "aloha-agilex",
+      "file_count": 20451,
+      "size_bytes": 16441445084,
+      "files_sha256": "ef3ff311b24e3bcdecc434900b80ef9d401f81ccbd797e116a5a1a0b80badfe2",
+      "missing_packaged_references": 2,
+      "missing_references_sha256": "2790bf067005860425d9906291bcbeeb4c5bf60d8f785cd77ccf72b5d79a0c3c",
+      "optional_textures_present": false
+    },
+    "verifier_code": {
+      "local_platform/generation/robotwin_generation_assets.py": "ecd9401255afa828c4f1a24430fbbf9841ce57e4a619321a8ff1a813c604b011",
+      "local_platform/generation/source_replay_assets.py": "100368ed704d278e832e3aba70de521dbf01917c1aca311b905de95eb3da386c"
+    },
+    "native_execution": false
+  },
+  "cleanup": {
+    "initial_full_cpu": {
+      "at": 1794458648.385747,
+      "regular_files_removed": 61681,
+      "logical_regular_bytes": 759080336,
+      "symlinks_and_fifos_removed": 2395,
+      "empty_directories_removed": 58851,
+      "roots_absent": [
+        "/tmp/sim-g2-81",
+        "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/test-runs/unit81-full-data"
+      ],
+      "hardlink_handling": "Per-inode rounds, verifying original fingerprints and allowing ctime updates only for an inode already unlinked in this cleanup journal; all original plans and journals preserved.",
+      "retained": "Raw pytest log, JUnit, condensed result, inventory and journals; all official sources, assets, caches and current native datasets remain outside cleanup scope."
+    },
+    "final_full_cpu": {
+      "at": 1794460701.5336335,
+      "regular_files_removed": 61694,
+      "logical_regular_bytes": 759073511,
+      "symlinks_and_fifos_removed": 2396,
+      "empty_directories_removed": 58862,
+      "roots_absent": [
+        "/tmp/sim-g2-81f",
+        "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/test-runs/unit81-final-full-data"
+      ],
+      "hardlink_handling": "Per-inode rounds, verifying original fingerprints and allowing ctime updates only for an inode already unlinked in this cleanup journal; all original plans and journals preserved.",
+      "retained": "Raw pytest log, JUnit, condensed result, inventory and journals; all official sources, assets, caches and current native datasets remain outside cleanup scope."
+    },
+    "logical_bytes_total": 1518153847,
+    "physical_space_not_inferred_from_hardlinks": true,
+    "live_native_outputs_retained": true
+  },
+  "service": {
+    "reload": {
+      "at": 1794459409.972612,
+      "reason": "Load G2 RoboTwin complete asset binding after unchanged-code full CPU regression and actual complete byte validation; no active/waiting leases",
+      "before": {
+        "host_supervisor_pid": 42639,
+        "bwrap_pid": 42644,
+        "host_service_pid": 42645,
+        "pid_namespace": "pid:[4026533455]",
+        "selected_gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+        "visible_device_nodes": [
+          "/dev/nvidia1",
+          "/dev/nvidiactl",
+          "/dev/nvidia-uvm",
+          "/dev/nvidia-uvm-tools",
+          "/dev/nvidia-modeset",
+          "/dev/dri/renderD130",
+          "/dev/dri/card3"
+        ],
+        "started_at": 1794450158.6600475,
+        "minimum_memory_gib": 12,
+        "minimum_free_disk_gib": 100,
+        "data_root": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live",
+        "port": 8081,
+        "native_acceptance": false,
+        "stem": "unit45c-confined-service-1794450158583582987",
+        "policy": "Gate new execution and interrupt owned native workers; preserve HTTP. Scope-owned restart manager restarts unexpected service exit."
+      },
+      "after": {
+        "host_supervisor_pid": 223127,
+        "bwrap_pid": 223132,
+        "host_service_pid": 223133,
+        "pid_namespace": "pid:[4026533468]",
+        "selected_gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+        "visible_device_nodes": [
+          "/dev/nvidia1",
+          "/dev/nvidiactl",
+          "/dev/nvidia-uvm",
+          "/dev/nvidia-uvm-tools",
+          "/dev/nvidia-modeset",
+          "/dev/dri/renderD130",
+          "/dev/dri/card3"
+        ],
+        "started_at": 1794459409.3369086,
+        "minimum_memory_gib": 12,
+        "minimum_free_disk_gib": 100,
+        "data_root": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live",
+        "port": 8081,
+        "native_acceptance": false,
+        "stem": "unit45c-confined-service-1794459409258377947",
+        "policy": "Gate new execution and interrupt owned native workers; preserve HTTP. Scope-owned restart manager restarts unexpected service exit."
+      },
+      "seconds_until_new_http200": 4.601138591766357,
+      "same_manager_pid": true,
+      "evaluation_signaled": false,
+      "native_jobs_started": 0
+    },
+    "manager_pid": 12017,
+    "restart_count": 4,
+    "http_after_start": 200,
+    "boot_autostart_not_claimed": true,
+    "evaluation_modified": false
+  },
+  "frontend": {
+    "preflight_ready": 100,
+    "frozen_batch_audit": {
+      "at": 1794461109.2673903,
+      "batches": [
+        {
+          "schema_version": "generation-batch.v1",
+          "id": "gbatch-55b8f1f4403d47da91a3c1fc877c8745",
+          "created_at": "2026-11-12T05:20:25.468246+00:00",
+          "name": "G2-20261112-complete-assets-RoboTwin100 · 1",
+          "budgets": {
+            "max_inflight": 1,
+            "max_elapsed_seconds": 58620,
+            "max_dispatches": 32,
+            "max_reserved_output_bytes": 34359738368,
+            "initial_output_bytes": 34359738368
+          },
+          "plan_sha256": "16a3221d9fbe1fc84542c414f01b8bfe140f60a0e9996cffe1b43ab5788cffa1",
+          "member_count": 32,
+          "status": "READY"
+        },
+        {
+          "schema_version": "generation-batch.v1",
+          "id": "gbatch-f71743c2a8084fa89e2b99625346a9d2",
+          "created_at": "2026-11-12T05:20:28.192993+00:00",
+          "name": "G2-20261112-complete-assets-RoboTwin100 · 2",
+          "budgets": {
+            "max_inflight": 1,
+            "max_elapsed_seconds": 58620,
+            "max_dispatches": 32,
+            "max_reserved_output_bytes": 34359738368,
+            "initial_output_bytes": 34359738368
+          },
+          "plan_sha256": "8f7038ed9ba2c88b2726623408209bc9e922a97a27e108350051cf1872667867",
+          "member_count": 32,
+          "status": "READY"
+        },
+        {
+          "schema_version": "generation-batch.v1",
+          "id": "gbatch-9446ec394f944ae5aa1f72158b8cbcd8",
+          "created_at": "2026-11-12T05:20:30.331214+00:00",
+          "name": "G2-20261112-complete-assets-RoboTwin100 · 3",
+          "budgets": {
+            "max_inflight": 1,
+            "max_elapsed_seconds": 58620,
+            "max_dispatches": 32,
+            "max_reserved_output_bytes": 34359738368,
+            "initial_output_bytes": 34359738368
+          },
+          "plan_sha256": "e84c1b87e7469b7c18ee4c8457f413af0c4a92ce920c660ce3bfe24239784c2b",
+          "member_count": 32,
+          "status": "READY"
+        },
+        {
+          "schema_version": "generation-batch.v1",
+          "id": "gbatch-d31853fdbb414b93b5a185e48976c4cb",
+          "created_at": "2026-11-12T05:20:31.262676+00:00",
+          "name": "G2-20261112-complete-assets-RoboTwin100 · 4",
+          "budgets": {
+            "max_inflight": 1,
+            "max_elapsed_seconds": 7380,
+            "max_dispatches": 4,
+            "max_reserved_output_bytes": 4294967296,
+            "initial_output_bytes": 4294967296
+          },
+          "plan_sha256": "1b5060207286b3fba7d7b6635ab9064e055887ec3523964ff7683a5e5272c1bf",
+          "member_count": 4,
+          "status": "READY"
+        }
+      ],
+      "count": 100,
+      "all_frozen_plans_match_frontend_preflight": true,
+      "native_started": false
+    },
+    "all_four_started_via_frontend": true,
+    "queue_snapshot": "unit82-started-queue-snapshot.json",
+    "peak_native_workers": 1,
+    "concurrency_violation": false,
+    "fullpage_screenshot_failed_viewport_succeeded": true,
+    "catalog_failed_fetch_warning_seen_after_reload": true,
+    "catalog_timeout_ux_pending": true,
+    "actual_zoom_shortcut_changed_scale": false,
+    "zoom_acceptance_passed": false
+  },
+  "first_native_sample": {
+    "completion.json": {
+      "counts": {
+        "accepted_episodes": 1,
+        "attempted_candidates": 2,
+        "execution_error_candidates": 0,
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        },
+        "rejected_candidates": 1,
+        "task_failed_candidates": 0,
+        "unevaluated_candidates": 1
+      },
+      "error": null,
+      "interrupted": false,
+      "plan_sha256": "771ada9daa3cba453949bdd6353e81c2ff9ffebd82089b343c7521b873d391ba",
+      "stopped_reason": "target_reached",
+      "worker_returncode": 0
+    },
+    "provider-result.json": {
+      "accepted_episodes": 1,
+      "candidates": [
+        {
+          "candidate_id": "candidate-000000",
+          "index": 0,
+          "reason": "unstable_initial_scene",
+          "seed": 3844042475,
+          "status": "rejected"
+        },
+        {
+          "candidate_id": "candidate-000001",
+          "episode_path": "episodes/candidate-000001.json",
+          "index": 1,
+          "quality": {
+            "accepted": true,
+            "complete_episode": true,
+            "finite": true,
+            "initial_state_success": false,
+            "native_success": true,
+            "native_success_definition": "plan_success AND check_success AND planned_joints_legal",
+            "physics_steps": 1914,
+            "planned_joint_max_excess": 0.0,
+            "reward_available": false,
+            "steps": 128
+          },
+          "seed": 1930590470,
+          "status": "accepted",
+          "steps": 128
+        }
+      ],
+      "elapsed_seconds": 40.26227775999905,
+      "episode_bytes": 6767035,
+      "execution_provider": "robotwin_adjust_bottle_expert",
+      "robotwin_asset_verification": {
+        "binding": {
+          "file_count": 9451,
+          "files_sha256": "a1f2d1e5a43a0386143f6a51c499addcd941f6ce953254d25d58307d14250e72",
+          "missing_packaged_references": 2,
+          "missing_references_sha256": "2790bf067005860425d9906291bcbeeb4c5bf60d8f785cd77ccf72b5d79a0c3c",
+          "optional_textures_present": false,
+          "robot_id": "aloha-agilex",
+          "schema_version": "robotwin-generation-assets.v1",
+          "size_bytes": 5415988004,
+          "source_path": "/home/byd/Projects/sim-platform/.runtimes/sources/robotwin-source",
+          "variant": "clean"
+        },
+        "checks": {
+          "after_candidate": 2,
+          "after_delegate": 1,
+          "before_candidate": 2
+        }
+      },
+      "semantic_asset_verification": {
+        "binding": {
+          "files": {
+            "assets/embodiments/aloha-agilex/config.yml": {
+              "sha256": "a4f043d2d4b44cca5ec47fb498a3194da3f87ff9530dcbfdcee1539a44423d57",
+              "size_bytes": 1210
+            },
+            "assets/objects/001_bottle/model_data13.json": {
+              "sha256": "a0b94d276bf41e03a7b0c2fa7f8352c8c45b7bcaa8db2925328955fc8e18ef1f",
+              "size_bytes": 7702
+            },
+            "assets/objects/001_bottle/model_data16.json": {
+              "sha256": "1c7fa677c6879c2ff3b31b0bb1e433330a9ca427a32dca5e20e6bd44680885c4",
+              "size_bytes": 7704
+            }
+          },
+          "robot_id": "aloha-agilex",
+          "schema_version": "robotwin-adjust-semantic-assets.v1",
+          "sha256": "98aabb22211279bb018e895737b97284a5e286b2849c9ccfe935879d9e742c60",
+          "source_path": "/home/byd/Projects/sim-platform/.runtimes/sources/robotwin-source",
+          "task_id": "adjust_bottle"
+        },
+        "checks": {
+          "after_candidate": 2,
+          "after_delegate": 1,
+          "before_candidate": 2,
+          "before_delegate": 1
+        }
+      },
+      "stopped_reason": "target_reached"
+    },
+    "job_id": "gen-252dfffb6b024ebf9b8f",
+    "official_readback_registered": false
+  },
+  "official_current_worker_acceptances": 0,
+  "integration": {
+    "at": 1794460268.492454,
+    "main": "237c4587b81d8e36095c00007a471ac119e7cc9b",
+    "synthesis": "78747157684bc46fe887089a847d13fe6af71fdd",
+    "evaluation_readonly": "1180f83519bbcb20470c2c59c91aa5131b3b8f10",
+    "common_base": "bd3fa41a90846dd3fb696d9247994c2c247bb494",
+    "potentially_overlapping_files": [],
+    "synthesis_merge_commits_since_main": [],
+    "scope": "Read-only path/history comparison; not a merge/rebase, not proof of conflict-free integration. G0/G1 completion still required."
+  },
+  "remaining": [
+    "Current-code RoboTwin 100 native execution and official LeRobot v3 export/readback registration",
+    "Remaining supported capabilities: final-code full frontend validation including ManiSkill 61, RoboCasa 55 and LIBERO 130; historical runs retain their original identities",
+    "Actual browser zoom and catalog timeout UX verification",
+    "G0/G1 dependencies and complete branch integration/review",
+    "After all acceptance: preserve/migrate 8081 and required ignored data, linear main integration, verify service and remove unreferenced worktree/branch"
+  ],
+  "main_merged": false,
+  "pushed": false,
+  "worktree_deleted": false,
+  "artifacts": [
+    {
+      "path": ".local-data/native-synthesis/setup/unit81-final-code-identity.json",
+      "bytes": 1938,
+      "sha256": "ba6df10f3a8ec1ddd257a10e215fb681424c2e5d1b5972f3caa0d343e183f7eb"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit81-final-cpu-result.json",
+      "bytes": 875,
+      "sha256": "f49bba06dd366afabefe49fa5bfd52fdc4f1f3401a21be6fa4113920255b112c"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit81-final-cpu-junit.xml",
+      "bytes": 1266712,
+      "sha256": "7b558da8004d583455cf0d66f3fa73919a8364b93dbfb613a249dba5417bdbb5"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit81-final-full-cpu-regression.log",
+      "bytes": 10241,
+      "sha256": "17cb591f0dfc5ad5e76d83c8c2b96095abf42880e71c8b6798e1c907ff3b4b51"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit82-final-cpu-skip-summary.json",
+      "bytes": 670,
+      "sha256": "e373477ffcfec091edc137d41cea3ff0c3d30baab17de552e1fad836a7a5012b"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit81f-full-asset-audit.json",
+      "bytes": 1069,
+      "sha256": "5bd62b6e8094bbb7887c79ba663044139ca1c9bd1bc56a87d3ae920caab1797a"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit81-initial-cpu-cleanup-result.json",
+      "bytes": 712,
+      "sha256": "5113aa4867353c2e11e2568454aecdf31f2db54afe24b4b28e58e8beb15b8cd9"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit82-final-cpu-cleanup-result.json",
+      "bytes": 720,
+      "sha256": "4e73183091265c970ae155f53eedcddb631e51d8ff20081cea9de81034caee3f"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit82-service-prepared.json",
+      "bytes": 5888,
+      "sha256": "057de862ded6515ef164818f92861638afe92ad8921beae970638f33d4c6f79c"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit82-service-reload.json",
+      "bytes": 2116,
+      "sha256": "ca7061397c0f9665fd38dadc614f9d2edcec50249f852fca4eb82fbb1e2ace9d"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit82-service-hold-released.json",
+      "bytes": 191,
+      "sha256": "4cf5dd614d3b07ec49944019794df3a05b91593e5591f060cd8e449f1def1c6e"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit82-all-robotwin-plans.json",
+      "bytes": 30393,
+      "sha256": "6a73c4083747f7f868158c45bc3ef9c60f191d1dd389c6b8cd59fcb8a6bf7614"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit82-frozen-batch-audit.json",
+      "bytes": 2513,
+      "sha256": "268f57a9cf3b6f9731e4b57bdcbfe53afd9deb7704fe4c9f7fce3b7287d618f8"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit82-started-queue-snapshot.json",
+      "bytes": 8794,
+      "sha256": "9bb23b2f36e95818eb7a9fa2f592510cffbe4dae9ce63dc8b4fdb02506dd40da"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit82-started-resource-snapshot.json",
+      "bytes": 3963,
+      "sha256": "24beb1063e80fa3ee244e4c07d15bf00e8a64014a849965fcc43170516ef386c"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit82-integration-boundaries.json",
+      "bytes": 498,
+      "sha256": "961caafc7fdd3451c4adc6b8b198f2a29ca6965e7963233dee289aa8c3e9354c"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit82-evaluation-resource-readonly.json",
+      "bytes": 703,
+      "sha256": "ae6514ad2e0a568748b52ee1dcc7e265dcb5cb41710baa13ca26c59818c37009"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit82-browser/robotwin100-configured.png",
+      "bytes": 203267,
+      "sha256": "726a0bd6bf00bb39110c5127f658f134c21f0ede18e5cdc25239629d4dbebffb"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit82-browser/robotwin100-preflight-complete.txt",
+      "bytes": 9763,
+      "sha256": "b612e64bb71b677898d4fb4e5487443f8332603225eaa030714bc83a50d46da3"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit82-browser/robotwin100-saved.txt",
+      "bytes": 11686,
+      "sha256": "1ea1ec974a8a8bbd5f17a92afc568ddc28ddc205737eb491cff1175fdc2945f9"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit82-browser/robotwin100-batch-links.json",
+      "bytes": 990,
+      "sha256": "dc1d1919ffffe096ec294c07ef57be2b5785d5541949ee287c515255e3ce7f0b"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit82-browser/robotwin-batch1-started.txt",
+      "bytes": 4843,
+      "sha256": "d8d3904e21ad050ec5fa642abea602f1aa621328e3472b6eb98da7f3b891a414"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit82-browser/robotwin-batch2-started.txt",
+      "bytes": 4840,
+      "sha256": "7d41e517fdf52907a6ad39271a6335cff0a363bc99c53d3f1fc76f03011f964d"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit82-browser/robotwin-batch3-started.txt",
+      "bytes": 4840,
+      "sha256": "cd20fbd669ee0221db89f94e4f4b10346aaa12c8214ebdab01239f47a36cb088"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit82-browser/robotwin-batch4-running.txt",
+      "bytes": 4727,
+      "sha256": "b3cbe5714742e8421936638f24833a85eb8a1fb669fa8080755ca364bced7a08"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit82-browser/robotwin-batch4-running.png",
+      "bytes": 54084,
+      "sha256": "800c67d8694ee7208e91f0b833958f3d4898351e9af1f31d31cf3d114ad71eac"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit82-browser/zoom-numpad-attempt.json",
+      "bytes": 173,
+      "sha256": "bd5fa159cdf2bdda6cd023c314c61ce00973ab1a62a75124ef8656884292adc8"
+    }
+  ]
+}

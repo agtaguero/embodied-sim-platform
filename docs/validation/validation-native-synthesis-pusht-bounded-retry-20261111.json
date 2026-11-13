@@ -1,0 +1,348 @@
+{
+  "schema_version": "native-synthesis-progress-unit57.v1",
+  "at": 1794406264.4464512,
+  "branch": "codex/native-synthesis",
+  "base": "bd3fa41",
+  "previous_commit": "925786a",
+  "previous_turn_classification": "progress:21 native readbacks, complete MimicGen coverage and historical IK causal comparison",
+  "complete_g2": false,
+  "formal_totals_unchanged": {
+    "passed": 296,
+    "total": 346,
+    "maniskill": 60,
+    "robotwin": 100,
+    "mimicgen": 43,
+    "robocasa_replay": 12,
+    "libero": 81
+  },
+  "frontend_native_validation": {
+    "at": 1794405157.689585,
+    "batch_id": "gbatch-5b1ec1e6f87e4d9291eb2a94789e298b",
+    "frozen_sha256": "88f1d6f4c49ee1739d938afcbf41aef23352019f5ddc2afb9c8c0588e573bd97",
+    "plan_id": "gplan-403a50c114894e4eaead",
+    "plan_sha256": "98d65866f6a906981ba2fbcb03527e7c2a1aa7f5e6a36c5cf2953cb3896c82e9",
+    "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+    "request": {
+      "max_bytes": 1073741824,
+      "max_candidates": 256,
+      "max_steps": 100,
+      "max_wall_seconds": 3600,
+      "purpose": "NATIVE_VALIDATION",
+      "recipe_id": "maniskill.PushT-v1.panda_stick.ppo.pd_ee_delta_pos.v1",
+      "seed": 101,
+      "source_dataset_id": null,
+      "split": "TRAIN",
+      "target_episodes": 1
+    },
+    "batch_budgets": {
+      "max_inflight": 1,
+      "max_elapsed_seconds": 3690,
+      "max_dispatches": 1,
+      "max_reserved_output_bytes": 1073741824,
+      "initial_output_bytes": 1073741824
+    },
+    "scope": "Frontend-submitted formal native-reset validation under unchanged locked3.0.1 controller and official checkpoint. Fresh predeclared seed101,256 candidates,100 native steps; no source-state restoration, historical IK substitution, success-threshold change, or failure exclusion. All original seed100 failures retained. Goal is at least one valid successful trajectory, not historical performance equivalence."
+  },
+  "failure_audit": {
+    "at": 1794406124.9577637,
+    "job_id": "gen-5999417b4e6840858105",
+    "recipe_id": "maniskill.PushT-v1.panda_stick.ppo.pd_ee_delta_pos.v1",
+    "plan_id": "gplan-403a50c114894e4eaead",
+    "plan_sha256": "98d65866f6a906981ba2fbcb03527e7c2a1aa7f5e6a36c5cf2953cb3896c82e9",
+    "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+    "status": "failed",
+    "native_elapsed_seconds": 747.9571031960077,
+    "completion": {
+      "counts": {
+        "accepted_episodes": 0,
+        "attempted_candidates": 256,
+        "execution_error_candidates": 0,
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 0,
+          "TASK_FAILURE": 256
+        },
+        "rejected_candidates": 256,
+        "task_failed_candidates": 256,
+        "unevaluated_candidates": 0
+      },
+      "error": null,
+      "interrupted": false,
+      "plan_sha256": "98d65866f6a906981ba2fbcb03527e7c2a1aa7f5e6a36c5cf2953cb3896c82e9",
+      "stopped_reason": "candidate_budget",
+      "worker_returncode": 0
+    },
+    "candidate_ids_and_seed_sequence_verified": true,
+    "reason_counts": {
+      "native_horizon": 256
+    },
+    "formal_record_absent": true,
+    "prior_seed100_job_id": "gen-a0735e9753074e9196dc",
+    "combined_formal_native_candidates": 356,
+    "combined_formal_successes": 0,
+    "cleanup": {
+      "temporary_arrays_found": 0,
+      "removed_files": 0,
+      "retained_scope": "Frozen specification, all256 candidate seeds/outcomes, logs and completion/empty-publication metadata retained as the reproducible failed compatibility baseline; no fixture environment or accepted array was created."
+    },
+    "inventory": [
+      {
+        "path": ".local-data/native-synthesis/live/generation/outputs/gen-5999417b4e6840858105/candidates.json",
+        "bytes": 28488,
+        "sha256": "98803af3679ddaae9ff879df6bdc4846d884a5127cc9c80a2e87000a205af33c"
+      },
+      {
+        "path": ".local-data/native-synthesis/live/generation/outputs/gen-5999417b4e6840858105/completion.json",
+        "bytes": 428,
+        "sha256": "7cb3b822ec5d246607271c18ceb27915e2f89f3a2a836c6f659d28758c833b38"
+      },
+      {
+        "path": ".local-data/native-synthesis/live/generation/outputs/gen-5999417b4e6840858105/logs.jsonl",
+        "bytes": 129878,
+        "sha256": "ff19c334175a56f4149af5aefad4336332dfeedb1bff924fd2e309236c8f2693"
+      },
+      {
+        "path": ".local-data/native-synthesis/live/generation/outputs/gen-5999417b4e6840858105/provider-result.json",
+        "bytes": 28615,
+        "sha256": "a15c0ad8ba86f91f88e1a27877c5090eee8c07a6ed35a10925acce5108491e26"
+      },
+      {
+        "path": ".local-data/native-synthesis/live/generation/outputs/gen-5999417b4e6840858105/spec.json",
+        "bytes": 107665,
+        "sha256": "714e55d0cce1112fc095ba4b30f1b9a36677b5969c0fe836ec46d4a52c0e1255"
+      }
+    ]
+  },
+  "identity_scope_review": {
+    "registered_providers": 78,
+    "declared_recipes": 346,
+    "frozen_plan_hash_scope": "Entire generation Python tree, provider registrations and runtime_paths; any covered edit requires refreezing unexecuted plans.",
+    "existing_capability_scope": "Scoped provider source dependencies, recipe and asset identity; read_evidence does not compare the old record worker hash with current global worker hash.",
+    "direct_pusht_provider_recipes": [
+      "maniskill.PushT-v1.panda_stick.ppo.pd_ee_delta_pos.v1",
+      "maniskill.PushT-v1.panda_stick.ppo.pd_ee_delta_pose.v1",
+      "maniskill.PushT-v1.panda_stick.ppo.pd_joint_delta_pos.v1"
+    ],
+    "evidence": [
+      "local_platform/generation/worker.py:code_identity",
+      "local_platform/generation/provider_registry.py:code_identity",
+      "local_platform/generation/catalog.py:add",
+      "local_platform/generation/native_validation.py:read_evidence",
+      "tests/test_generation_provider_registry.py:test_unrelated_registration_and_implementation_leave_existing_capability_valid"
+    ],
+    "limitation": "A prospective scope analysis, not authorization to relabel prior runs. Actual code, recipe and asset changes must be compared after implementation. This scope distinction does not reduce the handoff requirement for full frontend native validation after code completion."
+  },
+  "historical_source_cache": {
+    "schema_version": "official-controller-source-cache.v1",
+    "at": 1794405911.7489588,
+    "revision": "baab60ede2e89167c1b7aaed41a9aa8e690a9d1e",
+    "files": [
+      {
+        "path": ".runtimes/sources/maniskill-pusht-controller/baab60ede2e89167c1b7aaed41a9aa8e690a9d1e/pd_ee_pose.py",
+        "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/baab60ede2e89167c1b7aaed41a9aa8e690a9d1e/mani_skill/agents/controllers/pd_ee_pose.py",
+        "sha256": "324405d63a4d683e5036caccec93a25a2ff069048c7f3eefc3c8d707858afd0e",
+        "bytes": 11464
+      },
+      {
+        "path": ".runtimes/sources/maniskill-pusht-controller/baab60ede2e89167c1b7aaed41a9aa8e690a9d1e/kinematics.py",
+        "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/baab60ede2e89167c1b7aaed41a9aa8e690a9d1e/mani_skill/agents/controllers/utils/kinematics.py",
+        "sha256": "7f7a90a7c898e27a629618cbcc2b536d25feb9c8743c9e46b4882b8a39917e96",
+        "bytes": 8038
+      }
+    ],
+    "installed_into_python_environment": false,
+    "new_download_bytes": 0,
+    "scope": "Verified source cache for an explicit historical-control adapter. Current production controller, runtime environment and acceptance identities remain unchanged."
+  },
+  "integration_overlap": {
+    "at": 1794405225.3429782,
+    "base": "bd3fa41a90846dd3fb696d9247994c2c247bb494",
+    "synthesis_head": "925786a2bbbff99a6b7cddcb81cb22a466363f8e",
+    "evaluation_head": "f23e16dff2b27ff3d00cda49eff8c33c99b09dda",
+    "main": "237c4587b81d8e36095c00007a471ac119e7cc9b",
+    "synthesis_changed_files": 320,
+    "evaluation_changed_files": 4,
+    "overlap": [],
+    "evaluation_only": [
+      "apps/web/src/NativeEvaluationsPanel.css",
+      "apps/web/src/NativeEvaluationsPanel.tsx",
+      "apps/web/tests/native-evaluation-workspace.test.cjs",
+      "docs/native-modules-progress.md"
+    ],
+    "scope": "Read-only Git tree comparison, not merge-conflict simulation or integration approval. Does not modify branches, worktrees, index, evaluation data or jobs."
+  },
+  "service": {
+    "observed_at": 1794406066.52873,
+    "http": 200,
+    "alive": {
+      "3556600": true,
+      "3628892": true,
+      "3628906": true,
+      "3729429": true,
+      "3659294": true
+    },
+    "manager": {
+      "manager_pid": 3556600,
+      "supervisor_pid": 3628892,
+      "restart_count": 2,
+      "started_at": 1794391743.1379623,
+      "policy": "Restart service after exit, three-second delay, no fixed lifetime; explicit stop exits manager"
+    },
+    "scope": "RuntimeMaxUSec=infinity\nActiveState=active\n",
+    "execution_gate": {
+      "monotonic": 470349.081313231,
+      "allowed": true,
+      "reason": null,
+      "observed_at": 1794406066.402788
+    },
+    "hold_present": false,
+    "download_window": {
+      "charged_bytes": 7293529735,
+      "limit_bytes": 8000000000,
+      "resume_after_epoch": 1794412800.0
+    },
+    "additional_download_charge": {
+      "schema_version": "additional-user-download-charge.v1",
+      "reserved_at": 1794403109.3500376,
+      "limit_bytes": 8000000000,
+      "main_window_charge_bytes": 7293529735,
+      "main_window_sha256": "8debbca5e8edd7a4bcb60759f87df676c9c4bf8c458ff080b82c678deea04839",
+      "additional_charge_bytes": 1048576,
+      "combined_conservative_charge_bytes": 7294578311,
+      "resume_after_epoch": 1794412800.0,
+      "automatic_retries": 0,
+      "scope": "At most two pinned official GitHub source files for read-only comparison. LIBERO process3659294 is live and waiting until midnight; its ledger stays unchanged. This extra charge is retained even on error.",
+      "requests": [
+        {
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/baab60ede2e89167c1b7aaed41a9aa8e690a9d1e/mani_skill/agents/controllers/pd_ee_pose.py",
+          "reserved_bytes": 524288,
+          "started_at": 1794403109.4086823,
+          "status": "downloaded",
+          "bytes": 11464,
+          "sha256": "324405d63a4d683e5036caccec93a25a2ff069048c7f3eefc3c8d707858afd0e",
+          "path": ".local-data/native-synthesis/setup/pusht-historical-controller-baab60e/pd_ee_pose.py",
+          "finished_at": 1794403110.90534
+        },
+        {
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/baab60ede2e89167c1b7aaed41a9aa8e690a9d1e/mani_skill/agents/controllers/utils/kinematics.py",
+          "reserved_bytes": 524288,
+          "started_at": 1794403110.9054363,
+          "status": "downloaded",
+          "bytes": 8038,
+          "sha256": "7f7a90a7c898e27a629618cbcc2b536d25feb9c8743c9e46b4882b8a39917e96",
+          "path": ".local-data/native-synthesis/setup/pusht-historical-controller-baab60e/kinematics.py",
+          "finished_at": 1794403112.9053388
+        }
+      ],
+      "finished_at": 1794403112.9054897,
+      "actual_retained_bytes": 19502
+    },
+    "combined_conservative_download_bytes": 7294578311,
+    "download_queue": {
+      "status": "waiting_until_midnight",
+      "pid": 3659294,
+      "last_wait_observed_at": 1794406051.784404
+    },
+    "queue": {
+      "observed_at": 1794406066.0510578,
+      "monitor_pid": 3729429,
+      "service_pid": 3628906,
+      "active_leases": [],
+      "waiting_leases": [],
+      "native_workers": [],
+      "peak_native_workers": 1,
+      "violation": false
+    },
+    "active_batches": [],
+    "gpu": "3777856, GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, /home/byd/Projects/sim-platform/.runtimes/envs/policy-pi05/bin/python, 8622 MiB\n3777823, GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, /home/byd/Projects/sim-platform/.runtimes/envs/robotwin/bin/python, 6727 MiB\n",
+    "evaluation_head": "f23e16d"
+  },
+  "validation": {
+    "new_backend_or_frontend_code": false,
+    "new_full_cpu_or_build_run": false,
+    "unchanged_code_previous_full_cpu": "unit53:7917 passed,43 skipped,0 failed",
+    "frontend_native_failure_seen": true,
+    "formal_native_acceptance_not_published": true,
+    "actual_browser_zoom": "Unverified. Current enabled browsers are MCP Apps and IAB; no Chrome connection. Known attempted shortcuts did not establish real zoom."
+  },
+  "next_implementation": {
+    "purpose": "Explicit source-pinned official historical position IK compatibility for the original PushT position checkpoint; preserve native task/reset/success/horizon and raw policy actions.",
+    "requirements": [
+      "Declare historical control revision and action semantics distinctly from default current3.0.1 six-dimensional IK.",
+      "Execute hash-pinned official source with bounded exact controller binding; no silent environment package patch or diagnostic-to-formal relabeling.",
+      "Compare actual identities, invalidate changed capability admission and refreeze all remaining plans.",
+      "Run relevant CPU/API tests and full required regressions; then use frontend native generation and official LeRobot write/read for the full required scope.",
+      "Keep previous356 native task failures and all existing formal datasets as historical evidence until explicitly superseded and safely audited."
+    ]
+  },
+  "artifacts": [
+    {
+      "path": ".local-data/native-synthesis/setup/unit57-pusht-start.json",
+      "sha256": "36a3d0176adca73e32f64a38ba06e23b33d3860cdb9f3b942d720740a44d33fc",
+      "bytes": 2850
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit57-pusht-failure-audit.json",
+      "sha256": "baa7b4cc72cbfe82850b6eb76f89f4de9177ac09ffad8af1b9309432d0ac4bec",
+      "bytes": 2769
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit57-pusht-monitor.json",
+      "sha256": "c0ccf1994ea88a4fe3d7019e2e688e62bd3dab4b999f14e5befd2287f50b6c61",
+      "bytes": 564
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit57-provider-identities-before.json",
+      "sha256": "aa3b4353b49eb8da408286f5822e0d919ebd78f990a9520adfa17229a304a95a",
+      "bytes": 184752
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit57-integration-overlap.json",
+      "sha256": "8188eb26d93e8215ecae02e142ac397ffc8458dabbde3c3fa1c92c2dd48f3a1e",
+      "bytes": 739
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit57-historical-source-cache.json",
+      "sha256": "7227da122a0b9ba9076e1cb67ce3ee27b28afb5a324c2a522fe40df720535f5b",
+      "bytes": 1199
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit57-live-check.json",
+      "sha256": "65582585f4fcfb3fbf927128b7c533ed0f74ed8c8e22ee5e9f07caee653397b5",
+      "bytes": 4168
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit57-browser/pusht-finished.png",
+      "sha256": "1d2cb921362e3b90c41e16ea38eafebd771968372e7f999a62d9e9a4e0f2ac83",
+      "bytes": 52293
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit57-browser/pusht-frozen.png",
+      "sha256": "e574b3079b038a3272c487509a94c522068870db722047fb6b038d581c66952f",
+      "bytes": 45811
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit57-browser/pusht-preregistered.png",
+      "sha256": "972c3100a8976aa702cf5fdec35df7427adcbb3daadea684627d060d99b59aa0",
+      "bytes": 114698
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit57-browser/pusht-started.png",
+      "sha256": "d3ffae41ea5e4f3c1a2b87c688f72f57ce83c705d4b038b5257c1bf466a4bc0c",
+      "bytes": 53713
+    }
+  ],
+  "remaining": [
+    "49 LIBERO resources and formal runs, download waiting until2026-11-12T00:00:00+08:00",
+    "PushT position-controller compatibility implementation and formal acceptance",
+    "Actual browser zoom",
+    "G0/G1 dependency validation and full linear main integration"
+  ],
+  "git": {
+    "merged": false,
+    "pushed": false,
+    "branch_retained": true,
+    "reason": "G2 and G0/G1 incomplete; zero changed-file overlap is not an integration approval."
+  }
+}

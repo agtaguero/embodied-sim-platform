@@ -1,0 +1,1255 @@
+{
+  "schema_version": "native-synthesis-progress-unit56.v1",
+  "recorded_at": 1794404504.857871,
+  "branch": "codex/native-synthesis",
+  "base": "bd3fa41",
+  "previous_commit": "6cdac76",
+  "previous_turn_classification": "progress: complete retained-evidence audit,19 additional formal readbacks, private source control and three frontend batch starts",
+  "complete_g2": false,
+  "formal_totals": {
+    "passed": 296,
+    "total": 346,
+    "maniskill": 60,
+    "robotwin": 100,
+    "mimicgen": 43,
+    "robocasa_replay": 12,
+    "libero": 81
+  },
+  "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+  "new_native_acceptance": [
+    {
+      "job_id": "gen-7a33b73f129940278a53",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE1_open_the_top_drawer_of_the_cabinet_and_put_the_bowl_in_it.source_replay.v1",
+      "identity_sha256": "e27e0fc9b07cdca7baea8e48b54a64b0781d05efe12951d8620c6fd7a180d861",
+      "plan_sha256": "274e7efd17053800f84d87426682c99c115711c569b59e233e25cc63ba4ecd5f",
+      "dataset_id": "dataset-gen-7a33b73f129940278a53",
+      "dataset_sha256": "051d1071f15e7f182c7940b0e454b63de7eff74e5774b2d8ffd212516a3f1ac7",
+      "batch": "gbatch-871eeb74c65545c698f9060e23316fd5",
+      "member": 1,
+      "plan_id": "gplan-8130d7a50d4840139118",
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      },
+      "worker_returncode": 0,
+      "official_export": {
+        "id": "export-3edae6e7b18a4ab5b07136adfbee38c8",
+        "sha256": "13160b2ed50ef15419d5158f565fb92dd67ca8f14a0aba69ba97648701b55c1c",
+        "metadata_sha256": "6eb430c6609f6db3190970b282f853f5ec59e0171e3ee620b7abbd220fa12802",
+        "frames": 187,
+        "verified": true,
+        "camera_count": 4
+      }
+    },
+    {
+      "job_id": "gen-f9c7e7feb3044964a625",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE5_put_the_ketchup_in_the_top_drawer_of_the_cabinet.source_replay.v1",
+      "identity_sha256": "9520b99f94388bc3c8c343efe4526ca69169854a3d3b54e2ec876434c0c212dd",
+      "plan_sha256": "4d9474871fa2454033200bfa7e4eb5e3670463862978f6eb9ca4d05034c8b6fb",
+      "dataset_id": "dataset-gen-f9c7e7feb3044964a625",
+      "dataset_sha256": "49ccf294909121159e18d4b4b955a56f70f87d56544bae2a545a046396aa86ec",
+      "batch": "gbatch-7ade4a7561414aefa8ad28a9f6510e62",
+      "member": 1,
+      "plan_id": "gplan-a5e7b947041846878cfb",
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      },
+      "worker_returncode": 0,
+      "official_export": {
+        "id": "export-283d42a87e074715ae34ec4fd48591fc",
+        "sha256": "ff4de24fb9096ba81161560a28966aaba3736814cb4ce6ca821fd1e7a6080212",
+        "metadata_sha256": "a1cec7b31d02e98087b3db8cbe01717b34669ee427b567bd829e294c0423c72b",
+        "frames": 164,
+        "verified": true,
+        "camera_count": 4
+      }
+    },
+    {
+      "job_id": "gen-8d0daaeb67be43239f36",
+      "recipe_id": "robocasa.TurnOnSinkFaucet.mimicgen.v1",
+      "identity_sha256": "960516ac80e734d796cfb0b83e1281708aded8839dfd8d111858a8a2a173142f",
+      "plan_sha256": "a12811f63e28f710a75d69c76cae2c8fd83a577c6515b260e15a56707dc87b49",
+      "dataset_id": "dataset-gen-8d0daaeb67be43239f36",
+      "dataset_sha256": "7329638751660458a669d516896381e691987361f54c900205619bf7afc9a236",
+      "batch": "gbatch-df68a11835fc43ddb981ce18b39f4902",
+      "member": 1,
+      "plan_id": "gplan-5a2cc9f5474c4d8a859b",
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 1
+      },
+      "worker_returncode": 0,
+      "official_export": {
+        "id": "export-bb8f8633387849909b3b5ad2b96eb7dd",
+        "sha256": "30f2375cedd9302660f99ce02629b6430036711cded62e94924c09615f75cba0",
+        "metadata_sha256": "6eb2688723dc31316110756f00056d25f4ddf6f3d47203f4bd920ec1ff41b55e",
+        "frames": 262,
+        "verified": true,
+        "camera_count": 4
+      }
+    },
+    {
+      "job_id": "gen-2d5417156b2744c1bb32",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE1_put_the_black_bowl_on_the_plate.source_replay.v1",
+      "identity_sha256": "4199197e9b2428dad26a94c47cf59cc02372a9b5164e6bd2b45a72a4b50b7cab",
+      "plan_sha256": "d82a9003a190cfd5e7d109122619135343f15afda97396b4bb8f014206af0f78",
+      "dataset_id": "dataset-gen-2d5417156b2744c1bb32",
+      "dataset_sha256": "490abfdad1ac814bfc1a0a39c116aa8c1bdcd88ff8b0cc65b6786af2320fa708",
+      "batch": "gbatch-871eeb74c65545c698f9060e23316fd5",
+      "member": 2,
+      "plan_id": "gplan-ddaa33c84599480dbccc",
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      },
+      "worker_returncode": 0,
+      "official_export": {
+        "id": "export-431259c963ec410d847f85ef6c742425",
+        "sha256": "886398606a157f436b8aacdd2fcefd95d222fb82f4d8d478813b8cb72a426d78",
+        "metadata_sha256": "2bde041104eb3ebd57dd29909a11a9db7fa14db4952b71776bd5035908286778",
+        "frames": 124,
+        "verified": true,
+        "camera_count": 4
+      }
+    },
+    {
+      "job_id": "gen-18186f30539f49f98a0d",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE6_close_the_microwave.source_replay.v1",
+      "identity_sha256": "2f5b0699d4da6c89e5c4a24396a3fdca014ffc544e5625eaa0a4c5744a8a3913",
+      "plan_sha256": "538f376f28687c90c08c81994fd32fa8371639a02be52603cf4f9a0e8be75179",
+      "dataset_id": "dataset-gen-18186f30539f49f98a0d",
+      "dataset_sha256": "707954c713efb5ca10a3b3a62f5be8ad8832987f22223fe5404a2c9f9aae28d1",
+      "batch": "gbatch-7ade4a7561414aefa8ad28a9f6510e62",
+      "member": 2,
+      "plan_id": "gplan-f20d921fcd154b5fb1eb",
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      },
+      "worker_returncode": 0,
+      "official_export": {
+        "id": "export-9853cb1048c24079a64b6904f430e01a",
+        "sha256": "0f924ea71949dab77fab595e5e5552b382861e444c64915fb692adaa301f4a1c",
+        "metadata_sha256": "448070012602b9fc08ede988cff1b45185a40f88a41635f2ce1173c050b6a4e5",
+        "frames": 239,
+        "verified": true,
+        "camera_count": 4
+      }
+    },
+    {
+      "job_id": "gen-917136d8c4f44f7b8263",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE1_put_the_black_bowl_on_top_of_the_cabinet.source_replay.v1",
+      "identity_sha256": "89002bc9159bb6d27d47489827dedc5bccffc71ad8e89e896798617f4f88dceb",
+      "plan_sha256": "afd99732c01dc1ef34f28c251c1bd20aaf9412d036af15dd3774ad41c8b35147",
+      "dataset_id": "dataset-gen-917136d8c4f44f7b8263",
+      "dataset_sha256": "ac9798160e5d0e8658316e991be673ebc1047582cffe97d6b2d95fac08742d20",
+      "batch": "gbatch-871eeb74c65545c698f9060e23316fd5",
+      "member": 3,
+      "plan_id": "gplan-8c8fc59267734ff2a286",
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      },
+      "worker_returncode": 0,
+      "official_export": {
+        "id": "export-0e1ccd54a1194962a9106e20966d49b7",
+        "sha256": "760e306bd0bcd82a3e746066e0f615fafdfe344726435a9ba18a9febf4670bf9",
+        "metadata_sha256": "09abd50331050c98a7acafc2fa7f365bada391d88ed067e243cdaf31de14f1c8",
+        "frames": 134,
+        "verified": true,
+        "camera_count": 4
+      }
+    },
+    {
+      "job_id": "gen-db67fc61f833479cb5da",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE6_put_the_yellow_and_white_mug_to_the_front_of_the_white_mug.source_replay.v1",
+      "identity_sha256": "417412293a4b956d88578fc8fcacbba31ea079e3e814d77bfee1cb1ec3e18313",
+      "plan_sha256": "2b354baa69a37bc83a169f0635239811d2c9e3605d0eb6605330b022316f1d2b",
+      "dataset_id": "dataset-gen-db67fc61f833479cb5da",
+      "dataset_sha256": "f239687d414bf7d418f77ce40817d1a46ac5dd9b71cc6c2dbd542c3b007fe336",
+      "batch": "gbatch-7ade4a7561414aefa8ad28a9f6510e62",
+      "member": 3,
+      "plan_id": "gplan-436f068e0006427b9410",
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      },
+      "worker_returncode": 0,
+      "official_export": {
+        "id": "export-75f013fbb199421b86040f114b222683",
+        "sha256": "35b3a1598dbe3f5cec18e51aca1c15fd4a4f4b3c4271ad58b7bb2acd3643ee91",
+        "metadata_sha256": "14c379c8b4ac6a7d1293def48bd45f58d65e04e5b0054149f7011283bf1b9b9b",
+        "frames": 111,
+        "verified": true,
+        "camera_count": 4
+      }
+    },
+    {
+      "job_id": "gen-f6a3eaa4046d43b9ac02",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE2_put_the_black_bowl_at_the_back_on_the_plate.source_replay.v1",
+      "identity_sha256": "7c952405513a4a8f2bc26d9ba477454254d1999c936d58119eb68909cf9aca34",
+      "plan_sha256": "858b140e9e0455de8e2f8c971a1f2bd3e1b33d2e6c7b45aacc4f8da4552c1166",
+      "dataset_id": "dataset-gen-f6a3eaa4046d43b9ac02",
+      "dataset_sha256": "14d519bced4b3827987774de0955db7c0b530dba170318526a1e7342f403d419",
+      "batch": "gbatch-871eeb74c65545c698f9060e23316fd5",
+      "member": 4,
+      "plan_id": "gplan-ed049d8e77c9447fa8b8",
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      },
+      "worker_returncode": 0,
+      "official_export": {
+        "id": "export-34f79b0c6d7c4ab5b75210bf661045ef",
+        "sha256": "bac3c9a1af22e13595a30fc8e564fe0be95ab0a515fcb864b5213dd611e6e2d7",
+        "metadata_sha256": "c03f48800358eb8d2a1756f731d83506518c605ec087d678235cdd2de55be8eb",
+        "frames": 91,
+        "verified": true,
+        "camera_count": 4
+      }
+    },
+    {
+      "job_id": "gen-bfa6d89b5dff4b46a40e",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE7_open_the_microwave.source_replay.v1",
+      "identity_sha256": "1acf049ae3ec21222fd701c2584ff03c4cb0ea468f608a8bbd9343cfbfa4f7ae",
+      "plan_sha256": "fa6d4f0eea8d4eaf10ed780fabb77932ece752af4a8347f0e5d106bc9aeb3460",
+      "dataset_id": "dataset-gen-bfa6d89b5dff4b46a40e",
+      "dataset_sha256": "6f22f72051d63e1cf8861f17b3506b4f8bb0b68470f26f1441943f3fcae276f8",
+      "batch": "gbatch-7ade4a7561414aefa8ad28a9f6510e62",
+      "member": 4,
+      "plan_id": "gplan-f17cfb395e84472aae4b",
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      },
+      "worker_returncode": 0,
+      "official_export": {
+        "id": "export-c2622d12c4be44b38fe79d7c7ca4266f",
+        "sha256": "4d7cfa7ba79fba1f78962ba7132fc62d849dd23d1282d80e9f34cc931ba30c82",
+        "metadata_sha256": "71b53ae028b304ddfda06fd21c68647cf0aea593994f9546e15912078b1d7fb5",
+        "frames": 129,
+        "verified": true,
+        "camera_count": 4
+      }
+    },
+    {
+      "job_id": "gen-4dd2564e023a4714b946",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE2_put_the_black_bowl_at_the_front_on_the_plate.source_replay.v1",
+      "identity_sha256": "ea4802f32d420edcc9c45e1418b0d149d58686b59488776457bd1d128379e563",
+      "plan_sha256": "120a4542724037a4d7db55cca19b03123bb213545b2821924389027f4fdf912f",
+      "dataset_id": "dataset-gen-4dd2564e023a4714b946",
+      "dataset_sha256": "2b22d5ef431dedee934de3dd1599ec3af72744d8a333c7941d04441d2e91f60e",
+      "batch": "gbatch-871eeb74c65545c698f9060e23316fd5",
+      "member": 5,
+      "plan_id": "gplan-dfa10f08dc83448a9a60",
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      },
+      "worker_returncode": 0,
+      "official_export": {
+        "id": "export-95ab19c1b4f84a67a955b11d021ebbad",
+        "sha256": "40aef845e5b5b39060ef1ab1a883b3ce5063fa41da291cc4b7b80a7bfa58777a",
+        "metadata_sha256": "1bdd206e6ca193474038500f4c76d4ea9ebdf07edb1cc24e23214cd463552827",
+        "frames": 128,
+        "verified": true,
+        "camera_count": 4
+      }
+    },
+    {
+      "job_id": "gen-72461ef205634245a5f1",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE7_put_the_white_bowl_on_the_plate.source_replay.v1",
+      "identity_sha256": "aaefff00bf46bf30a4f8f64375879ee877e385f457659d0e79ec1a9856d152fd",
+      "plan_sha256": "c6cb834b1d497f38e68c042afa1466758837fe155ef61d5e7af10ba63be15d5f",
+      "dataset_id": "dataset-gen-72461ef205634245a5f1",
+      "dataset_sha256": "dcf389cb496368174e2f782692b7e06dc3518094895f33e8404bed07d8c018e7",
+      "batch": "gbatch-7ade4a7561414aefa8ad28a9f6510e62",
+      "member": 5,
+      "plan_id": "gplan-625fb7032c314cf38af5",
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 1
+      },
+      "worker_returncode": 0,
+      "official_export": {
+        "id": "export-f18837763dcd40c0a662d808f7beca79",
+        "sha256": "fbefb9c0a58f37a2cadc74da9976da8ac88f0b6d4696ad093dbf1a975bbf9f8b",
+        "metadata_sha256": "d51ae7625230a6e5709a23f1b0ace64c6a0d1db9c0ab880f1bd86cd3f32540ee",
+        "frames": 145,
+        "verified": true,
+        "camera_count": 4
+      }
+    },
+    {
+      "job_id": "gen-53e94ae07ab94be8a312",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE2_put_the_middle_black_bowl_on_the_plate.source_replay.v1",
+      "identity_sha256": "ed821bac26c15bed9bbcc2ad0d210aa656faffc90550a03396e4a657075d9f92",
+      "plan_sha256": "7fa3c025dc6492bedebbb03983daa3310fdf7080fe3b6bb37744bd3cc822eed1",
+      "dataset_id": "dataset-gen-53e94ae07ab94be8a312",
+      "dataset_sha256": "367946f4f92d9193068f04bd76bb9ce7d7ef0d40f13bb01de717b921da11046d",
+      "batch": "gbatch-871eeb74c65545c698f9060e23316fd5",
+      "member": 6,
+      "plan_id": "gplan-3c9ae31f299c431d9b3d",
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      },
+      "worker_returncode": 0,
+      "official_export": {
+        "id": "export-c865ab06f0874a99bb6c91646ee8b686",
+        "sha256": "a7f5968db441b3d2cdf0e921e6549f5ffc40a1c39ed3f9a6cd3156e1a56be2e8",
+        "metadata_sha256": "944a588c876309903f453ebc6ddf6873bcc6e664edf675a3602a6645cb551d8d",
+        "frames": 96,
+        "verified": true,
+        "camera_count": 4
+      }
+    },
+    {
+      "job_id": "gen-63aacc14ad8947e19eeb",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE7_put_the_white_bowl_to_the_right_of_the_plate.source_replay.v1",
+      "identity_sha256": "e178c6a1435a8529a2bab946aeace9ec31051d907919176612ca1553e46cf418",
+      "plan_sha256": "0e6221a73ace153839edc0b4e5604f5e4d54e038c96c1bde7c0fd274f8a9c7ac",
+      "dataset_id": "dataset-gen-63aacc14ad8947e19eeb",
+      "dataset_sha256": "bee34a7b0eab9665d82168fe0e4a71a433ebdb4a97ccf39358bf0251bd7b751c",
+      "batch": "gbatch-7ade4a7561414aefa8ad28a9f6510e62",
+      "member": 6,
+      "plan_id": "gplan-8a0eadeb80374e18966c",
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      },
+      "worker_returncode": 0,
+      "official_export": {
+        "id": "export-c3d232af6ae54039a0be8cfe5d0557d8",
+        "sha256": "539582a9444579ff772f720f5ff456853f6737c31409ed89a72c1dd5cdd4cc7d",
+        "metadata_sha256": "e340c176c509def88ad0cae658b55bbfd1bad9b204ebe40d81994ca5234b52b0",
+        "frames": 100,
+        "verified": true,
+        "camera_count": 4
+      }
+    },
+    {
+      "job_id": "gen-45daadbedbe14f8db2d7",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE2_put_the_middle_black_bowl_on_top_of_the_cabinet.source_replay.v1",
+      "identity_sha256": "e40eb3ca20787e33f08301e505fbf742dab25da04aa129d8f28aa957caeec2b8",
+      "plan_sha256": "6874e2a34727531337ff2e3bb10e6dba9be64b775927de64a8dd43d7030cb15d",
+      "dataset_id": "dataset-gen-45daadbedbe14f8db2d7",
+      "dataset_sha256": "813c0e15acad33d0f4ec0ace553b83fc90819fd4556580242387eb772bf74765",
+      "batch": "gbatch-871eeb74c65545c698f9060e23316fd5",
+      "member": 7,
+      "plan_id": "gplan-9700e7a458b74c7b9e7a",
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      },
+      "worker_returncode": 0,
+      "official_export": {
+        "id": "export-c18f7daae60040a3a6b727fddfcfd501",
+        "sha256": "dd7f763190c526451c09a3aa58811206f2dfba8c2030e440fe507342645f6b91",
+        "metadata_sha256": "2d9a5e279f8688a552960a94ea54e7725a46d37d069c32566ed7cd0acf96370f",
+        "frames": 110,
+        "verified": true,
+        "camera_count": 4
+      }
+    },
+    {
+      "job_id": "gen-c00323c320654d61a108",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE8_put_the_right_moka_pot_on_the_stove.source_replay.v1",
+      "identity_sha256": "f7e3d2a7ce84b870ae16a22e6a56839899e52bce69cecd1ba433a593404d52c8",
+      "plan_sha256": "2861440fe3f2578b4663c34a650d3229a725358086357d070dfd7a8734deac07",
+      "dataset_id": "dataset-gen-c00323c320654d61a108",
+      "dataset_sha256": "192c986a653f13ca61c6ce52ebebf3e6acbed1f842929d8e18b9c41978868de5",
+      "batch": "gbatch-7ade4a7561414aefa8ad28a9f6510e62",
+      "member": 7,
+      "plan_id": "gplan-91786eebdbf04b91b8a8",
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      },
+      "worker_returncode": 0,
+      "official_export": {
+        "id": "export-c1518f2c6fb04e228b0a5520d1c76e73",
+        "sha256": "ab4df8da62002bf0327daba0695fcd6c299737f5ffeaee74c2583b400a507b13",
+        "metadata_sha256": "d96209a30a8e0b46b7123166fc2650429c720b38e6d2017fc36cdd8878b10323",
+        "frames": 225,
+        "verified": true,
+        "camera_count": 4
+      }
+    },
+    {
+      "job_id": "gen-e5958088d8ad4669903d",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE2_stack_the_black_bowl_at_the_front_on_the_black_bowl_in_the_middle.source_replay.v1",
+      "identity_sha256": "861262aaa626aac4603137ddb6a2c956ee098a07859846ce098fb49c01c2c28c",
+      "plan_sha256": "b1e34dd5e2b5b17251a5db9db27882d2c7c8a0025203175a4f0dca2869fa3d2d",
+      "dataset_id": "dataset-gen-e5958088d8ad4669903d",
+      "dataset_sha256": "c0bb8707c7e85198d6600fd501de895413529d112f10e46d2448f73451a2a4a3",
+      "batch": "gbatch-871eeb74c65545c698f9060e23316fd5",
+      "member": 8,
+      "plan_id": "gplan-e2b6078489b441108d82",
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      },
+      "worker_returncode": 0,
+      "official_export": {
+        "id": "export-e9ac6bd9132e45abb6f657a1ecf37cdb",
+        "sha256": "164a2e48a613d4ba11075a02e86406f0623393fd2b3c35e2e25ce3147970eeee",
+        "metadata_sha256": "ad501af483e65827ba01dbf6dc8c018cec68132c8b80b88c04499a62395d990c",
+        "frames": 180,
+        "verified": true,
+        "camera_count": 4
+      }
+    },
+    {
+      "job_id": "gen-5b81404c56c343aea89a",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE8_turn_off_the_stove.source_replay.v1",
+      "identity_sha256": "7ec711f7408b93e0affc621cd09d9e3f0520dc3b6ed332ec13a409bbff06bd9c",
+      "plan_sha256": "252e4fec7f01e33266f18a467717c53e494485463d5dc2902659a7d9e34fc442",
+      "dataset_id": "dataset-gen-5b81404c56c343aea89a",
+      "dataset_sha256": "c76c376ed02750e81d06fbb4220c8394db1441835b9ba7d5e8876832a9ca4c3c",
+      "batch": "gbatch-7ade4a7561414aefa8ad28a9f6510e62",
+      "member": 8,
+      "plan_id": "gplan-0319553ff831481cac96",
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      },
+      "worker_returncode": 0,
+      "official_export": {
+        "id": "export-1c48e9229693413e9994ef9d470d478e",
+        "sha256": "4d143064e10832e26f4f958607f6516e3129f38c6a8b5208a7cd876faefece1b",
+        "metadata_sha256": "e473ee4789d4f5e59c1b72a35e795b7986ee61a8b73ab8384e8b760d1b7474d4",
+        "frames": 134,
+        "verified": true,
+        "camera_count": 4
+      }
+    },
+    {
+      "job_id": "gen-6f300fd9a93e4ad6b76e",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE2_stack_the_middle_black_bowl_on_the_back_black_bowl.source_replay.v1",
+      "identity_sha256": "fcf7e78bb8dab58a0457a018c6edb362819bf9d65e68b1b2c980898e1a92c441",
+      "plan_sha256": "691d3f7b840264acf3584194ec4ef4f0129fb70e1ca6cedf03771be4e4604054",
+      "dataset_id": "dataset-gen-6f300fd9a93e4ad6b76e",
+      "dataset_sha256": "7a0a04d849344931ef63395401146b40cd5e108ceb76aec7380d8bad97f9e7c7",
+      "batch": "gbatch-871eeb74c65545c698f9060e23316fd5",
+      "member": 9,
+      "plan_id": "gplan-d113846846694809ba06",
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      },
+      "worker_returncode": 0,
+      "official_export": {
+        "id": "export-9646d84f7aa04615aad097b80cdccc7d",
+        "sha256": "80ec5ade0ca9a6a5389bad9dea4499ec5c8f5ec0d97e323c4176779a0b082b4a",
+        "metadata_sha256": "645f174e8f1a6b1c1f2bde6853583e942568cc67e9638edabc90e8eaf2106010",
+        "frames": 83,
+        "verified": true,
+        "camera_count": 4
+      }
+    },
+    {
+      "job_id": "gen-6e97f2cf7d6a4e06a3ed",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE3_put_the_frying_pan_on_the_stove.source_replay.v1",
+      "identity_sha256": "47faad067fea3278327c5d2e7f9fab9da7a19e8e206289e077bcca3ce053ad08",
+      "plan_sha256": "353f9a7a3e1c4eb9d6ef68e9a2aa135bdd53fe8b0b1e9a1d61906651a5b94f93",
+      "dataset_id": "dataset-gen-6e97f2cf7d6a4e06a3ed",
+      "dataset_sha256": "71668c66fb241e3faf0c1674c37253cc802f494fe6915aaa4daba44502761c62",
+      "batch": "gbatch-871eeb74c65545c698f9060e23316fd5",
+      "member": 10,
+      "plan_id": "gplan-5c180fc2e8764e729ed4",
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      },
+      "worker_returncode": 0,
+      "official_export": {
+        "id": "export-4d0e3736efe14148aa274b5135df7bb8",
+        "sha256": "fc71094cdab2835126e2e4fb122e702ac30e9b79a40f03d4103e5874c25867fb",
+        "metadata_sha256": "339de36b75ef6955a45fba33e56e1e9d0e0b470b64f01edb2f8bc82e32d1a4ea",
+        "frames": 178,
+        "verified": true,
+        "camera_count": 4
+      }
+    },
+    {
+      "job_id": "gen-e67565d6fcf24eb599aa",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE3_put_the_moka_pot_on_the_stove.source_replay.v1",
+      "identity_sha256": "873d7b419e55b54f9b02d05221fed975f5affe4a8018014be1281b872c7e4b21",
+      "plan_sha256": "053eb475ca20e30f4b6a2b7fc3605d7a07b4970665d08bb165548d9f4d8af494",
+      "dataset_id": "dataset-gen-e67565d6fcf24eb599aa",
+      "dataset_sha256": "236654eb570ff0dc345875e5bab13490732fa6be7031cd8005a43cf3a866cc76",
+      "batch": "gbatch-871eeb74c65545c698f9060e23316fd5",
+      "member": 11,
+      "plan_id": "gplan-de5871ded5294b0b8ce1",
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      },
+      "worker_returncode": 0,
+      "official_export": {
+        "id": "export-f695e846b5b642d4a19f18610376b99f",
+        "sha256": "83dbcf2e75ad86e57d0f36ba253c3329c0fed1b164b06f0a5bab15107829c337",
+        "metadata_sha256": "87beff14e7d1641f64d7fbe1a6144906c75a711d6f5050b71df215c2b1b2c528",
+        "frames": 141,
+        "verified": true,
+        "camera_count": 4
+      }
+    },
+    {
+      "job_id": "gen-3c7cb18e566643f88a69",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE3_turn_on_the_stove.source_replay.v1",
+      "identity_sha256": "3a90089932abcb3eadac219861b58c78ffc949dc72a261b2947fa53cba575e77",
+      "plan_sha256": "8b24b4812fe5ff256248fc70d1934100a8f0465e617e4e573dabcb61c3ec3cc5",
+      "dataset_id": "dataset-gen-3c7cb18e566643f88a69",
+      "dataset_sha256": "3f0d63bdbb1e5f233e417960aa51343fb2d7518c32e7370070a75dd0679f4ac1",
+      "batch": "gbatch-871eeb74c65545c698f9060e23316fd5",
+      "member": 12,
+      "plan_id": "gplan-27a228cddb86433f9267",
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      },
+      "worker_returncode": 0,
+      "official_export": {
+        "id": "export-4f8b86fb10af479aa04c3c8f2a01542b",
+        "sha256": "c3811d3eae8f854af2a0b1402e0734b36a91506d1f2d33be837383e2a484dcc1",
+        "metadata_sha256": "a78243989eb623070e0b7fefec0c34aa5f9be2fc1bfffece5db7a555c907ad03",
+        "frames": 89,
+        "verified": true,
+        "camera_count": 4
+      }
+    }
+  ],
+  "validation": {
+    "new_formal_records": 21,
+    "frames": 3050,
+    "new_native_outcomes": {
+      "SUCCESS": 21,
+      "TASK_FAILURE": 2,
+      "EXECUTION_ERROR": 0,
+      "NOT_EVALUATED": 0
+    },
+    "frozen_worker_and_provider_bindings": true,
+    "actual_arrays_and_success_and_completion_verified": true,
+    "libero_source_actions_exact": true,
+    "libero_no_state_forcing_after_initialization": true,
+    "mimicgen_complete_final_success_initial_non_success": true,
+    "product_code_changed": false,
+    "full_cpu_suite": "Not repeated: unit53 current unchanged product tree passed7917/skipped43/failed0.",
+    "frontend_build": "Not repeated: unchanged since unit47 verified build.",
+    "actual_browser_zoom_verified": false
+  },
+  "scope_reconciliation": {
+    "schema_version": "native-synthesis-scope-reconciliation.v1",
+    "at": 1794404380.3000581,
+    "declared_recipes": 346,
+    "retained_formal_passed": 296,
+    "missing": 50,
+    "missing_groups": {
+      "libero": 49,
+      "maniskill": 1
+    },
+    "missing_states": {
+      "no_ready_plan": 49,
+      "plan_only": 1
+    },
+    "current_declarations_match_all296_frozen_bindings": true,
+    "six_benchmark_locks": [
+      {
+        "id": "maniskill",
+        "version": "mani-skill 3.0.1 / SAPIEN 3.0.3",
+        "source_evidence_count": 5,
+        "official_method_status": {
+          "expert": "documented",
+          "replay": "documented",
+          "augmentation": "not_found"
+        }
+      },
+      {
+        "id": "robotwin",
+        "version": "ea8b21121ebb3cd201ff5b3fe361944ac94eda3f",
+        "source_evidence_count": 3,
+        "official_method_status": {
+          "expert": "documented",
+          "replay": "documented",
+          "augmentation": "not_found"
+        }
+      },
+      {
+        "id": "robocasa",
+        "version": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07",
+        "source_evidence_count": 4,
+        "official_method_status": {
+          "expert": "not_found",
+          "replay": "documented",
+          "augmentation": "documented"
+        }
+      },
+      {
+        "id": "libero",
+        "version": "8f1084e3132a39270c3a13ebe37270a43ece2a01",
+        "source_evidence_count": 3,
+        "official_method_status": {
+          "expert": "not_found",
+          "replay": "documented",
+          "augmentation": "not_found"
+        }
+      },
+      {
+        "id": "simpler",
+        "version": "eddb5690749a1e34267807c0f7b5eede323918d7 / ManiSkill2_real2sim ef7a4d4fdf4b69f2c2154db5b15b9ac8dfe10682",
+        "source_evidence_count": 5,
+        "official_method_status": {
+          "expert": "not_found",
+          "replay": "debug_only",
+          "augmentation": "not_found"
+        }
+      },
+      {
+        "id": "robodojo",
+        "version": "f57e1633ffed59761bc8e568cfe7530c4b33381c",
+        "source_evidence_count": 5,
+        "official_method_status": {
+          "expert": "not_provided",
+          "replay": "not_provided",
+          "augmentation": "not_provided"
+        }
+      }
+    ],
+    "scope": "Pure metadata/lock/binding audit; READY here describes saved plans, not a fresh live asset admission check. No simulation or download."
+  },
+  "native_cleanup": {
+    "files": 21,
+    "bytes": 122128721,
+    "plan_sha256": "5da41bfc6766d6e38c38e5b8f33dc372918bc7b6a7b7a81f371caa4c186524df",
+    "host_references": [],
+    "post_cleanup_read_evidence_passed": 21,
+    "retained": "Complete published arrays, official exports, source data, models, environments and installation caches. Small private numeric control traces retained as inputs to the multi-mode CPU audit."
+  },
+  "pusht_private_control": {
+    "native_acceptance": false,
+    "historical_commit": "baab60ede2e89167c1b7aaed41a9aa8e690a9d1e",
+    "historical_position_ik": "Exact upstream3D position Jacobian pseudoinverse",
+    "current_locked_ik": "6D Jacobian damped least squares",
+    "runtime_seconds": 14.868,
+    "returncode": 0,
+    "watchdog_stop_reason": null,
+    "results": [
+      {
+        "native_success": true,
+        "stop": "native_success",
+        "mode": "source_actions",
+        "seed": 372565279,
+        "source_episode": "traj_50",
+        "steps": 27,
+        "trace": "source_actions.npz",
+        "sha256": "ec200c73047c4eade6afae5a8cf782e25a47d83eb91156ce2c10ea2661809a62"
+      },
+      {
+        "native_success": false,
+        "stop": "native_horizon",
+        "mode": "native_policy",
+        "seed": 372565279,
+        "source_episode": "traj_50",
+        "steps": 100,
+        "trace": "native_policy.npz",
+        "sha256": "65253a9a262672be50f66fb829cb3a0e5a5e2f571ddc82efe12dec2dae2fb11f"
+      },
+      {
+        "native_success": true,
+        "stop": "native_success",
+        "mode": "historical_source_actions",
+        "seed": 372565279,
+        "source_episode": "traj_50",
+        "steps": 27,
+        "trace": "historical_source_actions.npz",
+        "sha256": "9b77aa9f628c514ab8a5adf6c919adc10892efc627bd54d5a680092f99fd6fda"
+      },
+      {
+        "native_success": true,
+        "stop": "native_success",
+        "mode": "historical_policy",
+        "seed": 372565279,
+        "source_episode": "traj_50",
+        "steps": 13,
+        "trace": "historical_policy.npz",
+        "sha256": "38eac7f98aacd6a9662c229a3952b457523087f57770fd722c6853a28f0c200a"
+      },
+      {
+        "native_success": true,
+        "stop": "native_success",
+        "mode": "historical_dominant_policy",
+        "seed": 372565279,
+        "source_episode": "traj_50",
+        "steps": 13,
+        "trace": "historical_dominant_policy.npz",
+        "sha256": "38eac7f98aacd6a9662c229a3952b457523087f57770fd722c6853a28f0c200a"
+      }
+    ],
+    "cpu_audit": {
+      "schema_version": "pusht-source-control-cpu-audit.v1",
+      "at": 1794404013.4101365,
+      "native_acceptance": false,
+      "gpu_initialized": false,
+      "source_episode": "traj_50",
+      "all_initial_states_match_source_within": 1e-06,
+      "source_commands_exact": true,
+      "scope": "Same source initial state restored once; exact upstream historical position-only pseudoinverse replaces current6D damped IK only in private process. Source-action controls both succeed27steps; current policy fails100steps, historical-controller policy and quaternion-control both succeed13steps. CPU recomputation audits recorded inputs/actions. Not ordinary native-reset acceptance or equivalence of complete historical/current runtimes; no production changes.",
+      "comparison": {
+        "source_actions": {
+          "frames_compared_with_historical": 27,
+          "cpu_policy_vs_recorded_action_max_abs_error": 1.4140326976776123,
+          "cpu_policy_vs_source_first_action_max_abs_error": 1.1920928955078125e-05,
+          "cpu_policy_vs_source_first_frame_over_1e_3": 1,
+          "cpu_policy_vs_source_max_abs_error": 1.4140326976776123,
+          "frame1_historical_state_max_abs_error": {
+            "qpos": 0.12240874767303467,
+            "qvel": 1.8925933837890625,
+            "tcp_xyz": 0.0004882216453552246,
+            "tcp_quaternion": 0.06186472252011299,
+            "goal_xyz": 0.0,
+            "object_xyz": 0.0,
+            "object_quaternion": 2.410101274108456e-07
+          }
+        },
+        "native_policy": {
+          "frames_compared_with_historical": 97,
+          "cpu_policy_vs_recorded_action_max_abs_error": 6.854534149169922e-07,
+          "cpu_policy_vs_source_first_action_max_abs_error": 1.1920928955078125e-05,
+          "cpu_policy_vs_source_first_frame_over_1e_3": 1,
+          "cpu_policy_vs_source_max_abs_error": 2.2197229862213135,
+          "frame1_historical_state_max_abs_error": {
+            "qpos": 0.12240219116210938,
+            "qvel": 1.892493724822998,
+            "tcp_xyz": 0.0004883706569671631,
+            "tcp_quaternion": 0.06186431646347046,
+            "goal_xyz": 0.0,
+            "object_xyz": 0.0,
+            "object_quaternion": 2.410101274108456e-07
+          }
+        },
+        "historical_source_actions": {
+          "frames_compared_with_historical": 27,
+          "cpu_policy_vs_recorded_action_max_abs_error": 0.24053025245666504,
+          "cpu_policy_vs_source_first_action_max_abs_error": 1.1920928955078125e-05,
+          "cpu_policy_vs_source_first_frame_over_1e_3": 7,
+          "cpu_policy_vs_source_max_abs_error": 0.24053025245666504,
+          "frame1_historical_state_max_abs_error": {
+            "qpos": 4.76837158203125e-07,
+            "qvel": 7.793307304382324e-06,
+            "tcp_xyz": 8.940696716308594e-08,
+            "tcp_quaternion": 3.0919909477233887e-07,
+            "goal_xyz": 0.0,
+            "object_xyz": 0.0,
+            "object_quaternion": 2.410101274108456e-07
+          }
+        },
+        "historical_policy": {
+          "frames_compared_with_historical": 13,
+          "cpu_policy_vs_recorded_action_max_abs_error": 7.152557373046875e-07,
+          "cpu_policy_vs_source_first_action_max_abs_error": 1.1920928955078125e-05,
+          "cpu_policy_vs_source_first_frame_over_1e_3": 7,
+          "cpu_policy_vs_source_max_abs_error": 0.23243898153305054,
+          "frame1_historical_state_max_abs_error": {
+            "qpos": 7.152557373046875e-07,
+            "qvel": 1.6167759895324707e-05,
+            "tcp_xyz": 8.940696716308594e-08,
+            "tcp_quaternion": 3.501772880554199e-07,
+            "goal_xyz": 0.0,
+            "object_xyz": 0.0,
+            "object_quaternion": 2.410101274108456e-07
+          }
+        },
+        "historical_dominant_policy": {
+          "frames_compared_with_historical": 13,
+          "cpu_policy_vs_recorded_action_max_abs_error": 7.152557373046875e-07,
+          "cpu_policy_vs_source_first_action_max_abs_error": 1.1920928955078125e-05,
+          "cpu_policy_vs_source_first_frame_over_1e_3": 7,
+          "cpu_policy_vs_source_max_abs_error": 0.23243898153305054,
+          "frame1_historical_state_max_abs_error": {
+            "qpos": 7.152557373046875e-07,
+            "qvel": 1.6167759895324707e-05,
+            "tcp_xyz": 8.940696716308594e-08,
+            "tcp_quaternion": 3.501772880554199e-07,
+            "goal_xyz": 0.0,
+            "object_xyz": 0.0,
+            "object_quaternion": 2.410101274108456e-07
+          }
+        }
+      }
+    },
+    "release": {
+      "at": 1794403804.7317278,
+      "namespace_members": [],
+      "hold_removed": true,
+      "http": 200,
+      "execution_gate": {
+        "monotonic": 468087.283688521,
+        "allowed": true,
+        "reason": null,
+        "observed_at": 1794403804.605163
+      },
+      "scope": "RuntimeMaxUSec=infinity\nActiveState=active\n",
+      "manager": {
+        "manager_pid": 3556600,
+        "supervisor_pid": 3628892,
+        "restart_count": 2,
+        "started_at": 1794391743.1379623,
+        "policy": "Restart service after exit, three-second delay, no fixed lifetime; explicit stop exits manager"
+      }
+    },
+    "scope": "Source initial state restored once. Exact reviewed historical upstream compute_ik called only inside isolated private process; no package/provider/production controller changes. Not native-reset acceptance or equivalence of the complete historical runtime. Formal acceptance requires explicit version/action/source binding and new validation if integration changes."
+  },
+  "batch_snapshots": {
+    "at": 1794404432.1874921,
+    "batches": [
+      {
+        "batch_id": "gbatch-7ade4a7561414aefa8ad28a9f6510e62",
+        "name": "G2-20261111-LIBERO-stage5-ready8 · 1",
+        "sha256": "562561ad180648e63ec496063686487b5c8fb376a05d35ca11e568b616c05c46",
+        "budgets": {
+          "max_inflight": 1,
+          "max_elapsed_seconds": 14700,
+          "max_dispatches": 8,
+          "max_reserved_output_bytes": 8589934592,
+          "initial_output_bytes": 8589934592
+        },
+        "status": "COMPLETE",
+        "members": 8,
+        "elapsed_seconds": 494.86842584609985,
+        "usage": {
+          "dispatches": 8,
+          "reserved_output_bytes": 8589934592
+        },
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 8,
+          "TASK_FAILURE": 1
+        }
+      },
+      {
+        "batch_id": "gbatch-871eeb74c65545c698f9060e23316fd5",
+        "name": "G2-20261111-LIBERO-stage3 · 1",
+        "sha256": "34569cadb3961249a27c54e11ce915ded6d20c21096daa39e0516056b8ea0563",
+        "budgets": {
+          "max_inflight": 1,
+          "max_elapsed_seconds": 22020,
+          "max_dispatches": 12,
+          "max_reserved_output_bytes": 12884901888,
+          "initial_output_bytes": 12884901888
+        },
+        "status": "COMPLETE",
+        "members": 12,
+        "elapsed_seconds": 856.374538898468,
+        "usage": {
+          "dispatches": 12,
+          "reserved_output_bytes": 12884901888
+        },
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 12,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "batch_id": "gbatch-df68a11835fc43ddb981ce18b39f4902",
+        "name": "G2-20261111-MimicGen-faucet-retry · 1",
+        "sha256": "ec77ea0704e54f84e0afa099e985e46d4319ef6a525e852cb52b35d4456e9fd1",
+        "budgets": {
+          "max_inflight": 1,
+          "max_elapsed_seconds": 3690,
+          "max_dispatches": 1,
+          "max_reserved_output_bytes": 1073741824,
+          "initial_output_bytes": 1073741824
+        },
+        "status": "COMPLETE",
+        "members": 1,
+        "elapsed_seconds": 222.1247363090515,
+        "usage": {
+          "dispatches": 1,
+          "reserved_output_bytes": 1073741824
+        },
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 1
+        }
+      }
+    ]
+  },
+  "service_and_download_check": {
+    "observed_at": 1794404309.2959824,
+    "http": 200,
+    "alive": {
+      "3556600": true,
+      "3628892": true,
+      "3628906": true,
+      "3729429": true,
+      "3659294": true
+    },
+    "manager": {
+      "manager_pid": 3556600,
+      "supervisor_pid": 3628892,
+      "restart_count": 2,
+      "started_at": 1794391743.1379623,
+      "policy": "Restart service after exit, three-second delay, no fixed lifetime; explicit stop exits manager"
+    },
+    "scope": "RuntimeMaxUSec=infinity\nActiveState=active\n",
+    "execution_gate": {
+      "monotonic": 468591.82501326,
+      "allowed": true,
+      "reason": null,
+      "observed_at": 1794404309.1464877
+    },
+    "hold_present": false,
+    "download_window": {
+      "charged_bytes": 7293529735,
+      "limit_bytes": 8000000000,
+      "resume_after_epoch": 1794412800.0
+    },
+    "additional_download_charge": {
+      "schema_version": "additional-user-download-charge.v1",
+      "reserved_at": 1794403109.3500376,
+      "limit_bytes": 8000000000,
+      "main_window_charge_bytes": 7293529735,
+      "main_window_sha256": "8debbca5e8edd7a4bcb60759f87df676c9c4bf8c458ff080b82c678deea04839",
+      "additional_charge_bytes": 1048576,
+      "combined_conservative_charge_bytes": 7294578311,
+      "resume_after_epoch": 1794412800.0,
+      "automatic_retries": 0,
+      "scope": "At most two pinned official GitHub source files for read-only comparison. LIBERO process3659294 is live and waiting until midnight; its ledger stays unchanged. This extra charge is retained even on error.",
+      "requests": [
+        {
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/baab60ede2e89167c1b7aaed41a9aa8e690a9d1e/mani_skill/agents/controllers/pd_ee_pose.py",
+          "reserved_bytes": 524288,
+          "started_at": 1794403109.4086823,
+          "status": "downloaded",
+          "bytes": 11464,
+          "sha256": "324405d63a4d683e5036caccec93a25a2ff069048c7f3eefc3c8d707858afd0e",
+          "path": ".local-data/native-synthesis/setup/pusht-historical-controller-baab60e/pd_ee_pose.py",
+          "finished_at": 1794403110.90534
+        },
+        {
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/baab60ede2e89167c1b7aaed41a9aa8e690a9d1e/mani_skill/agents/controllers/utils/kinematics.py",
+          "reserved_bytes": 524288,
+          "started_at": 1794403110.9054363,
+          "status": "downloaded",
+          "bytes": 8038,
+          "sha256": "7f7a90a7c898e27a629618cbcc2b536d25feb9c8743c9e46b4882b8a39917e96",
+          "path": ".local-data/native-synthesis/setup/pusht-historical-controller-baab60e/kinematics.py",
+          "finished_at": 1794403112.9053388
+        }
+      ],
+      "finished_at": 1794403112.9054897,
+      "actual_retained_bytes": 19502
+    },
+    "combined_conservative_download_bytes": 7294578311,
+    "download_queue": {
+      "status": "waiting_until_midnight",
+      "pid": 3659294,
+      "last_wait_observed_at": 1794404295.4867864
+    },
+    "queue": {
+      "observed_at": 1794404307.854669,
+      "monitor_pid": 3729429,
+      "service_pid": 3628906,
+      "active_leases": [],
+      "waiting_leases": [],
+      "native_workers": [],
+      "peak_native_workers": 1,
+      "violation": false
+    },
+    "active_batches": [],
+    "gpu": "3777856, GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, /home/byd/Projects/sim-platform/.runtimes/envs/policy-pi05/bin/python, 8622 MiB\n3777823, GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, /home/byd/Projects/sim-platform/.runtimes/envs/robotwin/bin/python, 7859 MiB\n",
+    "evaluation_head": "f23e16d"
+  },
+  "evidence_artifacts": [
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-native-audit.json",
+      "bytes": 125016,
+      "sha256": "d2e9489e520edea59f1479d2d10747bd33c8724579e21922ab3efc5a3cecf923"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-native-cleanup-plan.json",
+      "bytes": 19740,
+      "sha256": "5da41bfc6766d6e38c38e5b8f33dc372918bc7b6a7b7a81f371caa4c186524df"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-native-cleanup-reference-check.json",
+      "bytes": 5198,
+      "sha256": "b76245f0b131458b98800edf50fc532c2bfd7f22d42ab1bfd0443a08cd5a1451"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-native-cleanup-journal.jsonl",
+      "bytes": 22759,
+      "sha256": "e41c26e5998e567b4c74063e03564d8641cb326bd86612530e1678201da28df9"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-post-cleanup-readback.json",
+      "bytes": 5860,
+      "sha256": "8e8ea548a504cf1e2ed961c13d60d58003733379b2f65aa1e0fff328a58c8a55"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-scope-reconciliation.json",
+      "bytes": 21737,
+      "sha256": "09825136d4451d067737040660a638f01663ab13b19be0dcf7bdf95e796cb229"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-batches.json",
+      "bytes": 2293,
+      "sha256": "0e5af05c5546eccf383088bc0ff6c97f854376b5a67a3705765cbe9f01c8a991"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-idle-hold.json",
+      "bytes": 1742,
+      "sha256": "f9c2e87d499feac466c8af8654bcdd7ed90a38d12e99adbd2cd6dab1ac132ae8"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-diagnostic-release.json",
+      "bytes": 548,
+      "sha256": "37ae8f1b7183f4b7c25d0c408e706eea6376bb9c55c2d5970be876b626f8eee7"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-pusht-historical-ik-control-monitor.json",
+      "bytes": 27850,
+      "sha256": "f0589d43d31320839ea6aaf7bfcc403eea22d08b0b1a56d60afc55e629b4d793"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-pusht-source-control-audit.json",
+      "bytes": 15512,
+      "sha256": "e5c55da1aaa686ae43dee43c8072e961e608ce9692916bf6746e11d6e6214794"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-source-download-reservation.json",
+      "bytes": 1766,
+      "sha256": "9feb478ee67e31c8000f9636b2f0a850cb3d371f4af24f5f62096da364d1cea5"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-live-check.json",
+      "bytes": 4170,
+      "sha256": "a2731ba8366423f3bbf62c792a7e28f286badc217e700f459c43bc0454e0c3a4"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/compare-pusht-historical-ik-control.py",
+      "bytes": 9032,
+      "sha256": "589e0233fc51ca2f072ec1778f8f8a6694f8327184a875659dd250005269aa01"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/audit-unit56-pusht-control.py",
+      "bytes": 5098,
+      "sha256": "440aa5d3c46338d0487766721032363103b5586d9efaafa1b9d583adcad0ba43"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-browser/registered-via-ui.json",
+      "bytes": 2525,
+      "sha256": "afb4d9f67bd72614872e1f374a365f744f081397f0a109589a18033a4e7c6c98"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/pusht-historical-controller-baab60e/kinematics.py",
+      "bytes": 8038,
+      "sha256": "7f7a90a7c898e27a629618cbcc2b536d25feb9c8743c9e46b4882b8a39917e96"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/pusht-historical-controller-baab60e/pd_ee_pose.py",
+      "bytes": 11464,
+      "sha256": "324405d63a4d683e5036caccec93a25a2ff069048c7f3eefc3c8d707858afd0e"
+    },
+    {
+      "path": ".local-data/native-synthesis/diagnostics/pusht-historical-ik-control/historical_dominant_policy.npz",
+      "bytes": 8546,
+      "sha256": "38eac7f98aacd6a9662c229a3952b457523087f57770fd722c6853a28f0c200a"
+    },
+    {
+      "path": ".local-data/native-synthesis/diagnostics/pusht-historical-ik-control/historical_policy.npz",
+      "bytes": 8546,
+      "sha256": "38eac7f98aacd6a9662c229a3952b457523087f57770fd722c6853a28f0c200a"
+    },
+    {
+      "path": ".local-data/native-synthesis/diagnostics/pusht-historical-ik-control/historical_source_actions.npz",
+      "bytes": 13616,
+      "sha256": "9b77aa9f628c514ab8a5adf6c919adc10892efc627bd54d5a680092f99fd6fda"
+    },
+    {
+      "path": ".local-data/native-synthesis/diagnostics/pusht-historical-ik-control/native_policy.npz",
+      "bytes": 38211,
+      "sha256": "65253a9a262672be50f66fb829cb3a0e5a5e2f571ddc82efe12dec2dae2fb11f"
+    },
+    {
+      "path": ".local-data/native-synthesis/diagnostics/pusht-historical-ik-control/results.json",
+      "bytes": 2250,
+      "sha256": "2fd528ec8b1c00704eb9836c8919648def97808219ac59bc92d0e47764b509db"
+    },
+    {
+      "path": ".local-data/native-synthesis/diagnostics/pusht-historical-ik-control/source_actions.npz",
+      "bytes": 13693,
+      "sha256": "ec200c73047c4eade6afae5a8cf782e25a47d83eb91156ce2c10ea2661809a62"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-browser/gen-18186f30539f49f98a0d-registered.png",
+      "bytes": 27662,
+      "sha256": "e48c562571933ec6f4956c7536c6de8d1863348aeca966c62121a78831589846"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-browser/gen-2d5417156b2744c1bb32-registered.png",
+      "bytes": 28199,
+      "sha256": "0453081d4aed2346f47534a0df1c8de0d31f6bcc5ceffe977c21ee553869775f"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-browser/gen-3c7cb18e566643f88a69-registered.png",
+      "bytes": 27644,
+      "sha256": "b263ab8b33bcb069cb8a4c9268e6a38cde7c1dc651ddf8f572857d9cb1291365"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-browser/gen-45daadbedbe14f8db2d7-registered.png",
+      "bytes": 28413,
+      "sha256": "bb254d14b45ce7a51331dbf12f0c828dbb5a0a8c795cd1af98dbdbb0aa50a7fc"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-browser/gen-4dd2564e023a4714b946-registered.png",
+      "bytes": 28430,
+      "sha256": "d7d7deb7b4bd1f31bb9f112212193e399ba2355da4cee2f96d91277f589dae3b"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-browser/gen-53e94ae07ab94be8a312-registered.png",
+      "bytes": 28271,
+      "sha256": "8751e5fe071d5020d3be40461fbe836517925571494623d710b3457106e99fd1"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-browser/gen-5b81404c56c343aea89a-registered.png",
+      "bytes": 27650,
+      "sha256": "4bc383ab56fd83ea26031e6599eb458c7756ad9d212f85eec89b1df3c9ed48dc"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-browser/gen-63aacc14ad8947e19eeb-registered.png",
+      "bytes": 28334,
+      "sha256": "886265a45a1cca835f7cf6dff4b916d80c258eadf32e661e1e81b2fec1dfcfa2"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-browser/gen-6e97f2cf7d6a4e06a3ed-registered.png",
+      "bytes": 28164,
+      "sha256": "063994f71952ed0f16cbf4328af5aaf3bc3bce6be10106023b465796478dbb97"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-browser/gen-6f300fd9a93e4ad6b76e-registered.png",
+      "bytes": 28417,
+      "sha256": "e27a09eecefd81cc02e4f10e389846d3ee1ffa0a51df3ebcd3f0c15c3644a465"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-browser/gen-72461ef205634245a5f1-registered.png",
+      "bytes": 28134,
+      "sha256": "e7fffbdd5029f61bda3fb91d0f93933ac66654d3e4600eebd9271f864f176d95"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-browser/gen-7a33b73f129940278a53-registered.png",
+      "bytes": 28518,
+      "sha256": "7b46eb031f8753d1d36145349410cf3fce0252f128ba6d3f6b0a334f45ac3ef2"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-browser/gen-8d0daaeb67be43239f36-registered.png",
+      "bytes": 51812,
+      "sha256": "dca0045daf96025ffab686fc96f4ade83b91adeefd8fc01a940af70d3352fa68"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-browser/gen-917136d8c4f44f7b8263-registered.png",
+      "bytes": 28318,
+      "sha256": "a6ad968a761ceb3c55aea48a017c32cabc4bc739eedc1406ffb6a9e237ad1c25"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-browser/gen-bfa6d89b5dff4b46a40e-registered.png",
+      "bytes": 27661,
+      "sha256": "92f0376fc4e5c6e00ea9a8eb4558746df3ed35243c27b79d7fc64863d2537dd6"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-browser/gen-c00323c320654d61a108-registered.png",
+      "bytes": 28241,
+      "sha256": "e0d39f12afc39265f3ebd04b72d22ec0f73f0830237c619cd23ff733b80d017f"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-browser/gen-db67fc61f833479cb5da-registered.png",
+      "bytes": 28592,
+      "sha256": "c2bbe93c3da630ce0869e661e33a68f1a26ab34b33b00b058327638b7806fb51"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-browser/gen-e5958088d8ad4669903d-registered.png",
+      "bytes": 28510,
+      "sha256": "7c9f327bb4766b608fd2db1aad0da6c1b801402f5a03c55f88046a19d02b0d42"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-browser/gen-e67565d6fcf24eb599aa-registered.png",
+      "bytes": 28124,
+      "sha256": "f0640bd7e78f0b6e2c86b9de8c666a1c84579a2631f7bf88454fab4569166946"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-browser/gen-f6a3eaa4046d43b9ac02-registered.png",
+      "bytes": 28349,
+      "sha256": "4cc4011715cded87417afb5ee4855fc009f398252c02de6d21da5efbbd8db0a6"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit56-browser/gen-f9c7e7feb3044964a625-registered.png",
+      "bytes": 28442,
+      "sha256": "9e37fd5de87a0cc4232e0e9a6b404776bae5f794065b0cb3d41a9e3a0a5db0ad"
+    }
+  ],
+  "remaining": [
+    "49 LIBERO resources/plans and formal runs after authorized midnight resumption",
+    "Resolve PushT official checkpoint/controller version compatibility without relabeling private diagnostics as formal acceptance",
+    "Actual browser zoom verification",
+    "Full G2 completion and G0/G1 dependency validation before main integration"
+  ],
+  "integration": {
+    "main": "237c458",
+    "evaluation_head_readonly": "f23e16d",
+    "evaluation_progress_readonly": "5300/10000 complete;54th configuration running,46 queued per progress document. No independent audit of its native evidence.",
+    "merged": false,
+    "pushed": false,
+    "branch_retained": true,
+    "reason": "Full G2 and G0/G1 dependency acceptance incomplete."
+  }
+}

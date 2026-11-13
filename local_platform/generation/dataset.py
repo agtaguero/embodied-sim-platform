@@ -159,7 +159,7 @@ def validate_arrays(arrays, max_bytes=MAX_BYTES):
         if value.shape != (steps,) or value.dtype != np.dtype(bool) or value[:-1].any():
             raise ValueError("Terminal flags must be boolean and only mark the final transition")
     times = result["sim_time_ns"]
-    if times.dtype != np.dtype("int64") or times.shape != (steps + 1,) or times[0] != 0 or (np.diff(times) <= 0).any():
+    if times.dtype != np.dtype("int64") or times.shape != (steps + 1,) or times[0] != 0 or (times[1:] <= times[:-1]).any():
         raise ValueError("Simulation time must be int64, start at zero and increase strictly")
     return result, steps, total
 
@@ -290,6 +290,11 @@ def publish_dataset(source_dir, dataset_root, manifest, episode_paths, *, max_by
     if destination.exists():
         existing = read_manifest(destination)
         if existing.get("generation_id") == manifest.get("generation_id") and manifest.get("generation_id"):
+            for key in ("plan_sha256", "task_id", "recipe_id"):
+                if key in manifest and existing.get(key) != manifest[key]:
+                    raise ValueError("Existing publication belongs to a different " + key)
+            for _ in iter_episodes(destination, existing):
+                pass
             return existing
         raise ValueError("Dataset identity already exists")
     staging = dataset_root / ("." + identifier + "." + uuid.uuid4().hex + ".partial")
@@ -313,6 +318,9 @@ def publish_dataset(source_dir, dataset_root, manifest, episode_paths, *, max_by
                 target = safe_path(staging, name)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(path, target)
+            copied, _ = read_episode(staging, relative, max_bytes=max_bytes)
+            if copied["sha256"] != metadata["sha256"]:
+                raise ValueError("Episode changed while copying into publication")
             entries.append({"path": relative, "sha256": metadata["sha256"], "candidate_id": metadata["candidate_id"],
                             "T": metadata["T"], "source_family_id": metadata.get("source_family_id"), "split": metadata["split"]})
         value = dict(manifest, schema_version=DATASET_SCHEMA, episodes=entries, accepted_episodes=len(entries), size_bytes=total)

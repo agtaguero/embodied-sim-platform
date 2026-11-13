@@ -189,19 +189,6 @@
       "original_status": "passed",
       "offline_admission_report": "docs/validation/validation-maniskill-g52-evidence.json"
     },
-    "maniskill.PickCube-v1.augment.v1": {
-      "accepted_episodes": 20,
-      "commands": 1656,
-      "dataset_sha256": "c6891417bce48f4bb4863582cdbb659e3b2e672f0e986821ebbe063d8498358a",
-      "generation_id": "gen-75aa8a1d9ef54e5fa3f7",
-      "identity_sha256": "eb23dbc9d1b6c933317d9fb9ae06c83c31a7d8cbefd4403315455af426d23a08",
-      "plan_sha256": "aac0fb03e9e58414beff87ab2e04a41cae14c0bbc78075d5b9d8b47b7bea1f92",
-      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/augmentation/maniskill-v1/pick-20.json",
-      "raw_report_sha256": "c3a8e7cb1774b64c71c1d70c6ee2f9448b455ece02fc5c7c0f4be5d9236df28a",
-      "report": "docs/validation/validation-native-augmentation-20261024.json",
-      "status": "passed",
-      "worker_code_sha256": "128e5402fe37c632c2a7a336887b244417d7d2260d6be498d18bc687975308c9"
-    },
     "maniskill.PickCube-v1.script.v1": {
       "accepted_episodes": 2,
       "commands": 166,
@@ -373,47 +360,6 @@
       "original_status": "passed",
       "offline_admission_report": "docs/validation/validation-maniskill-g52-evidence.json"
     },
-    "maniskill.PushCube-v1.augment.v1": {
-      "accepted_episodes": 20,
-      "commands": 1230,
-      "dataset_sha256": "24c3e31bd391df7352b62b00b58b55d070b40d990aeb28a3b008fba85faabfd1",
-      "generation_id": "gen-1c2c55219e8947c7aff3",
-      "identity_sha256": "e30b2e17e511870e15f4a3da67adecad0afeb38c2a9c82b5145c6d088427c23e",
-      "plan_sha256": "7641fbe23366d763b7090d9ae672203926f87c55cffdb2968cac12c88d6d5374",
-      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/augmentation/maniskill-v1/push-20.json",
-      "raw_report_sha256": "8d1f3f2effe20cb6e769217432574ef687f513b890edc99ef94bb46511a837e5",
-      "report": "docs/validation/validation-native-augmentation-20261024.json",
-      "status": "passed",
-      "worker_code_sha256": "128e5402fe37c632c2a7a336887b244417d7d2260d6be498d18bc687975308c9"
-    },
-    "maniskill.PushCube-v1.isaacsim.port.v1": {
-      "status": "passed",
-      "identity_sha256": "94b900463eb4f2ba57fd4a5a0fa986e263c4efbb35c8cde2858059ef641626d2",
-      "accepted_episodes": 20,
-      "commands": 3750,
-      "dataset_sha256": "b10ea1cbafa168f7161ccc075585d1fd963ae5abd108c436914428889d20b0e9",
-      "generation_id": "gen-db6ac801f9cf4eee81fd",
-      "plan_sha256": "7a9c3b2c27cb43a4fec30d4f3f17c1e6d14f691c5d44e39f120d034515d6056b",
-      "worker_code_sha256": "1d7e03cfb38134e72c1ced1159c0602e3c5fb733e24978d59a1d7bbf3b525d31",
-      "report": "docs/validation/validation-generation-mujoco-state-refresh-20261025.json",
-      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-final-retry-formal20-v2/panda-port.json",
-      "raw_report_sha256": "2afdf61b3a60d18c466a7eb463a024f1385341ca1393035bb308bc6de36373f6",
-      "revalidation_scope": "New independent small2 and formal20 batches for current provider identity; original reports retained."
-    },
-    "maniskill.PushCube-v1.mujoco.port.v1": {
-      "status": "passed",
-      "identity_sha256": "64ca0d166739bcca5c32d79957c066cce0482049ee0878706835bdcf98854f9e",
-      "accepted_episodes": 20,
-      "commands": 3786,
-      "dataset_sha256": "baa7fc5d7a01bc4421b0304d24dcc35ace5ffdffba40bdcf8a3f830be92602a1",
-      "generation_id": "gen-169a71d84f0c460aac73",
-      "plan_sha256": "3c0571ac12eeb6a58efe6fc65574dacdff90045b68e53474ee77fa26dad388ee",
-      "worker_code_sha256": "44b3d68488a7b3e795485158ed5e4544552251544ddd48428ffce07a570e013e",
-      "report": "docs/validation/validation-generation-mujoco-state-refresh-20261025.json",
-      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/formal20/panda-port.json",
-      "raw_report_sha256": "8c83f6acfddf7711429e50d4f65a47e8ca8a2362cd8c413f5a6b9101959a5064",
-      "revalidation_scope": "New independent small2 and formal20 batches for current provider identity; original reports retained."
-    },
     "maniskill.PushCube-v1.script.v1": {
       "accepted_episodes": 2,
       "commands": 123,
@@ -553,62 +499,6 @@
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/source-expansion-formal-dual-stack20-20261024-v1/validation.json",
       "status": "passed",
       "worker_code_sha256": "ab4a2d992c228e83d273ffc8afbed467f2e7345d96efc43fdde65d4f69d1636b"
-    },
-    "portable.panda_push_cube.isaacsim.demo_augment.v1": {
-      "status": "passed",
-      "identity_sha256": "1479c9baba2a78662abeccc2146475634128ed01119bfea570725d587fcb89cd",
-      "accepted_episodes": 20,
-      "commands": 2400,
-      "dataset_sha256": "3684be764c0efec92898d74348088f7521d09f9ff4a6507f22b74555560c586f",
-      "generation_id": "gen-96de16eb93ba4e709af8",
-      "plan_sha256": "ed46527ee0d8903ee75c9161297fc467dcabe4f06fb3878d0c6f258d9b032d6f",
-      "worker_code_sha256": "44b3d68488a7b3e795485158ed5e4544552251544ddd48428ffce07a570e013e",
-      "report": "docs/validation/validation-generation-mujoco-state-refresh-20261025.json",
-      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-formal20/portable-augment.json",
-      "raw_report_sha256": "cdd98e27bc039bffdf2339a611ddb2852a15d4c3006764e565c88ba2f3a780db",
-      "revalidation_scope": "New independent small2 and formal20 batches for current provider identity; original reports retained."
-    },
-    "portable.panda_push_cube.isaacsim.script_planner.v1": {
-      "status": "passed",
-      "identity_sha256": "8d2c194a807b367725b038065f768882f2758fe01bb3a1a704abeb4b44f73b16",
-      "accepted_episodes": 20,
-      "commands": 2400,
-      "dataset_sha256": "fc2a2c4855dfcb33215ac70479ae4559bd011d755758d073a01435bb632b20a8",
-      "generation_id": "gen-6d4c2e0047754c6cb007",
-      "plan_sha256": "f054840d41611b20a2d4219d884d4a9b57d6f078d716f9d616006aa0cfddc81e",
-      "worker_code_sha256": "44b3d68488a7b3e795485158ed5e4544552251544ddd48428ffce07a570e013e",
-      "report": "docs/validation/validation-generation-mujoco-state-refresh-20261025.json",
-      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-formal20/portable-script.json",
-      "raw_report_sha256": "a5c57a4b6661b78b078589f4a510cb846b951101dada0d396cf72291547465af",
-      "revalidation_scope": "New independent small2 and formal20 batches for current provider identity; original reports retained."
-    },
-    "portable.panda_push_cube.mujoco.demo_augment.v1": {
-      "status": "passed",
-      "identity_sha256": "f758ec97f565ce44529d2c3fac8d353ac3db93d045ba0eaa4a7a02d5d3fb74fa",
-      "accepted_episodes": 20,
-      "commands": 2400,
-      "dataset_sha256": "7ac86933c7cbeb1ea7188a35013b055cb18570007588b01920bc75a8f7a72c02",
-      "generation_id": "gen-fe14faa0e77141388503",
-      "plan_sha256": "8981d8e0fb2e406f0e49f3111eaeafc2d616f05ee9e59a5c11043a4df4edb208",
-      "worker_code_sha256": "44b3d68488a7b3e795485158ed5e4544552251544ddd48428ffce07a570e013e",
-      "report": "docs/validation/validation-generation-mujoco-state-refresh-20261025.json",
-      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/formal20/portable-augment.json",
-      "raw_report_sha256": "86ef1308c075814c926c62fdf70243079107c5d3d8138bf75f86f673df828ca5",
-      "revalidation_scope": "New independent small2 and formal20 batches for current provider identity; original reports retained."
-    },
-    "portable.panda_push_cube.mujoco.script_planner.v1": {
-      "status": "passed",
-      "identity_sha256": "c70b13f13bed5ff1d53581858c0c217a7ce1992d7428d73a2030b71078c2fc84",
-      "accepted_episodes": 20,
-      "commands": 2400,
-      "dataset_sha256": "5f8fed2b65cf570477523ec1fdc4a55b8493a4bf90730da16fea11a06ac5d50f",
-      "generation_id": "gen-dc5566398115439a899c",
-      "plan_sha256": "61d51b29be6e18dbd19b3236946d6ff58dddeb5e89edc473a5776ac53d3ba55e",
-      "worker_code_sha256": "44b3d68488a7b3e795485158ed5e4544552251544ddd48428ffce07a570e013e",
-      "report": "docs/validation/validation-generation-mujoco-state-refresh-20261025.json",
-      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/formal20/portable-script.json",
-      "raw_report_sha256": "7b93a8517116c9bedf5299874409c869e9a7b41faa152ef04a4351a65f6e5c18",
-      "revalidation_scope": "New independent small2 and formal20 batches for current provider identity; original reports retained."
     },
     "robotwin.adjust_bottle.clean.script.v1": {
       "accepted_episodes": 20,
@@ -2352,30 +2242,6 @@
       },
       "acceptance_scope": "Twenty fresh clean trajectories for the unchanged native recipe identity. Independent terminal actor-origin geometry plus fixed-source normal-completion gripper-cache certificate, crosschecked against dense actual commands. Gripper caches are not directly saved; no intermediate complete predicate, first-success reconstruction, physics replay or extra manipulation-quality claim."
     },
-    "robotwin.stack_blocks_two.clean.augment.v1": {
-      "accepted_episodes": 20,
-      "commands": 5520,
-      "dataset_sha256": "9480480b07e7b68b3387838f40d9868de242a5ce169e0deb85f720f84a2dd43a",
-      "generation_id": "gen-fa2aad3150364a638dde",
-      "identity_sha256": "b0811800a0227a315d45a3d9e2fcd552e5f604dd0a35e719e60133481289b463",
-      "plan_sha256": "8a0a724138311b3abcfee990827560d70e0869269d76c9268023ab9a3c49b245",
-      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/augmentation/robotwin-v1/final-20-v2.json",
-      "raw_report_sha256": "9b4b9ff85d3d9d26205fc6a9a43f344f3f316c4ebfe96d0b7771c4c52e3598f5",
-      "report": "docs/validation/validation-robotwin-augmentation-20261024.json",
-      "status": "passed",
-      "worker_code_sha256": "6434f33b4703994edb23b09f9b2b1402be7e0c6fa6b2fac03d8ad0d94f01d42a"
-    },
-    "robotwin.stack_blocks_two.clean.mujoco.port_replay.v1": {
-      "accepted_episodes": 20,
-      "commands": 5520,
-      "dataset_sha256": "b40fe8458e4fcfc46cc70ad72c50c79e86e16aa1d6977d90a3adc99919a024be",
-      "generation_id": "gen-0bc9464b76fa4c3d8076",
-      "identity_sha256": "2f73615f5ee609f808bc64b4d5dee7271af716c98b6ed584bf9289f83a2f1cd1",
-      "plan_sha256": "df673e0035e9c7537f6fdf8dab00b2dcbd6a4900d2bcd2371ef026dce20fe6ec",
-      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/robotwin-mujoco-batch20-v1/report.json",
-      "status": "passed",
-      "worker_code_sha256": "afce8cceae33ad47a20b7df94b29223802e79075482b945a12463f4ca646d3c3"
-    },
     "robotwin.stack_blocks_two.clean.script.v1": {
       "status": "accepted_partial",
       "acceptance_policy": "generation-positive-success.v1",
@@ -2559,20 +2425,6 @@
       "mobile_successful_episodes": 0,
       "acceptance_scope": "Twenty complete original source episodes reexecuted once with the frozen native 20 Hz controls and exact fixed 12D action permutation. One pinned native controller-origin refresh after initial source restore; current-frame observation/reward/success refresh after each command. Independent initial/final native predicate and eight proprio fields, plus source/array/lineage audit. No intermediate-frame sensor recomputation, RGB semantic audit, additional task scope or hardware claim."
     },
-    "robotwin.stack_blocks_two.clean.isaacsim.port_replay.v1": {
-      "status": "passed",
-      "identity_sha256": "5daa5aca4946b48edab4d535d9653c4f5b6b42c956b834d9981c9f19023e741d",
-      "accepted_episodes": 20,
-      "commands": 5520,
-      "dataset_sha256": "8dbb9b3333b8d3bb9653b20bf1b8823190f7ac327e1dc8062d15b28d2faafc0b",
-      "generation_id": "gen-0172e6b93d9f4a968837",
-      "plan_sha256": "560e45d158ffefe5d59bcc9a508fe54798f61857f59ba12a37067960bd20f0f3",
-      "worker_code_sha256": "1d7e03cfb38134e72c1ced1159c0602e3c5fb733e24978d59a1d7bbf3b525d31",
-      "report": "docs/validation/validation-generation-mujoco-state-refresh-20261025.json",
-      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-robotwin-formal20-resumed-20261025-v1/robotwin-port.json",
-      "raw_report_sha256": "9892110b8d62ab2c97cb762da6efed49e995a3808e45fce0532a2cdca76faaf6",
-      "revalidation_scope": "New independent small2 and formal20 batches for current provider identity; original reports retained."
-    },
     "maniskill.PickCubeSO100-v1.script.v1": {
       "accepted_episodes": 20,
       "commands": 1818,
@@ -2583,17 +2435,6 @@
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/so100-batch20-v1/report.json",
       "status": "passed",
       "worker_code_sha256": "081dd9b89463b8637045e8f81eb8a91f7040a8c651c7ed0a6d593cc7f460382d"
-    },
-    "maniskill.PickSingleYCB-v1.geometry.v1": {
-      "accepted_episodes": 20,
-      "commands": 2108,
-      "dataset_sha256": "27bfbeb8bd1bdc315b33a618dee5fe18350fe0a153f79bb3414e0b4cb043ea6c",
-      "generation_id": "gen-d7e1c2b918ea40bd8ea8",
-      "identity_sha256": "4f5c167818b353170d8e08a512b933bb0e3a5ffed0ec488fd0f9e9b95e7cd52b",
-      "plan_sha256": "10a50f35888658771eed3a62d028b7104529ad91c9413437ffb54b7d0ae3486a",
-      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/ycb-batch20-v1/report.json",
-      "status": "passed",
-      "worker_code_sha256": "c5471f2fcb077b3a7475e1d3d77d94dc9a5e0624099e4e546e22f338300ddf8d"
     },
     "robocasa.PickPlaceCabinetToCounter.source_replay.registry.v1": {
       "accepted_episodes": 20,

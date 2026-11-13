@@ -232,8 +232,87 @@ def test_restart_recovers_already_published_dataset_without_replay(setup):
     recovered = service.job(job["id"])
     assert recovered["status"] == "succeeded"
     assert recovered["dataset_id"] == dataset_id
-    assert recovered["stopped_reason"] == "recovered_atomic_publication"
+    assert recovered["recovery_reason"] == "recovered_atomic_publication"
+    assert recovered["stopped_reason"] == "completed"
     assert len(service.list_datasets()["items"]) == 1
+
+
+@pytest.mark.parametrize("seed,reason", [(101, "worker_error"), (102, "worker_report_missing")])
+def test_restart_preserves_worker_failure_after_atomic_publication(setup, seed, reason):
+    service, client, _ = setup
+    job = wait(service, submit(client, plan(client, seed=seed)).json()["id"])
+    assert job["status"] == "partial"
+    assert service.dataset(job["dataset_id"])["status"] == "READY"
+    service.close()
+    service._update(job["id"], status="running", dataset_id=None, error=None)
+    service.start()
+    recovered = service.job(job["id"])
+    assert recovered["status"] == "partial"
+    assert recovered["stopped_reason"] == reason
+    assert recovered["error"] == job["error"]
+    assert recovered["dataset_id"] == job["dataset_id"]
+
+
+@pytest.mark.parametrize("change", ["missing", "wrong_plan", "wrong_counts", "truncated"])
+def test_restart_cannot_infer_execution_success_from_ready_dataset(setup, change):
+    service, client, _ = setup
+    job = wait(service, submit(client, plan(client)).json()["id"])
+    service.close()
+    path = service._job_dir(job["id"]) / "completion.json"
+    if change == "missing":
+        path.unlink()
+    elif change == "truncated":
+        path.write_text('{"plan_sha256":')
+    else:
+        value = json.loads(path.read_text())
+        if change == "wrong_plan":
+            value["plan_sha256"] = "wrong"
+        else:
+            value["counts"]["accepted_episodes"] += 1
+        atomic_json(path, value)
+    service._update(job["id"], status="running", dataset_id=None)
+    service.start()
+    recovered = service.job(job["id"])
+    assert recovered["status"] == "interrupted"
+    assert recovered["stopped_reason"] == "completion_unverified"
+    assert recovered["dataset_id"] == job["dataset_id"]
+    assert len(service.list_datasets()["items"]) == 1
+
+
+def test_import_reports_asset_binding_failure_and_retries_without_reimport(setup, monkeypatch):
+    from fastapi import HTTPException
+    service, client, _ = setup
+    job = wait(service, submit(client, plan(client)).json()["id"])
+    archive = service.download(job["dataset_id"])
+    monkeypatch.setattr(module, "WORKER_SCRIPT", Path(module.__file__).with_name("worker.py"))
+
+    class Assets:
+        failing = True
+        reserve_families = staticmethod(lambda _: None)
+
+        def ensure_published(self, manifest):
+            if self.failing:
+                raise HTTPException(409, "asset association unavailable")
+            return {"version_id": "version-one", "dataset_id": manifest["id"]}
+
+    assets = Assets()
+    service.dataset_assets = assets
+    response = client.post("/api/datasets/import", content=archive.read_bytes(),
+                           headers={"Content-Type": "application/zip"})
+    assert response.status_code == 201, response.text
+    imported = response.json()
+    assert imported["data_asset_registration_error"] == "asset association unavailable"
+    assert imported["data_asset_binding"] is None
+    dataset_id = imported["id"]
+    original_bytes = (service.dataset_directory(dataset_id) / "manifest.json").read_bytes()
+    listed = next(value for value in client.get("/api/datasets").json()["items"] if value["id"] == dataset_id)
+    assert listed["data_asset_registration_error"] == imported["data_asset_registration_error"]
+    assets.failing = False
+    repaired = client.get("/api/datasets/" + dataset_id).json()
+    assert repaired["data_asset_registration_error"] is None
+    assert repaired["data_asset_binding"]["version_id"] == "version-one"
+    assert (service.dataset_directory(dataset_id) / "manifest.json").read_bytes() == original_bytes
+    assert len(service.list_datasets()["items"]) == 2
 
 
 def test_augmentation_requires_compatible_complete_source_fields(setup):
@@ -249,65 +328,6 @@ def test_augmentation_requires_compatible_complete_source_fields(setup):
     augmentation["backend_id"] = "other-engine"
     response = client.post("/api/generation-plans", json={"recipe_id": "unit-augment", "source_dataset_id": generated["dataset_id"]})
     assert any("SAME_BINDING" in reason for reason in response.json()["reasons"])
-
-
-@pytest.fixture
-def portable_source(setup, tmp_path):
-    service, client, recipes = setup
-    recipe = dict(recipes[0], id="unit-portable-augment", provider="portable_mujoco", method="DEMO_AUGMENT")
-    recipes.append(recipe)
-    arrays = {"command__ee_target_world_m": np.zeros((2, 3)), "state__tcp_position_m": np.zeros((3, 3)),
-              "state__cube_position_m": np.zeros((3, 3)), "obs__joint_position_rad": np.zeros((3, 7)),
-              "rewards": np.ones(2), "terminated": np.array([False, True]), "truncated": np.zeros(2, bool),
-              "sim_time_ns": np.array([0, 10, 20], np.int64)}
-    metadata = {"task_id": recipe["task_id"], "profile": {"robot_id": recipe["robot_id"]},
-                "provenance": {"backend_id": recipe["backend_id"], "robot_id": recipe["robot_id"],
-                               "control_mode": recipe["control_mode"],
-                               "scene": {"cube_position_m": [0., 0., .1], "reference_yaw_rad": 0.}},
-                "quality": {"accepted": True, "native_success": True}, "source_family_id": "source-one"}
-    relative = write_episode(tmp_path / "source", "source-episode", arrays, metadata)
-    published = publish_dataset(tmp_path / "source", service.datasets,
-                                {"id": "portable-source", "created_at": "2026", "status": "READY", "task_id": recipe["task_id"]}, [relative])
-    metadata, arrays = read_episode(service.dataset_directory(published["id"]), relative)
-    return service, client, recipe, metadata, arrays
-
-
-def test_portable_augmentation_source_contract_can_freeze_before_execution(portable_source):
-    service, client, recipe, _, _ = portable_source
-    response = client.post("/api/generation-plans", json={"recipe_id": recipe["id"], "source_dataset_id": "portable-source"})
-    assert response.status_code == 201 and response.json()["status"] == "READY", response.text
-    assert service.list_jobs()["items"] == []
-
-
-@pytest.mark.parametrize("invalid,reason", [
-    ("profile_robot", "profile.robot_id"), ("success_false", "quality.native_success"),
-    ("success_number", "quality.native_success"), ("scene_missing", "provenance.scene"),
-    ("cube_short", "cube_position_m"), ("cube_nan", "cube_position_m"),
-    ("yaw_missing", "reference_yaw_rad"), ("yaw_infinite", "reference_yaw_rad"),
-    ("yaw_bool", "reference_yaw_rad"), ("command__ee_target_world_m", "command__ee_target_world_m"),
-    ("state__tcp_position_m", "state__tcp_position_m"), ("state__cube_position_m", "state__cube_position_m"),
-    ("obs__joint_position_rad", "obs__joint_position_rad"),
-])
-def test_portable_augmentation_blocks_incompatible_source_before_compute(portable_source, monkeypatch, invalid, reason):
-    service, client, recipe, metadata, arrays = portable_source
-    if invalid == "profile_robot": metadata["profile"]["robot_id"] = "other-robot"
-    elif invalid == "success_false": metadata["quality"]["native_success"] = False
-    elif invalid == "success_number": metadata["quality"]["native_success"] = 1
-    elif invalid == "scene_missing": metadata["provenance"].pop("scene")
-    elif invalid == "cube_short": metadata["provenance"]["scene"]["cube_position_m"] = [0., 0.]
-    elif invalid == "cube_nan": metadata["provenance"]["scene"]["cube_position_m"][0] = float("nan")
-    elif invalid == "yaw_missing": metadata["provenance"]["scene"].pop("reference_yaw_rad")
-    elif invalid == "yaw_infinite": metadata["provenance"]["scene"]["reference_yaw_rad"] = float("inf")
-    elif invalid == "yaw_bool": metadata["provenance"]["scene"]["reference_yaw_rad"] = True
-    else: arrays[invalid] = arrays[invalid][:, :-1]
-    # Isolate plan admission from the already-tested archive/array integrity reader.
-    monkeypatch.setattr(module, "iter_episodes", lambda directory: iter([(metadata, arrays)]))
-    response = client.post("/api/generation-plans", json={"recipe_id": recipe["id"], "source_dataset_id": "portable-source"})
-    assert response.status_code == 201, response.text
-    frozen = response.json()
-    assert frozen["status"] == "BLOCKED" and any(reason in entry for entry in frozen["reasons"])
-    assert submit(client, frozen).status_code == 409
-    assert service.list_jobs()["items"] == [] and not service.processes
 
 
 def test_import_subprocess_and_quality_claim_are_explicit(setup, monkeypatch):
@@ -341,3 +361,82 @@ def test_import_cannot_change_episode_name_to_cross_split(setup, monkeypatch, tm
     response = client.post("/api/datasets/import", content=archive.read_bytes(), headers={"Content-Type": "application/zip"})
     assert response.status_code == 409, response.text
     assert len(service.list_datasets()["items"]) == 1
+
+
+def test_retired_resource_input_cannot_create_or_publish_generation(setup):
+    service, client, recipes = setup
+    response = client.post('/api/generation-plans', json={
+        'recipe_id': recipes[0]['id'], 'resource_instances': []})
+    assert response.status_code == 422
+    response = client.post('/api/generation-plans', json={'recipe_id': 'custom.composed_panda_push_v1'})
+    assert response.status_code == 404
+    with pytest.raises(ValueError, match='已退役'):
+        service._publish_job('unused', {'resource_binding': {'instances': ['old']}})
+    assert service.list_jobs()['items'] == []
+
+
+def test_archive_plan_retains_history_and_blocks_new_submission(setup):
+    service, client, _ = setup
+    from types import SimpleNamespace
+    released = []
+    service.dataset_assets = SimpleNamespace(release_archived_plan_references=released.append)
+    frozen = plan(client)
+    response = client.delete('/api/generation-plans/' + frozen['id'])
+    assert response.status_code == 200 and response.json()['archived']
+    assert released == [frozen['id']]
+    assert client.get('/api/generation-plans/' + frozen['id']).json() == frozen
+    assert submit(client, frozen).status_code == 409
+
+
+def test_native_validation_executes_ready_dependencies_without_admitting_production(setup):
+    service, client, recipes = setup
+    recipes[0].update(available=False, reason='no current evidence', dependencies_ready=True, dependency_reason='')
+    assert plan(client)['status'] == 'BLOCKED'
+    validation = plan(client, purpose='NATIVE_VALIDATION')
+    assert validation['status'] == 'READY'
+    result = submit(client, validation)
+    assert result.status_code == 202, result.text
+    job = wait(service, result.json()['id'])
+    assert job['status'] == 'succeeded' and job['purpose'] == 'NATIVE_VALIDATION'
+    assert service.dataset(job['dataset_id'])['purpose'] == 'NATIVE_VALIDATION'
+    assert not service.catalog()['items'][0]['available']
+    assert plan(client)['status'] == 'BLOCKED'  # Generation alone is not admission evidence.
+
+
+@pytest.mark.parametrize('dependencies_ready', [False, None])
+def test_native_validation_requires_explicit_dependency_readiness(setup, dependencies_ready):
+    service, client, recipes = setup
+    recipes[0].update(available=False, validation_status='dependencies_checked',
+                      dependencies_ready=dependencies_ready, dependency_reason='official source missing')
+    validation = plan(client, purpose='NATIVE_VALIDATION')
+    assert validation['status'] == 'BLOCKED'
+    assert 'official source missing' in validation['reasons']
+    assert submit(client, validation).status_code == 409
+    assert service.list_jobs()['items'] == []
+
+
+@pytest.mark.parametrize('change', ['dependencies', 'identity', 'code'])
+def test_native_validation_rechecks_dependencies_identity_and_code_at_submission(setup, monkeypatch, change):
+    service, client, recipes = setup
+    recipes[0].update(available=False, dependencies_ready=True)
+    validation = plan(client, purpose='NATIVE_VALIDATION')
+    assert validation['status'] == 'READY'
+    if change == 'dependencies':
+        recipes[0].update(dependencies_ready=False, dependency_reason='asset changed')
+    elif change == 'identity':
+        recipes[0]['identity_sha256'] = 'changed'
+    else:
+        monkeypatch.setattr(module, 'code_identity', lambda: 'new-code')
+    assert submit(client, validation).status_code == 409
+    assert service.list_jobs()['items'] == []
+
+
+def test_validation_purpose_is_validated_and_part_of_idempotency(setup):
+    _, client, recipes = setup
+    recipes[0]['dependencies_ready'] = True
+    assert client.post('/api/generation-plans', json={'recipe_id':'unit-script','purpose':'BYPASS'}).status_code == 422
+    args = {'recipe_id':'unit-script'}
+    headers = {'Idempotency-Key':'purpose-bound'}
+    first = client.post('/api/generation-plans', json=args, headers=headers)
+    assert first.status_code == 201 and first.json()['request']['purpose'] == 'DATASET'
+    assert client.post('/api/generation-plans', json={**args,'purpose':'NATIVE_VALIDATION'}, headers=headers).status_code == 409

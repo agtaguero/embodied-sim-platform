@@ -5,7 +5,7 @@ source = source.slice(0, source.indexOf("test('"))
 source = source.replace("if (dependency === './api')", `if (dependency === './data-asset-browser') return load('data-asset-browser.ts')
         if (dependency === './DatasetOperations') return {DatasetRetention: function DatasetRetention(){}}
         if (dependency === './GenerationCenter') return {DatasetDetail: function DatasetDetail(){}}
-        if (dependency === './ModelGenerationPanel') return {RolloutStatus: function RolloutStatus(){}}
+        if (dependency === './RolloutStatus') return {RolloutStatus: function RolloutStatus(){}}
         if (dependency === './PublishedDatasetLinker') return {default: function PublishedDatasetLinker(){}, ManagedDatasetStatus: function ManagedDatasetStatus(){}}
         if (dependency === './api')`)
 const mod = {exports: {}}
@@ -44,7 +44,7 @@ test('registry failure preserves published browse with explicit rollout discover
   find(h,'/datasets')[0].resolve({items:[{id:'published',task_id:'push',status:'READY',accepted_episodes:2,created_at:'2026-11-04'}]})
   await h.flush()
   assert.equal(cards(h).props.rows[0].datasetId,'published')
-  assert.match(text(h.tree),/模型采集与来源暂不可见/)
+  assert.match(text(h.tree),/历史模型回合与来源暂不可见/)
   h.unmount()
 })
 

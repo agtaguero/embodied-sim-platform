@@ -1,7 +1,6 @@
 """CPU tests for task-owned role recording; no simulator is imported."""
 from copy import deepcopy
 from types import SimpleNamespace
-import ast
 import json
 from pathlib import Path
 import time
@@ -201,14 +200,7 @@ def test_generic_reader_accepts_float64_cache_without_policy_observation_leak(tm
 
 
 def test_catalog_scoped_dispatch_only_changes_two_randomized_recipes():
-    tree=ast.parse(Path(catalog.__file__).read_text())
-    func=next(x for x in tree.body if isinstance(x,ast.FunctionDef) and x.name=='get_catalog')
-    loop=next(x for x in func.body if isinstance(x,ast.For) and isinstance(x.iter,ast.Subscript)
-              and isinstance(x.iter.value,ast.Call) and isinstance(x.iter.value.func,ast.Name)
-              and x.iter.value.func.id=='manifest' and x.iter.value.args[0].value=='robotwin')
-    records=[];tasks=json.loads((Path(catalog.ROOT)/'config/runtime-specs/robotwin/tasks.json').read_text())
-    exec(compile(ast.Module(body=[loop],type_ignores=[]),'<isolated-recipe-definitions>','exec'),
-         {'manifest':lambda name:tasks,'add':lambda item,runtime:records.append(item)})
+    records=[item for item, _runtime in catalog.recipe_definitions() if item['benchmark_id']=='robotwin']
     selected=[r for r in records if r['provider']==native.PROVIDER]
     assert len(records)==100 and {r['id'] for r in selected}=={recipe(t)['id'] for t in native.TASK_ROLES}
     assert all(r['release']=='1.1.0' for r in selected)
@@ -224,6 +216,8 @@ def test_old_selected_identity_cannot_open_new_contract_gate(monkeypatch,tmp_pat
     monkeypatch.setattr(catalog,'runtime_root',lambda:tmp_path)
     monkeypatch.setattr(robotwin,'source_identity',lambda *a:{'assets':{'revision':'fixed'}})
     monkeypatch.setattr(robotwin,'asset_reason',lambda *a:'')
+    from local_platform.generation import robotwin_generation_assets
+    monkeypatch.setattr(robotwin_generation_assets,'asset_identity',lambda *a:{'fixture':'assets'})
     ids={recipe(t)['id'] for t in native.TASK_ROLES};monkeypatch.setattr(catalog,'_evidence',lambda:{})
     rows=catalog.get_catalog(recipe_ids=ids)['items'];old_gate={}
     for row in rows:
@@ -277,9 +271,9 @@ def test_generate_records_native_expert_and_closes_even_on_late_cache_change(mon
     monkeypatch.setattr(native,'generation_loop',lambda spec,out,emit,run,**kw:run(0,42,time.monotonic()+30,1000000))
     spec={'recipe':recipe(),'request':{'max_steps':20},'execution':{'source_path':str(tmp_path)}}
     if late_change:
-        with pytest.raises(ValueError,match='endpoint cache'):native.generate(spec,tmp_path,lambda *a:None)
+        with pytest.raises(ValueError,match='endpoint cache'):native._generate(spec,tmp_path,lambda *a:None)
     else:
-        arrays,profile,quality,provenance=native.generate(spec,tmp_path,lambda *a:None)
+        arrays,profile,quality,provenance=native._generate(spec,tmp_path,lambda *a:None)
         assert profile['semantic_objects']=={'container':3,'plate':1}
         assert profile['predicate_endpoints']['initial']['native_success'] is False
         assert profile['predicate_endpoints']['final']['native_success'] is True

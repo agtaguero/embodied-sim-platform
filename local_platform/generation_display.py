@@ -134,6 +134,8 @@ def display_context(config, data_root, *, root=ROOT):
         if size > MAX_BINDING_BYTES:
             raise ValueError('Catalog display binding exceeds its byte budget')
         hashes[path.relative_to(root).as_posix()] = hashlib.sha256(raw).hexdigest()
+    from .generation.native_validation import evidence_context
+    hashes['local_native_validation'] = digest(evidence_context(data_root))
     return {'schema': SCHEMA, 'config': deepcopy(config),
             'runtime_root': str(catalog.runtime_root().resolve()),
             'data_root': str(Path(data_root).absolute()), 'code_and_evidence_sha256': digest(hashes)}
@@ -417,10 +419,10 @@ def _catalog_worker():
             raise ValueError('Catalog scan context changed before loading')
         strict = request['protocol'] == STRICT_SCAN_PROTOCOL
         if strict:
-            loaded = _native_catalog_loader(context['config'], refresh=True)
+            loaded = _native_catalog_loader(context['config'], refresh=True, data_root=context['data_root'])
         else:
             with _advisory_mimicgen_assets():
-                loaded = _native_catalog_loader(context['config'], refresh=True)
+                loaded = _native_catalog_loader(context['config'], refresh=True, data_root=context['data_root'])
         value = strict_catalog(loaded) if strict else projection(loaded)
         if display_context(context['config'], context['data_root']) != context:
             raise ValueError('Catalog scan context changed during loading')
@@ -783,7 +785,19 @@ class DisplayGenerationService(GenerationService):
         return self._strict_reads.read() if self._strict_reads is not None else super().catalog()
 
     def catalog_snapshot(self, *, refresh=False):
-        return self.display.read(refresh=refresh)
+        result = self.display.read(refresh=refresh)
+        if self._strict_reads is not None and not self.stop.is_set() and not result['items']:
+            # Definitions let the validation workbench select a recipe while a
+            # full scan is pending or failed. They contain no execution identity
+            # or admission evidence and are never persisted as a checked scan.
+            from .generation.catalog import recipe_definitions
+            declared = projection({'items': [dict(recipe, available=False,
+                validation_status='unverified',
+                reason='依赖与原生验收尚未检查，请执行实时预检')
+                for recipe, _ in recipe_definitions()]})
+            result['items'] = declared['items']
+            result['catalog_status']['declared_only'] = True
+        return result
 
     def close(self):
         # Reject both channels before waiting for either child; failure in one

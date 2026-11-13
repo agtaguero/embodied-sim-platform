@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from test_composed_task_worker import native_request, PANDA
-from test_resource_generation_provider import saved_source
+from resource_evaluation_fixtures import saved_source
 from local_platform.composed_tasks import worker as task_worker
 from local_platform.composed_tasks.runtime import NativePushRuntime, digest
 from local_platform.resource_evaluation.contract import build_contract, validate_contract

@@ -88,8 +88,8 @@ class RetryKin(FakeKin):
 
 
 def recipe():
-    return {"id": "portable-mujoco-test", "provider": "portable_mujoco", "method": "SCRIPT_PLANNER",
-            "task_id": TASK_ID, "backend_id": "portable_mujoco", "robot_id": ROBOT_ID,
+    return {"id": "portable-mujoco-test", "capture_backend": "portable", "method": "HUMAN_TELEOPERATION",
+            "task_id": TASK_ID, "backend_id": "mujoco", "robot_id": ROBOT_ID,
             "control_mode": "joint_position", "identity_sha256": "test-identity", "available": True,
             "execution": {"python": sys.executable}}
 

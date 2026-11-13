@@ -37,3 +37,22 @@ def test_api_unavailable_busy_configuration_and_strict_validation(tmp_path):
             assert client.put("/api/execution-capacity/config", json={"cpu_slots": 2}).status_code == 409
     finally:
         capacity.close()
+
+
+def test_resource_pause_keeps_http_and_queue_visible(tmp_path, monkeypatch):
+    import time
+    gate = tmp_path / 'guard.json'
+    monkeypatch.setenv('SIM_PLATFORM_EXECUTION_GATE', str(gate))
+    capacity = ExecutionCapacity(tmp_path).start()
+    app = FastAPI()
+    mount_execution_capacity_api(app, capacity)
+    try:
+        with TestClient(app) as client:
+            paused = client.get('/api/execution-capacity')
+            assert paused.status_code == 200
+            assert paused.json()['status'] == 'paused'
+            assert paused.json()['execution_gate']['allowed'] is False
+            gate.write_text(json.dumps({'monotonic': time.monotonic(), 'allowed': True}))
+            assert client.get('/api/execution-capacity').json()['status'] == 'ready'
+    finally:
+        capacity.close()

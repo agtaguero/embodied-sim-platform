@@ -22,6 +22,10 @@ LOCALIZATION_RECORD = json.loads((SCRIPT.parents[2] /
     'docs/validation/validation-mimicgen-runtime-localization-20261103.json').read_text())
 LAYOUT_ASSET_RECORD = json.loads((SCRIPT.parents[2] /
     'docs/validation/validation-runtime-layout-mimicgen-assets-20261107.json').read_text())
+SYNTHESIS_INPUT_RECORD = json.loads((SCRIPT.parents[2] /
+    'docs/validation/validation-native-synthesis-input-bindings-20261110.json').read_text())
+WRITABLE_ASSETS_RECORD = json.loads((SCRIPT.parents[2] /
+    'docs/validation/validation-native-synthesis-writable-assets-20261111.json').read_text())
 
 
 @pytest.mark.parametrize('provider', sorted(LOCALIZATION_RECORD['provider_identities']))
@@ -34,10 +38,18 @@ def test_localization_identities_remain_historical_after_layout_migration(provid
     assert LAYOUT_ASSET_RECORD['asset_manifest']['previous_sha256'] == LOCALIZATION_RECORD['asset_manifest']['new_sha256']
     manifest_sha = LAYOUT_ASSET_RECORD['asset_manifest']['new_sha256']
     assert manifest_sha != LOCALIZATION_RECORD['asset_manifest']['new_sha256']
+    assert SYNTHESIS_INPUT_RECORD['previous_asset_manifest_sha256'] == manifest_sha
+    assert SYNTHESIS_INPUT_RECORD['native_acceptance'] is False
+    assert SYNTHESIS_INPUT_RECORD['historical_acceptance_modified'] is False
+    current_assets = WRITABLE_ASSETS_RECORD['assets']
+    assert current_assets['old_manifest_sha256'] == SYNTHESIS_INPUT_RECORD['asset_manifest']['manifest_sha256']
+    assert current_assets['new']['content_digest'] == SYNTHESIS_INPUT_RECORD['asset_manifest']['content_digest']
+    assert WRITABLE_ASSETS_RECORD['native_acceptance'] is False
+    assert WRITABLE_ASSETS_RECORD['input_rebinding']['historical_gate_untouched'] is True
     for name in record['bindings']:
         definition = json.loads((provider_registry.ROOT/name).read_text())
         binding = definition.get('runtime', definition)
-        assert binding['assets_manifest_sha256'] == manifest_sha
+        assert binding['assets_manifest_sha256'] == current_assets['new']['manifest_sha256']
 
 
 def test_layout_asset_preparation_preserves_pending_gate_bytes():

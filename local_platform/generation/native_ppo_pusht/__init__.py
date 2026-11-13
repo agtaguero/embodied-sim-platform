@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.metadata
+from contextlib import nullcontext
 import os
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from ..native_ppo_ee import RawPolicyRecordingEnv
 from .assets import MODES, REVISION, verify_assets
 from .policy import load_policy
 from .validation import ARM_JOINTS, validate_native
+from .historical_ik import REVISION as CONTROLLER_REVISION, bind_position_ik, load_compute_ik
 
 PROVIDER = 'maniskill_official_ppo_pusht'
 HORIZON = 100
@@ -69,6 +71,10 @@ def profile(native, assets, mode):
             rotation_mapping=('native projects original vector r/max(1,L2norm(r)), then multiplies rot_lower=-0.1; config rot_lower=-0.1, rot_upper=0.1; no pre-projection'
                 if mode == 'pd_ee_delta_pose' else 'three zero rotation deltas appended by native controller'),
             ik='official GPU Jacobian Levenberg-Marquardt delta solve, alpha1, damping0.0001, use_target=False')
+        if mode == 'pd_ee_delta_pos':
+            command.update(rotation_mapping='orientation unconstrained by the historical position-only Jacobian',
+                ik='unchanged official baab60e GPU position-only 3D Jacobian pseudoinverse; use_target=False',
+                controller_revision=CONTROLLER_REVISION)
     return dict(benchmark_id='maniskill', backend_id='sapien', task_id='PushT-v1', robot_id='panda_stick',
         control_mode=mode, control_frequency_hz=float(native.control_freq),
         physics_frequency_hz=float(native.sim_freq), observation_mode='state+recorded_rgb+proprioception',
@@ -95,7 +101,9 @@ def profile(native, assets, mode):
         official_evaluation_difference='platform stops at first native success; official script evaluates 100 steps with ignore_terminations',
         official_demonstration_commit=MODES[mode]['official_demonstration_commit'],
         ik_dependency_versions={name: value['version'] for name, value in assets['ik_dependencies'].items()},
-        compatibility_scope='new rollout under fixed ManiSkill 3.0.1, not replication of historical 1024-environment evaluation')
+        compatibility_scope=('ManiSkill3.0.1 task/physics/reset with explicitly bound official baab60e position IK; '
+            'not a complete historical runtime or historical1024-env evaluation' if mode == 'pd_ee_delta_pos'
+            else 'new rollout under fixed ManiSkill 3.0.1, not replication of historical 1024-environment evaluation'))
 
 
 def generate(spec, output_dir, emit):
@@ -141,6 +149,8 @@ def generate(spec, output_dir, emit):
     torch.set_num_threads(1)
     _enable_gpu_physics(asset_root)
     policy = load_policy(assets, torch)
+    historical_ik = (load_compute_ik(assets['position_controller'], torch)
+                     if mode == 'pd_ee_delta_pos' else None)
     previous_prompt = download_asset.prompt_yes_no
     def reject_download(message):
         raise RuntimeError('Missing installed PushT PPO asset: ' + str(message))
@@ -159,16 +169,22 @@ def generate(spec, output_dir, emit):
             policy.to(native.device)
             recording = RawPolicyRecordingEnv(env, buffer, seed, capture=capture)
             obs, _ = recording.reset(seed=seed)
-            try:
-                while True:
-                    buffer.check()
-                    policy_state(obs)
-                    with torch.no_grad():
-                        action = policy.actor_mean(obs)
-                    obs, _, _, _, _ = recording.step(raw_command(action, mode))
-            except CandidateStop as exc:
-                if not exc.success:
-                    raise
+            # reset may rebuild the agent; bind only the actual instance used
+            # for this rollout, after verifying the rebuilt native controller.
+            validate_native(native, assets, mode)
+            controller = (bind_position_ik(native, assets['position_controller'], torch, historical_ik)
+                          if mode == 'pd_ee_delta_pos' else nullcontext())
+            with controller:
+                try:
+                    while True:
+                        buffer.check()
+                        policy_state(obs)
+                        with torch.no_grad():
+                            action = policy.actor_mean(obs)
+                        obs, _, _, _, _ = recording.step(raw_command(action, mode))
+                except CandidateStop as exc:
+                    if not exc.success:
+                        raise
             quality = dict(native_success=True, native_success_definition=NATIVE_SUCCESS,
                 steps=buffer.steps, complete_episode=True, finite=True, reward_available=True, initial_state_success=False)
             provenance = dict(backend='SAPIEN', runtime_version='3.0.1', provider=PROVIDER,
@@ -179,11 +195,15 @@ def generate(spec, output_dir, emit):
                 robot_id='panda_stick', control_mode=mode, sim_backend='physx_cuda', policy_observation_mode='state',
                 policy_state_dimension=31, action_dimension=MODES[mode]['action_dimension'],
                 deterministic_actor=True, raw_action_recording=True, recording_clipping=False,
-                action_preprocessing='performed only by the unmodified official native controller',
+                action_preprocessing='raw action clipping/scaling performed only by the official3.0.1 native controller',
                 horizon=HORIZON, reward_mode='normalized_dense', native_environments=1,
                 seed_scope={'environment': True, 'python': True, 'numpy': True, 'torch': True},
                 initialization='native reset(seed), initial full state recorded in state__ fields',
                 compatibility_scope='current v3.0.1 native compatibility; first-success episodes, not historical 1024-env evaluation')
+            if mode == 'pd_ee_delta_pos':
+                provenance.update(position_controller=assets['position_controller'],
+                    controller_binding='per-environment official historical position-only IK; no package or class patch',
+                    compatibility_scope=profile(native, assets, mode)['compatibility_scope'])
             return buffer.finish(), profile(native, assets, mode), quality, provenance
         finally:
             if env is not None:

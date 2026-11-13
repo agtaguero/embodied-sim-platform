@@ -233,16 +233,6 @@ class IdentityCache:
 CACHE = IdentityCache()
 
 
-def asset_identity(kind, reader, args, binding, *, trees=(), files=(), raw_files=()):
-    def load():
-        if kind == 'maniskill-ycb' and reader.__module__ == 'local_platform.generation.native_ycb.assets':
-            return reader(*args, fresh=True)
-        return reader(*args)
-    return CACHE.read(kind, {'args': [str(v) for v in args], 'binding': binding},
-                      lambda: watch(trees=trees, files=files, raw_files=raw_files, anchors=args),
-                      load, validator=reader)
-
-
 def robocasa_source_identity(reader, source_id, runtime_root):
     """Fresh fixed-index bytes without importing Parquet/YAML runtime parsers.
 

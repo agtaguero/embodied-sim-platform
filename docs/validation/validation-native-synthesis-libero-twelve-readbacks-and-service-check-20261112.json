@@ -1,0 +1,597 @@
+{
+  "schema_version": "native-synthesis-progress-unit72.v1",
+  "at": 1794442549.3210878,
+  "branch": "codex/native-synthesis",
+  "base": "bd3fa41",
+  "previous_commit": "4cb0d8f",
+  "complete_g2": false,
+  "product_code_changed": false,
+  "worker_code_sha256": "69bcf9179a285bc542c32a396ba19323c8d0a17f1573f4c2821f7b222a2ff0f1",
+  "previous_frozen_report": {
+    "path": "docs/validation/validation-native-synthesis-robocasa-full-readback-and-io-coordination-20261112.json",
+    "sha256": "f89a9d494301ce6089b64387d3d97f20d4b25fa11035486c123e8205f934e020"
+  },
+  "new_official_ui_readbacks": {
+    "records": [
+      {
+        "job_id": "gen-85bfd9080d2344c4bfec",
+        "recipe_id": "libero.KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it.source_replay.v1",
+        "batch_id": "gbatch-89f9d2949e57492ba091593dc2e5301e",
+        "member": 9,
+        "frames": 218,
+        "evidence_sha256": "118ccea9a160337d6c6eca769494a27741cdcfc462331fa205a73d9ed9a7ebee",
+        "array_sha256": [
+          "43144b2dedb71841aad7b4bb5816296607cc3816d0a9ecf97b204afbc1bf575c"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-f0265589a0074adb9b63",
+        "recipe_id": "libero.libero_goal.put_the_bowl_on_the_plate.source_replay.v1",
+        "batch_id": "gbatch-ae59ca9be5d245b99596b5c40051d55a",
+        "member": 8,
+        "frames": 76,
+        "evidence_sha256": "658faff44c7d133f20abe68a6b2bf952675cf3738f90090cea565050a1ba2817",
+        "array_sha256": [
+          "81d869d153d3f9d1ceb70c4d0baf91d18a12132834734802a240843745c57887"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-7f275f94ffc5411e8379",
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE4_put_the_wine_bottle_in_the_bottom_drawer_of_the_cabinet.source_replay.v1",
+        "batch_id": "gbatch-70f2afbf38474c80b72f5d09501a679b",
+        "member": 4,
+        "frames": 112,
+        "evidence_sha256": "a384a468bea03464424bb756731bc6b50c9dd925412624acd748a2366a6e8237",
+        "array_sha256": [
+          "b62044b4bf250237ffda7965249916bccef64abb00a7c8b95d9719f29b2ba543"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-b9bf0bc1983b41348861",
+        "recipe_id": "libero.libero_goal.put_the_wine_bottle_on_the_rack.source_replay.v1",
+        "batch_id": "gbatch-ae59ca9be5d245b99596b5c40051d55a",
+        "member": 9,
+        "frames": 129,
+        "evidence_sha256": "0dc7b9d7888593c115962120da428133cff9373dc6893972a1e6397ecb2fcb2c",
+        "array_sha256": [
+          "b39795267fd1a7cd696b0c142a4549a6941d00921b7e3065090e6b1fd7c694b7"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-416bb45eeb2442a4882f",
+        "recipe_id": "libero.KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet_and_close_it.source_replay.v1",
+        "batch_id": "gbatch-89f9d2949e57492ba091593dc2e5301e",
+        "member": 10,
+        "frames": 280,
+        "evidence_sha256": "9edd110c50b6a9437b94f1e3e58e1393f80247f7ad15ecf17d6c04e6f270325c",
+        "array_sha256": [
+          "460b6e3ce14581be110002e436f9eecde71d567574ed0cc11db101f57104d8bc"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-fa2106226ebe4ee189d3",
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE10_close_the_top_drawer_of_the_cabinet.source_replay.v1",
+        "batch_id": "gbatch-ae59ca9be5d245b99596b5c40051d55a",
+        "member": 10,
+        "frames": 65,
+        "evidence_sha256": "04f6033e13f6d142c7201ff5ca461a380978f7e70ba9254393793ffac2f72d58",
+        "array_sha256": [
+          "74cd5f906a777182c52ec563c8625ba6061785b9c7d92d86169e101b9665c301"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-e4bc5f758d9647649350",
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE4_put_the_wine_bottle_on_the_wine_rack.source_replay.v1",
+        "batch_id": "gbatch-70f2afbf38474c80b72f5d09501a679b",
+        "member": 5,
+        "frames": 204,
+        "evidence_sha256": "a39c47b546ba3bfb53ec67d2f6d633ed70965d27617c58675dec6b12cb5ec5e6",
+        "array_sha256": [
+          "5e4093564fee87463b0109b2570669914ee350c96c2ae542434bc553086cdc4c"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-bb9b34ecaff249aeb28b",
+        "recipe_id": "libero.LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate_and_put_the_yellow_and_white_mug_on_the_right_plate.source_replay.v1",
+        "batch_id": "gbatch-89f9d2949e57492ba091593dc2e5301e",
+        "member": 11,
+        "frames": 204,
+        "evidence_sha256": "be86179bfbfaa7aa2780ddd21875af3b494b04097fff99ae5d43c8c3729f20df",
+        "array_sha256": [
+          "c987a7e5129342df939d8dacf0e1f690b147d86bfe92670ae58c2937a137c7ec"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-326da3412f264fc5b7c6",
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE10_close_the_top_drawer_of_the_cabinet_and_put_the_black_bowl_on_top_of_it.source_replay.v1",
+        "batch_id": "gbatch-ae59ca9be5d245b99596b5c40051d55a",
+        "member": 11,
+        "frames": 192,
+        "evidence_sha256": "58ea86460e9723677d2f8d0d7724d2fd67bda292bfabc25e95eec1c48135e62d",
+        "array_sha256": [
+          "1c350f42d2abe9cbc8174aa0b6711d69b6a06379b605fec90cfbb7a8e8aafec8"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-3abe9b7d94f34e98b05f",
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE5_put_the_black_bowl_in_the_top_drawer_of_the_cabinet.source_replay.v1",
+        "batch_id": "gbatch-70f2afbf38474c80b72f5d09501a679b",
+        "member": 6,
+        "frames": 103,
+        "evidence_sha256": "5ad1399ce0deda687ec7cb81283fee22df22ee43222bbd774e7b3aa10f52465d",
+        "array_sha256": [
+          "501f73977fd7003e9bdc90db46e45aabfb0e56a91799e1b82d5210cb9808837a"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-8f0284473588428f9324",
+        "recipe_id": "libero.LIVING_ROOM_SCENE6_put_the_white_mug_on_the_plate_and_put_the_chocolate_pudding_to_the_right_of_the_plate.source_replay.v1",
+        "batch_id": "gbatch-89f9d2949e57492ba091593dc2e5301e",
+        "member": 12,
+        "frames": 231,
+        "evidence_sha256": "e57ae039a25a58631e4ae40a658914b46ee1f591d3421d8c736ad86733f32d11",
+        "array_sha256": [
+          "19e8bc32cb351ce11b26ea5ccedd53a120cb0c18b8a0414a6991e055cb6dc0ad"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-de6f81bf6f5f42829e48",
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE5_put_the_black_bowl_on_the_plate.source_replay.v1",
+        "batch_id": "gbatch-70f2afbf38474c80b72f5d09501a679b",
+        "member": 7,
+        "frames": 122,
+        "evidence_sha256": "1ab05dac05792718cf28582708343159f2f284657e00c3f2f706dc7bea17b5bd",
+        "array_sha256": [
+          "bb6eb3bf365f8069f9e710bfb82b1b9c62c72775898990e553659b223c425a1f"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      }
+    ],
+    "episodes": 12,
+    "frames": 1936,
+    "outcomes": {
+      "SUCCESS": 12,
+      "TASK_FAILURE": 0,
+      "EXECUTION_ERROR": 0,
+      "NOT_EVALUATED": 0
+    }
+  },
+  "formal_coverage": {
+    "verified": 246,
+    "required": 346,
+    "maniskill": 61,
+    "robotwin": 100,
+    "robocasa": 55,
+    "libero": 30
+  },
+  "robocasa_cumulative": {
+    "verified": 55,
+    "required": 55,
+    "source_replay": 12,
+    "mimicgen": 43,
+    "frames": 10701,
+    "accepted_jobs_task_failures": 359,
+    "original_seed42_failed100_preserved_and_excluded": true
+  },
+  "libero_cumulative": {
+    "verified": 30,
+    "required": 130,
+    "frames": 4468,
+    "accepted_jobs_task_failures": 1,
+    "accepted_jobs_execution_errors": 0
+  },
+  "validation": {
+    "new12_full_arrays": "passed; current worker/frozen identity, official LeRobot0.4.4 write/readback, T/T+1, digest, command source prefix, native termination and provenance",
+    "cpu_frontend": "No product changes; unit58 full 7942passed43skipped/build and unit66 four recovery tests remain historical applicable results, not rerun",
+    "real_browser_zoom": "unverified"
+  },
+  "permissions_and_service": {
+    "at": 1794442439.870259,
+    "identity_result_exists": false,
+    "io_pressure": "some avg10=2.17 avg60=5.87 avg300=8.49 total=14420135297\nfull avg10=2.12 avg60=5.74 avg300=8.30 total=14087128001\n",
+    "processes": "    PID    PPID STAT     ELAPSED  NI COMMAND\n 210514  210513 TNl        33:20  19 .venv/bin/python -B .local-data/native-synthesis/setup/audit-unit71-robocasa-current-identities.py\n 212369  755035 Rsl        31:09   0 /home/byd/Projects/sim-platform/.runtimes/envs/robotwin/bin/python -u -m local_platform.robotwin_serial.worker --request /home/byd/Projects/sim-platform/.local-data/maintenance/native-modules-20261108/robodojo-live/runs/d87537dce1924809/native/request.json --identity c6a0b2cea0beefc26662f7067b6185f2d2f94f67426837eed8a7e8c6b1b8f7f0 --output /home/byd/Projects/sim-platform/.local-data/maintenance/native-modules-20261108/robodojo-live/runs/d87537dce1924809/native --lease-fd 26 --lease-fd 35\n 212402  212369 Ssl        31:09   0 /home/byd/Projects/sim-platform/.runtimes/envs/policy-pi05/bin/python -u -m local_platform.robotwin_execution.policy worker --binding /home/byd/Projects/sim-platform/.local-data/maintenance/native-modules-20261108/robodojo-live/models/7cec0cb4e0224db7/robotwin-binding.json --parent-pid 212369 --startup-gate-fd 4\n 219437  530260 Ss         24:27   0 .venv/bin/python -B .local-data/native-synthesis/setup/guard-unit71-identity-scan.py\n",
+    "permission_settings": [
+      "approval_policy = \"never\"",
+      "sandbox_mode = \"danger-full-access\""
+    ],
+    "managed_session_policy": "workspace-write and auto_review; no setting change or bypass attempted",
+    "service_policy": "existing persistent scope, unlimited runtime, owned manager restarts child after 3 seconds; no power/reboot guarantee"
+  },
+  "live_check": {
+    "at": 1794442439.7761838,
+    "http": 200,
+    "manager": {
+      "manager_pid": 3556600,
+      "supervisor_pid": 3859617,
+      "restart_count": 3,
+      "started_at": 1794407792.5992787,
+      "policy": "Restart service after exit, three-second delay, no fixed lifetime; explicit stop exits manager"
+    },
+    "service": {
+      "host_supervisor_pid": 3859617,
+      "bwrap_pid": 3859622,
+      "host_service_pid": 3859623,
+      "pid_namespace": "pid:[4026533590]",
+      "selected_gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+      "visible_device_nodes": [
+        "/dev/nvidia1",
+        "/dev/nvidiactl",
+        "/dev/nvidia-uvm",
+        "/dev/nvidia-uvm-tools",
+        "/dev/nvidia-modeset",
+        "/dev/dri/renderD130",
+        "/dev/dri/card3"
+      ],
+      "started_at": 1794407792.6963658,
+      "minimum_memory_gib": 12,
+      "minimum_free_disk_gib": 100,
+      "data_root": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live",
+      "port": 8081,
+      "native_acceptance": false,
+      "stem": "unit45c-confined-service-1794407792618992855",
+      "policy": "Gate new execution and interrupt owned native workers; preserve HTTP. Scope-owned restart manager restarts unexpected service exit."
+    },
+    "scope": "RuntimeMaxUSec=infinity\nActiveState=active\n",
+    "monitor": {
+      "observed_at": 1794442439.2997122,
+      "native_workers": [
+        {
+          "pid": 239169,
+          "cmdline": "/home/byd/Projects/sim-platform-synthesis/.runtimes/envs/generation-libero/bin/python -u /home/byd/Projects/sim-platform-synthesis/local_platform/generation/worker.py --spec /home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live/generation/outputs/gen-3e9976c06ff04f43a4ed/spec.json --output-dir /home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live/generation/outputs/gen-3e9976c06ff04f43a4ed "
+        }
+      ],
+      "active_leases": [
+        {
+          "scope": "generation",
+          "run_id": "gen-3e9976c06ff04f43a4ed",
+          "mode": "exclusive",
+          "state": "active"
+        }
+      ],
+      "waiting_leases": [
+        {
+          "scope": "generation",
+          "run_id": "gen-a873e3c87ebe49b282ac",
+          "mode": "exclusive"
+        }
+      ],
+      "peak_native_workers": 1,
+      "violation": false
+    },
+    "gate": {
+      "monotonic": 506719.522033848,
+      "allowed": true,
+      "reason": null,
+      "observed_at": 1794442439.498306
+    },
+    "download": {
+      "pid": 3659294,
+      "status": "running",
+      "active_stage": 9,
+      "resume_after_local": null,
+      "last_wait_observed_at": 1794412790.8388538,
+      "rate_limit_bytes_per_second": 8388608
+    },
+    "charged_total_bytes": 7294578311,
+    "gpu": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 212402, 8610 MiB\nGPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 212369, 6653 MiB\n",
+    "processes": "    PID    PPID     ELAPSED STAT COMMAND\n3556600  528131    15:23:29 SNs  /home/byd/Projects/sim-platform-synthesis/.venv/bin/python -B /home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/run-persistent-service-loop.py\n3659294  528131    13:22:42 SNsl /home/byd/Projects/sim-platform-synthesis/.venv/bin/python -B /home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/resume-libero-with-time-cap.py\n3859617 3556600    09:37:24 SN   /home/byd/Projects/sim-platform-synthesis/.venv/bin/python -B /home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/run-persistent-confined-service.py\n3859623 3859622    09:37:24 SNl  /home/byd/Projects/sim-platform-synthesis/.venv/bin/python -B -m uvicorn local_platform.server:app --host 127.0.0.1 --port 8081\n4017275  530260    07:30:15 SNs  .venv/bin/python -B .local-data/native-synthesis/setup/watch-unit61-queue.py\n",
+    "memory_available_kib": 41213052,
+    "disk_free_bytes": 2944851955712,
+    "evaluation_untouched": true
+  },
+  "fresh55_execution_identity_scan": {
+    "status": "pending; result file absent",
+    "audit_pid": 210514,
+    "audit_session": 49142,
+    "guard_pid": 219437,
+    "guard_snapshot": {
+      "at": 1794442439.4703875,
+      "audit_pid": 210514,
+      "controller_pid": 219437,
+      "status": "paused_for_io",
+      "io_some_avg10": 2.17,
+      "policy": "nice19/ioniceidle; atmost2seconds active,atleast8seconds paused; pauseIOavg10>5,resumeonly<2; onlyownedidentityscan;3600secdeadline"
+    },
+    "policy": "Continue original verified live handle; never relaunch on observer timeout. Guard deadline leaves audit paused. Evaluation and 8081 have priority."
+  },
+  "libero_batches": [
+    {
+      "id": "gbatch-89f9d2949e57492ba091593dc2e5301e",
+      "status": "RUNNING",
+      "archived": false,
+      "usage": {
+        "dispatches": 29,
+        "reserved_output_bytes": 31138512896
+      },
+      "member_status_counts": {
+        "succeeded": 27,
+        "failed": 1,
+        "queued": 1,
+        "not_dispatched": 3
+      }
+    },
+    {
+      "id": "gbatch-ae59ca9be5d245b99596b5c40051d55a",
+      "status": "RUNNING",
+      "archived": false,
+      "usage": {
+        "dispatches": 27,
+        "reserved_output_bytes": 28991029248
+      },
+      "member_status_counts": {
+        "succeeded": 26,
+        "queued": 1,
+        "not_dispatched": 5
+      }
+    },
+    {
+      "id": "gbatch-70f2afbf38474c80b72f5d09501a679b",
+      "status": "RUNNING",
+      "archived": false,
+      "usage": {
+        "dispatches": 21,
+        "reserved_output_bytes": 22548578304
+      },
+      "member_status_counts": {
+        "succeeded": 20,
+        "running": 1,
+        "not_dispatched": 11
+      }
+    }
+  ],
+  "failed_member_recovery": {
+    "job_id": "gen-18ff6372bf724760a2f9",
+    "batch_member": 14,
+    "status": "original failed worker_error retained, 0 candidates; first batch still RUNNING",
+    "cause_evidence": "unit71 exact supervisor record: owned worker interrupted after nvidia-smi resource-observation timeout; not TASK_FAILURE",
+    "next": "After batch terminal and settled, inspect frozen budget; archive through UI if needed, explicitly retry remaining50 of same original plan without increasing original batch budget"
+  },
+  "download": {
+    "original_controller": 3659294,
+    "active_stage": 9,
+    "pre_midnight_charged_total_bytes": 7294578311,
+    "rate_limit_bytes_per_second": 8388608,
+    "snapshot": "unit72-download-stage09.json",
+    "installed_sources_are_not_native_admission": true
+  },
+  "cleanup": {
+    "files_removed": 0,
+    "bytes_removed": 0,
+    "reason": "All three LIBERO batches still active; retain complete data and failure reproduction. No new CPU fixtures."
+  },
+  "next_readback_members": {
+    "libero_first": 13,
+    "libero_second": 12,
+    "libero_third": 8
+  },
+  "remaining": [
+    "100 LIBERO official readbacks,34 not yet planned",
+    "Recover first LIBERO batch member14 after terminal settlement",
+    "Complete original IO-bounded fresh55 asset identity scan",
+    "Real browser zoom",
+    "G0/G1 acceptance and full branch linear main integration"
+  ],
+  "git": {
+    "merged_main": false,
+    "pushed": false,
+    "branch_retained_reason": "G2 and dependent G0/G1 incomplete; evaluation read-only latest commit c02dd23,6500/10000 RoboTwin examples recorded; main237c458"
+  },
+  "artifacts": [
+    {
+      "path": ".local-data/native-synthesis/setup/audit-unit72-native.py",
+      "sha256": "892e1df591c25a3284288c37c148dfc37e3a276cfbebfe26f36a4b8822f8644f",
+      "bytes": 7165
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/capture-unit72-final.py",
+      "sha256": "3cc9a1d0f91197caa985113d8e816c9b5411a6a401ba1f6fe528fde21624779c",
+      "bytes": 2358
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/capture-unit72-live.py",
+      "sha256": "e50d3964a414a9c09deea665dfba325c87421bbaaea92413fb14c5b210e90250",
+      "bytes": 1947
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-browser/continuation.json",
+      "sha256": "cab3662b82d7b36c73e21e2108a8165834040fb1b94371d999f536768b058ec9",
+      "bytes": 153
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-browser/current-ui-state.json",
+      "sha256": "02ffc1ebc9ad1df9fee28648e962b8e1121f3de60ee7ea146833e606c62248aa",
+      "bytes": 464
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-browser/final-registration.png",
+      "sha256": "86920c1d17607e3f56a34bc0bd75077b2194f96393595b246eed98c4b6fc4615",
+      "bytes": 52997
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-browser/gen-326da3412f264fc5b7c6-registered.png",
+      "sha256": "aeafe208d66ea70e28a61785beca38a2c6bf27d22169f2dcc46ef81bee36fd2f",
+      "bytes": 54142
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-browser/gen-3abe9b7d94f34e98b05f-registered.png",
+      "sha256": "7da59dfc2db72b1df5048b01bd956346055c82cde4324276cf9ceb655ef0e2fa",
+      "bytes": 53591
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-browser/gen-416bb45eeb2442a4882f-registered.png",
+      "sha256": "1bffd95c74657505a36426bc2099e4dd47ebe7da9800a0f9731420f76f991f37",
+      "bytes": 57049
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-browser/gen-7f275f94ffc5411e8379-registered.png",
+      "sha256": "476c1c841f3207e9d3bd98ad2e7eb1b8b7cb01555eba0f907f20fa93e6f634ad",
+      "bytes": 53607
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-browser/gen-85bfd9080d2344c4bfec-registered.png",
+      "sha256": "c2bc3f6e1e242d1107b0cae65791997cb4a36b601a6e721174cdb0885d3083d7",
+      "bytes": 53121
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-browser/gen-8f0284473588428f9324-registered.png",
+      "sha256": "aefc2cfdc2fa67c3a8728d804c63002f79ba96ce9be35c092cf5aaeca8f437a2",
+      "bytes": 54429
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-browser/gen-b9bf0bc1983b41348861-registered.png",
+      "sha256": "9487e21a423de45622ea5d15ba8e879ba7f402c3b05a4fc955836bb9282c4759",
+      "bytes": 52555
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-browser/gen-bb9b34ecaff249aeb28b-registered.png",
+      "sha256": "0016cb7da6d3a4f538bfdb7a52974619e526ad50dea8b60eec6b6eeaa6a97f7b",
+      "bytes": 54518
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-browser/gen-de6f81bf6f5f42829e48-registered.png",
+      "sha256": "86920c1d17607e3f56a34bc0bd75077b2194f96393595b246eed98c4b6fc4615",
+      "bytes": 52997
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-browser/gen-e4bc5f758d9647649350-registered.png",
+      "sha256": "079987d3c0ce32b0a30d8c308efc3b43babf01810967325ef34cf928b87756e7",
+      "bytes": 53111
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-browser/gen-f0265589a0074adb9b63-registered.png",
+      "sha256": "bba2be84307a0679c30552706ac670c0e4108c9d7c6773a26d952919f41715da",
+      "bytes": 52424
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-browser/gen-fa2106226ebe4ee189d3-registered.png",
+      "sha256": "12f834e882bc56331f13b7bdb18e3e2c15bbf308844a3f6b519ac13fbd4ebed7",
+      "bytes": 53150
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-browser/registered-via-ui.json",
+      "sha256": "6cedd8e41f99770051600c8e0615fc3b6bb032c3b98563bf709ed840e323f517",
+      "bytes": 1904
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-download-queue.json",
+      "sha256": "84ceae6bc6a011680b3dec48d35d2ed28305a828249949785f30d4e5b0c28f0a",
+      "bytes": 2614
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-download-stage09.json",
+      "sha256": "e8fed7c121811a4a053d7e1c958c9a27bbc5dae357f3a9d80643e17decee9c38",
+      "bytes": 1175
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-identity-guard-snapshot.json",
+      "sha256": "d009b491420055e20afa72b75d90f096d4eb1894e01c681db68967e5aa7a7c1a",
+      "bytes": 283
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-libero-batches-snapshot.json",
+      "sha256": "f7550ae4d6258eee658d56d0bfcf69912d316209cd39e776a463b957f21a6fab",
+      "bytes": 34726
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-live-check.json",
+      "sha256": "d46f97a467885bf7645ba231e1ab792b7af033ebda9a356401730910d6f5955f",
+      "bytes": 3797
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-native-audit.json",
+      "sha256": "92bf0bad73a151a9a8fa6a7ff297ac9f243cfe285382fb3302464264997ba5fc",
+      "bytes": 70051
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-native-cleanup-plan.json",
+      "sha256": "c366b6b56b092f3b9c0055b872050e795e25d079ccf0205362a66274eb359d00",
+      "bytes": 522
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-queue-snapshot.json",
+      "sha256": "e3cb76f07f9b56981a9120a3cac15c957ed58499735bcb16d18bb8ae932f640c",
+      "bytes": 71086
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit72-resource-and-settings-check.json",
+      "sha256": "3a12a18fe57782f7ce0fa03fb0b14aebc8594bc2982b7a340d4b95f31242549f",
+      "bytes": 1764
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/write-unit72-report.py",
+      "sha256": "056a7505e8fcc73173c704213a6e221651cb9966caa4a7e13b9fa1f5fe181b55",
+      "bytes": 5187
+    }
+  ]
+}

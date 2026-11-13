@@ -1,3 +1,4 @@
+import './resource-generation.css'
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import {isSingleArmModel} from './external-models'

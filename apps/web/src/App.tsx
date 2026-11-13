@@ -43,7 +43,7 @@ function readGenerationContext(value: string | null): GenerationDestination | nu
     const target = JSON.parse(value)
     if (!target || !['benchmark_id', 'task_id', 'task_name'].every(key => typeof target[key] === 'string')) return null
     const entry = target.entrypoint
-    if (!entry || !['recipe', 'model_collection', 'resource_expert', 'official_source', 'dataset_import'].includes(entry.kind)) return null
+    if (!entry || !['recipe', 'official_source', 'dataset_import'].includes(entry.kind)) return null
     if (entry.kind === 'recipe' && typeof entry.recipe_id !== 'string' || entry.kind === 'official_source' && typeof entry.source_id !== 'string') return null
     for (const key of ['task_ref', 'instance_ref']) {
       const ref = entry[key]
@@ -130,8 +130,8 @@ export default function App() {
   }
   const openGenerationDestination = (target: GenerationDestination) => {
     const kind = target.entrypoint.kind
-    const next: WorkspaceSection = kind === 'resource_expert' ? 'resources' : 'data'
-    const nextView = kind === 'resource_expert' ? (target.entrypoint.instance_ref ? 'instances' : 'tasks') : kind === 'official_source' ? 'sources' : kind === 'dataset_import' ? 'import' : kind === 'recipe' ? 'recipes' : 'model'
+    const next: WorkspaceSection = 'data'
+    const nextView = kind === 'official_source' ? 'sources' : kind === 'dataset_import' ? 'import' : 'recipes'
     navigate(next, nextView, {context: JSON.stringify(target)})
   }
   const selectRun = (run: Run) => { setSelectedRun(run); navigate('runs', 'history', {run: run.id, return_view: section === 'runs' ? view : 'history'}) }
@@ -188,7 +188,7 @@ export default function App() {
         <div className="page-heading"><div><div className="eyebrow">{workspaceSections[section].name}</div><h1>{section === 'overview' ? '开始今天的工作' : title}</h1><p>{sectionDescriptions[section]}</p></div><button className="button secondary refresh-button" disabled={refreshing} onClick={() => void manualRefresh()}><RefreshCw size={15} className={refreshing ? 'spin' : ''}/>刷新状态</button></div>
         {invalidGenerationContext && <div className="alert error" role="alert">生成入口的上下文无效，请重新选择任务与路线。<a className="text-button" href={workspaceHref('data', 'routes')}>返回生成路线</a></div>}
         {overviewEnabled && connectionError && <div className="alert error" role="alert"><XCircle size={18}/><div><strong>无法更新工作台数据</strong><p>{connectionError}。请确认本地 API 服务已启动。{overview ? '当前显示上次成功获取的数据。' : ''}</p></div><button className="text-button" onClick={() => void manualRefresh()}>重试</button></div>}
-        {invalidGenerationContext ? null : section === 'resources' ? <ResourceCenter navigation={generationNavigation} showNotice={showNotice} refreshToken={modelsRefreshToken}/>
+        {invalidGenerationContext ? null : section === 'resources' ? <ResourceCenter showNotice={showNotice} refreshToken={modelsRefreshToken}/>
           : section === 'data' ? ['sources', 'datasets'].includes(view) ? <DataAssetCenter mode={view === 'datasets' ? 'datasets' : 'sources'} navigation={generationNavigation} showNotice={showNotice} refreshToken={modelsRefreshToken}/> : <GenerationCenter view="generations" refreshToken={modelsRefreshToken} showNotice={showNotice} navigation={generationNavigation} onOpenDestination={openGenerationDestination}/>
           : loading && !overview ? <div className="loading-surface"><LoaderCircle size={26} className="spin"/><strong>正在读取工作台</strong></div>
           : !overview ? <Empty icon={Workflow} title="等待本地服务连接" text="数据连接成功后，将显示真实环境、模型与运行记录。"/>

@@ -1,3 +1,4 @@
+import './resource-generation.css'
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import { navigateWorkspace, useWorkspaceRoute } from './workspace-navigation'

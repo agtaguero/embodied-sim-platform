@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Download, LoaderCircle } from 'lucide-react'
 import { api } from './api'
 
-type ExportOptions = {hdf5_available: boolean; robomimic_hdf5: {supported: boolean; reasons: string[]; action_keys: string[]; fields: Record<string, {shape: number[]; dtype: string}>; profiles: unknown[]; limitation: string}}
+type ExportOptions = {hdf5_available: boolean; lerobot_v3: {supported: boolean; available: boolean; version: string; reasons: string[]; preserves: string}; robomimic_hdf5: {supported: boolean; reasons: string[]; action_keys: string[]; fields: Record<string, {shape: number[]; dtype: string}>; profiles: unknown[]; limitation: string}}
 type DeletionPreview = {dataset_id: string; pinned: boolean; can_delete: boolean; reasons: string[]; preview_sha256: string; published_bytes: number; file_count: number; preserved: string[]; scope: string}
 type RetentionPreview = {automatic_deletion: false; candidate_count: number; candidate_bytes: number; items: {dataset_id: string; task_id: string; candidate: boolean; reasons: string[]; published_bytes: number}[]; notice: string}
 const message = (error: unknown) => error instanceof Error ? error.message : '请求失败'
@@ -58,16 +58,18 @@ export function DatasetOperations({id, onDeleted}: {id: string; onDeleted: () =>
   return <div className="generation-data-operations">
     {error && <p className="generation-error" role="alert">{error}</p>}
     <details><summary>训练格式导出</summary>
-      <p>原样 HDF5 保存所有观测、控制和来源。robomimic 格式仅兼容离线数据读取；环境回放和模型训练仍需匹配机器人与控制方式。</p>
-      {options && <><div className="generation-form-grid"><label>格式<select disabled={busy} value={format} onChange={event => setFormat(event.target.value)}><option value="native_hdf5">原样 HDF5 · 完整数据合同</option><option value="robomimic_hdf5" disabled={!options.robomimic_hdf5.supported}>robomimic 离线 HDF5 · 显式动作映射</option></select></label></div>
+      <p>原样 HDF5 保存所有观测、控制和来源。LeRobot v3 使用官方写入和读回，并附带原样数据。模型训练仍需匹配机器人与控制方式。</p>
+      {options && <><div className="generation-form-grid"><label>格式<select disabled={busy} value={format} onChange={event => setFormat(event.target.value)}><option value="native_hdf5">原样 HDF5 · 完整数据合同</option><option value="robomimic_hdf5" disabled={!options.robomimic_hdf5.supported}>robomimic 离线 HDF5 · 显式动作映射</option><option value="lerobot_v3" disabled={!options.lerobot_v3.supported}>LeRobot v3 · 官方读回验证</option></select></label></div>
         {!options.hdf5_available && <p className="generation-error">本机未安装 HDF5 导出依赖，请按控制面依赖锁安装 h5py。</p>}
         {!options.robomimic_hdf5.supported && <p>{options.robomimic_hdf5.reasons.join('；')}</p>}
+        {!options.lerobot_v3.supported && <p>LeRobot v3：{options.lerobot_v3.reasons.join('；')}</p>}
+        {format === 'lerobot_v3' && <><p>{options.lerobot_v3.preserves}。密集控制保留原维度；特权状态单独保存。原始时间以纳秒字段为准，标准 timestamp 使用帧序与标称频率。导出不会改变训练/验证/测试划分。</p>{!options.lerobot_v3.available && <p className="generation-error">独立 LeRobot 导出环境尚未安装。</p>}</>}
         {format === 'robomimic_hdf5' && <><p>每个实际控制维度映射到 [-1, 1]；超界动作会被拒绝，不裁剪。部署时必须按导出文件记录的上下界逆变换。</p><div className="generation-form-grid">
           <label>实际动作字段<select value={action} disabled={busy} onChange={event => setAction(event.target.value)}>{options.robomimic_hdf5.action_keys.map(key => <option key={key}>{key}</option>)}</select></label>
           <label>动作下界（原单位，逗号分隔）<input value={low} disabled={busy} onChange={event => setLow(event.target.value)} placeholder="例如 -2.8, -1.7, -1"/></label>
           <label>动作上界（原单位，逗号分隔）<input value={high} disabled={busy} onChange={event => setHigh(event.target.value)} placeholder="例如 2.8, 1.7, 1"/></label>
         </div><fieldset><legend>策略观测字段（必须明确选择）</legend>{Object.keys(options.robomimic_hdf5.fields).filter(key => key.startsWith('obs__')).map(key => <label className="generation-observation-choice" key={key}><input type="checkbox" checked={observations.includes(key)} disabled={busy} onChange={event => setObservations(previous => event.target.checked ? [...previous, key] : previous.filter(value => value !== key))}/>{key}</label>)}</fieldset><details><summary>核对控制单位、关节顺序与数据规格</summary><pre className="generation-logs">{JSON.stringify(options.robomimic_hdf5.profiles, null, 2)}</pre></details></>}
-        <div className="generation-actions"><button className="button secondary" disabled={busy || !options.hdf5_available || (format === 'robomimic_hdf5' && (!low || !high || !observations.length))} onClick={() => void exportData()}>{busy ? <LoaderCircle size={14} className="spin"/> : <Download size={14}/>}生成导出文件</button>{download && <a className="button secondary" href={download}>下载 HDF5</a>}</div>
+        <div className="generation-actions"><button className="button secondary" disabled={busy || (format === 'lerobot_v3' ? !options.lerobot_v3.available || !options.lerobot_v3.supported : !options.hdf5_available) || (format === 'robomimic_hdf5' && (!low || !high || !observations.length))} onClick={() => void exportData()}>{busy ? <LoaderCircle size={14} className="spin"/> : <Download size={14}/>}生成导出文件</button>{download && <a className="button secondary" href={download}>{format === 'lerobot_v3' ? '下载 LeRobot v3 ZIP' : '下载 HDF5'}</a>}</div>
       </>}
     </details>
     <details><summary>保留与删除</summary><p>删除前检查当前引用与文件范围。固定保留的数据集、仍被派生数据或活动作业使用的数据集不能删除。</p><button className="button secondary" disabled={busy} onClick={() => void inspectDeletion()}>检查保留状态与删除范围</button>

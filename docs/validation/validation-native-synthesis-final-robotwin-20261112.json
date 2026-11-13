@@ -1,0 +1,5311 @@
+{
+  "schema_version": "native-synthesis-progress-unit61.v1",
+  "at": 1794418639.8920388,
+  "branch": "codex/native-synthesis",
+  "base": "bd3fa41",
+  "previous_commit": "4176dda",
+  "complete_g2": false,
+  "product_code_changed": false,
+  "worker_code_sha256": "69bcf9179a285bc542c32a396ba19323c8d0a17f1573f4c2821f7b222a2ff0f1",
+  "formal_native": {
+    "new_passed_recipes": 80,
+    "robotwin_total_passed": 100,
+    "audited_episodes": 100,
+    "audited_frames": 20689,
+    "frontend_submitted": true,
+    "official_write_read_registered_via_frontend": true,
+    "lerobot_version": "0.4.4",
+    "candidate_outcomes_all_100": {
+      "EXECUTION_ERROR": 8,
+      "NOT_EVALUATED": 22,
+      "SUCCESS": 100,
+      "TASK_FAILURE": 51
+    },
+    "records": [
+      {
+        "job_id": "gen-67d894bcfdd545fa8e33",
+        "recipe_id": "robotwin.stamp_seal.clean.script.v1",
+        "batch": "gbatch-b5db7883f7614a7cba0d5aa5bf85bb39",
+        "member": 1,
+        "plan_id": "gplan-2d10784fa3754e089839",
+        "record_sha256": "ab64acbf606119f1f4cc17b0152d0bb2d7ae25d96f48e8e8dd2dedc2e2986444",
+        "dataset_id": "dataset-gen-67d894bcfdd545fa8e33",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 126,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 2
+        }
+      },
+      {
+        "job_id": "gen-006e88d742694320821e",
+        "recipe_id": "robotwin.stamp_seal.randomized.script.v1",
+        "batch": "gbatch-b5db7883f7614a7cba0d5aa5bf85bb39",
+        "member": 2,
+        "plan_id": "gplan-3803da5aa1f7448a8c1b",
+        "record_sha256": "5ee92caba16f66686dcf90dca01f10df5082fdc98ddd4d55c33165c3ee3add21",
+        "dataset_id": "dataset-gen-006e88d742694320821e",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 125,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 1
+        }
+      },
+      {
+        "job_id": "gen-22e1511476a64908b8d0",
+        "recipe_id": "robotwin.turn_switch.clean.script.v1",
+        "batch": "gbatch-b5db7883f7614a7cba0d5aa5bf85bb39",
+        "member": 3,
+        "plan_id": "gplan-8994c568f4724ce1b74d",
+        "record_sha256": "9147f656c5b819fec49cdf550d5ab91cbc10e1d446772c2abee7f18b8447ba76",
+        "dataset_id": "dataset-gen-22e1511476a64908b8d0",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 87,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-d56ea25fad304c56a0c0",
+        "recipe_id": "robotwin.adjust_bottle.clean.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 1,
+        "plan_id": "gplan-84fa4d8132fe45578012",
+        "record_sha256": "eb72d730c55ab912a37ed6c042056e355e9e4b18b71dc7e824f68172a11115f2",
+        "dataset_id": "dataset-gen-d56ea25fad304c56a0c0",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 126,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-15f88583a0924d16b24d",
+        "recipe_id": "robotwin.adjust_bottle.randomized.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 2,
+        "plan_id": "gplan-bcff459beab1438fb50e",
+        "record_sha256": "11267987eec7c1af4b37c7b20da007ef16bd47298385853507a100450af695cd",
+        "dataset_id": "dataset-gen-15f88583a0924d16b24d",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 123,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-bfecb4cd120548b0bdc7",
+        "recipe_id": "robotwin.beat_block_hammer.clean.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 3,
+        "plan_id": "gplan-b2152a60133d4501944e",
+        "record_sha256": "86011daf9e11f092d4d139cf6064455b403aa9f4e0413e71fb9b3e242813a24c",
+        "dataset_id": "dataset-gen-bfecb4cd120548b0bdc7",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 102,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-e4a7946f2ace4a8fb608",
+        "recipe_id": "robotwin.turn_switch.randomized.script.v1",
+        "batch": "gbatch-b5db7883f7614a7cba0d5aa5bf85bb39",
+        "member": 4,
+        "plan_id": "gplan-086d3d87b5854aca8955",
+        "record_sha256": "6f832b4fc494b1079d7d4cca7556c8e59712ef85d0bfca6bb7a0475cb63be90e",
+        "dataset_id": "dataset-gen-e4a7946f2ace4a8fb608",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 90,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 2
+        }
+      },
+      {
+        "job_id": "gen-36214bd5ab0a4fd2bb2c",
+        "recipe_id": "robotwin.beat_block_hammer.randomized.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 4,
+        "plan_id": "gplan-a5c7014942b04970969a",
+        "record_sha256": "0d0d59f48b7bdcaa80555e34aaff0f60fc209bc52fb18a2903750116663a8b7d",
+        "dataset_id": "dataset-gen-36214bd5ab0a4fd2bb2c",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 97,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-be9c4d36b0a54aa18c28",
+        "recipe_id": "robotwin.blocks_ranking_rgb.clean.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 5,
+        "plan_id": "gplan-9bab05e4848e4e739973",
+        "record_sha256": "973ccea83a53e301afa6d5617afb95a74a49f7852a59b25879e04194ba3c5c1b",
+        "dataset_id": "dataset-gen-be9c4d36b0a54aa18c28",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 412,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-8a44f9595b8b40cf9b39",
+        "recipe_id": "robotwin.blocks_ranking_rgb.randomized.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 6,
+        "plan_id": "gplan-d1428bff131d477a8bae",
+        "record_sha256": "65e63b7c6b08c667eeca0e5c148832926e3ce457b76f6d98b536e0a1e81f2fba",
+        "dataset_id": "dataset-gen-8a44f9595b8b40cf9b39",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 414,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-b1055387d8c44a19bca8",
+        "recipe_id": "robotwin.open_laptop.clean.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 1,
+        "plan_id": "gplan-10240742d9474a41b1fc",
+        "record_sha256": "7def79c1f175ac4bf6250d8d82fea7249157f1e4f6e79c522cbe578052df472b",
+        "dataset_id": "dataset-gen-b1055387d8c44a19bca8",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 201,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-8361090198334441abe6",
+        "recipe_id": "robotwin.blocks_ranking_size.clean.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 7,
+        "plan_id": "gplan-42d86d5fb0c946619da8",
+        "record_sha256": "49581788cfbe0e024021a88a580b4ced7bed4bbe005f2545b3eb246151f3a135",
+        "dataset_id": "dataset-gen-8361090198334441abe6",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 407,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-e467e994210d4753a37c",
+        "recipe_id": "robotwin.open_laptop.randomized.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 2,
+        "plan_id": "gplan-ed0c9d9e02cc440dbbbf",
+        "record_sha256": "e77c77c22497a5f5321672b782f59af3d4f2f783238be5e4f8ba8f0e14b51bd1",
+        "dataset_id": "dataset-gen-e467e994210d4753a37c",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 143,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-9bffb5c4efeb41c186de",
+        "recipe_id": "robotwin.place_object_basket.clean.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 1,
+        "plan_id": "gplan-a8c75af25ac94f028e8f",
+        "record_sha256": "23e7408a72c8114540b8758c6cdb24384c34ba4ee39dc5276e1df372677be620",
+        "dataset_id": "dataset-gen-9bffb5c4efeb41c186de",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 228,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 1,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 2
+        }
+      },
+      {
+        "job_id": "gen-dc543bfce49847e9bee3",
+        "recipe_id": "robotwin.open_microwave.clean.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 3,
+        "plan_id": "gplan-fc25c0c53d324509aeda",
+        "record_sha256": "9a700c14a8c59b9ce9e36dd8c80eaca91fcdd4248d01a98a66cea82ecebc0572",
+        "dataset_id": "dataset-gen-dc543bfce49847e9bee3",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 453,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 2,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-ac4040b67c0541c49a14",
+        "recipe_id": "robotwin.place_object_basket.randomized.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 2,
+        "plan_id": "gplan-450896e3c67b4f27a5ef",
+        "record_sha256": "de6a35899f9ad527c89687272459d35f81283efd5bec18a03e674eed28fe0e7d",
+        "dataset_id": "dataset-gen-ac4040b67c0541c49a14",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 244,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 2
+        }
+      },
+      {
+        "job_id": "gen-4523631f12bc4df18458",
+        "recipe_id": "robotwin.open_microwave.randomized.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 4,
+        "plan_id": "gplan-db268523bf5d4b5cb342",
+        "record_sha256": "927086a59cfa7f903d80c9dcfea06e332f905d4c05ae8b3c228c6952cd30e8b0",
+        "dataset_id": "dataset-gen-4523631f12bc4df18458",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 1198,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 1,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-e50532f07e404238aeb0",
+        "recipe_id": "robotwin.place_object_scale.clean.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 3,
+        "plan_id": "gplan-342edd7e0cc041dd89ea",
+        "record_sha256": "de60eca5c4a7015aacb1a509f6bd6d434b6b2b60befe6e74639f65285f5f6961",
+        "dataset_id": "dataset-gen-e50532f07e404238aeb0",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 134,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-2b7aedbe86b84da9aa2d",
+        "recipe_id": "robotwin.pick_diverse_bottles.clean.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 5,
+        "plan_id": "gplan-42e1047731604795a277",
+        "record_sha256": "ca185a1dbfcffd451ffbd19ffb9711817a157373a1b385cd72170d3d6f5d94b1",
+        "dataset_id": "dataset-gen-2b7aedbe86b84da9aa2d",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 109,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 1
+        }
+      },
+      {
+        "job_id": "gen-ccb0c9b4e60248dd9aac",
+        "recipe_id": "robotwin.place_object_scale.randomized.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 4,
+        "plan_id": "gplan-dc2dd21b263f4ed09ee4",
+        "record_sha256": "6f7f8f598f75fdfed9a5a36caf0edadaab1fd07d86a503e24712bde6c1e1b208",
+        "dataset_id": "dataset-gen-ccb0c9b4e60248dd9aac",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 128,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-366a089bc58442f597ca",
+        "recipe_id": "robotwin.pick_diverse_bottles.randomized.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 6,
+        "plan_id": "gplan-2eca76f7c28847d684e5",
+        "record_sha256": "1ea4a140842f098864f3ecb4acafebb405b142172fac6060946edaa769ad5d0d",
+        "dataset_id": "dataset-gen-366a089bc58442f597ca",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 112,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-51114382ae6c4661ab79",
+        "recipe_id": "robotwin.place_object_stand.clean.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 5,
+        "plan_id": "gplan-6de7dd51009c40968e03",
+        "record_sha256": "d7c443b2069bab8009f1ac5773311721e8bb21141595df875de3d1d189e60fb4",
+        "dataset_id": "dataset-gen-51114382ae6c4661ab79",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 128,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-6107a808d1ad40dcaf8c",
+        "recipe_id": "robotwin.blocks_ranking_size.randomized.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 8,
+        "plan_id": "gplan-5c99051d1b5c47e6802e",
+        "record_sha256": "d7277463ed3b2f5eb44c97ba6edd079fb7576b04916a2a8897bf54dbab5f4080",
+        "dataset_id": "dataset-gen-6107a808d1ad40dcaf8c",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 407,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-79456d314d7248ec90e1",
+        "recipe_id": "robotwin.pick_dual_bottles.clean.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 7,
+        "plan_id": "gplan-5ad3236a6496414f987c",
+        "record_sha256": "e629fba31c3838104957c53ac28edc8b5da8935fe3c8c931b52d026a7a572f4b",
+        "dataset_id": "dataset-gen-79456d314d7248ec90e1",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 108,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-aa968cb4ffed4802879c",
+        "recipe_id": "robotwin.place_object_stand.randomized.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 6,
+        "plan_id": "gplan-4b3781f0b4504101bb79",
+        "record_sha256": "01dd6af0101fe14e9a3c27e818789e530c26776f0b5437a89d1d8ce6e3a682e4",
+        "dataset_id": "dataset-gen-aa968cb4ffed4802879c",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 122,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-d7ac10f61716450f912f",
+        "recipe_id": "robotwin.click_alarmclock.clean.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 9,
+        "plan_id": "gplan-0335a34f505349dab4ef",
+        "record_sha256": "6e2bddae30dcdac8f0367aa14df08d931fde5e7a37e56546622f66dc7b524206",
+        "dataset_id": "dataset-gen-d7ac10f61716450f912f",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 81,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-8f301f6b1ee74c248a01",
+        "recipe_id": "robotwin.click_alarmclock.randomized.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 10,
+        "plan_id": "gplan-525ff063095f41858ac8",
+        "record_sha256": "68158e8d22572fee2e33ac8fdff98b026d1fb9b31f2d3471f47e142d2c193b85",
+        "dataset_id": "dataset-gen-8f301f6b1ee74c248a01",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 79,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-36af565b5ceb4ed980ef",
+        "recipe_id": "robotwin.pick_dual_bottles.randomized.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 8,
+        "plan_id": "gplan-c36b1b021a71437bb370",
+        "record_sha256": "aff19ee723e50c518637ddd22b59cd53a6318b9fdb0b1898bf1d9570a1ca8058",
+        "dataset_id": "dataset-gen-36af565b5ceb4ed980ef",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 105,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 1
+        }
+      },
+      {
+        "job_id": "gen-ee638f260c96453497e8",
+        "recipe_id": "robotwin.place_phone_stand.clean.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 7,
+        "plan_id": "gplan-e0c5e297aa2d43989d8d",
+        "record_sha256": "e0c46604ce61c9bebec384c073cc53f87b396cd11715dd9f82758498065f5dc0",
+        "dataset_id": "dataset-gen-ee638f260c96453497e8",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 112,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-11151c07b01c47d2b642",
+        "recipe_id": "robotwin.click_bell.clean.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 11,
+        "plan_id": "gplan-a5d5b53135ec40f288b4",
+        "record_sha256": "61b3cffe3db2b93b0fa02143f293d428a9abb919ba1e9498d005354e6aa644f6",
+        "dataset_id": "dataset-gen-11151c07b01c47d2b642",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 69,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-b19e6f30e3a740e1b65b",
+        "recipe_id": "robotwin.place_a2b_left.clean.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 9,
+        "plan_id": "gplan-909a63ad4e114518a954",
+        "record_sha256": "f6ad14bb6886ac04de083fb96bdad3055f872fe30de02e26819f169bde43f588",
+        "dataset_id": "dataset-gen-b19e6f30e3a740e1b65b",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 134,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-80f5a1a5ac974d0a8105",
+        "recipe_id": "robotwin.click_bell.randomized.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 12,
+        "plan_id": "gplan-79d7d86d709f4782bf0b",
+        "record_sha256": "c42f065c3dd3f03944cf6773ddb4dc6b0d5c22dbe2e1e0e716361a9150a61c5f",
+        "dataset_id": "dataset-gen-80f5a1a5ac974d0a8105",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 70,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-37ec68b4a8b54ac1a0a6",
+        "recipe_id": "robotwin.place_a2b_left.randomized.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 10,
+        "plan_id": "gplan-fc57389ecabc417fa1b4",
+        "record_sha256": "3241bddb4c4d1751ecf584da22c03bd3955279d68262866c0b3545d7e987e8c9",
+        "dataset_id": "dataset-gen-37ec68b4a8b54ac1a0a6",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 127,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-f30149ece6dd45648bdf",
+        "recipe_id": "robotwin.place_phone_stand.randomized.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 8,
+        "plan_id": "gplan-dc0a9ebd96e7409daaa5",
+        "record_sha256": "ef0d5e02218c7c21ac33eafbc0ae7b8b620e7c83914ab2165df4389194896bbd",
+        "dataset_id": "dataset-gen-f30149ece6dd45648bdf",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 122,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 1
+        }
+      },
+      {
+        "job_id": "gen-850781340d724c879fb1",
+        "recipe_id": "robotwin.dump_bin_bigbin.clean.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 13,
+        "plan_id": "gplan-017308c16d0c4a71be22",
+        "record_sha256": "18fdcd7ded8fc9129fee27ae07c26e9d7f895ac790618fcccea273a55ca32cf8",
+        "dataset_id": "dataset-gen-850781340d724c879fb1",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 268,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 5,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 1
+        }
+      },
+      {
+        "job_id": "gen-8b2d0ff90cc0459fa884",
+        "recipe_id": "robotwin.dump_bin_bigbin.randomized.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 14,
+        "plan_id": "gplan-5436c52470e94874bfeb",
+        "record_sha256": "3df84a83b60b0fa74011b3c1fa8e1feec6c325bdb34afe8681066704a55e50ba",
+        "dataset_id": "dataset-gen-8b2d0ff90cc0459fa884",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 270,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 4,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-54ceeea3357440498377",
+        "recipe_id": "robotwin.place_a2b_right.clean.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 11,
+        "plan_id": "gplan-cf63d1aad79c4c3792bc",
+        "record_sha256": "f1f82d1f6dd43b949189c6976588ec32a0bf118544f41f68d9509d2ae29e5d6e",
+        "dataset_id": "dataset-gen-54ceeea3357440498377",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 129,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-e0096f31256a42c281fd",
+        "recipe_id": "robotwin.place_shoe.clean.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 9,
+        "plan_id": "gplan-35f4ccc043384d3e8d76",
+        "record_sha256": "895180785726ca29b9012233bddec76a5589f28473483d7c6016e0ee03f3c16c",
+        "dataset_id": "dataset-gen-e0096f31256a42c281fd",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 166,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-15a97450a48c4ef49a43",
+        "recipe_id": "robotwin.grab_roller.clean.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 15,
+        "plan_id": "gplan-637dfd71196a494cbe6a",
+        "record_sha256": "769be2009bbb7cc2a6bf1eb27477c3c0f494465b4813ed99e3feac6032d132ef",
+        "dataset_id": "dataset-gen-15a97450a48c4ef49a43",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 85,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-79707d1d84a14aa9898b",
+        "recipe_id": "robotwin.place_a2b_right.randomized.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 12,
+        "plan_id": "gplan-00a55c22724245ec9910",
+        "record_sha256": "ea191fef27ca911d714b32563b3f4defd8893f02c0091116f47692d6194995c9",
+        "dataset_id": "dataset-gen-79707d1d84a14aa9898b",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 132,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-d2ad80a1f27f427e82b5",
+        "recipe_id": "robotwin.grab_roller.randomized.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 16,
+        "plan_id": "gplan-a2596748a2ae4637b1c3",
+        "record_sha256": "b3b4138b520c20f2007dbd17417258aa1727c83c04611dc24a0cb93c50f420de",
+        "dataset_id": "dataset-gen-d2ad80a1f27f427e82b5",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 89,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-a3339dcf003a43d39e2a",
+        "recipe_id": "robotwin.place_bread_basket.clean.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 13,
+        "plan_id": "gplan-e1a62b9ed1f24fef81a9",
+        "record_sha256": "8d41ec2807286ff90ef8f6b1ebabc846bf26c47980e4630a68b34f26fd4fea06",
+        "dataset_id": "dataset-gen-a3339dcf003a43d39e2a",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 202,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-0b5b9acbc43c44b4af54",
+        "recipe_id": "robotwin.place_shoe.randomized.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 10,
+        "plan_id": "gplan-3ff1fff97df54c5ebf47",
+        "record_sha256": "3549ac7d1e92809e9dd726ee31a9ef9dc371c8fc54323f4578a94918607710b3",
+        "dataset_id": "dataset-gen-0b5b9acbc43c44b4af54",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 173,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-397c7759f98d4e9286ac",
+        "recipe_id": "robotwin.handover_block.clean.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 17,
+        "plan_id": "gplan-7a389e5e68774df18a25",
+        "record_sha256": "1e0f6d8e50322e2dc14d0953e09757ad490e83104e7dbfcdf8dd58d4f567a528",
+        "dataset_id": "dataset-gen-397c7759f98d4e9286ac",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 250,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-4f1b74bbf75142b1a378",
+        "recipe_id": "robotwin.place_bread_basket.randomized.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 14,
+        "plan_id": "gplan-bd867e80d561446fb9b8",
+        "record_sha256": "acbeb154032fa2e70c5686be896e3027c20f21a703f1bafddeb7de624943e2d7",
+        "dataset_id": "dataset-gen-4f1b74bbf75142b1a378",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 275,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-bbb5c994dd1d4a018f04",
+        "recipe_id": "robotwin.press_stapler.clean.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 11,
+        "plan_id": "gplan-d26a7b36d6774933b02d",
+        "record_sha256": "00e8b48934031666e98775236f6fec12ab37820e0ec5f7b2802ac0270353ad9f",
+        "dataset_id": "dataset-gen-bbb5c994dd1d4a018f04",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 118,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-7094ab02188646c48370",
+        "recipe_id": "robotwin.place_bread_skillet.clean.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 15,
+        "plan_id": "gplan-27574197f46c44e18cc8",
+        "record_sha256": "67f83da1469d69b7b5a20661340dddf774855dbe50e4eed386826cda134923f2",
+        "dataset_id": "dataset-gen-7094ab02188646c48370",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 137,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-020495722ab943ba810b",
+        "recipe_id": "robotwin.press_stapler.randomized.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 12,
+        "plan_id": "gplan-ddc06b20edac40a0b4b5",
+        "record_sha256": "15c4b4f556eac353183d3fba55516f987476757e766f888a9c079649e45cee23",
+        "dataset_id": "dataset-gen-020495722ab943ba810b",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 110,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-f280372dfd914fc98045",
+        "recipe_id": "robotwin.handover_block.randomized.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 18,
+        "plan_id": "gplan-5b0b62b34ade43a383f7",
+        "record_sha256": "1c724f5793b1992ec0fc258408642b00210a355bdf08bfdcb9883cf294dd958d",
+        "dataset_id": "dataset-gen-f280372dfd914fc98045",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 248,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-01ce44d5fe38418ab639",
+        "recipe_id": "robotwin.place_bread_skillet.randomized.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 16,
+        "plan_id": "gplan-15840862183b46858e44",
+        "record_sha256": "fb08db0fb497bbc1a8474f15c9ea54b4c827d48ba4947d71c3b915e3a67c0a80",
+        "dataset_id": "dataset-gen-01ce44d5fe38418ab639",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 141,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-0d0d26cb52164c209b66",
+        "recipe_id": "robotwin.put_bottles_dustbin.clean.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 13,
+        "plan_id": "gplan-e16b79c0a6ed4a1496ff",
+        "record_sha256": "f63d0cc258660195969b7e29725f9a2c0cd1a0b42f8c9cd83bd0424df304aa3e",
+        "dataset_id": "dataset-gen-0d0d26cb52164c209b66",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 600,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 1,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-8471a6ab731a4d1f8d33",
+        "recipe_id": "robotwin.put_bottles_dustbin.randomized.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 14,
+        "plan_id": "gplan-b30938deed66458487e1",
+        "record_sha256": "9e503508236a62c95947599977af62be96cf5cc8fc7bc3bfbf5576496aec75ee",
+        "dataset_id": "dataset-gen-8471a6ab731a4d1f8d33",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 592,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 2,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-d3a82f5dfb0541ea845e",
+        "recipe_id": "robotwin.put_object_cabinet.clean.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 15,
+        "plan_id": "gplan-ca54281fc9fe4cdcba6d",
+        "record_sha256": "6b3252114f270b2cd4df7ddf4d3c013eed46f1818d4dfcbcae045d45bf408f33",
+        "dataset_id": "dataset-gen-d3a82f5dfb0541ea845e",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 238,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-cf9e6a8f3c124b5280f2",
+        "recipe_id": "robotwin.place_burger_fries.clean.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 17,
+        "plan_id": "gplan-8676f9a178824489bcf2",
+        "record_sha256": "b7d8545ae5067ac90363bc36bf4c8b1808fd9fdaf46e3439e0f42e946d199e1f",
+        "dataset_id": "dataset-gen-cf9e6a8f3c124b5280f2",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 215,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-4fce5dc9483944249456",
+        "recipe_id": "robotwin.put_object_cabinet.randomized.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 16,
+        "plan_id": "gplan-0db5d39050804e51a300",
+        "record_sha256": "954e0ce2b4c192faee399dc957b475f802ae9b91863dbc6ec64220a147bed973",
+        "dataset_id": "dataset-gen-4fce5dc9483944249456",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 239,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 3,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 22
+        }
+      },
+      {
+        "job_id": "gen-5a471f8809014d4f9589",
+        "recipe_id": "robotwin.handover_mic.clean.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 19,
+        "plan_id": "gplan-7ab0870f1abe4d2cb369",
+        "record_sha256": "aca71901c587b446e8597dd5f3fb60e29bd76a7053d80010f7c6f5d42c0a74c4",
+        "dataset_id": "dataset-gen-5a471f8809014d4f9589",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 194,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-72469a968e10493391c6",
+        "recipe_id": "robotwin.rotate_qrcode.clean.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 17,
+        "plan_id": "gplan-58939f441cc04acaa0e0",
+        "record_sha256": "7db9327d17837ca508fa5256f75ade6c66b7bfcda310a1edac2b1f37f1fcd0b4",
+        "dataset_id": "dataset-gen-72469a968e10493391c6",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 145,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-3caecd6a6a4d495a8119",
+        "recipe_id": "robotwin.place_burger_fries.randomized.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 18,
+        "plan_id": "gplan-1f79c0b86ae84aea85c7",
+        "record_sha256": "37376e31c084b695c0807b311237e62103c14f789ec728fa9a969f7470e985a9",
+        "dataset_id": "dataset-gen-3caecd6a6a4d495a8119",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 215,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-753484c19f2c40f48c95",
+        "recipe_id": "robotwin.handover_mic.randomized.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 20,
+        "plan_id": "gplan-51c99a5f06764d68a5d5",
+        "record_sha256": "b187f0631786601598acc06e660d4b7bdb3f6750b2bb4d6e1f9af0499998973b",
+        "dataset_id": "dataset-gen-753484c19f2c40f48c95",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 198,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 1
+        }
+      },
+      {
+        "job_id": "gen-e3d15bcaf2414b888203",
+        "recipe_id": "robotwin.place_can_basket.clean.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 19,
+        "plan_id": "gplan-9de0daeb1a6b414799ab",
+        "record_sha256": "3575f439571bc92ba5b00f08dec43704383fae6295005c9a2959e7bf9a2a0863",
+        "dataset_id": "dataset-gen-e3d15bcaf2414b888203",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 220,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-b7fc4294c8164df48b22",
+        "recipe_id": "robotwin.rotate_qrcode.randomized.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 18,
+        "plan_id": "gplan-dd8773af9bc64c5a9dd8",
+        "record_sha256": "43825f88af961787ec600521d019faf0b9011a278c7c6c2728df0c26f6253566",
+        "dataset_id": "dataset-gen-b7fc4294c8164df48b22",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 139,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-0942210bd1a84bacae79",
+        "recipe_id": "robotwin.hanging_mug.clean.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 21,
+        "plan_id": "gplan-7045a871b0014e92971e",
+        "record_sha256": "fa51af9a8122afa4226f2a0bc8eaece231b556f44519cee995fba5e32bfc1cd4",
+        "dataset_id": "dataset-gen-0942210bd1a84bacae79",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 293,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-3c41b6b5c50145259055",
+        "recipe_id": "robotwin.place_can_basket.randomized.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 20,
+        "plan_id": "gplan-bc65e0ec425b4ee9bb64",
+        "record_sha256": "4d05bb4d19ceb4df0c225b6db953aa0ce13406e30ad50924a6090e560eba75e5",
+        "dataset_id": "dataset-gen-3c41b6b5c50145259055",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 228,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-c66cef7cd9204b5f9da0",
+        "recipe_id": "robotwin.scan_object.clean.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 19,
+        "plan_id": "gplan-0613cea3400e46ab8a65",
+        "record_sha256": "58fe5777c5810adaa7ddb25f7884aa4f86d2573f8a17bdf07be8e8ac008fa0c2",
+        "dataset_id": "dataset-gen-c66cef7cd9204b5f9da0",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 146,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 1
+        }
+      },
+      {
+        "job_id": "gen-140df2bba0a148b9bc75",
+        "recipe_id": "robotwin.hanging_mug.randomized.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 22,
+        "plan_id": "gplan-f07188eb47a546548313",
+        "record_sha256": "c17e7b4147d183b56bc15e31390f0b445ff9ed962f20599ce1d0873b83c8497d",
+        "dataset_id": "dataset-gen-140df2bba0a148b9bc75",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 300,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 2
+        }
+      },
+      {
+        "job_id": "gen-33d0ebb9cdbb41f1899f",
+        "recipe_id": "robotwin.place_cans_plasticbox.clean.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 21,
+        "plan_id": "gplan-91d58b32987b49f6a5d4",
+        "record_sha256": "40d5d0ba5c59bd3a796a9a4d58c5be1478e620a8ae94737b25a50a4113b0b08a",
+        "dataset_id": "dataset-gen-33d0ebb9cdbb41f1899f",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 258,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-414e47d120aa4319b9ec",
+        "recipe_id": "robotwin.scan_object.randomized.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 20,
+        "plan_id": "gplan-f5366a2e32d140429f2d",
+        "record_sha256": "c83e0f0ebf4ee8a80b9d2ff279ef132f1a3dd6165f2e9df6ac5c2ac4c00ee5e4",
+        "dataset_id": "dataset-gen-414e47d120aa4319b9ec",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 157,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 1
+        }
+      },
+      {
+        "job_id": "gen-1daab4e1daaf4a299df5",
+        "recipe_id": "robotwin.lift_pot.clean.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 23,
+        "plan_id": "gplan-2994e6cf215e429ea516",
+        "record_sha256": "fac413f7e405b17a49b8aedd02ca77222953365fd317ff855df6c361a5a975fd",
+        "dataset_id": "dataset-gen-1daab4e1daaf4a299df5",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 97,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 1,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 1
+        }
+      },
+      {
+        "job_id": "gen-a2e46df42eec4675a844",
+        "recipe_id": "robotwin.place_cans_plasticbox.randomized.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 22,
+        "plan_id": "gplan-db61033eeb194c4ebd3e",
+        "record_sha256": "985f4961ec4a0ce5763cbc49fb1d33bbfba3488d5e945a251821c5f17add3c58",
+        "dataset_id": "dataset-gen-a2e46df42eec4675a844",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 256,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-5aa4558592d74127b97f",
+        "recipe_id": "robotwin.shake_bottle.clean.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 21,
+        "plan_id": "gplan-cdf208c2690c4163b37b",
+        "record_sha256": "38d10aff7ab4fc76dda501744c0b8385ec85251df65ad86f53caefe5f431227e",
+        "dataset_id": "dataset-gen-5aa4558592d74127b97f",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 222,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-44cdba61482e400e9abd",
+        "recipe_id": "robotwin.lift_pot.randomized.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 24,
+        "plan_id": "gplan-97e9182683814f88b4de",
+        "record_sha256": "1aa3bda9d872e56f629e310e89b971be22b62106d539ddfcd3d4e16b3badda4f",
+        "dataset_id": "dataset-gen-44cdba61482e400e9abd",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 102,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 4
+        }
+      },
+      {
+        "job_id": "gen-73710f03c58f4381986c",
+        "recipe_id": "robotwin.shake_bottle.randomized.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 22,
+        "plan_id": "gplan-a598d1da22de49679811",
+        "record_sha256": "49d2eadad6f52d86981f69889ae5826bcd9f989a94884648bec24e56b30f2d19",
+        "dataset_id": "dataset-gen-73710f03c58f4381986c",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 221,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-7e6aa07f47e645b3a701",
+        "recipe_id": "robotwin.move_can_pot.clean.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 25,
+        "plan_id": "gplan-9ac2d576edd14c45961d",
+        "record_sha256": "c476e10f77113899cb489fb637f7d1a4d8a79625bf2aea9532851187c1f047cd",
+        "dataset_id": "dataset-gen-7e6aa07f47e645b3a701",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 132,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-1f94d1363e0e49d6ae13",
+        "recipe_id": "robotwin.place_container_plate.clean.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 23,
+        "plan_id": "gplan-02f13c7496294f2cb80c",
+        "record_sha256": "763d32ee0d29710947a425ff55a466eb01e6f80dba919c5f725570c2c273e708",
+        "dataset_id": "dataset-gen-1f94d1363e0e49d6ae13",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 135,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-7bb559df9fd64e528cec",
+        "recipe_id": "robotwin.place_container_plate.randomized.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 24,
+        "plan_id": "gplan-98655d20cda9486aa0aa",
+        "record_sha256": "59ff0c04445c235d65a615c8cf8ef5a19b7777707880f4d5e6a5d52b0e90ae63",
+        "dataset_id": "dataset-gen-7bb559df9fd64e528cec",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 138,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-885ff9b9775d4f05a420",
+        "recipe_id": "robotwin.shake_bottle_horizontally.clean.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 23,
+        "plan_id": "gplan-ec6684f4852843d8aa4f",
+        "record_sha256": "613d65e7afb895c01c880d1fb435f169d9112f16ace9032c330da1fa2296b79b",
+        "dataset_id": "dataset-gen-885ff9b9775d4f05a420",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 249,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-d21f42a1309f422fa1c5",
+        "recipe_id": "robotwin.move_can_pot.randomized.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 26,
+        "plan_id": "gplan-9929a62276f34e6581cd",
+        "record_sha256": "0a4ad5ecd1c8f0b3224889e2d8df32d245a624e68f6d979141b98a1f975eefee",
+        "dataset_id": "dataset-gen-d21f42a1309f422fa1c5",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 128,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-34a59b93a69e40aeba3f",
+        "recipe_id": "robotwin.shake_bottle_horizontally.randomized.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 24,
+        "plan_id": "gplan-0d8379d9bf994724badb",
+        "record_sha256": "383d715da3ea25e13a4cf4c265f18d328751237fdfba452220bc7ce81a470a97",
+        "dataset_id": "dataset-gen-34a59b93a69e40aeba3f",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 246,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-87a076aefffa4e4b9584",
+        "recipe_id": "robotwin.place_dual_shoes.clean.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 25,
+        "plan_id": "gplan-1128b21930784897b44b",
+        "record_sha256": "b1f9481f53916642ee7f8b47e7fb78df03e252b87990440db38a6d9359e095a7",
+        "dataset_id": "dataset-gen-87a076aefffa4e4b9584",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 259,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-5b418f1cd2364d03b0e0",
+        "recipe_id": "robotwin.move_pillbottle_pad.clean.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 27,
+        "plan_id": "gplan-85a2dcffa7454bb28bf8",
+        "record_sha256": "b66c9b982a0b016526049143686ecaddfb8717e4419d7a778fbd99d6408136c1",
+        "dataset_id": "dataset-gen-5b418f1cd2364d03b0e0",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 131,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 2
+        }
+      },
+      {
+        "job_id": "gen-00714f50ec814330be02",
+        "recipe_id": "robotwin.stack_blocks_three.clean.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 25,
+        "plan_id": "gplan-aba659bc92504817ae81",
+        "record_sha256": "14d671b2c72f0b74570381c69c2e7d30801e34960313bc2c8de8aec89e00c4c0",
+        "dataset_id": "dataset-gen-00714f50ec814330be02",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 416,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-bfeb071b041443eaa140",
+        "recipe_id": "robotwin.place_dual_shoes.randomized.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 26,
+        "plan_id": "gplan-b7e3d4f5a02544c6a0a6",
+        "record_sha256": "e7cd9e4331d9c70d97802bfe2754faf6e307824200a4d1b692c341c92fe2c606",
+        "dataset_id": "dataset-gen-bfeb071b041443eaa140",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 254,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 3
+        }
+      },
+      {
+        "job_id": "gen-6858421e3a3d442abfd8",
+        "recipe_id": "robotwin.move_pillbottle_pad.randomized.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 28,
+        "plan_id": "gplan-1e503dc911cb48ce86bd",
+        "record_sha256": "48037a36491ba211e2cf0fa284cef3c5e37f9d0c7f560b59e9427be988c7ec87",
+        "dataset_id": "dataset-gen-6858421e3a3d442abfd8",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 134,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-d2b773fea5474c0aab88",
+        "recipe_id": "robotwin.move_playingcard_away.clean.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 29,
+        "plan_id": "gplan-5fd15afe617f4ac68734",
+        "record_sha256": "aa63a4d48173b6658cd17eac650b0be5936ef2fd0a491dc548083f902b10dfe7",
+        "dataset_id": "dataset-gen-d2b773fea5474c0aab88",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 104,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-c8b0ef5984f04575a372",
+        "recipe_id": "robotwin.place_empty_cup.clean.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 27,
+        "plan_id": "gplan-c5e99222af3a43fea9e3",
+        "record_sha256": "c8f71c4de320f574645db31ee4fb6908c22569d5f931a67c90f62ec3f3a71f75",
+        "dataset_id": "dataset-gen-c8b0ef5984f04575a372",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 151,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-0736a3989f3b4206bc7d",
+        "recipe_id": "robotwin.stack_blocks_three.randomized.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 26,
+        "plan_id": "gplan-48317253df984c3dbbc9",
+        "record_sha256": "267845535d65afe3a2f1f74f9dbdb683dfbf5836f818c1d95ab991d688379902",
+        "dataset_id": "dataset-gen-0736a3989f3b4206bc7d",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 419,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-f41bc6e89f0140cdb7ff",
+        "recipe_id": "robotwin.move_playingcard_away.randomized.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 30,
+        "plan_id": "gplan-ca167a28c744466b908f",
+        "record_sha256": "a25db083196b9a4166eb24885b45a7ebb8995dbb5f20b7b1d812d19242f81b6a",
+        "dataset_id": "dataset-gen-f41bc6e89f0140cdb7ff",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 106,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-811f986c51fe45e0a12b",
+        "recipe_id": "robotwin.place_empty_cup.randomized.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 28,
+        "plan_id": "gplan-cdc81742be6b4f34ac32",
+        "record_sha256": "cb471758108e7d5d030b3acf195186536436661261b04537c405b6e70517dd9e",
+        "dataset_id": "dataset-gen-811f986c51fe45e0a12b",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 150,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-28527a01dfb44ae4b562",
+        "recipe_id": "robotwin.stack_blocks_two.clean.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 27,
+        "plan_id": "gplan-3dbc75fc18814efd91f9",
+        "record_sha256": "82aa14725d65c862d53c07df92cd02f01e384e2fa0373c7416face236afd9197",
+        "dataset_id": "dataset-gen-28527a01dfb44ae4b562",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 276,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-78668504644f4e57bc6d",
+        "recipe_id": "robotwin.move_stapler_pad.clean.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 31,
+        "plan_id": "gplan-17ed2486db404f18b01b",
+        "record_sha256": "961d81d1face3d8fc23c9ca93c76d3c6f8e121c5a4c928390b4f343bafa26934",
+        "dataset_id": "dataset-gen-78668504644f4e57bc6d",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 129,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-62460027e7094269a95f",
+        "recipe_id": "robotwin.place_fan.clean.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 29,
+        "plan_id": "gplan-7ef3b0b5346d42739049",
+        "record_sha256": "1d9713377849348906bdbf17709e6f058795e186a0715d8c37ed89a5085632e4",
+        "dataset_id": "dataset-gen-62460027e7094269a95f",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 149,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-b41802f5428f453aa257",
+        "recipe_id": "robotwin.stack_blocks_two.randomized.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 28,
+        "plan_id": "gplan-acf46644edf64d78ad6b",
+        "record_sha256": "da951df25c07cb73fe544591f369617cf826492e8d9389bb549b2343ab73c8f3",
+        "dataset_id": "dataset-gen-b41802f5428f453aa257",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 283,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-7d0bc2e14d33450996d6",
+        "recipe_id": "robotwin.move_stapler_pad.randomized.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 32,
+        "plan_id": "gplan-3ea76f26331749aa8ed9",
+        "record_sha256": "b97771b7524e39c260654bc3642c4ec776ded0308035d9bd8cf85617419a087a",
+        "dataset_id": "dataset-gen-7d0bc2e14d33450996d6",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 140,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-adde700a27ae48b08a31",
+        "recipe_id": "robotwin.place_fan.randomized.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 30,
+        "plan_id": "gplan-3c8c08e1e7bf42c99109",
+        "record_sha256": "cc3cd1bd6636c92ee150939419402a49ed6e2a2b83b42aa2e39036226f8d1f90",
+        "dataset_id": "dataset-gen-adde700a27ae48b08a31",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 121,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-422361660e7049fa890d",
+        "recipe_id": "robotwin.stack_bowls_three.clean.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 29,
+        "plan_id": "gplan-3d0c5640a24e4601a6eb",
+        "record_sha256": "5fc2db666d43b5dd539c2dd4c258e3f98015caca09970337b77c414ec0cbcbbb",
+        "dataset_id": "dataset-gen-422361660e7049fa890d",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 410,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-d59a9cca775440818e5e",
+        "recipe_id": "robotwin.place_mouse_pad.clean.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 31,
+        "plan_id": "gplan-806663e1005c4d2ebd99",
+        "record_sha256": "80fc1731c1d363f563852aeb06425f89850cdbff1f2828a3d08aefba2c9f964c",
+        "dataset_id": "dataset-gen-d59a9cca775440818e5e",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 137,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-7d498bd883194636ba4d",
+        "recipe_id": "robotwin.stack_bowls_three.randomized.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 30,
+        "plan_id": "gplan-908eb1c16cd842698a43",
+        "record_sha256": "e513164e44fac0e807364b2a4f3e129a0f00ba7a7bbfe58e3ab3889eeb1ccb07",
+        "dataset_id": "dataset-gen-7d498bd883194636ba4d",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 440,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 1
+        }
+      },
+      {
+        "job_id": "gen-82adb99df0b342648009",
+        "recipe_id": "robotwin.place_mouse_pad.randomized.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 32,
+        "plan_id": "gplan-ab2c547fd76142f5bd2f",
+        "record_sha256": "3a3165d950ad8dd9e3184256875329aaab5e51a9c678d4e34cb3b3f3a71c52ee",
+        "dataset_id": "dataset-gen-82adb99df0b342648009",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 125,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-0621ff8d905c4a11be4a",
+        "recipe_id": "robotwin.stack_bowls_two.clean.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 31,
+        "plan_id": "gplan-05753fe0f497485292a7",
+        "record_sha256": "1f28449feeaae30ca95f7f9ca8cb57d0e171b03463a1088f5b1f1f9b1a5c35c0",
+        "dataset_id": "dataset-gen-0621ff8d905c4a11be4a",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 268,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-cf42407e32d54a3e87a1",
+        "recipe_id": "robotwin.stack_bowls_two.randomized.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 32,
+        "plan_id": "gplan-02e12b4218c14d619819",
+        "record_sha256": "d6f45f5e6235bd38e6291e52661f40784f3d65c65a495133a428d3cb0d3eff61",
+        "dataset_id": "dataset-gen-cf42407e32d54a3e87a1",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 268,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      }
+    ],
+    "exception_jobs": [
+      {
+        "job_id": "gen-d56ea25fad304c56a0c0",
+        "recipe_id": "robotwin.adjust_bottle.clean.script.v1",
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        },
+        "candidates": [
+          {
+            "candidate_id": "candidate-000000",
+            "index": 0,
+            "reason": "unstable_initial_scene",
+            "seed": 3844042475,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000001",
+            "episode_path": "episodes/candidate-000001.json",
+            "index": 1,
+            "quality": {
+              "accepted": true,
+              "complete_episode": true,
+              "finite": true,
+              "initial_state_success": false,
+              "native_success": true,
+              "native_success_definition": "plan_success AND check_success AND planned_joints_legal",
+              "physics_steps": 1886,
+              "planned_joint_max_excess": 0.0,
+              "reward_available": false,
+              "steps": 126
+            },
+            "seed": 1930590470,
+            "status": "accepted",
+            "steps": 126
+          }
+        ]
+      },
+      {
+        "job_id": "gen-850781340d724c879fb1",
+        "recipe_id": "robotwin.dump_bin_bigbin.clean.script.v1",
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 5,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 1
+        },
+        "candidates": [
+          {
+            "candidate_id": "candidate-000000",
+            "index": 0,
+            "reason": "unstable_initial_scene",
+            "seed": 3844042475,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000001",
+            "index": 1,
+            "reason": "unstable_initial_scene",
+            "seed": 1930590470,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000002",
+            "index": 2,
+            "reason": "unstable_initial_scene",
+            "seed": 2808384333,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000003",
+            "index": 3,
+            "reason": "native_task_failure",
+            "seed": 2803297958,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000004",
+            "index": 4,
+            "reason": "unstable_initial_scene",
+            "seed": 1125846100,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000005",
+            "index": 5,
+            "reason": "unstable_initial_scene",
+            "seed": 960195042,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000006",
+            "episode_path": "episodes/candidate-000006.json",
+            "index": 6,
+            "quality": {
+              "accepted": true,
+              "complete_episode": true,
+              "finite": true,
+              "initial_state_success": false,
+              "native_success": true,
+              "native_success_definition": "plan_success AND check_success AND planned_joints_legal",
+              "physics_steps": 4015,
+              "planned_joint_max_excess": 0.0,
+              "reward_available": false,
+              "steps": 268
+            },
+            "seed": 191476174,
+            "status": "accepted",
+            "steps": 268
+          }
+        ]
+      },
+      {
+        "job_id": "gen-8b2d0ff90cc0459fa884",
+        "recipe_id": "robotwin.dump_bin_bigbin.randomized.script.v1",
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 4,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        },
+        "candidates": [
+          {
+            "candidate_id": "candidate-000000",
+            "index": 0,
+            "reason": "unstable_initial_scene",
+            "seed": 3844042475,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000001",
+            "index": 1,
+            "reason": "unstable_initial_scene",
+            "seed": 1930590470,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000002",
+            "index": 2,
+            "reason": "unstable_initial_scene",
+            "seed": 2808384333,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000003",
+            "index": 3,
+            "reason": "unstable_initial_scene",
+            "seed": 2803297958,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000004",
+            "episode_path": "episodes/candidate-000004.json",
+            "index": 4,
+            "quality": {
+              "accepted": true,
+              "complete_episode": true,
+              "finite": true,
+              "initial_state_success": false,
+              "native_success": true,
+              "native_success_definition": "plan_success AND check_success AND planned_joints_legal",
+              "physics_steps": 4046,
+              "planned_joint_max_excess": 0.0,
+              "reward_available": false,
+              "steps": 270
+            },
+            "seed": 1125846100,
+            "status": "accepted",
+            "steps": 270
+          }
+        ]
+      },
+      {
+        "job_id": "gen-15a97450a48c4ef49a43",
+        "recipe_id": "robotwin.grab_roller.clean.script.v1",
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        },
+        "candidates": [
+          {
+            "candidate_id": "candidate-000000",
+            "index": 0,
+            "reason": "planned_joint_limit_violation",
+            "seed": 3844042475,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000001",
+            "episode_path": "episodes/candidate-000001.json",
+            "index": 1,
+            "quality": {
+              "accepted": true,
+              "complete_episode": true,
+              "finite": true,
+              "initial_state_success": false,
+              "native_success": true,
+              "native_success_definition": "plan_success AND check_success AND planned_joints_legal",
+              "physics_steps": 1272,
+              "planned_joint_max_excess": 0.0,
+              "reward_available": false,
+              "steps": 85
+            },
+            "seed": 1930590470,
+            "status": "accepted",
+            "steps": 85
+          }
+        ]
+      },
+      {
+        "job_id": "gen-1daab4e1daaf4a299df5",
+        "recipe_id": "robotwin.lift_pot.clean.script.v1",
+        "outcomes": {
+          "EXECUTION_ERROR": 1,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 1
+        },
+        "candidates": [
+          {
+            "candidate_id": "candidate-000000",
+            "index": 0,
+            "reason": "motion_plan_failed",
+            "seed": 3844042475,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000001",
+            "detail": "target_pose cannot be None for move action.",
+            "error_type": "AssertionError",
+            "index": 1,
+            "reason": "native_execution_error",
+            "seed": 1930590470,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000002",
+            "episode_path": "episodes/candidate-000002.json",
+            "index": 2,
+            "quality": {
+              "accepted": true,
+              "complete_episode": true,
+              "finite": true,
+              "initial_state_success": false,
+              "native_success": true,
+              "native_success_definition": "plan_success AND check_success AND planned_joints_legal",
+              "physics_steps": 1450,
+              "planned_joint_max_excess": 0.0,
+              "reward_available": false,
+              "steps": 97
+            },
+            "seed": 2808384333,
+            "status": "accepted",
+            "steps": 97
+          }
+        ]
+      },
+      {
+        "job_id": "gen-44cdba61482e400e9abd",
+        "recipe_id": "robotwin.lift_pot.randomized.script.v1",
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 4
+        },
+        "candidates": [
+          {
+            "candidate_id": "candidate-000000",
+            "index": 0,
+            "reason": "motion_plan_failed",
+            "seed": 3844042475,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000001",
+            "index": 1,
+            "reason": "unstable_initial_scene",
+            "seed": 1930590470,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000002",
+            "index": 2,
+            "reason": "motion_plan_failed",
+            "seed": 2808384333,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000003",
+            "index": 3,
+            "reason": "motion_plan_failed",
+            "seed": 2803297958,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000004",
+            "index": 4,
+            "reason": "motion_plan_failed",
+            "seed": 1125846100,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000005",
+            "episode_path": "episodes/candidate-000005.json",
+            "index": 5,
+            "quality": {
+              "accepted": true,
+              "complete_episode": true,
+              "finite": true,
+              "initial_state_success": false,
+              "native_success": true,
+              "native_success_definition": "plan_success AND check_success AND planned_joints_legal",
+              "physics_steps": 1519,
+              "planned_joint_max_excess": 0.0,
+              "reward_available": false,
+              "steps": 102
+            },
+            "seed": 960195042,
+            "status": "accepted",
+            "steps": 102
+          }
+        ]
+      },
+      {
+        "job_id": "gen-dc543bfce49847e9bee3",
+        "recipe_id": "robotwin.open_microwave.clean.script.v1",
+        "outcomes": {
+          "EXECUTION_ERROR": 2,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        },
+        "candidates": [
+          {
+            "candidate_id": "candidate-000000",
+            "detail": "target_pose cannot be None for move action.",
+            "error_type": "AssertionError",
+            "index": 0,
+            "reason": "native_execution_error",
+            "seed": 3844042475,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000001",
+            "detail": "target_pose cannot be None for move action.",
+            "error_type": "AssertionError",
+            "index": 1,
+            "reason": "native_execution_error",
+            "seed": 1930590470,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000002",
+            "episode_path": "episodes/candidate-000002.json",
+            "index": 2,
+            "quality": {
+              "accepted": true,
+              "complete_episode": true,
+              "finite": true,
+              "initial_state_success": false,
+              "native_success": true,
+              "native_success_definition": "plan_success AND check_success AND planned_joints_legal",
+              "physics_steps": 6785,
+              "planned_joint_max_excess": 0.0,
+              "reward_available": false,
+              "steps": 453
+            },
+            "seed": 2808384333,
+            "status": "accepted",
+            "steps": 453
+          }
+        ]
+      },
+      {
+        "job_id": "gen-4523631f12bc4df18458",
+        "recipe_id": "robotwin.open_microwave.randomized.script.v1",
+        "outcomes": {
+          "EXECUTION_ERROR": 1,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        },
+        "candidates": [
+          {
+            "candidate_id": "candidate-000000",
+            "detail": "target_pose cannot be None for move action.",
+            "error_type": "AssertionError",
+            "index": 0,
+            "reason": "native_execution_error",
+            "seed": 3844042475,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000001",
+            "episode_path": "episodes/candidate-000001.json",
+            "index": 1,
+            "quality": {
+              "accepted": true,
+              "complete_episode": true,
+              "finite": true,
+              "initial_state_success": false,
+              "native_success": true,
+              "native_success_definition": "plan_success AND check_success AND planned_joints_legal",
+              "physics_steps": 17968,
+              "planned_joint_max_excess": 0.0,
+              "reward_available": false,
+              "steps": 1198
+            },
+            "seed": 1930590470,
+            "status": "accepted",
+            "steps": 1198
+          }
+        ]
+      },
+      {
+        "job_id": "gen-36af565b5ceb4ed980ef",
+        "recipe_id": "robotwin.pick_dual_bottles.randomized.script.v1",
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 1
+        },
+        "candidates": [
+          {
+            "candidate_id": "candidate-000000",
+            "index": 0,
+            "reason": "motion_plan_failed",
+            "seed": 3844042475,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000001",
+            "index": 1,
+            "reason": "unstable_initial_scene",
+            "seed": 1930590470,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000002",
+            "episode_path": "episodes/candidate-000002.json",
+            "index": 2,
+            "quality": {
+              "accepted": true,
+              "complete_episode": true,
+              "finite": true,
+              "initial_state_success": false,
+              "native_success": true,
+              "native_success_definition": "plan_success AND check_success AND planned_joints_legal",
+              "physics_steps": 1565,
+              "planned_joint_max_excess": 0.0,
+              "reward_available": false,
+              "steps": 105
+            },
+            "seed": 2808384333,
+            "status": "accepted",
+            "steps": 105
+          }
+        ]
+      },
+      {
+        "job_id": "gen-37ec68b4a8b54ac1a0a6",
+        "recipe_id": "robotwin.place_a2b_left.randomized.script.v1",
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        },
+        "candidates": [
+          {
+            "candidate_id": "candidate-000000",
+            "index": 0,
+            "reason": "unstable_initial_scene",
+            "seed": 3844042475,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000001",
+            "episode_path": "episodes/candidate-000001.json",
+            "index": 1,
+            "quality": {
+              "accepted": true,
+              "complete_episode": true,
+              "finite": true,
+              "initial_state_success": false,
+              "native_success": true,
+              "native_success_definition": "plan_success AND check_success AND planned_joints_legal",
+              "physics_steps": 1893,
+              "planned_joint_max_excess": 0.0,
+              "reward_available": false,
+              "steps": 127
+            },
+            "seed": 1930590470,
+            "status": "accepted",
+            "steps": 127
+          }
+        ]
+      },
+      {
+        "job_id": "gen-82adb99df0b342648009",
+        "recipe_id": "robotwin.place_mouse_pad.randomized.script.v1",
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        },
+        "candidates": [
+          {
+            "candidate_id": "candidate-000000",
+            "index": 0,
+            "reason": "planned_joint_limit_violation",
+            "seed": 3844042475,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000001",
+            "episode_path": "episodes/candidate-000001.json",
+            "index": 1,
+            "quality": {
+              "accepted": true,
+              "complete_episode": true,
+              "finite": true,
+              "initial_state_success": false,
+              "native_success": true,
+              "native_success_definition": "plan_success AND check_success AND planned_joints_legal",
+              "physics_steps": 1868,
+              "planned_joint_max_excess": 0.0,
+              "reward_available": false,
+              "steps": 125
+            },
+            "seed": 1930590470,
+            "status": "accepted",
+            "steps": 125
+          }
+        ]
+      },
+      {
+        "job_id": "gen-9bffb5c4efeb41c186de",
+        "recipe_id": "robotwin.place_object_basket.clean.script.v1",
+        "outcomes": {
+          "EXECUTION_ERROR": 1,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 2
+        },
+        "candidates": [
+          {
+            "candidate_id": "candidate-000000",
+            "index": 0,
+            "reason": "native_task_failure",
+            "seed": 3844042475,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000001",
+            "index": 1,
+            "reason": "motion_plan_failed",
+            "seed": 1930590470,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000002",
+            "detail": "target_pose cannot be None for move action.",
+            "error_type": "AssertionError",
+            "index": 2,
+            "reason": "native_execution_error",
+            "seed": 2808384333,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000003",
+            "episode_path": "episodes/candidate-000003.json",
+            "index": 3,
+            "quality": {
+              "accepted": true,
+              "complete_episode": true,
+              "finite": true,
+              "initial_state_success": false,
+              "native_success": true,
+              "native_success_definition": "plan_success AND check_success AND planned_joints_legal",
+              "physics_steps": 3411,
+              "planned_joint_max_excess": 0.0,
+              "reward_available": false,
+              "steps": 228
+            },
+            "seed": 2803297958,
+            "status": "accepted",
+            "steps": 228
+          }
+        ]
+      },
+      {
+        "job_id": "gen-ccb0c9b4e60248dd9aac",
+        "recipe_id": "robotwin.place_object_scale.randomized.script.v1",
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        },
+        "candidates": [
+          {
+            "candidate_id": "candidate-000000",
+            "index": 0,
+            "reason": "unstable_initial_scene",
+            "seed": 3844042475,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000001",
+            "episode_path": "episodes/candidate-000001.json",
+            "index": 1,
+            "quality": {
+              "accepted": true,
+              "complete_episode": true,
+              "finite": true,
+              "initial_state_success": false,
+              "native_success": true,
+              "native_success_definition": "plan_success AND check_success AND planned_joints_legal",
+              "physics_steps": 1915,
+              "planned_joint_max_excess": 0.0,
+              "reward_available": false,
+              "steps": 128
+            },
+            "seed": 1930590470,
+            "status": "accepted",
+            "steps": 128
+          }
+        ]
+      },
+      {
+        "job_id": "gen-0d0d26cb52164c209b66",
+        "recipe_id": "robotwin.put_bottles_dustbin.clean.script.v1",
+        "outcomes": {
+          "EXECUTION_ERROR": 1,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        },
+        "candidates": [
+          {
+            "candidate_id": "candidate-000000",
+            "detail": "list index out of range",
+            "error_type": "IndexError",
+            "index": 0,
+            "reason": "native_execution_error",
+            "seed": 3844042475,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000001",
+            "episode_path": "episodes/candidate-000001.json",
+            "index": 1,
+            "quality": {
+              "accepted": true,
+              "complete_episode": true,
+              "finite": true,
+              "initial_state_success": false,
+              "native_success": true,
+              "native_success_definition": "plan_success AND check_success AND planned_joints_legal",
+              "physics_steps": 8991,
+              "planned_joint_max_excess": 0.0,
+              "reward_available": false,
+              "steps": 600
+            },
+            "seed": 1930590470,
+            "status": "accepted",
+            "steps": 600
+          }
+        ]
+      },
+      {
+        "job_id": "gen-8471a6ab731a4d1f8d33",
+        "recipe_id": "robotwin.put_bottles_dustbin.randomized.script.v1",
+        "outcomes": {
+          "EXECUTION_ERROR": 2,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        },
+        "candidates": [
+          {
+            "candidate_id": "candidate-000000",
+            "detail": "list index out of range",
+            "error_type": "IndexError",
+            "index": 0,
+            "reason": "native_execution_error",
+            "seed": 3844042475,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000001",
+            "detail": "list index out of range",
+            "error_type": "IndexError",
+            "index": 1,
+            "reason": "native_execution_error",
+            "seed": 1930590470,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000002",
+            "index": 2,
+            "reason": "planned_joint_limit_violation",
+            "seed": 2808384333,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000003",
+            "episode_path": "episodes/candidate-000003.json",
+            "index": 3,
+            "quality": {
+              "accepted": true,
+              "complete_episode": true,
+              "finite": true,
+              "initial_state_success": false,
+              "native_success": true,
+              "native_success_definition": "plan_success AND check_success AND planned_joints_legal",
+              "physics_steps": 8879,
+              "planned_joint_max_excess": 0.0,
+              "reward_available": false,
+              "steps": 592
+            },
+            "seed": 2803297958,
+            "status": "accepted",
+            "steps": 592
+          }
+        ]
+      },
+      {
+        "job_id": "gen-4fce5dc9483944249456",
+        "recipe_id": "robotwin.put_object_cabinet.randomized.script.v1",
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 3,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 22
+        },
+        "candidates": [
+          {
+            "candidate_id": "candidate-000000",
+            "index": 0,
+            "reason": "motion_plan_failed",
+            "seed": 3844042475,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000001",
+            "index": 1,
+            "reason": "motion_plan_failed",
+            "seed": 1930590470,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000002",
+            "index": 2,
+            "reason": "motion_plan_failed",
+            "seed": 2808384333,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000003",
+            "index": 3,
+            "reason": "motion_plan_failed",
+            "seed": 2803297958,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000004",
+            "index": 4,
+            "reason": "motion_plan_failed",
+            "seed": 1125846100,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000005",
+            "index": 5,
+            "reason": "motion_plan_failed",
+            "seed": 960195042,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000006",
+            "index": 6,
+            "reason": "motion_plan_failed",
+            "seed": 191476174,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000007",
+            "index": 7,
+            "reason": "motion_plan_failed",
+            "seed": 3201421887,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000008",
+            "index": 8,
+            "reason": "motion_plan_failed",
+            "seed": 1730100794,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000009",
+            "index": 9,
+            "reason": "motion_plan_failed",
+            "seed": 1961025791,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000010",
+            "index": 10,
+            "reason": "motion_plan_failed",
+            "seed": 364532752,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000011",
+            "index": 11,
+            "reason": "motion_plan_failed",
+            "seed": 310065742,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000012",
+            "index": 12,
+            "reason": "motion_plan_failed",
+            "seed": 1699680096,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000013",
+            "index": 13,
+            "reason": "motion_plan_failed",
+            "seed": 376607143,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000014",
+            "index": 14,
+            "reason": "motion_plan_failed",
+            "seed": 2335495989,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000015",
+            "index": 15,
+            "reason": "unstable_initial_scene",
+            "seed": 3914095889,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000016",
+            "index": 16,
+            "reason": "motion_plan_failed",
+            "seed": 1533504965,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000017",
+            "index": 17,
+            "reason": "motion_plan_failed",
+            "seed": 1006232431,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000018",
+            "index": 18,
+            "reason": "motion_plan_failed",
+            "seed": 2205318778,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000019",
+            "index": 19,
+            "reason": "motion_plan_failed",
+            "seed": 2457100361,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000020",
+            "index": 20,
+            "reason": "unstable_initial_scene",
+            "seed": 710568082,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000021",
+            "index": 21,
+            "reason": "motion_plan_failed",
+            "seed": 1017189052,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000022",
+            "index": 22,
+            "reason": "motion_plan_failed",
+            "seed": 1229520768,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000023",
+            "index": 23,
+            "reason": "motion_plan_failed",
+            "seed": 3151334052,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000024",
+            "index": 24,
+            "reason": "unstable_initial_scene",
+            "seed": 1773879528,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000025",
+            "episode_path": "episodes/candidate-000025.json",
+            "index": 25,
+            "quality": {
+              "accepted": true,
+              "complete_episode": true,
+              "finite": true,
+              "initial_state_success": false,
+              "native_success": true,
+              "native_success_definition": "plan_success AND check_success AND planned_joints_legal",
+              "physics_steps": 3582,
+              "planned_joint_max_excess": 0.0,
+              "reward_available": false,
+              "steps": 239
+            },
+            "seed": 3578398258,
+            "status": "accepted",
+            "steps": 239
+          }
+        ]
+      },
+      {
+        "job_id": "gen-73710f03c58f4381986c",
+        "recipe_id": "robotwin.shake_bottle.randomized.script.v1",
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        },
+        "candidates": [
+          {
+            "candidate_id": "candidate-000000",
+            "index": 0,
+            "reason": "unstable_initial_scene",
+            "seed": 3844042475,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000001",
+            "episode_path": "episodes/candidate-000001.json",
+            "index": 1,
+            "quality": {
+              "accepted": true,
+              "complete_episode": true,
+              "finite": true,
+              "initial_state_success": false,
+              "native_success": true,
+              "native_success_definition": "plan_success AND check_success AND planned_joints_legal",
+              "physics_steps": 3306,
+              "planned_joint_max_excess": 0.0,
+              "reward_available": false,
+              "steps": 221
+            },
+            "seed": 1930590470,
+            "status": "accepted",
+            "steps": 221
+          }
+        ]
+      },
+      {
+        "job_id": "gen-34a59b93a69e40aeba3f",
+        "recipe_id": "robotwin.shake_bottle_horizontally.randomized.script.v1",
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        },
+        "candidates": [
+          {
+            "candidate_id": "candidate-000000",
+            "index": 0,
+            "reason": "unstable_initial_scene",
+            "seed": 3844042475,
+            "status": "rejected"
+          },
+          {
+            "candidate_id": "candidate-000001",
+            "episode_path": "episodes/candidate-000001.json",
+            "index": 1,
+            "quality": {
+              "accepted": true,
+              "complete_episode": true,
+              "finite": true,
+              "initial_state_success": false,
+              "native_success": true,
+              "native_success_definition": "plan_success AND check_success AND planned_joints_legal",
+              "physics_steps": 3686,
+              "planned_joint_max_excess": 0.0,
+              "reward_available": false,
+              "steps": 246
+            },
+            "seed": 1930590470,
+            "status": "accepted",
+            "steps": 246
+          }
+        ]
+      }
+    ],
+    "post_cleanup": {
+      "at": 1794418588.502716,
+      "records": [
+        {
+          "job_id": "gen-67d894bcfdd545fa8e33",
+          "status": "passed",
+          "frames": 126
+        },
+        {
+          "job_id": "gen-006e88d742694320821e",
+          "status": "passed",
+          "frames": 125
+        },
+        {
+          "job_id": "gen-22e1511476a64908b8d0",
+          "status": "passed",
+          "frames": 87
+        },
+        {
+          "job_id": "gen-d56ea25fad304c56a0c0",
+          "status": "passed",
+          "frames": 126
+        },
+        {
+          "job_id": "gen-15f88583a0924d16b24d",
+          "status": "passed",
+          "frames": 123
+        },
+        {
+          "job_id": "gen-bfecb4cd120548b0bdc7",
+          "status": "passed",
+          "frames": 102
+        },
+        {
+          "job_id": "gen-e4a7946f2ace4a8fb608",
+          "status": "passed",
+          "frames": 90
+        },
+        {
+          "job_id": "gen-36214bd5ab0a4fd2bb2c",
+          "status": "passed",
+          "frames": 97
+        },
+        {
+          "job_id": "gen-be9c4d36b0a54aa18c28",
+          "status": "passed",
+          "frames": 412
+        },
+        {
+          "job_id": "gen-8a44f9595b8b40cf9b39",
+          "status": "passed",
+          "frames": 414
+        },
+        {
+          "job_id": "gen-b1055387d8c44a19bca8",
+          "status": "passed",
+          "frames": 201
+        },
+        {
+          "job_id": "gen-8361090198334441abe6",
+          "status": "passed",
+          "frames": 407
+        },
+        {
+          "job_id": "gen-e467e994210d4753a37c",
+          "status": "passed",
+          "frames": 143
+        },
+        {
+          "job_id": "gen-9bffb5c4efeb41c186de",
+          "status": "passed",
+          "frames": 228
+        },
+        {
+          "job_id": "gen-dc543bfce49847e9bee3",
+          "status": "passed",
+          "frames": 453
+        },
+        {
+          "job_id": "gen-ac4040b67c0541c49a14",
+          "status": "passed",
+          "frames": 244
+        },
+        {
+          "job_id": "gen-4523631f12bc4df18458",
+          "status": "passed",
+          "frames": 1198
+        },
+        {
+          "job_id": "gen-e50532f07e404238aeb0",
+          "status": "passed",
+          "frames": 134
+        },
+        {
+          "job_id": "gen-2b7aedbe86b84da9aa2d",
+          "status": "passed",
+          "frames": 109
+        },
+        {
+          "job_id": "gen-ccb0c9b4e60248dd9aac",
+          "status": "passed",
+          "frames": 128
+        },
+        {
+          "job_id": "gen-366a089bc58442f597ca",
+          "status": "passed",
+          "frames": 112
+        },
+        {
+          "job_id": "gen-51114382ae6c4661ab79",
+          "status": "passed",
+          "frames": 128
+        },
+        {
+          "job_id": "gen-6107a808d1ad40dcaf8c",
+          "status": "passed",
+          "frames": 407
+        },
+        {
+          "job_id": "gen-79456d314d7248ec90e1",
+          "status": "passed",
+          "frames": 108
+        },
+        {
+          "job_id": "gen-aa968cb4ffed4802879c",
+          "status": "passed",
+          "frames": 122
+        },
+        {
+          "job_id": "gen-d7ac10f61716450f912f",
+          "status": "passed",
+          "frames": 81
+        },
+        {
+          "job_id": "gen-8f301f6b1ee74c248a01",
+          "status": "passed",
+          "frames": 79
+        },
+        {
+          "job_id": "gen-36af565b5ceb4ed980ef",
+          "status": "passed",
+          "frames": 105
+        },
+        {
+          "job_id": "gen-ee638f260c96453497e8",
+          "status": "passed",
+          "frames": 112
+        },
+        {
+          "job_id": "gen-11151c07b01c47d2b642",
+          "status": "passed",
+          "frames": 69
+        },
+        {
+          "job_id": "gen-b19e6f30e3a740e1b65b",
+          "status": "passed",
+          "frames": 134
+        },
+        {
+          "job_id": "gen-80f5a1a5ac974d0a8105",
+          "status": "passed",
+          "frames": 70
+        },
+        {
+          "job_id": "gen-37ec68b4a8b54ac1a0a6",
+          "status": "passed",
+          "frames": 127
+        },
+        {
+          "job_id": "gen-f30149ece6dd45648bdf",
+          "status": "passed",
+          "frames": 122
+        },
+        {
+          "job_id": "gen-850781340d724c879fb1",
+          "status": "passed",
+          "frames": 268
+        },
+        {
+          "job_id": "gen-8b2d0ff90cc0459fa884",
+          "status": "passed",
+          "frames": 270
+        },
+        {
+          "job_id": "gen-54ceeea3357440498377",
+          "status": "passed",
+          "frames": 129
+        },
+        {
+          "job_id": "gen-e0096f31256a42c281fd",
+          "status": "passed",
+          "frames": 166
+        },
+        {
+          "job_id": "gen-15a97450a48c4ef49a43",
+          "status": "passed",
+          "frames": 85
+        },
+        {
+          "job_id": "gen-79707d1d84a14aa9898b",
+          "status": "passed",
+          "frames": 132
+        },
+        {
+          "job_id": "gen-d2ad80a1f27f427e82b5",
+          "status": "passed",
+          "frames": 89
+        },
+        {
+          "job_id": "gen-a3339dcf003a43d39e2a",
+          "status": "passed",
+          "frames": 202
+        },
+        {
+          "job_id": "gen-0b5b9acbc43c44b4af54",
+          "status": "passed",
+          "frames": 173
+        },
+        {
+          "job_id": "gen-397c7759f98d4e9286ac",
+          "status": "passed",
+          "frames": 250
+        },
+        {
+          "job_id": "gen-4f1b74bbf75142b1a378",
+          "status": "passed",
+          "frames": 275
+        },
+        {
+          "job_id": "gen-bbb5c994dd1d4a018f04",
+          "status": "passed",
+          "frames": 118
+        },
+        {
+          "job_id": "gen-7094ab02188646c48370",
+          "status": "passed",
+          "frames": 137
+        },
+        {
+          "job_id": "gen-020495722ab943ba810b",
+          "status": "passed",
+          "frames": 110
+        },
+        {
+          "job_id": "gen-f280372dfd914fc98045",
+          "status": "passed",
+          "frames": 248
+        },
+        {
+          "job_id": "gen-01ce44d5fe38418ab639",
+          "status": "passed",
+          "frames": 141
+        },
+        {
+          "job_id": "gen-0d0d26cb52164c209b66",
+          "status": "passed",
+          "frames": 600
+        },
+        {
+          "job_id": "gen-8471a6ab731a4d1f8d33",
+          "status": "passed",
+          "frames": 592
+        },
+        {
+          "job_id": "gen-d3a82f5dfb0541ea845e",
+          "status": "passed",
+          "frames": 238
+        },
+        {
+          "job_id": "gen-cf9e6a8f3c124b5280f2",
+          "status": "passed",
+          "frames": 215
+        },
+        {
+          "job_id": "gen-4fce5dc9483944249456",
+          "status": "passed",
+          "frames": 239
+        },
+        {
+          "job_id": "gen-5a471f8809014d4f9589",
+          "status": "passed",
+          "frames": 194
+        },
+        {
+          "job_id": "gen-72469a968e10493391c6",
+          "status": "passed",
+          "frames": 145
+        },
+        {
+          "job_id": "gen-3caecd6a6a4d495a8119",
+          "status": "passed",
+          "frames": 215
+        },
+        {
+          "job_id": "gen-753484c19f2c40f48c95",
+          "status": "passed",
+          "frames": 198
+        },
+        {
+          "job_id": "gen-e3d15bcaf2414b888203",
+          "status": "passed",
+          "frames": 220
+        },
+        {
+          "job_id": "gen-b7fc4294c8164df48b22",
+          "status": "passed",
+          "frames": 139
+        },
+        {
+          "job_id": "gen-0942210bd1a84bacae79",
+          "status": "passed",
+          "frames": 293
+        },
+        {
+          "job_id": "gen-3c41b6b5c50145259055",
+          "status": "passed",
+          "frames": 228
+        },
+        {
+          "job_id": "gen-c66cef7cd9204b5f9da0",
+          "status": "passed",
+          "frames": 146
+        },
+        {
+          "job_id": "gen-140df2bba0a148b9bc75",
+          "status": "passed",
+          "frames": 300
+        },
+        {
+          "job_id": "gen-33d0ebb9cdbb41f1899f",
+          "status": "passed",
+          "frames": 258
+        },
+        {
+          "job_id": "gen-414e47d120aa4319b9ec",
+          "status": "passed",
+          "frames": 157
+        },
+        {
+          "job_id": "gen-1daab4e1daaf4a299df5",
+          "status": "passed",
+          "frames": 97
+        },
+        {
+          "job_id": "gen-a2e46df42eec4675a844",
+          "status": "passed",
+          "frames": 256
+        },
+        {
+          "job_id": "gen-5aa4558592d74127b97f",
+          "status": "passed",
+          "frames": 222
+        },
+        {
+          "job_id": "gen-44cdba61482e400e9abd",
+          "status": "passed",
+          "frames": 102
+        },
+        {
+          "job_id": "gen-73710f03c58f4381986c",
+          "status": "passed",
+          "frames": 221
+        },
+        {
+          "job_id": "gen-7e6aa07f47e645b3a701",
+          "status": "passed",
+          "frames": 132
+        },
+        {
+          "job_id": "gen-1f94d1363e0e49d6ae13",
+          "status": "passed",
+          "frames": 135
+        },
+        {
+          "job_id": "gen-7bb559df9fd64e528cec",
+          "status": "passed",
+          "frames": 138
+        },
+        {
+          "job_id": "gen-885ff9b9775d4f05a420",
+          "status": "passed",
+          "frames": 249
+        },
+        {
+          "job_id": "gen-d21f42a1309f422fa1c5",
+          "status": "passed",
+          "frames": 128
+        },
+        {
+          "job_id": "gen-34a59b93a69e40aeba3f",
+          "status": "passed",
+          "frames": 246
+        },
+        {
+          "job_id": "gen-87a076aefffa4e4b9584",
+          "status": "passed",
+          "frames": 259
+        },
+        {
+          "job_id": "gen-5b418f1cd2364d03b0e0",
+          "status": "passed",
+          "frames": 131
+        },
+        {
+          "job_id": "gen-00714f50ec814330be02",
+          "status": "passed",
+          "frames": 416
+        },
+        {
+          "job_id": "gen-bfeb071b041443eaa140",
+          "status": "passed",
+          "frames": 254
+        },
+        {
+          "job_id": "gen-6858421e3a3d442abfd8",
+          "status": "passed",
+          "frames": 134
+        },
+        {
+          "job_id": "gen-d2b773fea5474c0aab88",
+          "status": "passed",
+          "frames": 104
+        },
+        {
+          "job_id": "gen-c8b0ef5984f04575a372",
+          "status": "passed",
+          "frames": 151
+        },
+        {
+          "job_id": "gen-0736a3989f3b4206bc7d",
+          "status": "passed",
+          "frames": 419
+        },
+        {
+          "job_id": "gen-f41bc6e89f0140cdb7ff",
+          "status": "passed",
+          "frames": 106
+        },
+        {
+          "job_id": "gen-811f986c51fe45e0a12b",
+          "status": "passed",
+          "frames": 150
+        },
+        {
+          "job_id": "gen-28527a01dfb44ae4b562",
+          "status": "passed",
+          "frames": 276
+        },
+        {
+          "job_id": "gen-78668504644f4e57bc6d",
+          "status": "passed",
+          "frames": 129
+        },
+        {
+          "job_id": "gen-62460027e7094269a95f",
+          "status": "passed",
+          "frames": 149
+        },
+        {
+          "job_id": "gen-b41802f5428f453aa257",
+          "status": "passed",
+          "frames": 283
+        },
+        {
+          "job_id": "gen-7d0bc2e14d33450996d6",
+          "status": "passed",
+          "frames": 140
+        },
+        {
+          "job_id": "gen-adde700a27ae48b08a31",
+          "status": "passed",
+          "frames": 121
+        },
+        {
+          "job_id": "gen-422361660e7049fa890d",
+          "status": "passed",
+          "frames": 410
+        },
+        {
+          "job_id": "gen-d59a9cca775440818e5e",
+          "status": "passed",
+          "frames": 137
+        },
+        {
+          "job_id": "gen-7d498bd883194636ba4d",
+          "status": "passed",
+          "frames": 440
+        },
+        {
+          "job_id": "gen-82adb99df0b342648009",
+          "status": "passed",
+          "frames": 125
+        },
+        {
+          "job_id": "gen-0621ff8d905c4a11be4a",
+          "status": "passed",
+          "frames": 268
+        },
+        {
+          "job_id": "gen-cf42407e32d54a3e87a1",
+          "status": "passed",
+          "frames": 268
+        }
+      ],
+      "episodes": 100,
+      "frames": 20689,
+      "removed_duplicate_files": 96,
+      "removed_logical_bytes": 1546631060
+    }
+  },
+  "coverage": {
+    "final_code_frontend_phase": {
+      "passed": 161,
+      "total": 346,
+      "maniskill_passed": 61,
+      "robotwin_passed": 100
+    },
+    "robocasa_pending": 55,
+    "libero_pending": 130,
+    "actual_browser_zoom": "Unverified: connected IAB exposes visibility and viewport only; no real zoom evidence."
+  },
+  "cleanup": {
+    "removed_duplicate_files": 96,
+    "removed_logical_bytes": 1546631060,
+    "retained": "Complete published datasets and official exports, source data, runtime/cache assets, candidate logs and metadata; no legacy user data or database deletion."
+  },
+  "download": {
+    "controller_restarted": false,
+    "pre_midnight_charged_total_bytes": 7294578311,
+    "stage06_snapshot": {
+      "network_received_bytes": 4776070626,
+      "network_reserved_bytes": 4826402277,
+      "plan_sha256": "c51d5cd669b22030e72c94fd95e4579f72c8c9a1824ebc160672287abfa750eb",
+      "schema_version": "generation-libero-prepare-state.v1",
+      "sources": {
+        "libero-official-90-041": {
+          "directory": "/home/byd/Projects/sim-platform-synthesis/.local-data/source-replay/libero-official-90-041",
+          "episodes": 50,
+          "manifest_sha256": "e69074f35292406af6d3cdfab6e21b47d88f65e0c632f028ab168973ab1f18c1",
+          "max_source_steps": 273,
+          "min_source_steps": 151,
+          "native_admission": "requires separate current-identity complete trajectory validation",
+          "source_sha256": "89f268152def5780a7c48e3d752d01e4af9e308e66b04bfda140ed144edeb82a",
+          "status": "installed"
+        },
+        "libero-official-90-042": {
+          "directory": "/home/byd/Projects/sim-platform-synthesis/.local-data/source-replay/libero-official-90-042",
+          "episodes": 50,
+          "manifest_sha256": "92d298be14dc6df127879e6336cfa8f94d6147acd98bd0b693e809f064afc72b",
+          "max_source_steps": 213,
+          "min_source_steps": 142,
+          "native_admission": "requires separate current-identity complete trajectory validation",
+          "source_sha256": "1ee3bb8ab3ed9deaa27cb410b0b9a29874e8687e940bb4a0f4557586cf64bddf",
+          "status": "installed"
+        },
+        "libero-official-90-043": {
+          "directory": "/home/byd/Projects/sim-platform-synthesis/.local-data/source-replay/libero-official-90-043",
+          "episodes": 50,
+          "manifest_sha256": "5a6063aa4831269775f3568caf0bae45593ffa530a4581db30cc543f3c67db08",
+          "max_source_steps": 220,
+          "min_source_steps": 123,
+          "native_admission": "requires separate current-identity complete trajectory validation",
+          "source_sha256": "516758506d26561d4eebcaacb377785f869f00f1139de46364d7edc8dfe6f58f",
+          "status": "installed"
+        },
+        "libero-official-90-044": {
+          "directory": "/home/byd/Projects/sim-platform-synthesis/.local-data/source-replay/libero-official-90-044",
+          "episodes": 50,
+          "manifest_sha256": "7d82f5932c38d83378a3da72d3c5df80b8a1c2bd08428e0cc9b5623685f36db3",
+          "max_source_steps": 139,
+          "min_source_steps": 97,
+          "native_admission": "requires separate current-identity complete trajectory validation",
+          "source_sha256": "84cfbff7f32587cbae076e1275c69c3e29b1a11bb957c5c5b78b53147588c30d",
+          "status": "installed"
+        },
+        "libero-official-90-046": {
+          "directory": "/home/byd/Projects/sim-platform-synthesis/.local-data/source-replay/libero-official-90-046",
+          "episodes": 50,
+          "manifest_sha256": "8573c404500e9ee49c3c2c6485e60995241ff27d71a1a9feea42859360180799",
+          "max_source_steps": 173,
+          "min_source_steps": 113,
+          "native_admission": "requires separate current-identity complete trajectory validation",
+          "source_sha256": "95479e7fbbde98d04aa90cb35475429ee984face159de74fa02eac9dc3e63757",
+          "status": "installed"
+        }
+      },
+      "status": "running"
+    },
+    "native_acceptance": false
+  },
+  "observer": {
+    "handoff": {
+      "at": 1794415421.550406,
+      "old_pid_confirmed_absent": 3866285,
+      "prior_tool_exit_code": 0,
+      "prior_terminal": {
+        "finished": true,
+        "observations": 3479,
+        "peak_native_workers": 1
+      },
+      "prior_snapshot_sha256": "ae1f46cfa03b310cb0264cddaef44da9263442477332448cfa6ced6d4b40efb9",
+      "prior_snapshot_at": 1794415279.8715627,
+      "service_pid": 3859623,
+      "service_unchanged": true,
+      "new_observer_seconds": 43200,
+      "new_observer_read_only": true
+    },
+    "final_snapshot": {
+      "observed_at": 1794418638.851487,
+      "monitor_pid": 4017275,
+      "observations": 1565,
+      "peak_native_workers": 1,
+      "violation": false,
+      "native_workers": [],
+      "active_leases": []
+    },
+    "gap_note": "Old two-hour observer exited normally. Its final sample and replacement first sample have a gap; continuous observer coverage across this gap is not claimed. Service/resource guard continued unchanged."
+  },
+  "validation": {
+    "tested_product_commit": "48f4a99",
+    "full_cpu_passed": 7942,
+    "full_cpu_skipped": 43,
+    "full_cpu_failed": 0,
+    "web_build_passed": true,
+    "tests_repeated": false,
+    "reason": "Only runtime acceptance and documentation; product code unchanged."
+  },
+  "service_and_isolation": {
+    "at": 1794418639.7266302,
+    "http": 200,
+    "manager": {
+      "manager_pid": 3556600,
+      "supervisor_pid": 3859617,
+      "restart_count": 3,
+      "started_at": 1794407792.5992787,
+      "policy": "Restart service after exit, three-second delay, no fixed lifetime; explicit stop exits manager"
+    },
+    "service": {
+      "host_supervisor_pid": 3859617,
+      "bwrap_pid": 3859622,
+      "host_service_pid": 3859623,
+      "pid_namespace": "pid:[4026533590]",
+      "selected_gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+      "visible_device_nodes": [
+        "/dev/nvidia1",
+        "/dev/nvidiactl",
+        "/dev/nvidia-uvm",
+        "/dev/nvidia-uvm-tools",
+        "/dev/nvidia-modeset",
+        "/dev/dri/renderD130",
+        "/dev/dri/card3"
+      ],
+      "started_at": 1794407792.6963658,
+      "minimum_memory_gib": 12,
+      "minimum_free_disk_gib": 100,
+      "data_root": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live",
+      "port": 8081,
+      "native_acceptance": false,
+      "stem": "unit45c-confined-service-1794407792618992855",
+      "policy": "Gate new execution and interrupt owned native workers; preserve HTTP. Scope-owned restart manager restarts unexpected service exit."
+    },
+    "scope": "RuntimeMaxUSec=infinity\nActiveState=active\n",
+    "monitor": {
+      "observed_at": 1794418638.851487,
+      "native_workers": [],
+      "active_leases": [],
+      "waiting_leases": [],
+      "peak_native_workers": 1,
+      "violation": false
+    },
+    "gate": {
+      "monotonic": 482922.259783802,
+      "allowed": true,
+      "reason": null,
+      "observed_at": 1794418639.5812583
+    },
+    "download": {
+      "pid": 3659294,
+      "status": "running",
+      "active_stage": 6,
+      "resume_after_local": null,
+      "last_wait_observed_at": 1794412790.8388538,
+      "rate_limit_bytes_per_second": 8388608
+    },
+    "charged_total_bytes": 7294578311,
+    "gpu": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 4027830, 8616 MiB\nGPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 4027797, 6983 MiB\n",
+    "processes": "    PID    PPID     ELAPSED STAT COMMAND\n3556600  528131    08:46:51 SNs  /home/byd/Projects/sim-platform-synthesis/.venv/bin/python -B /home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/run-persistent-service-loop.py\n3659294  528131    06:46:05 SNsl /home/byd/Projects/sim-platform-synthesis/.venv/bin/python -B /home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/resume-libero-with-time-cap.py\n3859617 3556600    03:00:47 SN   /home/byd/Projects/sim-platform-synthesis/.venv/bin/python -B /home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/run-persistent-confined-service.py\n3859623 3859622    03:00:47 SNl  /home/byd/Projects/sim-platform-synthesis/.venv/bin/python -B -m uvicorn local_platform.server:app --host 127.0.0.1 --port 8081\n4017275  530260       53:38 SNs  .venv/bin/python -B .local-data/native-synthesis/setup/watch-unit61-queue.py\n",
+    "memory_available_kib": 45778748,
+    "disk_free_bytes": 2972478189568,
+    "evaluation_untouched": true
+  },
+  "git": {
+    "merged_main": false,
+    "pushed": false,
+    "branch_retained": true,
+    "reason": "Remaining G2 acceptance, actual browser zoom and G0/G1 dependency validation/integration remain incomplete."
+  },
+  "artifacts": [
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-00714f50ec814330be02-registered.png",
+      "bytes": 27230,
+      "sha256": "e4b0f0843eac9b72e26ba58ddd5b54fab237b5018a653aaa2f2e709eb2de4c4b"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-01ce44d5fe38418ab639-registered.png",
+      "bytes": 49639,
+      "sha256": "46d9843b4a724c3fde157d256a5c1ae1c7c83c665b69e7f9d514558ca4d1e4c0"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-020495722ab943ba810b-registered.png",
+      "bytes": 27282,
+      "sha256": "1f4c9d386b788f1532706ad878a0ee96c5e1fddbad4256a3d8ec72f33983f5d2"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-0621ff8d905c4a11be4a-registered.png",
+      "bytes": 29961,
+      "sha256": "06a745aabb0c4267376fe31e6839b589c5826ecaf25d64be75bc8ac833353b04"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-0736a3989f3b4206bc7d-registered.png",
+      "bytes": 27378,
+      "sha256": "269715dd927e5c8683c186e6a2c0f88695623b932352729ea6f0533cd0e8d71e"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-0942210bd1a84bacae79-registered.png",
+      "bytes": 51774,
+      "sha256": "35e831960323c2e492afb878e8f9cc9cb990d9ee9c3ff819b53667c713e5f750"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-0b5b9acbc43c44b4af54-registered.png",
+      "bytes": 27219,
+      "sha256": "9363a0af365132fd27b5847cfd919e070e425b1c4946d40f877fa3d1d53b75a6"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-0d0d26cb52164c209b66-registered.png",
+      "bytes": 27297,
+      "sha256": "d6cdaca0a444e1447ac322330e8df06980e58d2c8630baeed35a404582e51745"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-11151c07b01c47d2b642-registered.png",
+      "bytes": 37070,
+      "sha256": "aaf01dd363e5a8d00769bb0d8dc869ff3c238adfbf853765aa0dc2ef76eb9772"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-140df2bba0a148b9bc75-registered.png",
+      "bytes": 51964,
+      "sha256": "cc2c6f0dc4d1c9c1887fc90e7e74beb91da603a49e940068aea626b85bfa611a"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-15a97450a48c4ef49a43-registered.png",
+      "bytes": 49232,
+      "sha256": "8fe40ed58748dd314c856a71aa4a6f3d1cd0c5438dc6e66857f662815e9b33d8"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-1daab4e1daaf4a299df5-registered.png",
+      "bytes": 51559,
+      "sha256": "b6271881f596080a336588dc2f4d1257f57d5a372eed933767be3a9cd444d795"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-1f94d1363e0e49d6ae13-registered.png",
+      "bytes": 51947,
+      "sha256": "7913f3871e64f46a555be26741e0d0765521c6ee0141520243c2e6a3c8d0053a"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-28527a01dfb44ae4b562-registered.png",
+      "bytes": 27262,
+      "sha256": "ca6692401103396dba02ab749b589176b34a357ee2c0cbc7209f735b2658e87d"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-33d0ebb9cdbb41f1899f-registered.png",
+      "bytes": 51982,
+      "sha256": "57586a83507741798205636fb9e1a6cba98e482491d460f47c3654769920c76b"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-34a59b93a69e40aeba3f-registered.png",
+      "bytes": 27411,
+      "sha256": "5ea563db38ff2269f01bf201ea1330020c69f0cd3b541d8f2d0398f0b99dadbc"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-366a089bc58442f597ca-registered.png",
+      "bytes": 52116,
+      "sha256": "967f6b82996970aabd5548908e40b57e26157a4ea772c56254420603eed71361"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-36af565b5ceb4ed980ef-registered.png",
+      "bytes": 52036,
+      "sha256": "c7979b2ac88199202ac98f3fdeca9f9dd1332549e5164d39cd184fbe1f6ee00b"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-37ec68b4a8b54ac1a0a6-registered.png",
+      "bytes": 51950,
+      "sha256": "b1db8b08f6c8808a2ee9d19e7fda15795a5822f40f1afa59532c0c47ec8807f3"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-397c7759f98d4e9286ac-registered.png",
+      "bytes": 51818,
+      "sha256": "295298a480e1a23e70279a380dc9c42b967f5e7737ca990e061a1d5810319846"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-3c41b6b5c50145259055-registered.png",
+      "bytes": 52061,
+      "sha256": "899995e65594b609195d89a7522dced38f70a6e58ee2b23e458e0f0a10202645"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-3caecd6a6a4d495a8119-registered.png",
+      "bytes": 55387,
+      "sha256": "876d63b134b428db0eaef1c773b0d945320a6d538bfe02436f489344c20908f2"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-414e47d120aa4319b9ec-registered.png",
+      "bytes": 27207,
+      "sha256": "aa9604ac7a137edc43f6065144c752eab933db04d786d57d2c04db67cb695116"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-422361660e7049fa890d-registered.png",
+      "bytes": 27229,
+      "sha256": "bb637fcfc8f0b8390095ed19f87d412565c2a66f33f054f06a673dda2e44d703"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-44cdba61482e400e9abd-registered.png",
+      "bytes": 51780,
+      "sha256": "9eaf37d5266b2ad2d8d50fe098f0b0e898a60932e2e8be175c138e21e93dcf00"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-4f1b74bbf75142b1a378-registered.png",
+      "bytes": 52049,
+      "sha256": "0b2416cf91cdf0ce2799afccf7bd63687d096cd6cf48d09b1ed3ffb691df0783"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-4fce5dc9483944249456-registered.png",
+      "bytes": 27491,
+      "sha256": "512650028e6f72749f00547a09fa8a0c57b9b6ce6e6612f65c24fb5d26938e49"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-51114382ae6c4661ab79-registered.png",
+      "bytes": 27277,
+      "sha256": "a9887ae848e5ac9947bb97588f4add1fc8ce300b23d61561ede327199747c7ca"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-54ceeea3357440498377-registered.png",
+      "bytes": 51842,
+      "sha256": "602a3b348af1a33783749d0fa06764a026813e590db2772b81be59e625dc58c9"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-5a471f8809014d4f9589-registered.png",
+      "bytes": 51746,
+      "sha256": "79360eaa23f15a6be34a65e900e7ab8e0084250d9693ad153bfb76c45cec42c9"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-5aa4558592d74127b97f-registered.png",
+      "bytes": 27182,
+      "sha256": "64588c8b8783a04c4027faea25d58054de5706d5a54979c524caf322ac223372"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-5b418f1cd2364d03b0e0-registered.png",
+      "bytes": 51918,
+      "sha256": "37c68dbb863ebfc6167a86f15d253732a21fbb29b380cb31c17a6d149d0c1217"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-6107a808d1ad40dcaf8c-registered.png",
+      "bytes": 52087,
+      "sha256": "3c625677c3ebf3fef2e4eedbd0ba7c4b6406d893a522e0495eb499365f1a7d79"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-62460027e7094269a95f-registered.png",
+      "bytes": 51648,
+      "sha256": "9c5c89298767f3ec6eb777c73643aedd4ac17463ab50eaa33162f8fa21e49209"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-6858421e3a3d442abfd8-registered.png",
+      "bytes": 52066,
+      "sha256": "ff05b058b35840679a4d289a1284c0c2457c4a589f607a51705e98b3f293dc0b"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-7094ab02188646c48370-registered.png",
+      "bytes": 51910,
+      "sha256": "d6ab9f095f9cf6663a1deeb9ab00a2fc94bcf28d5626e5131f9278ce6e3d8191"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-72469a968e10493391c6-registered.png",
+      "bytes": 29974,
+      "sha256": "22b59c8cd6b6a478db110cbf6e01db1ac4f1118ad4e3412d1e78a863faf552d9"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-73710f03c58f4381986c-registered.png",
+      "bytes": 27210,
+      "sha256": "87a1b6dfdf3c6ad13f4c5e5e25e16f33e072ab1edfa6b93ab5d0fb5cfe15e5ff"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-753484c19f2c40f48c95-registered.png",
+      "bytes": 51885,
+      "sha256": "248130b435d72adce09e25de9a5d3cddf17fbad8a1380a7933f0846e1f656fc0"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-78668504644f4e57bc6d-registered.png",
+      "bytes": 51881,
+      "sha256": "bb5303e6e5afa261189fd1763be357231242d34648dbd569ade0b71c944121c3"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-79456d314d7248ec90e1-registered.png",
+      "bytes": 51879,
+      "sha256": "27c2456522e7d5643b921c14b8c7da915ebe5564a914c509791f5d0c5f19f013"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-79707d1d84a14aa9898b-registered.png",
+      "bytes": 55355,
+      "sha256": "a227e918049d0080888a0053dc384e59097c0f5fd1e0380f74a1bf94fb04d4ca"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-7bb559df9fd64e528cec-registered.png",
+      "bytes": 52136,
+      "sha256": "027bb7615340056e0cf6f6ecb1340573e4240ff398398d4f483e5422d5c055a5"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-7d0bc2e14d33450996d6-registered.png",
+      "bytes": 52026,
+      "sha256": "f70a24c2f0f75407a1630a012db5805a162897923401b3fbadbe81414e5db2f9"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-7d498bd883194636ba4d-registered.png",
+      "bytes": 27279,
+      "sha256": "220fcb1c83abe89495b881b03076a9969d106a31096d586bb969ffe45a4fc035"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-7e6aa07f47e645b3a701-registered.png",
+      "bytes": 51758,
+      "sha256": "29d745f6c9255a5a477037119b8e2e9e894592a076982c86244bf36847e4fc47"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-80f5a1a5ac974d0a8105-registered.png",
+      "bytes": 51813,
+      "sha256": "3e8999408642d4b0bbf829b13e88c121a304ff413313f7c50ce4e6778d4c7773"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-811f986c51fe45e0a12b-registered.png",
+      "bytes": 51982,
+      "sha256": "ff5a46153556de953725e78f2c69b9a22c451e8b4bf70214d3d1f1db043c35d6"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-82adb99df0b342648009-registered.png",
+      "bytes": 52065,
+      "sha256": "9b3a74b0f116a6b794bd2784cb170355c5c0323dc09e79c3dc1723e94bf5f413"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-8471a6ab731a4d1f8d33-registered.png",
+      "bytes": 27344,
+      "sha256": "8a68310767b52cee77747020926caa776549b211bb016c75e60717bbc4d2e92d"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-850781340d724c879fb1-registered.png",
+      "bytes": 55168,
+      "sha256": "bb90af51676b0e833da36691d5ac3453c31d009534d5a84af49a0209b864d9b5"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-87a076aefffa4e4b9584-registered.png",
+      "bytes": 51820,
+      "sha256": "dc671d32d6f29d4458ef12be5a997f05482c5ff682e72915d69b7873872870f1"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-885ff9b9775d4f05a420-registered.png",
+      "bytes": 27341,
+      "sha256": "ab7316bec9091ab98ce5f93a58505cd742568bb974f35edc38d97ecfb57024c3"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-8b2d0ff90cc0459fa884-registered.png",
+      "bytes": 52016,
+      "sha256": "02a23a9b1834879da952b12bbc42c6c84014a39fddcedfbe2d3e6a0d82cac593"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-8f301f6b1ee74c248a01-registered.png",
+      "bytes": 51968,
+      "sha256": "f53a7bd7e61e31bc43327d1c75fe74b3d234734f38d1884f17ff49c9309b8a68"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-a2e46df42eec4675a844-registered.png",
+      "bytes": 52134,
+      "sha256": "b93e5ae2feaffed95feafd4382094a3f7e6bfded1b6b9ddc5b3eaca99d229dc9"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-a3339dcf003a43d39e2a-registered.png",
+      "bytes": 51945,
+      "sha256": "c7c887c9ca8da3419737a63740cc27879856173c7a0df6d40ee45165dab9e8b0"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-aa968cb4ffed4802879c-registered.png",
+      "bytes": 27360,
+      "sha256": "9cd86021d7e28c682d899c7ec01df61add4cf861005487d29f48a1e1c48bb8ab"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-adde700a27ae48b08a31-registered.png",
+      "bytes": 51825,
+      "sha256": "4eeb5af92f285dbe8b5ebd96684ba139ff4331a65bab0c363c758b67ab2ba1fe"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-b19e6f30e3a740e1b65b-registered.png",
+      "bytes": 55121,
+      "sha256": "fdf9edfe5243556243d83c75683735fa3cdbbb7fad913787bdd03c0b2b0b3c3f"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-b41802f5428f453aa257-registered.png",
+      "bytes": 27312,
+      "sha256": "b4decf77971e7bb0a96bdb1dabcb361e217f2bfe034a3b8880a35ed420f7aa80"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-b7fc4294c8164df48b22-registered.png",
+      "bytes": 27260,
+      "sha256": "39686b87847fef250f53306a512c1bedbbbe864a0f817f0b21ae985880e7d4bf"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-bbb5c994dd1d4a018f04-registered.png",
+      "bytes": 27185,
+      "sha256": "060bcaccec33564ec0af543cbcaf9a673be8424ac90275e74ceac9250292c93a"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-bfeb071b041443eaa140-registered.png",
+      "bytes": 52004,
+      "sha256": "7635e93aa2b1d3dea7bd392ca61c0960b7104047bb8dfa60492371bc9277e12b"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-c66cef7cd9204b5f9da0-registered.png",
+      "bytes": 27127,
+      "sha256": "806b85b3f5359baa0a0b277639be2644510b36b85fb92d07187ed0d35ebbfe35"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-c8b0ef5984f04575a372-registered.png",
+      "bytes": 51867,
+      "sha256": "c80e69e36a039b60b22386c5429c3ab974428be542901f015661151c32a331f7"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-cf42407e32d54a3e87a1-registered.png",
+      "bytes": 27286,
+      "sha256": "5de75822e847aea865967b9d8f789ae0fb58f255c5132f864e0b623a058cb8fb"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-cf9e6a8f3c124b5280f2-registered.png",
+      "bytes": 51861,
+      "sha256": "e84ebfc128d444fdc039234a2a3aaeefcb8c27c7a5cef6a65097822b5d52ed44"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-d21f42a1309f422fa1c5-registered.png",
+      "bytes": 51878,
+      "sha256": "b0da36befa30568a441301b5d41999c033b9edc385c6d3f8b17201093162d78b"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-d2ad80a1f27f427e82b5-registered.png",
+      "bytes": 51861,
+      "sha256": "eaabb859716a645ecbdd9e76e4631e7a40a267efabeb8e44c255f35ff669b99a"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-d2b773fea5474c0aab88-registered.png",
+      "bytes": 52047,
+      "sha256": "bd0513ed96c20e6662f4f663f37cedad91332925d3ad2ce4568c3fea1b6887b4"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-d3a82f5dfb0541ea845e-registered.png",
+      "bytes": 27288,
+      "sha256": "253ef9014d8bc23886196c9523d6e179a96c19570584c384161db95c3954719f"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-d59a9cca775440818e5e-registered.png",
+      "bytes": 51867,
+      "sha256": "7202165f872b78c451c85096266214c0bb4289a47c2ae87ed10f74cac5a26cbd"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-d7ac10f61716450f912f-registered.png",
+      "bytes": 49348,
+      "sha256": "b49c54a644e8428794cb6b6236e0aa506734e3c71bb64df731c19e560aa6e919"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-e0096f31256a42c281fd-registered.png",
+      "bytes": 27162,
+      "sha256": "b6ca7b068d754e0627e2183b6e557079d75de7920a8ba5529373b15ecbc798e5"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-e3d15bcaf2414b888203-registered.png",
+      "bytes": 51855,
+      "sha256": "227e2f8948efe48af383831b059563fa6b68d2dd543a2a40da48f253ed7dcf0a"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-ee638f260c96453497e8-registered.png",
+      "bytes": 27267,
+      "sha256": "2b55d72e7af4ee1e5bd004b489472fc17ba967b27e49a270d8764a1e92cfab4d"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-f280372dfd914fc98045-registered.png",
+      "bytes": 55294,
+      "sha256": "6f7a248ed2de14b73047fd66ec90d9060f3c35a864dd2f2c3277e866b68b3037"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-f30149ece6dd45648bdf-registered.png",
+      "bytes": 27362,
+      "sha256": "87f70a8d69446943abbb205bb85175f2def1f3afc5506f7caec62c1a8bd74033"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/gen-f41bc6e89f0140cdb7ff-registered.png",
+      "bytes": 52145,
+      "sha256": "13d0cfa05ed951f9e4b6d0f7c52d364368de0a77069ef55782a241dfdf342cf9"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/latest-registered.png",
+      "bytes": 27286,
+      "sha256": "5de75822e847aea865967b9d8f789ae0fb58f255c5132f864e0b623a058cb8fb"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-browser/registered-via-ui.json",
+      "bytes": 12711,
+      "sha256": "64a330b6eccba4fd8b763b85e98566864b6aee1c513d3be62ef9d2b5fef3e8e4"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-download-final-snapshot.json",
+      "bytes": 2982,
+      "sha256": "950bd7f6d4146caf967fce15fb078f7aed1f53343e4daad06b48d5d365784938"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-download-progress.json",
+      "bytes": 403,
+      "sha256": "4b872dc7cd2e4d29d8153480097cc8671a41a96dd3b7f32e822f1978bd63640f"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-live-check.json",
+      "bytes": 3017,
+      "sha256": "2ced0a62295b05be60f3c3d87936e7914735b38ae6e4b82dcd8558837c5d6e48"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-monitor-handoff.json",
+      "bytes": 462,
+      "sha256": "7b1b56aef034ae45cde81a740a2e2c4582ac7a97e5d0f8f32acb9d4913a86aa3"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-native-audit.json",
+      "bytes": 650861,
+      "sha256": "6be963a45f08fe20326457696ef0069552ea2c133f9dcceee13f2a45e59c94db"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-native-cleanup-journal.jsonl",
+      "bytes": 103823,
+      "sha256": "b5c69e1fe8b95dc84240b38498e4e7c9c5636399c7e8b87ba7b4f304e6d596b9"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-native-cleanup-plan.json",
+      "bytes": 88429,
+      "sha256": "a14a7f9d2d4aeb00ad104e5c3c717f0dca9c7a105ee30eba4868d0572d4cf9f1"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-native-cleanup-reference-check.json",
+      "bytes": 5332,
+      "sha256": "33e28d543231467e88064a81b05d8a26bf79f00c40ec9a89eecc85f5305b81a6"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-native-post-cleanup.json",
+      "bytes": 10450,
+      "sha256": "f2c6d0d4c3366e565d2d7c707bcae561d30c98492da474883a7ae2f511f86997"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-queue-final-snapshot.json",
+      "bytes": 54585,
+      "sha256": "176198a459a3fe07a1050f42d81f9f3a28e6b7f6cdaec856235e2b9ce205c8e2"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit61-robotwin-generation-progress.json",
+      "bytes": 218597,
+      "sha256": "57eea0842b7188d3c0b87850872a33c806c747db6c0e3a1f01e2ae8616f9dd3e"
+    }
+  ]
+}

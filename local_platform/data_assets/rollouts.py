@@ -1,6 +1,8 @@
-"""Independent model rollout publications, CPU checks and pinned file readers."""
+"""Legacy model rollout CPU checks and pinned file readers; no collection."""
 from contextlib import contextmanager
 import hashlib
+import fcntl
+import sys
 import importlib.metadata
 import json
 import os
@@ -14,20 +16,19 @@ import threading
 import time
 from fastapi import HTTPException
 from ..model_control import atomic_json, bounded_json
-from ..model_generation.contract import implementation_identity
-from ..resource_evaluation.bindings import ROOT
 from .acquisition_io import stamp
 from .registry import canonical, digest
-from .service import identifier, now
+from .service import now
 
 
-class PublicationCancelled(RuntimeError):
-    pass
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def checker_identity():
-    return {'implementation_sha256':implementation_identity(),'python':platform.python_version(),
-            'numpy':importlib.metadata.version('numpy')}
+    paths = [Path(__file__).with_name(name) for name in
+             ('rollouts.py', 'rollout_dataset.py', 'rollout_format.py', 'rollout_delivery.py')]
+    return {'implementation_sha256': digest({p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}),
+            'python': platform.python_version(), 'numpy': importlib.metadata.version('numpy')}
 
 
 def fd_stamp(fd):
@@ -68,19 +69,37 @@ class Reader:
 
 
 class RolloutAssets:
-    def __init__(self, assets, service):
-        self.assets,self.service=assets,service
-        self.root=service.manager.directory/'model-generation'
+    def __init__(self, assets, manager):
+        self.assets, self.manager = assets, manager
+        self.python = sys.executable
+        self.stop = threading.Event()
+        self.ownership = None
+        self.root = manager.directory/'model-generation'
         self.root.mkdir(parents=True,exist_ok=True)
         (self.root/'datasets').mkdir(exist_ok=True)
         self.active={}; self.delivery_lock=threading.Lock(); self.check_lock=threading.Lock(); self.process_lock=threading.Lock(); self.processes=set()
         assets.rollouts=self
 
+    def start(self):
+        self.manager.compute_lock.assert_owner()
+        owner = (self.root/'controller.lock').open('a')
+        try:
+            fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BaseException:
+            owner.close()
+            raise RuntimeError('Another rollout owner is still using this directory')
+        self.ownership = owner
+        self.recover_scratch()
+
     def close(self):
+        self.stop.set()
         with self.process_lock:
             processes=list(self.processes)
         for process in processes:
-            self.service.manager.terminate(process)
+            self.manager.terminate(process)
+        if self.ownership is not None:
+            self.ownership.close()
+            self.ownership = None
 
     def validate(self, directory, expected, expected_files=None, *, max_seconds=135):
         # The control process never imports numpy, reads frames or loads engines.
@@ -92,10 +111,10 @@ class RolloutAssets:
             source=Path(tmp)/'expected.json'; output=Path(tmp)/'result.json'
             atomic_json(source,expected)
             env=dict(os.environ,PYTHONPATH=str(ROOT),CUDA_VISIBLE_DEVICES='',OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1',MKL_NUM_THREADS='1')
-            command=[self.service.bindings.composed.python,'-m','local_platform.model_generation.dataset',
+            command=[self.python,'-m','local_platform.data_assets.rollout_dataset',
                      '--directory',str(directory),'--expected',str(source),'--output',str(output)]
             with self.process_lock:
-                if self.service.stop.is_set(): raise RuntimeError('采集服务正在停止')
+                if self.stop.is_set(): raise RuntimeError('旧数据读回服务正在停止')
                 process=subprocess.Popen(command,cwd=ROOT,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
                 self.processes.add(process)
             try:
@@ -109,7 +128,7 @@ class RolloutAssets:
                     raise ValueError('Rollout files changed during validation')
                 return value['result']
             finally:
-                self.service.manager.terminate(process)
+                self.manager.terminate(process)
                 with self.process_lock: self.processes.discard(process)
 
     def _row(self,db,version_id):
@@ -187,82 +206,6 @@ class RolloutAssets:
         for parent in self.assets._version(db,version_id)['descriptor']['process']['parent_version_ids']:
             self.require_available(db,parent,visited)
 
-    def publish(self,plan,run,expected):
-        attempt=expected['attempt_id']
-        with self.assets.repository.lock:
-            old=self.assets.repository.db.execute('SELECT version_id FROM rollout_bindings WHERE dataset_id=?',(attempt,)).fetchone()
-        if old:
-            version=self.assets.version(old[0])
-            return {'version_id':old[0],'asset_id':version['asset_id']}
-        with self.service.publication_guard(plan,run):
-            pass
-        source=self.service.manager.directory/'runs'/run['id']
-        remaining_seconds=lambda: self.service.remaining_seconds(plan['id']) if hasattr(self.service,'remaining_seconds') else 135
-        report=self.validate(source,expected,run['result']['model_rollout']['files'],max_seconds=remaining_seconds())
-        if report!=run['result']['model_rollout']: raise ValueError('Run report differs from verified source')
-        size=sum(file['size_bytes'] for file in report['files'])
-        spec=plan['request']
-        if size>spec['max_attempt_bytes']: raise ValueError('Rollout publication exceeds reserved storage')
-        destination=self.root/'datasets'/attempt
-        staging=self.root/('publish-'+attempt)
-        if staging.exists():
-            if staging.is_symlink(): raise ValueError('Staging path is a link')
-            shutil.rmtree(staging)  # Exact owned scratch; original attempt is retained.
-        if not destination.exists():
-            if shutil.disk_usage(self.root).free < spec['minimum_free_bytes']+size:
-                raise ValueError('Insufficient disk space for independent publication')
-            staging.mkdir(); (staging/'rollout').mkdir()
-            try:
-                for item in report['files']:
-                    before=stamp(source/item['path'])
-                    fd=os.open(source/item['path'],os.O_RDONLY|os.O_NOFOLLOW)
-                    with os.fdopen(fd,'rb') as incoming, (staging/item['path']).open('xb') as outgoing:
-                        if fd_stamp(incoming.fileno())!=before: raise ValueError('Source changed before copy')
-                        remaining=item['size_bytes']; checksum=hashlib.sha256()
-                        while remaining:
-                            data=incoming.read(min(1024*1024,remaining))
-                            if not data: raise ValueError('Short source file')
-                            outgoing.write(data); checksum.update(data); remaining-=len(data)
-                        if incoming.read(1) or fd_stamp(incoming.fileno())!=before or checksum.hexdigest()!=item['sha256']:
-                            raise ValueError('Source changed during copy')
-                fingerprints=self._files(staging,report['files'])
-                if self.validate(staging,expected,report['files'],max_seconds=remaining_seconds())!=report or self._files(staging,report['files'])!=fingerprints:
-                    raise ValueError('Published copy differs')
-                staging.rename(destination)
-            finally:
-                if staging.exists(): shutil.rmtree(staging)
-        else:
-            fingerprints=self._files(destination,report['files'])
-            if self.validate(destination,expected,report['files'],max_seconds=remaining_seconds())!=report or self._files(destination,report['files'])!=fingerprints:
-                raise ValueError('Recovered publication differs from the attempt')
-        state={'availability':'AVAILABLE','integrity':'PASSED','readability':'PASSED','task_result':report['outcome'],
-               'checker_identity':checker_identity(),'checked_at':now(),'errors':[]}
-        asset_id,version_id=identifier('data-asset'),identifier('data-version')
-        binding=run['execution_binding']['resource_binding']
-        # Pin before committing the cross-database association. A crash may leave
-        # a conservative orphan pin, never an unprotected published source.
-        with self.service.publication_guard(plan,run), self.assets._transaction() as db:
-            self.service.bindings._pin('model_rollout_dataset',attempt,binding)
-            old=db.execute('SELECT version_id FROM rollout_bindings WHERE dataset_id=?',(attempt,)).fetchone()
-            if old:
-                return {'version_id':old[0],'asset_id':self.assets._version(db,old[0])['asset_id']}
-            self.service.published.reserve_asset_split(db,[report['source_family_id'],*['file-sha256-'+x['sha256'] for x in report['files']]],report['split'])
-            descriptor={'schema_version':'data-asset-version.v1',
-                'scope':{'kind':'CUSTOM','benchmark_id':'custom','task_ids':[run['task_id']],'robot_ids':['panda'],'control_modes':['joint_position']},
-                'publication':{'kind':'PLATFORM_DERIVED','official_source_id':None,'publisher':'platform','source_url':None,
-                    'release_revision':None,'claimed_official':False,'evidence':{'kind':'VERIFIED_MODEL_ROLLOUT','official_claim_verified':False}},
-                'process':{'kind':'GENERATION','method_id':'real-model-rollout.v1','parent_version_ids':[],
-                    'parameters':{'outcome':report['outcome'],'steps':report['steps'],'instruction_text':plan['request']['instruction_text'],
-                                  'instruction_locale':plan['request']['instruction_locale']},'source_refs':expected},
-                'usage':{'declared_purposes':[],'platform_purposes':[],'declared_split':report['split'],'platform_split':report['split']},
-                'files':report['files'],'lineage':{'family_ids':[report['source_family_id']],'assurance':'VERIFIED_MODEL_ROLLOUT'}}
-            db.execute('INSERT INTO assets VALUES(?,?,?,?)',(asset_id,plan['request']['name']+' · '+report['outcome'],
-                '独立保存的真实模型 rollout；格式可读不等于成功示范、官方成绩或训练兼容。',now()))
-            self.assets._insert_version(db,asset_id,version_id,1,descriptor)
-            db.execute('INSERT INTO rollout_bindings VALUES(?,?,?,?,?,?,?)',(version_id,attempt,canonical(expected),canonical(report),canonical(fingerprints),canonical(state),now()))
-            db.execute('INSERT INTO rollout_checks(version_id,report) VALUES(?,?)',(version_id,canonical(dict(state,report=report))))
-        return {'version_id':version_id,'asset_id':asset_id}
-
     def check(self,version_id):
         with self.lease(version_id) as row:
             directory=self._directory(row); before=checker_identity(); fingerprints=None
@@ -305,7 +248,7 @@ class RolloutAssets:
             before=checker_identity(); fingerprints=self._files(directory,report['files'])
             arguments=['--directory',str(directory),'--expected',str(source),'--output',str(output)]
             if destination is None:
-                module='local_platform.model_generation.dataset'
+                module='local_platform.data_assets.rollout_dataset'
                 arguments+=['--preview-frame',str(frame)]
             else:
                 module='local_platform.data_assets.rollout_delivery'
@@ -313,8 +256,8 @@ class RolloutAssets:
                 arguments+=['--report',str(report_path),'--destination',str(destination)]
             env=dict(os.environ,PYTHONPATH=str(ROOT),CUDA_VISIBLE_DEVICES='',OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1',MKL_NUM_THREADS='1')
             with self.process_lock:
-                if self.service.stop.is_set(): raise HTTPException(409,'采集服务正在停止')
-                process=subprocess.Popen([self.service.bindings.composed.python,'-m',module,*arguments],cwd=ROOT,env=env,
+                if self.stop.is_set(): raise HTTPException(409,'旧数据读回服务正在停止')
+                process=subprocess.Popen([self.python,'-m',module,*arguments],cwd=ROOT,env=env,
                     stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
                 self.processes.add(process)
             try:
@@ -331,7 +274,7 @@ class RolloutAssets:
                     return result['preview']
                 return value['result']
             finally:
-                self.service.manager.terminate(process)
+                self.manager.terminate(process)
                 with self.process_lock: self.processes.discard(process)
 
     def preview(self,version_id,frame):

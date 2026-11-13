@@ -209,7 +209,11 @@ def physx_library_identity(runtime_root):
         raise ValueError("Missing installed PhysX GPU library for source replay")
     stat = path.stat()
     stamp = (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
-    return {"path": str(path), "size_bytes": stat.st_size, "sha256": _cached_hash(str(path), stamp)}
+    checksum = file_hash(path)
+    after = path.stat()
+    if stamp != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+        raise ValueError("PhysX library changed during verification")
+    return {"path": str(path), "size_bytes": stat.st_size, "sha256": checksum}
 
 
 def prepare(source_id, runtime_root, *, archive_path=None):

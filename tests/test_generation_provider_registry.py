@@ -28,7 +28,6 @@ def registration_path(root):
 
 @pytest.mark.parametrize("provider,module", [
     ("maniskill_motionplanning", "native_maniskill"), ("robotwin_expert", "native_robotwin"),
-    ("portable_mujoco", "portable"), ("portable_isaacsim", "portable"),
 ])
 def test_existing_registrations_preserve_dispatch_and_have_scoped_identity(provider, module):
     assert registry.registration(provider)["module"] == module

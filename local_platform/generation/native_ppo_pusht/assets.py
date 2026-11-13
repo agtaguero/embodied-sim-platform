@@ -8,8 +8,9 @@ import xml.etree.ElementTree as ET
 from ..native_ppo.assets import REVISION, SOURCE_RELATIVE, SOURCE_SHA256, _file, _regular
 from ..native_ppo_ee.assets import dependency_identity
 from ..source_replay_assets import validate_asset_references
+from .historical_ik import source_identity as position_controller_identity
 
-MODES = {'pd_ee_delta_pos': {'recipe_id': 'maniskill.PushT-v1.panda_stick.ppo.pd_ee_delta_pos.v1',
+MODES = {'pd_ee_delta_pos': {'recipe_id': 'maniskill.PushT-v1.panda_stick.ppo.pd_ee_delta_pos.v2',
                      'action_dimension': 3,
                      'checkpoint_name': 'ppo_pd_ee_delta_pos_ckpt.pt',
                      'checkpoint_sha256': '310ca96750e285573a424dca270a732bccd74bf44f09f26e0fe81016899aa340',
@@ -176,7 +177,9 @@ def asset_identity(runtime_root, package_asset_root, mode, *, fresh=False):
             'metadata': metadata, 'checkpoint_revision': REVISION, 'native_sources': native_sources,
             'robot_assets': robot_assets, 'scene_assets': scene_assets,
             'urdf_path': str(urdf), 'physx_gpu_library': gpu, 'ik_dependencies': dependencies,
-            'initialization_dependencies': initialization_dependency_identity(package.parent, fresh=fresh)}
+            'initialization_dependencies': initialization_dependency_identity(package.parent, fresh=fresh),
+            'position_controller': (position_controller_identity(runtime, fresh=fresh)
+                                    if mode == 'pd_ee_delta_pos' else None)}
 
 
 def verify_assets(expected, mode):

@@ -1,0 +1,860 @@
+{
+  "schema_version": "native-synthesis-progress.v1",
+  "at": 1794471722.8744218,
+  "base": "2cf1d46",
+  "branch": "codex/native-synthesis",
+  "status": "twenty_five_existing_successes_read_back_and_query_fix_loaded_at_idle",
+  "final_round_policy_commit": "3ce59ca",
+  "product_code_changed": false,
+  "frontend_code_changed": false,
+  "cpu_regression_repeated": false,
+  "downloads_bytes": 0,
+  "worker_code_sha256": "4a6d7f9d7ba1bb3cb436f65d54de2067ef71ba63a181c46eb88267040f5183f6",
+  "new_acceptances": [
+    {
+      "recipe_id": "robotwin.place_burger_fries.clean.script.v1",
+      "job_id": "gen-f7aba7627bcf48988e15",
+      "record_sha256": "d12341fefe922c9798c846e1137c4c598078bd11f32650d07574a46834d7e196",
+      "batch": "gbatch-f71743c2a8084fa89e2b99625346a9d2",
+      "member": 17,
+      "frames": 215,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    },
+    {
+      "recipe_id": "robotwin.place_burger_fries.randomized.script.v1",
+      "job_id": "gen-3f8436a9a0f346ceb0f9",
+      "record_sha256": "ff9c50e33ec0e8500d2cfcd0a47ba1829c74cc404d92eba20e3252f2bb70e489",
+      "batch": "gbatch-f71743c2a8084fa89e2b99625346a9d2",
+      "member": 18,
+      "frames": 214,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    },
+    {
+      "recipe_id": "robotwin.place_can_basket.clean.script.v1",
+      "job_id": "gen-45b112a3f17649c6a826",
+      "record_sha256": "79083591e2b3c3f466320d2626d92ed2385b2da6f25a1bfb599ee0bc4c7c94d4",
+      "batch": "gbatch-f71743c2a8084fa89e2b99625346a9d2",
+      "member": 19,
+      "frames": 219,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    },
+    {
+      "recipe_id": "robotwin.place_can_basket.randomized.script.v1",
+      "job_id": "gen-38e24bafdef2428194fe",
+      "record_sha256": "e8210f948c1a039880bfe3b32538d8efdaf827e9f8a81218452f9f45605d97e6",
+      "batch": "gbatch-f71743c2a8084fa89e2b99625346a9d2",
+      "member": 20,
+      "frames": 231,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    },
+    {
+      "recipe_id": "robotwin.place_cans_plasticbox.clean.script.v1",
+      "job_id": "gen-4864b98296af4eb09ef6",
+      "record_sha256": "996c452d4b3019dcdae306e3f8c8345e8cfe090f6a35886fc5401f63f332b1f8",
+      "batch": "gbatch-f71743c2a8084fa89e2b99625346a9d2",
+      "member": 21,
+      "frames": 261,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 1
+      }
+    },
+    {
+      "recipe_id": "robotwin.place_cans_plasticbox.randomized.script.v1",
+      "job_id": "gen-c341b3cbf09044799aca",
+      "record_sha256": "2d1a5bc295f66abc8cfc76b8ae47793d51a18cefb098e61a6e98e24b7b94508a",
+      "batch": "gbatch-f71743c2a8084fa89e2b99625346a9d2",
+      "member": 22,
+      "frames": 256,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    },
+    {
+      "recipe_id": "robotwin.place_container_plate.clean.script.v1",
+      "job_id": "gen-e0faee8a74594a92b981",
+      "record_sha256": "07d2dfe2ad2cc91a506182dafb13da7beb7180e7cd24c6ec8e99471638ba5541",
+      "batch": "gbatch-f71743c2a8084fa89e2b99625346a9d2",
+      "member": 23,
+      "frames": 135,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    },
+    {
+      "recipe_id": "robotwin.place_container_plate.randomized.script.v1",
+      "job_id": "gen-b05410b6efa249de9ccd",
+      "record_sha256": "54c24da6f1c3e606161fb0379d5f98115179e358efc4d27f4c0c4cc61a99e290",
+      "batch": "gbatch-f71743c2a8084fa89e2b99625346a9d2",
+      "member": 24,
+      "frames": 139,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    },
+    {
+      "recipe_id": "robotwin.press_stapler.clean.script.v1",
+      "job_id": "gen-1aaf5c5fd4c948c2ab30",
+      "record_sha256": "7d55838977ca28ed6f269df43131bc8a259cc148aee2ac6058564e9c75c27857",
+      "batch": "gbatch-9446ec394f944ae5aa1f72158b8cbcd8",
+      "member": 11,
+      "frames": 118,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    },
+    {
+      "recipe_id": "robotwin.press_stapler.randomized.script.v1",
+      "job_id": "gen-8b5ead6cb2ae4942a047",
+      "record_sha256": "7092994f3e5eef167cc55052e5d1e0330132504c9b705cd3bd458763274a8a46",
+      "batch": "gbatch-9446ec394f944ae5aa1f72158b8cbcd8",
+      "member": 12,
+      "frames": 111,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    },
+    {
+      "recipe_id": "robotwin.put_bottles_dustbin.randomized.script.v1",
+      "job_id": "gen-fe2569c5a52348e98839",
+      "record_sha256": "d6697681c5272549c27968651775b8011f2572239e4fd4eb3914338fb7ce7ef2",
+      "batch": "gbatch-9446ec394f944ae5aa1f72158b8cbcd8",
+      "member": 14,
+      "frames": 589,
+      "outcomes": {
+        "EXECUTION_ERROR": 2,
+        "NOT_EVALUATED": 1,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    },
+    {
+      "recipe_id": "robotwin.put_object_cabinet.clean.script.v1",
+      "job_id": "gen-3bf2ffc9a7bf477ebd79",
+      "record_sha256": "f1ff70eb9e187ba2baebc57123ec2bd59a8f60c51accf5515306699a14c9f345",
+      "batch": "gbatch-9446ec394f944ae5aa1f72158b8cbcd8",
+      "member": 15,
+      "frames": 237,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    },
+    {
+      "recipe_id": "robotwin.put_object_cabinet.randomized.script.v1",
+      "job_id": "gen-93df0bb386694c558d70",
+      "record_sha256": "664d40e07be647cc7942b24944990f1d249eca48b05dc7dcaf626904271c013c",
+      "batch": "gbatch-9446ec394f944ae5aa1f72158b8cbcd8",
+      "member": 16,
+      "frames": 239,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 3,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 22
+      }
+    },
+    {
+      "recipe_id": "robotwin.rotate_qrcode.clean.script.v1",
+      "job_id": "gen-0294982c90a64a6a9d7b",
+      "record_sha256": "4b993560d2b2bc967a8104751ae17547e257cc7cda06a5167d71a72a85558944",
+      "batch": "gbatch-9446ec394f944ae5aa1f72158b8cbcd8",
+      "member": 17,
+      "frames": 149,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    },
+    {
+      "recipe_id": "robotwin.rotate_qrcode.randomized.script.v1",
+      "job_id": "gen-899f9829646f4d7288d6",
+      "record_sha256": "4cc794a10fb9a679990f0889068e9aaa401eda64ed7e2eb870d803dcb1027806",
+      "batch": "gbatch-9446ec394f944ae5aa1f72158b8cbcd8",
+      "member": 18,
+      "frames": 140,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    },
+    {
+      "recipe_id": "robotwin.scan_object.clean.script.v1",
+      "job_id": "gen-ee3f4ecbee514511aca3",
+      "record_sha256": "fe202c4c898756e50ee6fb0b34bbe4481fdaed2a4190f2224cf25bc38aee5d41",
+      "batch": "gbatch-9446ec394f944ae5aa1f72158b8cbcd8",
+      "member": 19,
+      "frames": 146,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 1
+      }
+    },
+    {
+      "recipe_id": "robotwin.scan_object.randomized.script.v1",
+      "job_id": "gen-eb5d022f233c4d09bc44",
+      "record_sha256": "f92f6f11004467cd8753892699146e2a7ea0502c06786050e721c7eec82dc360",
+      "batch": "gbatch-9446ec394f944ae5aa1f72158b8cbcd8",
+      "member": 20,
+      "frames": 168,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 1
+      }
+    },
+    {
+      "recipe_id": "robotwin.shake_bottle.clean.script.v1",
+      "job_id": "gen-c0a47d88e97f4a3fb4c8",
+      "record_sha256": "21e3ac4c70784cce3404a1dcfcd80ad0cd91be792aca07afd5da14a7eef37d2d",
+      "batch": "gbatch-9446ec394f944ae5aa1f72158b8cbcd8",
+      "member": 21,
+      "frames": 222,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    },
+    {
+      "recipe_id": "robotwin.shake_bottle.randomized.script.v1",
+      "job_id": "gen-12aa119c45554ccc87ab",
+      "record_sha256": "65005877dd3be250fcf4c2d2a31eeddce25dc71207187f22f27a86e4a9b09fc8",
+      "batch": "gbatch-9446ec394f944ae5aa1f72158b8cbcd8",
+      "member": 22,
+      "frames": 221,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 1,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    },
+    {
+      "recipe_id": "robotwin.shake_bottle_horizontally.clean.script.v1",
+      "job_id": "gen-624d1ece2dbc40d8ac51",
+      "record_sha256": "b52ab56038ed4ff153522ae6d0f2fb0ceb795661ac45a8141bd75c8d1435547f",
+      "batch": "gbatch-9446ec394f944ae5aa1f72158b8cbcd8",
+      "member": 23,
+      "frames": 249,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    },
+    {
+      "recipe_id": "robotwin.shake_bottle_horizontally.randomized.script.v1",
+      "job_id": "gen-57c53902a8bb449da43f",
+      "record_sha256": "1cd5c3caa168bbdcde6ec4e55cec2bcc40194664b36bd72f5232923a234321dd",
+      "batch": "gbatch-9446ec394f944ae5aa1f72158b8cbcd8",
+      "member": 24,
+      "frames": 246,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 1,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    },
+    {
+      "recipe_id": "robotwin.hanging_mug.randomized.script.v1",
+      "job_id": "gen-fd9239d20b6941d396c1",
+      "record_sha256": "29f6f855ca6a6bdb105a958e5afe0715dae9b1ae662ed21fc9dcba51d394b700",
+      "batch": "gbatch-55b8f1f4403d47da91a3c1fc877c8745",
+      "member": 22,
+      "frames": 302,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 2
+      }
+    },
+    {
+      "recipe_id": "robotwin.lift_pot.clean.script.v1",
+      "job_id": "gen-0a87220272e84c9caa90",
+      "record_sha256": "cdec4fc9a9796736173db9a3532b51516f87073aa3643c31d8903acac078be6b",
+      "batch": "gbatch-55b8f1f4403d47da91a3c1fc877c8745",
+      "member": 23,
+      "frames": 97,
+      "outcomes": {
+        "EXECUTION_ERROR": 1,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 1
+      }
+    },
+    {
+      "recipe_id": "robotwin.lift_pot.randomized.script.v1",
+      "job_id": "gen-9babbb537abd49918a13",
+      "record_sha256": "e7c2451ba98d9dcbe1e04c9776008ac19dbebd21f00020660bfc75e32f4d38c0",
+      "batch": "gbatch-55b8f1f4403d47da91a3c1fc877c8745",
+      "member": 24,
+      "frames": 102,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 1,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 4
+      }
+    },
+    {
+      "recipe_id": "robotwin.move_can_pot.clean.script.v1",
+      "job_id": "gen-dd5809c7a7fa40cbbd40",
+      "record_sha256": "305fce8a40f6f665ec941c786b280cdeddb8a37d520e8bef7cedf4cb92f1a321",
+      "batch": "gbatch-55b8f1f4403d47da91a3c1fc877c8745",
+      "member": 25,
+      "frames": 131,
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    }
+  ],
+  "new_frames": 5137,
+  "new_candidate_outcomes": {
+    "EXECUTION_ERROR": 3,
+    "NOT_EVALUATED": 7,
+    "SUCCESS": 25,
+    "TASK_FAILURE": 32
+  },
+  "current_worker_formal_count": 76,
+  "current_worker_formal_frames": 14447,
+  "expected_final_frontend_scope": 346,
+  "verification": [
+    "25 actual frontend official LeRobot0.4.4 readbacks invoked once on existing successful jobs; no native reruns or previous51 evidence re-exports",
+    "Only25 new records audited against frozen plan/current worker, complete asset binding, every candidate boundary, manifest and complete arrays",
+    "Browser control timeout on randomized stapler recovered by reconnecting the same existing tab; original request had completed, no repeated POST",
+    "Representative completion screenshot visually inspected; actual native browser zoom remains unverified"
+  ],
+  "queue": {
+    "batches": [
+      {
+        "id": "gbatch-55b8f1f4403d47da91a3c1fc877c8745",
+        "status": "COMPLETE",
+        "members": {
+          "succeeded": 32
+        }
+      },
+      {
+        "id": "gbatch-f71743c2a8084fa89e2b99625346a9d2",
+        "status": "COMPLETE",
+        "members": {
+          "succeeded": 32
+        }
+      },
+      {
+        "id": "gbatch-9446ec394f944ae5aa1f72158b8cbcd8",
+        "status": "PARTIAL",
+        "members": {
+          "succeeded": 31,
+          "failed": 1
+        }
+      },
+      {
+        "id": "gbatch-d31853fdbb414b93b5a185e48976c4cb",
+        "status": "COMPLETE",
+        "members": {
+          "succeeded": 4
+        }
+      }
+    ],
+    "successful_native_jobs": 99,
+    "failed_jobs": 1,
+    "active_leases": 0,
+    "waiting_leases": 0,
+    "peak_native_workers": 1,
+    "violation": false,
+    "previous_monitor_exited_with_old_service": true
+  },
+  "service": {
+    "pid_before": 223133,
+    "pid_after": 478679,
+    "manager_pid": 12017,
+    "restarted": true,
+    "seconds_until_new_http200": 5.630293607711792,
+    "http": {
+      "8080": 200,
+      "8081": 200
+    },
+    "compute_after": "",
+    "new_guard_interruptions": 0,
+    "evaluation_modified": false,
+    "execution_hold_released": true,
+    "formal_record_files_preserved": 76
+  },
+  "cleanup": {
+    "files_deleted": 72,
+    "logical_bytes": 1080218766,
+    "reason": "All four native batches ended; byte-identical publication intermediates only. Full formal arrays, export ZIPs/metadata, sources, caches, logs, candidates and original interrupted job retained.",
+    "reference_check_passed": true,
+    "already_removed_in_unit84": 4
+  },
+  "deployment": {
+    "query_fix_commit": "32cc429",
+    "live_deployed": true,
+    "reused_cpu_result": "unit87-verified-cpu-result.json",
+    "unchanged_source_digest": "e88368750985c432406891b91a6ab5a229b0b38068d4488a2d13e273060a27ae",
+    "native_identity_unchanged": true,
+    "sqlite_and_settings_backups": 11,
+    "backup_bytes": 44376765,
+    "actual_ui_list_rendered": true,
+    "list_items": 1026,
+    "original_pickcube_plan_available": true,
+    "plan_selection_or_new_batch_submission": false,
+    "catalog_refresh_and_zoom_not_claimed": true
+  },
+  "remaining": [
+    "Complete23 remaining first official readbacks from the ended RoboTwin queue; individually recover original resource-interrupted member13 only",
+    "Reuse50 saved plans via restored batch workbench, preflight only196 additional recipes, and finish remaining246 declared scope",
+    "Catalog behavior and actual browser zoom; G0/G1 dependencies and safe main integration; preserve8081/runtime before worktree deletion"
+  ],
+  "git": {
+    "main": "237c458",
+    "evaluation_observed_head": "879771f",
+    "other_worktree_observed_head": "599acf2",
+    "other_worktree_branch": "codex/robotwin-asset-identity",
+    "other_worktree_modified": false,
+    "merged_main": false,
+    "pushed": false,
+    "worktree_deleted": false
+  },
+  "artifacts": [
+    {
+      "path": ".local-data/native-synthesis/setup/audit-unit90-native.py",
+      "sha256": "392badd0ef4f6ed215922f5c5612906b72864a1408f2f287cd4ee0441b7e693e",
+      "bytes": 8556
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/check-unit90-ended-publication-cleanup-references.py",
+      "sha256": "5e617ad666524eeefd089692490f9f0c139d45a69fcd7da5d2df6700e421ea24",
+      "bytes": 1983
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/prepare-unit90-ended-publication-cleanup.py",
+      "sha256": "3deaca492e6e4859b2b367a6fdb5771c10e10e96536e6a0fc162636b27724534",
+      "bytes": 2741
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/prepare-unit90-service-deployment.py",
+      "sha256": "7d1e8ed7f589fd0aa06cff925bc6056a1f971267076cae935b6db60b246fdb3e",
+      "bytes": 4154
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/reload-unit90-query-fix.py",
+      "sha256": "17feaeea8033d467c3ac53f822501b9c7e04a946c5640ceb76b7a127dff5898e",
+      "bytes": 3376
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/report-unit90-progress.py",
+      "sha256": "1b4156b84bd5e2a5a8c329eece2b8d0066aad3a984372a62fcdb8f1034ea1bd9",
+      "bytes": 6879
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-0294982c90a64a6a9d7b-registered.png",
+      "sha256": "1e737103f4c9ef36a42aa89ebcc8cb45626076b55c4bba4b41c1ba0242bcee9b",
+      "bytes": 29571
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-0294982c90a64a6a9d7b-registered.txt",
+      "sha256": "250d793793f0977a60ead90e1e361a9cc9a3f6faa6ea33db8142088958d3f1ea",
+      "bytes": 3129
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-0a87220272e84c9caa90-registered.png",
+      "sha256": "bff1873f7790a16b9c053640e4cd2cd9b97f792f9a4c7c46739acaecf950eabb",
+      "bytes": 29356
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-0a87220272e84c9caa90-registered.txt",
+      "sha256": "b29aa099c3dc2c194238a1c35b9cf105dfe08798804f34540012faf21d60bd7c",
+      "bytes": 3124
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-12aa119c45554ccc87ab-registered.png",
+      "sha256": "2d1e7ff4d504b17688331de55f5cee605ff1bff4b1ae12dad18e30b750b048e7",
+      "bytes": 29649
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-12aa119c45554ccc87ab-registered.txt",
+      "sha256": "fccd190bac0e3748bb6b90269a4a08aa258e4bc255f0f9f09e5d1ac59680573e",
+      "bytes": 3133
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-1aaf5c5fd4c948c2ab30-registered.png",
+      "sha256": "07eefdf0c60044b5c3ca95d74cdc79f98450a98f43cd39a3e46f3836fa0d38f5",
+      "bytes": 33048
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-1aaf5c5fd4c948c2ab30-registered.txt",
+      "sha256": "398b06f99721397f3a94329dac85ac5586ac6a33b5351c0c139ec8d91d8c62d2",
+      "bytes": 3276
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-38e24bafdef2428194fe-registered.png",
+      "sha256": "a7e23b1deffebfe947d3b22e077813ffd9ce80b60c43025c855b8b31c23fbb21",
+      "bytes": 29762
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-38e24bafdef2428194fe-registered.txt",
+      "sha256": "5b6c5048a88457ff6d7b6bbc3b7537d419e0e0eb325fab30c6fa67c8f1a9fa52",
+      "bytes": 3137
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-3bf2ffc9a7bf477ebd79-registered.png",
+      "sha256": "42c2f38a3f5d8ba785615757289314849138b6939d598b937d74fc5a598c07fb",
+      "bytes": 33183
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-3bf2ffc9a7bf477ebd79-registered.txt",
+      "sha256": "89a46e46a290baea567b5b506442d0526b8c97f67a132889f7c149007f32504d",
+      "bytes": 3281
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-3f8436a9a0f346ceb0f9-registered.png",
+      "sha256": "0f2ebed88b4dcf10bf7f793598230c6d13648879c47788933481fc099509605a",
+      "bytes": 33321
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-3f8436a9a0f346ceb0f9-registered.txt",
+      "sha256": "0c3aa6b8c6138f4e456bafb05cd44b6e1b71799ebeb384b8613f9c21d20df9ca",
+      "bytes": 3286
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-45b112a3f17649c6a826-registered.png",
+      "sha256": "72b012d43512cdef4097d7701687895f242fbdcaa04ce98e182c317b0de63131",
+      "bytes": 29643
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-45b112a3f17649c6a826-registered.txt",
+      "sha256": "1972c0baa6e3cb3f44bb1a73b7bb0c6b6346cf09448c88bc197f420fcf457b32",
+      "bytes": 3132
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-4864b98296af4eb09ef6-registered.png",
+      "sha256": "f7db8b6165850b1a38faeda60fa00022beea976f7fc16b10e9eb9deca1a3497a",
+      "bytes": 29788
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-4864b98296af4eb09ef6-registered.txt",
+      "sha256": "85b23fb4df5fedfabaeacd526b43d8e8823e9f42ec1032309e8cd5d3b8808f30",
+      "bytes": 3137
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-57c53902a8bb449da43f-registered.png",
+      "sha256": "1e1748ee49e2792d24aecce5fc95a04066ae5cbf7df1053fb8f934fa602e6e1c",
+      "bytes": 29982
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-57c53902a8bb449da43f-registered.txt",
+      "sha256": "401ce5b4a978953ad2f6360360f79cfb8a248f5e5b03617f26f966c341c5be05",
+      "bytes": 3146
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-624d1ece2dbc40d8ac51-registered.png",
+      "sha256": "7334a28af9d3ff9b1021ce2e55a87917076078148464fb2b3c04c375b3336327",
+      "bytes": 29849
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-624d1ece2dbc40d8ac51-registered.txt",
+      "sha256": "46b4b40cf82ec07fe58d3f9d5af7ed55dc41a087e8a0ecb426f496020c9ed583",
+      "bytes": 3141
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-899f9829646f4d7288d6-registered.png",
+      "sha256": "a7f2c90db1c1286ee521c2c4d318ba46a91787d14d804c3fed78d9d31c7179c7",
+      "bytes": 29692
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-899f9829646f4d7288d6-registered.txt",
+      "sha256": "e4329f53f58985615c76730eccabdd5f760593bf2a24d95da9712a6922728894",
+      "bytes": 3134
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-8b5ead6cb2ae4942a047-registered.png",
+      "sha256": "638fcd061eced2e8e7f6dec4d7609572008a6d4a6f07be64ac38224a4f101d3b",
+      "bytes": 29726
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-8b5ead6cb2ae4942a047-registered.txt",
+      "sha256": "1181a2104cece9733d09dbe37a017acc0db410a8758f09e1f0f8281e8b97b574",
+      "bytes": 3134
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-93df0bb386694c558d70-registered.png",
+      "sha256": "f067107d8d2adac7ce6ce0cd6b39613f2164e54e812e7db4a5613a25de89313d",
+      "bytes": 33509
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-93df0bb386694c558d70-registered.txt",
+      "sha256": "834c3af68d078c136c8555aafc676d4a9da88e02b13bc4f3346d095f8fcab5e4",
+      "bytes": 3289
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-9babbb537abd49918a13-registered.png",
+      "sha256": "fa8c99d02fdb736b33eb1d5f6b0a77cc03fe429f97debfb7a674d6e3ee774329",
+      "bytes": 29568
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-9babbb537abd49918a13-registered.txt",
+      "sha256": "764abbadd586edfd3e5c589ed282b3942daf160c12393ceefc41f95d0f8b686a",
+      "bytes": 3129
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-b05410b6efa249de9ccd-registered.png",
+      "sha256": "4ce9a077cff7f5269a3806bfed91b937632493c226fcc61bcd84c939f86c1b39",
+      "bytes": 29925
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-b05410b6efa249de9ccd-registered.txt",
+      "sha256": "5a1ef5b549d3907c4341fe3c15d6b42926438286217e8d72d48756da93948ab1",
+      "bytes": 3142
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-c0a47d88e97f4a3fb4c8-registered.png",
+      "sha256": "e3a779edc3ded2dd00e9e7a3413fe3bd1896bf94fa290dc1fb79bc683f9e5a79",
+      "bytes": 29554
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-c0a47d88e97f4a3fb4c8-registered.txt",
+      "sha256": "dcdbbcdd590e29bed025c1233d9153a5c5f1b6992647c13a1747cfc48df6577a",
+      "bytes": 3128
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-c341b3cbf09044799aca-registered.png",
+      "sha256": "16be87df8afb26c07390b791f3664111a2a19ec6c7776921b6b592bbae21bea2",
+      "bytes": 33423
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-c341b3cbf09044799aca-registered.txt",
+      "sha256": "05956a2cb72cba07d96780141e400393f1a9965e54ed8e90b5f31da761f33e7a",
+      "bytes": 3289
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-dd5809c7a7fa40cbbd40-registered.png",
+      "sha256": "1e083ac3111fbb5c3298cf48e7682ef47d8b7366c2fc20d42a86dd49cc8ad880",
+      "bytes": 29638
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-dd5809c7a7fa40cbbd40-registered.txt",
+      "sha256": "729688cc90ec31fbed2949c05ca54ecaf3780c70627b0c184855f3b1a9e26128",
+      "bytes": 3128
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-e0faee8a74594a92b981-registered.png",
+      "sha256": "8810d05c0d1be8b8cf854954409beb38e5d1f662b9b7a663e9e5f92c82af27a0",
+      "bytes": 33266
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-e0faee8a74594a92b981-registered.txt",
+      "sha256": "63fa4127fc7b034d6d8839236c9d12150599b668bd786a8a9c061599c3a35a2f",
+      "bytes": 3284
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-eb5d022f233c4d09bc44-registered.png",
+      "sha256": "cd3d8e77e852301a24e257446ec4130174f42ce3f8e428079676650c485fa3ba",
+      "bytes": 29638
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-eb5d022f233c4d09bc44-registered.txt",
+      "sha256": "77a3f5ba8753b8148c1d60853850c17d4a2e2fcb053ebe112eba93ae039af4f9",
+      "bytes": 3132
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-ee3f4ecbee514511aca3-registered.png",
+      "sha256": "ca8b27a7e126654bac31c2602ff0383273e93e69455bd7579ab9599c2dce7bee",
+      "bytes": 33004
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-ee3f4ecbee514511aca3-registered.txt",
+      "sha256": "34517092a6ceedb95b1a09615234b203cf1eed0b6f36043a4838e7523023ff9f",
+      "bytes": 3274
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-f7aba7627bcf48988e15-registered.png",
+      "sha256": "56d2e6a55a219a8a0dddbb61836cffe22d4f3ddf8a35f26bb758bf347397d587",
+      "bytes": 29657
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-f7aba7627bcf48988e15-registered.txt",
+      "sha256": "b126dd74a8f96ea79f68065355b2d23e77ae3210b2de89bf2abb0bf4e70b25f2",
+      "bytes": 3134
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-fd9239d20b6941d396c1-registered.png",
+      "sha256": "7893c480883225e7039ecbd42b5916eccf1c504c577a1cbf8f4a0b0b4bc07d43",
+      "bytes": 29769
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-fd9239d20b6941d396c1-registered.txt",
+      "sha256": "63f7a9b09d6c98a51bccecc8bd211d1f6b30373157f6242f19a85bfa6d9fc857",
+      "bytes": 3132
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-fe2569c5a52348e98839-registered.png",
+      "sha256": "59cea0c2ba6d445c57562784d6449ed18406b9be1786eb2602277398d24e2336",
+      "bytes": 29856
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/gen-fe2569c5a52348e98839-registered.txt",
+      "sha256": "78d5d78fc330620708627f4e51b767c825e54b3e25a44106c966275f56e1eceb",
+      "bytes": 3140
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/plan-list-after-query-fix.png",
+      "sha256": "9f016563eed9bcbe46d58854964c532b76836ba9b45636dd3738eec81aa8dd89",
+      "bytes": 46783
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/plan-list-after-query-fix.txt",
+      "sha256": "6c9b9538c0256b8a8c8a61f3991289974ed070465adf2736d9f41da9024a6d37",
+      "bytes": 12669
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/registered-via-ui.json",
+      "sha256": "35b80cca7a44ca59faa8f7ebc9ec4cf94853b140f50893e8f1427d0123f5fe7f",
+      "bytes": 4561
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/saved-plan-reuse-ready.png",
+      "sha256": "a0e82b37ae5df7e2e01192f078f23a185eb7b4b3ac943969c3b67fafeb6d3e89",
+      "bytes": 49634
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-browser/saved-plan-reuse-ready.txt",
+      "sha256": "f6c18917cbd6c0dd2f76eb562f80550601439b64ed7cb07eee5825be4a45e7f9",
+      "bytes": 4702
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-ended-publication-cleanup-journal.jsonl",
+      "sha256": "a8f7a7d77e488ec2a16d92433d0dffd9d3b3c9250fc3e714cb33adeeef1704c5",
+      "bytes": 76516
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-ended-publication-cleanup-plan.json",
+      "sha256": "ed9fa50999421fe2601996e2463cd1075322621b18b3995b63755ac4dac25e38",
+      "bytes": 65082
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-ended-publication-cleanup-reference-check.json",
+      "sha256": "5756e37ce91308c5d6f9998e37290e65a62a9d4b7ead4b7cc3365fd2ee8736ba",
+      "bytes": 5041
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-ended-publication-cleanup-summary.json",
+      "sha256": "fbcbf03c3ef9d2b3f1432afdd18bc2e1d9467405928b315140471b69a12eb222",
+      "bytes": 987
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-ended-publication-post-cleanup.json",
+      "sha256": "eecc5208986cddd7d926f749493a96c54936c1ccdca41fc714f5026fd3dabf32",
+      "bytes": 33065
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-native-audit.json",
+      "sha256": "22eb6edcd5e90edc3ae8283d706f1a09afe6239348515e35248e2426eb26768a",
+      "bytes": 163945
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-native-cleanup-plan.json",
+      "sha256": "b8ac246971e58f409ac886179e468baf49b04bb2fe27b607d2f36938ea5a2d77",
+      "bytes": 23417
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-open-work.json",
+      "sha256": "975385dba914dc76630eb7b389bd20079041b98fda412f3f78e1335cd9267da9",
+      "bytes": 486
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-pending-readbacks.json",
+      "sha256": "9c10b08b73d751a874bb0f80ee17c6e1a969ce1c815ec70ca3da9e7e245e2ac3",
+      "bytes": 4200
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-queue-before-reload.json",
+      "sha256": "840e05c365f9dccd68225e91d23aa84bbfcbf33497b9690a8b372ece040c1902",
+      "bytes": 10949
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-readback-targets.json",
+      "sha256": "35b80cca7a44ca59faa8f7ebc9ec4cf94853b140f50893e8f1427d0123f5fe7f",
+      "bytes": 4561
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-retained-official-artifacts.json",
+      "sha256": "89a73188d0339054ab52a61e1e963360cde51a735637b5d4ad7935b385c079e4",
+      "bytes": 41270
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-service-after-reload-snapshot.json",
+      "sha256": "9bf586ef6cf2987798ab6ee959003ae1649a419ed39f4d04dd4b1f3062aee5c4",
+      "bytes": 4892
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-service-prepared.json",
+      "sha256": "9e4385f8c79908756ec61885529a853a660668dcec7d48a272336b295e1c53af",
+      "bytes": 6034
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-service-reload.json",
+      "sha256": "0962ca75b9b012a927cb9b2a5051c85db176d7adc49b04d669115f56f01fd429",
+      "bytes": 18783
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit90-service-resource-snapshot.json",
+      "sha256": "fadd43f75f12914c9d105b57bab2f68613cf0f02227c8a723409a04b43a43da9",
+      "bytes": 5219
+    }
+  ]
+}

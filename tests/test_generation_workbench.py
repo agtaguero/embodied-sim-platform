@@ -11,10 +11,8 @@ from fastapi.testclient import TestClient
 import pytest
 
 from local_platform import generation_workbench as workbench
-from local_platform.data_assets.registry import OfficialSourceRegistry
 from local_platform.generation_display import DurableCatalogDisplay
-from local_platform.resources.models import ResourceContent
-from local_platform.resources.service import ResourceService, reference, digest
+from local_platform.resources.service import ResourceService
 
 
 def recipe(identifier, method, *, benchmark="unit", task="task-a", **kwargs):
@@ -49,7 +47,7 @@ def setup(tmp_path):
     generation = SimpleNamespace(display=display)
     models = SimpleNamespace(items=[], list=lambda: deepcopy(models.items))
     sources = SimpleNamespace(items=[], list=lambda: {"items": deepcopy(sources.items)})
-    service = workbench.GenerationWorkbench(generation, resources.repository, models, sources, task_loader=tasks)
+    service = workbench.GenerationWorkbench(generation, task_loader=tasks)
     app = FastAPI()
     workbench.mount_generation_workbench_api(app, service)
     with TestClient(app) as client:
@@ -61,25 +59,6 @@ def groups(row):
     return {item["id"]: item["operations"] for item in row["routes"]}
 
 
-def save_task(resources, *, qualified=True, template=None):
-    def create(value):
-        return resources.create(ResourceContent.model_validate(value))
-    asset = create({"kind": "asset", "name": "Fixture cube", "data": {"asset_type": "object", "format": "primitive"}})
-    scene = create({"kind": "scene", "name": "Fixture scene", "data": {"objects": [
-        {"node_id": "cube", "asset": reference(asset), "position": [0., 0., .05]}]}})
-    task = create({"kind": "task", "name": "Fixture fixed push", "data": {"scene": reference(scene),
-        "template_id": template or workbench.TEMPLATE_ID, "control_mode": "joint_position",
-        "observation_mode": "state_rgb_overview", "success": {"rule": "object_near_goal"}}})
-    snapshot = {"synthetic_fixture": True, "state": [1, 2, 3]}
-    instance = create({"kind": "instance", "name": "Fixture saved state", "data": {
-        "task": reference(task), "seed": 0, "sampling_method": "saved_state",
-        "initial_state": {"object_poses": {"cube": {"position": [0., 0., .05]}}},
-        "static_configuration": {"template_id": template or workbench.TEMPLATE_ID, "native_snapshot": snapshot}}})
-    if qualified:
-        with resources.repository.transaction():
-            resources.repository.db.execute("INSERT INTO composed_task_instances VALUES (?,?,?)",
-                (instance["version_id"], instance["content_sha256"], digest(snapshot)))
-    return task, instance
 
 
 def test_ppo_is_expert_not_real_vla_and_replay_is_not_new_data(setup):
@@ -91,77 +70,19 @@ def test_ppo_is_expert_not_real_vla_and_replay_is_not_new_data(setup):
     assert tuple(row) == workbench.ROUTES
     assert row["expert"][0]["implementation_kind"] == "expert_policy"
     assert row["expert"][0]["official_support"] == "unknown"
-    assert row["model"][0]["kind"] == "unconfigured"
-    replay = next(item for item in row["data"] if item["kind"] == "replay")
+    assert set(row) == {"expert", "replay", "augmentation"}
+    replay = next(item for item in row["replay"] if item["kind"] == "replay")
     assert replay["entrypoint"] == {"kind": "recipe", "recipe_id": "replay"}
     assert not replay["creates_new_demonstration"]
-    imported = next(item for item in row["data"] if item["kind"] == "import")
-    assert imported["entrypoint"] == {"kind": "dataset_import"}
-    assert not imported["creates_new_demonstration"]
 
 
-def test_fixed_instance_routes_use_saved_metadata_without_model_loading(setup, monkeypatch):
-    service, client, resources, _, models, _ = setup
-    task, instance = save_task(resources)
-    models.items = [{"id": "vla", "name": "Fixture VLA", "algorithm": "pi05-libero", "status": "READY", "model_kind": "vision_language_action", "weights_path": "/secret/weights"},
-                    {"id": "not-ready", "status": "REGISTERED", "model_kind": "vision_language_action"}]
-    models.items += [{"id": identifier, "status": "READY", "model_kind": "vision_language_action", **metadata}
-                     for identifier, metadata in (("unknown", {"algorithm": "unknown-model"}),
-                         ("retired", {"algorithm": "pi0-libero"}), ("null-algorithm", {"algorithm": None}),
-                         ("missing-algorithm", {}))]
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: pytest.fail("No runtime or model process may launch"))
-    before = resources.repository.db.total_changes
-    result = client.get('/api/generation-capabilities', params={"benchmark_id": "custom"}).json()
-    assert resources.repository.db.total_changes == before
-    row = result["items"][0]
-    assert row["task_ref"] == reference(task) and row["recorded_instance_count"] == 1
-    expert, model = groups(row)["expert"][0], groups(row)["model"][0]
-    assert expert["status"] == model["status"] == "available"
-    assert expert["local_execution"] == "shared_cpu_qualified" and model["local_execution"] == "exclusive"
-    assert model["entrypoint"]["instance_ref"] == reference(instance)
-    assert model["recorded_ready_models"] == [{"id": "vla", "name": "Fixture VLA",
-        "algorithm": "pi05-libero", "execution_profile": None, "io_profile_id": None}]
-    assert {item["id"] for item in model["recorded_ready_models"]}.isdisjoint(
-        {"unknown", "retired", "null-algorithm", "missing-algorithm"})
-    assert "未重新加载" in model["reason"] and "/secret" not in json.dumps(result)
 
 
-@pytest.mark.parametrize("qualified,template", [(False, None), (True, "unadapted_task")])
-def test_plain_or_other_template_metadata_does_not_enable_generation(setup, qualified, template):
-    service, _, resources, _, models, _ = setup
-    save_task(resources, qualified=qualified, template=template)
-    models.items = [{"id": "vla", "status": "READY", "model_kind": "vision_language_action"}]
-    row = service.read(benchmark_id="custom")["items"][0]
-    for route in ("expert", "model"):
-        item = groups(row)[route][0]
-        assert item["status"] == "blocked" and "instance_ref" not in item["entrypoint"]
 
 
-def test_bad_snapshot_credential_is_reported_without_enabling_instance(setup):
-    service, _, resources, _, _, _ = setup
-    task, instance = save_task(resources)
-    resources.repository.db.execute("UPDATE composed_task_instances SET snapshot_sha256='wrong'")
-    result = service.read(benchmark_id="custom")
-    assert result["resource_metadata"]["invalid_instance_credentials"] == 1
-    assert groups(result["items"][0])["expert"][0]["status"] == "blocked"
 
 
-def test_official_acquisition_needs_fixed_source_evidence_and_is_not_replay(setup):
-    service, _, _, display, _, sources = setup
-    display.value["items"] = [recipe("input-pool", "DEMO_AUGMENT", source_kind="official")]
-    proof = {"kind": "REPOSITORY_REVIEWED_SOURCE", "registry_path": "config/generation/fixed.json",
-             "registry_sha256": "a" * 64, "source_record_sha256": "b" * 64}
-    sources.items = [{"id": "fixed-source", "benchmark_id": "unit", "task_ids": ["task-a"], "evidence": proof},
-                     {"id": "unproven-source", "benchmark_id": "unit", "task_ids": ["task-b"], "source_kind": "official"}]
-    result = service.read()
-    first = groups(result["items"][0])
-    assert first["augmentation"][0]["official_support"] == "unknown"
-    acquire = next(item for item in first["data"] if item["kind"] == "official_acquire")
-    assert acquire["official_support"] == "documented" and acquire["evidence"][0]["sha256"] == "a" * 64
-    assert acquire["entrypoint"] == {"kind": "official_source", "source_id": "fixed-source"}
-    assert not acquire["creates_new_demonstration"]
-    other = next(item for item in groups(result["items"][1])["data"] if item["kind"] == "official_acquire")
-    assert other["status"] == other["official_support"] == "unknown"
+
 
 
 @pytest.mark.parametrize("identifier,benchmark,preset", [
@@ -174,21 +95,22 @@ def test_legacy_custom_augmentation_and_ports_are_not_official_claims(setup, ide
     service, _, _, display, _, _ = setup
     method = "SCRIPT_PLANNER" if ".port." in identifier else "DEMO_AUGMENT"
     display.value["items"] = [recipe(identifier, method, benchmark=benchmark, sampling_preset=preset, source_kind="official")]
-    row = service.read(benchmark_id=benchmark)["items"][0]
-    item = next(item for group in row["routes"] for item in group["operations"] if item["id"] == "recipe:" + identifier)
-    assert item["scope"] == "legacy_custom" and item["official_support"] == "unknown"
+    result = service.read()
+    assert not any(item['id'] == 'recipe:' + identifier for row in result['items']
+                   for group in row['routes'] for item in group['operations'])
 
 
-def test_real_frozen_denominators_include_all_42_deferred_robodojo_tasks(setup):
+def test_real_frozen_denominators_include_all_42_robodojo_tasks(setup):
     service, _, _, _, _, _ = setup
     service.task_loader = workbench.metadata_catalog
     result = service.read(benchmark_id="robodojo", page_size=100)
     benchmark = next(item for item in result["benchmarks"] if item["id"] == "robodojo")
     assert result["total"] == benchmark["total_tasks"] == 42
     assert benchmark["protocol_configurations"] == 54 and benchmark["protocol_cases"] == 6300
-    assert all(item["status"] == "user_deferred" and item["entrypoint"] is None
+    assert all(item["status"] == "unknown" and item["entrypoint"] is None
                for row in result["items"] for group in row["routes"] for item in group["operations"])
-    assert service.read(benchmark_id="robodojo", route="model")["total"] == 42
+    assert not benchmark["deferred"]
+    assert service.read(benchmark_id="robodojo", route="expert")["total"] == 0
 
 
 @pytest.mark.parametrize("restored", [False, True])
@@ -248,7 +170,7 @@ def test_filters_pagination_and_unknown_routes_do_not_change_denominators(setup)
 
 @pytest.mark.parametrize("params", [
     {"page": 0}, {"page": -1}, {"page": "bad"}, {"page_size": 101}, {"page_size": 0},
-    {"route": "execute"}, {"benchmark_id": "absent"}, {"q": "x" * 241}, {"q": "bad\nfilter"},
+    {"route": "execute"}, {"route": "model"}, {"route": "data"}, {"benchmark_id": "absent"}, {"q": "x" * 241}, {"q": "bad\nfilter"},
 ])
 def test_api_rejects_invalid_filters(setup, params):
     assert setup[1].get('/api/generation-capabilities', params=params).status_code == 422
@@ -263,23 +185,60 @@ def test_get_is_read_only_and_does_not_accept_mutating_methods(setup):
     assert list(resources.repository.db.iterdump()) == before
 
 
-def test_official_registry_discovery_reads_declarations_only(setup):
-    service = setup[0]
-    service.task_loader = workbench.metadata_catalog
-    service.source_registry = OfficialSourceRegistry()
-    result = service.read(page_size=100)
-    assert result["metadata_errors"] == []
-    assert len(service.source_registry.items) == 148
-    assert any(item["kind"] == "official_acquire" for row in result["items"]
-               for group in row["routes"] for item in group["operations"])
 
 
 def test_metadata_errors_do_not_hide_other_routes(setup):
     service, _, _, display, models, _ = setup
     display.value["items"] = [recipe("expert", "SCRIPT_PLANNER")]
     def broken():
-        raise ValueError("synthetic model metadata failure")
-    models.list = broken
+        raise ValueError("synthetic scope metadata failure")
+    service.scope_loader = broken
     result = service.read()
-    assert result["metadata_errors"] == [{"source": "models", "error": "synthetic model metadata failure"}]
+    assert result["metadata_errors"] == [{"source": "scope", "error": "synthetic scope metadata failure"}]
     assert groups(result["items"][0])["expert"][0]["status"] == "available"
+
+
+def test_official_and_current_verification_are_separate_recipe_facts(setup):
+    from local_platform.generation_capabilities import declared_recipes
+    service, _, _, display, _, _ = setup
+    declared = deepcopy(declared_recipes()[0])
+    declared.update(available=True, identity_sha256='a'*64, validation_evidence={
+        'identity_sha256':'a'*64, 'status':'passed', 'accepted_episodes':1})
+    display.value['items'] = [declared]
+    result = service.read(task_id=declared['task_id'])
+    item = groups(result['items'][0])['expert'][0]
+    assert item['official_support'] == 'documented'
+    assert item['platform_integrated'] and item['current_verification'] == 'verified'
+    display.value['catalog_status']['stale'] = True
+    item = groups(service.read(task_id=declared['task_id'])['items'][0])['expert'][0]
+    assert item['official_support'] == 'documented' and item['current_verification'] == 'stale'
+
+
+def test_audit_error_keeps_tasks_but_does_not_invent_official_support(setup):
+    service, _, _, display, _, _ = setup
+    display.value['items'] = [recipe('test', 'SCRIPT_PLANNER')]
+    def broken():
+        raise ValueError('locked source version changed')
+    service.audit_loader = broken
+    result = service.read()
+    assert result['total'] == 2 and result['native_methods'] == []
+    assert result['metadata_errors'] == [{'source':'native_methods','error':'locked source version changed'}]
+    assert groups(result['items'][0])['expert'][0]['official_support'] == 'unknown'
+
+
+def test_declared_routes_remain_discoverable_without_a_runtime_snapshot(setup, monkeypatch):
+    service, _, _, display, _, _ = setup
+    service.task_loader = workbench.metadata_catalog
+    display.value['catalog_status'].update(state='loading', checked_at=None, stale=True)
+    def forbidden(*args, **kwargs):
+        pytest.fail('Discovery must not probe a native runtime')
+    from local_platform.generation import catalog
+    monkeypatch.setattr(catalog, '_runtime', forbidden)
+    result = service.read(benchmark_id='libero', route='replay')
+    assert result['total'] == 130
+    for row in result['items']:
+        for item in groups(row)['replay']:
+            assert item['status'] == 'blocked' and item['platform_integrated']
+            assert item['official_support'] == 'documented'
+            assert item['current_verification'] != 'verified'
+            assert item['entrypoint']['kind'] == 'recipe'

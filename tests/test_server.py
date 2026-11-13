@@ -246,3 +246,13 @@ def test_cleanup_kills_child_after_session_leader_has_exited():
             pass
         leader.wait(timeout=5)
         leader.stdout.close()
+
+
+def test_retired_model_collection_is_not_mounted_on_platform_app(client):
+    assert client.get('/api/model-generation/options').status_code == 404
+    # The application's static fallback rejects POST with 405; no API is mounted.
+    assert client.post('/api/model-generation/plans', json={}).status_code == 405
+    assert client.get('/api/data-asset-versions/missing/rollout-preview').status_code == 404
+    paths = client.get('/openapi.json').json()['paths']
+    assert '/api/data-asset-versions/{version_id}/rollout-check' in paths
+    assert not any(path.startswith('/api/model-generation') for path in paths)

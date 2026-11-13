@@ -27,15 +27,7 @@ from local_platform.generation.native import candidate_seed
 STORAGE = {'sha256', 'schema_version', 'array_file', 'array_sha256', 'size_bytes',
            'arrays', 'T', 'uncompressed_bytes', 'candidate_id'}
 RT_EXPERTS = {'robotwin_expert', 'robotwin_adjust_bottle_expert', 'robotwin_semantic_roles_expert'}
-SPECIALIZED = {
-    'maniskill_native_augmentation': ('validate_native_augmentation', 'check_dataset', True),
-    'maniskill_native_port_mujoco': ('validate_native_task_port', 'audit', False),
-    'maniskill_native_port_isaacsim': ('validate_native_task_port', 'audit', False),
-    'robotwin_native_port_mujoco': ('validate_robotwin_task_port', 'audit', True),
-    'robotwin_native_port_isaacsim': ('validate_robotwin_task_port', 'audit', True),
-    'robotwin_native_augmentation': ('validate_robotwin_augmentation', 'check_dataset', True),
-}
-PROVIDERS = RT_EXPERTS | set(SPECIALIZED) | {'maniskill_motionplanning', 'portable_mujoco', 'portable_isaacsim'}
+PROVIDERS = RT_EXPERTS | {'maniskill_motionplanning'}
 
 
 def require(condition, message):
@@ -134,9 +126,8 @@ def compare_copies(raw_meta, raw_arrays, published_meta, published_arrays):
 def verify_ledger(ledger, report, provider, job, spec):
     require(ledger == report['candidate_results'] == provider['candidates'], 'Candidate ledgers differ')
     require(0 < len(ledger) <= spec['request']['max_candidates'], 'Candidate budget differs')
-    portable = spec['recipe']['provider'].startswith('portable_')
     for index, row in enumerate(ledger):
-        seed = spec['request']['seed'] + index if portable else candidate_seed(spec['request']['seed'], index)
+        seed = candidate_seed(spec['request']['seed'], index)
         require(type(row.get('index')) is int and row['index'] == index and
                 row['candidate_id'] == f'candidate-{index:06d}' and
                 type(row.get('seed')) is int and row['seed'] == seed, 'Candidate identity/seed differs')
@@ -189,8 +180,6 @@ def check_source(inputs, task, plan, spec, data):
 
 def episode_semantics(meta, arrays, spec, source):
     provider, profile, quality = spec['recipe']['provider'], meta['profile'], meta['quality']
-    if provider.startswith('portable_'):
-        return helper('runtime_layout_portable_audit').audit_episode(meta, arrays, spec, source)
     if provider in RT_EXPERTS:
         dense = helper('verify_robotwin_retained')
         dense.check_completion_flags(meta, arrays)
@@ -246,8 +235,7 @@ def episode_semantics(meta, arrays, spec, source):
                 'ManiSkill provider/runtime provenance differs')
         return {'native_recorded_predicate_verified': True,
                 'independent_full_task_predicate_recomputed': False}
-    require(provider in SPECIALIZED, 'Unsupported provider')
-    return {'dataset_level_specialized_audit_required': True}
+    raise ValueError('Unsupported provider')
 
 
 def audit_task(task, reviewed, frozen, current, inputs):
@@ -264,7 +252,7 @@ def audit_task(task, reviewed, frozen, current, inputs):
     partial = report.get('status') == 'partial'
     require((report.get('status'), report.get('job_status')) in {('passed', 'succeeded'), ('partial', 'partial')},
             'Incomplete or failed native result')
-    require(not partial or provider_name not in (set(SPECIALIZED) | {'robotwin_semantic_roles_expert'}),
+    require(not partial or provider_name != 'robotwin_semantic_roles_expert',
             'Unsupported PARTIAL specialized audit; no status/count rewriting is permitted')
     require(report.get('gate_modified') is False and not report.get('error') and
             report['data_directory'] == str(data) and report['runtime_root'] == reviewed['runtime_root'],
@@ -340,22 +328,16 @@ def audit_task(task, reviewed, frozen, current, inputs):
                 meta['quality'].get('native_success') is True and meta['quality'].get('steps') == meta['T']
                 and 0 < meta['T'] <= plan['request']['max_steps'], 'Candidate quality/step budget differs')
         p = meta['provenance']
-        if provider_name.startswith('portable_'):
-            require(p.get('plan_sha256') == plan['sha256'], 'Portable plan provenance differs')
-        else:
-            require(p.get('generation_spec_sha256') == plan['sha256'] and p.get('recipe_id') == rid and
-                    p.get('candidate_id') == cid and p.get('candidate_index') == candidate['index'] and
-                    p.get('seed') == candidate['seed'] and p.get('generator_release') == plan['recipe'].get('release'),
-                    'Episode execution/seed provenance differs')
-            require(candidate['steps'] == meta['T'], 'Candidate step count differs')
+        require(p.get('generation_spec_sha256') == plan['sha256'] and p.get('recipe_id') == rid and
+                p.get('candidate_id') == cid and p.get('candidate_index') == candidate['index'] and
+                p.get('seed') == candidate['seed'] and p.get('generator_release') == plan['recipe'].get('release'),
+                'Episode execution/seed provenance differs')
+        require(candidate['steps'] == meta['T'], 'Candidate step count differs')
         if source:
             selected = source_by_sha.get(p.get('source_episode_sha256'))
             require(selected is not None, 'Unknown source episode lineage')
             source_entries = spec['source']['manifest']['episodes']
             source_index = candidate['index']
-            if provider_name.startswith('robotwin_native_port_'):
-                require(plan['request']['max_candidates'] <= len(source_entries), 'Finite source replay repeated')
-                source_index += plan['request']['seed']
             require(selected == source_entries[source_index % len(source_entries)],
                     'Source episode selection differs from frozen candidate schedule')
             expected_family = selected['source_family_id']
@@ -397,10 +379,7 @@ def audit_task(task, reviewed, frozen, current, inputs):
             report.get(key) == value for key, value in admission.items() if key != 'status'),
             'Validator formal/partial admission scope differs')
     specialized = None
-    if provider_name in SPECIALIZED:
-        module, function, needs_source = SPECIALIZED[provider_name]
-        specialized = getattr(helper(module), function)(dataset, source) if needs_source else getattr(helper(module), function)(dataset)
-    elif provider_name == 'robotwin_semantic_roles_expert':
+    if provider_name == 'robotwin_semantic_roles_expert':
         specialized = helper('audit_robotwin_semantic_roles').audit(dataset, directory / 'spec.json', output / 'report.json')
     elif provider_name == 'robotwin_adjust_bottle_expert':
         require(provider.get('execution_provider') == provider_name and provider.get('semantic_asset_verification') == {
@@ -418,9 +397,8 @@ def audit_task(task, reviewed, frozen, current, inputs):
 
 def audit(plan_path, plan_sha256, catalog_path, catalog_sha256, recipe_ids=None):
     inputs = Inputs()
-    for name in ('audit_runtime_layout_generation', 'runtime_layout_adjust_terminal', 'runtime_layout_portable_audit',
-                 'verify_robotwin_retained', 'validate_generation_capability', 'audit_robotwin_semantic_roles',
-                 *(module for module, _, _ in SPECIALIZED.values())):
+    for name in ('audit_runtime_layout_generation', 'runtime_layout_adjust_terminal',
+                 'verify_robotwin_retained', 'validate_generation_capability', 'audit_robotwin_semantic_roles'):
         inputs.file(Path(__file__).with_name(name + '.py'))
     reviewed = inputs.json(plan_path, plan_sha256)
     frozen_catalog = inputs.json(catalog_path, catalog_sha256)

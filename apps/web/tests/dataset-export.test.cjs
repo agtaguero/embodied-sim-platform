@@ -1,0 +1,50 @@
+const assert = require('node:assert/strict'), {test} = require('node:test')
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm')
+const source = fs.readFileSync(path.join(__dirname, 'polling.test.cjs'), 'utf8'), holder = {exports: {}}
+vm.runInNewContext(source.slice(0, source.indexOf("test('")) + '\nmodule.exports={harness,nodes,text};',
+  {require,module:holder,__dirname,setImmediate,AbortController,URLSearchParams,console})
+const {harness,nodes,text} = holder.exports
+const options = (changes={}) => ({hdf5_available:false,
+  robomimic_hdf5:{supported:false,reasons:['密集控制'],action_keys:[],fields:{},profiles:[],limitation:''},
+  lerobot_v3:{supported:true,available:true,version:'0.4.4',reasons:[],preserves:'官方 v3 写入和逐帧读回',...changes}})
+const create = async value => {
+  const h=harness('DatasetOperations.tsx',{id:'native-data',onDeleted(){}},null,'DatasetOperations')
+  h.requests[0].resolve(value);await h.flush()
+  nodes(h.tree).find(n=>n?.type==='select').props.onChange({target:{value:'lerobot_v3'}})
+  await h.flush();return h
+}
+const exportButton=h=>nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('生成导出文件'))
+
+test('official CPU export is independent of HDF5 and exposes a ZIP only after success',async()=>{
+  const h=await create(options())
+  assert.equal(exportButton(h).props.disabled,false)
+  assert.match(text(h.tree),/原始时间以纳秒字段为准/)
+  exportButton(h).props.onClick();await h.flush()
+  assert.equal(exportButton(h).props.disabled,true)
+  assert.equal(h.requests[1].url,'/datasets/native-data/exports')
+  assert.deepEqual(JSON.parse(h.requests[1].init.body),{format:'lerobot_v3'})
+  assert.equal(nodes(h.tree).filter(n=>n?.type==='a').length,0)
+  h.requests[1].resolve({download_url:'/api/dataset-exports/verified'});await h.flush()
+  assert.match(text(h.tree),/下载 LeRobot v3 ZIP/)
+  assert.equal(nodes(h.tree).find(n=>n?.type==='a').props.href,'/api/dataset-exports/verified')
+  h.unmount()
+})
+
+test('missing environment or incompatible source cannot start export',async()=>{
+  for(const changes of [{available:false},{supported:false,reasons:['同源轨迹不能跨划分']}]){
+    const h=await create(options(changes))
+    assert.equal(exportButton(h).props.disabled,true)
+    assert.match(text(h.tree),changes.available===false?/环境尚未安装/:/同源轨迹不能跨划分/)
+    h.unmount()
+  }
+})
+
+test('failed official verification leaves no download and offers retry',async()=>{
+  const h=await create(options())
+  exportButton(h).props.onClick();await h.flush()
+  h.requests[1].reject('官方读回失败');await h.flush()
+  assert.equal(nodes(h.tree).filter(n=>n?.type==='a').length,0)
+  assert.equal(exportButton(h).props.disabled,false)
+  exportButton(h).props.onClick();await h.flush()
+  assert.equal(h.requests.length,3);h.unmount()
+})

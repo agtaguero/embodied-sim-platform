@@ -1,0 +1,1011 @@
+{
+  "schema_version": "native-synthesis-progress-unit71.v1",
+  "at": 1794441315.4941616,
+  "branch": "codex/native-synthesis",
+  "base": "bd3fa41",
+  "previous_commit": "4755a32",
+  "complete_g2": false,
+  "product_code_changed": false,
+  "worker_code_sha256": "69bcf9179a285bc542c32a396ba19323c8d0a17f1573f4c2821f7b222a2ff0f1",
+  "previous_frozen_report": {
+    "path": "docs/validation/validation-native-synthesis-blender-success-and-libero-third-batch-20261112.json",
+    "sha256": "749916300f50d3674be5bf1a1dcd7432feb8a86403ec495c6cc8bbba2ab8f023"
+  },
+  "new_official_ui_readbacks": {
+    "records": [
+      {
+        "job_id": "gen-b8e974dfd4d4447a8c0f",
+        "recipe_id": "robocasa.CloseStandMixerHead.mimicgen.v1",
+        "batch_id": "gbatch-4e72a0e4b9ff4cdeb612460361b7800d",
+        "member": 30,
+        "frames": 97,
+        "evidence_sha256": "17a3df9e42bd4c4eea4cccf5505136aec39754fe5defcd3f518eb846a0d4de4a",
+        "array_sha256": [
+          "1c834e16b958926d0a305ee1125f2ccbaed5025e786846e3f76f655d3417f27e"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-c4ce15d4003847b299ef",
+        "recipe_id": "libero.STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy.source_replay.v1",
+        "batch_id": "gbatch-89f9d2949e57492ba091593dc2e5301e",
+        "member": 6,
+        "frames": 179,
+        "evidence_sha256": "06f3ccf67908367f4ebf5ecdff2db565387cc8934edd9d799bd86805c9ef2f9f",
+        "array_sha256": [
+          "acee3136aa6ae701b6151f246984dbde3c760396d7a600d8e8a1206d64cafbf5"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-ff5627f153e04b6583e2",
+        "recipe_id": "libero.libero_goal.put_the_bowl_on_top_of_the_cabinet.source_replay.v1",
+        "batch_id": "gbatch-ae59ca9be5d245b99596b5c40051d55a",
+        "member": 5,
+        "frames": 78,
+        "evidence_sha256": "d98cbbf7303661b6ac56aa34a0d209d6a915420a5c1f5df61bc03b0c366faece",
+        "array_sha256": [
+          "ce4c0ce92d9bfb64e843b90f930d835efa9e581ec0bfb356a3e1fe7a367071e3"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-1bf22a99dd0e4cb48071",
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE4_close_the_bottom_drawer_of_the_cabinet_and_open_the_top_drawer.source_replay.v1",
+        "batch_id": "gbatch-70f2afbf38474c80b72f5d09501a679b",
+        "member": 1,
+        "frames": 234,
+        "evidence_sha256": "1dadf6527c6344bee9d359030a1cdcda977797b7fdc8aca1914469d2e3b674bd",
+        "array_sha256": [
+          "d4acc96625f4e963a446e48e5596e78affcbd9266f6364996c327c73755c305c"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-1e648a58cf2d456dbb2d",
+        "recipe_id": "robocasa.OpenElectricKettleLid.mimicgen.v1",
+        "batch_id": "gbatch-4e72a0e4b9ff4cdeb612460361b7800d",
+        "member": 31,
+        "frames": 137,
+        "evidence_sha256": "91505431a26420ba559aa5627f9010dd60c50a02093166f70e1c16b675dd3c4e",
+        "array_sha256": [
+          "ce5560f73d8254d08ec56ce33ad32d0f06c00cf3d27fa1548bbc57a97af6ff87"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-2f1fc085f3b3472180e3",
+        "recipe_id": "libero.libero_goal.push_the_plate_to_the_front_of_the_stove.source_replay.v1",
+        "batch_id": "gbatch-ae59ca9be5d245b99596b5c40051d55a",
+        "member": 6,
+        "frames": 171,
+        "evidence_sha256": "9624bb3f027732d176b5270efb0631dd089110547d6410e628c64626963c6405",
+        "array_sha256": [
+          "e1e724a0b93e5d43e0e492cc63e5a1a0a5aaa31479ce3a7b0725f4d0c9cb170c"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 1
+        }
+      },
+      {
+        "job_id": "gen-3494c9db043c4378a017",
+        "recipe_id": "libero.LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket.source_replay.v1",
+        "batch_id": "gbatch-89f9d2949e57492ba091593dc2e5301e",
+        "member": 7,
+        "frames": 286,
+        "evidence_sha256": "b3083d460c283b4928d65db293729b5cce00199ff81055a69abafb4278aa6dcc",
+        "array_sha256": [
+          "668bef7a6df05a46eac13856dd1f5081c2481e5fda1dba4ab926bf64eb482e84"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-4d9d6b56012348a0851b",
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet.source_replay.v1",
+        "batch_id": "gbatch-70f2afbf38474c80b72f5d09501a679b",
+        "member": 2,
+        "frames": 160,
+        "evidence_sha256": "9dbc1f649d10a529f4bfe0da9b7055b7402a4687bd99ee53912d05d11a3f9c7b",
+        "array_sha256": [
+          "dede3acb17758b74d944bf180841f103f968b8b6653ae70ff19086400cadb315"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-65c09bde76c2442d8989",
+        "recipe_id": "robocasa.CloseElectricKettleLid.mimicgen.v1",
+        "batch_id": "gbatch-4e72a0e4b9ff4cdeb612460361b7800d",
+        "member": 32,
+        "frames": 65,
+        "evidence_sha256": "bc7e58c3e549702c3312da90dcc3815232bce0928cec04e3ed42e1019f7ec662",
+        "array_sha256": [
+          "f1627758c2d6e99448e2083fb4411e12d8591efc3d107d55d48b9c9a53fbf3ca"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-7705308529424cb7af45",
+        "recipe_id": "libero.LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket.source_replay.v1",
+        "batch_id": "gbatch-89f9d2949e57492ba091593dc2e5301e",
+        "member": 8,
+        "frames": 244,
+        "evidence_sha256": "8dd3b19d97d351067ef528e57589a8cad188c0eb002c5ee9a579b0c170e12cc9",
+        "array_sha256": [
+          "1fe84b29438d80c8e13846e0689d1ae8a48419c3d14376caec8ebaec94c751b9"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-b35097fbb67c4de7926f",
+        "recipe_id": "libero.libero_goal.put_the_cream_cheese_in_the_bowl.source_replay.v1",
+        "batch_id": "gbatch-ae59ca9be5d245b99596b5c40051d55a",
+        "member": 7,
+        "frames": 101,
+        "evidence_sha256": "a35b4fdd463fe93f182cd86ff67b8d9cacd4b55fa8e5c4b5fd716a5d36999e42",
+        "array_sha256": [
+          "df7915e36b58de8695e7e0bb3934ecd49e97ee73aa1d25702f62ae3965e67169"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-594cd08a0e244a018ecf",
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE4_put_the_black_bowl_on_top_of_the_cabinet.source_replay.v1",
+        "batch_id": "gbatch-70f2afbf38474c80b72f5d09501a679b",
+        "member": 3,
+        "frames": 150,
+        "evidence_sha256": "700ca7623b18519397e402870fefe7f9e1cb861398368fbe8f82d24fd22f711e",
+        "array_sha256": [
+          "80ef8db27da4a8ef47af65001aef0575539c4aeb123439afd4bcf3975b2217ec"
+        ],
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      }
+    ],
+    "episodes": 12,
+    "frames": 1902,
+    "outcomes": {
+      "EXECUTION_ERROR": 0,
+      "NOT_EVALUATED": 0,
+      "SUCCESS": 12,
+      "TASK_FAILURE": 1
+    }
+  },
+  "formal_coverage": {
+    "verified": 234,
+    "required": 346,
+    "maniskill": 61,
+    "robotwin": 100,
+    "robocasa": 55,
+    "libero": 18
+  },
+  "robocasa_cumulative": {
+    "verified": 55,
+    "required": 55,
+    "source_replay": 12,
+    "mimicgen": 43,
+    "frames": 10701,
+    "accepted_jobs_task_failures": 359,
+    "original_seed42_failed100_preserved_and_excluded": true
+  },
+  "libero_cumulative": {
+    "verified": 18,
+    "required": 130,
+    "frames": 2532,
+    "accepted_jobs_task_failures": 1,
+    "accepted_jobs_execution_errors": 0
+  },
+  "robocasa_full_evidence_audit": {
+    "recipes": 55,
+    "frames": 10701,
+    "exact_initial55_recipe_set_matches": true,
+    "full_dataset_arrays_and_retained_official_export_evidence_revalidated": true,
+    "postcleanup_readback": {
+      "at": 1794440568.202035,
+      "records": [
+        {
+          "job_id": "gen-215334ae79fb45399c12",
+          "status": "passed",
+          "frames": 155
+        },
+        {
+          "job_id": "gen-6e4756462fd24c30a4da",
+          "status": "passed",
+          "frames": 158
+        },
+        {
+          "job_id": "gen-30e056d362c141b5b7f9",
+          "status": "passed",
+          "frames": 120
+        },
+        {
+          "job_id": "gen-fa158dc3168d4f2784af",
+          "status": "passed",
+          "frames": 221
+        },
+        {
+          "job_id": "gen-c6b287f1a93f42d19c98",
+          "status": "passed",
+          "frames": 206
+        },
+        {
+          "job_id": "gen-95eb82c86ee444f2880e",
+          "status": "passed",
+          "frames": 245
+        },
+        {
+          "job_id": "gen-f436691159204565a024",
+          "status": "passed",
+          "frames": 153
+        },
+        {
+          "job_id": "gen-22cd23d684634e548c16",
+          "status": "passed",
+          "frames": 207
+        },
+        {
+          "job_id": "gen-31e54e255e2c450a9f29",
+          "status": "passed",
+          "frames": 219
+        },
+        {
+          "job_id": "gen-f2fbd7caca4b443fae00",
+          "status": "passed",
+          "frames": 181
+        },
+        {
+          "job_id": "gen-1af1891f14bb4ef2a75c",
+          "status": "passed",
+          "frames": 357
+        },
+        {
+          "job_id": "gen-7653cca50ab649ce96d8",
+          "status": "passed",
+          "frames": 120
+        },
+        {
+          "job_id": "gen-f583a7ba54ef49aeb614",
+          "status": "passed",
+          "frames": 446
+        },
+        {
+          "job_id": "gen-e7be7820f12f46e9ab7a",
+          "status": "passed",
+          "frames": 138
+        },
+        {
+          "job_id": "gen-bfc436eb90194601888d",
+          "status": "passed",
+          "frames": 355
+        },
+        {
+          "job_id": "gen-cfb88c3102364e8bb6c1",
+          "status": "passed",
+          "frames": 197
+        },
+        {
+          "job_id": "gen-5f8ef0a84695432f8a81",
+          "status": "passed",
+          "frames": 303
+        },
+        {
+          "job_id": "gen-fb403c6cf0c045b1bd2b",
+          "status": "passed",
+          "frames": 121
+        },
+        {
+          "job_id": "gen-fda917e5eb8244e0b1f4",
+          "status": "passed",
+          "frames": 168
+        },
+        {
+          "job_id": "gen-3d62cb1ca2b645c991b1",
+          "status": "passed",
+          "frames": 109
+        },
+        {
+          "job_id": "gen-e79c89bb6f064246b397",
+          "status": "passed",
+          "frames": 160
+        },
+        {
+          "job_id": "gen-538270f70b244d19b906",
+          "status": "passed",
+          "frames": 159
+        },
+        {
+          "job_id": "gen-6e755a60c4124128a87e",
+          "status": "passed",
+          "frames": 229
+        },
+        {
+          "job_id": "gen-a0ecab4b566b4ae6a04b",
+          "status": "passed",
+          "frames": 253
+        },
+        {
+          "job_id": "gen-d84c97e2303a43f5aa5b",
+          "status": "passed",
+          "frames": 201
+        },
+        {
+          "job_id": "gen-119ce159a27f4bd7944e",
+          "status": "passed",
+          "frames": 251
+        },
+        {
+          "job_id": "gen-408f7748009348e58a47",
+          "status": "passed",
+          "frames": 122
+        },
+        {
+          "job_id": "gen-ef84793ec37640ef894e",
+          "status": "passed",
+          "frames": 186
+        },
+        {
+          "job_id": "gen-21d88177af804ea9b1fc",
+          "status": "passed",
+          "frames": 127
+        },
+        {
+          "job_id": "gen-fa38dbaa69ee458c98b7",
+          "status": "passed",
+          "frames": 186
+        },
+        {
+          "job_id": "gen-a9c6765d8eab44e6a343",
+          "status": "passed",
+          "frames": 133
+        },
+        {
+          "job_id": "gen-74405eaed6444e7b89b7",
+          "status": "passed",
+          "frames": 126
+        },
+        {
+          "job_id": "gen-160d549f1be44e208a91",
+          "status": "passed",
+          "frames": 173
+        },
+        {
+          "job_id": "gen-37b918460ef647049b51",
+          "status": "passed",
+          "frames": 152
+        },
+        {
+          "job_id": "gen-cf74eeb22e4f46a49787",
+          "status": "passed",
+          "frames": 181
+        },
+        {
+          "job_id": "gen-721d3761988f4e5a9734",
+          "status": "passed",
+          "frames": 224
+        },
+        {
+          "job_id": "gen-33a30b4c794044a4a774",
+          "status": "passed",
+          "frames": 120
+        },
+        {
+          "job_id": "gen-f629722a967e481197b0",
+          "status": "passed",
+          "frames": 117
+        },
+        {
+          "job_id": "gen-03559cb7fb36438582d3",
+          "status": "passed",
+          "frames": 149
+        },
+        {
+          "job_id": "gen-e94ab87b5b884e26b063",
+          "status": "passed",
+          "frames": 199
+        },
+        {
+          "job_id": "gen-ca33da42a9bc4e06bbab",
+          "status": "passed",
+          "frames": 165
+        },
+        {
+          "job_id": "gen-80b4f132d5e14893b9e1",
+          "status": "passed",
+          "frames": 144
+        },
+        {
+          "job_id": "gen-8eb48e669d7845a9b9aa",
+          "status": "passed",
+          "frames": 176
+        },
+        {
+          "job_id": "gen-475d620ba93540c08011",
+          "status": "passed",
+          "frames": 228
+        },
+        {
+          "job_id": "gen-9841fe07955741bd9b5e",
+          "status": "passed",
+          "frames": 406
+        },
+        {
+          "job_id": "gen-53a42e3363c84ddc918b",
+          "status": "passed",
+          "frames": 436
+        },
+        {
+          "job_id": "gen-7ff27d9ca1bb4190889e",
+          "status": "passed",
+          "frames": 188
+        },
+        {
+          "job_id": "gen-2727b31894b84ca89801",
+          "status": "passed",
+          "frames": 154
+        },
+        {
+          "job_id": "gen-ee35eacf9b7e4d108720",
+          "status": "passed",
+          "frames": 275
+        },
+        {
+          "job_id": "gen-badccbced51f4242a687",
+          "status": "passed",
+          "frames": 203
+        },
+        {
+          "job_id": "gen-4cf255206f2d4fe38555",
+          "status": "passed",
+          "frames": 285
+        },
+        {
+          "job_id": "gen-df217d0147554d90ad5c",
+          "status": "passed",
+          "frames": 115
+        },
+        {
+          "job_id": "gen-b8e974dfd4d4447a8c0f",
+          "status": "passed",
+          "frames": 97
+        },
+        {
+          "job_id": "gen-1e648a58cf2d456dbb2d",
+          "status": "passed",
+          "frames": 137
+        },
+        {
+          "job_id": "gen-65c09bde76c2442d8989",
+          "status": "passed",
+          "frames": 65
+        }
+      ],
+      "episodes": 55,
+      "frames": 10701,
+      "removed_duplicate_files": 32,
+      "removed_logical_bytes": 254023693
+    },
+    "transient_final_false_tasks": [
+      "robocasa.AdjustWaterTemperature.mimicgen.v1",
+      "robocasa.AdjustToasterOvenTemperature.mimicgen.v1"
+    ],
+    "official_mimicgen_OR_semantics_preserved": true
+  },
+  "fresh55_execution_identity_scan": {
+    "status": "pending_throttled_not_passed",
+    "audit_pid": 210514,
+    "audit_session": 49142,
+    "controller_pid": 219437,
+    "controller_session": 22969,
+    "controller_deadline_seconds": 3600,
+    "on_deadline": "leave audit paused; do not restart or count as passed",
+    "guard_snapshot": {
+      "at": 1794441302.5056984,
+      "audit_pid": 210514,
+      "controller_pid": 219437,
+      "status": "paused_for_io",
+      "io_some_avg10": 12.22,
+      "policy": "nice19/ioniceidle; atmost2seconds active,atleast8seconds paused; pauseIOavg10>5,resumeonly<2; onlyownedidentityscan;3600secdeadline"
+    },
+    "reason": "Additional freshcatalog asset scan coincided with severeIOpressure and next evaluationmodelload. Paused onlyownscan;HTTP recovered, evaluationnewpids running. Followthrough currenthandle withidlepriority slices; no fullcurrentidentitymatch claim yet."
+  },
+  "resource_incident": {
+    "http_read_timeout_seconds": 10,
+    "service_pid_unchanged": 3859623,
+    "manager_restart_count_unchanged": 3,
+    "recovery": {
+      "at": 1794440829.3077972,
+      "io": "some avg10=8.45 avg60=46.70 avg300=40.50 total=14268476636\nfull avg10=8.08 avg60=45.56 avg300=39.54 total=13939237887\n",
+      "gate": {
+        "monotonic": 505110.791045521,
+        "allowed": true,
+        "reason": null,
+        "observed_at": 1794440829.2128458
+      },
+      "http": 200,
+      "http_seconds": 0.0040028339717537165,
+      "processes": "    PID    PPID     ELAPSED     TIME  NI STAT COMMAND\n 210514  210513       06:31 00:03:38  19 TN   python\n 212369  755035       04:20 00:00:30   0 Rsl  python\n 212402  212369       04:20 00:01:52   0 Ssl  python\n3859623 3859622    09:10:35 08:52:58  15 SNl  python\n",
+      "gpu": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 212402, 8610 MiB\nGPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 212369, 5513 MiB\n"
+    },
+    "evaluation_old_pids_replaced_by_next_run": [
+      212369,
+      212402
+    ],
+    "evaluation_processes_modified": false,
+    "libero_failed_member": [
+      {
+        "batch": "gbatch-89f9d2949e57492ba091593dc2e5301e",
+        "member": 14,
+        "job_id": "gen-18ff6372bf724760a2f9",
+        "recipe_id": "libero.KITCHEN_SCENE8_put_both_moka_pots_on_the_stove.source_replay.v1",
+        "error": "生成执行器退出码 -9；请查看日志。",
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 0,
+          "TASK_FAILURE": 0
+        },
+        "completion": {
+          "counts": {
+            "accepted_episodes": 0,
+            "attempted_candidates": 0,
+            "execution_error_candidates": 0,
+            "outcomes": {
+              "EXECUTION_ERROR": 0,
+              "NOT_EVALUATED": 0,
+              "SUCCESS": 0,
+              "TASK_FAILURE": 0
+            },
+            "rejected_candidates": 0,
+            "task_failed_candidates": 0,
+            "unevaluated_candidates": 0
+          },
+          "error": "生成执行器退出码 -9；请查看日志。",
+          "interrupted": false,
+          "plan_sha256": "33191b223237d4d1ac9d5d1677ae63b8e016ecbbba753ff2e1e8ff170df7fe70",
+          "stopped_reason": "worker_error",
+          "worker_returncode": -9
+        }
+      }
+    ],
+    "exact_supervisor_kill_evidence": {
+      "last_observed_at": 1794441207.962935,
+      "matched_interruptions": [
+        {
+          "pid": "212110",
+          "ppid": "3859623",
+          "argv": [
+            "/home/byd/Projects/sim-platform-synthesis/.runtimes/envs/generation-libero/bin/python",
+            "-u",
+            "/home/byd/Projects/sim-platform-synthesis/local_platform/generation/worker.py",
+            "--spec",
+            "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live/generation/outputs/gen-18ff6372bf724760a2f9/spec.json",
+            "--output-dir",
+            "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live/generation/outputs/gen-18ff6372bf724760a2f9"
+          ],
+          "starttime": "50483514",
+          "reason": "Resource observation unavailable: TimeoutExpired(['nvidia-smi', '-q', '-x'], 5)",
+          "observed_at": 1794440681.0251448
+        }
+      ],
+      "scope": "Read-only supervisor heartbeat entries matching this exact failedjob"
+    },
+    "recovery_plan": "After initialLIBERO batchterminal andallworkerssettled, inspect frozenremainingbatchbudget; archive viaUI toreleaseclaims if noadditionaldispatchbudget, then explicitretry originaljob withsameplan andremaining50candidates. Do notcountworker_error asnativeTASK_FAILURE or mutatebatchbudget."
+  },
+  "live_check": {
+    "at": 1794441076.9802155,
+    "http": 200,
+    "manager": {
+      "manager_pid": 3556600,
+      "supervisor_pid": 3859617,
+      "restart_count": 3,
+      "started_at": 1794407792.5992787,
+      "policy": "Restart service after exit, three-second delay, no fixed lifetime; explicit stop exits manager"
+    },
+    "service": {
+      "host_supervisor_pid": 3859617,
+      "bwrap_pid": 3859622,
+      "host_service_pid": 3859623,
+      "pid_namespace": "pid:[4026533590]",
+      "selected_gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+      "visible_device_nodes": [
+        "/dev/nvidia1",
+        "/dev/nvidiactl",
+        "/dev/nvidia-uvm",
+        "/dev/nvidia-uvm-tools",
+        "/dev/nvidia-modeset",
+        "/dev/dri/renderD130",
+        "/dev/dri/card3"
+      ],
+      "started_at": 1794407792.6963658,
+      "minimum_memory_gib": 12,
+      "minimum_free_disk_gib": 100,
+      "data_root": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live",
+      "port": 8081,
+      "native_acceptance": false,
+      "stem": "unit45c-confined-service-1794407792618992855",
+      "policy": "Gate new execution and interrupt owned native workers; preserve HTTP. Scope-owned restart manager restarts unexpected service exit."
+    },
+    "scope": "RuntimeMaxUSec=infinity\nActiveState=active\n",
+    "monitor": {
+      "observed_at": 1794441075.0241947,
+      "native_workers": [
+        {
+          "pid": 220608,
+          "cmdline": "/home/byd/Projects/sim-platform-synthesis/.runtimes/envs/generation-libero/bin/python -u /home/byd/Projects/sim-platform-synthesis/local_platform/generation/worker.py --spec /home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live/generation/outputs/gen-b0c78e7ba8b24b818091/spec.json --output-dir /home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live/generation/outputs/gen-b0c78e7ba8b24b818091 "
+        }
+      ],
+      "active_leases": [
+        {
+          "scope": "generation",
+          "run_id": "gen-b0c78e7ba8b24b818091",
+          "mode": "exclusive",
+          "state": "active"
+        }
+      ],
+      "waiting_leases": [
+        {
+          "scope": "generation",
+          "run_id": "gen-d08d2e946ef643dc89f6",
+          "mode": "exclusive"
+        }
+      ],
+      "peak_native_workers": 1,
+      "violation": false
+    },
+    "gate": {
+      "monotonic": 505358.642801744,
+      "allowed": true,
+      "reason": null,
+      "observed_at": 1794441076.9270954
+    },
+    "download": {
+      "pid": 3659294,
+      "status": "running",
+      "active_stage": 9,
+      "resume_after_local": null,
+      "last_wait_observed_at": 1794412790.8388538,
+      "rate_limit_bytes_per_second": 8388608
+    },
+    "charged_total_bytes": 7294578311,
+    "gpu": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 212402, 8610 MiB\nGPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 212369, 6537 MiB\n",
+    "processes": "    PID    PPID     ELAPSED STAT COMMAND\n3556600  528131    15:00:48 SNs  /home/byd/Projects/sim-platform-synthesis/.venv/bin/python -B /home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/run-persistent-service-loop.py\n3659294  528131    13:00:01 SNsl /home/byd/Projects/sim-platform-synthesis/.venv/bin/python -B /home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/resume-libero-with-time-cap.py\n3859617 3556600    09:14:43 SN   /home/byd/Projects/sim-platform-synthesis/.venv/bin/python -B /home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/run-persistent-confined-service.py\n3859623 3859622    09:14:43 SNl  /home/byd/Projects/sim-platform-synthesis/.venv/bin/python -B -m uvicorn local_platform.server:app --host 127.0.0.1 --port 8081\n4017275  530260    07:07:34 SNs  .venv/bin/python -B .local-data/native-synthesis/setup/watch-unit61-queue.py\n",
+    "memory_available_kib": 42507580,
+    "disk_free_bytes": 2947200704512,
+    "evaluation_untouched": true
+  },
+  "cleanup": {
+    "executed_plan": "unit71-robocasa-native-cleanup-plan.json",
+    "files_removed": 32,
+    "bytes_removed": 254023693,
+    "references": [],
+    "unreadable_process_count": 425,
+    "new12_plan_not_executed_separately": "Its3duplicates are included in full32cleanup; no doubledeletion.",
+    "activeLIBERO_batches_and_failedrecords_protected": true
+  },
+  "download": {
+    "completed_stage8_sources": 11,
+    "completed_stage8_bytes": 8462946827,
+    "metadata_filesizes_registry_check": "passed;notanewfullHDF5hash",
+    "active_stage": 9,
+    "original_controller": 3659294,
+    "pre_midnight_charged_total_bytes": 7294578311,
+    "rate_limit_bytes_per_second": 8388608
+  },
+  "validation": {
+    "new12arrays": "passed1902frames",
+    "fullRoboCasa55": "passed10701frames,againaftercleanup",
+    "fresh55currentassetidentities": "pending,IObounded",
+    "cpu_and_frontend": "No productchanges; unit58full7942passed43skipped/build andunit66fourrecoverytests retained,notrerun.",
+    "real_browser_zoom": "unverified"
+  },
+  "next_readback_members": {
+    "libero_first": 9,
+    "libero_second": 8,
+    "libero_third": 4
+  },
+  "remaining": [
+    "112LIBERO officialreadbacks,34notyetplanned",
+    "LIBERO firstbatchmember14 explicitrecovery afterbatchterminal",
+    "finish currentfresh55assetidentityscan withoutimpacting evaluation",
+    "realbrowserzoom",
+    "G0/G1 acceptance andfullbranchlinearmainintegration"
+  ],
+  "git": {
+    "merged_main": false,
+    "pushed": false,
+    "branch_retained_reason": "G2 anddependentG0/G1 incomplete"
+  },
+  "artifacts": [
+    {
+      "path": ".local-data/native-synthesis/setup/audit-unit71-native.py",
+      "sha256": "70a63880c7a15d1ede293f6dc1fa50eb5897c6c03a5ba050cbfe1ff120056a6c",
+      "bytes": 7165
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/audit-unit71-robocasa-current-identities.py",
+      "sha256": "9cc2bc5f8396865137793db81539fa783f2754e6c664637b6bbd80e7d6383396",
+      "bytes": 2123
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/audit-unit71-robocasa-full.py",
+      "sha256": "99cd046024980937e803d758e5def27a0a7da943d6b2a196a0b1eae9af1967ef",
+      "bytes": 7193
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/capture-unit71-live.py",
+      "sha256": "7d051bdf1d315877e105920ee3ba114b41af0d45f6080cf06f7f38fd623e1544",
+      "bytes": 1947
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/capture-unit71-robocasa.py",
+      "sha256": "b6775a3748cbf0e78fca26368a0b78cb4d9746f143daca01b2a575a0978b810d",
+      "bytes": 1656
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/check-unit71-robocasa-native-cleanup-references.py",
+      "sha256": "fe1658070363a55441f99f57fed8db5ee50ae7cb831fcd6b7ebcaaca5d41a4e2",
+      "bytes": 1983
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/guard-unit71-identity-scan.py",
+      "sha256": "f67233ebbcb1d07f544beb0bae49346258d8229c0799e9cd26727e0f1b7ab306",
+      "bytes": 2010
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/post-unit71-robocasa-native-cleanup.py",
+      "sha256": "5ad42cad5fb2a78b7a7ca1b58f1871aac7db1ae5be6c2737470e2f4e6588301b",
+      "bytes": 1310
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-after-audit-stop-check.json",
+      "sha256": "7786870e0308bb9e1d45eca9b15e5fc41316a998469d067a7394d5e56cdc860b",
+      "bytes": 773
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-browser/continuation.json",
+      "sha256": "8ff5bb086453a708d44746f45e93467f325699050c3f7c6053050e861d4865e6",
+      "bytes": 437
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-browser/current-ui-state.json",
+      "sha256": "02b5092c36cfb571d8ff31451a9c709380c0fcd35c5b8e11c3d9ea767193b13d",
+      "bytes": 614
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-browser/gen-1bf22a99dd0e4cb48071-registered.png",
+      "sha256": "fa1d6e990951476d86c990cb13f17f2877cdfd193d508d400be863fe89dfd2f6",
+      "bytes": 53960
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-browser/gen-1e648a58cf2d456dbb2d-registered.png",
+      "sha256": "6134c542cb9a73c502a74d7f7149a55178355b0875ccaa5408587a39141aa86a",
+      "bytes": 51948
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-browser/gen-2f1fc085f3b3472180e3-registered.png",
+      "sha256": "406098f36bced51855ca8f0bc2559e0d6260a079c4056bbd146892388f642e7d",
+      "bytes": 56035
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-browser/gen-3494c9db043c4378a017-registered.png",
+      "sha256": "5c0616b0c7a0da0040f8c944a755b795a6e1e849ec609f95ba4bf18e5c79d5c7",
+      "bytes": 53788
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-browser/gen-4d9d6b56012348a0851b-registered.png",
+      "sha256": "2c23ec027839000316087d1fa78b9a0d8edeb5829c155b3ec5b5b683a1055067",
+      "bytes": 53695
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-browser/gen-594cd08a0e244a018ecf-registered.png",
+      "sha256": "c62201b7796b06c5547b4f31d7bbc9f612a7845c95465303f58e42dba11708a4",
+      "bytes": 53283
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-browser/gen-65c09bde76c2442d8989-registered.png",
+      "sha256": "3c3b17447ab9c98c16d2fcf4548e31c042cba5b7cb1dc1425e1390d9a7d3ba19",
+      "bytes": 51948
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-browser/gen-7705308529424cb7af45-registered.png",
+      "sha256": "ecdd7737e23b891886b6aa376a15dd3231ef654e2df41249566eb9e77c31350f",
+      "bytes": 53683
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-browser/gen-b35097fbb67c4de7926f-registered.png",
+      "sha256": "577328fb44c37d3b218f5f2ef4c2b688b4498d2261f851f4818d0acfecd7bdbb",
+      "bytes": 52602
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-browser/gen-b8e974dfd4d4447a8c0f-registered.png",
+      "sha256": "047b679578bd837da32d78b0c04a3947aeb6a0802207947377afc5a418b82008",
+      "bytes": 51918
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-browser/gen-c4ce15d4003847b299ef-registered.png",
+      "sha256": "30ef67fd920fad28e9ec193c5479c8762e77771f01666d9e8076dcae1c7f6334",
+      "bytes": 53727
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-browser/gen-ff5627f153e04b6583e2-registered.png",
+      "sha256": "c10477f15470627e96a4d92332497c717ea6ed791720f8c98df54d29f08b63c7",
+      "bytes": 52593
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-browser/registered-via-ui.json",
+      "sha256": "4c4ca9f59dae6ef84b68fa37b186d13a908709a9f7db23a5cec20398e54b2b8e",
+      "bytes": 1901
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-browser/robocasa-final-registration.png",
+      "sha256": "3c3b17447ab9c98c16d2fcf4548e31c042cba5b7cb1dc1425e1390d9a7d3ba19",
+      "bytes": 51948
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-download-queue.json",
+      "sha256": "84ceae6bc6a011680b3dec48d35d2ed28305a828249949785f30d4e5b0c28f0a",
+      "bytes": 2614
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-download-stage08-completion-audit.json",
+      "sha256": "382e289cefde456090a15621fc05cf9589214431db9191f7f3fb393a7a890c51",
+      "bytes": 3582
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-download-stage08.json",
+      "sha256": "ac873fe8ffc8902ac8d78e2114e3d9015d8609f196d2fa722ae3c35482cf1c5b",
+      "bytes": 5435
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-download-stage09.json",
+      "sha256": "7f01c0f1c86ce102c30aaef1b11cf1a08fda6aea966cde22bd3c4ed244c35367",
+      "bytes": 240
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-identity-guard-snapshot.json",
+      "sha256": "1648d592f570cf0b153e4191bda243e62c84714239efe8382cd489757af41386",
+      "bytes": 284
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-identity-io-coordination.json",
+      "sha256": "9f5c9a197513b48f31f5e6d88881acf2cf2fbee1373874c84fd6b1d5f7aac172",
+      "bytes": 350
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-libero-batches-snapshot.json",
+      "sha256": "b1b78c08ee11b168b65eedc032fe2ce25046b53e9dc6d1b19126ed05599f5251",
+      "bytes": 107258
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-libero-failure-resource-evidence.json",
+      "sha256": "75f854603e5275d477c2f0fe1ef889f887944b07e6a31eea22916d00817a2367",
+      "bytes": 929
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-libero-failures-snapshot.json",
+      "sha256": "1baeb993531f96db346a904afd68599329a90f3a7db4ac401d0be63c74ffbb09",
+      "bytes": 1166
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-live-check.json",
+      "sha256": "dfd8776de6780ec51954ff925bd26dd5650f83ddaaa92de7d82144ba74b2ffa8",
+      "bytes": 3798
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-low-priority-identity-probe.json",
+      "sha256": "10827f9baae8dcb774d2a073dbd9b410ea43c95cbd44c89cf17e97ad19f2252e",
+      "bytes": 245
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-native-audit.json",
+      "sha256": "16445be1c38d63b7facaf57186f1b11e0036588d42674c8502ba9634ce466ecf",
+      "bytes": 81318
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-native-cleanup-plan.json",
+      "sha256": "85f16c3885df20583360b8212f281e7d39e956a56a5dfd324be3726f00c3cf52",
+      "bytes": 3269
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-queue-snapshot.json",
+      "sha256": "e147518fb536c39a726f3dbe8e55cdd4c5d6a5da3fc70e3e18e2c1f2ac6d52e2",
+      "bytes": 70246
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-robocasa-generation-progress.json",
+      "sha256": "958869fcbce2def24be4ab803d40ad54376ebbcf4e4ec59f1b18be4df1dacdb0",
+      "bytes": 1405779
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-robocasa-native-audit.json",
+      "sha256": "d5fac53d3eb79003c22cb894e20c631fe248fcdec029169a1817a0ed4a47dab7",
+      "bytes": 503947
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-robocasa-native-cleanup-journal.jsonl",
+      "sha256": "9f82bcee52e16dd935c1ae9fc916af720be1179a4a70575ca194d7c43ff3fd81",
+      "bytes": 34643
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-robocasa-native-cleanup-plan.json",
+      "sha256": "c544b5d51b6250e385921a07721f64345e1b96f78fdd3203f8ed56187cb02432",
+      "bytes": 29809
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-robocasa-native-cleanup-reference-check.json",
+      "sha256": "b3120b0ea34d766231c07d6454351252bbb5bacf41bb3835658b0526578d628d",
+      "bytes": 5110
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-robocasa-native-post-cleanup.json",
+      "sha256": "6136c5ae7cd4008774fa3f5dc0e22ffe8033f72e4e52959485a1b098fe117b79",
+      "bytes": 5820
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-robocasa-ui-evidence-index.json",
+      "sha256": "f2375d0effaa0dba156817b33da54f59e9ff8f41c856af673f7fa74a4a1e690a",
+      "bytes": 18658
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit71-robocasa-ui-source-ledgers.json",
+      "sha256": "58e19331a01da2d6081ee27dc8c46eed9059d544f9901aae24c2d5ac5344a870",
+      "bytes": 2039
+    }
+  ]
+}

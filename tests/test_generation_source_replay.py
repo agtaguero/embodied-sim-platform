@@ -14,6 +14,20 @@ import pytest
 from local_platform.generation import source_replay as module
 
 
+def test_physx_identity_reads_bytes_instead_of_reusing_cached_digest(tmp_path, monkeypatch):
+    library = tmp_path / ".runtimes/assets/maniskill/physx/105.1-physx-5.3.1.patch0/libPhysXGpu_64.so"
+    library.parent.mkdir(parents=True)
+    library.write_bytes(b"first library bytes")
+    first = module.physx_library_identity(tmp_path)
+    monkeypatch.setattr(module, "_cached_hash", lambda *args: first["sha256"])
+    timestamps = library.stat()
+    library.write_bytes(b"other library bytes")
+    os.utime(library, ns=(timestamps.st_atime_ns, timestamps.st_mtime_ns))
+    second = module.physx_library_identity(tmp_path)
+    assert first["size_bytes"] == second["size_bytes"]
+    assert first["sha256"] != second["sha256"]
+
+
 @pytest.fixture
 def installed(tmp_path, monkeypatch):
     directory = tmp_path / ".local-data/source-replay/unit"
@@ -76,7 +90,7 @@ def test_selected_catalog_rechecks_actual_source_bytes_and_keeps_gate(installed,
         "python": "/fixed/python", "available": True, "reason": "",
         "maniskill_package_asset_root": "/fixed/assets", "versions": {"numpy": "1.26.4"}})
     monkeypatch.setattr(module, "physx_library_identity", lambda root: {"sha256": "fixed"})
-    monkeypatch.setattr(source_replay_maniskill_layouts, "robot_asset_identity", lambda *args: {"sha256": "fixed"})
+    monkeypatch.setattr(source_replay_maniskill_layouts, "robot_asset_identity", lambda *args, **kwargs: {"sha256": "fixed"})
     monkeypatch.setattr(maniskill, "task_metadata", lambda task: {})
     monkeypatch.setattr(maniskill, "missing_assets", lambda *args: [])
     monkeypatch.setattr(catalog, "_evidence", lambda: {})

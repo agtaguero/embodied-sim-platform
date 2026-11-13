@@ -30,7 +30,7 @@
         "style_ids": -2
       }
     },
-    "assets_manifest_sha256": "bfc5ef97f6cbcfdbc4518b598fdf99cbae9feea22812d3976e6423c62e962eed",
+    "assets_manifest_sha256": "0a76f5cb9f4d2c36c06d06843de334a0bb0b88bc078dd6efeccdfd25f985ff90",
     "runtime_constraints_note": "Tutorial requirements conflict. This isolated compatibility environment preserves RoboCasa numpy2.2.5/torch2.7.1 stack; upstream robomimic exact numerical pins are not satisfied. Only validated task is admitted.",
     "selected_source_episodes": [
       {
@@ -150,7 +150,7 @@
       }
     ],
     "input_provenance": ".local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/CloseFridgeDrawer/input/provenance.json",
-    "input_provenance_sha256": "7bdaeb47d8da5a8281a2334698d1154a02e05511d4129165ca8aef3907ae53d8",
+    "input_provenance_sha256": "c8f95afdf63e9c6e0a94ab22d077b93814b17ccee1a19527963a4f3786791b9a",
     "input_sha256": "988307d3ecf2190dd25e1be7298a32cc779dd8a8249269d9a35230e7c52f54ca",
     "resolved_gripper_binding": {
       "selection": "official_environment_default",

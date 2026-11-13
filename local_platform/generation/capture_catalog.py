@@ -43,7 +43,34 @@ def controls(backend):
             'gripper_range': [-1, 1], 'control_window': '15 native physics steps' if backend == 'robotwin' else 'one native control period'}
 
 
-def get_catalog(generation):
+def portable_recipe(config=None):
+    """Manual capture owns this task; it is not a generation capability."""
+    from .catalog import _runtime
+    from .portable.task import ROBOT_ID, TASK_ID, task_identity
+    runtime = _runtime(config or {}, 'generation-mujoco', ('numpy', 'mujoco'), None)
+    execution = {key: value for key, value in runtime.items() if key not in {'available', 'reason'}}
+    execution['code_sha256'] = code_identity('portable')
+    recipe = {'id': 'portable.panda_push_cube.mujoco.capture.v1',
+              'task_id': TASK_ID, 'benchmark_id': 'portable', 'backend_id': 'mujoco',
+              'robot_id': ROBOT_ID, 'control_mode': 'joint_position',
+              'capture_backend': 'portable', 'capture_schema': 'native-capture.v1',
+              'method': 'HUMAN_TELEOPERATION', 'controls': controls('portable'),
+              'task_spec_sha256': task_identity(), 'execution': execution}
+    return recipe, '' if runtime.get('available') else runtime.get('reason') or '采集运行时不可用'
+
+
+def _admit(recipe, reason, evidence):
+    identity = digest(recipe)
+    entry = evidence.get(recipe['id'], {})
+    verified = (entry.get('status') == 'passed' and entry.get('identity_sha256') == identity
+                and entry.get('accepted_episodes', 0) > 0 and entry.get('hardware_validated') == [])
+    return {**recipe, 'identity_sha256': identity, 'available': not reason and verified,
+            'dependencies_available': not reason,
+            'reason': reason or ('' if verified else '当前采集身份尚未完成独立原生协议验收'),
+            'validation_evidence': entry if verified else None}
+
+
+def get_catalog(generation, config=None):
     try:
         saved = read_json(EVIDENCE)
         evidence = saved.get('recipes', {}) if saved.get('schema_version') == 'capture-capability-evidence.v1' else {}
@@ -53,9 +80,7 @@ def get_catalog(generation):
     for source in generation['items']:
         if source.get('method') != 'SCRIPT_PLANNER':
             continue
-        if source.get('provider') == 'portable_mujoco' and source.get('task_variant') != 'native_asset_port.v1':
-            backend = 'portable'
-        elif source.get('provider') == 'maniskill_motionplanning' and source.get('task_id') in {'PushCube-v1', 'PickCube-v1'} and source.get('robot_id') == 'panda':
+        if source.get('provider') == 'maniskill_motionplanning' and source.get('task_id') in {'PushCube-v1', 'PickCube-v1'} and source.get('robot_id') == 'panda':
             backend = 'maniskill'
         elif source.get('provider') == 'robotwin_expert' and source.get('task_id') == 'stack_blocks_two' and source.get('robotwin_task_config') == 'clean' and source.get('robot_id') == 'aloha-agilex':
             backend = 'robotwin'
@@ -66,7 +91,7 @@ def get_catalog(generation):
         reason = source.get('reason') if not source.get('available') else ''
         # Native capture has its own execution/evidence gate; missing expert
         # evidence alone does not mean a simulator dependency is unavailable.
-        if backend != 'portable' and source.get('validation_status') == 'dependencies_checked' and reason == '该任务／方法／后端尚未完成当前版本的完整轨迹生成验收':
+        if source.get('validation_status') == 'dependencies_checked' and reason == '该任务／方法／后端尚未完成当前版本的完整轨迹生成验收':
             reason = ''
         if backend == 'maniskill' and not reason:
             from .capture_assets import panda_identity
@@ -81,19 +106,15 @@ def get_catalog(generation):
             except (OSError, ValueError) as exc:
                 reason = str(exc)
         recipe = {key: source[key] for key in ('task_id', 'benchmark_id', 'backend_id', 'robot_id') if key in source}
-        recipe.update(id=source['id'] if backend == 'portable' else source['id'].replace('.script.', '.capture.'),
-                      capture_backend=backend, capture_schema='native-capture.v2' if backend != 'portable' else 'native-capture.v1',
-                      control_mode={'portable': source['control_mode'], 'maniskill': 'pd_ee_delta_pos',
+        recipe.update(id=source['id'].replace('.script.', '.capture.'),
+                      capture_backend=backend, capture_schema='native-capture.v2',
+                      control_mode={'maniskill': 'pd_ee_delta_pos',
                                     'robotwin': 'native_dense_joint_position_velocity'}[backend],
                       method='HUMAN_TELEOPERATION', controls=controls(backend), execution=execution,
                       upstream_recipe_id=source['id'], upstream_identity_sha256=source['identity_sha256'])
         if backend == 'robotwin':
             recipe['robotwin_task_config'] = 'clean'
-        identity = digest(recipe)
-        entry = evidence.get(recipe['id'], {})
-        verified = (entry.get('status') == 'passed' and entry.get('identity_sha256') == identity
-                    and entry.get('accepted_episodes', 0) > 0 and entry.get('hardware_validated') == [])
-        items.append({**recipe, 'identity_sha256': identity, 'available': not reason and verified,
-                      'dependencies_available': not reason, 'reason': reason or ('' if verified else '当前采集身份尚未完成独立原生协议验收'),
-                      'validation_evidence': entry if verified else None})
+        items.append(_admit(recipe, reason, evidence))
+    recipe, reason = portable_recipe(config)
+    items.append(_admit(recipe, reason, evidence))
     return {'items': items}

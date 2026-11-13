@@ -159,6 +159,12 @@ class SemanticState:
 
 
 def generate(spec, output_dir, emit):
+    validate_recipe(spec["recipe"])
+    from local_platform.generation.robotwin_generation_assets import guarded_generate
+    return guarded_generate(spec, output_dir, emit, _generate)
+
+
+def _generate(spec, output_dir, emit):
     from local_platform.runners.robotwin import source_identity, asset_reason, _configuration
     from local_platform.runners.robocasa import catalog
 

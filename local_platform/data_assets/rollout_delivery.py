@@ -10,7 +10,7 @@ from .acquisition_io import stamp
 
 
 def archive(directory, report, expected, destination):
-    from ..model_generation.dataset import validate_rollout
+    from .rollout_dataset import validate_rollout
     from .rollouts import fd_stamp
     fingerprints={item['path']:stamp(directory/item['path']) for item in report['files']}
     if validate_rollout(directory,expected)!=report:

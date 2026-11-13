@@ -31,7 +31,7 @@ def run(tmp_path, request):
     request = dict(recipe_id='maniskill.PickCube-v1.script.v1', target_episodes=10,
                    max_candidates=12, max_wall_seconds=600, max_steps=10,
                    max_bytes=10_000_000, seed=42, split='TRAIN', source_dataset_id=None,
-                   resource_instances=[])
+                   purpose='DATASET')
     execution = {'code_sha256': 'a' * 64}
     recipe = dict(id=request['recipe_id'], provider='maniskill_motionplanning',
                   task_id='PickCube-v1', method='SCRIPT_PLANNER', release='1.0.0',
@@ -41,7 +41,7 @@ def run(tmp_path, request):
                 execution=execution, worker_code_sha256='c' * 64)
     plan['sha256'] = digest(plan)
     task = dict(recipe_id=recipe['id'], provider=recipe['provider'],
-                new_request={k: v for k, v in request.items() if k != 'resource_instances'},
+                new_request=dict(request),
                 output_directory=str(out), worker_code_sha256='c' * 64,
                 provider_code_sha256='a' * 64, input_source_key=None,
                 execution_identity_sha256='b' * 64)
@@ -159,7 +159,7 @@ def test_byte_identical_native_candidates_keep_first_published_family(run):
 
 @pytest.mark.parametrize('run', [3], indirect=True)
 def test_specialized_partial_explicitly_rejects_before_rewriting(run):
-    run['task']['provider'] = 'maniskill_native_augmentation'
+    run['task']['provider'] = 'robotwin_semantic_roles_expert'
     with pytest.raises(ValueError, match='Unsupported PARTIAL'):
         invoke(run)
 

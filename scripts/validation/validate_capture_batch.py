@@ -25,7 +25,6 @@ from local_platform.generation.acceptance import (MIN_FORMAL_EPISODES,
     admission_evidence_fields, validation_scope)
 from audit_native_capture import audit
 from audit_portable_capture import audit_candidate
-from validate_data_capture import PORTABLE_RECIPE_IDS
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -33,7 +32,7 @@ TASKS = ('PushCube-v1', 'PickCube-v1', 'stack_blocks_two', 'portable_panda_push_
 
 
 def generation_catalog_for_task(task):
-    return get_catalog({}, recipe_ids=PORTABLE_RECIPE_IDS) if task == 'portable_panda_push_cube_v1' else get_catalog({})
+    return {'items': []} if task == 'portable_panda_push_cube_v1' else get_catalog({})
 
 
 def policy_identity():

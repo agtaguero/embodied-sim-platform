@@ -27,6 +27,10 @@ def mount_generation_api(app, service):
     def plan(plan_id: str):
         return service.plan(plan_id)
 
+    @app.delete("/api/generation-plans/{plan_id}")
+    def archive_plan(plan_id: str):
+        return service.archive_plan(plan_id)
+
     @app.post("/api/generations", status_code=202)
     def create_generation(spec: GenerationSubmit, idempotency_key: str | None = Header(default=None)):
         return service.submit(spec.plan_id, idempotency_key)
@@ -43,6 +47,10 @@ def mount_generation_api(app, service):
     def cancel_generation(job_id: str):
         return service.cancel(job_id)
 
+    @app.post("/api/generations/{job_id}/validation", status_code=201)
+    def finalize_native_validation(job_id: str):
+        return service.finalize_native_validation(job_id)
+
     @app.post("/api/generations/{job_id}/retry", status_code=202)
     def retry_generation(job_id: str, idempotency_key: str | None = Header(default=None)):
         return service.retry(job_id, idempotency_key)
@@ -53,7 +61,7 @@ def mount_generation_api(app, service):
 
     @app.get("/api/datasets")
     def datasets():
-        return service.list_datasets()
+        return service.list_dataset_views()
 
     @app.post("/api/datasets/import", status_code=201)
     async def import_dataset(request: Request):
@@ -90,7 +98,7 @@ def mount_generation_api(app, service):
 
     @app.get("/api/datasets/{dataset_id}")
     def dataset(dataset_id: str):
-        return service.dataset(dataset_id)
+        return service.dataset_view(dataset_id)
 
     @app.post("/api/dataset-retention/preview")
     def retention_preview(spec: RetentionRequest):
@@ -119,7 +127,9 @@ def mount_generation_api(app, service):
     @app.get("/api/dataset-exports/{export_id}")
     def download_training_export(export_id: str):
         path, metadata = service.training_export(export_id)
-        return FileResponse(path, media_type="application/x-hdf5", filename=metadata["dataset_id"] + "." + metadata["format"] + ".hdf5")
+        extension = ".zip" if metadata["format"] == "lerobot_v3" else ".hdf5"
+        return FileResponse(path, media_type="application/zip" if extension == ".zip" else "application/x-hdf5",
+                            filename=metadata["dataset_id"] + "." + metadata["format"] + extension)
 
     @app.get("/api/datasets/{dataset_id}/download")
     def download(dataset_id: str):

@@ -1,0 +1,41 @@
+# Supplemental packages for the official RoboCasa playback_dataset import.
+# Apply only to an isolated replay environment after requirements.txt.
+# Use --no-deps: this pins the dataset import surface, not full LeRobot training/robot extras.
+# CPU torch/torchvision builds; preserve the base simulator/numerical pins.
+accelerate==1.13.0
+anyio==4.13.0
+av==15.1.0
+certifi==2025.4.26
+charset-normalizer==3.4.2
+datasets==4.8.5
+dill==0.3.8
+draccus==0.10.0
+filelock==3.18.0
+fsspec==2025.3.0
+h11==0.16.0
+hf-xet==1.5.0
+httpcore==1.0.9
+httpx==0.28.1
+huggingface-hub==0.35.3
+idna==3.10
+jinja2==3.1.6
+lerobot==0.4.4
+markupsafe==3.0.2
+mergedeep==1.3.4
+mpmath==1.3.0
+multiprocess==0.70.16
+mypy-extensions==1.1.0
+networkx==3.5
+pandas==2.2.3
+psutil==7.0.0
+pytz==2025.2
+pyyaml-include==1.4.1
+requests==2.32.3
+safetensors==0.5.3
+sympy==1.14.0
+toml==0.10.2
+torch==2.7.1+cpu
+torchvision==0.22.1+cpu
+typing-inspect==0.9.0
+urllib3==2.4.0
+xxhash==3.5.0

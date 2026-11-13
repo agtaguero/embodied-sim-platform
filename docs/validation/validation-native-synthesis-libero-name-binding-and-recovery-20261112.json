@@ -1,0 +1,672 @@
+{
+  "schema_version": "native-synthesis-progress-unit75.v1",
+  "at": 1794450726.1413157,
+  "branch": "codex/native-synthesis",
+  "base": "bd3fa41",
+  "previous_commit": "28f08a2",
+  "complete_g2": false,
+  "product_code_changed": true,
+  "worker_code_sha256": "c87620c1d14445b7c84d2669c9f073d813f4fad8fc6396ddd66c8297ddbc3988",
+  "provider_code_sha256": "4fd0fa11782d95b6e9f133882491fd50c8833a4fe4db29a3c6ee8ff23588f3b8",
+  "previous_frozen_report": {
+    "path": "docs/validation/validation-native-synthesis-libero-source-compatibility-20261112.json",
+    "sha256": "d9f5721c501ed0396e058e8fedc585de11b3b65f9a92c066076d37768ea8cb9c",
+    "bytes": 24746
+  },
+  "fix": {
+    "scope": "Four explicitly named LIBERO90 LIVING_ROOM_SCENE4 replay tasks; 19 physical lookup names per legacy model",
+    "retained": "Recorded MJCF hierarchy, transforms, physics, asset references and source actions; current native task success semantics",
+    "rejections": "Partial or duplicate layouts, extra old physical names, new-name collisions and unexpected references",
+    "provenance_policy": "libero-scene4-recorded-object-names.v1",
+    "official_sources_modified": false,
+    "provider_identity": "Helper included in provider source closure; test proves edits invalidate that provider identity. Existing provider-scoped identity policy unchanged.",
+    "historical_evidence": "Prior271/346 remains historical; not claimed to have run under this new global worker identity."
+  },
+  "validation": {
+    "target_tests": {
+      "passed": 48
+    },
+    "xml_audit": {
+      "models": 250,
+      "legacy_name_only_changes": 200,
+      "current_models_byte_identical": 50
+    },
+    "cpu_compilation": "demo_0 for each of four affected tasks; 368 numeric/scalar fields compared per model; differences only name metadata and allocator size. No simulation or rendering acceptance.",
+    "full_cpu": {
+      "passed": 7952,
+      "failed": 1,
+      "skipped": 43,
+      "warnings": 3,
+      "pytest_seconds": 539.52,
+      "failure": "Pinned ManiSkill wrapper import exceeded30sec rebuilding Matplotlib font cache in fresh isolated HOME",
+      "resolution": "Test startup allowance120sec; exact16-to-8+8 action assertions unchanged; freshHOME focused recheck1passed4.63sec",
+      "original_result_preserved": true
+    },
+    "interrupted_attempts": [
+      "First run intentionally stopped to include provider dependency identity test; returncode-15, not passed",
+      "Second run interrupted by verified host reboot, no result file; not passed"
+    ],
+    "frontend": "No frontend changes since validated build at48f4a99; not rebuilt for this backend-only change",
+    "real_browser_zoom": "unverified"
+  },
+  "native_batch": {
+    "id": "gbatch-cade8dd59cd24d8d9c759ff3e767d446",
+    "frozen_sha256": "a35d2c938cb0afdfde4ecc8e471b06d433a0bcf7493af830764859d062c73549",
+    "submission": "Actual frontend preflight, freeze, save and start",
+    "tasks": 5,
+    "target_each": 1,
+    "candidates_each": 50,
+    "seconds_each": 1800,
+    "seed": 42,
+    "max_inflight": 1,
+    "renderer": "CPU llvmpipe, CUDA hidden",
+    "snapshot_status": "RUNNING",
+    "snapshot_usage": {
+      "dispatches": 1,
+      "reserved_output_bytes": 1073741824
+    },
+    "formal_new_readbacks": 0,
+    "native_fix_accepted": false,
+    "superseded_batch": "gbatch-f3a8a991f24e48688154df88dfac027b cancelled and archived through UI with zero dispatches; incomplete preliminary identity never executed"
+  },
+  "service_recovery": {
+    "boot": {
+      "at": 1794448796.8766112,
+      "boot_id": "3c53b3ea-efbb-4042-bf02-82803f7c197c",
+      "uptime": "956.02 30086.85",
+      "boot_time_local": "2026-11-12T09:44:00+08:00",
+      "previous_boot_shutdown": "2026-11-12 09:43:35 reached reboot.target; systemd sent SIGTERM",
+      "services_before_recovery": {
+        "8080": "not listening",
+        "8081": "not listening"
+      },
+      "old_processes_absent": [
+        308813,
+        308815,
+        212369,
+        212402,
+        3859623,
+        3659294,
+        3556600
+      ],
+      "cause": "System reboot observed; initiating actor/cause not established",
+      "systemd_exceptions": {
+        "previous": [
+          528131,
+          528132
+        ],
+        "current": [
+          3098,
+          3100
+        ],
+        "verification": "Same UID and exact /usr/lib/systemd/systemd --user and (sd-pam) argv observed; retain exact-command checks"
+      },
+      "test_result": "Second full CPU run interrupted by reboot at approximately5%; no result file, not passed",
+      "cleanup": "Original inventory and empty initial journal preserved; no recovery plan/journal written; resume only after rechecking fingerprints/references",
+      "evaluation_modified": false
+    },
+    "current": {
+      "at": 1794450640.6557488,
+      "http": 200,
+      "manager": {
+        "manager_pid": 12017,
+        "supervisor_pid": 42639,
+        "restart_count": 3,
+        "started_at": 1794450158.5622218,
+        "policy": "Restart service after exit, three-second delay, no fixed lifetime; explicit stop exits manager"
+      },
+      "service": {
+        "host_supervisor_pid": 42639,
+        "bwrap_pid": 42644,
+        "host_service_pid": 42645,
+        "pid_namespace": "pid:[4026533455]",
+        "selected_gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+        "visible_device_nodes": [
+          "/dev/nvidia1",
+          "/dev/nvidiactl",
+          "/dev/nvidia-uvm",
+          "/dev/nvidia-uvm-tools",
+          "/dev/nvidia-modeset",
+          "/dev/dri/renderD130",
+          "/dev/dri/card3"
+        ],
+        "started_at": 1794450158.6600475,
+        "minimum_memory_gib": 12,
+        "minimum_free_disk_gib": 100,
+        "data_root": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live",
+        "port": 8081,
+        "native_acceptance": false,
+        "stem": "unit45c-confined-service-1794450158583582987",
+        "policy": "Gate new execution and interrupt owned native workers; preserve HTTP. Scope-owned restart manager restarts unexpected service exit."
+      },
+      "gate": {
+        "monotonic": 2790.599406306,
+        "allowed": true,
+        "reason": null,
+        "observed_at": 1794450631.0376384
+      },
+      "scope": "RuntimeMaxUSec=infinity\nActiveState=active\n",
+      "monitor": {
+        "observed_at": 1794450634.0069184,
+        "monitor_pid": 48203,
+        "service_pid": 42645,
+        "native_workers": [
+          {
+            "pid": 49432,
+            "cmdline": "/home/byd/Projects/sim-platform-synthesis/.runtimes/envs/generation-libero/bin/python -u /home/byd/Projects/sim-platform-synthesis/local_platform/generation/worker.py --spec /home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live/generation/outputs/gen-194128737ba047f49048/spec.json --output-dir /home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live/generation/outputs/gen-194128737ba047f49048 "
+          }
+        ],
+        "active_leases": [
+          {
+            "scope": "generation",
+            "run_id": "gen-194128737ba047f49048",
+            "mode": "exclusive",
+            "state": "active"
+          }
+        ],
+        "waiting_leases": [],
+        "peak_native_workers": 1,
+        "violation": false
+      },
+      "listeners": "State  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess                            \nLISTEN 0      2048       127.0.0.1:8081      0.0.0.0:*    users:((\"python\",pid=42645,fd=34))\nLISTEN 0      2048       127.0.0.1:8080      0.0.0.0:*    users:((\"python\",pid=24981,fd=34))\n",
+      "gpu": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 26265, 8640 MiB\nGPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 26233, 5959 MiB\n"
+    },
+    "guard_fix": "Walk only isolated service PID namespace descendants, across all threads; unrelated host namespace read denial no longer tears down HTTP. Signal errors recorded and gate kept closed for retry.",
+    "guard_test": "Actual non-dumpable owned host child reproduced PermissionError;16HTTP200 checks, same service PID and restart count; child exited",
+    "desktop_identity": {
+      "verified_process": {
+        "pid": "39568",
+        "gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+        "type": "G",
+        "process": "/usr/bin/gnome-calculator",
+        "memory": "15 MiB"
+      },
+      "package": "gnome-calculator 1:46.3-0ubuntu0.1",
+      "exe_sha256": "19035fa9b02b42a445f588a3b244c7ed84f61daa901287f903423b210a4d7d59",
+      "uid": 1000,
+      "executable_owner_uid": 0,
+      "pure_graphics_only": true,
+      "memory_limit_mib": 256,
+      "compute_combined_unknown_overlimit_and_wrong_digest_rejected": true,
+      "user_process_not_modified": true
+    },
+    "restarts": "After boot: initial recovery, one automatic guard-error recovery, two controlled idle reloads; latest service42645, manager12017, restart_count3. Controlled gaps4.60s and9.61s.",
+    "limits": "3second restart loop and infinite scope do not guarantee availability across host power loss/reboot",
+    "evaluation_resources_modified": false
+  },
+  "cleanup": {
+    "results": [
+      {
+        "at": 1794449060.7800038,
+        "regular_files_removed": 9821,
+        "logical_regular_bytes": 322748510,
+        "symlinks_and_fifos_removed": 1205,
+        "empty_directories_removed": 12243,
+        "roots_absent": [
+          "/home/byd/Projects/sim-platform-synthesis/.local-data/t75",
+          "/home/byd/Projects/sim-platform-synthesis/.local-data/t75-data",
+          "/home/byd/Projects/sim-platform-synthesis/.local-data/t75-target",
+          "/home/byd/Projects/sim-platform-synthesis/.local-data/t75-target-data"
+        ],
+        "hardlink_handling": "Per-inode rounds, verifying original fingerprints and allowing ctime updates only for an inode already unlinked in this cleanup journal; all original plans and journals preserved.",
+        "retained": "Raw pytest log, JUnit, condensed result, inventory and journals; all official sources, assets, caches and current native datasets remain outside cleanup scope."
+      },
+      {
+        "at": 1794449224.0822704,
+        "regular_files_removed": 2136,
+        "logical_regular_bytes": 107461670,
+        "symlinks_and_fifos_removed": 221,
+        "empty_directories_removed": 2396,
+        "roots_absent": [
+          "/home/byd/Projects/sim-platform-synthesis/.local-data/t75r2",
+          "/home/byd/Projects/sim-platform-synthesis/.local-data/t75r2-data",
+          "/home/byd/Projects/sim-platform-synthesis/.local-data/t75r2-target",
+          "/home/byd/Projects/sim-platform-synthesis/.local-data/t75r2-target-data"
+        ],
+        "hardlink_handling": "Per-inode rounds, verifying original fingerprints and allowing ctime updates only for an inode already unlinked in this cleanup journal; all original plans and journals preserved.",
+        "retained": "Raw pytest log, JUnit, condensed result, inventory and journals; all official sources, assets, caches and current native datasets remain outside cleanup scope."
+      },
+      {
+        "at": 1794450610.1109593,
+        "regular_files_removed": 61139,
+        "logical_regular_bytes": 759039651,
+        "symlinks_and_fifos_removed": 2373,
+        "empty_directories_removed": 58415,
+        "roots_absent": [
+          "/home/byd/Projects/sim-platform-synthesis/.local-data/t75r3",
+          "/home/byd/Projects/sim-platform-synthesis/.local-data/t75r3-data",
+          "/home/byd/Projects/sim-platform-synthesis/.local-data/t75-recheck"
+        ],
+        "hardlink_handling": "Per-inode rounds, verifying original fingerprints and allowing ctime updates only for an inode already unlinked in this cleanup journal; all original plans and journals preserved.",
+        "retained": "Raw pytest log, JUnit, condensed result, inventory and journals; all official sources, assets, caches and current native datasets remain outside cleanup scope."
+      }
+    ],
+    "logical_regular_bytes_removed": 1189249831,
+    "reference_visibility": "No matches among readable host processes; latest436 unreadable recorded; not full-host visibility",
+    "preserved": "All sources, caches, environments, formal datasets and failure evidence"
+  },
+  "extra_robocasa_scan": "Obsolete prior strict global-worker scan and guard intentionally retired before reboot; no result and no pass claim. Reassess final provider/asset identities with fresh evidence.",
+  "download": {
+    "status": "Old controller died during reboot; resumed unchanged controller and ledger in own unit75 scope",
+    "rate_limit_bytes_per_second": 8388608,
+    "pre_midnight_charge_with_existing_reserve_bytes": 7294578311,
+    "no_budget_reset": true,
+    "installed_sources_are_not_native_acceptance": true
+  },
+  "remaining": [
+    "Complete five-task native replay, official LeRobot export/readback and audit under final identity",
+    "Complete all required final-identity LIBERO coverage and remaining source preparation",
+    "Verify applicable provider/asset acceptance freshness and final whole-branch frontend-submitted validation",
+    "Real browser zoom checks",
+    "G0/G1 dependency acceptance and linear main integration with post-merge checks",
+    "Preserve/migrate and verify8081 service, environments and data before deleting completed worktree"
+  ],
+  "git": {
+    "merged_main": false,
+    "pushed": false,
+    "worktree_deleted": false,
+    "reason": "Native fix validation and complete G2/dependency acceptance remain pending"
+  },
+  "artifacts": [
+    {
+      "path": ".local-data/native-synthesis/setup/check-unit75-calculator-identity.py",
+      "sha256": "97ef9ac0e9dd40ac71501e3d585ce70cd503bff18cc84964e707b29617c9d520",
+      "bytes": 1094
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/check-unit75-guard-http.py",
+      "sha256": "a3d64d8a0fe076f78a62c51936ffd2b4389d984c4a7f05af8910198e38667b73",
+      "bytes": 1945
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/check-unit75-guard-tree.py",
+      "sha256": "ae60a8720dd77221093472a17c227421958ed4c0902f3a5267ec7810c291177b",
+      "bytes": 1721
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/check-unit75-model-name-equivalence.py",
+      "sha256": "13b98fe17f00d8f43cdd50bb4c3349e50ebef9e56d98e112a3e2bad5c22dc0d4",
+      "bytes": 2776
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/check-unit75-source-binding.py",
+      "sha256": "84977b889612c70bb97f6e17aee79114883c1f37e30e3b1820b395f2e956ff3f",
+      "bytes": 1858
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-browser/scene4-batch.json",
+      "sha256": "96371ff7b5240fd88fb81e87372349577e9d47bb4945315c5aeffff010fcd5e7",
+      "bytes": 203
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-browser/scene4-final-batch.json",
+      "sha256": "41436b20f1550fe1b4a2ab2e40fa01f9fd3528c5dac6a5a2928fb1b50402a3c3",
+      "bytes": 203
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-browser/scene4-final-preflight.png",
+      "sha256": "964c1b900ab05dad1a3a2ba7bd2801d6b996e9f674f85f7965c0f3579ea6b243",
+      "bytes": 223390
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-browser/scene4-final-preflight.txt",
+      "sha256": "bbb99705e3d5a0b3846e767ce091ba89df170df97772a8a58d4d88dfc7d480eb",
+      "bytes": 9732
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-browser/scene4-final-saved.txt",
+      "sha256": "c1f721bcfb00e0332656b8211405dac7e11ab11cbef1786b9cbd9bbcf9e40133",
+      "bytes": 10194
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-browser/scene4-final-started.png",
+      "sha256": "c2c17dc891da7306490a98ce2e3f1abd9d7fb7b4ed6a35c76652740a7b9bc2d6",
+      "bytes": 54699
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-browser/scene4-final-started.txt",
+      "sha256": "058ca714252cc086e5f4159119a925f9c7de8b8f4f49e19019e700c8dcf10c16",
+      "bytes": 857
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-browser/scene4-preflight.png",
+      "sha256": "bbea8e803810480f4b0fb35883ede93b33104b576236b08c26ce25746ea2d021",
+      "bytes": 223505
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-browser/scene4-preflight.txt",
+      "sha256": "af2bd44062c93fa520825ced3706d4e0eaa552d11588320d236c786a429a76ea",
+      "bytes": 9730
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-browser/scene4-saved.txt",
+      "sha256": "53602c321cb9896a6a17aec62340b4b20103d6d3a85b076ae47a36ca1691981b",
+      "bytes": 10192
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-browser/scene4-superseded-archived.png",
+      "sha256": "9ad0a0fa0e3a07672c1ef2861d1199b05bdf7287640f62c537b1cb102a81ae67",
+      "bytes": 78242
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-browser/scene4-superseded-archived.txt",
+      "sha256": "4362428b223adb1192694ff1c35c1a9b802c4dd06146b6e53b72e73c0b56dbc4",
+      "bytes": 917
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-calculator-guard-reload.json",
+      "sha256": "bb4b2b35f32513072567a0c539ef883f149bf98da4d29be08c58884644798691",
+      "bytes": 2099
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-calculator-hold-release.json",
+      "sha256": "2b40b6e810c6abe69f4cd0ed903e8d032d4354f17d579ac623de0f4a16ab8efc",
+      "bytes": 862
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-calculator-identity-test.json",
+      "sha256": "104cab36dc00dc62a20e2ad9511c8479bbeb040fc4fa2b0f70949d456a749053",
+      "bytes": 541
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-cold-start-recheck-junit.xml",
+      "sha256": "9652f903737d1cd7177ce45a4a4a0bd2b8bf2ccc3050056b6b69f6b934f61fc8",
+      "bytes": 398
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-cold-start-recheck.log",
+      "sha256": "e4cc0d1775d866203d8df879d84bef60f330b1c2074e9a95565eeaec64f429c2",
+      "bytes": 98
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-cpu-cleanup-after-reboot.log",
+      "sha256": "23c1b1c5f708a402dad3497b1a01beea8ccc6dcdbb52d68aa862306e886e1e1e",
+      "bytes": 962
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-cpu-cleanup-inventory.json",
+      "sha256": "f6c3e8e44da18e443428b74e9447acd5663cf928e4dc63a58add515234386c37",
+      "bytes": 1376521
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-cpu-cleanup-journal.jsonl",
+      "sha256": "552c3c2bed144d193fdcd149f144fcb829fc22fce3ed49ad7c52ffa371305dc1",
+      "bytes": 176
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-cpu-cleanup-plan.json",
+      "sha256": "0a8aebfbea5d0b7c849bd38da0c20292613abac1a73ca82eb0c3c47d56086026",
+      "bytes": 6840714
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-cpu-cleanup-recovery1-audit.json",
+      "sha256": "4ffd644b81b374c4ac79651054d2d3b31bfbf9cd48318bddb326e95115324c18",
+      "bytes": 809
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-cpu-cleanup-recovery1-journal.jsonl",
+      "sha256": "29e4138876adef46fc13ac75ffcdf917c8140001f5e5e087990795626e69c758",
+      "bytes": 8400892
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-cpu-cleanup-recovery1-plan.json",
+      "sha256": "1b6a70a4bf9c0046291a7ad4092080ece70b44bee47495e550043f7ec68baa40",
+      "bytes": 6837237
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-cpu-cleanup-recovery2-audit.json",
+      "sha256": "addacb662c4bafb4066ca370a57da72c1544d568e8f783eb854b5aecc6a9a5fd",
+      "bytes": 859
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-cpu-cleanup-recovery2-journal.jsonl",
+      "sha256": "9dc27274d65aa585bf38e64e99bdeb5fbce330de21b124a48413970b8befc4ac",
+      "bytes": 4343
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-cpu-cleanup-recovery2-plan.json",
+      "sha256": "adfdf0c4ec6f3b28f4e32c39a0998f6ea273c388338b36309a7053be7ee4f9d3",
+      "bytes": 3736
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-cpu-cleanup-references.json",
+      "sha256": "3f93cf3bb68864164b2d68a97ec88192d321b3697668fd3dd314439f63baea34",
+      "bytes": 4888
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-cpu-cleanup-result.json",
+      "sha256": "54453ff06c53a6098534d2875b5a5c9ac5a0291567f3d58f1762ed97d84d5828",
+      "bytes": 869
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-cpu-cleanup.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-cpu-result.json",
+      "sha256": "2602d6031bc5b239090b125e9767ecbe3a4ec4cd18c69515efa84a92c00037d7",
+      "bytes": 689
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-cpu-special-cleanup-journal.jsonl",
+      "sha256": "85dc59cca149fe460dd61701c848513f346b54f0a5fb4af78bc6c44f9fd368bf",
+      "bytes": 261840
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-cpu-superseded.json",
+      "sha256": "88038f0b10685fc196603cac65e788f0e63360a1cc9f77d72e19bfdc3fc0c3eb",
+      "bytes": 349
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-current-running-snapshot.json",
+      "sha256": "e4d181b6555d92a61236b64ec1909634fd01d872f36ff7cd2c2fbea07f7b5c8d",
+      "bytes": 8319
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-guard-http-test.json",
+      "sha256": "d38c343521a3ff948a90ea52ff69dd0cf767facbb0f7073763aa26d13bd91974",
+      "bytes": 1312
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-guard-reload.json",
+      "sha256": "be712e4dfc82410dc2d65d37cc31520f141afe282591f8c0b42d078e6816cbef",
+      "bytes": 2063
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-guard-tree-test.json",
+      "sha256": "a6b568c5a6513f3f408df20a965a8d1c63737f631598abff447f6dcd21e7754b",
+      "bytes": 294
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-model-name-equivalence.json",
+      "sha256": "1bd6c896d761f91d91b02182443fabe2ca7d9295019d2ceccd0a60996445caee",
+      "bytes": 44795
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-obsolete-identity-scan-retired.json",
+      "sha256": "d0122784c2629c6e243b5e60f43b582d001e9402ae5c553851f588a2670eb644",
+      "bytes": 886
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-post-reboot-frozen-identities.json",
+      "sha256": "73e5d01784ed907e1c21d7fb6bf6eaa45f3ac67ab7794debf6f460e1e3d6b74c",
+      "bytes": 1226
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-reboot-evidence.json",
+      "sha256": "a7c2d2e6c09346ebce8451bc3a90b634a8fdc10e70991fdadf9e00cd17647ab0",
+      "bytes": 1109
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-scene4-final-batch-snapshot.json",
+      "sha256": "92fd3d43eeffe3fc2887c38fc4b18e6b7b774e6b93172ba79f7e0492e26f0553",
+      "bytes": 142338
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-scene4-final-plan-audit.json",
+      "sha256": "d2c4d8a4ff27a9b6fec43311ec9d6b11f423f72f7eb99ebd1cbae4d0db71e28b",
+      "bytes": 3749
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-scene4-superseded-batch-snapshot.json",
+      "sha256": "50c88a269c8afb5bdff82b04142442de1ec9a92193668a44be2d804882587677",
+      "bytes": 142362
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-source-binding-audit.json",
+      "sha256": "7f7b8f4b7ada53b45c2d01ed3dbd791aa8b84003bf955c1e09f27d286262bb91",
+      "bytes": 94981
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75-target-tests.log",
+      "sha256": "28dace0b1be87e2085a687d7c20ba5714b665ce557a10fb1f99dd178d07ac54b",
+      "bytes": 99
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r2-cpu-cleanup-inventory.json",
+      "sha256": "e3bc841f3d99b171451f3e59500da780ca9663075152b34bb60900f72230e655",
+      "bytes": 261375
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r2-cpu-cleanup-journal.jsonl",
+      "sha256": "74acbdd143f5e48b8b1403e666391f4e0f4637329251c109266971156a8c7143",
+      "bytes": 144
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r2-cpu-cleanup-plan.json",
+      "sha256": "eac708912c9fb5959f741d90c23fdb7514cd3d6f3dfb33e628784cb398ba88d6",
+      "bytes": 1467951
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r2-cpu-cleanup-recovery1-audit.json",
+      "sha256": "b8158b4cfa3732894c16721b42ce2b3f5ebe655beed4356d947466b6fd5a76c7",
+      "bytes": 319
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r2-cpu-cleanup-recovery1-journal.jsonl",
+      "sha256": "6732409193cd6d43475204d8e0f583a32c111f40311aad802d7b8eba078206c2",
+      "bytes": 1804848
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r2-cpu-cleanup-recovery1-plan.json",
+      "sha256": "eac708912c9fb5959f741d90c23fdb7514cd3d6f3dfb33e628784cb398ba88d6",
+      "bytes": 1467951
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r2-cpu-cleanup-references.json",
+      "sha256": "634d4a5083619f939869b3b81d37fef4023291fc6a697cea2ee231943985cdc6",
+      "bytes": 4865
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r2-cpu-cleanup-result.json",
+      "sha256": "faaf893b2d66494a43c09fbb30a2ef47fc5b473a1afc2937158c13a8ed02abc2",
+      "bytes": 875
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r2-cpu-cleanup.log",
+      "sha256": "9e357175f0b52984057a1e96f568d01fa86dedef235d846f394908f700839246",
+      "bytes": 484
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r2-cpu-special-cleanup-journal.jsonl",
+      "sha256": "a64d02de9a5cf51d16e92ad35881b38348d270039ef2e45d1a84406b3cfae0c4",
+      "bytes": 48272
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r2r2-cpu-running.json",
+      "sha256": "5eea6c6c8ab3f71525b101003d1b002bd07f9dbb72dc14f4af9dd13b955316b9",
+      "bytes": 489
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r2r2-full-cpu-regression.log",
+      "sha256": "0eb8383f45690ebbb2feb4af96e5966de3191e0d6992fb160af68753c259cce0",
+      "bytes": 537
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r3-cpu-cleanup-inventory.json",
+      "sha256": "cbe3bc001315ed2f096dba6a925f43a878f32bf80da41de17187e1634e494cc2",
+      "bytes": 6897289
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r3-cpu-cleanup-journal.jsonl",
+      "sha256": "4cce5c9d16c5d7554d011ed9ee80c88076f9c50b349aba1521ff5028b3fc8a1a",
+      "bytes": 179
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r3-cpu-cleanup-plan.json",
+      "sha256": "f9cd62db503c90f629fb563bf526d582bc916e1ca6ed88f456f6a941de65f7c0",
+      "bytes": 50121543
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r3-cpu-cleanup-recovery1-audit.json",
+      "sha256": "a0555061faf5cc23eefac2e07da582b473f3b4b7a9a12ded0889a56d89d830f6",
+      "bytes": 1445
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r3-cpu-cleanup-recovery1-journal.jsonl",
+      "sha256": "a29ebfeca94551967c9510721be265422e4616980ca0a44707dad7de6ce04b5d",
+      "bytes": 62587881
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r3-cpu-cleanup-recovery1-plan.json",
+      "sha256": "2bcf62bd29de47b6d9145a1244363e4eb713d55bb97b03665b67518c7afc34ce",
+      "bytes": 50112990
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r3-cpu-cleanup-recovery2-audit.json",
+      "sha256": "a7c78fdc30938b64a3a8c94f9107671909cb0ac6d1b86313dcf20ee662048397",
+      "bytes": 1498
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r3-cpu-cleanup-recovery2-journal.jsonl",
+      "sha256": "22a9c15101298b18da1567dab7e8101a3474fa9852552fa18e26327b47995199",
+      "bytes": 10414
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r3-cpu-cleanup-recovery2-plan.json",
+      "sha256": "71910ed62dbd6ad5b7cf6eebcd5dfd668ec95c5d212f98786515ace31c27b532",
+      "bytes": 8812
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r3-cpu-cleanup-references.json",
+      "sha256": "8ad13ae934c63ccae32ea7dcb740df25bec40666e2bbf75cb58a80d2cd9ca63f",
+      "bytes": 5082
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r3-cpu-cleanup-result.json",
+      "sha256": "c6db7744d2a4a604f5af3d781860a195eb41bffc7a63ca9260624d83f548ed84",
+      "bytes": 798
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r3-cpu-cleanup.log",
+      "sha256": "15ef06648f480d7cee207d6cac8df4e1fbf9a0cfdb19cd3de6008c16968340b3",
+      "bytes": 971
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r3-cpu-junit.xml",
+      "sha256": "bbaf69a65e74e1c616b290acea0b08e6509b801165f7059bbb43d298bfd8d386",
+      "bytes": 1266256
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r3-cpu-result.json",
+      "sha256": "ea27ba4bf4af61bd3174de23d8d89e1b8351336ad641789db854f73dac3aa7d5",
+      "bytes": 692
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r3-cpu-special-cleanup-journal.jsonl",
+      "sha256": "d345e1ed357fddebca535feb63e84e3540efaf818652fc30592f95043a5749eb",
+      "bytes": 549935
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit75r3-full-cpu-regression.log",
+      "sha256": "790b747891271e6bf6fa56ac8575efc83ae5b5ade04ec2171e1b9ef65a237828",
+      "bytes": 15286
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/write-unit75-report.py",
+      "sha256": "02218da04994f40140263b588f1f37173dbe05ebdb0b805a7c2a361c792c8386",
+      "bytes": 8459
+    }
+  ]
+}

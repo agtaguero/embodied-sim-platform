@@ -9,6 +9,10 @@ from local_platform.generation import catalog
 @pytest.fixture(autouse=True)
 def independent_assets(monkeypatch, tmp_path):
     from local_platform.runners import robotwin, maniskill
+    from local_platform.generation import native_maniskill_assets
+    from local_platform.generation import robotwin_generation_assets
+    monkeypatch.setattr(robotwin_generation_assets, "asset_identity", lambda *args: {"fixture": "robotwin-assets"})
+    monkeypatch.setattr(native_maniskill_assets, "asset_identity", lambda *args, **kwargs: {"fixture": "panda-assets"})
     monkeypatch.setattr(robotwin, "source_identity", lambda source: {"assets": {"revision": "fixed"}})
     monkeypatch.setattr(robotwin, "asset_reason", lambda *args: "")
     monkeypatch.setattr(maniskill, "missing_assets", lambda *args: [])
@@ -17,7 +21,7 @@ def independent_assets(monkeypatch, tmp_path):
 
 def ready_runtime(*args):
     return {"python": "/fixed/python", "python_version": "3.12.0", "versions": {"numpy": "2.2.6"},
-            "source_path": "/fixed/source", "available": True, "reason": ""}
+            "source_path": "/fixed/source", "maniskill_package_asset_root": "/fixed/package/assets", "available": True, "reason": ""}
 
 
 def test_installed_expert_is_not_published_without_real_generation_evidence(monkeypatch):
@@ -25,7 +29,9 @@ def test_installed_expert_is_not_published_without_real_generation_evidence(monk
     monkeypatch.setattr(catalog, "_evidence", lambda: {})
     result = catalog.get_catalog()
     assert result["items"] and not any(item["available"] for item in result["items"])
-    assert all(item["validation_status"] == "dependencies_checked" for item in result["items"])
+    assert all(item["validation_status"] == ("dependencies_checked" if item["dependencies_ready"] else "missing_inputs")
+               for item in result["items"])
+    assert any(item["dependencies_ready"] for item in result["items"])
     assert all(row["validated_script_tasks"] == 0 for row in result["coverage"])
 
 
@@ -91,10 +97,33 @@ def test_unreadable_robotwin_checkout_does_not_abort_catalog(monkeypatch):
     result = catalog.get_catalog()
     blocked = [item for item in result["items"] if item["benchmark_id"] == "robotwin" and item["backend_id"] == "sapien"]
     assert blocked and all(not item["available"] and "non-zero exit status 128" in item["reason"] for item in blocked)
-    # Frozen original-asset ports have their own manifest/runtime admission.
-    ports = [item for item in result["items"] if item.get("task_variant") == "native_asset_dataset_replay.v1"]
-    assert ports and all("non-zero exit status 128" not in item["reason"] for item in ports)
     assert any(item["benchmark_id"] == "maniskill" for item in result["items"])
+
+
+def test_cross_engine_synthesis_is_absent_and_old_providers_fail_closed(monkeypatch):
+    from local_platform.generation.provider_registry import load_provider
+    monkeypatch.setattr(catalog, "_runtime", ready_runtime)
+    monkeypatch.setattr(catalog, "_evidence", lambda: {})
+    items = catalog.get_catalog()["items"]
+    assert all(item.get("task_variant") not in {"native_asset_port.v1", "native_asset_dataset_replay.v1"} for item in items)
+    for provider in ("maniskill_native_port_mujoco", "maniskill_native_port_isaacsim",
+                     "robotwin_native_port_mujoco", "robotwin_native_port_isaacsim"):
+        with pytest.raises(ValueError, match="not registered"):
+            load_provider(provider)
+
+
+def test_custom_native_augmentation_and_geometry_expert_are_retired(monkeypatch):
+    from local_platform.generation.provider_registry import load_provider
+    monkeypatch.setattr(catalog, "_runtime", ready_runtime)
+    monkeypatch.setattr(catalog, "_evidence", lambda: {})
+    items = catalog.get_catalog()["items"]
+    retained = [item for item in items if item["method"] == "DEMO_AUGMENT" and item["benchmark_id"] != "portable"]
+    assert len(retained) == 43
+    assert all(item["provider"].startswith("robocasa_mimicgen") and item["source_kind"] == "official" for item in retained)
+    for provider in ("maniskill_native_augmentation", "robotwin_native_augmentation", "maniskill_ycb_geometry"):
+        assert not any(item["provider"] == provider for item in items)
+        with pytest.raises(ValueError, match="not registered"):
+            load_provider(provider)
 
 
 def test_missing_runtime_stays_blocked_with_evidence(monkeypatch):
@@ -107,20 +136,6 @@ def test_missing_runtime_stays_blocked_with_evidence(monkeypatch):
     assert not actual["available"] and actual["reason"] == "missing assets"
 
 
-@pytest.mark.parametrize('error',[ValueError('bad manifest'),TypeError('bad field'),
-                                 AttributeError('invalid physical metadata'),KeyError('missing ground')])
-def test_malformed_native_port_snapshot_blocks_only_its_recipe(monkeypatch,error):
-    from local_platform.generation.robotwin_native_ports import assets
-    monkeypatch.setattr(catalog,'_runtime',ready_runtime)
-    monkeypatch.setattr(catalog,'_evidence',lambda:{})
-    def bad_snapshot(*args):raise error
-    monkeypatch.setattr(assets,'read_manifest',bad_snapshot)
-    items=catalog.get_catalog()['items']
-    selected=next(v for v in items if v['provider']=='robotwin_native_port_mujoco')
-    assert not selected['available'] and 'Aloha 引擎适配资产不可用' in selected['reason']
-    assert any(v['provider']=='robotwin_expert' for v in items)
-
-
 def test_robot_and_backend_scope_is_explicit(monkeypatch):
     monkeypatch.setattr(catalog, "_runtime", ready_runtime)
     monkeypatch.setattr(catalog, "_evidence", lambda: {})
@@ -128,11 +143,7 @@ def test_robot_and_backend_scope_is_explicit(monkeypatch):
     by_task = {item["task_id"]: item for item in items if item["provider"] == "maniskill_motionplanning"}
     assert by_task["DrawTriangle-v1"]["robot_id"] == "panda_stick"
     assert by_task["StackCube-v1"]["robot_id"] == "panda_wristcam"
-    portable = [item for item in items if item["benchmark_id"] == "portable"]
-    assert {item["backend_id"] for item in portable} == {"mujoco", "isaacsim"}
-    assert {item["method"] for item in portable} == {"SCRIPT_PLANNER", "DEMO_AUGMENT"}
-    assert all(item["source_transfer_policy"] == "SAME_BINDING" for item in portable)
-    assert all(item["robot_id"] == "panda_7dof_primitive_pusher_v1" for item in portable)
+    assert not any(item["benchmark_id"] == "portable" for item in items)
 
 
 @pytest.mark.parametrize("source_failure", ["missing", "not_git", "timeout"])
@@ -142,6 +153,9 @@ def test_unreadable_libero_source_blocks_only_its_recipes(monkeypatch, tmp_path,
     native_source = tmp_path / "native-source"
     if source_failure != "missing":
         native_source.mkdir()
+    # Basetemp may be inside this checkout; the intentionally non-Git fixture
+    # must not discover the enclosing project's .git file.
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
     monkeypatch.setattr(catalog, "_runtime", lambda *args: {**ready_runtime(), "source_path": str(native_source)})
     monkeypatch.setattr(catalog, "_evidence", lambda: {})
     # The official data are prepared, so catalog must also probe the native
@@ -290,33 +304,29 @@ def test_selected_recipes_match_full_objects_and_keep_catalog_order(monkeypatch)
 
 def test_selection_does_not_probe_unrelated_runtime_provider_or_source(monkeypatch):
     from local_platform.generation import source_replay, libero_suite_sources, robocasa_sources, robocasa_registry_sources
-    from local_platform.generation.native_ycb import assets as ycb_assets
-    from local_platform.generation.native_ports import assets as port_assets
     from local_platform.runners import robotwin
     runtime_calls, provider_calls = [], []
     def runtime(config, runtime_id, packages, source_benchmark):
         runtime_calls.append(runtime_id)
-        assert runtime_id == "generation-mujoco"
+        assert runtime_id == "generation-maniskill"
         return ready_runtime()
     original_identity = catalog.code_identity
     def identity(provider):
         provider_calls.append(provider)
-        assert provider == "portable_mujoco"
+        assert provider == "maniskill_motionplanning"
         return original_identity(provider)
     def forbidden(*args, **kwargs):
-        raise AssertionError("Selected portable recipe must not read another native dependency")
+        raise AssertionError("Selected ManiSkill recipe must not read another native dependency")
     monkeypatch.setattr(catalog, "_runtime", runtime)
     monkeypatch.setattr(catalog, "code_identity", identity)
     monkeypatch.setattr(catalog, "_evidence", lambda: {})
     for module in (source_replay, libero_suite_sources, robocasa_sources, robocasa_registry_sources):
         monkeypatch.setattr(module, "source_identity", forbidden)
     monkeypatch.setattr(robotwin, "source_identity", forbidden)
-    monkeypatch.setattr(ycb_assets, "asset_identity", forbidden)
-    monkeypatch.setattr(port_assets, "read_manifest", forbidden)
-    recipe_id = "portable.panda_push_cube.mujoco.script_planner.v1"
+    recipe_id = "maniskill.PushCube-v1.script.v1"
     result = catalog.get_catalog(recipe_ids=[recipe_id], refresh=True)
     assert [item["id"] for item in result["items"]] == [recipe_id]
-    assert runtime_calls == ["generation-mujoco"] and provider_calls == ["portable_mujoco"]
+    assert runtime_calls == ["generation-maniskill"] and provider_calls == ["maniskill_motionplanning"]
     assert not result["items"][0]["available"]  # Selection is not admission.
 
 
@@ -336,3 +346,19 @@ def test_empty_or_unknown_selection_never_probes_runtime(monkeypatch, selected):
 def test_invalid_recipe_selection_is_explicit(selected):
     with pytest.raises(ValueError, match="recipe_ids"):
         catalog.get_catalog(recipe_ids=selected)
+
+
+def test_validation_readiness_requires_assets_and_does_not_depend_on_admission(monkeypatch):
+    from local_platform.runners import maniskill
+    monkeypatch.setattr(catalog, '_runtime', ready_runtime)
+    monkeypatch.setattr(catalog, '_evidence', lambda: {})
+    recipe_id = next(recipe['id'] for recipe, _ in catalog.recipe_definitions()
+                     if recipe['provider'] == 'maniskill_motionplanning' and recipe['task_id'] == 'PickCube-v1')
+    ready = catalog.resolve_recipe({}, recipe_id)
+    assert ready['dependencies_ready'] and not ready['available']
+    assert ready['dependency_reason'] == ''
+    monkeypatch.setattr(maniskill, 'missing_assets', lambda *args: ['native-shape'])
+    missing = catalog.resolve_recipe({}, recipe_id)
+    assert not missing['dependencies_ready'] and not missing['available']
+    assert missing['validation_status'] == 'missing_inputs'
+    assert 'native-shape' in missing['dependency_reason']

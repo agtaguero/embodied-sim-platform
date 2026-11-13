@@ -25,7 +25,9 @@ export default function DataImportPanel({navigation, showNotice}: {navigation?: 
       if (!response.ok) throw new Error(typeof value.detail === 'string' ? value.detail : '示范数据校验失败')
       if (typeof value.id !== 'string' || !value.id) throw new Error('服务没有返回有效数据集，请刷新数据集列表核对导入结果。')
       if (controller.signal.aborted) return
-      showNotice('数据已导入并通过格式检查；原生任务结果尚未验证。')
+      showNotice(value.data_asset_registration_error
+        ? `数据已导入，但资产关联失败：${value.data_asset_registration_error}。数据文件已保留，请在数据集详情重试关联，无需重复导入。`
+        : '数据已导入并通过格式检查；原生任务结果尚未验证。', !!value.data_asset_registration_error)
       navigateWorkspace('data', 'datasets', {...dataReturnParams(route), dataset_id: value.id})
     } catch (err) {
       if (!controller.signal.aborted) setError(err instanceof Error ? err.message : '导入失败，请重试。')

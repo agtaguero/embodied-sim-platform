@@ -108,6 +108,8 @@ class DatasetLifecycleMixin:
                      "inventory_sha256": digest(inventory), "source_family_count": len(families),
                      "preserved": ["源家族与 TRAIN/DEV/TEST 划分账本", "生成计划、作业和候选记录", "已经下载或导出的独立副本"],
                      "scope": "仅永久删除该已发布数据集目录；原始作业副本仍可能占用磁盘"}
+            if manifest.get("purpose") == "NATIVE_VALIDATION":
+                value["scope"] += "；若当前验收证据依赖此数据集，删除后当前原生验收准入将失效，审计记录和导出副本保留"
             value["preview_sha256"] = digest(value)
             return value
 
@@ -125,14 +127,29 @@ class DatasetLifecycleMixin:
             trash = self.datasets / (".deleting-" + uuid.uuid4().hex)
             # Keep a durable tombstone before unlinking. Source-family maps are
             # never erased: deleting/reimporting cannot bypass split isolation.
-            record = dict(preview, deleted_at=datetime.now(timezone.utc).isoformat(), status="deleting")
+            record = dict(preview, deleted_at=datetime.now(timezone.utc).isoformat(), status="deleting",
+                          recovery_directory=str(trash), phase="detach", data_removed=False)
             records = self.root / "dataset-deletions"
             records.mkdir(exist_ok=True)
             record_path = safe_path(records, dataset_id + ".json")
             atomic_json(record_path, record)
-            directory.rename(trash)
+            try:
+                directory.rename(trash)
+            except OSError as exc:
+                record.update(status="detach_failed", error=str(exc))
+                atomic_json(record_path, record)
+                raise HTTPException(500, "删除未完成：无法隔离数据集目录，原文件尚未清理；请检查 dataset-deletions 记录") from exc
+            record["phase"] = "asset_sync"
+            atomic_json(record_path, record)
             if getattr(self, "dataset_assets", None) is not None:
-                self.dataset_assets.after_deleted(dataset_id)
+                try:
+                    self.dataset_assets.after_deleted(dataset_id)
+                except Exception as exc:
+                    record.update(status="asset_sync_failed", error=str(exc))
+                    atomic_json(record_path, record)
+                    raise HTTPException(500, "删除未完成：资产状态同步失败，数据仍保留在恢复目录；请检查 dataset-deletions 记录") from exc
+            record["phase"] = "file_cleanup"
+            atomic_json(record_path, record)
             try:
                 shutil.rmtree(trash)
             except OSError as exc:
@@ -141,10 +158,17 @@ class DatasetLifecycleMixin:
                 record.update(status="cleanup_failed", recovery_directory=str(trash), error=str(exc))
                 atomic_json(record_path, record)
                 raise HTTPException(500, "删除未完成；已保留清理记录与剩余文件，请检查 dataset-deletions 记录") from exc
-            record["status"] = "deleted"
+            record.update(phase="reference_cleanup", data_removed=True)
             atomic_json(record_path, record)
-            if getattr(self, "resource_bindings", None) is not None:
-                self.resource_bindings.release_dataset(dataset_id)
+            if getattr(self, "dataset_assets", None) is not None:
+                try:
+                    self.dataset_assets.release_deleted_references(dataset_id)
+                except Exception as exc:
+                    record.update(status="reference_cleanup_failed", error=str(exc))
+                    atomic_json(record_path, record)
+                    raise HTTPException(500, "数据文件已删除，但关联引用清理未完成；请检查 dataset-deletions 记录") from exc
+            record.update(status="deleted", phase="complete")
+            atomic_json(record_path, record)
             return {"dataset_id": dataset_id, "status": "deleted", "deleted_bytes": preview["published_bytes"],
                     "preserved": preview["preserved"]}
 

@@ -9,7 +9,7 @@ from .models import BatchRequest
 def mount_generation_batches_api(app, service):
     @app.get("/api/generation-batches/options")
     def options(page: int = Query(default=1, ge=1), page_size: int = Query(default=50, ge=1, le=100),
-                kind: Literal["generation", "model"] | None = None, q: str = Query(default="", max_length=200)):
+                kind: Literal["generation"] | None = None, q: str = Query(default="", max_length=200)):
         return service.options(page=page, page_size=page_size, kind=kind, q=q)
 
     @app.post("/api/generation-batches/preview")

@@ -1,0 +1,366 @@
+{
+  "schema_version": "native-synthesis-progress-unit76.v1",
+  "at": 1794451733.4319153,
+  "previous_commit": "e9498c4",
+  "branch": "codex/native-synthesis",
+  "base": "bd3fa41",
+  "complete_g2": false,
+  "product_code_changed": false,
+  "previous_frozen_report": {
+    "path": "docs/validation/validation-native-synthesis-libero-name-binding-and-recovery-20261112.json",
+    "sha256": "e9fcffc396ae5729f6841e7c55fad21b364a761ffc7626e9a1833f9e09d7082f",
+    "bytes": 29899
+  },
+  "worker_code_sha256": "c87620c1d14445b7c84d2669c9f073d813f4fad8fc6396ddd66c8297ddbc3988",
+  "native_fix_accepted": true,
+  "scope": "Four legacy-name replay tasks plus direct salad-dressing target control. Actual frontend submission and official export/readback; original200executionerror candidates preserved.",
+  "records": [
+    {
+      "recipe_id": "libero.libero_90.LIVING_ROOM_SCENE4_pick_up_the_black_bowl_on_the_left_and_put_it_in_the_tray.source_replay.v1",
+      "job_id": "gen-194128737ba047f49048",
+      "frames": 102,
+      "evidence_sha256": "93de0922526597b861147f2480343cafbc05ba8d977e18d856854245e68186b6",
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    },
+    {
+      "recipe_id": "libero.libero_90.LIVING_ROOM_SCENE4_pick_up_the_chocolate_pudding_and_put_it_in_the_tray.source_replay.v1",
+      "job_id": "gen-ca16d55fe9fc4c99a95e",
+      "frames": 131,
+      "evidence_sha256": "ed918b2e6dd862efdd6448439b991de62e130f8481df5d1192880d0b296a9d79",
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    },
+    {
+      "recipe_id": "libero.libero_90.LIVING_ROOM_SCENE4_pick_up_the_salad_dressing_and_put_it_in_the_tray.source_replay.v1",
+      "job_id": "gen-454a3e7bcd004f0e9011",
+      "frames": 104,
+      "evidence_sha256": "694316dfb5afdd9691f7d41362a377adce5c4323f8b08126f064f097b33bc421",
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    },
+    {
+      "recipe_id": "libero.libero_90.LIVING_ROOM_SCENE4_stack_the_left_bowl_on_the_right_bowl_and_place_them_in_the_tray.source_replay.v1",
+      "job_id": "gen-4e3be43498214c609898",
+      "frames": 209,
+      "evidence_sha256": "a6612bda3ce48780953097cba290f7b3844c574151addeba4d65918f2bf1fb17",
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    },
+    {
+      "recipe_id": "libero.libero_90.LIVING_ROOM_SCENE4_stack_the_right_bowl_on_the_left_bowl_and_place_them_in_the_tray.source_replay.v1",
+      "job_id": "gen-38fa7eef03c0443aa7ab",
+      "frames": 219,
+      "evidence_sha256": "d09021dcdf239e90cc43ad8e91fe7e8d9d2a771d4978339aefc18a38c11dee38",
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    }
+  ],
+  "episodes": 5,
+  "frames": 765,
+  "success": 5,
+  "task_failure": 0,
+  "execution_error": 0,
+  "checks": [
+    "Current frozen worker identity",
+    "Original source SHA and exact action prefix",
+    "Native termination, no initial-state success and no subsequent state forcing",
+    "Four tasks contain exact19-name provenance map; control has no map",
+    "Complete published arrays and official LeRobot evidence",
+    "Full readback repeated after duplicate cleanup"
+  ],
+  "cleanup": {
+    "at": 1794451423.2422473,
+    "records": [
+      {
+        "job_id": "gen-194128737ba047f49048",
+        "status": "passed",
+        "frames": 102
+      },
+      {
+        "job_id": "gen-ca16d55fe9fc4c99a95e",
+        "status": "passed",
+        "frames": 131
+      },
+      {
+        "job_id": "gen-454a3e7bcd004f0e9011",
+        "status": "passed",
+        "frames": 104
+      },
+      {
+        "job_id": "gen-4e3be43498214c609898",
+        "status": "passed",
+        "frames": 209
+      },
+      {
+        "job_id": "gen-38fa7eef03c0443aa7ab",
+        "status": "passed",
+        "frames": 219
+      }
+    ],
+    "episodes": 5,
+    "frames": 765,
+    "removed_duplicate_files": 5,
+    "removed_logical_bytes": 38908249
+  },
+  "context": {
+    "at": 1794451683.75671,
+    "queue": {
+      "observed_at": 1794451681.869042,
+      "service_pid": 42645,
+      "peak_native_workers": 1,
+      "violation": false,
+      "active_leases": [],
+      "waiting_leases": []
+    },
+    "download": {
+      "active_stage": 10,
+      "last_wait_observed_at": 1794412790.8388538,
+      "native_acceptance": false,
+      "pid": 50697,
+      "rate_limit_bytes_per_second": 8388608,
+      "resumptions": [
+        {
+          "at": 1794352647.6131308,
+          "pid": 2963255,
+          "previous_pid": 2526001,
+          "reason": "Previous process and tool handle absent; interrupted reservations and partial bytes preserved"
+        },
+        {
+          "at": 1794357729.7188225,
+          "pid": 3058984,
+          "previous_pid": 2963255,
+          "reason": "Previous process and tool handle absent; interrupted reservations and partial bytes preserved"
+        },
+        {
+          "at": 1794384821.183946,
+          "pid": 3531551,
+          "previous_pid": 3058984,
+          "reason": "User requested at most8GB additional downloads until local midnight; verified old downloader exited, preserve partials and resume under persistent request reservations"
+        },
+        {
+          "at": 1794393994.8276994,
+          "pid": 3656244,
+          "previous_pid": 3531551,
+          "reason": "Verified previous downloader exited; resume pinned partials under the unchanged persistent 8GB/midnight request-reservation ledger"
+        },
+        {
+          "at": 1794394274.7347467,
+          "pid": 3659294,
+          "previous_pid": 3656244,
+          "reason": "Verified previous downloader exited; resume pinned partials under the unchanged persistent 8GB/midnight request-reservation ledger"
+        },
+        {
+          "at": 1794450664.0689077,
+          "pid": 50697,
+          "previous_pid": 3659294,
+          "reason": "Verified previous downloader exited; resume pinned partials under the unchanged persistent 8GB/midnight request-reservation ledger"
+        }
+      ],
+      "source_count": 99,
+      "stages": [
+        {
+          "index": 1,
+          "state_path": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/libero-remaining-stage-01-state.json",
+          "status": "completed"
+        },
+        {
+          "index": 2,
+          "state_path": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/libero-remaining-stage-02-state.json",
+          "status": "completed"
+        },
+        {
+          "index": 3,
+          "state_path": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/libero-remaining-stage-03-state.json",
+          "status": "completed"
+        },
+        {
+          "index": 4,
+          "state_path": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/libero-remaining-stage-04-state.json",
+          "status": "completed"
+        },
+        {
+          "index": 5,
+          "state_path": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/libero-remaining-stage-05-state.json",
+          "status": "completed"
+        },
+        {
+          "index": 6,
+          "state_path": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/libero-remaining-stage-06-state.json",
+          "status": "completed"
+        },
+        {
+          "index": 7,
+          "state_path": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/libero-remaining-stage-07-state.json",
+          "status": "completed"
+        },
+        {
+          "index": 8,
+          "state_path": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/libero-remaining-stage-08-state.json",
+          "status": "completed"
+        },
+        {
+          "index": 9,
+          "state_path": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/libero-remaining-stage-09-state.json",
+          "status": "completed"
+        }
+      ],
+      "status": "running",
+      "user_download_window": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/user-download-window.json"
+    },
+    "evaluation_head_read_only": "9434eec2e2f0a84797842db3bad2056cc5491b6d",
+    "main": "237c4587b81d8e36095c00007a471ac119e7cc9b",
+    "evaluation_progress_read_only": "Latest progress records RoboTwin6700/10000 and39/201 interrupted configurations restored; G0/G1 not complete",
+    "evaluation_modified": false
+  },
+  "next_frontend_validation": {
+    "selected": 125,
+    "excludes_current_five": true,
+    "status": "Real-time preflight in progress; not saved, started or accepted at this checkpoint",
+    "budget_each": {
+      "target": 1,
+      "candidates": 50,
+      "seconds": 1800,
+      "steps": 2000,
+      "seed": 42,
+      "output_mib": 1024
+    },
+    "batch_max_inflight": 1
+  },
+  "historical_coverage": "Prior271/346 remains historical; this checkpoint establishes5LIBERO current-worker acceptances, not a blanket revalidation of older records.",
+  "remaining": [
+    "Complete final-identity frontend-submitted native acceptance and official readbacks",
+    "Finish remaining official sources in stage10",
+    "Check applicable provider/asset evidence freshness",
+    "Real browser zoom",
+    "G0/G1 dependency completion and whole-branch integration",
+    "Keep8081 and required data before approved merge/worktree cleanup"
+  ],
+  "git": {
+    "merged_main": false,
+    "pushed": false,
+    "worktree_deleted": false
+  },
+  "artifacts": [
+    {
+      "path": ".local-data/native-synthesis/setup/audit-unit76-native.py",
+      "sha256": "18b449a84734999145b7b8de565beae890545e15f4b60c1df7d7db4dcc984008",
+      "bytes": 8079
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/check-unit76-native-cleanup-references.py",
+      "sha256": "521db33b8fa1f74a719a4f923a5696b6eb9230e4f82f876c611b03110086ad3e",
+      "bytes": 1961
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/post-unit76-native-cleanup.py",
+      "sha256": "1492e9e4967c5e979df1e5051b2e5d84b3f1e63f1e33d5e917c4e978d2d59c4b",
+      "bytes": 1283
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit76-browser/gen-194128737ba047f49048-registered.png",
+      "sha256": "1e42de72f8b2368819d44dcbb44a8496de98aea46b0bd7220402eca4b75c0336",
+      "bytes": 53761
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit76-browser/gen-38fa7eef03c0443aa7ab-registered.png",
+      "sha256": "6b143d28e02a87481d5909cfa1175472769a5ef4dcf21a80dbd30f48758708d1",
+      "bytes": 54032
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit76-browser/gen-454a3e7bcd004f0e9011-registered.png",
+      "sha256": "f598acfeaf3b9459af8f4e703b3a68c8b0b7132d2e85c53638663db20f4b1140",
+      "bytes": 53562
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit76-browser/gen-4e3be43498214c609898-registered.png",
+      "sha256": "7b5b6643de6484380b3587701ade9a1bef484ed099bb1ac2afe792556093b207",
+      "bytes": 54036
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit76-browser/gen-ca16d55fe9fc4c99a95e-registered.png",
+      "sha256": "7e882c371bcfc26440eddf2359425399bb7225c4deb102c3a7f59a97cfbc8e6f",
+      "bytes": 53617
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit76-browser/gen-ca16d55fe9fc4c99a95e-registered.txt",
+      "sha256": "8748dd69c4ae278dbaeba5b008a20fad702f483b2422d9206743fa941504fc9e",
+      "bytes": 1757
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit76-browser/registered-via-ui.json",
+      "sha256": "df734f58fd155770ed5a515a8c7110c36a7f70e5c62674fd729187f07b7cf5bd",
+      "bytes": 603
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit76-download-queue.json",
+      "sha256": "e7984e9c847dcfeeac4df501cebc30a9a52bb08dd2fca1bb5a0fce80ffc5d1c7",
+      "bytes": 2978
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit76-download-stage09.json",
+      "sha256": "2553157ff3470305637e2ee3c9d2f96bd721aa40b87a5306b6bca66dd59498fe",
+      "bytes": 5905
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit76-download-window.json",
+      "sha256": "dcaeec85e08c1c5f85122ce168a541f1ebfbce3f4c3f441af584317164646ff7",
+      "bytes": 868
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit76-final-context.json",
+      "sha256": "adf53c55ba1f61cdb3e06a6dc819e48322e571e8e8abc44d852769ab1cb9c1e9",
+      "bytes": 4310
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit76-five-batch-final.json",
+      "sha256": "13ece9ff245daa7009182284b8289421e7bc0475ba203f44d3bc05c4f5edaadd",
+      "bytes": 148645
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit76-native-audit.json",
+      "sha256": "887d804d895893cec9d89a4a875babc62be11a0959d48da05b17c584abef051a",
+      "bytes": 29274
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit76-native-cleanup-journal.jsonl",
+      "sha256": "f3e649403eeeb4d39ab39b571086464a03ffe799ae7d063e673b7d66f35332ab",
+      "bytes": 5478
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit76-native-cleanup-plan.json",
+      "sha256": "1acc86edc8b7b878a403ba8954507643be55f059fcba51a602222929231ef40c",
+      "bytes": 5101
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit76-native-cleanup-reference-check.json",
+      "sha256": "04af32013e434e560fd8287023ac54b8010809d0203f58595dbfe8722a161dd5",
+      "bytes": 5075
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit76-native-post-cleanup.json",
+      "sha256": "469d2215992d7e1b759fd4dbdf4c32a5f204cd9f56f23eb5e1ebc14950dce61d",
+      "bytes": 668
+    }
+  ]
+}

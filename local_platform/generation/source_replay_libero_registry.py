@@ -15,6 +15,7 @@ import numpy as np
 from .native import CandidateStop, EpisodeBuffer, array, generation_loop
 from .source_replay import selected_episode
 from .libero_registry_sources import verify_source
+from .libero_model_names import bind_recorded_model_names
 from .libero_software_renderer import configure as configure_renderer, inspect_current as inspect_renderer
 from .source_replay_libero import observation_frame, relocate_model_assets, step_current_frame
 
@@ -78,6 +79,7 @@ def generate(spec, output_dir, emit):
             original_model_sha256 = hashlib.sha256(model.encode()).hexdigest()
             model = relocate_model_assets(model, Path(identity["source_path"]) / "libero/libero/assets",
                                           Path(robosuite.__file__).parent / "models/assets")
+            model, name_binding = bind_recorded_model_names(model, recipe["task_id"])
             env.reset_from_xml_string(model)
             env.sim.reset()
             obs = env.regenerate_obs_from_state(initial)
@@ -121,6 +123,8 @@ def generate(spec, output_dir, emit):
                           "initialization": source["source"]["reset_policy"], "generation_method": "SOURCE_REPLAY",
                           "scene_augmentation": False, "state_forcing_after_initialization": False,
                           "bddl_sha256": task["bddl_sha256"]}
+            if name_binding is not None:
+                provenance["model_name_binding"] = name_binding
             return buffer.finish(), profile, quality, provenance
         finally:
             if env is not None:

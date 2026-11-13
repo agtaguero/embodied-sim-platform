@@ -20,6 +20,8 @@ import threading
 import time
 import uuid
 
+from .admission_gate import AdmissionGate
+
 
 MODES = frozenset({"exclusive", "cpu_shared"})
 OUTCOMES = frozenset({"completed", "cancelled", "failed", "interrupted"})
@@ -114,6 +116,7 @@ class ExecutionCapacity:
         self.owner_lock_path = self.directory / "execution-capacity.owner.lock"
         self._lease_directory = self.directory / "execution-capacity-leases"
         self._initial_cpu_slots = cpu_slots
+        self._admission_gate = AdmissionGate()
         self._condition = threading.Condition(threading.RLock())
         self._local = threading.local()
         self._db = None
@@ -324,7 +327,8 @@ class ExecutionCapacity:
                         slots = self._db.execute("SELECT cpu_slots FROM capacity_config WHERE singleton=1").fetchone()[0]
                         eligible = not active or (mode == "cpu_shared" and len(active) < slots
                                                    and all(row["mode"] == "cpu_shared" for row in active))
-                        if head and head["id"] == request_id and eligible:
+                        if (head and head["id"] == request_id and eligible
+                                and self._admission_gate.snapshot()["allowed"]):
                             lease_id = uuid.uuid4().hex
                             path = self._lease_directory / (lease_id + ".lock")
                             descriptor = os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_CLOEXEC | os.O_NOFOLLOW, 0o600)
@@ -463,8 +467,9 @@ class ExecutionCapacity:
             owner = dict(self._db.execute("SELECT * FROM capacity_owners WHERE owner=?", (self._owner,)).fetchone())
             active = [dict(row) for row in self._db.execute("SELECT * FROM capacity_leases WHERE state IN ('active','releasing') ORDER BY fencing_token")]
             waiting = [dict(row) for row in self._db.execute("SELECT * FROM capacity_waiters ORDER BY position")]
-            return {**base, "status": "ready" if self._accepting else "draining",
-                    "accepting": self._accepting, "owner_id": self._owner,
+            gate = self._admission_gate.snapshot()
+            return {**base, "status": ("ready" if gate["allowed"] else "paused") if self._accepting else "draining",
+                    "accepting": self._accepting and gate["allowed"], "execution_gate": gate, "owner_id": self._owner,
                     "cpu_slots": config["cpu_slots"], "configuration_version": config["version"],
                     "owner": owner, "active": active, "waiting": waiting,
                     "active_count": len(active), "waiting_count": len(waiting)}

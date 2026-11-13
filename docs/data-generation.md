@@ -1,55 +1,38 @@
-# 数据合成与示范扩增
+# 原生数据合成
 
-目标是让已有任务逐步具备脚本生成和人工示范扩增能力，并允许同一任务绑定多个引擎。
-本轮交付统一的数据与作业链路、两个原生专家适配器，以及 MuJoCo / Isaac Sim 的同任务验证入口。
-**已有任务可以评测，不表示已经支持生成；已实现适配器，不表示每个任务已经通过生成验收。**
-工作台的「已有任务的合成覆盖」和 `/api/generation-recipes` 显示这三种状态的实际差别。
+当前按 [G2 交接](native-synthesis-handoff.md) 改造，仅保留 benchmark 原生专家脚本／策略、
+示范回放、示范扩增三类能力。改造与验收进度见 [独立进度](native-synthesis-progress.md)。
+官方提供能力、平台已接入、当前环境已验证是三个独立状态；注册配方不等于通过原生验收。
+六基准完整能力矩阵和前端统一验收尚在推进，不能把历史报告当作本次通过结论。
 
-## 本轮范围
+## 范围与退役边界
 
-| 任务族 | 已实现生成方式 | 引擎 | 边界 |
-|---|---|---|---|
-| ManiSkill | 12 个官方 Panda 规划器的统一录制适配 | SAPIEN / PhysX | 各任务、机器人和资产分别验收；不使用评测通过状态开放生成 |
-| RoboTwin | 50 个原生双臂专家，clean / randomized 各自登记 | SAPIEN / PhysX | 记录实际驱动命令；规划失败和任务失败保留为拒绝候选 |
-| Portable Panda PushCube | 脚本与对象参考系示范扩增 | MuJoCo、Isaac Sim | 同一独立任务的双引擎实现，机器人采用明确的简化碰撞几何与惯性 |
-| RoboCasa、LIBERO、Simpler 及其余 ManiSkill 任务 | 待逐任务接入 | 原生引擎及后续绑定 | 保留原评测入口；目前不提供未验证的合成配方 |
+- ManiSkill 保留官方规划器、官方策略与示范回放；RoboTwin 保留原生专家。
+- RoboCasa 保留官方回放和 MimicGen，43 项 MimicGen 需要全部重新验收。
+- LIBERO 保留官方示范回放；SimplerEnv、RoboDojo 的原生方法仍需核实锁定版本。
+- 本版不做跨引擎合成。已移除跨引擎移植、自研对象参考系扩增、自研 YCB 几何专家及
+  portable 自动生成／扩增。自定义资源专家合成也已移除，模型合成入口仍在清理。
 
-本轮开放 8 个组合：ManiSkill 的 PickCube、PushCube、StackCube 脚本，RoboTwin 的 clean
-stack_blocks_two 脚本，以及 Portable 推方块在两个引擎上的脚本与扩增。原生批量验收和
-冻结作业链路分别保存证据，不能把历史批次的代码身份替换成新版本。
+Portable 的简化 Panda 任务、运动学与 MuJoCo 引擎仍由手动采集、资源评测和场景编辑
+共享使用。手动采集使用独立条目 `portable.panda_push_cube.mujoco.capture.v1` 及独立门禁，
+不属于 benchmark 原生合成。环境说明见 [手动采集环境](../config/runtime-specs/capture-mujoco/README.md)。
+旧环境、缓存与用户数据保留；旧合成报告仅作 [历史记录](validation/validation-retired-portable-generation-20261024.json)。
 
-公开可提交组合以 [当前能力证据](../config/generation/capability-gate.json) 为准。
-迁移前索引保留为[历史记录](validation/validation-generation-capabilities.json)，不再作为当前准入写入目标。
-每项证据绑定任务、方法、后端、机器人、控制方式、实现摘要、解释器与依赖版本。
-变化后配方会回到待验证状态；用户不能通过提交任意 Python 模块或脚本路径绕过登记。
-真实轨迹数量及验收范围见 [本轮验收记录](validation/validation-data-generation.json)。
+## 配置、生成与发布
 
-Portable 任务 ID 为 `portable_panda_push_cube_v1`，机器人为
-`panda_7dof_primitive_pusher_v1`。两个引擎共享运动链、几何、质量、增益、采样与成功条件，
-分别执行原生物理和渲染。这不是原有 Benchmark 的批量跨引擎移植，也不是官方 Panda
-资产的等价认证。具体动力学约定见 [任务规格](../config/runtime-specs/generation-portable/README.md)。
+选择原生任务、机器人、方法和后端，设置成功轨迹目标、候选次数、时间、步数及容量预算。
+预检通过后冻结执行计划；worker 按冻结身份生成、读回质检，只有合格轨迹进入数据集。
+成功数、任务失败数、执行异常分别统计，异常不冒充任务失败。
+示范回放使用固定来源并重新判定原生成功，不产生新的独立示范；MimicGen 使用已冻结的官方源池。
+手动数据导入与格式导出独立于合成方法，不自动使原生配方获得准入。
 
-## 使用流程
+数据达到目标时为 `READY`，不足目标但有合格轨迹时为 `PARTIAL`，没有合格轨迹时为
+`REJECTED`。服务重启验证完成记录与计划摘要，不能仅凭 READY 数据集把未知退出作业
+恢复为成功。导入格式成功而资产关联失败时显示关联错误，原数据保留并可重试关联。
 
-1. 打开工作台「数据合成」，选择任务目录、方法和已经验收的配方。
-2. 设置目标合格轨迹数、候选次数、时间、单轨迹步数及容量预算，检查并冻结计划，再开始生成。
-3. 页面分别显示目标、合格数、拒绝数和实际尝试次数；可查看日志、停止和重试。
-4. 进入「数据集」查看已发布版本，逐帧回放真实 RGB、选择相机，或下载 ZIP。
-5. 扩增时选择同任务的 READY 源数据集；源可以来自生成，也可以由人工采集后按下述格式导入。
-
-可移植任务的扩增会改变物体 XY 和 yaw，把源示范中的末端目标转换到新的物体参考系，
-重新求解 IK 并完整执行物理。当前要求同任务规格、同引擎、同机器人和同控制语义。
-它不会直接复用源关节命令，也没有实现任意任务的自动分段、接触识别或通用 MimicGen。
-已提供示范导入、扩增以及 Portable MuJoCo 的键鼠/手柄采集界面；详见
-[原生示范采集](data-capture.md)。外部设备协议已实现，VR 与真机硬件实连仍待验收。
-
-达到目标后数据集为 `READY`；用尽预算但已有合格轨迹时为 `PARTIAL`，没有合格轨迹为
-`REJECTED`。失败候选不混入训练数据。取消保留完整候选和已发布结果。
-服务重启不自动重跑失联仿真；作业会标为中断，显式重试沿用原计划、种子和已完成候选边界，
-生成一个新作业及新数据集版本。重试不保证不同引擎的浮点轨迹逐帧一致。
-
-生成和评测共用本机计算锁，避免同时占用单块 GPU。开发与 CPU 检查可以并行，
-原生 GPU 验收串行执行；本轮没有实现多 GPU / 多节点生成调度。
+配方准入读取 [当前能力门禁](../config/generation/capability-gate.json)，并检查当前执行身份；
+[历史能力索引](validation/validation-generation-capabilities.json) 不作为当前写入目标。
+每项证据绑定任务、方法、后端、机器人、控制方式、实现、解释器与依赖；身份变化须重验。
 
 ## 数据合同与人工示范导入
 
@@ -90,14 +73,9 @@ export_dataset(dataset_root / manifest["id"], zip_path)
 导入通过只证明格式与完整性，`native_success_verified=false`，不把用户填写的成功声明
 当作平台完成过仿真重放。扩增产物仍必须通过新场景中的原生任务成功和数据质量检查。
 
-Portable 扩增源还需要 `command__ee_target_world_m`、`obs__joint_position_rad`、
-`state__cube_position_m`、`state__tcp_position_m`，以及匹配的 `provenance.scene`、
-`backend_id`、`robot_id`、`control_mode`、`task_spec_sha256`。缺字段时在计划阶段拒绝，
-不会占用 GPU 后再猜测参考系。
-
 源示范与全部派生样本继承同一个 `source_family_id` 和 TRAIN / DEV 划分；TEST 禁止扩增。
 导出后改名重导入也按内容识别同源，不能将同一家族放到不同划分。
-业务数据不随评测运行记录删除。数据集支持原样 HDF5 和受约束的 robomimic 离线布局导出，
+业务数据不随评测运行记录删除。数据集支持原样 HDF5、受约束的 robomimic 布局及官方 LeRobot v3 导出，
 并提供固定保留、保留策略预览及带引用保护的单版本删除；默认不会自动删除数据。
 格式边界、动作映射与删除范围见[数据导出与保留管理](generation-data-management.md)。
 
@@ -117,40 +95,15 @@ for transition in iter_transitions(dataset_directory):
 
 ## 环境与验收
 
-ManiSkill 评测环境的 NumPy 2.x 与现有 mplib 0.1.1 组合可运行环境，却会在原生
-ArticulatedModel 规划初始化时崩溃。因此生成使用独立 `.runtimes/generation-maniskill/`：
-NumPy 1.26.4、SciPy 1.15.3，其他 ManiSkill 固定依赖通过只读 `.pth` 复用。
-安装过程不会升级或降级原评测环境：
+使用当前 worktree 的独立环境与数据根，明确设置 `SIM_PLATFORM_DATA`、runtime home、
+日志和输出路径。不同数据根的计算租约不自动互斥，GPU 验收须协调资源，不能假设两个
+服务会自行避让。不得修改其他任务的环境、数据库、队列或进度文件。
 
-```bash
-python3 scripts/setup/setup_generation_maniskill.py
-# 离线可额外传 --numpy-source 和 --scipy-source，指向已展开且版本匹配的 wheel 目录。
-```
+`scripts/validation/validate_generation_native.py` 检查原生专家轨迹；
+`validate_generation_capability.py` 检查冻结计划、worker、候选账本与发布。
+开发期 CPU 单元／接口检查不代替原生验收。G2 最终验证需通过前端统一提交真实任务，
+逐项产出成功数据、通过质检，再经 [官方 LeRobot v3 写入与读回](lerobot-export.md)。
+真实浏览器还需检查不同尺寸、缩放、长文本及运行／失败／完成状态。
 
-MuJoCo 本机复用 `.venv/bin/python`，Isaac Sim 复用保留的 `.runtimes/isaaclab/bin/python`。
-新机器的独立安装入口为 `scripts/setup/setup_generation_portable.sh`。
-运行时路径可以在工作台「本机环境」的三项数据合成环境中配置，也可以通过设置文件的 `runtimes.generation-maniskill`、`generation-mujoco`、
-`generation-isaacsim` 的 `python` 覆盖。更改路径与依赖后需要新验收。
-独立 worktree 通过 `SIM_PLATFORM_RUNTIME_ROOT` 指向实际环境所在工程，运行数据仍由
-`SIM_PLATFORM_DATA` 或验收脚本的 `--data-dir` 单独隔离。
-
-`scripts/validation/validate_generation_native.py` 和 `validate_generation_portable.py`
-检查专家与完整轨迹；`validate_generation_capability.py` 进一步走冻结计划、独立 worker、
-候选账本和数据发布，生成可审查的能力证据。生产 API 没有「跳过验收」开关。
-
-原始日志、图像和数据保留在 `.local-data/validation/` 等本机输出目录；Git 只跟踪实现、
-测试、规格和精简证据。作业状态在 `.local-data/generation/`，发布数据在 `.local-data/datasets/`。
-
-## 后续覆盖顺序与完成条件
-
-1. 扩大 ManiSkill 12 个现有规划器和 RoboTwin 50 个专家的逐任务批量验收；缺资产项单独补齐。
-2. 为 RoboCasa、LIBERO、Simpler 及其余任务补专家或人工示范采集转换器，登记物体、末端、
-   分段、接触和成功判据；缺少可靠专家的任务以示范扩增优先。
-3. 先为抓取、堆叠、放置等已有任务实现对象参考系扩增及重试，再覆盖长时序与双臂接触任务。
-4. 为每个需要多引擎执行的任务新增独立 BackendBinding，明确资产、接触、控制和成功语义，
-   分别验收 MuJoCo 与 Isaac Sim；不能仅替换引擎名称便声称迁移完成。
-5. 补硬件/VR 示范采集、更多训练格式导出及多 GPU 调度。
-
-每个新增任务/方法/后端组合的最低完成条件：完整原生成功轨迹、真实动作与 T+1 终态对齐、
-RGB 与原始状态可读回、预算内批量产出与失败统计、源家族不跨划分、版本身份可复核，
-并将真实证据写入能力门禁。最终「全部已有任务可合成」以覆盖表达到全量为准。
+Git 仅保存实现、规格和精简证据。测试 fixture 在记录逐文件清单后清理；安装缓存、
+官方原始数据、权重和资产保留。旧用户数据的永久删除仍需具体范围确认，目前未获此授权。

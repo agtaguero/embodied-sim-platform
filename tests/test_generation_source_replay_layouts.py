@@ -1,6 +1,7 @@
 import copy
 from collections import OrderedDict
 import json
+import os
 from pathlib import Path
 import subprocess
 from types import SimpleNamespace
@@ -182,7 +183,7 @@ def test_robot_asset_roots_and_urdf_references_cannot_escape(tmp_path):
         layouts.robot_asset_identity(source, tmp_path / "assets", package)
 
 
-def test_pinned_upstream_flatten_wrapper_preserves_all_16_commands():
+def test_pinned_upstream_flatten_wrapper_preserves_all_16_commands(tmp_path):
     runtime = Path(__file__).resolve().parents[1] / ".runtimes/envs/generation-maniskill/bin/python"
     if not runtime.is_file():
         pytest.skip("Pinned ManiSkill runtime is not installed")
@@ -206,6 +207,14 @@ for i, value in enumerate(result.values()):
 assert np.array_equal(commands, before)
 print("exact native 16-to-8+8 wrapper passed")
 '''
-    result = subprocess.run([str(runtime), "-c", script], capture_output=True, text=True, timeout=30)
+    home = tmp_path / "runtime-home"
+    home.mkdir()
+    env = dict(os.environ, HOME=str(home), XDG_CACHE_HOME=str(home / "cache"),
+               XDG_CONFIG_HOME=str(home / "config"), MS_ASSET_DIR=str(home / "assets"),
+               CUDA_VISIBLE_DEVICES="", PYTHONDONTWRITEBYTECODE="1")
+    # A fresh isolated HOME rebuilds Matplotlib's font cache while importing the
+    # pinned wrapper. This checks action preservation, not cold-start latency.
+    result = subprocess.run([str(runtime), "-B", "-c", script], env=env,
+                            capture_output=True, text=True, timeout=120)
     assert result.returncode == 0, result.stderr
     assert "exact native 16-to-8+8 wrapper passed" in result.stdout

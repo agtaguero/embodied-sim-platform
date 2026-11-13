@@ -7,21 +7,72 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
+import subprocess
+import tempfile
+import threading
 import uuid
+import zipfile
 
 import numpy as np
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from .dataset import atomic_json, canonical, digest, iter_episodes, read_json, read_manifest, safe_path
+from .lerobot_export import inspect_source
+
+_LEROBOT_EXPORT_LOCK = threading.Lock()
+
+
+def lerobot_python():
+    return Path(os.environ.get("SIM_PLATFORM_LEROBOT_PYTHON", str(
+        Path(__file__).resolve().parents[2] / ".runtimes/envs/lerobot-export/bin/python")))
+
+
+def write_lerobot(directory, destination):
+    """Run the pinned official writer and reader outside the control environment."""
+    python = lerobot_python()
+    if not python.is_file():
+        raise HTTPException(503, "请安装独立 LeRobot v3 导出环境，见 docs/lerobot-export.md")
+    inspect_source(directory)
+    destination = Path(destination)
+    # Serialize exports only; never occupy the GPU/evaluation scheduling lease.
+    with _LEROBOT_EXPORT_LOCK, tempfile.TemporaryDirectory(prefix="lerobot-", dir=destination.parent) as work:
+        work = Path(work)
+        env = dict(os.environ, CUDA_VISIBLE_DEVICES="", OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1",
+                   MKL_NUM_THREADS="1", HF_HUB_OFFLINE="1", HF_DATASETS_OFFLINE="1",
+                   HF_HOME=str(work / "cache"), HF_LEROBOT_HOME=str(work / "cache"),
+                   PYTHONDONTWRITEBYTECODE="1", TOKENIZERS_PARALLELISM="false")
+        env.pop("PYTHONPATH", None)
+        with (work / "worker.log").open("w+") as log:
+            try:
+                process = subprocess.run([str(python.absolute()), "-B", "-m", "local_platform.generation.lerobot_export",
+                                          str(Path(directory).resolve()), str(work / "dataset")],
+                                         cwd=Path(__file__).resolve().parents[2], env=env,
+                                         stdout=log, stderr=subprocess.STDOUT, timeout=1800, check=False)
+            except subprocess.TimeoutExpired as exc:
+                raise HTTPException(504, "LeRobot CPU 导出超时，未发布文件，可重试") from exc
+            if process.returncode:
+                log.seek(max(0, log.tell() - 6000))
+                raise ValueError("LeRobot 官方写入或读回失败：" + log.read())
+        report = read_json(work / "dataset/provenance/export.json")
+        if report.get("verified") is not True or report.get("dataset_sha256") != read_manifest(directory)["sha256"]:
+            raise ValueError("LeRobot 导出读回证据不匹配")
+        temporary = work / "dataset.zip"
+        with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for path in sorted((work / "dataset").rglob("*")):
+                if path.is_file():
+                    archive.write(path, path.relative_to(work / "dataset"))
+        temporary.replace(destination)
+    return report
 
 
 class ExportRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    format: Literal["native_hdf5", "robomimic_hdf5"] = "native_hdf5"
+    format: Literal["native_hdf5", "robomimic_hdf5", "lerobot_v3"] = "native_hdf5"
     action_key: str | None = Field(default=None, max_length=128)
     action_low: list[float] | None = Field(default=None, min_length=1, max_length=1024)
     action_high: list[float] | None = Field(default=None, min_length=1, max_length=1024)
@@ -50,7 +101,7 @@ def export_options(directory):
         keys = [key for key in arrays if key.startswith("command__")]
         commands = keys
         if len(keys) != 1 or arrays[keys[0]].ndim != 2 or arrays[keys[0]].dtype.kind not in "if":
-            reasons.append("robomimic 离线布局只接受单个二维数值动作；密集子步、多控制字段必须使用原样 HDF5")
+            reasons.append("robomimic 离线布局只接受单个二维数值动作；密集控制可用原样 HDF5 或保留原维度的 LeRobot v3")
         profile = metadata["profile"]
         if not all(profile.get(key) for key in ("robot_id", "control_mode")) or not isinstance(profile.get("command_fields"), dict):
             reasons.append("动作映射缺少 robot_id、control_mode 或 command_fields 语义")
@@ -64,7 +115,15 @@ def export_options(directory):
     if len(profiles) > 1:
         reasons.append("不同 profile 不能拼接为同一 robomimic 训练数据集")
     available = importlib.util.find_spec("h5py") is not None
+    lerobot_reasons = []
+    try:
+        inspect_source(directory)
+    except ValueError as exc:
+        lerobot_reasons.append(str(exc))
     return {"dataset_sha256": manifest["sha256"], "hdf5_available": available,
+            "lerobot_v3": {"supported": not lerobot_reasons, "available": lerobot_python().is_file(),
+                           "version": "0.4.4", "reasons": lerobot_reasons,
+                           "preserves": "官方 v3 写入和逐帧读回；原始动作、T+1 观测、时间与来源另附原样数据"},
             "native_hdf5": {"supported": True, "preserves": "原始 T+1 观测、T 控制、特权状态与完整元数据"},
             "robomimic_hdf5": {"supported": not reasons, "reasons": sorted(set(reasons)),
                                 "offline_only": True, "requires_action_bounds": True,
@@ -77,6 +136,8 @@ def write_hdf5(directory, destination, request):
     """Validate each source episode and atomically write one bounded episode at a time."""
     h5py = _h5py()
     request = ExportRequest.model_validate(request).model_dump()
+    if request["format"] == "lerobot_v3":
+        raise ValueError("LeRobot v3 必须使用官方独立导出器")
     options = export_options(directory)
     mapped = request["format"] == "robomimic_hdf5"
     if mapped and not options["robomimic_hdf5"]["supported"]:
@@ -181,18 +242,28 @@ class DatasetExportMixin:
                 raise HTTPException(422, str(exc)) from exc
 
     def export_training_dataset(self, dataset_id, request):
+        request = ExportRequest.model_validate(request).model_dump()
         with self._export_lease(dataset_id) as directory:
             exports = self.root / "exports"
             exports.mkdir(exist_ok=True)
             export_id = "export-" + uuid.uuid4().hex
-            path = exports / (export_id + ".hdf5")
+            lerobot = request["format"] == "lerobot_v3"
+            extension = ".zip" if lerobot else ".hdf5"
+            path = exports / (export_id + extension)
             try:
-                write_hdf5(directory, path, request)
+                if lerobot:
+                    if any(request[key] is not None for key in ("action_key", "action_low", "action_high", "observation_keys")):
+                        raise ValueError("LeRobot v3 不接受隐式字段筛选或动作变换")
+                    report = write_lerobot(directory, path)
+                else:
+                    write_hdf5(directory, path, request)
             except (ValueError, OSError, KeyError) as exc:
                 raise HTTPException(422, str(exc)) from exc
             result = {"id": export_id, "dataset_id": dataset_id, "dataset_sha256": self.dataset(dataset_id)["sha256"],
-                      "format": request["format"], "size_bytes": path.stat().st_size,
+                      "format": request["format"], "extension": extension, "size_bytes": path.stat().st_size,
                       "download_url": "/api/dataset-exports/" + export_id}
+            if lerobot:
+                result["verification"] = {key: report[key] for key in ("lerobot_version", "episodes", "frames", "verified", "camera_keys")}
             atomic_json(exports / (export_id + ".json"), result)
             return result
 
@@ -200,8 +271,12 @@ class DatasetExportMixin:
         if not export_id.startswith("export-") or len(export_id) != 39 or any(char not in "0123456789abcdef" for char in export_id[7:]):
             raise HTTPException(404, "导出不存在")
         exports = self.root / "exports"
-        path = safe_path(exports, export_id + ".hdf5")
         index = safe_path(exports, export_id + ".json")
-        if not path.is_file() or not index.is_file():
+        if not index.is_file():
             raise HTTPException(404, "导出不存在")
-        return path, read_json(index)
+        metadata = read_json(index)
+        extension = ".zip" if metadata["format"] == "lerobot_v3" else ".hdf5"
+        path = safe_path(exports, export_id + extension)
+        if not path.is_file():
+            raise HTTPException(404, "导出不存在")
+        return path, metadata

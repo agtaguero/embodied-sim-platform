@@ -23,9 +23,12 @@ def test_native_permutation_preserves_original_float64_values():
 def test_asset_relocation_allows_reviewed_internal_parent_path_only():
     path = source.asset_path('/old/robocasa/models/assets/fixtures/cabinets/../../textures/ceramic.png','/runtime')
     assert str(path).endswith('fixtures/cabinets/../../textures/ceramic.png')
+    assert source.asset_logical_path(path, '/runtime') == source.ASSET_PREFIX + 'fixtures/cabinets/../../textures/ceramic.png'
     for value in ('/old/robocasa/models/assets/../../../secret','https://example/model.obj','/arbitrary/model.obj'):
         with pytest.raises(ValueError):source.asset_path(value,'/runtime')
     with pytest.raises(ValueError):source.relative_path('../outside')
+    with pytest.raises(ValueError):
+        source.asset_logical_path('/runtime/.runtimes/sources/robocasa-source/robocasa/models/assets/../../outside', '/runtime')
 
 
 def test_fixed_asset_names_use_new_sources_without_legacy_execution_fallback(tmp_path):
@@ -134,6 +137,47 @@ def test_source_identity_rejects_bootstrap_fixture_geometry_change(tmp_path, mon
     path.write_bytes(path.read_bytes().replace(b'1 1 1', b'9 9 9'))
     with pytest.raises(ValueError, match='checksum differs'):
         source.source_identity('fixture-v2', tmp_path, fresh=True)
+
+
+def test_official_parent_spelling_survives_real_parquet_index_readback(tmp_path, monkeypatch):
+    import gzip
+    import hashlib
+    import json
+    import os
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from local_platform.generation.dataset import atomic_json, digest
+
+    _, bootstrap, _ = bootstrap_fixture(tmp_path, monkeypatch)
+    name = source.ASSET_PREFIX + 'fixtures/cabinets/../../textures/ceramic.png'
+    asset = source.asset_path('/old/robocasa/models/assets/fixtures/cabinets/../../textures/ceramic.png', tmp_path)
+    asset.parent.mkdir(parents=True, exist_ok=True)
+    asset.write_bytes(b'fixed native texture')
+    directory = tmp_path / '.local-data/source-replay/parent-reference'
+    data = directory / 'data'
+    episode = data / 'extras/episode_000000'
+    episode.mkdir(parents=True)
+    (data / 'data/chunk-000').mkdir(parents=True)
+    actions = np.arange(24, dtype=np.float64).reshape(2, 12)
+    column = pa.FixedSizeListArray.from_arrays(pa.array(actions.ravel()), 12)
+    pq.write_table(pa.table({'action': column}), data / 'data/chunk-000/episode_000000.parquet')
+    np.savez(episode / 'states.npz', states=np.zeros((2, 3), dtype=np.float64))
+    (episode / 'ep_meta.json').write_text(json.dumps({'object_cfgs': []}))
+    model = '<mujoco><asset><texture file="/old/robocasa/models/assets/fixtures/cabinets/../../textures/ceramic.png"/></asset></mujoco>'
+    (episode / 'model.xml.gz').write_bytes(gzip.compress(model.encode(), mtime=0))
+    index = source.build_index(data, tmp_path)
+    assert name in {row['path'] for row in index['assets']}
+    definition = dict(id='parent-reference', episode_count=1, source_index_sha256=digest(index),
+                      semantic_assets_sha256=hashlib.sha256(bootstrap.read_bytes()).hexdigest())
+    monkeypatch.setattr(source, 'definition', lambda _: definition)
+    atomic_json(directory / 'manifest.json', dict(source=definition, index=index))
+    result = source.source_identity('parent-reference', tmp_path, fresh=True)
+    assert result['episodes'] == [{'key': 'episode_000000', 'steps': 2, 'state_width': 3}]
+    before = asset.stat()
+    asset.write_bytes(b'other native texture')
+    os.utime(asset, ns=(before.st_atime_ns, before.st_mtime_ns))
+    with pytest.raises(ValueError, match='checksum differs'):
+        source.source_identity('parent-reference', tmp_path, fresh=True)
 
 
 @pytest.mark.parametrize('data,suffix', [

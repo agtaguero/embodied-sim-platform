@@ -1,0 +1,830 @@
+{
+  "schema_version": "native-synthesis-second-frontend-validation.v1",
+  "code_commit": "7270fbc",
+  "observed_at": 1794360665.1550572,
+  "formal_entry": "Actual IAB UI child official export/readback/registration, all 27 successes from already UI-submitted batch; no direct write API or database submission",
+  "batch_id": "gbatch-d8774e74a17841dfabbe87f9e3a0a6a3",
+  "batch_frozen_sha256": "d88e10d4b604a63a96787eaa1519512fb99fdfe903bf47e45ee0c3ab5f5da6cd",
+  "batch_status": "PARTIAL",
+  "passed_recipes": 27,
+  "episodes": 27,
+  "frames": 639,
+  "maniskill_total_passed_recipes": 57,
+  "records": [
+    {
+      "recipe_id": "maniskill.StackCube-v1.panda_wristcam.ppo.pd_ee_delta_pos.v1",
+      "job_id": "gen-10aefc5802a84b568404",
+      "status": "passed",
+      "sha256": "a0a308c51c7ba014f9999e6eb60f69627d46bd46f22ae55f5865e9f6d6cb5df1",
+      "identity_sha256": "9efe4a4d3a3ac6f4cfd08e4b395c24e0131a7ee21bded1e7e3cf4d37310ca31b",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "03862f08a7f152ab3b4fcdc5a41b31117ec08d9ac50fb132ed63ed6e6fefc977",
+      "dataset_id": "dataset-gen-10aefc5802a84b568404",
+      "dataset_sha256": "a5b7a33ba236bf446c799b32538ae90052c4a8d1c15c038391fa66563292e7e3",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-3b9005b4242144078fbd892383baa63a",
+        "metadata_sha256": "f46af6c132054e1c972340061507379f6ed753fc2ac515dfcc76895fc241c643",
+        "sha256": "1b60ddc574aaad5ab16da9ecb8c3e8e8ec467a3e257dc3b4fb76cf3dbc1deb2b",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera",
+            "observation.images.rgb_hand_camera",
+            "next.observation.images.rgb_hand_camera"
+          ],
+          "episodes": 1,
+          "frames": 17,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.StackCube-v1.panda_wristcam.ppo.pd_ee_delta_pose.v1",
+      "job_id": "gen-885daba70ba14af7b439",
+      "status": "passed",
+      "sha256": "3a347f760fe5bdfac88b6d34b17d5f24447871bd01698b1737dc6c3e0da8e81b",
+      "identity_sha256": "090a89d18250c3f8ec8deec0bfcf0f82790f378da0aee40041a91890896fb90e",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "1002d685c5c3032919932711551ef98421b7af25f1a12122b31dd268ba975792",
+      "dataset_id": "dataset-gen-885daba70ba14af7b439",
+      "dataset_sha256": "4db6aa8ba08fde14470dd1fa68eb6c0eacd4c1fcf4068d8706701707574fa7a3",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-bc3a80c7326e45659ce52c66c8738731",
+        "metadata_sha256": "9351ec1028c421ffe06704710948fbcab3232a8784e4570cb0a180b315a05435",
+        "sha256": "5918dfaf0730f3b21bdd9bbe95e89ac205b38eaa1524395d15d2e7dc7a3fab94",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera",
+            "observation.images.rgb_hand_camera",
+            "next.observation.images.rgb_hand_camera"
+          ],
+          "episodes": 1,
+          "frames": 10,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.StackCube-v1.panda_wristcam.ppo.pd_joint_delta_pos.v1",
+      "job_id": "gen-7dcd87c63a644bbc8c90",
+      "status": "passed",
+      "sha256": "8b9cf78fe7a7f505467b7a4382cb9f638d5257a30da820956c5b9eea12e636a2",
+      "identity_sha256": "13038e35c864ec806a657bff8ea724d943ff572793668c9a429c70abebcbf78c",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "f160273384c5d5b62f9d69adcb5cc50b798105d4668f176eea9a2f2e97defdef",
+      "dataset_id": "dataset-gen-7dcd87c63a644bbc8c90",
+      "dataset_sha256": "e2c5e095a2ad0d7ccb030e92e70189146c580f414dcfd52a9dacc52d01f99854",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-ee20bbca63ac4d2da7bb1fc1192b170a",
+        "metadata_sha256": "2cf9ca0919f32bfe6964c2ea1a70260a5658afa9f87b7fea50e18e539eb424be",
+        "sha256": "5c79ad95928568abccea3249294b658ed0a87fdf0bf4284c6bf6be197b03717f",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera",
+            "observation.images.rgb_hand_camera",
+            "next.observation.images.rgb_hand_camera"
+          ],
+          "episodes": 1,
+          "frames": 12,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.LiftPegUpright-v1.panda.ppo.pd_ee_delta_pose.v1",
+      "job_id": "gen-76b6dc3df10d43d38fee",
+      "status": "passed",
+      "sha256": "0a8fc4336b7f3094eebd22c567072cab707d6c5670b5071d83bbe853e6162e00",
+      "identity_sha256": "2fc7fc2bbe1e1e362c2ccea24a2406b0b9c9a685aff3fbf37b3ac85709c31034",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "226a5693ec549b4cb07a9ee3fc0de6bea60eece99f259a9e6e910a5ea6276e29",
+      "dataset_id": "dataset-gen-76b6dc3df10d43d38fee",
+      "dataset_sha256": "73df35448ac4e052d254a57526e4665f528cd61a2c2cb0d235510dbf6210e90c",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-d1b0166c27c04508b645a1e43cbddc95",
+        "metadata_sha256": "15953ba170a9b72f065dd62511301277f0ec813ace1c49cff1e2967c46e1e9d0",
+        "sha256": "1b8f0e75dbd4b739e4c9a3f82b69011e53b1a22ec5035a68a050b32dfcb808ca",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera"
+          ],
+          "episodes": 1,
+          "frames": 11,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.LiftPegUpright-v1.panda.ppo.pd_joint_delta_pos.v1",
+      "job_id": "gen-5166deae4be44cbb9fcf",
+      "status": "passed",
+      "sha256": "eb76aaa4abce79e3319b9bd36b4aed1d3c5873fbe2bb929afb13cd3de98babc8",
+      "identity_sha256": "0afc6e2ac547717301d9a5ddebf534e657dcd2cbb3680a89fec85a6390047992",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "f98529571ea967420e17506a7b34d508e2828da55076461038a2f052dafbaab2",
+      "dataset_id": "dataset-gen-5166deae4be44cbb9fcf",
+      "dataset_sha256": "e0fe546fd9ba5bd9158b2487f7ee6da9e16ff62abc0ac3087dd141a660b01eea",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-13a7e369d0ff4298acf28d336c707f55",
+        "metadata_sha256": "8657ebb9cd194b28baa61b1d3b0fb5788ef3a126d792c32ca57396ae1524b27c",
+        "sha256": "1e51a827e1b54595831559f55cfabdd07121c8976c826371d4a6e5f7fa56b7b8",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera"
+          ],
+          "episodes": 1,
+          "frames": 12,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.PushT-v1.panda_stick.ppo.pd_ee_delta_pose.v1",
+      "job_id": "gen-41bc72abb4ab496cb603",
+      "status": "passed",
+      "sha256": "46b68c4f754cf39c2cb52df84914be9fa6ac0ea065d016dff50f980e1fed9ca6",
+      "identity_sha256": "110aa349cf74def80abcec53a18346397e73ea2fd64e82c220c901f261c4a63b",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "7929696c76b1711aff74128dc0b43254389a448c77a4cbf4f2e8b156a3169850",
+      "dataset_id": "dataset-gen-41bc72abb4ab496cb603",
+      "dataset_sha256": "017b03e880b2f8a75e9a1cf92d0014d5d903bcf43f9fd55681b350b7f9d15a01",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-6cd806e3b11e4151ac952563ed67f46c",
+        "metadata_sha256": "688c79e20a1f8de81fe9c7e304bfd74512eaf24be9224c6c0af263e79c9bf86a",
+        "sha256": "4411be15b2af0aefba77746cf6ad68bc18e0d38ddd4808a533798b1ea98c05b8",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera"
+          ],
+          "episodes": 1,
+          "frames": 38,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.PushT-v1.panda_stick.ppo.pd_joint_delta_pos.v1",
+      "job_id": "gen-3ba3118ef6d1497d9f92",
+      "status": "passed",
+      "sha256": "83d8e3ec0e2d3c8c7239a755a16787fa1da9150ca749dd86c5b40853417e365e",
+      "identity_sha256": "c2ec352ce98ef1d670681ed146d88f96d0517e2a286c9c03159f5fb8e4268257",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "e7f70429665af2a59851f6771d673af9ab78ac6e0b023d3a2c37c400aebff2f4",
+      "dataset_id": "dataset-gen-3ba3118ef6d1497d9f92",
+      "dataset_sha256": "90d79def5594e0090c59e03096611e201c22e0d8a40c8dc42a633047fc0e3ce1",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-d12334b3f0f341b5989d0314b4f1e947",
+        "metadata_sha256": "0778713b622375c201376de33b4f82ff2dd92bab1bbe02ddc361b2514f87742c",
+        "sha256": "37df482e7a9cb6e199a4f285a1690dfe8a57c37ab64f47be42bc8adbc10083c9",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera"
+          ],
+          "episodes": 1,
+          "frames": 34,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.TwoRobotPickCube-v1.panda_wristcam.panda_wristcam.ppo.pd_joint_delta_pos.v1",
+      "job_id": "gen-1549c7fbb8f549df9f2a",
+      "status": "passed",
+      "sha256": "2f1771076787ae5deb162dd53e6e2d33eeb8af1f8b775de5b2b11cfcb936db92",
+      "identity_sha256": "b48af2f90adabf94ef878e6c6dd8f9c3e8d97862fca565b0bbb53246467e2cd9",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "1790a27f66f5b3194afe8ccfb018452b2d3d0d6ca412715f6540a1ce52755461",
+      "dataset_id": "dataset-gen-1549c7fbb8f549df9f2a",
+      "dataset_sha256": "ab86e250f31bcd11474f4df013061e1b5c1ac7c2abb99ff42b7e72d62711a9d0",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-d21dfa24db6b4c2d85d78ed3d70c76d0",
+        "metadata_sha256": "a02a1940739b9f1919de35b080a21ebe235d3948fa124a444d9be7c6acb79447",
+        "sha256": "756e4415008348321c4d3171275023ac947304e639ec3637e1b3f313926156cb",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera",
+            "observation.images.rgb_panda_wristcam-0-hand_camera",
+            "next.observation.images.rgb_panda_wristcam-0-hand_camera",
+            "observation.images.rgb_panda_wristcam-1-hand_camera",
+            "next.observation.images.rgb_panda_wristcam-1-hand_camera"
+          ],
+          "episodes": 1,
+          "frames": 33,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.TwoRobotStackCube-v1.panda_wristcam.panda_wristcam.ppo.pd_joint_delta_pos.v1",
+      "job_id": "gen-c1033f1221434bf7b44f",
+      "status": "passed",
+      "sha256": "8baaaee96ca20bb4ef54708578a286ec26fbb48304b3d46e8c7e0c7bb1240849",
+      "identity_sha256": "eef8a3541a74a258b0340c1e7bf958726e94a99ae4e70f90b380728b17afe2bb",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "a19df225002b26e994b804afda631b5470d50aae2129b9fbd407148880911880",
+      "dataset_id": "dataset-gen-c1033f1221434bf7b44f",
+      "dataset_sha256": "fb538154621c01ed6b2f8655e476935481d026d71dc93ffb31efacec1792b251",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-c6d6eaa3d27f4313a00b62c533c0d81b",
+        "metadata_sha256": "b9d13736c8beeee19c91f5966af8abc08f33171743c766597543fb4f0379223c",
+        "sha256": "057590164c277ca76bfa0be1f82891c8330b143cef08b7b67e123fd226403943",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera",
+            "observation.images.rgb_panda_wristcam-0-hand_camera",
+            "next.observation.images.rgb_panda_wristcam-0-hand_camera",
+            "observation.images.rgb_panda_wristcam-1-hand_camera",
+            "next.observation.images.rgb_panda_wristcam-1-hand_camera"
+          ],
+          "episodes": 1,
+          "frames": 16,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.AnymalC-Reach-v1.anymal_c.ppo.pd_joint_delta_pos.v1",
+      "job_id": "gen-d9dc129b71a04e7dbb4b",
+      "status": "passed",
+      "sha256": "fdaf8926749e8332d1acef07bd82fcd88b318a09a7e6d500cd482bf0b4c9d847",
+      "identity_sha256": "e99121271c8f314743ba6ed6451235714d31cbfd756853c58f55ec68ac484fc8",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "0375480cadf80776c5bf330d0ab8f80f03d0b2954644267ecef05e94605cd1f2",
+      "dataset_id": "dataset-gen-d9dc129b71a04e7dbb4b",
+      "dataset_sha256": "92bb06612b5c2b75e40a487ae93d1ead51de07cd14c56427a98bce6fe8fa9601",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-8877798ef79841079318043ad5f17750",
+        "metadata_sha256": "267519d82d0a4b01375f738185ca3336e13a8ab680895b8fe4662859f838db92",
+        "sha256": "8c1c6dc42c8d38cd6184fc79d8792c8de30ca94ac7cfce9472f21d537aecba8b",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera"
+          ],
+          "episodes": 1,
+          "frames": 60,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.PokeCube-v1.source_replay.v1",
+      "job_id": "gen-f1df534f1c6249fe8580",
+      "status": "passed",
+      "sha256": "eb342a83ab4d27ec27ff0e2ca78835b86e74734c25363c30357d9d4c03275eb8",
+      "identity_sha256": "5cdfa21775641acfec8553c2ee5a90492006757258d94844cdc01c8a2acfa8e1",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "7da8e904c49fbf945a84177c389fa415d1ed8d064d0da8f896bed9b926070b35",
+      "dataset_id": "dataset-gen-f1df534f1c6249fe8580",
+      "dataset_sha256": "7bbd6728efe34c14a65c8ac2b439b00b758014b4cb4da1a096bad22aadcbf112",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-346e780eaa3043c2ba4f04003c44e931",
+        "metadata_sha256": "2f16bfaefe9e24962da66a403ed49faeb58f12d15cde68d8682f6f730ce62028",
+        "sha256": "259fd4e3123f63666be3e979d854ca9aff4eaaf7795098f92fdfb8a5d2a292a2",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera"
+          ],
+          "episodes": 1,
+          "frames": 16,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.RollBall-v1.source_replay.v1",
+      "job_id": "gen-5c6b79f3ff9149a8b4d1",
+      "status": "passed",
+      "sha256": "9abcad34866d25ffde6636b44e38cfbe9d16587b606c86c112f36f8adc732ee1",
+      "identity_sha256": "70151c1bee9bee2d5fab173ded178310fe576d72a8b2de0d7ab9d4e49bcac217",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "a4ec9363ff5df4b2bb76cf2f7ac2b41ab770d35942d1dd5d619806a8a771c2c4",
+      "dataset_id": "dataset-gen-5c6b79f3ff9149a8b4d1",
+      "dataset_sha256": "239cf047c6d9e7e46c907be0005893642f56b59102ec4f8c3fe00341fe746714",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-da940682c2d34ba0bd708ded1916c021",
+        "metadata_sha256": "f7c620634999fd8c6aa08a030dbc5f4e9688279ded9dc6ed9dc92124a64b72b9",
+        "sha256": "f796885c6a98f1ef678dd383c6313d8f4ce77268d6a0923a411a5d445dd5bd87",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera"
+          ],
+          "episodes": 1,
+          "frames": 50,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.AnymalC-Reach-v1.source_replay.v1",
+      "job_id": "gen-6e1f8d43c4844902bce4",
+      "status": "passed",
+      "sha256": "e78b2f224ff842b2316fa49cc00cb3201f8c140839db1ab54d197cd49d7ca77e",
+      "identity_sha256": "024e6a13fb5ed1cdd5a563d7fde3a7de3742778229f17b6a42b4bb876ebac0ba",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "0bc5aa093fd5a79ebcdd7316905ade3099c2e25763859df9545f2e1d870d2592",
+      "dataset_id": "dataset-gen-6e1f8d43c4844902bce4",
+      "dataset_sha256": "0371ef416371fb7b9cc381cd5a7abcef09b7e01835d6b186484014d42af237db",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-3d4bfc55da404dc1842f42d80935b580",
+        "metadata_sha256": "2fd46efe22d16d1fc753ed2680cd883f090319391faf7b9f3d80b9cd4e8677d3",
+        "sha256": "62acffc293c7fd140c34a0822740e6d380adf7e76e3466b3908283062a263a98",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera"
+          ],
+          "episodes": 1,
+          "frames": 65,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.PushT-v1.source_replay.v1",
+      "job_id": "gen-413eaa8b3c8645c4904e",
+      "status": "passed",
+      "sha256": "b103e1d2c2d967aa122e9c74dafe087145e5ad8b8ab69f292fdaa5763ae6167c",
+      "identity_sha256": "2fc159c6f40db1c95ec73f4314bf1485e15249ba7c5d20490f0f8c1a6be715ab",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "c9a499eabcf3f9a6d68133be9e094d03c806dceb4087695f4af92d88786519ac",
+      "dataset_id": "dataset-gen-413eaa8b3c8645c4904e",
+      "dataset_sha256": "40d98d62537f9f8d7feabed23a762d6f238687bdbec268072fcd1e2076007898",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-38dd8d95972b445487a9ae8212cf5299",
+        "metadata_sha256": "6d048d2b712114771c514ecf795e2985709780d187f7b77956240dbf53170e90",
+        "sha256": "6ca799fd60a2c188cc025576470a082732d686c21acdc56a908fe30a9fa6eb15",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera"
+          ],
+          "episodes": 1,
+          "frames": 29,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.TwoRobotPickCube-v1.source_replay.v1",
+      "job_id": "gen-06937e61cc8441d895cf",
+      "status": "passed",
+      "sha256": "5c6688f1453ee7923bc26eba813c35070935abf0c1e98f1fe61db01046957415",
+      "identity_sha256": "3ad4fc2ad454cad27d841c8c082703607bb4089faee292f8b951202eb0985bc2",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "dc53a5e2a73e4f6820d27bedaed3eb050184a8b50f891c121f74207000a3854c",
+      "dataset_id": "dataset-gen-06937e61cc8441d895cf",
+      "dataset_sha256": "b927fa48febdbbaa958b6c733db5013a801571cfcd9668731e588afea13e0a55",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-498d731edde24208888c4708e8c74b19",
+        "metadata_sha256": "191504b86f10e6888824bac10b7c06ac0a467cfb8479c8bef54539ba5aee6c29",
+        "sha256": "8fe27b4f8521615bd11dc28b5927e625b15896632aa477e06abc10d039ad38ee",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera",
+            "observation.images.rgb_panda_wristcam-0-hand_camera",
+            "next.observation.images.rgb_panda_wristcam-0-hand_camera",
+            "observation.images.rgb_panda_wristcam-1-hand_camera",
+            "next.observation.images.rgb_panda_wristcam-1-hand_camera"
+          ],
+          "episodes": 1,
+          "frames": 35,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.TwoRobotStackCube-v1.source_replay.v1",
+      "job_id": "gen-b59e40e964bb46b7a2b0",
+      "status": "passed",
+      "sha256": "bc37647b67463c6a99542b04daca3b8f7ff97dc6d866181387cdf9e95f37fcc2",
+      "identity_sha256": "28bc50fba9a802dd0d06fa5f761d370b8c6ace28325300ba413798d706c43f8a",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "57781d0b35c11a56e0d0741798a4d24ae1e2197d0242d8cf333ab80dc89558c9",
+      "dataset_id": "dataset-gen-b59e40e964bb46b7a2b0",
+      "dataset_sha256": "68ab59f9af760b40ef305b3768c7cee6d6184ebcaec69fe4bf48746a4ca68945",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-bb758523721347ff91b3368a1bf97ff3",
+        "metadata_sha256": "2b983431be4c8342b263de654a18f1761d70ae6773646561db8f42a5864f3429",
+        "sha256": "66f0c0163c0f0bd6a511e7b0ac0f8359381c1490b82e834d460ac2bbba9ddb88",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera",
+            "observation.images.rgb_panda_wristcam-0-hand_camera",
+            "next.observation.images.rgb_panda_wristcam-0-hand_camera",
+            "observation.images.rgb_panda_wristcam-1-hand_camera",
+            "next.observation.images.rgb_panda_wristcam-1-hand_camera"
+          ],
+          "episodes": 1,
+          "frames": 16,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.PokeCube-v1.panda.source_replay.pd_joint_delta_pos.v1",
+      "job_id": "gen-0df9377033134dbfb150",
+      "status": "passed",
+      "sha256": "db2c6392d84108c254fd8e0125648d1665896e54a760541ab5e7d60dca127f65",
+      "identity_sha256": "cedc88bf1148cdd0aa53a1459e3c216f5df1ed94445d2e6039dc781af3563f7e",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "29db692e4db49739ba9bd1863b5a0b0d0b899385b83a0c0574450095c600786f",
+      "dataset_id": "dataset-gen-0df9377033134dbfb150",
+      "dataset_sha256": "13b8464b2403387e087fc81fc8acb0300e37935c73a69f2a0ca3f7b7c0d10f45",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-22a5407318904e40931236b068065a5c",
+        "metadata_sha256": "9aa6f9f8eded1943815917f27db9e3e0dd15638f5c3b9cfd72acc3c28e168ec3",
+        "sha256": "61610acf76383f16568ca52c69b63370bc9b7392a5d9e5e49114b7ef69889433",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera"
+          ],
+          "episodes": 1,
+          "frames": 14,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.PokeCube-v1.panda.source_replay.pd_ee_delta_pose.v1",
+      "job_id": "gen-e38911e2ece8496a9bec",
+      "status": "passed",
+      "sha256": "0da2bfe4817c8877a740be081d9642aedfa9917839543b064348e234ff410258",
+      "identity_sha256": "c03a74325412ad3f7b259d2c0f97a24c8b1aab23815ff18394600772653f887e",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "befd37a846cb3f2cc37b2ecb163755e5a862bee03dfab63a476a1eba27915037",
+      "dataset_id": "dataset-gen-e38911e2ece8496a9bec",
+      "dataset_sha256": "7ee8c32d48ddb91430844e931a9c36fadd99867cdf13bdd950a79c97d3652aca",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-35aa1fd58ce04a43be652b01c33f027a",
+        "metadata_sha256": "ed3eacb0506f76488bbf4f82a82bcdfa2beda54cbff474c0f1535d40df5e4257",
+        "sha256": "564aaacbc0dbf532fa6c515bfb6ca9e77c50a69dac52981f69985e568e33e412",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera"
+          ],
+          "episodes": 1,
+          "frames": 36,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.RollBall-v1.panda.source_replay.pd_ee_delta_pose.v1",
+      "job_id": "gen-2c5b856a8c734f6b94a2",
+      "status": "passed",
+      "sha256": "c61981ec5877790d70daba69dec2c3ad1e5509be29fab224fe58909b22091967",
+      "identity_sha256": "bf55f931f529c990b1d7d899a63db5f7400644150cf7eb4f32350f199987e27f",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "d27bb32fccb9ac1376627f3eaa68e4e4270a541f1508222c14924b5b78609a23",
+      "dataset_id": "dataset-gen-2c5b856a8c734f6b94a2",
+      "dataset_sha256": "23c5e9f830136f789d199ecfb902b4b4b55bb1aefa846986b67d1d4149bc0c6b",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-43f11230c9674cefa3ff4e0a6dd7184d",
+        "metadata_sha256": "00674ead828a739bc44c41883eff5bf96875b1486efbe8acb01a9312edd54dfc",
+        "sha256": "a3f10248a22c4659383257d41fa1d715533522e3cff796eddb0684b09173b45d",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera"
+          ],
+          "episodes": 1,
+          "frames": 35,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.PushT-v1.panda_stick.source_replay.pd_ee_delta_pose.v1",
+      "job_id": "gen-beacf642d4a440f1af1a",
+      "status": "passed",
+      "sha256": "fa7753a7f7cb4e3637f5acf8961cc63cbfb903c03a4bfc75d5a6c141dacb0999",
+      "identity_sha256": "d12b8fbd08813237a4ec0ffebc6de777bb9a37eab62a1ce3569d23eb6325fccd",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "d23360bade80fb56e26c7bd98134049f613ac022070ac1e24c8656dcf7c5f295",
+      "dataset_id": "dataset-gen-beacf642d4a440f1af1a",
+      "dataset_sha256": "9af3f5639bf7c79059683ba7d8187d3a72ed10601c9f8f21b8fb45b6e8714d74",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-09ac8b2f46134e49a584fe514e5f48a5",
+        "metadata_sha256": "fa4ede1e2e7a08c5ba0694d0dfc5a0437a7d455acf83e5c3d7bba175b783d977",
+        "sha256": "925ea1a53c10d2ac62e069210c2d3b9f201d18e26b017e89dd87d21f1e028bed",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera"
+          ],
+          "episodes": 1,
+          "frames": 17,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.PushT-v1.panda_stick.source_replay.pd_ee_delta_pos.v1",
+      "job_id": "gen-6aac327134b842d9b303",
+      "status": "passed",
+      "sha256": "1f5622130a987468dbd1f658eaa3cda25ef4662a58759c01250057b8ffe595e2",
+      "identity_sha256": "2f1d32ed38359fd335721b7ec53c82d068b9482dca00dc5d1a3e09dee3921d6b",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "52890e67b6c4854d30bc0ab800e21db551918e2326d072a98e8098c732552e83",
+      "dataset_id": "dataset-gen-6aac327134b842d9b303",
+      "dataset_sha256": "99d38076dcedf09e1ceb728c14c0d24c4b957c943207e491e40708217ee97515",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-78072ed42c754e6db3502db47b8838a7",
+        "metadata_sha256": "5797a45a05618373bf2f5ec8e303530c5986061aff5de8df90c15e1708827899",
+        "sha256": "581f8cb5f0c4b3ac4709e645d8d4f0fc169692892b9593d34ab9e87a9a38efd8",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera"
+          ],
+          "episodes": 1,
+          "frames": 27,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.PullCube-v1.panda.source_replay.pd_ee_delta_pose.v1",
+      "job_id": "gen-b3d76b13ab51477ba875",
+      "status": "passed",
+      "sha256": "cab7dacc8f7c0749f2970a7bbd6d958191270b017d0db1f32d0fb5a72e2d35e6",
+      "identity_sha256": "714c06411596ded24a18c7e50da5fee5c03c9dfda5f9a8f3de6764333cf4ac6c",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "e9c92eeed91d47654c109ce71c4d372cf79e8d50a8783b225bbb5eb9550032c9",
+      "dataset_id": "dataset-gen-b3d76b13ab51477ba875",
+      "dataset_sha256": "5f55fb2f3f96451f2833cbbb36a65043747e881802920488dd4271e4a1146bf9",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-7372fd96800040b19eaa380059fbe0da",
+        "metadata_sha256": "f6e83e38198c0893d2bd2268ccef044538c451b927fdebad18cfe3648394ab77",
+        "sha256": "963527cec4f99f3e19a5f958c8fe158d704b2c70f6ba2ed9d754317a5d82403f",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera"
+          ],
+          "episodes": 1,
+          "frames": 5,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.PullCube-v1.panda.source_replay.pd_ee_delta_pos.v1",
+      "job_id": "gen-a79b29f943e34c9eaa7d",
+      "status": "passed",
+      "sha256": "779400082154ee1311e548c475fd31a234d94733bb8b9345c19877f7100555dd",
+      "identity_sha256": "2ef0de8b7f90735045fad76747e8490c789b1df3c4ab542cc0bbf2be673d41c9",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "99cd0bb0a2a09ad41c0748188e8cbebe7971fb2c52d05a91104a9324e64553fa",
+      "dataset_id": "dataset-gen-a79b29f943e34c9eaa7d",
+      "dataset_sha256": "51868b915a255e9b31adb8932ff969cf14cebe4d7f710847b7b42a499fb98183",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-4ea093c886384e96a1407c5c069da366",
+        "metadata_sha256": "965be316ccba6b4280f4c873ea9081b906b95d43ef8a8e8921964a8986344926",
+        "sha256": "e1b18fd8a47bc7865f6cc1b40e93700f4d60752a90175437a0a0e744c85bd1b3",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera"
+          ],
+          "episodes": 1,
+          "frames": 6,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.PullCube-v1.panda.source_replay.pd_joint_delta_pos.v1",
+      "job_id": "gen-277eb300ede744b89801",
+      "status": "passed",
+      "sha256": "6e59eea1769b780d6506d2016858e8730edad4e42aa7390714379b1458101705",
+      "identity_sha256": "5c90f70f225214734377c558581890e94d84e32bc14cb505e468b0096a240ab2",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "59d5aaf536c4608553524a1acfc6ce5e70d7e1e0542891d0d31764d7533adbf3",
+      "dataset_id": "dataset-gen-277eb300ede744b89801",
+      "dataset_sha256": "87daf38f242fc2ac20911752cb7274c1f8c85171939d85462939a4b6fddec3fa",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-acf676e7ce874b67ab0b070f3bfa1ae4",
+        "metadata_sha256": "9495a9469ae8c3d252c81459b6c317e8707271f603088f170b93cdf12159a0d3",
+        "sha256": "7fd51ae2320b01348968f2e01bc5226dbc1546ccf090324ade8f9be104a4803b",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera"
+          ],
+          "episodes": 1,
+          "frames": 11,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.PushCube-v1.panda.source_replay.pd_ee_delta_pos.v1",
+      "job_id": "gen-7037f5bb22b145ac94f3",
+      "status": "passed",
+      "sha256": "37cb55de1c790809dbf8e64d5e6ce7586e51d5af44f53b01e247053e2f0f7964",
+      "identity_sha256": "5ada7e1d406cf301e22ae88cf01a93f9f8221eb4f461bcd5ec0686fe1a4ee1bd",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "ec71f5af41e5d7199f409496d7bbbf465d097289717a131d539dcb5db4e6c8ff",
+      "dataset_id": "dataset-gen-7037f5bb22b145ac94f3",
+      "dataset_sha256": "bfde3043bf6f732bf4aaccedd26753557a75fde716d840853d9f8525c7016287",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-cdaf590bb93d4499b4e589852a89db12",
+        "metadata_sha256": "4a4d4c102743f77521fa7515967f6f7da8e6ce31e21af04d61b4213970e9a579",
+        "sha256": "14d9f87d6b2c1825ae38e72a5f0f2e4be0b067e64eb96aa24703787be16a584b",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera"
+          ],
+          "episodes": 1,
+          "frames": 5,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.PushCube-v1.panda.source_replay.pd_joint_delta_pos.v1",
+      "job_id": "gen-4b22675fe5ec4cc29a13",
+      "status": "passed",
+      "sha256": "081a49a4f19beb6a5ffde7c8455ef725da190e5193f0e80803c4fa343d92b3f2",
+      "identity_sha256": "a539f94c9fd8a1d8f5d75d38a1b56ddc045761cd6ebcf197cf48bca88ed9c5cf",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "6a8bf0b8476d82cb90b8f825ce193c9ce5c3e73fc68d48468a01dbaeeb93e650",
+      "dataset_id": "dataset-gen-4b22675fe5ec4cc29a13",
+      "dataset_sha256": "8e641e742b4a6378e7058cef0473e3aaebb8a290926bc50fe943e402311f5a26",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-9079843c29214c9b9b8759d848999e79",
+        "metadata_sha256": "5f6430161fdf07531a972e6bd6660267296e7665c7907b3338e3a50867d910e8",
+        "sha256": "7623fa1a9bdf9c97b99daf33a75309a59691580c0e8da281d08bc0266277cc09",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera"
+          ],
+          "episodes": 1,
+          "frames": 12,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.LiftPegUpright-v1.panda.source_replay.pd_joint_delta_pos.v1",
+      "job_id": "gen-11a26941453d4e8ea716",
+      "status": "passed",
+      "sha256": "bc033d6d24c2803497349a8a08d1f3b08d62337c2d6c2128a4b1ea8f4eb64f3f",
+      "identity_sha256": "9ab3bacf242cc340feb2951f657251dc7090aae4b1cea2b3dbf3df478976bb9c",
+      "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+      "plan_sha256": "c92d17210d7e2d759229275f96a740848e4ce82add48b6ba62dcfa7b08a4e049",
+      "dataset_id": "dataset-gen-11a26941453d4e8ea716",
+      "dataset_sha256": "147691e5acbfff0a824c2b2e840ef7bc22e15f5fa915c1b3e8e9a942aca938d6",
+      "accepted_episodes": 1,
+      "export": {
+        "id": "export-000743eeb9b14746b6276d7c42005028",
+        "metadata_sha256": "1e20c66b302b447dab9e5ebfd5cfd6296715e69789416f8f22ab61e99ad248f7",
+        "sha256": "427c71fcd6586c28608f3d939673188e8dd71d5819ef0ef235e119ec8335731a",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_base_camera",
+            "next.observation.images.rgb_base_camera"
+          ],
+          "episodes": 1,
+          "frames": 17,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      }
+    }
+  ],
+  "service_recovery": {
+    "previous_stop_reason": "new or changed graphics/compute process on selected GPU",
+    "trigger": {
+      "pid": 3104402,
+      "type": "G",
+      "process": "/usr/bin/nautilus",
+      "memory_mib": 8
+    },
+    "new_scope": "sim-platform-synthesis-8081-unit26.scope",
+    "host_service_pid": 3108535,
+    "verified_http_status": 200,
+    "elapsed_seconds": 524.31,
+    "status": "running",
+    "stop_reason": null,
+    "compute_at_recheck": [
+      {
+        "pid": "3111655",
+        "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "process": "/home/byd/Projects/sim-platform/.runtimes/envs/policy-pi05/bin/python",
+        "memory": "8612 MiB"
+      },
+      {
+        "pid": "3111619",
+        "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "process": "/home/byd/Projects/sim-platform/.runtimes/envs/robotwin/bin/python",
+        "memory": "7513 MiB"
+      }
+    ],
+    "guard_change": "Allow new known desktop executable only for same UID, stable starttime, matching /proc/exe, type G and <=256 MiB. Existing PID identity changes, unknown executables, C/C+G or query/permission errors remain fail-closed. GPU device isolation and resource limits unchanged.",
+    "targeted_cpu_checks_passed": 12,
+    "product_code_changed": false
+  },
+  "evidence_sha256": {
+    "desktop_gpu_identity.py": "c7cd1265c8332f27f8baffcc1841603a9f992f2df2fc1a96c878790d950cc367",
+    "test_desktop_gpu_identity.py": "3b7d3da740f21785adf5c115cb68677fbeb1543f39c9c33cf90ecb545ae67353",
+    "gpu_live_records.py": "ba5ff607232d5935cd9cb314451d9480aa0d6fffa6fe75add9bffa29a221c56c",
+    "test_gpu_live_records.py": "2c8b6a4cdcdaf1abf8ded7ce6a014ef772fe4666167fd32fecbe10620bc7964d",
+    "run-confined-service.py": "5303bd7a9849b37e6f80ab2441916a2549a91302865f66779bd52fea6e22187e",
+    "unit26-browser/registered-via-ui.json": "385b3a1871e105499e0a93584947e9e2dca47feaf421e85648f64be928dcd945",
+    "unit26-browser/second-batch-registration.png": "8b08e9c832abdec9dae68db0d88431b9ae0c3f9ecb37136a31cd4574d0916ecf"
+  },
+  "cleanup": {
+    "removed_files": 27,
+    "logical_bytes": 19332972,
+    "post_cleanup_read_evidence_passed": 27,
+    "plan_sha256": "9dbe2aa50239559540494b272f973a8882eaa6ff757490909c56982a826bd8c2",
+    "scope": "Only byte-identical publication intermediate NPZ; retain final datasets, official exports, worker arrays and failure inputs",
+    "live_references": [],
+    "scan_limit": "Same-user process references checked; known systemd/sd-pam identities verified. Other-user protected processes not inspectable."
+  },
+  "download": {
+    "pid": 3058984,
+    "pid_exists": true,
+    "active_stage": 2,
+    "network_received_bytes": 5101858168,
+    "installed_sources_in_stage": 5,
+    "status": "in_progress"
+  },
+  "remaining": [
+    "4 ManiSkill unmet/interrupted recipes need fresh frontend native validation",
+    "285 other recipes including 43 MimicGen; remaining LIBERO source preparation",
+    "Actual browser zoom validation",
+    "Full G2 completion review; G0/G1 dependencies and applicable main integration review"
+  ]
+}

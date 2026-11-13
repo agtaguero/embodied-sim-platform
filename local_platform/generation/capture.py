@@ -36,7 +36,8 @@ def code_identity(recipe=None):
 class CaptureService:
     def __init__(self, manager, generation, *, catalog=None):
         self.manager, self.generation = manager, generation
-        self.catalog = catalog or (lambda: capture_catalog(generation.catalog()))
+        self.catalog = catalog or (lambda: capture_catalog(generation.catalog(),
+            manager.config() if callable(getattr(manager, "config", None)) else {}))
         self.root = Path(manager.directory) / "capture"
         self.root.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()

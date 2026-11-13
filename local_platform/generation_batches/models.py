@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 class MemberReference(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    kind: Literal["generation", "model"]
+    kind: Literal["generation"]
     plan_id: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
     expected_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
 

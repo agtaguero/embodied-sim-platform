@@ -1,0 +1,725 @@
+{
+  "schema_version": "native-synthesis-libero-stage3-queue.v1",
+  "code_commit": "cc8f6e4",
+  "observed_at": 1794375350.9255555,
+  "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+  "frontend_entry": "Actual IAB: select 12 current sources, preflight all, save batch; RoboCasa replay start and cancellation also via UI",
+  "new_batch": {
+    "id": "gbatch-871eeb74c65545c698f9060e23316fd5",
+    "name": "G2-20261111-LIBERO-stage3 · 1",
+    "status": "READY",
+    "plan_sha256": "34569cadb3961249a27c54e11ce915ded6d20c21096daa39e0516056b8ea0563",
+    "budgets": {
+      "max_inflight": 1,
+      "max_elapsed_seconds": 22020,
+      "max_dispatches": 12,
+      "max_reserved_output_bytes": 12884901888,
+      "initial_output_bytes": 12884901888
+    },
+    "members": [
+      {
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE1_open_the_top_drawer_of_the_cabinet_and_put_the_bowl_in_it.source_replay.v1",
+        "plan_id": "gplan-8130d7a50d4840139118",
+        "plan_sha256": "274e7efd17053800f84d87426682c99c115711c569b59e233e25cc63ba4ecd5f",
+        "source_id": "libero-official-90-008",
+        "source_sha256": "51a73e0c0463ca80246c55a49e3f23bb5ecc13f9a34ffe695379fe97d3f549c6",
+        "source_size_bytes": 995040964,
+        "source_episodes": 50,
+        "request": {
+          "max_bytes": 1073741824,
+          "max_candidates": 10,
+          "max_steps": 2000,
+          "max_wall_seconds": 1800,
+          "purpose": "NATIVE_VALIDATION",
+          "recipe_id": "libero.libero_90.KITCHEN_SCENE1_open_the_top_drawer_of_the_cabinet_and_put_the_bowl_in_it.source_replay.v1",
+          "seed": 42,
+          "source_dataset_id": null,
+          "split": "TRAIN",
+          "target_episodes": 1
+        }
+      },
+      {
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE1_put_the_black_bowl_on_the_plate.source_replay.v1",
+        "plan_id": "gplan-ddaa33c84599480dbccc",
+        "plan_sha256": "d82a9003a190cfd5e7d109122619135343f15afda97396b4bb8f014206af0f78",
+        "source_id": "libero-official-90-009",
+        "source_sha256": "d0c84b32c36ac0a1c85c104993b995b4475ac8f6f3b1c9aff41c0b9292c7680b",
+        "source_size_bytes": 660190434,
+        "source_episodes": 50,
+        "request": {
+          "max_bytes": 1073741824,
+          "max_candidates": 10,
+          "max_steps": 2000,
+          "max_wall_seconds": 1800,
+          "purpose": "NATIVE_VALIDATION",
+          "recipe_id": "libero.libero_90.KITCHEN_SCENE1_put_the_black_bowl_on_the_plate.source_replay.v1",
+          "seed": 42,
+          "source_dataset_id": null,
+          "split": "TRAIN",
+          "target_episodes": 1
+        }
+      },
+      {
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE1_put_the_black_bowl_on_top_of_the_cabinet.source_replay.v1",
+        "plan_id": "gplan-8c8fc59267734ff2a286",
+        "plan_sha256": "afd99732c01dc1ef34f28c251c1bd20aaf9412d036af15dd3774ad41c8b35147",
+        "source_id": "libero-official-90-010",
+        "source_sha256": "af4dfaef1e90e43d5508bb902736224e39aa937ec285c26d850e7a42f920ee77",
+        "source_size_bytes": 678308962,
+        "source_episodes": 50,
+        "request": {
+          "max_bytes": 1073741824,
+          "max_candidates": 10,
+          "max_steps": 2000,
+          "max_wall_seconds": 1800,
+          "purpose": "NATIVE_VALIDATION",
+          "recipe_id": "libero.libero_90.KITCHEN_SCENE1_put_the_black_bowl_on_top_of_the_cabinet.source_replay.v1",
+          "seed": 42,
+          "source_dataset_id": null,
+          "split": "TRAIN",
+          "target_episodes": 1
+        }
+      },
+      {
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE2_put_the_black_bowl_at_the_back_on_the_plate.source_replay.v1",
+        "plan_id": "gplan-ed049d8e77c9447fa8b8",
+        "plan_sha256": "858b140e9e0455de8e2f8c971a1f2bd3e1b33d2e6c7b45aacc4f8da4552c1166",
+        "source_id": "libero-official-90-012",
+        "source_sha256": "0a263eb4d59b5672db9402c9ededf96c990e07b686102257708f10189cfdd7e6",
+        "source_size_bytes": 554634522,
+        "source_episodes": 50,
+        "request": {
+          "max_bytes": 1073741824,
+          "max_candidates": 10,
+          "max_steps": 2000,
+          "max_wall_seconds": 1800,
+          "purpose": "NATIVE_VALIDATION",
+          "recipe_id": "libero.libero_90.KITCHEN_SCENE2_put_the_black_bowl_at_the_back_on_the_plate.source_replay.v1",
+          "seed": 42,
+          "source_dataset_id": null,
+          "split": "TRAIN",
+          "target_episodes": 1
+        }
+      },
+      {
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE2_put_the_black_bowl_at_the_front_on_the_plate.source_replay.v1",
+        "plan_id": "gplan-dfa10f08dc83448a9a60",
+        "plan_sha256": "120a4542724037a4d7db55cca19b03123bb213545b2821924389027f4fdf912f",
+        "source_id": "libero-official-90-013",
+        "source_sha256": "77c5479b280d4bdc8c7c3bad72d9a287ed1a3a1f765104c495b9100c47f41588",
+        "source_size_bytes": 690757233,
+        "source_episodes": 50,
+        "request": {
+          "max_bytes": 1073741824,
+          "max_candidates": 10,
+          "max_steps": 2000,
+          "max_wall_seconds": 1800,
+          "purpose": "NATIVE_VALIDATION",
+          "recipe_id": "libero.libero_90.KITCHEN_SCENE2_put_the_black_bowl_at_the_front_on_the_plate.source_replay.v1",
+          "seed": 42,
+          "source_dataset_id": null,
+          "split": "TRAIN",
+          "target_episodes": 1
+        }
+      },
+      {
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE2_put_the_middle_black_bowl_on_the_plate.source_replay.v1",
+        "plan_id": "gplan-3c9ae31f299c431d9b3d",
+        "plan_sha256": "7fa3c025dc6492bedebbb03983daa3310fdf7080fe3b6bb37744bd3cc822eed1",
+        "source_id": "libero-official-90-014",
+        "source_sha256": "6f718241c78ee1b718e0ff74027760ca6e6c66dca247d7d4e1cb074c254afb9c",
+        "source_size_bytes": 540249340,
+        "source_episodes": 50,
+        "request": {
+          "max_bytes": 1073741824,
+          "max_candidates": 10,
+          "max_steps": 2000,
+          "max_wall_seconds": 1800,
+          "purpose": "NATIVE_VALIDATION",
+          "recipe_id": "libero.libero_90.KITCHEN_SCENE2_put_the_middle_black_bowl_on_the_plate.source_replay.v1",
+          "seed": 42,
+          "source_dataset_id": null,
+          "split": "TRAIN",
+          "target_episodes": 1
+        }
+      },
+      {
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE2_put_the_middle_black_bowl_on_top_of_the_cabinet.source_replay.v1",
+        "plan_id": "gplan-9700e7a458b74c7b9e7a",
+        "plan_sha256": "6874e2a34727531337ff2e3bb10e6dba9be64b775927de64a8dd43d7030cb15d",
+        "source_id": "libero-official-90-015",
+        "source_sha256": "b79d4dc67b9436313c24f661295f893a5c0830be10540424b6e3f9d6db9709e2",
+        "source_size_bytes": 681926762,
+        "source_episodes": 50,
+        "request": {
+          "max_bytes": 1073741824,
+          "max_candidates": 10,
+          "max_steps": 2000,
+          "max_wall_seconds": 1800,
+          "purpose": "NATIVE_VALIDATION",
+          "recipe_id": "libero.libero_90.KITCHEN_SCENE2_put_the_middle_black_bowl_on_top_of_the_cabinet.source_replay.v1",
+          "seed": 42,
+          "source_dataset_id": null,
+          "split": "TRAIN",
+          "target_episodes": 1
+        }
+      },
+      {
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE2_stack_the_black_bowl_at_the_front_on_the_black_bowl_in_the_middle.source_replay.v1",
+        "plan_id": "gplan-e2b6078489b441108d82",
+        "plan_sha256": "b1e34dd5e2b5b17251a5db9db27882d2c7c8a0025203175a4f0dca2869fa3d2d",
+        "source_id": "libero-official-90-016",
+        "source_sha256": "f4d4ae39d812c212e075bfa1f82ef37a56942bb8c981544468afb0c8ca8c47a4",
+        "source_size_bytes": 641644880,
+        "source_episodes": 50,
+        "request": {
+          "max_bytes": 1073741824,
+          "max_candidates": 10,
+          "max_steps": 2000,
+          "max_wall_seconds": 1800,
+          "purpose": "NATIVE_VALIDATION",
+          "recipe_id": "libero.libero_90.KITCHEN_SCENE2_stack_the_black_bowl_at_the_front_on_the_black_bowl_in_the_middle.source_replay.v1",
+          "seed": 42,
+          "source_dataset_id": null,
+          "split": "TRAIN",
+          "target_episodes": 1
+        }
+      },
+      {
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE2_stack_the_middle_black_bowl_on_the_back_black_bowl.source_replay.v1",
+        "plan_id": "gplan-d113846846694809ba06",
+        "plan_sha256": "691d3f7b840264acf3584194ec4ef4f0129fb70e1ca6cedf03771be4e4604054",
+        "source_id": "libero-official-90-017",
+        "source_sha256": "9f9053c5420a47461db110ade20f6b28973f90d22dfdab53dfe36067415a8871",
+        "source_size_bytes": 573681919,
+        "source_episodes": 50,
+        "request": {
+          "max_bytes": 1073741824,
+          "max_candidates": 10,
+          "max_steps": 2000,
+          "max_wall_seconds": 1800,
+          "purpose": "NATIVE_VALIDATION",
+          "recipe_id": "libero.libero_90.KITCHEN_SCENE2_stack_the_middle_black_bowl_on_the_back_black_bowl.source_replay.v1",
+          "seed": 42,
+          "source_dataset_id": null,
+          "split": "TRAIN",
+          "target_episodes": 1
+        }
+      },
+      {
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE3_put_the_frying_pan_on_the_stove.source_replay.v1",
+        "plan_id": "gplan-5c180fc2e8764e729ed4",
+        "plan_sha256": "353f9a7a3e1c4eb9d6ef68e9a2aa135bdd53fe8b0b1e9a1d61906651a5b94f93",
+        "source_id": "libero-official-90-018",
+        "source_sha256": "e5a4de96e0b38f1ad7cedae0fe1fab762f258cefada076a46e3ecb4fc07a8ee5",
+        "source_size_bytes": 991110094,
+        "source_episodes": 50,
+        "request": {
+          "max_bytes": 1073741824,
+          "max_candidates": 10,
+          "max_steps": 2000,
+          "max_wall_seconds": 1800,
+          "purpose": "NATIVE_VALIDATION",
+          "recipe_id": "libero.libero_90.KITCHEN_SCENE3_put_the_frying_pan_on_the_stove.source_replay.v1",
+          "seed": 42,
+          "source_dataset_id": null,
+          "split": "TRAIN",
+          "target_episodes": 1
+        }
+      },
+      {
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE3_put_the_moka_pot_on_the_stove.source_replay.v1",
+        "plan_id": "gplan-de5871ded5294b0b8ce1",
+        "plan_sha256": "053eb475ca20e30f4b6a2b7fc3605d7a07b4970665d08bb165548d9f4d8af494",
+        "source_id": "libero-official-90-019",
+        "source_sha256": "db4135e756e5a0324e10afbe6106f36c8e54a1fc4d9a171702e0b212773c74cb",
+        "source_size_bytes": 751979286,
+        "source_episodes": 50,
+        "request": {
+          "max_bytes": 1073741824,
+          "max_candidates": 10,
+          "max_steps": 2000,
+          "max_wall_seconds": 1800,
+          "purpose": "NATIVE_VALIDATION",
+          "recipe_id": "libero.libero_90.KITCHEN_SCENE3_put_the_moka_pot_on_the_stove.source_replay.v1",
+          "seed": 42,
+          "source_dataset_id": null,
+          "split": "TRAIN",
+          "target_episodes": 1
+        }
+      },
+      {
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE3_turn_on_the_stove.source_replay.v1",
+        "plan_id": "gplan-27a228cddb86433f9267",
+        "plan_sha256": "8b24b4812fe5ff256248fc70d1934100a8f0465e617e4e573dabcb61c3ec3cc5",
+        "source_id": "libero-official-90-020",
+        "source_sha256": "3067b821a509c7fddfcdd1b7595dbc025f0a2a376d39ce3802e7e7d11e8c2b83",
+        "source_size_bytes": 463131456,
+        "source_episodes": 50,
+        "request": {
+          "max_bytes": 1073741824,
+          "max_candidates": 10,
+          "max_steps": 2000,
+          "max_wall_seconds": 1800,
+          "purpose": "NATIVE_VALIDATION",
+          "recipe_id": "libero.libero_90.KITCHEN_SCENE3_turn_on_the_stove.source_replay.v1",
+          "seed": 42,
+          "source_dataset_id": null,
+          "split": "TRAIN",
+          "target_episodes": 1
+        }
+      }
+    ]
+  },
+  "libero_frozen_total": 63,
+  "libero_remaining_unfrozen": 67,
+  "catalog": {
+    "checked_at": "2026-11-11T05:28:19.305381+00:00",
+    "key": "a34742cc6be837e19d525c6f954a2a3b94fd432bf60eae7c7aefdca2581a835f",
+    "sha256": "9df07011fe1a132cee8f2b70fe8692a24c23871e25fae944a88e18f6fddc1010"
+  },
+  "shared_queue": {
+    "policy": "Generation workers use exclusive capacity leases; same data-root cpu_slots=1. Multiple RUNNING batches do not imply simultaneous workers. Short batches kept READY because batch elapsed budget includes queue wait.",
+    "observed_transition": [
+      "gen-200cb67d3c144cd7a6cf",
+      "gen-a0893109bfcd41cfa47d",
+      "gen-9a2fb8922853434c92af"
+    ],
+    "replay_worker_pid": 3374612,
+    "following_mimicgen_worker_pid": 3376517,
+    "monitor": {
+      "observed_at": 1794375350.8538117,
+      "monitor_pid": 3373095,
+      "service_pid": 3247789,
+      "cpu_slots": 1,
+      "active_leases": [
+        {
+          "scope": "generation",
+          "run_id": "gen-03f0dfd418124ccfaf64",
+          "mode": "exclusive",
+          "state": "active"
+        }
+      ],
+      "waiting_leases": [],
+      "native_workers": [],
+      "peak_native_workers": 1,
+      "observations": 253,
+      "batches": [
+        {
+          "id": "gbatch-f71ae942421b4273b9ed0961533e15b3",
+          "status": "RUNNING",
+          "dispatches": 14,
+          "members": [
+            {
+              "job_id": "gen-26b0d7580a574d4697de",
+              "status": "succeeded"
+            },
+            {
+              "job_id": "gen-5f25fce6d7bb45caa34b",
+              "status": "succeeded"
+            },
+            {
+              "job_id": "gen-68ae913582304b89b38f",
+              "status": "succeeded"
+            },
+            {
+              "job_id": "gen-28a3f9f5dbc941028a5c",
+              "status": "succeeded"
+            },
+            {
+              "job_id": "gen-f80b6549dfcb4e44b1ac",
+              "status": "failed"
+            },
+            {
+              "job_id": "gen-cf38c6867f2d4e6b9a82",
+              "status": "succeeded"
+            },
+            {
+              "job_id": "gen-26e7d56454fd4eddb7f2",
+              "status": "succeeded"
+            },
+            {
+              "job_id": "gen-c2240fbaa1044516a23d",
+              "status": "failed"
+            },
+            {
+              "job_id": "gen-0e48e7ac270b426cb288",
+              "status": "succeeded"
+            },
+            {
+              "job_id": "gen-2a11e12e1e7d469e893c",
+              "status": "succeeded"
+            },
+            {
+              "job_id": "gen-2e0abfa59e574a729116",
+              "status": "failed"
+            },
+            {
+              "job_id": "gen-200cb67d3c144cd7a6cf",
+              "status": "succeeded"
+            },
+            {
+              "job_id": "gen-9a2fb8922853434c92af",
+              "status": "failed"
+            },
+            {
+              "job_id": "gen-03f0dfd418124ccfaf64",
+              "status": "queued"
+            },
+            {
+              "job_id": null,
+              "status": "PENDING"
+            },
+            {
+              "job_id": null,
+              "status": "PENDING"
+            },
+            {
+              "job_id": null,
+              "status": "PENDING"
+            },
+            {
+              "job_id": null,
+              "status": "PENDING"
+            },
+            {
+              "job_id": null,
+              "status": "PENDING"
+            },
+            {
+              "job_id": null,
+              "status": "PENDING"
+            },
+            {
+              "job_id": null,
+              "status": "PENDING"
+            },
+            {
+              "job_id": null,
+              "status": "PENDING"
+            },
+            {
+              "job_id": null,
+              "status": "PENDING"
+            },
+            {
+              "job_id": null,
+              "status": "PENDING"
+            },
+            {
+              "job_id": null,
+              "status": "PENDING"
+            },
+            {
+              "job_id": null,
+              "status": "PENDING"
+            },
+            {
+              "job_id": null,
+              "status": "PENDING"
+            },
+            {
+              "job_id": null,
+              "status": "PENDING"
+            },
+            {
+              "job_id": null,
+              "status": "PENDING"
+            },
+            {
+              "job_id": null,
+              "status": "PENDING"
+            },
+            {
+              "job_id": null,
+              "status": "PENDING"
+            },
+            {
+              "job_id": null,
+              "status": "PENDING"
+            }
+          ]
+        },
+        {
+          "id": "gbatch-7809691fde0445198642fa392d4ea90b",
+          "status": "CANCELLED",
+          "dispatches": 2,
+          "members": [
+            {
+              "job_id": "gen-a0893109bfcd41cfa47d",
+              "status": "failed"
+            },
+            {
+              "job_id": "gen-0ec0e266e6b54a0a86bf",
+              "status": "cancelled"
+            },
+            {
+              "job_id": null,
+              "status": "CANCELLED"
+            },
+            {
+              "job_id": null,
+              "status": "CANCELLED"
+            },
+            {
+              "job_id": null,
+              "status": "CANCELLED"
+            },
+            {
+              "job_id": null,
+              "status": "CANCELLED"
+            },
+            {
+              "job_id": null,
+              "status": "CANCELLED"
+            },
+            {
+              "job_id": null,
+              "status": "CANCELLED"
+            },
+            {
+              "job_id": null,
+              "status": "CANCELLED"
+            },
+            {
+              "job_id": null,
+              "status": "CANCELLED"
+            },
+            {
+              "job_id": null,
+              "status": "CANCELLED"
+            },
+            {
+              "job_id": null,
+              "status": "CANCELLED"
+            }
+          ]
+        }
+      ],
+      "violation": false
+    }
+  },
+  "replay_failure": {
+    "batch_id": "gbatch-7809691fde0445198642fa392d4ea90b",
+    "status": "CANCELLED",
+    "reason": "user_cancelled",
+    "dispatches": 2,
+    "jobs": [
+      {
+        "accepted_episodes": 0,
+        "attempted_candidates": 0,
+        "created_at": "2026-11-11T05:27:55.335953+00:00",
+        "dataset_id": "dataset-gen-a0893109bfcd41cfa47d",
+        "error": "生成执行器退出码 1；请查看日志。",
+        "execution_capacity": {
+          "fencing_token": 176,
+          "lease_id": "2a46e7f7389e4dcbb295c2e953206508",
+          "mode": "exclusive",
+          "renderer": "provider_default"
+        },
+        "execution_error_candidates": 0,
+        "finished_at": "2026-11-11T05:30:37.210484+00:00",
+        "id": "gen-a0893109bfcd41cfa47d",
+        "lineage_id": "gen-a0893109bfcd41cfa47d",
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 0,
+          "TASK_FAILURE": 0
+        },
+        "plan_id": "gplan-efa4177f88bf47278b93",
+        "purpose": "NATIVE_VALIDATION",
+        "recipe_id": "robocasa.PickPlaceCounterToSink.source_replay.v1",
+        "rejected_candidates": 0,
+        "requested_episodes": 1,
+        "retry_of": null,
+        "started_at": "2026-11-11T05:29:06.749206+00:00",
+        "status": "failed",
+        "stopped_reason": "worker_error",
+        "task_failed_candidates": 0,
+        "unevaluated_candidates": 0
+      },
+      {
+        "accepted_episodes": 0,
+        "attempted_candidates": 0,
+        "created_at": "2026-11-11T05:31:30.370731+00:00",
+        "dataset_id": null,
+        "error": null,
+        "execution_error_candidates": 0,
+        "finished_at": "2026-11-11T05:33:52.224153+00:00",
+        "id": "gen-0ec0e266e6b54a0a86bf",
+        "lineage_id": "gen-0ec0e266e6b54a0a86bf",
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 0,
+          "TASK_FAILURE": 0
+        },
+        "plan_id": "gplan-6474b3e3851c4ed3bc3f",
+        "purpose": "NATIVE_VALIDATION",
+        "recipe_id": "robocasa.PickPlaceCabinetToCounter.source_replay.registry.v1",
+        "rejected_candidates": 0,
+        "requested_episodes": 1,
+        "retry_of": null,
+        "started_at": null,
+        "status": "cancelled",
+        "stopped_reason": "user_cancelled",
+        "task_failed_candidates": 0,
+        "unevaluated_candidates": 0
+      }
+    ],
+    "root_cause": "Official playback_dataset imports robocasa.utils.lerobot_utils; isolated generation-robocasa lacks lerobot. ModuleNotFoundError occurs before any candidate.",
+    "next_step": "Repair only isolated replay environment from pinned local packages, validate official reset_to import, refreeze affected plans and submit via UI. Do not reuse failed jobs as passing evidence.",
+    "environment_changed_this_unit": false
+  },
+  "mimicgen_live": {
+    "status": "RUNNING",
+    "counts": {
+      "succeeded": 9,
+      "failed": 4,
+      "queued": 1,
+      "PENDING": 18
+    },
+    "dispatches": 14,
+    "new_failure_jobs": [
+      {
+        "accepted_episodes": 0,
+        "attempted_candidates": 10,
+        "created_at": "2026-11-11T05:18:56.301305+00:00",
+        "dataset_id": "dataset-gen-2e0abfa59e574a729116",
+        "error": null,
+        "execution_capacity": {
+          "fencing_token": 174,
+          "lease_id": "c79febde045b42a8ad8e8b7eedbb0b8d",
+          "mode": "exclusive",
+          "renderer": "provider_default"
+        },
+        "execution_error_candidates": 0,
+        "finished_at": "2026-11-11T05:23:51.403990+00:00",
+        "id": "gen-2e0abfa59e574a729116",
+        "lineage_id": "gen-2e0abfa59e574a729116",
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 0,
+          "TASK_FAILURE": 10
+        },
+        "plan_id": "gplan-4a6cfe5f072e4eecb51f",
+        "purpose": "NATIVE_VALIDATION",
+        "recipe_id": "robocasa.OpenToasterOvenDoor.mimicgen.v1",
+        "rejected_candidates": 10,
+        "requested_episodes": 1,
+        "retry_of": null,
+        "started_at": "2026-11-11T05:21:00.658814+00:00",
+        "status": "failed",
+        "stopped_reason": "candidate_budget",
+        "task_failed_candidates": 10,
+        "unevaluated_candidates": 0
+      },
+      {
+        "accepted_episodes": 0,
+        "attempted_candidates": 10,
+        "created_at": "2026-11-11T05:29:52.961490+00:00",
+        "dataset_id": "dataset-gen-9a2fb8922853434c92af",
+        "error": null,
+        "execution_capacity": {
+          "fencing_token": 177,
+          "lease_id": "0ffbc964a23c4d36b803358f57313a2b",
+          "mode": "exclusive",
+          "renderer": "provider_default"
+        },
+        "execution_error_candidates": 0,
+        "finished_at": "2026-11-11T05:34:02.480107+00:00",
+        "id": "gen-9a2fb8922853434c92af",
+        "lineage_id": "gen-9a2fb8922853434c92af",
+        "outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 0,
+          "TASK_FAILURE": 10
+        },
+        "plan_id": "gplan-8334dd36bc174baf898a",
+        "purpose": "NATIVE_VALIDATION",
+        "recipe_id": "robocasa.OpenDishwasher.mimicgen.v1",
+        "rejected_candidates": 10,
+        "requested_episodes": 1,
+        "retry_of": null,
+        "started_at": "2026-11-11T05:31:20.441102+00:00",
+        "status": "failed",
+        "stopped_reason": "candidate_budget",
+        "task_failed_candidates": 10,
+        "unevaluated_candidates": 0
+      }
+    ]
+  },
+  "official_total_unchanged": 163,
+  "guard": {
+    "service_pid": 3247789,
+    "port": 8081,
+    "selected_gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+    "last_observed_at": 1794375346.2303152,
+    "stop_reason": null,
+    "compute": [
+      {
+        "pid": "3353963",
+        "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "process": "/home/byd/Projects/sim-platform/.runtimes/envs/policy-pi05/bin/python",
+        "memory": "8638 MiB"
+      },
+      {
+        "pid": "3353926",
+        "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "process": "/home/byd/Projects/sim-platform/.runtimes/envs/robotwin/bin/python",
+        "memory": "6789 MiB"
+      }
+    ]
+  },
+  "input_download": {
+    "active_stage": 4,
+    "native_acceptance": false,
+    "pid": 3058984,
+    "rate_limit_bytes_per_second": 8388608,
+    "resumptions": [
+      {
+        "at": 1794352647.6131308,
+        "pid": 2963255,
+        "previous_pid": 2526001,
+        "reason": "Previous process and tool handle absent; interrupted reservations and partial bytes preserved"
+      },
+      {
+        "at": 1794357729.7188225,
+        "pid": 3058984,
+        "previous_pid": 2963255,
+        "reason": "Previous process and tool handle absent; interrupted reservations and partial bytes preserved"
+      }
+    ],
+    "source_count": 99,
+    "stages": [
+      {
+        "index": 1,
+        "state_path": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/libero-remaining-stage-01-state.json",
+        "status": "completed"
+      },
+      {
+        "index": 2,
+        "state_path": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/libero-remaining-stage-02-state.json",
+        "status": "completed"
+      },
+      {
+        "index": 3,
+        "state_path": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/libero-remaining-stage-03-state.json",
+        "status": "completed"
+      }
+    ],
+    "status": "running"
+  },
+  "cleanup": "No new successful trajectory or redundant array produced by this unit; failure logs and frozen inputs retained. No evaluation files changed.",
+  "remaining": [
+    "MimicGen remaining native and official readback, including failed members 5/8/11/13",
+    "ManiSkill four retries",
+    "RoboCasa replay environment repair and all 12 acceptances",
+    "LIBERO all 130 native and official acceptances; 63 plans frozen",
+    "Actual browser zoom",
+    "G0/G1 integration and full G2 completion"
+  ]
+}

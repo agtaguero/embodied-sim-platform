@@ -63,7 +63,7 @@ def capture(tmp_path, monkeypatch):
     capacity = ExecutionCapacity(tmp_path, cpu_slots=2).start()
     manager = SimpleNamespace(directory=tmp_path, compute_lock=capacity, terminate=Manager.terminate)
     recipe = {"id": "unit-capture-capacity", "task_id": "transport-only", "available": True,
-              "backend_id": "portable_mujoco", "execution": {"python": sys.executable}}
+              "backend_id": "mujoco", "execution": {"python": sys.executable}}
     service = CaptureService(manager, None, catalog=lambda: {"items": [recipe]})
     calls = []
 

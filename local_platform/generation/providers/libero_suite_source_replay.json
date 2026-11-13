@@ -4,6 +4,7 @@
   "module": "source_replay_libero_suites",
   "sources": [
     "local_platform/generation/libero_suite_sources.py",
+    "local_platform/generation/software_egl.py",
     "local_platform/generation/libero_software_renderer.py",
     "local_platform/generation/source_replay_libero.py",
     "local_platform/generation/source_replay.py",

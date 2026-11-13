@@ -1,9 +1,7 @@
 """Persisted discovery fixtures test routing, never model qualification."""
-from copy import deepcopy
 
 import pytest
 
-from test_generation_workbench import groups, save_task, setup as generation_setup
 from test_resource_evaluation_service import setup as resource_setup
 
 
@@ -48,17 +46,6 @@ def assert_model_options(items, records, *, external_supported):
         external = next(record for record in records if record["id"] == "external")
         for field in ("algorithm", "model_kind", "execution_profile", "io_profile_id"):
             assert models["external"][field] == external[field]
-
-
-def test_generation_options_exclude_bilateral_profile(generation_setup, model_records):
-    _, client, resources, _, models, _ = generation_setup
-    save_task(resources)
-    models.items = deepcopy(model_records)
-    response = client.get("/api/generation-capabilities", params={"benchmark_id": "custom"})
-    assert response.status_code == 200, response.text
-    operation = groups(response.json()["items"][0])["model"][0]
-    assert operation["status"] == "available"
-    assert_model_options(operation["recorded_ready_models"], model_records, external_supported=False)
 
 
 def test_resource_options_exclude_bilateral_profile(resource_setup, model_records):

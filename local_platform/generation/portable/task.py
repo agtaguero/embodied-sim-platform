@@ -155,15 +155,6 @@ def script_targets(settings):
     return above, np.asarray(targets)
 
 
-def retarget_targets(source_targets, source_scene, target_scene):
-    """Transform EE *targets* through object reference frames, never actions."""
-    src = np.asarray(source_scene["cube_position_m"], dtype=float)
-    dst = np.asarray(target_scene["cube_position_m"], dtype=float)
-    angle = target_scene["reference_yaw_rad"] - source_scene["reference_yaw_rad"]
-    rotation = np.array([[np.cos(angle), -np.sin(angle), 0], [np.sin(angle), np.cos(angle), 0], [0, 0, 1]])
-    return (np.asarray(source_targets) - src) @ rotation.T + dst
-
-
 def quality(states, settings):
     cube = np.asarray(states["cube_position_m"])
     velocity = np.asarray(states["cube_velocity_m_s"])

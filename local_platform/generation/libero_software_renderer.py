@@ -1,18 +1,18 @@
 """Explicit software EGL binding for all fixed LIBERO generation source providers."""
 from __future__ import annotations
 
-import ctypes
 import json
 import os
 from pathlib import Path
 
 from .source_replay import _cached_hash, file_hash
+from .software_egl import DEVICE_EXTENSION, SELECTION_POLICY, configure_device
 
 ENVIRONMENT = {"__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/50_mesa.json",
                "LIBGL_ALWAYS_SOFTWARE": "1", "MUJOCO_GL": "egl", "PYOPENGL_PLATFORM": "egl",
                # Empty CUDA visibility hides every GPU while avoiding robosuite
                # 1.4's invalid equivalence check between CUDA and EGL indices.
-               "CUDA_VISIBLE_DEVICES": "", "MUJOCO_EGL_DEVICE_ID": "2", "LP_NUM_THREADS": "2"}
+               "CUDA_VISIBLE_DEVICES": "", "LP_NUM_THREADS": "2"}
 DRIVER_FILES = (ENVIRONMENT["__EGL_VENDOR_LIBRARY_FILENAMES"],
                 "/usr/lib/x86_64-linux-gnu/libEGL.so.1",
                 "/usr/lib/x86_64-linux-gnu/libEGL_mesa.so.0",
@@ -34,28 +34,17 @@ def identity(*, fresh=False):
     if vendor.get("ICD", {}).get("library_path") != "libEGL_mesa.so.0":
         raise ValueError("Software rendering vendor configuration is not Mesa")
     return {"environment": dict(ENVIRONMENT), "driver_files": files,
-            "required_device_extension": "EGL_MESA_device_software", "required_renderer": "llvmpipe"}
+            "required_device_extension": DEVICE_EXTENSION, "required_renderer": "llvmpipe",
+            "device_selection_policy": SELECTION_POLICY}
 
 
 def configure(expected):
     if identity(fresh=True) != expected:
         raise ValueError("Software rendering driver differs from the frozen plan")
     os.environ.update(ENVIRONMENT)
-    # Import only after fixing the vendor and exact device. Never try another vendor.
-    from mujoco.egl import egl_ext as EGL
-    devices = EGL.eglQueryDevicesEXT()
-    index = int(ENVIRONMENT["MUJOCO_EGL_DEVICE_ID"])
-    if index >= len(devices):
-        raise ValueError("Pinned Mesa software device is missing")
-    address = EGL.eglGetProcAddress(b"eglQueryDeviceStringEXT")
-    if not address:
-        raise ValueError("EGL software device inspection is unavailable")
-    query = ctypes.CFUNCTYPE(ctypes.c_char_p, ctypes.c_void_p, ctypes.c_int)(address)
-    raw = query(devices[index], 0x3055)  # EGL_EXTENSIONS
-    extensions = raw.decode("ascii") if raw else ""
-    if expected["required_device_extension"] not in extensions.split():
-        raise ValueError("Pinned EGL device is not a software device")
-    return {"device_index": index, "device_extensions": extensions}
+    # Device ordinals change when another GPU is hidden from this worker.
+    # Select by the verified vendor's software extension before MuJoCo imports.
+    return configure_device()
 
 
 def inspect_current(env, device):

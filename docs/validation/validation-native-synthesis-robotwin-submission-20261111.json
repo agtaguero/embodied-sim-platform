@@ -1,0 +1,683 @@
+{
+  "schema_version": "native-synthesis-robotwin-frontend-submission.v1",
+  "code_commit": "237423a",
+  "observed_at": 1794361597.3790705,
+  "formal_entry": "Actual IAB UI select all 100 RoboTwin recipes -> preflight/freeze -> save all 4 batches -> start first only",
+  "catalog": {
+    "checked_at": "2026-11-11T01:41:38.145323+00:00",
+    "total": 346,
+    "dependencies_ready_by_benchmark": {
+      "maniskill": 61,
+      "robotwin": 100,
+      "libero": 46,
+      "robocasa": 55
+    }
+  },
+  "budget_per_recipe": {
+    "target_episodes": 1,
+    "max_candidates": 10,
+    "max_wall_seconds": 1800,
+    "max_steps": 2000,
+    "max_bytes": 1073741824,
+    "seed": 42,
+    "split": "TRAIN"
+  },
+  "batches": [
+    {
+      "id": "gbatch-1ee384086a2147078ae7eb07583a8a3f",
+      "name": "G2-20261111-RoboTwin · 1",
+      "frozen_sha256": "e5a1988021e35c167af39bc618bb7ab853ec5b7edb71c88ed8ffea2cdb81e8ae",
+      "status": "RUNNING",
+      "budgets": {
+        "max_inflight": 1,
+        "max_elapsed_seconds": 58620,
+        "max_dispatches": 32,
+        "max_reserved_output_bytes": 34359738368,
+        "initial_output_bytes": 34359738368
+      },
+      "member_status_counts": {
+        "succeeded": 3,
+        "running": 1,
+        "PENDING": 28
+      },
+      "members": [
+        {
+          "recipe_id": "robotwin.adjust_bottle.clean.script.v1",
+          "plan_id": "gplan-001c148191b74faba2ff",
+          "plan_sha256": "1e43cd98c907a5b56eca3193b40118326612f5d391a1b71955ca567a8f55cf27"
+        },
+        {
+          "recipe_id": "robotwin.adjust_bottle.randomized.script.v1",
+          "plan_id": "gplan-7c4dc4572a3b4132aca5",
+          "plan_sha256": "2ba5eac3cd97df7f1bc1c992aed0553056908c34da5c7e3a05ab641b305a67bb"
+        },
+        {
+          "recipe_id": "robotwin.beat_block_hammer.clean.script.v1",
+          "plan_id": "gplan-0d09d2a9d9b14d64a36a",
+          "plan_sha256": "dfe76c9600c7766eeb77e810db4c3fd75839f31981b09f64d2c791ec99b73630"
+        },
+        {
+          "recipe_id": "robotwin.beat_block_hammer.randomized.script.v1",
+          "plan_id": "gplan-b7c7aa9c4fdf4d61baf3",
+          "plan_sha256": "feb1efa4a3210a207aec850168b8159a9f4e35e9dd877ec91721eed6a8b055e5"
+        },
+        {
+          "recipe_id": "robotwin.blocks_ranking_rgb.clean.script.v1",
+          "plan_id": "gplan-13d54573dd2944e38a1d",
+          "plan_sha256": "b6c1d7380f30270d5fd8129b3849907dd82caf2e3fd12065d9cd94e23c576148"
+        },
+        {
+          "recipe_id": "robotwin.blocks_ranking_rgb.randomized.script.v1",
+          "plan_id": "gplan-efbab4e7c68d4a179d79",
+          "plan_sha256": "2a9cd41f02e890a14ca90c810a97110eff9e1a860d0ed55d5d01aa42da41fa79"
+        },
+        {
+          "recipe_id": "robotwin.blocks_ranking_size.clean.script.v1",
+          "plan_id": "gplan-809b5d212e4946cab67d",
+          "plan_sha256": "5366569806af1257440ed3e176e02a3bc846ec83493ef047e09c01849ccf9e2c"
+        },
+        {
+          "recipe_id": "robotwin.blocks_ranking_size.randomized.script.v1",
+          "plan_id": "gplan-b2eba19ac14e413f9f10",
+          "plan_sha256": "517643bea6ebe01e5c02b2ffdb3b3d1ec5d99107fa241a0c5a84c2ad42cc39d3"
+        },
+        {
+          "recipe_id": "robotwin.click_alarmclock.clean.script.v1",
+          "plan_id": "gplan-f03c57bc23494be680cc",
+          "plan_sha256": "1b74fd2da1c211cc5655f8c1e342ae81eff56d9f3136efd611377339c41e9704"
+        },
+        {
+          "recipe_id": "robotwin.click_alarmclock.randomized.script.v1",
+          "plan_id": "gplan-73c051734b764df7bd7f",
+          "plan_sha256": "9eff7e6f7d1f476d5e8eb7e8163d04f5d5685c126df2466286e9dfe93a59e689"
+        },
+        {
+          "recipe_id": "robotwin.click_bell.clean.script.v1",
+          "plan_id": "gplan-7082d53bff1d42fe991c",
+          "plan_sha256": "f7f85f7b09467e83914a06c60a729fdb99ee3e130af02aa5057aaa4ae02b4f0a"
+        },
+        {
+          "recipe_id": "robotwin.click_bell.randomized.script.v1",
+          "plan_id": "gplan-f2b9427d385e4377a886",
+          "plan_sha256": "c5a227c12af155535f691790240089bac6eb38032d9d22c598fb459973ae9d2d"
+        },
+        {
+          "recipe_id": "robotwin.dump_bin_bigbin.clean.script.v1",
+          "plan_id": "gplan-1df207369ea54a7080fc",
+          "plan_sha256": "59a63e30ddbde97f952ccf397db695139b788f4405fecbf81f5bd08a48d54eda"
+        },
+        {
+          "recipe_id": "robotwin.dump_bin_bigbin.randomized.script.v1",
+          "plan_id": "gplan-252f558ef0694379b84c",
+          "plan_sha256": "05c4dedde65d9ae414ee7767ca977c2fc7987b39c5b7558262c1f1511de56872"
+        },
+        {
+          "recipe_id": "robotwin.grab_roller.clean.script.v1",
+          "plan_id": "gplan-c0d4619258a34d5cb9e3",
+          "plan_sha256": "024bc26905edb198c0be509dc74feea53f74f52a0d89b4945824a34579c1b501"
+        },
+        {
+          "recipe_id": "robotwin.grab_roller.randomized.script.v1",
+          "plan_id": "gplan-b260740d3e3b4dc5be52",
+          "plan_sha256": "e705ef194c996efe795faf6482a836960b90eb8a7d8a24a119b1784b11ce4e53"
+        },
+        {
+          "recipe_id": "robotwin.handover_block.clean.script.v1",
+          "plan_id": "gplan-acae50ce10d64f7b9bcd",
+          "plan_sha256": "e9528979fb8ddb02249fb3d7e2d7d308fee19d29aeb66f32396cfbaade2e08c4"
+        },
+        {
+          "recipe_id": "robotwin.handover_block.randomized.script.v1",
+          "plan_id": "gplan-0dd04e1c8f4a40879001",
+          "plan_sha256": "c3bb781cd2c49dea8d4b8877da1329bde14aed427ed7cdec7a2fad524cc380ce"
+        },
+        {
+          "recipe_id": "robotwin.handover_mic.clean.script.v1",
+          "plan_id": "gplan-84ad7cc05fb44e2284b0",
+          "plan_sha256": "9df94b75a879c4c1a81d81395ec421c247cce36464ccd51a0a6196d6da16a52d"
+        },
+        {
+          "recipe_id": "robotwin.handover_mic.randomized.script.v1",
+          "plan_id": "gplan-4101dcecbbf94feca9e8",
+          "plan_sha256": "88d7851d418f741b33db76183444be3aa018e9d2183c296ed6f2f33d25635567"
+        },
+        {
+          "recipe_id": "robotwin.hanging_mug.clean.script.v1",
+          "plan_id": "gplan-87c7212e6a474d3386c4",
+          "plan_sha256": "aa996331d973c63694fb3de44d5c724345dec6075767fbe9b8d2480933720276"
+        },
+        {
+          "recipe_id": "robotwin.hanging_mug.randomized.script.v1",
+          "plan_id": "gplan-f55b2e1219174335b5a6",
+          "plan_sha256": "a5c878bea89a1946f1cff689cdba9a864baf2f82b06c1852bc5249f3d8ca1e83"
+        },
+        {
+          "recipe_id": "robotwin.lift_pot.clean.script.v1",
+          "plan_id": "gplan-28f25a5294d848658421",
+          "plan_sha256": "cfa98071255cf7245fd968f858b8a622ba321ea1d41cf227368e882ca1b54c75"
+        },
+        {
+          "recipe_id": "robotwin.lift_pot.randomized.script.v1",
+          "plan_id": "gplan-396dc186c9c84bf8b7f5",
+          "plan_sha256": "bc617ec6b36abdcae23b3a80740a8741bfd172c9275d3e46afe78cee27beffd9"
+        },
+        {
+          "recipe_id": "robotwin.move_can_pot.clean.script.v1",
+          "plan_id": "gplan-f5695b7ab09043cba39e",
+          "plan_sha256": "d855722c85be418221756dd5284f475430e7c3ddc28c71cc33ae53f2cebcfa04"
+        },
+        {
+          "recipe_id": "robotwin.move_can_pot.randomized.script.v1",
+          "plan_id": "gplan-1cd0d80f53724234883e",
+          "plan_sha256": "40e34282d8d1f20af6dac88faf646f71877903af70414163d777f63606e6054d"
+        },
+        {
+          "recipe_id": "robotwin.move_pillbottle_pad.clean.script.v1",
+          "plan_id": "gplan-29bdc020995a42d59ff2",
+          "plan_sha256": "0af80fa58255556408a6880a93a2d5e624301ab2ae02d4e7131926c633e16528"
+        },
+        {
+          "recipe_id": "robotwin.move_pillbottle_pad.randomized.script.v1",
+          "plan_id": "gplan-a71a4d330495473b859a",
+          "plan_sha256": "1a94f1f07575f34b35ac25cd2ab86117394ccf86914db1d2ea147fc91d96556b"
+        },
+        {
+          "recipe_id": "robotwin.move_playingcard_away.clean.script.v1",
+          "plan_id": "gplan-7ff195d0653041c19087",
+          "plan_sha256": "8a771864fee9dc3b4f791d8b1e0e353a593e89fa68e9adca219cc17ba3b42689"
+        },
+        {
+          "recipe_id": "robotwin.move_playingcard_away.randomized.script.v1",
+          "plan_id": "gplan-ebbd11a65c3c4f1a9a35",
+          "plan_sha256": "9126111fecd461fa68fb96136c750e8c3b79846f79bc4e96ad427c32b6810d9e"
+        },
+        {
+          "recipe_id": "robotwin.move_stapler_pad.clean.script.v1",
+          "plan_id": "gplan-a3d140665f2d4325bc78",
+          "plan_sha256": "5e126aba0007c2847b708daa6f8a2c63a0d1bf6faf857cabc08ffc4f2e977f8a"
+        },
+        {
+          "recipe_id": "robotwin.move_stapler_pad.randomized.script.v1",
+          "plan_id": "gplan-2c36629917004001bfde",
+          "plan_sha256": "0156758e8fe9532562b8ed4bc1d6cc466ece2508f094acde755a0927d559ff0f"
+        }
+      ]
+    },
+    {
+      "id": "gbatch-cdf70947da824b64b3c69b9ede327202",
+      "name": "G2-20261111-RoboTwin · 2",
+      "frozen_sha256": "dcf197700b0b43b380edbefdde990eb6bd4a91c3cc22efd05a32e4cbb29af5b2",
+      "status": "READY",
+      "budgets": {
+        "max_inflight": 1,
+        "max_elapsed_seconds": 58620,
+        "max_dispatches": 32,
+        "max_reserved_output_bytes": 34359738368,
+        "initial_output_bytes": 34359738368
+      },
+      "member_status_counts": {
+        "PENDING": 32
+      },
+      "members": [
+        {
+          "recipe_id": "robotwin.open_laptop.clean.script.v1",
+          "plan_id": "gplan-e49ca7c1407147709e89",
+          "plan_sha256": "60124003d7222d7d5f1943d28edd39f93f8a2712bb9c954156a63949775913bb"
+        },
+        {
+          "recipe_id": "robotwin.open_laptop.randomized.script.v1",
+          "plan_id": "gplan-e2a1b76371d6452abb6e",
+          "plan_sha256": "67b18c5a65cc9b678fe40b63da42f5e140b3e47687c90548bd194cee73552b52"
+        },
+        {
+          "recipe_id": "robotwin.open_microwave.clean.script.v1",
+          "plan_id": "gplan-68267779bd6e47fead6a",
+          "plan_sha256": "f64e498722fc3749e8090c532a5156e6d38981ae2b040d8c86e2d5296d1d8517"
+        },
+        {
+          "recipe_id": "robotwin.open_microwave.randomized.script.v1",
+          "plan_id": "gplan-0a07e1c7e3894ea2a5fb",
+          "plan_sha256": "640585e38ecea840b787753379a53eeae4c3e9e916c9f0b5fa1b023e0f9aa1e1"
+        },
+        {
+          "recipe_id": "robotwin.pick_diverse_bottles.clean.script.v1",
+          "plan_id": "gplan-a30c66d098c1469aa565",
+          "plan_sha256": "6228ae32e4cc4428bfae98ab697d04cea025d69226f0f8343e777fe60bf7b8cf"
+        },
+        {
+          "recipe_id": "robotwin.pick_diverse_bottles.randomized.script.v1",
+          "plan_id": "gplan-cf8e2c061b734be0ab96",
+          "plan_sha256": "ecf2a0e1a0586ecbd40870100664ab305b29c1053a79d34baf227aa59207ee1b"
+        },
+        {
+          "recipe_id": "robotwin.pick_dual_bottles.clean.script.v1",
+          "plan_id": "gplan-4be735dd49d043aab41f",
+          "plan_sha256": "09e2bf2e469ddb1e83e92d67e67c66c398d430a90e7c8ebeaa0122664897080e"
+        },
+        {
+          "recipe_id": "robotwin.pick_dual_bottles.randomized.script.v1",
+          "plan_id": "gplan-ba931c3ec35c43e69ce7",
+          "plan_sha256": "094ddbe4e29a8e92c8cf5cc945ae53ecb58de5fe9af64506ad5b80e9213e1fe1"
+        },
+        {
+          "recipe_id": "robotwin.place_a2b_left.clean.script.v1",
+          "plan_id": "gplan-f083b50ba110450087a3",
+          "plan_sha256": "1cd325b47b9985000b317c25938e8fee5e96c98684589c9ff2de6314fa5e42cb"
+        },
+        {
+          "recipe_id": "robotwin.place_a2b_left.randomized.script.v1",
+          "plan_id": "gplan-8036d02d30214c379e72",
+          "plan_sha256": "769be8fb11f88b9f89914e16592c29caf1cd93192c5c1e9906db1c435267080a"
+        },
+        {
+          "recipe_id": "robotwin.place_a2b_right.clean.script.v1",
+          "plan_id": "gplan-3e5a23c8ede64c32bc9d",
+          "plan_sha256": "b139a8f17d467e1bcddcf9ce1e9935a0f48e3b87fbbc99b7349a097a2b5c99a9"
+        },
+        {
+          "recipe_id": "robotwin.place_a2b_right.randomized.script.v1",
+          "plan_id": "gplan-84e0ad2ac342464dbe32",
+          "plan_sha256": "608b11dea436bcc8c9b3f7100b70ddb2bd49c83d38b233c5b45f6ed90ae2050e"
+        },
+        {
+          "recipe_id": "robotwin.place_bread_basket.clean.script.v1",
+          "plan_id": "gplan-2301ee4f22d04551b1e9",
+          "plan_sha256": "f6c071a28908f1eb40459bdb911261c446cd13bde271ba256acac84dc1f92e8b"
+        },
+        {
+          "recipe_id": "robotwin.place_bread_basket.randomized.script.v1",
+          "plan_id": "gplan-7a3626bd82aa4dd6a748",
+          "plan_sha256": "8d8e18d87494c9f6b29290cd4929ba9f0e6ef93c04447f834bdb75d85c2609c3"
+        },
+        {
+          "recipe_id": "robotwin.place_bread_skillet.clean.script.v1",
+          "plan_id": "gplan-4167a79ae3a44ab5b9c4",
+          "plan_sha256": "a47c6c1e15e18d54a6f054a0d4d3c568eca8689a36350442602316390b55ebfc"
+        },
+        {
+          "recipe_id": "robotwin.place_bread_skillet.randomized.script.v1",
+          "plan_id": "gplan-0fbf6be2767e4e9baf36",
+          "plan_sha256": "22da0ea18221934c8b31ec846524cbc6bbad45f897528a6289f746dcf2411bb2"
+        },
+        {
+          "recipe_id": "robotwin.place_burger_fries.clean.script.v1",
+          "plan_id": "gplan-ca299583bb0c437680f4",
+          "plan_sha256": "3543ae979db33cba0fb79a449fd6d2289f38d457d1b1718493c98598c7340f2a"
+        },
+        {
+          "recipe_id": "robotwin.place_burger_fries.randomized.script.v1",
+          "plan_id": "gplan-33d27c5090f044fdb7f9",
+          "plan_sha256": "c0a13d8f0fd39078c01251355fcc187d36b27a3bed80da0adc397d787647eb52"
+        },
+        {
+          "recipe_id": "robotwin.place_can_basket.clean.script.v1",
+          "plan_id": "gplan-076f267a7e8b4599b5c6",
+          "plan_sha256": "4949bfb69399d52a118996caaf1925a5c2e238bccb18ac841e76c12bc5fc431b"
+        },
+        {
+          "recipe_id": "robotwin.place_can_basket.randomized.script.v1",
+          "plan_id": "gplan-5a19df98b94b47ccbb39",
+          "plan_sha256": "cb0416bb1b5b8f362c7ad816f7dd2dfa41a0827dd868832d3a5da5a850a38a84"
+        },
+        {
+          "recipe_id": "robotwin.place_cans_plasticbox.clean.script.v1",
+          "plan_id": "gplan-d1a01fb692e54988acf1",
+          "plan_sha256": "99e3815fef56dbc160b56c98e5355e3d7d137b4773a119101f3e4bc4a6838a4e"
+        },
+        {
+          "recipe_id": "robotwin.place_cans_plasticbox.randomized.script.v1",
+          "plan_id": "gplan-b3953dad95d84c31895a",
+          "plan_sha256": "023440c389f814ea5ca5ea35a1bbc20017c87c69e582e4261555b65f84e35e39"
+        },
+        {
+          "recipe_id": "robotwin.place_container_plate.clean.script.v1",
+          "plan_id": "gplan-ce801eb3101b4274ad41",
+          "plan_sha256": "5f0eb8a3741e4b80b7dcf5c32bc375b95d9213924c9afbb2fd98e668a0bc3c4e"
+        },
+        {
+          "recipe_id": "robotwin.place_container_plate.randomized.script.v1",
+          "plan_id": "gplan-9792924effdb429b9cc5",
+          "plan_sha256": "6e9c8c7cdb6d8a25b64e9b8a210dc8af2da94e2ced5249ef2625b3af554c0229"
+        },
+        {
+          "recipe_id": "robotwin.place_dual_shoes.clean.script.v1",
+          "plan_id": "gplan-82cdcdb1dca1488c8afd",
+          "plan_sha256": "99545f1fd467a175e742418fb987ab184460457c232ad1032e4d9dcaf8a79b2a"
+        },
+        {
+          "recipe_id": "robotwin.place_dual_shoes.randomized.script.v1",
+          "plan_id": "gplan-9da8eb5bdaa446dbb4fb",
+          "plan_sha256": "bc87f420b1deb872a9903a968885f138dc84023a9f44bec6cb37259fe7881aa8"
+        },
+        {
+          "recipe_id": "robotwin.place_empty_cup.clean.script.v1",
+          "plan_id": "gplan-e4f6b0e09fe34d27baf7",
+          "plan_sha256": "a2463eaa4bdb3de70ada2afe9eeb5db34cc7afe6b7eb11a26e533bfd07d0a097"
+        },
+        {
+          "recipe_id": "robotwin.place_empty_cup.randomized.script.v1",
+          "plan_id": "gplan-4d7dbe35de4446f38b2e",
+          "plan_sha256": "37babb0a1153232bdbcd1d4154dea0bf73033bf47689d9fb49d0b4f646ec02c5"
+        },
+        {
+          "recipe_id": "robotwin.place_fan.clean.script.v1",
+          "plan_id": "gplan-3e9b2ae7ca7c42799c06",
+          "plan_sha256": "77a3303a6bd4440941d8526122dba0882d5becc8d160aa1a56701279a948ca8c"
+        },
+        {
+          "recipe_id": "robotwin.place_fan.randomized.script.v1",
+          "plan_id": "gplan-1b389536196d47298f86",
+          "plan_sha256": "a8d63ba51d1fe838796fb37ef166352d10146bad65251575b8ae07398c013803"
+        },
+        {
+          "recipe_id": "robotwin.place_mouse_pad.clean.script.v1",
+          "plan_id": "gplan-be23f34f02754ac3bd58",
+          "plan_sha256": "bf619550a8e18f5694551441a044c842472d22d9aaa1d51931017fdaec1c67ed"
+        },
+        {
+          "recipe_id": "robotwin.place_mouse_pad.randomized.script.v1",
+          "plan_id": "gplan-20a63dd6d9c54a38b988",
+          "plan_sha256": "51e26b0f8d4b94aba91824a4a93e64a987274397c72aa9487f95a0ff5183dd79"
+        }
+      ]
+    },
+    {
+      "id": "gbatch-b53166605c0343e590fe95dcd04b7fe2",
+      "name": "G2-20261111-RoboTwin · 3",
+      "frozen_sha256": "6520ddd728a3d6f5912f4d44eed36788a5fe88c43c290d2c4b564adb19694239",
+      "status": "READY",
+      "budgets": {
+        "max_inflight": 1,
+        "max_elapsed_seconds": 58620,
+        "max_dispatches": 32,
+        "max_reserved_output_bytes": 34359738368,
+        "initial_output_bytes": 34359738368
+      },
+      "member_status_counts": {
+        "PENDING": 32
+      },
+      "members": [
+        {
+          "recipe_id": "robotwin.place_object_basket.clean.script.v1",
+          "plan_id": "gplan-8beebe49202f4a9db5ef",
+          "plan_sha256": "b3b51a0a359d0029f55f697a99b88985e5522bf012533cf6c654830688189950"
+        },
+        {
+          "recipe_id": "robotwin.place_object_basket.randomized.script.v1",
+          "plan_id": "gplan-66944785bd4647d38d7a",
+          "plan_sha256": "554dcd884f60eb0d2e853a515449c0c050635efc885621b6477f66ad7a1f9f3b"
+        },
+        {
+          "recipe_id": "robotwin.place_object_scale.clean.script.v1",
+          "plan_id": "gplan-efe92215b8b34239a229",
+          "plan_sha256": "1792d804579bc0a055af0292d531e331678abd576f6dca54baae547879df6ba8"
+        },
+        {
+          "recipe_id": "robotwin.place_object_scale.randomized.script.v1",
+          "plan_id": "gplan-7f53e5e33eb242d8b71b",
+          "plan_sha256": "219c70445d94f5afd668e829528930189be8b64faa9a6d8e53c84bf34783bbd4"
+        },
+        {
+          "recipe_id": "robotwin.place_object_stand.clean.script.v1",
+          "plan_id": "gplan-3c80e015c1ee4759ac86",
+          "plan_sha256": "b984ea91845623873fff18a4c594b21b54292950a3b03f61b154b1ff347526a7"
+        },
+        {
+          "recipe_id": "robotwin.place_object_stand.randomized.script.v1",
+          "plan_id": "gplan-d181009419e244949097",
+          "plan_sha256": "526ba6a7c53fb72c070afb45462d7d1ee47cf936c3c0966dc78dc4d474eb09dd"
+        },
+        {
+          "recipe_id": "robotwin.place_phone_stand.clean.script.v1",
+          "plan_id": "gplan-b715c84e79e34a8f91db",
+          "plan_sha256": "fe1dcbb07c890120fc6daeb4f2eb0e64de3c8ef6633b7b8e2130235e6e07d6c3"
+        },
+        {
+          "recipe_id": "robotwin.place_phone_stand.randomized.script.v1",
+          "plan_id": "gplan-1c5592d320be4eb19d64",
+          "plan_sha256": "52b7d2971ca76159a93cf5e9d8f6380de9f97c5b2ee49f38820111341d267125"
+        },
+        {
+          "recipe_id": "robotwin.place_shoe.clean.script.v1",
+          "plan_id": "gplan-a8ce373648484ff09bd9",
+          "plan_sha256": "31b4f50f4afc3dcdd24972a4901c14da034a3a107e9a4a2c5e70cb5d84307343"
+        },
+        {
+          "recipe_id": "robotwin.place_shoe.randomized.script.v1",
+          "plan_id": "gplan-222bc58d8940452ea6d1",
+          "plan_sha256": "2f3703d1f054d46273430c73cc78a090e8a907ac89b23640d09636665d11f392"
+        },
+        {
+          "recipe_id": "robotwin.press_stapler.clean.script.v1",
+          "plan_id": "gplan-ef59e892272a416f97c1",
+          "plan_sha256": "36d6694c2e431bc6840af16b158d9302331a5d5132ed60057c2d6e46b5ca4be8"
+        },
+        {
+          "recipe_id": "robotwin.press_stapler.randomized.script.v1",
+          "plan_id": "gplan-c74e691f00234bb1a233",
+          "plan_sha256": "b34a125b7c69312fc94a892788a097d68a6c2968c3f6444a4d861a3d7f361a93"
+        },
+        {
+          "recipe_id": "robotwin.put_bottles_dustbin.clean.script.v1",
+          "plan_id": "gplan-ffc05b73ecfb4976afc2",
+          "plan_sha256": "2fc2b6b52aa104cbb8e837993dbe77eb5857e65481f9e98c845b2c55c38fe3c5"
+        },
+        {
+          "recipe_id": "robotwin.put_bottles_dustbin.randomized.script.v1",
+          "plan_id": "gplan-4e8dc3240fc647c2b274",
+          "plan_sha256": "904e751e7292e90d2ae9a76ed9c3d71b30460de974fc013b5f28fd307ee48cbc"
+        },
+        {
+          "recipe_id": "robotwin.put_object_cabinet.clean.script.v1",
+          "plan_id": "gplan-5ed5dba7fec542d98ba2",
+          "plan_sha256": "7209c5244c633f2933bf9fdfaafcf16a5016e0556d344761227c17d57c54228f"
+        },
+        {
+          "recipe_id": "robotwin.put_object_cabinet.randomized.script.v1",
+          "plan_id": "gplan-bb2843e069384f91abf1",
+          "plan_sha256": "fc8df784d5963b33a529ac7b668b5199c024b34e258806fc4aaeeaacd23552de"
+        },
+        {
+          "recipe_id": "robotwin.rotate_qrcode.clean.script.v1",
+          "plan_id": "gplan-36ad8d4b18a441b2a273",
+          "plan_sha256": "6dd2146230541ac4c9e6c4a6034d10cc40f0e0cdc074690e806d4ea5f5728877"
+        },
+        {
+          "recipe_id": "robotwin.rotate_qrcode.randomized.script.v1",
+          "plan_id": "gplan-22380a929dd644d4b0c0",
+          "plan_sha256": "40a3ca4c043c42890e214b1b5d66ea8b1fbaaa9ec97545b9e9d45b29e868ee94"
+        },
+        {
+          "recipe_id": "robotwin.scan_object.clean.script.v1",
+          "plan_id": "gplan-e93f4ebd64174fa1a909",
+          "plan_sha256": "d77a6d2b7e5037319f7f8b6a540561f9101763bb258ab7d9af5838711b6bfd34"
+        },
+        {
+          "recipe_id": "robotwin.scan_object.randomized.script.v1",
+          "plan_id": "gplan-7a5c83e80da34ca482d9",
+          "plan_sha256": "afa2470b6699c339c9e86a5d653e0736c6f64953ef1ef92114049a4f7d89a851"
+        },
+        {
+          "recipe_id": "robotwin.shake_bottle.clean.script.v1",
+          "plan_id": "gplan-f503e16335224a9c8c5e",
+          "plan_sha256": "71b22667fb381ccc2f6083fb164ef1bb681ddca0a556cb78d498697775dcb768"
+        },
+        {
+          "recipe_id": "robotwin.shake_bottle.randomized.script.v1",
+          "plan_id": "gplan-3782c9114daf49d8977e",
+          "plan_sha256": "3f43f1d5ac67d121ee7fd3e20ff40aaf99d4ff543b69f45a163b5fb80e47453c"
+        },
+        {
+          "recipe_id": "robotwin.shake_bottle_horizontally.clean.script.v1",
+          "plan_id": "gplan-486afc1004bd4c2fb314",
+          "plan_sha256": "8300f8a6b85037a83f10bee8a1ea105a10887f3d880b0def78b1ea39605daf88"
+        },
+        {
+          "recipe_id": "robotwin.shake_bottle_horizontally.randomized.script.v1",
+          "plan_id": "gplan-44a27c9543a044a38d86",
+          "plan_sha256": "50d9081f605c72134528f523bc9c20941089e666f1b39bf3b8f5747e20d2d95b"
+        },
+        {
+          "recipe_id": "robotwin.stack_blocks_three.clean.script.v1",
+          "plan_id": "gplan-1bc42df6a6a1461ebfa3",
+          "plan_sha256": "2ca93db87a75d7c071166bb1a6856959720df32372e477f63f85a80d6005e52f"
+        },
+        {
+          "recipe_id": "robotwin.stack_blocks_three.randomized.script.v1",
+          "plan_id": "gplan-41907a578cba41c9bc41",
+          "plan_sha256": "042e3799e25711ef1eed8f2b96b3d4dfe33c796105040e27bab6339944a1fa13"
+        },
+        {
+          "recipe_id": "robotwin.stack_blocks_two.clean.script.v1",
+          "plan_id": "gplan-aa91208c456b459c9db5",
+          "plan_sha256": "9c5eeaaad0385df793ccdcd779df061810e71621d640156c86dcc8a69255b6d2"
+        },
+        {
+          "recipe_id": "robotwin.stack_blocks_two.randomized.script.v1",
+          "plan_id": "gplan-e3854069890347d08536",
+          "plan_sha256": "beaba520d04e44e636a29a09d7d99d6b65aa1bdc7f2b35002f7dcf47289001f1"
+        },
+        {
+          "recipe_id": "robotwin.stack_bowls_three.clean.script.v1",
+          "plan_id": "gplan-24d21b96f4aa49e9b7be",
+          "plan_sha256": "1c7f78a4dbb5744a22605b8b6a73d5a42384646f4db24ad5ff4f5deb09f60872"
+        },
+        {
+          "recipe_id": "robotwin.stack_bowls_three.randomized.script.v1",
+          "plan_id": "gplan-8905b29b3460428d9522",
+          "plan_sha256": "18d3141842e09b5535552deabd4e1f7bf25e034ac591aa2742bd5185364d9943"
+        },
+        {
+          "recipe_id": "robotwin.stack_bowls_two.clean.script.v1",
+          "plan_id": "gplan-75eb9fddb9bc4abdb818",
+          "plan_sha256": "c2b1983c02e83decb2edfae693ba52d304251a38da3f785c0910d143a9d44f03"
+        },
+        {
+          "recipe_id": "robotwin.stack_bowls_two.randomized.script.v1",
+          "plan_id": "gplan-783a0a3f1f3543b084d1",
+          "plan_sha256": "25dee7e748ee4bbb0b0a06819e35b979948f5a1ca64b948ffae1e94670b5ceed"
+        }
+      ]
+    },
+    {
+      "id": "gbatch-d6e7715f80cf4af2b45b597f20e69817",
+      "name": "G2-20261111-RoboTwin · 4",
+      "frozen_sha256": "47f365bd6f0447e5e5909087095570cc70f6c17de95e0fa2cd50c74df380f3f8",
+      "status": "READY",
+      "budgets": {
+        "max_inflight": 1,
+        "max_elapsed_seconds": 7380,
+        "max_dispatches": 4,
+        "max_reserved_output_bytes": 4294967296,
+        "initial_output_bytes": 4294967296
+      },
+      "member_status_counts": {
+        "PENDING": 4
+      },
+      "members": [
+        {
+          "recipe_id": "robotwin.stamp_seal.clean.script.v1",
+          "plan_id": "gplan-ba0d2bfa16fb453394ec",
+          "plan_sha256": "3568cbefc49ee860b33bd0d5c962ad58c7ae4222bb36e363e587d2f86e2a1303"
+        },
+        {
+          "recipe_id": "robotwin.stamp_seal.randomized.script.v1",
+          "plan_id": "gplan-9030928faba04a809523",
+          "plan_sha256": "d52969e0f2041d1ffd2d1ebd00c9c0d66cb015d6bb5b91a1e3609cc2e811edef"
+        },
+        {
+          "recipe_id": "robotwin.turn_switch.clean.script.v1",
+          "plan_id": "gplan-530b5f4c1d7a404c8a03",
+          "plan_sha256": "09fd7b6604ce57bd4437a990f8e4d0fb89134853d318c6912a689abde912698c"
+        },
+        {
+          "recipe_id": "robotwin.turn_switch.randomized.script.v1",
+          "plan_id": "gplan-4f3c27976f5440ff8147",
+          "plan_sha256": "fafaeb5c0e8bc2b0771b6bc4bff9eb55c93aedad11410f04ad3ff432ad6d52a4"
+        }
+      ]
+    }
+  ],
+  "native_registered_passed_this_turn": 0,
+  "resource_prestart": {
+    "at": 1794361460.6067653,
+    "compute": [
+      {
+        "pid": "3111655",
+        "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "process": "/home/byd/Projects/sim-platform/.runtimes/envs/policy-pi05/bin/python",
+        "memory": "8612 MiB"
+      },
+      {
+        "pid": "3111619",
+        "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "process": "/home/byd/Projects/sim-platform/.runtimes/envs/robotwin/bin/python",
+        "memory": "7219 MiB"
+      }
+    ],
+    "available_ram_gib": 44.602569580078125,
+    "free_disk_gib": 2824.4271850585938
+  },
+  "compute_at_snapshot": [
+    {
+      "pid": "3111655",
+      "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+      "process": "/home/byd/Projects/sim-platform/.runtimes/envs/policy-pi05/bin/python",
+      "memory": "8612 MiB"
+    },
+    {
+      "pid": "3111619",
+      "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+      "process": "/home/byd/Projects/sim-platform/.runtimes/envs/robotwin/bin/python",
+      "memory": "7643 MiB"
+    },
+    {
+      "pid": "3138184",
+      "gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+      "process": "/home/byd/Projects/sim-platform-synthesis/.runtimes/envs/robotwin/bin/python",
+      "memory": "489 MiB"
+    }
+  ],
+  "service": {
+    "pid": 3108535,
+    "pid_exists": true,
+    "status": "running"
+  },
+  "robocasa_preparation": {
+    "selected_filter": "robocasa",
+    "recipe_count": 55,
+    "selection_count": 0,
+    "frozen_plans": 0,
+    "catalog_processes": [
+      {
+        "pid": "3136840",
+        "cmd": "/home/byd/Projects/sim-platform-synthesis/.venv/bin/python -B /home/byd/Projects/sim-platform-synthesis/local_platform/generation_display.py --catalog-worker ",
+        "io": "rchar: 51092353634\nwchar: 3982\nsyscr: 666100\nsyscw: 25\nread_bytes: 3928043520\nwrite_bytes: 0\ncancelled_write_bytes: 0\n"
+      }
+    ]
+  },
+  "download_pid_exists": true,
+  "dataset_delete_preview": {
+    "dataset_id": "dataset-gen-10aefc5802a84b568404",
+    "files": 3,
+    "display_size": "1.2 MiB",
+    "current_admission_invalidation_warning_visible": true,
+    "retained_scope_warning_visible": true,
+    "confirmation_id_entered": false,
+    "delete_executed": false,
+    "preview_collapsed_after_check": true
+  },
+  "evidence_sha256": {
+    "deletion-preview.png": "6be0a18c9a50b8f16c66461cdaceb845b51583693c419fafcd38e4ae9cfb5a21",
+    "robotwin-batches.json": "c208498fd5f3b3f26bb5cdd8a45d6d1146346a4c6c61e71d704cb279dbfb0948",
+    "robotwin-batches-saved.png": "29531f3388aaacd2bc1ff75c122f3d5ccfc57563b8d6d64d74fb4c9e47e9d3c4",
+    "robotwin-running.png": "59b222777f67b549d3aa6a1ad48de4c9ecb10fefa0817642d67b2b28b8b682e3"
+  },
+  "cleanup": "No deletion of in-flight batches, outputs or current official evidence. New RoboTwin outputs retained for required official export/readback. No disposable CPU fixtures created.",
+  "remaining": [
+    "Finish and officially register all 100 RoboTwin recipes; start remaining batches serially only after previous terminal",
+    "55 RoboCasa recipes including 43 MimicGen, 130 LIBERO recipes, 4 ManiSkill unmet/interrupted recipes",
+    "Remaining official LIBERO inputs and actual browser zoom validation",
+    "Full G2 audit and G0/G1-dependent main integration"
+  ]
+}

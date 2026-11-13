@@ -11,10 +11,6 @@ import pytest
 
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts" / "validation"
-PORTABLE_RECIPES = (
-    "portable.panda_push_cube.mujoco.script_planner.v1",
-    "portable.panda_push_cube.mujoco.demo_augment.v1",
-)
 STATE_WIDTHS = {
     "joint_position_rad": 7,
     "joint_velocity_rad_s": 7,
@@ -260,20 +256,20 @@ def test_transcript_rejects_invalid_or_unaccounted_inputs(audit, fault):
 
 
 @pytest.mark.parametrize("script_name", ["validate_data_capture", "validate_capture_batch"])
-def test_portable_entry_points_only_request_the_two_portable_recipes(monkeypatch, script_name):
+def test_portable_entry_points_do_not_request_retired_synthesis(monkeypatch, script_name):
     monkeypatch.syspath_prepend(str(SCRIPTS))
     module = load_script(script_name)
-    calls, sentinel = [], {"items": ["selected-catalog-sentinel"]}
+    from local_platform.generation import catalog
 
-    def selected_only(config, *, recipe_ids):
-        calls.append((config, tuple(recipe_ids)))
-        return sentinel
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Manual portable capture must not probe synthesis providers")
 
-    monkeypatch.setattr(module, "get_catalog", selected_only)
+    monkeypatch.setattr(catalog, "get_catalog", forbidden)
+    if hasattr(module, "get_catalog"):
+        monkeypatch.setattr(module, "get_catalog", forbidden)
     result = (module.selected_catalog() if script_name == "validate_data_capture"
               else module.generation_catalog_for_task("portable_panda_push_cube_v1"))
-    assert result is sentinel
-    assert calls == [({}, PORTABLE_RECIPES)]
+    assert result == {"items": []}
 
 
 @pytest.mark.parametrize("task", ["PushCube-v1", "PickCube-v1", "stack_blocks_two"])

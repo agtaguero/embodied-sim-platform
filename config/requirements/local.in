@@ -4,6 +4,7 @@ httpx>=0.28,<1
 pytest>=8,<10
 numpy>=2,<3
 h5py>=3.11,<4
+pyarrow>=24,<25
 pyyaml>=6,<7
 gymnasium[mujoco,classic-control]>=1.0,<2
 mujoco>=3.3,<4

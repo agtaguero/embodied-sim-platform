@@ -26,7 +26,7 @@
       "style_ids": -2
     }
   },
-  "assets_manifest_sha256": "bfc5ef97f6cbcfdbc4518b598fdf99cbae9feea22812d3976e6423c62e962eed",
+  "assets_manifest_sha256": "0a76f5cb9f4d2c36c06d06843de334a0bb0b88bc078dd6efeccdfd25f985ff90",
   "runtime_constraints_note": "Tutorial requirements conflict. This isolated compatibility environment preserves RoboCasa numpy2.2.5/torch2.7.1 stack; upstream robomimic exact numerical pins are not satisfied. Only validated task is admitted.",
   "schema_version": "robocasa-mimicgen-drawers-binding.v1",
   "tasks": {
@@ -111,7 +111,7 @@
       "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_drawer/OpenDrawer.json",
       "template_sha256": "05dfb29fc6b7873504ef7f4182bbc724c3399737a527ff0a1e8f012a93a11115",
       "input_provenance": ".local-data/validation/robocasa-mimicgen-g2-drawers-20261028/OpenDrawer/input/provenance.json",
-      "input_provenance_sha256": "c7cb69d7f52a91c7cd21b5463dbe322c467dfea01021a436844b75db06ed09ae",
+      "input_provenance_sha256": "7fb3112128af985635f07e2af7cfbe8498279d08db3d78cfdf96c36525c5aec0",
       "input_sha256": "06bf394558d76af554f82448939165c41ee3ec34ca028919b2b2bba9ff424f85",
       "prepared": {
         "path": ".local-data/validation/robocasa-mimicgen-g2-drawers-20261028/OpenDrawer/prepared.hdf5",
@@ -214,7 +214,7 @@
       "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_drawer/CloseDrawer.json",
       "template_sha256": "fca860216bcb3af3be651750e3350986d781c27ac926fab366e49352208c2332",
       "input_provenance": ".local-data/validation/robocasa-mimicgen-g2-drawers-20261028/CloseDrawer/input/provenance.json",
-      "input_provenance_sha256": "33a6ddc73507a96f29e1a0e732b7c705a5740aa78a1a25340560f6db37e84589",
+      "input_provenance_sha256": "215e1f918217235eed37f831f15081db42aa638957b6a0c2652e3d3d1640b293",
       "input_sha256": "216a664fd18edad8aac76ca9711e71ee36742162d1d3c52446e3e716c23ab01a",
       "prepared": {
         "path": ".local-data/validation/robocasa-mimicgen-g2-drawers-20261028/CloseDrawer/prepared.hdf5",

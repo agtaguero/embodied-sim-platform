@@ -3,6 +3,8 @@
   "id": "robotwin_semantic_roles_expert",
   "module": "native_robotwin_semantic",
   "sources": [
+    "local_platform/generation/robotwin_generation_assets.py",
+    "local_platform/generation/source_replay_assets.py",
     "local_platform/generation/native_robotwin.py",
     "local_platform/generation/native.py",
     "local_platform/runners/robotwin.py",

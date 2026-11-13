@@ -1,5 +1,12 @@
 # 固定实例真实模型采集
 
+> 2026-11-10 G2 变更：通用模型采集实现、表单和 `/api/model-generation` 全部退役。
+> 下文保留为旧版本历史说明，不能作为当前可用接口或验收依据。旧计划、attempt、
+> 诊断、引用和数据不删除；已发布 rollout 由 `data_assets` 的独立 CPU 读取器继续
+> 提供校验、预览、ZIP 与逐文件下载，不再提供录制或发布功能。历史检查器变化后
+> 应重新读回，不修改原 manifest。当前状态见 [合成进度](native-synthesis-progress.md)。
+
+
 G3.3 独立使用 `model_generation` 计划和 attempt 账本。入口在数据合成页的
 “真实模型采集”，也可通过 `/api/model-generation` 操作。可选范围是已验证的
 Panda 固定实例和当前 READY 的真实 VLA 模型，沿用固定实例评测的模型冻结、

@@ -47,6 +47,7 @@ def test_training_roundtrip_preserves_commands_observations_and_terminal(tmp_pat
     ("obs__qpos", np.zeros((2, 2)), "T\\+1/T"),
     ("command__joint_position", np.zeros((3, 2)), "T\\+1/T"),
     ("sim_time_ns", np.array([0, 10, 10], np.int64), "increase"),
+    ("sim_time_ns", np.array([0, np.iinfo(np.int64).max, np.iinfo(np.int64).min], np.int64), "increase"),
     ("sim_time_ns", np.array([0., 10., 20.]), "int64"),
     ("terminated", np.array([True, True]), "final"),
     ("rewards", np.array([0., np.nan]), "finite"),
@@ -117,3 +118,39 @@ def test_symlink_artifact_rejected(tmp_path):
     (root / "episodes").symlink_to(outside)
     with pytest.raises(ValueError, match="symlink"):
         safe_path(root, "episodes/one.json")
+
+
+def test_publication_reads_back_copied_bytes_before_marking_ready(tmp_path, monkeypatch):
+    from local_platform.generation import dataset as module
+    arrays, metadata = episode()
+    source = tmp_path / 'raw'
+    relative = write_episode(source, 'candidate-000000', arrays, metadata)
+    original_copy = module.shutil.copyfile
+    def corrupt_copy(src, dst):
+        result = original_copy(src, dst)
+        if Path(dst).suffix == '.npz':
+            target = Path(dst)
+            payload = target.read_bytes()
+            target.write_bytes(payload[:-1] + bytes([payload[-1] ^ 1]))
+        return result
+    monkeypatch.setattr(module.shutil, 'copyfile', corrupt_copy)
+    with pytest.raises(ValueError, match='checksum'):
+        publish_dataset(source, tmp_path/'datasets', {'id':'broken-copy', 'status':'READY'}, [relative])
+    assert not list((tmp_path/'datasets').iterdir())
+    read_episode(source, relative)  # Original is still readable and unchanged.
+
+
+def test_idempotent_publication_does_not_accept_a_corrupted_existing_dataset(tmp_path):
+    directory = dataset(tmp_path)
+    manifest = read_manifest(directory)
+    metadata, _ = read_episode(directory, manifest['episodes'][0]['path'])
+    array = directory/metadata['array_file'];array.write_bytes(b'corrupted')
+    with pytest.raises(ValueError, match='checksum'):
+        publish_dataset(tmp_path/'raw', directory.parent, manifest, [entry['path'] for entry in manifest['episodes']])
+
+
+def test_idempotent_publication_cannot_reuse_another_plan_identity(tmp_path):
+    directory = dataset(tmp_path)
+    manifest = read_manifest(directory)
+    with pytest.raises(ValueError, match='different plan_sha256'):
+        publish_dataset(tmp_path/'raw', directory.parent, {**manifest,'plan_sha256':'different'}, [entry['path'] for entry in manifest['episodes']])

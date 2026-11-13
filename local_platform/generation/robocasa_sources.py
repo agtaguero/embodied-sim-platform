@@ -54,9 +54,14 @@ def manifest_asset_path(name, runtime_root):
 
 def asset_logical_path(path, runtime_root):
     """Keep source-index content names stable while binding new resolved paths."""
-    relative = Path(os.path.normpath(path)).relative_to(Path(runtime_root) / '.runtimes/sources')
+    relative = Path(path).relative_to(Path(runtime_root) / '.runtimes/sources')
     name = '.runtimes/' + relative.as_posix()
-    manifest_asset_path(name, runtime_root)
+    # The reviewed official model names include cabinets/../../textures. Keep
+    # that spelling in the fixed index, but validate its normalized destination
+    # against the same registered asset roots before returning it.
+    if not name.startswith(ASSET_PREFIXES):
+        raise ValueError('Invalid reviewed asset name')
+    manifest_asset_path(os.path.normpath(name), runtime_root)
     return name
 
 

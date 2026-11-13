@@ -328,3 +328,19 @@ def test_options_only_offer_ready_supported_public_single_arm_models(setup, monk
     assert response.status_code == 200, response.text
     expected = {f"{kind}-{algorithm}" for algorithm in algorithms for kind in ("vision_language_action",)}
     assert {model["id"] for model in response.json()["models"]} == expected
+
+
+def test_family_ignores_resource_aliases_but_not_physical_state(setup):
+    from local_platform.resource_evaluation.bindings import source_family
+    service, _, _, _, request, _, _ = setup
+    item = service.bindings.freeze(request['instances'], service.bindings.runtime())['instances'][0]
+    alias = deepcopy(item)
+    for node in alias['nodes']:
+        node['asset']['resource_id'] = 'resource-alias'
+        node['asset']['version_id'] = 'version-alias'
+    alias['instance']['version_id'] = 'other-version'
+    alias['snapshot']['seed'] = 3
+    alias['snapshot']['runtime_identity_sha256'] = '9' * 64
+    assert source_family(alias) == source_family(item)
+    alias['snapshot']['values'][1] += .01
+    assert source_family(alias) != source_family(item)

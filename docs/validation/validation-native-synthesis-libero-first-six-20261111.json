@@ -1,0 +1,228 @@
+{
+  "schema_version": "native-synthesis-progress-unit48.v1",
+  "recorded_at": 1794391208.7840083,
+  "branch": "codex/native-synthesis",
+  "base": "bd3fa41",
+  "previous_verified_code": "155dccd",
+  "previous_turn_classification": "progress: code, tests, browser verification, three native capabilities and local commit155dccd",
+  "complete_g2": false,
+  "new_native_acceptance": [
+    {
+      "job_id": "gen-5c7fbf01b3844491a168",
+      "recipe_id": "libero.libero_goal.turn_on_the_stove.source_replay.v1",
+      "batch": "gbatch-831abb60429c450a89c3784c3e8e4762",
+      "member": 3,
+      "plan_id": "gplan-448e8dbc499144349bd8",
+      "plan_sha256": "bc0b55dca5bb271b06ed77229492aaeb5d48d7d9d3585fbbddbb5982f7fade78",
+      "identity_sha256": "7928561da393864af2f21e7c15c68347640e53186d5f504838b21ecb321ff3b4",
+      "dataset_id": "dataset-gen-5c7fbf01b3844491a168",
+      "dataset_sha256": "a785996b650edd426e320f2cbd13ce5c9178911b2b3552213602601e7d38d7e6",
+      "attempted_candidates": 1,
+      "task_failed_candidates": 0,
+      "execution_error_candidates": 0,
+      "export": {
+        "id": "export-5865bdea3f9142dbbbfb80e5b6042f0c",
+        "metadata_sha256": "d0c2fd6aea759e7de05f3138999355f89edfee9170f83cd0323ad04e735da97b",
+        "sha256": "82df4a640a3097e179dba502f8bd6c54efb65e81899573f669ae2baa06a617fa",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_agentview",
+            "next.observation.images.rgb_agentview",
+            "observation.images.rgb_robot0_eye_in_hand",
+            "next.observation.images.rgb_robot0_eye_in_hand"
+          ],
+          "episodes": 1,
+          "frames": 76,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      },
+      "source_actions_exact_match": true,
+      "two_rgb_cameras_t_plus_one": true,
+      "state_and_time_alignment": true,
+      "gpu_device_count": 0
+    },
+    {
+      "job_id": "gen-0f5cf669a43e4b56a84b",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet.source_replay.v1",
+      "batch": "gbatch-831abb60429c450a89c3784c3e8e4762",
+      "member": 4,
+      "plan_id": "gplan-cf3885bd5a8d43c2af1c",
+      "plan_sha256": "64067fcf6ddfe5f791e67d1f87353714f041f8e9cf5012ad25375fcd14ef036d",
+      "identity_sha256": "7943eb27ea56e0abfc812b5153a8363dc62672e512a93b542f0008296d1d9cec",
+      "dataset_id": "dataset-gen-0f5cf669a43e4b56a84b",
+      "dataset_sha256": "17611e334ae48e1f55fb2b162356991b38537457cd788ad7fe524146f397134d",
+      "attempted_candidates": 1,
+      "task_failed_candidates": 0,
+      "execution_error_candidates": 0,
+      "export": {
+        "id": "export-ab520be59d6a4ae4a92cd43f3848ba4d",
+        "metadata_sha256": "55b453794f0e321ed78d734d10564048459a059af3555c6c5001eb2cb6c0b4a3",
+        "sha256": "2ae9df2c22765db55fe7a5b8c1a22be1c3ea0c7b39564eb060d1749d761d3b1f",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_agentview",
+            "next.observation.images.rgb_agentview",
+            "observation.images.rgb_robot0_eye_in_hand",
+            "next.observation.images.rgb_robot0_eye_in_hand"
+          ],
+          "episodes": 1,
+          "frames": 71,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      },
+      "source_actions_exact_match": true,
+      "two_rgb_cameras_t_plus_one": true,
+      "state_and_time_alignment": true,
+      "gpu_device_count": 0
+    },
+    {
+      "job_id": "gen-aba3ef293f9a45478d4b",
+      "recipe_id": "libero.libero_object.pick_up_the_salad_dressing_and_place_it_in_the_basket.source_replay.v1",
+      "batch": "gbatch-831abb60429c450a89c3784c3e8e4762",
+      "member": 5,
+      "plan_id": "gplan-a8cb0b0b4cd24e60b46c",
+      "plan_sha256": "e5df669f786daaa17e45454f96d5536800e605f3b94decd3b6718e3e4d708920",
+      "identity_sha256": "b3d71f0574b9e94b893c324804a4ac0b4e50792758b6dc4be2d8cd79dbf943d8",
+      "dataset_id": "dataset-gen-aba3ef293f9a45478d4b",
+      "dataset_sha256": "40a3a5c0732ac95a7f77fd2bc70a9f4c60f25f238b98ea6fcbab2bce69e941cf",
+      "attempted_candidates": 1,
+      "task_failed_candidates": 0,
+      "execution_error_candidates": 0,
+      "export": {
+        "id": "export-fa98b3d854904b02bd27861733a005f9",
+        "metadata_sha256": "a1fc8659155ba5c557e78d7aa361bb50a945f3aa1ac272aeaa2daf921c51f6b0",
+        "sha256": "ab6ddae3d23f9c00e132c362808f54ec2e41ad4611cdd06ef5bf589e75a1703f",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_agentview",
+            "next.observation.images.rgb_agentview",
+            "observation.images.rgb_robot0_eye_in_hand",
+            "next.observation.images.rgb_robot0_eye_in_hand"
+          ],
+          "episodes": 1,
+          "frames": 113,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      },
+      "source_actions_exact_match": true,
+      "two_rgb_cameras_t_plus_one": true,
+      "state_and_time_alignment": true,
+      "gpu_device_count": 0
+    },
+    {
+      "job_id": "gen-b8df46489c8540c1bd82",
+      "recipe_id": "libero.STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy.source_replay.v1",
+      "batch": "gbatch-831abb60429c450a89c3784c3e8e4762",
+      "member": 6,
+      "plan_id": "gplan-136262b496bf4075a3df",
+      "plan_sha256": "952019ce7d5290a398df5fdd55cd97fa5c71be6d970551ef09bf30d2b70c27a4",
+      "identity_sha256": "cf01d3f0859c9012a5d2d51d6db2ec1bc47564380ddb5b7cf53f873d00558565",
+      "dataset_id": "dataset-gen-b8df46489c8540c1bd82",
+      "dataset_sha256": "4279c7a7726fab9e79bd1e1c85b4d4788e2555c329f62b0b4a1c0b2cc73cb9ec",
+      "attempted_candidates": 1,
+      "task_failed_candidates": 0,
+      "execution_error_candidates": 0,
+      "export": {
+        "id": "export-11d3eca81fa54ba084444ce0fab5fb6d",
+        "metadata_sha256": "1c954cb41f5281072fb47121a2e597037e6e3f7f61d8aa52d896889318015e60",
+        "sha256": "3304d4cd42315a14fef23430b7b515a80dfc3ccd5f82f8842adc793fe6bdd94b",
+        "verification": {
+          "camera_keys": [
+            "observation.images.rgb_agentview",
+            "next.observation.images.rgb_agentview",
+            "observation.images.rgb_robot0_eye_in_hand",
+            "next.observation.images.rgb_robot0_eye_in_hand"
+          ],
+          "episodes": 1,
+          "frames": 179,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        }
+      },
+      "source_actions_exact_match": true,
+      "two_rgb_cameras_t_plus_one": true,
+      "state_and_time_alignment": true,
+      "gpu_device_count": 0
+    }
+  ],
+  "formal_totals": {
+    "passed": 208,
+    "total": 346,
+    "maniskill": 60,
+    "robotwin": 100,
+    "mimicgen": 30,
+    "robocasa_replay": 12,
+    "libero": 6
+  },
+  "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+  "validation": {
+    "new_successful_episodes": 4,
+    "frames": 439,
+    "source_action_readback": "Exact numpy equality with the selected official HDF5 episode prefix; no state forcing after initialization",
+    "alignment": "7D actions T; two 128x128 RGB cameras, native state and simulation timestamps T+1; timestamps follow declared control frequency",
+    "native_execution": "MuJoCo CPU and Mesa llvmpipe; all four provenance records report CUDA device count0",
+    "official_export": "Pinned LeRobot0.4.4 writer and reader, all verified",
+    "product_code_changed_this_unit": false,
+    "repeated_cpu_regression": false
+  },
+  "cleanup": {
+    "duplicate_arrays": 4,
+    "logical_bytes": 21683828,
+    "plan_sha256": "f9ea3c5a4f57612c94ac936b7b07403da3b5897f57fc4c38a94b7c946ab8f006",
+    "retained": "Complete published datasets, official ZIP exports, sources and caches",
+    "host_references": [],
+    "post_cleanup_read_evidence": "4/4 passed",
+    "journal": "unit48-libero-cleanup-journal.jsonl"
+  },
+  "live_batch": {
+    "id": "gbatch-831abb60429c450a89c3784c3e8e4762",
+    "status": "RUNNING",
+    "dispatches": 23,
+    "generation_succeeded": 22,
+    "observed_at": 1794391208.613719,
+    "peak_native_workers": 1,
+    "exclusive_violation": false
+  },
+  "service": {
+    "pid": 3557297,
+    "manager_pid": 3556600,
+    "http": 200,
+    "restarted": false,
+    "new_catalog_backend_deployment": "pending safe idle queue window"
+  },
+  "download_window": {
+    "schema_version": "user-download-window.v1",
+    "limit_bytes": 8000000000,
+    "charged_bytes": 5502685493,
+    "transition_received_delta": 33554432,
+    "transition_conservative_inflight_allowance_bytes": 67108864,
+    "resume_after_local": "2026-11-12T00:00:00+08:00",
+    "resume_after_epoch": 1794412800.0,
+    "status": "downloading_with_cap",
+    "created_at": 1794384799.9788105,
+    "scope": "Only synthesis LIBERO official-source downloader; all existing stage, RAM, disk and bandwidth guards remain. Whole HTTP range+EOF request reservations are persisted before connection and never refunded.",
+    "reserved_requests": 325,
+    "last_observed_at": 1794391197.8436546
+  },
+  "pending_diagnostic": {
+    "script": "compare-pusht-recording-paths.py",
+    "sha256": "174b5a200ceab2775eed24f02f8f2de77b04f86810139b0a9bd3a1fb32a986af",
+    "executed": false,
+    "syntax_checked": true,
+    "purpose": "Single fixed seed compare with and without sensor capture while keeping actual provider candidate, state reads, policy, control, horizon and native success",
+    "guard": "All native batches terminal, own execution hold active and zero active leases/workers; bounded GPU1 confinement; HTTP remains online",
+    "not_acceptance": true
+  },
+  "evaluation": "Only read live GPU0 processes3581395 and3581359; no other-worktree mutations",
+  "pending": [
+    "Register remaining LIBERO successful jobs through UI",
+    "Finish source downloads within8GB/midnight limit and freeze remaining real plans",
+    "Deploy advisory catalog declarations after queue idle",
+    "Remaining PushT and MimicGen native acceptance",
+    "Actual browser zoom not covered by viewport-only capability",
+    "Full G0/G1 dependencies and G2 integration before main merge"
+  ]
+}

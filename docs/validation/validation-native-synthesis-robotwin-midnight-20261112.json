@@ -1,0 +1,1500 @@
+{
+  "schema_version": "native-synthesis-progress-unit60.v1",
+  "at": 1794414274.4455705,
+  "branch": "codex/native-synthesis",
+  "base": "bd3fa41",
+  "previous_commit": "0b6d570",
+  "complete_g2": false,
+  "product_code_changed": false,
+  "worker_code_sha256": "69bcf9179a285bc542c32a396ba19323c8d0a17f1573f4c2821f7b222a2ff0f1",
+  "formal_native": {
+    "new_passed_recipes": 20,
+    "episodes": 20,
+    "frames": 4947,
+    "frontend_submitted": true,
+    "official_write_read_registered_via_frontend": true,
+    "lerobot_version": "0.4.4",
+    "candidate_outcomes": {
+      "EXECUTION_ERROR": 4,
+      "NOT_EVALUATED": 2,
+      "SUCCESS": 20,
+      "TASK_FAILURE": 10
+    },
+    "exception_details": [
+      {
+        "job_id": "gen-d56ea25fad304c56a0c0",
+        "recipe": "robotwin.adjust_bottle.clean.script.v1",
+        "outcome": "NOT_EVALUATED",
+        "candidate": {
+          "candidate_id": "candidate-000000",
+          "index": 0,
+          "reason": "unstable_initial_scene",
+          "seed": 3844042475,
+          "status": "rejected"
+        }
+      },
+      {
+        "job_id": "gen-9bffb5c4efeb41c186de",
+        "recipe": "robotwin.place_object_basket.clean.script.v1",
+        "outcome": "EXECUTION_ERROR",
+        "candidate": {
+          "candidate_id": "candidate-000002",
+          "detail": "target_pose cannot be None for move action.",
+          "error_type": "AssertionError",
+          "index": 2,
+          "reason": "native_execution_error",
+          "seed": 2808384333,
+          "status": "rejected"
+        }
+      },
+      {
+        "job_id": "gen-dc543bfce49847e9bee3",
+        "recipe": "robotwin.open_microwave.clean.script.v1",
+        "outcome": "EXECUTION_ERROR",
+        "candidate": {
+          "candidate_id": "candidate-000000",
+          "detail": "target_pose cannot be None for move action.",
+          "error_type": "AssertionError",
+          "index": 0,
+          "reason": "native_execution_error",
+          "seed": 3844042475,
+          "status": "rejected"
+        }
+      },
+      {
+        "job_id": "gen-dc543bfce49847e9bee3",
+        "recipe": "robotwin.open_microwave.clean.script.v1",
+        "outcome": "EXECUTION_ERROR",
+        "candidate": {
+          "candidate_id": "candidate-000001",
+          "detail": "target_pose cannot be None for move action.",
+          "error_type": "AssertionError",
+          "index": 1,
+          "reason": "native_execution_error",
+          "seed": 1930590470,
+          "status": "rejected"
+        }
+      },
+      {
+        "job_id": "gen-4523631f12bc4df18458",
+        "recipe": "robotwin.open_microwave.randomized.script.v1",
+        "outcome": "EXECUTION_ERROR",
+        "candidate": {
+          "candidate_id": "candidate-000000",
+          "detail": "target_pose cannot be None for move action.",
+          "error_type": "AssertionError",
+          "index": 0,
+          "reason": "native_execution_error",
+          "seed": 3844042475,
+          "status": "rejected"
+        }
+      },
+      {
+        "job_id": "gen-ccb0c9b4e60248dd9aac",
+        "recipe": "robotwin.place_object_scale.randomized.script.v1",
+        "outcome": "NOT_EVALUATED",
+        "candidate": {
+          "candidate_id": "candidate-000000",
+          "index": 0,
+          "reason": "unstable_initial_scene",
+          "seed": 3844042475,
+          "status": "rejected"
+        }
+      }
+    ],
+    "records": [
+      {
+        "job_id": "gen-67d894bcfdd545fa8e33",
+        "recipe_id": "robotwin.stamp_seal.clean.script.v1",
+        "batch": "gbatch-b5db7883f7614a7cba0d5aa5bf85bb39",
+        "member": 1,
+        "plan_id": "gplan-2d10784fa3754e089839",
+        "record_sha256": "ab64acbf606119f1f4cc17b0152d0bb2d7ae25d96f48e8e8dd2dedc2e2986444",
+        "dataset_id": "dataset-gen-67d894bcfdd545fa8e33",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 126,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 2
+        }
+      },
+      {
+        "job_id": "gen-006e88d742694320821e",
+        "recipe_id": "robotwin.stamp_seal.randomized.script.v1",
+        "batch": "gbatch-b5db7883f7614a7cba0d5aa5bf85bb39",
+        "member": 2,
+        "plan_id": "gplan-3803da5aa1f7448a8c1b",
+        "record_sha256": "5ee92caba16f66686dcf90dca01f10df5082fdc98ddd4d55c33165c3ee3add21",
+        "dataset_id": "dataset-gen-006e88d742694320821e",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 125,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 1
+        }
+      },
+      {
+        "job_id": "gen-22e1511476a64908b8d0",
+        "recipe_id": "robotwin.turn_switch.clean.script.v1",
+        "batch": "gbatch-b5db7883f7614a7cba0d5aa5bf85bb39",
+        "member": 3,
+        "plan_id": "gplan-8994c568f4724ce1b74d",
+        "record_sha256": "9147f656c5b819fec49cdf550d5ab91cbc10e1d446772c2abee7f18b8447ba76",
+        "dataset_id": "dataset-gen-22e1511476a64908b8d0",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 87,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-d56ea25fad304c56a0c0",
+        "recipe_id": "robotwin.adjust_bottle.clean.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 1,
+        "plan_id": "gplan-84fa4d8132fe45578012",
+        "record_sha256": "eb72d730c55ab912a37ed6c042056e355e9e4b18b71dc7e824f68172a11115f2",
+        "dataset_id": "dataset-gen-d56ea25fad304c56a0c0",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 126,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-15f88583a0924d16b24d",
+        "recipe_id": "robotwin.adjust_bottle.randomized.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 2,
+        "plan_id": "gplan-bcff459beab1438fb50e",
+        "record_sha256": "11267987eec7c1af4b37c7b20da007ef16bd47298385853507a100450af695cd",
+        "dataset_id": "dataset-gen-15f88583a0924d16b24d",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 123,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-bfecb4cd120548b0bdc7",
+        "recipe_id": "robotwin.beat_block_hammer.clean.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 3,
+        "plan_id": "gplan-b2152a60133d4501944e",
+        "record_sha256": "86011daf9e11f092d4d139cf6064455b403aa9f4e0413e71fb9b3e242813a24c",
+        "dataset_id": "dataset-gen-bfecb4cd120548b0bdc7",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 102,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-e4a7946f2ace4a8fb608",
+        "recipe_id": "robotwin.turn_switch.randomized.script.v1",
+        "batch": "gbatch-b5db7883f7614a7cba0d5aa5bf85bb39",
+        "member": 4,
+        "plan_id": "gplan-086d3d87b5854aca8955",
+        "record_sha256": "6f832b4fc494b1079d7d4cca7556c8e59712ef85d0bfca6bb7a0475cb63be90e",
+        "dataset_id": "dataset-gen-e4a7946f2ace4a8fb608",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 90,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 2
+        }
+      },
+      {
+        "job_id": "gen-36214bd5ab0a4fd2bb2c",
+        "recipe_id": "robotwin.beat_block_hammer.randomized.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 4,
+        "plan_id": "gplan-a5c7014942b04970969a",
+        "record_sha256": "0d0d59f48b7bdcaa80555e34aaff0f60fc209bc52fb18a2903750116663a8b7d",
+        "dataset_id": "dataset-gen-36214bd5ab0a4fd2bb2c",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 97,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-be9c4d36b0a54aa18c28",
+        "recipe_id": "robotwin.blocks_ranking_rgb.clean.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 5,
+        "plan_id": "gplan-9bab05e4848e4e739973",
+        "record_sha256": "973ccea83a53e301afa6d5617afb95a74a49f7852a59b25879e04194ba3c5c1b",
+        "dataset_id": "dataset-gen-be9c4d36b0a54aa18c28",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 412,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-8a44f9595b8b40cf9b39",
+        "recipe_id": "robotwin.blocks_ranking_rgb.randomized.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 6,
+        "plan_id": "gplan-d1428bff131d477a8bae",
+        "record_sha256": "65e63b7c6b08c667eeca0e5c148832926e3ce457b76f6d98b536e0a1e81f2fba",
+        "dataset_id": "dataset-gen-8a44f9595b8b40cf9b39",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 414,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-b1055387d8c44a19bca8",
+        "recipe_id": "robotwin.open_laptop.clean.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 1,
+        "plan_id": "gplan-10240742d9474a41b1fc",
+        "record_sha256": "7def79c1f175ac4bf6250d8d82fea7249157f1e4f6e79c522cbe578052df472b",
+        "dataset_id": "dataset-gen-b1055387d8c44a19bca8",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 201,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-8361090198334441abe6",
+        "recipe_id": "robotwin.blocks_ranking_size.clean.script.v1",
+        "batch": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+        "member": 7,
+        "plan_id": "gplan-42d86d5fb0c946619da8",
+        "record_sha256": "49581788cfbe0e024021a88a580b4ced7bed4bbe005f2545b3eb246151f3a135",
+        "dataset_id": "dataset-gen-8361090198334441abe6",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 407,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-e467e994210d4753a37c",
+        "recipe_id": "robotwin.open_laptop.randomized.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 2,
+        "plan_id": "gplan-ed0c9d9e02cc440dbbbf",
+        "record_sha256": "e77c77c22497a5f5321672b782f59af3d4f2f783238be5e4f8ba8f0e14b51bd1",
+        "dataset_id": "dataset-gen-e467e994210d4753a37c",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 143,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-9bffb5c4efeb41c186de",
+        "recipe_id": "robotwin.place_object_basket.clean.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 1,
+        "plan_id": "gplan-a8c75af25ac94f028e8f",
+        "record_sha256": "23e7408a72c8114540b8758c6cdb24384c34ba4ee39dc5276e1df372677be620",
+        "dataset_id": "dataset-gen-9bffb5c4efeb41c186de",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 228,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 1,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 2
+        }
+      },
+      {
+        "job_id": "gen-dc543bfce49847e9bee3",
+        "recipe_id": "robotwin.open_microwave.clean.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 3,
+        "plan_id": "gplan-fc25c0c53d324509aeda",
+        "record_sha256": "9a700c14a8c59b9ce9e36dd8c80eaca91fcdd4248d01a98a66cea82ecebc0572",
+        "dataset_id": "dataset-gen-dc543bfce49847e9bee3",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 453,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 2,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-ac4040b67c0541c49a14",
+        "recipe_id": "robotwin.place_object_basket.randomized.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 2,
+        "plan_id": "gplan-450896e3c67b4f27a5ef",
+        "record_sha256": "de6a35899f9ad527c89687272459d35f81283efd5bec18a03e674eed28fe0e7d",
+        "dataset_id": "dataset-gen-ac4040b67c0541c49a14",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 244,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 2
+        }
+      },
+      {
+        "job_id": "gen-4523631f12bc4df18458",
+        "recipe_id": "robotwin.open_microwave.randomized.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 4,
+        "plan_id": "gplan-db268523bf5d4b5cb342",
+        "record_sha256": "927086a59cfa7f903d80c9dcfea06e332f905d4c05ae8b3c228c6952cd30e8b0",
+        "dataset_id": "dataset-gen-4523631f12bc4df18458",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 1198,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 1,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-e50532f07e404238aeb0",
+        "recipe_id": "robotwin.place_object_scale.clean.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 3,
+        "plan_id": "gplan-342edd7e0cc041dd89ea",
+        "record_sha256": "de60eca5c4a7015aacb1a509f6bd6d434b6b2b60befe6e74639f65285f5f6961",
+        "dataset_id": "dataset-gen-e50532f07e404238aeb0",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 134,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      },
+      {
+        "job_id": "gen-2b7aedbe86b84da9aa2d",
+        "recipe_id": "robotwin.pick_diverse_bottles.clean.script.v1",
+        "batch": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+        "member": 5,
+        "plan_id": "gplan-42e1047731604795a277",
+        "record_sha256": "ca185a1dbfcffd451ffbd19ffb9711817a157373a1b385cd72170d3d6f5d94b1",
+        "dataset_id": "dataset-gen-2b7aedbe86b84da9aa2d",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 109,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 0,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 1
+        }
+      },
+      {
+        "job_id": "gen-ccb0c9b4e60248dd9aac",
+        "recipe_id": "robotwin.place_object_scale.randomized.script.v1",
+        "batch": "gbatch-f13f4469c1d14e229671898e20ec2834",
+        "member": 4,
+        "plan_id": "gplan-dc2dd21b263f4ed09ee4",
+        "record_sha256": "6f7f8f598f75fdfed9a5a36caf0edadaab1fd07d86a503e24712bde6c1e1b208",
+        "dataset_id": "dataset-gen-ccb0c9b4e60248dd9aac",
+        "export_verification": {
+          "camera_keys": [
+            "observation.images.rgb_front_camera",
+            "next.observation.images.rgb_front_camera",
+            "observation.images.rgb_head_camera",
+            "next.observation.images.rgb_head_camera",
+            "observation.images.rgb_left_camera",
+            "next.observation.images.rgb_left_camera",
+            "observation.images.rgb_right_camera",
+            "next.observation.images.rgb_right_camera"
+          ],
+          "episodes": 1,
+          "frames": 128,
+          "lerobot_version": "0.4.4",
+          "verified": true
+        },
+        "candidate_outcomes": {
+          "EXECUTION_ERROR": 0,
+          "NOT_EVALUATED": 1,
+          "SUCCESS": 1,
+          "TASK_FAILURE": 0
+        }
+      }
+    ],
+    "post_cleanup": {
+      "at": 1794414144.562008,
+      "records": [
+        {
+          "job_id": "gen-67d894bcfdd545fa8e33",
+          "status": "passed",
+          "frames": 126
+        },
+        {
+          "job_id": "gen-006e88d742694320821e",
+          "status": "passed",
+          "frames": 125
+        },
+        {
+          "job_id": "gen-22e1511476a64908b8d0",
+          "status": "passed",
+          "frames": 87
+        },
+        {
+          "job_id": "gen-d56ea25fad304c56a0c0",
+          "status": "passed",
+          "frames": 126
+        },
+        {
+          "job_id": "gen-15f88583a0924d16b24d",
+          "status": "passed",
+          "frames": 123
+        },
+        {
+          "job_id": "gen-bfecb4cd120548b0bdc7",
+          "status": "passed",
+          "frames": 102
+        },
+        {
+          "job_id": "gen-e4a7946f2ace4a8fb608",
+          "status": "passed",
+          "frames": 90
+        },
+        {
+          "job_id": "gen-36214bd5ab0a4fd2bb2c",
+          "status": "passed",
+          "frames": 97
+        },
+        {
+          "job_id": "gen-be9c4d36b0a54aa18c28",
+          "status": "passed",
+          "frames": 412
+        },
+        {
+          "job_id": "gen-8a44f9595b8b40cf9b39",
+          "status": "passed",
+          "frames": 414
+        },
+        {
+          "job_id": "gen-b1055387d8c44a19bca8",
+          "status": "passed",
+          "frames": 201
+        },
+        {
+          "job_id": "gen-8361090198334441abe6",
+          "status": "passed",
+          "frames": 407
+        },
+        {
+          "job_id": "gen-e467e994210d4753a37c",
+          "status": "passed",
+          "frames": 143
+        },
+        {
+          "job_id": "gen-9bffb5c4efeb41c186de",
+          "status": "passed",
+          "frames": 228
+        },
+        {
+          "job_id": "gen-dc543bfce49847e9bee3",
+          "status": "passed",
+          "frames": 453
+        },
+        {
+          "job_id": "gen-ac4040b67c0541c49a14",
+          "status": "passed",
+          "frames": 244
+        },
+        {
+          "job_id": "gen-4523631f12bc4df18458",
+          "status": "passed",
+          "frames": 1198
+        },
+        {
+          "job_id": "gen-e50532f07e404238aeb0",
+          "status": "passed",
+          "frames": 134
+        },
+        {
+          "job_id": "gen-2b7aedbe86b84da9aa2d",
+          "status": "passed",
+          "frames": 109
+        },
+        {
+          "job_id": "gen-ccb0c9b4e60248dd9aac",
+          "status": "passed",
+          "frames": 128
+        }
+      ],
+      "episodes": 20,
+      "frames": 4947,
+      "removed_duplicate_files": 4,
+      "removed_logical_bytes": 29344365
+    }
+  },
+  "coverage": {
+    "final_code_frontend_phase": {
+      "passed": 81,
+      "total": 346,
+      "maniskill_passed": 61,
+      "robotwin_passed": 20
+    },
+    "robotwin_generation_snapshot": {
+      "at": 1794414087.9444578,
+      "batches": [
+        {
+          "id": "gbatch-754ae7ebdf1a4c64af0f28deb020b914",
+          "status": "RUNNING",
+          "sha256": "75a33cb12e26820685412f352800498f86596230f151feba9e0a21cb74e37af7",
+          "counts": {
+            "succeeded": 11,
+            "queued": 1,
+            "undispatched": 20
+          }
+        },
+        {
+          "id": "gbatch-94c0f84dff9a4f0e801887d09210057d",
+          "status": "RUNNING",
+          "sha256": "0e11e81329d6c4678edbf4c5fd6ee3119e28a1937071e2cf442f659e8c0953e2",
+          "counts": {
+            "succeeded": 9,
+            "running": 1,
+            "undispatched": 22
+          }
+        },
+        {
+          "id": "gbatch-f13f4469c1d14e229671898e20ec2834",
+          "status": "RUNNING",
+          "sha256": "6fcfad5ec0ce3d3b2385b2c1efd19d4da15d5bb6344f8e76f1ba7ba5a8160ccc",
+          "counts": {
+            "succeeded": 9,
+            "queued": 1,
+            "undispatched": 22
+          }
+        },
+        {
+          "id": "gbatch-b5db7883f7614a7cba0d5aa5bf85bb39",
+          "status": "COMPLETE",
+          "sha256": "c666cf83eb71d7503ef3c4d4bd700f3ada5c91f39de9354db84e37c8419e081c",
+          "counts": {
+            "succeeded": 4
+          }
+        }
+      ],
+      "succeeded_jobs": 33,
+      "not_yet_formal": "Generation success alone is not counted as official accepted coverage."
+    },
+    "robocasa": {
+      "total": 55,
+      "returned_ready_plans": 22,
+      "batch_started": false,
+      "plans": [
+        {
+          "recipe": "robocasa.PickPlaceCounterToSink.source_replay.v1",
+          "plan": "gplan-3b63f6a7fb6a4c3790bc"
+        },
+        {
+          "recipe": "robocasa.PickPlaceCabinetToCounter.source_replay.registry.v1",
+          "plan": "gplan-dcf9ef9ecfe048f3af74"
+        },
+        {
+          "recipe": "robocasa.PickPlaceStoveToCounter.source_replay.registry.v1",
+          "plan": "gplan-46fa3b27b45f49099e2c"
+        },
+        {
+          "recipe": "robocasa.PickPlaceCounterToStove.source_replay.registry.v1",
+          "plan": "gplan-eac6b67db646485790f3"
+        },
+        {
+          "recipe": "robocasa.PickPlaceCounterToCabinet.source_replay.registry.v1",
+          "plan": "gplan-6c70216a815f4b56bc76"
+        },
+        {
+          "recipe": "robocasa.PickPlaceCounterToDrawer.source_replay.registry.v1",
+          "plan": "gplan-78f5a53700a24a379f03"
+        },
+        {
+          "recipe": "robocasa.PickPlaceDrawerToCounter.source_replay.registry.v1",
+          "plan": "gplan-6b5773edbe8949b68679"
+        },
+        {
+          "recipe": "robocasa.PickPlaceCounterToMicrowave.source_replay.registry.v1",
+          "plan": "gplan-7108c4fb73a44b679662"
+        },
+        {
+          "recipe": "robocasa.PickPlaceMicrowaveToCounter.source_replay.registry.v1",
+          "plan": "gplan-ca1f93080fa94bf78f1f"
+        },
+        {
+          "recipe": "robocasa.PickPlaceSinkToCounter.source_replay.registry.v1",
+          "plan": "gplan-adbfd2c5700d4f93bdda"
+        },
+        {
+          "recipe": "robocasa.OpenDrawer.source_replay.registry.v1",
+          "plan": "gplan-42abb68b358242a58610"
+        },
+        {
+          "recipe": "robocasa.CloseDrawer.source_replay.registry.v1",
+          "plan": "gplan-5e84bc8831424118ae81"
+        },
+        {
+          "recipe": "robocasa.PickPlaceCounterToSink.mimicgen.v1",
+          "plan": "gplan-94deaf234a5c4eefbe72"
+        },
+        {
+          "recipe": "robocasa.OpenDrawer.mimicgen.v1",
+          "plan": "gplan-2bf65fbae8c741479b8e"
+        },
+        {
+          "recipe": "robocasa.CloseDrawer.mimicgen.v1",
+          "plan": "gplan-99ec7953847d4f0e98a0"
+        },
+        {
+          "recipe": "robocasa.CloseFridgeDrawer.mimicgen.v1",
+          "plan": "gplan-e373393e371a412e8979"
+        },
+        {
+          "recipe": "robocasa.OpenFridgeDrawer.mimicgen.v1",
+          "plan": "gplan-a4511b1b28924a298254"
+        },
+        {
+          "recipe": "robocasa.SlideDishwasherRack.mimicgen.v1",
+          "plan": "gplan-b480ce74a0ef4736b159"
+        },
+        {
+          "recipe": "robocasa.SlideOvenRack.mimicgen.v1",
+          "plan": "gplan-de0c553e2ed54dee88fc"
+        },
+        {
+          "recipe": "robocasa.SlideToasterOvenRack.mimicgen.v1",
+          "plan": "gplan-19e24753129d4eb58aad"
+        },
+        {
+          "recipe": "robocasa.OpenOven.mimicgen.v1",
+          "plan": "gplan-202c3d5f6e92485eb308"
+        },
+        {
+          "recipe": "robocasa.CloseOven.mimicgen.v1",
+          "plan": "gplan-d7a9109469a6471c8149"
+        }
+      ],
+      "scheduling": "Defer subsequent preflight until existing RoboTwin queue and official readbacks settle. Current generation create_plan holds the service lock across asset content checks; overlapping checks delayed job settlement and exports. Stopped future frontend requests only; in-flight server request may finish, no job cancellation or service restart.",
+      "old_preflight_plans_retained": true
+    },
+    "libero_final_phase_pending": 130,
+    "actual_browser_zoom": "Unverified: currently connected IAB and MCP Apps; browser exposes visibility and viewport, not real zoom. Viewport changes are not accepted as zoom proof."
+  },
+  "download": {
+    "midnight_resume": {
+      "at": 1794412964.5256243,
+      "queue": {
+        "status": "running",
+        "pid": 3659294,
+        "active_stage": 5,
+        "rate_limit_bytes_per_second": 8388608
+      },
+      "window": {
+        "status": "midnight_released",
+        "charged_bytes": 7293529735,
+        "released_at": 1794412871.2677834,
+        "resume_after_epoch": 1794412800.0
+      },
+      "partial": {
+        "path": ".cache/downloads/source-replay/libero-registry/libero-official-90-040.partial",
+        "size": 303624761,
+        "mtime": 1794412964.407683,
+        "baseline_before_midnight": 227078713
+      },
+      "progress": {
+        "bytes": 294187577,
+        "etag": "\"87b27604441b68b9ac467e0e54b20194f44eadeab4da743458aa01d40a2286a2\"",
+        "last_error": "Source range ended before its advertised EOF",
+        "prefix_sha256": "58a450aac7004b5f874ded329a72a11c6ffa16e3a6b0678db1cb09500f93da48",
+        "received_bytes": 294187577,
+        "requests": 34,
+        "schema_version": "generation-source-transfer.v1",
+        "status": "partial"
+      }
+    },
+    "stage05_completed": {
+      "at": 1794413840.337381,
+      "queue": {
+        "active_stage": 6,
+        "last_wait_observed_at": 1794412790.8388538,
+        "native_acceptance": false,
+        "pid": 3659294,
+        "rate_limit_bytes_per_second": 8388608,
+        "resumptions": [
+          {
+            "at": 1794352647.6131308,
+            "pid": 2963255,
+            "previous_pid": 2526001,
+            "reason": "Previous process and tool handle absent; interrupted reservations and partial bytes preserved"
+          },
+          {
+            "at": 1794357729.7188225,
+            "pid": 3058984,
+            "previous_pid": 2963255,
+            "reason": "Previous process and tool handle absent; interrupted reservations and partial bytes preserved"
+          },
+          {
+            "at": 1794384821.183946,
+            "pid": 3531551,
+            "previous_pid": 3058984,
+            "reason": "User requested at most8GB additional downloads until local midnight; verified old downloader exited, preserve partials and resume under persistent request reservations"
+          },
+          {
+            "at": 1794393994.8276994,
+            "pid": 3656244,
+            "previous_pid": 3531551,
+            "reason": "Verified previous downloader exited; resume pinned partials under the unchanged persistent 8GB/midnight request-reservation ledger"
+          },
+          {
+            "at": 1794394274.7347467,
+            "pid": 3659294,
+            "previous_pid": 3656244,
+            "reason": "Verified previous downloader exited; resume pinned partials under the unchanged persistent 8GB/midnight request-reservation ledger"
+          }
+        ],
+        "source_count": 99,
+        "stages": [
+          {
+            "index": 1,
+            "state_path": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/libero-remaining-stage-01-state.json",
+            "status": "completed"
+          },
+          {
+            "index": 2,
+            "state_path": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/libero-remaining-stage-02-state.json",
+            "status": "completed"
+          },
+          {
+            "index": 3,
+            "state_path": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/libero-remaining-stage-03-state.json",
+            "status": "completed"
+          },
+          {
+            "index": 4,
+            "state_path": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/libero-remaining-stage-04-state.json",
+            "status": "completed"
+          },
+          {
+            "index": 5,
+            "state_path": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/libero-remaining-stage-05-state.json",
+            "status": "completed"
+          }
+        ],
+        "status": "running",
+        "user_download_window": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/user-download-window.json"
+      },
+      "window": {
+        "schema_version": "user-download-window.v1",
+        "limit_bytes": 8000000000,
+        "charged_bytes": 7293529735,
+        "transition_received_delta": 33554432,
+        "transition_conservative_inflight_allowance_bytes": 67108864,
+        "resume_after_local": "2026-11-12T00:00:00+08:00",
+        "resume_after_epoch": 1794412800.0,
+        "status": "midnight_released",
+        "created_at": 1794384799.9788105,
+        "scope": "Only synthesis LIBERO official-source downloader; all existing stage, RAM, disk and bandwidth guards remain. Whole HTTP range+EOF request reservations are persisted before connection and never refunded.",
+        "reserved_requests": 433,
+        "last_observed_at": 1794394274.6288571,
+        "early_hold_reason": "Two invocations exhausted transient SSL EOF retries; defer remaining bytes to the already-authorized midnight window without resetting charges",
+        "released_at": 1794412871.2677834
+      },
+      "stage05": {
+        "finished_at": "2026-11-11T16:15:36.283811+00:00",
+        "network_received_bytes": 7928262648,
+        "network_reserved_bytes": 8375418331,
+        "plan_sha256": "47cf3cd88c11cdd26b93dbcc3eff11956d42ed3256919ec2df556053f57ea4de",
+        "schema_version": "generation-libero-prepare-state.v1",
+        "status": "completed"
+      },
+      "source040": {
+        "directory": "/home/byd/Projects/sim-platform-synthesis/.local-data/source-replay/libero-official-90-040",
+        "episodes": 50,
+        "manifest_sha256": "ce9ad19bf650a1f51eaff5808d3b8ada8cf331436aa8bacfe0c0683332b4492e",
+        "max_source_steps": 242,
+        "min_source_steps": 156,
+        "native_admission": "requires separate current-identity complete trajectory validation",
+        "source_sha256": "c70d1642458d8f21085d2c906e2455cd29c1475bfd9d0e65f4c4dc9c6443bb88",
+        "status": "installed"
+      },
+      "note": "Existing controller resumed only after the authorized midnight. Pre-midnight charged bytes preserved; this source is preparation, not native acceptance."
+    },
+    "additional_verified_source_bytes_after_midnight": 712790249,
+    "other_stage06_downloads": "In flight, not counted as installed/native accepted in this record.",
+    "pre_midnight_charged_total_bytes": 7294578311,
+    "new_download_controller_started": false
+  },
+  "cleanup": {
+    "removed_duplicate_files": 4,
+    "removed_logical_bytes": 29344365,
+    "only_terminal_batch": "gbatch-b5db7883f7614a7cba0d5aa5bf85bb39",
+    "active_batch_intermediates_retained": 16,
+    "retained": "Complete published datasets, official exports, source inputs, runtime caches and all active batch files. No legacy user data/database deletion."
+  },
+  "validation": {
+    "reused_tested_product_commit": "48f4a99",
+    "full_cpu_passed": 7942,
+    "full_cpu_skipped": 43,
+    "full_cpu_failed": 0,
+    "web_build_passed": true,
+    "no_repeated_tests": "Documentation/acceptance records only; checked current product tree remains the tested tree.",
+    "core_junit_groups": {
+      "test_generation_service": {
+        "cases": 31,
+        "failed": 0,
+        "skipped": 0
+      },
+      "test_generation_outcomes": {
+        "cases": 12,
+        "failed": 0,
+        "skipped": 0
+      },
+      "test_generation_dataops": {
+        "cases": 27,
+        "failed": 0,
+        "skipped": 0
+      },
+      "test_dataset_assets_bridge": {
+        "cases": 16,
+        "failed": 0,
+        "skipped": 0
+      },
+      "test_generation_workbench": {
+        "cases": 29,
+        "failed": 0,
+        "skipped": 0
+      },
+      "test_generation_capabilities": {
+        "cases": 20,
+        "failed": 0,
+        "skipped": 0
+      },
+      "test_generation_provider_registry": {
+        "cases": 37,
+        "failed": 0,
+        "skipped": 0
+      },
+      "test_generation_catalog_identity_cache": {
+        "cases": 26,
+        "failed": 0,
+        "skipped": 0
+      },
+      "test_generation_lerobot": {
+        "cases": 9,
+        "failed": 0,
+        "skipped": 0
+      },
+      "test_generation_dataset": {
+        "cases": 22,
+        "failed": 0,
+        "skipped": 0
+      },
+      "test_generation_batches": {
+        "cases": 23,
+        "failed": 0,
+        "skipped": 0
+      },
+      "test_generation_native_validation": {
+        "cases": 18,
+        "failed": 0,
+        "skipped": 0
+      }
+    }
+  },
+  "service_and_isolation": {
+    "at": 1794414174.4677346,
+    "http": 200,
+    "manager": {
+      "manager_pid": 3556600,
+      "supervisor_pid": 3859617,
+      "restart_count": 3,
+      "started_at": 1794407792.5992787,
+      "policy": "Restart service after exit, three-second delay, no fixed lifetime; explicit stop exits manager"
+    },
+    "service": {
+      "host_supervisor_pid": 3859617,
+      "bwrap_pid": 3859622,
+      "host_service_pid": 3859623,
+      "pid_namespace": "pid:[4026533590]",
+      "selected_gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+      "visible_device_nodes": [
+        "/dev/nvidia1",
+        "/dev/nvidiactl",
+        "/dev/nvidia-uvm",
+        "/dev/nvidia-uvm-tools",
+        "/dev/nvidia-modeset",
+        "/dev/dri/renderD130",
+        "/dev/dri/card3"
+      ],
+      "started_at": 1794407792.6963658,
+      "minimum_memory_gib": 12,
+      "minimum_free_disk_gib": 100,
+      "data_root": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live",
+      "port": 8081,
+      "native_acceptance": false,
+      "stem": "unit45c-confined-service-1794407792618992855",
+      "policy": "Gate new execution and interrupt owned native workers; preserve HTTP. Scope-owned restart manager restarts unexpected service exit."
+    },
+    "scope": "RuntimeMaxUSec=infinity\nActiveState=active\n",
+    "monitor": {
+      "observed_at": 1794414172.7624547,
+      "native_workers": [
+        {
+          "pid": 3992475,
+          "cmdline": "/home/byd/Projects/sim-platform-synthesis/.runtimes/envs/robotwin/bin/python -u /home/byd/Projects/sim-platform-synthesis/local_platform/generation/worker.py --spec /home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live/generation/outputs/gen-54ceeea3357440498377/spec.json --output-dir /home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live/generation/outputs/gen-54ceeea3357440498377 "
+        }
+      ],
+      "active_leases": [
+        {
+          "scope": "generation",
+          "run_id": "gen-54ceeea3357440498377",
+          "mode": "exclusive",
+          "state": "active"
+        }
+      ],
+      "waiting_leases": [
+        {
+          "scope": "generation",
+          "run_id": "gen-850781340d724c879fb1",
+          "mode": "exclusive"
+        }
+      ],
+      "peak_native_workers": 1,
+      "violation": false
+    },
+    "gate": {
+      "monotonic": 478456.867737527,
+      "allowed": true,
+      "reason": null,
+      "observed_at": 1794414174.1892118
+    },
+    "download": {
+      "pid": 3659294,
+      "status": "running",
+      "active_stage": 6,
+      "resume_after_local": null,
+      "last_wait_observed_at": 1794412790.8388538,
+      "rate_limit_bytes_per_second": 8388608
+    },
+    "charged_total_bytes": 7294578311,
+    "gpu": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 3950963, 8640 MiB\nGPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 3950929, 5085 MiB\nGPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2, 3992475, 841 MiB\n",
+    "processes": "    PID    PPID     ELAPSED STAT COMMAND\n3556600  528131    07:32:26 SNs  /home/byd/Projects/sim-platform-synthesis/.venv/bin/python -B /home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/run-persistent-service-loop.py\n3659294  528131    05:31:39 SNsl /home/byd/Projects/sim-platform-synthesis/.venv/bin/python -B /home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/resume-libero-with-time-cap.py\n3859617 3556600    01:46:21 SN   /home/byd/Projects/sim-platform-synthesis/.venv/bin/python -B /home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/run-persistent-confined-service.py\n3859623 3859622    01:46:21 SNl  /home/byd/Projects/sim-platform-synthesis/.venv/bin/python -B -m uvicorn local_platform.server:app --host 127.0.0.1 --port 8081\n3866285 3866279    01:41:33 S    .venv/bin/python -B .local-data/native-synthesis/setup/watch-unit58-queue.py\n",
+    "memory_available_kib": 45592920,
+    "disk_free_bytes": 2983423676416,
+    "evaluation_untouched": true
+  },
+  "git": {
+    "merged_main": false,
+    "pushed": false,
+    "branch_retained": true,
+    "reason": "Full final G2 native acceptance, actual browser zoom and G0/G1 dependency validation/integration remain incomplete."
+  },
+  "artifacts": [
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/browser-capabilities.json",
+      "bytes": 1157,
+      "sha256": "7a2b2ad4eb8b4425991db28504cea137a143bab0d7693f5d6c1e29ed4a487cd2"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/gen-006e88d742694320821e-registered.png",
+      "bytes": 51872,
+      "sha256": "afce8fbe716ac62259ecf79eb6c647c19f4279c93b915f74c998da0b61333085"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/gen-15f88583a0924d16b24d-registered.png",
+      "bytes": 27257,
+      "sha256": "01c413e897924fe678a67309ec950f3c860bc47d1106e2a98b0c924c31c07e86"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/gen-22e1511476a64908b8d0-registered.png",
+      "bytes": 51707,
+      "sha256": "254de5b294cda07a2473c4ba290242452b39c6896ce5c9073faecf83d4dd8db9"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/gen-2b7aedbe86b84da9aa2d-registered.png",
+      "bytes": 51971,
+      "sha256": "72e3dfcb74e84b61e934d105e3965c7791825c36df16adc1cbe4f82e5f990f81"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/gen-36214bd5ab0a4fd2bb2c-registered.png",
+      "bytes": 27358,
+      "sha256": "495c8a87ccba65c45c5be3543ba80cce93a6f9dbe32df0489bcd3ec83037f3d5"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/gen-4523631f12bc4df18458-registered.png",
+      "bytes": 51980,
+      "sha256": "80e12c30d58909c5b06e27035ada429289e69179d2b37378137a50af81a344b5"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/gen-67d894bcfdd545fa8e33-registered.png",
+      "bytes": 51709,
+      "sha256": "6f53e5e3982a4c0ae283be47e82088662715e7ac65eb973d79dc6f7b300bb748"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/gen-8361090198334441abe6-registered.png",
+      "bytes": 30050,
+      "sha256": "b00a919fd9ee11d555fd33979c8aee9e14a79a19b9da67f6d931eb435290dd5c"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/gen-8a44f9595b8b40cf9b39-registered.png",
+      "bytes": 27403,
+      "sha256": "9fc1416ef5d02a8649d1ee8917681bc8730a84a4eec29379cedc8aeb40a2915e"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/gen-9bffb5c4efeb41c186de-registered.png",
+      "bytes": 27252,
+      "sha256": "819afc106403c6445ad732c7c51364fd86b7df4e24c601506141997eb9e375c8"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/gen-ac4040b67c0541c49a14-registered.png",
+      "bytes": 27383,
+      "sha256": "a6342b1807bfa4b1b27458ff3d3d0d22588fb2af437409a3ba721e444e8aa4af"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/gen-b1055387d8c44a19bca8-registered.png",
+      "bytes": 51770,
+      "sha256": "87933a25e099708f1e32806c165fd57602f12ccc17ad765b00d6721a715f04ec"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/gen-be9c4d36b0a54aa18c28-registered.png",
+      "bytes": 30077,
+      "sha256": "83e525af3640bdd6feca1b959dc6c7f07ee8747232fb65247e73813e4f6642c8"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/gen-bfecb4cd120548b0bdc7-registered.png",
+      "bytes": 27275,
+      "sha256": "e7267cb9e9c7d6433a290ac02c10f2cbfea6ba2889cadc96ef107f3ededff995"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/gen-ccb0c9b4e60248dd9aac-registered.png",
+      "bytes": 27369,
+      "sha256": "c6b0da6330cc18705c0d274c3075f9715241db67f4213cb9016757a22e65ded6"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/gen-d56ea25fad304c56a0c0-registered.png",
+      "bytes": 27159,
+      "sha256": "db0f7341788481c4f8281870da20a6f07dc932673b78389144c0912106563873"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/gen-dc543bfce49847e9bee3-registered.png",
+      "bytes": 51859,
+      "sha256": "f09f858ef5faf19c4e27c575b173975826ecff90687792a290334c17ab29196c"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/gen-e467e994210d4753a37c-registered.png",
+      "bytes": 51945,
+      "sha256": "6d3f28ea6250f84887bfd24dccb59e7524b06f9f84c596d8db4c5530a5b59605"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/gen-e4a7946f2ace4a8fb608-registered.png",
+      "bytes": 51813,
+      "sha256": "76f19dca572dd62b7fc288402558522bc4461d7ad6158dea8cd6d4f7b4cb432f"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/gen-e50532f07e404238aeb0-registered.png",
+      "bytes": 27283,
+      "sha256": "4ca6bcbf81855d246d53f60a7c8412678fbc394a4ac20244d1bbbe5ba2539c14"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/latest-registered.png",
+      "bytes": 27369,
+      "sha256": "c6b0da6330cc18705c0d274c3075f9715241db67f4213cb9016757a22e65ded6"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/registered-via-ui.json",
+      "bytes": 3162,
+      "sha256": "98cc2543158ba15aad7f1be831f6223fb63c7043120772d9daa1b63bd9282afb"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/retained-plan-found.png",
+      "bytes": 31114,
+      "sha256": "23f1c6bd9e6d0d1ccf6d5bdbb82091e5781e15807458a3cc4c46eeec006a7345"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/robocasa-deferred-until-robotwin-settled.png",
+      "bytes": 64090,
+      "sha256": "f4fabd32050d8b7adedd021cf7f70b48e74bb243e3d88b7346195409aab51a77"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/robocasa-deferred-until-robotwin-settled.txt",
+      "bytes": 13841,
+      "sha256": "90a0f66d67a5950064a47257a94ce91e7f7f6c0ed9d6afd3c9e9b370c420bc84"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/robocasa-paused-plans.json",
+      "bytes": 2527,
+      "sha256": "27be876b21db95dded89afe5092bf556a893c4dd217abdfcddc00fc5423c14ae"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-browser/robocasa-retained-plans.json",
+      "bytes": 1702,
+      "sha256": "127986bfdc1a5b79d0c6ea498466181bb07731b0a2156f5b516435a38f2b56ad"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-live-check.json",
+      "bytes": 3852,
+      "sha256": "0cd0249dbfed545cfc64253b26f8bea4164782f7876d9f648ba62fa69b27ecab"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-midnight-download-resumed.json",
+      "bytes": 951,
+      "sha256": "c4c4f5b62cc683ff19c2acafea284924fdcacd7bf85b22ad31812db58bb13e9f"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-midnight-stage05-completed.json",
+      "bytes": 4653,
+      "sha256": "a76aa03ceafa7abe75ee253158ac47f91e0016ec8dd5a87736989fd659cb3554"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-native-audit.json",
+      "bytes": 130079,
+      "sha256": "2ddf3b1922959b2487ea6b34e485a1e7680e91d9341faf4b3e3b28a15ecbd8b1"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-native-audit.log",
+      "bytes": 189,
+      "sha256": "e2b73a0ad845e12edd8512d68028b4609e16c23e3674e4cb62ca8455cc1b1974"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-native-cleanup-journal.jsonl",
+      "bytes": 4397,
+      "sha256": "8b88883129ffe3eba724216ed8f6bf650d73e744d6df24498868ecf190c552f3"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-native-cleanup-plan.json",
+      "bytes": 4185,
+      "sha256": "91f79d5ba0f96e8d7603e6dd8e43d81c089f62d57049fe919d5d90e6d9cf6119"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-native-cleanup-reference-check.json",
+      "bytes": 5227,
+      "sha256": "da550f0d288f47a0a0db801ee6790727cc4e25f54db0c583e81bcab3c8da3c2d"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-native-exceptions.json",
+      "bytes": 2353,
+      "sha256": "e578a19327e271737eb656562284908524b1fc914ab7c18c3310b4538dc19ad7"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-native-post-cleanup.json",
+      "bytes": 2212,
+      "sha256": "993dab70f50f1c60ee8b483737352585635e8f2243415a67112cabc6d5ea7426"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-robotwin-generation-progress.json",
+      "bytes": 90243,
+      "sha256": "6579326f0d3b3fe2861ce0f6d7ec78e64f214c8301cfe0baec111bb5a8b998cd"
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit60-service-work-observations.json",
+      "bytes": 399,
+      "sha256": "9d4340c3e0307788403f54d4fbd52a11feeca55d7afb0ae232294d4c64b67c6d"
+    }
+  ]
+}

@@ -60,3 +60,12 @@ test('a success without dataset identity is not presented as a completed import'
   h.requests[0].resolve({ok:true,json:async()=>({})});await h.flush()
   assert.match(text(h.tree),/没有返回有效数据集/);assert.equal(notices.length,0);h.unmount()
 })
+
+test('a published import with failed asset association warns and opens the preserved dataset',async()=>{
+  const {h,notices}=create();select(h,zip);await h.flush();submit(h)
+  h.requests[0].resolve({ok:true,json:async()=>({id:'preserved',data_asset_registration_error:'registry unavailable'})});await h.flush()
+  assert.match(notices[0],/资产关联失败.*registry unavailable/)
+  assert.match(notices[0],/无需重复导入/)
+  assert.equal(new URLSearchParams(h.hash.split('?')[1]).get('dataset_id'),'preserved')
+  h.unmount()
+})

@@ -1,5 +1,9 @@
 # RoboCasa 官方示范重放
 
+本文主体记录 2026-10-24 的历史来源与验收。当前目录包含该来源及另外 11 项
+registry 回放；G2 独立环境下的全量重验进度以[独立进度](native-synthesis-progress.md)
+为准，历史通过不替代当前执行身份的验收。
+
 本单元接入 `PickPlaceCounterToSink` 的固定官方 human/pretrain/20250819 来源，
 不代表 RoboCasa365 全覆盖。108 条示范共 22,410 条原始 float64 命令；
 归档 88,647,680 字节，SHA256 为
@@ -66,3 +70,25 @@ PYTHONPATH=. .runtimes/generation-robocasa/bin/python scripts/validation/validat
 旧 v1 的 2 条及 20 条轨迹曾通过动作读回，但初始化语义资产闭包不完整，
 不用于当前门禁。v2 使用新安装 ID 和输出目录；旧 manifest、原始数据与报告原样保留。
 来源归档、task、episode 家族键未变，重新安装不产生新来源家族。
+
+
+## G2 独立回放环境补充（2026-11-11）
+
+当前合成 worktree 使用 `.runtimes/envs/generation-robocasa`，不使用上文历史 Conda
+入口。官方 `playback_dataset.reset_to` 的模块级导入还需要 LeRobot 数据集库；仅有
+基础 RoboCasa 安装并不能证明该入口可调用。所需补充包固定在
+[replay-imports.lock](../config/runtime-specs/robocasa/replay-imports.lock)。
+本次从本工作区已核验的 `lerobot-export` 分发包复制独立普通文件，逐文件比较 SHA256；
+没有链接 site-packages、联网下载或改动评测环境。保留 NumPy 2.2.5、MuJoCo 3.3.1、
+PyArrow 25.0.1 和官方仿真源码版本，仅替换不兼容的 fsspec 2026.9.0 为 2025.3.0。
+
+该锁只覆盖官方回放导入所需的数据集接口，使用 CPU Torch 2.7.1、torchvision
+0.22.1 和 LeRobot 0.4.4，不声称提供 LeRobot 的全部训练、机器人或可选硬件功能。
+重建时在独立基础回放环境中以 `--no-deps` 安装该补充锁及完整列出的依赖，避免
+全量 LeRobot 解析改写仿真数值库；优先复用锁定安装缓存。基础环境本身仍须按
+`requirements.txt` 和固定官方源码建立。
+
+导入检查须与生产 provider 相同，显式优先导入冻结的本工作区 RoboCasa／robosuite
+源码，并核对实际 `module.__file__`；旧 editable 元数据的默认解析路径不代表
+worker 的实际导入。CPU 导入通过不等于原生回放通过：环境调整后重新冻结计划、
+经前端提交，并完成成功轨迹质检及官方 LeRobot 写入读回，才能形成新验收证据。

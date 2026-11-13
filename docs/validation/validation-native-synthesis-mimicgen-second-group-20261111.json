@@ -1,0 +1,2139 @@
+{
+  "schema_version": "native-synthesis-mimicgen-second-group.v1",
+  "base_commit": "d50b028",
+  "observed_at": 1794378453.5601592,
+  "frontend_entry": "Actual UI member selection, job identity check, official export/readback registration; five failures separately preflighted and saved as new READY batch.",
+  "formal_new_recipes": 6,
+  "formal_new_episodes": 6,
+  "formal_new_frames": 1208,
+  "official_total": 170,
+  "official_by_benchmark": {
+    "maniskill": 57,
+    "robotwin": 100,
+    "robocasa_mimicgen": 12,
+    "robocasa_replay": 1,
+    "libero": 0
+  },
+  "formal_acceptance": [
+    {
+      "batch": "gbatch-f71ae942421b4273b9ed0961533e15b3",
+      "member": 9,
+      "plan_id": "gplan-d772bfad834043c5b08e",
+      "record": {
+        "acceptance_policy": "generation-native-lerobot.v1",
+        "accepted_episodes": 1,
+        "dataset_id": "dataset-gen-0e48e7ac270b426cb288",
+        "dataset_sha256": "349390f98ef714c9c89d3ae9bf8e4ff7e226e550506b152e8897f1ed7e946c77",
+        "execution_error": null,
+        "export": {
+          "id": "export-701518057764411e8dfa537826009e61",
+          "metadata_sha256": "5c4402c7fbb634233472828ad57e6208e6bce292d05e041929108c640e54d7cc",
+          "sha256": "d70a9f3ab58c1f902773fa1523832c3ada84d3fa21c93690f8f5bf357a392f78",
+          "verification": {
+            "camera_keys": [
+              "observation.images.rgb_robot0_agentview_left",
+              "next.observation.images.rgb_robot0_agentview_left",
+              "observation.images.rgb_robot0_eye_in_hand",
+              "next.observation.images.rgb_robot0_eye_in_hand"
+            ],
+            "episodes": 1,
+            "frames": 149,
+            "lerobot_version": "0.4.4",
+            "verified": true
+          }
+        },
+        "identity_sha256": "054ddb7279feafba80636cc47487757b7758dd0ef896295cbfc56dc18ed029f5",
+        "job_id": "gen-0e48e7ac270b426cb288",
+        "job_status": "succeeded",
+        "minimum_successful_episodes": 1,
+        "native_execution_performed": true,
+        "plan_sha256": "56fcd4d7d452338d19f4914868d6a3054f1bf4244cea2346709cab847d15c5b8",
+        "quantity_shortfall": null,
+        "recipe_id": "robocasa.OpenOven.mimicgen.v1",
+        "recorded_at": "2026-11-11T05:55:22.765671+00:00",
+        "schema_version": "native-generation-validation.v1",
+        "sha256": "bf260a67f59eb4382b2767fe125e01eebed1e5c33333b2d230e1952c80cf7a8f",
+        "status": "passed",
+        "stopped_reason": "target_reached",
+        "target_episodes": 1,
+        "target_reached": true,
+        "validation_scope": "native_workbench",
+        "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+        "worker_returncode": 0
+      },
+      "episodes": [
+        {
+          "candidate_id": "candidate-000001",
+          "T": 149,
+          "arrays": {
+            "command__environment_action": {
+              "dtype": "float64",
+              "shape": [
+                149,
+                12
+              ]
+            },
+            "obs__rgb_robot0_agentview_left": {
+              "dtype": "uint8",
+              "shape": [
+                150,
+                128,
+                128,
+                3
+              ]
+            },
+            "obs__rgb_robot0_eye_in_hand": {
+              "dtype": "uint8",
+              "shape": [
+                150,
+                128,
+                128,
+                3
+              ]
+            },
+            "obs__robot0_base_pos": {
+              "dtype": "float64",
+              "shape": [
+                150,
+                3
+              ]
+            },
+            "obs__robot0_base_quat": {
+              "dtype": "float32",
+              "shape": [
+                150,
+                4
+              ]
+            },
+            "obs__robot0_base_to_eef_pos": {
+              "dtype": "float64",
+              "shape": [
+                150,
+                3
+              ]
+            },
+            "obs__robot0_base_to_eef_quat": {
+              "dtype": "float32",
+              "shape": [
+                150,
+                4
+              ]
+            },
+            "obs__robot0_base_to_eef_quat_site": {
+              "dtype": "float32",
+              "shape": [
+                150,
+                4
+              ]
+            },
+            "obs__robot0_eef_pos": {
+              "dtype": "float64",
+              "shape": [
+                150,
+                3
+              ]
+            },
+            "obs__robot0_eef_quat": {
+              "dtype": "float64",
+              "shape": [
+                150,
+                4
+              ]
+            },
+            "obs__robot0_eef_quat_site": {
+              "dtype": "float32",
+              "shape": [
+                150,
+                4
+              ]
+            },
+            "obs__robot0_gripper_qpos": {
+              "dtype": "float64",
+              "shape": [
+                150,
+                2
+              ]
+            },
+            "obs__robot0_gripper_qvel": {
+              "dtype": "float64",
+              "shape": [
+                150,
+                2
+              ]
+            },
+            "obs__robot0_joint_acc": {
+              "dtype": "float64",
+              "shape": [
+                150,
+                7
+              ]
+            },
+            "obs__robot0_joint_pos": {
+              "dtype": "float64",
+              "shape": [
+                150,
+                7
+              ]
+            },
+            "obs__robot0_joint_pos_cos": {
+              "dtype": "float64",
+              "shape": [
+                150,
+                7
+              ]
+            },
+            "obs__robot0_joint_pos_sin": {
+              "dtype": "float64",
+              "shape": [
+                150,
+                7
+              ]
+            },
+            "obs__robot0_joint_vel": {
+              "dtype": "float64",
+              "shape": [
+                150,
+                7
+              ]
+            },
+            "rewards": {
+              "dtype": "float64",
+              "shape": [
+                149
+              ]
+            },
+            "sim_time_ns": {
+              "dtype": "int64",
+              "shape": [
+                150
+              ]
+            },
+            "state__mujoco_flattened": {
+              "dtype": "float64",
+              "shape": [
+                150,
+                284
+              ]
+            },
+            "state__native_done": {
+              "dtype": "bool",
+              "shape": [
+                150
+              ]
+            },
+            "state__native_success": {
+              "dtype": "bool",
+              "shape": [
+                150
+              ]
+            },
+            "state__official_obs_object": {
+              "dtype": "float64",
+              "shape": [
+                150,
+                70
+              ]
+            },
+            "terminated": {
+              "dtype": "bool",
+              "shape": [
+                149
+              ]
+            },
+            "truncated": {
+              "dtype": "bool",
+              "shape": [
+                149
+              ]
+            }
+          },
+          "array_sha256": "69141e99aed65a52aefee1e041626fc9f43a8bac18e97a77390184b63b220405"
+        }
+      ],
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 1
+      }
+    },
+    {
+      "batch": "gbatch-f71ae942421b4273b9ed0961533e15b3",
+      "member": 10,
+      "plan_id": "gplan-93668a2c148f45b1a867",
+      "record": {
+        "acceptance_policy": "generation-native-lerobot.v1",
+        "accepted_episodes": 1,
+        "dataset_id": "dataset-gen-2a11e12e1e7d469e893c",
+        "dataset_sha256": "bad23350cc06951a6e7c0ea32ecacd846fd281218c9923823b7720e486d52075",
+        "execution_error": null,
+        "export": {
+          "id": "export-d70c43ed4c744570a581f35a5857342d",
+          "metadata_sha256": "7c36f6e49f1c802474ddb58723624dc24dc29d82c1823018afe3e77cfd324f63",
+          "sha256": "3dc58e5782bd2e83e74a0139b73fa4bcc1d8f507031f17cae8c32bbe833a1113",
+          "verification": {
+            "camera_keys": [
+              "observation.images.rgb_robot0_agentview_left",
+              "next.observation.images.rgb_robot0_agentview_left",
+              "observation.images.rgb_robot0_eye_in_hand",
+              "next.observation.images.rgb_robot0_eye_in_hand"
+            ],
+            "episodes": 1,
+            "frames": 199,
+            "lerobot_version": "0.4.4",
+            "verified": true
+          }
+        },
+        "identity_sha256": "b30b40d3ba27b29524209f819301c94971c513e011514a367541ae58b8d077c8",
+        "job_id": "gen-2a11e12e1e7d469e893c",
+        "job_status": "succeeded",
+        "minimum_successful_episodes": 1,
+        "native_execution_performed": true,
+        "plan_sha256": "9d01b5364a8689836d90ae7cd0763f43c7a33758dfff15f02691122589dc59d4",
+        "quantity_shortfall": null,
+        "recipe_id": "robocasa.CloseOven.mimicgen.v1",
+        "recorded_at": "2026-11-11T05:58:38.779741+00:00",
+        "schema_version": "native-generation-validation.v1",
+        "sha256": "acea5898b9750026f7e1eb0d43025dd6897c335aed6afb35dca4362cdb8b897f",
+        "status": "passed",
+        "stopped_reason": "target_reached",
+        "target_episodes": 1,
+        "target_reached": true,
+        "validation_scope": "native_workbench",
+        "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+        "worker_returncode": 0
+      },
+      "episodes": [
+        {
+          "candidate_id": "candidate-000007",
+          "T": 199,
+          "arrays": {
+            "command__environment_action": {
+              "dtype": "float64",
+              "shape": [
+                199,
+                12
+              ]
+            },
+            "obs__rgb_robot0_agentview_left": {
+              "dtype": "uint8",
+              "shape": [
+                200,
+                128,
+                128,
+                3
+              ]
+            },
+            "obs__rgb_robot0_eye_in_hand": {
+              "dtype": "uint8",
+              "shape": [
+                200,
+                128,
+                128,
+                3
+              ]
+            },
+            "obs__robot0_base_pos": {
+              "dtype": "float64",
+              "shape": [
+                200,
+                3
+              ]
+            },
+            "obs__robot0_base_quat": {
+              "dtype": "float32",
+              "shape": [
+                200,
+                4
+              ]
+            },
+            "obs__robot0_base_to_eef_pos": {
+              "dtype": "float64",
+              "shape": [
+                200,
+                3
+              ]
+            },
+            "obs__robot0_base_to_eef_quat": {
+              "dtype": "float32",
+              "shape": [
+                200,
+                4
+              ]
+            },
+            "obs__robot0_base_to_eef_quat_site": {
+              "dtype": "float32",
+              "shape": [
+                200,
+                4
+              ]
+            },
+            "obs__robot0_eef_pos": {
+              "dtype": "float64",
+              "shape": [
+                200,
+                3
+              ]
+            },
+            "obs__robot0_eef_quat": {
+              "dtype": "float64",
+              "shape": [
+                200,
+                4
+              ]
+            },
+            "obs__robot0_eef_quat_site": {
+              "dtype": "float32",
+              "shape": [
+                200,
+                4
+              ]
+            },
+            "obs__robot0_gripper_qpos": {
+              "dtype": "float64",
+              "shape": [
+                200,
+                2
+              ]
+            },
+            "obs__robot0_gripper_qvel": {
+              "dtype": "float64",
+              "shape": [
+                200,
+                2
+              ]
+            },
+            "obs__robot0_joint_acc": {
+              "dtype": "float64",
+              "shape": [
+                200,
+                7
+              ]
+            },
+            "obs__robot0_joint_pos": {
+              "dtype": "float64",
+              "shape": [
+                200,
+                7
+              ]
+            },
+            "obs__robot0_joint_pos_cos": {
+              "dtype": "float64",
+              "shape": [
+                200,
+                7
+              ]
+            },
+            "obs__robot0_joint_pos_sin": {
+              "dtype": "float64",
+              "shape": [
+                200,
+                7
+              ]
+            },
+            "obs__robot0_joint_vel": {
+              "dtype": "float64",
+              "shape": [
+                200,
+                7
+              ]
+            },
+            "rewards": {
+              "dtype": "float64",
+              "shape": [
+                199
+              ]
+            },
+            "sim_time_ns": {
+              "dtype": "int64",
+              "shape": [
+                200
+              ]
+            },
+            "state__mujoco_flattened": {
+              "dtype": "float64",
+              "shape": [
+                200,
+                216
+              ]
+            },
+            "state__native_done": {
+              "dtype": "bool",
+              "shape": [
+                200
+              ]
+            },
+            "state__native_success": {
+              "dtype": "bool",
+              "shape": [
+                200
+              ]
+            },
+            "state__official_obs_object": {
+              "dtype": "float64",
+              "shape": [
+                200,
+                70
+              ]
+            },
+            "terminated": {
+              "dtype": "bool",
+              "shape": [
+                199
+              ]
+            },
+            "truncated": {
+              "dtype": "bool",
+              "shape": [
+                199
+              ]
+            }
+          },
+          "array_sha256": "fd7f5e47f7ee91414cc62033d6a4f5552b5634f8679b480da225e245a6afda3e"
+        }
+      ],
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 7
+      }
+    },
+    {
+      "batch": "gbatch-f71ae942421b4273b9ed0961533e15b3",
+      "member": 12,
+      "plan_id": "gplan-cb13da6ff0c24afebc00",
+      "record": {
+        "acceptance_policy": "generation-native-lerobot.v1",
+        "accepted_episodes": 1,
+        "dataset_id": "dataset-gen-200cb67d3c144cd7a6cf",
+        "dataset_sha256": "7403e2bc12075842c10854c92f1f6a040aa6e63bda1a622d55bf12a41deb3541",
+        "execution_error": null,
+        "export": {
+          "id": "export-1cc7419ebff849ef99b0a1ae4353837a",
+          "metadata_sha256": "e3f945395e556b8211dd3b22f949bc609c1372dfabe247297f6ac3b9e127c2fa",
+          "sha256": "e91f04dad428fbfce449796d7b0a481d70e431a75b2f0bf3ba3c12dd726d4797",
+          "verification": {
+            "camera_keys": [
+              "observation.images.rgb_robot0_agentview_left",
+              "next.observation.images.rgb_robot0_agentview_left",
+              "observation.images.rgb_robot0_eye_in_hand",
+              "next.observation.images.rgb_robot0_eye_in_hand"
+            ],
+            "episodes": 1,
+            "frames": 228,
+            "lerobot_version": "0.4.4",
+            "verified": true
+          }
+        },
+        "identity_sha256": "a4a863fb1e123e9276e5b6013e1eab419ca8148a21a6016e899b0624194177b3",
+        "job_id": "gen-200cb67d3c144cd7a6cf",
+        "job_status": "succeeded",
+        "minimum_successful_episodes": 1,
+        "native_execution_performed": true,
+        "plan_sha256": "e6a9b40abfec85fb9df1dd6fbadb7479f697c8e92f8e661ce3aba8327b27e73e",
+        "quantity_shortfall": null,
+        "recipe_id": "robocasa.CloseToasterOvenDoor.mimicgen.v1",
+        "recorded_at": "2026-11-11T06:05:52.657963+00:00",
+        "schema_version": "native-generation-validation.v1",
+        "sha256": "5e579753364d02a806e6b33037fbaf8e58c8fb4ae8bdae9e1183dc467ea59957",
+        "status": "passed",
+        "stopped_reason": "target_reached",
+        "target_episodes": 1,
+        "target_reached": true,
+        "validation_scope": "native_workbench",
+        "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+        "worker_returncode": 0
+      },
+      "episodes": [
+        {
+          "candidate_id": "candidate-000005",
+          "T": 228,
+          "arrays": {
+            "command__environment_action": {
+              "dtype": "float64",
+              "shape": [
+                228,
+                12
+              ]
+            },
+            "obs__rgb_robot0_agentview_left": {
+              "dtype": "uint8",
+              "shape": [
+                229,
+                128,
+                128,
+                3
+              ]
+            },
+            "obs__rgb_robot0_eye_in_hand": {
+              "dtype": "uint8",
+              "shape": [
+                229,
+                128,
+                128,
+                3
+              ]
+            },
+            "obs__robot0_base_pos": {
+              "dtype": "float64",
+              "shape": [
+                229,
+                3
+              ]
+            },
+            "obs__robot0_base_quat": {
+              "dtype": "float32",
+              "shape": [
+                229,
+                4
+              ]
+            },
+            "obs__robot0_base_to_eef_pos": {
+              "dtype": "float64",
+              "shape": [
+                229,
+                3
+              ]
+            },
+            "obs__robot0_base_to_eef_quat": {
+              "dtype": "float32",
+              "shape": [
+                229,
+                4
+              ]
+            },
+            "obs__robot0_base_to_eef_quat_site": {
+              "dtype": "float32",
+              "shape": [
+                229,
+                4
+              ]
+            },
+            "obs__robot0_eef_pos": {
+              "dtype": "float64",
+              "shape": [
+                229,
+                3
+              ]
+            },
+            "obs__robot0_eef_quat": {
+              "dtype": "float64",
+              "shape": [
+                229,
+                4
+              ]
+            },
+            "obs__robot0_eef_quat_site": {
+              "dtype": "float32",
+              "shape": [
+                229,
+                4
+              ]
+            },
+            "obs__robot0_gripper_qpos": {
+              "dtype": "float64",
+              "shape": [
+                229,
+                2
+              ]
+            },
+            "obs__robot0_gripper_qvel": {
+              "dtype": "float64",
+              "shape": [
+                229,
+                2
+              ]
+            },
+            "obs__robot0_joint_acc": {
+              "dtype": "float64",
+              "shape": [
+                229,
+                7
+              ]
+            },
+            "obs__robot0_joint_pos": {
+              "dtype": "float64",
+              "shape": [
+                229,
+                7
+              ]
+            },
+            "obs__robot0_joint_pos_cos": {
+              "dtype": "float64",
+              "shape": [
+                229,
+                7
+              ]
+            },
+            "obs__robot0_joint_pos_sin": {
+              "dtype": "float64",
+              "shape": [
+                229,
+                7
+              ]
+            },
+            "obs__robot0_joint_vel": {
+              "dtype": "float64",
+              "shape": [
+                229,
+                7
+              ]
+            },
+            "rewards": {
+              "dtype": "float64",
+              "shape": [
+                228
+              ]
+            },
+            "sim_time_ns": {
+              "dtype": "int64",
+              "shape": [
+                229
+              ]
+            },
+            "state__mujoco_flattened": {
+              "dtype": "float64",
+              "shape": [
+                229,
+                227
+              ]
+            },
+            "state__native_done": {
+              "dtype": "bool",
+              "shape": [
+                229
+              ]
+            },
+            "state__native_success": {
+              "dtype": "bool",
+              "shape": [
+                229
+              ]
+            },
+            "terminated": {
+              "dtype": "bool",
+              "shape": [
+                228
+              ]
+            },
+            "truncated": {
+              "dtype": "bool",
+              "shape": [
+                228
+              ]
+            }
+          },
+          "array_sha256": "320a52160ad72374bd75efe9aa357d0a4a033cd0511a5fdc215b55965542c59b"
+        }
+      ],
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 5
+      }
+    },
+    {
+      "batch": "gbatch-f71ae942421b4273b9ed0961533e15b3",
+      "member": 14,
+      "plan_id": "gplan-3cef72e03d6b4e5c8668",
+      "record": {
+        "acceptance_policy": "generation-native-lerobot.v1",
+        "accepted_episodes": 1,
+        "dataset_id": "dataset-gen-03f0dfd418124ccfaf64",
+        "dataset_sha256": "7dd83fc08c0c9defb8d777e178279c2352c49cb4cfcc1b5a40d62dfef9256120",
+        "execution_error": null,
+        "export": {
+          "id": "export-785b0b95f9654203a7abeae68f5fcb1d",
+          "metadata_sha256": "797086768cbeaec548d8f6ed55ec21f1291efc387f0ec8c2346d20ee99587577",
+          "sha256": "6c9b3eef52e2b06053a9283c322191838b562f98fea7fdedf9d8400002660211",
+          "verification": {
+            "camera_keys": [
+              "observation.images.rgb_robot0_agentview_left",
+              "next.observation.images.rgb_robot0_agentview_left",
+              "observation.images.rgb_robot0_eye_in_hand",
+              "next.observation.images.rgb_robot0_eye_in_hand"
+            ],
+            "episodes": 1,
+            "frames": 154,
+            "lerobot_version": "0.4.4",
+            "verified": true
+          }
+        },
+        "identity_sha256": "9650d9c1034b8b2f7ba2ccc513ae9c01a442e413074f7abb4c58791cbd974a90",
+        "job_id": "gen-03f0dfd418124ccfaf64",
+        "job_status": "succeeded",
+        "minimum_successful_episodes": 1,
+        "native_execution_performed": true,
+        "plan_sha256": "367b4b4d8c4a6750bf17462ec6a7a31a4502ee47ff08a40f2315daa7e329b331",
+        "quantity_shortfall": null,
+        "recipe_id": "robocasa.CloseDishwasher.mimicgen.v1",
+        "recorded_at": "2026-11-11T06:05:04.083572+00:00",
+        "schema_version": "native-generation-validation.v1",
+        "sha256": "8d1023c18df6b89abc7576e7daf44b0d767fde8bbe69b59b04b1cc09b3274d6f",
+        "status": "passed",
+        "stopped_reason": "target_reached",
+        "target_episodes": 1,
+        "target_reached": true,
+        "validation_scope": "native_workbench",
+        "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+        "worker_returncode": 0
+      },
+      "episodes": [
+        {
+          "candidate_id": "candidate-000002",
+          "T": 154,
+          "arrays": {
+            "command__environment_action": {
+              "dtype": "float64",
+              "shape": [
+                154,
+                12
+              ]
+            },
+            "obs__rgb_robot0_agentview_left": {
+              "dtype": "uint8",
+              "shape": [
+                155,
+                128,
+                128,
+                3
+              ]
+            },
+            "obs__rgb_robot0_eye_in_hand": {
+              "dtype": "uint8",
+              "shape": [
+                155,
+                128,
+                128,
+                3
+              ]
+            },
+            "obs__robot0_base_pos": {
+              "dtype": "float64",
+              "shape": [
+                155,
+                3
+              ]
+            },
+            "obs__robot0_base_quat": {
+              "dtype": "float32",
+              "shape": [
+                155,
+                4
+              ]
+            },
+            "obs__robot0_base_to_eef_pos": {
+              "dtype": "float64",
+              "shape": [
+                155,
+                3
+              ]
+            },
+            "obs__robot0_base_to_eef_quat": {
+              "dtype": "float32",
+              "shape": [
+                155,
+                4
+              ]
+            },
+            "obs__robot0_base_to_eef_quat_site": {
+              "dtype": "float32",
+              "shape": [
+                155,
+                4
+              ]
+            },
+            "obs__robot0_eef_pos": {
+              "dtype": "float64",
+              "shape": [
+                155,
+                3
+              ]
+            },
+            "obs__robot0_eef_quat": {
+              "dtype": "float64",
+              "shape": [
+                155,
+                4
+              ]
+            },
+            "obs__robot0_eef_quat_site": {
+              "dtype": "float32",
+              "shape": [
+                155,
+                4
+              ]
+            },
+            "obs__robot0_gripper_qpos": {
+              "dtype": "float64",
+              "shape": [
+                155,
+                2
+              ]
+            },
+            "obs__robot0_gripper_qvel": {
+              "dtype": "float64",
+              "shape": [
+                155,
+                2
+              ]
+            },
+            "obs__robot0_joint_acc": {
+              "dtype": "float64",
+              "shape": [
+                155,
+                7
+              ]
+            },
+            "obs__robot0_joint_pos": {
+              "dtype": "float64",
+              "shape": [
+                155,
+                7
+              ]
+            },
+            "obs__robot0_joint_pos_cos": {
+              "dtype": "float64",
+              "shape": [
+                155,
+                7
+              ]
+            },
+            "obs__robot0_joint_pos_sin": {
+              "dtype": "float64",
+              "shape": [
+                155,
+                7
+              ]
+            },
+            "obs__robot0_joint_vel": {
+              "dtype": "float64",
+              "shape": [
+                155,
+                7
+              ]
+            },
+            "rewards": {
+              "dtype": "float64",
+              "shape": [
+                154
+              ]
+            },
+            "sim_time_ns": {
+              "dtype": "int64",
+              "shape": [
+                155
+              ]
+            },
+            "state__mujoco_flattened": {
+              "dtype": "float64",
+              "shape": [
+                155,
+                195
+              ]
+            },
+            "state__native_done": {
+              "dtype": "bool",
+              "shape": [
+                155
+              ]
+            },
+            "state__native_success": {
+              "dtype": "bool",
+              "shape": [
+                155
+              ]
+            },
+            "state__official_obs_object": {
+              "dtype": "float64",
+              "shape": [
+                155,
+                28
+              ]
+            },
+            "terminated": {
+              "dtype": "bool",
+              "shape": [
+                154
+              ]
+            },
+            "truncated": {
+              "dtype": "bool",
+              "shape": [
+                154
+              ]
+            }
+          },
+          "array_sha256": "bdf99dfb0db4d93230fad7695212f47361711a49b96af346d7f167ffffb45772"
+        }
+      ],
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 2
+      }
+    },
+    {
+      "batch": "gbatch-f71ae942421b4273b9ed0961533e15b3",
+      "member": 15,
+      "plan_id": "gplan-ae5b43db45264647ab0b",
+      "record": {
+        "acceptance_policy": "generation-native-lerobot.v1",
+        "accepted_episodes": 1,
+        "dataset_id": "dataset-gen-0e744e32812a48b580d4",
+        "dataset_sha256": "b58a20bd19f8eab5071c2977e1584ba41edbdc2132a7a7a4f38d8b0637696b85",
+        "execution_error": null,
+        "export": {
+          "id": "export-e1c5d95d772445ac8d28bd57a1aac0f3",
+          "metadata_sha256": "611f9ab7d8084e890fb8a9b29709da9ff535675d63b844d488f24a3626964e63",
+          "sha256": "d1b60bae1d509bfe9d5814f182ef156d390893a720aef7a81f060ad23a358950",
+          "verification": {
+            "camera_keys": [
+              "observation.images.rgb_robot0_agentview_left",
+              "next.observation.images.rgb_robot0_agentview_left",
+              "observation.images.rgb_robot0_eye_in_hand",
+              "next.observation.images.rgb_robot0_eye_in_hand"
+            ],
+            "episodes": 1,
+            "frames": 275,
+            "lerobot_version": "0.4.4",
+            "verified": true
+          }
+        },
+        "identity_sha256": "00f671b6b3f1498eea64ab3202b857ba99bd1865c3c42a00ee848642bd5d2b39",
+        "job_id": "gen-0e744e32812a48b580d4",
+        "job_status": "succeeded",
+        "minimum_successful_episodes": 1,
+        "native_execution_performed": true,
+        "plan_sha256": "8f87706e23c47cf9f4a8220204e4b18886ca696baa14c3979373579dbe4ee9d9",
+        "quantity_shortfall": null,
+        "recipe_id": "robocasa.OpenMicrowave.mimicgen.v1",
+        "recorded_at": "2026-11-11T06:21:59.901989+00:00",
+        "schema_version": "native-generation-validation.v1",
+        "sha256": "9ecfa8b1dd98b405aed5e4ab14588867069d336d0137a8faf1cac232cce38c9d",
+        "status": "passed",
+        "stopped_reason": "target_reached",
+        "target_episodes": 1,
+        "target_reached": true,
+        "validation_scope": "native_workbench",
+        "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+        "worker_returncode": 0
+      },
+      "episodes": [
+        {
+          "candidate_id": "candidate-000005",
+          "T": 275,
+          "arrays": {
+            "command__environment_action": {
+              "dtype": "float64",
+              "shape": [
+                275,
+                12
+              ]
+            },
+            "obs__rgb_robot0_agentview_left": {
+              "dtype": "uint8",
+              "shape": [
+                276,
+                128,
+                128,
+                3
+              ]
+            },
+            "obs__rgb_robot0_eye_in_hand": {
+              "dtype": "uint8",
+              "shape": [
+                276,
+                128,
+                128,
+                3
+              ]
+            },
+            "obs__robot0_base_pos": {
+              "dtype": "float64",
+              "shape": [
+                276,
+                3
+              ]
+            },
+            "obs__robot0_base_quat": {
+              "dtype": "float32",
+              "shape": [
+                276,
+                4
+              ]
+            },
+            "obs__robot0_base_to_eef_pos": {
+              "dtype": "float64",
+              "shape": [
+                276,
+                3
+              ]
+            },
+            "obs__robot0_base_to_eef_quat": {
+              "dtype": "float32",
+              "shape": [
+                276,
+                4
+              ]
+            },
+            "obs__robot0_base_to_eef_quat_site": {
+              "dtype": "float32",
+              "shape": [
+                276,
+                4
+              ]
+            },
+            "obs__robot0_eef_pos": {
+              "dtype": "float64",
+              "shape": [
+                276,
+                3
+              ]
+            },
+            "obs__robot0_eef_quat": {
+              "dtype": "float64",
+              "shape": [
+                276,
+                4
+              ]
+            },
+            "obs__robot0_eef_quat_site": {
+              "dtype": "float32",
+              "shape": [
+                276,
+                4
+              ]
+            },
+            "obs__robot0_gripper_qpos": {
+              "dtype": "float64",
+              "shape": [
+                276,
+                2
+              ]
+            },
+            "obs__robot0_gripper_qvel": {
+              "dtype": "float64",
+              "shape": [
+                276,
+                2
+              ]
+            },
+            "obs__robot0_joint_acc": {
+              "dtype": "float64",
+              "shape": [
+                276,
+                7
+              ]
+            },
+            "obs__robot0_joint_pos": {
+              "dtype": "float64",
+              "shape": [
+                276,
+                7
+              ]
+            },
+            "obs__robot0_joint_pos_cos": {
+              "dtype": "float64",
+              "shape": [
+                276,
+                7
+              ]
+            },
+            "obs__robot0_joint_pos_sin": {
+              "dtype": "float64",
+              "shape": [
+                276,
+                7
+              ]
+            },
+            "obs__robot0_joint_vel": {
+              "dtype": "float64",
+              "shape": [
+                276,
+                7
+              ]
+            },
+            "rewards": {
+              "dtype": "float64",
+              "shape": [
+                275
+              ]
+            },
+            "sim_time_ns": {
+              "dtype": "int64",
+              "shape": [
+                276
+              ]
+            },
+            "state__mujoco_flattened": {
+              "dtype": "float64",
+              "shape": [
+                276,
+                253
+              ]
+            },
+            "state__native_done": {
+              "dtype": "bool",
+              "shape": [
+                276
+              ]
+            },
+            "state__native_success": {
+              "dtype": "bool",
+              "shape": [
+                276
+              ]
+            },
+            "state__official_obs_object": {
+              "dtype": "float64",
+              "shape": [
+                276,
+                28
+              ]
+            },
+            "terminated": {
+              "dtype": "bool",
+              "shape": [
+                275
+              ]
+            },
+            "truncated": {
+              "dtype": "bool",
+              "shape": [
+                275
+              ]
+            }
+          },
+          "array_sha256": "93e8b17ce70f3c7f7c690461cc617f92c57784794d58946d031a46467f8c8303"
+        }
+      ],
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 5
+      }
+    },
+    {
+      "batch": "gbatch-f71ae942421b4273b9ed0961533e15b3",
+      "member": 16,
+      "plan_id": "gplan-d5686455f1674b61900b",
+      "record": {
+        "acceptance_policy": "generation-native-lerobot.v1",
+        "accepted_episodes": 1,
+        "dataset_id": "dataset-gen-480ec0a6d8504b9faa7a",
+        "dataset_sha256": "1da06e2603f38e3e4992e782f0c08db7da48676bbc75097cdd7cd774dc368eb7",
+        "execution_error": null,
+        "export": {
+          "id": "export-d3215696f3da4d7b9288289bc54fbe17",
+          "metadata_sha256": "831355e16abc8dff7a9b3fe07d0625a2a8c4efca1e4ab2b7f7ec82842867b7f8",
+          "sha256": "008e45b30007ac15a2f31ebcafecd1e7b0b3c0368e14d9f073209eb1479369bd",
+          "verification": {
+            "camera_keys": [
+              "observation.images.rgb_robot0_agentview_left",
+              "next.observation.images.rgb_robot0_agentview_left",
+              "observation.images.rgb_robot0_eye_in_hand",
+              "next.observation.images.rgb_robot0_eye_in_hand"
+            ],
+            "episodes": 1,
+            "frames": 203,
+            "lerobot_version": "0.4.4",
+            "verified": true
+          }
+        },
+        "identity_sha256": "76fb9fdc67a818bdef95a58ebe038364307e1b5faec0396013a1d303c74d057e",
+        "job_id": "gen-480ec0a6d8504b9faa7a",
+        "job_status": "succeeded",
+        "minimum_successful_episodes": 1,
+        "native_execution_performed": true,
+        "plan_sha256": "71a755c245992155026f89853065e402bcc27d603b9b342419cd7f2b4c93e13b",
+        "quantity_shortfall": null,
+        "recipe_id": "robocasa.CloseMicrowave.mimicgen.v1",
+        "recorded_at": "2026-11-11T06:21:08.848144+00:00",
+        "schema_version": "native-generation-validation.v1",
+        "sha256": "fb3374dc588dd1bc1bc20003df24ee5531b0c99321721e1d806deea852c2fee1",
+        "status": "passed",
+        "stopped_reason": "target_reached",
+        "target_episodes": 1,
+        "target_reached": true,
+        "validation_scope": "native_workbench",
+        "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+        "worker_returncode": 0
+      },
+      "episodes": [
+        {
+          "candidate_id": "candidate-000001",
+          "T": 203,
+          "arrays": {
+            "command__environment_action": {
+              "dtype": "float64",
+              "shape": [
+                203,
+                12
+              ]
+            },
+            "obs__rgb_robot0_agentview_left": {
+              "dtype": "uint8",
+              "shape": [
+                204,
+                128,
+                128,
+                3
+              ]
+            },
+            "obs__rgb_robot0_eye_in_hand": {
+              "dtype": "uint8",
+              "shape": [
+                204,
+                128,
+                128,
+                3
+              ]
+            },
+            "obs__robot0_base_pos": {
+              "dtype": "float64",
+              "shape": [
+                204,
+                3
+              ]
+            },
+            "obs__robot0_base_quat": {
+              "dtype": "float32",
+              "shape": [
+                204,
+                4
+              ]
+            },
+            "obs__robot0_base_to_eef_pos": {
+              "dtype": "float64",
+              "shape": [
+                204,
+                3
+              ]
+            },
+            "obs__robot0_base_to_eef_quat": {
+              "dtype": "float32",
+              "shape": [
+                204,
+                4
+              ]
+            },
+            "obs__robot0_base_to_eef_quat_site": {
+              "dtype": "float32",
+              "shape": [
+                204,
+                4
+              ]
+            },
+            "obs__robot0_eef_pos": {
+              "dtype": "float64",
+              "shape": [
+                204,
+                3
+              ]
+            },
+            "obs__robot0_eef_quat": {
+              "dtype": "float64",
+              "shape": [
+                204,
+                4
+              ]
+            },
+            "obs__robot0_eef_quat_site": {
+              "dtype": "float32",
+              "shape": [
+                204,
+                4
+              ]
+            },
+            "obs__robot0_gripper_qpos": {
+              "dtype": "float64",
+              "shape": [
+                204,
+                2
+              ]
+            },
+            "obs__robot0_gripper_qvel": {
+              "dtype": "float64",
+              "shape": [
+                204,
+                2
+              ]
+            },
+            "obs__robot0_joint_acc": {
+              "dtype": "float64",
+              "shape": [
+                204,
+                7
+              ]
+            },
+            "obs__robot0_joint_pos": {
+              "dtype": "float64",
+              "shape": [
+                204,
+                7
+              ]
+            },
+            "obs__robot0_joint_pos_cos": {
+              "dtype": "float64",
+              "shape": [
+                204,
+                7
+              ]
+            },
+            "obs__robot0_joint_pos_sin": {
+              "dtype": "float64",
+              "shape": [
+                204,
+                7
+              ]
+            },
+            "obs__robot0_joint_vel": {
+              "dtype": "float64",
+              "shape": [
+                204,
+                7
+              ]
+            },
+            "rewards": {
+              "dtype": "float64",
+              "shape": [
+                203
+              ]
+            },
+            "sim_time_ns": {
+              "dtype": "int64",
+              "shape": [
+                204
+              ]
+            },
+            "state__mujoco_flattened": {
+              "dtype": "float64",
+              "shape": [
+                204,
+                208
+              ]
+            },
+            "state__native_done": {
+              "dtype": "bool",
+              "shape": [
+                204
+              ]
+            },
+            "state__native_success": {
+              "dtype": "bool",
+              "shape": [
+                204
+              ]
+            },
+            "state__official_obs_object": {
+              "dtype": "float64",
+              "shape": [
+                204,
+                42
+              ]
+            },
+            "terminated": {
+              "dtype": "bool",
+              "shape": [
+                203
+              ]
+            },
+            "truncated": {
+              "dtype": "bool",
+              "shape": [
+                203
+              ]
+            }
+          },
+          "array_sha256": "b57ad37b6ee61efaf1eba2ff9828257f00d0fc64d9d210abff59eff506d311a3"
+        }
+      ],
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 1
+      }
+    }
+  ],
+  "failure_classification": [
+    {
+      "recipe_id": "robocasa.OpenFridgeDrawer.mimicgen.v1",
+      "job_id": "gen-f80b6549dfcb4e44b1ac",
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 0,
+        "TASK_FAILURE": 10
+      },
+      "worker_returncode": 0,
+      "interrupted": false,
+      "complete_candidates": 10,
+      "min_steps": 110,
+      "max_steps": 197,
+      "source_demo_keys": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7"
+      ]
+    },
+    {
+      "recipe_id": "robocasa.SlideToasterOvenRack.mimicgen.v1",
+      "job_id": "gen-c2240fbaa1044516a23d",
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 0,
+        "TASK_FAILURE": 10
+      },
+      "worker_returncode": 0,
+      "interrupted": false,
+      "complete_candidates": 10,
+      "min_steps": 97,
+      "max_steps": 131,
+      "source_demo_keys": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_4",
+        "demo_6",
+        "demo_7",
+        "demo_8"
+      ]
+    },
+    {
+      "recipe_id": "robocasa.OpenToasterOvenDoor.mimicgen.v1",
+      "job_id": "gen-2e0abfa59e574a729116",
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 0,
+        "TASK_FAILURE": 10
+      },
+      "worker_returncode": 0,
+      "interrupted": false,
+      "complete_candidates": 10,
+      "min_steps": 134,
+      "max_steps": 212,
+      "source_demo_keys": [
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_6",
+        "demo_8"
+      ]
+    },
+    {
+      "recipe_id": "robocasa.OpenDishwasher.mimicgen.v1",
+      "job_id": "gen-9a2fb8922853434c92af",
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 0,
+        "TASK_FAILURE": 10
+      },
+      "worker_returncode": 0,
+      "interrupted": false,
+      "complete_candidates": 10,
+      "min_steps": 128,
+      "max_steps": 211,
+      "source_demo_keys": [
+        "demo_0",
+        "demo_2",
+        "demo_3",
+        "demo_6",
+        "demo_7",
+        "demo_8"
+      ]
+    },
+    {
+      "recipe_id": "robocasa.OpenStandMixerHead.mimicgen.v1",
+      "job_id": "gen-6b82f463c52d47198a58",
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 0,
+        "TASK_FAILURE": 10
+      },
+      "worker_returncode": 0,
+      "interrupted": false,
+      "complete_candidates": 10,
+      "min_steps": 107,
+      "max_steps": 367,
+      "source_demo_keys": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8"
+      ]
+    }
+  ],
+  "retry_batch": {
+    "id": "gbatch-94411424fe0e41acb925f7aaf164ebcb",
+    "name": "G2-20261111-MimicGen-retry-1 · 1",
+    "status": "READY",
+    "plan_sha256": "cabcb115686a83aab8fcca645013af20ec5a3b3cf0102835eb0650215a5a9a98",
+    "budgets": {
+      "max_inflight": 1,
+      "max_elapsed_seconds": 18210,
+      "max_dispatches": 5,
+      "max_reserved_output_bytes": 5368709120,
+      "initial_output_bytes": 5368709120
+    },
+    "members": [
+      {
+        "recipe_id": "robocasa.OpenFridgeDrawer.mimicgen.v1",
+        "plan_id": "gplan-202b3d7f326b48f69c45",
+        "plan_sha256": "88d704040625d0e324494bb105b0983e75487fd95382048c74297ce14ac6d57e",
+        "request": {
+          "max_bytes": 1073741824,
+          "max_candidates": 100,
+          "max_steps": 2000,
+          "max_wall_seconds": 3600,
+          "purpose": "NATIVE_VALIDATION",
+          "recipe_id": "robocasa.OpenFridgeDrawer.mimicgen.v1",
+          "seed": 100,
+          "source_dataset_id": null,
+          "split": "TRAIN",
+          "target_episodes": 1
+        },
+        "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b"
+      },
+      {
+        "recipe_id": "robocasa.SlideToasterOvenRack.mimicgen.v1",
+        "plan_id": "gplan-08d91798791f49139be7",
+        "plan_sha256": "5548c68304f9fad12c9b0ae671d2e48315fa0360984b5387753cf14f93c3c4b8",
+        "request": {
+          "max_bytes": 1073741824,
+          "max_candidates": 100,
+          "max_steps": 2000,
+          "max_wall_seconds": 3600,
+          "purpose": "NATIVE_VALIDATION",
+          "recipe_id": "robocasa.SlideToasterOvenRack.mimicgen.v1",
+          "seed": 100,
+          "source_dataset_id": null,
+          "split": "TRAIN",
+          "target_episodes": 1
+        },
+        "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b"
+      },
+      {
+        "recipe_id": "robocasa.OpenToasterOvenDoor.mimicgen.v1",
+        "plan_id": "gplan-c67b1e952ce6455da1e9",
+        "plan_sha256": "597ad83c79fa8983929aa314b5ebda685496581c267af5f18631fc1d4dea3990",
+        "request": {
+          "max_bytes": 1073741824,
+          "max_candidates": 100,
+          "max_steps": 2000,
+          "max_wall_seconds": 3600,
+          "purpose": "NATIVE_VALIDATION",
+          "recipe_id": "robocasa.OpenToasterOvenDoor.mimicgen.v1",
+          "seed": 100,
+          "source_dataset_id": null,
+          "split": "TRAIN",
+          "target_episodes": 1
+        },
+        "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b"
+      },
+      {
+        "recipe_id": "robocasa.OpenDishwasher.mimicgen.v1",
+        "plan_id": "gplan-b80fb024dec345d286e8",
+        "plan_sha256": "56fe4f29829f71c35245f9e393717a215f5dc6a4156f34245804ca0b46274cc3",
+        "request": {
+          "max_bytes": 1073741824,
+          "max_candidates": 100,
+          "max_steps": 2000,
+          "max_wall_seconds": 3600,
+          "purpose": "NATIVE_VALIDATION",
+          "recipe_id": "robocasa.OpenDishwasher.mimicgen.v1",
+          "seed": 100,
+          "source_dataset_id": null,
+          "split": "TRAIN",
+          "target_episodes": 1
+        },
+        "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b"
+      },
+      {
+        "recipe_id": "robocasa.OpenStandMixerHead.mimicgen.v1",
+        "plan_id": "gplan-755836d0b7f3448db545",
+        "plan_sha256": "354ed56f6fea4d4104a0ffeca38256cfd232004612f4263a7d0a104441a80b88",
+        "request": {
+          "max_bytes": 1073741824,
+          "max_candidates": 100,
+          "max_steps": 2000,
+          "max_wall_seconds": 3600,
+          "purpose": "NATIVE_VALIDATION",
+          "recipe_id": "robocasa.OpenStandMixerHead.mimicgen.v1",
+          "seed": 100,
+          "source_dataset_id": null,
+          "split": "TRAIN",
+          "target_episodes": 1
+        },
+        "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b"
+      }
+    ],
+    "reason_for_new_plans": "Original 5 jobs each exhausted 10 candidates with normal native task failure. Seed 100 and candidate cap 100, wall 3600 seconds; native predicate, source inputs and success target unchanged. Original jobs and failure ledger remain immutable.",
+    "start_policy": "READY; do not consume queued batch wall budget until scheduled capacity window."
+  },
+  "cleanup": {
+    "arrays": 6,
+    "logical_bytes": 39958088,
+    "plan_sha256": "18f5a9ee16cae656c0b60718aba8abb057d2c9c32bc202dab5f5356fcb8d0aab",
+    "postcleanup": [
+      {
+        "job_id": "gen-0e48e7ac270b426cb288",
+        "status": "passed",
+        "frames": 149
+      },
+      {
+        "job_id": "gen-2a11e12e1e7d469e893c",
+        "status": "passed",
+        "frames": 199
+      },
+      {
+        "job_id": "gen-200cb67d3c144cd7a6cf",
+        "status": "passed",
+        "frames": 228
+      },
+      {
+        "job_id": "gen-03f0dfd418124ccfaf64",
+        "status": "passed",
+        "frames": 154
+      },
+      {
+        "job_id": "gen-0e744e32812a48b580d4",
+        "status": "passed",
+        "frames": 275
+      },
+      {
+        "job_id": "gen-480ec0a6d8504b9faa7a",
+        "status": "passed",
+        "frames": 203
+      }
+    ],
+    "references": [],
+    "retained": "Published datasets, official exports, worker originals, failed task reproduction, active jobs, sources, environments, models and caches.",
+    "reference_check_limit": "Other UID processes and exact preexisting systemd/sd-pam identities were not readable; recorded in the private reference ledger. All accessible fd/maps/cwd had no matches.",
+    "interrupted_export_residue": {
+      "path": ".local-data/native-synthesis/live/generation/exports/lerobot-6etlkmzm",
+      "files": 1,
+      "bytes": 0,
+      "retained_reason": "Empty worker.log retained as interruption metadata; no large export arrays remain."
+    }
+  },
+  "live_monitor": {
+    "pid": 3419633,
+    "session": 79534,
+    "observations": 315,
+    "peak_native_workers": 1,
+    "violation": false,
+    "batches": [
+      {
+        "id": "gbatch-f71ae942421b4273b9ed0961533e15b3",
+        "status": "RUNNING",
+        "dispatches": 22,
+        "counts": {
+          "succeeded": 16,
+          "failed": 5,
+          "running": 1,
+          "PENDING": 10
+        }
+      },
+      {
+        "id": "gbatch-70c55fa5153e422e951fab26024bf714",
+        "status": "RUNNING",
+        "dispatches": 7,
+        "counts": {
+          "succeeded": 5,
+          "interrupted": 1,
+          "queued": 1,
+          "PENDING": 5
+        }
+      }
+    ]
+  },
+  "guard": {
+    "host_service_pid": 3418639,
+    "port": 8081,
+    "selected_gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+    "last_observed_at": 1794378452.8744285,
+    "stop_reason": null,
+    "compute": [
+      {
+        "pid": "3409891",
+        "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "process": "/home/byd/Projects/sim-platform/.runtimes/envs/policy-pi05/bin/python",
+        "memory": "8640 MiB"
+      },
+      {
+        "pid": "3409853",
+        "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "process": "/home/byd/Projects/sim-platform/.runtimes/envs/robotwin/bin/python",
+        "memory": "6321 MiB"
+      }
+    ]
+  },
+  "download": {
+    "active_stage": 4,
+    "native_acceptance": false,
+    "pid": 3058984,
+    "rate_limit_bytes_per_second": 8388608,
+    "resumptions": [
+      {
+        "at": 1794352647.6131308,
+        "pid": 2963255,
+        "previous_pid": 2526001,
+        "reason": "Previous process and tool handle absent; interrupted reservations and partial bytes preserved"
+      },
+      {
+        "at": 1794357729.7188225,
+        "pid": 3058984,
+        "previous_pid": 2963255,
+        "reason": "Previous process and tool handle absent; interrupted reservations and partial bytes preserved"
+      }
+    ],
+    "source_count": 99,
+    "stages": [
+      {
+        "index": 1,
+        "state_path": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/libero-remaining-stage-01-state.json",
+        "status": "completed"
+      },
+      {
+        "index": 2,
+        "state_path": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/libero-remaining-stage-02-state.json",
+        "status": "completed"
+      },
+      {
+        "index": 3,
+        "state_path": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/libero-remaining-stage-03-state.json",
+        "status": "completed"
+      }
+    ],
+    "status": "running"
+  },
+  "validation_scope": "No product code or environment changes. Verified current worker/recipe/plan/job identity, accepted native trajectories, official frame readback, cleanup and post-cleanup evidence; no redundant CPU suite or frontend build. Local operational guard identity tests: 8 passed; service recovered under unchanged GPU0 exclusion, compute conflict and resource thresholds.",
+  "remaining": [
+    "All remaining MimicGen native and official acceptance, including saved five retries",
+    "Remaining 11 RoboCasa replay formal acceptances, including the separately frozen interrupted-member retry",
+    "Four ManiSkill retries",
+    "130 LIBERO acceptances, 63 plans frozen",
+    "Actual browser zoom",
+    "Full G0/G1 dependency integration, main fast-forward and branch cleanup"
+  ],
+  "service_recovery": {
+    "root_cause": "Known GNOME System Monitor pure graphics process was absent from desktop allowlist; guard correctly stopped only synthesis on unclassified resource use.",
+    "identity": {
+      "present": true,
+      "uid": 1000,
+      "exe": "/usr/bin/gnome-system-monitor",
+      "cmdline": "/usr/bin/gnome-system-monitor ",
+      "binary": {
+        "owner": 0,
+        "mode": "0o100755",
+        "resolved": "/usr/bin/gnome-system-monitor"
+      },
+      "gpu1_rows": [
+        {
+          "pid": "528269",
+          "gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+          "type": "G",
+          "process": "/usr/lib/xorg/Xorg",
+          "memory": "806 MiB"
+        },
+        {
+          "pid": "528535",
+          "gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+          "type": "G",
+          "process": "/usr/bin/gnome-shell",
+          "memory": "201 MiB"
+        },
+        {
+          "pid": "529934",
+          "gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+          "type": "G",
+          "process": "/usr/lib/chatgpt/ChatGPT",
+          "memory": "256 MiB"
+        },
+        {
+          "pid": "533078",
+          "gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+          "type": "G",
+          "process": "/opt/google/chrome/chrome",
+          "memory": "254 MiB"
+        },
+        {
+          "pid": "533088",
+          "gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+          "type": "G",
+          "process": "/usr/libexec/xdg-desktop-portal-gnome",
+          "memory": "8 MiB"
+        },
+        {
+          "pid": "3415855",
+          "gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+          "type": "G",
+          "process": "/usr/bin/gnome-system-monitor",
+          "memory": "29 MiB"
+        }
+      ]
+    },
+    "old_service_terminal": {
+      "host_supervisor_pid": 3247775,
+      "bwrap_pid": 3247788,
+      "host_service_pid": 3247789,
+      "pid_namespace": "pid:[4026533558]",
+      "selected_gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+      "visible_device_nodes": [
+        "/dev/nvidia1",
+        "/dev/nvidiactl",
+        "/dev/nvidia-uvm",
+        "/dev/nvidia-uvm-tools",
+        "/dev/nvidia-modeset",
+        "/dev/dri/renderD130",
+        "/dev/dri/card3"
+      ],
+      "before": [
+        {
+          "pid": "3241156",
+          "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+          "process": "/home/byd/Projects/sim-platform/.runtimes/envs/policy-pi05/bin/python",
+          "memory": "9636 MiB"
+        },
+        {
+          "pid": "3241121",
+          "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+          "process": "/home/byd/Projects/sim-platform/.runtimes/envs/robotwin/bin/python",
+          "memory": "7875 MiB"
+        }
+      ],
+      "desktop_graphics_baseline": {
+        "528269": {
+          "process": "/usr/lib/xorg/Xorg",
+          "starttime": "9838659"
+        },
+        "528535": {
+          "process": "/usr/bin/gnome-shell",
+          "starttime": "9838930"
+        },
+        "529934": {
+          "process": "/usr/lib/chatgpt/ChatGPT",
+          "starttime": "9847278"
+        },
+        "533078": {
+          "process": "/opt/google/chrome/chrome",
+          "starttime": "9859087"
+        },
+        "533088": {
+          "process": "/usr/libexec/xdg-desktop-portal-gnome",
+          "starttime": "9859089"
+        },
+        "3415143": {
+          "process": "/usr/bin/nautilus",
+          "starttime": "44182923"
+        }
+      },
+      "started_at": 1794367054.0287912,
+      "max_wall_seconds": 604800,
+      "minimum_memory_gib": 12,
+      "minimum_free_disk_gib": 100,
+      "data_root": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live",
+      "port": 8081,
+      "native_acceptance": false,
+      "seconds": 10551.821,
+      "watchdog_stop_reason": "new or changed graphics/compute process on selected GPU",
+      "returncode": 137,
+      "after": [
+        {
+          "pid": "3409891",
+          "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+          "process": "/home/byd/Projects/sim-platform/.runtimes/envs/policy-pi05/bin/python",
+          "memory": "8640 MiB"
+        },
+        {
+          "pid": "3409853",
+          "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+          "process": "/home/byd/Projects/sim-platform/.runtimes/envs/robotwin/bin/python",
+          "memory": "5447 MiB"
+        }
+      ],
+      "status": "terminal"
+    },
+    "changes": [
+      {
+        "file": "confinement.py",
+        "before_sha256": "a3b1d2b6ce5ad99fb09ce6d432c87779943540590051dcfebd8232868d4e4b7c",
+        "after_sha256": "fac2cb8c6138da9a06a7909c3f2acadeb68d4fd38454e2e1fc04e3d9f13c4dea",
+        "diff": "--- before/confinement.py\n+++ after/confinement.py\n@@ -116,7 +116,7 @@\n def desktop_baseline(rows):\n     allowed = {'/usr/lib/xorg/Xorg', '/usr/bin/gnome-shell', '/usr/lib/chatgpt/ChatGPT',\n                '/opt/google/chrome/chrome', '/usr/libexec/xdg-desktop-portal-gnome',\n-               '/usr/share/code/code', '/usr/bin/nautilus'}\n+               '/usr/share/code/code', '/usr/bin/nautilus','/usr/bin/gnome-system-monitor'}\n     baseline = {}\n     for row in rows:\n         if row['gpu_uuid'] != GPU:\n"
+      },
+      {
+        "file": "desktop_gpu_identity.py",
+        "before_sha256": "c7cd1265c8332f27f8baffcc1841603a9f992f2df2fc1a96c878790d950cc367",
+        "after_sha256": "28ce8d4f52fbc62302e2f5ab4ded4e86f0793e08ad62acff88134a5ed618ebe7",
+        "diff": "--- before/desktop_gpu_identity.py\n+++ after/desktop_gpu_identity.py\n@@ -4,7 +4,7 @@\n from confinement import GPU, process_start\n ALLOWED = {'/usr/lib/xorg/Xorg','/usr/bin/gnome-shell','/usr/lib/chatgpt/ChatGPT',\n  '/opt/google/chrome/chrome','/usr/libexec/xdg-desktop-portal-gnome',\n- '/usr/share/code/code','/usr/bin/nautilus'}\n+ '/usr/share/code/code','/usr/bin/nautilus','/usr/bin/gnome-system-monitor'}\n \n def observe_desktop(row):\n     proc=Path('/proc')/row['pid']\n"
+      },
+      {
+        "file": "test_desktop_gpu_identity.py",
+        "before_sha256": "3b7d3da740f21785adf5c115cb68677fbeb1543f39c9c33cf90ecb545ae67353",
+        "after_sha256": "bb76ef611ca9fd653555dbc98d4d0c2573b8ab3589e9858e33f871cf11b4dfa5",
+        "diff": "--- before/test_desktop_gpu_identity.py\n+++ after/test_desktop_gpu_identity.py\n@@ -23,4 +23,14 @@\n  def test_permission_error_propagates_to_guard(self):\n   with patch('desktop_gpu_identity.observe_desktop',side_effect=PermissionError):\n    with self.assertRaises(PermissionError):new_desktop_graphics([ROW],{})\n+ def test_system_monitor_graphics_requires_identity_and_limit(self):\n+  row=dict(ROW,process='/usr/bin/gnome-system-monitor',memory='41 MiB')\n+  identity=dict(IDENTITY,process=row['process'])\n+  with patch('desktop_gpu_identity.observe_desktop',return_value=identity) as observe:\n+   self.assertEqual(new_desktop_graphics([row],{}),{'12':identity});observe.assert_called_once()\n+   for rejected in [dict(row,type='C'),dict(row,type='C+G'),dict(row,memory='257 MiB'),dict(row,process='/tmp/gnome-system-monitor')]:\n+    self.assertEqual(new_desktop_graphics([rejected],{}),{})\n+ def test_system_monitor_identity_mismatch_rejected(self):\n+  with patch('desktop_gpu_identity.observe_desktop',return_value=None):\n+   self.assertEqual(new_desktop_graphics([dict(ROW,process='/usr/bin/gnome-system-monitor')],{}),{})\n if __name__=='__main__':unittest.main()\n"
+      }
+    ],
+    "tests": {
+      "command": ".venv/bin/python .local-data/native-synthesis/setup/test_desktop_gpu_identity.py",
+      "passed": 8
+    },
+    "preserved_guards": [
+      "GPU0 device nodes hidden from synthesis",
+      "Same UID, exact executable and process start-time check for new desktop admissions",
+      "Only G type and <=256 MiB for newly admitted graphics; C and C+G never admitted",
+      "Unknown executables and identity mismatches rejected",
+      "GPU compute contention, 12 GiB RAM floor, 100 GiB disk floor unchanged"
+    ],
+    "new_service": {
+      "host_supervisor_pid": 3418623,
+      "bwrap_pid": 3418638,
+      "host_service_pid": 3418639,
+      "pid_namespace": "pid:[4026533548]",
+      "selected_gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+      "visible_device_nodes": [
+        "/dev/nvidia1",
+        "/dev/nvidiactl",
+        "/dev/nvidia-uvm",
+        "/dev/nvidia-uvm-tools",
+        "/dev/nvidia-modeset",
+        "/dev/dri/renderD130",
+        "/dev/dri/card3"
+      ],
+      "before": [
+        {
+          "pid": "3409891",
+          "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+          "process": "/home/byd/Projects/sim-platform/.runtimes/envs/policy-pi05/bin/python",
+          "memory": "8640 MiB"
+        },
+        {
+          "pid": "3409853",
+          "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+          "process": "/home/byd/Projects/sim-platform/.runtimes/envs/robotwin/bin/python",
+          "memory": "6057 MiB"
+        }
+      ],
+      "desktop_graphics_baseline": {
+        "528269": {
+          "process": "/usr/lib/xorg/Xorg",
+          "starttime": "9838659"
+        },
+        "528535": {
+          "process": "/usr/bin/gnome-shell",
+          "starttime": "9838930"
+        },
+        "529934": {
+          "process": "/usr/lib/chatgpt/ChatGPT",
+          "starttime": "9847278"
+        },
+        "533078": {
+          "process": "/opt/google/chrome/chrome",
+          "starttime": "9859087"
+        },
+        "533088": {
+          "process": "/usr/libexec/xdg-desktop-portal-gnome",
+          "starttime": "9859089"
+        }
+      },
+      "started_at": 1794377759.1169853,
+      "max_wall_seconds": 604800,
+      "minimum_memory_gib": 12,
+      "minimum_free_disk_gib": 100,
+      "data_root": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live",
+      "port": 8081,
+      "native_acceptance": false
+    },
+    "interrupted_job_after_recovery": {
+      "accepted_episodes": 0,
+      "attempted_candidates": 0,
+      "created_at": "2026-11-11T06:09:17.038463+00:00",
+      "dataset_id": null,
+      "error": "控制服务重启，候选边界已保留；请显式重试。",
+      "execution_capacity": {
+        "fencing_token": 189,
+        "lease_id": "e96e49fa891349c3b9bb04987101f5f5",
+        "mode": "exclusive",
+        "renderer": "provider_default"
+      },
+      "execution_error_candidates": 0,
+      "finished_at": "2026-11-11T06:16:34.312405+00:00",
+      "id": "gen-6824f6e5aac94c968a79",
+      "lineage_id": "gen-6824f6e5aac94c968a79",
+      "outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 0,
+        "TASK_FAILURE": 0
+      },
+      "plan_id": "gplan-578ec1251085467da171",
+      "purpose": "NATIVE_VALIDATION",
+      "recipe_id": "robocasa.PickPlaceCounterToCabinet.source_replay.registry.v1",
+      "rejected_candidates": 0,
+      "requested_episodes": 1,
+      "retry_of": null,
+      "started_at": "2026-11-11T06:13:21.705819+00:00",
+      "status": "interrupted",
+      "stopped_reason": null,
+      "task_failed_candidates": 0,
+      "unevaluated_candidates": 0
+    },
+    "pending_official_before_recovery": {
+      "gen-0e744e32812a48b580d4": false,
+      "gen-480ec0a6d8504b9faa7a": false
+    }
+  },
+  "interrupted_replay_retry": {
+    "id": "gbatch-cd4ed0444696426abcfe4b8849fa9a1f",
+    "status": "READY",
+    "name": "G2-20261111-RoboCasa-interrupted-retry · 1",
+    "plan_sha256": "ff51cd3ceae815a83e8bbb471cfe076a11b7a23e3426c0942c61be4d11776c61",
+    "budgets": {
+      "max_inflight": 1,
+      "max_elapsed_seconds": 1890,
+      "max_dispatches": 1,
+      "max_reserved_output_bytes": 1073741824,
+      "initial_output_bytes": 1073741824
+    },
+    "members": [
+      {
+        "recipe_id": "robocasa.PickPlaceCounterToCabinet.source_replay.registry.v1",
+        "plan_id": "gplan-6f5bb183f3c94f6e8dbc",
+        "plan_sha256": "4c34a5fdd456657220757ab602b9379cb3cb0a8055d86a327f74ae280c737580",
+        "request": {
+          "max_bytes": 1073741824,
+          "max_candidates": 10,
+          "max_steps": 2000,
+          "max_wall_seconds": 1800,
+          "purpose": "NATIVE_VALIDATION",
+          "recipe_id": "robocasa.PickPlaceCounterToCabinet.source_replay.registry.v1",
+          "seed": 42,
+          "source_dataset_id": null,
+          "split": "TRAIN",
+          "target_episodes": 1
+        }
+      }
+    ]
+  }
+}

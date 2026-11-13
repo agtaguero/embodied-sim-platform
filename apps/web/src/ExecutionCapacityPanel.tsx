@@ -5,7 +5,8 @@ import './ExecutionCapacityPanel.css'
 type CpuSlots = 1 | 2
 type CapacityTask = {id: string; scope: string; run_id: string; mode: 'cpu_shared' | 'exclusive'; state?: string}
 type CapacitySnapshot = {
-  status: 'ready' | 'draining' | 'unavailable'
+  status: 'ready' | 'paused' | 'draining' | 'unavailable'
+  execution_gate?: {enabled: boolean; allowed: boolean; reason: string | null}
   accepting: boolean
   cpu_slots: CpuSlots | null
   owner_id: string | null
@@ -34,7 +35,7 @@ async function requestCapacity(signal: AbortSignal, slots?: CpuSlots): Promise<C
   })
   if (!response.ok) throw new CapacityRequestError(response.status)
   const value = await response.json() as CapacitySnapshot
-  if (!value || !['ready', 'draining', 'unavailable'].includes(value.status) || !Array.isArray(value.active) || !Array.isArray(value.waiting)
+  if (!value || !['ready', 'paused', 'draining', 'unavailable'].includes(value.status) || !Array.isArray(value.active) || !Array.isArray(value.waiting)
     || (value.status !== 'unavailable' && value.cpu_slots !== 1 && value.cpu_slots !== 2)) {
     throw new Error('执行容量状态无法读取，请刷新后重试。')
   }
@@ -102,16 +103,17 @@ export default function ExecutionCapacityPanel() {
   }, [refresh])
 
   const busy = !!snapshot && (snapshot.active.length > 0 || snapshot.waiting.length > 0)
+  const paused = snapshot?.status === 'paused'
   useEffect(() => {
-    if (!busy) return
+    if (!busy && !paused) return
     const timer = window.setInterval(() => {
       if (!readController.current || readController.current.signal.aborted || !loading) void refresh()
     }, 5000)
     return () => window.clearInterval(timer)
-  }, [busy, loading, refresh])
+  }, [busy, paused, loading, refresh])
 
   const draining = snapshot?.status === 'draining'
-  const hasTaskStatus = snapshot?.status === 'ready' || draining
+  const hasTaskStatus = snapshot?.status === 'ready' || paused || draining
   const ready = snapshot?.status === 'ready' && snapshot.accepting && !loadError
   const dirty = draft !== null && draft !== snapshot?.cpu_slots
   const save = async (event: React.FormEvent) => {
@@ -163,6 +165,7 @@ export default function ExecutionCapacityPanel() {
       {!snapshot && !loadError && <p className="capacity-loading" role="status"><LoaderCircle size={16} className="spin"/>正在读取执行容量…</p>}
       {snapshot?.status === 'unavailable' && <p className="capacity-message error" role="status">本机执行服务暂不可用。服务就绪后，请刷新容量。</p>}
       {draining && <p className="capacity-message error" role="status">正在停止接单，等待任务收尾。当前不接受新任务，也无法修改执行容量。</p>}
+      {paused && <p className="capacity-message" role="status">资源保护已暂停任务执行，网页和结果查询仍可使用。条件恢复后自动继续排队任务。{snapshot?.execution_gate?.reason && <>原因：{snapshot.execution_gate.reason}</>}</p>}
       <div className="capacity-summary">
         <div><span>已保存 CPU 并发预算</span><strong>{snapshot?.cpu_slots ?? '—'}<small>个任务</small></strong></div>
         <div><span>活动任务</span><strong>{hasTaskStatus && snapshot ? snapshot.active.length : '—'}<small>{exclusiveActive ? '排他占用中' : '个任务'}</small></strong></div>
@@ -184,7 +187,7 @@ export default function ExecutionCapacityPanel() {
         {saveMessage && <p className={`capacity-message ${saveMessage.error ? 'error' : 'success'}`} role={saveMessage.error ? 'alert' : 'status'}>{saveMessage.text}</p>}
       </form>
       {hasTaskStatus && snapshot && <div className="capacity-tasks"><CapacityTasks title="活动任务" tasks={snapshot.active}/><CapacityTasks title="等待任务" tasks={snapshot.waiting} waiting/></div>}
-      <p className="capacity-updated">{updatedAt ? `最近读取 ${updatedAt.toLocaleTimeString('zh-CN', {hour12: false})}` : '尚未取得容量状态'}{busy ? ' · 活动或等待期间每 5 秒刷新' : ' · 可手动刷新查看新任务'}</p>
+      <p className="capacity-updated">{updatedAt ? `最近读取 ${updatedAt.toLocaleTimeString('zh-CN', {hour12: false})}` : '尚未取得容量状态'}{busy || paused ? ' · 活动、等待或资源暂停期间每 5 秒刷新' : ' · 可手动刷新查看新任务'}</p>
     </div>
   </section>
 }

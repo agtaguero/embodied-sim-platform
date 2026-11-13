@@ -1,0 +1,215 @@
+{
+  "schema_version": "native-synthesis-progress.v1",
+  "at": 1794458380.3426619,
+  "status": "implementation_and_focused_cpu_verified_final_regression_and_native_pending",
+  "base": "8af1254",
+  "branch": "codex/native-synthesis",
+  "checkpoint": "checkpoint/2026-11-12-before-robotwin-generation-assets",
+  "scope": {
+    "catalog": "Fresh full-byte robot/object/optional texture identities, randomized backgrounds only for randomized tasks; share reads and failures only within one catalog request; bind PyYAML version.",
+    "worker": "All three RoboTwin providers verify frozen content before delegation and file/directory observations at candidate boundaries; verifier lives inside generation package for global worker hashing and is an explicit provider dependency. Shared evaluation runners unchanged.",
+    "parser": "Stream Collada XML discarding geometry text, tokenize OBJ material declarations only, bind internal missing packaged references as absence, reject references outside bound asset trees.",
+    "native_execution": false,
+    "frontend_changed": false,
+    "service_restarted": false
+  },
+  "code_identity": {
+    "at": 1794458292.1769903,
+    "worker_code_sha256": "4a6d7f9d7ba1bb3cb436f65d54de2067ef71ba63a181c46eb88267040f5183f6",
+    "providers": {
+      "robotwin_expert": "4a8a2a08d0f830ee1a4de1cda49631d49016d0599110f2c3728dea20979f115f",
+      "robotwin_semantic_roles_expert": "125dada8257308ba535e1d7025a244079f3bbf590aee11bf93799b9c76c6b9bc",
+      "robotwin_adjust_bottle_expert": "62d7f9bee56800b2d574189120289ab3ab37c3638c004da40ed754f5fbcb471d",
+      "libero_registry_source_replay": "4fd0fa11782d95b6e9f133882491fd50c8833a4fe4db29a3c6ee8ff23588f3b8"
+    },
+    "code_files": {
+      "local_platform/generation/catalog.py": "2d3a791f6f08b1d6495576151ace821a74db12ee56086ede71199ae2c4249077",
+      "local_platform/generation/native_robotwin.py": "77ad0e2c7004479ee6ea91e5cfda5f09269a8b64efc1cb2f9de5cf168a7497d8",
+      "local_platform/generation/native_robotwin_semantic.py": "47fecf86e63b443fcbc4b7a2ae7cc880da4fd29355a70df36dce1584516092b9",
+      "local_platform/generation/robotwin_generation_assets.py": "ecd9401255afa828c4f1a24430fbbf9841ce57e4a619321a8ff1a813c604b011",
+      "local_platform/generation/source_replay_assets.py": "100368ed704d278e832e3aba70de521dbf01917c1aca311b905de95eb3da386c",
+      "local_platform/generation/providers/robotwin_expert.json": "59151600e4c2b8b4596243ba87eb9e3c00b4b734215f36a5491f9744277efaa1",
+      "local_platform/generation/providers/robotwin_semantic_roles_expert.json": "8f00785afc410cba1b91612fa9c36524bce781e0ff91ac8bcd8fa13084890033",
+      "local_platform/generation/providers/robotwin_adjust_bottle_expert.json": "e3a4f4702d7b0d209742aae89574b6e44faf961aaeab4b7cca848efb570df33a"
+    },
+    "runtime_import": {
+      "python": "/home/byd/Projects/sim-platform-synthesis/.runtimes/envs/robotwin/bin/python",
+      "version": "3.11.16",
+      "pyyaml": "6.0.2",
+      "module": "/home/byd/Projects/sim-platform-synthesis/local_platform/generation/robotwin_generation_assets.py",
+      "native_simulator_started": false
+    }
+  },
+  "verification": {
+    "focused_final": {
+      "passed": 199,
+      "seconds": 10.65
+    },
+    "actual_asset_reference_graph": {
+      "at": 1794457831.0780027,
+      "scope": "Read-only complete selected tree inventory and native URDF/YAML/mesh/material reference validation, not full byte hashing or native execution",
+      "source_path": "/home/byd/Projects/sim-platform/.runtimes/sources/robotwin-source",
+      "snapshot_entries": 21164,
+      "reference_paths_bound": true,
+      "missing_packaged_references": 2,
+      "missing_edges": [
+        [
+          "assets/objects/016_oven/7347/mobility.urdf",
+          "assets/objects/016_oven/7347/textured_objs/new-6.obj"
+        ],
+        [
+          "assets/objects/037_box/426/textured_objs/original-5.obj",
+          "assets/objects/037_box/426/textured_objs/无标题.mtl"
+        ]
+      ],
+      "stable_inventory": true,
+      "native_execution": false,
+      "asset_content_identity_verified": false
+    },
+    "initial_nonfinal_full_cpu": {
+      "passed": 7991,
+      "failed": 3,
+      "skipped": 43,
+      "seconds": 441.33,
+      "failure_reason": "The full run started before module relocation finished; already collected tests retained the old helper path. This run is not final-tree validation. Final-package focused recheck passed; full final-tree run started separately."
+    },
+    "final_full_cpu": {
+      "status": "running",
+      "result_path": ".local-data/native-synthesis/setup/unit81-final-cpu-result.json",
+      "session": 26405,
+      "pid_at_launch": 197858,
+      "code_before_after_digest_required": true
+    },
+    "final_full_asset_bytes": {
+      "status": "running_with_io_pressure_pauses",
+      "result_path": ".local-data/native-synthesis/setup/unit81f-full-asset-audit.json",
+      "session": 56531,
+      "pid_at_launch": 193119,
+      "guard_path": ".local-data/native-synthesis/setup/unit81f-full-asset-guard.json",
+      "not_native_acceptance": true
+    }
+  },
+  "libero_queue": {
+    "at": 1794458315.987832,
+    "http_status": 200,
+    "processes": {
+      "12017": [
+        "/home/byd/Projects/sim-platform-synthesis/.venv/bin/python",
+        "-B",
+        "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/run-persistent-service-loop.py",
+        ""
+      ],
+      "42645": [
+        "/home/byd/Projects/sim-platform-synthesis/.venv/bin/python",
+        "-B",
+        "-m",
+        "uvicorn",
+        "local_platform.server:app",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8081",
+        ""
+      ]
+    },
+    "monitor_observed_at": 1794458315.358814,
+    "batches": [
+      {
+        "id": "gbatch-a015ce9a866c4e179bd39c6c1cd24b3b",
+        "status": "COMPLETE",
+        "dispatches": 32,
+        "members": {
+          "succeeded": 32
+        }
+      },
+      {
+        "id": "gbatch-cd9e1e8130ad4bb29141eebf3c44fbf3",
+        "status": "PARTIAL",
+        "dispatches": 32,
+        "members": {
+          "succeeded": 31,
+          "partial": 1
+        }
+      },
+      {
+        "id": "gbatch-588771cc1200431ea9df83c7d924069c",
+        "status": "COMPLETE",
+        "dispatches": 32,
+        "members": {
+          "succeeded": 32
+        }
+      },
+      {
+        "id": "gbatch-53995cf6cb2c4a8d86734e482ad87215",
+        "status": "COMPLETE",
+        "dispatches": 29,
+        "members": {
+          "succeeded": 29
+        }
+      },
+      {
+        "id": "gbatch-e77a7c35bbf142adaa767b57dd0556ea",
+        "status": "COMPLETE",
+        "dispatches": 1,
+        "members": {
+          "succeeded": 1
+        }
+      }
+    ],
+    "active_leases": [],
+    "native_workers": [],
+    "violation": false,
+    "service_restarted_this_unit": false,
+    "new_code_deployed_to_service": false
+  },
+  "acceptance_limit": "The previous 27 LIBERO registrations remain historical evidence under their frozen worker. LIBERO provider implementation digest is unchanged, but the global worker changed. No new final-worker native acceptance is claimed. Final all-supported frontend validation required after code completion.",
+  "cleanup": {
+    "completed_logical_bytes": 4057281,
+    "completed_regular_files": 5997,
+    "completed_special_entries": 498,
+    "completed_empty_directories": 6923,
+    "initial_full_fixture_cleanup": "in progress; initial plan selects one path per inode, 11 hardlinks deferred for journal-verified follow-up",
+    "initial_cleanup_session": 6043,
+    "final_cpu_fixture": "active and protected",
+    "retained": "All official sources/cache/environments/formal arrays, unit80 minimal asset-gap reproducer, raw reports and failure evidence"
+  },
+  "remaining": [
+    "Finish final unchanged-code CPU regression and full byte check; clean ended test fixtures with reference checks.",
+    "Controlled idle service deployment, then fresh frontend native validation, official LeRobot readback and admission under applicable final identities.",
+    "Complete browser zoom/layout and current capability evidence review.",
+    "Wait for completed G0/G1 integration; safely rebase only independent history, verify whole branch, ff-only merge main.",
+    "Preserve/migrate and verify 8081 plus necessary ignored environments/data before removing dedicated worktree and deleting merged branch."
+  ],
+  "merged": false,
+  "pushed": false,
+  "worktree_deleted": false,
+  "artifacts": {
+    ".local-data/native-synthesis/setup/unit81-final-code-identity.json": "ba6df10f3a8ec1ddd257a10e215fb681424c2e5d1b5972f3caa0d343e183f7eb",
+    ".local-data/native-synthesis/setup/unit81-service-queue-snapshot.json": "d3e5235fe91fd18c9bd2baa83118ef0fbe119bd4ffe133cb664f609a8a54d629",
+    ".local-data/native-synthesis/setup/unit81d-asset-reference-audit.json": "b1e4367371c6390ad091a7395977711350438248e5b2d04ba4883672d1d17582",
+    ".local-data/native-synthesis/setup/unit81d-asset-reference-audit.log": "f4c96bc139478b9a0186e6ed30f9f8577127d25e342b122b2a359b1106858e86",
+    ".local-data/native-synthesis/setup/unit81-cpu-result.json": "3f9ecf9ec1c56151893f31a57eb1a01ecc6d669af34a9cff32b5dd9ab899f287",
+    ".local-data/native-synthesis/setup/unit81-cpu-junit.xml": "3fc047d417990bb62c9574d4c3e88835fb1b638b8a46e2ad6019c5b93dee61b3",
+    ".local-data/native-synthesis/setup/unit81-full-cpu-regression.log": "4d60dfcf678c0b9c36af28284f43d1a7a8f9ca8f5465bd08b8c20d38c3f95e5c",
+    ".local-data/native-synthesis/setup/unit81-final-package-junit.xml": "f40dafc5b0a07b71c816dc3aa9e032efa936f7259cfa0476ebe9ab67a5bb5c63",
+    ".local-data/native-synthesis/setup/unit81-target-cpu-cleanup-result.json": "a571674ed9ebe6f955d772bfcdf0506b3e564759ce80e718bec965045f857087",
+    ".local-data/native-synthesis/setup/unit81-final-target-cpu-cleanup-result.json": "9a74880269034dc90f8e2868b2d3133e4d51aad225b4b970012ebe269098b370",
+    ".local-data/native-synthesis/setup/unit81-target-cpu-cleanup-plan.json": "b7d0ef5eb40a8480c17940c928f1626c44b889bb176f6aa9d3d228727ffcd1a1",
+    ".local-data/native-synthesis/setup/unit81-final-target-cpu-cleanup-plan.json": "1711711b3bd177610fa0431cf8b36840e36b99cb8d9018cc1b1ac8f487dce3f7",
+    ".local-data/native-synthesis/setup/unit81-target-cpu-cleanup-journal.jsonl": "603e7c1baf14be7b955900f22478e9eb8cdedb036dc37ae8f1e9ebb671f71eff",
+    ".local-data/native-synthesis/setup/unit81-final-target-cpu-cleanup-journal.jsonl": "833a3bc23c41b8785ca12e17294ba8588e65694e1bc7b01e1292026e59856be7",
+    ".local-data/native-synthesis/setup/unit81b-scan-superseded.json": "3a181e1c18d133f77b2155d2585541ceef1dca4afb13fe1a64e316b0cadc15d1",
+    ".local-data/native-synthesis/setup/unit81e-scan-superseded.json": "30fab74c4706353732b6d7b77992d9af77f37e688e01759ca2398228c780f109",
+    ".local-data/native-synthesis/setup/unit81c-asset-reference-audit.log": "662e8f7bd3d367c6711f80cb4878a5575c896615379eafa14f70983d5e2950f0",
+    ".local-data/native-synthesis/setup/unit81-assets-final-junit.xml": "6c4eb77efd646fae2fbdac355be5783a8fd0aad0189b27afb0b1ca3d2d167aa3",
+    ".local-data/native-synthesis/setup/unit81-assets-junit.xml": "b9a3b9c688c13948c7df0ca2ca4f054da2673c3df4eeada1fe9cbe397e49d672",
+    ".local-data/native-synthesis/setup/unit81-assets-missing-parent-junit.xml": "b2008728120b79bc2c60bb885e072bcbb699d74e57cede7543d1b59496788124",
+    ".local-data/native-synthesis/setup/unit81-assets-v3-junit.xml": "ea9e4396ed8c43e2a05b4d834e43048ec8a4ef170f4c8cdeb434c18c184ec65f",
+    ".local-data/native-synthesis/setup/unit81-assets-v4-junit.xml": "71e3d81dd28454047b3f8c0c8c486b1b5bc97ef0f6b2742d81ec2bcef42b2172",
+    ".local-data/native-synthesis/setup/unit81-assets-v5-junit.xml": "e9f614ab014c1defcf3c9ff4a6cd7980031394459c8b7f34972520a8dbe420e7",
+    ".local-data/native-synthesis/setup/unit81-integration-final-junit.xml": "f6c3e48404f46f9791ce6da8351f69ef64a083957b402189680185a83416e604",
+    ".local-data/native-synthesis/setup/unit81-integration-junit.xml": "4cb25900cb91f4667c4c3774f99c3ef10ff559d797545c146172593cb31f1296",
+    ".local-data/native-synthesis/setup/unit81-integration-v2-junit.xml": "acd6fa8e7c5422897374b3d106a97b9e1d87d148b5c9de179bc4ef0f1dee1c05",
+    ".local-data/native-synthesis/setup/unit81-integration-v3-junit.xml": "295f329b29e3d7326df8f373b962c120549a6d32cff770b1cb0bab97e9dfba0c"
+  }
+}

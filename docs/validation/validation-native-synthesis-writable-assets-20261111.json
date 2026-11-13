@@ -1,0 +1,495 @@
+{
+  "schema_version": "native-synthesis-development-validation.v1",
+  "base_commit": "bf11d34",
+  "branch": "codex/native-synthesis",
+  "checkpoint": "checkpoint/2026-11-11-before-synthesis-writable-assets",
+  "scope": "Synthesis-owned RoboCasa XML parent directories and whole-process-tree confinement; formal frontend acceptance still pending.",
+  "native_acceptance": false,
+  "namespace_probe": {
+    "pid": 1,
+    "child_pid": 2,
+    "pid_namespace": "pid:[4026533577]",
+    "session_id": 0,
+    "child_session_id": 2,
+    "gpu0_node_absent": true,
+    "evaluation_root_readonly": true,
+    "current_root_writable": true,
+    "host_init_pid": 2632306,
+    "host_member_pids": [
+      "2632306",
+      "2632307"
+    ],
+    "terminated_all_members": true,
+    "returncode": 137
+  },
+  "render_probe": {
+    "pid": 1,
+    "mujoco": "3.3.1",
+    "renderer": "NVIDIA GeForce RTX 4090/PCIe/SSE2",
+    "vendor": "NVIDIA Corporation",
+    "pixel_std": 45.6453270416178,
+    "pixel_sha256": "e7d2bbd94dfd3120fde438322422f2bfceefaf95588ce29284c80e86ec93d872",
+    "gpu0_node_absent": true,
+    "evaluation_root_readonly": true,
+    "native_acceptance": false,
+    "benchmark_task_performed": false
+  },
+  "initial_native_attempt": {
+    "recipe_id": "robocasa.TurnOnMicrowave.mimicgen.v1",
+    "accepted_episodes": 0,
+    "execution_errors": 1,
+    "reason": "Official MJCFObject writes a temporary XML next to the fixed source asset; readonly source correctly rejected the write.",
+    "plan_sha256": "ccdae3451b4491585f042d21a13ad1e6bf5032a5b80f5f303a966a926c2ea791",
+    "seconds": 131.339
+  },
+  "materialization": {
+    "completed": true,
+    "source": "/home/byd/Projects/sim-platform/.runtimes/sources/robocasa-source",
+    "destination": "/home/byd/Projects/sim-platform-synthesis/.runtimes/sources/robocasa-source",
+    "backup_link": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/robocasa-source-link.before-unit19",
+    "source_revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07",
+    "counts": {
+      "copied_files": 1276,
+      "copied_bytes": 97564134,
+      "linked_files": 4182,
+      "linked_directories": 7617,
+      "writable_asset_directories": 4503
+    },
+    "seconds": 1.463,
+    "native_acceptance": false,
+    "recovery": "Stop own processes; move own materialized directory aside and restore saved symlink; restore associated manifest/provenance/config/settings backups before reusing any frozen plan.",
+    "assets_content_reverified": true
+  },
+  "assets": {
+    "old_manifest_sha256": "6dc996723f86a368d5b26e21496d4f0db22d87be75cb7b187c12851c6ee76779",
+    "new": {
+      "manifest_path": "/home/byd/Projects/sim-platform-synthesis/.local-data/generation-inputs/robocasa-mimicgen/assets-manifest.json",
+      "manifest_sha256": "0a76f5cb9f4d2c36c06d06843de334a0bb0b88bc078dd6efeccdfd25f985ff90",
+      "trees": {
+        "robocasa": {
+          "relative_path": ".runtimes/sources/robocasa-source/robocasa/models/assets",
+          "path": "/home/byd/Projects/sim-platform-synthesis/.runtimes/sources/robocasa-source/robocasa/models/assets",
+          "resolved_path": "/home/byd/Projects/sim-platform-synthesis/.runtimes/sources/robocasa-source/robocasa/models/assets"
+        },
+        "robosuite": {
+          "relative_path": ".runtimes/sources/robocasa-robosuite-source/robosuite/models/assets",
+          "path": "/home/byd/Projects/sim-platform-synthesis/.runtimes/sources/robocasa-robosuite-source/robosuite/models/assets",
+          "resolved_path": "/home/byd/Projects/sim-platform/.runtimes/sources/robocasa-robosuite-source/robosuite/models/assets"
+        }
+      },
+      "file_count": 124376,
+      "size_bytes": 24613429560,
+      "content_digest": "d944ed5b99adb2af9b6a4d597aa755215a7318be6ba1f29bc730fd472365f0b1",
+      "assets_verified": true
+    },
+    "content_digest_unchanged": true,
+    "seconds": 148.576,
+    "manifest_bytes": 53172928,
+    "native_acceptance": false
+  },
+  "input_rebinding": {
+    "tasks": 43,
+    "configurations": 42,
+    "seconds": 28.772,
+    "all_current_provenance_reverified": true,
+    "numeric_hdf5_and_prepared_bytes_unchanged": true,
+    "only_asset_and_provenance_config_fields_changed": true,
+    "historical_gate_untouched": true
+  },
+  "new_native_attempt": {
+    "status": "rejected_execution_error",
+    "accepted_episodes": 0,
+    "execution_errors": 1,
+    "plan_sha256": "6036ee4cf03361b096a11f49d37d82cf9852e2abcc3aa1f0e9209081011270c6",
+    "seconds": 130.421,
+    "reason": "Official robosuite EGL context parses CUDA_VISIBLE_DEVICES as integers and rejects UUID strings. XML generation no longer failed."
+  },
+  "full_cpu_regression": {
+    "first_run": {
+      "passed": 7860,
+      "failed": 42,
+      "skipped": 43,
+      "warnings": 3,
+      "seconds": 522.96
+    },
+    "failure_scope": "42 historical localization tests still expected the previous current asset manifest; test chain now includes this migration and retains old gate/identity assertions.",
+    "targeted_after_fix": {
+      "passed": 51,
+      "seconds": 1.52
+    },
+    "final_run": {
+      "status": "passed",
+      "passed": 7902,
+      "skipped": 43,
+      "warnings": 3,
+      "seconds": 799.46,
+      "exit_code": 0,
+      "command": ".venv/bin/python -B -m pytest -q --basetemp=.local-data/g2-xml-final",
+      "environment": "Own HOME/cache, CUDA disabled, OMP/OpenBLAS/MKL threads 1, nice 15/ionice 3"
+    }
+  },
+  "service": {
+    "status": "running_confined",
+    "host_service_pid": 2671349,
+    "host_supervisor_pid": 2671337,
+    "pid_namespace": "pid:[4026533577]",
+    "host_gpu_index": 1,
+    "logical_gpu_index": 0,
+    "inside": {
+      "pid_inside_namespace": 1,
+      "pid_namespace": "pid:[4026533577]",
+      "data_root": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live",
+      "runtime_root": "/home/byd/Projects/sim-platform-synthesis",
+      "port": 8081,
+      "host": "127.0.0.1",
+      "runtime_home": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/runtime-home",
+      "cuda_visible_devices": "0",
+      "gpu0_node_absent": true,
+      "evaluation_root_readonly": true,
+      "current_root_writable": true,
+      "purpose": "isolated synthesis service; native tasks require frontend submission; no current qualification implied"
+    },
+    "api_checks": {
+      "health": {
+        "status": 200,
+        "body": {
+          "status": "ok",
+          "version": "0.11.0-dev",
+          "mode": "local",
+          "data_dir": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live"
+        }
+      },
+      "generations": {
+        "status": 200,
+        "body": {
+          "items": []
+        }
+      },
+      "datasets": {
+        "status": 200,
+        "body": {
+          "items": []
+        }
+      }
+    },
+    "monitoring": "Compute processes every 0.5 seconds; all graphics/compute processes every 5 seconds. Existing verified desktop processes retained by PID/starttime/executable; new contention stops only this namespace. RAM floor 12 GiB, disk floor 100 GiB, wall limit 7 days.",
+    "native_acceptance": false
+  },
+  "browser": {
+    "apps": [],
+    "browsers": [],
+    "open_error": "Browser is not available: iab",
+    "frontend_submissions": 0
+  },
+  "evidence": {
+    "unit19-namespace-v2-host-probe.json": {
+      "path": ".local-data/native-synthesis/setup/unit19-namespace-v2-host-probe.json",
+      "sha256": "e8cb5c4c7fa1ca77eafcf2feac64451f04ad95efa69be8ac0ccc21c4147f4825"
+    },
+    "mimicgen-confined-render.json": {
+      "path": ".local-data/native-synthesis/setup/mimicgen-confined-render.json",
+      "sha256": "5cb79d313203f42f35860de00bdbc9fc438321896334bc66a6879247e12fdb49"
+    },
+    "mimicgen-confined-render-monitor.json": {
+      "path": ".local-data/native-synthesis/setup/mimicgen-confined-render-monitor.json",
+      "sha256": "3421656fd83fc7176bfcf66c18289f404ebd2ebabdf392f3ca1b2f942b4665be"
+    },
+    "mimicgen-dev-plan.json": {
+      "path": ".local-data/native-synthesis/setup/mimicgen-dev-plan.json",
+      "sha256": "eac9c7044390055037e46fafe01207af1dac6b7be43f75e731b34cba54e95290"
+    },
+    "mimicgen-confined-dev-monitor.json": {
+      "path": ".local-data/native-synthesis/setup/mimicgen-confined-dev-monitor.json",
+      "sha256": "748c5cea8b3fbbba52ce629926adc4958f8290143bd38f1b36835cd129d6e7d1"
+    },
+    "unit19-mimicgen-initial-provider-result.json": {
+      "path": ".local-data/native-synthesis/setup/unit19-mimicgen-initial-provider-result.json",
+      "sha256": "e3e80d17f3e4aff9cbd3f0e1ebeebca60ff8c1126e4ecc76e8131e4ee6bdccd3"
+    },
+    "unit19-robocasa-materialization-result.json": {
+      "path": ".local-data/native-synthesis/setup/unit19-robocasa-materialization-result.json",
+      "sha256": "7d14f2c4648cbd2c8b6d93f61d54602c250431524717450f6c3592f35ab97b9c"
+    },
+    "unit19-assets-manifest-result.json": {
+      "path": ".local-data/native-synthesis/setup/unit19-assets-manifest-result.json",
+      "sha256": "09d8e77e60f11f825afd8bcb03dd8ef0fd42eafa7c622e5d75a3056e5639a310"
+    },
+    "unit19-input-binding-result.json": {
+      "path": ".local-data/native-synthesis/setup/unit19-input-binding-result.json",
+      "sha256": "5ffaa790f9e540ea2d1b55e45b7f7e1f04d838afa78a872db579ed5d5add39a6"
+    },
+    "unit19-binding-review.json": {
+      "path": ".local-data/native-synthesis/setup/unit19-binding-review.json",
+      "sha256": "933abf233bf0b0edfc036f9ce06c73ef67eb9c4515645b9e16140664b61b83f0"
+    },
+    "mimicgen-v2-dev-plan.json": {
+      "path": ".local-data/native-synthesis/setup/mimicgen-v2-dev-plan.json",
+      "sha256": "534ff241d2f7511c8f1e510661c595e9ae4930a256a2aeed1b848e96a53dae22"
+    },
+    "mimicgen-confined-dev-v2-monitor.json": {
+      "path": ".local-data/native-synthesis/setup/mimicgen-confined-dev-v2-monitor.json",
+      "sha256": "89176a80263701cbf0614c42f10ba91cd2ef78fc0aa0e9a7437f2610a44f1ece"
+    },
+    "unit19-mimicgen-v2-provider-result.json": {
+      "path": ".local-data/native-synthesis/setup/unit19-mimicgen-v2-provider-result.json",
+      "sha256": "b4504cd60b62d38b44841a6cd76f0fe2315391ae6f1d1b66e10b1e6d9b8a8339"
+    },
+    "mimicgen-numeric-zero-render-probe.json": {
+      "path": ".local-data/native-synthesis/setup/mimicgen-numeric-zero-render-probe.json",
+      "sha256": "2af1ae1d2d1482ed689c0a28fd148c3bac3d12fe1df8fdb6a523b1f2183e628b"
+    },
+    "robotwin-confined-numeric-zero-device-probe.json": {
+      "path": ".local-data/native-synthesis/setup/robotwin-confined-numeric-zero-device-probe.json",
+      "sha256": "cebd172b7eeb9e5f2b55682b35d4e6b156fe40c2e761ac28b197d698a1bef91e"
+    },
+    "maniskill-confined-numeric-zero-device-probe.json": {
+      "path": ".local-data/native-synthesis/setup/maniskill-confined-numeric-zero-device-probe.json",
+      "sha256": "54c9ad0285f75190df6ad672ca012c529df8f8a2e3d6b5eb83d377e71101c308"
+    },
+    "unit19-localization-tests.log": {
+      "path": ".local-data/native-synthesis/setup/unit19-localization-tests.log",
+      "sha256": "43693025cabde93609936f1f0ad67fc583de1ff2948f2e909a641b5188a898e3"
+    },
+    "unit19-full-regression.log": {
+      "path": ".local-data/native-synthesis/setup/unit19-full-regression.log",
+      "sha256": "f5b31f53a776155f79bcf503f629c6dfe6fd97da1de54237ef51ba9904aa64ef"
+    },
+    "mimicgen-v3-dev-plan.json": {
+      "path": ".local-data/native-synthesis/setup/mimicgen-v3-dev-plan.json",
+      "sha256": "df691653456296575105b948f807454d37de5eba0723058ab105964233c5c2f8"
+    },
+    "mimicgen-confined-dev-v3-monitor.json": {
+      "path": ".local-data/native-synthesis/setup/mimicgen-confined-dev-v3-monitor.json",
+      "sha256": "c61dba6a0d178b65049d1903b8baf216a38a818c0068532c257d3d441b2bbff3"
+    },
+    "unit19-mimicgen-v3-graphics-monitor.json": {
+      "path": ".local-data/native-synthesis/setup/unit19-mimicgen-v3-graphics-monitor.json",
+      "sha256": "39fa8df8511d2a875094e3842a6ad189bda4be7a38a0ca595cc6863e51111831"
+    },
+    "mimicgen-v3-dev-readback.json": {
+      "path": ".local-data/native-synthesis/setup/mimicgen-v3-dev-readback.json",
+      "sha256": "5332adcfafb39a162ac07c99a1fe54a70b53cbe7c7457e468e1528339babdd0d"
+    },
+    "mimicgen-v3-dev-lerobot-report.json": {
+      "path": ".local-data/native-synthesis/setup/mimicgen-v3-dev-lerobot-report.json",
+      "sha256": "1e1911d3ad22c7c26fbce4b0441ffc5a52e4f8df2ed30767ec1367d07caaa27a"
+    },
+    "unit19-service-readback.json": {
+      "path": ".local-data/native-synthesis/setup/unit19-service-readback.json",
+      "sha256": "86389d0084b5d64a3840e03ba97442f263bb1ee484e8dd6227d0aeaf2308e511"
+    },
+    "unit19-post-native-asset-check.json": {
+      "path": ".local-data/native-synthesis/setup/unit19-post-native-asset-check.json",
+      "sha256": "4576698a5de171eaa124958e9f480587a65794a94b0bc80d7cc50ec9869b0d5f"
+    },
+    "confinement.py": {
+      "path": ".local-data/native-synthesis/setup/confinement.py",
+      "sha256": "a3b1d2b6ce5ad99fb09ce6d432c87779943540590051dcfebd8232868d4e4b7c"
+    },
+    "run-confined-service.py": {
+      "path": ".local-data/native-synthesis/setup/run-confined-service.py",
+      "sha256": "fa27d65a553bc6d3db600bf7c8505a6a0b93882f21c6e61f7c4d825cd7b7050d"
+    },
+    "confined-service-worker.py": {
+      "path": ".local-data/native-synthesis/setup/confined-service-worker.py",
+      "sha256": "6a9ee2f9a320b2f151eaa50a9362149a57045be5b3472f776c5d64aa91960507"
+    },
+    "unit19-full-regression-final.log": {
+      "path": ".local-data/native-synthesis/setup/unit19-full-regression-final.log",
+      "sha256": "4b4db2ef7ef56d61911436102d5a07cf0586923c2fd74ab63988196f204e79dd"
+    },
+    "unit19-cleanup-yield-result.json": {
+      "path": ".local-data/native-synthesis/setup/unit19-cleanup-yield-result.json",
+      "sha256": "ed96e0111b04cc81dfd3567b81901f814543ffe01be27aa3cd7e618427aa6ac9"
+    },
+    "unit19-test-cleanup-summary.json": {
+      "path": ".local-data/native-synthesis/setup/unit19-test-cleanup-summary.json",
+      "sha256": "00b5b5aeee30401bb9b3b09186d1111e360967649099f1f38f26ef10c6844849"
+    },
+    "unit19-final-cleanup-summary.json": {
+      "path": ".local-data/native-synthesis/setup/unit19-final-cleanup-summary.json",
+      "sha256": "8228ec6e18792c0adc87f6e664bd7769541d5c3cb15706b5dc0835903642c951"
+    }
+  },
+  "limitations": [
+    "No frontend-submitted formal job or full recipe matrix validation.",
+    "43 MimicGen current identities and all declared native capabilities still require formal revalidation.",
+    "G0/G1 dependencies are unmerged; no main integration, push or branch deletion."
+  ],
+  "device_mapping": {
+    "inside_cuda_and_egl_device": "0",
+    "host_gpu_index": 1,
+    "gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+    "pci": "0000:03:00.0",
+    "cuda_uuid_verified_in": [
+      "robotwin: Torch 2.7.1+cu126, SAPIEN 3.0.0b1",
+      "generation-maniskill: Torch 2.9.0+cu128, SAPIEN 3.0.3"
+    ],
+    "robosuite_renderer": "NVIDIA Corporation / NVIDIA GeForce RTX 4090/PCIe/SSE2",
+    "numeric_one_probe": "Could not initialize EGL display; failed closed, no benchmark task."
+  },
+  "successful_native_attempt": {
+    "status": "development_smoke_passed",
+    "plan_sha256": "a42c71035f2b99f42bb463ecef0465d7a359a81cce3ba835466aa61a9bb28273",
+    "seconds": 266.614,
+    "physical_gpu_index": 1,
+    "logical_cuda_and_egl_index": 0,
+    "observed_graphics_peak_mib": 1178,
+    "watchdog_stop_reason": null,
+    "graphics_watchdog_stop_reason": null,
+    "readback": {
+      "algorithm_modified": false,
+      "command_shape": [
+        109,
+        12
+      ],
+      "control_frequency_hz": 20,
+      "controller_modified": false,
+      "dataset_sha256": "c7f72dbf5e203ce5b15ed68c89a994ce5994f40a10f189376972d7b992412d16",
+      "images": {
+        "obs__rgb_robot0_agentview_left": {
+          "max": 255,
+          "min": 19,
+          "shape": [
+            110,
+            128,
+            128,
+            3
+          ],
+          "std": 63.59289481523937
+        },
+        "obs__rgb_robot0_eye_in_hand": {
+          "max": 255,
+          "min": 19,
+          "shape": [
+            110,
+            128,
+            128,
+            3
+          ],
+          "std": 55.80385665918958
+        }
+      },
+      "lerobot": {
+        "action_conversion": "none",
+        "camera_keys": [
+          "observation.images.rgb_robot0_agentview_left",
+          "next.observation.images.rgb_robot0_agentview_left",
+          "observation.images.rgb_robot0_eye_in_hand",
+          "next.observation.images.rgb_robot0_eye_in_hand"
+        ],
+        "episodes": 1,
+        "format": "v3.0",
+        "fps": 20,
+        "frames": 109,
+        "seconds": 7.51,
+        "verified": true,
+        "version": "0.4.4",
+        "zip_bytes": 9068463,
+        "zip_sha256": "e5d14b5069c5f455d8b34421801c89b437805b94bf9517a438d1afce4ce4c34b"
+      },
+      "native_acceptance": false,
+      "native_success": true,
+      "new_scene": true,
+      "quality": {
+        "accepted": true,
+        "complete_episode": true,
+        "final_native_success": true,
+        "final_native_success_before_forward": true,
+        "finite": true,
+        "first_success_step": 93,
+        "initial_state_success": false,
+        "native_success": true,
+        "native_success_definition": "Unmodified official MimicGen OR of native task predicates after control calls",
+        "official_any_step_success": true,
+        "reward_available": true,
+        "steps": 109
+      },
+      "readback_verified": true,
+      "scope": "Development real trajectory readback and format export; no frontend submission, job lifecycle or current qualification.",
+      "source_array_sha256": "847e24ace5953469799eaa7be86404e6a3cf60cb73f148ace6c7169f4578842b",
+      "source_demo_keys": [
+        "demo_9"
+      ],
+      "steps": 109
+    },
+    "raw_data_retained": false,
+    "retention": "Only plans, metadata, readback/export reports and cleanup ledgers remain; development arrays and ZIP were deleted after verification and cannot be reread or exported from this output."
+  },
+  "post_native_assets": {
+    "asset_structure_unchanged_after_native": true,
+    "no_extra_temporary_xml": true,
+    "mutable_asset_files_rehashed": 210,
+    "mutable_asset_bytes": 2969993,
+    "readonly_linked_bytes_rehashed_in_this_postcheck": false,
+    "previous_full_content_check": "unit19-assets-manifest-result.json",
+    "seconds": 7.71,
+    "native_acceptance": false
+  },
+  "cleanup_serialization": {
+    "cleanup_pid": 2659990,
+    "resumed": true,
+    "waited_seconds": 355.511,
+    "test_process_finished": true
+  },
+  "cleanup": {
+    "initial_regression": {
+      "removed_files": 61028,
+      "logical_bytes": 754892028,
+      "removed_symlinks": 2349,
+      "removed_fifos": 8,
+      "roots": [
+        "/home/byd/Projects/sim-platform-synthesis/.local-data/g2-xml-full"
+      ],
+      "raw_fixtures_retained": false,
+      "rounds": [
+        {
+          "round": 1,
+          "files": 61017,
+          "bytes": 754855604,
+          "plan_sha256": "592e7af83719f741ac3950c039ee8a37f0473436bae8edae26a022fb7660d876"
+        },
+        {
+          "round": 2,
+          "files": 11,
+          "bytes": 36424,
+          "plan_sha256": "c349e932565234d629d8470b679cd06672ab0350504aaf0949d26a6d680db559"
+        }
+      ]
+    },
+    "final_regression_and_development": {
+      "removed_files": 61104,
+      "logical_bytes": 771612149,
+      "removed_symlinks": 2354,
+      "removed_fifos": 8,
+      "roots": [
+        "/home/byd/Projects/sim-platform-synthesis/.local-data/g2-xml-final",
+        "/home/byd/Projects/sim-platform-synthesis/.local-data/g2-xml-targeted",
+        "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/dev-mimicgen",
+        "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/dev-mimicgen-v2",
+        "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/dev-mimicgen-v3"
+      ],
+      "raw_fixtures_retained": false,
+      "rounds": [
+        {
+          "round": 1,
+          "files": 61093,
+          "bytes": 771575725,
+          "plan_sha256": "d6991b06afc439e024013522ef4f62057eda0dd097c13e7b0139c06c8812f32c"
+        },
+        {
+          "round": 2,
+          "files": 11,
+          "bytes": 36424,
+          "plan_sha256": "83e8da659a5b81a309c5517b4cb4174d28497a1f3ea4f161975b9e09ce1528c6"
+        }
+      ]
+    },
+    "combined": {
+      "removed_files": 122132,
+      "logical_bytes": 1526504177,
+      "removed_symlinks": 4703,
+      "removed_fifos": 16
+    }
+  }
+}

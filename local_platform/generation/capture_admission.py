@@ -25,9 +25,10 @@ class AdmissionCaptureService(CaptureService):
                 'external_device_status': 'protocol_available_hardware_not_validated'}
 
 
-def get_catalog(generation):
+def get_catalog(generation, config=None):
     """Keep native recipe identities and dependency checks from the original gate."""
-    value = capture_catalog.get_catalog(generation)
+    value = (capture_catalog.get_catalog(generation) if config is None
+             else capture_catalog.get_catalog(generation, config))
     try:
         saved = read_json(capture_catalog.EVIDENCE)
         evidence = saved.get('recipes', {}) if saved.get('schema_version') == 'capture-capability-evidence.v1' else {}

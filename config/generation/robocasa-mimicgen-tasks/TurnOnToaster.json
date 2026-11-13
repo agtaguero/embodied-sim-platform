@@ -1,9 +1,9 @@
 {
   "official_task_name": "TurnOnToaster",
   "runtime": {
-    "assets_manifest_sha256": "bfc5ef97f6cbcfdbc4518b598fdf99cbae9feea22812d3976e6423c62e962eed",
+    "assets_manifest_sha256": "0a76f5cb9f4d2c36c06d06843de334a0bb0b88bc078dd6efeccdfd25f985ff90",
     "input_provenance": ".local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/input/provenance.json",
-    "input_provenance_sha256": "f119633207ab8845d6e47b74247889a54dc580aa1cfe26a9127e8f3195d87dc5",
+    "input_provenance_sha256": "f85504cf31420a5a16ffa1990b41f072f0123aabd6864ffd8695e53ca757152d",
     "input_sha256": "f8c161d6bddf4aa9aa98669118e774ebe563d822783b92d2e88519c6000b595b",
     "official_config_class": "TurnOnToasterConfig",
     "official_subtasks": [

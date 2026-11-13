@@ -2,6 +2,7 @@
 
 FORMAL_POLICY = "generation-formal-10.v1"
 ADMISSION_POLICY = "generation-positive-success.v1"
+NATIVE_POLICY = "generation-native-lerobot.v1"
 MIN_FORMAL_EPISODES = 10
 OFFLINE_TARGET_BASIS = "current_policy_reference_not_original_run_target"
 
@@ -64,6 +65,29 @@ def evidence_meets_minimum(evidence, *, official_mimicgen=False):
     """Admit audited positive results while retaining historical policy semantics."""
     policy = evidence.get("acceptance_policy")
     scope = evidence.get("validation_scope")
+    if policy == NATIVE_POLICY:
+        count, target = evidence.get("accepted_episodes"), evidence.get("target_episodes")
+        exported = evidence.get("export")
+        if not isinstance(exported, dict) or not isinstance(exported.get("verification"), dict):
+            return False
+        report = exported["verification"]
+        if (scope != "native_workbench" or evidence.get("native_execution_performed") is not True
+                or type(count) is not int or count < 1 or type(target) is not int or target < 1
+                or evidence.get("minimum_successful_episodes") != 1
+                or type(evidence.get("target_reached")) is not bool
+                or report.get("verified") is not True or report.get("lerobot_version") != "0.4.4"
+                or report.get("episodes") != count or type(report.get("frames")) is not int
+                or report["frames"] < count or not report.get("camera_keys")):
+            return False
+        reached = count >= target
+        shortfall = evidence.get("quantity_shortfall")
+        if evidence["target_reached"] != reached:
+            return False
+        if reached:
+            return evidence.get("status") == "passed" and shortfall is None
+        return (evidence.get("status") == "accepted_partial" and isinstance(shortfall, dict)
+                and shortfall.get("actual") == count and shortfall.get("target") == target
+                and isinstance(shortfall.get("reason"), str) and bool(shortfall["reason"].strip()))
     if scope not in (None, "formal", "offline_admission"):
         return False
     offline = scope == "offline_admission" or any(key in evidence for key in (
@@ -100,9 +124,10 @@ def evidence_meets_minimum(evidence, *, official_mimicgen=False):
 
 def admission_display_fields(evidence):
     """Expose only scalar presentation facts, without relabelling old evidence."""
-    if evidence.get("acceptance_policy") != ADMISSION_POLICY or not evidence_meets_minimum(evidence):
+    if evidence.get("acceptance_policy") not in {ADMISSION_POLICY, NATIVE_POLICY} or not evidence_meets_minimum(evidence):
         return {}
-    actual, target = evidence["accepted_episodes"], evidence["formal_target_episodes"]
+    actual = evidence["accepted_episodes"]
+    target = evidence["target_episodes"] if evidence["acceptance_policy"] == NATIVE_POLICY else evidence["formal_target_episodes"]
     partial = not evidence["target_reached"]
     note = (f"已验证{actual}条成功轨迹，未达到{target}条目标；已按部分成功准入。" if partial
             else f"已验证{actual}条成功轨迹，达到{target}条目标。")

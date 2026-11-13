@@ -62,7 +62,7 @@ def test_strict_worker_is_fresh_and_does_not_project(monkeypatch):
     code,out,err=worker(monkeypatch,display.encoded(request))
     assert code==0 and not err
     assert json.loads(out)==dict(protocol=display.STRICT_SCAN_PROTOCOL,key=display.digest(ctx),catalog=original)
-    assert calls==[(ctx['config'],{'refresh':True})]
+    assert calls==[(ctx['config'],{'refresh':True,'data_root':ctx['data_root']})]
 
 
 class ControlledLoader:

@@ -126,14 +126,31 @@ def test_capture_gate_is_independent_of_expert_evidence(tmp_path,monkeypatch):
     assert not get_catalog({'items':[source]})['items'][0]['dependencies_available']
 
 
-def test_portable_keeps_generation_prerequisite(tmp_path,monkeypatch):
+def test_portable_capture_owns_runtime_and_evidence_without_generation(tmp_path, monkeypatch):
     import local_platform.generation.capture_catalog as catalog
-    monkeypatch.setattr(catalog,'EVIDENCE',tmp_path/'gates.json')
-    monkeypatch.setattr(catalog,'code_identity',lambda backend:'frozen-code')
-    source={'id':'portable.test','task_id':'portable_panda_push_cube_v1','provider':'portable_mujoco','method':'SCRIPT_PLANNER',
-            'control_mode':'joint_position','identity_sha256':'expert-code','available':False,'reason':'generation not validated',
-            'validation_status':'dependencies_checked','execution':{'python':'/frozen/python'}}
-    assert not get_catalog({'items':[source]})['items'][0]['dependencies_available']
+    import local_platform.generation.catalog as generation
+    monkeypatch.setattr(catalog, 'EVIDENCE', tmp_path/'gates.json')
+    monkeypatch.setattr(catalog, 'code_identity', lambda backend: 'frozen-code')
+    runtime = {'python': '/frozen/python', 'available': True, 'reason': ''}
+    config = {'runtimes': {'generation-mujoco': {'python': '/frozen/python'}}}
+    calls = []
+    def probe(actual, runtime_id, packages, benchmark):
+        calls.append((actual, runtime_id))
+        return runtime.copy()
+    monkeypatch.setattr(generation, '_runtime', probe)
+    recipe = get_catalog({'items': []}, config)['items'][0]
+    assert recipe['method'] == 'HUMAN_TELEOPERATION'
+    assert 'provider' not in recipe and 'upstream_recipe_id' not in recipe
+    assert recipe['dependencies_available'] and not recipe['available']
+    assert calls == [(config, 'generation-mujoco')]
+    atomic_json(catalog.EVIDENCE, {'schema_version': 'capture-capability-evidence.v1', 'recipes': {
+        recipe['id']: {'identity_sha256': recipe['identity_sha256'], 'status': 'passed',
+                       'accepted_episodes': 1, 'hardware_validated': []}}})
+    assert get_catalog({'items': []}, config)['items'][0]['available']
+    runtime['python'] = '/changed/python'
+    assert not get_catalog({'items': []}, config)['items'][0]['available']
+    runtime.update(available=False, reason='missing mujoco')
+    assert not get_catalog({'items': []}, config)['items'][0]['dependencies_available']
 
 
 def test_native_call_failure_is_terminal_even_before_counter_update():

@@ -147,24 +147,6 @@ def test_actual_hardware_renderer_is_rejected(monkeypatch, name, vendor):
         renderer.inspect_current(env, {"device_index":2})
 
 
-@pytest.mark.parametrize("devices,extension,error", [
-    ([0], b"EGL_MESA_device_software", "missing"),
-    ([0, 1, 2], b"EGL_EXT_device_drm", "not a software device"),
-])
-def test_missing_or_hardware_egl_device_never_falls_back(monkeypatch, devices, extension, error):
-    import sys
-    fixed = {"required_device_extension": "EGL_MESA_device_software"}
-    monkeypatch.setattr(renderer, "identity", lambda **_: fixed)
-    egl = SimpleNamespace(eglQueryDevicesEXT=lambda: devices, eglGetProcAddress=lambda _: 1)
-    monkeypatch.setitem(sys.modules, "mujoco", SimpleNamespace())
-    monkeypatch.setitem(sys.modules, "mujoco.egl", SimpleNamespace(egl_ext=egl))
-    monkeypatch.setattr(renderer.ctypes, "CFUNCTYPE", lambda *_: lambda _: lambda *_: extension)
-    # Keep process environment restoration under pytest's monkeypatch ownership.
-    for key, value in renderer.ENVIRONMENT.items():
-        monkeypatch.setenv(key, value)
-    with pytest.raises(ValueError, match=error):
-        renderer.configure(fixed)
-
 
 def test_actual_software_identity_is_retained_in_full(monkeypatch):
     import sys

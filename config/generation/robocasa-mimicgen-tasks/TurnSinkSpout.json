@@ -1,9 +1,9 @@
 {
   "official_task_name": "TurnSinkSpout",
   "runtime": {
-    "assets_manifest_sha256": "bfc5ef97f6cbcfdbc4518b598fdf99cbae9feea22812d3976e6423c62e962eed",
+    "assets_manifest_sha256": "0a76f5cb9f4d2c36c06d06843de334a0bb0b88bc078dd6efeccdfd25f985ff90",
     "input_provenance": ".local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/TurnSinkSpout/input/provenance.json",
-    "input_provenance_sha256": "2195e1ae2bd2d6467c6685276cb325ffb1c4b2b057b30d57cc62921f2f78dad8",
+    "input_provenance_sha256": "8f68577eb85cd9a6953daaf5583bd8df25e3b8020f3a4d5441a611992814e058",
     "input_sha256": "a4874b2a17e60223dbb8956d0d4fabdad8910ed99aece4d337ca75e1cc17105c",
     "official_config_class": "TurnSinkSpout_Config",
     "official_subtasks": [

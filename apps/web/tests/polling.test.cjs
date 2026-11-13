@@ -314,8 +314,6 @@ test('valid generation deep links retain all entrypoint kinds and fixed referenc
   const instance = {kind: 'instance', resource_id: 'instance-a', version_id: 'version-b', content_sha256: 'digest-b'}
   for (const [route, component, entrypoint] of [
     ['data/recipes', 'GenerationCenter', {kind: 'recipe', recipe_id: 'recipe-a'}],
-    ['data/model', 'GenerationCenter', {kind: 'model_collection', task_ref: task, instance_ref: instance}],
-    ['resources/instances', 'ResourceCenter', {kind: 'resource_expert', task_ref: task, instance_ref: instance}],
     ['data/sources', 'DataAssetCenter', {kind: 'official_source', source_id: 'source-a'}],
     ['data/import', 'DataAssetCenter', {kind: 'dataset_import'}],
   ]) {

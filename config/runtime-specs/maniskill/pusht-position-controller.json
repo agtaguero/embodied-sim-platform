@@ -1,0 +1,18 @@
+{
+  "schema_version": "official-position-controller-lock.v1",
+  "revision": "baab60ede2e89167c1b7aaed41a9aa8e690a9d1e",
+  "runtime_directory": ".runtimes/sources/maniskill-pusht-controller/baab60ede2e89167c1b7aaed41a9aa8e690a9d1e",
+  "sources": {
+    "pd_ee_pose.py": {
+      "bytes": 11464,
+      "sha256": "324405d63a4d683e5036caccec93a25a2ff069048c7f3eefc3c8d707858afd0e",
+      "upstream_path": "mani_skill/agents/controllers/pd_ee_pose.py"
+    },
+    "kinematics.py": {
+      "bytes": 8038,
+      "sha256": "7f7a90a7c898e27a629618cbcc2b536d25feb9c8743c9e46b4882b8a39917e96",
+      "upstream_path": "mani_skill/agents/controllers/utils/kinematics.py"
+    }
+  },
+  "scope": "PushT pd_ee_delta_pos.v2 only: exact official historical position-only IK called after unchanged3.0.1 native clipping/scaling; task/reset/physics/horizon remain3.0.1. No full historical runtime or policy-performance equivalence claim."
+}

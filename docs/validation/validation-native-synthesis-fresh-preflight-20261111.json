@@ -1,0 +1,287 @@
+{
+  "schema_version": "native-synthesis-progress-unit46.v1",
+  "recorded_at": 1794389202.1091774,
+  "scope": "Fresh frontend preflight after installed official sources; CoffeeSetupMug official acceptance; CPU PushT diagnostic",
+  "complete_g2": false,
+  "new_formal": {
+    "job_id": "gen-d6c71c62a7bf4b5bbcdb",
+    "recipe_id": "robocasa.CoffeeSetupMug.mimicgen.v1",
+    "identity_sha256": "f0bb8c26ffce34cbe6f924fe51b3e2f7a31a2c5bc5b7854be443ed76038b6d30",
+    "dataset_id": "dataset-gen-d6c71c62a7bf4b5bbcdb",
+    "status": "passed",
+    "frames": 224,
+    "candidates": {
+      "EXECUTION_ERROR": 0,
+      "NOT_EVALUATED": 0,
+      "SUCCESS": 1,
+      "TASK_FAILURE": 2
+    }
+  },
+  "total_formal_passed": 201,
+  "formal_scope": 346,
+  "frontend_fix": {
+    "problem": "Old dependency snapshot rejected newly installed LIBERO source031 before sending a preflight request",
+    "behavior": "Selected official-source recipes always reach fresh backend plan verification; snapshot count is only a clamp when compatible with target; actual missing sources/budget errors remain blocked by backend",
+    "tests": {
+      "native_workbench_component_tests_passed": 11,
+      "host_log": "/home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/setup/unit46-native-workbench-tests-host.log",
+      "sandbox_file_only_result_not_counted": true,
+      "web_build_passed": true
+    },
+    "live_new_bundle_loaded": true,
+    "live_preflight_completion": "pending initial full catalog refresh; no claimed success yet"
+  },
+  "libero_saved_ready_plans": 63,
+  "stage4_last_old_ui_preflight": {
+    "ready": 9,
+    "blocked_by_stale_snapshot": 1,
+    "batch_saved": false
+  },
+  "queue_monitor": {
+    "observed_at": 1794389200.4459343,
+    "monitor_pid": 3565972,
+    "service_pid": 3557297,
+    "cpu_slots": 1,
+    "active_leases": [
+      {
+        "scope": "generation",
+        "run_id": "gen-7cf685c22c274d5c8e0e",
+        "mode": "exclusive",
+        "state": "active"
+      }
+    ],
+    "waiting_leases": [],
+    "native_workers": [
+      {
+        "pid": 3593507,
+        "cmdline": "/home/byd/Projects/sim-platform-synthesis/.runtimes/envs/generation-robocasa-mimicgen/bin/python -u /home/byd/Projects/sim-platform-synthesis/local_platform/generation/worker.py --spec /home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live/generation/outputs/gen-7cf685c22c274d5c8e0e/spec.json --output-dir /home/byd/Projects/sim-platform-synthesis/.local-data/native-synthesis/live/generation/outputs/gen-7cf685c22c274d5c8e0e "
+      }
+    ],
+    "peak_native_workers": 1,
+    "observations": 867,
+    "batches": [
+      {
+        "id": "gbatch-9ff0911a915245e2ac1a322349200b3b",
+        "status": "RUNNING",
+        "dispatches": 11,
+        "members": [
+          {
+            "job_id": "gen-5b89f84adffb4cd2840c",
+            "status": "interrupted"
+          },
+          {
+            "job_id": "gen-722ff066e9cf401cbe14",
+            "status": "succeeded"
+          },
+          {
+            "job_id": "gen-371b5231f7fd4f4aafb1",
+            "status": "interrupted"
+          },
+          {
+            "job_id": "gen-7dadeeda5f334acabb6b",
+            "status": "succeeded"
+          },
+          {
+            "job_id": "gen-5ef98f345fea45aabaac",
+            "status": "interrupted"
+          },
+          {
+            "job_id": "gen-d6c71c62a7bf4b5bbcdb",
+            "status": "succeeded"
+          },
+          {
+            "job_id": "gen-ed830568ae264748966a",
+            "status": "interrupted"
+          },
+          {
+            "job_id": "gen-1e1d2e3457cd458d9080",
+            "status": "failed"
+          },
+          {
+            "job_id": "gen-8443c79504524402bad8",
+            "status": "failed"
+          },
+          {
+            "job_id": "gen-d6021ed273f8401e80b9",
+            "status": "failed"
+          },
+          {
+            "job_id": "gen-7cf685c22c274d5c8e0e",
+            "status": "running"
+          }
+        ]
+      },
+      {
+        "id": "gbatch-94411424fe0e41acb925f7aaf164ebcb",
+        "status": "READY",
+        "dispatches": 0,
+        "members": [
+          {
+            "job_id": null,
+            "status": "PENDING"
+          },
+          {
+            "job_id": null,
+            "status": "PENDING"
+          },
+          {
+            "job_id": null,
+            "status": "PENDING"
+          },
+          {
+            "job_id": null,
+            "status": "PENDING"
+          },
+          {
+            "job_id": null,
+            "status": "PENDING"
+          }
+        ]
+      }
+    ],
+    "violation": false
+  },
+  "download_window": {
+    "schema_version": "user-download-window.v1",
+    "limit_bytes": 8000000000,
+    "charged_bytes": 3898541949,
+    "transition_received_delta": 33554432,
+    "transition_conservative_inflight_allowance_bytes": 67108864,
+    "resume_after_local": "2026-11-12T00:00:00+08:00",
+    "resume_after_epoch": 1794412800.0,
+    "status": "downloading_with_cap",
+    "created_at": 1794384799.9788105,
+    "scope": "Only synthesis LIBERO official-source downloader; all existing stage, RAM, disk and bandwidth guards remain. Whole HTTP range+EOF request reservations are persisted before connection and never refunded.",
+    "reserved_requests": 228,
+    "last_observed_at": 1794389201.4314141
+  },
+  "pusht_cpu_diagnostic": {
+    "native_acceptance": false,
+    "gpu_initialized": false,
+    "frames": 101,
+    "tcp_position_max_abs_error": 7.450580596923828e-07,
+    "quaternion_equivalence_max_error": 6.167683750391006e-07,
+    "opposite_sign_frames": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83,
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92,
+      93,
+      94,
+      95,
+      96,
+      97,
+      98,
+      99,
+      100
+    ],
+    "cpu_policy_action_difference_from_fk_quaternion": {
+      "max": 1.1197996139526367,
+      "frames_over_0_1": 95
+    },
+    "conclusion": "Comparison isolates a representational sign difference, not evidence that FK-normalized inputs are authorized or restore native task success. Requires controlled native comparison with/without extra RGB recording, and historical upstream convention inspection."
+  },
+  "cleanup": {
+    "duplicate_arrays_removed": 1,
+    "logical_bytes": 8417211,
+    "postcleanup_readback": {
+      "at": 1794389021.4971926,
+      "job_id": "gen-d6c71c62a7bf4b5bbcdb",
+      "status": "passed",
+      "frames": 224
+    },
+    "retained": "Complete formal published data and official LeRobot export, source inputs, existing unique PushT trace, environments and caches"
+  },
+  "worker_identity_unchanged": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+  "evidence": {
+    "unit46-coffee-setup-audit.json": "3d372a32a326a34a58b808ff42808150b0e3eb2838b865a6915f3edc6288839a",
+    "unit46-cleanup-journal.jsonl": "064cc56eaf038b952944779f174fa2a18d73a6b27cafce8c8f1ef2a81ddc2602",
+    "unit46-native-workbench-tests-host.log": "5db37f03385d0d62eba1a0bb47fa4a128741fb096f8e90f2203b57ee1705466b",
+    "unit46-web-build.log": "3e555870e686ed93b8b4e70a4c2a35b5815e014d508d6ac0c182fbcda1ba81e6",
+    "unit46-live-asset-read-sample.json": "b1bdc620821da07d4ae334e4d81ed8a51d8bbf772527451c7bf1ff0b36852f40"
+  }
+}

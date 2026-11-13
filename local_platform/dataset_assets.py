@@ -329,3 +329,15 @@ class PublishedDatasetAssets:
             state = {"availability": "MISSING", "current_availability": "MISSING", "integrity": "FAILED",
                      "readability": "FAILED", "observed_at": now(), "file_count": 0, "errors": ["托管数据集已删除"]}
             db.execute("UPDATE managed_bindings SET current_state=? WHERE dataset_id=?", (canonical(state), dataset_id))
+
+    def release_deleted_references(self, dataset_id):
+        # Retired resource synthesis can leave dataset-owned instance pins.
+        # Release only this deleted dataset's pins; plan/job history stays protected.
+        if self.resources is not None:
+            with self.resources.repository.transaction():
+                self.resources.repository.unpin("generation_dataset", dataset_id)
+
+    def release_archived_plan_references(self, plan_id):
+        if self.resources is not None:
+            with self.resources.repository.transaction():
+                self.resources.repository.unpin("generation_plan", plan_id)

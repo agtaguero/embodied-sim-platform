@@ -147,7 +147,9 @@ def test_pins_consumers_archival_and_delete_keep_history(services):
     generation, assets, bridge = services
     from types import SimpleNamespace
     released = []
-    generation.resource_bindings = SimpleNamespace(release_dataset=released.append)
+    from contextlib import nullcontext
+    bridge.resources = SimpleNamespace(repository=SimpleNamespace(transaction=nullcontext,
+        unpin=lambda kind, owner: released.append((kind, owner))))
     manifest, version = linked(services)
     identifier = manifest["id"]
     generation.pin_dataset(identifier, True)
@@ -167,7 +169,7 @@ def test_pins_consumers_archival_and_delete_keep_history(services):
     preview = generation.dataset_deletion_preview(identifier)
     assert preview["can_delete"]
     generation.delete_dataset(identifier, {"confirm_dataset_id": identifier, "preview_sha256": preview["preview_sha256"]})
-    assert released == [identifier]
+    assert released == [("generation_dataset", identifier)]
     retained = assets.version(version["id"])
     assert retained["availability"] == "MISSING"
     assert retained["last_integrity_check"]["integrity"] == "PASSED"
@@ -280,3 +282,50 @@ def test_disconnected_storage_does_not_report_cached_current_success(services):
     finally:
         assets.dataset_assets = bridge
     assert assets.version(original["id"])["availability"] == "AVAILABLE"
+
+
+def test_failed_dataset_cleanup_keeps_legacy_resource_pins(services, monkeypatch):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+    from local_platform.generation import lifecycle
+    generation, _, bridge = services
+    released = []
+    bridge.resources = SimpleNamespace(repository=SimpleNamespace(transaction=nullcontext,
+        unpin=lambda *value: released.append(value)))
+    manifest, _ = linked(services)
+    preview = generation.dataset_deletion_preview(manifest['id'])
+    def fail_cleanup(path):
+        raise OSError('injected cleanup failure')
+    monkeypatch.setattr(lifecycle.shutil, 'rmtree', fail_cleanup)
+    with pytest.raises(HTTPException, match='删除未完成'):
+        generation.delete_dataset(manifest['id'], {'confirm_dataset_id': manifest['id'],
+            'preview_sha256': preview['preview_sha256']})
+    assert released == []
+
+
+@pytest.mark.parametrize('phase', ['asset_sync', 'reference_cleanup'])
+def test_dataset_deletion_hook_failure_records_precise_remaining_scope(services, monkeypatch, phase):
+    from pathlib import Path
+    generation, assets, bridge = services
+    manifest, version = linked(services)
+    identifier = manifest['id']
+    preview = generation.dataset_deletion_preview(identifier)
+    released = []
+    def failure(*args):
+        raise RuntimeError('injected ' + phase + ' failure')
+    monkeypatch.setattr(bridge, 'release_deleted_references', lambda key: released.append(key))
+    monkeypatch.setattr(bridge, 'after_deleted' if phase == 'asset_sync' else 'release_deleted_references', failure)
+    message = '数据仍保留' if phase == 'asset_sync' else '数据文件已删除'
+    with pytest.raises(HTTPException, match=message):
+        generation.delete_dataset(identifier, {'confirm_dataset_id':identifier, 'preview_sha256':preview['preview_sha256']})
+    record = json.loads((generation.root/'dataset-deletions'/f'{identifier}.json').read_text())
+    assert record['status'] == phase + '_failed' and record['phase'] == phase
+    assert record['data_removed'] is (phase == 'reference_cleanup')
+    recovery = Path(record['recovery_directory'])
+    assert recovery.parent == generation.datasets
+    assert recovery.exists() is (phase == 'asset_sync')
+    if phase == 'asset_sync':
+        assert read_manifest(recovery)['sha256'] == manifest['sha256']
+    assert released == []
+    assert generation._families()['source-family-legacy'] == 'TRAIN'
+    assert assets.version(version['id'])['descriptor'] == version['descriptor']

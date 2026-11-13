@@ -1,6 +1,0 @@
-{
-  "schema_version": "generation-provider.v1",
-  "id": "portable_mujoco",
-  "module": "portable",
-  "sources": []
-}

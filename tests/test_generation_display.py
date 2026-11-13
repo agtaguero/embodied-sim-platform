@@ -280,6 +280,38 @@ def test_subclass_keeps_strict_methods_and_never_reads_display_for_plan_submit(t
     finally:service.close()
 
 
+@pytest.mark.parametrize('state', ['loading', 'error'])
+def test_native_snapshot_exposes_only_unchecked_definitions_until_scan_finishes(tmp_path, monkeypatch, state):
+    manager = SimpleNamespace(directory=tmp_path, config=lambda: {},
+        compute_lock=threading.Lock(), terminate=lambda process: None)
+    service = display.DisplayGenerationService(manager, lambda: pytest.fail('Full catalog read'),
+        recipe_resolver=lambda name: None, display_loader=display._native_catalog_loader)
+    empty = {'schema_version': 'generation-catalog.v1', 'items': [], 'coverage': [],
+        'catalog_status': {'state': state, 'refreshing': state == 'loading',
+            'checked_at': None, 'error': 'scan failed' if state == 'error' else None}}
+    monkeypatch.setattr(service.display, 'read', lambda **kwargs: deepcopy(empty))
+    try:
+        result = service.catalog_snapshot()
+        assert len(result['items']) == 346
+        assert all(item['available'] is False and item['validation_status'] == 'unverified'
+                   for item in result['items'])
+        assert all(not {'execution', 'identity_sha256', 'validation_evidence', 'dependencies_ready'} & item.keys()
+                   for item in result['items'])
+        assert result['coverage'] == []
+        assert result['catalog_status'] == dict(empty['catalog_status'], declared_only=True)
+        assert service.display._value is None
+        assert not (tmp_path/'catalog-display/last-success.json').exists()
+        # A checked result is returned intact, never mixed with declarations.
+        checked = display.projection(value())
+        checked['catalog_status'] = {'state': 'ready', 'refreshing': False}
+        monkeypatch.setattr(service.display, 'read', lambda **kwargs: deepcopy(checked))
+        assert service.catalog_snapshot() == checked
+    finally:
+        service.close()
+    monkeypatch.setattr(service.display, 'read', lambda **kwargs: deepcopy(empty))
+    assert service.catalog_snapshot() == empty
+
+
 def test_settings_invalidation_during_key_read_cannot_restore_previous_display(tmp_path):
     state = [context('A')]
     blocked = [False]

@@ -1,0 +1,356 @@
+{
+  "schema_version": "native-synthesis-progress-unit79.v1",
+  "at": 1794454568.4752872,
+  "previous_commit": "b115040",
+  "branch": "codex/native-synthesis",
+  "base": "bd3fa41",
+  "complete_g2": false,
+  "product_code_changed": false,
+  "previous_frozen_report": {
+    "path": "docs/validation/validation-native-synthesis-libero-current-readbacks-and-resource-recovery-20261112.json",
+    "sha256": "7ce6ef7a8c662dd3a20a00c3700bbfe2d6d1321b98229df328f209e7fdaa0659",
+    "bytes": 22359
+  },
+  "worker_code_sha256": "c87620c1d14445b7c84d2669c9f073d813f4fad8fc6396ddd66c8297ddbc3988",
+  "new_readbacks": {
+    "records": 9,
+    "frames": 1393,
+    "batch": "gbatch-588771cc1200431ea9df83c7d924069c",
+    "members": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "task_failures": 0,
+    "execution_error_candidates": 0,
+    "checks": [
+      "actual frontend official LeRobot export/readback registration",
+      "current worker and frozen identity",
+      "source bytes and exact action prefix",
+      "complete arrays and native termination",
+      "no state forcing after initialization"
+    ],
+    "jobs": [
+      {
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet.source_replay.v1",
+        "job_id": "gen-63f073e596bc437d99cb",
+        "frames": 160,
+        "record_sha256": "ae3105e3b9d62f74855c03701bc09711c730baded13fc5397848cbee7e8255b8"
+      },
+      {
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE4_put_the_black_bowl_on_top_of_the_cabinet.source_replay.v1",
+        "job_id": "gen-0cbe48e991994d6db50e",
+        "frames": 150,
+        "record_sha256": "7490d2fffc49e36d5eca0baa85b6b79621bbda9c04033a188a8f1d9cbbfb11c3"
+      },
+      {
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE4_put_the_wine_bottle_in_the_bottom_drawer_of_the_cabinet.source_replay.v1",
+        "job_id": "gen-e80f56e785914a20802f",
+        "frames": 112,
+        "record_sha256": "8f63cb1f3cbe1ae7d693eef7f2f135b169311a819cbdeba226817a02c38edf5e"
+      },
+      {
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE4_put_the_wine_bottle_on_the_wine_rack.source_replay.v1",
+        "job_id": "gen-de8a92ede15449a696dd",
+        "frames": 204,
+        "record_sha256": "43815750e1fdf18af8ad00d1ba35ace1516885b18010e1afef9864ed3cd92821"
+      },
+      {
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE5_put_the_black_bowl_in_the_top_drawer_of_the_cabinet.source_replay.v1",
+        "job_id": "gen-0021a33efa0e4ded8520",
+        "frames": 103,
+        "record_sha256": "b2c1c3d377ef4fe87cf0cf8ffd982b85cb6f2803b2f5e0f32c83182778624250"
+      },
+      {
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE5_put_the_black_bowl_on_the_plate.source_replay.v1",
+        "job_id": "gen-c9d4a52a596149a39848",
+        "frames": 122,
+        "record_sha256": "77f7328d7b37cf15adfc0d267a79103158dc1ab431090c240970af3c1d7a87a4"
+      },
+      {
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE5_put_the_black_bowl_on_top_of_the_cabinet.source_replay.v1",
+        "job_id": "gen-f530e92ba49d4b64a575",
+        "frames": 139,
+        "record_sha256": "a4ee43d6b381753b53472408d9cea0e5a756b8c0a46b20cd76e5a0932f9fba92"
+      },
+      {
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE5_put_the_ketchup_in_the_top_drawer_of_the_cabinet.source_replay.v1",
+        "job_id": "gen-b46a7801de2d49a395c3",
+        "frames": 164,
+        "record_sha256": "26107f0a1c49d981c344a8750dcdbad79201c95612e299e5e8392329e4edb669"
+      },
+      {
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE6_close_the_microwave.source_replay.v1",
+        "job_id": "gen-1b1f696806fd4516b5c0",
+        "frames": 239,
+        "record_sha256": "ff1aaf2d2a9bd9adfac0429538fea209a3adbf82c413df7937cf0d7c3aa5aa4a"
+      }
+    ]
+  },
+  "current_worker_libero_totals": {
+    "unique_recipes": 23,
+    "total_recipes": 130,
+    "frames": 3215
+  },
+  "service_and_queue": {
+    "at": 1794454533.2947998,
+    "http": 200,
+    "queue": {
+      "observed_at": 1794454532.475838,
+      "service_pid": 42645,
+      "peak_native_workers": 1,
+      "violation": false,
+      "active_leases": [
+        {
+          "scope": "generation",
+          "run_id": "gen-090790a7e08748e6bb9b",
+          "mode": "exclusive",
+          "state": "active"
+        }
+      ],
+      "waiting_leases": [
+        {
+          "scope": "generation",
+          "run_id": "gen-ef75bd3d390e49579d54",
+          "mode": "exclusive"
+        }
+      ]
+    },
+    "manager": {
+      "manager_pid": 12017,
+      "supervisor_pid": 42639,
+      "restart_count": 3,
+      "started_at": 1794450158.5622218,
+      "policy": "Restart service after exit, three-second delay, no fixed lifetime; explicit stop exits manager"
+    },
+    "gate": {
+      "monotonic": 6692.852961983,
+      "allowed": true,
+      "reason": null,
+      "observed_at": 1794454533.291194
+    },
+    "gpu": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 60516, 8618 MiB\nGPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 60484, 6563 MiB\n",
+    "evaluation_modified": false,
+    "download_process_exists": false
+  },
+  "batches": [
+    {
+      "id": "gbatch-a015ce9a866c4e179bd39c6c1cd24b3b",
+      "name": "G2-20261112-final-binding-LIBERO-remaining125 · 1",
+      "frozen_sha256": "5bf6c9e5b3eda26b8398ad6e65a11f53f87b1d6be1806df84ac240f099c994ed",
+      "status": "RUNNING",
+      "usage": {
+        "dispatches": 14,
+        "reserved_output_bytes": 15032385536
+      }
+    },
+    {
+      "id": "gbatch-cd9e1e8130ad4bb29141eebf3c44fbf3",
+      "name": "G2-20261112-final-binding-LIBERO-remaining125 · 2",
+      "frozen_sha256": "99f65071a53357a03560929ecbc0b28ba4686bfc6cd6f287c3863215377a1117",
+      "status": "RUNNING",
+      "usage": {
+        "dispatches": 14,
+        "reserved_output_bytes": 15032385536
+      }
+    },
+    {
+      "id": "gbatch-588771cc1200431ea9df83c7d924069c",
+      "name": "G2-20261112-final-binding-LIBERO-remaining125 · 3",
+      "frozen_sha256": "65c48955a5d21e4975921992d6a622670da68c9e17f70899ae784be619c33487",
+      "status": "RUNNING",
+      "usage": {
+        "dispatches": 14,
+        "reserved_output_bytes": 15032385536
+      }
+    },
+    {
+      "id": "gbatch-53995cf6cb2c4a8d86734e482ad87215",
+      "name": "G2-20261112-final-binding-LIBERO-remaining125 · 4",
+      "frozen_sha256": "c0b5d23ae1ffc40cdb81a60ad3e2b64d839ca6e1d32e800b667ddc8c003a2093",
+      "status": "RUNNING",
+      "usage": {
+        "dispatches": 13,
+        "reserved_output_bytes": 13958643712
+      }
+    },
+    {
+      "id": "gbatch-e77a7c35bbf142adaa767b57dd0556ea",
+      "name": "G2-20261112-LIBERO-resource-observation-recheck · 1",
+      "frozen_sha256": "4d8d541290f25bb3c98ba7f451307aafa04431019e6b2568d6db12fc318e9886",
+      "status": "COMPLETE",
+      "usage": {
+        "dispatches": 1,
+        "reserved_output_bytes": 1073741824
+      }
+    }
+  ],
+  "cleanup": {
+    "eligible_files": 0,
+    "removed_bytes": 0,
+    "reason": "Four original batches are still running; protect all their intermediate arrays. No new CPU fixtures. Complete retained datasets independently reread."
+  },
+  "git_precheck": {
+    "diff_main_to_head_check_passed": true,
+    "merge_commits_main_to_head": 0,
+    "merge_base": "237c4587b81d8e36095c00007a471ac119e7cc9b",
+    "declared_base_is_ancestor": true,
+    "whole_branch_regression_after_integration": "pending"
+  },
+  "evaluation_read_only": {
+    "head": "1a1408fd1c9b5614d04b829d7940afa19af81933",
+    "latest_progress": "40/201 interrupted configurations restored; RoboTwin6700/10000; G0/G1 not complete",
+    "modified": false
+  },
+  "remaining": [
+    "107 LIBERO recipes still require final-identity official readback",
+    "Applicable provider/runtime/asset evidence freshness",
+    "Real browser zoom and catalog display timeout assessment",
+    "G0/G1 dependency completion and whole-branch integration checks",
+    "Preserve8081 and required environment/data before main merge and worktree removal"
+  ],
+  "git": {
+    "merged_main": false,
+    "pushed": false,
+    "branch_retained": true,
+    "worktree_deleted": false
+  },
+  "artifacts": [
+    {
+      "path": ".local-data/native-synthesis/setup/audit-unit79-native.py",
+      "sha256": "760b5661120f3cd6169e795bcf2e6a26fd6c73b897d3a9eaad047d8b4da027e8",
+      "bytes": 8079
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/capture-unit79-live.py",
+      "sha256": "a54f07b26e55cc542e0afbca3f047be53645685bda6a10365f311489319c24fd",
+      "bytes": 1666
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/post-unit79-native-cleanup.py",
+      "sha256": "fbdab826cbb4e4276284f4cffcd212aca203bc25b63277483fd26b630e4961ad",
+      "bytes": 1283
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-browser/gen-0021a33efa0e4ded8520-registered.png",
+      "sha256": "015304410c626474e4bee177936d2780af6c0179316c3cf1a40bc23b65f71b5d",
+      "bytes": 56935
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-browser/gen-0021a33efa0e4ded8520-registered.txt",
+      "sha256": "9c523858417239b33dbfbe2fa303cf4f417dd3dfc6acf6e89ebc6f954458be20",
+      "bytes": 4460
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-browser/gen-0cbe48e991994d6db50e-registered.png",
+      "sha256": "576546a8af1f023eddfde0799f68fd0881e5fe11e1b0cd8040bf5adc343c5452",
+      "bytes": 53275
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-browser/gen-0cbe48e991994d6db50e-registered.txt",
+      "sha256": "b4e89a53d99007e144d9380e4239c4e79dd767bbab4eccb90a2036c54fe97d38",
+      "bytes": 4297
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-browser/gen-1b1f696806fd4516b5c0-registered.png",
+      "sha256": "0a90ca49b489916e05b7445d1a27baee35390e660695a5f4940ecb4dd8a2aa49",
+      "bytes": 52676
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-browser/gen-1b1f696806fd4516b5c0-registered.txt",
+      "sha256": "8a2b0b7b83728fbfebb88796d443fb93a8c5cdfa9cc064458bcb3d5e9403abd6",
+      "bytes": 4276
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-browser/gen-63f073e596bc437d99cb-registered.png",
+      "sha256": "0c3cc5d4db165773a18cfe0fd35b4863eb199bc2f98653e6716e61ace3877819",
+      "bytes": 53646
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-browser/gen-63f073e596bc437d99cb-registered.txt",
+      "sha256": "9e853adcef2a3120c76bfb6826674dddb2a254105b21b57bbcac8cb16ebf7345",
+      "bytes": 4311
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-browser/gen-b46a7801de2d49a395c3-registered.png",
+      "sha256": "868ae5f5b992cc5ed990eca7c47adb4ecbe4cf4fa6332adc4accbee68f1f3859",
+      "bytes": 53506
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-browser/gen-b46a7801de2d49a395c3-registered.txt",
+      "sha256": "ca59f9ba8fcb7e824714bff4698206970bf524d7fdbe04e3009214c57a9ef41a",
+      "bytes": 4305
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-browser/gen-c9d4a52a596149a39848-registered.png",
+      "sha256": "267c17e13cd828072b95273abef72283a04b060c8c52ed6ef8a39c44d05a57a1",
+      "bytes": 53030
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-browser/gen-c9d4a52a596149a39848-registered.txt",
+      "sha256": "3159746e3ec80d32821144237b3de50ce036d59d329774556007071c0501e219",
+      "bytes": 4288
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-browser/gen-de8a92ede15449a696dd-registered.png",
+      "sha256": "fc1c324c778b0c2c0dcb82f9410f062f7d3e8f6f2df588ac4f7338a3dacf4a42",
+      "bytes": 56481
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-browser/gen-de8a92ede15449a696dd-registered.txt",
+      "sha256": "6310b52b29322bab7e563fbc7433facafe9ea5a35313a60e33e880f36938a9c3",
+      "bytes": 4445
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-browser/gen-e80f56e785914a20802f-registered.png",
+      "sha256": "a1095766efffc0fbc1f2c498a29e67c5f15c2c6e2a1facda053cebedb3ce40d4",
+      "bytes": 53601
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-browser/gen-e80f56e785914a20802f-registered.txt",
+      "sha256": "74ad409b02e8d1c0a44a0d6d10f4f044d87a9b09f5ba29e546d8afae6e7bc78a",
+      "bytes": 4312
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-browser/gen-f530e92ba49d4b64a575-registered.png",
+      "sha256": "e5ae030d86d4e2eeaf48975d0f22f582f6ba1c49b5d050b3d7ce8b938773198c",
+      "bytes": 53291
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-browser/gen-f530e92ba49d4b64a575-registered.txt",
+      "sha256": "48104a8a9640e57171b1ed3ec8a39538fbf542613cddbdc70f98b10c80f37c6c",
+      "bytes": 4297
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-browser/registered-via-ui.json",
+      "sha256": "a07cb966b0cd8db3cb4cafb96fe28334dd3a716028c94e96a871a72bd34f7900",
+      "bytes": 1084
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-live-snapshot.json",
+      "sha256": "ae28ddc208d84048081620cdcd88c610cd25b9fba63295d8fb0830b62290ba06",
+      "bytes": 106702
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-native-audit.json",
+      "sha256": "e4aa3e34108da6f6378d49d2628e812ac8ca6837e1737ff90e9d4280ca2d5cdd",
+      "bytes": 52515
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-native-cleanup-plan.json",
+      "sha256": "c366b6b56b092f3b9c0055b872050e795e25d079ccf0205362a66274eb359d00",
+      "bytes": 522
+    },
+    {
+      "path": ".local-data/native-synthesis/setup/unit79-native-post-cleanup.json",
+      "sha256": "cab4e1974e326d5af704e6dbbd525f08e13c42090328edb6f644b7e23311e4bf",
+      "bytes": 1074
+    }
+  ]
+}

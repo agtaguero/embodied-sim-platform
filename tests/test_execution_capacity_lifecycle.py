@@ -24,7 +24,7 @@ def _close_connections(app):
 def _threads(app):
     manager = app.state.manager
     values = [manager.thread, manager.models.pretrained.thread]
-    for name in ("generation", "capture", "model_generation", "dataset_compositions", "official_acquisitions"):
+    for name in ("generation", "capture", "rollout_assets", "dataset_compositions", "official_acquisitions"):
         service = getattr(app.state, name)
         values.extend(getattr(service, "threads", []))
         values.append(getattr(service, "thread", None))
@@ -110,7 +110,7 @@ def test_second_app_cannot_recover_live_capture_pins_or_lineage_before_ownership
 
 
 @pytest.mark.parametrize("failed_service", ["capture", "official_acquisitions", "dataset_compositions",
-                                           "generation", "model_generation"])
+                                           "generation", "rollout_assets"])
 def test_any_service_close_failure_retains_draining_owner_and_databases(tmp_path, monkeypatch, failed_service):
     directory = tmp_path / "data"
     app = create_app(directory)
@@ -133,7 +133,10 @@ def test_any_service_close_failure_retains_draining_owner_and_databases(tmp_path
         snapshot = manager.compute_lock.snapshot()
         assert manager._started and snapshot["status"] == "draining"
         assert snapshot["owner_id"] == owner_id and snapshot["accepting"] is False
-        assert any(thread.is_alive() for thread in _threads(app))
+        if failed_service == "rollout_assets":
+            assert service.ownership is not None and not service.ownership.closed
+        else:
+            assert any(thread.is_alive() for thread in _threads(app))
         assert manager.compute_lock.claim("generation", "late", timeout=0) is None
         lease.assert_current()
         # The still-live service may finish writing through each shared database.

@@ -4,6 +4,8 @@
   "module": "source_replay_libero_registry",
   "sources": [
     "local_platform/generation/libero_registry_sources.py",
+    "local_platform/generation/libero_model_names.py",
+    "local_platform/generation/software_egl.py",
     "local_platform/generation/libero_software_renderer.py",
     "local_platform/generation/source_replay_libero.py",
     "local_platform/generation/source_replay.py",

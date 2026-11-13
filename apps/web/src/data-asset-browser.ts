@@ -20,7 +20,7 @@ export const isDatasetVersion = (version: BrowseVersion) => !!(versionDatasetId(
 export function assetRow(asset: BrowseAsset, version: BrowseVersion, dataset?: PublishedDataset): DatasetRow {
   const scope = version.resolved_scope || version.descriptor.scope
   const kind = version.rollout_binding ? 'rollout' : versionDatasetId(version) ? 'managed' : 'source'
-  const method = kind === 'rollout' ? '模型采集' : methods[version.descriptor.process.kind] || version.descriptor.process.kind
+  const method = kind === 'rollout' ? '历史模型回合' : methods[version.descriptor.process.kind] || version.descriptor.process.kind
   const task = scope.task_ids.map(taskName).join('、') || '任务未声明'
   const automatic = asset.name === versionDatasetId(version) || /^(dataset-|ds-|gen-|rollout-|model-rollout-)/i.test(asset.name)
   return {key: version.id, assetId: asset.id, versionId: version.id, version: version.version, datasetId: versionDatasetId(version),

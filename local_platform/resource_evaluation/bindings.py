@@ -8,8 +8,9 @@ import subprocess
 
 from fastapi import HTTPException
 
-from ..generation.dataset import digest
-from ..resource_generation.bindings import ResourceGenerationBindings
+from ..generation.dataset import canonical, digest
+from ..resources.models import Reference
+from ..resources.service import reference
 from .leases import ResourceEvaluationLeases
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,7 +22,26 @@ def implementation_identity():
     return digest({str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths})
 
 
-class ResourceEvaluationBindings(ResourceGenerationBindings):
+def source_family(item):
+    """IDs, names and RNG labels cannot give the same physical input a new split."""
+    scene = deepcopy(item["scene"]["data"])
+    inputs = {}
+    for node in item["nodes"]:
+        asset = deepcopy(node["asset"]["data"])
+        adaptation = deepcopy(node["adaptation"]["data"]) if node["adaptation"] else None
+        if adaptation is not None:
+            adaptation["asset"] = asset
+        inputs[node["node_id"]] = {"asset": asset, "adaptation": adaptation}
+    for node in scene["objects"]:
+        node["asset"] = inputs[node["node_id"]]["asset"]
+        node["adaptation"] = inputs[node["node_id"]]["adaptation"]
+    snapshot = item["snapshot"]
+    state = {key: snapshot[key] for key in ("spec", "state_count", "values", "baseline_observation")}
+    return "resource-family-" + digest({"scene": scene, "state": state,
+        "native_integrator": "implicitfast"})
+
+
+class ResourceEvaluationBindings:
     def __init__(self, composed, data_dir):
         self.composed, self.repo = composed, composed.repo
         self.leases = ResourceEvaluationLeases(composed, data_dir)
@@ -44,13 +64,6 @@ class ResourceEvaluationBindings(ResourceGenerationBindings):
                 "resource_inputs_root": str(self.leases.directory), "code_sha256": implementation_identity()}
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
             raise HTTPException(409, "固定实例模型评估运行时不可用：" + str(exc)[-800:]) from exc
-
-    def freeze(self, refs, execution):
-        value = super()._freeze(refs, execution)
-        value.pop("identity_sha256")
-        value.update(schema_version=SCHEMA, adapter_identity_sha256=implementation_identity(),
-                     evaluation_runtime_identity=execution["evaluation_runtime_identity"])
-        return {**value, "identity_sha256": digest(value)}
 
     def verify(self, plan):
         binding = plan["resource_binding"]
@@ -78,3 +91,83 @@ class ResourceEvaluationBindings(ResourceGenerationBindings):
         value.pop("identity_sha256")
         value["identity_sha256"] = digest(value)
         return value
+
+    def freeze(self, refs, execution):
+        if not refs or len(refs) > 16:
+            raise HTTPException(422, "固定实例评测需要1至16个已采样实例")
+        instances, files, seen, task_ref = [], {}, set(), None
+        with self.repo.lock:
+            for raw in refs:
+                ref = Reference.model_validate(raw).model_dump(mode="json")
+                if ref["kind"] != "instance":
+                    raise HTTPException(422, "评测输入必须是固定实例版本")
+                instance, task, scene, snapshot = self.composed._instance(ref)
+                if task_ref is None:
+                    task_ref = reference(task)
+                elif task_ref != reference(task):
+                    raise HTTPException(422, "一个评测计划只能消费同一固定任务版本的实例")
+                runtime = execution.get("composed_runtime_identity")
+                if not runtime or snapshot["runtime_identity_sha256"] != runtime.get("sha256"):
+                    raise HTTPException(409, "实例采样运行身份与当前原生运行时不同，请重新采样")
+                nodes = []
+                for component in self.composed._components(scene):
+                    source = component.pop("source")
+                    prefix = self.composed._prefix(source)
+                    entrypoint = source["data"]["entrypoint"]
+                    nodes.append({**component, "entrypoint": prefix + entrypoint if entrypoint else None})
+                item = {"instance": instance, "task": task, "scene": scene,
+                    "nodes": nodes, "snapshot": snapshot}
+                item["source_family_id"] = source_family(item)
+                if item["source_family_id"] in seen:
+                    raise HTTPException(422, "评测实例具有重复的原生物理初态，不能重复计作独立案例")
+                seen.add(item["source_family_id"])
+                instances.append(item)
+                for file in self.composed._input_files(scene):
+                    files[file["path"]] = file
+            if len(files) > 1024 or sum(file["size_bytes"] for file in files.values()) > 1024**3:
+                raise HTTPException(413, "评测输入超过1024文件或1 GiB")
+            for file in files.values():
+                with self.composed.files.open_verified(file):
+                    pass
+        value = {"schema_version": SCHEMA, "instances": instances,
+            "files": sorted(files.values(), key=lambda item: item["path"]),
+            "runtime_identity": execution["composed_runtime_identity"],
+            "adapter_identity_sha256": implementation_identity(),
+            "evaluation_runtime_identity": execution["evaluation_runtime_identity"]}
+        if len(canonical(value)) > 3 * 1024**2:
+            raise HTTPException(413, "固定实例绑定超过3 MiB")
+        return {**value, "identity_sha256": digest(value)}
+
+    def _pin(self, kind, owner, binding):
+        with self.repo.transaction():
+            for item in binding["instances"]:
+                self.composed._instance(reference(item["instance"]))
+                self.repo.db.execute("INSERT OR IGNORE INTO resource_external_references VALUES(?,?,?)",
+                    (kind, owner, item["instance"]["version_id"]))
+
+    def _verify_pin(self, kind, owner, binding):
+        expected = {item["instance"]["version_id"] for item in binding["instances"]}
+        with self.repo.lock:
+            actual = {row[0] for row in self.repo.db.execute(
+                "SELECT target_id FROM resource_external_references WHERE owner_kind=? AND owner_id=?", (kind, owner))}
+        if actual != expected:
+            raise HTTPException(409, "固定实例评测保护引用缺失或改变")
+
+    def eligible_instances(self, task_ref=None):
+        items = []
+        with self.repo.lock:
+            rows = self.repo.db.execute("SELECT v.document FROM composed_task_instances q JOIN versions v ON v.id=q.version_id ORDER BY v.rowid DESC LIMIT 256").fetchall()
+            for row in rows:
+                record = json.loads(row[0])
+                try:
+                    instance, task, _, snapshot = self.composed._instance(reference(record))
+                except HTTPException:
+                    continue
+                if task_ref is not None and reference(task) != task_ref:
+                    continue
+                items.append({"instance": reference(instance), "name": instance["name"],
+                    "task": reference(task), "task_name": task["name"],
+                    "max_steps": task["data"]["max_steps"],
+                    "seed_text": str(instance["data"]["seed"]), "snapshot_sha256": snapshot["sha256"]})
+        return {"items": items,
+            "limits": {"max_instances": 16, "max_steps": 600}}

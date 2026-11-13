@@ -13,7 +13,6 @@ from fastapi.testclient import TestClient
 import numpy as np
 
 from local_platform.generation.capture import CaptureService, code_identity, mount_capture_api
-from local_platform.generation.catalog import get_catalog
 from local_platform.generation.capture_catalog import get_catalog as capture_catalog
 from local_platform.generation.dataset import atomic_json, iter_episodes, read_json
 from local_platform.generation.portable.task import CONTROL_DT, scene, script_targets
@@ -21,12 +20,9 @@ from local_platform.generation.service import GenerationService, now
 from local_platform.server import Manager
 
 
-PORTABLE_RECIPE_IDS = ('portable.panda_push_cube.mujoco.script_planner.v1',
-                       'portable.panda_push_cube.mujoco.demo_augment.v1')
-
-
 def selected_catalog():
-    return get_catalog({}, recipe_ids=PORTABLE_RECIPE_IDS)
+    # Manual portable capture has no synthesis provider or generation gate.
+    return {"items": []}
 
 
 def view_record(value):
@@ -50,7 +46,7 @@ def main():
     manager = ValidationManager()
     generation = GenerationService(manager, selected_catalog)
     def admitted_catalog():
-        # Offline admission only: generation prerequisites remain enforced.
+        # Offline capture admission only; runtime prerequisites remain enforced.
         items = capture_catalog(generation.catalog())["items"]
         return {"items": [dict(item, available=True) if item.get("capture_backend") == "portable"
                           and item.get("dependencies_available") else item for item in items]}
@@ -114,16 +110,10 @@ def main():
             renderer = metadata['provenance']['render_device']
             assert args.expected_renderer in renderer.lower(), renderer
             report['actual_renderer'] = renderer
-            augmentation = next(item for item in generation.catalog()["items"]
-                                if item.get("provider") == "portable_mujoco" and item.get("method") == "DEMO_AUGMENT")
-            plan = generation.create_plan({"recipe_id": augmentation["id"], "source_dataset_id": manifest["id"]})
-            assert plan["status"] == "READY", plan["reasons"]
             report.update(dataset_id=manifest["id"], dataset_sha256=manifest["sha256"], quality=metadata["quality"], provenance=metadata["provenance"],
                           rgb_shape=list(arrays["obs__rgb_overview"].shape), transitions=metadata["T"],
                           duplicate_input_did_not_repeat_physics=True, compute_released_after_save=True,
-                          recipe_id=recipe["id"], dataset_quality_origin=manifest["quality_origin"],
-                          source_augmentation_plan_status=plan["status"], source_augmentation_plan_id=plan['id'],
-                          source_augmentation_plan_sha256=plan['sha256'])
+                          recipe_id=recipe["id"], dataset_quality_origin=manifest["quality_origin"])
             response = client.post("/api/capture-sessions", json=request)
             assert response.status_code == 201, response.text
             second = response.json()

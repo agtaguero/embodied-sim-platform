@@ -124,7 +124,7 @@ test('partial admission applies to other benchmarks and cannot override unavaila
 test('route index expands only an explicitly selected task and preserves every destination', async () => {
   const opened=[]
   const h=harness('GenerationCapabilitiesPanel.tsx',{refreshToken:0,onOpen:target=>opened.push(target),routeHash:'#/data/routes'})
-  const operations=['recipe','model_collection','resource_expert','dataset_import','official_source'].map(kind=>({id:kind,kind,label:kind,status:'available',reason:'test',scope:'benchmark',official_support:'unknown',evidence:[],local_execution:'metadata_only',creates_new_demonstration:false,entrypoint:{kind,recipe_id:'fixed-recipe',source_id:'fixed-source',instance_ref:{kind:'instance',resource_id:'resource',version_id:'fixed-instance',content_sha256:'full-sha'}}}))
+  const operations=['recipe'].map(kind=>({id:kind,kind,label:kind,status:'available',reason:'test',scope:'benchmark',official_support:'unknown',evidence:[],local_execution:'metadata_only',creates_new_demonstration:false,entrypoint:{kind,recipe_id:'fixed-recipe',source_id:'fixed-source',instance_ref:{kind:'instance',resource_id:'resource',version_id:'fixed-instance',content_sha256:'full-sha'}}}))
   const task=id=>({id,task_id:id,task_name:id,benchmark_id:'benchmark',scope:'benchmark',routes:[{id:'expert',operations}]})
   h.requests[0].resolve({schema_version:'generation-route-index.v1',catalog_status:{state:'ready',refreshing:false},total:2,page:1,page_size:10,benchmarks:[],items:[task('one'),task('two')],notes:[]});await h.flush()
   assert.equal(nodes(h.tree).filter(n=>n?.type==='article').length,0)
@@ -132,9 +132,8 @@ test('route index expands only an explicitly selected task and preserves every d
   select.props.onChange({target:{value:'two'}});await h.flush()
   assert.equal(nodes(h.tree).filter(n=>n?.type==='article').length,1)
   for(const button of nodes(h.tree).filter(n=>n?.type==='button'&&/定位配置表单|定位官方来源|定位 ZIP 导入/.test(text(n))))button.props.onClick()
-  assert.equal(opened.length,5)
+  assert.equal(opened.length,1)
   assert.deepEqual(Array.from(opened.map(x=>x.entrypoint.kind)),operations.map(x=>x.entrypoint.kind))
-  assert.equal(opened[2].entrypoint.instance_ref.content_sha256,'full-sha')
   assert.ok(opened.every(x=>x.task_id==='two'))
   assert.match(h.hash,/task_key=two/)
   h.unmount()
@@ -195,4 +194,119 @@ test('dataset directory paginates twenty entries and returns to its filtered pag
   nodes(h.tree).find(n=>n?.type==='button'&&text(n).replace(/\s/g,'')==='←返回数据集列表').props.onClick();await h.flush()
   assert.match(h.hash,/list_page=2/);assert.match(h.hash,/q=task/);assert.doesNotMatch(h.hash,/dataset_id=/)
   h.unmount()
+})
+
+const actionButton = (h, label) => nodes(h.tree).find(n => n?.type === 'button' && text(n).includes(label))
+function activeRecipeForm(extra = {}) {
+  const h = harness('GenerationCenter.tsx', {...props, checking:false, refreshing:false, ...extra}, undefined, 'GenerationForm')
+  choose(h, '任务与后端配方', recipe.id)
+  return h
+}
+
+test('a changed configuration aborts preflight and discards its late plan', async () => {
+  const h = activeRecipeForm()
+  actionButton(h, '检查并冻结计划').props.onClick()
+  const pending = find(h, '/generation-plans')[0]
+  const field = nodes(h.tree).find(n => n?.type === 'label' && text(n).startsWith('目标合格轨迹'))
+  assert.ok(field)
+  nodes(field).find(n => n?.type === 'input').props.onChange({target:{value:'2'}})
+  await h.flush()
+  assert.equal(pending.init.signal.aborted, true)
+  pending.resolve({id:'stale', status:'READY'}); await h.flush()
+  assert.equal(actionButton(h, '开始生成'), undefined)
+  actionButton(h, '检查并冻结计划').props.onClick()
+  const current = find(h, '/generation-plans')[1]
+  assert.equal(JSON.parse(current.init.body).target_episodes, 2)
+  current.resolve({id:'current', status:'READY'}); await h.flush()
+  assert.equal(actionButton(h, '开始生成').props.disabled, false)
+  h.unmount()
+})
+
+test('leaving submission ignores a late success without navigation or notice', async () => {
+  const created = [], notices = []
+  const h = activeRecipeForm({onCreated:job=>created.push(job), showNotice:message=>notices.push(message)})
+  actionButton(h, '检查并冻结计划').props.onClick()
+  find(h, '/generation-plans')[0].resolve({id:'fixed-plan', status:'READY'}); await h.flush()
+  actionButton(h, '开始生成').props.onClick()
+  const pending = find(h, '/generations')[0]
+  assert.equal(pending.init.headers['Idempotency-Key'], 'fixed-plan')
+  h.unmount()
+  assert.equal(pending.init.signal.aborted, true)
+  pending.resolve({id:'late-job'}); await h.flush()
+  assert.deepEqual(created, []); assert.deepEqual(notices, [])
+})
+
+test('uncertain submission keeps the frozen plan and reuses its idempotency key', async () => {
+  const notices = []
+  const h = activeRecipeForm({showNotice:message=>notices.push(message)})
+  actionButton(h, '检查并冻结计划').props.onClick()
+  find(h, '/generation-plans')[0].resolve({id:'fixed-plan', status:'READY'}); await h.flush()
+  actionButton(h, '开始生成').props.onClick()
+  find(h, '/generations')[0].reject(new Error('connection lost')); await h.flush()
+  assert.match(notices[0], /提交结果待核对/)
+  actionButton(h, '开始生成').props.onClick()
+  assert.equal(find(h, '/generations')[1].init.headers['Idempotency-Key'], 'fixed-plan')
+  h.unmount()
+})
+
+for (const state of ['unverified', 'stale', 'unknown']) test(`native method matrix separates official, integrated and ${state} verification`, async () => {
+  const h=harness('GenerationCapabilitiesPanel.tsx',{refreshToken:0,onOpen(){},routeHash:'#/data/routes'})
+  const method=(route,status,count)=>({route,official:{status,note:'固定版本范围说明',evidence:[{path:'README.md',sha256:'a'.repeat(64),url:'https://github.com/example/source/blob/fixed/README.md'}]},integrated_recipe_count:count,integrated_task_count:count,verified_recipe_count:state==='unverified'?1:99,verification_state:state,bindings:[]})
+  h.requests[0].resolve({schema_version:'generation-route-index.v1',catalog_status:{state:'ready',refreshing:false},total:0,page:1,page_size:10,benchmarks:[],items:[],notes:[],native_methods_reviewed_on:'2026-11-10',native_methods:[{id:'maniskill',version:'3.0.1',methods:[method('expert','documented',3)]},{id:'simpler',version:'fixed-source',methods:[method('replay','debug_only',0)]},{id:'robodojo',version:'fixed-eval-only',methods:[method('augmentation','not_provided',0)]}]})
+  await h.flush()
+  assert.match(text(h.tree),/官方提供、平台接入与当前验证/)
+  assert.match(text(h.tree),/3 个任务 · 3 项配方/)
+  assert.match(text(h.tree),/仅调试用途/)
+  assert.match(text(h.tree),/该版本未提供/)
+  assert.match(text(h.tree),/尚未接入/)
+  if(state==='unverified') assert.match(text(h.tree),/1 \/ 3 项通过/)
+  else {assert.doesNotMatch(text(h.tree),/99 \/ 3 项通过/);assert.match(text(h.tree),state==='stale'?/快照过期，待复核/:/等待环境检查/)}
+  assert.equal(nodes(h.tree).find(n=>n?.type==='a'&&n.props.href.includes('/blob/')).props.rel,'noreferrer')
+  h.unmount()
+})
+
+test('failed index refresh retains official metadata but withdraws current verification labels', async () => {
+  const h=harness('GenerationCapabilitiesPanel.tsx',{refreshToken:0,onOpen(){},routeHash:'#/data/routes'})
+  const method={route:'expert',official:{status:'documented',note:'固定依据',evidence:[]},integrated_recipe_count:1,integrated_task_count:1,verified_recipe_count:1,verification_state:'verified',bindings:[{id:'fixed',task_id:'task',robot_id:'robot',control_mode:'mode',current_verification:'verified'}]}
+  h.requests[0].resolve({schema_version:'generation-route-index.v1',catalog_status:{state:'ready',refreshing:false},total:0,page:1,page_size:10,benchmarks:[],items:[],notes:[],native_methods:[{id:'maniskill',version:'3.0.1',methods:[method]}]});await h.flush()
+  assert.match(text(h.tree),/1 \/ 1 项通过/)
+  nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('刷新索引')).props.onClick()
+  h.requests.at(-1).reject(new Error('index unavailable'));await h.flush()
+  assert.match(text(h.tree),/能力索引读取失败/)
+  assert.match(text(h.tree),/固定依据/)
+  assert.match(text(h.tree),/快照过期，待复核/)
+  assert.doesNotMatch(text(h.tree),/1 \/ 1 项通过|当前快照验收通过/)
+  h.unmount()
+})
+
+test('native validation freezes explicit purpose without claiming production admission', async () => {
+  const selected={...recipe,available:false,reason:'no evidence',dependencies_ready:true,dependency_reason:''}
+  const h=harness('GenerationCenter.tsx',{...props,recipes:[selected],checking:false,historical:false,refreshing:false},undefined,'GenerationForm')
+  choose(h,'任务与后端配方',recipe.id)
+  const freeze=()=>nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('检查并冻结计划'))
+  assert.equal(freeze().props.disabled,true)
+  choose(h,'执行用途','NATIVE_VALIDATION')
+  assert.equal(freeze().props.disabled,false)
+  assert.match(text(h.tree),/不代表能力已验证/)
+  assert.doesNotMatch(text(h.tree),/此组合已通过生成验收/)
+  freeze().props.onClick()
+  const request=find(h,'/generation-plans')[0]
+  assert.equal(JSON.parse(request.init.body).purpose,'NATIVE_VALIDATION')
+  request.resolve({id:'validation-plan',status:'READY',reasons:[]});await h.flush()
+  assert.match(text(h.tree),/开始原生验收/)
+  choose(h,'执行用途','DATASET')
+  assert.doesNotMatch(text(h.tree),/开始原生验收|开始生成/)
+  assert.equal(freeze().props.disabled,true)
+  h.unmount()
+})
+
+test('validation form cannot infer readiness from an old status or available flag', () => {
+  for (const dependencies_ready of [false,undefined]) {
+    const selected={...recipe,dependencies_ready,validation_status:'dependencies_checked',dependency_reason:'源示范缺失'}
+    const h=harness('GenerationCenter.tsx',{...props,recipes:[selected]},undefined,'GenerationForm')
+    choose(h,'任务与后端配方',recipe.id);choose(h,'执行用途','NATIVE_VALIDATION')
+    assert.equal(nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('检查并冻结计划')).props.disabled,true)
+    assert.match(text(h.tree),/源示范缺失/)
+    h.unmount()
+  }
 })

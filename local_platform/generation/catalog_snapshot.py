@@ -14,6 +14,7 @@ PUBLIC_FIELDS = frozenset({
     "identity_sha256", "official_benchmark_score",
     "validation_accepted_episodes", "validation_target_episodes",
     "validation_quantity_shortfall", "validation_note",
+    "dependencies_ready", "dependency_reason",
 })
 
 

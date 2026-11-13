@@ -4,11 +4,11 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import hashlib
 import json
-import math
 import os
 from pathlib import Path
 import queue
 import shutil
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -21,15 +21,15 @@ from .dataset import (MAX_BYTES, atomic_json, canonical, digest, export_dataset,
                       iter_episodes, publish_dataset, read_episode, read_json, read_manifest,
                       safe_path, source_fingerprint, write_episode)
 from .models import GenerationRequest
+from .outcomes import candidate_counts
 from .exports import DatasetExportMixin
 from .lifecycle import DatasetLifecycleMixin
 from .catalog_snapshot import CatalogSnapshot
+from .native_validation import NativeValidationMixin
 from .worker import ROOT, code_identity
 
 TERMINAL = {"succeeded", "partial", "failed", "cancelled", "interrupted"}
 WORKER_SCRIPT = Path(__file__).with_name("worker.py")
-NATIVE_DATASET_PORTS = {"robotwin_native_port_mujoco": "mujoco",
-                       "robotwin_native_port_isaacsim": "isaacsim"}
 
 
 def _official_mimicgen_lineage(recipe):
@@ -62,41 +62,7 @@ def identifier(prefix):
     return prefix + "-" + uuid.uuid4().hex[:20]
 
 
-def _portable_source_reasons(recipe, metadata, arrays):
-    """Check the retargeter's input contract before reserving native compute."""
-    reasons = []
-    if metadata["profile"].get("robot_id") != recipe["robot_id"]:
-        reasons.append("源示范 profile.robot_id 与 Portable 配方不一致")
-    if metadata["quality"].get("native_success") is not True:
-        reasons.append("源示范 quality.native_success 必须明确为 true；导入成功声明仍不代表本机重放验收")
-
-    def finite_number(value):
-        if not isinstance(value, (int, float)) or isinstance(value, bool):
-            return False
-        try:
-            return math.isfinite(value)
-        except OverflowError:
-            return False
-
-    scene = metadata["provenance"].get("scene")
-    if not isinstance(scene, dict):
-        reasons.append("源示范缺少 provenance.scene 对象参考场景")
-    else:
-        position = scene.get("cube_position_m")
-        if not isinstance(position, list) or len(position) != 3 or not all(finite_number(value) for value in position):
-            reasons.append("源示范 provenance.scene.cube_position_m 必须是 3 个有限实数")
-        if not finite_number(scene.get("reference_yaw_rad")):
-            reasons.append("源示范 provenance.scene.reference_yaw_rad 必须是有限实数")
-    steps = metadata["T"]
-    shapes = {"command__ee_target_world_m": (steps, 3), "state__tcp_position_m": (steps + 1, 3),
-              "state__cube_position_m": (steps + 1, 3), "obs__joint_position_rad": (steps + 1, 7)}
-    for name, expected in shapes.items():
-        if name not in arrays or arrays[name].shape != expected:
-            reasons.append(f"源示范 {name} 形状必须为 {expected}")
-    return reasons
-
-
-class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
+class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecycleMixin):
     def __init__(self, manager, recipe_catalog, *, recipe_resolver=None):
         self.manager, self.recipe_catalog = manager, recipe_catalog
         self.recipe_resolver = recipe_resolver
@@ -114,7 +80,6 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
         self.threads = []
         self.executing = set()
         self.capacity_leases = {}
-        self.resource_bindings = None
         self.dataset_assets = None
 
     def catalog(self):
@@ -127,8 +92,6 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
     def _current_recipe(self, recipe_id):
         # Plans/submissions always resolve freshly; presentation snapshots must
         # never authorize execution. Custom catalogs retain the original path.
-        if recipe_id == "custom.composed_panda_push_v1" and self.resource_bindings is not None:
-            return self.resource_bindings.recipe()
         if self.recipe_resolver is not None:
             return self.recipe_resolver(recipe_id)
         return next((item for item in self.catalog()["items"] if item["id"] == recipe_id), None)
@@ -146,12 +109,31 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                             pass
                         if manifest.get("generation_id") != job["id"]:
                             raise ValueError("Published dataset belongs to another generation")
-                        self._update(job["id"], status="succeeded" if manifest["status"] == "READY" else "partial" if manifest["accepted_episodes"] else "failed",
-                                     dataset_id=manifest["id"], accepted_episodes=manifest["accepted_episodes"],
-                                     finished_at=now(), stopped_reason="recovered_atomic_publication")
+                        completion_path = self._job_dir(job["id"]) / "completion.json"
+                        try:
+                            completion = read_json(completion_path) if completion_path.exists() else None
+                        except (OSError, ValueError):
+                            completion = None
                         plan = self.plan(job["plan_id"])
-                        if plan.get("resource_binding") and self.resource_bindings is not None:
-                            self.resource_bindings.pin_dataset(plan, manifest["id"])
+                        if (isinstance(completion, dict)
+                                and type(completion.get("worker_returncode")) is int
+                                and type(completion.get("interrupted")) is bool
+                                and "error" in completion
+                                and isinstance(completion.get("stopped_reason"), str)
+                                and completion.get("plan_sha256") == plan["sha256"]
+                                and manifest.get("plan_sha256") == plan["sha256"]
+                                and completion.get("counts") == self._counts(self._candidates(job["id"]))
+                                and completion["counts"]["accepted_episodes"] == manifest["accepted_episodes"]):
+                            status = self._completion_status(manifest, completion)
+                            error = completion["error"]
+                            reason = completion["stopped_reason"]
+                        else:
+                            status, reason = "interrupted", "completion_unverified"
+                            error = "已恢复发布数据，但缺少匹配的执行结束记录；不能确认作业成功。"
+                        self._update(job["id"], status=status, error=error,
+                                     dataset_id=manifest["id"], accepted_episodes=manifest["accepted_episodes"],
+                                     finished_at=now(), stopped_reason=reason,
+                                     recovery_reason="recovered_atomic_publication")
                         self._link_dataset(manifest)
                         continue
                     # A restart never repeats a candidate implicitly.
@@ -176,15 +158,39 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
     def _link_dataset(self, manifest):
         """Recoverable metadata registration never repeats native generation."""
         if self.dataset_assets is None or not manifest.get("accepted_episodes"):
-            return
+            return {}
         try:
             binding = self.dataset_assets.ensure_published(manifest)
             changes = {"data_asset_binding": binding, "data_asset_registration_error": None}
-        except Exception as exc:
-            changes = {"data_asset_registration_error": str(exc)[:1200]}
+        except (HTTPException, OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
+            changes = {"data_asset_binding": None,
+                       "data_asset_registration_error": str(exc.detail if isinstance(exc, HTTPException) else exc)[:1200]}
+        # Association is mutable operational metadata, outside the immutable manifest.
+        bindings = self.root / "dataset-bindings"
+        bindings.mkdir(exist_ok=True)
+        atomic_json(safe_path(bindings, manifest["id"] + ".json"),
+                    {"manifest_sha256": manifest["sha256"], **changes})
         job_id = manifest.get("generation_id")
         if job_id and self._resource("jobs", job_id).is_file():
             self._update(job_id, **changes)
+        return changes
+
+    def _dataset_binding(self, manifest):
+        path = safe_path(self.root / "dataset-bindings", manifest["id"] + ".json")
+        if not path.exists():
+            return {}
+        value = read_json(path)
+        if value.get("manifest_sha256") != manifest["sha256"]:
+            return {}
+        return {key: value[key] for key in ("data_asset_binding", "data_asset_registration_error")}
+
+    @staticmethod
+    def _completion_status(manifest, completion):
+        if completion["interrupted"]:
+            return "interrupted"
+        if manifest and manifest["status"] == "READY" and not completion["error"] and completion["worker_returncode"] == 0:
+            return "succeeded"
+        return "partial" if manifest and manifest["accepted_episodes"] else "failed"
 
     def close(self):
         self._catalog_snapshot.close()
@@ -225,19 +231,18 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
         return self._load("plans", plan_id)
 
     def archive_plan(self, plan_id):
+        """Disable future submissions while retaining plans, jobs and datasets."""
         with self.lock:
-            plan = self.plan(plan_id)
-            if not plan.get("resource_binding") or self.resource_bindings is None:
-                raise HTTPException(422, "仅固定资源生成计划支持释放资源保护引用")
+            self.plan(plan_id)
             if any(job["plan_id"] == plan_id and (job["status"] not in TERMINAL or job["id"] in self.processes)
                    for job in self.list_jobs()["items"]):
                 raise HTTPException(409, "生成计划仍有活动作业，暂不能归档")
             path = self.root / "archived-plans.json"
             archived = read_json(path) if path.exists() else {}
             archived.setdefault(plan_id, now())
-            # Disable submissions durably before releasing resource protection.
             atomic_json(path, archived)
-            self.resource_bindings.release_plan(plan)
+            if self.dataset_assets is not None:
+                self.dataset_assets.release_archived_plan_references(plan_id)
             return {"plan_id": plan_id, "archived": True,
                     "preserved": "计划审计记录、作业与数据集的独立资源保护引用"}
 
@@ -269,6 +274,13 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
             return value
         return {"path": str(path), "request_sha256": digest(request)}
 
+    @staticmethod
+    def _recipe_block_reason(recipe, request):
+        if request.get("purpose") == "NATIVE_VALIDATION":
+            return "" if recipe.get("dependencies_ready") is True else (
+                recipe.get("dependency_reason") or "原生验收所需的运行环境、源码、资产或源示范尚未就绪")
+        return "" if recipe.get("available") else (recipe.get("reason") or "该配方尚未完成真实生成验收")
+
     def create_plan(self, request, key=None):
         request = GenerationRequest.model_validate(request).model_dump()
         if request["max_candidates"] < request["target_episodes"]:
@@ -281,20 +293,9 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
             if recipe is None:
                 raise HTTPException(404, "生成配方不存在")
             recipe = json.loads(canonical(recipe))
-            resource_provider = recipe.get("provider") == "composed_panda_push"
-            if request["resource_instances"] and not resource_provider:
-                raise HTTPException(422, "该配方不能消费固定资源实例")
-            if resource_provider and (self.resource_bindings is None or not request["resource_instances"]):
-                raise HTTPException(422, "固定资源生成需要已采样实例及本机消费服务")
-            reasons = [] if recipe.get("available") else [recipe.get("reason") or "该配方尚未完成真实生成验收"]
+            blocked = self._recipe_block_reason(recipe, request)
+            reasons = [blocked] if blocked else []
             execution = recipe.get("execution", {})
-            resource_binding = None
-            if resource_provider and recipe.get("available"):
-                if request["max_candidates"] > len(request["resource_instances"]):
-                    raise HTTPException(422, "候选预算不能超过所选固定实例数量")
-                resource_binding = self.resource_bindings.freeze(request["resource_instances"], execution)
-                if request["max_steps"] > resource_binding["instances"][0]["task"]["data"]["max_steps"]:
-                    raise HTTPException(422, "生成步数不得超过固定任务版本的max_steps")
             if not isinstance(execution.get("python"), str) or not Path(execution.get("python", "")).is_absolute():
                 reasons.append("生成运行时没有冻结的 Python 解释器")
             source = None
@@ -340,39 +341,20 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                     if dataset_replay and request["max_candidates"] > len(manifest["episodes"]):
                         reasons.append(f"源数据集只有 {len(manifest['episodes'])} 条示范，重放候选不能重复")
                     try:
-                        if recipe.get("provider") in {"maniskill_native_augmentation", "robotwin_native_augmentation", *NATIVE_DATASET_PORTS}:
-                            from .native_augmentation import validate_source_manifest
-                            validate_source_manifest(manifest)
                         required = recipe.get("source_required_fields", [])
                         for metadata, arrays in iter_episodes(source["directory"]):
                             missing = [name for name in required if name not in arrays]
                             if missing:
                                 reasons.append("源示范缺少扩增字段：" + ", ".join(missing))
                             if dataset_replay:
-                                if (recipe.get("provider") not in NATIVE_DATASET_PORTS
-                                        or NATIVE_DATASET_PORTS[recipe["provider"]] != recipe.get("backend_id")
-                                        or recipe.get("source_transfer_policy") != "REGISTERED_NATIVE_PORT"):
-                                    reasons.append("源数据集重放没有注册的跨引擎语义适配器")
-                                else:
-                                    from .robotwin_native_ports.source import source_reasons
-                                    reasons.extend(source_reasons(recipe, metadata, arrays))
+                                reasons.append("本版不支持跨引擎数据集重放")
                             elif recipe.get("source_transfer_policy", "SAME_BINDING") != "VALIDATED_RETARGET":
                                 provenance = metadata["provenance"]
-                                if recipe.get("provider") in {"maniskill_native_augmentation", "robotwin_native_augmentation"}:
-                                    provenance = metadata.get("profile", {})
                                 for field in ("backend_id", "robot_id", "control_mode", "task_spec_sha256"):
                                     if recipe.get(field) is not None and provenance.get(field) != recipe[field]:
                                         reasons.append("源示范的 " + field + " 与 SAME_BINDING 配方不一致")
                             elif not recipe.get("retarget_adapter_id") or not recipe.get("retarget_validation_evidence"):
                                 reasons.append("跨绑定扩增缺少已验证的 retarget adapter 与证据")
-                            if recipe.get("provider") in {"portable_mujoco", "portable_isaacsim"}:
-                                reasons.extend(_portable_source_reasons(recipe, metadata, arrays))
-                            if recipe.get("provider") == "maniskill_native_augmentation":
-                                from .native_augmentation import source_reasons
-                                reasons.extend(source_reasons(recipe, metadata, arrays))
-                            if recipe.get("provider") == "robotwin_native_augmentation":
-                                from .robotwin_augmentation import source_reasons
-                                reasons.extend(source_reasons(recipe, metadata, arrays))
                     except (ValueError, OSError, KeyError) as exc:
                         reasons.append("源示范完整性检查失败：" + str(exc))
             elif request.get("source_dataset_id"):
@@ -382,18 +364,8 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                     "recipe": recipe, "execution": execution, "worker_code_sha256": code_identity()}
             if source:
                 plan["source"] = source
-            if resource_binding:
-                plan["resource_binding"] = resource_binding
-                self._merge_families(self.resource_bindings.families(plan))
             plan["sha256"] = digest(plan)
-            if resource_binding:
-                self.resource_bindings.pin_plan(plan)
-            try:
-                atomic_json(self._resource("plans", plan["id"]), plan)
-            except BaseException:
-                if resource_binding:
-                    self.resource_bindings.release_plan(plan)
-                raise
+            atomic_json(self._resource("plans", plan["id"]), plan)
             if previous:
                 atomic_json(previous["path"], dict(previous, id=plan["id"]))
             return plan
@@ -407,7 +379,7 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
         if plan["status"] != "READY":
             raise HTTPException(409, "生成计划被阻止：" + "；".join(plan["reasons"]))
         current = self._current_recipe(plan["recipe"]["id"])
-        if not current or not current.get("available"):
+        if not current or self._recipe_block_reason(current, plan["request"]):
             raise HTTPException(409, "生成配方当前不可执行")
         for key in ("identity_sha256", "execution", "provider", "release", "task_id", "method", "robot_id", "control_mode",
                     "source_required_fields", "source_transfer_policy", "source_adapter", "source_kind", "sampling", "quality", "task_spec_sha256"):
@@ -415,11 +387,6 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                 raise HTTPException(409, "生成配方或运行身份已改变，请重新创建计划")
         if plan["worker_code_sha256"] != code_identity():
             raise HTTPException(409, "生成代码已改变，请重新创建计划")
-        if plan.get("resource_binding"):
-            if self.resource_bindings is None:
-                raise HTTPException(409, "固定资源消费服务不可用")
-            self.resource_bindings.verify(plan)
-            self._merge_families(self.resource_bindings.families(plan))
         if plan["recipe"].get("method") == "SOURCE_REPLAY" and plan["recipe"].get("source_kind") != "dataset":
             from .source_replay import source_family
             known = self._families()
@@ -466,9 +433,9 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                     raise HTTPException(409, "此计划已执行；请查看原作业或显式重试")
             job_id = identifier("gen")
             job = {"id": job_id, "plan_id": plan_id, "recipe_id": plan["recipe"]["id"], "status": "queued",
+                   "purpose": plan["request"].get("purpose", "DATASET"),
                    "created_at": now(), "started_at": None, "finished_at": None,
-                   "requested_episodes": plan["request"]["target_episodes"], "accepted_episodes": 0,
-                   "attempted_candidates": 0, "rejected_candidates": 0, "dataset_id": None,
+                   "requested_episodes": plan["request"]["target_episodes"], **self._counts([]), "dataset_id": None,
                    "error": None, "stopped_reason": None, "retry_of": retry_of,
                    "lineage_id": parent["lineage_id"] if parent else job_id}
             directory = self._job_dir(job_id)
@@ -485,8 +452,6 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                             shutil.copyfile(safe_path(self._job_dir(parent["id"]), name), destination)
                 job.update(self._counts(candidates))
             atomic_json(directory / "candidates.json", candidates)
-            if plan.get("resource_binding"):
-                self.resource_bindings.pin_job(plan, job_id)
             atomic_json(self._resource("jobs", job_id), job)
             if previous:
                 atomic_json(previous["path"], dict(previous, id=job_id))
@@ -496,8 +461,7 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
 
     @staticmethod
     def _counts(candidates):
-        accepted = sum(v["status"] == "accepted" for v in candidates)
-        return {"accepted_episodes": accepted, "attempted_candidates": len(candidates), "rejected_candidates": len(candidates) - accepted}
+        return candidate_counts(candidates)
 
     def _candidates(self, job_id):
         path = self._job_dir(job_id) / "candidates.json"
@@ -511,11 +475,9 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                 raise ValueError("Provider candidate index exceeds its frozen budget")
             if report.get("candidate_id") != "candidate-" + format(report["index"], "06d"):
                 raise ValueError("Candidate identity differs from its stable index")
-            valid_statuses = {"accepted", "rejected", "error"} if plan.get("resource_binding") else {"accepted", "rejected"}
+            valid_statuses = {"accepted", "rejected"}
             if report.get("status") not in valid_statuses or type(report.get("seed")) is not int:
                 raise ValueError("Provider candidate report is incomplete")
-            if plan.get("resource_binding"):
-                self.resource_bindings.validate_candidate(plan, report)
             candidates = self._candidates(job_id)
             previous = next((v for v in candidates if v["index"] == report["index"]), None)
             if previous:
@@ -526,8 +488,6 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                 metadata, _ = read_episode(self._job_dir(job_id), report["episode_path"], max_bytes=min(plan["request"]["max_bytes"], MAX_BYTES))
                 if metadata["candidate_id"] != report["candidate_id"] or metadata["quality"].get("accepted") is not True or metadata["quality"].get("native_success") is not True:
                     raise ValueError("Accepted candidate lacks complete quality evidence")
-                if plan.get("resource_binding"):
-                    self.resource_bindings.validate_candidate(plan, report, metadata)
                 used = 0
                 for value in [*candidates, report]:
                     if value["status"] == "accepted":
@@ -609,14 +569,6 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                 with self.lock:
                     self.executing.discard(job_id)
 
-    @staticmethod
-    def _capacity_mode(plan):
-        # Admission comes from the freshly verified server-side resource binding.
-        # User-supplied resource labels never grant shared execution.
-        return "cpu_shared" if (plan.get("resource_binding")
-            and plan.get("recipe", {}).get("provider") == "composed_panda_push"
-            and plan.get("execution", {}).get("local_execution_profile") == "composed-panda-software-egl.v1") else "exclusive"
-
     def _assert_capacity(self, job_id):
         lease = self.capacity_leases.get(job_id)
         if lease is not None:
@@ -628,7 +580,7 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                 return
             plan = self.plan(self.job(job_id)["plan_id"])
             self._verify_plan(plan)
-            mode = self._capacity_mode(plan)
+            mode = "exclusive"
         capacity = self.manager.compute_lock
         capacity_lease = None
         if hasattr(capacity, "claim"):
@@ -645,7 +597,6 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                     break
             else:
                 return
-        lease = None
         process = None
         outcome = "failed"
         try:
@@ -664,17 +615,6 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                 env.update(PYTHONUNBUFFERED="1", OMP_NUM_THREADS="4", MKL_NUM_THREADS="4", MUJOCO_GL="egl", OMNI_KIT_ACCEPT_EULA="YES")
                 env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
                 pass_fds = capacity_lease.pass_fds if capacity_lease else ()
-                if mode == "cpu_shared":
-                    env.update(MUJOCO_GL="egl", PYOPENGL_PLATFORM="egl", LIBGL_ALWAYS_SOFTWARE="1",
-                        __EGL_VENDOR_LIBRARY_FILENAMES="/usr/share/glvnd/egl_vendor.d/50_mesa.json",
-                        OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", LP_NUM_THREADS="1")
-                    env.pop("MUJOCO_EGL_DEVICE_ID", None)
-                if plan.get("resource_binding"):
-                    env.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", LP_NUM_THREADS="1")
-                    pending_lease = self.resource_bindings.prepare(plan, job_id)
-                    prepared = pending_lease.__enter__()
-                    lease = pending_lease
-                    pass_fds = tuple(dict.fromkeys((*pass_fds, *prepared["pass_fds"])))
                 process = subprocess.Popen([plan["execution"]["python"], "-u", str(WORKER_SCRIPT), "--spec", str(directory / "spec.json"), "--output-dir", str(directory)],
                                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=ROOT, env=env,
                                            text=True, encoding="utf-8", errors="replace", start_new_session=True,
@@ -683,7 +623,7 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                 self._update(job_id, status="running", started_at=now(), execution_capacity={
                     "mode": mode, "lease_id": capacity_lease.id if capacity_lease else None,
                     "fencing_token": capacity_lease.fencing_token if capacity_lease else None,
-                    "renderer": "EGL_MESA_device_software" if mode == "cpu_shared" else "provider_default"})
+                    "renderer": "provider_default"})
             lines = queue.Queue()
             def reader():
                 try:
@@ -740,13 +680,20 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                 if code == 0 and not result_path.is_file():
                     error = "生成执行器未生成最终候选报告；已完整记录的数据仍保留。"
                     stop_reason = "worker_report_missing"
+                completion = {"plan_sha256": plan["sha256"], "worker_returncode": code,
+                              "counts": self._counts(self._candidates(job_id)), "error": error,
+                              "interrupted": self.stop.is_set(),
+                              "stopped_reason": stop_reason or result.get("stopped_reason") or "completed"}
+                # Persist execution outcome before the publication rename. A crash
+                # must not turn valid data from a failed worker into a successful job.
+                atomic_json(directory / "completion.json", completion)
                 self._assert_capacity(job_id)
                 manifest = self._publish_job(job_id, plan)
                 job = self.job(job_id)
                 changes = {"dataset_id": manifest["id"] if manifest else None,
-                           "stopped_reason": stop_reason or result.get("stopped_reason") or "completed"}
+                           "stopped_reason": completion["stopped_reason"]}
                 if job["status"] != "cancelled":
-                    status = "interrupted" if self.stop.is_set() else ("succeeded" if manifest and manifest["status"] == "READY" and not error else "partial" if manifest and manifest["accepted_episodes"] else "failed")
+                    status = self._completion_status(manifest, completion)
                     changes.update(status=status, finished_at=now(), error=error)
                 else:
                     changes["stopped_reason"] = job["stopped_reason"]
@@ -768,8 +715,6 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                     process.wait(timeout=10)
                     if process.stdout:
                         process.stdout.close()
-                if lease is not None:
-                    lease.__exit__(*sys.exc_info())
             finally:
                 if capacity_lease is not None:
                     capacity_lease.release(outcome=outcome)
@@ -803,6 +748,8 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
         return families
 
     def _publish_job(self, job_id, plan):
+        if plan.get("resource_binding"):
+            raise ValueError("自定义资源合成已退役，不能恢复发布；已有产物保留")
         candidates = self._candidates(job_id)
         accepted = [v for v in candidates if v["status"] == "accepted"]
         directory = self._job_dir(job_id)
@@ -812,13 +759,9 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
         families = {}
         aliases = self._family_aliases()
         official_mimicgen = _official_mimicgen_lineage(plan["recipe"])
-        if plan.get("resource_binding"):
-            families.update(self.resource_bindings.families(plan))
         for candidate in accepted:
             metadata, arrays = read_episode(directory, candidate["episode_path"])
-            if plan.get("resource_binding"):
-                family = self.resource_bindings.validate_candidate(plan, candidate, metadata)
-            elif official_mimicgen:
+            if official_mimicgen:
                 family = official_mimicgen.validate_episode(plan, metadata)
                 lineage = official_mimicgen.families(plan)
                 # Reserve the entire pool, including sources not picked in this episode.
@@ -827,14 +770,8 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
             elif plan.get("source"):
                 sources = plan["source"]["manifest"]["episodes"]
                 family = metadata.get("source_family_id")
-                if plan["recipe"].get("provider") in {"maniskill_native_augmentation", "robotwin_native_augmentation", *NATIVE_DATASET_PORTS}:
-                    from .native_augmentation import source_family
-                    family = source_family(plan, metadata)
                 if plan["recipe"].get("source_kind") == "dataset":
-                    from .robotwin_native_ports.source import selected_episode
-                    selected = selected_episode(plan, candidate["index"])
-                    if metadata["provenance"].get("source_episode_sha256") != selected["sha256"]:
-                        raise ValueError("Dataset replay changed its finite selected source episode")
+                    raise ValueError("跨引擎数据集重放已退役，不能恢复发布")
                 if family not in {v["source_family_id"] for v in sources}:
                     raise ValueError("Augmented episode lost its source family")
             elif plan["recipe"].get("method") == "SOURCE_REPLAY":
@@ -851,7 +788,7 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                 family = "family-" + digest({"recipe_id": plan["recipe"]["id"], "release": plan["recipe"].get("release"),
                                              "task_id": plan["recipe"]["task_id"], "seed": candidate["seed"]})
             fingerprint = source_fingerprint(metadata, arrays)
-            if official_mimicgen or plan.get("resource_binding"):
+            if official_mimicgen:
                 # A preexisting byte alias still owns its split, while published
                 # MimicGen metadata always names the canonical input pool.
                 previous_alias = aliases.get(fingerprint)
@@ -880,20 +817,9 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                     "created_at": now(), "status": status, "task_id": plan["recipe"]["task_id"], "recipe_id": plan["recipe"]["id"],
                     "target_episodes": target, "split": plan["request"]["split"], "plan_sha256": plan["sha256"],
                     "execution": plan["execution"], "source_dataset_id": plan["request"].get("source_dataset_id"),
-                    "attempted_candidates": len(candidates), "rejected_candidates": len(candidates) - len(accepted),
-                    "quality_origin": "native_generation", "format_verified": True, "native_success_verified": True}
-        if plan.get("resource_binding"):
-            binding = plan["resource_binding"]
-            from ..resources.service import reference
-            manifest.update(provider=plan["recipe"]["provider"], native_success_verified=bool(accepted),
-                resource_binding={"schema_version": binding["schema_version"],
-                    "identity_sha256": binding["identity_sha256"],
-                    "adapter_identity_sha256": binding["adapter_identity_sha256"],
-                    "files": binding["files"], "instances": [
-                        {"instance": reference(item["instance"]), "task": reference(item["task"]),
-                         "scene": reference(item["scene"]), "snapshot_sha256": item["snapshot"]["sha256"],
-                         "source_family_id": item["source_family_id"]}
-                        for item in binding["instances"]]})
+                    **self._counts(candidates),
+                    "quality_origin": "native_generation", "format_verified": True, "native_success_verified": True,
+                    "purpose": plan["request"].get("purpose", "DATASET")}
         with self.lock:
             self._assert_capacity(job_id)
             families = self._merge_families(families)
@@ -905,8 +831,6 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
             atomic_json(self.root / "source-families.json", families)
             atomic_json(self.root / "source-family-aliases.json", aliases)
             result = publish_dataset(publication, self.datasets, manifest, paths, max_bytes=plan["request"]["max_bytes"])
-            if plan.get("resource_binding"):
-                self.resource_bindings.pin_dataset(plan, result["id"])
         self._link_dataset(result)
         return result
 
@@ -923,9 +847,16 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
         self._link_dataset(manifest)
         return manifest
 
+    def dataset_view(self, dataset_id):
+        manifest = self.dataset(dataset_id)
+        return {**manifest, **self._dataset_binding(manifest)}
+
     def list_datasets(self):
         values = [read_manifest(path.parent) for path in self.datasets.glob("*/manifest.json") if not path.parent.name.startswith(".")]
         return {"items": sorted(values, key=lambda v: v["created_at"], reverse=True)}
+
+    def list_dataset_views(self):
+        return {"items": [{**value, **self._dataset_binding(value)} for value in self.list_datasets()["items"]]}
 
     def download(self, dataset_id):
         with self.lock:
@@ -982,8 +913,7 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                 atomic_json(self.root / "source-families.json", families)
                 atomic_json(self.root / "source-family-aliases.json", aliases)
                 result = publish_dataset(normalized, self.datasets, manifest, paths)
-            self._link_dataset(result)
-            return result
+            return {**result, **self._link_dataset(result)}
         except subprocess.TimeoutExpired as exc:
             raise HTTPException(422, "导入校验超过 CPU 时间预算") from exc
         finally:

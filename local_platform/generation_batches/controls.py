@@ -11,7 +11,6 @@ import threading
 from fastapi import HTTPException
 
 from ..generation_display import DisplayGenerationService
-from ..model_generation.service import ModelGenerationService
 
 
 class BatchMutationGate:
@@ -64,25 +63,3 @@ class ControlledGenerationService(DisplayGenerationService):
     def archive_plan(self, plan_id):
         with self.batch_gate.mutation("generation", plan_id):
             return super().archive_plan(plan_id)
-
-
-class ControlledModelGenerationService(ModelGenerationService):
-    def __init__(self, *args, batch_gate, **kwargs):
-        self.batch_gate = batch_gate
-        super().__init__(*args, **kwargs)
-
-    def execute_plan(self, identifier, key=None):
-        with self.batch_gate.mutation("model", identifier):
-            return super().execute_plan(identifier, key)
-
-    def resume(self, identifier, key=None):
-        with self.batch_gate.mutation("model", identifier):
-            return super().resume(identifier, key)
-
-    def cancel(self, identifier):
-        with self.batch_gate.mutation("model", identifier):
-            return super().cancel(identifier)
-
-    def archive(self, identifier):
-        with self.batch_gate.mutation("model", identifier):
-            return super().archive(identifier)

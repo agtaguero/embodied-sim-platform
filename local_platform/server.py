@@ -466,7 +466,6 @@ class Manager:
         self._pending_execution_cleanup = {}
         self.models = ModelControl(directory, self.terminate, self.compute_lock)
         self.resource_evaluation = None
-        self.model_generation = None
         self.protocol_execution = None
         self.robotwin_execution = None
         self.robocasa_execution = None
@@ -930,9 +929,7 @@ class Manager:
                 return
             resource = self.resource_evaluation if source == "qualified_composed_instances" else None
             if source == "model_generation":
-                resource = self.model_generation
-                if resource is None:
-                    raise RuntimeError("模型采集执行服务未装配")
+                raise RuntimeError("通用模型采集合成已退役；旧任务仅保留审计与已发布产物")
             if source == "protocol_cases":
                 raise RuntimeError("旧 LIBERO 案例执行已退役，请使用原生 v2 新任务")
             if source in {"robotwin_native", "robocasa_native_stream"}:
@@ -1124,11 +1121,10 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .dataset_assets import PublishedDatasetAssets
     from .data_assets.composition import DatasetCompositionService
     from .data_assets.acquisition import OfficialAcquisitionService
-    from .resource_generation.bindings import ResourceGenerationBindings
-    from .resource_generation.api import mount_resource_generation_api
     from .resource_evaluation.service import ResourceEvaluationService
     from .resource_evaluation.api import mount_resource_evaluation_api
-    from .model_generation.api import mount_model_generation_api
+    from .data_assets.rollout_api import mount_rollout_api
+    from .data_assets.rollouts import RolloutAssets
     from .protocol_execution.service import ProtocolExecutionService
     from .protocol_execution.api import mount_protocol_execution_api
     from .robotwin_execution.model_registry import RoboTwinModelRegistry
@@ -1142,16 +1138,16 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .generation.catalog import get_catalog as generation_catalog
     from .generation.catalog import resolve_recipe as resolve_generation_recipe
     from .generation.preview import mount_preview_api
-    from .generation_batches.controls import BatchMutationGate, ControlledGenerationService, ControlledModelGenerationService
+    from .generation_batches.controls import BatchMutationGate, ControlledGenerationService
     from .generation_batches.service import BatchService
     from .generation_batches.api import mount_generation_batches_api
     from .generation.capture import mount_capture_api
     from .generation.capture_admission import AdmissionCaptureService, get_catalog as capture_admission_catalog
     batch_gate = BatchMutationGate()
-    generation = ControlledGenerationService(manager, lambda: generation_catalog(manager.config()),
-        recipe_resolver=lambda recipe_id: resolve_generation_recipe(manager.config(), recipe_id),
+    generation = ControlledGenerationService(manager, lambda: generation_catalog(manager.config(), data_root=manager.directory),
+        recipe_resolver=lambda recipe_id: resolve_generation_recipe(manager.config(), recipe_id, data_root=manager.directory),
         display_loader=generation_catalog, batch_gate=batch_gate)
-    capture = AdmissionCaptureService(manager, generation, catalog=lambda: capture_admission_catalog(generation.catalog()))
+    capture = AdmissionCaptureService(manager, generation, catalog=lambda: capture_admission_catalog(generation.catalog(), manager.config()))
     resources = ResourceService(manager.directory)
     resource_execution = ResourceExecutionService(resources, manager.directory)
     resource_files = ResourceFileService(resources, manager.directory, blob_root=os.environ.get("SIM_PLATFORM_RESOURCE_BLOBS"))
@@ -1162,15 +1158,12 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     composed_tasks = ComposedTaskService(resource_files, manager.directory)
     data_assets = DataAssetService(manager.directory)
     official_acquisitions = OfficialAcquisitionService(data_assets, manager.directory)
-    resource_generation = ResourceGenerationBindings(composed_tasks, manager.directory)
     resource_evaluation = ResourceEvaluationService(manager, composed_tasks)
     manager.resource_evaluation = resource_evaluation
-    generation.resource_bindings = resource_generation
     dataset_assets = PublishedDatasetAssets(data_assets, generation, resources)
-    model_generation = ControlledModelGenerationService(manager, resource_evaluation, data_assets, dataset_assets, batch_gate=batch_gate)
-    manager.model_generation = model_generation
-    generation_workbench = GenerationWorkbench(generation, resources.repository, manager.models, data_assets.registry)
-    generation_batches = BatchService(manager, generation, model_generation, data_assets, dataset_assets, resources.repository, batch_gate)
+    rollout_assets = RolloutAssets(data_assets, manager)
+    generation_workbench = GenerationWorkbench(generation)
+    generation_batches = BatchService(manager, generation, data_assets, dataset_assets, resources.repository, batch_gate)
     batch_gate.attach(generation_batches)
     protocol_plans = ProtocolPlanService(manager.directory)
     dataset_compositions = DatasetCompositionService(data_assets, dataset_assets)
@@ -1231,7 +1224,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             manager.start()
             resource_evaluation.start()
             dataset_assets.start()
-            for service in (robotwin_models, robocasa_models, model_generation, generation, dataset_compositions, official_acquisitions, capture, generation_batches):
+            for service in (robotwin_models, robocasa_models, rollout_assets, generation, dataset_compositions, official_acquisitions, capture, generation_batches):
                 started.append(service)
                 service.start()
             yield
@@ -1278,9 +1271,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.composed_tasks = composed_tasks
     app.state.data_assets = data_assets
     app.state.official_acquisitions = official_acquisitions
-    app.state.resource_generation = resource_generation
     app.state.resource_evaluation = resource_evaluation
-    app.state.model_generation = model_generation
+    app.state.rollout_assets = rollout_assets
     app.state.generation_batches = generation_batches
     app.state.dataset_assets = dataset_assets
     app.state.protocol_plans = protocol_plans
@@ -1327,9 +1319,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     mount_generation_api(app, generation)
     app.state.generation_workbench = generation_workbench
     mount_generation_workbench_api(app, generation_workbench)
-    mount_resource_generation_api(app, generation, resource_generation)
     mount_resource_evaluation_api(app, resource_evaluation)
-    mount_model_generation_api(app, model_generation)
+    mount_rollout_api(app, rollout_assets)
     mount_generation_batches_api(app, generation_batches)
     mount_preview_api(app, generation)
     mount_capture_api(app, capture)

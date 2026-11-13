@@ -233,7 +233,7 @@ def test_catalog_routes_new_mode_without_changing_existing_replay(monkeypatch):
         calls.append(args[0])
         return {'source': source.definition(), 'episodes': [{}] * 1024}
     monkeypatch.setattr(source, 'source_identity', joint_source)
-    monkeypatch.setattr(assets, 'asset_identity', lambda *args: {'joint_assets': True})
+    monkeypatch.setattr(assets, 'asset_identity', lambda *args, fresh: {'joint_assets': fresh})
     monkeypatch.setattr(catalog, '_runtime', lambda *args: {'available': True, 'reason': '',
         'maniskill_package_asset_root': '/fixed/assets', 'python': '/fixed/python', 'versions': {}})
     monkeypatch.setattr(catalog, '_evidence', lambda: {})
@@ -248,7 +248,7 @@ def test_catalog_routes_new_mode_without_changing_existing_replay(monkeypatch):
     ee = next(item for item in source_replay.definitions() if item['task_id'] == 'PokeCube-v1')
     monkeypatch.setattr(source_replay, 'source_identity', lambda *args, **kwargs: {'source': ee, 'episodes': [{}]})
     monkeypatch.setattr(source_replay, 'physx_library_identity', lambda *args: {})
-    monkeypatch.setattr(source_replay_maniskill_layouts, 'robot_asset_identity', lambda *args: {})
+    monkeypatch.setattr(source_replay_maniskill_layouts, 'robot_asset_identity', lambda *args, **kwargs: {})
     old = catalog.get_catalog(recipe_ids=['maniskill.PokeCube-v1.source_replay.v1'])['items'][0]
     assert old['provider'] == 'maniskill_source_replay' and old['control_mode'] == 'pd_ee_delta_pos'
     assert old['name'] == 'PokeCube-v1 · 官方示范重放' and old['name'] != new['name']

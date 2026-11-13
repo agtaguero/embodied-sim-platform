@@ -124,7 +124,10 @@ def test_single_ppo_recipe_is_closed_without_matching_trajectory_evidence(tmp_pa
     monkeypatch.setattr(catalog, '_runtime', lambda *args: dict(available=True, reason='', python='/fixed/python',
         source_path='', maniskill_package_asset_root=str(tmp_path / 'mani_skill/assets')))
     monkeypatch.setattr(catalog, '_evidence', lambda: {})
-    monkeypatch.setattr(assets, 'asset_identity', lambda *args, **kwargs: identity)
+    def fresh_identity(*args, fresh):
+        assert fresh is True
+        return identity
+    monkeypatch.setattr(assets, 'asset_identity', fresh_identity)
     from local_platform.runners import maniskill
     monkeypatch.setattr(maniskill, 'missing_assets', lambda *args: [])
     result = catalog.get_catalog(recipe_ids=[native_ppo.RECIPE_ID])

@@ -1,0 +1,534 @@
+{
+  "schema_version": "native-synthesis-robocasa-replay-runtime-repair.v1",
+  "base_commit": "0c492a2",
+  "observed_at": 1794376228.6352422,
+  "change_scope": "Only isolated generation-robocasa environment, supplemental dependency lock and documentation. No generation source changes, no evaluation writes.",
+  "environment": {
+    "schema_version": "replay-runtime-dependencies.v1",
+    "source_environment": "/home/byd/Projects/sim-platform-synthesis/.runtimes/envs/lerobot-export/lib/python3.11/site-packages",
+    "destination_environment": "/home/byd/Projects/sim-platform-synthesis/.runtimes/envs/generation-robocasa/lib/python3.11/site-packages",
+    "preserved_versions": {
+      "absl-py": "2.5.1",
+      "cloudpickle": "3.1.2",
+      "contourpy": "1.3.3",
+      "cycler": "0.12.1",
+      "daqp": "0.7.1",
+      "etils": "1.15.0",
+      "evdev": "2.0.0",
+      "farama-notifications": "0.0.6",
+      "fonttools": "4.68.0",
+      "glfw": "2.11.0",
+      "grpcio": "1.62.3",
+      "gymnasium": "1.1.1",
+      "h5py": "3.13.0",
+      "hidapi": "0.14.0.post4",
+      "imageio": "2.37.0",
+      "iniconfig": "2.3.1",
+      "joblib": "1.6.0",
+      "kiwisolver": "1.5.1",
+      "llvmlite": "0.44.0",
+      "lxml": "5.4.0",
+      "matplotlib": "3.10.1",
+      "mujoco": "3.3.1",
+      "numba": "0.61.2",
+      "numpy": "2.2.5",
+      "opencv-python": "4.11.0.86",
+      "packaging": "26.3",
+      "pillow": "11.2.1",
+      "pluggy": "1.7.0",
+      "protobuf": "4.25.8",
+      "pyarrow": "25.0.1",
+      "pygame": "2.6.1",
+      "pynput": "1.8.1",
+      "pyopengl": "3.1.10",
+      "pyparsing": "3.3.3",
+      "pytest": "8.3.5",
+      "python-dateutil": "4.0.0",
+      "python-xlib": "0.33",
+      "pyyaml": "6.0.2",
+      "qpsolvers": "4.7.1",
+      "robocasa": "1.0.1",
+      "robosuite": "1.5.2",
+      "scikit-learn": "1.6.1",
+      "scipy": "1.15.3",
+      "setuptools": "84.2.1",
+      "six": "1.17.0",
+      "termcolor": "3.0.1",
+      "threadpoolctl": "3.8.0",
+      "tqdm": "4.67.1",
+      "typing-extensions": "4.16.0",
+      "tzdata": "2026.6",
+      "zipp": "4.1.2"
+    },
+    "add_versions": {
+      "accelerate": "1.13.0",
+      "anyio": "4.13.0",
+      "av": "15.1.0",
+      "certifi": "2025.4.26",
+      "charset-normalizer": "3.4.2",
+      "datasets": "4.8.5",
+      "dill": "0.3.8",
+      "draccus": "0.10.0",
+      "filelock": "3.18.0",
+      "fsspec": "2025.3.0",
+      "h11": "0.16.0",
+      "hf-xet": "1.5.0",
+      "httpcore": "1.0.9",
+      "httpx": "0.28.1",
+      "huggingface-hub": "0.35.3",
+      "idna": "3.10",
+      "jinja2": "3.1.6",
+      "lerobot": "0.4.4",
+      "markupsafe": "3.0.2",
+      "mergedeep": "1.3.4",
+      "mpmath": "1.3.0",
+      "multiprocess": "0.70.16",
+      "mypy-extensions": "1.1.0",
+      "networkx": "3.5",
+      "pandas": "2.2.3",
+      "psutil": "7.0.0",
+      "pytz": "2025.2",
+      "pyyaml-include": "1.4.1",
+      "requests": "2.32.3",
+      "safetensors": "0.5.3",
+      "sympy": "1.14.0",
+      "toml": "0.10.2",
+      "torch": "2.7.1+cpu",
+      "torchvision": "0.22.1+cpu",
+      "typing-inspect": "0.9.0",
+      "urllib3": "2.4.0",
+      "xxhash": "3.5.0"
+    },
+    "conflicts": [],
+    "files": 17458,
+    "bytes": 889432923,
+    "scope": "Only missing official dataset import dependencies; preserve existing numerical and simulator stack; no optional LeRobot robot/training extras.",
+    "copied_and_sha256_verified": 17458
+  },
+  "replaced_package": {
+    "name": "fsspec",
+    "before": "2026.9.0",
+    "after": "2025.3.0",
+    "reason": "datasets 4.8.5 requires fsspec <=2026.2.0",
+    "recovery_copy": ".local-data/native-synthesis/setup/unit39-fsspec-before",
+    "retention": "Retain until remaining 11 replay tasks finish; bounded package recovery material, not disposable trajectory output."
+  },
+  "installed_files_manifest": {
+    "path": ".local-data/native-synthesis/setup/unit39-replay-installed-files.jsonl",
+    "sha256": "c23edf169cd6c9f435e1d7d1e9f92ef4bc4f49328a1a694104f639aea4f5fbf7"
+  },
+  "cpu_import_probe": {
+    "python": "/home/byd/Projects/sim-platform-synthesis/.runtimes/envs/generation-robocasa/bin/python",
+    "reset_to_module": "robocasa.scripts.dataset_scripts.playback_dataset",
+    "modules": {
+      "robocasa": "/home/byd/Projects/sim-platform-synthesis/.runtimes/sources/robocasa-source/robocasa/__init__.py",
+      "robosuite": "/home/byd/Projects/sim-platform-synthesis/.runtimes/sources/robocasa-robosuite-source/robosuite/__init__.py",
+      "numpy": "/home/byd/Projects/sim-platform-synthesis/.runtimes/envs/generation-robocasa/lib/python3.11/site-packages/numpy/__init__.py",
+      "pyarrow": "/home/byd/Projects/sim-platform-synthesis/.runtimes/envs/generation-robocasa/lib/python3.11/site-packages/pyarrow/__init__.py",
+      "lerobot": "/home/byd/Projects/sim-platform-synthesis/.runtimes/envs/generation-robocasa/lib/python3.11/site-packages/lerobot/__init__.py",
+      "torch": "/home/byd/Projects/sim-platform-synthesis/.runtimes/envs/generation-robocasa/lib/python3.11/site-packages/torch/__init__.py",
+      "torchvision": "/home/byd/Projects/sim-platform-synthesis/.runtimes/envs/generation-robocasa/lib/python3.11/site-packages/torchvision/__init__.py",
+      "pandas": "/home/byd/Projects/sim-platform-synthesis/.runtimes/envs/generation-robocasa/lib/python3.11/site-packages/pandas/__init__.py",
+      "datasets": "/home/byd/Projects/sim-platform-synthesis/.runtimes/envs/generation-robocasa/lib/python3.11/site-packages/datasets/__init__.py",
+      "fsspec": "/home/byd/Projects/sim-platform-synthesis/.runtimes/envs/generation-robocasa/lib/python3.11/site-packages/fsspec/__init__.py"
+    },
+    "versions": {
+      "lerobot": "0.4.4",
+      "torch": "2.7.1+cpu",
+      "torchvision": "0.22.1+cpu",
+      "pandas": "2.2.3",
+      "datasets": "4.8.5",
+      "fsspec": "2025.3.0",
+      "numpy": "2.2.5",
+      "pyarrow": "25.0.1",
+      "mujoco": "3.3.1",
+      "robocasa": "1.0.1",
+      "robosuite": "1.5.2"
+    },
+    "cuda_initialized": false,
+    "gpu_devices_absent": true,
+    "evaluation_root_readonly": true,
+    "native_acceptance": false
+  },
+  "initial_probe_correction": "First probe used default editable lookup, which points to read-only historical sources. Repeated with the same explicit frozen-source precedence as production; all module paths verified in current worktree. No source code or editable metadata changed.",
+  "lock_validation": {
+    "path": "config/runtime-specs/robocasa/replay-imports.lock",
+    "exact_installed_pins": 37,
+    "sha256": "6f02f669929801b39727aa0910a7ce36f8f2e55647bf567b056a192ce3a21272",
+    "scope": "Official dataset import interface only; not the complete LeRobot training/robot dependency set."
+  },
+  "frontend": {
+    "batch_id": "gbatch-70c55fa5153e422e951fab26024bf714",
+    "plan_sha256": "8e9157127aacbd5ce5a3230232312f7261bf37f7e58f7dcd87c31b7babc6c61a",
+    "name": "G2-20261111-RoboCasa-replay-runtime-repair · 1",
+    "budgets": {
+      "max_inflight": 1,
+      "max_elapsed_seconds": 22020,
+      "max_dispatches": 12,
+      "max_reserved_output_bytes": 12884901888,
+      "initial_output_bytes": 12884901888
+    },
+    "all_12_plans_new": true,
+    "prior_cancelled_batch_preserved": "gbatch-7809691fde0445198642fa392d4ea90b",
+    "members": [
+      {
+        "recipe_id": "robocasa.PickPlaceCounterToSink.source_replay.v1",
+        "plan_id": "gplan-051fbfbaf3bc4763a8e6",
+        "plan_sha256": "7530536db84a99270cbf71fae85083cf857128c789b6ebe7c69be1b8a972c4e2",
+        "identity_sha256": "b1f20c22e211f453a08bca785d05a6ad250576595a30eb59f365c0256474e9fe"
+      },
+      {
+        "recipe_id": "robocasa.PickPlaceCabinetToCounter.source_replay.registry.v1",
+        "plan_id": "gplan-d91e640cb72d454b885e",
+        "plan_sha256": "4290763a864c92b6e1e1cc86997ab931e902550f583363e20bc682df4c5bf992",
+        "identity_sha256": "b17d0ef872936cf50fdbf3aaebaaa2f3516378b73aa839ea29a8bcb5b30d97cf"
+      },
+      {
+        "recipe_id": "robocasa.PickPlaceStoveToCounter.source_replay.registry.v1",
+        "plan_id": "gplan-fe2e65005faa4e77aedd",
+        "plan_sha256": "f3eac73d31bdcdde26ba9c1af3d4837c0478b9efe65deeea87dc2df76fd5c754",
+        "identity_sha256": "4fcd7f893578a7dd77a3b2031b9bc2cef51579d2c45c5199f8147095315c16f2"
+      },
+      {
+        "recipe_id": "robocasa.PickPlaceCounterToStove.source_replay.registry.v1",
+        "plan_id": "gplan-c17a0074a3ff4778bded",
+        "plan_sha256": "27fcdde5dfae19eb083b12919e83a141d2ffb40257be32bd3a154e45797064a1",
+        "identity_sha256": "510f006cf7dc8c53324049b5c2f34cef05335a5f6138564887da0f228a41c5ef"
+      },
+      {
+        "recipe_id": "robocasa.PickPlaceCounterToCabinet.source_replay.registry.v1",
+        "plan_id": "gplan-578ec1251085467da171",
+        "plan_sha256": "1e2b9879ce65384f94336cf5cf410b3a308bb95a22531947a76b8ede4ab5277b",
+        "identity_sha256": "d5ee756e82b713a0e7f7b219e80bac1ecefe189b825f0a081571a1d0e1890e1b"
+      },
+      {
+        "recipe_id": "robocasa.PickPlaceCounterToDrawer.source_replay.registry.v1",
+        "plan_id": "gplan-244d2aa454414b518156",
+        "plan_sha256": "b1391f37b081342e6e0b7624eb2baac13463976c34997f784d83e21dce93d504",
+        "identity_sha256": "53bf0c88570080ba7f03694c47521c4667b75ccf6faa863088ed0063b5c96c8f"
+      },
+      {
+        "recipe_id": "robocasa.PickPlaceDrawerToCounter.source_replay.registry.v1",
+        "plan_id": "gplan-f39e35a711334cbc881e",
+        "plan_sha256": "d954abdb1be6a602dbe9d06cd7622865f22085a9af89810fbfe359131383bbcc",
+        "identity_sha256": "718d2aa576b570e671df3e5125e83d70c281d8f279554c50e811baedf94e45b8"
+      },
+      {
+        "recipe_id": "robocasa.PickPlaceCounterToMicrowave.source_replay.registry.v1",
+        "plan_id": "gplan-f2113848283e400ba2f8",
+        "plan_sha256": "c896a41fcb4e6111891bfe6faf60b944b534220ca606760e88a3517a235e500d",
+        "identity_sha256": "35faf34643bcc29dec9aeb1bb783cdf53d6b191e330c508da54ba097ffb20ea2"
+      },
+      {
+        "recipe_id": "robocasa.PickPlaceMicrowaveToCounter.source_replay.registry.v1",
+        "plan_id": "gplan-44a06509896048a191f3",
+        "plan_sha256": "5e0a25cbf019affe8b8526cc83272dfc7dac34bbab1af578210b24fc6eb46ec8",
+        "identity_sha256": "56416483796df594a586b9e4bc5f059ee3abf5af9994100b7c7dd582bf51a1dc"
+      },
+      {
+        "recipe_id": "robocasa.PickPlaceSinkToCounter.source_replay.registry.v1",
+        "plan_id": "gplan-f8f6c82e7dc34e429f73",
+        "plan_sha256": "4bc60c2048d2ec2eb689191040f2abc71f1149ce4b1c48191ba12deab657d048",
+        "identity_sha256": "d6531bdd16588fc9531a9e9537b0478dbb370817e0da69eb41ef848c198983b4"
+      },
+      {
+        "recipe_id": "robocasa.OpenDrawer.source_replay.registry.v1",
+        "plan_id": "gplan-72662f7a8cef498f8437",
+        "plan_sha256": "0f7190805c3f3edbd3738f82f694ec5818bb2d34b765a157c0132e48f7199b32",
+        "identity_sha256": "013630ffda5d4d0371c20276bd8fe230a8b97b68864bdf4ee2529c26f166483d"
+      },
+      {
+        "recipe_id": "robocasa.CloseDrawer.source_replay.registry.v1",
+        "plan_id": "gplan-daa3a7db1ce844ec9160",
+        "plan_sha256": "c8ef5120cf05c3f444e35bd7adff9167d22787622b7e6b25fea1b80f4daa7b54",
+        "identity_sha256": "4cb520898b6476d8701e103d8b59b10f8ac2ebdbe216ae5bddc7727ad7be98ab"
+      }
+    ],
+    "request_defaults": {
+      "max_bytes": 1073741824,
+      "max_candidates": 10,
+      "max_steps": 2000,
+      "max_wall_seconds": 1800,
+      "purpose": "NATIVE_VALIDATION",
+      "seed": 42,
+      "source_dataset_id": null,
+      "split": "TRAIN",
+      "target_episodes": 1
+    }
+  },
+  "formal_acceptance": [
+    {
+      "batch": "gbatch-70c55fa5153e422e951fab26024bf714",
+      "member": 1,
+      "plan_id": "gplan-051fbfbaf3bc4763a8e6",
+      "record": {
+        "acceptance_policy": "generation-native-lerobot.v1",
+        "accepted_episodes": 1,
+        "dataset_id": "dataset-gen-c57ed1a95fb140419e5e",
+        "dataset_sha256": "65bf0f3b16acad399dbe4a5fae386afdb2eef9c1f8277d6fe4c3b7b58d9b58c2",
+        "execution_error": null,
+        "export": {
+          "id": "export-e0fa9008f4fe42fd8fee699325a87e28",
+          "metadata_sha256": "d19b8e50103e6bced2fe00fa4777bd306c55bc0d3fafeb85f9f6718d6b6c2d6d",
+          "sha256": "33171f8c24f3993b958b34b32a8f076ff65bc43130705c3bce973040f031fcee",
+          "verification": {
+            "camera_keys": [
+              "observation.images.rgb_robot0_agentview_left",
+              "next.observation.images.rgb_robot0_agentview_left",
+              "observation.images.rgb_robot0_eye_in_hand",
+              "next.observation.images.rgb_robot0_eye_in_hand"
+            ],
+            "episodes": 1,
+            "frames": 155,
+            "lerobot_version": "0.4.4",
+            "verified": true
+          }
+        },
+        "identity_sha256": "b1f20c22e211f453a08bca785d05a6ad250576595a30eb59f365c0256474e9fe",
+        "job_id": "gen-c57ed1a95fb140419e5e",
+        "job_status": "succeeded",
+        "minimum_successful_episodes": 1,
+        "native_execution_performed": true,
+        "plan_sha256": "7530536db84a99270cbf71fae85083cf857128c789b6ebe7c69be1b8a972c4e2",
+        "quantity_shortfall": null,
+        "recipe_id": "robocasa.PickPlaceCounterToSink.source_replay.v1",
+        "recorded_at": "2026-11-11T05:48:41.430377+00:00",
+        "schema_version": "native-generation-validation.v1",
+        "sha256": "8bc7814e7a9be090d3b41aaabb2360ad0563f2d0067f003e21958e29ea20ca7e",
+        "status": "passed",
+        "stopped_reason": "target_reached",
+        "target_episodes": 1,
+        "target_reached": true,
+        "validation_scope": "native_workbench",
+        "worker_code_sha256": "e5cc8a78de006abceadf8c33235bd0f038364a8b3ea92dea35ddffe19e6cec0b",
+        "worker_returncode": 0
+      },
+      "episodes": [
+        {
+          "candidate_id": "candidate-000000",
+          "T": 155,
+          "arrays": {
+            "command__environment_action": {
+              "dtype": "float64",
+              "shape": [
+                155,
+                12
+              ]
+            },
+            "command__source_lerobot_action": {
+              "dtype": "float64",
+              "shape": [
+                155,
+                12
+              ]
+            },
+            "obs__rgb_robot0_agentview_left": {
+              "dtype": "uint8",
+              "shape": [
+                156,
+                128,
+                128,
+                3
+              ]
+            },
+            "obs__rgb_robot0_eye_in_hand": {
+              "dtype": "uint8",
+              "shape": [
+                156,
+                128,
+                128,
+                3
+              ]
+            },
+            "obs__robot0_base_pos": {
+              "dtype": "float64",
+              "shape": [
+                156,
+                3
+              ]
+            },
+            "obs__robot0_base_quat": {
+              "dtype": "float32",
+              "shape": [
+                156,
+                4
+              ]
+            },
+            "obs__robot0_eef_pos": {
+              "dtype": "float64",
+              "shape": [
+                156,
+                3
+              ]
+            },
+            "obs__robot0_eef_quat": {
+              "dtype": "float64",
+              "shape": [
+                156,
+                4
+              ]
+            },
+            "obs__robot0_gripper_qpos": {
+              "dtype": "float64",
+              "shape": [
+                156,
+                2
+              ]
+            },
+            "obs__robot0_gripper_qvel": {
+              "dtype": "float64",
+              "shape": [
+                156,
+                2
+              ]
+            },
+            "obs__robot0_joint_pos": {
+              "dtype": "float64",
+              "shape": [
+                156,
+                7
+              ]
+            },
+            "obs__robot0_joint_vel": {
+              "dtype": "float64",
+              "shape": [
+                156,
+                7
+              ]
+            },
+            "rewards": {
+              "dtype": "float32",
+              "shape": [
+                155
+              ]
+            },
+            "sim_time_ns": {
+              "dtype": "int64",
+              "shape": [
+                156
+              ]
+            },
+            "state__mujoco_flattened": {
+              "dtype": "float64",
+              "shape": [
+                156,
+                210
+              ]
+            },
+            "state__native_done": {
+              "dtype": "bool",
+              "shape": [
+                156
+              ]
+            },
+            "state__native_success": {
+              "dtype": "bool",
+              "shape": [
+                156
+              ]
+            },
+            "terminated": {
+              "dtype": "bool",
+              "shape": [
+                155
+              ]
+            },
+            "truncated": {
+              "dtype": "bool",
+              "shape": [
+                155
+              ]
+            }
+          },
+          "array_sha256": "2d203746c5febb4e93f4c83c0772add8c5d0db7c4d3197e3bdff9c7524bc68ce"
+        }
+      ],
+      "candidate_outcomes": {
+        "EXECUTION_ERROR": 0,
+        "NOT_EVALUATED": 0,
+        "SUCCESS": 1,
+        "TASK_FAILURE": 0
+      }
+    }
+  ],
+  "official_total": 164,
+  "official_by_benchmark": {
+    "maniskill": 57,
+    "robotwin": 100,
+    "robocasa_mimicgen": 6,
+    "robocasa_replay": 1,
+    "libero": 0
+  },
+  "cleanup": {
+    "removed_arrays": 1,
+    "logical_bytes": 8818661,
+    "plan_sha256": "8759d3e6a51846d671ef673ec2dfa16c55dcd993048c22b31b9a7197852365e5",
+    "postcleanup": {
+      "job_id": "gen-c57ed1a95fb140419e5e",
+      "status": "passed",
+      "frames": 155
+    },
+    "references": [],
+    "preserved": "Published dataset, official export, native worker original, failed prior jobs, inputs, model assets and installation caches."
+  },
+  "live_monitor": {
+    "pid": 3389823,
+    "session": 31623,
+    "deadline_seconds": 7200,
+    "observations": 126,
+    "peak_native_workers": 1,
+    "violation": false,
+    "batches": [
+      {
+        "id": "gbatch-f71ae942421b4273b9ed0961533e15b3",
+        "status": "RUNNING",
+        "dispatches": 17,
+        "counts": {
+          "succeeded": 12,
+          "failed": 4,
+          "running": 1,
+          "PENDING": 15
+        }
+      },
+      {
+        "id": "gbatch-70c55fa5153e422e951fab26024bf714",
+        "status": "RUNNING",
+        "dispatches": 2,
+        "counts": {
+          "succeeded": 1,
+          "queued": 1,
+          "PENDING": 10
+        }
+      }
+    ]
+  },
+  "guard": {
+    "host_service_pid": 3247789,
+    "port": 8081,
+    "selected_gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+    "last_observed_at": 1794376226.4637988,
+    "stop_reason": null,
+    "compute": [
+      {
+        "pid": "3353963",
+        "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "process": "/home/byd/Projects/sim-platform/.runtimes/envs/policy-pi05/bin/python",
+        "memory": "8638 MiB"
+      },
+      {
+        "pid": "3353926",
+        "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "process": "/home/byd/Projects/sim-platform/.runtimes/envs/robotwin/bin/python",
+        "memory": "7589 MiB"
+      }
+    ]
+  },
+  "remaining": [
+    "All other RoboCasa replay tasks and official readbacks",
+    "Remaining 43-task MimicGen scope and failed-task retries",
+    "Four ManiSkill retries",
+    "130 LIBERO acceptances, 63 frozen and remaining inputs downloading",
+    "Actual browser zoom and G0/G1 integration"
+  ],
+  "validation_scope": "Exact 37 installed supplemental pins, CPU official import with GPUs absent and evaluation root read-only, fresh frontend plans, actual native replay and official LeRobot v3 write/readback, post-cleanup evidence read. No frontend or generation source changed; no redundant full CPU suite/build rerun."
+}

@@ -4,6 +4,7 @@
   "module": "source_replay_robocasa_registry",
   "sources": [
     "local_platform/generation/robocasa_sources.py",
+    "local_platform/generation/software_egl.py",
     "local_platform/generation/robocasa_software_renderer.py",
     "local_platform/generation/source_replay.py",
     "local_platform/generation/native.py",
