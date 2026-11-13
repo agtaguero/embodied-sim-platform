@@ -162,3 +162,39 @@ OFT 推理保持其原 Torch 版本。受限权重转换使用独立的 `envs/of
 [独立验证记录](validation/validation-cache-independent-tokenizers-20261113.json)。
 历史任务成绩、原始报告和当前运行数据保留；新执行身份需要新的冻结计划与相应
 任务验收，模型前向/传输检查不等于重跑完整基准成绩。
+
+### 本次迁移与清理结果
+
+本次已将 100 份归档中的唯一 LIBERO 官方源和 61 份完整原始 ZIP/TAR 归入
+`.local-data/source-replay/<source-id>/`，共迁移约 74.41 GiB 的逻辑数据；迁移本身
+不计作释放空间。保留原 manifest 字节，旧归档轨迹入口通过相对链接仍可读回。
+获取服务优先核对并复用这里的完整原件，解包只选取部分成员时也保留完整原包。
+
+核验后删除 130 个 HDF5 下载副本及 139,944 个退役环境重复文件，并对 384 个
+历史 Arrow 文件按完整字节去重。扣除新增 tokenizer、manifest 和链接占用后，
+本轮净释放文件分配空间 **49.17 GiB**；不重复计算上一轮 32.04 GiB，不把源数据
+迁移、测试临时文件或目录块计入此数字。精确计量及逐文件账本索引见
+[最终验证与清理记录](validation/validation-cache-data-boundaries-20261113.json)。
+
+退役环境仅保留包元数据、入口和未匹配的唯一文件，已经不是完整可执行安装；
+当前 `.runtimes/envs/` 内的独立环境及 Python 安装包均未删除。恢复归档环境时，
+先解压账本读取逐文件来源，核对当前保留目标 SHA，再物化文件或按锁定安装材料
+重建；保留目标将来若升级或删除，须先处理这些恢复依赖。恢复后需要重新验收。
+
+无法确认原始 Parquet 对应关系的唯一 Arrow 历史数据约 **8.97 GiB**，已从归档
+缓存移到 `.local-data/retired-worktree-assets/20261113/native-synthesis/retained-derived-data/huggingface-datasets/`。
+它们是保留的历史派生数据，不充当当前正式数据或有效验收证据。原 `.cache`
+位置仅留下可删除的目录链接；保留整个新目录可维持内部相对链接。后续只有确认
+原始来源和可重建性，或这些历史数据已无保留用途，才继续清理唯一内容。
+
+Octo / RoboDojo 的旧 tokenizer 缓存已清除，主线运行环境通过离线加载和输入
+转换复核。完整回归为 **8,080 通过、53 跳过**，前端构建通过；两种 Octo 权重和
+三个 RoboDojo seed 完成新模型前向及配对传输检查，输出和最终 RNG 一致。
+清理前后 21 个运行探针、10 项受保护文件及保留副本身份均通过复核。
+服务在空闲时加载主线代码，健康检查通过，活动数据仍使用
+`.local-data/maintenance/native-modules-20261108/robodojo-live`。
+
+大型计划和日志以无损 gzip 保存，压缩后重新读取并校验原 SHA；账本和恢复映射
+位于 `.local-data/maintenance/cache-data-boundaries-20261113/evidence-files.json`。
+本轮已退出的测试产物另有逐文件清单并已清理。旧基准成绩、当前运行数据、有效
+验收依赖和唯一来源保留；本轮检查不代表重新执行全部基准闭环。

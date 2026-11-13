@@ -1,0 +1,143 @@
+{
+  "schema_version": "cache-data-boundaries-validation.v1",
+  "date": "2026-11-13",
+  "status": "passed",
+  "base_commit": "2e20eb8781023071ea477c62ee8686057143cc75",
+  "verified_implementation_tip": "b07409920f6580c9e26653f3015d46d3c0cc6359",
+  "implementation_commits": [
+    "e5b5854",
+    "23a7b72",
+    "b074099"
+  ],
+  "code_integrated_into_main": true,
+  "before_checkpoint": "checkpoint/2026-11-13-before-cache-data-boundaries",
+  "boundaries": {
+    "required_tokenizers": [
+      ".models/octo/tokenizer-runtime",
+      ".models/robodojo-pi05-tokenizer/openpi"
+    ],
+    "canonical_official_sources": ".local-data/source-replay/<source-id>/",
+    "active_data_dir": ".local-data/maintenance/native-modules-20261108/robodojo-live",
+    "retained_historical_derived_data": ".local-data/retired-worktree-assets/20261113/native-synthesis/retained-derived-data/huggingface-datasets",
+    "python_installation_materials_preserved": true,
+    "current_runtime_data_effective_evidence_and_unique_sources_preserved": true,
+    "cache_semantics": "Reconstructable optional files only; Python packages retained by preference. Historical unique Arrow tables moved out of cache; its old directory alias is disposable. Current runtime/installed tokenizer inputs do not fall back to old tokenizer caches."
+  },
+  "official_sources": {
+    "adopted_libero_sources": 100,
+    "complete_original_archives": 61,
+    "moved_logical_bytes": 79894603475,
+    "relocation_reclaimed_payload_bytes": 0,
+    "destination_full_sha_reads": 161,
+    "historical_manifests_unchanged": true,
+    "old_payload_aliases_readable": true
+  },
+  "cleanup": {
+    "official_download_copies_removed": 130,
+    "shared_inode_download_aliases_with_zero_reclaimed_bytes": 100,
+    "retired_environment_duplicate_files_removed": 139944,
+    "retired_environment_snapshots_executable": false,
+    "retired_environment_excluded_counts": {
+      "metadata_or_entrypoint": 5173,
+      "missing_or_different_size": 39287
+    },
+    "arrow_duplicate_files_replaced_with_relative_aliases": 384,
+    "arrow_original_inventory_entries_preserved": 11681,
+    "arrow_complete_parquet_reconstruction_matches": 0,
+    "arrow_unique_and_metadata_retained_file_bytes": 9631891456,
+    "old_tokenizer_cache_files_removed": 7,
+    "empty_directories_removed": 11979,
+    "space_accounting": {
+      "official_download_duplicate_bytes": 25058226176,
+      "retired_environment_duplicate_bytes": 26225106944,
+      "arrow_duplicate_net_bytes_after_internal_links": 1517436928,
+      "tokenizer_removed_bytes": 6467584,
+      "tokenizer_installed_bytes": 6467584,
+      "new_source_manifest_bytes": 409600,
+      "new_historical_source_alias_bytes": 409600,
+      "new_retention_metadata_bytes": 8192,
+      "new_disposable_cache_alias_bytes": 0,
+      "net_reclaimed_file_bytes": 52799942656,
+      "net_reclaimed_file_gib": 49.17377853393555,
+      "basis": "st_blocks*512 for regular files and symlinks; accounts for shared inodes, added tokenizers, manifests and aliases. Excludes directory blocks, audit evidence, code/build output and this task temporary test artifacts; not filesystem free-space delta."
+    },
+    "prior_storage_dedup_bytes_counted_again": false
+  },
+  "verification": {
+    "full_regression": {
+      "passed": 8080,
+      "skipped": 53,
+      "warnings": 2,
+      "seconds": 347.01,
+      "command": ".venv/bin/python -B -m pytest -q --tb=short -p no:cacheprovider -o faulthandler_timeout=120 --basetemp=/tmp/cache-data-regression-20261113"
+    },
+    "frontend_build": {
+      "command": "npm --prefix apps/web run build",
+      "passed_before_and_after_main_integration": true,
+      "warning": "Existing large-chunk warning; build succeeded."
+    },
+    "model_forward_and_paired_transport": {
+      "octo_checkpoints": [
+        "octo-small",
+        "octo-base"
+      ],
+      "robodojo_checkpoint_seeds": [
+        0,
+        1,
+        2
+      ],
+      "exact_outputs_and_final_rng_equal": true,
+      "main_implementation_matches_evidence": true,
+      "scope": "Octo uses retained native carrot camera; RoboDojo uses synthetic three-camera/joint fixture. Each checkpoint executes 3 direct and 3 transport calls with RNG restored only between diagnostic branches. Full benchmark scores are not revalidated."
+    },
+    "post_cache_removal": {
+      "octo_offline_load_and_tokenization": "passed",
+      "robodojo_native_imports_and_input_transform": "passed",
+      "robodojo_weights_reloaded_in_post_removal_probe": false
+    },
+    "post_cleanup_runtime_probes_unchanged": 21,
+    "protected_file_sha_unchanged": 10,
+    "retained_duplicate_targets_unchanged": 140074,
+    "retained_target_verification_method": "Operation-time full SHA256 plus exact unchanged dev/inode/size/mtime/ctime/mode/uid/gid/nlink/blocks; fresh SHA reads for protected configuration, manifests, tokenizers and implementation. No unnecessary third full payload read.",
+    "service": {
+      "health": "ok",
+      "data_dir_unchanged": true,
+      "active_at_final_review": 0,
+      "waiting_at_final_review": 0,
+      "restarted_only_after_idle_check": true
+    },
+    "regression_repair": "Preexisting drawer localization assertion reproduced on untouched main; dedicated commit 23a7b72 binds the test to the already verified current drawer digest. Provider, runtime binding and historical evidence unchanged. Final complete regression passed."
+  },
+  "temporary_artifact_cleanup": {
+    "files": 79229,
+    "symlinks": 4047,
+    "special": 16,
+    "directories": 78467,
+    "released_regular_file_bytes_excluded_from_headline": 1420939264,
+    "owned_tmp_roots_remaining": 0,
+    "dedicated_worktree_ignored_artifacts_remaining": 0,
+    "main_runtime_frontend_build_retained": true
+  },
+  "limits_and_recovery": [
+    "Unique unmatched Arrow tables retained (about 8.97 GiB); their original Parquet mapping is unresolved. They are historical derived snapshots, not current qualified datasets.",
+    "Unmatched archived environment files and package metadata retained. Removed files have current independent retained counterparts and SHA mappings; reconstruction requires checking the retained SHA or reinstalling locked packages, then fresh qualification.",
+    "Archive source payloads and Arrow duplicates retain readable relative aliases; these archives must be materialized or copied together with their retained targets before being moved independently.",
+    "Python installation packages, active data, model weights, installation manifests, existing formal qualification evidence and necessary unique sources were not deleted.",
+    "Old frozen executions remain historical. New execution identity requires new frozen plans and task qualification; model-forward/transport checks do not replace full closed-loop benchmark scores.",
+    "Unreadable .runtimes/envs/robodojo/lib/python3.11/site-packages/isaacsim/kit/data/documents/Kit/shared/screenshots was outside cleanup scope and untouched.",
+    "Before each mutation, host process-reference checks ran against its target scope. The inaccessible same-user sd-pam PID was matched to the initial identity and init.scope; other inaccessible processes would fail the guard.",
+    "Large original plans/journals were compressed losslessly only after completion; decompressed SHA readback matched before removing raw duplicates. The gzip index retains both stored and original hashes.",
+    "Git checkpoints cover code only. Data recovery follows the per-file retained target mapping; Git checkout cannot restore ignored files."
+  ],
+  "evidence_index": {
+    "path": ".local-data/maintenance/cache-data-boundaries-20261113/evidence-files.json",
+    "sha256": "414fcf54b8c1035eb8b47d0b4d670cee696117fe5ec825accc61258a081f4893",
+    "files": 75
+  },
+  "related_records": [
+    "docs/validation/validation-cache-independent-tokenizers-20261113.json",
+    "docs/validation/validation-official-source-consolidation-20261113.json"
+  ],
+  "git_finish_record": ".local-data/maintenance/cache-data-boundaries-20261113/git-finish.json",
+  "remote_push_performed": false
+}
