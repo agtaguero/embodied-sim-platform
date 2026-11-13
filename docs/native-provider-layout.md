@@ -68,3 +68,35 @@ move_playingcard_away.randomized 和 place_container_plate.randomized。
 worker 通过。4 个源配方按固定预算串行执行，各 1 个候选成功；官方导出读回分别为 76、71、113、
 179 帧，均使用 MuJoCo CPU 和经校验的 Mesa llvmpipe，无 CUDA 设备暴露。详见
 [精简验收](validation/validation-native-provider-libero-20261113.json)。
+
+
+第二批提交 `3610732` 已快进合入 main。合后 5 项冒烟、4 个配方的现行服务准入和
+数组读回通过；主线身份与已验收工作区一致。120 个新文件迁入并重建 4 份资产关联，
+来源家族账本保留旧映射，原有 1,142 条运行历史和 OpenAPI 不变。此前 adjust_bottle
+及语义角色的 4 份不可变验收记录、保留数据和官方导出仍可读回；相应 provider
+摘要未变，没有重跑或重写旧验收。清理本批约 147 MB 重复数据和约 0.3 MB CPU
+临时数据；两批合计删除约 304 MB 逻辑文件大小，逐文件清单保存在上述审计目录。
+
+## 保留范围与后续
+
+本轮完成两个独立 provider、共 6 个配方的局部整理；没有全量测试、模型重验、
+依赖安装或远程推送。每批每配方 1 条原生成功及官方读回只证明本次局部闭环，
+不替代历史完整基准成绩。旧 worker 计划不再可用于新执行，旧记录原字节仍保留。
+
+- drawers 的 2 个配方、open_cabinet/open_fridge 的 2 个配方，在本轮改动前的
+  main 预检已报 adapted source provenance / fixed official binding 不一致。尚未
+  修改这些模块；后续先核对冻结输入与实际转换器，必要时重新生成独立输入并局部
+  验收，不能靠修改原 provenance 摘要解除门禁。
+- `robocasa_mimicgen_multi_door` 涉及 4 个 provider / 4 个配方（包含上述开门
+  依赖），不能按单个注册名误判为只影响 1 个配方。
+- `source_replay_maniskill` 为 1 个 provider / 6 个配方，可作为下一轮评估对象；
+  当前没有散落的专属 helper，需先确认拆分职责的实际收益再动源码。
+- 共享 `native_maniskill` 为 28 / 61、`native_robotwin` 为 3 / 100，
+  `robocasa_mimicgen` 为 42 / 43、`robocasa_mimicgen_tasks` 为 40 / 40，
+  `source_replay_libero` 为 3 / 130。前数为 provider、后数为配方；这些留待更大
+  范围的独立方案，不纳入本轮。已组织成包的独立 provider 保持现状。
+
+两批及收尾文档在本地线性合入 main；检查点为
+`checkpoint/2026-11-13-native-provider-layout`。本任务完成后释放专用 worktree、
+删除 `codex/native-provider-layout`；其他对话的 storage-dedup worktree 保留，
+不接管其文件或提交。

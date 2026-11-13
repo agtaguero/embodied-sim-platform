@@ -591,5 +591,66 @@
         "libero_registry_source_replay"
       ]
     }
-  ]
+  ],
+  "integration": {
+    "commit": "3610732",
+    "main_smoke_passed": 5,
+    "main_identity_equal": true,
+    "promotion": {
+      "status": "passed",
+      "files": 120,
+      "same_data_root": true,
+      "historical_runs": 1142,
+      "job_and_dataset_bindings_recovered": 4,
+      "openapi_equal": true
+    },
+    "admission": {
+      "checks": [
+        {
+          "recipe_id": "libero.libero_goal.turn_on_the_stove.source_replay.v1",
+          "identity": "8b3590505b76da5dbabcafa337c0570e02e718644219d04124433bbe923945d8",
+          "validation": "a32edb7ada2f2cd95feb87b94e424641444ddce1e84be34bcfc577ecfd636f60",
+          "available": true,
+          "frames": 76
+        },
+        {
+          "recipe_id": "libero.libero_90.KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet.source_replay.v1",
+          "identity": "e526143c06a222cb34e8c3758492a77396d76fbe97b3764b36ff22f02648c515",
+          "validation": "9f57e34a5899a13ceb489fdde4cea1ba60e8dedb00cfb17f9f5107c3cc4e3d13",
+          "available": true,
+          "frames": 71
+        },
+        {
+          "recipe_id": "libero.libero_object.pick_up_the_salad_dressing_and_place_it_in_the_basket.source_replay.v1",
+          "identity": "6f7a9bf1f939bfbd70cabd0880ee8a3a6df5669f8df46be1c3ad3d50109e8cc9",
+          "validation": "ce037592a8eb6bd0a0e7409cc7fd59b10d1a8db931858486a67d257dadc24a99",
+          "available": true,
+          "frames": 113
+        },
+        {
+          "recipe_id": "libero.STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy.source_replay.v1",
+          "identity": "4b429e55ad3eb436294aafce50f5ff2ee85802c401e8ec2d7b1aefaf6f7fb0fb",
+          "validation": "c11a900708f2cce80a112170b8705d98c18a63c045f45abadf8256f9e25afc5f",
+          "available": true,
+          "frames": 179
+        }
+      ],
+      "existing_local_evidence_readable": [
+        "libero.libero_90.KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet.source_replay.v1",
+        "robotwin.adjust_bottle.randomized.script.v1",
+        "libero.STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy.source_replay.v1",
+        "robotwin.move_playingcard_away.randomized.script.v1",
+        "robotwin.adjust_bottle.clean.script.v1",
+        "robotwin.place_container_plate.randomized.script.v1",
+        "libero.libero_object.pick_up_the_salad_dressing_and_place_it_in_the_basket.source_replay.v1",
+        "libero.libero_goal.turn_on_the_stove.source_replay.v1"
+      ],
+      "promoted_bytes_readable": true
+    },
+    "cleanup": {
+      "cpu_logical_bytes": 285773,
+      "native_duplicate_logical_bytes": 147245681,
+      "retained": "Live complete datasets, official exports, original candidates and immutable validation records"
+    }
+  }
 }
