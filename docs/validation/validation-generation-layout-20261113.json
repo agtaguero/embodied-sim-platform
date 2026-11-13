@@ -1,0 +1,30 @@
+{
+  "date": "2026-11-13",
+  "base": "fa901461cb60aa28260f18531a8ca1f1a299e9e7",
+  "verification_policy": "Targeted checks only; no full regression",
+  "stage1": {
+    "status": "verified",
+    "registered_providers": 78,
+    "capture_backends": 3,
+    "live_service_generation_plans": 0,
+    "live_queued_runs": 0,
+    "live_running_runs": 0,
+    "baseline": "generation-layout-baseline-20261113.json"
+  },
+  "stage2": {
+    "status": "pending"
+  },
+  "stage3": {
+    "status": "pending",
+    "recipes": [
+      "robotwin.adjust_bottle.clean.script.v1",
+      "robotwin.adjust_bottle.randomized.script.v1"
+    ],
+    "budget_per_recipe": {
+      "target_episodes": 1,
+      "max_candidates": 3,
+      "max_wall_seconds": 600
+    },
+    "historical_evidence": "preserve bytes"
+  }
+}

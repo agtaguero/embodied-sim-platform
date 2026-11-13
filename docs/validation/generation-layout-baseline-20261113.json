@@ -1,0 +1,169 @@
+{
+  "schema": "generation-layout-audit.v1",
+  "provider_identities": {
+    "libero_registry_source_replay": "a9a5c9c4f0bf59ea7efd4397c06e7531624801180116eb00ea7d803fd0dd233b",
+    "libero_source_replay": "1202d2da96f6b9b07cc98e0c6917d8003c12eb1221fca9355aad4a10a4f5ef55",
+    "libero_suite_source_replay": "692905d6cd0d5a5172854053d4f3314123ef967ac49b28c927bdcd08a53d5489",
+    "maniskill_motionplanning": "477b3bd9bd0c99a39264341807492bfa34f8e4499c69b722de99bfba0812d82a",
+    "maniskill_official_ppo": "d71a4787d579de45cea7cebfbb0d392512dc89fc1b103ccd9771179ebba66622",
+    "maniskill_official_ppo_anymal_reach": "bf15daad566d088ee82dc0337206f11f5b57007fc670104c8493841be5f764f2",
+    "maniskill_official_ppo_ee": "614f2555709deaaa0fb802dfd8b76dd83fca3dc571b62da27061d49a87163812",
+    "maniskill_official_ppo_lift": "6899260e1738d36583e7e2d8b0d37b91154c352cb3fd48fb4918a6e70ecfc9e6",
+    "maniskill_official_ppo_poke": "928ef3f3ec06f3c8be97414ae92c0f3cb7cf58058b26dc9b9e1d008c36b20ce0",
+    "maniskill_official_ppo_pull": "e79b5b635a02a136726c6e663c7450a60126c0c82aa29a2bc89d59e0bfdab145",
+    "maniskill_official_ppo_push": "1835b66dc9f06516b10ad4e95552b0f4e06f49699b72ec698250de212369ce0d",
+    "maniskill_official_ppo_pusht": "5cabc4bce784fd3c32a208ad6477d95549de0196fd98ec70da0d2f5531ad553e",
+    "maniskill_official_ppo_roll": "2a970e36107958e7728bb4f6625c87ee2c85c8bafb3785c7b885b00e642a65e5",
+    "maniskill_official_ppo_stack": "ddaebeef4dfde47f21a9bddba139e45cccf80c7b92275f9aab3f9b3838f273f0",
+    "maniskill_official_ppo_two_robot_pick": "6af8c6685c3479ad7c81f689b7f2d6c9d91ab0e62122d9908fd545cf0657ee67",
+    "maniskill_official_ppo_two_robot_stack": "9beff7fe645375cbad9c6a8d8b0361cad68149e5a34f61d7f3ba6e5c81bcaf37",
+    "maniskill_so100_motionplanning": "28735d461a3bc5b93a604cf97daccd880f0a0877b6cf81d6ebfc5e33d54cd362",
+    "maniskill_source_replay": "c173c7f8c13829d8f38ea7160ac32b85d3145494eb8cc68ad46f4a3ccaed12d5",
+    "maniskill_source_replay_liftpeg_joint": "ff8aff1275277a13220504f84f7a85b959b33db5381ade62278026aeeefb3732",
+    "maniskill_source_replay_pokecube_joint": "08cfdd20e84788b2f16e887790914d52740ca1cbb5cf9104a27cad5a585847ae",
+    "maniskill_source_replay_pokecube_pose": "184561ff0b5f25336f365973ea26edbf91780465f3de59bd566a5ed925344fe0",
+    "maniskill_source_replay_pullcube_joint": "bcf531eb06290ebe360f173a248216b78d9a5be3d69a8e4901a4e1a234b567e1",
+    "maniskill_source_replay_pullcube_pos": "d24e6de7128734005223763564a1f331c1097eb28ae8d14445358672b4ee9df1",
+    "maniskill_source_replay_pullcube_pose": "869516854ad04f84bbbf71c435d3b469b38b0286efc5600e81a43b9ee63dde8c",
+    "maniskill_source_replay_pushcube_joint": "be1ed4ea07477a2d3fedf3503f269f59742958e494c16520d24c49065ed4160a",
+    "maniskill_source_replay_pushcube_pos": "0bd415f5c052a4feaa5095309bb730b784ceb8f258348f056d55c116546f969e",
+    "maniskill_source_replay_pushcube_pose": "7061ce20260ac21f294ad9f7ea11179bb6ca269cbf0e95d7497b610dc0464f09",
+    "maniskill_source_replay_pusht_pos": "672a7b083535f6a96549a07bf4f289cef71b64252d8a7b67e489af6ae4940f96",
+    "maniskill_source_replay_pusht_pose": "ac446a7a4cd20c6b7fbbda1c9cc7126c76a47201e125dd04c195aafdeee7b7ab",
+    "maniskill_source_replay_rollball_pose": "f9577a44f7e2d666b09ccc4994e94f6a5dc1c5b3380cb38a30baa0271c30e72c",
+    "maniskill_xarm6_motionplanning": "f41b3bf38d25fa009803c935ddc9560c2c7f42e3b7069e5839e60dcbe00ab04f",
+    "robocasa_mimicgen": "598c1340477e42a3ad15fd3e63354c2ead2753853ac4be449df8092ffd3d02cc",
+    "robocasa_mimicgen_adjust_toaster_oven_temperature": "7a491eacca5e31bfd4a7c34ff496c150ca333042763b8afc8714f630638becf7",
+    "robocasa_mimicgen_adjust_water_temperature": "f84f11010b0d534d6a3d3de68e8bdc6690fa2e493c666bbd9675d14dd62c93d4",
+    "robocasa_mimicgen_close_blender_lid": "29ba947890845b0677c80a47d3e6c8b48ac5dd3225096e54c0d04440d5bd54a7",
+    "robocasa_mimicgen_close_cabinet": "628614f5058a5c12a8b76f9f86c0c24444c89a6bd9d07162f007c0348faf707f",
+    "robocasa_mimicgen_close_dishwasher": "4a2baf12ffeaa3c49744f0d0e3d32ed9fb6f446f95159c3572273c6d4bfb01b8",
+    "robocasa_mimicgen_close_electric_kettle_lid": "e94c4713786a2cadb90a52d2d7e4e25e1f5e1e7e609b01e238098ca95388e30e",
+    "robocasa_mimicgen_close_fridge": "db9682ae07d8ad8e3a6fb8670e7876de44f8a898539235e7e148ecad1aa64e51",
+    "robocasa_mimicgen_close_fridge_drawer": "e7ce2943eff7bd5fac71bacd4559dd9bd77a2c27df49dedadfb7f9c8d001fb8f",
+    "robocasa_mimicgen_close_microwave": "4c970e442f5b25233fd20d180d25d4f3987f7c5f9ebbc0026b0d9707f8920465",
+    "robocasa_mimicgen_close_oven": "450d7ed9f3736a800d1efd9acbbfa9d387b771bbac50a3cbf16747d81e112460",
+    "robocasa_mimicgen_close_stand_mixer_head": "c7c65c3c15e6adeda75cbd80bbaac436087f0618ef1159a1eef1e3651f7dd781",
+    "robocasa_mimicgen_close_toaster_oven_door": "3adba3401669bae543bddb368037453862dd956788c4ad0fd07828655aed8f56",
+    "robocasa_mimicgen_coffee_serve_mug": "b21ad200a198fd79ab0d4bf7259932c4308131f63ddd1625d596c4fc812433ce",
+    "robocasa_mimicgen_coffee_setup_mug": "3c657d5511295c19039e92bc3cdaf24de67edb54cfd2134c4dcd7ceb305db062",
+    "robocasa_mimicgen_drawers": "f2bd21b7d1e376dd28208947ef122c00d3e3958315172b3fa396f47050a9017f",
+    "robocasa_mimicgen_open_blender_lid": "3734e62305f68502d85ec48be425783a816fa0aa308f39e8ddc2c7979a200418",
+    "robocasa_mimicgen_open_cabinet": "2de22125d6bb8f01575819b7ea3b434b72c91bb7a105c2a887ef003e2038bd38",
+    "robocasa_mimicgen_open_dishwasher": "5f00f4b8891d88504c0c0d7add8f5609c68e7489a5d68d0e84201ed93ec51b13",
+    "robocasa_mimicgen_open_electric_kettle_lid": "e3e9ba0c3eb1ce75d3dbcc04bd74147cfc464700953ffd76bfd9cbfe459ff431",
+    "robocasa_mimicgen_open_fridge": "8f336a39ae1a0b8b83858277e8c23e8cd232f46a92221a1bab5a74537e0e39da",
+    "robocasa_mimicgen_open_fridge_drawer": "ed358730fb3ca09889eaf11a82a97f2f583b8c016e7551daa094137d65045dec",
+    "robocasa_mimicgen_open_microwave": "9994caa33807cbd316b39159c0091793dc02be590e21675dc9fd1125bd0ce4ef",
+    "robocasa_mimicgen_open_oven": "757b3303603bf55c67bbf96d9a15bd04d608306857dedbf48b77565f8f7d9114",
+    "robocasa_mimicgen_open_stand_mixer_head": "35e45aaa26e413e7dfbd8c596c0a09951994a393a82d6c9545dea0f6cb599191",
+    "robocasa_mimicgen_open_toaster_oven_door": "cd0c3b3bb11e51aced46cdc39a84c3a30e9f57bce83fff0fee8e379ddef537f3",
+    "robocasa_mimicgen_preheat_oven": "50468335743b805c980c1079c2c25e81f40a8365fd3f1711bc2153cd9a1139ee",
+    "robocasa_mimicgen_slide_dishwasher_rack": "95b5a6f7a1d3e76a53f0593b48d646e3c64786d2d794c0f27c32d2e0aa52d86a",
+    "robocasa_mimicgen_slide_oven_rack": "4ff51494df945b0b5175e1e54aa46915553a3a6ac71eba5e2570de2e60adbabe",
+    "robocasa_mimicgen_slide_toaster_oven_rack": "5add24ace567767f14dce31ff7f3134d6ce1ff2c59849b3897bb1088999d08a1",
+    "robocasa_mimicgen_start_coffee_machine": "5603a2a5541e3b1f9312cc953ac60f3f388460ab1388eaa3804bf9721e847cc2",
+    "robocasa_mimicgen_turn_off_microwave": "c5fe52a492a45317079cf74c8c2aa738e16850527f2127a9d32885f9b5775dfc",
+    "robocasa_mimicgen_turn_off_sink_faucet": "231a11f28392da95efbb199d91275173e0d20bea18c75ad8badeed4a308bf20a",
+    "robocasa_mimicgen_turn_off_stove": "333f74e57fbb5b2a146cfa804878cb4cf3abcf33625d73797699abd8b901d5cd",
+    "robocasa_mimicgen_turn_on_blender": "7ff88fd732fff87ec90bbecd501a7d8c39feb673f70779e632c5e4909da55bd2",
+    "robocasa_mimicgen_turn_on_electric_kettle": "10daa0f0fcda5e84b524647e9b6d6a835f7dff9877ac4f7883cdbc43be3df11b",
+    "robocasa_mimicgen_turn_on_microwave": "4ab227c96bd99e1892dc3ff9058b76dee76fa962808e346a5e08b70aeb1907d0",
+    "robocasa_mimicgen_turn_on_sink_faucet": "fb8f5680fd721627ba636387856642d167c3060c492973680a88576fc52b2e4d",
+    "robocasa_mimicgen_turn_on_stove": "bbce32c3baadde19f47b0fac270e70a5b9f22aa61af61cc7ea8bd58f65655e9d",
+    "robocasa_mimicgen_turn_on_toaster": "a0d9d931daf9e7a6c025031c8708656ec7f1ef26728aae0e93379b3db2b56c03",
+    "robocasa_mimicgen_turn_on_toaster_oven": "8eff52c0dc9dad2f726fe0ac468d2caa3f3e30d56fdd56c06e3a2d473a4ed5a4",
+    "robocasa_mimicgen_turn_sink_spout": "0630fe9619cc45e7a7b88a035d3a0209e5a5b11f8f09caa5cdb0534fa2c5f707",
+    "robocasa_registry_source_replay": "1926bc0ccb536166f9725a6c77375c74ff95e20774b80b8ea9adc46848bf588a",
+    "robocasa_source_replay": "219356f4004ff6ae9e0eb7af9f7d98e359e5b90f1e59a9b5a206390484fd7d8d",
+    "robotwin_adjust_bottle_expert": "e4bad6918e63770eed5921c25bb47cc6bc72a652d878bdfefe73d9f230bdfb24",
+    "robotwin_expert": "bd78010165f13b48ed939ad9bff68df47484f5220e5daa8ed018c1066b85afec",
+    "robotwin_semantic_roles_expert": "cbd7e13383c00805e4418377c0f0eedb1c2289d446cf8be13409336d3442a3dc"
+  },
+  "worker": "c90c4acf3f78f874fdb5f65ac7b7e1bea1e558b64287fe033137c389cc684eda",
+  "capture": {
+    "portable": "e2f7535754e8c5d88a735f8d501b4d1d5d4521eb2ef0e959d64c531f83b7e118",
+    "maniskill": "fcca4840338c045c0ad4b13c97df0ccba96cae032f538cb6c876b9b0c98c0bc4",
+    "robotwin": "72982ccc88d75aedb5e5af39aff4afe315980df8b17ff829945160c788b707ba"
+  },
+  "runner": "45beb912679e1b78547ed1bfd769760e1ec76ca25aa144f54e7b4abe70e9725a",
+  "external_consumer": "d8c7f82a6eda5b413a4a84ba8ef6f048efa450c8b693364f9a6deef5d95d02cf",
+  "proposed_moves": {
+    "control": {
+      "local_platform/generation/models.py": "local_platform/generation_control/models.py",
+      "local_platform/generation/outcomes.py": "local_platform/generation_control/outcomes.py",
+      "local_platform/generation/lifecycle.py": "local_platform/generation_control/dataset_lifecycle.py",
+      "local_platform/generation/preview.py": "local_platform/generation_control/preview.py",
+      "local_platform/generation/source_downloads.py": "local_platform/data_assets/transfers.py"
+    },
+    "pilot": {
+      "local_platform/generation/native_robotwin_adjust.py": "local_platform/generation/native_robotwin_adjust/__init__.py",
+      "local_platform/generation/robotwin_adjust_assets.py": "local_platform/generation/native_robotwin_adjust/assets.py"
+    }
+  },
+  "source_impact": {
+    "local_platform/generation/models.py": {
+      "sha256": "0f32f973656cdaab539f8c12c557b5a6257d698c995de5875523633b8379e290",
+      "providers": [],
+      "importers": [
+        "local_platform/generation/api.py",
+        "local_platform/generation/libero_registry_validation.py",
+        "local_platform/generation/service.py",
+        "local_platform/generation_control/campaign.py"
+      ]
+    },
+    "local_platform/generation/outcomes.py": {
+      "sha256": "1bf7506f61f03726f6a837ea5d2d18fe95452fe2409d5ed5f56c3841fdc5267a",
+      "providers": [],
+      "importers": [
+        "local_platform/generation/service.py",
+        "local_platform/generation_batches/adapters.py"
+      ]
+    },
+    "local_platform/generation/lifecycle.py": {
+      "sha256": "bd3281f0d10d4e4e1d2dfaf27588f80804bd3c0637d32c9d3951e82a7a50178b",
+      "providers": [],
+      "importers": [
+        "local_platform/generation/api.py",
+        "local_platform/generation/service.py"
+      ]
+    },
+    "local_platform/generation/preview.py": {
+      "sha256": "f2618f457cd24ba1d6876aa60102272290d3a0309ae01bdfbbf8a1ddb84b7b50",
+      "providers": [],
+      "importers": [
+        "local_platform/app/factory.py"
+      ]
+    },
+    "local_platform/generation/source_downloads.py": {
+      "sha256": "c402dfe65b91aebc7ccaead9c7049436d9631374537fd10c7ab65e2296279935",
+      "providers": [],
+      "importers": [
+        "local_platform/data_assets/acquisition_worker.py",
+        "local_platform/generation/libero_registry_prepare.py",
+        "local_platform/generation/libero_registry_validation.py"
+      ]
+    },
+    "local_platform/generation/native_robotwin_adjust.py": {
+      "sha256": "5c43c8891dc54ec75512a07bc1a70784581473caf46e739f72c7c9a82181ddcb",
+      "providers": [
+        "robotwin_adjust_bottle_expert"
+      ],
+      "importers": []
+    },
+    "local_platform/generation/robotwin_adjust_assets.py": {
+      "sha256": "028d29faceb54e47ca70ec30e04fbded26a2ec0de17c19a494edcacb82f7da93",
+      "providers": [
+        "robotwin_adjust_bottle_expert"
+      ],
+      "importers": [
+        "local_platform/generation/catalog.py",
+        "local_platform/generation/native_robotwin_adjust.py"
+      ]
+    }
+  },
+  "historical_evidence": {
+    "docs/validation/validation-generation-capabilities.json": "7df9626d1147883edbe67f4aeb712e7348bf2867820593da732f14024ebd2e5c",
+    "docs/validation/validation-capture-capabilities.json": "ac3ed04a60f2c62cef5188e747d504119b54876eea75d5225912e1f11a6c89f7"
+  }
+}

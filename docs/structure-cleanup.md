@@ -69,3 +69,6 @@ AST 一致。原生 worker、模型、provider、配置与 proto 均未改变；
 核对无进程引用后连同空目录删除。正式数据、数据库、环境、模型、下载与构建缓存保留。
 逐文件清单、测试日志及服务复核记录保存在本机忽略目录
 `.local-data/maintenance/structure-cleanup-20261113/`；Git 中只保留精简验收记录。
+
+后续用户已授权在局部验证约束下继续整理，按身份依赖细分范围。当前实施计划及
+验收边界见[生成模块局部整理](generation-layout.md)，不再先改公共 provider 加载器。
