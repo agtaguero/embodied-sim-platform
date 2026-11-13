@@ -261,6 +261,43 @@ def test_pending_batch_rolls_back_before_queue_publication(fixture):
         assert manager.store.db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0
 
 
+@pytest.mark.parametrize("failed_seed", [1, 2], ids=["first-log", "middle-log"])
+@pytest.mark.parametrize("failure_mode", ["ABORT", "ROLLBACK"])
+def test_pending_log_failure_rolls_back_and_allows_retry(fixture, failed_seed, failure_mode):
+    import sqlite3
+    manager, service, *_, client = fixture
+    value = multi_seed_execution(fixture)
+    with manager.store.db:
+        manager.store.db.execute(f"""CREATE TRIGGER fail_queue_log BEFORE INSERT ON logs
+            WHEN (SELECT json_extract(payload,'$.seed') FROM runs WHERE id=NEW.run_id)={failed_seed}
+            BEGIN SELECT RAISE({failure_mode},'synthetic queue log failure'); END""")
+    with pytest.raises(sqlite3.IntegrityError, match="synthetic queue log failure"):
+        service.enqueue_pending(value["id"], {"wall_seconds": 100})
+    assert manager.queue.empty()
+    for table in ("runs", "maniskill_stream_runs", "maniskill_attempt_state", "logs"):
+        assert manager.store.db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0
+    current = service.get(value["id"])
+    assert current["active_streams"] == 0
+    assert all(row["status"] == "ready" and row["can_execute"] and row["run_id"] is None
+               for row in current["streams"])
+
+    with manager.store.db:
+        manager.store.db.execute("DROP TRIGGER fail_queue_log")
+    response = client.post(f"/api/maniskill-executions/{value['id']}/execute-pending",
+                          json={"wall_seconds": 100})
+    assert response.status_code == 200, response.text
+    queued = response.json()
+    run_ids = [row["run_id"] for row in queued["streams"]]
+    assert len(set(run_ids)) == 3 and queued["active_streams"] == 3
+    assert all(row["status"] == "queued" for row in queued["streams"])
+    assert [row["run_id"] for row in service.enqueue_pending(value["id"], {})["streams"]] == run_ids
+    assert [manager.queue.get_nowait() for _ in run_ids] == run_ids
+    assert manager.queue.empty()
+    for run_id in run_ids:
+        logs = manager.store.logs(run_id)["lines"]
+        assert len(logs) == 1 and logs[0]["level"] == "info" and "原生配置入队" in logs[0]["message"]
+
+
 def test_stop_all_cancels_slow_batch_preflight_without_late_dispatch(fixture, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event

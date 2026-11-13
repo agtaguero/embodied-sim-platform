@@ -231,8 +231,8 @@ class NativeExecutionService:
             return self._queue_streams(value, streams, budget)
 
     def _queue_streams(self, value, streams, budget):
-        # Both callers hold service/proc locks. Persist the entire selection
-        # before publishing queue entries, so a failed transaction adds none.
+        # Both callers hold service/proc locks. Persist the entire selection and
+        # its logs before publishing queue entries, so a failed transaction adds none.
         runs = []
         for stream in streams:
             run_id = uuid.uuid4().hex[:16]
@@ -249,8 +249,11 @@ class NativeExecutionService:
                 self.store.db.execute(f"INSERT INTO {self.namespace}_stream_runs(run_id,execution_id,stream_id,created_at,status) VALUES(?,?,?,?,?)",
                     (run["id"], value["id"], run[f"{self.namespace}_stream_id"], run["created_at"], "queued"))
                 self.store.db.execute(f"INSERT INTO {self.namespace}_attempt_state(run_id,phase) VALUES(?,?)", (run["id"], "queued"))
+                # Store.log opens its own transaction context and would commit
+                # this batch early; insert directly into the current transaction.
+                self.store.db.execute("INSERT INTO logs(run_id,time,level,message) VALUES(?,?,?,?)",
+                    (run["id"], now(), "info", f"{self.label} 原生配置入队；重试从首例重新运行，不续接旧策略随机流。"[:16000]))
         for run in runs:
-            self.store.log(run["id"], f"{self.label} 原生配置入队；重试从首例重新运行，不续接旧策略随机流。")
             self.manager.queue.put(run["id"])
         return self.get(value["id"])
 
