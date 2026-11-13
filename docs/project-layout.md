@@ -79,18 +79,19 @@ git archive checkpoint/2026-11-01-before-residue-cleanup archive contracts | tar
 | `.runtimes/conda/` | （已清空） | 2026-11-07 起工程内不再有 Conda 环境：`alpha-seed-mujoco` 于 11-06 删除，`robocasa` 由 `.runtimes/robocasa` 取代 |
 | `.runtimes/tools/{bin,node,ov-hub}/` | uv/uvx、独立ffmpeg、Node.js/npm、Omniverse Hub 安装 | 工程入口优先使用；缺少工具时明确报错，不自动下载替代解释器 |
 | `.runtimes/assets/` | 独立运行资产 | 当前保留 `maniskill/data`、`maniskill/physx`；缺失标记也是有效状态数据 |
-| `.models/` | 三套预训练模型和安装元数据 | 保持权重与安装摘要 |
+| `.models/` | 官方权重、tokenizer 和安装元数据 | 必需输入不放入缓存；保持权重与安装摘要 |
 | `.local-data/` | 数据库、模型注册、运行产物、日志、媒体和 fixture | 保持用户记录；普通启动检查使用临时数据目录 |
+| `.local-data/source-replay/<source-id>/` | 正式官方示范与完整原始发布包 | 轨迹、manifest、必要的 `source.zip` / `source.tar` 同处保存；缓存可删除，完整原包不按解包子集去重 |
 | `.local-data/generation/`、`.local-data/datasets/` | 冻结生成计划、候选账本与独立发布的数据集 | 不随评测记录删除；不提交原始轨迹 |
 | `.local-data/runtime-home/` | 工程进程默认使用的 home | 保存第三方库默认的用户配置/数据；与真实 `/home/byd` 分开，不复制个人凭据 |
 | `.runtimes/generation-maniskill/` | 专用 NumPy / SciPy 规划运行环境 | 自 2026-11-06 起基底改用 `.runtimes/python/cpython-3.12.14-linux-x86_64-gnu`，自带 NumPy 1.26.4 / SciPy 1.15.3 overlay，不再依赖 Conda 基底 |
 | `.runtimes/libero-pi05-official/`、`.runtimes/libero-pi05-official-source/` | π0.5 作者入口回归的独立 Python 3.8 客户端与固定 LIBERO 源码 | 固定依赖锁见 `config/runtime-specs/libero-pi05-official/`；原平台 LIBERO 环境保留，运行方式见[作者入口回归](libero-pi05-official-regression.md) |
-| `.cache/uv*`、`.cache/robotwin`、`.cache/robocasa` | 包安装与原生/JIT 构建缓存 | 原位保留，不能按体积直接认定为重复垃圾 |
+| `.cache/uv*`、`.cache/robotwin`、`.cache/robocasa` | 包安装与原生/JIT 构建缓存 | 可重建；Python 安装材料默认保留，其他缓存核对无运行引用后可清理 |
 | `.cache/conda/`、`.cache/pip/`、`.cache/npm/` | 工程内包安装材料与缓存 | Conda 迁移使用已有归档和离线复制；保留可复用安装包 |
 | `.cache/ov/`、`.cache/nvidia/`、`.cache/{torch*,triton,numba,matplotlib}/` | Hub、GPU、编译及绘图缓存 | 工程进程默认落在这里；不能据此删除其他程序仍使用的 home 缓存 |
 | `.cache/wheels/` | 按模型或基准分类的 wheel 安装包 | 保留原文件及硬链接；`robotwin-verified` 使用指向兄弟目录的相对安装链接 |
-| `.cache/downloads/` | 归档下载、模型与 wheel 下载暂存 | 与实际运行资产分开；已下载的有效安装归档继续保留 |
-| `.cache/huggingface/` | Hugging Face/Xet 缓存 | ManiSkill 缓存位于 `maniskill/` 子目录；不与运行资产混放 |
+| `.cache/downloads/` | 下载暂存与可复用安装材料 | 正式源数据入库后可清理经核验的重复下载；Python 安装包保留，唯一原始数据先入库 |
+| `.cache/huggingface/` | 可重建的 Hugging Face/Xet 缓存 | 不存放唯一模型输入；Octo 离线 tokenizer 使用 `.models/octo/tokenizer-runtime/` |
 | `.cache/isaacsim-6.2/` | 退役环境保留的构建和着色器缓存 | 按原 `site-packages` 相对路径保存，文件 inode 不变 |
 | `validation-local/` | 本机历史验收产物 | 保留精简证据及后续明确依赖的数据；清理过时大产物 |
 | `.local-data/validation/` | 隔离验证批次与诊断 | 执行下述测试产物保留规则；不能整目录清空 |
@@ -160,8 +161,9 @@ Python 收口工具为 [localize_python_environments.py](../scripts/dev/localize
 “所有原始验证产物永久保留”的默认做法，历史结论和原始报告本身不回写。
 清理与测试结果一起收尾；不能只积累临时数据等待用户提醒，也不能仅按文件年龄删除。
 
-- 保留当前使用的环境、模型、运行资产、官方示范源、有效安装归档、wheel、包下载
-  和可复用构建缓存；它们用于后续测试及离线镜像，不能当作测试输出清理。
+- 保留当前使用的环境、模型、运行资产、官方示范源及 Python 安装包、wheel、包下载。
+  可重建的构建/格式缓存与经核验的重复下载，在任务退出且无引用后可按清单清理；
+  不再因“可复用”而无限期保留全部缓存。唯一源数据先入库，不按缓存目录名直接删除。
 - 运行中的批次及尚未完成的验收依赖整体保护。当前有效准入、后续训练／导出测试、
   必要故障复现需用到的轨迹保留一份完整数据及相关元数据。仍需独立读回时先完成审计。
 - 已结束且审计通过的 worker／publication 中间副本，确认最终 published 文件逐字节

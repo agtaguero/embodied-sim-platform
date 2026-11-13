@@ -1,0 +1,67 @@
+{
+  "schema_version": "official-source-consolidation-validation.v1",
+  "date": "2026-11-13",
+  "base_commit": "2e20eb8781023071ea477c62ee8686057143cc75",
+  "source_root": ".local-data/source-replay",
+  "source_adoptions": 100,
+  "complete_original_archives": 61,
+  "moved_logical_bytes": 79894603475,
+  "reclaimed_bytes_from_migration": 0,
+  "preserved": {
+    "original_manifest_bytes": true,
+    "historical_payload_lookup_paths": true,
+    "active_platform_data": true,
+    "python_installation_materials": true
+  },
+  "checks": {
+    "original_libero_registry_equality_and_episode_structure": 100,
+    "post_publication_full_sha_reads": 161,
+    "migration_and_original_retention_tests_passed": 11,
+    "official_acquisition_tests_passed": 22,
+    "full_regression": {
+      "passed": 8080,
+      "skipped": 53,
+      "warnings": 2,
+      "seconds": 347.01
+    },
+    "frontend_build_passed": true
+  },
+  "regression_repair": {
+    "preexisting_failure_reproduced_on_main": "tests/test_robocasa_mimicgen_localization.py::test_localization_identities_remain_historical_after_layout_migration[robocasa_mimicgen_drawers]",
+    "fix_commit": "23a7b72",
+    "scope": "Require the precise already-verified drawer asset binding in the historical migration test; no provider code, bindings or historical evidence rewritten.",
+    "related_tests_passed": 51
+  },
+  "first_regression_attempt": "Interrupted own runner after timing-sensitive failures during concurrent large-file I/O; both isolated tests passed. Second run exposed the preexisting main assertion; repaired full run passed.",
+  "duplicate_pruning": "Separate verified cleanup phase; relocation itself does not reclaim payload space.",
+  "evidence": {
+    "source-migration-plan.json": {
+      "path": ".local-data/maintenance/cache-data-boundaries-20261113/source-migration-plan.json",
+      "sha256": "4eb0be228719306793484c16aa9740249fb7a08cf2e5ac044114f59efc2a571d"
+    },
+    "source-migration-journal.jsonl": {
+      "path": ".local-data/maintenance/cache-data-boundaries-20261113/source-migration-journal.jsonl",
+      "sha256": "80ea0c425fb687b867896c1b60905636bac8c141399923f42497c440addb3142"
+    },
+    "source-migration-extra-plan.json": {
+      "path": ".local-data/maintenance/cache-data-boundaries-20261113/source-migration-extra-plan.json",
+      "sha256": "14a6df45a03db09cec32b4db6d1d801655a5c027f754b44c40a8b7a21297df7a"
+    },
+    "source-migration-extra-journal.jsonl": {
+      "path": ".local-data/maintenance/cache-data-boundaries-20261113/source-migration-extra-journal.jsonl",
+      "sha256": "ee07864773c484ecb174d60dfc6868cbc198a3fbf02c04dc1e3bee379bc4b49f"
+    },
+    "source-location-index.json": {
+      "path": ".local-data/maintenance/cache-data-boundaries-20261113/source-location-index.json",
+      "sha256": "091a5ff6782333f5dfab824a82fbf02d8cd084718845659faf1aff7c1c5d2d87"
+    },
+    "full-pytest-repaired.log": {
+      "path": ".local-data/maintenance/cache-data-boundaries-20261113/full-pytest-repaired.log",
+      "sha256": "20c389a8900f5ad89a8ae5b7bffb5f6826c8ebc7b914857a9b7dd118d11c338a"
+    },
+    "frontend-build.log": {
+      "path": ".local-data/maintenance/cache-data-boundaries-20261113/frontend-build.log",
+      "sha256": "394ff6ae63ecb590ddc12b993fdfc32f5c12c6ca2c6019726f01ba6e0f79fde6"
+    }
+  }
+}

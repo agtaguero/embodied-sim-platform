@@ -15,8 +15,8 @@ Git 检查点不包含实际环境、权重、数据或缓存。
   python/                      固定 Python 基础解释器和标准库
   assets/                      独立运行资产
   tools/                       uv、Node/npm、Omniverse Hub
-.models/                       官方权重和安装说明
-.cache/                        可复用安装材料、下载及构建缓存
+.models/                       官方权重、tokenizer 和安装说明
+.cache/                        可重建缓存；Python 安装材料默认保留
 .local-data/                   平台持久数据与运行证据
 ```
 
@@ -117,3 +117,48 @@ OFT 推理保持其原 Torch 版本。受限权重转换使用独立的 `envs/of
 `.local-data/maintenance/native-modules-20261108/robodojo-live`，本轮没有迁移或清理
 该活动目录。21 个解释器探测前后一致，六个受别名影响的环境通过原生库冒烟，
 全量回归 8,055 通过、53 跳过；本次不重新声明模型前向或完整 GPU 闭环验收。
+
+## 缓存与正式源数据边界（2026-11-13）
+
+本节替代历史阶段“全部有效缓存永久保留”的约定。`.cache` 删除后只能产生
+重新下载或生成的成本，正式源数据、模型输入、已安装环境不得依赖其中的唯一
+内容。清理仍须在目标范围无运行引用时进行；Python wheel、包下载和安装材料
+按用户偏好保留，不随一般缓存清理删除。
+
+- Octo 的私有 Hugging Face 格式 tokenizer 入口位于
+  `.models/octo/tokenizer-runtime/`，固定上游 `t5-base` 名称、revision 和文件摘要
+  不变；`scripts/setup/setup_octo_models.py t5-base` 可从本地正式组件重新构造它。
+- RoboDojo 的 tokenizer 位于 `.models/robodojo-pi05-tokenizer/openpi/`。
+  安装命令可复用已核验模型文件或旧缓存；运行和 preflight 只读取正式模型目录。
+- 官方示范统一从 `.local-data/source-replay/<source-id>/` 定位，保留原
+  `manifest.json` 与轨迹文件。完整 HDF5 本身就是原始官方对象；ZIP/TAR 中可能
+  有选定回放成员之外的内容，完整原包保存为同目录的 `source.zip` 或 `source.tar`。
+  多个登记任务共用同一发布包时，获取服务按完整大小/SHA 搜索复用已保留原包。
+- 平台数据版本在 `official-acquisitions` 中的独立绑定属于当前业务数据，继续
+  由原生命周期接口管理。统一共享源入口不合并这些独立版本或重写数据库路径。
+
+迁移工具 `scripts/dev/consolidate_official_sources.py` 默认只生成计划。归档 LIBERO
+来源须与固定注册表一致，读取所有字节并检查轨迹结构，再记录源文件和 manifest
+的身份。应用前核对宿主进程、计划摘要及全量文件身份，以不覆盖目标的方式发布，
+目的文件再次完整计算 SHA；逐项意图和完成状态写入新日志。
+
+```bash
+.venv/bin/python -B scripts/dev/consolidate_official_sources.py \
+  --project "$PWD" \
+  --archive "$PWD/.local-data/retired-worktree-assets/20261113/native-synthesis" \
+  --plan /tmp/reviewed-source-migration.json
+# 核对目标范围无运行引用、计划内容与预检输出的 SHA 后：
+.venv/bin/python -B scripts/dev/consolidate_official_sources.py \
+  --plan /tmp/reviewed-source-migration.json --apply \
+  --expect-plan-sha256 <预检SHA> --journal /tmp/source-migration-journal.jsonl
+```
+
+旧归档的 manifest 原字节保留，迁出的轨迹留有相对文件链接，历史文件仍可读回。
+归档不是独立可执行环境，也不能把原冻结计划当成新目录的验收。迁移中断先核对
+写前日志和现状；不得覆盖目标或重复盲跑旧计划。恢复原独立位置时从正式保留文件
+物化副本并按日志 SHA 校验，正式文件继续保留；Git 检查点不能恢复忽略数据。
+
+本次 tokenizer 变更的实际模型前向与配对传输证据见
+[独立验证记录](validation/validation-cache-independent-tokenizers-20261113.json)。
+历史任务成绩、原始报告和当前运行数据保留；新执行身份需要新的冻结计划与相应
+任务验收，模型前向/传输检查不等于重跑完整基准成绩。

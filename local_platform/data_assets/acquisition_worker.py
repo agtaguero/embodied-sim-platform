@@ -17,9 +17,18 @@ from .registry import OfficialSourceRegistry, digest
 
 
 def cache_candidates(runtime_root, source):
+    # Formal sources take precedence; cache is only an optional installation aid.
+    installed = Path(runtime_root)/'.local-data/source-replay'/source['id']
     base = Path(runtime_root)/'.cache/downloads'
     replay = base/'source-replay'
-    candidates = [replay/(source['id']+'.'+source['archive'])]
+    candidates = [installed/('source.'+source['archive'])]
+    if source['archive'] == 'hdf5':
+        candidates.append(installed/'trajectory.h5')
+    else:
+        # Several reviewed task bindings can share one immutable ZIP/TAR.
+        # Exact size/SHA checks below remain authoritative for every candidate.
+        candidates.extend(sorted(installed.parent.glob('*/source.'+source['archive'])))
+    candidates.append(replay/(source['id']+'.'+source['archive']))
     if source['id'] == 'maniskill-RollBall-v1-joint':
         candidates.append(replay/'maniskill-RollBall-v1.zip')
     candidates.append(replay/'libero-registry'/(source['id']+'.hdf5'))
@@ -94,7 +103,8 @@ def _run(request, *, opener=None):
             except (ValueError, OSError):
                 # Preserve invalid/unrelated cache files; they are never repaired in place.
                 continue
-        obtained = 'CACHE_REUSE' if cached else 'FIXED_HTTPS'
+        obtained = ('SOURCE_REUSE' if cached.is_relative_to(Path(request['runtime_root'])/'.local-data/source-replay')
+                    else 'CACHE_REUSE') if cached else 'FIXED_HTTPS'
         if cached is None:
             def controlled_open(req, timeout):
                 return open_public(req,timeout,budget=budget,max_requests=limits['max_requests'])

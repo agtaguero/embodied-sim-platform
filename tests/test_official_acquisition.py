@@ -82,6 +82,21 @@ def test_cached_original_binding_readback_and_separate_states(bundle):
     assert client.post(f"/api/data-asset-versions/{version['id']}/check-official").status_code==409
 
 
+def test_formal_original_is_reused_without_download_cache(bundle):
+    assets,service,version,source,payload,cached,client=bundle
+    formal=service.runtime_root/'.local-data/source-replay'/source['id']/'source.zip'
+    formal.parent.mkdir(parents=True)
+    cached.rename(formal)
+    operation=acquire(bundle,max_network_bytes=0)
+    service._execute(operation['id'])
+    result=service.operation(operation['id'])
+    assert result['status']=='READY',result
+    assert result['result']['obtained_by']=='SOURCE_REUSE'
+    assert result['network_received_bytes']==0
+    assert client.get(f"/api/data-asset-versions/{version['id']}/official-file").content==payload
+    assert formal.read_bytes()==payload and not cached.exists()
+
+
 def test_strict_authority_budget_identity_and_immutable_binding(bundle):
     assets,service,version,source,payload,cached,client=bundle
     body={'version_id':version['id']}
