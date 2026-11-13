@@ -1,0 +1,77 @@
+{
+  "base_commit": "867bc26",
+  "integration_commit": "6aca9b1",
+  "scope": [
+    "OpenDrawer",
+    "CloseDrawer",
+    "OpenCabinet",
+    "OpenFridge"
+  ],
+  "root_cause": [
+    {
+      "task": "OpenDrawer",
+      "configuration": "config/generation/robocasa-mimicgen-drawers.json",
+      "provenance": ".local-data/validation/robocasa-mimicgen-g2-drawers-20261028/OpenDrawer/input/provenance.json",
+      "current_frozen_sha": "7fb3112128af985635f07e2af7cfbe8498279d08db3d78cfdf96c36525c5aec0",
+      "disk_sha": "c7cb69d7f52a91c7cd21b5463dbe322c467dfea01021a436844b75db06ed09ae",
+      "before_integration_sha": "c7cb69d7f52a91c7cd21b5463dbe322c467dfea01021a436844b75db06ed09ae",
+      "integration_reverted_binding": true,
+      "old_external_asset_paths_reconstruct_saved_digest": true,
+      "historical_hashes": {
+        "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/OpenDrawer/input/provenance.json": "c7cb69d7f52a91c7cd21b5463dbe322c467dfea01021a436844b75db06ed09ae",
+        "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/OpenDrawer/input/source.hdf5": "06bf394558d76af554f82448939165c41ee3ec34ca028919b2b2bba9ff424f85",
+        "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/OpenDrawer/prepared.hdf5": "f8105551aac46be552102fc6bee6aa131ef044cd2d64fd6c9f6102d976634a0f"
+      }
+    },
+    {
+      "task": "CloseDrawer",
+      "configuration": "config/generation/robocasa-mimicgen-drawers.json",
+      "provenance": ".local-data/validation/robocasa-mimicgen-g2-drawers-20261028/CloseDrawer/input/provenance.json",
+      "current_frozen_sha": "215e1f918217235eed37f831f15081db42aa638957b6a0c2652e3d3d1640b293",
+      "disk_sha": "33a6ddc73507a96f29e1a0e732b7c705a5740aa78a1a25340560f6db37e84589",
+      "before_integration_sha": "33a6ddc73507a96f29e1a0e732b7c705a5740aa78a1a25340560f6db37e84589",
+      "integration_reverted_binding": true,
+      "old_external_asset_paths_reconstruct_saved_digest": true,
+      "historical_hashes": {
+        "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/CloseDrawer/input/provenance.json": "33a6ddc73507a96f29e1a0e732b7c705a5740aa78a1a25340560f6db37e84589",
+        "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/CloseDrawer/input/source.hdf5": "216a664fd18edad8aac76ca9711e71ee36742162d1d3c52446e3e716c23ab01a",
+        "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/CloseDrawer/prepared.hdf5": "4ef7fd864faa5092f4a139f66a40b1f1eb2cb9340fa16a25028888aaa0f501e6"
+      }
+    },
+    {
+      "task": "OpenCabinet",
+      "configuration": "config/generation/robocasa-mimicgen-tasks/OpenCabinet.json",
+      "provenance": ".local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/OpenCabinet/input/provenance.json",
+      "current_frozen_sha": "860e3661e1a25e91fc70f915b46f109949da9f3dfeaba697621d8bffa37c652a",
+      "disk_sha": "a03be384f55aaac52dd2f4f6cf51702ecfe0f33336bfc5216760a8a28d19c9c4",
+      "before_integration_sha": "a03be384f55aaac52dd2f4f6cf51702ecfe0f33336bfc5216760a8a28d19c9c4",
+      "integration_reverted_binding": true,
+      "old_external_asset_paths_reconstruct_saved_digest": true,
+      "historical_hashes": {
+        "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/OpenCabinet/input/provenance.json": "a03be384f55aaac52dd2f4f6cf51702ecfe0f33336bfc5216760a8a28d19c9c4",
+        "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/OpenCabinet/input/source.hdf5": "fc9560f492b722a03b2bba035e504cc414f262283822ac3a5cf0c8e41931f887",
+        "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/OpenCabinet/prepared.hdf5": "cb5f5d3099fe1b4970d133ef3aedce62f2cad6e079054aa1f9ce50fa1c451b00"
+      }
+    },
+    {
+      "task": "OpenFridge",
+      "configuration": "config/generation/robocasa-mimicgen-tasks/OpenFridge.json",
+      "provenance": ".local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/OpenFridge/input/provenance.json",
+      "current_frozen_sha": "0a8f66ebcea6091bef519c97802ab600f2189e426d255059c932a7fd5276898c",
+      "disk_sha": "50839b810dbfb9de2cf1a81665c413d3452676c428a14f6115d7ce092cd0a952",
+      "before_integration_sha": "50839b810dbfb9de2cf1a81665c413d3452676c428a14f6115d7ce092cd0a952",
+      "integration_reverted_binding": true,
+      "old_external_asset_paths_reconstruct_saved_digest": true,
+      "historical_hashes": {
+        "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/OpenFridge/input/provenance.json": "50839b810dbfb9de2cf1a81665c413d3452676c428a14f6115d7ce092cd0a952",
+        "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/OpenFridge/input/source.hdf5": "558c8afe6cac81aad540c7dae9636daed7a60fea90c1910760787f99fbd1a28e",
+        "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/OpenFridge/prepared.hdf5": "e8bf9a5f28d169bd9c4801d9f5ab04ab680abb1fb69d239baca19a34c3c38588"
+      }
+    }
+  ],
+  "full_suite_run": false,
+  "preparation_tool_tests": {
+    "passed": 7,
+    "scope": "raw payload and metadata tampering, official annotation boundary, existing destination and official source protection"
+  }
+}
