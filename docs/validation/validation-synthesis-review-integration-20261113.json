@@ -59,7 +59,46 @@
     "Runtime or historical evidence requalification after source/path identity changes"
   ],
   "evidence_boundary": "Old generation evidence and frozen plans remain historical. Worker code identity includes generation/*.py; this revision does not relabel old acceptance as current. Archived runtimes must be rebound and revalidated before future use.",
-  "integration_status": "ready_for_ff_only",
-  "cleanup_status": "waiting for Claude PID 1407613 to exit naturally per user instruction; original runtime/data/cache bytes will be preserved inside sim-platform before source worktree removal",
-  "remote": "No push or PR requested or performed"
+  "integration_status": "ff_only_merged_into_main_at_34bdca0",
+  "cleanup_status": "Other worktrees and current integration worktree removed; source worktree awaits natural exit of Claude PID 1407613 per user instruction.",
+  "remote": "No push or PR requested or performed",
+  "post_merge": {
+    "backend_smoke": "13 passed, 76 deselected",
+    "frontend_interaction": "20 passed",
+    "frontend_build": "passed",
+    "main_equals_validated_tip": true,
+    "new_merge_commits": 0,
+    "running_service_restarted": false
+  },
+  "cleanup": {
+    "removed_worktrees": [
+      "/tmp/sp-native-integration-20261112",
+      "/tmp/sp-robocasa-action-precision-20261113",
+      "/tmp/sp-robodojo-artifact-verification-20261113",
+      "/tmp/sim-platform-synthesis-integration"
+    ],
+    "pruned_missing_worktree_records": 7,
+    "deleted_ancestor_branches": [
+      "codex/robocasa-action-precision",
+      "codex/native-evaluation",
+      "codex/runtime-layout-slimming",
+      "codex/synthesis-integration"
+    ],
+    "retained_history_branches": [
+      "codex/native-synthesis",
+      "codex/evaluation-artifact-verification",
+      "codex/robodojo-native",
+      "codex/robotwin-asset-identity"
+    ],
+    "retained_history_reason": "Original/squashed or cherry-picked tips are not ancestors of main; no force deletion or history rewriting. Branch refs are not extra engineering directories.",
+    "journals": ".local-data/maintenance/synthesis-integration-20261113/",
+    "preserved_data": ".local-data/retired-worktree-assets/20261113/robocasa-action-precision/",
+    "completed_test_fixtures_removed": {
+      "files": 2228,
+      "bytes": 19546431
+    },
+    "integration_artifacts_removed_bytes": 155534444,
+    "duplicate_dependency_files_sha256_verified": 8341
+  },
+  "documentation_workflow": "Post-merge bookkeeping is small, non-overlapping documentation maintenance on clean main; commit only these explicit documentation paths."
 }

@@ -3682,3 +3682,10 @@ G0/G1 依赖和全分支集成仍未完成。继续当前合成分支，不触�
 保留到主工程内；用户要求等 Claude 进程自然结束再清理合成目录。
 详细修复与合后、清理结果持续记录于
 [本轮整合记录](validation/validation-synthesis-review-integration-20261113.json)。
+
+`34bdca0` 已通过 `--ff-only` 合入 main；合后后端冒烟 13 项、前端交互 20 项
+和构建通过。三个旧临时 worktree、七条失效登记及本轮隔离 worktree 已清理；
+需保留的数据在主工程 `.local-data/retired-worktree-assets/20261113/`，逐文件清理
+记录在 `.local-data/maintenance/synthesis-integration-20261113/`。已合入的四条
+分支用 `git branch -d` 删除；非祖先的原始历史分支保留，不强删。当前仅合成
+worktree 尚待 Claude PID 1407613 自然退出；未重启原有服务、未推送远程。
