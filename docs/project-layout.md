@@ -18,7 +18,7 @@ sim-platform/
 ├── config/
 │   ├── requirements/             # 控制面依赖声明和锁定版本
 │   └── runtime-specs/            # 基准/模型清单、依赖与安装辅助程序
-├── contracts/                    # proto、schema、合同描述文件
+├── contracts/                    # 当前策略与仿真 proto
 ├── tests/                        # 当前平台回归测试
 ├── scripts/
 │   ├── run_local.sh              # 本地启动入口
@@ -36,7 +36,7 @@ sim-platform/
 └── pytest.ini                    # 默认收集 tests 中的当前平台测试
 ```
 
-`local_platform/` 保持为根目录 Python 包，现有环境和模型的物理位置不变。当前平台直接读取根目录 `contracts/` 中的协议文件；历史合同描述也保留在该目录。
+`local_platform/` 保持为根目录 Python 包，现有环境和模型的物理位置不变。当前平台直接读取根目录 `contracts/` 中的协议文件；旧 HTTP/Schema 合同已从工作树移除，恢复方法见[协议目录](../contracts/README.md)。
 
 ## 历史参考工程退役
 

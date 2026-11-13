@@ -16,25 +16,6 @@ const images = ['before_cam_high','before_left_wrist','before_right_wrist','afte
 const start = (value=run()) => harness('NativeRunMedia.tsx',{run:value})
 const listPath = '/runs/r/evaluation-media?offset=0&limit=12'
 
-test('task evidence loads the exact retained case and fences late responses and hidden polling',async()=>{
- const props={benchmark:'robotwin',execution:'e1',stream:'s1',caseId:'rw-100000-1',running:true,active:true}
- const h=harness('NativeRunMedia.tsx',props,undefined,'NativeAttemptMedia')
- const original=h.requests[0]
- assert.equal(original.url,'/native-evaluation-media/robotwin/e1/streams/s1/cases/rw-100000-1')
- h.update({caseId:'rw-100000-2'});assert.equal(original.init.signal.aborted,true)
- original.resolve(detail('wrong'));await h.flush();assert.equal(child(h,'NativeCaseMedia'),undefined)
- h.requests.at(-1).resolve(detail('rw-100000-2',{availability:'available',videos:[video]}));await h.flush()
- assert.equal(child(h,'NativeCaseMedia').props.record.id,'rw-100000-2')
- await h.advance(2000);const pending=h.requests.at(-1)
- h.update({active:false});assert.equal(pending.init.signal.aborted,true)
- const count=h.requests.length;await h.advance(10000);assert.equal(h.requests.length,count)
- h.update({active:true,running:false,benchmark:'robocasa',caseId:'rc-attempt-7'});assert.match(h.requests.at(-1).url,/robocasa\/e1\/streams\/s1\/cases\/rc-attempt-7$/)
- h.requests.at(-1).reject(new Error('digest mismatch'));await h.flush();assert.match(text(h.tree),/digest mismatch/)
- button(h,'重新读取案例媒体').props.onClick();await h.flush();h.requests.at(-1).resolve(detail('rc-attempt-7'));await h.flush()
- assert.equal(child(h,'NativeCaseMedia').props.record.id,'rc-attempt-7')
- const terminal=h.requests.length;await h.advance(10000);assert.equal(h.requests.length,terminal);h.unmount()
-})
-
 test('run detail opens the correct media view for all three evaluation sources and resets on run switch',async()=>{
  for(const source of ['protocol_cases','robotwin_native','robocasa_native_stream']){
   const value={...run('r',source),capture_mode:'video',benchmark_id:source==='protocol_cases'?'libero':'robotwin'}

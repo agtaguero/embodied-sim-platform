@@ -49,9 +49,6 @@ export function currentReadyModels<T extends ModelOptionIdentity>(models: readon
     return true
   })
 }
-export const modelOptionLabel = (model: ModelOptionIdentity) => model.model_kind === 'external_policy_v2'
-  ? `${model.family_name || model.name || model.id} / v${model.version ?? '?'} · ${model.name || model.id} · ${isRobocasaModel(model) ? 'RoboCasa · ' : isRobotwinModel(model) ? 'RoboTwin · ' : ''}${model.status === 'READY' ? '仅 I/O 准入' : 'I/O 未准入'}`
-  : `${model.name || model.id}${isRobocasaModel(model) ? ' · RoboCasa PandaOmron' : isRobotwinModel(model) ? ' · RoboTwin 双臂' : ''}`
 export const checkActive = (value: ModelCheck) => ['QUEUED', 'RUNNING'].includes(value.status)
 export const requestError = (error: unknown) => error instanceof Error ? error.message : '请求失败，请重试'
 

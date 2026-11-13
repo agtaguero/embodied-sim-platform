@@ -28,8 +28,6 @@ export interface Batch { id: string; benchmark_id: string; suite?: string | null
 export interface ModelValidation { valid?: boolean; golden?: {observation: number[]; action: number[]}[]; error?: string; [key: string]: unknown }
 export interface Model extends ModelExecutionProfile { id: string; name: string; status: 'VALIDATING'|'READY'|'REJECTED'|'UNVERIFIED'; algorithm: string; task_id?: string; weights_sha256?: string; manifest_sha256?: string; created_at: string; validation_stage?: string; training?: Record<string, unknown>; validation?: ModelValidation | null; error?: string | null; model_kind: 'vision_language_action'|'external_policy_v2'; family_name?: string; version?: number; readiness_scope?: string; descriptor?: ModelDescriptor; deployment?: ModelDeployment | null; content_sha256?: string }
 export interface PretrainedModel { key: string; name: string; repository: string; access_note: string; status: 'NOT_INSTALLED'|'INSTALLED'|'VALIDATING'|'READY'|'REJECTED'; installed_bytes: number; total_bytes?: number; model_id?: string | null; error?: string | null; installation_status?: 'NOT_INSTALLED'|'INSTALLED'|'INVALID'; installation_error?: string | null; validation_stage?: string | null; validation_created_at?: string | null; validated_installation_matches?: boolean | null }
-export interface EvaluationProtocol { id: string; benchmark_id: string; task_id: string; backend_id: string; episodes: number; max_steps: number; seed: number; metric: string; success_definition: string; kind: string; io_profile_id: string }
-
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } })
   let data: unknown

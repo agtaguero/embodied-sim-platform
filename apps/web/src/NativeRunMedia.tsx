@@ -66,21 +66,6 @@ export default function NativeRunMedia({run}: {run: Run}) {
   </section>
 }
 
-export function NativeAttemptMedia({benchmark, execution, stream, caseId, running = false, active = true, refreshToken = 0}: {
-  benchmark: 'robotwin' | 'robocasa'; execution: string; stream: string; caseId: string;
-  running?: boolean; active?: boolean; refreshToken?: string | number
-}) {
-  const [refresh, setRefresh] = useState(0)
-  const path = `/native-evaluation-media/${benchmark}/${encodeURIComponent(execution)}/streams/${encodeURIComponent(stream)}/cases/${encodeURIComponent(caseId)}`
-  const detail = useMediaResource<EvaluationMediaDetail>(path, `${refreshToken}:${refresh}`, running ? 'running' : 'succeeded', active)
-  return <section className="native-run-media" aria-label="所选案例画面与回放">
-    <div className="media-heading"><h3><Film size={17}/>案例画面与回放</h3><button className="icon-button" aria-label="刷新所选案例媒体" onClick={() => setRefresh(value => value + 1)}><RefreshCw size={15}/></button></div>
-    {detail.error ? <p className="media-warning" role="alert">案例媒体读取失败：{detail.error}<button className="text-button" onClick={() => setRefresh(value => value + 1)}>重新读取案例媒体</button></p>
-      : !detail.data ? <p role="status">正在读取此案例媒体…</p>
-        : <NativeCaseMedia key={`${path}:${refreshToken}:${refresh}`} record={detail.data}/>}
-  </section>
-}
-
 function NativeCaseMedia({record}: {record: EvaluationMediaDetail}) {
   const [selectedVideo, setSelectedVideo] = useState(''), [speed, setSpeed] = useState(1), [videoError, setVideoError] = useState(false)
   const [brokenImages, setBrokenImages] = useState<string[]>([])

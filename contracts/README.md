@@ -1,13 +1,22 @@
 # 接口协议
 
-这里集中保存原有协议文件，目录整理没有重生成或改变协议内容。
+当前目录保存 `policy.proto`、`policy_v2.proto`（策略 RPC）和 `simulation.proto`（仿真 RPC）。
+当前 HTTP 接口由 FastAPI 路由定义，可通过运行中平台的 `/docs` 和 `/openapi.json` 查看。
 
-- `policy.proto`、`policy_v2.proto`：策略 RPC。
-- `simulation.proto`：仿真 RPC。
-- `schemas/`、`control-plane.openapi.yaml`、`state_machines.yaml` 和 `.desc`：历史合同、模式与描述文件；不等同于当前本地 `/api` 接口的完整定义。
+生成的 Python RPC 模块位于 `local_platform/rpc/`。从工程根目录使用固定环境执行：
 
-当前生成的 Python RPC 模块保留在 `local_platform/rpc/`。从工程根目录使用固定的 `.runtimes/protobuf-build/bin/python scripts/dev/generate_rpc.py` 生成。
+```bash
+.runtimes/envs/protobuf-build/bin/python scripts/dev/generate_rpc.py
+```
 
-当前平台直接引用本目录，不再保留历史工程内的协议软链接。后端代码或协议路径身份变化后，模型须正式重新验证；不改写历史模型 manifest 来绕过校验。
+本次整理不重生成协议。后端代码或协议身份变化时，模型须正式重新验证；不能改写历史
+manifest 绕过校验。
 
-0.6.1 合同工具已于 2026-11-01 随 `archive/` 从工作树退役。`schemas/` 与 `control-plane.openapi.yaml` 继续保存冻结的历史描述；它们的原生成器是检查点 `checkpoint/2026-11-01-before-residue-cleanup` 中的 `archive/embodied_platform_v0_6_1/tools/export_contracts.py`，依赖同一历史工程的 `embodied_contracts` 与 `embodied_mock`。需要重现旧合同导出时，按[历史工程恢复说明](../docs/project-layout.md#历史参考工程退役)将历史工程和根 `contracts/` 一并导出到独立目录，再按该版本说明准备工具环境。上述当前 RPC 生成命令不依赖历史工程，也不会生成旧 HTTP OpenAPI 或 JSON Schema。
+## 历史合同恢复
+
+0.6.1 HTTP OpenAPI、31 份 JSON Schema、状态机和两份 `.desc` 已于 2026-11-13
+从当前工作树移除。35 个文件均与检查点 `checkpoint/2026-11-01-before-residue-cleanup`
+中的副本逐字节一致；它们不描述当前 HTTP API，也没有当前运行调用方。
+历史生成器位于该检查点的 `archive/embodied_platform_v0_6_1/tools/export_contracts.py`。
+需要重现时，按[历史工程恢复说明](../docs/project-layout.md#历史参考工程退役)，将该版本的
+`archive` 和 `contracts` 一并导出到独立目录。当前 RPC 生成器不生成旧 HTTP/Schema 合同。

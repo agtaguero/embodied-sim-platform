@@ -3,9 +3,6 @@ import {LoaderCircle, Trash2} from 'lucide-react'
 import {api} from './api'
 
 export type EvaluationDeleteTarget = {id: string; name: string; path: string; kind: '方案' | '任务集' | '任务'; location: string}
-export const evaluationActive = (record: {status?: string; streams?: {status: string}[]}) =>
-  [record.status, ...(record.streams || []).map(stream => stream.status)].some(status => ['queued', 'running', 'cancelling', 'QUEUED', 'RUNNING', 'CANCELLING', 'VALIDATING', 'SUCCEEDED', 'FAILED', 'CANCELLED'].includes(status || ''))
-
 export function DeletedEvaluationNotice({deletedAt}: {deletedAt?: string | null}) {
   return <p className="tw-warning" role="status">此记录已删除{deletedAt ? `（${new Date(deletedAt).toLocaleString('zh-CN')}）` : ''}，仅供查看历史，不能再次启动。已有运行记录和录像仍保留。</p>
 }
