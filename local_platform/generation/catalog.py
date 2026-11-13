@@ -493,7 +493,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None):
                 if not all(execution.get("versions", {}).get(name) for name in ("mimicgen", "robomimic")):
                     raise ValueError("缺少官方 MimicGen/robomimic 依赖身份")
                 if recipe["provider"] in MIMICGEN_OPEN_DYNAMIC_DOOR_PROVIDERS:
-                    from .robocasa_mimicgen_open_multi_door_runtime import execution_binding
+                    from .robocasa_mimicgen_open_multi_door.runtime import execution_binding
                     execution.update(execution_binding(runtime_root(), recipe["task_id"]))
                 elif recipe["provider"] in MIMICGEN_DYNAMIC_DOOR_PROVIDERS:
                     from .robocasa_mimicgen_multi_door_runtime import execution_binding

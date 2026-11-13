@@ -24,4 +24,8 @@ PandaOmron 使用三路 224×224 RGB、16 维状态、12 维动作；
 官方源回放和 MimicGen 分别登记。MimicGen 按任务核对场景资产、源池、对象语义与动作段；
 不能仅凭任务名或共用文件给所有绑定授予资格。固定配置位于 `config/generation/`。
 原始轨迹回放不生成新的独立源，扩增结果必须在目标场景重新成功并通过质量检查。
+OpenCabinet/OpenFridge 的生成、运行绑定与来源检查集中在
+`local_platform/generation/robocasa_mimicgen_open_multi_door/`。
+重测输入通过 `scripts/setup/prepare_mimicgen_task_inputs.py` 按当前固定来源重建；
+已经退役的本机 prepared/provenance 路径及其摘要不作为新的绑定输入。
 43 项 MimicGen 在当前身份下需要逐项重验，见[合成验收](../guides/native-synthesis-validation.md)。

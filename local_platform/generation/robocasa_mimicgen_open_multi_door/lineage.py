@@ -6,7 +6,7 @@ import re
 
 from local_platform.data_assets.dataset import digest
 
-from .robocasa_mimicgen_open_multi_door_runtime import task_binding, recipe_binding
+from .runtime import task_binding, recipe_binding
 
 
 def _checksum(value):

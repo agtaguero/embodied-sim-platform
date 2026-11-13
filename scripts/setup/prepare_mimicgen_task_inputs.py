@@ -72,7 +72,7 @@ def prepare(runtime_root, task_id, destination, *, asset_manifest_sha256=None):
         repositories = definition["sources"]
         asset_definition = definition
     else:
-        from local_platform.generation.robocasa_mimicgen_open_multi_door_runtime import task_binding
+        from local_platform.generation.robocasa_mimicgen_open_multi_door.runtime import task_binding
         from local_platform.generation.robocasa_mimicgen_tasks_source import prepare_input
         _, task = task_binding(task_id)
         repositories = task["sources"]

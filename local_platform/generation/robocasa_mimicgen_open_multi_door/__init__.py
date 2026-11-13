@@ -16,13 +16,13 @@ import time
 import numpy as np
 
 from local_platform.data_assets.dataset import canonical
-from .native import CandidateStop, generation_loop
-from .robocasa_mimicgen import (CAMERAS,
+from ..native import CandidateStop, generation_loop
+from ..robocasa_mimicgen import (CAMERAS,
     _official_api, _config, _terminal, _arrays, _profile)
-from .robocasa_mimicgen_tasks import TaskRecordingEnv
-from .robocasa_mimicgen_multi_door import DynamicStageInterface, observing_generator
-from .robocasa_mimicgen_open_multi_door_runtime import verify_execution
-from .robocasa_mimicgen_open_multi_door_lineage import validate_dynamic_stages
+from ..robocasa_mimicgen_tasks import TaskRecordingEnv
+from ..robocasa_mimicgen_multi_door import DynamicStageInterface, observing_generator
+from .runtime import verify_execution
+from .lineage import validate_dynamic_stages
 
 
 def generate(spec, output_dir, emit):

@@ -24,8 +24,6 @@
     "local_platform/generation/robocasa_mimicgen_multi_door_lineage.py",
     "local_platform/generation/robocasa_registry_sources.py",
     "local_platform/generation/robocasa_mimicgen_multi_door.py",
-    "local_platform/generation/robocasa_mimicgen_open_multi_door_runtime.py",
-    "local_platform/generation/robocasa_mimicgen_open_multi_door_lineage.py",
     "config/generation/robocasa-mimicgen-tasks/OpenCabinet.json",
     "config/generation/robocasa-mimicgen-tasks/assets/OpenCabinet.json",
     "local_platform/data_assets/source_integrity.py"

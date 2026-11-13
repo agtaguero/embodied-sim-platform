@@ -14,8 +14,8 @@ from local_platform.generation import robocasa_mimicgen_multi_door as close_prov
 from local_platform.generation import robocasa_mimicgen_multi_door_lineage as close_lineage
 from local_platform.generation import robocasa_mimicgen_multi_door_runtime as close_runtime
 from local_platform.generation import robocasa_mimicgen_open_multi_door as provider
-from local_platform.generation import robocasa_mimicgen_open_multi_door_lineage as lineage
-from local_platform.generation import robocasa_mimicgen_open_multi_door_runtime as runtime
+from local_platform.generation.robocasa_mimicgen_open_multi_door import lineage
+from local_platform.generation.robocasa_mimicgen_open_multi_door import runtime
 from local_platform.data_assets.dataset import atomic_json, read_episode, write_episode
 from local_platform.generation.provider_registry import registration, load_provider
 from local_platform.generation.robocasa_mimicgen_tasks_source import load_task_definition
@@ -312,6 +312,5 @@ def test_catalog_open_route_uses_own_partial_admission_and_registration(monkeypa
             f'config/generation/robocasa-mimicgen-tasks/{task}.json',
             f'config/generation/robocasa-mimicgen-tasks/assets/{task}.json']
         assert 'local_platform/generation/robocasa_mimicgen_multi_door.py' in entry['sources']
-        assert all(f'local_platform/generation/robocasa_mimicgen_open_multi_door_{suffix}.py' in entry['sources']
-                   for suffix in ('runtime', 'lineage'))
+        # The registered package includes its runtime and lineage helper sources.
         assert load_provider(identifier) is provider

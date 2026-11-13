@@ -42,7 +42,7 @@ def _official_mimicgen_lineage(recipe):
         return robocasa_mimicgen_drawers_lineage
     from local_platform.generation.catalog import MIMICGEN_TASK_PROVIDERS, MIMICGEN_DYNAMIC_DOOR_PROVIDERS, MIMICGEN_OPEN_DYNAMIC_DOOR_PROVIDERS
     if recipe.get("provider") in MIMICGEN_OPEN_DYNAMIC_DOOR_PROVIDERS:
-        from local_platform.generation import robocasa_mimicgen_open_multi_door_lineage
+        from local_platform.generation.robocasa_mimicgen_open_multi_door import lineage as robocasa_mimicgen_open_multi_door_lineage
         return robocasa_mimicgen_open_multi_door_lineage
     if recipe.get("provider") in MIMICGEN_DYNAMIC_DOOR_PROVIDERS:
         from local_platform.generation import robocasa_mimicgen_multi_door_lineage
