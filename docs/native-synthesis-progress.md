@@ -3689,3 +3689,12 @@ G0/G1 依赖和全分支集成仍未完成。继续当前合成分支，不触�
 记录在 `.local-data/maintenance/synthesis-integration-20261113/`。已合入的四条
 分支用 `git branch -d` 删除；非祖先的原始历史分支保留，不强删。当前仅合成
 worktree 尚待 Claude PID 1407613 自然退出；未重启原有服务、未推送远程。
+
+随后观察到 Claude 自然退出，确认其父 shell 空闲、没有子任务或打开的数据文件。
+最后的合成 worktree 已删除，当前只剩 `/home/byd/Projects/sim-platform` 一个工作区。
+合成目录内环境、资产、缓存和历史数据保留于
+`.local-data/retired-worktree-assets/20261113/native-synthesis/`，移动前后核对
+314,535 个条目的设备/inode/大小/mtime/类型/链接完全一致，没有删除用户数据。
+旧报告中的原工程路径按这一目录映射读取；历史清单不改写，归档环境使用前需要
+重新定位和验证。本次没有激活这些归档运行时，也没有把旧证据标为新身份通过。
+原合成终端的空闲 shell 保留，其旧 cwd 已移除，继续使用时切回主工程即可。

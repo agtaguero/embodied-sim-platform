@@ -60,7 +60,7 @@
   ],
   "evidence_boundary": "Old generation evidence and frozen plans remain historical. Worker code identity includes generation/*.py; this revision does not relabel old acceptance as current. Archived runtimes must be rebound and revalidated before future use.",
   "integration_status": "ff_only_merged_into_main_at_34bdca0",
-  "cleanup_status": "Other worktrees and current integration worktree removed; source worktree awaits natural exit of Claude PID 1407613 per user instruction.",
+  "cleanup_status": "complete: only /home/byd/Projects/sim-platform remains in git worktree list",
   "remote": "No push or PR requested or performed",
   "post_merge": {
     "backend_smoke": "13 passed, 76 deselected",
@@ -75,7 +75,8 @@
       "/tmp/sp-native-integration-20261112",
       "/tmp/sp-robocasa-action-precision-20261113",
       "/tmp/sp-robodojo-artifact-verification-20261113",
-      "/tmp/sim-platform-synthesis-integration"
+      "/tmp/sim-platform-synthesis-integration",
+      "/home/byd/Projects/sim-platform-synthesis"
     ],
     "pruned_missing_worktree_records": 7,
     "deleted_ancestor_branches": [
@@ -98,7 +99,33 @@
       "bytes": 19546431
     },
     "integration_artifacts_removed_bytes": 155534444,
-    "duplicate_dependency_files_sha256_verified": 8341
+    "duplicate_dependency_files_sha256_verified": 8341,
+    "preserved_synthesis": {
+      "source": "/home/byd/Projects/sim-platform-synthesis",
+      "archive": "/home/byd/Projects/sim-platform/.local-data/retired-worktree-assets/20261113/native-synthesis",
+      "head": "43d34b6",
+      "preserved_entries": 314535,
+      "preserved_regular_file_bytes": 255654180767,
+      "removed_cache_bytes": 9535556,
+      "verification": "same device/inode/size/mtime/mode/link after atomic rename; no user data removed"
+    },
+    "process_boundary": "Claude PID 1407613 exited naturally. Only its idle bash parent remained (no children and only PTY descriptors); the authorized directory removal left that terminal running. Its old cwd is now removed.",
+    "historical_path_mapping": {
+      "/home/byd/Projects/sim-platform-synthesis/": "/home/byd/Projects/sim-platform/.local-data/retired-worktree-assets/20261113/native-synthesis/",
+      "note": "Only ignored environments/assets/data/dependencies retained; tracked source remains in Git. Original manifests are unchanged. Resolve historical paths through this mapping for readback; archived environments need relocation/rebinding and fresh validation before execution. The preserved byte count is logical per-path bytes, including hard links, not reclaimed disk space."
+    },
+    "final_worktrees": [
+      "/home/byd/Projects/sim-platform"
+    ],
+    "no_user_data_deleted": true,
+    "source_runtime_activated": false
   },
-  "documentation_workflow": "Post-merge bookkeeping is small, non-overlapping documentation maintenance on clean main; commit only these explicit documentation paths."
+  "documentation_workflow": "Post-merge bookkeeping is small, non-overlapping documentation maintenance on clean main; commit only these explicit documentation paths.",
+  "final_state": {
+    "branch": "main",
+    "implementation_commit": "34bdca0",
+    "integration_commit": "6aca9b1",
+    "uncommitted_task_files": [],
+    "push_performed": false
+  }
 }
