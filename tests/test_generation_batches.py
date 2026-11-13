@@ -503,3 +503,25 @@ def test_native_validation_batch_rechecks_dependencies_at_actual_dispatch(env):
     detail = env.service.tick(b['id'])
     assert not env.gen.list_jobs()['items']
     assert detail['members'][0]['reason'] == '生成配方当前不可执行'
+
+
+def test_completed_output_is_protected_until_batch_archive(env):
+    first, second = plan(env, seed=10), plan(env, seed=20)
+    b = batch(env, [ref(first), ref(second)])
+    env.service.action(b['id'], 'start')
+    active = env.service.tick(b['id'])
+    output = complete(env, active['members'][0]['current_job_id'])
+    active = env.service.tick(b['id'])
+    assert active['status'] == 'RUNNING'
+    preview = env.gen.dataset_deletion_preview(output['id'])
+    assert not preview['can_delete']
+    assert {'kind': 'generation_batch', 'id': b['id']} in preview['references']
+    with pytest.raises(HTTPException) as error:
+        env.gen.delete_dataset(output['id'], {'preview_sha256': preview['preview_sha256'], 'confirm_dataset_id': output['id']})
+    assert error.value.status_code == 409
+    env.service.action(b['id'], 'cancel')
+    settled = env.service.tick(b['id'])
+    assert settled['status'] == 'CANCELLED'
+    assert not env.gen.dataset_deletion_preview(output['id'])['can_delete']
+    env.service.action(b['id'], 'archive')
+    assert env.gen.dataset_deletion_preview(output['id'])['can_delete']

@@ -14,16 +14,30 @@ PUBLIC_FIELDS = frozenset({
     "identity_sha256", "official_benchmark_score",
     "validation_accepted_episodes", "validation_target_episodes",
     "validation_quantity_shortfall", "validation_note",
-    "dependencies_ready", "dependency_reason",
+    "dependencies_ready", "dependency_reason", "declaration_sha256", "validation_evidence_verified",
 })
 
 
 def public_catalog(value):
     if not isinstance(value, dict) or not isinstance(value.get("items"), list):
         raise ValueError("Invalid generation catalog snapshot")
+    from .catalog import recipe_definitions
+    from .dataset import digest
+    from .acceptance import evidence_meets_minimum
+    declarations = {item["id"]: item for item, _ in recipe_definitions()}
+    items = []
+    for item in value["items"]:
+        public = {key: deepcopy(item[key]) for key in PUBLIC_FIELDS if key in item}
+        declared = declarations.get(item["id"])
+        if declared and "provider" in item:
+            public["declaration_sha256"] = digest({key: item.get(key) for key in declared})
+            evidence = item.get("validation_evidence") or {}
+            public["validation_evidence_verified"] = bool(
+                item.get("identity_sha256") and evidence.get("identity_sha256") == item["identity_sha256"]
+                and evidence_meets_minimum(evidence, official_mimicgen=item.get("method") == "DEMO_AUGMENT"))
+        items.append(public)
     return {"schema_version": value.get("schema_version", "generation-catalog.v1"),
-            "items": [{key: deepcopy(item[key]) for key in PUBLIC_FIELDS if key in item}
-                      for item in value["items"]],
+            "items": items,
             "coverage": deepcopy(value.get("coverage", []))}
 
 

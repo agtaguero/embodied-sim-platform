@@ -53,6 +53,9 @@ def _inventory(directory):
 
 
 class DatasetLifecycleMixin:
+    def _dataset_lifecycle_guard(self):
+        return getattr(self, "batch_gate", self).lock
+
     def _dataset_pins(self):
         path = self.root / "dataset-pins.json"
         return read_json(path) if path.exists() else {}
@@ -66,7 +69,7 @@ class DatasetLifecycleMixin:
             return {"dataset_id": dataset_id, "pinned": bool(pinned)}
 
     def dataset_deletion_preview(self, dataset_id):
-        with self.lock:
+        with self._dataset_lifecycle_guard(), self.lock:
             manifest = self.dataset(dataset_id)
             directory = self.dataset_directory(dataset_id)
             families = {entry.get("source_family_id") for entry in manifest["episodes"]} - {None}
@@ -84,7 +87,11 @@ class DatasetLifecycleMixin:
                 if dataset_id in {other.get("source_dataset_id"), other.get("parent_dataset_id")}:
                     references.append({"kind": "dataset", "id": other["id"]})
             for job in self.list_jobs()["items"]:
-                if job["status"] in TERMINAL and job["id"] not in self.processes:
+                gate = getattr(self, "batch_gate", None)
+                owner = gate.service.claimed_by("generation", job["plan_id"]) if gate and gate.service else None
+                if owner and (job.get("dataset_id") == dataset_id or manifest.get("generation_id") == job["id"]):
+                    references.append({"kind": "generation_batch", "id": owner})
+                if job["status"] in TERMINAL and job["id"] not in self.processes and job["id"] not in self.executing:
                     continue
                 plan = self.plan(job["plan_id"])
                 source = plan.get("source") or {}
@@ -115,7 +122,7 @@ class DatasetLifecycleMixin:
 
     def delete_dataset(self, dataset_id, request):
         request = DatasetDeleteRequest.model_validate(request).model_dump()
-        with self.lock:
+        with self._dataset_lifecycle_guard(), self.lock:
             preview = self.dataset_deletion_preview(dataset_id)
             if request["confirm_dataset_id"] != dataset_id:
                 raise HTTPException(409, "确认的数据集 ID 不匹配")
@@ -174,7 +181,7 @@ class DatasetLifecycleMixin:
 
     def retention_preview(self, request):
         request = RetentionRequest.model_validate(request).model_dump()
-        with self.lock:
+        with self._dataset_lifecycle_guard(), self.lock:
             manifests = self.list_datasets()["items"]
             cutoff = datetime.now(timezone.utc) - timedelta(days=request["older_than_days"])
             def timestamp(manifest):

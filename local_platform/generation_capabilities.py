@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .generation.acceptance import evidence_meets_minimum
 from .generation.catalog import recipe_definitions
+from .generation.dataset import digest
 
 ROOT = Path(__file__).resolve().parents[1]
 METHOD_ROUTE = {"SCRIPT_PLANNER": "expert", "EXPERT_SCRIPT": "expert", "POLICY_ROLLOUT": "expert",
@@ -38,7 +39,12 @@ def load_audit(root=ROOT):
 
 
 def same_binding(recipe, declared):
-    return bool(declared) and all(recipe.get(key) == value for key, value in declared.items())
+    if not declared:
+        return False
+    if "declaration_sha256" in recipe:
+        return (recipe["declaration_sha256"] == digest(declared)
+                and all(recipe[key] == value for key, value in declared.items() if key in recipe))
+    return all(recipe.get(key) == value for key, value in declared.items())
 
 
 def current_verification(recipe, status):
@@ -48,6 +54,9 @@ def current_verification(recipe, status):
         return "unknown"
     if not recipe:
         return "unverified"
+    if "validation_evidence" not in recipe and recipe.get("declaration_sha256"):
+        return "verified" if (recipe.get("available") is True and recipe.get("identity_sha256")
+                              and recipe.get("validation_evidence_verified") is True) else "unverified"
     evidence = recipe.get("validation_evidence") or {}
     if (recipe.get("available") is True and recipe.get("identity_sha256")
             and evidence.get("identity_sha256") == recipe["identity_sha256"]

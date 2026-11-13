@@ -177,3 +177,30 @@ test('newly installed official source reaches fresh preflight despite stale miss
  assert.match(text(h.tree),/已检查 1 \/ 1 项 · 就绪 1 · 未就绪 0/)
  assert.equal(button(h,'核对并保存全部批次').props.disabled,false);h.unmount()
 })
+
+for(const status of [409,422])test(`definite HTTP ${status} create rejection unlocks reset and new preflight`,async()=>{
+ const h=await start();await preflight(h,1);button(h,'核对并保存全部批次').props.onClick();await h.flush()
+ find(h,'/generation-batches/preview')[0].resolve(preview());await h.flush()
+ find(h,'/generation-batches')[0].reject(Object.assign(new Error('计划已被认领'),{status}));await h.flush()
+ assert.equal(button(h,'结束本轮，配置下一轮').props.disabled,false)
+ assert.match(text(h.tree),/创建已被拒绝/)
+ button(h,'结束本轮，配置下一轮').props.onClick();await h.flush()
+ assert.equal(button(h,'预检并冻结所选计划').props.disabled,false)
+ assert.equal(find(h,'/generation-batches').length,1);h.unmount()
+})
+
+for(const status of [408,500])test(`HTTP ${status} remains uncertain`,async()=>{
+ const h=await start();await preflight(h,1);button(h,'核对并保存全部批次').props.onClick();await h.flush()
+ find(h,'/generation-batches/preview')[0].resolve(preview());await h.flush()
+ find(h,'/generation-batches')[0].reject(Object.assign(new Error('unknown'),{status}));await h.flush()
+ assert.equal(button(h,'结束本轮，配置下一轮').props.disabled,true);h.unmount()
+})
+
+test('rejection on retry cannot erase an earlier ambiguous create',async()=>{
+ const h=await start();await preflight(h,1);button(h,'核对并保存全部批次').props.onClick();await h.flush()
+ find(h,'/generation-batches/preview')[0].resolve(preview());await h.flush()
+ find(h,'/generation-batches')[0].reject(new Error('lost'));await h.flush()
+ button(h,'继续核对并保存剩余批次').props.onClick();await h.flush()
+ find(h,'/generation-batches')[1].reject(Object.assign(new Error('conflict'),{status:409}));await h.flush()
+ assert.equal(button(h,'结束本轮，配置下一轮').props.disabled,true);h.unmount()
+})

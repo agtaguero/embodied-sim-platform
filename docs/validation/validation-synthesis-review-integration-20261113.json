@@ -1,0 +1,65 @@
+{
+  "date": "2026-11-13",
+  "scope": "Nine synthesis review fixes and local linear main integration",
+  "authorization": "User requested merge and worktree cleanup after necessary simple checks only; full regression and native GPU acceptance omitted this round.",
+  "history": {
+    "previous_main": "237c458",
+    "preserved_evaluation_tip": "86ab485",
+    "synthesis_tip": "43d34b6",
+    "common_base": "bd3fa41",
+    "synthesis_integration_commit": "6aca9b1",
+    "strategy": "Squash synthesis delta on the preserved evaluation tip, then ff-only main. Original branch history is retained; no shared history is rewritten.",
+    "evaluation_only_paths_preserved": 93,
+    "synthesis_only_paths_preserved": 373,
+    "shared_paths": [
+      "config/requirements/local.in",
+      "config/requirements/local.lock.txt",
+      "local_platform/generation/robotwin_generation_assets.py"
+    ],
+    "resolution": "Keep pyarrow 24.0.0; RoboTwin asset identity code is identical in both tips."
+  },
+  "fixes": [
+    "Imported declared source_family_id and fingerprint/previous alias each reserve their split; cross-instance family relationships survive.",
+    "Unarchived batch claims protect all member outputs including completed jobs; lifecycle follows gate -> generation lock order.",
+    "Recovery isolates damaged publications per job, records recovery_failed, preserves files and starts other jobs/control threads.",
+    "Generation release retries InheritedLeaseBusy outside the control lock, retaining ownership until helper exit.",
+    "Completion and dispatcher failure state transitions read and write under the generation lock, preserving prior cancellation.",
+    "Public catalog carries bounded declaration digest and verified-evidence boolean through display projection; stale snapshots remain stale.",
+    "HTTP rejection status lets first-attempt 4xx refusals unlock draft reset; timeouts, server errors and previously ambiguous attempts retain retry identity.",
+    "Dataset metadata reads reuse successful manifest-bound asset associations; explicit asset checks still read and verify bytes.",
+    "Import computes ZIP SHA256 once and reuses it across episode provenance and manifest."
+  ],
+  "validation": [
+    {
+      "command": "pytest -q tests/test_generation_service.py tests/test_generation_batches.py tests/test_generation_capabilities.py tests/test_generation_catalog_snapshot.py tests/test_generation_dataops.py",
+      "result": "127 passed"
+    },
+    {
+      "command": "pytest -q tests/test_generation_service.py tests/test_generation_workbench.py tests/test_dataset_assets_bridge.py tests/test_generation_display.py",
+      "result": "126 passed (39 service cases repeated after final state-lock adjustment)"
+    },
+    {
+      "command": "node --test --test-isolation=none apps/web/tests/api-status.test.cjs apps/web/tests/native-validation-workbench.test.cjs",
+      "result": "20 passed; actual TSX/hook fixtures, not a browser DOM or native acceptance"
+    },
+    {
+      "command": "npm --prefix apps/web run build",
+      "result": "passed; existing large-bundle advisory remains"
+    },
+    {
+      "command": "git diff --check; git diff --cached --check; compare complete integration paths",
+      "result": "passed"
+    }
+  ],
+  "environment_note": "Sandbox TestClient stalled in AnyIO portal startup; stopped only these test processes and reran the targeted suite on host with isolated /tmp basetemp. Main control environment gains pyarrow 24.0.0 offline from existing cache.",
+  "not_covered": [
+    "Full platform regression",
+    "GPU/native generation and official LeRobot acceptance rerun",
+    "Browser DOM verification",
+    "Runtime or historical evidence requalification after source/path identity changes"
+  ],
+  "evidence_boundary": "Old generation evidence and frozen plans remain historical. Worker code identity includes generation/*.py; this revision does not relabel old acceptance as current. Archived runtimes must be rebound and revalidated before future use.",
+  "integration_status": "ready_for_ff_only",
+  "cleanup_status": "waiting for Claude PID 1407613 to exit naturally per user instruction; original runtime/data/cache bytes will be preserved inside sim-platform before source worktree removal",
+  "remote": "No push or PR requested or performed"
+}

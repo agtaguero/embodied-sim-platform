@@ -123,6 +123,7 @@ export default function NativeValidationWorkbench({refreshToken = 0}: {refreshTo
       for (const group of groups) {
         if (controller.signal.aborted || currentSignature.current !== sent) break
         if (group.id) continue
+        const wasAttempted = !!group.attempted
         try {
           // After a lost create response, replay the same idempotent POST directly:
           // a new preview could reject the very plans claimed by that saved batch.
@@ -136,7 +137,14 @@ export default function NativeValidationWorkbench({refreshToken = 0}: {refreshTo
           if (controller.signal.aborted || currentSignature.current !== sent) break
           group.id = batch.id; save()
         } catch (reason) {
-          if (!controller.signal.aborted) {group.error = fail(reason); save(); setError('批次提交中断。已保存的批次保留；重试使用原计划和同一幂等键。')}
+          if (!controller.signal.aborted) {
+            const status = reason && typeof reason === 'object' && 'status' in reason ? reason.status : undefined
+            // A prior lost response remains uncertain even if its retry fails.
+            const refused = !wasAttempted && typeof status === 'number' && status >= 400 && status < 500 && status !== 408
+            if (refused) group.attempted = false
+            group.error = fail(reason); save()
+            setError(refused ? '批次创建已被拒绝。已保存的批次保留；可结束本轮并重新预检配置。' : '批次提交中断。已保存的批次保留；重试使用原计划和同一幂等键。')
+          }
           break
         }
       }

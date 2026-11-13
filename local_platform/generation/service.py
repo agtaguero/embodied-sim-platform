@@ -14,6 +14,7 @@ import sys
 import threading
 import time
 import uuid
+import zipfile
 
 from fastapi import HTTPException
 
@@ -103,38 +104,46 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             for job in self.list_jobs()["items"]:
                 if job["status"] not in TERMINAL:
                     published = self.datasets / ("dataset-" + job["id"])
-                    if (published / "manifest.json").exists():
-                        manifest = read_manifest(published)
-                        for _ in iter_episodes(published):
-                            pass
-                        if manifest.get("generation_id") != job["id"]:
-                            raise ValueError("Published dataset belongs to another generation")
-                        completion_path = self._job_dir(job["id"]) / "completion.json"
-                        try:
-                            completion = read_json(completion_path) if completion_path.exists() else None
-                        except (OSError, ValueError):
-                            completion = None
-                        plan = self.plan(job["plan_id"])
-                        if (isinstance(completion, dict)
-                                and type(completion.get("worker_returncode")) is int
-                                and type(completion.get("interrupted")) is bool
-                                and "error" in completion
-                                and isinstance(completion.get("stopped_reason"), str)
-                                and completion.get("plan_sha256") == plan["sha256"]
-                                and manifest.get("plan_sha256") == plan["sha256"]
-                                and completion.get("counts") == self._counts(self._candidates(job["id"]))
-                                and completion["counts"]["accepted_episodes"] == manifest["accepted_episodes"]):
-                            status = self._completion_status(manifest, completion)
-                            error = completion["error"]
-                            reason = completion["stopped_reason"]
-                        else:
-                            status, reason = "interrupted", "completion_unverified"
-                            error = "已恢复发布数据，但缺少匹配的执行结束记录；不能确认作业成功。"
-                        self._update(job["id"], status=status, error=error,
-                                     dataset_id=manifest["id"], accepted_episodes=manifest["accepted_episodes"],
-                                     finished_at=now(), stopped_reason=reason,
-                                     recovery_reason="recovered_atomic_publication")
-                        self._link_dataset(manifest)
+                    try:
+                        if (published / "manifest.json").exists():
+                            manifest = read_manifest(published)
+                            for _ in iter_episodes(published):
+                                pass
+                            if manifest.get("generation_id") != job["id"]:
+                                raise ValueError("Published dataset belongs to another generation")
+                            completion_path = self._job_dir(job["id"]) / "completion.json"
+                            try:
+                                completion = read_json(completion_path) if completion_path.exists() else None
+                            except (OSError, ValueError):
+                                completion = None
+                            plan = self.plan(job["plan_id"])
+                            if (isinstance(completion, dict)
+                                    and type(completion.get("worker_returncode")) is int
+                                    and type(completion.get("interrupted")) is bool
+                                    and "error" in completion
+                                    and isinstance(completion.get("stopped_reason"), str)
+                                    and completion.get("plan_sha256") == plan["sha256"]
+                                    and manifest.get("plan_sha256") == plan["sha256"]
+                                    and completion.get("counts") == self._counts(self._candidates(job["id"]))
+                                    and completion["counts"]["accepted_episodes"] == manifest["accepted_episodes"]):
+                                status = self._completion_status(manifest, completion)
+                                error = completion["error"]
+                                reason = completion["stopped_reason"]
+                            else:
+                                status, reason = "interrupted", "completion_unverified"
+                                error = "已恢复发布数据，但缺少匹配的执行结束记录；不能确认作业成功。"
+                            self._update(job["id"], status=status, error=error,
+                                         dataset_id=manifest["id"], accepted_episodes=manifest["accepted_episodes"],
+                                         finished_at=now(), stopped_reason=reason,
+                                         recovery_reason="recovered_atomic_publication")
+                            self._link_dataset(manifest)
+                            continue
+                    except (HTTPException, OSError, ValueError, KeyError, TypeError, EOFError, zipfile.BadZipFile) as exc:
+                        # Leave publication/completion bytes intact for diagnosis;
+                        # one damaged recovery must not disable the control plane.
+                        self._update(job["id"], status="failed", finished_at=now(),
+                                     stopped_reason="recovery_failed", recovery_reason="published_dataset_unreadable",
+                                     error="已发布数据恢复失败：" + str(exc)[:1200])
                         continue
                     # A restart never repeats a candidate implicitly.
                     self._update(job["id"], status="interrupted", finished_at=now(),
@@ -563,8 +572,9 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 if hasattr(self.manager.compute_lock, "assert_owner"):
                     self.manager.compute_lock.assert_owner()
                 self.log(job_id, str(exc), "error")
-                if self.job(job_id)["status"] not in TERMINAL:
-                    self._update(job_id, status="failed", finished_at=now(), error=str(exc))
+                with self.lock:
+                    if self.job(job_id)["status"] not in TERMINAL:
+                        self._update(job_id, status="failed", finished_at=now(), error=str(exc))
             finally:
                 with self.lock:
                     self.executing.discard(job_id)
@@ -689,17 +699,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 atomic_json(directory / "completion.json", completion)
                 self._assert_capacity(job_id)
                 manifest = self._publish_job(job_id, plan)
-                job = self.job(job_id)
-                changes = {"dataset_id": manifest["id"] if manifest else None,
-                           "stopped_reason": completion["stopped_reason"]}
-                if job["status"] != "cancelled":
-                    status = self._completion_status(manifest, completion)
-                    changes.update(status=status, finished_at=now(), error=error)
-                else:
-                    changes["stopped_reason"] = job["stopped_reason"]
-                self._assert_capacity(job_id)
-                self._update(job_id, **changes)
-                status = self.job(job_id)["status"]
+                status = self._finish_job(job_id, manifest, completion)
                 outcome = {"succeeded": "completed", "partial": "completed", "cancelled": "cancelled", "interrupted": "interrupted"}.get(status, "failed")
             finally:
                 self.manager.terminate(process)
@@ -717,10 +717,37 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                         process.stdout.close()
             finally:
                 if capacity_lease is not None:
-                    capacity_lease.release(outcome=outcome)
+                    self._release_capacity(job_id, capacity_lease, outcome)
                     self.capacity_leases.pop(job_id, None)
                 else:
                     capacity.release()
+
+    def _finish_job(self, job_id, manifest, completion):
+        with self.lock:
+            job = self.job(job_id)
+            changes = {"dataset_id": manifest["id"] if manifest else None}
+            if job["status"] != "cancelled":
+                changes.update(status=self._completion_status(manifest, completion),
+                               stopped_reason=completion["stopped_reason"],
+                               finished_at=now(), error=completion["error"])
+            self._assert_capacity(job_id)
+            return self._update(job_id, **changes)["status"]
+
+    def _release_capacity(self, job_id, lease, outcome):
+        from ..execution_capacity import InheritedLeaseBusy
+        waiting = False
+        while True:
+            try:
+                lease.release(outcome=outcome)
+                return
+            except InheritedLeaseBusy:
+                if not waiting:
+                    self.log(job_id, "原生进程组已退出，等待继承容量锁的辅助进程结束。")
+                    waiting = True
+                # No control lock is held while waiting; retain ownership until
+                # every inherited descriptor is gone, as in evaluation cleanup.
+                if self.stop.wait(.2):
+                    raise
 
     def _families(self):
         path = self.root / "source-families.json"
@@ -844,7 +871,8 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
 
     def dataset(self, dataset_id):
         manifest = read_manifest(self.dataset_directory(dataset_id))
-        self._link_dataset(manifest)
+        if not self._dataset_binding(manifest).get("data_asset_binding"):
+            self._link_dataset(manifest)
         return manifest
 
     def dataset_view(self, dataset_id):
@@ -879,6 +907,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                                        capture_output=True, text=True, env=environment, cwd=ROOT, timeout=45)
             if completed.returncode:
                 raise HTTPException(422, "导入文件未通过独立校验：" + completed.stdout[-1500:])
+            archive_sha256 = file_digest(archive)
             original = read_manifest(staging)
             normalized = staging / "normalized"
             normalized.mkdir()
@@ -887,24 +916,26 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             splits = set()
             for index, (metadata, arrays) in enumerate(iter_episodes(staging)):
                 fingerprint = source_fingerprint(metadata, arrays)
-                family = aliases.get(fingerprint, "source-" + fingerprint)
-                aliases[fingerprint] = family
+                # Keep declared lineage independently of byte identity. Neither
+                # renaming a family nor changing arrays can erase the other key.
+                family = metadata.get("source_family_id") or aliases.get(fingerprint, "source-" + fingerprint)
+                previous_alias = aliases.setdefault(fingerprint, family)
                 split = metadata["split"]
-                if family in families and families[family] != split:
-                    raise HTTPException(409, "同一源示范已存在于另一数据划分")
-                families[family] = split
-                families["source-" + fingerprint] = split
+                for owner in (family, previous_alias, "source-" + fingerprint):
+                    if owner in families and families[owner] != split:
+                        raise HTTPException(409, "同一源示范已存在于另一数据划分")
+                    families[owner] = split
                 splits.add(split)
                 metadata = {k: v for k, v in metadata.items() if k not in {"sha256", "schema_version", "array_file", "array_sha256", "size_bytes", "arrays", "T", "uncompressed_bytes", "candidate_id"}}
                 metadata.update(source_family_id=family)
-                metadata["provenance"] = dict(metadata["provenance"], import_origin_sha256=file_digest(archive), external_quality_claim=True)
+                metadata["provenance"] = dict(metadata["provenance"], import_origin_sha256=archive_sha256, external_quality_claim=True)
                 paths.append(write_episode(normalized, "candidate-" + format(index, "06d"), arrays, metadata))
             if not paths or len(splits) != 1:
                 raise HTTPException(422, "导入必须包含非空、同一划分的完整示范")
             manifest = {"id": identifier("dataset"), "created_at": now(), "status": "READY", "task_id": original.get("task_id"),
                         "recipe_id": None, "generation_id": None, "target_episodes": len(paths), "split": next(iter(splits)),
                         "quality_origin": "imported_claim_structurally_validated", "format_verified": True,
-                        "native_success_verified": False, "source_archive_sha256": file_digest(archive)}
+                        "native_success_verified": False, "source_archive_sha256": archive_sha256}
             with self.lock:
                 families = self._merge_families(families)
                 aliases = self._merge_aliases(aliases)

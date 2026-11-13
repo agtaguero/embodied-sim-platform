@@ -37,7 +37,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     const value = data as {detail?: unknown; message?: string; error?: string}
     const detail = typeof value.detail === 'string' ? value.detail : Array.isArray(value.detail) ? value.detail.map((d: {msg?: string}) => d.msg).join('；') : value.detail && typeof value.detail === 'object' && 'message' in value.detail && typeof value.detail.message === 'string' ? value.detail.message : ''
-    throw new Error(detail || value.message || value.error || `请求失败（HTTP ${response.status}）`)
+    throw Object.assign(new Error(detail || value.message || value.error || `请求失败（HTTP ${response.status}）`), {status: response.status})
   }
   return data as T
 }

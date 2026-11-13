@@ -106,3 +106,18 @@ def test_historical_or_unchecked_snapshot_never_counts_as_currently_verified(sta
 def test_available_flag_alone_is_not_current_verification(evidence):
     recipe = admitted_recipe(); recipe['validation_evidence'] = evidence
     assert capability.current_verification(recipe, READY) == 'unverified'
+
+
+@pytest.mark.parametrize('changed', [{}, {'provider': 'unknown'}, {'release': 'old'}, {'sampling_preset': 'different'}])
+def test_current_verification_survives_real_display_projection(changed):
+    from local_platform.generation.catalog_snapshot import public_catalog
+    from local_platform.generation_display import projection
+    recipe = admitted_recipe()
+    recipe.update(changed)
+    projected = projection(public_catalog({'items': [recipe]}))
+    assert 'validation_evidence' not in projected['items'][0]
+    assert 'provider' not in projected['items'][0]
+    matrix = capability.build_matrix(capability.load_audit(), capability.declared_recipes(), {**projected, 'catalog_status': READY})
+    assert method(matrix, 'maniskill', 'expert')['verified_recipe_count'] == (0 if changed else 1)
+    matrix = capability.build_matrix(capability.load_audit(), capability.declared_recipes(), {**projected, 'catalog_status': {**READY, 'stale': True}})
+    assert method(matrix, 'maniskill', 'expert')['verified_recipe_count'] == 0

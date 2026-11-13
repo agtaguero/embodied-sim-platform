@@ -440,3 +440,143 @@ def test_validation_purpose_is_validated_and_part_of_idempotency(setup):
     first = client.post('/api/generation-plans', json=args, headers=headers)
     assert first.status_code == 201 and first.json()['request']['purpose'] == 'DATASET'
     assert client.post('/api/generation-plans', json={**args,'purpose':'NATIVE_VALIDATION'}, headers=headers).status_code == 409
+
+
+@pytest.mark.parametrize('damage', ['missing_npz', 'corrupt_npz', 'corrupt_manifest'])
+def test_start_isolates_damaged_publication_and_recovers_other_jobs(setup, damage):
+    service, client, _ = setup
+    jobs = [wait(service, submit(client, plan(client, seed=seed)).json()['id']) for seed in (7, 8)]
+    service.close()
+    broken = service.dataset_directory(jobs[0]['dataset_id'])
+    if damage == 'corrupt_manifest':
+        (broken / 'manifest.json').write_text('{broken')
+    else:
+        path = next(broken.rglob('*.npz'))
+        path.unlink() if damage == 'missing_npz' else path.write_bytes(b'corrupt evidence')
+    evidence = {str(p.relative_to(broken)): p.read_bytes() for p in broken.rglob('*') if p.is_file()}
+    for job in jobs:
+        service._update(job['id'], status='running', dataset_id=None, finished_at=None)
+    service.start()
+    failed, recovered = [service.job(job['id']) for job in jobs]
+    assert failed['status'] == 'failed' and failed['stopped_reason'] == 'recovery_failed'
+    assert failed['recovery_reason'] == 'published_dataset_unreadable'
+    assert recovered['status'] == 'succeeded' and recovered['dataset_id'] == jobs[1]['dataset_id']
+    assert service.thread.is_alive()
+    assert {str(p.relative_to(broken)): p.read_bytes() for p in broken.rglob('*') if p.is_file()} == evidence
+
+
+def test_import_preserves_cross_instance_family_and_hashes_archive_once(setup, monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from fastapi import HTTPException
+    service, client, _ = setup
+    job = wait(service, submit(client, plan(client)).json()['id'])
+    original = service.dataset(job['dataset_id'])
+    metadata, arrays = read_episode(service.dataset_directory(original['id']), original['episodes'][0]['path'])
+    metadata = {k: v for k, v in metadata.items() if k not in {'sha256', 'schema_version', 'array_file', 'array_sha256', 'size_bytes', 'arrays', 'T', 'uncompressed_bytes', 'candidate_id'}}
+    monkeypatch.setattr(module, 'WORKER_SCRIPT', Path(module.__file__).with_name('worker.py'))
+    receiver = GenerationService(SimpleNamespace(directory=tmp_path/'receiver'), lambda: [])
+    calls = []
+    real_digest = module.file_digest
+    monkeypatch.setattr(module, 'file_digest', lambda path: (calls.append(path), real_digest(path))[1])
+
+    def archive(name, values, split='TRAIN', family='mimicgen-original-pool'):
+        raw = tmp_path/name
+        paths = []
+        for index, value in enumerate(values):
+            changed = dict(arrays, obs__qpos=np.full_like(arrays['obs__qpos'], value))
+            paths.append(write_episode(raw, f'candidate-{index:06d}', changed,
+                                       dict(metadata, source_family_id=family, split=split)))
+        published = publish_dataset(raw, tmp_path/'foreign', {'id': name, 'status': 'READY', 'created_at': '2026', 'task_id': 'unit-task'}, paths)
+        return export_dataset(tmp_path/'foreign'/published['id'], tmp_path/(name+'.zip'))
+
+    source = archive('foreign-train', [1., 2.])
+    imported = receiver.import_archive(source)
+    assert calls == [source]
+    assert {e['source_family_id'] for e in imported['episodes']} == {'mimicgen-original-pool'}
+    for entry in imported['episodes']:
+        meta, _ = read_episode(receiver.dataset_directory(imported['id']), entry['path'])
+        assert meta['provenance']['import_origin_sha256'] == imported['source_archive_sha256'] == real_digest(source)
+    for name, values, family in [('related-dev', [3.], 'mimicgen-original-pool'), ('renamed-dev', [1.], 'renamed-family')]:
+        with pytest.raises(HTTPException) as error:
+            receiver.import_archive(archive(name, values, 'DEV', family))
+        assert error.value.status_code == 409
+    assert len(receiver.list_datasets()['items']) == 1
+
+
+def test_linked_dataset_polling_does_not_repeat_integrity_scan(setup, monkeypatch):
+    from types import SimpleNamespace
+    service, client, _ = setup
+    job = wait(service, submit(client, plan(client)).json()['id'])
+    calls = []
+    service.dataset_assets = SimpleNamespace(ensure_published=lambda manifest: (calls.append(manifest['id']), {'version_id': 'version-one'})[1])
+    for _ in range(4):
+        assert service.dataset_view(job['dataset_id'])['data_asset_binding']['version_id'] == 'version-one'
+    assert calls == [job['dataset_id']]
+
+
+def test_completion_preserves_committed_cancellation(setup):
+    service, client, _ = setup
+    job = wait(service, submit(client, plan(client)).json()['id'])
+    service._update(job['id'], status='cancelled', stopped_reason='user_cancelled', error='cancel reason')
+    status = service._finish_job(job['id'], service.dataset(job['dataset_id']),
+                                {'interrupted': False, 'worker_returncode': 0, 'error': None, 'stopped_reason': 'completed'})
+    assert status == 'cancelled'
+    assert service.job(job['id'])['stopped_reason'] == 'user_cancelled'
+    assert service.job(job['id'])['error'] == 'cancel reason'
+
+
+def test_completion_reads_and_updates_under_same_lock(setup, monkeypatch):
+    service, client, _ = setup
+    job = wait(service, submit(client, plan(client)).json()['id'])
+    service._update(job['id'], status='running')
+    entered, release, acquired = threading.Event(), threading.Event(), threading.Event()
+    original = service._completion_status
+    def delayed(*args):
+        entered.set()
+        assert release.wait(5)
+        return original(*args)
+    monkeypatch.setattr(service, '_completion_status', delayed)
+    manifest = service.dataset(job['dataset_id'])
+    errors = []
+    def finish():
+        try:
+            service._finish_job(job['id'], manifest, {'interrupted': False, 'worker_returncode': 0, 'error': None, 'stopped_reason': 'completed'})
+        except BaseException as exc:
+            errors.append(exc)
+    def contender():
+        with service.lock:
+            acquired.set()
+    thread = threading.Thread(target=finish)
+    other = threading.Thread(target=contender)
+    thread.start()
+    try:
+        assert entered.wait(5)
+        other.start()
+        assert not acquired.wait(.1)
+    finally:
+        release.set(); thread.join(5); other.join(5)
+    assert not errors and acquired.is_set()
+
+
+def test_inherited_lease_release_retries_without_blocking_control_lock(setup):
+    from local_platform.execution_capacity import InheritedLeaseBusy
+    service, _, _ = setup
+    entered, release = threading.Event(), threading.Event()
+    calls = []
+    class Lease:
+        def release(self, *, outcome):
+            calls.append(outcome)
+            if not release.is_set():
+                entered.set()
+                raise InheritedLeaseBusy('helper still alive')
+    # Keep the actual dispatcher cleanup helper running until the inherited FD closes.
+    service._job_dir('cleanup-test').mkdir(parents=True)
+    thread = threading.Thread(target=service._release_capacity, args=('cleanup-test', Lease(), 'completed'))
+    thread.start()
+    try:
+        assert entered.wait(3)
+        assert service.lock.acquire(timeout=1)
+        service.lock.release()
+    finally:
+        release.set(); thread.join(3)
+    assert not thread.is_alive() and len(calls) >= 2 and set(calls) == {'completed'}
