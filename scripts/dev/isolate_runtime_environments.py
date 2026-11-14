@@ -308,7 +308,10 @@ def build_environment_plan(root, target, donor=None):
         for path in (overlay / "bin").glob("python*"):
             if path.is_symlink() and not _allowed_reference(root, path.resolve(), target):
                 sibling_links.append(str(path))
-    shared = _shared_with_sibling(target, envs) if overlay else False
+    # uv can link installed packages to its download cache even when no sibling
+    # environment shares them. A runtime must own independently writable inodes.
+    shared = any(p.is_file() and not p.is_symlink() and p.stat().st_nlink > 1
+                 for p in overlay.rglob("*")) if overlay else False
     home_uses_sibling = any(Path(cfg.get("home", "")) == env / "bin" for env in envs if env != target)
     changed = bool(donor or alias or dropped or sibling_links or shared or home_uses_sibling)
     plan = {"schema_version": SCHEMA, "root": str(root), "target": str(target),

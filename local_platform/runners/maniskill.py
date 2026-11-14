@@ -176,7 +176,7 @@ def _make_kwargs(task, spec, rendering, cuda_available):
     modes = task["supported_observation_modes"]
     if obs not in modes and not ("any_textures" in modes and obs in {"rgb", "rgbd", "rgb+segmentation"}):
         raise ValueError(f"{task['id']} does not support observation mode {obs}; supported: {modes}")
-    backend = spec.get("simulation_backend") or "physx_cpu"
+    backend = spec.get("simulation_backend") or "physx_cuda"
     if backend not in {"physx_cpu", "physx_cuda"}:
         raise ValueError("ManiSkill simulation_backend must be physx_cpu or physx_cuda")
     visual = obs not in {"state", "state_dict", "none"}

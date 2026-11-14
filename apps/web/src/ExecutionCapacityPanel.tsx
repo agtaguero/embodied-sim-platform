@@ -3,7 +3,7 @@ import {Activity, Clock3, Cpu, LoaderCircle, RefreshCw, Save} from 'lucide-react
 import './ExecutionCapacityPanel.css'
 
 type CpuSlots = 1 | 2
-type CapacityTask = {id: string; scope: string; run_id: string; mode: 'cpu_shared' | 'exclusive'; state?: string}
+type CapacityTask = {id: string; scope: string; run_id: string; mode: 'cpu_shared' | 'exclusive' | 'gpu'; gpu_index?: number; state?: string}
 type CapacitySnapshot = {
   status: 'ready' | 'paused' | 'draining' | 'unavailable'
   execution_gate?: {enabled: boolean; allowed: boolean; reason: string | null}
@@ -15,7 +15,8 @@ type CapacitySnapshot = {
   waiting: CapacityTask[]
   exclusive_mode: string
   multi_node: false
-  gpu_parallelism: false
+  gpu_parallelism: boolean
+  gpu_devices?: Array<{index: number; uuid: string; name: string}>
 }
 
 class CapacityRequestError extends Error {
@@ -52,7 +53,7 @@ function CapacityTasks({title, tasks, waiting}: {title: string; tasks: CapacityT
   return <div className="capacity-task-group">
     <h3>{waiting ? <Clock3 size={15}/> : <Activity size={15}/>} {title}<span>{tasks.length}</span></h3>
     {tasks.length ? <ul>{tasks.map(task => <li key={task.id}>
-      <div className="capacity-task-heading"><strong>{scopeLabels[task.scope] || task.scope}</strong><span className={`capacity-mode ${task.mode === 'exclusive' ? 'exclusive' : ''}`}>{task.mode === 'cpu_shared' ? 'CPU 共享' : '排他'}</span></div>
+      <div className="capacity-task-heading"><strong>{scopeLabels[task.scope] || task.scope}</strong><span className={`capacity-mode ${task.mode === 'exclusive' ? 'exclusive' : ''}`}>{task.mode === 'cpu_shared' ? 'CPU 共享' : task.mode === 'gpu' ? `GPU ${task.gpu_index ?? '待分配'}` : '排他'}</span></div>
       <div className="capacity-task-id"><span>任务 ID</span><code>{task.run_id}</code></div>
       <small>{task.scope} · {waiting ? '等待执行' : task.state === 'releasing' ? '正在回收，仍占用容量' : '执行中'}</small>
     </li>)}</ul> : <p className="capacity-empty">{waiting ? '暂无等待任务' : '暂无活动任务'}</p>}
@@ -171,6 +172,7 @@ export default function ExecutionCapacityPanel() {
         <div><span>活动任务</span><strong>{hasTaskStatus && snapshot ? snapshot.active.length : '—'}<small>{exclusiveActive ? '排他占用中' : '个任务'}</small></strong></div>
         <div><span>等待任务</span><strong>{hasTaskStatus && snapshot ? snapshot.waiting.length : '—'}<small>个任务</small></strong></div>
       </div>
+      <p className="capacity-help">{snapshot?.gpu_devices?.length ? `GPU 设备池：${snapshot.gpu_devices.map(device => `GPU ${device.index} (${device.name})`).join('、')}。每张卡同时分配一个任务。` : 'GPU 设备池尚未启用，GPU 任务保持串行。'}</p>
       <form onSubmit={event => void save(event)}>
         <fieldset className="capacity-budget" disabled={!ready || busy || saving || loading} aria-describedby="capacity-budget-help">
           <legend>本机 CPU 并发预算{dirty && <span className="unsaved-label">有未保存更改</span>}</legend>
@@ -179,7 +181,7 @@ export default function ExecutionCapacityPanel() {
             <span><strong>{slots} 个任务</strong><small>{slots === 1 ? '按顺序执行' : '允许符合条件的 CPU 任务共享'}</small></span>
           </label>)}</div>
         </fieldset>
-        <p id="capacity-budget-help" className="capacity-help">仅固定 Panda 专家任务的 CPU 软件渲染可共享预算。模型和其他任务采用排他执行，占用期间阻止其他执行任务。当前仅支持本机调度，不支持 GPU 并行或多节点执行。</p>
+        <p id="capacity-budget-help" className="capacity-help">CPU 共享任务遵循上述预算。已验证设备隔离的 ManiSkill 环境检查、原生 PPO 评测和 PPO 生成可各占一张 GPU 并行；其他任务继续排他执行。仅支持本机调度。</p>
         <div className="capacity-save-row">
           <p>{draining ? '正在停止接单，执行容量已锁定。' : busy ? '有活动或等待任务时无法修改，请等待队列空闲。' : !ready ? '容量状态可用后才能修改。' : dirty ? '刷新状态会保留尚未保存的选择。' : '队列空闲时可调整预算。'}</p>
           <button className="button primary" type="submit" disabled={!ready || busy || loading || saving || !dirty}>{saving ? <LoaderCircle size={15} className="spin"/> : <Save size={15}/>} {saving ? '保存中…' : '保存容量'}</button>

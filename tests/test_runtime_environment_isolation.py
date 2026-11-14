@@ -66,6 +66,22 @@ def idle_report(**changes):
             "inaccessible_same_user_pids": [], "other_user_pids": [], **changes}
 
 
+def test_cache_hardlink_is_detached_without_changing_cache(project, tmp_path, monkeypatch):
+    target, site = environment(project, "mimicgen")
+    package(target, "example", "1.0", {"example/__init__.py": "original"})
+    cached = project / ".cache/uv/example.py"
+    cached.parent.mkdir(parents=True)
+    installed = site / "example/__init__.py"
+    os.link(installed, cached)
+    plan = isolation.build_environment_plan(project, target)
+    assert plan["changed"] and plan["detach_shared_inodes"]
+    result = apply(plan, tmp_path, monkeypatch)
+    assert result["changed"]
+    assert installed.stat().st_ino != cached.stat().st_ino
+    installed.write_text("modified runtime")
+    assert cached.read_text() == "original"
+
+
 def test_overlay_preserves_versions_libs_and_unregistered_files(project, tmp_path, monkeypatch):
     donor, donor_site = environment(project, "maniskill")
     target, site = environment(project, "generation-maniskill")

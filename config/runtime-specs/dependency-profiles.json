@@ -1,0 +1,126 @@
+{
+  "schema_version": "runtime-dependency-profiles.v1",
+  "profiles": {
+    "generation-robocasa-mimicgen": {
+      "scope": "Fixed RoboCasa/MimicGen trajectory generation; robomimic training is not supported in this environment.",
+      "install": [
+        "protobuf==3.19.6",
+        "tensorboardX==2.5.1",
+        "chardet==7.7.0"
+      ],
+      "require": [
+        "robocasa==1.0.1",
+        "robomimic==0.3.0",
+        "numpy==2.2.5",
+        "mujoco==3.3.1",
+        "torch==2.7.1",
+        "torchvision==0.22.1",
+        "diffusers==0.40.0",
+        "protobuf==3.19.6",
+        "chardet==7.7.0",
+        "tensorboardX==2.5.1"
+      ],
+      "upstream_compatibility_exceptions": {
+        "robomimic": [
+          "numpy==1.23.2",
+          "torch==2.0.1",
+          "torchvision==0.15.2",
+          "diffusers==0.11.1"
+        ]
+      }
+    },
+    "generation-maniskill": {
+      "scope": "ManiSkill 3.0.1 planning with the NumPy 1 ABI required by mplib.",
+      "install": [
+        "opencv-python==4.11.0.86",
+        "contourpy==1.3.2"
+      ],
+      "require": [
+        "numpy==1.26.4",
+        "scipy==1.15.3",
+        "mplib==0.1.1",
+        "mani-skill==3.0.1",
+        "sapien==3.0.3",
+        "opencv-python==4.11.0.86",
+        "contourpy==1.3.2"
+      ],
+      "upstream_compatibility_exceptions": {}
+    },
+    "robodojo": {
+      "scope": "Pinned RoboDojo / Isaac Sim 5.1 native headless execution. IsaacLab requires Starlette 0.49.1, incompatible with the FastAPI 0.115.7 pin in IsaacSim kernel. Use FastAPI 0.121.3 supporting Starlette 0.49.1; native startup and REST checks required. This explicit web dependency override is not full upstream package closure.",
+      "install": [
+        "starlette==0.49.1",
+        "fastapi==0.121.3",
+        "annotated-doc==0.0.4"
+      ],
+      "require": [
+        "numpy==1.26.0",
+        "torch==2.7.0",
+        "starlette==0.49.1",
+        "fastapi==0.121.3",
+        "annotated-doc==0.0.4",
+        "isaacsim-kernel==5.1.0.0",
+        "isaaclab==0.54.3"
+      ],
+      "upstream_compatibility_exceptions": {
+        "isaacsim-kernel": [
+          "fastapi==0.115.7"
+        ]
+      }
+    },
+    "policy-robodojo-pi05": {
+      "scope": "Pinned RoboDojo OpenPI inference only. The official pyproject separates LeRobot 0.4.4 into an optional training dependency group; omit that group, keep NumPy <2 and the compatible optional Rerun viewer.",
+      "install": [
+        "rerun-sdk==0.22.1"
+      ],
+      "require": [
+        "numpy==1.26.4",
+        "torch==2.10.0",
+        "jax==0.5.3",
+        "transformers==4.53.2",
+        "rerun-sdk==0.22.1"
+      ],
+      "upstream_compatibility_exceptions": {},
+      "remove": [
+        "lerobot"
+      ],
+      "require_absent": [
+        "lerobot"
+      ]
+    },
+    "robocasa": {
+      "scope": "RoboCasa simulation only. Training, data conversion and policy inference use separate environments.",
+      "install": [],
+      "require": [
+        "robocasa==1.0.1",
+        "numpy==2.2.5",
+        "numba==0.61.2",
+        "mujoco==3.3.1",
+        "robosuite==1.5.2"
+      ],
+      "upstream_compatibility_exceptions": {
+        "robocasa": [
+          "tianshou==0.4.10",
+          "lerobot==0.3.3"
+        ]
+      }
+    },
+    "generation-robocasa": {
+      "scope": "RoboCasa native replay / simulation only; no policy training or full LeRobot training stack.",
+      "install": [],
+      "require": [
+        "robocasa==1.0.1",
+        "numpy==2.2.5",
+        "numba==0.61.2",
+        "mujoco==3.3.1",
+        "robosuite==1.5.2"
+      ],
+      "upstream_compatibility_exceptions": {
+        "robocasa": [
+          "tianshou==0.4.10",
+          "lerobot==0.3.3"
+        ]
+      }
+    }
+  }
+}

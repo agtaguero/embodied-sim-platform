@@ -22,7 +22,7 @@ class RunCreate(BaseModel):
     robot_id: str | None = Field(default=None, max_length=100)
     control_mode: str | None = Field(default=None, max_length=100)
     observation_mode: str | None = Field(default=None, max_length=100)
-    simulation_backend: Literal["physx_cpu", "physx_cuda"] = "physx_cpu"
+    simulation_backend: Literal["physx_cpu", "physx_cuda"] = "physx_cuda"
     robotwin_task_config: Literal["clean", "randomized"] = "clean"
     dataset_split: Literal["pretrain", "target"] = "target"
     simpler_preset: str | None = Field(default=None, min_length=1, max_length=240)
@@ -43,7 +43,7 @@ class BatchCreate(BaseModel):
     robot_id: str | None = Field(default=None, max_length=100)
     control_mode: str | None = Field(default=None, max_length=100)
     observation_mode: str | None = Field(default=None, max_length=100)
-    simulation_backend: Literal["physx_cpu", "physx_cuda"] = "physx_cpu"
+    simulation_backend: Literal["physx_cpu", "physx_cuda"] = "physx_cuda"
     robotwin_task_config: Literal["clean", "randomized"] = "clean"
     dataset_split: Literal["pretrain", "target"] = "target"
     simpler_preset: str | None = Field(default=None, min_length=1, max_length=240)

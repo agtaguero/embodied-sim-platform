@@ -597,7 +597,8 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 return
             plan = self.plan(self.job(job_id)["plan_id"])
             self._verify_plan(plan)
-            mode = "exclusive"
+            from local_platform.execution_capacity.gpu import generation_supports_gpu_lease
+            mode = "gpu" if generation_supports_gpu_lease(plan) else "exclusive"
         capacity = self.manager.compute_lock
         capacity_lease = None
         if hasattr(capacity, "claim"):
@@ -631,6 +632,8 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 env = os.environ.copy()
                 env.update(PYTHONUNBUFFERED="1", OMP_NUM_THREADS="4", MKL_NUM_THREADS="4", MUJOCO_GL="egl", OMNI_KIT_ACCEPT_EULA="YES")
                 env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
+                if capacity_lease:
+                    env = capacity_lease.child_environment(env)
                 pass_fds = capacity_lease.pass_fds if capacity_lease else ()
                 process = subprocess.Popen([plan["execution"]["python"], "-u", str(WORKER_SCRIPT), "--spec", str(directory / "spec.json"), "--output-dir", str(directory)],
                                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=ROOT, env=env,
@@ -638,7 +641,9 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                                            pass_fds=pass_fds)
                 self.processes[job_id] = process
                 self._update(job_id, status="running", started_at=now(), execution_capacity={
-                    "mode": mode, "lease_id": capacity_lease.id if capacity_lease else None,
+                    "mode": capacity_lease.mode if capacity_lease else mode,
+                    "gpu_uuid": capacity_lease.gpu_uuid if capacity_lease else None,
+                    "lease_id": capacity_lease.id if capacity_lease else None,
                     "fencing_token": capacity_lease.fencing_token if capacity_lease else None,
                     "renderer": "provider_default"})
             lines = queue.Queue()

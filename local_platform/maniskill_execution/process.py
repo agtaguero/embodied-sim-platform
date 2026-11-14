@@ -9,7 +9,7 @@ from .results import collect
 
 
 def execute(spec, *, wall_seconds=3600, log_bytes=8 * 1024**2, cancelled=lambda: False,
-            phase=lambda value: None, lease_fds=(), ownership=None):
+            phase=lambda value: None, lease_fds=(), ownership=None, runtime_environment=None):
     for name, value in (("wall_seconds", wall_seconds), ("log_bytes", log_bytes)):
         if type(value) is not int or value <= 0:
             raise ValueError(f"{name} must be a positive integer")
@@ -19,6 +19,8 @@ def execute(spec, *, wall_seconds=3600, log_bytes=8 * 1024**2, cancelled=lambda:
     owner = OwnedProcesses(output / "processes.json", context=ownership)
     environment = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2]),
                    "PYTHONDONTWRITEBYTECODE": "1"}
+    if runtime_environment:
+        environment.update(runtime_environment)
     deadline, process, stop_reason, status = time.monotonic() + wall_seconds, None, None, "failed"
     offset, evaluating = 0, False
     try:

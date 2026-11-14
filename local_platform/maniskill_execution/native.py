@@ -15,7 +15,7 @@ source "$1"
 sim_platform_runtime_environment "$2"
 export HOME="$3/home" XDG_CONFIG_HOME="$3/home/.config" XDG_DATA_HOME="$3/home/.local/share"
 export MS_ASSET_DIR="$2/.runtimes/assets/maniskill"
-export CUDA_VISIBLE_DEVICES="$4"
+export CUDA_VISIBLE_DEVICES="${SIM_PLATFORM_ASSIGNED_GPU:-$4}"
 export PATH="$5/bin:$PATH"
 shift 5
 exec "$@"

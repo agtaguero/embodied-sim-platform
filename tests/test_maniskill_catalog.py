@@ -81,13 +81,13 @@ def test_cuda_alone_does_not_make_visual_tasks_available(monkeypatch):
 
 def test_kwargs_use_each_tasks_robot_reward_and_observation_contract():
     task = runner.task_metadata("PlugCharger-v1")
-    kwargs = runner._make_kwargs(task, {}, False, False)
+    kwargs = runner._make_kwargs(task, {"simulation_backend": "physx_cpu"}, False, False)
     assert kwargs["reward_mode"] == task["supported_reward_modes"][0] == "none"
     assert "robot_uids" not in kwargs and "control_mode" not in kwargs
     task = runner.task_metadata("TwoRobotPickCube-v1")
-    assert runner._make_kwargs(task, {"control_mode": "pd_joint_delta_pos"}, False, False)["control_mode"] == ["pd_joint_delta_pos"] * 2
+    assert runner._make_kwargs(task, {"control_mode": "pd_joint_delta_pos", "simulation_backend": "physx_cpu"}, False, False)["control_mode"] == ["pd_joint_delta_pos"] * 2
     with pytest.raises(ValueError, match="Robot"):
-        runner._make_kwargs(task, {"robot_id": "panda"}, False, False)
+        runner._make_kwargs(task, {"robot_id": "panda", "simulation_backend": "physx_cpu"}, False, False)
     digital = runner.task_metadata("PutCarrotOnPlateInScene-v1")
     with pytest.raises(RuntimeError, match="CUDA-enabled"):
         runner._make_kwargs(digital, {}, False, False)
@@ -99,7 +99,7 @@ def test_kwargs_use_each_tasks_robot_reward_and_observation_contract():
         runner._make_kwargs(task, {"simulation_backend": "arbitrary"}, False, True)
     with pytest.raises(ValueError, match="control mode"):
         runner._make_kwargs(task, {"control_mode": "../../arbitrary"}, False, True)
-    assert "arbitrary_kwarg" not in runner._make_kwargs(task, {"arbitrary_kwarg": 1}, False, False)
+    assert "arbitrary_kwarg" not in runner._make_kwargs(task, {"arbitrary_kwarg": 1, "simulation_backend": "physx_cpu"}, False, False)
 
 
 def test_dict_actions_and_observations_preserve_multi_robot_structure():
@@ -163,7 +163,7 @@ def native_fixture(monkeypatch):
     monkeypatch.setattr(gym, "make", make)
     monkeypatch.setattr(runner, "_verify_native_task", lambda task, native: None)
     monkeypatch.setattr(runner.importlib.metadata, "version", lambda name: "3.0.1" if name == "mani-skill" else "fixture")
-    state.spec = {"task": "TwoRobotPickCube-v1", "policy": "zero", "episodes": 1, "max_steps": 3, "seed": 7}
+    state.spec = {"simulation_backend": "physx_cpu", "task": "TwoRobotPickCube-v1", "policy": "zero", "episodes": 1, "max_steps": 3, "seed": 7}
     state.emit = lambda *args, **kwargs: state.events.append((args, kwargs))
     state.record = lambda trajectory, episode, step, observation: trajectory.append({"step":step,"values":observation.tolist()})
     return state
@@ -201,3 +201,11 @@ def test_native_horizon_is_never_extended(native_fixture):
 def test_rejects_unregistered_tasks_before_importing_simulator():
     with pytest.raises(ValueError, match="Unregistered"):
         runner.run({"task":"MS-CartpoleBalance-v1"}, lambda *a,**k: None, lambda *a: None)
+
+
+def test_default_prefers_gpu_and_cpu_must_be_explicit():
+    task = runner.task_metadata("PickCube-v1")
+    assert runner._make_kwargs(task, {}, False, True)["sim_backend"] == "physx_cuda"
+    assert runner._make_kwargs(task, {"simulation_backend": "physx_cpu"}, False, False)["sim_backend"] == "physx_cpu"
+    with pytest.raises(RuntimeError, match="CUDA-enabled"):
+        runner._make_kwargs(task, {}, False, False)

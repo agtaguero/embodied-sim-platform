@@ -45,6 +45,7 @@ class Manager:
         self.inspection_pending: str | None = None
         self.inspection_epoch = 0
         self.thread: threading.Thread | None = None
+        self.threads = []
         self._started = False
         from local_platform.execution_capacity import ExecutionCapacity
         self.compute_lock = ExecutionCapacity(directory)
@@ -156,8 +157,11 @@ class Manager:
                 from local_platform.protocol_execution.history_controllers import recover_controllers
                 recover_controllers(self.protocol_execution)
             self.models.start()
-            self.thread = threading.Thread(target=self.dispatch, daemon=True, name="local-scheduler")
-            self.thread.start()
+            self.threads = [threading.Thread(target=self.dispatch, daemon=True,
+                            name=f"local-scheduler-{index}") for index in range(2)]
+            self.thread = self.threads[0]
+            for thread in self.threads:
+                thread.start()
         except BaseException:
             self.close()
             raise
@@ -197,10 +201,13 @@ class Manager:
         for run_id, process in active:
             self.store.update(run_id, status="failed", finished_at=now(), error="服务停止，运行中断")
             self.terminate(process)
-        self.queue.put(None)
-        if self.thread and self.thread.ident is not None:
-            self.thread.join(timeout=10)
-        threads = (self.thread, self.models.pretrained.thread)
+        schedulers = self.threads or ([self.thread] if self.thread else [])
+        for _ in schedulers:
+            self.queue.put(None)
+        for thread in schedulers:
+            if thread.ident is not None:
+                thread.join(timeout=10)
+        threads = (*schedulers, self.models.pretrained.thread)
         if any(thread is not None and thread.is_alive() for thread in threads):
             raise RuntimeError("执行线程仍在收尾，控制面所有权保持占用")
         finish_external_cleanup = getattr(self.models, "finish_external_cleanup", None)
@@ -223,6 +230,11 @@ class Manager:
             return ()  # Standalone diagnostics which never start a scheduler.
         lease.assert_current()
         return lease.pass_fds
+
+    def execution_environment(self, run_id, environment=None):
+        with self.proc_lock:
+            lease = self.execution_leases.get(run_id)
+        return lease.child_environment(environment) if lease else dict(os.environ if environment is None else environment)
 
     def prepare(self, spec: RunCreate, *, policy_binding=None) -> dict:
         if spec.benchmark_id in RETIRED_BENCHMARKS:
@@ -426,7 +438,7 @@ class Manager:
                     return
                 process = subprocess.Popen([run["execution_binding"]["policy"]["runtime"]["python"], "-u", "-m",
                     "local_platform.policy_runtime", "--config", str(output / "policy-private.json"), "--ready-file", str(ready)],
-                    cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+                    cwd=ROOT, env=self.execution_environment(run_id), stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
                     pass_fds=self.execution_fds(run_id))
                 self.policy_processes[run_id] = process
             try:
@@ -501,12 +513,18 @@ class Manager:
             self._pending_execution_cleanup.pop(run_id)
 
     def execute(self, run_id: str):
-        lease = self.compute_lock.claim("run", run_id, mode="exclusive",
+        from local_platform.execution_capacity.gpu import run_supports_gpu_lease
+        requested = self.store.get(run_id)
+        mode = "gpu" if run_supports_gpu_lease(requested) else "exclusive"
+        lease = self.compute_lock.claim("run", run_id, mode=mode,
             cancel=lambda: self.stop.is_set() or self.store.get(run_id)["status"] != "queued")
         if lease is None:
             return
         with self.proc_lock:
             self.execution_leases[run_id] = lease
+            self.store.update(run_id, execution_capacity={"mode": lease.mode,
+                "gpu_uuid": lease.gpu_uuid, "lease_id": lease.id,
+                "fencing_token": lease.fencing_token})
         outcome, external_cleanup_pending = "failed", False
         source = self.store.get(run_id).get("source_kind")
         try:
@@ -584,6 +602,7 @@ class Manager:
         if spec["capture_mode"] == "video":
             import imageio_ffmpeg
             env["SIM_PLATFORM_FFMPEG"] = imageio_ffmpeg.get_ffmpeg_exe()
+        env = self.execution_environment(run_id, env)
         verify_execution_binding(binding, run["_expected_versions"], env)
         self.store.log(run_id, "启动冻结的独立本地执行器：" + " ".join(argv))
         with self.proc_lock:
