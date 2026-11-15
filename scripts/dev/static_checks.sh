@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fast read-only checks: fatal Python lint (ruff.toml) and Markdown links/anchors.
+# Fast read-only checks: Python lint (ruff.toml), Markdown links and evidence metadata.
 # Does not run pytest, the frontend build or any native runtime.
 set -euo pipefail
 source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../lib/project_root.sh"

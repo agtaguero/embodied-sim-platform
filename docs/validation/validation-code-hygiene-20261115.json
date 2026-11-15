@@ -1,0 +1,63 @@
+{
+  "schema_version": "software-refactor-validation.v1",
+  "date": "2026-11-15",
+  "scope": [
+    "roadmap code hygiene",
+    "policy transport subclass contract and cleanup failures",
+    "RPC test startup diagnostics"
+  ],
+  "base_commit": "06f50def",
+  "code_commits": [
+    "cbb69823",
+    "55a90e0b",
+    "fe320f79"
+  ],
+  "decisions": [
+    "Remove 53 genuinely unused imports and 2 unused variables; retain explicit runtime exports and task registration imports.",
+    "Enforce all configured Pyflakes rules outside the generated protobuf F401 exception.",
+    "Catalog display TTL marks stale only; a retained result is rescanned on explicit refresh.",
+    "Policy profiles declare protocol, packet budget, forward operations and validation hooks before spawning.",
+    "Cleanup errors remain observable without replacing a primary operation failure; closing streams never certifies reaping.",
+    "RPC tests use private short socket paths and expose server startup exceptions."
+  ],
+  "verification": {
+    "static_checks": {
+      "result": "passed",
+      "markdown_files": 48,
+      "broken_links": 0,
+      "validation_metadata_errors": 0
+    },
+    "full_pytest": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 SIM_PLATFORM_DATA=/tmp/sim-hygiene-full-data XDG_CACHE_HOME=/tmp/sim-hygiene-full-cache .venv/bin/python -m pytest -q -ra -p no:cacheprovider tests --basetemp=/tmp/sim-hygiene-full-pytest",
+      "passed": 8235,
+      "skipped": 8,
+      "warnings": 3,
+      "seconds": 364.98,
+      "skip_reasons": {
+        "independent_LeRobot_export_environment": 6,
+        "LIBERO_metric_native_dependencies": 1,
+        "optional_frozen_LIBERO_fixture": 1
+      },
+      "environment": "Isolated worktree; existing control-plane venv and pinned runtimes linked, independent data/output/cache roots."
+    },
+    "rpc_long_basetemp": {
+      "passed": 10,
+      "result": "passed with pytest directory exceeding the Unix socket path limit"
+    },
+    "transport_fault_injection": {
+      "passed": 21
+    },
+    "review": "Independent review completed; stale Simpler test patch point moved to the runtime_identity module."
+  },
+  "not_covered": [
+    "No renewed model or provider qualification; affected execution identities require formal native revalidation.",
+    "No frontend change or frontend validation."
+  ],
+  "cleanup": {
+    "scope": "Completed task-owned temporary test outputs only; preserved installed environments, official sources, runtime assets and model inputs.",
+    "removed_file_bytes": 786259545,
+    "removed_files_or_links": 65946,
+    "prior_agent_outputs": "29 MiB hygiene fixtures and 832 KiB transport fixtures removed after focused tests.",
+    "inventory": ".local-data/maintenance/code-hygiene-20261115-01a1df9b.json.gz"
+  }
+}

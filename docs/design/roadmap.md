@@ -57,10 +57,6 @@ CI 尚未启用；需要时配置工作流与权限。控制面可安装包在�
    的清单尚未纳入闭包测试。
 4. **容量上限**：`cpu_slots` 的 SQLite CHECK 只允许 1/2，GPU 最多 2 张，空闲显存门槛固定 2048 MiB；
    按[部署差距](scheduling-deployment-audit.md)改为配置，宜在新实例建库前完成以免迁移。
-5. **代码卫生**：per-file-ignores 隐藏 81 个未用导入与 2 个未用变量（如 `native/policy_protocol.py`；
-   `generation_control/display.py` 计算的 `expired` 未使用，需确认 TTL 是否只标记 stale）；
-   21 处 4 行以上连续空行；`runners/maniskill.py` 的无效 noqa。`JsonPolicyTransport` 的子类契约应显式声明，
-   通用层报错不写死 Pi05，`close()` 在 SIGKILL 后等待超时不应覆盖原始异常。
 
 之后：
 
