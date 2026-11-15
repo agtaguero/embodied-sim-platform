@@ -120,3 +120,9 @@ provider 注册、运行规格、协议、模型、数据格式或任何受身�
 [验收记录](validation/validation-structure-test-web-layout-20261115.json)。
 
 剩余 2 项失败均为环境限制：`test_resource_execution` 需要 EGL；`test_share_frozen_arrays` 的只读目录检查在 root 下不触发。
+
+## 更正（2026-11-15，整理后续计划时核对）
+
+- 评审结论中“100 篇 `docs/*.md`”应为基点 `a95aaa3` 的 97 篇（含 README）；43 篇未列入导航、8 篇无入链的统计不变。
+- 第一轮“更宽的 pyflakes 规则 272 处……修复会改写受身份约束的源码”不准确：其中 226 处在 `tests/`，`local_platform/` 只有 40 处。
+- 剩余事项与后续安排见[工程结构改进计划](structure-improvement-plan.md)。
