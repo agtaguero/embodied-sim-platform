@@ -120,3 +120,15 @@ Reset、Reboot、N/A 或未知恢复状态均阻止新租约。可枚举不等�
 `.local-data/maintenance/runtime-gpu-repair-20261114/`。MimicGen 旧环境在原生验证
 通过后逐文件核对现环境、安装缓存和回滚包，按清单退役；原配置另存精简恢复记录。
 Python 安装缓存、当前平台数据、正式源数据和有效验收证据不在本轮清理范围。
+
+## 合入与当前实例
+
+完整实现已在 `09cf9807` 快进合入 `main`，主线目录冒烟 39 项通过，前端重新构建
+通过。当前 `.local-data/platform/` 实例已启动并配置 GPU 0、1，验证任务全部退出，
+卡槽为零。任务 worktree 和 `codex/runtime-gpu-repair` 已正常删除，另一 MimicGen
+分支不动。此处仅在主线补精简收尾文档，按明确文件提交，不包含其他任务改动。
+
+普通 fetch 受到已有无效 `refs/codex/turn-diffs/checkpoints` 引用影响；通过隔离裸
+仓库核验远程 `main@e3dc91e` 是本地主线祖先，原引用未改动。自动审批拒绝向
+GitHub 推送，理由是可信对话尚无明确外部发布授权；本地合入已完成，远程未推送，
+等待用户明确确认。推送目标仅为既有 `origin` 的 `main`，不推送其他分支或标签。

@@ -3,8 +3,8 @@
   "date": "2026-11-15",
   "task_base": "8f38207",
   "branch": "codex/runtime-gpu-repair",
-  "status": "validated_ready_for_linear_integration",
-  "merged_to_main": false,
+  "status": "validated_merged_local_remote_push_blocked",
+  "merged_to_main": true,
   "pushed": false,
   "evidence_root": "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-repair-20261114",
   "validation": {
@@ -194,7 +194,7 @@
   "retention": {
     "python_installation_material": "retained",
     "current_platform_unique_sources_valid_evidence": "retained",
-    "mimicgen_original_environment": "Native acceptance passed; per-file duplicate and rollback audit completed; retirement recorded in continuation cleanup ledger.",
+    "mimicgen_original_environment": "Retired after native acceptance and per-file proof; no unique package/source lost; full plan, package archives and 191-byte original pyvenv.cfg retained.",
     ".models": "not modified or expanded",
     "rollback": "Original package archives and Kit move journal retained; Git cannot recover ignored data"
   },
@@ -220,7 +220,7 @@
     "tensorboard_scalar_probe_payload": "retired_after_success; metadata/log only"
   },
   "remaining": [
-    "ff-only main integration, post-merge smoke, main push and completed worktree/branch cleanup"
+    "Remote main push requires explicit confirmation after automatic approval review rejection"
   ],
   "disk_after_cleanup": {
     ".cache/conda": {
@@ -280,7 +280,7 @@
       "gib": 0.1957
     },
     ".cache/npm": {
-      "allocated_bytes": 36864,
+      "allocated_bytes": 40960,
       "gib": 0.0
     },
     ".cache/ov": {
@@ -316,7 +316,7 @@
       "gib": 1.9532
     },
     ".cache": {
-      "allocated_bytes": 164492308480,
+      "allocated_bytes": 164492312576,
       "gib": 153.1954
     },
     ".local-data/execution-capacity-leases": {
@@ -328,8 +328,8 @@
       "gib": 0.0002
     },
     ".local-data/platform": {
-      "allocated_bytes": 4674531328,
-      "gib": 4.3535
+      "allocated_bytes": 4674670592,
+      "gib": 4.3536
     },
     ".local-data/resource-evaluation-inputs": {
       "allocated_bytes": 4096,
@@ -452,8 +452,8 @@
       "gib": 0.0103
     },
     ".local-data/maintenance": {
-      "allocated_bytes": 2572201984,
-      "gib": 2.3955
+      "allocated_bytes": 2572288000,
+      "gib": 2.3956
     },
     ".local-data/protocol-executions": {
       "allocated_bytes": 24576,
@@ -468,8 +468,8 @@
       "gib": 0.0
     },
     ".local-data/worktrees": {
-      "allocated_bytes": 101376000,
-      "gib": 0.0944
+      "allocated_bytes": 4096,
+      "gib": 0.0
     },
     ".local-data/data-asset-compositions": {
       "allocated_bytes": 4096,
@@ -528,8 +528,8 @@
       "gib": 0.0
     },
     ".local-data": {
-      "allocated_bytes": 152217714688,
-      "gib": 141.7638
+      "allocated_bytes": 152116568064,
+      "gib": 141.6696
     },
     ".runtimes/tools": {
       "allocated_bytes": 2287263744,
@@ -560,7 +560,7 @@
       "gib": 218.5407
     }
   },
-  "disk_measurement_note": "Combined du -x allocated blocks in order .cache, .local-data, .runtimes; shared hardlinks counted once. Runtime screenshots directory mode 000 prevents reading contents; runtime total is a lower bound. Snapshot updated after continuation cleanup.",
+  "disk_measurement_note": "Final combined du -x allocated blocks in order .cache, .local-data, .runtimes after worktree removal. Hardlinks counted once. Mode-000 Kit screenshots directory remains unreadable; runtime total is a lower bound. Python installers, active data, unique sources and current evidence retained.",
   "worktree_recovery": "Persistent checkout used after /tmp loss; task helper links are removed when releasing completed worktree. Unrelated codex/mimicgen-bindings remains untouched.",
   "integration_base": "e3dc91e",
   "continuation_evidence_root": "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-continue-20261115",
@@ -592,5 +592,47 @@
       "worker_and_publication_payloads": "retired; publication byte-identical, worker has 26 byte-identical NPY members with different ZIP container metadata; historical metadata retained"
     },
     "backup": "retired after native acceptance; current environment, Python cache and verified original package archives retained; no unique source deleted"
-  }
+  },
+  "integration": {
+    "fast_forward_commit": "09cf9807033565ffffe69c4b9e570211b9095c4a",
+    "postmerge_pytest": {
+      "passed": 39,
+      "seconds": 0.88,
+      "log": "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-continue-20261115/postmerge-pytest.log"
+    },
+    "postmerge_web_build": "passed; 1.65 seconds",
+    "current_platform": {
+      "url": "http://127.0.0.1:8080",
+      "data_root": "/home/byd/Projects/sim-platform/.local-data/platform",
+      "gpu_devices": [
+        0,
+        1
+      ],
+      "status": "ready",
+      "active_count_after_validation": 0,
+      "report": "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-continue-20261115/platform-dual-config.json"
+    },
+    "task_branch_deleted": true,
+    "task_worktree_removed": true,
+    "unrelated_branch_untouched": "codex/mimicgen-bindings",
+    "remote_verification": {
+      "remote": "https://github.com/agtaguero/embodied-sim-platform.git",
+      "remote_main": "e3dc91e4bb34586c9c4e4730973afc867b990c7a",
+      "method": "Fresh isolated bare fetch with existing credential configuration; remote main is ancestor of verified local main",
+      "ordinary_fetch_blocker": "Existing invalid refs/codex/turn-diffs/checkpoints reference; untouched"
+    },
+    "push_blocker": "Automatic approval review rejected GitHub push: trusted conversation authorizes local merge but does not explicitly authorize external publication. No push was performed; user confirmation required."
+  },
+  "postmerge_cleanup": {
+    "removed_entries": 619,
+    "reclaimed_regular_allocated_bytes": 26865664,
+    "manifest": "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-continue-20261115/postmerge-delete-intent.jsonl.gz",
+    "manifest_sha256": "edeab822aab6a81fbd980b575807fb9bea7dec66a90fa30bf7f21502582539c6",
+    "worktree_committed_restore_point": "09cf9807033565ffffe69c4b9e570211b9095c4a"
+  },
+  "uncovered": [
+    "Full 43-task MimicGen formal generation revalidation (gate unchanged)",
+    "Full RoboDojo benchmark score and end-to-end model/task qualification",
+    "Long-term GPU 0 hardware stability"
+  ]
 }
