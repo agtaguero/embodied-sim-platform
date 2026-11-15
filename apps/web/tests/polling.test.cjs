@@ -70,7 +70,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
     const module = {exports: {}}
     modules.set(name, module.exports)
     const context = {
-      module, exports: module.exports, AbortController, URLSearchParams, console, window, Event: class {constructor(type) {this.type = type}},
+      module, exports: module.exports, AbortController, URLSearchParams, Error, console, window, Event: class {constructor(type) {this.type = type}},
       document: {getElementById() {return null}},
       require(dependency) {
         dependency = sourceSpecifier(name, dependency)
@@ -78,7 +78,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
         if (dependency === 'react/jsx-runtime') return {jsx: (type, props) => ({type, props}), jsxs: (type, props) => ({type, props}), Fragment: 'fragment'}
         if (dependency === './DeleteEvaluationDialog') return load('DeleteEvaluationDialog.tsx')
         if (dependency === './protocol-comparison-state') return load('protocol-comparison-state.ts')
-        if (dependency === './api') return {api}
+        if (dependency === './api') return {...load('api.ts'), api}
         if (dependency === './workspace-navigation') return load('workspace-navigation.ts')
         if (dependency === './data-workspace-state') return load('data-workspace-state.tsx')
         if (dependency === './usePolledResource') return load('usePolledResource.ts')

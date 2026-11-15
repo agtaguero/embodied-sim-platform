@@ -30,6 +30,10 @@ export interface Model extends ModelExecutionProfile { id: string; name: string;
 export interface PretrainedModel { key: string; name: string; repository: string; access_note: string; status: 'NOT_INSTALLED'|'INSTALLED'|'VALIDATING'|'READY'|'REJECTED'; installed_bytes: number; total_bytes?: number; model_id?: string | null; error?: string | null; installation_status?: 'NOT_INSTALLED'|'INSTALLED'|'INVALID'; installation_error?: string | null; validation_stage?: string | null; validation_created_at?: string | null; validated_installation_matches?: boolean | null }
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } })
+  return readJsonResponse<T>(response)
+}
+
+export async function readJsonResponse<T>(response: Response): Promise<T> {
   let data: unknown
   try { data = await response.json() } catch { throw new Error(`服务响应无法解析（HTTP ${response.status}）`) }
   if (!response.ok) {

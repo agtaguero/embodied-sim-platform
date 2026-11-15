@@ -1,6 +1,6 @@
 import {BenchmarkContext, type BenchmarkContextValue} from './BenchmarkContext'
 import {useEffect, useRef, useState} from 'react'
-import {api} from '../../shared/api'
+import {api, readJsonResponse} from '../../shared/api'
 import {attemptReasons, candidateHistories, comparisonLocation, comparisonSources, comparisonOutcomes, comparisonStatuses, comparisonTaskHref} from './protocol-comparison-state'
 import './task-workspace.css'
 import './protocol-comparison.css'
@@ -67,14 +67,7 @@ class SnapshotExpiredError extends Error {
 
 async function readComparisonResponse<T>(response: Response): Promise<T> {
   if (response.status === 410) throw new SnapshotExpiredError()
-  let value: unknown
-  try {value = await response.json()} catch {throw new Error(`服务响应无法解析（HTTP ${response.status}）`)}
-  if (!response.ok) {
-    const error = value as {detail?: unknown; message?: string; error?: string}
-    const detail = typeof error.detail === 'string' ? error.detail : Array.isArray(error.detail) ? error.detail.map((item: {msg?: string}) => item.msg).join('；') : error.detail && typeof error.detail === 'object' && 'message' in error.detail && typeof error.detail.message === 'string' ? error.detail.message : ''
-    throw new Error(detail || error.message || error.error || `请求失败（HTTP ${response.status}）`)
-  }
-  return value as T
+  return readJsonResponse<T>(response)
 }
 
 function DifferenceValue({value}: {value: unknown}) {
