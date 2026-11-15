@@ -8,7 +8,7 @@
 
 参考用户原有的 `/home/byd/Documents/paper/rule/Git 提交规范指南.md`、`alpha_seed/apps/sim-platform/AGENTS.md` 的本地提交流程，以及本仓库已有提交和检查点。已将适用条款整理到本文，执行本规范不依赖上述外部文件仍然存在。
 
-- 沿用：Conventional Commits、独立逻辑提交、相关验证、只暂存本任务内容、完成后本地提交、报告提交编号及工作区状态；已验证 `main` 推送到 `origin` 按本文长期授权执行，其他分支、标签、其他远程目标的推送及创建 PR 仍需用户明确授权。
+- 沿用：Conventional Commits、独立逻辑提交、相关验证、只暂存本任务内容、完成后本地提交、报告提交编号及工作区状态；已验证 `main` 及云端会话开发分支（`claude/*`）推送到 `origin` 按本文长期授权执行，其他分支、标签、其他远程目标的推送及创建 PR 仍需用户明确授权。
 - 结合本工程：使用现有 `codex/<主题>`，跟踪本仓库的 `AGENTS.md`、测试与 `.gitignore`，保留现有环境和验收目录。
 - 其他项目的 `feat/sim-engine`、隐藏本地测试/指令文件、Conda 专用环境及测试产物清理规则不迁入本工程；原指南中的命令示例不是自动执行授权。
 
@@ -169,6 +169,6 @@ git commit -m "docs(git): document verified workflow changes"
 
 推送前分别用 `git remote get-url --all origin` 和 `git remote get-url --push --all origin` 核对拉取与推送目标，二者都只能指向上述仓库；拉取地址与推送地址不一致时停止，不能用一个仓库的状态核验另一个仓库。通过 `git fetch --no-tags origin` 更新远程状态；若 fetch 因本地内部引用（例如损坏的 `refs/codex/*`）失败，不修改或删除该引用，改用 `git ls-remote origin refs/heads/main` 取得远程 SHA，且该提交须已在本地存在（`git cat-file -e <远程 SHA>^{commit}`），否则停止推送并报告。以远程 SHA 为基点审查整个 `<远程 SHA>..main` 的差异、验证依据及线性历史，不能只核对最后一笔提交；用 `git merge-base --is-ancestor <远程 SHA> refs/heads/main` 确认远程 `main` 是本地 `main` 的祖先。记录待推送的 `git rev-parse refs/heads/main`，再执行 `git -c push.followTags=false push origin refs/heads/main:refs/heads/main`，仅推送主线分支（显式写 `refs/heads/`，避免同名标签被当作源）。推送后用 `git ls-remote origin refs/heads/main` 核验远程 SHA 等于推送前记录的本地 `main` 提交，且其中每个待推送提交都已通过验证；不一致时重新核对并报告，不覆盖远程新增提交。
 
-网络、认证、分支保护或远程历史分叉阻塞时保留本地提交，记录原因与下一步，不强推、不改写 `main`、不绕过远程保护，也不将失败描述为同步完成。凭据使用本机安全存储，不把 token 写入文档、源码或远程 URL。其他分支、标签、其他目标的推送，以及创建 PR、新增远程仓库仍需用户明确授权。2026-10-24 制定本规范时没有 remote 的记录仅为历史快照。
+网络、认证、分支保护或远程历史分叉阻塞时保留本地提交，记录原因与下一步，不强推、不改写 `main`、不绕过远程保护，也不将失败描述为同步完成。凭据使用本机或云端环境的安全存储，不把 token 写入文档、源码或远程 URL，也不经对话传递；对话中出现的 token 视为已泄露，由用户撤销，不使用、不记录。2026-11-15 用户另行长期授权：云端会话指定的开发分支（`claude/*`）在其提交已验证并合入 `main` 后，先确认远程同名分支是本地分支的祖先，再用 `git -c push.followTags=false push -u origin refs/heads/<分支>:refs/heads/<分支>` 普通快进推送，推送后用 `git ls-remote origin refs/heads/<分支>` 核验远程 SHA；不强推、不删除远程分支。其他分支、标签、其他目标的推送，以及创建 PR、新增远程仓库仍需用户明确授权。2026-10-24 制定本规范时没有 remote 的记录仅为历史快照。
 
 查看旧版本可以使用 `git log --oneline` 和 `git show <提交>`；需要恢复历史代码时先保留当前未提交工作，再选择目标文件或新分支。不要通过 `reset --hard`、`clean -fd/-fdx`、整树 `restore/checkout` 或整体 stash 清理其他任务。Git 不保存被忽略的环境、权重和数据库，它们需要独立的备份安排。
