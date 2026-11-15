@@ -13,7 +13,7 @@ from local_platform.libero_execution import preflight
 def fixture(tmp_path, monkeypatch):
     # Mirror only small checked-in inputs read by the preflight, not environments.
     project = Path(__file__).resolve().parents[2]
-    paths = [project / name for name in preflight.implementation_sources()]
+    paths = [project / name for name in preflight.implementation_sources("oft-libero10")]
     paths += list((project / 'config/runtime-specs/libero').glob('*.txt'))
     paths.append(project / 'config/runtime-specs/libero/source.json')
     for source in paths:

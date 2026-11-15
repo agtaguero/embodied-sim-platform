@@ -1,8 +1,10 @@
 """Fixed local model installations. Never accept executable paths from requests."""
 from pathlib import Path
 from local_platform.runtime_paths import runtime_python, runtime_source
+from local_platform.integration.native_profile import IO_PROFILE
 
 ROOT = Path(__file__).resolve().parents[2]
+OFT_TRANSFORMERS_REVISION = "bc339d9ad707454c0c115970db43c260067c61ab"
 MODELS = {
     "groot17-libero10": {"name": "NVIDIA GR00T N1.7 · LIBERO-10", "module": "groot17",
         "runtime": "policy-groot17", "source": "groot17-source",
@@ -24,3 +26,11 @@ def paths(key):
     return {"checkpoint_dir": ROOT / ".models" / definition["checkpoint"],
             "source_path": runtime_source(ROOT, definition["source"]),
             "python": runtime_python(ROOT, definition["runtime"])}
+
+
+def owns_model(model):
+    """Keep the original single-arm checkpoints separate from other profiles."""
+    return (model.get("algorithm") in MODELS and model.get("model_kind") == "vision_language_action"
+            and model.get("execution_profile") in (None, IO_PROFILE)
+            and model.get("io_profile_id") in (None, IO_PROFILE)
+            and model.get("benchmark_id") in (None, "libero"))

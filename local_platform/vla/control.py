@@ -1,5 +1,4 @@
 """Supervised registration for the three fixed public checkpoints, without ML imports."""
-from local_platform.native.source_identity import execution_sources
 import json
 import logging
 import os
@@ -14,16 +13,9 @@ from fastapi import HTTPException
 from local_platform.native.leases import execution_pass_fds as _execution_pass_fds, reap_execution as _reap_execution
 from local_platform.native.serde import atomic_json, bounded_json, digest, now
 from .artifacts import IncompleteInstallationError, validate_installation, verify_source, file_sha256
-from .catalog import MODELS, ROOT, paths
+from .catalog import MODELS, ROOT, paths, owns_model
+from .source_identity import implementation_sources
 from local_platform.integration.native_profile import IO_PROFILE, protocol
-
-
-def owns_model(model):
-    """Keep the original single-arm checkpoints separate from other profiles."""
-    return (model.get("algorithm") in MODELS and model.get("model_kind") == "vision_language_action"
-            and model.get("execution_profile") in (None, IO_PROFILE)
-            and model.get("io_profile_id") in (None, IO_PROFILE)
-            and model.get("benchmark_id") in (None, "libero"))
 
 
 def runtime_identity(key):
@@ -38,22 +30,6 @@ def runtime_identity(key):
     identity.update(deployment="local_process",
                     code_sha256=digest({name: file_sha256(ROOT / name) for name in implementation_sources(key)}))
     return identity
-
-
-def implementation_sources(key):
-    """Repository code and fixed inputs bound into one pretrained VLA runtime identity."""
-    names = ["local_platform/" + name for name in (
-        "models/policy_runtime.py", "models/policy_client.py", "runtime_paths.py", "rpc/policy_pb2.py", "rpc/policy_pb2_grpc.py",
-        "rpc/policy_v2_pb2.py", "rpc/policy_v2_pb2_grpc.py",
-        "vla/policy.py", "vla/libero_metric.py", "vla/libero_metric_worker.py",
-        "native/policy_rpc.py", "integration/checkpoint_mapping.py", "vla/artifacts.py", "integration/native_profile.py", "vla/catalog.py", "vla/validate.py",
-        "vla/" + MODELS[key]["module"] + ".py")]
-    names += sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / "local_platform/integration").rglob("*.py"))
-    names += ["local_platform/benchmarks/libero_catalog.py", "contracts/policy_v2.proto"]
-    spec_dir = ROOT / "config/runtime-specs" / MODELS[key]["runtime"]
-    names += [path.relative_to(ROOT).as_posix() for path in (spec_dir / "source.json", spec_dir / "checkpoint.json",
-                                                             spec_dir / "upstream-model-metadata.json") if path.is_file()]
-    return execution_sources(names)
 
 
 class PretrainedControl:

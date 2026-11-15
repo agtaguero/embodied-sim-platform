@@ -13,12 +13,13 @@ from .process import execute, reap_policy
 
 
 def implementation_sources():
-    """Repository code bound into the RoboCasa serial preflight; the model binding covers policy code."""
+    """Native and policy execution are both bound directly into this serial preflight."""
     names = ['local_platform/robocasa_serial/' + name for name in
              ('contract.py', 'models.py', 'service.py', 'process.py', 'results.py', 'worker.py', 'probe.py')]
     names += ['local_platform/' + name for name in ('robocasa_execution/reference.py',
               'robocasa_execution/native_input.py', 'robocasa_assets.py', 'native/execution_service.py', 'native/policy_invocation.py',
               'native/processes.py', 'native/input_identity.py', 'runtime_paths.py')]
+    names.append("local_platform/robocasa_execution/policy.py")
     return execution_sources([*names, 'config/runtime-specs/robocasa/assets.json'])
 
 

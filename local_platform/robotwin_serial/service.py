@@ -15,12 +15,13 @@ from .process import execute, reap_policy
 
 
 def implementation_sources():
-    """Repository code bound into the RoboTwin serial preflight; the model binding covers policy code."""
+    """Native and policy execution are both bound directly into this serial preflight."""
     names = ["local_platform/robotwin_serial/" + name for name in
              ("contract.py", "models.py", "service.py", "process.py", "results.py", "worker.py")]
     names += ["local_platform/" + name for name in
               ("robotwin_execution/reference.py", "robotwin_execution/probe.py", "native/execution_service.py",
                "native/processes.py", "native/policy_invocation.py", "native/input_identity.py", "runtime_paths.py")]
+    names.append("local_platform/robotwin_execution/policy.py")
     return execution_sources(names)
 
 

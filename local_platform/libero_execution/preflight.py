@@ -1,5 +1,5 @@
 """Freeze current checkpoint admission and independent native sequence inputs."""
-from local_platform.native.source_identity import ROOT, execution_sources
+from local_platform.native.source_identity import execution_sources
 import json
 import os
 from pathlib import Path
@@ -11,18 +11,16 @@ from local_platform.native.runtime_identity import inspect_environment, pinned_p
 from ..runtime_paths import runtime_python, runtime_source
 from ..vla.artifacts import verify_source
 from ..vla.catalog import MODELS
+from ..vla.source_identity import implementation_sources as policy_sources
 from .contract import PROTOCOL_ID
 from .native import validate_checkpoint_tasks
 
 
-def implementation_sources():
-    """Repository code bound into the LIBERO preflight."""
-    names = sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / 'local_platform/libero_execution').glob('*.py'))
-    names += ['local_platform/' + name for name in (
-        'runners/libero.py', 'benchmarks/libero_catalog.py', 'native/execution_service.py', 'native/rpc_invocation.py', 'native/policy_rpc.py',
-        'native/episode_media.py', 'native/processes.py', 'native/input_identity.py', 'runs/media.py', 'native/runtime_identity.py',
-        'runtime_paths.py', 'models/control.py', 'model_entry/control.py')]
-    return execution_sources(names)
+def implementation_sources(key):
+    """Bind native execution and the selected checkpoint's policy import closure."""
+    names = ['local_platform/libero_execution/' + name for name in (
+        'service.py', 'preflight.py', 'probe.py', 'worker.py')]
+    return execution_sources([*names, *policy_sources(key)])
 
 
 def freeze(project, models, plan, model_id):
@@ -38,9 +36,9 @@ def freeze(project, models, plan, model_id):
     verify_source(source, model['source']['source_revision'])
     policy_sources, modules = [source], {}
     if key == 'oft-libero10':
-        from ..vla.oft import TRANSFORMERS_REVISION
+        from ..vla.catalog import OFT_TRANSFORMERS_REVISION
         transformer = runtime_source(project, 'oft-transformers-source')
-        verify_source(transformer, TRANSFORMERS_REVISION)
+        verify_source(transformer, OFT_TRANSFORMERS_REVISION)
         policy_sources.append(transformer)
         modules['transformers'] = transformer / 'src/transformers'
     runtime = MODELS[key]['runtime']
@@ -66,7 +64,7 @@ def freeze(project, models, plan, model_id):
     inputs = json.loads(probe.stdout)
     if [row['task_id'] for row in inputs['tasks']] != task_ids:
         raise ValueError('Native LIBERO inspection differs from selected task order')
-    files = [project / name for name in implementation_sources()]
+    files = [project / name for name in implementation_sources(key)]
     files += locks + [project / 'config/runtime-specs/libero/source.json']
     ffmpeg = project / '.runtimes/tools/bin/ffmpeg'
     value = {'schema': 'libero-native-preflight.v1', 'model_id': model_id,

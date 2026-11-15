@@ -1,6 +1,6 @@
 """Whole native LIBERO sequences on the shared execution lifecycle."""
 from local_platform.native.execution_service import NativeExecutionService
-from ..vla.control import owns_model
+from ..vla.catalog import owns_model
 from .contract import PROTOCOL_ID, PROFILE, RETRY, execution_contract
 from .models import ExecutionCreate, RunBudget
 from .native import SCHEMA, checkpoint_suites

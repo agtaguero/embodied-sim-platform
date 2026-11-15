@@ -19,8 +19,9 @@ import subprocess
 import sys
 from types import ModuleType
 
+from .catalog import OFT_TRANSFORMERS_REVISION as TRANSFORMERS_REVISION
+
 SOURCE_REVISION = "e4287e94541f459edc4feabc4e181f537cd569a8"
-TRANSFORMERS_REVISION = "bc339d9ad707454c0c115970db43c260067c61ab"
 MODEL_REPOSITORY = "moojink/openvla-7b-oft-finetuned-libero-10"
 MODEL_REVISION = "95220f9a3421a7ff12d4218e73d09ade830fa9a3"
 UNNORM_KEY = "libero_10_no_noops"

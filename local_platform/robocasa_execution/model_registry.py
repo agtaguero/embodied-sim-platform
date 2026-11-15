@@ -103,13 +103,11 @@ def _environment():
 
 
 def platform_sources():
-    """Repository code bound into RoboCasa model qualification."""
-    names = ["local_platform/benchmarks/context.py", "local_platform/native/episode_media.py", "local_platform/runs/media.py"]
-    names += sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / "local_platform/robocasa_execution").glob("*.py"))
-    names += ["local_platform/" + name for name in ("models/control.py", "native/processes.py", "native/runtime_identity.py",
-                                                    "vla/control.py", "runners/robocasa.py", "runtime_paths.py")]
-    names += ["local_platform/evaluation_protocols/" + name for name in ("__init__.py", "catalog.py", "planning.py")]
-    return execution_sources(names)
+    """Bind model qualification entry points and their actual local import closure."""
+    return execution_sources([
+        'local_platform/robocasa_execution/model_registry.py',
+        'local_platform/robocasa_execution/policy.py',
+    ])
 
 
 def _input_paths(binding, config, runtimes):
