@@ -63,12 +63,10 @@ def native_project(tmp_path, monkeypatch):
     artifact(".runtimes/assets/maniskill/data/robots/native-robot/mesh.obj")
     for name in specification["native_package_trees"]:
         artifact(f".runtimes/envs/maniskill/lib/python3.12/site-packages/{name}/native.py")
-    for path in (ROOT / "local_platform/maniskill_execution").glob("*.py"):
-        artifact(str(path.relative_to(ROOT)), path.read_bytes())
-    for name in ("native/runtime_identity.py", "runtime_paths.py", "native/processes.py", "native/input_identity.py", "native/execution_service.py"):
-        artifact("local_platform/" + name, (ROOT / "local_platform" / name).read_bytes())
-    for path in (ROOT / "local_platform/native").glob("*.py"):
-        artifact(str(path.relative_to(ROOT)), path.read_bytes())
+    # Real platform code bytes; the fixed specification inputs above stay synthetic.
+    for name in preflight.implementation_sources():
+        if name.startswith("local_platform/"):
+            artifact(name, (ROOT / name).read_bytes())
     artifact("scripts/lib/runtime_paths.sh", (ROOT / "scripts/lib/runtime_paths.sh").read_bytes())
     monkeypatch.setattr(preflight, "get_protocol", lambda _: {"sha256": "protocol", "configurations": [{"id": BINDING}]})
     monkeypatch.setattr(preflight, "inspect_sources", lambda *a, **kw: {"all_listed_files_match": True, "files": []})

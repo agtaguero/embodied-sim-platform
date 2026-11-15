@@ -9,7 +9,7 @@ established model-registry lifecycle without changing RoboTwin qualification.
 """
 from __future__ import annotations
 
-from local_platform.native.source_identity import shared_execution_sources
+from local_platform.native.source_identity import execution_sources
 import argparse
 import json
 import stat
@@ -102,6 +102,16 @@ def _environment():
             "XLA_PYTHON_CLIENT_PREALLOCATE": "false", "PYTHONDONTWRITEBYTECODE": "1"}
 
 
+def platform_sources():
+    """Repository code bound into RoboCasa model qualification."""
+    names = ["local_platform/benchmarks/context.py", "local_platform/native/episode_media.py", "local_platform/runs/media.py"]
+    names += sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / "local_platform/robocasa_execution").glob("*.py"))
+    names += ["local_platform/" + name for name in ("models/control.py", "native/processes.py", "native/runtime_identity.py",
+                                                    "vla/control.py", "runners/robocasa.py", "runtime_paths.py")]
+    names += ["local_platform/evaluation_protocols/" + name for name in ("__init__.py", "catalog.py", "planning.py")]
+    return execution_sources(names)
+
+
 def _input_paths(binding, config, runtimes):
     """Metadata inventory, never a full weight hash on a status read.
 
@@ -140,13 +150,7 @@ def _input_paths(binding, config, runtimes):
                 head = (git / "HEAD").read_text().strip()
                 if head.startswith("ref: ") and (common / head[5:]).is_file():
                     add([common / head[5:]])
-    add(ROOT / name for name in shared_execution_sources())
-    add([ROOT / "local_platform/benchmarks/context.py"])
-    add(ROOT / "local_platform" / name for name in ("native/episode_media.py", "runs/media.py"))
-    add((ROOT / "local_platform/robocasa_execution").glob("*.py"))
-    add(ROOT / "local_platform" / name for name in ("models/control.py", "native/processes.py", "native/runtime_identity.py",
-                                                 "vla/control.py", "runners/robocasa.py", "runtime_paths.py"))
-    add(ROOT / "local_platform/evaluation_protocols" / name for name in ("__init__.py", "catalog.py", "planning.py"))
+    add(ROOT / name for name in platform_sources())
     add(policy.SPECIFICATION.glob("*.json"))
     add([ROOT / "config/runtime-specs/robocasa/requirements.txt",
          ROOT / "config/runtime-specs/robocasa/reference-requirements.txt",

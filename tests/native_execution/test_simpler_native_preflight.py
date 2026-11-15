@@ -72,13 +72,8 @@ def test_tokenizer_revision_and_bytes_cannot_silently_change(model_project):
 @pytest.fixture
 def native_project(tmp_path, monkeypatch):
     # Preserve real platform/spec bytes; tiny native/model fixtures are explicitly synthetic.
-    for path in [*ROOT.glob("local_platform/simpler_execution/*.py"),
-                 *ROOT.glob("local_platform/vla/octo*.py"),
-                 *ROOT.glob("local_platform/native/*.py"),
-                 ROOT / "local_platform/native/runtime_identity.py", ROOT / "local_platform/runtime_paths.py",
-                 ROOT / "local_platform/robodojo/artifacts.py", ROOT / "scripts/lib/runtime_paths.sh",
-                 ROOT / "config/runtime-specs/simpler/source.json", ROOT / "config/runtime-specs/policy-octo/source.json",
-                 *(ROOT / name for names in preflight.LOCKS.values() for name in names)]:
+    for path in [*(ROOT / name for name in preflight.implementation_sources()),
+                 ROOT / "local_platform/robodojo/artifacts.py"]:
         dest = tmp_path / path.relative_to(ROOT)
         dest.parent.mkdir(parents=True, exist_ok=True); dest.write_bytes(path.read_bytes())
     source = tmp_path / ".runtimes/sources/simpler-source"

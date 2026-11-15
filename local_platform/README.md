@@ -28,6 +28,8 @@
 任务特有的元数据、阶段规则、模型 I/O 和 RNG 格式由各入口明确校验，公共流程不猜测或降级。
 
 生成 worker 绑定实际公共执行核心，并在导入所选 provider 前独立核对其身份。
-模型和原生 preflight 继续绑定抽出的公共代码；目录和实现变化会使旧资格失效。
+模型、原生 preflight、生成 provider 与采集清单经 `native/source_identity.py` 自动绑定所触达的
+`native/` 代码及其全部依赖，闭包由 `tests/native_execution/test_execution_source_closure.py` 核对；
+目录和实现变化会使旧资格失效。
 当前验收与重测边界见[工程状态](../docs/status.md)，provider 扩展见
 [登记与执行身份](../docs/guides/generation-providers.md)。

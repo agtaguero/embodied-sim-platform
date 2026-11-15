@@ -1,5 +1,5 @@
 """Freeze native input bytes outside queue locks, without initializing a GPU."""
-from local_platform.native.source_identity import shared_execution_sources
+from local_platform.native.source_identity import execution_sources
 import json
 from pathlib import Path
 import subprocess
@@ -10,6 +10,17 @@ from local_platform.native.runtime_identity import runtime_identity
 from ..runtime_paths import runtime_python, runtime_source
 from .contract import PROTOCOL_IDS
 from .native import CATALOG, verified_bytes
+
+
+def implementation_sources():
+    """Repository code and fixed inputs bound into the ManiSkill preflight."""
+    names = ["local_platform/maniskill_execution/" + name for name in
+             ("__init__.py", "native.py", "results.py", "contract.py", "preflight.py", "process.py", "models.py", "service.py")]
+    names += ["local_platform/native/runtime_identity.py", "local_platform/runtime_paths.py",
+              "local_platform/native/processes.py", "local_platform/native/input_identity.py", "local_platform/native/execution_service.py", "scripts/lib/runtime_paths.sh",
+              CATALOG, "config/runtime-specs/maniskill/tasks.json",
+              "config/runtime-specs/maniskill/native-evaluation.json"]
+    return execution_sources(names)
 
 
 def inspect_interpreter(project, specification):
@@ -81,13 +92,7 @@ def freeze(project, *, protocol_id, configurations):
             if item["path"] not in assets:
                 assets[item["path"]] = tree_identity(path)
         selected[identifier] = binding
-    implementation_names = ["local_platform/maniskill_execution/" + name for name in
-                            ("__init__.py", "native.py", "results.py", "contract.py", "preflight.py", "process.py", "models.py", "service.py")]
-    implementation_names += ["local_platform/native/runtime_identity.py", "local_platform/runtime_paths.py",
-                             "local_platform/native/processes.py", "local_platform/native/input_identity.py", "local_platform/native/execution_service.py", "scripts/lib/runtime_paths.sh",
-                             CATALOG, "config/runtime-specs/maniskill/tasks.json",
-                             "config/runtime-specs/maniskill/native-evaluation.json"]
-    implementation_names += shared_execution_sources()
+    implementation_names = implementation_sources()
     value = {"schema_version": "maniskill-native-preflight.v1", "protocol_id": protocol_id,
              "protocol_sha256": protocol["sha256"], "runtime": runtime, "sources": sources,
              "driver": driver_identity(),

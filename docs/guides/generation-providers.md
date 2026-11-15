@@ -17,7 +17,8 @@ sources 最多 64 个不重复的仓库相对文件/目录，限 local_platform�
 
 - 公共 worker 身份绑定 [identity.py](../../local_platform/generation/identity.py) 的 WORKER_SOURCES，
   覆盖执行入口、登记校验、数据写入等公共核心。
-- 所选 provider 单独绑定登记 JSON 原字节、模块/包、显式依赖和固定公共文件。
+- 所选 provider 单独绑定登记 JSON 原字节、模块/包、显式依赖和固定公共文件，
+  并自动纳入这些代码导入的 `local_platform.native` 公共代码及其依赖。
   worker 在导入 provider 前核对该身份。
 
 无关 provider 的新增或修改不应使其他 provider 的能力或冻结 worker 失效；

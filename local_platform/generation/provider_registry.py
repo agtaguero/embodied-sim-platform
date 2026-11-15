@@ -118,17 +118,21 @@ def _files(path):
     return result
 
 
-def code_identity(provider, root=None):
-    """Hash selected registration/module, explicit dependencies and common code."""
+def code_sources(provider, root=None):
+    """Selected registration/module, explicit dependencies, common code and reached native helpers."""
     root = Path(root or ROOT).resolve()
     value = registration(provider, root)
     paths = {_source(root, "local_platform/generation/providers/" + provider + ".json")}
     for source in (*COMMON_SOURCES, *value["sources"]):
         paths.update(_files(_source(root, source)))
     paths.update(_files(_module_source(value["module"], root)))
-    paths = {root / name for name in with_native_dependencies(root, [p.relative_to(root).as_posix() for p in paths])}
-    content = {path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
-               for path in sorted(paths)}
+    return with_native_dependencies(root, [p.relative_to(root).as_posix() for p in paths])
+
+
+def code_identity(provider, root=None):
+    """Hash the provider's complete source inventory."""
+    root = Path(root or ROOT).resolve()
+    content = {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in code_sources(provider, root)}
     return hashlib.sha256(json.dumps(content, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 

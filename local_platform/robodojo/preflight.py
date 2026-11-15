@@ -1,5 +1,5 @@
 """Freeze current RoboDojo inputs; integrity is distinct from native acceptance."""
-from local_platform.native.source_identity import shared_execution_sources
+from local_platform.native.source_identity import execution_sources
 import hashlib
 from pathlib import Path
 
@@ -36,7 +36,8 @@ def inspect_runtimes(project):
     return result
 
 
-def _implementation(project):
+def implementation_sources():
+    """Repository code and fixed inputs bound into the RoboDojo preflight."""
     names = ["local_platform/robodojo/" + name for name in (
         "__init__.py", "contracts.py", "sources.py", "layouts.py", "artifacts.py", "asset_config.py", "preflight.py", "runtime_tools.py",
         "native.py", "process.py", "results.py", "contract.py", "models.py", "service.py")]
@@ -46,8 +47,11 @@ def _implementation(project):
               "config/runtime-specs/policy-robodojo-pi05/source.json",
               "config/runtime-specs/policy-robodojo-pi05/runtime.py",
               "config/evaluation-protocols/robodojo-simulation42.v1.json"]
-    names += shared_execution_sources()
-    return {name: _sha(project / name) for name in names}
+    return execution_sources(names)
+
+
+def _implementation(project):
+    return {name: _sha(project / name) for name in implementation_sources()}
 
 
 def freeze(project, *, configurations, seeds=(0,), asset_component="assets"):

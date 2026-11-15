@@ -6,10 +6,20 @@ from ..evaluation_protocols import digest, get_protocol
 from local_platform.native.execution_service import NativeExecutionService
 from local_platform.native.input_identity import driver_identity, file_identity
 from local_platform.native.environment import process_environment
-from local_platform.native.source_identity import shared_execution_sources
+from local_platform.native.source_identity import execution_sources
 from .contract import PROTOCOL_IDS, PROFILE, RETRY, execution_contract
 from .models import ExecutionCreate, RunBudget
 from .process import execute, reap_policy
+
+
+def implementation_sources():
+    """Repository code bound into the RoboCasa serial preflight; the model binding covers policy code."""
+    names = ['local_platform/robocasa_serial/' + name for name in
+             ('contract.py', 'models.py', 'service.py', 'process.py', 'results.py', 'worker.py', 'probe.py')]
+    names += ['local_platform/' + name for name in ('robocasa_execution/reference.py',
+              'robocasa_execution/native_input.py', 'robocasa_assets.py', 'native/execution_service.py', 'native/policy_invocation.py',
+              'native/processes.py', 'native/input_identity.py', 'runtime_paths.py')]
+    return execution_sources([*names, 'config/runtime-specs/robocasa/assets.json'])
 
 
 class RoboCasaSerialService(NativeExecutionService):
@@ -60,13 +70,7 @@ class RoboCasaSerialService(NativeExecutionService):
                     or native.get('gym_kwargs') != {'split': stream['split'], 'seed': stream['eval_seed']}):
                 raise ValueError('Native task identity differs from the frozen sequence')
         ffmpeg = self.project / '.runtimes/tools/bin/ffmpeg'
-        paths = ['local_platform/robocasa_serial/' + name for name in
-                 ('contract.py', 'models.py', 'service.py', 'process.py', 'results.py', 'worker.py', 'probe.py')]
-        paths += ['local_platform/' + name for name in ('robocasa_execution/reference.py',
-                  'robocasa_execution/native_input.py', 'robocasa_assets.py', 'native/execution_service.py', 'native/policy_invocation.py',
-                  'native/processes.py', 'native/input_identity.py', 'runtime_paths.py')]
-        paths.append('config/runtime-specs/robocasa/assets.json')
-        paths = sorted(set(paths + shared_execution_sources()))
+        paths = implementation_sources()
         value = {'schema': 'robocasa-native-sequence-preflight.v1', 'model_id': inputs['model_id'],
                  'binding': binding, 'native': identities, 'protocol_sha256': get_protocol(plan['protocol']['id'])['sha256'],
                  'ffmpeg': {'path': str(ffmpeg), 'identity': file_identity(ffmpeg)},

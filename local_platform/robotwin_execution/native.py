@@ -6,7 +6,7 @@ caller owns candidate/slot accounting: this adapter never changes a seed.
 """
 from __future__ import annotations
 
-from local_platform.native.source_identity import shared_execution_sources
+from local_platform.native.source_identity import execution_sources
 from contextlib import contextmanager
 from copy import deepcopy
 import hashlib
@@ -33,6 +33,15 @@ _ARCHIVES = {
     "objects.zip": [3737778549, "6aa56b3cf1e1064f7c809308144da36b00815f8b137fef2d7e4de856f8becf27"],
     "background_texture.zip": [10970687027, "54ede0fb5b783e0faa2bc98720d3affd6ca3bb9280b225b48c1aafaf31473070"],
 }
+
+
+def platform_sources():
+    """Repository code bound into each frozen RoboTwin native runtime identity."""
+    names = ["local_platform/robotwin_execution/" + name for name in ("native.py", "io.py", "probe.py", "policy.py", "reference.py")]
+    names += ["local_platform/runners/" + name for name in ("robotwin.py", "robocasa.py")]
+    names += ["local_platform/" + name for name in ("native/episode_media.py", "native/processes.py", "runs/media.py", "runtime_paths.py")]
+    names += sorted(path.relative_to(_ROOT).as_posix() for path in (_ROOT / "config/runtime-specs/robotwin").glob("*.json"))
+    return execution_sources([*names, *IMPLEMENTATION_FILES])
 
 
 def renderer_environment(environment):
@@ -128,13 +137,7 @@ def inspect_runtime(source_path, task_id, difficulty, *, protocol_id="robotwin-e
     expected_limit = configuration["max_steps"]
     if expected_limit != task["max_episode_steps"]:
         raise ValueError("Native task catalog and frozen protocol horizons differ")
-    implementation = [Path(__file__).with_name(name) for name in
-                      ("native.py", "io.py", "probe.py", "policy.py", "reference.py")]
-    implementation += [_ROOT / "local_platform/runners" / name for name in ("robotwin.py", "robocasa.py")]
-    implementation += [_ROOT / "local_platform" / name for name in ("native/episode_media.py", "native/processes.py", "runs/media.py", "runtime_paths.py")]
-    implementation += sorted((_ROOT / "config/runtime-specs/robotwin").glob("*.json"))
-    implementation += [_ROOT / name for name in IMPLEMENTATION_FILES]
-    implementation += [_ROOT / name for name in shared_execution_sources()]
+    implementation = [_ROOT / name for name in platform_sources()]
     identity.update(protocol_id=descriptor["id"], protocol_sha256=descriptor["sha256"],
                     protocol_file_sha256=_sha(descriptor_path),
                     platform_source_sha256={str(path.relative_to(_ROOT)): _sha(path) for path in implementation},

@@ -9,7 +9,7 @@ not a completed native policy episode or a benchmark score.
 """
 from __future__ import annotations
 
-from local_platform.native.source_identity import shared_execution_sources
+from local_platform.native.source_identity import execution_sources
 import argparse
 import numpy as np
 import hashlib
@@ -68,12 +68,14 @@ def atomic_json(path, value):
     temporary.replace(path)
 
 
-
-
-
-
-
-
+def platform_sources():
+    """Repository code bound into RoboTwin model qualification."""
+    names = ["local_platform/robotwin_execution/" + name
+             for name in ("model_registry.py", "policy.py", "io.py", "native.py", "probe.py", "reference.py")]
+    names.append("local_platform/benchmarks/context.py")
+    names += ["local_platform/" + name for name in ("native/episode_media.py", "native/processes.py", "runs/media.py", "runtime_paths.py", "native/runtime_identity.py")]
+    names += ["local_platform/runners/" + name for name in ("robotwin.py", "robocasa.py")]
+    return execution_sources([*names, *IMPLEMENTATION_FILES])
 
 
 def _input_paths(binding, config, runtimes):
@@ -83,12 +85,7 @@ def _input_paths(binding, config, runtimes):
     paths += [source / relative for relative in binding["source_files_sha256"]]
     inventory = bounded_json(model / "installation.json", maximum=4 * 1024**2)
     paths += [policy._safe_file(model, item["path"]) for item in inventory["files"]]
-    paths += [ROOT / "local_platform/robotwin_execution" / name
-              for name in ("model_registry.py", "policy.py", "io.py", "native.py", "probe.py", "reference.py")]
-    paths.append(ROOT / "local_platform/benchmarks/context.py")
-    paths += [ROOT / "local_platform" / name for name in ("native/episode_media.py", "native/processes.py", "runs/media.py", "runtime_paths.py", "native/runtime_identity.py")]
-    paths += [ROOT / "local_platform/runners" / name for name in ("robotwin.py", "robocasa.py")]
-    paths += [ROOT / name for name in IMPLEMENTATION_FILES]
+    paths += [ROOT / name for name in platform_sources()]
     assets = Path(config["native_source"]) / "assets"
     paths += [assets / "runtime-assets.json", assets / "embodiments.zip.revision", assets / "objects.zip.revision"]
     paths += [p for p in (assets / "embodiments/aloha-agilex").rglob("*") if p.is_file()]
@@ -98,7 +95,6 @@ def _input_paths(binding, config, runtimes):
     paths += [Path(config["native_source"]) / item["path"] for item in frozen["sources"][0]["files"]]
     for runtime in runtimes.values():
         paths += runtime["metadata_files"]
-    paths += [ROOT / name for name in shared_execution_sources()]
     return paths
 
 

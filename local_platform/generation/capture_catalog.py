@@ -19,7 +19,7 @@ DEPENDENCIES = {
 }
 
 
-def code_identity(backend='portable'):
+def code_sources(backend='portable'):
     if backend not in DEPENDENCIES:
         raise ValueError('Unregistered capture backend')
     base = ROOT / 'local_platform/generation'
@@ -33,8 +33,11 @@ def code_identity(backend='portable'):
         paths.add(ROOT / 'config/runtime-specs' / backend / 'tasks.json')
     if backend == 'robotwin':
         paths.update([ROOT / 'local_platform/runners/robocasa.py', ROOT / 'local_platform/benchmarks/catalog.py'])
-    names = with_native_dependencies(ROOT, [str(path.relative_to(ROOT)) for path in paths])
-    return digest({name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in names})
+    return with_native_dependencies(ROOT, [str(path.relative_to(ROOT)) for path in paths])
+
+
+def code_identity(backend='portable'):
+    return digest({name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in code_sources(backend)})
 
 
 def controls(backend):

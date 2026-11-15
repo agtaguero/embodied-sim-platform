@@ -13,12 +13,7 @@ from local_platform.libero_execution import preflight
 def fixture(tmp_path, monkeypatch):
     # Mirror only small checked-in inputs read by the preflight, not environments.
     project = Path(__file__).resolve().parents[2]
-    paths = list((project / 'local_platform/libero_execution').glob('*.py'))
-    paths += [project / 'local_platform' / name for name in (
-        'runners/libero.py', 'benchmarks/libero_catalog.py', 'native/execution_service.py', 'native/rpc_invocation.py', 'native/policy_rpc.py',
-        'native/episode_media.py', 'native/processes.py', 'native/input_identity.py', 'runs/media.py', 'native/runtime_identity.py',
-        'runtime_paths.py', 'models/control.py', 'model_entry/control.py')]
-    paths += list((project / 'local_platform/native').glob('*.py'))
+    paths = [project / name for name in preflight.implementation_sources()]
     paths += list((project / 'config/runtime-specs/libero').glob('*.txt'))
     paths.append(project / 'config/runtime-specs/libero/source.json')
     for source in paths:

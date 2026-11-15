@@ -1,6 +1,6 @@
 """Native serial RoboTwin configurations on the common invocation ledger."""
 import json
-from local_platform.native.source_identity import shared_execution_sources
+from local_platform.native.source_identity import execution_sources
 from pathlib import Path
 import subprocess
 import tempfile
@@ -12,6 +12,16 @@ from local_platform.native.environment import process_environment
 from .contract import PROTOCOL_ID, PROFILE, RETRY, execution_contract
 from .models import ExecutionCreate, RunBudget
 from .process import execute, reap_policy
+
+
+def implementation_sources():
+    """Repository code bound into the RoboTwin serial preflight; the model binding covers policy code."""
+    names = ["local_platform/robotwin_serial/" + name for name in
+             ("contract.py", "models.py", "service.py", "process.py", "results.py", "worker.py")]
+    names += ["local_platform/" + name for name in
+              ("robotwin_execution/reference.py", "robotwin_execution/probe.py", "native/execution_service.py",
+               "native/processes.py", "native/policy_invocation.py", "native/input_identity.py", "runtime_paths.py")]
+    return execution_sources(names)
 
 
 class RoboTwinSerialService(NativeExecutionService):
@@ -58,12 +68,7 @@ class RoboTwinSerialService(NativeExecutionService):
                 raise ValueError("Native identity does not match the requested configuration")
             native[config["id"]] = value
         ffmpeg = self.project / ".runtimes/tools/bin/ffmpeg"
-        paths = ["local_platform/robotwin_serial/" + name for name in
-                 ("contract.py", "models.py", "service.py", "process.py", "results.py", "worker.py")]
-        paths += ["local_platform/" + name for name in
-                  ("robotwin_execution/reference.py", "robotwin_execution/probe.py", "native/execution_service.py",
-                   "native/processes.py", "native/policy_invocation.py", "native/input_identity.py", "runtime_paths.py")]
-        paths = sorted(set(paths + shared_execution_sources()))
+        paths = implementation_sources()
         value = {"schema": "robotwin-serial-preflight.v1", "model_id": inputs["model_id"],
                  "binding": binding, "native": native, "protocol_sha256": get_protocol(PROTOCOL_ID)["sha256"],
                  "ffmpeg": {"path": str(ffmpeg), "identity": file_identity(ffmpeg)},

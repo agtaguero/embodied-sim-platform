@@ -1,5 +1,5 @@
 """Freeze independent Octo/Simulator inputs without loading a model or a GPU."""
-from local_platform.native.source_identity import shared_execution_sources
+from local_platform.native.source_identity import execution_sources
 import fcntl
 import json
 from pathlib import Path
@@ -17,6 +17,18 @@ LOCKS = {
     "simpler": ("config/runtime-specs/simpler/requirements.txt", "config/runtime-specs/simpler/evaluation-requirements.lock"),
     "policy-octo": ("config/runtime-specs/policy-octo/requirements.lock",),
 }
+
+
+def implementation_sources():
+    """Repository code and fixed inputs bound into the Simpler preflight."""
+    names = ["local_platform/simpler_execution/" + name for name in
+             ("native.py", "worker.py", "results.py", "process.py", "contract.py", "preflight.py", "models.py", "service.py")]
+    names += ["local_platform/" + name for name in
+        ("vla/octo.py", "vla/octo_worker.py", "native/policy_rpc.py", "native/processes.py", "native/rpc_invocation.py", "native/input_identity.py",
+         "native/runtime_tools.py", "native/execution_service.py", "native/runtime_identity.py", "runtime_paths.py", "native/artifacts.py")]
+    names += ["scripts/lib/runtime_paths.sh", "config/runtime-specs/simpler/source.json",
+              "config/runtime-specs/policy-octo/source.json", *LOCKS["simpler"], *LOCKS["policy-octo"]]
+    return execution_sources(names)
 
 
 def required_packages(project, runtime):
@@ -85,14 +97,7 @@ def freeze(project, *, configurations):
                    (source / "simpler_env", native / "mani_skill2_real2sim/agents",
                     native / "mani_skill2_real2sim/envs", native / "mani_skill2_real2sim/utils", octo / "octo",
                     project / ".runtimes/envs/simpler/lib/python3.10/site-packages/sapien")}
-    implementation = ["local_platform/simpler_execution/" + name for name in
-                      ("native.py", "worker.py", "results.py", "process.py", "contract.py", "preflight.py", "models.py", "service.py")]
-    implementation += ["local_platform/" + name for name in
-        ("vla/octo.py", "vla/octo_worker.py", "native/policy_rpc.py", "native/processes.py", "native/rpc_invocation.py", "native/input_identity.py",
-         "native/runtime_tools.py", "native/execution_service.py", "native/runtime_identity.py", "runtime_paths.py", "native/artifacts.py")]
-    implementation += ["scripts/lib/runtime_paths.sh", "config/runtime-specs/simpler/source.json",
-                       "config/runtime-specs/policy-octo/source.json", *LOCKS["simpler"], *LOCKS["policy-octo"]]
-    implementation += shared_execution_sources()
+    implementation = implementation_sources()
     value = {"schema_version": "simpler-native-preflight.v1", "protocol_id": PROTOCOL_ID,
              "protocol_sha256": protocol["sha256"], "runtimes": runtimes, "sources": sources,
              "models": models, "assets": assets, "native_code": native_code, "tools": native_tools(project, "simpler"),

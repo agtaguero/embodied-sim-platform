@@ -1,5 +1,5 @@
 """Supervised registration for the three fixed public checkpoints, without ML imports."""
-from local_platform.native.source_identity import shared_execution_sources
+from local_platform.native.source_identity import execution_sources
 import json
 import logging
 import os
@@ -35,21 +35,25 @@ def runtime_identity(key):
     identity = json.loads(result.stdout)
     if not {"numpy", "grpcio", "protobuf"}.issubset(identity["versions"]):
         raise ValueError("策略环境尚未完成 numpy / grpcio / protobuf 安装")
-    files = [ROOT / "local_platform" / name for name in (
+    identity.update(deployment="local_process",
+                    code_sha256=digest({name: file_sha256(ROOT / name) for name in implementation_sources(key)}))
+    return identity
+
+
+def implementation_sources(key):
+    """Repository code and fixed inputs bound into one pretrained VLA runtime identity."""
+    names = ["local_platform/" + name for name in (
         "models/policy_runtime.py", "models/policy_client.py", "runtime_paths.py", "rpc/policy_pb2.py", "rpc/policy_pb2_grpc.py",
         "rpc/policy_v2_pb2.py", "rpc/policy_v2_pb2_grpc.py",
         "vla/policy.py", "vla/libero_metric.py", "vla/libero_metric_worker.py",
         "native/policy_rpc.py", "integration/checkpoint_mapping.py", "vla/artifacts.py", "integration/native_profile.py", "vla/catalog.py", "vla/validate.py",
         "vla/" + MODELS[key]["module"] + ".py")]
-    files.extend(sorted((ROOT / "local_platform/integration").rglob("*.py")))
-    files.extend(ROOT / name for name in shared_execution_sources())
-    files.append(ROOT / "local_platform/benchmarks/libero_catalog.py")
-    files.append(ROOT / "contracts/policy_v2.proto")
+    names += sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / "local_platform/integration").rglob("*.py"))
+    names += ["local_platform/benchmarks/libero_catalog.py", "contracts/policy_v2.proto"]
     spec_dir = ROOT / "config/runtime-specs" / MODELS[key]["runtime"]
-    files.extend(path for path in (spec_dir / "source.json", spec_dir / "checkpoint.json",
-                                  spec_dir / "upstream-model-metadata.json") if path.is_file())
-    identity.update(deployment="local_process", code_sha256=digest({str(p.relative_to(ROOT)): file_sha256(p) for p in files}))
-    return identity
+    names += [path.relative_to(ROOT).as_posix() for path in (spec_dir / "source.json", spec_dir / "checkpoint.json",
+                                                             spec_dir / "upstream-model-metadata.json") if path.is_file()]
+    return execution_sources(names)
 
 
 class PretrainedControl:
