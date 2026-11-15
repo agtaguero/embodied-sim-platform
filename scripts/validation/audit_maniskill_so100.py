@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from local_platform.generation.dataset import read_manifest,iter_episodes
+from local_platform.data_assets.dataset import read_manifest, iter_episodes
 p=argparse.ArgumentParser();p.add_argument('report',type=Path);p.add_argument('--output',type=Path,required=True);a=p.parse_args();assert not a.output.exists()
 r=json.loads(a.report.read_text());assert r['status']=='passed'
 directory=Path(r['data_directory'])/'datasets'/r['dataset_id'];manifest=read_manifest(directory);assert manifest['sha256']==r['dataset_sha256']

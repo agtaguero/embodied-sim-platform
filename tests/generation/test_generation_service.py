@@ -1,7 +1,5 @@
 import copy
 import json
-from pathlib import Path
-import subprocess
 import sys
 import threading
 import time
@@ -11,11 +9,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
-from local_platform.generation import service as module
-from local_platform.generation.api import mount_generation_api
-from local_platform.generation.dataset import (atomic_json, export_dataset, read_manifest,
-    read_episode, publish_dataset, write_episode)
-from local_platform.generation.service import GenerationService, TERMINAL
+from local_platform.generation_control import service as module
+from local_platform.generation_control.api import mount_generation_api
+from local_platform.data_assets.dataset import atomic_json, export_dataset, read_episode, publish_dataset, write_episode
+from local_platform.generation_control.service import GenerationService, TERMINAL
 from local_platform.runs.manager import Manager
 
 
@@ -34,7 +31,7 @@ def setup(tmp_path, monkeypatch):
     worker.write_text('''import argparse,json,time,sys
 from pathlib import Path
 import numpy as np
-from local_platform.generation.dataset import write_episode,atomic_json
+from local_platform.data_assets.dataset import write_episode,atomic_json
 p=argparse.ArgumentParser(); p.add_argument('--spec'); p.add_argument('--output-dir'); args=p.parse_args()
 out=Path(args.output_dir); spec=json.loads(Path(args.spec).read_text()); req=spec['request']; done=spec['resume']['completed_indices']
 reports=[]; accepted=spec['resume']['accepted_episodes']
@@ -284,7 +281,7 @@ def test_import_reports_asset_binding_failure_and_explicitly_relinks_without_rei
     service, client, _ = setup
     job = wait(service, submit(client, plan(client)).json()["id"])
     archive = service.download(job["dataset_id"])
-    monkeypatch.setattr(module, "WORKER_SCRIPT", Path(module.__file__).with_name("worker.py"))
+    monkeypatch.setattr(module, "WORKER_SCRIPT", module.ROOT / "local_platform/generation/worker.py")
 
     class Assets:
         failing = True
@@ -338,7 +335,7 @@ def test_import_subprocess_and_quality_claim_are_explicit(setup, monkeypatch):
     job = wait(service, submit(client, plan(client)).json()["id"])
     archive = service.download(job["dataset_id"])
     # Native worker fixture is replaced only for import; actual bounded parser runs.
-    monkeypatch.setattr(module, "WORKER_SCRIPT", Path(module.__file__).with_name("worker.py"))
+    monkeypatch.setattr(module, "WORKER_SCRIPT", module.ROOT / "local_platform/generation/worker.py")
     response = client.post("/api/datasets/import", content=archive.read_bytes(), headers={"Content-Type": "application/zip"})
     assert response.status_code == 201, response.text
     imported = response.json()
@@ -360,7 +357,7 @@ def test_import_cannot_change_episode_name_to_cross_split(setup, monkeypatch, tm
     relative = write_episode(forged_raw, "renamed-episode", arrays, metadata)
     manifest = publish_dataset(forged_raw, tmp_path / "datasets", {"id": "renamed-dataset", "status": "READY", "created_at": "2026", "task_id": "unit-task"}, [relative])
     archive = export_dataset(tmp_path / "datasets" / manifest["id"], tmp_path / "forged.zip")
-    monkeypatch.setattr(module, "WORKER_SCRIPT", Path(module.__file__).with_name("worker.py"))
+    monkeypatch.setattr(module, "WORKER_SCRIPT", module.ROOT / "local_platform/generation/worker.py")
     response = client.post("/api/datasets/import", content=archive.read_bytes(), headers={"Content-Type": "application/zip"})
     assert response.status_code == 409, response.text
     assert len(service.list_datasets()["items"]) == 1
@@ -476,7 +473,7 @@ def test_import_preserves_cross_instance_family_and_hashes_archive_once(setup, m
     original = service.dataset(job['dataset_id'])
     metadata, arrays = read_episode(service.dataset_directory(original['id']), original['episodes'][0]['path'])
     metadata = {k: v for k, v in metadata.items() if k not in {'sha256', 'schema_version', 'array_file', 'array_sha256', 'size_bytes', 'arrays', 'T', 'uncompressed_bytes', 'candidate_id'}}
-    monkeypatch.setattr(module, 'WORKER_SCRIPT', Path(module.__file__).with_name('worker.py'))
+    monkeypatch.setattr(module, 'WORKER_SCRIPT', module.ROOT / 'local_platform/generation/worker.py')
     receiver = GenerationService(SimpleNamespace(directory=tmp_path/'receiver'), lambda: [])
     calls = []
     real_digest = module.file_digest

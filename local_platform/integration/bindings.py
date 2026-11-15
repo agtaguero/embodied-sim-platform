@@ -31,7 +31,7 @@ def digest(value):
 def _semantic_mapping(benchmark, robot, arm):
     # This checkpoint-private module contains numerical conventions only; it
     # never loads model packages, weights, or a simulator in the control plane.
-    from local_platform.vla.checkpoint_bridge import mapping_for_benchmark, action_mapping
+    from local_platform.integration.checkpoint_mapping import mapping_for_benchmark, action_mapping
     return mapping_for_benchmark(benchmark, robot, arm), action_mapping()
 
 

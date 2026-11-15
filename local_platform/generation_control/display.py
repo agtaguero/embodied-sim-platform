@@ -29,7 +29,7 @@ if __name__ == '__main__' and not __package__:
 
 from local_platform.generation.catalog import get_catalog as _native_catalog_loader
 from local_platform.generation.catalog_snapshot import public_catalog
-from local_platform.generation.service import GenerationService
+from local_platform.generation_control.service import GenerationService
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = 'generation-display-cache.v1'
@@ -113,7 +113,7 @@ def display_context(config, data_root, *, root=ROOT):
     """
     from local_platform.generation import catalog, provider_registry as providers
     root = Path(root)
-    paths = {root / 'local_platform/benchmark_catalog.py', root / 'local_platform/generation_control/display.py',
+    paths = {root / 'local_platform/benchmarks/catalog.py', root / 'local_platform/generation_control/display.py',
              root / 'docs/validation/validation-generation-capabilities.json'}
     paths.update((root / 'local_platform/generation').rglob('*.py'))
     paths.update((root / 'config/generation').rglob('*.json'))

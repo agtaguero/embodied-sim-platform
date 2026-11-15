@@ -8,17 +8,18 @@ import numpy as np
 import pytest
 from fastapi import HTTPException
 
-from local_platform.generation import catalog, service as service_module
+from local_platform.generation import catalog
+from local_platform.generation_control import service as service_module
 from local_platform.generation import robocasa_mimicgen_multi_door as close_provider
 from local_platform.generation import robocasa_mimicgen_multi_door_lineage as close_lineage
 from local_platform.generation import robocasa_mimicgen_multi_door_runtime as close_runtime
 from local_platform.generation import robocasa_mimicgen_open_multi_door as provider
 from local_platform.generation import robocasa_mimicgen_open_multi_door_lineage as lineage
 from local_platform.generation import robocasa_mimicgen_open_multi_door_runtime as runtime
-from local_platform.generation.dataset import atomic_json, read_episode, write_episode
+from local_platform.data_assets.dataset import atomic_json, read_episode, write_episode
 from local_platform.generation.provider_registry import registration, load_provider
 from local_platform.generation.robocasa_mimicgen_tasks_source import load_task_definition
-from local_platform.generation.service import GenerationService
+from local_platform.generation_control.service import GenerationService
 from tests.generation.test_robocasa_mimicgen_multi_door_lineage import source_ranges as close_source_ranges
 from tests.generation.test_robocasa_mimicgen_tasks_lineage import bound_plan
 from tests.generation.test_robocasa_mimicgen_tasks_provider import FakeEnv, config, plan

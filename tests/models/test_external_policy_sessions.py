@@ -16,7 +16,7 @@ from local_platform.external_policy.host import ControlHTTPServer, SessionHost
 from local_platform.external_policy.protocol import digest, read_private, session_request, write_private
 from local_platform.integration import resolve_binding
 from local_platform.integration.external_bindings import validate_descriptor, descriptor_digest, LIBERO_REFERENCE_POINT
-from local_platform.policy_client import PolicyClientV2
+from local_platform.models.policy_client import PolicyClientV2
 
 ROOT = Path(__file__).resolve().parents[2]
 AUTH_ENV = 'EXTERNAL_POLICY_TEST_TOKEN'

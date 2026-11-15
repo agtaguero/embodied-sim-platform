@@ -411,28 +411,6 @@ def test_only_three_published_recipes_require_matching_current_identity_evidence
     assert provider_registry.load_provider(native_ppo_pusht.PROVIDER) is native_ppo_pusht
 
 
-def test_transforms3d_initialization_binding_detects_code_changes_and_missing_files(tmp_path, monkeypatch):
-    module = tmp_path / 'transforms3d'
-    module.mkdir()
-    for filename in ('__init__.py', 'euler.py', 'quaternions.py', '_version.py'):
-        (module / filename).write_text('# fixed initialization dependency\n')
-    metadata = tmp_path / 'transforms3d-0.4.2.dist-info/METADATA'
-    metadata.parent.mkdir()
-    metadata.write_text('Name: transforms3d\nVersion: 0.4.2\n')
-    dist = NS(metadata={'Name': 'transforms3d'}, version='0.4.2',
-              files=[metadata.relative_to(tmp_path)], locate_file=lambda path: tmp_path / path)
-    monkeypatch.setattr(assets.importlib.metadata, 'distributions', lambda **kwargs: [dist])
-    bound = assets.initialization_dependency_identity(tmp_path, fresh=True)
-    assert bound['transforms3d']['version'] == '0.4.2'
-    assert set(bound['transforms3d']['files']) == {'__init__.py', 'euler.py', 'quaternions.py', '_version.py'}
-    (module / 'euler.py').write_text('# changed initialization implementation\n')
-    changed = assets.initialization_dependency_identity(tmp_path, fresh=True)
-    assert changed != bound
-    frozen = dict(control_mode='pd_joint_delta_pos', runtime_root=str(tmp_path), package_root=str(tmp_path),
-                  initialization_dependencies=bound)
-    monkeypatch.setattr(assets, 'asset_identity', lambda *args, **kwargs: dict(frozen, initialization_dependencies=changed))
-    with pytest.raises(ValueError, match='initialization dependency'):
-        assets.verify_assets(frozen, 'pd_joint_delta_pos')
-    (module / 'euler.py').unlink()
-    with pytest.raises(ValueError, match='source is incomplete'):
-        assets.initialization_dependency_identity(tmp_path, fresh=True)
+
+# Task-specific inputs used by the parametrized family contracts.
+__all__ = ['NS', 'assets']

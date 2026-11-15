@@ -14,7 +14,7 @@ import pytest
 from local_platform.evaluation_protocols import digest, get_protocol
 from local_platform.protocol_plans.service import ProtocolPlanService
 from local_platform.robotwin_execution.service import RoboTwinExecutionService
-from local_platform.benchmark_context import benchmark_context
+from local_platform.benchmarks.context import benchmark_context
 from local_platform.robotwin_execution.model_registry import atomic_json, now
 from local_platform.runs.repository import Store
 

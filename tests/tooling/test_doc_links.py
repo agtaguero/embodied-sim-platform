@@ -47,11 +47,18 @@ def test_repository_markdown_links_resolve():
 def test_every_document_is_listed_in_docs_navigation():
     docs = ROOT / "docs"
     navigation = docs / "README.md"
-    listed = set()
-    for _, line in links.markdown_lines(navigation.read_text(encoding="utf-8")):
-        for match in links.LINK.finditer(line):
-            location = match.group(1).partition("#")[0]
-            if location and not links.EXTERNAL.match(location):
-                listed.add((docs / location).resolve())
-    documents = {path.resolve() for path in links.tracked_markdown(ROOT) if path.parent == docs}
-    assert sorted(path.name for path in documents - listed - {navigation.resolve()}) == []
+    listed, pending = set(), [navigation.resolve()]
+    while pending:
+        page = pending.pop()
+        if page in listed:
+            continue
+        listed.add(page)
+        for _, line in links.markdown_lines(page.read_text(encoding="utf-8")):
+            for match in links.LINK.finditer(line):
+                location = match.group(1).partition("#")[0]
+                if location and not links.EXTERNAL.match(location):
+                    target = (page.parent / location).resolve()
+                    if target.is_relative_to(docs) and target.suffix == '.md' and target.is_file():
+                        pending.append(target)
+    documents = {path.resolve() for path in links.tracked_markdown(ROOT) if path.is_relative_to(docs)}
+    assert sorted(str(path.relative_to(docs)) for path in documents - listed) == []

@@ -217,7 +217,7 @@ def fake_dataset(monkeypatch):
         path.write_text(json.dumps(metadata))
         written.append((candidate_id, arrays, metadata))
         return str(path.relative_to(output_dir))
-    monkeypatch.setitem(sys.modules, "local_platform.generation.dataset", SimpleNamespace(write_episode=write_episode))
+    monkeypatch.setitem(sys.modules, "local_platform.data_assets.dataset", SimpleNamespace(write_episode=write_episode))
     return written
 
 

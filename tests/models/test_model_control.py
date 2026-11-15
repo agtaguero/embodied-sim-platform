@@ -5,7 +5,8 @@ import json
 import pytest
 from fastapi import HTTPException
 
-from local_platform.model_control import ModelControl, atomic_json, atomic_private_json, digest
+from local_platform.models.control import ModelControl
+from local_platform.native.serde import atomic_json, atomic_private_json, digest
 from local_platform.vla import artifacts, catalog, control as vla
 from local_platform.vla.catalog import MODELS
 
@@ -141,7 +142,7 @@ def test_private_json_replaces_readable_file_owner_only_without_leftovers(tmp_pa
     atomic_private_json(path, {"token": "t" * 32})
     assert path.stat().st_mode & 0o777 == 0o600
     assert json.loads(path.read_text()) == {"token": "t" * 32}
-    monkeypatch.setattr("local_platform.model_control.os.replace", lambda *_: (_ for _ in ()).throw(OSError("full")))
+    monkeypatch.setattr("local_platform.models.control.os.replace", lambda *_: (_ for _ in ()).throw(OSError("full")))
     with pytest.raises(OSError, match="full"):
         atomic_private_json(path, {"token": "u" * 32})
     assert sorted(item.name for item in tmp_path.iterdir()) == ["policy-private.json"]

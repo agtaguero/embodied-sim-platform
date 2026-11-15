@@ -1,7 +1,6 @@
 """Package HTTP transfer uses exact refs, fresh storage and deterministic cleanup."""
 import asyncio
 import hashlib
-from io import BytesIO
 import os
 import tempfile
 

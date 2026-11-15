@@ -15,7 +15,7 @@ import time
 from fastapi import HTTPException
 
 from ..evaluation_protocols import digest
-from ..benchmark_context import frozen_context
+from local_platform.benchmarks.context import frozen_context
 from . import io
 from .artifacts import EpisodeArtifacts, _constant, _encode, _object
 from .contract import PROFILES
@@ -261,8 +261,8 @@ class RoboCasaExecutionService:
 
     def assert_stopped(self, run_id):
         """Keep the lease registered until native group, policy groups and gates exit."""
-        from ..native_processes import reap_owned_processes
-        from ..native_processes import _live_group
+        from local_platform.native.processes import reap_owned_processes
+        from local_platform.native.processes import _live_group
         record = self._run_record(run_id)
         path = self.manager.directory / "runs" / run_id / "processes.json"
         with self.manager.proc_lock:

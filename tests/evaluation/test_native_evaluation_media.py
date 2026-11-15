@@ -7,7 +7,7 @@ import subprocess
 import numpy as np
 import pytest
 
-from local_platform import native_episode_media as evaluation_media
+from local_platform.native import episode_media as evaluation_media
 
 
 @pytest.fixture

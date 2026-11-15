@@ -5,9 +5,6 @@ from fastapi import HTTPException
 from local_platform.evaluation.comparison.service import EvaluationComparisonService
 from local_platform.evaluation.comparison.reports import ComparisonReportStore
 from local_platform.protocol_execution.service import ProtocolExecutionService
-from tests.evaluation.test_evaluation_comparison import saved
-from tests.native_execution.robotwin_history_fixture import service as robotwin_service
-from tests.native_execution.robocasa_history_fixture import service as robocasa_service
 
 
 def tombstone(store, kind, identifier):
@@ -19,7 +16,7 @@ def tombstone(store, kind, identifier):
 
 @pytest.mark.parametrize('benchmark', ['robotwin', 'robocasa'])
 def test_deleted_native_sources_are_filtered_before_pagination(request, benchmark):
-    service = request.getfixturevalue(benchmark + '_service')
+    service = request.getfixturevalue(benchmark + '_history_fixture_service')
     ProtocolExecutionService(service.manager, service.plans)
     first = service.create(service.test.payload)
     second = service.create({**service.test.payload, 'capture': False})
@@ -41,12 +38,12 @@ def test_deleted_native_sources_are_filtered_before_pagination(request, benchmar
     assert error.value.status_code == 409
 
 
-def test_published_report_survives_deletion_but_new_comparison_is_rejected(saved, tmp_path):
-    first, second = saved.create('pe-first'), saved.create('pe-second')
-    reports = ComparisonReportStore(saved.service, tmp_path / 'reports')
+def test_published_report_survives_deletion_but_new_comparison_is_rejected(evaluation_comparison_saved, tmp_path):
+    first, second = evaluation_comparison_saved.create('pe-first'), evaluation_comparison_saved.create('pe-second')
+    reports = ComparisonReportStore(evaluation_comparison_saved.service, tmp_path / 'reports')
     report = reports.create([first['id'], second['id']])
     original = reports.get(report['id'])
-    tombstone(saved.store, 'protocol_execution', first['id'])
+    tombstone(evaluation_comparison_saved.store, 'protocol_execution', first['id'])
     assert reports.get(report['id']) == original
     with pytest.raises(HTTPException) as error:
         reports.create([first['id'], second['id']])

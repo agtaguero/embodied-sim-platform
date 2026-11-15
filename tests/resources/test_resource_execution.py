@@ -1,6 +1,4 @@
 """Resource compiler boundaries, persistence and real subprocess restoration."""
-from copy import deepcopy
-import json
 
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
@@ -99,6 +97,8 @@ def test_seeded_sampling_is_bounded_and_constraints_do_not_fall_through(system):
     assert resources.list(kind="instance")["total"] == 0
 
 
+@pytest.mark.egl
+@pytest.mark.native
 def test_native_api_restore_persistence_and_reference_protection(system, tmp_path):
     pytest.importorskip("mujoco")
     resources, service, client = system

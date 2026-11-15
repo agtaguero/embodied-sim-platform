@@ -20,8 +20,8 @@ sys.path.insert(0, str(ROOT))
 
 import numpy as np
 
-from local_platform.native_policy_rpc import Client, NativePolicy, decode, encode
-from local_platform.native_processes import OwnedProcesses
+from local_platform.native.policy_rpc import Client, NativePolicy, decode, encode
+from local_platform.native.processes import OwnedProcesses
 
 
 def save(path, value):
@@ -165,7 +165,7 @@ def validate(args, manifest):
         "differences": differences, "script_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "implementation": {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in (
             "config/runtime-specs/policy-octo/source.json", "config/runtime-specs/policy-octo/requirements.lock",
-            "local_platform/vla/octo.py", "local_platform/vla/octo_worker.py", "local_platform/native_policy_rpc.py")},
+            "local_platform/vla/octo.py", "local_platform/vla/octo_worker.py", "local_platform/native/policy_rpc.py")},
         "files": {name: hashlib.sha256((output / name).read_bytes()).hexdigest()
                   for name in ("inputs.json", "direct.json", "worker.json", "policy-config.json", "policy-ready.json")}}
     save(output / "summary.json", summary)

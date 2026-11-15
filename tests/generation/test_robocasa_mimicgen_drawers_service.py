@@ -8,11 +8,12 @@ import numpy as np
 import pytest
 from fastapi import HTTPException
 
-from local_platform.generation import catalog, service as service_module
+from local_platform.generation import catalog
+from local_platform.generation_control import service as service_module
 from local_platform.generation.robocasa_mimicgen_drawers import runtime
 from local_platform.generation.robocasa_mimicgen_drawers import lineage
-from local_platform.generation.dataset import atomic_json, read_episode, write_episode
-from local_platform.generation.service import GenerationService
+from local_platform.data_assets.dataset import atomic_json, read_episode, write_episode
+from local_platform.generation_control.service import GenerationService
 from tests.generation.test_robocasa_mimicgen_drawers_lineage import bound_plan, episode
 from tests.generation.runtime_layout_identity_baseline import retired_provider_identity
 

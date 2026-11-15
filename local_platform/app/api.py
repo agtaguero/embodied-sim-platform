@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 from fastapi import HTTPException
-from local_platform.benchmark_catalog import ACTIVE_BENCHMARKS
+from local_platform.benchmarks.catalog import ACTIVE_BENCHMARKS
 from local_platform.runs.codec import encode
 from .models import SettingsUpdate
 

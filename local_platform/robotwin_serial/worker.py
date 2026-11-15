@@ -5,8 +5,8 @@ import json
 import os
 from pathlib import Path
 
-from ..native_processes import OwnedProcesses
-from ..native_input_identity import file_identity
+from local_platform.native.processes import OwnedProcesses
+from local_platform.native.input_identity import file_identity
 from ..robotwin_execution.policy import JsonPolicyProcess, binding_identity
 from ..robotwin_execution.reference import evaluate
 

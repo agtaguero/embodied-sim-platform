@@ -6,7 +6,7 @@ import json
 import struct
 import xml.etree.ElementTree as ET
 
-from .dataset import digest
+from local_platform.data_assets.dataset import digest
 
 
 def _xml(path):

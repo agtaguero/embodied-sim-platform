@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 import sys
 
-from local_platform.evaluation_limits import MAX_ACTION_TRACE_BYTES
+from local_platform.evaluation.limits import MAX_ACTION_TRACE_BYTES
 
 
 def _canonical(value):
@@ -84,7 +84,7 @@ def run(spec, emit, record, policy_config, media=None, *, output_dir, source_pat
     import numpy as np
     from local_platform.integration.bindings import OUTPUT_PROFILE
     from local_platform.integration.schema import jsonable as _json_value, validate_action, validate_observation
-    from local_platform.policy_client import PolicyClientV2, PolicyError
+    from local_platform.models.policy_client import PolicyClientV2, PolicyError
 
     plan, protocol = _validate_protocol(spec, policy_config)
     spec = dict(spec)

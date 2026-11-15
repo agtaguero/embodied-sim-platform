@@ -1,9 +1,7 @@
 """Registry lifecycle tests use fabricated checks, never native/quality evidence."""
 from concurrent.futures import ThreadPoolExecutor
-from copy import deepcopy
 import hashlib
 import json
-from pathlib import Path
 import shutil
 import sqlite3
 

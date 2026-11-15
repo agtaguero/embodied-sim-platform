@@ -83,9 +83,9 @@ def main():
     media = None
     try:
         spec = settings(json.loads(args.spec.read_text()))
-        from local_platform.media import MediaRecorder
+        from local_platform.runs.media import MediaRecorder
         media = MediaRecorder(args.output_dir, spec["capture_mode"])
-        from local_platform.benchmark_catalog import ACTIVE_BENCHMARKS, manifest_digest
+        from local_platform.benchmarks.catalog import ACTIVE_BENCHMARKS, manifest_digest
         if spec["benchmark"] not in ACTIVE_BENCHMARKS:
             raise ValueError("Retired test benchmark cannot start a new run")
         if spec.get("task_manifest_sha256") and manifest_digest(spec["benchmark"]) != spec["task_manifest_sha256"]:

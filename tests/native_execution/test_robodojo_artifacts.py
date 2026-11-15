@@ -141,7 +141,8 @@ def test_file_changed_during_cache_lookup_is_rejected(installation, monkeypatch)
         target.write_bytes(b"x" * target.stat().st_size)
         return result
 
-    monkeypatch.setattr(artifacts, "_file_digests", changed_after_lookup)
+    from local_platform.native import artifacts as shared_artifacts
+    monkeypatch.setattr(shared_artifacts, "_file_digests", changed_after_lookup)
     with pytest.raises(ValueError, match="changed while verifying"):
         artifacts.verify_file(target, item)
 

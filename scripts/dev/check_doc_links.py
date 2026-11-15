@@ -74,15 +74,15 @@ def anchors(path, cache):
 
 
 def tracked_markdown(root):
-    """Git-tracked Markdown; outside a checkout, skip hidden and dependency trees."""
+    """Current Markdown, including new files; skip ignored dependency trees."""
     try:
-        output = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", "*.md"],
+        output = subprocess.run(["git", "-C", str(root), "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "*.md"],
                                 check=True, capture_output=True).stdout
     except (OSError, subprocess.CalledProcessError):
         return sorted(path for path in root.rglob("*.md")
                       if not any(part.startswith(".") or part == "node_modules"
                                  for part in path.relative_to(root).parts))
-    return [root / name for name in output.decode("utf-8").split("\0") if name and (root / name).is_file()]
+    return sorted({root / name for name in output.decode("utf-8").split("\0") if name and (root / name).is_file()})
 
 
 def check(root, files):

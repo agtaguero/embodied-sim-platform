@@ -11,7 +11,7 @@ import pytest
 from local_platform.execution_capacity import CapacityConflict, CapacityOwnershipError, ExecutionCapacity
 from local_platform.generation import capture as module
 from local_platform.generation.capture import CaptureService
-from local_platform.generation.dataset import atomic_json, read_json
+from local_platform.data_assets.dataset import atomic_json, read_json
 from local_platform.runs.manager import Manager
 
 

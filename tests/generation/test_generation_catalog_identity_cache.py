@@ -1,7 +1,6 @@
 """Catalog caching must not hide mutations from the existing identity readers."""
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
-import json
 import os
 from pathlib import Path
 import threading
@@ -10,7 +9,7 @@ import time
 import pytest
 
 from local_platform.generation import catalog_identity_cache as cache
-from local_platform.generation.dataset import canonical, digest
+from local_platform.data_assets.dataset import digest
 
 
 def sha(path):
@@ -204,7 +203,7 @@ def test_equal_integer_stat_stamps_do_not_hide_changed_bytes(tmp_path, monkeypat
 @pytest.fixture
 def robocasa_tree(tmp_path, monkeypatch):
     from local_platform.generation import robocasa_sources as source
-    from local_platform.generation.dataset import atomic_json
+    from local_platform.data_assets.dataset import atomic_json
     code = tmp_path / 'code'; (code / 'config/generation').mkdir(parents=True)
     directory = tmp_path / '.local-data/source-replay/fixed'
     (directory / 'data/extras/episode_000000').mkdir(parents=True)
@@ -231,12 +230,12 @@ def robocasa_tree(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize('changed', ['source', 'asset', 'bootstrap'])
 def test_robocasa_all_fixed_index_bytes_bypass_poisoned_stat_hashes(robocasa_tree, monkeypatch, changed):
-    from local_platform.generation import source_replay
     source, root, files, manifest = robocasa_tree
     original_hashes = {str(path): sha(path) for path in files.values()}
     # This models an already populated same-tick stat LRU; waiting cannot repair
     # the key. The original default reader still accepts it, the catalog cannot.
-    monkeypatch.setattr(source_replay, '_cached_hash', lambda path, stamp: original_hashes[path])
+    from local_platform.data_assets import source_integrity
+    monkeypatch.setattr(source_integrity, 'cached_hash', lambda path, stamp: original_hashes[path])
     expected = source.source_identity('fixed', root)
     assert cache.robocasa_source_identity(source.source_identity, 'fixed', root) == expected
     target = files[changed]

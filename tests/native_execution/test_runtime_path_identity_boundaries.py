@@ -7,15 +7,14 @@ from copy import deepcopy
 import hashlib
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
 
 from local_platform.robotwin_execution import native as robotwin_native, model_registry as robotwin_registry
 from local_platform.robocasa_execution import model_registry as robocasa_registry
-from tests.native_execution.test_robotwin_model_registry import service as robotwin_service, ready as robotwin_ready
-from tests.native_execution.test_robocasa_model_registry import service as robocasa_service, ready as robocasa_ready
+from tests.native_execution.test_robotwin_model_registry import ready as robotwin_ready
+from tests.native_execution.test_robocasa_model_registry import ready as robocasa_ready
 
 ROOT = Path(__file__).resolve().parents[2]
 HELPER = ROOT / 'local_platform/runtime_paths.py'
@@ -58,7 +57,7 @@ def test_robotwin_native_identity_includes_path_helper_bytes(tmp_path, monkeypat
 
 @pytest.mark.parametrize('profile', ['robotwin', 'robocasa'])
 def test_ready_qualification_rejects_path_helper_drift(profile, request, tmp_path, monkeypatch):
-    service = request.getfixturevalue(profile + '_service')
+    service = request.getfixturevalue(profile + '_model_registry_service')
     registry = {'robotwin': robotwin_registry, 'robocasa': robocasa_registry}[profile]
     ready = {'robotwin': robotwin_ready, 'robocasa': robocasa_ready}[profile]
     helper = tmp_path / 'qualified-runtime_paths.py'

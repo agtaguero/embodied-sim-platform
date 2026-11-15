@@ -1,5 +1,4 @@
 """Synthetic ledger/media transport fixtures; no native engine or model runs."""
-from copy import deepcopy
 import hashlib
 import json
 from pathlib import Path
@@ -10,8 +9,6 @@ import pytest
 
 from local_platform.evaluation.media import mount_evaluation_media_api
 from local_platform.robocasa_execution.artifacts import EpisodeArtifacts
-from tests.native_execution.robotwin_history_fixture import service as robotwin_service
-from tests.native_execution.robocasa_history_fixture import service as robocasa_service
 from tests.native_execution.robotwin_history_fixture import finish_candidate
 
 
@@ -89,7 +86,7 @@ def rw_attempt(service, stream, owner, monkeypatch):
 @pytest.fixture(params=["robotwin", "robocasa"])
 def native(request, monkeypatch):
     benchmark = request.param
-    service = request.getfixturevalue(benchmark + "_service")
+    service = request.getfixturevalue(benchmark + "_history_fixture_service")
     setattr(service.manager, benchmark + "_execution", service)
     execution = service.create(service.test.payload)
     service.test.execution = execution
@@ -189,8 +186,8 @@ def test_corrupt_video_is_an_explicit_error_without_eager_index_reads(native, da
     assert client.get(base + f"/cases/{identifier}/videos/episode-0001.mp4").status_code == 409
 
 
-def test_rw_legacy_scope_excludes_other_owned_runs_and_preserves_history(robotwin_service, monkeypatch):
-    service = robotwin_service
+def test_rw_legacy_scope_excludes_other_owned_runs_and_preserves_history(robotwin_history_fixture_service, monkeypatch):
+    service = robotwin_history_fixture_service
     service.manager.robotwin_execution = service
     execution = service.create(service.test.payload); service.test.execution = execution
     stream = execution["streams"][0]["stream_id"]
@@ -214,8 +211,8 @@ def test_rw_legacy_scope_excludes_other_owned_runs_and_preserves_history(robotwi
     assert before == list(service.store.db.iterdump())
 
 
-def test_robocasa_partial_video_is_playable_and_not_marked_complete(robocasa_service):
-    service = robocasa_service; service.manager.robocasa_execution = service
+def test_robocasa_partial_video_is_playable_and_not_marked_complete(robocasa_history_fixture_service):
+    service = robocasa_history_fixture_service; service.manager.robocasa_execution = service
     execution = service.create(service.test.payload); stream = execution["streams"][0]["stream_id"]
     run = invocation(service, "robocasa", execution, stream)
     case, _ = rc_attempt(service, stream, run, partial=True)
@@ -225,8 +222,8 @@ def test_robocasa_partial_video_is_playable_and_not_marked_complete(robocasa_ser
         assert detail["availability"] == "available" and detail["videos"][0]["status"] == "interrupted"
 
 
-def test_robocasa_4350_step_preview_uses_native_case_limits(robocasa_service, monkeypatch):
-    service = robocasa_service; service.manager.robocasa_execution = service
+def test_robocasa_4350_step_preview_uses_native_case_limits(robocasa_history_fixture_service, monkeypatch):
+    service = robocasa_history_fixture_service; service.manager.robocasa_execution = service
     execution = service.create(service.test.payload); stream = execution["streams"][0]["stream_id"]
     run = invocation(service, "robocasa", execution, stream)
     monkeypatch.setattr(FakeMedia, "last_step", 4350)
@@ -238,8 +235,8 @@ def test_robocasa_4350_step_preview_uses_native_case_limits(robocasa_service, mo
         assert client.get(detail["images"][0]["url"]).content == b"synthetic-jpeg-transport"
 
 
-def test_libero_existing_manifest_is_available_without_native_case_mapping(robocasa_service):
-    service = robocasa_service
+def test_libero_existing_manifest_is_available_without_native_case_mapping(robocasa_history_fixture_service):
+    service = robocasa_history_fixture_service
     run, _ = service.store.create({"benchmark_id": "libero", "source_kind": "protocol_cases", "task_id": "fixture",
                                   "capture_mode": "video", "episodes": 1, "max_steps": 40}, {}, None)
     service.store.update(run["id"], status="succeeded")

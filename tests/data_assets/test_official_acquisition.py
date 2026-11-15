@@ -2,7 +2,6 @@
 import hashlib
 import io
 import json
-from pathlib import Path
 import threading
 import time
 import urllib.request
@@ -14,11 +13,12 @@ import numpy as np
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
-from local_platform.data_assets import DataAssetService, mount_data_assets_api
+from local_platform.data_assets.service import DataAssetService
+from local_platform.data_assets.api import mount_data_assets_api
 from local_platform.data_assets.acquisition import OfficialAcquisitionService
 from local_platform.data_assets.acquisition_io import inspect_archive, public_url, scan_hdf5
 from local_platform.data_assets.acquisition_worker import run
-from local_platform.data_assets.registry import OfficialSourceRegistry, FILES, digest
+from local_platform.data_assets.registry import OfficialSourceRegistry, FILES
 
 
 @pytest.fixture

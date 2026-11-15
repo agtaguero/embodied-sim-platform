@@ -13,9 +13,8 @@ from fastapi import HTTPException
 import pytest
 
 from local_platform.evaluation.comparison import reports as report_module
-from local_platform.evaluation.comparison.reports import ComparisonReportLimits, ComparisonReportStore, NODE_CODEC, REPORT_SCHEMA, SCHEMA, _NodeReader, _NodeWriter, _json
+from local_platform.evaluation.comparison.reports import ComparisonReportStore, NODE_CODEC, REPORT_SCHEMA, SCHEMA, _NodeReader, _NodeWriter, _json
 from local_platform.evaluation_protocols import digest
-from tests.evaluation.test_evaluation_comparison import saved  # Reuse the frozen binding/ledger fixture.
 
 
 class SyntheticCore:
@@ -106,25 +105,25 @@ def test_identical_content_reuses_snapshot_and_restart_has_no_source_dependency(
     assert len(list(reports.directory.glob("pcr-*"))) == 1
 
 
-def test_frozen_source_ledger_mutation_and_deletion_do_not_change_snapshot(saved, tmp_path):
-    left, right = [saved.create(name) for name in ("left", "right")]
+def test_frozen_source_ledger_mutation_and_deletion_do_not_change_snapshot(evaluation_comparison_saved, tmp_path):
+    left, right = [evaluation_comparison_saved.create(name) for name in ("left", "right")]
     for value in (left, right):
-        saved.attempt(value, 0, status="failed", deleted=True)
-        saved.attempt(value, 0, ordinal=2, status="cancelled")
-        saved.attempt(value, 0, ordinal=3)
-        saved.attempt(value, 1, success=False)
-    original = saved.service.compare(["left", "right"])
-    before, changes = list(saved.store.db.iterdump()), saved.store.db.total_changes
-    reports = ComparisonReportStore(saved.service, tmp_path / "reports")
+        evaluation_comparison_saved.attempt(value, 0, status="failed", deleted=True)
+        evaluation_comparison_saved.attempt(value, 0, ordinal=2, status="cancelled")
+        evaluation_comparison_saved.attempt(value, 0, ordinal=3)
+        evaluation_comparison_saved.attempt(value, 1, success=False)
+    original = evaluation_comparison_saved.service.compare(["left", "right"])
+    before, changes = list(evaluation_comparison_saved.store.db.iterdump()), evaluation_comparison_saved.store.db.total_changes
+    reports = ComparisonReportStore(evaluation_comparison_saved.service, tmp_path / "reports")
     snapshot = reports.create(["left", "right"])
-    assert before == list(saved.store.db.iterdump()) and saved.store.db.total_changes == changes
+    assert before == list(evaluation_comparison_saved.store.db.iterdump()) and evaluation_comparison_saved.store.db.total_changes == changes
     for item in original["executions"]:
         assert reports.cases(snapshot["id"], item["id"])["items"] == item["cases"]
     _, raw = _export(reports, snapshot["id"])
-    with saved.store.db:
-        saved.store.db.execute("DELETE FROM protocol_case_attempts")
-        saved.store.db.execute("DELETE FROM protocol_executions")
-    restarted = ComparisonReportStore(saved.service, reports.directory)
+    with evaluation_comparison_saved.store.db:
+        evaluation_comparison_saved.store.db.execute("DELETE FROM protocol_case_attempts")
+        evaluation_comparison_saved.store.db.execute("DELETE FROM protocol_executions")
+    restarted = ComparisonReportStore(evaluation_comparison_saved.service, reports.directory)
     assert restarted.get(snapshot["id"]) == snapshot
     assert _export(restarted, snapshot["id"])[1] == raw
     assert restarted.cases(snapshot["id"], "left")["items"] == original["executions"][0]["cases"]

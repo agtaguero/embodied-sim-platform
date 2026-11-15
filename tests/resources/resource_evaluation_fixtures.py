@@ -4,7 +4,7 @@ import shutil
 import pytest
 
 from local_platform.composed_tasks import worker
-from local_platform.generation.dataset import digest
+from local_platform.data_assets.dataset import digest
 from local_platform.scene_composition.worker import _ref
 from tests.resources.test_composed_task_worker import PANDA, native_request
 

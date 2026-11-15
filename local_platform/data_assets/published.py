@@ -15,7 +15,7 @@ from fastapi import HTTPException
 from local_platform.data_assets.models import PublishedDataset
 from local_platform.data_assets.registry import canonical
 from local_platform.data_assets.service import identifier, now
-from local_platform.generation.dataset import atomic_json, file_digest, read_episode, read_manifest, read_json, safe_path, source_fingerprint
+from local_platform.data_assets.dataset import atomic_json, file_digest, read_episode, read_manifest, read_json, safe_path, source_fingerprint
 
 
 class PublishedDatasetAssets:

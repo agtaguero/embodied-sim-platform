@@ -4,7 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from ..native_policy_rpc import Client
+from local_platform.native.policy_rpc import Client
 from .metric_evidence import evaluate_sequence
 from .reference import MetricAlgorithm
 from .native import prepare

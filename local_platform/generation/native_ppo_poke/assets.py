@@ -1,5 +1,6 @@
 """Fixed PokeCube publications and independent task/model/scene identities."""
 from __future__ import annotations
+from ..maniskill_shared.profiles import ppo_profile
 
 from pathlib import Path
 import xml.etree.ElementTree as ET
@@ -8,36 +9,7 @@ from ..native_ppo.assets import REVISION, SOURCE_RELATIVE, SOURCE_SHA256, ASSET_
 from ..native_ppo_ee.assets import NATIVE_SHA256 as EE_NATIVE_SHA256, dependency_identity
 from ..source_replay_assets import validate_asset_references
 
-MODES = {'pd_ee_delta_pos': {'recipe_id': 'maniskill.PokeCube-v1.panda.ppo.pd_ee_delta_pos.v1',
-                     'action_dimension': 4,
-                     'checkpoint_name': 'ppo_pd_ee_delta_pos_ckpt.pt',
-                     'checkpoint_sha256': 'c78517e7ac9e35dddee010f59863baabda4ba48f6533194d68682d750bc3a94d',
-                     'checkpoint_bytes': 1176610,
-                     'metadata_name': 'trajectory.none.pd_ee_delta_pos.physx_cuda.json',
-                     'metadata_sha256': '2d800e6871ef90d61ad21ac7ed9b983366eba4da0876231bd41e13945ddfee10',
-                     'metadata_bytes': 143222,
-                     'metadata_git_blob': '59609090a1a21f626b73ad41145f29749f4fcbf0',
-                     'official_demonstration_commit': 'baab60ede2e89167c1b7aaed41a9aa8e690a9d1e'},
- 'pd_ee_delta_pose': {'recipe_id': 'maniskill.PokeCube-v1.panda.ppo.pd_ee_delta_pose.v1',
-                      'action_dimension': 7,
-                      'checkpoint_name': 'ppo_pd_ee_delta_pose_ckpt.pt',
-                      'checkpoint_sha256': 'b2debaac06733bd671bca60655c325ca19ff75f4c8a1dfc14c60f6306df84ed2',
-                      'checkpoint_bytes': 1179682,
-                      'metadata_name': 'trajectory.none.pd_ee_delta_pose.physx_cuda.json',
-                      'metadata_sha256': 'cbe4b9f6b0c570833f817630008d19f6c6e771a2f08d2b113955327f4833d803',
-                      'metadata_bytes': 109683,
-                      'metadata_git_blob': '5300dd6e9357f904131ce36c02cfaabf532c819d',
-                      'official_demonstration_commit': 'baab60ede2e89167c1b7aaed41a9aa8e690a9d1e'},
- 'pd_joint_delta_pos': {'recipe_id': 'maniskill.PokeCube-v1.panda.ppo.pd_joint_delta_pos.v1',
-                        'action_dimension': 8,
-                        'checkpoint_name': 'ppo_pd_joint_delta_pos_ckpt.pt',
-                        'checkpoint_sha256': 'eeb259372a0ae295221f119ab0b618e6f1b1da9286e0c1b2486ea1420cdc10d5',
-                        'checkpoint_bytes': 1180706,
-                        'metadata_name': 'trajectory.none.pd_joint_delta_pos.physx_cuda.json',
-                        'metadata_sha256': '82901a1a643a919882187c6bcaf3d5d647747914dc2fd0ab3b07da44ebef89e3',
-                        'metadata_bytes': 183400,
-                        'metadata_git_blob': '30460df785b5a489360f1cfe512da2af41ecaf85',
-                        'official_demonstration_commit': 'baab60ede2e89167c1b7aaed41a9aa8e690a9d1e'}}
+MODES = ppo_profile('native_ppo_poke')["modes"]
 NATIVE_SHA256 = {name: digest for name, digest in EE_NATIVE_SHA256.items()
                  if name not in {'envs/tasks/tabletop/pick_cube.py', 'envs/tasks/tabletop/pick_cube_cfgs.py'}}
 NATIVE_SHA256.update({'envs/tasks/tabletop/poke_cube.py': 'd44ba52e03747e8acc9739ef0b7e871e482b79a7072fdcb26ebaa70690f8a0ed',

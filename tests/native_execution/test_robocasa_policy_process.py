@@ -1,6 +1,4 @@
 """Real child-process fault injection; the fake worker is never model evidence."""
-import json
-import os
 from pathlib import Path
 import sys
 

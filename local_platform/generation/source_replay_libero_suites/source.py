@@ -6,7 +6,7 @@ from pathlib import Path
 import shutil
 import tempfile
 
-from ..dataset import atomic_json, read_json
+from local_platform.data_assets.dataset import atomic_json, read_json
 from ..source_replay import checked_file, download_source_parallel, file_hash, inspect_source
 
 ROOT = Path(__file__).resolve().parents[3]

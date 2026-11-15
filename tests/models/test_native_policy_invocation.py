@@ -1,12 +1,11 @@
 """Real owned subprocesses with synthetic work; no simulator or checkpoint."""
 import json
-from pathlib import Path
 import sys
 
 import pytest
 
-from local_platform.native_policy_invocation import execute
-from local_platform.native_processes import _live_group
+from local_platform.native.policy_invocation import execute
+from local_platform.native.processes import _live_group
 
 
 @pytest.mark.parametrize('mode', ['complete', 'cancel', 'log_budget'])

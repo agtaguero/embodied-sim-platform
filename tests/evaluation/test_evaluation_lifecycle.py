@@ -8,12 +8,11 @@ import pytest
 
 from local_platform.evaluation.lifecycle import mount_evaluation_lifecycle_api
 from local_platform.protocol_plans import mount_protocol_plans_api
-from tests.native_execution.test_libero_native_service import fixture as native_fixture
 
 
 @pytest.fixture
-def bound(native_fixture):
-    manager, facade, plan, _, _ = native_fixture
+def bound(libero_native_service_fixture):
+    manager, facade, plan, _, _ = libero_native_service_fixture
     lifecycle, plans = facade.lifecycle, facade.plans
     app = FastAPI()
     mount_evaluation_lifecycle_api(app, lifecycle)

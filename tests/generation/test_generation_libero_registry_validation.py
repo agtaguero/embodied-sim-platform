@@ -1,13 +1,10 @@
-import copy
-import json
 from pathlib import Path
 import threading
 
 import pytest
 
-from local_platform.generation import libero_registry_validation as batch
-from local_platform.generation.dataset import atomic_json,digest,read_json
-from local_platform.generation_control.models import GenerationRequest
+from local_platform.generation_control import libero_registry_validation as batch
+from local_platform.data_assets.dataset import atomic_json, digest, read_json
 
 
 class ServiceLedger:
@@ -75,7 +72,7 @@ def test_orphan_detection_is_scoped_to_exact_validation_tree_and_blocks_before_s
 
 
 def test_supervisor_interruption_preserves_service_interrupted_lifecycle_not_user_cancel(tmp_path,monkeypatch):
-    from local_platform.generation import service as service_module
+    from local_platform.generation_control import service as service_module
     job={'id':'gen-one','status':'running'}
     class Lifecycle:
         def __init__(self,*args):pass
@@ -184,7 +181,7 @@ def test_libero_readback_audit_rejects_source_or_native_provenance_mismatch(tmp_
     import hashlib
     import h5py
     import numpy as np
-    from local_platform.generation import dataset
+    from local_platform.data_assets import dataset as dataset
     from scripts.validation import validate_source_replay
     from scripts.validation.audit_libero_source_replay import audit
     with h5py.File(tmp_path/'trajectory.h5','w') as h5:

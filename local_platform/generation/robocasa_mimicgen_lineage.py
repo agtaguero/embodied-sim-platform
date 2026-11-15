@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import re
 
-from .dataset import digest
+from local_platform.data_assets.dataset import digest
 
 
 def _pool(spec):

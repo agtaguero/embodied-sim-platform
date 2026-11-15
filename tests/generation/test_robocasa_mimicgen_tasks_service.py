@@ -8,13 +8,16 @@ import numpy as np
 import pytest
 from fastapi import HTTPException
 
-from local_platform.generation import catalog, service as service_module
+from local_platform.generation import catalog
+from local_platform.generation_control import service as service_module
 from local_platform.generation import robocasa_mimicgen_tasks_runtime as runtime
 from local_platform.generation import robocasa_mimicgen_tasks_lineage as lineage
-from local_platform.generation.dataset import atomic_json, read_episode, write_episode
-from local_platform.generation.service import GenerationService
-from tests.generation.test_robocasa_mimicgen_tasks_lineage import bound_plan, episode, frozen_bindings
+from local_platform.data_assets.dataset import atomic_json, read_episode, write_episode
+from local_platform.generation_control.service import GenerationService
+from tests.generation.test_robocasa_mimicgen_tasks_lineage import bound_plan, episode
 from tests.generation.runtime_layout_identity_baseline import retired_provider_identity
+
+pytestmark = pytest.mark.usefixtures("robocasa_mimicgen_tasks_lineage_frozen_bindings")
 
 
 @pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'AdjustWaterTemperature', 'TurnSinkSpout', 'TurnOnToaster', 'AdjustToasterOvenTemperature', 'TurnOnToasterOven', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnStove', 'TurnOffStove', 'PreheatOven', 'OpenBlenderLid', 'CloseBlenderLid', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine'])

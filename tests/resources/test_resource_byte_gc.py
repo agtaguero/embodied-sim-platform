@@ -3,7 +3,6 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 
@@ -253,7 +252,7 @@ def test_item_scan_budget_preserves_all_files(storage, monkeypatch):
 
 def test_file_disappearing_after_preflight_is_not_counted_as_collected(storage, monkeypatch):
     resources, files, gc = storage
-    record = orphan(resources, files)
+    orphan(resources, files)
     plan = gc.preview()
     original = gc._unlink_file
     def changed(file, directories, **kwargs):

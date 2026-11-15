@@ -14,7 +14,7 @@ import uuid
 from fastapi import HTTPException
 
 from ..evaluation_protocols import digest
-from ..model_control import now
+from local_platform.native.serde import now
 from ..protocol_plans.service import encoded
 
 SCHEMA = "composed-evaluation-plan.v1"

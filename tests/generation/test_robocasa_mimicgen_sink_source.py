@@ -10,7 +10,7 @@ import pytest
 
 from local_platform.generation import robocasa_mimicgen_sink_source as source
 from local_platform.generation import robocasa_mimicgen_tasks_source as base
-from local_platform.generation.dataset import atomic_json, read_json
+from local_platform.data_assets.dataset import atomic_json, read_json
 from local_platform.generation.provider_registry import registration
 from local_platform.generation.source_replay import file_hash
 from tests.generation.test_robocasa_mimicgen_tasks_source import MODALITY, make_task_source
@@ -86,61 +86,10 @@ def test_complete_pool_and_first_ten_preserve_objects_refs_and_bytes(sink_source
     assert all(p.read_bytes() == value for p,value in before.items())
 
 
-@pytest.mark.parametrize('bad', [
-    {'object_cfgs': [{'info': {'mjcf_path': 'unused'}}]},
-    {'fixture_refs': {}}, {'fixture_refs': {}, 'object_cfgs': None},
-    {'fixture_refs': {}, 'object_cfgs': []},
-    {'fixture_refs': {}, 'object_cfgs': [{'name': 'missing-info'}]},
-    {'fixture_refs': {}, 'object_cfgs': [{'info': None}]},
-    {'fixture_refs': {}, 'object_cfgs': [{'info': {'mjcf_path': ''}}]},
-    {'fixture_refs': {}, 'object_cfgs': [{'info': {'mjcf_path': 123}}]},
-    {'fixture_refs': None, 'object_cfgs': [{'info': {'mjcf_path': 'unused'}}]},
-    {'fixture_refs': [], 'object_cfgs': [{'info': {'mjcf_path': 'unused'}}]},
-    {'fixture_refs': {'sink': 'invented'}, 'object_cfgs': [{'info': {'mjcf_path': 'unused'}}]},
-])
-def test_missing_invalid_or_fabricated_metadata_is_rejected(sink_source, bad):
-    f = sink_source
-    episode = f['episodes'][0]
-    path = f['data']/'extras'/episode['key']/'ep_meta.json'
-    atomic_json(path, bad)
-    episode.update(fixture_refs=bad.get('fixture_refs'), metadata_sha256=file_hash(path))
-    f['reseal']()
-    with pytest.raises(ValueError, match='empty fixture_refs and object_cfgs with MJCF paths'):
-        source.build_index(f['data'], f['root'], f['binding'])
-    destination = f['root']/'invalid-input'
-    with pytest.raises(ValueError):
-        source.prepare_input(f['root'], task_id=f['task'], output_directory=destination)
-    assert not destination.exists()
-    assert not list(f['root'].glob('.preparing-mimicgen-task-*'))
 
 
-@pytest.mark.parametrize('reference', ['xml', 'first-object', 'last-object'])
-def test_every_xml_and_object_resource_requires_the_frozen_subset(sink_source, reference):
-    f = sink_source
-    # Use the last episode to prove the full pool is audited, not just first ten.
-    episode = f['episodes'][-1]
-    directory = f['data']/'extras'/episode['key']
-    missing = str(f['asset'].with_name('unfrozen.xml'))
-    if reference == 'xml':
-        with gzip.open(directory/'model.xml.gz', 'wb') as stream:
-            stream.write(f'<mujoco><asset><mesh file="{missing}"/></asset></mujoco>'.encode())
-    else:
-        metadata = read_json(directory/'ep_meta.json')
-        metadata['object_cfgs'][0 if reference == 'first-object' else -1]['info']['mjcf_path'] = missing
-        atomic_json(directory/'ep_meta.json', metadata)
-        episode['metadata_sha256'] = file_hash(directory/'ep_meta.json')
-    f['reseal']()
-    with pytest.raises(ValueError, match='outside the frozen bootstrap subset'):
-        source.build_index(f['data'], f['root'], f['binding'])
 
 
-def test_original_converter_still_rejects_empty_refs(sink_source):
-    f = sink_source
-    mapping, forward, _ = base._official_forward(f['root'])
-    with pytest.raises(ValueError, match='fixture references'):
-        base._payload(f['data'], f['episodes'][0], MODALITY, mapping, forward)
-    with pytest.raises(ValueError, match='fixture references'):
-        base.build_index(f['data'], f['root'], f['binding'])
 
 
 @pytest.mark.parametrize('task', ['OpenStandMixerHead', 'TurnOnElectricKettle', 'AdjustWaterTemperature', 'TurnSinkSpout', '../TurnOnSinkFaucet', None, []])
@@ -171,3 +120,6 @@ def test_only_sink_registrations_bind_the_isolated_converter(provider):
     directory = Path(source.__file__).parent/'providers'
     owners = {read_json(p)['id'] for p in directory.glob('*.json') if path in read_json(p)['sources']}
     assert owners == {'robocasa_mimicgen_turn_on_sink_faucet', 'robocasa_mimicgen_turn_off_sink_faucet'}
+
+# Task-specific inputs used by the parametrized family contracts.
+__all__ = ['MODALITY', 'atomic_json', 'base', 'file_hash', 'gzip', 'read_json', 'source']

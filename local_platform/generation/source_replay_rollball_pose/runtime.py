@@ -1,5 +1,7 @@
 """Exact 7D EE-pose replay under current native RollBall physics, without state forcing."""
 from __future__ import annotations
+from ..maniskill_shared import replay_runtime
+from ..maniskill_shared.replay_runtime import StructuralReplayError
 
 import importlib
 import importlib.metadata
@@ -21,19 +23,12 @@ REWARD_HISTORY = ('official reset initializes reached_status=0; native reward up
                   'absent from serialized scene state and never restored by this adapter')
 
 
-class StructuralReplayError(RuntimeError):
-    """A recorded execution error stops this provider's entire native batch."""
+
 
 
 def fail_fast_loop(spec, output_dir, emit, candidate, *, torch=None):
-    def checked_emit(kind, **fields):
-        emit(kind, **fields)
-        # generation_loop emits after its exception handler. Raising here keeps
-        # the real rejected ledger entry and fails the worker before candidate2.
-        if kind == 'candidate' and fields.get('reason') == 'native_execution_error':
-            raise StructuralReplayError('RollBall replay stopped after native_execution_error: '
-                                        + fields.get('detail', ''))
-    return generation_loop(spec, output_dir, checked_emit, candidate, torch=torch)
+    return replay_runtime.fail_fast_loop(spec, output_dir, emit, candidate, torch=torch,
+                                         label='RollBall', loop=generation_loop)
 
 
 def validate_native(native, assets):
@@ -77,15 +72,7 @@ def validate_native(native, assets):
 
 
 def checked_state(state, layout):
-    if set(state) != {'actors', 'articulations'}:
-        raise ValueError('RollBall replay native full state categories differ')
-    leaves = {category + '/' + key: array(value)
-              for category, values in state.items() for key, value in values.items()}
-    if set(leaves) != set(layout):
-        raise ValueError('RollBall replay native full state fields differ')
-    if any(value.shape != (1, layout[key]) or value.dtype != np.float32 for key, value in leaves.items()):
-        raise ValueError('RollBall replay native full state requires singleton float32 batch')
-    return leaves
+    return replay_runtime.checked_state(state, layout, 'RollBall')
 
 
 def check_reset_reward_history(native):

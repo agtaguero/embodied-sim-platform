@@ -1,5 +1,6 @@
 """Independent fixed publication, floating-base robot assets and native source identity."""
 from __future__ import annotations
+from ..maniskill_shared.profiles import ppo_profile
 
 import importlib.metadata
 from pathlib import Path
@@ -8,17 +9,7 @@ import xml.etree.ElementTree as ET
 from ..native_ppo.assets import REVISION, SOURCE_RELATIVE, SOURCE_SHA256, _file, _regular
 from ..source_replay_assets import validate_asset_references
 
-MODES = {'pd_joint_delta_pos': {'recipe_id': 'maniskill.AnymalC-Reach-v1.anymal_c.ppo.pd_joint_delta_pos.v1',
-                        'action_dimension': 12,
-                        'checkpoint_name': 'ppo_pd_joint_delta_pos_ckpt.pt',
-                        'checkpoint_sha256': 'e679a1ec3aa9cf2eeee8f6b2c233a49fa340480ab614af6b06b6b56393857ba9',
-                        'checkpoint_bytes': 1145890,
-                        'metadata_name': 'trajectory.none.pd_joint_delta_pos.physx_cuda.json',
-                        'metadata_sha256': '64574eb06308b6c19c347b2436e0fcddb5842b21791ee48d29bac366f90eb436',
-                        'metadata_bytes': 217688,
-                        'metadata_git_blob': '185d187f8239bd154c9b418d02139e7dced94da0',
-                        'official_demonstration_commit': 'baab60ede2e89167c1b7aaed41a9aa8e690a9d1e',
-                        'controller_class': 'PDJointPosController'}}
+MODES = ppo_profile('native_ppo_anymal_reach')["modes"]
 NATIVE_SHA256 = {'__init__.py': '35eafdb4f989800edac4909ba8ea5313c917bf9520ddf082db5bc177cf346e74',
  'agents/__init__.py': 'f3b5daf9e68f6db566e8b983d75d75c97481b9191ca131b483fe517646858862',
  'agents/base_agent.py': '64b0c9f45577ef842ae41449af36529e476ad68d26e726de5c9d858496f8824d',

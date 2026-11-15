@@ -6,12 +6,12 @@ from threading import Event
 from fastapi import HTTPException
 import pytest
 
-from tests.native_execution.test_maniskill_native_service import fixture, multi_seed_execution
+from tests.native_execution.test_maniskill_native_service import multi_seed_execution
 
 
-def failed_execution(fixture, third="queued"):
-    manager, facade, *_ = fixture
-    value = multi_seed_execution(fixture)
+def failed_execution(maniskill_native_service_fixture, third="queued"):
+    manager, facade, *_ = maniskill_native_service_fixture
+    value = multi_seed_execution(maniskill_native_service_fixture)
     selected = value["streams"][:2] if third == "ready" else value["streams"]
     for stream in selected:
         facade.enqueue(value["id"], stream["stream_id"], {"wall_seconds": 100})
@@ -25,9 +25,9 @@ def failed_execution(fixture, third="queued"):
 
 
 @pytest.mark.parametrize("third", ["queued", "succeeded", "ready", "cleaning_up"])
-def test_batch_retry_preserves_other_streams_and_verifies_once(fixture, third):
-    manager, facade, _, _, _, _, calls, client = fixture
-    value = failed_execution(fixture, third)
+def test_batch_retry_preserves_other_streams_and_verifies_once(maniskill_native_service_fixture, third):
+    manager, facade, _, _, _, _, calls, client = maniskill_native_service_fixture
+    value = failed_execution(maniskill_native_service_fixture, third)
     before, queued = len(calls), manager.queue.qsize()
     url = f"/api/maniskill-executions/{value['id']}/retry-failed"
     response = client.post(url, json={"wall_seconds": 200})
@@ -50,9 +50,9 @@ def test_batch_retry_preserves_other_streams_and_verifies_once(fixture, third):
 
 
 @pytest.mark.parametrize("change", ["cancel", "archive", "replace"])
-def test_slow_retry_fences_cancellation_and_changed_attempts(fixture, monkeypatch, change):
-    manager, facade, raw, plans, *_ = fixture
-    value = failed_execution(fixture)
+def test_slow_retry_fences_cancellation_and_changed_attempts(maniskill_native_service_fixture, monkeypatch, change):
+    manager, facade, raw, plans, *_ = maniskill_native_service_fixture
+    value = failed_execution(maniskill_native_service_fixture)
     entered, release = Event(), Event()
     verify = raw._verify
 
@@ -83,9 +83,9 @@ def test_slow_retry_fences_cancellation_and_changed_attempts(fixture, monkeypatc
     assert not facade.lifecycle.preflights
 
 
-def test_batch_retry_rolls_back_all_new_attempts(fixture):
-    manager, facade, *_ = fixture
-    value = failed_execution(fixture)
+def test_batch_retry_rolls_back_all_new_attempts(maniskill_native_service_fixture):
+    manager, facade, *_ = maniskill_native_service_fixture
+    value = failed_execution(maniskill_native_service_fixture)
     before = manager.queue.qsize()
     with manager.store.db:
         manager.store.db.execute("""CREATE TRIGGER fail_retry_fixture BEFORE INSERT ON runs

@@ -1,5 +1,7 @@
 """Exact 4D EE-position replay under current native PullCube physics, without state forcing."""
 from __future__ import annotations
+from ..maniskill_shared import replay_runtime
+from ..maniskill_shared.replay_runtime import StructuralReplayError
 
 import importlib
 import importlib.metadata
@@ -23,19 +25,12 @@ TASK_STATE_POLICY = ('goal_region is a serialized actor derived from the randomi
                      'or persistent reward-history state')
 
 
-class StructuralReplayError(RuntimeError):
-    """A recorded execution error stops this provider's entire native batch."""
+
 
 
 def fail_fast_loop(spec, output_dir, emit, candidate, *, torch=None):
-    def checked_emit(kind, **fields):
-        emit(kind, **fields)
-        # generation_loop emits after its exception handler. Raising here keeps
-        # the real rejected ledger entry and fails the worker before candidate2.
-        if kind == 'candidate' and fields.get('reason') == 'native_execution_error':
-            raise StructuralReplayError('PullCube replay stopped after native_execution_error: '
-                                        + fields.get('detail', ''))
-    return generation_loop(spec, output_dir, checked_emit, candidate, torch=torch)
+    return replay_runtime.fail_fast_loop(spec, output_dir, emit, candidate, torch=torch,
+                                         label='PullCube', loop=generation_loop)
 
 
 def validate_native(native, assets):
@@ -88,57 +83,13 @@ def validate_native(native, assets):
 
 
 def checked_state(state, layout):
-    if set(state) != {'actors', 'articulations'}:
-        raise ValueError('PullCube replay native full state categories differ')
-    leaves = {category + '/' + key: array(value)
-              for category, values in state.items() for key, value in values.items()}
-    if set(leaves) != set(layout):
-        raise ValueError('PullCube replay native full state fields differ')
-    if any(value.shape != (1, layout[key]) or value.dtype != np.float32 for key, value in leaves.items()):
-        raise ValueError('PullCube replay native full state requires singleton float32 batch')
-    return leaves
+    return replay_runtime.checked_state(state, layout, 'PullCube')
 
 
 def run_episode(env, actions, initial, episode, buffer, *, capture=observation_frame):
-    native = env.unwrapped
-    layout = definition()['state_layout']
-    source_state = checked_state(initial, layout)
-    env.reset(seed=episode['seed'])
-    checked_state(native.get_state_dict(), layout)
-    # Restore the recorded randomized goal along with cube, table and Panda.
-    # Native reset may generate a different goal; never recompute or snap it.
-    native.set_state_dict(initial)  # The only state restoration in this candidate.
-    restored = checked_state(native.get_state_dict(), layout)
-    max_error = max(float(np.max(np.abs(restored[key] - source_state[key]))) for key in layout)
-    if max_error > 1e-6:
-        raise ValueError('PullCube native initial state differs after restoration: ' + str(max_error))
-    obs = native.get_obs()
-    if bool(scalar(native.evaluate()['success'])):
-        raise CandidateStop('initial_state_success')
-    buffer.reset(capture(env, obs))
-    out_of_range = 0
-    for raw in actions:
-        buffer.check()
-        if buffer.steps >= HORIZON:
-            raise CandidateStop('native_horizon')
-        command = array(raw)
-        if command.dtype != np.float32 or command.shape != (4,):
-            raise ValueError('PullCube replay command requires exact float32 4D source values')
-        recorded = command.copy()
-        # Metric only. Native controllers alone clip/scale XYZ and the absolute gripper.
-        out_of_range += int(np.any(np.abs(command) > 1))
-        obs, reward, terminated, truncated, info = env.step(command)
-        success = bool(scalar(info['success']))
-        terminated, truncated = bool(scalar(terminated)), bool(scalar(truncated))
-        buffer.append({'command__environment_action': recorded}, capture(env, obs), float(scalar(reward)),
-                      terminated or success, truncated and not success,
-                      round((buffer.steps + 1) * float(native.control_timestep) * 1e9))
-        if success:
-            return buffer.finish(), {'out_of_range_transitions': out_of_range,
-                                     'initial_state_max_abs_error': max_error}
-        if terminated or truncated:
-            raise CandidateStop('native_terminated' if terminated else 'native_horizon')
-    raise CandidateStop('source_actions_exhausted_without_native_success')
+    return replay_runtime.run_episode(env, actions, initial, episode, buffer, capture=capture,
+        layout=definition()['state_layout'], horizon=HORIZON, action_dimension=4,
+        mode=MODE, label='PullCube')
 
 
 def profile(native, assets):

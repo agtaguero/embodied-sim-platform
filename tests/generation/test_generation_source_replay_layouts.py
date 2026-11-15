@@ -183,6 +183,7 @@ def test_robot_asset_roots_and_urdf_references_cannot_escape(tmp_path):
         layouts.robot_asset_identity(source, tmp_path / "assets", package)
 
 
+@pytest.mark.native
 def test_pinned_upstream_flatten_wrapper_preserves_all_16_commands(tmp_path):
     runtime = Path(__file__).resolve().parents[2] / ".runtimes/envs/generation-maniskill/bin/python"
     if not runtime.is_file():

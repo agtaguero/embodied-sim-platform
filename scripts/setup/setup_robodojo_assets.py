@@ -23,7 +23,8 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from local_platform.robodojo.artifacts import canonical, safe_target, validate_inventory, verify_file
+from local_platform.robodojo.artifacts import canonical, validate_inventory
+from local_platform.native.artifacts import safe_target, verify_file
 from local_platform.robodojo.asset_config import robot_configurations
 
 SPEC_PATH = Path(__file__).resolve().parents[2] / "config/runtime-specs/robodojo/asset-source.json"

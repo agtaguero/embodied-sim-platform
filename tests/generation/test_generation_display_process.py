@@ -3,7 +3,6 @@ from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 import io
 import json
-import os
 from pathlib import Path
 import signal
 import sys
@@ -14,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 
 from local_platform.generation_control import display
-from local_platform.generation.service import GenerationService
+from local_platform.generation_control.service import GenerationService
 from tests.generation.test_generation_display import settled, value
 
 

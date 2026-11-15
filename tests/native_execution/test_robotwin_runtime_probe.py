@@ -1,7 +1,5 @@
 """CPU-only identity probe boundaries with tiny explicit synthetic inputs."""
 import hashlib
-import json
-from pathlib import Path
 import subprocess
 import sys
 from types import SimpleNamespace

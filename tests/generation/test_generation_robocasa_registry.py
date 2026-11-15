@@ -2,7 +2,6 @@
 from copy import deepcopy
 import hashlib
 import json
-from pathlib import Path
 from types import SimpleNamespace
 import threading
 
@@ -12,7 +11,7 @@ import pytest
 from local_platform.generation import robocasa_registry_sources as source
 from local_platform.generation import source_replay
 from local_platform.generation import source_replay_robocasa_registry as replay
-from local_platform.generation.dataset import atomic_json, digest
+from local_platform.data_assets.dataset import atomic_json, digest
 from local_platform.generation.native import CandidateStop
 
 
@@ -98,7 +97,7 @@ def test_resource_paths_are_canonical_and_limited_to_native_asset_types(bad):
 
 
 def test_install_id_cannot_create_a_new_cross_split_source_family(tmp_path,monkeypatch):
-    from local_platform.generation.service import GenerationService
+    from local_platform.generation_control.service import GenerationService
     fixed,_,_,_=installed(tmp_path,monkeypatch)
     current=source.source_identity(fixed['id'],tmp_path,fresh=True)
     first={'execution':{'official_source':current},'request':{'seed':0}}
@@ -137,7 +136,6 @@ def test_initial_state_requires_original_fixture_selection_and_no_initial_succes
 
 
 def test_nonzero_mobile_commands_are_submitted_once_on_native_failure(monkeypatch):
-    from local_platform.generation import source_replay_robocasa as helpers
     from local_platform.generation.native import EpisodeBuffer
     import time
     raw=np.array([[.1,-.2,.3,.4,-1.,.6,.7,.8,.9,-.5,.2,1.]],dtype=np.float64)
@@ -192,7 +190,8 @@ def test_registry_catalog_bypasses_stale_asset_hashes(tmp_path, monkeypatch):
     fixed, asset, _, _ = installed(tmp_path, monkeypatch)
     (tmp_path/'.local-data/source-replay'/fixed['id']/'data/extras/episode_000000').mkdir(parents=True)
     original_sha = source.file_hash(asset)
-    monkeypatch.setattr(source_replay, '_cached_hash', lambda path, stamp: original_sha)
+    from local_platform.data_assets import source_integrity
+    monkeypatch.setattr(source_integrity, 'cached_hash', lambda path, stamp: original_sha)
     expected = source.source_identity(fixed['id'], tmp_path)
     asset.write_bytes(asset.read_bytes().replace(b'1 1 1', b'2 1 1'))
     assert source.source_identity(fixed['id'], tmp_path) == expected

@@ -15,7 +15,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse
 
-from local_platform.media_api import artifact_path, read_manifest
+from local_platform.runs.media_api import artifact_path, read_manifest
 
 MAX_OFFSET = 2**31 - 1
 MAX_VIDEO_BYTES = 8 * 1024**2

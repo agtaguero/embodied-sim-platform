@@ -11,7 +11,8 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from local_platform.robodojo.artifacts import canonical, safe_target, verify_file
+from local_platform.robodojo.artifacts import canonical
+from local_platform.native.artifacts import safe_target, verify_file
 
 
 def cached_download(**kwargs):

@@ -1,4 +1,3 @@
-from pathlib import Path
 from types import SimpleNamespace
 import time
 
@@ -119,7 +118,7 @@ def bootstrap_fixture(tmp_path, monkeypatch, data=b'<mujoco><worldbody><geom nam
 
 def test_source_identity_rejects_bootstrap_fixture_geometry_change(tmp_path, monkeypatch):
     import hashlib
-    from local_platform.generation.dataset import atomic_json, digest
+    from local_platform.data_assets.dataset import atomic_json, digest
     path, manifest, item = bootstrap_fixture(tmp_path, monkeypatch)
     semantic_sha = hashlib.sha256(manifest.read_bytes()).hexdigest()
     index = dict(schema_version='robocasa-source-index.v2', files=[], assets=[item],
@@ -146,7 +145,7 @@ def test_official_parent_spelling_survives_real_parquet_index_readback(tmp_path,
     import os
     import pyarrow as pa
     import pyarrow.parquet as pq
-    from local_platform.generation.dataset import atomic_json, digest
+    from local_platform.data_assets.dataset import atomic_json, digest
 
     _, bootstrap, _ = bootstrap_fixture(tmp_path, monkeypatch)
     name = source.ASSET_PREFIX + 'fixtures/cabinets/../../textures/ceramic.png'

@@ -3,7 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from ..native_rpc_invocation import execute as supervise
+from local_platform.native.rpc_invocation import execute as supervise
 from .results import collect
 
 

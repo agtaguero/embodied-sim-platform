@@ -11,7 +11,7 @@ import shutil
 import subprocess
 import sys
 import time
-from .benchmark_catalog import ACTIVE_BENCHMARKS, manifest, manifest_digest, protocol_presets
+from local_platform.benchmarks.catalog import ACTIVE_BENCHMARKS, manifest, manifest_digest, protocol_presets
 from .runtime_paths import runtime_python, runtime_source
 
 ROOT = Path(__file__).resolve().parents[1]

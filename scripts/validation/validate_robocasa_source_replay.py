@@ -44,7 +44,7 @@ def audit_trajectory(arrays, metadata, count):
 def audit(directory):
     import numpy as np
     import pyarrow.parquet as pq
-    from local_platform.generation.dataset import iter_episodes, read_manifest
+    from local_platform.data_assets.dataset import iter_episodes, read_manifest
     from local_platform.generation.robocasa_sources import source_identity
     manifest = read_manifest(directory)
     fixed = manifest['execution']['official_source']
@@ -99,7 +99,7 @@ def audit(directory):
 
 
 def main():
-    from local_platform.generation.dataset import atomic_json
+    from local_platform.data_assets.dataset import atomic_json
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('dataset_directory',type=Path)
     parser.add_argument('--report',type=Path,required=True)

@@ -1,8 +1,6 @@
 import copy
-import hashlib
 import io
 import json
-from pathlib import Path
 
 import h5py
 import numpy as np
@@ -10,7 +8,7 @@ import pytest
 
 from local_platform.generation import libero_registry_sources as registry
 from local_platform.generation import libero_registry_prepare as prepare
-from local_platform.generation.dataset import digest
+from local_platform.data_assets.dataset import digest
 from local_platform.generation.source_replay import file_hash
 
 

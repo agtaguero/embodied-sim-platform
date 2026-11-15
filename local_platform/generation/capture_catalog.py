@@ -5,7 +5,9 @@ import hashlib
 import subprocess
 from pathlib import Path
 
-from .dataset import digest, read_json
+from local_platform.data_assets.dataset import digest, read_json
+from local_platform.native.source_identity import with_native_dependencies
+from .identity import WORKER_SOURCES
 
 ROOT = Path(__file__).resolve().parents[2]
 EVIDENCE = ROOT / 'docs/validation/validation-capture-capabilities.json'
@@ -25,13 +27,14 @@ def code_identity(backend='portable'):
     for name in DEPENDENCIES[backend]:
         path = base / name
         paths.update(path.rglob('*.py') if path.is_dir() else [path])
-    paths.update(base / name for name in ('dataset.py', 'worker.py'))
+    paths.update(ROOT / name for name in WORKER_SOURCES)
     if backend in {'maniskill', 'robotwin'}:
         paths.add(ROOT / 'local_platform/runners' / (backend + '.py'))
         paths.add(ROOT / 'config/runtime-specs' / backend / 'tasks.json')
     if backend == 'robotwin':
-        paths.update([ROOT / 'local_platform/runners/robocasa.py', ROOT / 'local_platform/benchmark_catalog.py'])
-    return digest({str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest() for path in sorted(paths)})
+        paths.update([ROOT / 'local_platform/runners/robocasa.py', ROOT / 'local_platform/benchmarks/catalog.py'])
+    names = with_native_dependencies(ROOT, [str(path.relative_to(ROOT)) for path in paths])
+    return digest({name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in names})
 
 
 def controls(backend):

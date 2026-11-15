@@ -9,7 +9,7 @@ from copy import deepcopy
 import json
 
 from local_platform.evaluation_protocols import digest
-from local_platform.native_execution_service import NativeExecutionService
+from local_platform.native.execution_service import NativeExecutionService
 from local_platform.evaluation.comparison.service import CONDITION_AXES, DENOMINATORS, STATUSES, _AxisValues, _CaseConditions, _CaseSinkError, _check_digest, _hash, _pick, _require
 
 # Stable source identifiers map to fixed SQL namespaces and HTTP namespaces.

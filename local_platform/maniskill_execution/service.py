@@ -1,7 +1,7 @@
 """Fixed ManiSkill checkpoint streams using the original PPO evaluator."""
 import json
 
-from ..native_execution_service import NativeExecutionService
+from local_platform.native.execution_service import NativeExecutionService
 from .contract import PROFILE, PROTOCOL_IDS, execution_contract
 from .models import ExecutionCreate, RunBudget
 from .native import CATALOG, invocation

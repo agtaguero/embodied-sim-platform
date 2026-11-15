@@ -9,7 +9,6 @@ from local_platform.generation import catalog, native_ppo, provider_registry, wo
 from local_platform.generation.native_ppo import assets
 from local_platform.runners import maniskill
 from tests.generation.runtime_layout_identity_baseline import BASELINE
-from tests.generation.test_generation_provider_registry import repository
 
 
 def test_pre_layout_snapshot_names_its_commit_and_preserves_historical_evidence_bytes():
@@ -19,15 +18,15 @@ def test_pre_layout_snapshot_names_its_commit_and_preserves_historical_evidence_
         assert hashlib.sha256((provider_registry.ROOT / name).read_bytes()).hexdigest() == expected
 
 
-def test_path_helper_drift_changes_provider_identity_and_rejects_frozen_worker(repository, monkeypatch):
-    monkeypatch.setattr(worker, '__file__', str(repository / 'local_platform/generation/worker.py'))
-    provider_identity = provider_registry.code_identity('example', repository)
+def test_path_helper_drift_changes_provider_identity_and_rejects_frozen_worker(generation_provider_registry_repository, monkeypatch):
+    monkeypatch.setattr(worker, '__file__', str(generation_provider_registry_repository / 'local_platform/generation/worker.py'))
+    provider_identity = provider_registry.code_identity('example', generation_provider_registry_repository)
     frozen = {'execution': {'python': sys.executable, 'versions': {}},
               'worker_code_sha256': worker.code_identity()}
     worker.verify_runtime(frozen)
-    helper = repository / 'local_platform/runtime_paths.py'
+    helper = generation_provider_registry_repository / 'local_platform/runtime_paths.py'
     helper.write_text(helper.read_text() + '\n# changed installation path binding\n')
-    assert provider_registry.code_identity('example', repository) != provider_identity
+    assert provider_registry.code_identity('example', generation_provider_registry_repository) != provider_identity
     assert worker.code_identity() != frozen['worker_code_sha256']
     with pytest.raises(ValueError, match='implementation changed; create a new plan'):
         worker.verify_runtime(frozen)

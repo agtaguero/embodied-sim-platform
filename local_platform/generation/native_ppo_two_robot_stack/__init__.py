@@ -1,5 +1,6 @@
 """Fixed official dual PandaWristCam PPO with native 76D state and raw action16."""
 from __future__ import annotations
+from ..maniskill_shared import ppo_recording
 
 import importlib.metadata
 import os
@@ -31,19 +32,11 @@ STATE_FIELD_NOTES = {
 
 
 def policy_state(obs):
-    state = array(obs)
-    if state.shape != (1, 76) or state.dtype != np.float32:
-        raise ValueError('TwoRobotStackCube PPO requires native float32 state with shape (1, 76)')
-    return state[0].copy()
+    return ppo_recording.policy_state(obs, 76, 'TwoRobotStackCube')
 
 
 def raw_command(action, mode):
-    if mode not in MODES:
-        raise ValueError('Unsupported TwoRobotStackCube PPO control mode')
-    command = array(action)
-    if command.dtype != np.float32 or command.shape != (1, MODES[mode]['action_dimension']):
-        raise ValueError('TwoRobotStackCube PPO requires finite float32 actor_mean of the bound dimension')
-    return command[0].copy()
+    return ppo_recording.raw_command(action, mode, MODES, 'TwoRobotStackCube')
 
 
 def capture(env, obs):

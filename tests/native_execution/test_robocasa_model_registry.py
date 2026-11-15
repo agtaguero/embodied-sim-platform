@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 from fastapi import HTTPException
 
-from local_platform.model_control import ModelControl
+from local_platform.models.control import ModelControl
 from local_platform.robocasa_execution import io, policy
 from local_platform.robocasa_execution import model_registry as registry
 from tests.native_execution.test_robotwin_model_registry import Capacity

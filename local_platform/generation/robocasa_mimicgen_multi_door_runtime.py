@@ -14,7 +14,7 @@ from local_platform.runtime_paths import runtime_source
 import subprocess
 import sys
 
-from .dataset import read_json
+from local_platform.data_assets.dataset import read_json
 from .source_replay import file_hash
 from .. import robocasa_assets as robocasa_mimicgen_assets
 from .robocasa_mimicgen_tasks_source import source_identity, load_task_definition

@@ -50,7 +50,7 @@ class ValidationManager:
 
 def check_dataset(directory, *, allow_partial=False):
     import numpy as np
-    from local_platform.generation.dataset import iter_episodes, iter_transitions, read_manifest
+    from local_platform.data_assets.dataset import iter_episodes, iter_transitions, read_manifest
     manifest = read_manifest(directory)
     states = {"READY", "PARTIAL"} if allow_partial else {"READY"}
     if (manifest["status"] not in states or manifest.get("native_success_verified") is not True
@@ -112,8 +112,8 @@ def main(argv=None):
         parser.error("Use a dedicated validation directory, not the live platform data directory")
     os.environ["SIM_PLATFORM_RUNTIME_ROOT"] = str(runtime_root)
     from local_platform.generation import catalog
-    from local_platform.generation.dataset import atomic_json, digest, read_json
-    from local_platform.generation.service import GenerationService, TERMINAL
+    from local_platform.data_assets.dataset import atomic_json, digest, read_json
+    from local_platform.generation_control.service import GenerationService, TERMINAL
     protected_gates = {catalog.EVIDENCE_PATH.resolve(),
                        (ROOT / "docs/validation/validation-generation-capabilities.json").resolve()}
     for output in (args.evidence_output, args.report):

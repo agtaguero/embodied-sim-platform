@@ -10,7 +10,7 @@ import pytest
 
 from local_platform.generation import robocasa_mimicgen_stove_source as source
 from local_platform.generation import robocasa_mimicgen_tasks_source as base
-from local_platform.generation.dataset import atomic_json, read_json
+from local_platform.data_assets.dataset import atomic_json, read_json
 from local_platform.generation.provider_registry import registration
 from local_platform.generation.source_replay import file_hash
 from tests.generation.test_robocasa_mimicgen_tasks_source import MODALITY, make_task_source

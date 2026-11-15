@@ -12,7 +12,7 @@ import uuid
 
 from fastapi import HTTPException
 
-from ..model_control import now
+from local_platform.native.serde import now
 from .control import ROOT, consumer_identity, external_config
 
 TERMINAL = {'PASSED', 'FAILED', 'CANCELLED', 'INTERRUPTED'}
@@ -181,9 +181,9 @@ class ExternalValidations:
         from ..integration import resolve_binding, verify_binding, make_evaluation_protocol
         from ..integration.schema import canonical_json
         from ..integration.wire import observation_to_tensors
-        from ..policy_client import PolicyClientV2
-        from ..vla.checkpoint_bridge import native_fixture_observation
-        from ..vla.profile import OBSERVATIONS
+        from local_platform.models.policy_client import PolicyClientV2
+        from local_platform.integration.checkpoint_mapping import native_fixture_observation
+        from local_platform.integration.native_profile import OBSERVATIONS
         from ..runners.libero import TASK_IDS
         model = self.registry.get_version(job['version_id'])
         deployment = self.registry.get_deployment(job['deployment_id'])

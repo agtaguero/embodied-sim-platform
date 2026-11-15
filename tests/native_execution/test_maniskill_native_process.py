@@ -6,7 +6,7 @@ import sys
 import pytest
 
 from local_platform.maniskill_execution import process as module
-from local_platform.native_processes import _live_group
+from local_platform.native.processes import _live_group
 
 
 @pytest.fixture

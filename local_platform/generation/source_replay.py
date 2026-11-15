@@ -5,7 +5,7 @@ Workers verify the approved bytes again and never download missing resources.
 """
 from __future__ import annotations
 
-import functools
+from local_platform.data_assets.source_integrity import file_hash, cached_hash as _cached_hash, checked_file
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
 import json
@@ -37,35 +37,10 @@ def definition(source_id):
     raise ValueError("Unregistered official demonstration source")
 
 
-def file_hash(path):
-    h = hashlib.sha256()
-    with Path(path).open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            h.update(block)
-    return h.hexdigest()
 
 
-@functools.lru_cache(maxsize=32)
-def _cached_hash(path, stamp):
-    return file_hash(path)
 
 
-def checked_file(path, expected, *, fresh=False):
-    path = Path(path)
-    if path.is_symlink() or not path.is_file():
-        raise ValueError("Official source missing or not a regular file: " + str(path))
-    before = path.stat()
-    if before.st_size != expected["size_bytes"]:
-        raise ValueError("Official source size differs: " + str(path))
-    stamp = (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
-    actual = file_hash(path) if fresh else _cached_hash(str(path), stamp)
-    after = path.stat()
-    after_stamp = (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
-    if actual != expected["sha256"]:
-        raise ValueError(f"Official source checksum differs: {path}; expected={expected['sha256']}; actual={actual}")
-    if after_stamp != stamp:
-        raise ValueError("Official source file changed during verification: " + str(path))
-    return {"path": str(path.absolute()), "sha256": actual, "size_bytes": before.st_size}
 
 
 def inspect_source(source, directory):
@@ -77,7 +52,7 @@ def inspect_source(source, directory):
     with h5py.File(directory / "trajectory.h5", "r") as data:
         validate_hdf5_links(data)
         if source["benchmark_id"] == "maniskill":
-            from .dataset import read_json
+            from local_platform.data_assets.dataset import read_json
             from .source_replay_maniskill_layouts import source_layout, validate_metadata, validate_trajectory
             meta = read_json(directory / "trajectory.json")
             layout = source_layout(source)
@@ -151,7 +126,7 @@ def source_identity(source_id, runtime_root, *, fresh=False):
     manifest_path = directory / "manifest.json"
     if directory.is_symlink() or not manifest_path.is_file():
         raise ValueError("官方示范尚未准备，请运行 prepare_generation_sources.py：" + source_id)
-    from .dataset import read_json
+    from local_platform.data_assets.dataset import read_json
     manifest = read_json(manifest_path)
     files = {name: checked_file(directory / name, expected, fresh=fresh)
              for name, expected in source["files"].items()}
@@ -218,7 +193,7 @@ def physx_library_identity(runtime_root):
 
 def prepare(source_id, runtime_root, *, archive_path=None):
     """Explicit bounded download/setup; preserves existing sources and archives."""
-    from .dataset import atomic_json
+    from local_platform.data_assets.dataset import atomic_json
     source = definition(source_id)
     root = Path(runtime_root).resolve()
     destination = root / ".local-data/source-replay" / source_id

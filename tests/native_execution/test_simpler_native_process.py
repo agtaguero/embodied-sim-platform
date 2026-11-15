@@ -5,8 +5,8 @@ import sys
 
 import pytest
 
-from local_platform.native_processes import _live_group
-from local_platform import native_rpc_invocation as supervisor
+from local_platform.native.processes import _live_group
+from local_platform.native import rpc_invocation as supervisor
 from local_platform.simpler_execution import process as module
 from local_platform.simpler_execution.native import TABLE_TASKS
 

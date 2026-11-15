@@ -15,7 +15,7 @@ import subprocess
 import sys
 from types import ModuleType
 
-from local_platform.robodojo.artifacts import safe_target, verify_file
+from local_platform.native.artifacts import safe_target, verify_file
 
 
 def verify_source(source: Path, revision: str):

@@ -49,7 +49,7 @@ def freeze_execution_binding(spec: dict, backend: dict) -> dict:
 
 def integration_runner_identity() -> str:
     """Freeze the local observation/control bridge alongside the native runtime."""
-    paths = [ROOT / "local_platform" / name for name in ("worker.py", "media.py", "evaluation_limits.py", "benchmark_rpc.py")]
+    paths = [ROOT / "local_platform" / name for name in ("worker.py", "runs/media.py", "evaluation/limits.py", "benchmarks/rpc.py")]
     for folder in ("benchmarks", "runners", "integration"):
         paths.extend(sorted((ROOT / "local_platform" / folder).rglob("*.py")))
     return hashlib.sha256(encode({str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()

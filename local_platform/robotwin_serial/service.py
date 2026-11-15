@@ -1,13 +1,14 @@
 """Native serial RoboTwin configurations on the common invocation ledger."""
 import json
+from local_platform.native.source_identity import shared_execution_sources
 from pathlib import Path
 import subprocess
 import tempfile
 
 from ..evaluation_protocols import digest, get_protocol
-from ..native_execution_service import NativeExecutionService
-from ..native_input_identity import driver_identity, file_identity
-from ..robotwin_execution.model_registry import process_environment
+from local_platform.native.execution_service import NativeExecutionService
+from local_platform.native.input_identity import driver_identity, file_identity
+from local_platform.native.environment import process_environment
 from .contract import PROTOCOL_ID, PROFILE, RETRY, execution_contract
 from .models import ExecutionCreate, RunBudget
 from .process import execute, reap_policy
@@ -60,8 +61,9 @@ class RoboTwinSerialService(NativeExecutionService):
         paths = ["local_platform/robotwin_serial/" + name for name in
                  ("contract.py", "models.py", "service.py", "process.py", "results.py", "worker.py")]
         paths += ["local_platform/" + name for name in
-                  ("robotwin_execution/reference.py", "robotwin_execution/probe.py", "native_execution_service.py",
-                   "native_processes.py", "native_policy_invocation.py", "native_input_identity.py", "runtime_paths.py")]
+                  ("robotwin_execution/reference.py", "robotwin_execution/probe.py", "native/execution_service.py",
+                   "native/processes.py", "native/policy_invocation.py", "native/input_identity.py", "runtime_paths.py")]
+        paths = sorted(set(paths + shared_execution_sources()))
         value = {"schema": "robotwin-serial-preflight.v1", "model_id": inputs["model_id"],
                  "binding": binding, "native": native, "protocol_sha256": get_protocol(PROTOCOL_ID)["sha256"],
                  "ffmpeg": {"path": str(ffmpeg), "identity": file_identity(ffmpeg)},

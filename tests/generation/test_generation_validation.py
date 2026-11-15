@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from local_platform.generation.dataset import publish_dataset, write_episode
+from local_platform.data_assets.dataset import publish_dataset, write_episode
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts/validation/validate_generation_capability.py"
 spec = importlib.util.spec_from_file_location("generation_validation", SCRIPT)
@@ -61,7 +61,8 @@ def test_validation_cli_refuses_live_control_directory(tmp_path):
 @pytest.mark.parametrize("argument", ["--evidence-output", "--report"])
 @pytest.mark.parametrize("alias", [False, True])
 def test_validation_cli_cannot_write_current_or_historical_gate(tmp_path, monkeypatch, gate_kind, argument, alias):
-    from local_platform.generation import catalog, service
+    from local_platform.generation import catalog
+    from local_platform.generation_control import service as service
     project = tmp_path / "project"
     current = project / "config/generation/capability-gate.json"
     historical = project / "docs/validation/validation-generation-capabilities.json"
@@ -100,7 +101,8 @@ def test_diagnostics_cannot_emit_formal_admission_evidence(tmp_path, count):
 def test_cli_default_is_formal_ten_and_explicit_one_remains_diagnostic(tmp_path, monkeypatch, target):
     monkeypatch.setenv("SIM_PLATFORM_RUNTIME_ROOT", str(validation.ROOT))
     import json
-    from local_platform.generation import catalog, service
+    from local_platform.generation import catalog
+    from local_platform.generation_control import service as service
     from local_platform.generation.acceptance import ADMISSION_POLICY
     count = 10 if target is None else target
     requests = []
@@ -146,7 +148,8 @@ def test_cli_default_is_formal_ten_and_explicit_one_remains_diagnostic(tmp_path,
 def test_formal_shortfall_writes_separate_admission_only_after_positive_clean_readback(tmp_path, monkeypatch, count, native_error):
     monkeypatch.setenv("SIM_PLATFORM_RUNTIME_ROOT", str(validation.ROOT))
     import json
-    from local_platform.generation import catalog, service
+    from local_platform.generation import catalog
+    from local_platform.generation_control import service as service
     item = {'id': 'test-task', 'available': True, 'identity_sha256': 'recipe-id',
             'execution': {}, 'method': 'SCRIPT_PLANNER'}
     monkeypatch.setattr(catalog, 'get_catalog', lambda *a, **k: {'items': [item]})
@@ -192,7 +195,8 @@ def test_formal_shortfall_writes_separate_admission_only_after_positive_clean_re
 def test_validation_cli_unknown_recipe_is_selected_and_cannot_start_worker(tmp_path, monkeypatch):
     monkeypatch.setenv("SIM_PLATFORM_RUNTIME_ROOT", str(validation.ROOT))
     import json
-    from local_platform.generation import catalog, service
+    from local_platform.generation import catalog
+    from local_platform.generation_control import service as service
     original = catalog.get_catalog
     calls = []
     def selected_only(config=None, refresh=False, *, recipe_ids=None):
@@ -217,7 +221,8 @@ def test_validation_cli_unknown_recipe_is_selected_and_cannot_start_worker(tmp_p
 def test_validation_cli_keeps_selected_asset_and_runtime_failures_closed(tmp_path, monkeypatch, reason):
     monkeypatch.setenv("SIM_PLATFORM_RUNTIME_ROOT", str(validation.ROOT))
     import json
-    from local_platform.generation import catalog, service
+    from local_platform.generation import catalog
+    from local_platform.generation_control import service as service
     def selected_only(config=None, refresh=False, *, recipe_ids=None):
         assert refresh and recipe_ids == ["selected.recipe"]
         return {"items": [{"id": "selected.recipe", "available": False, "reason": reason}]}

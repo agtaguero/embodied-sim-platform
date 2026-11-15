@@ -11,7 +11,7 @@ import random
 import sys
 
 from local_platform.runners import libero as native
-from local_platform.vla import profile
+from local_platform.integration import native_profile as profile
 
 
 def _canonical(value):
@@ -61,7 +61,7 @@ def _raw_observation(observation):
 
 def run(spec, emit, record, policy_config, media=None, *, output_dir, source_path=None):
     import numpy as np
-    from local_platform.policy_client import PolicyClient, PolicyError
+    from local_platform.models.policy_client import PolicyClient, PolicyError
 
     protocol = _validate_protocol(spec, policy_config)
     identity = native.source_identity(source_path)

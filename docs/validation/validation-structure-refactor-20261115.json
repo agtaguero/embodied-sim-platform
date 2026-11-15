@@ -1,0 +1,195 @@
+{
+  "schema_version": "structure-refactor-validation.v1",
+  "date": "2026-11-15",
+  "status": "code-regression-passed-formal-native-retest-pending",
+  "base_commit": "5f205cb720f4013942c2e75dd0b6d8fa85bd2d73",
+  "checkpoint": "checkpoint/2026-11-15-before-structure-refactor",
+  "remote_sync": {
+    "ordinary_fetch": "failed on pre-existing internal refs/codex/turn-diffs/checkpoints object",
+    "verified_fallback": "git ls-remote origin refs/heads/main; existing local object and complete linear ancestry verified; ff-only merged verified SHA",
+    "remote_rechecked_before_commit": "5f205cb720f4013942c2e75dd0b6d8fa85bd2d73"
+  },
+  "scope": {
+    "backend_modules_relocated": 29,
+    "documents_relocated": 95,
+    "duplicate_test_functions_consolidated": 124,
+    "parameterized_contract_functions": 38,
+    "mapped_test_cases_before": 329,
+    "mapped_test_cases_after": 329,
+    "test_case_mapping": "docs/validation/validation-test-case-migration-20261115.json",
+    "maniskill_source_families": 12,
+    "maniskill_common_replay_loops": 9,
+    "maniskill_ppo_policy_families": 11
+  },
+  "backend": {
+    "command": "SIM_PLATFORM_DATA=/tmp/structure-final-host-default .venv/bin/python -m pytest -q -o faulthandler_timeout=120 --basetemp=/tmp/structure-final-host --junitxml=/tmp/structure-final-host.xml",
+    "passed": 8183,
+    "skipped": 8,
+    "failed": 0,
+    "errors": 0,
+    "seconds": 364.984,
+    "skip_details": [
+      {
+        "test": ".tests.native_execution.test_libero_metric_reference",
+        "message": "collection skipped",
+        "detail": "('/home/byd/Projects/sim-platform/tests/native_execution/test_libero_metric_reference.py', 12, 'Skipped: Complete LIBERO metric test needs the dedicated native environment')"
+      },
+      {
+        "test": "tests.generation.test_generation_lerobot.test_official_v3_export_reads_all_frames_and_preserves_native_contract[False]",
+        "message": "Install the pinned independent LeRobot export environment",
+        "detail": "/home/byd/Projects/sim-platform/tests/generation/test_generation_lerobot.py:16: Install the pinned independent LeRobot export environment"
+      },
+      {
+        "test": "tests.generation.test_generation_lerobot.test_official_v3_export_reads_all_frames_and_preserves_native_contract[True]",
+        "message": "Install the pinned independent LeRobot export environment",
+        "detail": "/home/byd/Projects/sim-platform/tests/generation/test_generation_lerobot.py:16: Install the pinned independent LeRobot export environment"
+      },
+      {
+        "test": "tests.generation.test_generation_lerobot.test_official_multi_episode_tasks_precision_and_irregular_time",
+        "message": "Install the pinned independent LeRobot export environment",
+        "detail": "/home/byd/Projects/sim-platform/tests/generation/test_generation_lerobot.py:91: Install the pinned independent LeRobot export environment"
+      },
+      {
+        "test": "tests.generation.test_generation_lerobot.test_official_export_keeps_successful_partial_dataset_and_quantity_shortfall",
+        "message": "Install the pinned independent LeRobot export environment",
+        "detail": "/home/byd/Projects/sim-platform/tests/generation/test_generation_lerobot.py:128: Install the pinned independent LeRobot export environment"
+      },
+      {
+        "test": "tests.generation.test_generation_native_validation.test_native_job_official_readback_admits_current_catalog_and_preserves_outcome[False]",
+        "message": "Pinned independent official LeRobot environment required",
+        "detail": "/home/byd/Projects/sim-platform/tests/generation/test_generation_native_validation.py:48: Pinned independent official LeRobot environment required"
+      },
+      {
+        "test": "tests.generation.test_generation_native_validation.test_native_job_official_readback_admits_current_catalog_and_preserves_outcome[True]",
+        "message": "Pinned independent official LeRobot environment required",
+        "detail": "/home/byd/Projects/sim-platform/tests/generation/test_generation_native_validation.py:48: Pinned independent official LeRobot environment required"
+      },
+      {
+        "test": "tests.models.test_checkpoint_bridge.test_actual_frozen_libero_fixture_is_exact_when_installed",
+        "message": "Optional native LIBERO fixture is not installed",
+        "detail": "/home/byd/Projects/sim-platform/tests/models/test_checkpoint_bridge.py:47: Optional native LIBERO fixture is not installed"
+      }
+    ],
+    "warnings": [
+      "2 pytest parametrize iterator deprecations",
+      "1 upstream RoboCasa source invalid escape sequence"
+    ],
+    "environment": "Host execution; temporary socket/process access; isolated test data",
+    "final_source_check": "Trailing blank lines were normalized before this full run; Python ASTs unchanged. git diff --cached --check passes.",
+    "sandbox_attempt": "Aborted before first test at Starlette TestClient startup under restricted sandbox; host rerun is the acceptance result."
+  },
+  "frontend": {
+    "build": "npm --prefix apps/web run build: passed",
+    "tests": "npm --prefix apps/web test: 24 passed, 0 failed, 0 skipped",
+    "known_build_warning": "Existing chunks exceed 500 kB; route-level code splitting remains optional follow-up",
+    "ui": {
+      "tool": "isolated headless Chrome",
+      "pages": [
+        "#/runs/history",
+        "#/runs/batches",
+        "#/system/environment",
+        "#/system/checks"
+      ],
+      "result": "DOM and screenshots inspected; empty history/batches, restored capacity and uninspected runtime state render correctly",
+      "scope": "Rendering review only; component behavior covered by full frontend tests. No simulator/model execution or end-to-end interactive workflow claimed.",
+      "evidence": [
+        {
+          "page": "history",
+          "screenshot": ".local-data/maintenance/structure-refactor-20261115/ui/history.png",
+          "sha256": "517108924cb13fab9a2896e3963fdd5ae21388ba04c37ad08827352dede2487e",
+          "checked": "rendered with isolated headless Chrome; DOM and screenshot inspected"
+        },
+        {
+          "page": "batches",
+          "screenshot": ".local-data/maintenance/structure-refactor-20261115/ui/batches.png",
+          "sha256": "05f7cfd2504344cd0332d778672ba57d2f7b1bd83cab6915d6fdbb6df0d947bf",
+          "checked": "rendered with isolated headless Chrome; DOM and screenshot inspected"
+        },
+        {
+          "page": "system",
+          "screenshot": ".local-data/maintenance/structure-refactor-20261115/ui/system.png",
+          "sha256": "a1b5ae55842dd67c529a9ed98e984c3e5a8d50fb82e6bc07a2f8f77214793539",
+          "checked": "rendered with isolated headless Chrome; DOM and screenshot inspected"
+        },
+        {
+          "page": "checks",
+          "screenshot": ".local-data/maintenance/structure-refactor-20261115/ui/checks.png",
+          "sha256": "a1c94750bb70387acfe2e1533d7dddc4705f0998508e7a81e18c0b6aa44ff457",
+          "checked": "rendered with isolated headless Chrome; DOM and screenshot inspected"
+        }
+      ]
+    }
+  },
+  "execution_identity": {
+    "worker_before": "03fcaab8ea99d74f700bfd6d2f72b668f1dcb0191922f92527f2570e48553e98",
+    "worker_after": "74ce8fda19f348e6d3be45f9fd98293e5f293611d3f16e824f473bab374d3ced",
+    "providers_total": 78,
+    "providers_changed": 78,
+    "preserved_historical_artifacts": [
+      "config/generation/capability-gate.json",
+      "existing docs/validation/*.json",
+      "frozen runtime and protocol fixtures"
+    ],
+    "admission": "Old frozen plans and qualification cannot be reused. No historical manifest updated to new code SHA. Selected provider is verified before import."
+  },
+  "required_future_validation": [
+    "Rebuild machine bindings and formally qualify changed model/runtime identities",
+    "Fresh per-recipe NATIVE_VALIDATION, real simulation and official LeRobot write/readback",
+    "Complete benchmark evaluation on newly generated data"
+  ],
+  "optional_engineering_deferred": [
+    "GitHub Actions CI (original A1)",
+    "Installable control-plane package (original A8)"
+  ],
+  "retirement_report": "docs/validation/validation-local-data-retest-reset-20261115.json",
+  "detailed_ignored_evidence": {
+    ".local-data/maintenance/structure-refactor-20261115/sim-structure-refactor-acceptance.xml.gz": {
+      "sha256": "a1952d223b2a6f6231ba686995b74eb5f5e8f487e5db920cf8ff5d93e4e403b6",
+      "raw_sha256": "47334a859292829b265af59682b1d1b00e6cffe5f779384b4952714a4e1cc657",
+      "raw_bytes": 1385424
+    },
+    ".local-data/maintenance/structure-refactor-20261115/sim-structure-refactor-acceptance.log.gz": {
+      "sha256": "f39d4c2f0ec19108d9d45247b0f492dd6f49603adf8e45795ab800521a6eaae7",
+      "raw_sha256": "a873d84e8af9daeecb70427d87a4b7ac6a2c2491a59ea48bb73a2d231423f228",
+      "raw_bytes": 10408
+    },
+    ".local-data/maintenance/structure-refactor-20261115/sim-refactor-web-tests-final.log.gz": {
+      "sha256": "2b6308233c4a4594d727f90209c831deabb4ba97b51404cc16aa3dacf7e7adb6",
+      "raw_sha256": "b347de099051a6ba326df9a780097f45356dd9a19503956f87690ef5a72b18b8",
+      "raw_bytes": 1479
+    },
+    ".local-data/maintenance/structure-refactor-20261115/sim-refactor-web-build-final.log.gz": {
+      "sha256": "fec49ee3e0ebc9f77602f8f640430a88492d38e4271219518640da94fe47aa97",
+      "raw_sha256": "010befe2b9461d4d2e1a1c181d419cc132a7729da4b2cfff5cbad8e80d970709",
+      "raw_bytes": 1185
+    },
+    ".local-data/maintenance/structure-refactor-20261115/structure-final-host.xml.gz": {
+      "sha256": "d11e6b52622fb9055e4a0d09b3aba0e5285020373b1d220bf6cac1704a3f659a",
+      "raw_sha256": "dc9aff3d5ff2bb837782167ab7025ebb7dd450a7f13c95975aee6d2901ad90b2",
+      "raw_bytes": 1385421
+    },
+    ".local-data/maintenance/structure-refactor-20261115/structure-final-host.log.gz": {
+      "sha256": "57983170f5759ce22160df5594356aef072c8f5383cb1ca9bf5b2486b6d4ef06",
+      "raw_sha256": "725b67fd522195938e35dae62538d8ea1d4f81d2a11931c1a777ba8cc05310d4",
+      "raw_bytes": 10408
+    }
+  },
+  "static_checks": {
+    "command": "./scripts/dev/static_checks.sh",
+    "ruff": "passed; pre-existing invalid noqa warning at local_platform/runners/maniskill.py:259",
+    "markdown_files": 134,
+    "broken_links": 0,
+    "validation_index_errors": []
+  },
+  "test_artifacts_cleanup": {
+    "plan_sha256": "a61131f0dc9f6c16510061a0d1862c2617f631b8474e22fbff923882cb4582fc",
+    "files": 206124,
+    "directories": 207232,
+    "symlinks": 8393,
+    "special_test_nodes": 31,
+    "logical_bytes": 2715170887,
+    "status": "complete",
+    "manifest": ".local-data/maintenance/structure-refactor-20261115/test-artifacts-files.json.gz",
+    "retained": "Compressed final JUnit and logs, reviewed UI screenshots, migration and deletion manifests"
+  }
+}

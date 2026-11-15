@@ -1,8 +1,6 @@
 """Composition consumes immutable files and shares, but isolates, native lifecycle."""
-from copy import deepcopy
-import json
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 

@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 
-from ..native_runtime_tools import native_tools as _native_tools
+from local_platform.native.runtime_tools import native_tools as _native_tools
 
 
 def native_tools(project, *, initialize=False):

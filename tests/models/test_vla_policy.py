@@ -9,11 +9,11 @@ import grpc
 import numpy as np
 import pytest
 
-from local_platform.policy_client import PolicyClient, PolicyError
-from local_platform.policy_runtime import PolicyCore, PolicyService, Rejected
+from local_platform.models.policy_client import PolicyClient
+from local_platform.models.policy_runtime import PolicyCore, PolicyService, Rejected
 from local_platform.rpc import policy_pb2 as p
 from local_platform.rpc import policy_pb2_grpc as service
-from local_platform.vla.profile import IO_PROFILE, OBSERVATIONS
+from local_platform.integration.native_profile import IO_PROFILE, OBSERVATIONS
 
 
 class ExplicitTestVLA:

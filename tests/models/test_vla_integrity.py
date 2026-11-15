@@ -10,7 +10,7 @@ import pytest
 
 from local_platform.vla import artifacts, control, policy
 from local_platform.vla.artifacts import digest, file_sha256
-from local_platform.vla.profile import OBSERVATIONS
+from local_platform.integration.native_profile import OBSERVATIONS
 
 
 @pytest.fixture

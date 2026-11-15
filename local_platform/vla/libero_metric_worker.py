@@ -4,7 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from ..native_policy_rpc import serve
+from local_platform.native.policy_rpc import serve
 from .catalog import MODELS
 from .libero_metric import BOUNDARY, MetricPolicy
 

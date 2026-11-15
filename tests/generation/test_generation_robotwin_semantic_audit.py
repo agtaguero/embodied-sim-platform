@@ -9,8 +9,7 @@ import sys
 import numpy as np
 import pytest
 
-from local_platform.generation.dataset import (atomic_json, digest, publish_dataset,
-                                                read_episode, write_episode)
+from local_platform.data_assets.dataset import atomic_json, digest, publish_dataset, read_episode, write_episode
 from scripts.validation import audit_robotwin_semantic_roles as audit
 
 

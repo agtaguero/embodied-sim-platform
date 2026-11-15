@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from local_platform.evaluation_protocols import digest
-from local_platform.benchmark_context import comparison_context, frozen_context
+from local_platform.benchmarks.context import comparison_context, frozen_context
 from local_platform.robocasa_execution.contract import PROFILES, IO_PROFILE
 from local_platform.robocasa_execution.ledger import RoboCasaLedger, _token, _metadata, _references
 from local_platform.robocasa_execution.policy import binding_identity

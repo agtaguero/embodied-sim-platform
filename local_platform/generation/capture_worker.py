@@ -20,7 +20,7 @@ import time
 import numpy as np
 
 from .capture_input import worker_packet, CaptureLimit
-from .dataset import read_json, write_episode
+from local_platform.data_assets.dataset import read_json, write_episode
 from .portable import profile
 from .portable.task import CONTROL_DT, HOME, ROBOT_ID, TASK_ID, Kinematics, quality, scene, script_targets, task_identity
 

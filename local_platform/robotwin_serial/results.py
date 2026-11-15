@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from ..native_input_identity import file_identity
+from local_platform.native.input_identity import file_identity
 from ..robotwin_execution.reference import admitted_trials
 
 

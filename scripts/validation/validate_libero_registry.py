@@ -11,8 +11,8 @@ sys.path.insert(0,str(ROOT))
 
 
 def main():
-    from local_platform.generation.dataset import atomic_json,read_json
-    from local_platform.generation.libero_registry_validation import make_plan,apply_plan
+    from local_platform.data_assets.dataset import atomic_json, read_json
+    from local_platform.generation_control.libero_registry_validation import make_plan,apply_plan
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command',required=True)
     preview = commands.add_parser('plan')

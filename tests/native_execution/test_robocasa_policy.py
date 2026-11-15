@@ -103,7 +103,9 @@ def test_wire_preserves_float64_bits_and_unused_nonfinite_tail():
 @pytest.mark.parametrize("mutation", ["old_encoding", "wrong_shape", "boolean_shape", "short_data", "bad_base64", "extra_field"])
 def test_float64_wire_rejects_changed_encoding_or_shape(mutation):
     packet = policy._pack_action_chunk(np.zeros((50, 12)))
-    if mutation == "old_encoding": packet = policy._transport._pack_action_chunk(np.zeros((50, 12)))
+    if mutation == "old_encoding":
+        from local_platform.robotwin_execution.policy import _pack_action_chunk
+        packet = _pack_action_chunk(np.zeros((50, 12)))
     elif mutation == "wrong_shape": packet["shape"] = [12, 50]
     elif mutation == "boolean_shape": packet["shape"] = [True, 12]
     elif mutation == "short_data": packet["data"] = packet["data"][:-4]

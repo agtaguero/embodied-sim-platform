@@ -1,12 +1,13 @@
 """Freeze current checkpoint admission and independent native sequence inputs."""
+from local_platform.native.source_identity import shared_execution_sources
 import json
 import os
 from pathlib import Path
 import subprocess
 
 from ..evaluation_protocols import digest, get_protocol
-from ..native_input_identity import driver_identity, file_identity
-from ..runtime_identity import inspect_environment, pinned_packages
+from local_platform.native.input_identity import driver_identity, file_identity
+from local_platform.native.runtime_identity import inspect_environment, pinned_packages
 from ..runtime_paths import runtime_python, runtime_source
 from ..vla.artifacts import verify_source
 from ..vla.catalog import MODELS
@@ -57,9 +58,10 @@ def freeze(project, models, plan, model_id):
         raise ValueError('Native LIBERO inspection differs from selected task order')
     files = sorted((project / 'local_platform/libero_execution').glob('*.py'))
     files += [project / 'local_platform' / name for name in (
-        'runners/libero.py', 'native_execution_service.py', 'native_rpc_invocation.py', 'native_policy_rpc.py',
-        'native_episode_media.py', 'native_processes.py', 'native_input_identity.py', 'media.py', 'runtime_identity.py',
-        'runtime_paths.py', 'model_control.py', 'model_entry/control.py')]
+        'runners/libero.py', 'benchmarks/libero_catalog.py', 'native/execution_service.py', 'native/rpc_invocation.py', 'native/policy_rpc.py',
+        'native/episode_media.py', 'native/processes.py', 'native/input_identity.py', 'runs/media.py', 'native/runtime_identity.py',
+        'runtime_paths.py', 'models/control.py', 'model_entry/control.py')]
+    files += [project / name for name in shared_execution_sources()]
     files += locks + [project / 'config/runtime-specs/libero/source.json']
     ffmpeg = project / '.runtimes/tools/bin/ffmpeg'
     value = {'schema': 'libero-native-preflight.v1', 'model_id': model_id,

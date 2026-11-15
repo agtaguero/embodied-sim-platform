@@ -9,7 +9,7 @@ from copy import deepcopy
 import json
 
 from local_platform.evaluation_protocols import digest
-from local_platform.benchmark_context import comparison_context, frozen_context
+from local_platform.benchmarks.context import comparison_context, frozen_context
 from local_platform.robotwin_execution.ledger import RoboTwinAdmissionLedger
 from local_platform.robotwin_execution.service import read_file
 

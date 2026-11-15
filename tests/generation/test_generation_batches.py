@@ -13,7 +13,7 @@ import pytest
 
 from local_platform.data_assets.service import DataAssetService
 from local_platform.data_assets.published import PublishedDatasetAssets
-from local_platform.generation.dataset import atomic_json, digest, write_episode
+from local_platform.data_assets.dataset import atomic_json, digest, write_episode
 from local_platform.generation_batches.api import mount_generation_batches_api
 from local_platform.generation_batches.controls import BatchMutationGate, ControlledGenerationService
 from local_platform.generation_batches.service import BatchService
@@ -467,7 +467,7 @@ def test_model_collection_is_rejected_but_legacy_batch_stays_read_only(env, stat
 def test_native_validation_batch_preserves_purpose_and_create_retry_after_claim(env):
     # No benchmark execution: exercise the same HTTP freeze/create/start chain as
     # the browser, then inspect the normally queued child's frozen identity.
-    from local_platform.generation.api import mount_generation_api
+    from local_platform.generation_control.api import mount_generation_api
     mount_generation_api(env.client.app, env.gen)
     env.recipes[0].update(available=False, dependencies_ready=True, reason='awaiting current native evidence')
     request = {'recipe_id':'unit-script', 'purpose':'NATIVE_VALIDATION', 'target_episodes':1,

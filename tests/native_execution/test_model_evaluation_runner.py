@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from local_platform import policy_client
+from local_platform.models import policy_client as policy_client
 from local_platform.benchmarks.base import NativeAdapter, NativeStep
 from local_platform.integration.bindings import digest, resolve_binding, make_evaluation_protocol
 from local_platform.runners import model_evaluation as runner
@@ -221,6 +221,6 @@ def test_long_real_libero_task_name_uses_same_short_rpc_identity_everywhere(harn
 
 
 def test_runner_emits_evidence_that_passes_control_plane_verification(harness):
-    from local_platform.evaluation_results import verify_integrated_trace
+    from local_platform.evaluation.results import verify_integrated_trace
     episodes, _, _, provenance = harness.run(*inputs(episodes=1))
     verify_integrated_trace(harness.trace, {"episodes": episodes, "provenance": provenance})

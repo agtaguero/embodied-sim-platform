@@ -74,8 +74,8 @@ def native_project(tmp_path, monkeypatch):
     # Preserve real platform/spec bytes; tiny native/model fixtures are explicitly synthetic.
     for path in [*ROOT.glob("local_platform/simpler_execution/*.py"),
                  *ROOT.glob("local_platform/vla/octo*.py"),
-                 *ROOT.glob("local_platform/native_*.py"),
-                 ROOT / "local_platform/runtime_identity.py", ROOT / "local_platform/runtime_paths.py",
+                 *ROOT.glob("local_platform/native/*.py"),
+                 ROOT / "local_platform/native/runtime_identity.py", ROOT / "local_platform/runtime_paths.py",
                  ROOT / "local_platform/robodojo/artifacts.py", ROOT / "scripts/lib/runtime_paths.sh",
                  ROOT / "config/runtime-specs/simpler/source.json", ROOT / "config/runtime-specs/policy-octo/source.json",
                  *(ROOT / name for names in preflight.LOCKS.values() for name in names)]:
@@ -139,7 +139,7 @@ def test_runtime_identity_rejects_cross_environment_references(tmp_path, monkeyp
         other = tmp_path / "other-METADATA"; other.write_text("other"); value["metadata_files"] = [str(other)]
     if mode == "wrong_pin": value["versions"]["numpy"] = "2.0"
     if mode == "equivalent_version": value['versions']['numpy'] = '1.24.3.0'
-    from local_platform import runtime_identity as runtime_module
+    from local_platform.native import runtime_identity as runtime_module
     monkeypatch.setattr(runtime_module, "runtime_identity", lambda _: value)
     monkeypatch.setattr(preflight, "required_packages", lambda *a: {"numpy": "1.24.3"})
     monkeypatch.setattr(preflight.subprocess, "run", lambda *a, **k: SimpleNamespace(stdout=json.dumps(paths)))

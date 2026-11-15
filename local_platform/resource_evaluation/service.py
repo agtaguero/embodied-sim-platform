@@ -14,8 +14,8 @@ import uuid
 
 from fastapi import HTTPException
 
-from ..model_control import atomic_json, atomic_private_json, bounded_json, digest, now
-from ..model_profiles import native_execution_requirement
+from local_platform.native.serde import atomic_json, atomic_private_json, bounded_json, digest, now
+from local_platform.models.profiles import native_execution_requirement
 from ..resources.service import reference
 from ..vla.catalog import MODELS as VLA_MODELS
 from .bindings import ResourceEvaluationBindings, ROOT, implementation_identity

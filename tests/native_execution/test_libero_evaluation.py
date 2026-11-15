@@ -2,7 +2,6 @@
 import copy
 import hashlib
 import json
-from pathlib import Path
 import sys
 from types import ModuleType, SimpleNamespace
 
@@ -10,8 +9,8 @@ import numpy as np
 import pytest
 
 from local_platform.runners import libero_evaluation as runner
-from local_platform.vla import profile
-from local_platform import policy_client
+from local_platform.integration import native_profile as profile
+from local_platform.models import policy_client as policy_client
 
 
 def inputs(episodes=1, index=7):

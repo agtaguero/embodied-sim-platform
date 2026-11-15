@@ -17,12 +17,14 @@ if str(ROOT) not in sys.path:
 
 
 def code_identity():
-    directory = Path(__file__).parent
-    root = directory.parents[1]
-    paths = sorted({*directory.rglob("*.py"), *(directory / "providers").rglob("*.json"),
-                    root / "local_platform/runtime_paths.py"})
-    content = {path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
-    return hashlib.sha256(json.dumps(content, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    from local_platform.generation.identity import worker_code_identity
+    return worker_code_identity(Path(__file__).resolve().parents[2])
+
+
+def verify_provider(spec):
+    from local_platform.generation.provider_registry import code_identity as provider_identity
+    if spec["execution"].get("code_sha256") != provider_identity(spec["recipe"]["provider"]):
+        raise ValueError("Selected generation provider changed; create a new plan")
 
 
 def emit(kind, **fields):
@@ -66,7 +68,7 @@ def main():
         parent = os.getppid()
         if ctypes.CDLL(None).prctl(1, signal.SIGTERM, 0, 0, 0) != 0 or parent != os.getppid():
             raise RuntimeError("Could not bind worker lifetime to control service")
-    from local_platform.generation.dataset import atomic_json, digest, read_json, unpack_dataset
+    from local_platform.data_assets.dataset import atomic_json, digest, read_json, unpack_dataset
     if args.import_archive:
         import resource
         resource.setrlimit(resource.RLIMIT_CPU, (30, 30))
@@ -80,6 +82,7 @@ def main():
     if spec.get("sha256") != digest({k: v for k, v in spec.items() if k not in {"sha256", "resume", "runtime_job_id"}}):
         raise ValueError("Generation plan checksum differs")
     verify_runtime(spec)
+    verify_provider(spec)
     from local_platform.generation.provider_registry import load_provider
     module = load_provider(spec["recipe"]["provider"])
     args.output_dir.mkdir(parents=True, exist_ok=True)

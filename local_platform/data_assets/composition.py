@@ -18,7 +18,7 @@ from fastapi import HTTPException
 from .models import CompositionPreview, CompositionPublish
 from .registry import canonical
 from .service import identifier, now
-from ..generation.dataset import atomic_json, digest, read_json, read_manifest, safe_path
+from local_platform.data_assets.dataset import atomic_json, digest, read_json, read_manifest, safe_path
 
 ROOT = Path(__file__).resolve().parents[2]
 ACTIVE = {'QUEUED', 'RUNNING', 'PUBLISHING'}

@@ -19,7 +19,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from local_platform.native_policy_rpc import Client, NativePolicy, encode, serve
+from local_platform.native.policy_rpc import Client, NativePolicy, encode, serve
 from scripts.validation.validate_octo_policy_transport import compare, inputs, save, sequence
 
 
@@ -91,7 +91,7 @@ def main():
                "python": sys.executable, "devices": [str(device) for device in jax.devices()],
                "implementation": {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in (
                    "config/runtime-specs/policy-octo/source.json", "config/runtime-specs/policy-octo/requirements.lock",
-                   "local_platform/vla/octo.py", "local_platform/native_policy_rpc.py",
+                   "local_platform/vla/octo.py", "local_platform/native/policy_rpc.py",
                    "scripts/validation/validate_octo_policy_transport.py")},
                "script_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                "outputs_sha256": hashlib.sha256((args.output / "outputs.json").read_bytes()).hexdigest()}

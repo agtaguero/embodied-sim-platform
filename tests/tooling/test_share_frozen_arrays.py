@@ -5,7 +5,7 @@ import os
 import numpy as np
 import pytest
 
-from local_platform.generation.dataset import safe_path
+from local_platform.data_assets.dataset import safe_path
 from scripts.dev import share_frozen_arrays as sharing
 from scripts.dev.compact_uv_cache import fingerprint
 

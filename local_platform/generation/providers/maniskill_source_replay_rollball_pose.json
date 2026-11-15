@@ -9,6 +9,9 @@
     "local_platform/generation/source_replay.py",
     "local_platform/generation/source_replay_assets.py",
     "local_platform/runners/maniskill.py",
-    "config/runtime-specs/maniskill/tasks.json"
+    "config/runtime-specs/maniskill/tasks.json",
+    "local_platform/generation/maniskill_shared",
+    "config/generation/maniskill-replay-profiles.json",
+    "local_platform/data_assets/source_integrity.py"
   ]
 }

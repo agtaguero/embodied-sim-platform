@@ -2,7 +2,6 @@
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import os
-from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient

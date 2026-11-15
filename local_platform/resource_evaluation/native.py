@@ -10,7 +10,7 @@ from local_platform.composed_tasks.contract import validate_task
 from local_platform.composed_tasks.runtime import NativePushRuntime, digest
 from .inputs import _composition, _directory
 from local_platform.scene_composition import worker as composition_worker
-from local_platform.vla.checkpoint_bridge import SOURCE_REFERENCE
+from local_platform.integration.checkpoint_mapping import SOURCE_REFERENCE
 from .contract import validate_contract
 
 

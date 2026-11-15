@@ -1,5 +1,4 @@
 import json
-from pathlib import Path
 import sys
 from types import SimpleNamespace
 
@@ -92,12 +91,42 @@ def test_unrelated_registration_and_implementation_leave_existing_capability_val
     other = {"schema_version": registry.SCHEMA, "id": "unrelated", "module": "new_expert", "sources": []}
     directory = repository / "local_platform/generation"
     (directory / "providers/unrelated.json").write_text(json.dumps(other))
-    # A registration-only change must invalidate a frozen worker plan too.
-    with pytest.raises(ValueError, match="implementation changed"):
-        worker.verify_runtime(frozen)
+    # An unrelated registration is outside the frozen worker and selected provider.
+    worker.verify_runtime(frozen)
     assert registry.code_identity("example", repository) == before
     (directory / "new_expert.py").write_text("# unrelated provider\n")
     assert registry.code_identity("example", repository) == before
+
+
+def test_worker_rechecks_selected_provider_before_import(repository, monkeypatch):
+    monkeypatch.setattr(registry, "ROOT", repository)
+    frozen = {"recipe": {"provider": "example"},
+              "execution": {"code_sha256": registry.code_identity("example", repository)}}
+    worker.verify_provider(frozen)
+    (repository / "local_platform/helper.py").write_text("# changed execution dependency\n")
+    with pytest.raises(ValueError, match="Selected generation provider changed"):
+        worker.verify_provider(frozen)
+
+
+@pytest.mark.parametrize("change", ["bytes", "symlink"])
+def test_extracted_native_dependency_remains_bound_to_its_provider(repository, monkeypatch, change):
+    monkeypatch.setattr(worker, "__file__", str(repository / "local_platform/generation/worker.py"))
+    (repository / "local_platform/generation/expert.py").write_text(
+        "from local_platform.native.helper import execute\n")
+    helper = repository / "local_platform/native/helper.py"
+    leaf = repository / "local_platform/native/leaf.py"
+    helper.write_text("from .leaf import execute\n")
+    leaf.write_text("def execute(): return 1\n")
+    frozen_provider, frozen_worker = registry.code_identity("example", repository), worker.code_identity()
+    if change == "bytes":
+        leaf.write_text("def execute(): return 2\n")
+        assert registry.code_identity("example", repository) != frozen_provider
+    else:
+        leaf.unlink()
+        leaf.symlink_to(repository / "local_platform/helper.py")
+        with pytest.raises(ValueError, match="ordinary file"):
+            registry.code_identity("example", repository)
+    assert worker.code_identity() == frozen_worker
 
 
 @pytest.mark.parametrize("source", [

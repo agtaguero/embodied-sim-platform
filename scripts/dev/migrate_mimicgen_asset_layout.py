@@ -22,7 +22,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from local_platform import robocasa_assets as assets
-from local_platform.generation.dataset import canonical, digest
+from local_platform.data_assets.dataset import canonical, digest
 
 OLD_TREES = {
     'robocasa': '.runtimes/robocasa-source/robocasa/models/assets',

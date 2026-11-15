@@ -16,7 +16,7 @@ from .checker_identity import checker_identity
 from .models import OfficialAcquisition
 from .registry import canonical, digest
 from .service import identifier, now
-from ..generation.dataset import atomic_json, read_json
+from local_platform.data_assets.dataset import atomic_json, read_json
 
 ROOT = Path(__file__).resolve().parents[2]
 ACTIVE = {'QUEUED','RUNNING','CANCELLING'}

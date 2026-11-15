@@ -8,16 +8,17 @@ import numpy as np
 import pytest
 from fastapi import HTTPException
 
-from local_platform.generation import catalog, service as service_module
+from local_platform.generation import catalog
+from local_platform.generation_control import service as service_module
 from local_platform.generation import robocasa_mimicgen_multi_door_runtime as runtime
 from local_platform.generation import robocasa_mimicgen_multi_door_lineage as lineage
-from local_platform.generation.dataset import atomic_json, read_episode, write_episode
-from local_platform.generation.service import GenerationService
-from tests.generation.test_robocasa_mimicgen_multi_door_lineage import bound_plan, episode, frozen_dynamic_bindings
+from local_platform.data_assets.dataset import atomic_json, read_episode, write_episode
+from local_platform.generation_control.service import GenerationService
+from tests.generation.test_robocasa_mimicgen_multi_door_lineage import bound_plan, episode
 
 
 @pytest.fixture(params=['CloseCabinet', 'CloseFridge'])
-def dynamic_service(request, tmp_path, monkeypatch, frozen_dynamic_bindings):
+def dynamic_service(request, tmp_path, monkeypatch, robocasa_mimicgen_multi_door_lineage_frozen_dynamic_bindings):
     spec = bound_plan(request.param)
     recipe = spec['recipe']
     recipe.update(available=True, release='1.0.0', identity_sha256='unit-identity',

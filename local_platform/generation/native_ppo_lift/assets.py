@@ -1,5 +1,6 @@
 """Fixed LiftPegUpright publications and independent task/model/scene identities."""
 from __future__ import annotations
+from ..maniskill_shared.profiles import ppo_profile
 
 import importlib.metadata
 from pathlib import Path
@@ -9,26 +10,7 @@ from ..native_ppo.assets import REVISION, SOURCE_RELATIVE, SOURCE_SHA256, ASSET_
 from ..native_ppo_ee.assets import NATIVE_SHA256 as EE_NATIVE_SHA256, dependency_identity
 from ..source_replay_assets import validate_asset_references
 
-MODES = {'pd_ee_delta_pose': {'recipe_id': 'maniskill.LiftPegUpright-v1.panda.ppo.pd_ee_delta_pose.v1',
-                      'action_dimension': 7,
-                      'checkpoint_name': 'ppo_pd_ee_delta_pose_ckpt.pt',
-                      'checkpoint_sha256': '4b0372fca3cf336f94ccb17a6e507890604ea0470dbc75e2a7971321afe83e95',
-                      'checkpoint_bytes': 1134626,
-                      'metadata_name': 'trajectory.none.pd_ee_delta_pose.physx_cuda.json',
-                      'metadata_sha256': 'a8b33321ae27e4b92434ce45f2124aa96d5e49ab4c4701b16a7dc9f6f70f5f28',
-                      'metadata_bytes': 191843,
-                      'metadata_git_blob': 'f9cd89b2c8b1dc94730f2872cea7536eb154eedc',
-                      'official_demonstration_commit': 'baab60ede2e89167c1b7aaed41a9aa8e690a9d1e'},
- 'pd_joint_delta_pos': {'recipe_id': 'maniskill.LiftPegUpright-v1.panda.ppo.pd_joint_delta_pos.v1',
-                        'action_dimension': 8,
-                        'checkpoint_name': 'ppo_pd_joint_delta_pos_ckpt.pt',
-                        'checkpoint_sha256': 'b042c08a81736c33c1730dbe30898560d38833120f29563bd6ebc42e9aed0a95',
-                        'checkpoint_bytes': 1135650,
-                        'metadata_name': 'trajectory.none.pd_joint_delta_pos.physx_cuda.json',
-                        'metadata_sha256': '18eb06e3a85677949cc3c69d8254cf91626f91f2132c3012a20aa26be71b93ad',
-                        'metadata_bytes': 189683,
-                        'metadata_git_blob': '8346baa333faa70127949b54d8cf0b5442e48f74',
-                        'official_demonstration_commit': 'baab60ede2e89167c1b7aaed41a9aa8e690a9d1e'}}
+MODES = ppo_profile('native_ppo_lift')["modes"]
 NATIVE_SHA256 = {name: digest for name, digest in EE_NATIVE_SHA256.items()
                  if name not in {'envs/tasks/tabletop/pick_cube.py', 'envs/tasks/tabletop/pick_cube_cfgs.py'}}
 NATIVE_SHA256.update({

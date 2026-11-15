@@ -11,7 +11,7 @@ import uuid
 
 from fastapi import HTTPException
 
-from ..generation.dataset import digest
+from local_platform.data_assets.dataset import digest
 from .adapters import MemberAdapters, OUTCOMES, error_text
 from .models import BatchRequest
 

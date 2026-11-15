@@ -9,6 +9,7 @@ established model-registry lifecycle without changing RoboTwin qualification.
 """
 from __future__ import annotations
 
+from local_platform.native.source_identity import shared_execution_sources
 import argparse
 import json
 import stat
@@ -22,12 +23,12 @@ from . import io, policy
 from .artifacts import EpisodeArtifacts, _encode, _object
 from .native import renderer_environment
 from ..evaluation_protocols import get_protocol
-from ..robotwin_execution.model_registry import (
-    RoboTwinModelRegistry as _Registry, _http, _runtime_identity, _snapshot,
-    _sha, now, digest,
-)
+from local_platform.native.qualification import NativeModelRegistry
+from local_platform.native.qualification_inputs import http_error as _http, snapshot as _snapshot, sha256 as _sha
+from local_platform.native.runtime_identity import runtime_identity as _runtime_identity
+from local_platform.native.serde import now, digest
 
-from ..benchmark_context import training_provenance
+from local_platform.benchmarks.context import training_provenance
 
 ROOT = Path(__file__).resolve().parents[2]
 ALGORITHM, PROFILE = "pi05-libero", io.PROFILE
@@ -139,11 +140,11 @@ def _input_paths(binding, config, runtimes):
                 head = (git / "HEAD").read_text().strip()
                 if head.startswith("ref: ") and (common / head[5:]).is_file():
                     add([common / head[5:]])
-    add([ROOT / "local_platform/benchmark_context.py"])
-    add(ROOT / "local_platform" / name for name in ("native_episode_media.py", "media.py"))
+    add(ROOT / name for name in shared_execution_sources())
+    add([ROOT / "local_platform/benchmarks/context.py"])
+    add(ROOT / "local_platform" / name for name in ("native/episode_media.py", "runs/media.py"))
     add((ROOT / "local_platform/robocasa_execution").glob("*.py"))
-    add(ROOT / "local_platform/robotwin_execution" / name for name in ("model_registry.py", "policy.py", "io.py"))
-    add(ROOT / "local_platform" / name for name in ("model_control.py", "native_processes.py", "runtime_identity.py",
+    add(ROOT / "local_platform" / name for name in ("models/control.py", "native/processes.py", "native/runtime_identity.py",
                                                  "vla/control.py", "runners/robocasa.py", "runtime_paths.py"))
     add(ROOT / "local_platform/evaluation_protocols" / name for name in ("__init__.py", "catalog.py", "planning.py"))
     add(policy.SPECIFICATION.glob("*.json"))
@@ -211,7 +212,7 @@ def _verify_forward(report, binding, observation):
     if forward.get("actions_sha256") != policy._digest(actions.astype("<f8").tobytes()):
         raise ValueError("Forward action digest mismatch")
     for key in ("rng_before", "rng_after"):
-        policy._transport._validate_rng(forward[key])
+        policy._transport.validate_rng(forward[key])
     if forward["rng_before"]["key_data"] != [0, 0] or forward["rng_after"] == forward["rng_before"]:
         raise ValueError("Fresh forward must advance the official initial RNG")
 
@@ -268,7 +269,8 @@ def _verify_native(native, observation, config, runtime, observation_path):
         raise ValueError("Native boundary physical state digest mismatch")
 
 
-class RoboCasaModelRegistry(_Registry):
+class RoboCasaModelRegistry(NativeModelRegistry):
+    qualification_name = "RoboCasa"
     """RoboCasa-specific proofs with the shared leased queue/cancellation lifecycle."""
 
     owns = staticmethod(owns_model)
@@ -405,7 +407,7 @@ class RoboCasaModelRegistry(_Registry):
                 **{key: config[key] for key in ("native_python", "model_python", "native_source")}}
 
     def execute(self, identifier):
-        from ..model_control import _claim_execution_lease, _reap_execution
+        from local_platform.native.leases import claim_execution_lease as _claim_execution_lease, reap_execution as _reap_execution
         model = self._owned(identifier)
         if model["status"] != "VALIDATING":
             return model

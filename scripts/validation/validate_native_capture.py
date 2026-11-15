@@ -20,8 +20,8 @@ import numpy as np
 from local_platform.generation.capture import CaptureService, mount_capture_api
 from local_platform.generation.capture_catalog import get_catalog as capture_catalog
 from local_platform.generation.catalog import get_catalog
-from local_platform.generation.dataset import atomic_json, iter_episodes
-from local_platform.generation.service import GenerationService, now
+from local_platform.data_assets.dataset import atomic_json, iter_episodes
+from local_platform.generation_control.service import GenerationService, now
 from local_platform.generation.worker import code_identity
 from local_platform.runs.manager import Manager
 

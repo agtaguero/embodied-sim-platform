@@ -1,5 +1,6 @@
 """Fixed official PickCube PPO EE policies with exact raw-action submission."""
 from __future__ import annotations
+from ..maniskill_shared import ppo_recording
 
 import importlib.metadata
 import os
@@ -18,12 +19,7 @@ PROVIDER = 'maniskill_official_ppo_ee'
 
 
 def raw_command(action, mode):
-    if mode not in MODES:
-        raise ValueError('Unsupported EE PPO control mode')
-    command = array(action)
-    if command.dtype != np.float32 or command.shape != (1, MODES[mode]['action_dimension']):
-        raise ValueError('EE PPO requires finite native float32 actor_mean of the bound dimension')
-    return command[0].copy()
+    return ppo_recording.raw_command(action, mode, MODES, 'EE')
 
 
 class RawPolicyRecordingEnv(RecordingEnv):

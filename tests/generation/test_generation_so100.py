@@ -1,5 +1,4 @@
 """SO100 binding, asset closure and actual six-angle command recording."""
-import json
 import struct
 import time
 from pathlib import Path
@@ -115,6 +114,6 @@ def test_so100_catalog_stays_closed_without_real_evidence(monkeypatch,assets):
     monkeypatch.setattr(robotwin,'source_identity',lambda *a:{'assets':{}})
     monkeypatch.setattr(robotwin,'asset_reason',lambda *a:'')
     monkeypatch.setattr(maniskill,'missing_assets',lambda *a:[])
-    selected=next(i for i in catalog.get_catalog()['items'] if i['provider']=='maniskill_so100_motionplanning')
+    selected=catalog.get_catalog(recipe_ids=['maniskill.PickCubeSO100-v1.script.v1'])['items'][0]
     assert not selected['available'] and selected['validation_evidence'] is None
     assert selected['execution']['so100_native_assets']==assets

@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 import re
 
-from .dataset import read_json
+from local_platform.data_assets.dataset import read_json
 from .source_replay import checked_file, file_hash, inspect_source
 
 ROOT = Path(__file__).resolve().parents[2]

@@ -3,12 +3,12 @@ import struct
 
 import pytest
 
-from tests.resources.test_asset_inspection_api import api, create, glb, route, triangle
+from tests.resources.test_asset_inspection_api import create, glb, route, triangle
 
 
 @pytest.mark.parametrize('channels, samples', [(1, 2), (2000, 300000)])
-def test_animated_glb_is_rejected_before_browser_track_allocation(api, channels, samples):
-    client, _, _, _ = api
+def test_animated_glb_is_rejected_before_browser_track_allocation(asset_inspection_api_api, channels, samples):
+    client, _, _, _ = asset_inspection_api_api
     document, binary = triangle()
     times = struct.pack('<' + 'f' * samples, *range(samples))
     values = b'\0\0\0' * samples
@@ -37,8 +37,8 @@ def test_animated_glb_is_rejected_before_browser_track_allocation(api, channels,
     assert client.get(route(record)).json()['items'] == []
 
 
-def test_static_glb_remains_available_and_declares_animation_boundary(api):
-    client, _, _, _ = api
+def test_static_glb_remains_available_and_declares_animation_boundary(asset_inspection_api_api):
+    client, _, _, _ = asset_inspection_api_api
     document, binary = triangle()
     record = create(client, glb(document, binary), 'glb', 'static.glb')
     response = client.get(route(record) + '/visual-bundle')

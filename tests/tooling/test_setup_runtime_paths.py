@@ -28,7 +28,8 @@ def test_simpler_evaluation_only_uses_cache_before_network(tmp_path, cache_miss)
     # Exercise the actual tool binder without installing or borrowing a real encoder.
     import hashlib
     (root / "local_platform").mkdir()
-    for name in ("native_runtime_tools.py", "runtime_paths.py"):
+    for name in ("native/runtime_tools.py", "runtime_paths.py"):
+        (root / "local_platform" / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / "local_platform" / name, root / "local_platform" / name)
     binary = executable(root / ".runtimes/envs/simpler/lib/encoder", "#!/bin/sh\nexit 0\n")
     spec = root / "config/runtime-specs/simpler/source.json"

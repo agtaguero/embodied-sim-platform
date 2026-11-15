@@ -3,7 +3,7 @@ import json
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from local_platform.model_control import digest
+from local_platform.native.serde import digest
 from local_platform.app.factory import create_app
 
 

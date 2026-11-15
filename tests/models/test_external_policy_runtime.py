@@ -11,8 +11,8 @@ import pytest
 
 from local_platform.integration import resolve_binding
 from local_platform.integration.external_bindings import descriptor_digest, LIBERO_REFERENCE_POINT
-from local_platform.policy_client import PolicyClientV2, PolicyError
-from local_platform.policy_runtime import PolicyCore, PolicyServiceV2
+from local_platform.models.policy_client import PolicyClientV2, PolicyError
+from local_platform.models.policy_runtime import PolicyCore, PolicyServiceV2
 from local_platform.rpc import policy_v2_pb2_grpc as service
 
 

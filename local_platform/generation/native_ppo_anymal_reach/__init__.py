@@ -1,5 +1,6 @@
 """Fixed official ANYmalC reach PPO with unchanged native state35 and raw action12."""
 from __future__ import annotations
+from ..maniskill_shared import ppo_recording
 
 import importlib.metadata
 import os
@@ -25,19 +26,11 @@ COMPATIBILITY = ('Fixed ManiSkill 3.0.1 with current SAPIEN 3.0.3; native state 
 
 
 def policy_state(obs):
-    state = array(obs)
-    if state.shape != (1, 35) or state.dtype != np.float32:
-        raise ValueError('AnymalC-Reach PPO requires native float32 state with shape (1, 35)')
-    return state[0].copy()
+    return ppo_recording.policy_state(obs, 35, 'AnymalC-Reach')
 
 
 def raw_command(action, mode):
-    if mode not in MODES:
-        raise ValueError('Unsupported AnymalC-Reach PPO control mode')
-    command = array(action)
-    if command.dtype != np.float32 or command.shape != (1, MODES[mode]['action_dimension']):
-        raise ValueError('AnymalC-Reach PPO requires finite float32 actor_mean with shape (1, 12)')
-    return command[0].copy()
+    return ppo_recording.raw_command(action, mode, MODES, 'AnymalC-Reach')
 
 
 def capture(env, obs):

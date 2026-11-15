@@ -7,12 +7,12 @@ import pytest
 
 from local_platform.integration.bindings import digest
 from local_platform.integration import INPUT_PROFILE, OUTPUT_PROFILE, resolve_binding
-from local_platform.policy_client import PolicyClient, PolicyClientV2, PolicyError
-from local_platform.policy_runtime import PolicyCore, PolicyServiceV2, Rejected
+from local_platform.models.policy_client import PolicyClientV2
+from local_platform.models.policy_runtime import PolicyCore, PolicyServiceV2, Rejected
 from local_platform.rpc import policy_pb2 as p
 from local_platform.rpc import policy_v2_pb2 as v2
 from local_platform.rpc import policy_v2_pb2_grpc as v2service
-from local_platform.vla.profile import OBSERVATIONS
+from local_platform.integration.native_profile import OBSERVATIONS
 
 
 class ExplicitSyntheticAdapter:

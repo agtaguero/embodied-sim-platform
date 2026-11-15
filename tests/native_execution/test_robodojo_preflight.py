@@ -8,7 +8,7 @@ import pytest
 
 from local_platform.robodojo import preflight
 from local_platform.robodojo.contracts import ASSET_REVISION, verify_seal
-from local_platform.runtime_identity import runtime_identity
+from local_platform.native.runtime_identity import runtime_identity
 
 
 def test_metadata_probe_runs_in_selected_interpreter_without_ml_imports():

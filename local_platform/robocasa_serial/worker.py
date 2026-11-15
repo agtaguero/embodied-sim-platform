@@ -5,8 +5,8 @@ import json
 import os
 from pathlib import Path
 
-from ..native_processes import OwnedProcesses
-from ..native_input_identity import file_identity
+from local_platform.native.processes import OwnedProcesses
+from local_platform.native.input_identity import file_identity
 from ..robocasa_execution.policy import binding_identity
 from ..robocasa_execution.process import JsonPolicyProcess
 from ..robocasa_execution.reference import evaluate, load_evaluator

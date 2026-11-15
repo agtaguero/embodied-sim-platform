@@ -6,6 +6,7 @@ caller owns candidate/slot accounting: this adapter never changes a seed.
 """
 from __future__ import annotations
 
+from local_platform.native.source_identity import shared_execution_sources
 from contextlib import contextmanager
 from copy import deepcopy
 import hashlib
@@ -130,9 +131,10 @@ def inspect_runtime(source_path, task_id, difficulty, *, protocol_id="robotwin-e
     implementation = [Path(__file__).with_name(name) for name in
                       ("native.py", "io.py", "probe.py", "policy.py", "reference.py")]
     implementation += [_ROOT / "local_platform/runners" / name for name in ("robotwin.py", "robocasa.py")]
-    implementation += [_ROOT / "local_platform" / name for name in ("native_episode_media.py", "native_processes.py", "media.py", "runtime_paths.py")]
+    implementation += [_ROOT / "local_platform" / name for name in ("native/episode_media.py", "native/processes.py", "runs/media.py", "runtime_paths.py")]
     implementation += sorted((_ROOT / "config/runtime-specs/robotwin").glob("*.json"))
     implementation += [_ROOT / name for name in IMPLEMENTATION_FILES]
+    implementation += [_ROOT / name for name in shared_execution_sources()]
     identity.update(protocol_id=descriptor["id"], protocol_sha256=descriptor["sha256"],
                     protocol_file_sha256=_sha(descriptor_path),
                     platform_source_sha256={str(path.relative_to(_ROOT)): _sha(path) for path in implementation},

@@ -23,6 +23,7 @@
     "local_platform/generation/robocasa_mimicgen_tasks_lineage.py",
     "local_platform/generation/robocasa_registry_sources.py",
     "config/generation/robocasa-mimicgen-tasks/TurnSinkSpout.json",
-    "config/generation/robocasa-mimicgen-tasks/assets/TurnSinkSpout.json"
+    "config/generation/robocasa-mimicgen-tasks/assets/TurnSinkSpout.json",
+    "local_platform/data_assets/source_integrity.py"
   ]
 }

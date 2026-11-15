@@ -8,7 +8,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 import pytest
 
-from local_platform.data_assets import DataAssetService, mount_data_assets_api
+from local_platform.data_assets.service import DataAssetService
+from local_platform.data_assets.api import mount_data_assets_api
 from local_platform.data_assets.models import CustomSource, DeriveVersion, RegisterAsset
 from local_platform.data_assets.registry import OfficialSourceRegistry, digest
 

@@ -26,7 +26,7 @@ class TransportTestVLA(ExplicitTestVLA):
 
 if __name__ == "__main__":
     from unittest.mock import patch
-    from local_platform.policy_runtime import main
+    from local_platform.models.policy_runtime import main
 
     with patch("local_platform.vla.policy.VLAPolicy", TransportTestVLA):
         main()

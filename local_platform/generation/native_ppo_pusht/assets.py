@@ -1,5 +1,6 @@
 """Fixed official PushT publications, PandaStick resources and execution sources."""
 from __future__ import annotations
+from ..maniskill_shared.profiles import ppo_profile
 
 import importlib.metadata
 from pathlib import Path
@@ -10,41 +11,7 @@ from ..native_ppo_ee.assets import dependency_identity
 from ..source_replay_assets import validate_asset_references
 from .historical_ik import source_identity as position_controller_identity
 
-MODES = {'pd_ee_delta_pos': {'recipe_id': 'maniskill.PushT-v1.panda_stick.ppo.pd_ee_delta_pos.v2',
-                     'action_dimension': 3,
-                     'checkpoint_name': 'ppo_pd_ee_delta_pos_ckpt.pt',
-                     'checkpoint_sha256': '310ca96750e285573a424dca270a732bccd74bf44f09f26e0fe81016899aa340',
-                     'checkpoint_bytes': 1128482,
-                     'metadata_name': 'trajectory.none.pd_ee_delta_pos.physx_cuda.json',
-                     'metadata_sha256': 'dc484d9b255a98a5e9864f7433e5bb00c795c04ca9e6919ed778ab3521fd1514',
-                     'metadata_bytes': 167661,
-                     'metadata_git_blob': 'b5535357c77c51e98ec38c78d4a72d610d681679',
-                     'official_demonstration_commit': 'baab60ede2e89167c1b7aaed41a9aa8e690a9d1e',
-                     'controller_class': 'PDEEPosController',
-                     'frame': 'root_translation'},
- 'pd_ee_delta_pose': {'recipe_id': 'maniskill.PushT-v1.panda_stick.ppo.pd_ee_delta_pose.v1',
-                      'action_dimension': 6,
-                      'checkpoint_name': 'ppo_pd_ee_delta_pose_ckpt.pt',
-                      'checkpoint_sha256': '86f00ce334ac3949c63bd0e74db0a25af0743f7f5d2401498edbfe0df2070afe',
-                      'checkpoint_bytes': 1131554,
-                      'metadata_name': 'trajectory.none.pd_ee_delta_pose.physx_cuda.json',
-                      'metadata_sha256': 'c6603b790338a5170837f3e31567441d0e9220cd60021d38ce4d8fff86999692',
-                      'metadata_bytes': 136778,
-                      'metadata_git_blob': 'b867da5c6726f918459145833225c52c2130ee32',
-                      'official_demonstration_commit': 'baab60ede2e89167c1b7aaed41a9aa8e690a9d1e',
-                      'controller_class': 'PDEEPoseController',
-                      'frame': 'root_translation:root_aligned_body_rotation'},
- 'pd_joint_delta_pos': {'recipe_id': 'maniskill.PushT-v1.panda_stick.ppo.pd_joint_delta_pos.v1',
-                        'action_dimension': 7,
-                        'checkpoint_name': 'ppo_pd_joint_delta_pos_ckpt.pt',
-                        'checkpoint_sha256': '80d76a22a2bd55643979523bcae90c127dc65a5909ae7b0274f8866c80d308c3',
-                        'checkpoint_bytes': 1132578,
-                        'metadata_name': 'trajectory.none.pd_joint_delta_pos.physx_cuda.json',
-                        'metadata_sha256': 'f4e7488edf0b98f2127b9356c1e6561fc0f272c893033c6305b14e6ff8f0b5cc',
-                        'metadata_bytes': 191546,
-                        'metadata_git_blob': '4462cbbe661d4997d45ad7e432e1c4fe3d25dac8',
-                        'official_demonstration_commit': 'baab60ede2e89167c1b7aaed41a9aa8e690a9d1e',
-                        'controller_class': 'PDJointPosController'}}
+MODES = ppo_profile('native_ppo_pusht')["modes"]
 NATIVE_SHA256 = {'envs/sapien_env.py': '459196c275764eaf53ccba8e154e3207036399e54c8bdd45f9e7d0919970464b',
  'agents/base_agent.py': '64b0c9f45577ef842ae41449af36529e476ad68d26e726de5c9d858496f8824d',
  'agents/controllers/base_controller.py': 'a39aa1ec3666ccca4820d0c8c42d3422b266a5a2561c0ca38ab34e42a9d5c249',

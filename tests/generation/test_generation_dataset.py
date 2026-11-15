@@ -1,14 +1,10 @@
-import io
-import json
 from pathlib import Path
 import zipfile
 
 import numpy as np
 import pytest
 
-from local_platform.generation.dataset import (atomic_json, digest, export_dataset, iter_transitions,
-    load_arrays, publish_dataset, read_episode, read_manifest, safe_path, source_fingerprint,
-    unpack_dataset, validate_arrays, write_episode)
+from local_platform.data_assets.dataset import export_dataset, iter_transitions, load_arrays, publish_dataset, read_episode, read_manifest, safe_path, source_fingerprint, unpack_dataset, validate_arrays, write_episode
 
 
 def episode():
@@ -121,7 +117,7 @@ def test_symlink_artifact_rejected(tmp_path):
 
 
 def test_publication_reads_back_copied_bytes_before_marking_ready(tmp_path, monkeypatch):
-    from local_platform.generation import dataset as module
+    from local_platform.data_assets import dataset as module
     arrays, metadata = episode()
     source = tmp_path / 'raw'
     relative = write_episode(source, 'candidate-000000', arrays, metadata)

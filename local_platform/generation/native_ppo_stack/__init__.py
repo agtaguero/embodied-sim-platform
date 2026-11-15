@@ -1,5 +1,6 @@
 """Three fixed official StackCube PPO policies using native 48D state."""
 from __future__ import annotations
+from ..maniskill_shared import ppo_recording
 
 import importlib.metadata
 import os
@@ -31,19 +32,11 @@ CAMERAS = ('base_camera', 'hand_camera')
 
 
 def policy_state(obs):
-    state = array(obs)
-    if state.shape != (1, 48) or state.dtype != np.float32:
-        raise ValueError('StackCube PPO requires native float32 state with shape (1, 48)')
-    return state[0].copy()
+    return ppo_recording.policy_state(obs, 48, 'StackCube')
 
 
 def raw_command(action, mode):
-    if mode not in MODES:
-        raise ValueError('Unsupported StackCube PPO control mode')
-    command = array(action)
-    if command.dtype != np.float32 or command.shape != (1, MODES[mode]['action_dimension']):
-        raise ValueError('StackCube PPO requires finite float32 actor_mean of the bound dimension')
-    return command[0].copy()
+    return ppo_recording.raw_command(action, mode, MODES, 'StackCube')
 
 
 def capture(env, obs):

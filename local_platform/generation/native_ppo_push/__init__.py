@@ -1,5 +1,6 @@
 """Three fixed official PushCube PPO policies using native 35D state."""
 from __future__ import annotations
+from ..maniskill_shared import ppo_recording
 
 import importlib.metadata
 import os
@@ -20,19 +21,11 @@ STATE_FIELDS = [('agent.qpos', 9), ('agent.qvel', 9), ('extra.tcp_pose', 7),
 
 
 def policy_state(obs):
-    state = array(obs)
-    if state.shape != (1, 35) or state.dtype != np.float32:
-        raise ValueError('PushCube PPO requires native float32 state with shape (1, 35)')
-    return state[0].copy()
+    return ppo_recording.policy_state(obs, 35, 'PushCube')
 
 
 def raw_command(action, mode):
-    if mode not in MODES:
-        raise ValueError('Unsupported PushCube PPO control mode')
-    command = array(action)
-    if command.dtype != np.float32 or command.shape != (1, MODES[mode]['action_dimension']):
-        raise ValueError('PushCube PPO requires finite float32 actor_mean of the bound dimension')
-    return command[0].copy()
+    return ppo_recording.raw_command(action, mode, MODES, 'PushCube')
 
 
 def capture(env, obs):

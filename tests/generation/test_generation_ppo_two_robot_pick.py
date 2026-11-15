@@ -308,33 +308,6 @@ def test_generate_uses_official_wrapper_gpu_tuple_and_native100_horizon(tmp_path
     assert download.prompt_yes_no is original_prompt
 
 
-def test_catalog_real_robot_list_and_identity_gate(tmp_path, monkeypatch):
-    from local_platform.runners import maniskill
-    evidence, calls, identity = {}, [], {'fixed': 'publication'}
-    monkeypatch.setattr(catalog, 'runtime_root', lambda: tmp_path)
-    monkeypatch.setattr(catalog, '_runtime', lambda *args: dict(available=True, reason='', python='/fixed/python',
-        source_path='', maniskill_package_asset_root=str(tmp_path / 'mani_skill/assets')))
-    monkeypatch.setattr(catalog, '_evidence', lambda: evidence)
-    monkeypatch.setattr(assets, 'asset_identity', lambda *args, **kwargs: identity)
-
-    def missing(task, root, robot):
-        assert isinstance(robot, str)
-        calls.append(robot)
-        return []
-
-    monkeypatch.setattr(maniskill, 'missing_assets', missing)
-    assert list(assets.MODES) == [MODE]
-    recipe_id = assets.MODES[MODE]['recipe_id']
-    get_item = lambda: catalog.get_catalog(recipe_ids=[recipe_id])['items'][0]
-    first = get_item()
-    assert not first['available'] and first['robot_id'] == ['panda_wristcam', 'panda_wristcam']
-    assert calls == ['panda_wristcam', 'panda_wristcam']
-    evidence[recipe_id] = dict(identity_sha256=first['identity_sha256'], accepted_episodes=1,
-        **admission_evidence_fields(1, 10, shortfall_reason='candidate_budget'))
-    assert get_item()['available']
-    identity['fixed'] = 'changed'
-    assert not get_item()['available']
-    assert provider_registry.load_provider(provider.PROVIDER) is provider
 
 
 def test_invalid_single_robot_or_recipe_fails_before_native_import(monkeypatch):
@@ -446,28 +419,6 @@ def test_changed_official_input_cannot_reach_scene_loading(tmp_path, monkeypatch
         assets.asset_identity(tmp_path, package / 'assets', mode, fresh=True)
 
 
-def test_transforms3d_initialization_binding_detects_code_changes_and_missing_files(tmp_path, monkeypatch):
-    module = tmp_path / 'transforms3d'
-    module.mkdir()
-    for filename in ('__init__.py', 'euler.py', 'quaternions.py', '_version.py'):
-        (module / filename).write_text('# fixed initialization dependency\n')
-    metadata = tmp_path / 'transforms3d-0.4.2.dist-info/METADATA'
-    metadata.parent.mkdir()
-    metadata.write_text('Name: transforms3d\nVersion: 0.4.2\n')
-    dist = NS(metadata={'Name': 'transforms3d'}, version='0.4.2',
-              files=[metadata.relative_to(tmp_path)], locate_file=lambda path: tmp_path / path)
-    monkeypatch.setattr(assets.importlib.metadata, 'distributions', lambda **kwargs: [dist])
-    bound = assets.initialization_dependency_identity(tmp_path, fresh=True)
-    assert bound['transforms3d']['version'] == '0.4.2'
-    assert set(bound['transforms3d']['files']) == {'__init__.py', 'euler.py', 'quaternions.py', '_version.py'}
-    (module / 'euler.py').write_text('# changed initialization implementation\n')
-    changed = assets.initialization_dependency_identity(tmp_path, fresh=True)
-    assert changed != bound
-    frozen = dict(control_mode='pd_joint_delta_pos', runtime_root=str(tmp_path), package_root=str(tmp_path),
-                  initialization_dependencies=bound)
-    monkeypatch.setattr(assets, 'asset_identity', lambda *args, **kwargs: dict(frozen, initialization_dependencies=changed))
-    with pytest.raises(ValueError, match='initialization dependency'):
-        assets.verify_assets(frozen, 'pd_joint_delta_pos')
-    (module / 'euler.py').unlink()
-    with pytest.raises(ValueError, match='source is incomplete'):
-        assets.initialization_dependency_identity(tmp_path, fresh=True)
+
+# Task-specific inputs used by the parametrized family contracts.
+__all__ = ['MODE', 'NS', 'admission_evidence_fields', 'assets', 'catalog', 'provider', 'provider_registry']

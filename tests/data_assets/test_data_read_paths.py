@@ -4,19 +4,18 @@ from unittest.mock import patch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from local_platform.data_assets import mount_data_assets_api
-from local_platform.data_assets.browse import AssetBrowser
-from tests.data_assets.test_dataset_assets_bridge import services, published
+from local_platform.data_assets.api import mount_data_assets_api
+from tests.data_assets.test_dataset_assets_bridge import published
 
 
-def test_reads_are_metadata_only_even_if_binding_is_absent(services):
-    generation, assets, bridge = services
+def test_reads_are_metadata_only_even_if_binding_is_absent(dataset_assets_bridge_services):
+    generation, assets, bridge = dataset_assets_bridge_services
     source = published(generation, 'read-only')
     binding = bridge.ensure_published(source)
     changes = assets.repository.db.total_changes
-    with patch.object(bridge, '_state', side_effect=AssertionError('whole dataset scan')), \
-         patch.object(generation, '_link_dataset', side_effect=AssertionError('GET repair')), \
-         patch('local_platform.generation.service.atomic_json', side_effect=AssertionError('GET write')):
+    with patch.object(bridge, '_state', side_effect=AssertionError('whole dataset scan')),\
+         patch.object(generation, '_link_dataset', side_effect=AssertionError('GET repair')),\
+         patch('local_platform.generation_control.service.atomic_json', side_effect=AssertionError('GET write')):
         assert generation.dataset_view(source['id'])['id'] == source['id']
         version = assets.version(binding['version_id'])
         assert version['verification_scope'] == 'LAST_RECORDED_CHECK'
@@ -27,8 +26,8 @@ def test_reads_are_metadata_only_even_if_binding_is_absent(services):
     assert assets.repository.db.total_changes == changes
 
 
-def test_browse_paginates_versions_and_unbound_metadata_without_arrays(services):
-    generation, assets, bridge = services
+def test_browse_paginates_versions_and_unbound_metadata_without_arrays(dataset_assets_bridge_services):
+    generation, assets, bridge = dataset_assets_bridge_services
     for i in range(6):
         manifest = published(generation, 'page-' + str(i), family='family-' + str(i))
         if i != 5:
@@ -48,8 +47,8 @@ def test_browse_paginates_versions_and_unbound_metadata_without_arrays(services)
     assert assets.repository.db.total_changes == changes
 
 
-def test_explicit_association_repairs_operational_binding(services):
-    generation, assets, bridge = services
+def test_explicit_association_repairs_operational_binding(dataset_assets_bridge_services):
+    generation, assets, bridge = dataset_assets_bridge_services
     manifest = published(generation, 'explicit-repair')
     assert not generation.dataset_view(manifest['id']).get('data_asset_binding')
     asset = bridge.bind_existing({'dataset_id': manifest['id'], 'manifest_sha256': manifest['sha256']})

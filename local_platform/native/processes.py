@@ -1,0 +1,260 @@
+"""Linux process ownership shared by benchmark and policy supervisors.
+
+No simulator/model imports. Persist a startup gate before fork, then record the
+child's boot/PID/start/session identity before allowing it to execute native code.
+"""
+import argparse
+import contextlib
+import json
+import os
+from pathlib import Path
+import select
+import signal
+import subprocess
+import sys
+import time
+
+
+def _read_registry(path):
+    path = Path(path)
+    if not path.is_absolute() or path.resolve(strict=True) != path or not path.is_file():
+        raise ValueError("Owned process registry must be a canonical regular file")
+    with path.open("rb") as stream:
+        raw = stream.read(64 * 1024 + 1)
+    if len(raw) > 64 * 1024:
+        raise ValueError("Owned process registry exceeds its byte budget")
+    return json.loads(raw, parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
+
+
+def _atomic_registry(path, value):
+    raw = json.dumps(value, sort_keys=True, allow_nan=False).encode()
+    if len(raw) > 64 * 1024:
+        raise ValueError("Owned process registry exceeds its byte budget")
+    temporary = path.with_name(path.name + f".{os.getpid()}.tmp")
+    try:
+        with temporary.open("xb") as stream:
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+        temporary.replace(path)
+        directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            temporary.unlink()
+
+
+def process_identity(pid):
+    """Linux identity stable across PID reuse; no command-line trust required."""
+    raw = Path(f"/proc/{pid}/stat").read_text()
+    fields = raw[raw.rfind(")") + 2:].split()
+    return {"pid": pid, "pgrp": int(fields[2]), "session": int(fields[3]),
+            "start_ticks": int(fields[19]),
+            "boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip()}
+
+
+def bind_parent_lifetime(expected_parent):
+    """Called before a child may import GPU libraries or open a model."""
+    if sys.platform != "linux" or type(expected_parent) is not int or expected_parent <= 1:
+        raise RuntimeError("A live Linux supervisor is required")
+    import ctypes
+    if (os.getppid() != expected_parent or
+            ctypes.CDLL(None, use_errno=True).prctl(1, signal.SIGKILL, 0, 0, 0) != 0 or
+            os.getppid() != expected_parent):
+        raise RuntimeError("Model supervisor exited before lifetime binding")
+
+
+def await_startup_gate(fd, expected_parent):
+    bind_parent_lifetime(expected_parent)
+    try:
+        if not select.select([fd], [], [], 30)[0] or os.read(fd, 1) != b"1":
+            raise RuntimeError("Model startup was not acknowledged by its supervisor")
+        if os.getppid() != expected_parent:
+            raise RuntimeError("Model supervisor exited before startup acknowledgement")
+    finally:
+        os.close(fd)
+
+
+def _live_group(identity):
+    if identity["boot_id"] != Path("/proc/sys/kernel/random/boot_id").read_text().strip():
+        return []
+    try:
+        current = process_identity(identity["pid"])
+    except FileNotFoundError:
+        current = None
+    if current is not None and current != identity:
+        raise RuntimeError("Recorded worker PID has been reused; refusing to signal it")
+    members = []
+    for path in Path("/proc").iterdir():
+        if not path.name.isdigit():
+            continue
+        try:
+            raw = (path / "stat").read_text()
+            fields = raw[raw.rfind(")") + 2:].split()
+            if int(fields[2]) == identity["pgrp"] and fields[0] != "Z":
+                if int(fields[3]) != identity["session"] or int(fields[19]) < identity["start_ticks"]:
+                    raise RuntimeError("Worker group no longer matches its recorded process identity")
+                members.append(int(path.name))
+        except (FileNotFoundError, ProcessLookupError):
+            pass
+    return members
+
+
+def reap_owned_processes(path, *, timeout=5):
+    """After outer termination, reap recorded worker and model groups.
+
+    A pending gate is persisted before fork, closing the Popen-to-registration
+    crash gap. Its unique pipe inode identifies an unregistered child. The
+    supervisor must first stop/reap its Popen outer process/group.
+    """
+    path = Path(path)
+    if not path.exists():
+        return {"reaped": True, "registered": False}
+    registry = _read_registry(path)
+    if registry.get("schema") not in {"robotwin-owned-processes.v1", "native-owned-processes.v1"}:
+        raise ValueError("Invalid owned process registry")
+    groups = registry["processes"]
+    gates = {(item["device"], item["inode"]) for item in registry.get("pending_gates", [])}
+    if gates:
+        for process in Path("/proc").iterdir():
+            if not process.name.isdigit():
+                continue
+            try:
+                identity = process_identity(int(process.name))
+                if identity in groups:
+                    continue
+                for fd in (process / "fd").iterdir():
+                    try:
+                        stat = fd.stat()
+                    except FileNotFoundError:
+                        continue
+                    if (stat.st_dev, stat.st_ino) in gates:
+                        if identity["pid"] == identity["pgrp"] == identity["session"]:
+                            groups.append(identity)
+                        else:
+                            # A fork caught before setsid still belongs to the
+                            # already-owned outer group and will be reaped there.
+                            if not any(item["pgrp"] == identity["pgrp"] for item in groups):
+                                raise RuntimeError("Pending child left its owned supervisor group")
+                        break
+            except (FileNotFoundError, ProcessLookupError, PermissionError):
+                continue
+    if any(item["pid"] != item["pgrp"] or item["pgrp"] != item["session"] for item in groups):
+        raise ValueError("Every registered worker must own a separate process session")
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        for identity in groups:
+            if _live_group(identity):
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(identity["pgrp"], sig)
+        deadline = time.monotonic() + min(timeout, 1 if sig == signal.SIGTERM else timeout)
+        while any(_live_group(item) for item in groups) and time.monotonic() < deadline:
+            time.sleep(.02)
+    if any(_live_group(item) for item in groups):
+        raise RuntimeError("Owned native process group still lives; capacity cannot be released")
+    return {"reaped": True, "registered": True}
+
+
+class OwnedProcesses:
+    """Own native command sessions and their durable pre-start registration."""
+
+    def __init__(self, path, *, context=None):
+        self.path = Path(path)
+        if not self.path.is_absolute() or self.path.parent.resolve(strict=True) != self.path.parent:
+            raise ValueError("Process registry must have a canonical absolute parent")
+        if self.path.exists():
+            raise FileExistsError("Use a fresh process registry for each invocation")
+        self.registry = {"schema": "native-owned-processes.v1", "worker_identity": process_identity(os.getpid()),
+                         "processes": [], "pending_gates": [], "context": context or {}}
+        self.handles = []
+        self.closed = False
+        self._persist()
+
+    def _persist(self):
+        _atomic_registry(self.path, self.registry)
+
+    def starting(self, gate):
+        """Register a policy transport's gate before it forks its own session."""
+        if self.closed:
+            raise RuntimeError("Native process owner is closed")
+        self.registry["pending_gates"].append(gate)
+        self._persist()
+
+    def started(self, identity):
+        """Record the transport-owned session before releasing its startup gate."""
+        if self.closed or identity["pid"] != identity["pgrp"] or identity["pid"] != identity["session"]:
+            raise RuntimeError("Policy child must establish its own live session")
+        self.registry["processes"].append(identity)
+        if self.registry["pending_gates"]:
+            self.registry["pending_gates"].pop()
+        self._persist()
+
+    def start(self, command, *, cwd, env, stdout, pass_fds=()):
+        if self.closed:
+            raise RuntimeError("Native process owner is closed")
+        if not command or any(not isinstance(arg, str) or not arg for arg in command):
+            raise ValueError("Native command must be a nonempty argument vector")
+        read_fd, write_fd = os.pipe()
+        info = os.fstat(read_fd)
+        gate = {"device": info.st_dev, "inode": info.st_ino}
+        try:
+            self.registry["pending_gates"].append(gate)
+            self._persist()
+            argv = [sys.executable, "-u", "-m", "local_platform.native.processes",
+                    "--parent-pid", str(os.getpid()), "--startup-gate-fd", str(read_fd), "--", *command]
+            process = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                                       stdout=stdout, stderr=subprocess.STDOUT, start_new_session=True,
+                                       pass_fds=tuple(dict.fromkeys((*pass_fds, read_fd))))
+            self.handles.append(process)
+            identity = process_identity(process.pid)
+            if identity["pid"] != identity["pgrp"] or identity["pid"] != identity["session"]:
+                raise RuntimeError("Native child did not establish its own session")
+            self.registry["processes"].append(identity)
+            self.registry["pending_gates"].remove(gate)
+            self._persist()
+            os.write(write_fd, b"1")
+            return process
+        except BaseException:
+            # A live supervisor must release its own copies of the gate before
+            # recovery scans pipe holders for an unregistered child.
+            os.close(read_fd)
+            os.close(write_fd)
+            read_fd = write_fd = None
+            self.close()
+            raise
+        finally:
+            for fd in (read_fd, write_fd):
+                if fd is not None:
+                    os.close(fd)
+
+    def close(self):
+        self.closed = True
+        result = reap_owned_processes(self.path)
+        for process in self.handles:
+            process.wait(timeout=2)
+        return result
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Enter an acknowledged native child session")
+    parser.add_argument("--parent-pid", type=int, required=True)
+    parser.add_argument("--startup-gate-fd", type=int, required=True)
+    parser.add_argument("command", nargs=argparse.REMAINDER)
+    args = parser.parse_args()
+    command = args.command[1:] if args.command[:1] == ["--"] else args.command
+    if not command:
+        parser.error("A native command is required")
+    await_startup_gate(args.startup_gate_fd, args.parent_pid)
+    os.execvpe(command[0], command, os.environ)
+
+
+if __name__ == "__main__":
+    main()

@@ -19,7 +19,7 @@ import sys
 import numpy as np
 
 from . import io, native_input
-from local_platform.robotwin_execution import policy as _transport
+from local_platform.native import policy_protocol as _transport
 
 PROTOCOL = "robocasa-policy-json.v3"
 MAX_PACKET = 4 * 1024**2
@@ -46,7 +46,7 @@ REQUIRED_VERSIONS = {"jax": "0.5.3", "jaxlib": "0.5.3", "flax": "0.10.2",
                      "pytest": "8.3.5", "iniconfig": "2.1.0", "pluggy": "1.6.0", "packaging": "25.0"}
 RUNTIME_PACKAGES = (*REQUIRED_VERSIONS, "sentencepiece", "pillow", "einops", "openpi-client",
                     "jaxtyping", "beartype", "etils", "fsspec", "typing-extensions")
-_json, _digest, _file_sha = _transport._json, _transport._digest, _transport._file_sha
+_json, _digest, _file_sha = _transport.json_bytes, _transport.digest_bytes, _transport.file_sha256
 binding_identity = _transport.binding_identity
 PolicyError, PolicyTimeout = _transport.PolicyError, _transport.PolicyTimeout
 
@@ -63,7 +63,7 @@ def _root(value):
 
 
 def _safe_file(root, relative):
-    path = _transport._safe_file(root, relative)
+    path = _transport.safe_file(root, relative)
     if any(p.is_symlink() for p in (path, *path.parents) if p != root.parent):
         raise ValueError("Frozen files cannot traverse symbolic links")
     return path
@@ -279,7 +279,7 @@ def _validate_state(value, identity):
             or value.get("identity_sha256") != identity or value.get("policy_sha256") != POLICY_SHA256
             or type(value.get("forward_count")) is not int or value["forward_count"] < 0):
         raise ValueError("Mismatched frozen RoboCasa policy RNG state")
-    _transport._validate_rng(value["rng"])
+    _transport.validate_rng(value["rng"])
 
 
 def _load_policy(verified):
@@ -348,7 +348,7 @@ class Pi05Backend:
     def rng(self):
         result = {"implementation": str(self.jax.random.key_impl(self.policy._rng)),
                   "key_data": np.asarray(self.jax.random.key_data(self.policy._rng)).tolist()}
-        _transport._validate_rng(result)
+        _transport.validate_rng(result)
         return result
 
     def reset(self):

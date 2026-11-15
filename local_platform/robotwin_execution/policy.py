@@ -4,6 +4,9 @@ The worker uses the frozen OpenPI JAX implementation. Its RNG starts at key(0),
 advances once per infer, and is not reseeded by the upstream episode reset.
 """
 from __future__ import annotations
+from local_platform.native.policy_protocol import (PolicyError, PolicyTimeout, PolicyRemoteError,
+    json_bytes as _json, digest_bytes as _digest, binding_identity, safe_file as _safe_file,
+    is_sha256 as _sha, validate_rng as _validate_rng, file_sha256 as _file_sha)
 
 import argparse
 import base64
@@ -25,7 +28,7 @@ import time
 import numpy as np
 from PIL import Image
 
-from ..native_processes import await_startup_gate, bind_parent_lifetime, process_identity
+from local_platform.native.processes import await_startup_gate, bind_parent_lifetime, process_identity
 from . import io
 
 PROTOCOL = "robotwin-policy-json.v2"
@@ -40,44 +43,20 @@ RUNTIME_PACKAGES = ("jax", "jaxlib", "flax", "orbax-checkpoint", "numpy", "torch
                     "ml-dtypes", "tensorstore", "sentencepiece", "pillow", "einops")
 
 
-class PolicyError(RuntimeError):
-    """Inference cannot safely continue; no request is automatically replayed."""
 
 
-class PolicyTimeout(PolicyError):
-    pass
 
 
-class PolicyRemoteError(PolicyError):
-    """An identified worker explicitly rejected a request, with its RNG state."""
-
-    def __init__(self, message, *, policy_state=None):
-        super().__init__(message)
-        self.policy_state = policy_state
 
 
-def _json(value):
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
 
 
-def _digest(data):
-    return hashlib.sha256(data).hexdigest()
 
 
-def binding_identity(binding):
-    return _digest(_json(binding))
 
 
-def _sha(value):
-    return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
 
 
-def _file_sha(path):
-    h = hashlib.sha256()
-    with Path(path).open("rb") as stream:
-        for data in iter(lambda: stream.read(8 * 1024**2), b""):
-            h.update(data)
-    return h.hexdigest()
 
 
 def _image(value):
@@ -408,11 +387,6 @@ class JsonPolicyProcess:
         self.close()
 
 
-def _validate_rng(value):
-    if (not isinstance(value, dict) or value.get("implementation") != "threefry2x32"
-            or not isinstance(value.get("key_data"), list) or len(value["key_data"]) != 2
-            or any(type(x) is not int or not 0 <= x < 2**32 for x in value["key_data"])):
-        raise ValueError("Unsupported serialized JAX RNG key")
 
 
 def _validate_state(value, identity):
@@ -423,13 +397,6 @@ def _validate_state(value, identity):
     _validate_rng(value["rng"])
 
 
-def _safe_file(root, relative):
-    path = root / relative
-    if Path(relative).is_absolute() or ".." in Path(relative).parts or not path.resolve().is_relative_to(root):
-        raise ValueError("Manifest path escapes its frozen root")
-    if path.is_symlink() or not path.is_file():
-        raise ValueError(f"Required frozen file missing: {relative}")
-    return path
 
 
 def validate_pi05_binding(binding):

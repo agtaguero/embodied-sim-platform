@@ -7,8 +7,7 @@ import numpy as np
 import pytest
 
 from local_platform.generation.acceptance import admission_evidence_fields
-from local_platform.generation.dataset import (atomic_json, digest, publish_dataset,
-    read_episode, source_fingerprint, write_episode)
+from local_platform.data_assets.dataset import atomic_json, digest, publish_dataset, read_episode, source_fingerprint, write_episode
 from local_platform.generation.native import candidate_seed
 
 ROOT = Path(__file__).resolve().parents[2]

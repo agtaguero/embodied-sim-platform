@@ -6,10 +6,10 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from local_platform.vla import checkpoint_bridge as bridge
+from local_platform.integration import checkpoint_mapping as bridge
 from local_platform.vla.artifacts import file_sha256
 from local_platform.vla.policy import VLAPolicy
-from local_platform.vla.profile import OBSERVATIONS
+from local_platform.integration.native_profile import OBSERVATIONS
 
 
 def plan(benchmark="libero", robot="Panda", arm="right"):
@@ -40,6 +40,7 @@ def test_native_generic_path_preserves_each_checkpoint_tensor_exactly():
     assert actual["robot0_gripper_qpos"][0] != -actual["robot0_gripper_qpos"][1]
 
 
+@pytest.mark.native
 def test_actual_frozen_libero_fixture_is_exact_when_installed():
     path = Path(__file__).resolve().parents[2] / ".local-data/vla-fixtures/libero10-task0-init0.npz"
     if not path.is_file():

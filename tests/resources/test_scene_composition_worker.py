@@ -1,5 +1,4 @@
 """Real MuJoCo checks for the independent resource composition worker."""
-from copy import deepcopy
 import hashlib
 import json
 import os
@@ -168,6 +167,7 @@ def test_portable_robot_extracts_only_robot_subtree(stage):
     assert not result["model"]["composition"]["cameras"]
 
 
+@pytest.mark.native
 def test_full_native_panda_composition(stage, monkeypatch):
     directory = Path("/home/byd/Projects/sim-platform/.cache/downloads/mujoco-menagerie-b0655057a9df/franka_emika_panda")
     path = directory / "panda.xml"
@@ -190,7 +190,7 @@ def test_full_native_panda_composition(stage, monkeypatch):
 
 
 def test_json_reader_and_cli_failure_contract(stage):
-    path, result = stage / "request.json", stage / "result.json"
+    path = stage / "request.json"
     path.write_text('{"seed":1,"seed":2}')
     with pytest.raises(ValueError, match="Duplicate"):
         worker._read_request(path)
@@ -254,6 +254,8 @@ def test_saved_state_restores_exact_compiled_initial_values(stage):
     assert data.qvel == pytest.approx(np.zeros(model.nv))
 
 
+@pytest.mark.egl
+@pytest.mark.native
 def test_cli_uses_bounded_worker_contract(stage):
     record = asset("cube", props={"shape": "box", "half_size_m": [.1]*3})
     req = request([("cube", record, None, [0., 0., 1.])])

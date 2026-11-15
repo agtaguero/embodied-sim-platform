@@ -12,7 +12,7 @@ from typing import Literal
 
 from fastapi import HTTPException, Query
 
-from local_platform.benchmark_catalog import ACTIVE_BENCHMARKS, manifest
+from local_platform.benchmarks.catalog import ACTIVE_BENCHMARKS, manifest
 from local_platform.generation_control.capabilities import METHOD_ROUTE, build_matrix, current_verification, declared_recipes, load_audit, same_binding
 
 

@@ -29,17 +29,6 @@ def episode_fixture(tmp_path, steps=3):
     return identity, episode, actions
 
 
-def test_loader_preserves_raw_values_and_native_singleton_state_batch(tmp_path):
-    fixed, episode, expected = episode_fixture(tmp_path)
-    actions, initial = source.load_episode(fixed, episode)
-    assert actions.dtype == np.float32 and actions.tobytes() == expected.tobytes()
-    assert np.any(np.abs(actions) > 1)
-    assert {category + '/' + key: value.shape for category, values in initial.items()
-            for key, value in values.items()} == {key: (1, width) for key, width in fixed['source']['state_layout'].items()}
-    with h5py.File(tmp_path / 'trajectory.h5', 'r') as data:
-        for category, values in initial.items():
-            for key, value in values.items():
-                assert value.tobytes() == data['traj_42/env_states/' + category + '/' + key][0:1].tobytes()
 
 
 @pytest.mark.parametrize('mutation', ['action_width', 'action_dtype', 'nonfinite_action', 'missing_state',
@@ -142,35 +131,10 @@ def test_replay_restores_once_submits_exact_prefix_and_retains_terminal_observat
     assert arrays['state__articulations_panda'][0, :7].tobytes() == initial['articulations']['panda'][0, :7].tobytes()
 
 
-@pytest.mark.parametrize('kind, reason', [('initial', 'initial_state_success'),
-    ('terminated', 'native_terminated'), ('truncated', 'native_horizon'),
-    ('exhausted', 'source_actions_exhausted_without_native_success')])
-def test_historical_source_success_cannot_override_current_native_failure(tmp_path, kind, reason):
-    fixed, episode, _ = episode_fixture(tmp_path)
-    actions, initial = source.load_episode(fixed, episode)
-    env = ReplayEnv(initial, success_at=0 if kind == 'initial' else None, end=kind)
-    with pytest.raises(CandidateStop, match=reason):
-        runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
-    assert len(env.restores) == 1
-    assert len(env.commands) == (0 if kind == 'initial' else 3 if kind == 'exhausted' else 1)
 
 
-def test_incompatible_restore_is_execution_error_without_a_recovery_attempt(tmp_path):
-    fixed, episode, _ = episode_fixture(tmp_path)
-    actions, initial = source.load_episode(fixed, episode)
-    env = ReplayEnv(initial, changed_restore=True)
-    with pytest.raises(ValueError, match='initial state differs'):
-        runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
-    assert len(env.restores) == 1 and not env.commands
 
 
-def test_request_cannot_extend_native_horizon(tmp_path):
-    fixed, episode, _ = episode_fixture(tmp_path)
-    _, initial = source.load_episode(fixed, episode)
-    env = ReplayEnv(initial, success_at=None)
-    with pytest.raises(CandidateStop, match='native_horizon'):
-        runtime.run_episode(env, np.zeros((60, 8), np.float32), initial, episode, buffer(1000), capture=capture)
-    assert len(env.commands) == 50 and len(env.restores) == 1
 
 
 def test_provider_stops_after_first_execution_error_and_emits_actual_rejection(tmp_path):
@@ -279,26 +243,8 @@ def test_new_provider_and_registry_do_not_enter_existing_execution_identities(mo
     assert before == {provider: provider_registry.code_identity(provider) for provider in before}
 
 
-@pytest.mark.parametrize('raw', [[.8] * 7 + [.5], [2.5, -3, 1.25, -1.75, .2, -.3, 2, -.5], [.2] * 7 + [2.25]])
-def test_joint_delta_and_absolute_gripper_commands_are_never_clipped_or_projected(tmp_path, raw):
-    fixed, episode, _ = episode_fixture(tmp_path)
-    _, initial = source.load_episode(fixed, episode)
-    raw = np.asarray([raw], np.float32)
-    env = ReplayEnv(initial, success_at=1)
-    arrays, result = runtime.run_episode(env, raw, initial, episode, buffer(), capture=capture)
-    assert env.commands[0].tobytes() == arrays['command__environment_action'][0].tobytes() == raw[0].tobytes()
-    assert result['out_of_range_transitions'] == int(np.any(np.abs(raw) > 1))
-    assert not any('rotation' in key for key in result)
 
 
-@pytest.mark.parametrize('width', [3, 4, 6, 7])
-def test_loader_rejects_stick_position_and_pose_widths(tmp_path, width):
-    fixed, episode, _ = episode_fixture(tmp_path)
-    with h5py.File(tmp_path / 'trajectory.h5', 'a') as data:
-        del data['traj_42/actions']
-        data['traj_42/actions'] = np.zeros((episode['steps'], width), np.float32)
-    with pytest.raises(ValueError, match='float32 T x 8'):
-        source.load_episode(fixed, episode)
 
 
 def native_controller_fixture(monkeypatch):
@@ -326,64 +272,6 @@ def native_controller_fixture(monkeypatch):
     return native, {'robot': {'urdf_path': urdf}}
 
 
-@pytest.mark.parametrize('mutation', ['joint_scale', 'arm_absolute', 'use_target', 'interpolation', 'normalization',
-    'controller_class', 'config_class', 'same_name_controller', 'same_name_config',
-    'same_name_gripper', 'same_name_gripper_config', 'action_order',
-    'gripper_delta', 'gripper_class', 'gripper_config_class', 'damping', 'tcp', 'robot', 'finger_order',
-    'action_width', 'action_dtype', 'gripper_range', 'arm_only', 'joint_order', 'mimic'])
-def test_native_guard_rejects_different_joint_or_gripper_control_semantics(monkeypatch, mutation):
-    native, assets = native_controller_fixture(monkeypatch)
-    runtime.validate_native(native, assets)
-    arm = native.agent.controller.controllers['arm']
-    gripper = native.agent.controller.controllers['gripper']
-    if mutation == 'joint_scale':
-        arm.config.lower = -.05
-    elif mutation == 'arm_absolute':
-        arm.config.use_delta = False
-    elif mutation == 'use_target':
-        arm.config.use_target = True
-    elif mutation == 'interpolation':
-        arm.config.interpolate = True
-    elif mutation == 'normalization':
-        arm.config.normalize_action = False
-    elif mutation in {'controller_class', 'same_name_controller'}:
-        arm.__class__ = type('PDJointPosController' if mutation == 'same_name_controller' else 'PDEEPosController', (SimpleNamespace,), {})
-    elif mutation in {'config_class', 'same_name_config'}:
-        arm.config.__class__ = type('PDJointPosControllerConfig' if mutation == 'same_name_config' else 'PDEEPosControllerConfig', (SimpleNamespace,), {})
-    elif mutation == 'action_order':
-        native.agent.controller.action_mapping = {'gripper': (0, 1), 'arm': (1, 8)}
-    elif mutation == 'same_name_gripper':
-        gripper.__class__ = type('PDJointPosMimicController', (SimpleNamespace,), {})
-    elif mutation == 'same_name_gripper_config':
-        gripper.config.__class__ = type('PDJointPosMimicControllerConfig', (SimpleNamespace,), {})
-    elif mutation == 'gripper_delta':
-        gripper.config.use_delta = True
-    elif mutation == 'gripper_class':
-        gripper.__class__ = type('PDJointPosController', (SimpleNamespace,), {})
-    elif mutation == 'gripper_config_class':
-        gripper.config.__class__ = type('PDJointPosControllerConfig', (SimpleNamespace,), {})
-    elif mutation == 'action_width':
-        native.single_action_space.shape = (7,)
-    elif mutation == 'action_dtype':
-        native.single_action_space.dtype = np.float64
-    elif mutation == 'gripper_range':
-        gripper.config.lower = 0
-    elif mutation == 'arm_only':
-        native.agent.controller.controllers.pop('gripper')
-    elif mutation == 'damping':
-        arm.config.damping = 10
-    elif mutation == 'tcp':
-        native.agent.ee_link_name = 'panda_hand'
-    elif mutation == 'robot':
-        native.agent.uid = 'panda_stick'
-    elif mutation == 'finger_order':
-        native.agent.robot.get_active_joints = lambda: [SimpleNamespace(name=key) for key in runtime.ARM + list(reversed(runtime.FINGERS))]
-    elif mutation == 'joint_order':
-        arm.config.joint_names = list(reversed(runtime.ARM))
-    else:
-        gripper.config.mimic = {}
-    with pytest.raises(ValueError):
-        runtime.validate_native(native, assets)
 
 
 def test_profile_describes_measured_joint_delta_and_absolute_mimic_gripper():
@@ -447,18 +335,6 @@ def test_initial_restore_must_preserve_peg_table_and_robot_without_repair(tmp_pa
     assert env.state[category][name][0, 0] != initial[category][name][0, 0]
 
 
-def test_native_success_on_horizon_retains_complete_terminal_observation(tmp_path):
-    fixed, episode, _ = episode_fixture(tmp_path)
-    _, initial = source.load_episode(fixed, episode)
-    env = ReplayEnv(initial, success_at=50)
-    original_step = env.step
-    def step(command):
-        obs, reward, terminated, _, info = original_step(command)
-        return obs, reward, terminated, env.steps == 50, info
-    env.step = step
-    arrays, _ = runtime.run_episode(env, np.zeros((50, 8), np.float32), initial, episode, buffer(), capture=capture)
-    assert arrays['obs__qpos'].shape[0] == 51
-    assert arrays['terminated'][-1] and not arrays['truncated'][-1]
 
 
 def test_source_binding_is_checked_fresh_and_cannot_change_after_freeze(monkeypatch):
@@ -634,3 +510,6 @@ def test_reset_scene_requires_exact_finite_singleton_full_state_before_restore(t
     with pytest.raises(ValueError):
         runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
     assert env.resets == [episode['seed']] and not env.restores and not env.commands
+
+# Task-specific inputs used by the parametrized family contracts.
+__all__ = ['CandidateStop', 'ReplayEnv', 'SimpleNamespace', 'buffer', 'capture', 'episode_fixture', 'h5py', 'native_controller_fixture', 'np', 'runtime', 'source']

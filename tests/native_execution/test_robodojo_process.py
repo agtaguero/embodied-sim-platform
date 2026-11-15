@@ -8,7 +8,7 @@ import sys
 
 import pytest
 
-from local_platform.native_processes import _live_group
+from local_platform.native.processes import _live_group
 from local_platform.robodojo.contracts import sealed
 from local_platform.robodojo.process import execute, listening
 

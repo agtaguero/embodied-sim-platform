@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from .dataset import canonical, validate_arrays
+from local_platform.data_assets.dataset import canonical, validate_arrays
 from .native import CandidateStop, generation_loop
 from .robocasa_mimicgen_runtime import verify_execution
 

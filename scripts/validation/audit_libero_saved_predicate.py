@@ -187,7 +187,7 @@ def source_binding(source_id, runtime_root):
 
 def audit(directory, runtime_directory, *, max_episodes=32, max_wall_seconds=900):
     import numpy as np
-    from local_platform.generation.dataset import iter_episodes, read_manifest
+    from local_platform.data_assets.dataset import iter_episodes, read_manifest
     from local_platform.runners.libero import source_identity as native_identity, _configure_source, resolve_task, native_task, task_files
     from local_platform.generation.source_replay_libero import relocate_model_assets
     if type(max_episodes) is not int or not 0 < max_episodes <= 32 or not 0 < max_wall_seconds <= 900:
@@ -309,7 +309,7 @@ def main():
                       __EGL_VENDOR_LIBRARY_FILENAMES='/usr/share/glvnd/egl_vendor.d/50_mesa.json',
                       PYOPENGL_PLATFORM='egl', LP_NUM_THREADS='1')
     sys.path.insert(0, str(ROOT))
-    from local_platform.generation.dataset import atomic_json
+    from local_platform.data_assets.dataset import atomic_json
     try:
         result = audit(args.dataset_directory, runtime_directory, max_episodes=args.max_episodes,
                        max_wall_seconds=args.max_wall_seconds)

@@ -5,7 +5,6 @@ exercise the controller's evidence verifier after replacing native/ML execution.
 """
 import copy
 import hashlib
-import json
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -14,9 +13,8 @@ import numpy as np
 import pytest
 from fastapi import HTTPException
 
-from tests.native_execution.robotwin_asset_fixtures import source
 
-from local_platform.model_control import ModelControl
+from local_platform.models.control import ModelControl
 from local_platform.robotwin_execution import io, policy
 from local_platform.robotwin_execution import model_registry as registry
 
@@ -302,12 +300,12 @@ def test_public_submit_has_no_report_or_command_input(service):
 
 def test_native_source_can_use_server_runtime_setting(service):
     config = dict(service.test.config)
-    source = config.pop("native_source")
-    service.manager.config = lambda: {"robotwin_execution": config, "runtimes": {"robotwin": {"source": source}}}
-    assert service._config()["native_source"] == source
+    robotwin_asset_fixtures_source = config.pop("native_source")
+    service.manager.config = lambda: {"robotwin_execution": config, "runtimes": {"robotwin": {"source": robotwin_asset_fixtures_source}}}
+    assert service._config()["native_source"] == robotwin_asset_fixtures_source
 
 
-def test_capture_rejects_more_than_three_native_candidates(tmp_path, monkeypatch, source):
+def test_capture_rejects_more_than_three_native_candidates(tmp_path, monkeypatch, robotwin_asset_fixtures_source):
     from local_platform.robotwin_execution import native
     seeds, closed = [], []
     class InvalidNative:
@@ -318,7 +316,7 @@ def test_capture_rejects_more_than_three_native_candidates(tmp_path, monkeypatch
         def close(self): closed.append(True)
     monkeypatch.setattr(native, "NativeRoboTwin", InvalidNative)
     with pytest.raises(ValueError, match="three-candidate"):
-        registry._capture(source, tmp_path / "observation.json", tmp_path / "report.json")
+        registry._capture(robotwin_asset_fixtures_source, tmp_path / "observation.json", tmp_path / "report.json")
     assert seeds == [100000, 100001, 100002]
     assert closed == [True]
     assert not (tmp_path / "report.json").exists()
@@ -395,7 +393,7 @@ def test_timed_out_process_remains_owned_until_finally_reaps(service, tmp_path, 
     assert service.processes["a" * 16] is process
     assert service.test.capacity.lease.released == []
     # execute() owns this finally path; exercise the same shared reaper here.
-    from local_platform.model_control import _reap_execution
+    from local_platform.native.leases import reap_execution as _reap_execution
     _reap_execution(service.models, service.processes, service._pending_execution_cleanup,
                     "a" * 16, process, service.test.capacity.lease, "failed")
     assert service.test.terminated == [process]

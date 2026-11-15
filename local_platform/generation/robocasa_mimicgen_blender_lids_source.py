@@ -18,7 +18,7 @@ import tempfile
 import numpy as np
 
 from . import robocasa_mimicgen_tasks_source as base
-from .dataset import atomic_json, canonical, digest, load_arrays, read_json
+from local_platform.data_assets.dataset import atomic_json, canonical, digest, load_arrays, read_json
 from .robocasa_sources import asset_logical_path, asset_path, read_model
 from .source_replay import file_hash
 

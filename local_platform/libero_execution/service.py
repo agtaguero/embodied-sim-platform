@@ -1,5 +1,5 @@
 """Whole native LIBERO sequences on the shared execution lifecycle."""
-from ..native_execution_service import NativeExecutionService
+from local_platform.native.execution_service import NativeExecutionService
 from ..vla.control import owns_model
 from .contract import PROTOCOL_ID, PROFILE, RETRY, execution_contract
 from .models import ExecutionCreate, RunBudget

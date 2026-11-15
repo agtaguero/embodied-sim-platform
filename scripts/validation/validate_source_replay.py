@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT))
 def audit(directory):
     import h5py
     import numpy as np
-    from local_platform.generation.dataset import iter_episodes, read_manifest
+    from local_platform.data_assets.dataset import iter_episodes, read_manifest
     from local_platform.generation.source_replay import source_identity
     from local_platform.generation.source_replay_libero_suites.source import definitions as suite_definitions, source_identity as suite_identity
     from local_platform.generation.libero_registry_sources import definitions as registry_definitions, source_identity as registry_identity
@@ -59,7 +59,7 @@ def audit(directory):
 
 def main():
     import json
-    from local_platform.generation.dataset import atomic_json
+    from local_platform.data_assets.dataset import atomic_json
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset_directory", type=Path)
     parser.add_argument("--report", type=Path, required=True)

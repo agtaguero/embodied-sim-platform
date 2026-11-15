@@ -30,17 +30,6 @@ def episode_fixture(tmp_path, steps=3):
     return identity, episode, actions
 
 
-def test_loader_preserves_raw_values_and_native_singleton_state_batch(tmp_path):
-    fixed, episode, expected = episode_fixture(tmp_path)
-    actions, initial = source.load_episode(fixed, episode)
-    assert actions.dtype == np.float32 and actions.tobytes() == expected.tobytes()
-    assert np.any(np.abs(actions) > 1)
-    assert {category + '/' + key: value.shape for category, values in initial.items()
-            for key, value in values.items()} == {key: (1, width) for key, width in fixed['source']['state_layout'].items()}
-    with h5py.File(tmp_path / 'trajectory.h5', 'r') as data:
-        for category, values in initial.items():
-            for key, value in values.items():
-                assert value.tobytes() == data['traj_50/env_states/' + category + '/' + key][0:1].tobytes()
 
 
 @pytest.mark.parametrize('mutation', ['action_width', 'action_dtype', 'nonfinite_action', 'missing_state',
@@ -148,26 +137,8 @@ def test_replay_restores_once_submits_exact_prefix_and_retains_terminal_observat
     assert env.state['articulations']['panda'][0, :7].tobytes() == initial['articulations']['panda'][0, :7].tobytes()
 
 
-@pytest.mark.parametrize('kind, reason', [('initial', 'initial_state_success'),
-    ('terminated', 'native_terminated'), ('truncated', 'native_horizon'),
-    ('exhausted', 'source_actions_exhausted_without_native_success')])
-def test_historical_source_success_cannot_override_current_native_failure(tmp_path, kind, reason):
-    fixed, episode, _ = episode_fixture(tmp_path)
-    actions, initial = source.load_episode(fixed, episode)
-    env = ReplayEnv(initial, success_at=0 if kind == 'initial' else None, end=kind)
-    with pytest.raises(CandidateStop, match=reason):
-        runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
-    assert len(env.restores) == 1
-    assert len(env.commands) == (0 if kind == 'initial' else 3 if kind == 'exhausted' else 1)
 
 
-def test_incompatible_restore_is_execution_error_without_a_recovery_attempt(tmp_path):
-    fixed, episode, _ = episode_fixture(tmp_path)
-    actions, initial = source.load_episode(fixed, episode)
-    env = ReplayEnv(initial, changed_restore=True)
-    with pytest.raises(ValueError, match='initial state differs'):
-        runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
-    assert len(env.restores) == 1 and not env.commands
 
 
 @pytest.mark.parametrize('stage', ['reset', 'restore'])
@@ -310,17 +281,6 @@ def test_new_provider_and_registry_do_not_enter_existing_execution_identities(mo
     assert before == {provider: provider_registry.code_identity(provider) for provider in before}
 
 
-def test_rotation_inside_component_box_is_not_preprojected_by_adapter(tmp_path):
-    fixed, episode, _ = episode_fixture(tmp_path)
-    _, initial = source.load_episode(fixed, episode)
-    # Each rotation coordinate is in [-1,1], but its L2 norm exceeds one. The
-    # official controller must receive this original vector and project once.
-    raw = np.array([[.2, -.3, .4, .8, .8, .2, .5]], np.float32)
-    assert np.max(np.abs(raw[0])) < 1 and np.linalg.norm(raw[0, 3:6]) > 1
-    env = ReplayEnv(initial, success_at=1)
-    arrays, result = runtime.run_episode(env, raw, initial, episode, buffer(), capture=capture)
-    assert env.commands[0].tobytes() == arrays['command__environment_action'][0].tobytes() == raw[0].tobytes()
-    assert result['rotation_radial_projection_transitions'] == result['out_of_range_transitions'] == 1
 
 
 def native_controller_fixture():
@@ -389,3 +349,6 @@ def test_profile_describes_native_pose_mapping_without_policy_or_adapter_ik():
     assert 'reached_status=0' in profile['task_reward_history']
     assert profile['native_success_definition'].endswith('ball-goal xy distance < 0.1 metres')
     assert 'native horizon 80' in profile['end_condition']
+
+# Task-specific inputs used by the parametrized family contracts.
+__all__ = ['CandidateStop', 'ReplayEnv', 'buffer', 'capture', 'episode_fixture', 'h5py', 'np', 'runtime', 'source']

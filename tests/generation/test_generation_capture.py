@@ -16,9 +16,9 @@ import pytest
 from local_platform.generation.capture import CaptureService, code_identity, mount_capture_api
 from local_platform.generation.capture_models import CaptureRequest
 from local_platform.generation.capture_worker import CaptureLimit, CaptureSession, verify_capture_runtime
-from local_platform.generation.dataset import read_episode
+from local_platform.data_assets.dataset import read_episode
 from local_platform.generation.portable.task import ROBOT_ID, TASK_ID, scene
-from local_platform.generation.service import GenerationService
+from local_platform.generation_control.service import GenerationService
 from local_platform.generation.worker import code_identity as worker_code_identity
 from local_platform.runs.manager import Manager
 
@@ -440,7 +440,7 @@ def test_restart_marks_unfinished_capture_and_removes_only_unpublished_outputs(s
     service.close()
     summary = record["summary"]
     summary["status"] = "running"
-    from local_platform.generation.dataset import atomic_json
+    from local_platform.data_assets.dataset import atomic_json
     atomic_json(record["directory"] / "session.json", summary)
     output = record["directory"] / "output"
     output.mkdir()

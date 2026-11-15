@@ -1,5 +1,6 @@
 """Fixed official dual PandaWristCam PPO publication and execution dependencies."""
 from __future__ import annotations
+from ..maniskill_shared.profiles import ppo_profile
 
 import importlib.metadata
 from pathlib import Path
@@ -8,17 +9,7 @@ import xml.etree.ElementTree as ET
 from ..native_ppo.assets import REVISION, SOURCE_RELATIVE, SOURCE_SHA256, _file, _regular
 from ..source_replay_assets import validate_asset_references
 
-MODES = {'pd_joint_delta_pos': {'recipe_id': 'maniskill.TwoRobotStackCube-v1.panda_wristcam.panda_wristcam.ppo.pd_joint_delta_pos.v1',
-                        'action_dimension': 16,
-                        'checkpoint_name': 'ppo_pd_joint_delta_pos_ckpt.pt',
-                        'checkpoint_sha256': '96a6f3bc26769f0308054e27dbf2dd5fe83b2f78fbe8f7f5e0b0c62cba8c3ab3',
-                        'checkpoint_bytes': 1234082,
-                        'metadata_name': 'trajectory.none.pd_joint_delta_pos.physx_cuda.json',
-                        'metadata_sha256': 'ad6ec9174ef77b1fde5a052ba8825dab048f839c4dcf5aa9c2c2b14cab8af5f2',
-                        'metadata_bytes': 281507,
-                        'metadata_git_blob': 'a91bfe127cc8a4935be676ccb730855691de2505',
-                        'official_demonstration_commit': 'baab60ede2e89167c1b7aaed41a9aa8e690a9d1e',
-                        'controller_class': 'PDJointPosController'}}
+MODES = ppo_profile('native_ppo_two_robot_stack')["modes"]
 NATIVE_SHA256 = {'__init__.py': '35eafdb4f989800edac4909ba8ea5313c917bf9520ddf082db5bc177cf346e74',
  'agents/__init__.py': 'f3b5daf9e68f6db566e8b983d75d75c97481b9191ca131b483fe517646858862',
  'agents/base_agent.py': '64b0c9f45577ef842ae41449af36529e476ad68d26e726de5c9d858496f8824d',

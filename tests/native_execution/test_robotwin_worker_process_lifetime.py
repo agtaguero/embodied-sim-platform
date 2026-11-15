@@ -11,7 +11,7 @@ import time
 
 import pytest
 
-from local_platform import native_processes as worker
+from local_platform.native import processes as worker
 
 
 def wait_for(predicate, timeout=8):

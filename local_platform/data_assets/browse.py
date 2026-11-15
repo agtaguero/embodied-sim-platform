@@ -5,7 +5,7 @@ import json
 from fastapi import HTTPException
 
 from local_platform.data_assets.relations import DataAssetRelations
-from ..generation.dataset import read_manifest
+from local_platform.data_assets.dataset import read_manifest
 from ..read_cache import ReadCache, file_stamp
 
 

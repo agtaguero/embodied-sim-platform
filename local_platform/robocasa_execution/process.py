@@ -16,8 +16,9 @@ import time
 from . import io, native_input
 from .policy import (PROTOCOL, HORIZON, EXECUTION_HORIZON, MAX_PACKET, _json, _digest,
                      _chunk, _validate_state, encode_observation)
-from ..robotwin_execution.policy import (PolicyError, PolicyTimeout, PolicyRemoteError,
-                                        _sha, _validate_rng, process_identity)
+from local_platform.native.policy_protocol import (PolicyError, PolicyTimeout, PolicyRemoteError,
+    is_sha256 as _sha, validate_rng as _validate_rng)
+from local_platform.native.processes import process_identity
 
 
 class JsonPolicyProcess:

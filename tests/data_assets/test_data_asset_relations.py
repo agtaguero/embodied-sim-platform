@@ -1,16 +1,15 @@
 """Legacy projections use frozen evidence without rewriting historical identities."""
 from copy import deepcopy
-import json
 from unittest.mock import patch
 
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 import pytest
 
-from local_platform.data_assets import mount_data_assets_api
+from local_platform.data_assets.api import mount_data_assets_api
 from local_platform.data_assets.registry import digest
-from local_platform.generation.dataset import atomic_json, read_manifest, file_digest
-from tests.data_assets.test_dataset_assets_bridge import services, published
+from local_platform.data_assets.dataset import atomic_json, read_manifest, file_digest
+from tests.data_assets.test_dataset_assets_bridge import published
 
 
 def evidence(generation, identifier, benchmark="robocasa", *, source=None, retry=None, write=True):
@@ -38,8 +37,8 @@ def link(assets, bridge, manifest):
     return assets.version(bridge.ensure_published(manifest)["version_id"])
 
 
-def legacy(services, identifier, **kwargs):
-    generation, assets, bridge = services
+def legacy(dataset_assets_bridge_services, identifier, **kwargs):
+    generation, assets, bridge = dataset_assets_bridge_services
     manifest, plan, persist = evidence(generation, identifier, write=False, **kwargs)
     insert = assets._insert_version
     def historical_insert(db, asset_id, version_id, number, value):
@@ -56,9 +55,9 @@ def legacy(services, identifier, **kwargs):
     return manifest, version, plan
 
 
-def test_legacy_scope_filter_paginates_after_resolving_without_rewriting(services):
-    generation, assets, _ = services
-    saved = [legacy(services, "old-" + str(i), benchmark="robocasa" if i < 3 else "libero") for i in range(4)]
+def test_legacy_scope_filter_paginates_after_resolving_without_rewriting(dataset_assets_bridge_services):
+    generation, assets, _ = dataset_assets_bridge_services
+    saved = [legacy(dataset_assets_bridge_services, "old-" + str(i), benchmark="robocasa" if i < 3 else "libero") for i in range(4)]
     original_rows = [tuple(row) for row in assets.repository.db.execute("SELECT id,descriptor,descriptor_sha256,benchmark_id FROM versions ORDER BY id")]
     file_hashes = {manifest["id"]: file_digest(generation.dataset_directory(manifest["id"]) / "manifest.json") for manifest, _, _ in saved}
     app = FastAPI()
@@ -82,8 +81,8 @@ def test_legacy_scope_filter_paginates_after_resolving_without_rewriting(service
     assert {manifest["id"]: file_digest(generation.dataset_directory(manifest["id"]) / "manifest.json") for manifest, _, _ in saved} == file_hashes
 
 
-def test_new_binding_freezes_verified_benchmark_and_parent(services):
-    generation, assets, bridge = services
+def test_new_binding_freezes_verified_benchmark_and_parent(dataset_assets_bridge_services):
+    generation, assets, bridge = dataset_assets_bridge_services
     source, _, _ = evidence(generation, "parent")
     parent = link(assets, bridge, source)
     child_manifest, _, _ = evidence(generation, "child", source=source)
@@ -96,10 +95,10 @@ def test_new_binding_freezes_verified_benchmark_and_parent(services):
 
 
 @pytest.mark.parametrize("relation", ["source", "retry"])
-def test_legacy_parent_projection_protects_archive_and_dataset_deletion(services, relation):
-    generation, assets, bridge = services
-    parent_manifest, parent, _ = legacy(services, "parent")
-    manifest, old_child, _ = legacy(services, "child", **{relation: parent_manifest})
+def test_legacy_parent_projection_protects_archive_and_dataset_deletion(dataset_assets_bridge_services, relation):
+    generation, assets, bridge = dataset_assets_bridge_services
+    parent_manifest, parent, _ = legacy(dataset_assets_bridge_services, "parent")
+    manifest, old_child, _ = legacy(dataset_assets_bridge_services, "child", **{relation: parent_manifest})
     child = assets.version(old_child["id"])
     resolved = child["resolved_parent_versions"]
     assert len(resolved) == 1
@@ -120,10 +119,10 @@ def test_legacy_parent_projection_protects_archive_and_dataset_deletion(services
     assert read_manifest(generation.dataset_directory(manifest["id"])) == manifest
 
 
-def test_unbound_parent_becomes_resolved_when_explicitly_linked(services):
-    generation, assets, bridge = services
+def test_unbound_parent_becomes_resolved_when_explicitly_linked(dataset_assets_bridge_services):
+    generation, assets, bridge = dataset_assets_bridge_services
     parent_manifest, _, _ = evidence(generation, "parent")
-    _, child, _ = legacy(services, "child", source=parent_manifest)
+    _, child, _ = legacy(dataset_assets_bridge_services, "child", source=parent_manifest)
     unresolved = assets.version(child["id"])["resolved_parent_versions"][0]
     assert unresolved["status"] == "unbound" and unresolved["version_id"] is None
     assert assets.repository.db.execute("SELECT COUNT(*) FROM versions").fetchone()[0] == 1
@@ -134,10 +133,10 @@ def test_unbound_parent_becomes_resolved_when_explicitly_linked(services):
 
 
 @pytest.mark.parametrize("damage", ["plan", "child_manifest", "parent_arrays", "parent_manifest"])
-def test_corrupt_evidence_does_not_claim_verified_relations(services, damage):
-    generation, assets, _ = services
-    parent_manifest, parent, _ = legacy(services, "parent")
-    child_manifest, child, plan = legacy(services, "child", source=parent_manifest)
+def test_corrupt_evidence_does_not_claim_verified_relations(dataset_assets_bridge_services, damage):
+    generation, assets, _ = dataset_assets_bridge_services
+    parent_manifest, parent, _ = legacy(dataset_assets_bridge_services, "parent")
+    child_manifest, child, plan = legacy(dataset_assets_bridge_services, "child", source=parent_manifest)
     if damage == "plan":
         generation._resource("plans", plan["id"]).write_text("{}")
     elif damage == "child_manifest":
@@ -163,9 +162,9 @@ def test_corrupt_evidence_does_not_claim_verified_relations(services, damage):
             assets.archive(parent["id"], {"archived": True})
 
 
-def test_unknown_benchmark_not_guessed_and_official_publication_is_unchanged(services):
-    _, assets, _ = services
-    _, child, _ = legacy(services, "unknown", benchmark="invented-new-benchmark")
+def test_unknown_benchmark_not_guessed_and_official_publication_is_unchanged(dataset_assets_bridge_services):
+    _, assets, _ = dataset_assets_bridge_services
+    _, child, _ = legacy(dataset_assets_bridge_services, "unknown", benchmark="invented-new-benchmark")
     assert assets.version(child["id"])["resolved_scope"]["benchmark_id"] is None
     assert assets.list_assets(benchmark_id="invented-new-benchmark")["total"] == 0
     source = assets.sources()["items"][0]

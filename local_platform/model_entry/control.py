@@ -18,7 +18,7 @@ MODEL_KINDS = {'vision_language_action', EXTERNAL_KIND}
 def consumer_identity():
     """Content identity, independent of checkout/mount paths; never imports ML."""
     files = [ROOT / 'local_platform' / name for name in (
-        'policy_client.py', 'policy_runtime.py', 'rpc/policy_pb2.py',
+        'models/policy_client.py', 'models/policy_runtime.py', 'rpc/policy_pb2.py',
         'rpc/policy_pb2_grpc.py', 'rpc/policy_v2_pb2.py', 'rpc/policy_v2_pb2_grpc.py')]
     for name in ('integration', 'external_policy', 'model_entry', 'model_registry'):
         files.extend(sorted((ROOT / 'local_platform' / name).glob('*.py')))
@@ -78,9 +78,9 @@ class VersionedModels:
             raise HTTPException(409, '所选固定模型版本尚未通过当前部署与客户端的真实观测动作检查')
         deployment = model['deployment']
         # This default is replaced by the exact task/protocol during plan creation.
-        from ..vla.profile import protocol as libero_protocol
+        from local_platform.integration.native_profile import protocol as libero_protocol
         from ..runners.libero import TASK_IDS
-        from ..model_control import digest
+        from local_platform.native.serde import digest
         protocol = libero_protocol(task_id or TASK_IDS[0], init_state_index, episodes)
         protocol['note'] = 'External provider-declared model; protocol IO admission is not task success or weight attestation.'
         return {'model_id': identifier, 'model_manifest_sha256': model['content_sha256'],

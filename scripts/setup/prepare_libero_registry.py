@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 
 
 def main(argv=None):
-    from local_platform.generation.dataset import atomic_json, read_json
+    from local_platform.data_assets.dataset import atomic_json, read_json
     from local_platform.generation.libero_registry_prepare import GIB, apply_plan, make_plan
     from local_platform.generation.libero_registry_sources import definitions, registry
     parser = argparse.ArgumentParser(description=__doc__)

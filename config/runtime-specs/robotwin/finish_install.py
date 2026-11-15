@@ -18,7 +18,7 @@ import time
 ROOT = next(parent for parent in Path(__file__).resolve().parents if (parent / ".sim-platform-root").is_file())
 REVISION = "3dc3b798668feb99ac61cc9086d84cbcc3d79186"
 sys.path.insert(0, str(ROOT))
-from local_platform.benchmark_catalog import manifest_digest
+from local_platform.benchmarks.catalog import manifest_digest
 
 
 def identity(pid):

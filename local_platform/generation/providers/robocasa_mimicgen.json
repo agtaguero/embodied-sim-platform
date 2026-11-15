@@ -15,6 +15,7 @@
     "config/generation/robocasa-bootstrap-assets.json",
     "config/runtime-specs/robocasa/source.json",
     "config/runtime-specs/robocasa/tasks.json",
-    "local_platform/robocasa_assets.py"
+    "local_platform/robocasa_assets.py",
+    "local_platform/data_assets/source_integrity.py"
   ]
 }

@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 import time
 
-from ..native_processes import OwnedProcesses
+from local_platform.native.processes import OwnedProcesses
 from .contracts import integer
 from .native import prepare_workspace
 from .results import collect, execution_errors

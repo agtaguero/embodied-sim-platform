@@ -1,4 +1,5 @@
 """Supervised registration for the three fixed public checkpoints, without ML imports."""
+from local_platform.native.source_identity import shared_execution_sources
 import json
 import logging
 import os
@@ -10,12 +11,11 @@ import uuid
 
 from fastapi import HTTPException
 
-from local_platform.model_control import (
-    _claim_execution_lease, _execution_pass_fds, _reap_execution, atomic_json, bounded_json, digest, now,
-)
+from local_platform.native.leases import claim_execution_lease as _claim_execution_lease, execution_pass_fds as _execution_pass_fds, reap_execution as _reap_execution
+from local_platform.native.serde import atomic_json, bounded_json, digest, now
 from .artifacts import IncompleteInstallationError, validate_installation, verify_source, file_sha256
 from .catalog import MODELS, ROOT, paths
-from .profile import IO_PROFILE, protocol
+from local_platform.integration.native_profile import IO_PROFILE, protocol
 
 
 def owns_model(model):
@@ -36,12 +36,14 @@ def runtime_identity(key):
     if not {"numpy", "grpcio", "protobuf"}.issubset(identity["versions"]):
         raise ValueError("策略环境尚未完成 numpy / grpcio / protobuf 安装")
     files = [ROOT / "local_platform" / name for name in (
-        "policy_runtime.py", "policy_client.py", "runtime_paths.py", "rpc/policy_pb2.py", "rpc/policy_pb2_grpc.py",
+        "models/policy_runtime.py", "models/policy_client.py", "runtime_paths.py", "rpc/policy_pb2.py", "rpc/policy_pb2_grpc.py",
         "rpc/policy_v2_pb2.py", "rpc/policy_v2_pb2_grpc.py",
         "vla/policy.py", "vla/libero_metric.py", "vla/libero_metric_worker.py",
-        "native_policy_rpc.py", "vla/checkpoint_bridge.py", "vla/artifacts.py", "vla/profile.py", "vla/catalog.py", "vla/validate.py",
+        "native/policy_rpc.py", "integration/checkpoint_mapping.py", "vla/artifacts.py", "integration/native_profile.py", "vla/catalog.py", "vla/validate.py",
         "vla/" + MODELS[key]["module"] + ".py")]
     files.extend(sorted((ROOT / "local_platform/integration").rglob("*.py")))
+    files.extend(ROOT / name for name in shared_execution_sources())
+    files.append(ROOT / "local_platform/benchmarks/libero_catalog.py")
     files.append(ROOT / "contracts/policy_v2.proto")
     spec_dir = ROOT / "config/runtime-specs" / MODELS[key]["runtime"]
     files.extend(path for path in (spec_dir / "source.json", spec_dir / "checkpoint.json",
@@ -252,10 +254,10 @@ class PretrainedControl:
 
 
 def evaluation_protocol(model, task_id=None, init_state_index=0, episodes=1):
-    from ..model_profiles import native_execution_requirement
+    from local_platform.models.profiles import native_execution_requirement
     if reason := native_execution_requirement(model):
         raise ValueError(reason)
     if model.get("model_kind") != "vision_language_action" or model.get("algorithm") not in MODELS:
         raise ValueError("仅支持已注册的三个 VLA 算法")
-    from local_platform.runners.libero import TASK_IDS
+    from local_platform.benchmarks.libero_catalog import TASK_IDS
     return protocol(task_id or TASK_IDS[0], init_state_index, episodes)

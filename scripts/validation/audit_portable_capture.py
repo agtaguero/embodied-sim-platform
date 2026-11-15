@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from local_platform.generation.dataset import atomic_json, digest, iter_episodes, read_json, read_manifest, source_fingerprint
+from local_platform.data_assets.dataset import atomic_json, digest, iter_episodes, read_json, read_manifest, source_fingerprint
 from local_platform.generation.acceptance import MIN_FORMAL_EPISODES, admission_evidence_fields, validation_scope
 
 

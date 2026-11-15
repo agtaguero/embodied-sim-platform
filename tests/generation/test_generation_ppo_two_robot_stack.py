@@ -12,10 +12,9 @@ import numpy as np
 import pytest
 
 from local_platform.generation import catalog, native_ppo_two_robot_stack as provider, provider_registry
-from local_platform.generation.native import CandidateStop, EpisodeBuffer
 from local_platform.generation.native_ppo_two_robot_stack import assets, policy
 from local_platform.generation.native_ppo_two_robot_stack.validation import (
-    ARM_JOINTS, FINGER_JOINTS, AGENT_KEYS, CAMERAS, ROBOT_UIDS, validate_native, recording_quality)
+    AGENT_KEYS, CAMERAS, ROBOT_UIDS, validate_native)
 from local_platform.generation.acceptance import admission_evidence_fields
 from tests.generation.test_generation_ppo_two_robot_pick import native_fixture as dual_native_fixture, image
 
@@ -303,33 +302,6 @@ def test_generate_uses_official_wrapper_gpu_tuple_and_native100_horizon(tmp_path
     assert download.prompt_yes_no is original_prompt
 
 
-def test_catalog_real_robot_list_and_identity_gate(tmp_path, monkeypatch):
-    from local_platform.runners import maniskill
-    evidence, calls, identity = {}, [], {'fixed': 'publication'}
-    monkeypatch.setattr(catalog, 'runtime_root', lambda: tmp_path)
-    monkeypatch.setattr(catalog, '_runtime', lambda *args: dict(available=True, reason='', python='/fixed/python',
-        source_path='', maniskill_package_asset_root=str(tmp_path / 'mani_skill/assets')))
-    monkeypatch.setattr(catalog, '_evidence', lambda: evidence)
-    monkeypatch.setattr(assets, 'asset_identity', lambda *args, **kwargs: identity)
-
-    def missing(task, root, robot):
-        assert isinstance(robot, str)
-        calls.append(robot)
-        return []
-
-    monkeypatch.setattr(maniskill, 'missing_assets', missing)
-    assert list(assets.MODES) == [MODE]
-    recipe_id = assets.MODES[MODE]['recipe_id']
-    get_item = lambda: catalog.get_catalog(recipe_ids=[recipe_id])['items'][0]
-    first = get_item()
-    assert not first['available'] and first['robot_id'] == ['panda_wristcam', 'panda_wristcam']
-    assert calls == ['panda_wristcam', 'panda_wristcam']
-    evidence[recipe_id] = dict(identity_sha256=first['identity_sha256'], accepted_episodes=1,
-        **admission_evidence_fields(1, 10, shortfall_reason='candidate_budget'))
-    assert get_item()['available']
-    identity['fixed'] = 'changed'
-    assert not get_item()['available']
-    assert provider_registry.load_provider(provider.PROVIDER) is provider
 
 
 def test_invalid_single_robot_or_recipe_fails_before_native_import(monkeypatch):
@@ -439,3 +411,6 @@ def test_changed_official_input_cannot_reach_scene_loading(tmp_path, monkeypatch
     with pytest.raises(ValueError, match={'source': 'source/checkpoint', 'checkpoint': 'source/checkpoint',
                                           'metadata': 'official metadata', 'native_source': 'native source'}[damage]):
         assets.asset_identity(tmp_path, package / 'assets', mode, fresh=True)
+
+# Task-specific inputs used by the parametrized family contracts.
+__all__ = ['MODE', 'admission_evidence_fields', 'assets', 'catalog', 'provider', 'provider_registry']

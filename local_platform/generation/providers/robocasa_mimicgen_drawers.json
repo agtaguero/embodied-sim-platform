@@ -21,6 +21,7 @@
     "config/generation/robocasa-mimicgen-drawers.json",
     "config/generation/robocasa-registry-sources.json",
     "config/generation/robocasa-registry-assets/robocasa-open-drawer-pretrain-20250819-registry-v1.json",
-    "config/generation/robocasa-registry-assets/robocasa-close-drawer-pretrain-20250819-registry-v1.json"
+    "config/generation/robocasa-registry-assets/robocasa-close-drawer-pretrain-20250819-registry-v1.json",
+    "local_platform/data_assets/source_integrity.py"
   ]
 }

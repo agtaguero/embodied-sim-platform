@@ -22,7 +22,7 @@
 排查时可用独立环境的 `--mode direct --output <新JSON路径>` 复测直接路径。
 `--mode wire` 在 CPU 检查同一 fixture 经原生编码/解码及模型输入编码后逐值一致，
 不加载权重，不代替 GPU 推理对照。
-当前真实结果及限制见 [RoboDojo 接入记录](../../docs/robodojo-native-readiness.md)。
+当前真实结果及限制见 [RoboDojo 接入记录](../../docs/benchmarks/robodojo-native-readiness.md)。
 
 `readback_robodojo_invocation.py` 对一个已完成调用做离线结果与完整录像读回。
 从冻结执行取得预期执行ID及案例数，不能用已经完成的部分案例数代替预算：

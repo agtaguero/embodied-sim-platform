@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from local_platform.vla.profile import OBSERVATIONS
+from local_platform.integration.native_profile import OBSERVATIONS
 
 
 def _finite(value, shape, name):

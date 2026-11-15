@@ -7,8 +7,8 @@ import os
 from pathlib import Path
 import sys
 
-from local_platform.native_policy_rpc import Client, NativePolicy
-from local_platform.native_runtime_tools import native_tools
+from local_platform.native.policy_rpc import Client, NativePolicy
+from local_platform.native.runtime_tools import native_tools
 from local_platform.vla.octo import verify_source
 from .native import SOURCE_REVISION, invocation
 

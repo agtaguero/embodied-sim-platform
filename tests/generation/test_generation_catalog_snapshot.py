@@ -11,9 +11,9 @@ from fastapi.testclient import TestClient
 import pytest
 
 from local_platform.generation import catalog
-from local_platform.generation.api import mount_generation_api
+from local_platform.generation_control.api import mount_generation_api
 from local_platform.generation.catalog_snapshot import CatalogSnapshot
-from local_platform.generation.service import GenerationService
+from local_platform.generation_control.service import GenerationService
 
 
 def test_partial_quantity_survives_public_projection_without_private_evidence():

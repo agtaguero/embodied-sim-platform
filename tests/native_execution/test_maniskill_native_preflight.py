@@ -65,8 +65,10 @@ def native_project(tmp_path, monkeypatch):
         artifact(f".runtimes/envs/maniskill/lib/python3.12/site-packages/{name}/native.py")
     for path in (ROOT / "local_platform/maniskill_execution").glob("*.py"):
         artifact(str(path.relative_to(ROOT)), path.read_bytes())
-    for name in ("runtime_identity.py", "runtime_paths.py", "native_processes.py", "native_input_identity.py", "native_execution_service.py"):
+    for name in ("native/runtime_identity.py", "runtime_paths.py", "native/processes.py", "native/input_identity.py", "native/execution_service.py"):
         artifact("local_platform/" + name, (ROOT / "local_platform" / name).read_bytes())
+    for path in (ROOT / "local_platform/native").glob("*.py"):
+        artifact(str(path.relative_to(ROOT)), path.read_bytes())
     artifact("scripts/lib/runtime_paths.sh", (ROOT / "scripts/lib/runtime_paths.sh").read_bytes())
     monkeypatch.setattr(preflight, "get_protocol", lambda _: {"sha256": "protocol", "configurations": [{"id": BINDING}]})
     monkeypatch.setattr(preflight, "inspect_sources", lambda *a, **kw: {"all_listed_files_match": True, "files": []})

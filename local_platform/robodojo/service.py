@@ -1,7 +1,7 @@
 """RoboDojo contracts and execution on the shared native attempt ledger."""
 import socket
 
-from ..native_execution_service import NativeExecutionService
+from local_platform.native.execution_service import NativeExecutionService
 from .contract import MODEL_IDS, PROFILE, execution_contract
 from .contracts import PROTOCOL_ID
 from .models import ExecutionCreate, RunBudget

@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from local_platform.generation import robocasa_mimicgen_tasks_source as source
-from local_platform.generation.dataset import atomic_json, digest
+from local_platform.data_assets.dataset import atomic_json, digest
 from local_platform.generation.source_replay import file_hash
 
 MAPPING = {'end_effector_position': (0, 3), 'end_effector_rotation': (3, 6),

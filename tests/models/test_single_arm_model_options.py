@@ -2,7 +2,6 @@
 
 import pytest
 
-from tests.resources.test_resource_evaluation_service import setup as resource_setup
 
 
 BILATERAL_PROFILE = "robotwin-aloha-agilex-joint.v1"
@@ -48,8 +47,8 @@ def assert_model_options(items, records, *, external_supported):
             assert models["external"][field] == external[field]
 
 
-def test_resource_options_exclude_bilateral_profile(resource_setup, model_records):
-    _, manager, client, _, _, _, _ = resource_setup
+def test_resource_options_exclude_bilateral_profile(resource_evaluation_service_setup, model_records):
+    _, manager, client, _, _, _, _ = resource_evaluation_service_setup
     save_models(manager, model_records)
     response = client.get("/api/resource-evaluation/options")
     assert response.status_code == 200, response.text

@@ -9,17 +9,16 @@ from local_platform.protocol_execution.service import ProtocolExecutionService
 from local_platform.protocol_execution.history_controllers import controller_summary, recover_controllers
 from local_platform.protocol_plans.service import ProtocolPlanService
 from local_platform.runs.manager import Manager
-from tests.evaluation.test_evaluation_comparison import saved
 
 
 @pytest.fixture
-def history(saved):
-    manager = Manager(saved.store.directory)
+def history(evaluation_comparison_saved):
+    manager = Manager(evaluation_comparison_saved.store.directory)
     plans = ProtocolPlanService(manager.directory)
     raw = ProtocolExecutionService(manager, plans)
     lifecycle, _, service, _, _ = bind_evaluation_lifecycle(manager, plans, raw, None, None)
     manager.protocol_execution = service
-    value = saved.create('pe-history')
+    value = evaluation_comparison_saved.create('pe-history')
 
     def enqueue(index=0, *, controller=None, driver=False):
         run, _ = manager.store.create({'source_kind': 'protocol_cases', 'protocol_execution_id': value['id'],

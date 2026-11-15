@@ -6,7 +6,7 @@ import threading
 import numpy as np
 import pytest
 
-from local_platform import native_policy_rpc as rpc
+from local_platform.native import policy_rpc as rpc
 
 
 @pytest.mark.parametrize("value", [

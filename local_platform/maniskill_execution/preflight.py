@@ -1,11 +1,12 @@
 """Freeze native input bytes outside queue locks, without initializing a GPU."""
+from local_platform.native.source_identity import shared_execution_sources
 import json
 from pathlib import Path
 import subprocess
 
 from ..evaluation_protocols import digest, get_protocol, inspect_sources
-from ..native_input_identity import file_identity, tree_identity, driver_identity
-from ..runtime_identity import runtime_identity
+from local_platform.native.input_identity import file_identity, tree_identity, driver_identity
+from local_platform.native.runtime_identity import runtime_identity
 from ..runtime_paths import runtime_python, runtime_source
 from .contract import PROTOCOL_IDS
 from .native import CATALOG, verified_bytes
@@ -82,10 +83,11 @@ def freeze(project, *, protocol_id, configurations):
         selected[identifier] = binding
     implementation_names = ["local_platform/maniskill_execution/" + name for name in
                             ("__init__.py", "native.py", "results.py", "contract.py", "preflight.py", "process.py", "models.py", "service.py")]
-    implementation_names += ["local_platform/runtime_identity.py", "local_platform/runtime_paths.py",
-                             "local_platform/native_processes.py", "local_platform/native_input_identity.py", "local_platform/native_execution_service.py", "scripts/lib/runtime_paths.sh",
+    implementation_names += ["local_platform/native/runtime_identity.py", "local_platform/runtime_paths.py",
+                             "local_platform/native/processes.py", "local_platform/native/input_identity.py", "local_platform/native/execution_service.py", "scripts/lib/runtime_paths.sh",
                              CATALOG, "config/runtime-specs/maniskill/tasks.json",
                              "config/runtime-specs/maniskill/native-evaluation.json"]
+    implementation_names += shared_execution_sources()
     value = {"schema_version": "maniskill-native-preflight.v1", "protocol_id": protocol_id,
              "protocol_sha256": protocol["sha256"], "runtime": runtime, "sources": sources,
              "driver": driver_identity(),

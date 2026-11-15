@@ -4,9 +4,10 @@ from pathlib import Path
 import threading
 import time
 import pytest
-from local_platform import model_control as model_module
+from local_platform.models import control as model_module
 from local_platform.execution_capacity import ExecutionCapacity
-from local_platform.model_control import ModelControl, atomic_json
+from local_platform.models.control import ModelControl
+from local_platform.native.serde import atomic_json
 from local_platform.vla import control as vla_module
 
 class FinishedProcess:

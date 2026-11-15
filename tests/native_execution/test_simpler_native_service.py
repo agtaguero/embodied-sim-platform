@@ -84,7 +84,7 @@ def log_attempt(fixture):
 
 
 def test_native_log_tail_is_bounded_current_and_separate_from_scores(fixture):
-    from local_platform.native_execution_service import LOG_TAIL_BYTES
+    from local_platform.native.execution_service import LOG_TAIL_BYTES
     manager, _, _, _, client, _ = fixture
     directory, url, run_id = log_attempt(fixture)
     assert client.get(url).json()["available"] is False

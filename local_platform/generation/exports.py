@@ -21,7 +21,7 @@ import numpy as np
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from .dataset import atomic_json, canonical, digest, iter_episodes, read_json, read_manifest, safe_path
+from local_platform.data_assets.dataset import atomic_json, canonical, digest, iter_episodes, read_json, read_manifest, safe_path
 
 _LEROBOT_EXPORT_LOCK = threading.Lock()
 
@@ -89,7 +89,7 @@ def export_options(directory, *, verify=False):
     manifest = read_manifest(directory)
     summary = manifest.get("export_summary")
     if verify:
-        from .export_summary import ExportSummary
+        from local_platform.data_assets.export_summary import ExportSummary
         builder = ExportSummary()
         for metadata, arrays in iter_episodes(directory, manifest):
             builder.add(metadata, arrays)
@@ -98,7 +98,7 @@ def export_options(directory, *, verify=False):
     if not recorded:
         # Legacy manifests stay immutable. Episode JSON supplies field/profile
         # hints only; no arrays, timing inference or content-family validation.
-        from .export_summary import ExportSummary
+        from local_platform.data_assets.export_summary import ExportSummary
         builder = ExportSummary()
         for entry in manifest["episodes"]:
             metadata = read_json(safe_path(directory, entry["path"]))

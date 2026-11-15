@@ -12,7 +12,7 @@ import threading
 from fastapi import HTTPException
 
 from ..evaluation_protocols import digest
-from ..benchmark_context import frozen_context
+from local_platform.benchmarks.context import frozen_context
 from .ledger import RoboTwinAdmissionLedger, LedgerError
 
 PROFILE = "robotwin-easy-hard.v2"
@@ -199,7 +199,7 @@ class RoboTwinExecutionService:
 
     def assert_stopped(self, run_id):
         """Keep process ownership registered until both outer and model groups exit."""
-        from ..native_processes import reap_owned_processes
+        from local_platform.native.processes import reap_owned_processes
         with self.manager.proc_lock:
             process = self.manager.processes.get(run_id)
         if process is not None:

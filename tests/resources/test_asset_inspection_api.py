@@ -1,5 +1,4 @@
 """Native loading and browser bundles remain separate from resource execution eligibility."""
-from copy import deepcopy
 import fcntl
 import hashlib
 from io import BytesIO

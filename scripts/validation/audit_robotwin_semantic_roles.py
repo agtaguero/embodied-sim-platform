@@ -98,7 +98,7 @@ def numeric_snapshot(value, shape, name):
 
 def audit_episode(meta, arrays, spec):
     """Pure saved-array check; current-file and validator bindings are in audit()."""
-    from local_platform.generation.dataset import validate_arrays
+    from local_platform.data_assets.dataset import validate_arrays
 
     recipe, request, execution = validate_spec(spec)
     require(meta.get("sha256") == digest({k: v for k, v in meta.items() if k != "sha256"}), "Episode checksum differs")
@@ -218,7 +218,7 @@ def audit_episode(meta, arrays, spec):
 def check_current_execution(execution):
     """Only file identities and read-only native Git status; no runtime imports."""
     from local_platform.generation.provider_registry import code_identity
-    from local_platform.generation.dataset import file_digest
+    from local_platform.data_assets.dataset import file_digest
     from local_platform.generation.worker import code_identity as worker_identity
     from local_platform.runners.robotwin import source_identity
 
@@ -234,7 +234,7 @@ def check_current_execution(execution):
 
 
 def audit(directory, spec_path, validation_report_path):
-    from local_platform.generation.dataset import file_digest, read_episode, read_json, read_manifest, safe_path
+    from local_platform.data_assets.dataset import file_digest, read_episode, read_json, read_manifest, safe_path
 
     started = time.monotonic()
     directory, spec_path, validation_report_path = map(Path, (directory, spec_path, validation_report_path))

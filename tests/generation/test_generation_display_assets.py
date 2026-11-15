@@ -13,12 +13,11 @@ from local_platform.generation_control import display
 from local_platform import robocasa_assets as assets
 from tests.generation.test_generation_display import value
 from tests.generation.test_generation_display_process import context, worker
-from tests.generation.test_robocasa_mimicgen_assets import installation
 
 
 @pytest.fixture
-def pinned(installation, monkeypatch):
-    root, trees, external = installation
+def pinned(robocasa_mimicgen_assets_installation, monkeypatch):
+    root, trees, external = robocasa_mimicgen_assets_installation
     expected = assets.prepare_manifest(root, workers=1)
     native, calls = assets.identity, []
 

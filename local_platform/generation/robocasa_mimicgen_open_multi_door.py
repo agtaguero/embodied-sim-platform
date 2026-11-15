@@ -15,7 +15,7 @@ import time
 
 import numpy as np
 
-from .dataset import canonical
+from local_platform.data_assets.dataset import canonical
 from .native import CandidateStop, generation_loop
 from .robocasa_mimicgen import (CAMERAS,
     _official_api, _config, _terminal, _arrays, _profile)

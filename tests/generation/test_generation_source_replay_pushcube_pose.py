@@ -27,17 +27,6 @@ def episode_fixture(tmp_path, steps=3):
     return identity, episode, actions
 
 
-def test_loader_preserves_raw_values_and_native_singleton_state_batch(tmp_path):
-    fixed, episode, expected = episode_fixture(tmp_path)
-    actions, initial = source.load_episode(fixed, episode)
-    assert actions.dtype == np.float32 and actions.tobytes() == expected.tobytes()
-    assert np.any(np.abs(actions) > 1)
-    assert {category + '/' + key: value.shape for category, values in initial.items()
-            for key, value in values.items()} == {key: (1, width) for key, width in fixed['source']['state_layout'].items()}
-    with h5py.File(tmp_path / 'trajectory.h5', 'r') as data:
-        for category, values in initial.items():
-            for key, value in values.items():
-                assert value.tobytes() == data['traj_42/env_states/' + category + '/' + key][0:1].tobytes()
 
 
 @pytest.mark.parametrize('mutation', ['action_width', 'action_dtype', 'nonfinite_action', 'missing_state',
@@ -114,76 +103,14 @@ def buffer(max_steps=50):
     return EpisodeBuffer(max_steps, 10**7, time.monotonic() + 60)
 
 
-def test_replay_restores_once_submits_exact_prefix_and_retains_terminal_observation(tmp_path):
-    fixed, episode, expected = episode_fixture(tmp_path)
-    actions, initial = source.load_episode(fixed, episode)
-    env = ReplayEnv(initial)
-    arrays, result = runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
-    assert env.resets == [episode['seed']] and len(env.restores) == 1
-    assert np.asarray(env.commands).tobytes() == expected[:2].tobytes()
-    assert arrays['command__environment_action'].tobytes() == expected[:2].tobytes()
-    assert actions.tobytes() == expected.tobytes()
-    assert arrays['obs__qpos'].shape == (3, 9)
-    assert arrays['state__articulations_panda'].shape == (3, 31)
-    assert arrays['obs__rgb_base_camera'][:, 0, 0, 0].tolist() == [0, 1, 2]
-    assert arrays['terminated'].tolist() == [False, True]
-    assert arrays['truncated'].tolist() == [False, False]
-    assert arrays['sim_time_ns'].tolist() == [0, 50000000, 100000000]
-    assert result['initial_state_max_abs_error'] == 0
-    assert {key: value.shape for key, value in arrays.items() if key.startswith('state__')} == {
-        'state__actors_cube': (3, 13), 'state__actors_goal_region': (3, 13),
-        'state__actors_table-workspace': (3, 13), 'state__articulations_panda': (3, 31)}
-    for category, values in initial.items():
-        for key, value in values.items():
-            assert env.restores[0][category][key].tobytes() == value.tobytes()
-            assert arrays['state__' + category + '_' + key][0].tobytes() == value[0].tobytes()
-    assert arrays['state__articulations_panda'][0, :7].tobytes() == initial['articulations']['panda'][0, :7].tobytes()
 
 
-@pytest.mark.parametrize('kind, reason', [('initial', 'initial_state_success'),
-    ('terminated', 'native_terminated'), ('truncated', 'native_horizon'),
-    ('exhausted', 'source_actions_exhausted_without_native_success')])
-def test_historical_source_success_cannot_override_current_native_failure(tmp_path, kind, reason):
-    fixed, episode, _ = episode_fixture(tmp_path)
-    actions, initial = source.load_episode(fixed, episode)
-    env = ReplayEnv(initial, success_at=0 if kind == 'initial' else None, end=kind)
-    with pytest.raises(CandidateStop, match=reason):
-        runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
-    assert len(env.restores) == 1
-    assert len(env.commands) == (0 if kind == 'initial' else 3 if kind == 'exhausted' else 1)
 
 
-def test_incompatible_restore_is_execution_error_without_a_recovery_attempt(tmp_path):
-    fixed, episode, _ = episode_fixture(tmp_path)
-    actions, initial = source.load_episode(fixed, episode)
-    env = ReplayEnv(initial, changed_restore=True)
-    with pytest.raises(ValueError, match='initial state differs'):
-        runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
-    assert len(env.restores) == 1 and not env.commands
 
 
-def test_request_cannot_extend_native_horizon(tmp_path):
-    fixed, episode, _ = episode_fixture(tmp_path)
-    _, initial = source.load_episode(fixed, episode)
-    env = ReplayEnv(initial, success_at=None)
-    with pytest.raises(CandidateStop, match='native_horizon'):
-        runtime.run_episode(env, np.zeros((60, 7), np.float32), initial, episode, buffer(1000), capture=capture)
-    assert len(env.commands) == 50 and len(env.restores) == 1
 
 
-def test_provider_stops_after_first_execution_error_and_emits_actual_rejection(tmp_path):
-    attempted, events = [], []
-    spec = {'recipe': {'task_id': 'PushCube-v1'}, 'request': {'max_candidates': 20, 'target_episodes': 10,
-            'seed': 42, 'max_wall_seconds': 300, 'max_bytes': 1024**3}}
-    def broken(index, seed, deadline, remaining_bytes):
-        attempted.append(index)
-        raise ValueError('native singleton state mismatch')
-    with pytest.raises(runtime.StructuralReplayError, match='singleton state mismatch'):
-        runtime.fail_fast_loop(spec, tmp_path, lambda kind, **fields: events.append((kind, fields)), broken)
-    assert attempted == [0]
-    rejected = [fields for kind, fields in events if kind == 'candidate']
-    assert len(rejected) == 1 and rejected[0]['status'] == 'rejected'
-    assert rejected[0]['reason'] == 'native_execution_error' and rejected[0]['error_type'] == 'ValueError'
 
 
 def test_metadata_binds_historical_collection_and_preserves_finite_index():
@@ -282,17 +209,6 @@ def test_new_provider_and_registry_do_not_enter_existing_execution_identities(mo
     assert before == {provider: provider_registry.code_identity(provider) for provider in before}
 
 
-def test_rotation_inside_component_box_is_not_preprojected_by_adapter(tmp_path):
-    fixed, episode, _ = episode_fixture(tmp_path)
-    _, initial = source.load_episode(fixed, episode)
-    # Each rotation coordinate is in [-1,1], but its L2 norm exceeds one. The
-    # official controller must receive this original vector and project once.
-    raw = np.array([[.2, -.3, .4, .8, .8, .2, .5]], np.float32)
-    assert np.max(np.abs(raw[0])) < 1 and np.linalg.norm(raw[0, 3:6]) > 1
-    env = ReplayEnv(initial, success_at=1)
-    arrays, result = runtime.run_episode(env, raw, initial, episode, buffer(), capture=capture)
-    assert env.commands[0].tobytes() == arrays['command__environment_action'][0].tobytes() == raw[0].tobytes()
-    assert result['rotation_radial_projection_transitions'] == result['out_of_range_transitions'] == 1
 
 
 @pytest.mark.parametrize('width', [3, 4, 6, 8])
@@ -456,34 +372,8 @@ def test_robot_assets_require_standard_panda_tcp_and_fingers(tmp_path, tcp_offse
             assets.robot_asset_identity(tmp_path, fresh=True)
 
 
-@pytest.mark.parametrize('leaf', ['actors/goal_region', 'actors/table-workspace', 'articulations/panda'])
-def test_initial_restore_must_preserve_goal_table_and_robot_without_repair(tmp_path, leaf):
-    fixed, episode, _ = episode_fixture(tmp_path)
-    actions, initial = source.load_episode(fixed, episode)
-    category, name = leaf.split('/')
-    class CorruptRestoreEnv(ReplayEnv):
-        def set_state_dict(self, value):
-            super().set_state_dict(value)
-            self.state[category][name][0, 0] += .01
-    env = CorruptRestoreEnv(initial)
-    with pytest.raises(ValueError, match='initial state differs'):
-        runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
-    assert len(env.restores) == 1 and not env.commands
-    assert env.state[category][name][0, 0] != initial[category][name][0, 0]
 
 
-def test_native_success_on_horizon_retains_complete_terminal_observation(tmp_path):
-    fixed, episode, _ = episode_fixture(tmp_path)
-    _, initial = source.load_episode(fixed, episode)
-    env = ReplayEnv(initial, success_at=50)
-    original_step = env.step
-    def step(command):
-        obs, reward, terminated, _, info = original_step(command)
-        return obs, reward, terminated, env.steps == 50, info
-    env.step = step
-    arrays, _ = runtime.run_episode(env, np.zeros((50, 7), np.float32), initial, episode, buffer(), capture=capture)
-    assert arrays['obs__qpos'].shape[0] == 51
-    assert arrays['terminated'][-1] and not arrays['truncated'][-1]
 
 
 def test_source_binding_is_checked_fresh_and_cannot_change_after_freeze(monkeypatch):
@@ -540,40 +430,8 @@ def test_dependency_identity_pins_numpy_overlay_and_rejects_missing_overlay(tmp_
         assets.dependency_identity(base, tmp_path, fresh=True)
 
 
-def test_xy_alignment_does_not_override_native_cube_height_failure(tmp_path):
-    fixed, episode, expected = episode_fixture(tmp_path)
-    actions, initial = source.load_episode(fixed, episode)
-    class HeightEnv(ReplayEnv):
-        def step(self, command):
-            obs, reward, terminated, truncated, _ = super().step(command)
-            cube = self.state['actors']['cube'][0]
-            cube[:2] = self.state['actors']['goal_region'][0, :2]
-            cube[2] = .03 if self.steps == 1 else .02
-            # The current pinned native predicate supplies the result; adapter
-            # must not substitute XY-only success or historical source labels.
-            return obs, reward, terminated, truncated, {'success': bool(cube[2] < .025)}
-    env = HeightEnv(initial)
-    arrays, _ = runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
-    assert len(env.commands) == 2
-    assert arrays['command__environment_action'].tobytes() == expected[:2].tobytes()
-    assert arrays['terminated'].tolist() == [False, True]
-    assert arrays['state__actors_cube'][1, 2] > .025
-    assert arrays['state__actors_cube'][2, 2] < .025
 
 
-@pytest.mark.parametrize('leaf', ['actors/cube', 'actors/goal_region', 'actors/table-workspace', 'articulations/panda'])
-def test_nonfinite_restored_state_stops_without_a_second_restore_or_step(tmp_path, leaf):
-    fixed, episode, _ = episode_fixture(tmp_path)
-    actions, initial = source.load_episode(fixed, episode)
-    category, key = leaf.split('/')
-    class NonfiniteEnv(ReplayEnv):
-        def set_state_dict(self, value):
-            super().set_state_dict(value)
-            self.state[category][key][0, 0] = np.nan
-    env = NonfiniteEnv(initial)
-    with pytest.raises(ValueError, match='nonfinite'):
-        runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
-    assert len(env.restores) == 1 and not env.commands
 
 
 def test_metadata_order_is_preserved_even_when_ids_are_not_sorted():
@@ -639,3 +497,6 @@ def test_pose_and_absolute_gripper_preserve_raw_commands_and_separate_radial_met
     assert env.commands[0].tobytes() == arrays['command__environment_action'][0].tobytes() == raw[0].tobytes()
     assert result['rotation_radial_projection_transitions'] == radial
     assert result['out_of_range_transitions'] == normalized
+
+# Task-specific inputs used by the parametrized family contracts.
+__all__ = ['CandidateStop', 'ReplayEnv', 'buffer', 'capture', 'episode_fixture', 'h5py', 'np', 'runtime', 'source']

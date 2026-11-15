@@ -3,12 +3,12 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from local_platform.robocasa_execution.api import mount_robocasa_execution_api
 from local_platform.robocasa_execution.service import RoboCasaExecutionService
-from tests.native_execution.robocasa_history_fixture import service, created
+from tests.native_execution.robocasa_history_fixture import created
 
-def test_api_retains_history_and_qualification_but_retires_execution(service):
-    execution, stream = created(service)  # Synthetic historical record.
+def test_api_retains_history_and_qualification_but_retires_execution(robocasa_history_fixture_service):
+    execution, stream = created(robocasa_history_fixture_service)  # Synthetic historical record.
     app = FastAPI()
-    mount_robocasa_execution_api(app, service)
+    mount_robocasa_execution_api(app, robocasa_history_fixture_service)
     with TestClient(app) as client:
         prefix = "/api/robocasa-executions"
         options = client.get(prefix + "/options").json()
@@ -21,7 +21,7 @@ def test_api_retains_history_and_qualification_but_retires_execution(service):
         assert client.get(prefix).json()["total"] == 1
         assert client.get(path + "/attempts?limit=1").json()["total"] == 0
         for endpoint in (prefix, prefix + "/preview", path + "/execute", path + "/resume"):
-            assert client.post(endpoint, json=service.test.payload).status_code in (404, 405)
+            assert client.post(endpoint, json=robocasa_history_fixture_service.test.payload).status_code in (404, 405)
         assert client.get(prefix + "?limit=101").status_code == 422
         assert client.get(path + "/attempts?offset=-1").status_code == 422
         assert client.post(prefix + "/models/validate", json={"name": "Explicit qualification"}).status_code == 202

@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from local_platform.execution_capacity import CapacityOwnershipError, ExecutionCapacity
-from local_platform.model_profiles import native_execution_requirement
+from local_platform.models.profiles import native_execution_requirement
 from local_platform.robocasa_execution.io import PROFILE
 from local_platform.runs.manager import Manager
 from local_platform.app.factory import create_app
@@ -130,7 +130,7 @@ def test_qualification_routes_preserve_other_pi05_profiles_and_reject_command_in
 
 @pytest.mark.parametrize("field", ["execution_profile", "io_profile_id"])
 def test_every_single_arm_entry_rejects_either_robocasa_profile_before_manifests_or_queue(app, monkeypatch, field):
-    from local_platform import model_control
+    from local_platform.models import control as model_control
     manager = app.state.manager
     record = model("1" * 16, status="READY", profile_field=field)
     manager.models._save("models", record)

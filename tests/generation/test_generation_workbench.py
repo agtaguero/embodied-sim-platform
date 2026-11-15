@@ -1,8 +1,6 @@
 """Discovery metadata fixtures never confer native execution qualification."""
 from copy import deepcopy
 import json
-from pathlib import Path
-import subprocess
 import threading
 from types import SimpleNamespace
 

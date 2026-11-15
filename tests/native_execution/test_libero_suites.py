@@ -2,8 +2,6 @@
 import ast
 from collections import Counter
 import hashlib
-import json
-from pathlib import Path
 import sys
 from types import ModuleType, SimpleNamespace
 
@@ -11,7 +9,7 @@ import numpy as np
 import pytest
 
 from local_platform.runners import libero, libero_evaluation
-from local_platform.vla import profile
+from local_platform.integration import native_profile as profile
 
 
 def first_task(suite):
@@ -43,6 +41,7 @@ def test_unknown_tasks_fail_without_importing_a_native_runtime(value):
         libero.resolve_task(value)
 
 
+@pytest.mark.native
 def test_catalog_matches_pinned_native_task_map_and_all_official_assets():
     source = libero.ROOT / ".runtimes/sources/libero-source/libero/libero"
     path = source / "benchmark/libero_suite_task_map.py"

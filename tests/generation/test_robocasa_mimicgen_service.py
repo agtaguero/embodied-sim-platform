@@ -8,10 +8,10 @@ from fastapi import HTTPException
 import numpy as np
 import pytest
 
-from local_platform.generation import service as service_module
-from local_platform.generation.dataset import atomic_json, read_episode, source_fingerprint, write_episode
+from local_platform.generation_control import service as service_module
+from local_platform.data_assets.dataset import atomic_json, read_episode, source_fingerprint, write_episode
 from local_platform.generation.robocasa_mimicgen_lineage import families, validate_episode
-from local_platform.generation.service import GenerationService
+from local_platform.generation_control.service import GenerationService
 from local_platform.generation.source_replay import source_family
 
 

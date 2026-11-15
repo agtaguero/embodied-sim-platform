@@ -3,12 +3,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from pathlib import Path
 
 import pytest
 
 from local_platform import robocasa_assets as assets
-from local_platform.generation.dataset import canonical
+from local_platform.data_assets.dataset import canonical
 
 
 @pytest.fixture

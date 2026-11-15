@@ -12,7 +12,7 @@ from pathlib import Path
 from fastapi import HTTPException
 
 from .acceptance import NATIVE_POLICY, evidence_meets_minimum
-from .dataset import atomic_json, digest, file_digest, iter_episodes, read_json, read_manifest, safe_path
+from local_platform.data_assets.dataset import atomic_json, digest, file_digest, iter_episodes, read_json, read_manifest, safe_path
 
 
 def index_path(data_root, recipe_id):

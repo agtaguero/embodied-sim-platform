@@ -1,5 +1,4 @@
 """Native full-file execution, addressing, snapshot and bounded contract checks."""
-from copy import deepcopy
 import hashlib
 import json
 import os
@@ -139,6 +138,8 @@ def test_unsupported_fields_bindings_and_trivial_task_rejected(native_request, m
     with pytest.raises(ValueError): worker.execute(native_request)
 
 
+@pytest.mark.egl
+@pytest.mark.native
 def test_full_native_cli_containment_and_render(native_request, tmp_path):
     request_path, result_path = tmp_path/'request.json', tmp_path/'sample.json'
     request_path.write_text(json.dumps(native_request))

@@ -2,7 +2,6 @@
 from local_platform.app import factory as app_factory
 from local_platform.runs import manager as run_manager
 from local_platform.runs import models as run_models
-from copy import deepcopy
 import json
 import sys
 import threading

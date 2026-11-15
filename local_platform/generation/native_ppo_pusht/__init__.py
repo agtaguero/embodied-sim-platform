@@ -1,5 +1,6 @@
 """Three fixed official PushT PPO policies using native PandaStick 31D state."""
 from __future__ import annotations
+from ..maniskill_shared import ppo_recording
 
 import importlib.metadata
 from contextlib import nullcontext
@@ -27,19 +28,11 @@ STATE_FIELD_NOTES = {'extra.tcp_pose': 'agent.tcp.pose.raw_pose',
 
 
 def policy_state(obs):
-    state = array(obs)
-    if state.shape != (1, 31) or state.dtype != np.float32:
-        raise ValueError('PushT PPO requires native float32 state with shape (1, 31)')
-    return state[0].copy()
+    return ppo_recording.policy_state(obs, 31, 'PushT')
 
 
 def raw_command(action, mode):
-    if mode not in MODES:
-        raise ValueError('Unsupported PushT PPO control mode')
-    command = array(action)
-    if command.dtype != np.float32 or command.shape != (1, MODES[mode]['action_dimension']):
-        raise ValueError('PushT PPO requires finite float32 actor_mean of the bound dimension')
-    return command[0].copy()
+    return ppo_recording.raw_command(action, mode, MODES, 'PushT')
 
 
 def capture(env, obs):

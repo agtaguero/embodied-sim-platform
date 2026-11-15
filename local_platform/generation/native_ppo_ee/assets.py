@@ -1,5 +1,6 @@
 """Fixed EE-policy release and the installed controller/IK/scene identities."""
 from __future__ import annotations
+from ..maniskill_shared.profiles import ppo_profile
 
 import importlib.metadata
 from pathlib import Path
@@ -9,7 +10,7 @@ from ..native_ppo.assets import (REVISION, SOURCE_RELATIVE, SOURCE_SHA256,
     NATIVE_SHA256 as BASE_NATIVE_SHA256, ASSET_TREES, _file, _regular)
 from ..source_replay_assets import validate_asset_references
 
-MODES = {'pd_ee_delta_pos': {'recipe_id': 'maniskill.PickCube-v1.panda.ppo.pd_ee_delta_pos.v1', 'action_dimension': 4, 'checkpoint_name': 'ppo_pd_ee_delta_pos_ckpt.pt', 'checkpoint_sha256': '0b17b5ed9690ccf83111d0f09af8d1599f69ee7ba0077e1aac48814ac78ce99c', 'checkpoint_bytes': 1152034, 'metadata_name': 'trajectory.none.pd_ee_delta_pos.physx_cuda.json', 'metadata_sha256': '4665c6a9cdb342f13c348de2315995905109ae41246355bec8cbfbac108d9661', 'metadata_bytes': 192132, 'metadata_git_blob': 'f51ac0053e5a702f3da4ff7ccd48c17e9bc23001', 'official_demonstration_commit': 'baab60ede2e89167c1b7aaed41a9aa8e690a9d1e', 'frame': 'root_translation', 'controller_class': 'PDEEPosController'}, 'pd_ee_delta_pose': {'recipe_id': 'maniskill.PickCube-v1.panda.ppo.pd_ee_delta_pose.v1', 'action_dimension': 7, 'checkpoint_name': 'ppo_pd_ee_delta_pose_ckpt.pt', 'checkpoint_sha256': '5b7c5d2da3e1651e0ba8f2ab64bc848e68ae683cdebca99d1c3ebc3a83723e9e', 'checkpoint_bytes': 1155106, 'metadata_name': 'trajectory.none.pd_ee_delta_pose.physx_cuda.json', 'metadata_sha256': '920fe2fc06c0a5efd879e1735e6b5e3710293fd05af9b52f5caa5e4b97226d5a', 'metadata_bytes': 191461, 'metadata_git_blob': 'c455ef2c577e89f9214067cc5e48c78e64b8cd39', 'official_demonstration_commit': 'baab60ede2e89167c1b7aaed41a9aa8e690a9d1e', 'frame': 'root_translation:root_aligned_body_rotation', 'controller_class': 'PDEEPoseController'}}
+MODES = ppo_profile('native_ppo_ee')["modes"]
 NATIVE_SHA256 = {**BASE_NATIVE_SHA256,
     'agents/controllers/pd_ee_pose.py': '318110fe18cb879eae00ca106f0117eed94679b79ee00ee226bacd38e4755f97',
     'agents/controllers/utils/kinematics.py': '9e83b6f5bf63c4f54a88a85bd4ba1a4dcf728bd88c154df92b9d9dfe3df14408'}

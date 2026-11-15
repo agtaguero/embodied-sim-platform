@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT))
 def retain_original(identity, archive):
     """Keep the full ZIP release, including members outside replay's subset."""
     from local_platform.generation.source_replay import checked_file
-    from local_platform.robodojo.artifacts import safe_target
+    from local_platform.native.artifacts import safe_target
     source = identity['source']
     if source['archive'] != 'zip':
         return None  # Installed HDF5 is already the complete official object.

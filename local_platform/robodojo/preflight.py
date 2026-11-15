@@ -1,8 +1,9 @@
 """Freeze current RoboDojo inputs; integrity is distinct from native acceptance."""
+from local_platform.native.source_identity import shared_execution_sources
 import hashlib
 from pathlib import Path
 
-from ..runtime_identity import runtime_identity
+from local_platform.native.runtime_identity import runtime_identity
 from ..runtime_paths import runtime_python, runtime_source
 from .artifacts import verify_installation
 from .asset_config import robot_configurations
@@ -39,12 +40,13 @@ def _implementation(project):
     names = ["local_platform/robodojo/" + name for name in (
         "__init__.py", "contracts.py", "sources.py", "layouts.py", "artifacts.py", "asset_config.py", "preflight.py", "runtime_tools.py",
         "native.py", "process.py", "results.py", "contract.py", "models.py", "service.py")]
-    names += ["local_platform/" + name for name in ("__init__.py", "native_processes.py", "native_execution_service.py", "native_runtime_tools.py", "runtime_paths.py", "runtime_identity.py")]
+    names += ["local_platform/" + name for name in ("__init__.py", "native/processes.py", "native/execution_service.py", "native/runtime_tools.py", "runtime_paths.py", "native/runtime_identity.py")]
     names += ["scripts/lib/runtime_paths.sh", "config/runtime-specs/robodojo/source.json",
               "config/runtime-specs/robodojo/tasks.json", "config/runtime-specs/robodojo/asset-source.json",
               "config/runtime-specs/policy-robodojo-pi05/source.json",
               "config/runtime-specs/policy-robodojo-pi05/runtime.py",
               "config/evaluation-protocols/robodojo-simulation42.v1.json"]
+    names += shared_execution_sources()
     return {name: _sha(project / name) for name in names}
 
 

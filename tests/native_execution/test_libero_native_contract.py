@@ -66,6 +66,7 @@ def test_old_serial_plan_cannot_enter_original_sequence():
     with pytest.raises(ValueError, match='new v2 benchmark plan'): execution_contract(old)
 
 
+@pytest.mark.native
 def test_new_descriptor_matches_locked_installed_reference_files():
     source = Path(__file__).resolve().parents[2] / '.runtimes/sources/libero-source'
     if not source.is_dir(): pytest.skip('Locked native source is not installed')

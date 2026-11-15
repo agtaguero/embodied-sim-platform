@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT))
 def audit(directory):
     import h5py
     import numpy as np
-    from local_platform.generation.dataset import iter_episodes, read_manifest
+    from local_platform.data_assets.dataset import iter_episodes, read_manifest
     from scripts.validation.validate_source_replay import audit as source_audit
 
     result = source_audit(directory)  # Full source SHA, original command dtype/values and family/split.
@@ -68,7 +68,7 @@ def audit(directory):
 
 
 def main():
-    from local_platform.generation.dataset import atomic_json
+    from local_platform.data_assets.dataset import atomic_json
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('dataset_directory',type=Path)
     parser.add_argument('--report',type=Path,required=True)

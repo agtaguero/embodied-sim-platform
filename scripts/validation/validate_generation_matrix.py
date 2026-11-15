@@ -101,7 +101,7 @@ def main(argv=None):
     args.output, args.runtime_root = args.output.resolve(), args.runtime_root.resolve()
     os.environ["SIM_PLATFORM_RUNTIME_ROOT"] = str(args.runtime_root.resolve())
     from local_platform.generation.catalog import get_catalog
-    from local_platform.generation.dataset import atomic_json
+    from local_platform.data_assets.dataset import atomic_json
     catalog = get_catalog({}, refresh=True)
     recipes, blocked = select_recipes(catalog, args.benchmark, args.prerequisite)
     identities = {recipe["id"]: recipe["identity_sha256"] for recipe in recipes}

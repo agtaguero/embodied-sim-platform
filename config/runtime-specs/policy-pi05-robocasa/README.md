@@ -90,7 +90,7 @@ iniconfig 2.1.0、pluggy 1.6.0、packaging 25.0 及 wheel SHA256；Python 3.11/L
 `--expect-plan-sha256` 与新的 `--journal` 路径执行；原环境备份保留到验证完成。
 不再创建 `robocasa-base.pth`。新环境所需补充包仍按 `runtime-extra.lock`
 使用本地 wheel/cache 离线安装，明确缺包后才下载；安装采用 `--link-mode copy`。
-完整步骤和恢复边界见[环境独立性](../../../docs/runtime-layout.md)。
+完整步骤和恢复边界见[环境独立性](../../../docs/guides/runtime-layout.md)。
 
 新解释器需要重新冻结 binding 并正式准入，不能使用失败记录的旧 binding。
 

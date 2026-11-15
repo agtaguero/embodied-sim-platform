@@ -293,7 +293,7 @@ def source_binding(source_id):
 
 def audit(directory, *, max_episodes=32, max_wall_seconds=900):
     import numpy as np
-    from local_platform.generation.dataset import read_manifest, iter_episodes
+    from local_platform.data_assets.dataset import read_manifest, iter_episodes
     from local_platform.generation.provider_registry import code_identity
     from local_platform.generation.robocasa_sources import read_model
     from local_platform.generation.source_replay_robocasa import runtime_identity
@@ -423,7 +423,7 @@ def main():
     os.environ['MUJOCO_GL'] = 'egl'
     os.environ['LIBGL_ALWAYS_SOFTWARE'] = '1'
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from local_platform.generation.dataset import atomic_json
+    from local_platform.data_assets.dataset import atomic_json
     result = audit(args.dataset_directory, max_episodes=args.max_episodes,
                    max_wall_seconds=args.max_wall_seconds)
     result['auditor_sha256'] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()

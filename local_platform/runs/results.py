@@ -56,7 +56,7 @@ def validate_worker_result(result: dict, spec: dict, binding: dict) -> None:
 def validate_evaluation_score(result: dict, spec: dict, binding: dict) -> None:
     """Accept only a complete, internally consistent fixed-protocol case set."""
     if binding.get("policy", {}).get("integration_plan"):
-        from local_platform.evaluation_results import validate_integrated_score
+        from local_platform.evaluation.results import validate_integrated_score
         validate_integrated_score(result, spec, binding)
         validate_score_summary(result)
         return

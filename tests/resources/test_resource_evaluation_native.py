@@ -10,8 +10,7 @@ import time
 import numpy as np
 import pytest
 
-from tests.resources.test_composed_task_worker import native_request, PANDA
-from tests.resources.resource_evaluation_fixtures import saved_source
+from tests.resources.test_composed_task_worker import PANDA
 from local_platform.composed_tasks import worker as task_worker
 from local_platform.composed_tasks.runtime import NativePushRuntime, digest
 from local_platform.resource_evaluation.contract import build_contract, validate_contract
@@ -42,12 +41,12 @@ def _runtime(request, contract=None):
     return runtime, initial
 
 
-def test_frozen_contract_rejects_tampering_and_separates_seeds(native_request):
-    contract = _contract(native_request)
+def test_frozen_contract_rejects_tampering_and_separates_seeds(composed_task_worker_native_request):
+    contract = _contract(composed_task_worker_native_request)
     assert validate_contract(contract) == contract
     assert contract["timing"]["execution_horizon"] == 5
     assert contract["timing"]["period_matches_source"] is False
-    assert native_request["composition"]["seed"] == 2**63-1
+    assert composed_task_worker_native_request["composition"]["seed"] == 2**63-1
     assert contract["policy_seed"] == 2**32-1
     tampered = deepcopy(contract)
     tampered["action"]["rotation_scale_rad"] = 0
@@ -55,11 +54,11 @@ def test_frozen_contract_rejects_tampering_and_separates_seeds(native_request):
     with pytest.raises(ValueError, match="frozen"):
         validate_contract(tampered)
     with pytest.raises(ValueError, match="uint32"):
-        _contract(native_request, policy_seed=2**63-1)
+        _contract(composed_task_worker_native_request, policy_seed=2**63-1)
 
 
-def test_exact_restore_and_real_six_axis_ik_without_original_state_mutation(native_request, monkeypatch):
-    runtime, initial = _runtime(native_request)
+def test_exact_restore_and_real_six_axis_ik_without_original_state_mutation(composed_task_worker_native_request, monkeypatch):
+    runtime, initial = _runtime(composed_task_worker_native_request)
     before = runtime.integration_state()
     assert np.array_equal(before, initial["snapshot"]["values"])
     monkeypatch.setattr(NativePushRuntime, "initialize", lambda *_: pytest.fail("Policy evaluation may not initialize"))
@@ -86,8 +85,8 @@ def test_exact_restore_and_real_six_axis_ik_without_original_state_mutation(nati
     runtime.close()
 
 
-def test_physical_success_requires_five_stable_steps_without_expert_phase(native_request):
-    runtime, _ = _runtime(native_request)
+def test_physical_success_requires_five_stable_steps_without_expert_phase(composed_task_worker_native_request):
+    runtime, _ = _runtime(composed_task_worker_native_request)
     observation = deepcopy(runtime.baseline)
     observation["object_position_m"] = list(runtime.baseline["goal_position_m"])
     observation["object_linear_velocity_m_s"] = [0., 0., 0.]
@@ -103,9 +102,9 @@ def test_physical_success_requires_five_stable_steps_without_expert_phase(native
     runtime.close()
 
 
-def _subprocess_probe(tmp_path, native_request, source):
+def _subprocess_probe(tmp_path, composed_task_worker_native_request, source):
     request = tmp_path / "native-request.json"
-    request.write_text(json.dumps(native_request))
+    request.write_text(json.dumps(composed_task_worker_native_request))
     env = {**os.environ, "PYTHONPATH": str(ROOT),
            "MUJOCO_GL": "egl", "PYOPENGL_PLATFORM": "egl", "LIBGL_ALWAYS_SOFTWARE": "1",
            "__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/50_mesa.json"}
@@ -116,8 +115,8 @@ def _subprocess_probe(tmp_path, native_request, source):
     return json.loads(result.stdout.strip().splitlines()[-1])
 
 
-def test_actual_hand_camera_and_rgb_observation_do_not_change_snapshot(tmp_path, native_request):
-    report = _subprocess_probe(tmp_path, native_request, '''
+def test_actual_hand_camera_and_rgb_observation_do_not_change_snapshot(tmp_path, composed_task_worker_native_request):
+    report = _subprocess_probe(tmp_path, composed_task_worker_native_request, '''
 runtime,initial=_runtime(request)
 before=runtime.integration_state()
 observation=runtime.policy_observation()
@@ -142,11 +141,11 @@ runtime.close()
     assert report["two_actual_cameras"] and report["render_physics_steps"] == 0
 
 
-def test_worker_executes_only_client_actions_and_records_real_command_evidence(tmp_path, native_request):
-    report = _subprocess_probe(tmp_path, native_request, '''
+def test_worker_executes_only_client_actions_and_records_real_command_evidence(tmp_path, composed_task_worker_native_request):
+    report = _subprocess_probe(tmp_path, composed_task_worker_native_request, '''
 from types import SimpleNamespace
 from local_platform.resource_evaluation import worker
-from local_platform.policy_client import PolicyStep
+from local_platform.models.policy_client import PolicyStep
 runtime,initial=_runtime(request)
 contract=_contract(request)
 identity=worker.runtime_identity()
@@ -190,9 +189,9 @@ print(json.dumps({'control_steps':episode['control_steps'],'actual_forward_chunk
     assert report == {"control_steps": 3, "actual_forward_chunks": 1}
 
 
-def test_materialized_saved_instance_policy_timeout_never_advances_physics(tmp_path, saved_source):
+def test_materialized_saved_instance_policy_timeout_never_advances_physics(tmp_path, resource_evaluation_fixtures_saved_source):
     from local_platform.resource_evaluation import worker
-    _, _, package, original, native, initial = saved_source
+    _, _, package, original, native, initial = resource_evaluation_fixtures_saved_source
     binding = deepcopy(original)
     binding.update(schema_version="resource-evaluation-binding.v1", evaluation_runtime_identity=worker.runtime_identity())
     binding["identity_sha256"] = digest({key: value for key, value in binding.items() if key != "identity_sha256"})

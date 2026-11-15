@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 from fastapi.responses import FileResponse, JSONResponse
-from local_platform.media_api import artifact_path
-from local_platform.model_control import bounded_json, digest
+from local_platform.runs.media_api import artifact_path
+from local_platform.native.serde import bounded_json, digest
 
 
 def mount_model_api(app, manager, robotwin_models, robocasa_models):

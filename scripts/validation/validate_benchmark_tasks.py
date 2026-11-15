@@ -19,7 +19,7 @@ ROOT = next(
     or ((parent / "local_platform").is_dir() and (parent / "scripts").is_dir())
 )
 sys.path.insert(0, str(ROOT))
-from local_platform.benchmark_catalog import ACTIVE_BENCHMARKS, manifest, manifest_digest
+from local_platform.benchmarks.catalog import ACTIVE_BENCHMARKS, manifest, manifest_digest
 
 
 def main():

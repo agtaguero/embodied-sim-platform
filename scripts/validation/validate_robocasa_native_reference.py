@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.dont_write_bytecode = True
 
-from local_platform.native_processes import OwnedProcesses
+from local_platform.native.processes import OwnedProcesses
 from local_platform.robocasa_execution import reference
 from local_platform.robocasa_execution.policy import binding_identity
 from local_platform.robocasa_execution.process import JsonPolicyProcess

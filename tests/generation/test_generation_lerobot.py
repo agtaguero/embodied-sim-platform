@@ -7,16 +7,17 @@ import zipfile
 import numpy as np
 import pytest
 
-from local_platform.generation.dataset import iter_episodes, publish_dataset, write_episode
+from local_platform.data_assets.dataset import iter_episodes, publish_dataset, write_episode
 from local_platform.generation.exports import lerobot_python
 from local_platform.generation.lerobot_export import inspect_source
-from tests.generation.test_generation_dataops import dataset, store
+from tests.generation.test_generation_dataops import dataset
 
 
+@pytest.mark.native
 @pytest.mark.skipif(not lerobot_python().is_file(), reason="Install the pinned independent LeRobot export environment")
 @pytest.mark.parametrize("dense", [False, True])
-def test_official_v3_export_reads_all_frames_and_preserves_native_contract(store, tmp_path, dense):
-    service, client = store
+def test_official_v3_export_reads_all_frames_and_preserves_native_contract(generation_dataops_store, tmp_path, dense):
+    service, client = generation_dataops_store
     original, arrays, _ = dataset(service, dense=dense)
     options = client.get("/api/datasets/example/export-options").json()
     assert options["lerobot_v3"]["supported"] and options["lerobot_v3"]["available"]
@@ -53,8 +54,8 @@ def test_official_v3_export_reads_all_frames_and_preserves_native_contract(store
 
 
 @pytest.mark.parametrize("same_family", [True, False])
-def test_lerobot_refuses_cross_split_source_identity(store, same_family):
-    service, _ = store
+def test_lerobot_refuses_cross_split_source_identity(generation_dataops_store, same_family):
+    service, _ = generation_dataops_store
     _, arrays, metadata = dataset(service)
     staging = service.root / "split-source"
     paths = [write_episode(staging, "a", arrays, metadata)]
@@ -68,8 +69,8 @@ def test_lerobot_refuses_cross_split_source_identity(store, same_family):
         inspect_source(service.dataset_directory(manifest["id"]))
 
 
-def test_missing_official_environment_is_explicit_and_cannot_publish(store, monkeypatch):
-    service, client = store
+def test_missing_official_environment_is_explicit_and_cannot_publish(generation_dataops_store, monkeypatch):
+    service, client = generation_dataops_store
     dataset(service)
     monkeypatch.setenv("SIM_PLATFORM_LEROBOT_PYTHON", str(service.root / "missing-python"))
     assert client.get("/api/datasets/example/export-options").json()["lerobot_v3"]["available"] is False
@@ -77,8 +78,8 @@ def test_missing_official_environment_is_explicit_and_cannot_publish(store, monk
     assert not list((service.root / "exports").glob("export-*"))
 
 
-def test_lerobot_rejects_action_transform_and_changed_profiles(store):
-    service, client = store
+def test_lerobot_rejects_action_transform_and_changed_profiles(generation_dataops_store):
+    service, client = generation_dataops_store
     dataset(service)
     assert client.post("/api/datasets/example/exports", json={"format": "lerobot_v3", "action_low": [-1]}).status_code == 422
     dataset(service, "different", profile_change=True)
@@ -87,9 +88,10 @@ def test_lerobot_rejects_action_transform_and_changed_profiles(store):
     assert "机器人控制规格" in options["lerobot_v3"]["reasons"][0]
 
 
+@pytest.mark.native
 @pytest.mark.skipif(not lerobot_python().is_file(), reason="Install the pinned independent LeRobot export environment")
-def test_official_multi_episode_tasks_precision_and_irregular_time(store):
-    service, client = store
+def test_official_multi_episode_tasks_precision_and_irregular_time(generation_dataops_store):
+    service, client = generation_dataops_store
     _, arrays, metadata = dataset(service)
     arrays["sim_time_ns"] = np.array([0, 50000000, 100000001], dtype=np.int64)
     arrays["command__joint"][0, 0] = 1.000000000000001
@@ -105,8 +107,8 @@ def test_official_multi_episode_tasks_precision_and_irregular_time(store):
     assert result.json()["verification"]["frames"] == 4
 
 
-def test_official_worker_failure_cleans_temporary_files_and_releases_lease(store, monkeypatch):
-    service, client = store
+def test_official_worker_failure_cleans_temporary_files_and_releases_lease(generation_dataops_store, monkeypatch):
+    service, client = generation_dataops_store
     dataset(service)
     # Select an existing regular file; the subprocess is replaced below.
     monkeypatch.setattr("local_platform.generation.exports.lerobot_python", lambda: service.dataset_directory("example") / "manifest.json")
@@ -123,9 +125,10 @@ def test_official_worker_failure_cleans_temporary_files_and_releases_lease(store
     assert service._export_leases == {}
 
 
+@pytest.mark.native
 @pytest.mark.skipif(not lerobot_python().is_file(), reason='Install the pinned independent LeRobot export environment')
-def test_official_export_keeps_successful_partial_dataset_and_quantity_shortfall(store, tmp_path):
-    service, client = store
+def test_official_export_keeps_successful_partial_dataset_and_quantity_shortfall(generation_dataops_store, tmp_path):
+    service, client = generation_dataops_store
     _, arrays, metadata = dataset(service)
     staging = service.root/'partial-source'
     relative = write_episode(staging, 'success', arrays, metadata)

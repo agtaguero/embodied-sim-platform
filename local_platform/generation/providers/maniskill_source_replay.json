@@ -10,6 +10,7 @@
     "config/generation/official-sources.json",
     "local_platform/generation/native_maniskill.py",
     "local_platform/generation/source_replay_maniskill_layouts.py",
-    "local_platform/generation/source_replay_assets.py"
+    "local_platform/generation/source_replay_assets.py",
+    "local_platform/data_assets/source_integrity.py"
   ]
 }

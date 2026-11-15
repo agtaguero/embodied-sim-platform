@@ -1,11 +1,10 @@
 """Synthetic recorder fixtures exercise publication and CPU/read integrity only."""
 import hashlib
 import json
-from pathlib import Path
 import pytest
 from fastapi import HTTPException
 from local_platform.runs.manager import Manager
-from local_platform.generation.service import GenerationService
+from local_platform.generation_control.service import GenerationService
 from local_platform.data_assets.published import PublishedDatasetAssets
 from local_platform.data_assets.service import DataAssetService
 from local_platform.data_assets.rollouts import RolloutAssets

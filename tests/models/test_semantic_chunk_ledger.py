@@ -6,8 +6,8 @@ import pytest
 
 from local_platform.integration import INPUT_PROFILE, resolve_binding
 from local_platform.integration.wire import action_from_tensor
-from local_platform.policy_client import PolicyClientV2
-from local_platform.policy_runtime import PolicyCore, PolicyServiceV2, Rejected
+from local_platform.models.policy_client import PolicyClientV2
+from local_platform.models.policy_runtime import PolicyCore, PolicyServiceV2, Rejected
 from local_platform.rpc import policy_pb2 as p
 
 

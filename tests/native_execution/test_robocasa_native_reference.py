@@ -7,7 +7,6 @@ import numpy as np
 import pytest
 
 from local_platform.robocasa_execution import native, native_input, reference
-from tests.native_execution.test_robocasa_policy import backend
 
 
 def model_input():
@@ -16,18 +15,18 @@ def model_input():
                for index, key in enumerate(native_input.CAMERAS)}}
 
 
-def test_native_input_preserves_pixels_state_and_preprocessing_boundary(backend):
+def test_native_input_preserves_pixels_state_and_preprocessing_boundary(robocasa_policy_backend):
     inputs = model_input()
     packet = native_input.encode(inputs)
     restored = native_input.decode(packet)
     for key in native_input.CAMERAS + ("observation/state",):
         np.testing.assert_array_equal(restored[key], inputs[key])
     received = []
-    infer = backend.policy.infer
-    backend.policy.infer = lambda value: (received.append(value), infer(value))[1]
-    backend.image_tools = None  # Native evaluator already did all resizing.
-    result = backend.predict_native(packet)
-    assert result['forward']['index'] == 1 and backend.export_state()['forward_count'] == 1
+    infer = robocasa_policy_backend.policy.infer
+    robocasa_policy_backend.policy.infer = lambda value: (received.append(value), infer(value))[1]
+    robocasa_policy_backend.image_tools = None  # Native evaluator already did all resizing.
+    result = robocasa_policy_backend.predict_native(packet)
+    assert result['forward']['index'] == 1 and robocasa_policy_backend.export_state()['forward_count'] == 1
     for key in native_input.CAMERAS + ("observation/state",):
         np.testing.assert_array_equal(received[0][key], inputs[key])
     assert received[0]['prompt'] == inputs['prompt']

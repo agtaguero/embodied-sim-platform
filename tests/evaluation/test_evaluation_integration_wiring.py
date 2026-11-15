@@ -12,7 +12,7 @@ import pytest
 
 
 from local_platform.integration import make_evaluation_protocol, resolve_binding
-from local_platform.model_control import digest
+from local_platform.native.serde import digest
 from local_platform.vla import control
 
 

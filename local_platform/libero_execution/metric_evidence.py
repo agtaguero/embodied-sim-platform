@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..native_episode_media import EpisodeMedia
+from local_platform.native.episode_media import EpisodeMedia
 from .reference import load_metric
 
 

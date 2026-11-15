@@ -66,6 +66,6 @@ def test_semantic_download_preserves_content_identity_and_path_guards(artifact, 
         path.unlink()
         path.symlink_to(other)
     else:
-        monkeypatch.setattr("local_platform.evaluation_limits.MAX_ACTION_TRACE_BYTES", len(content) - 1)
+        monkeypatch.setattr("local_platform.evaluation.limits.MAX_ACTION_TRACE_BYTES", len(content) - 1)
     store.update(run_id, status="succeeded", result={"provenance": {"action_trace": trace}})
     assert client.get(f"/api/runs/{run_id}/artifacts/policy-actions.jsonl").status_code == 404

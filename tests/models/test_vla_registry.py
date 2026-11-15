@@ -2,23 +2,21 @@
 from local_platform.vla.installation_catalog import catalog as installation_catalog
 import copy
 import hashlib
-import json
 import threading
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from local_platform.model_control import ModelControl, atomic_json, digest
-from local_platform.runs.manager import Manager
+from local_platform.models.control import ModelControl
+from local_platform.native.serde import atomic_json, digest
 from local_platform.app.factory import create_app
 from local_platform.vla import control as module
 from local_platform.vla.artifacts import validate_installation
 from local_platform.vla import artifacts
 from local_platform.vla.catalog import MODELS
-from local_platform.vla.profile import protocol
+from local_platform.integration.native_profile import protocol
 from local_platform.runners.libero import TASK_IDS
 
 

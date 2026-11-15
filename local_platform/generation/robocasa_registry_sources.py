@@ -11,7 +11,7 @@ import tarfile
 import tempfile
 import xml.etree.ElementTree as ET
 
-from .dataset import atomic_json, digest, read_json
+from local_platform.data_assets.dataset import atomic_json, digest, read_json
 from .source_replay import checked_file, file_hash
 from .robocasa_sources import asset_path, asset_logical_path, manifest_asset_path, read_model, relative_path
 

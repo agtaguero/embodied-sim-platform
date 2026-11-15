@@ -2,7 +2,7 @@
 import json
 import os
 
-from local_platform.native_input_identity import file_identity
+from local_platform.native.input_identity import file_identity
 from local_platform.robocasa_serial import worker
 
 

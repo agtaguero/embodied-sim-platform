@@ -16,4 +16,6 @@ echo '== ruff check (ruff.toml) =='
 "$ruff" check --no-cache . || status=1
 echo '== Markdown links =='
 "$python" scripts/dev/check_doc_links.py || status=1
+echo '== Validation evidence =='
+"$python" scripts/dev/index_validation.py --check || status=1
 exit "$status"

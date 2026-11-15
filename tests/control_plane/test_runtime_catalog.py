@@ -4,7 +4,7 @@ import copy
 
 import pytest
 from local_platform import runtimes
-from local_platform.benchmark_catalog import ACTIVE_BENCHMARKS, RETIRED_BENCHMARKS
+from local_platform.benchmarks.catalog import ACTIVE_BENCHMARKS, RETIRED_BENCHMARKS
 
 
 @pytest.fixture

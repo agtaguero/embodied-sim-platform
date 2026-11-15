@@ -8,7 +8,7 @@ import platform
 ROOT = Path(__file__).resolve().parents[1]
 CHECKER_SOURCES = ('data_assets/acquisition_io.py', 'data_assets/acquisition_worker.py',
                    'data_assets/checker_identity.py', 'data_assets/registry.py',
-                   'generation/source_replay.py', 'generation/dataset.py')
+                   'data_assets/source_integrity.py', 'data_assets/dataset.py')
 
 
 def checker_identity(*, runtime=False):

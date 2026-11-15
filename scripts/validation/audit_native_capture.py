@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 import numpy as np
-from local_platform.generation.dataset import atomic_json, iter_episodes, read_manifest
+from local_platform.data_assets.dataset import atomic_json, iter_episodes, read_manifest
 
 
 def matrix(q):

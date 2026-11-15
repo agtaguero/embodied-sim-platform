@@ -18,7 +18,7 @@ from pathlib import Path
 import stat
 import threading
 
-from .dataset import canonical
+from local_platform.data_assets.dataset import canonical
 
 MAX_WATCH_ENTRIES = 30000
 MAX_RAW_BYTES = 4 * 1024**2
@@ -254,7 +254,7 @@ def robocasa_source_identity(reader, source_id, runtime_root):
     This result is never cached across catalog requests.
     """
     from . import robocasa_sources as source_module
-    from .dataset import digest, read_json
+    from local_platform.data_assets.dataset import digest, read_json
     from .source_replay import checked_file
     is_registry = reader.__module__ == 'local_platform.generation.robocasa_registry_sources'
     if is_registry:

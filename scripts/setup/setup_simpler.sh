@@ -19,7 +19,7 @@ install_cached() {
   fi
 }
 initialize_tools() {
-  "$project_dir/.venv/bin/python" -m local_platform.native_runtime_tools --project-root "$project_dir" --runtime simpler --initialize
+  "$project_dir/.venv/bin/python" -m local_platform.native.runtime_tools --project-root "$project_dir" --runtime simpler --initialize
 }
 if [[ "${1:-}" == '--evaluation-only' && "$#" -eq 1 ]]; then
   [[ -x "$runtime_dir/bin/python" ]] || { echo 'Prepare the independent Simpler environment first.' >&2; exit 1; }

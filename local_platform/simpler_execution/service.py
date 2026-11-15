@@ -1,6 +1,6 @@
 """Fixed Octo Bridge streams on the shared native execution ledger."""
 from ..evaluation_protocols import get_protocol
-from ..native_execution_service import NativeExecutionService
+from local_platform.native.execution_service import NativeExecutionService
 from .contract import PROTOCOL_ID, execution_contract
 from .models import ExecutionCreate, RunBudget
 from .preflight import freeze

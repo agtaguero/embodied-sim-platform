@@ -123,7 +123,8 @@ def test_file_verification_allows_read_atime_but_rejects_content_change(installe
         content = Path(value).read_text()
         Path(value).write_text(content.replace("Unit-v1", "Unit-v2"))
         return digest
-    monkeypatch.setattr(module, "file_hash", mutate_during_hash)
+    from local_platform.data_assets import source_integrity
+    monkeypatch.setattr(source_integrity, "file_hash", mutate_during_hash)
     with pytest.raises(ValueError, match="changed during verification"):
         module.checked_file(path, source["files"][path.name], fresh=True)
 
@@ -157,7 +158,7 @@ def test_source_rejects_arbitrary_task_controller_and_excess_budget(installed):
 
 def test_independent_replay_audit_rejects_modified_published_actions(installed, monkeypatch):
     import importlib.util
-    from local_platform.generation import dataset
+    from local_platform.data_assets import dataset as dataset
     root, _, source = installed
     spec = make_spec(root, source)
     location = Path(__file__).resolve().parents[2] / "scripts/validation/validate_source_replay.py"
@@ -262,8 +263,8 @@ def test_parallel_download_rejects_ignored_range(monkeypatch):
 
 def test_plan_blocks_source_overbooking_and_cross_split_before_gpu(installed):
     from fastapi import HTTPException
-    from local_platform.generation.dataset import atomic_json
-    from local_platform.generation.service import GenerationService
+    from local_platform.data_assets.dataset import atomic_json
+    from local_platform.generation_control.service import GenerationService
     root, _, source = installed
     spec = make_spec(root, source)
     recipe = {**spec["recipe"], "id": "unit-source", "available": True, "provider": "unit",
@@ -332,8 +333,8 @@ def test_libero_legacy_metadata_stays_bound_to_exact_native_task(tmp_path, monke
 
 def test_publication_keeps_source_split_even_with_legacy_output_alias(installed):
     from fastapi import HTTPException
-    from local_platform.generation.dataset import atomic_json, read_episode, source_fingerprint, write_episode
-    from local_platform.generation.service import GenerationService
+    from local_platform.data_assets.dataset import atomic_json, read_episode, source_fingerprint, write_episode
+    from local_platform.generation_control.service import GenerationService
     root, _, source = installed
     service = GenerationService(SimpleNamespace(directory=root / "control", compute_lock=threading.Lock()), lambda: [])
     base = make_spec(root, source)

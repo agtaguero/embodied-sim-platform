@@ -4,7 +4,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from local_platform.generation.dataset import publish_dataset, read_manifest, write_episode
+from local_platform.data_assets.dataset import publish_dataset, read_manifest, write_episode
 from local_platform.generation_control.preview import mount_preview_api
 
 

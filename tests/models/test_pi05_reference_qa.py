@@ -115,6 +115,7 @@ def test_qa_has_no_platform_import_or_source_exec():
                 assert not (node.module or "").startswith("local_platform")
 
 
+@pytest.mark.native
 @pytest.mark.skipif(not (common.ROOT / ".runtimes/sources/openpi-source/examples/libero/main.py").exists(),
                     reason="Optional frozen native OpenPI checkout is not installed")
 def test_frozen_official_args_class_compiles_in_real_module():

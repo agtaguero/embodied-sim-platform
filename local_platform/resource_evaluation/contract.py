@@ -6,7 +6,7 @@ import hashlib
 import json
 import math
 
-from local_platform.vla.checkpoint_bridge import SOURCE_REFERENCE
+from local_platform.integration.checkpoint_mapping import SOURCE_REFERENCE
 
 SCHEMA = "composed-model-evaluation-contract.v1"
 HORIZONS = {"pi05-libero": (10, 5), "groot17-libero10": (16, 8), "oft-libero10": (8, 8)}

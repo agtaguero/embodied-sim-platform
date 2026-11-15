@@ -1,14 +1,15 @@
 """Freeze independent Octo/Simulator inputs without loading a model or a GPU."""
+from local_platform.native.source_identity import shared_execution_sources
 import fcntl
 import json
 from pathlib import Path
 import subprocess
 
 from ..evaluation_protocols import digest, get_protocol, inspect_sources
-from ..native_input_identity import driver_identity, file_identity, tree_identity
-from ..native_runtime_tools import native_tools
-from ..robodojo.artifacts import safe_target, verify_file
-from ..runtime_identity import inspect_environment, pinned_packages
+from local_platform.native.input_identity import driver_identity, file_identity, tree_identity
+from local_platform.native.runtime_tools import native_tools
+from local_platform.native.artifacts import safe_target, verify_file
+from local_platform.native.runtime_identity import inspect_environment, pinned_packages
 from ..vla.octo import verify_source
 from .contract import PROTOCOL_ID
 
@@ -87,10 +88,11 @@ def freeze(project, *, configurations):
     implementation = ["local_platform/simpler_execution/" + name for name in
                       ("native.py", "worker.py", "results.py", "process.py", "contract.py", "preflight.py", "models.py", "service.py")]
     implementation += ["local_platform/" + name for name in
-        ("vla/octo.py", "vla/octo_worker.py", "native_policy_rpc.py", "native_processes.py", "native_rpc_invocation.py", "native_input_identity.py",
-         "native_runtime_tools.py", "native_execution_service.py", "runtime_identity.py", "runtime_paths.py", "robodojo/artifacts.py")]
+        ("vla/octo.py", "vla/octo_worker.py", "native/policy_rpc.py", "native/processes.py", "native/rpc_invocation.py", "native/input_identity.py",
+         "native/runtime_tools.py", "native/execution_service.py", "native/runtime_identity.py", "runtime_paths.py", "native/artifacts.py")]
     implementation += ["scripts/lib/runtime_paths.sh", "config/runtime-specs/simpler/source.json",
                        "config/runtime-specs/policy-octo/source.json", *LOCKS["simpler"], *LOCKS["policy-octo"]]
+    implementation += shared_execution_sources()
     value = {"schema_version": "simpler-native-preflight.v1", "protocol_id": PROTOCOL_ID,
              "protocol_sha256": protocol["sha256"], "runtimes": runtimes, "sources": sources,
              "models": models, "assets": assets, "native_code": native_code, "tools": native_tools(project, "simpler"),

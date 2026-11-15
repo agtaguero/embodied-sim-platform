@@ -6,7 +6,7 @@ import numpy as np
 
 from .artifacts import read_json, digest, validate_installation, verify_source, file_sha256
 from .catalog import MODELS, ROOT, paths
-from .profile import IO_PROFILE, OBSERVATIONS
+from local_platform.integration.native_profile import IO_PROFILE, OBSERVATIONS
 
 
 class VLAPolicy:
@@ -69,7 +69,7 @@ class VLAPolicy:
     def predict_chunk(self, observation, instruction=None):
         if self.integration_plan is None:
             return self._native_predict_chunk(observation, instruction)
-        from .checkpoint_bridge import prepare_observation, decode_actions
+        from local_platform.integration.checkpoint_mapping import prepare_observation, decode_actions
         native_observation = prepare_observation(observation, self.integration_plan)
         if instruction is not None and instruction != observation["instruction"]:
             raise ValueError("Instruction differs from the bound robot observation")
@@ -86,8 +86,7 @@ class VLAPolicy:
             raise ValueError("Native validation observation changed")
         with np.load(fixture, allow_pickle=False) as stored:
             observation = {name: np.array(stored[name], copy=True) for name in OBSERVATIONS}
-        from .checkpoint_bridge import (CHECKPOINT_PROFILE, mapping_for_benchmark, action_mapping,
-                                        native_fixture_observation, prepare_observation, decode_actions)
+        from local_platform.integration.checkpoint_mapping import CHECKPOINT_PROFILE, mapping_for_benchmark, action_mapping, native_fixture_observation, prepare_observation, decode_actions
         generic = native_fixture_observation(observation, metadata["instruction"])
         native_plan = {"checkpoint_profile": CHECKPOINT_PROFILE, "benchmark_id": "libero",
                        "robot_id": "Panda", "controlled_arm": "right",

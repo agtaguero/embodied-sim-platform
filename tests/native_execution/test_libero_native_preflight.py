@@ -15,9 +15,10 @@ def fixture(tmp_path, monkeypatch):
     project = Path(__file__).resolve().parents[2]
     paths = list((project / 'local_platform/libero_execution').glob('*.py'))
     paths += [project / 'local_platform' / name for name in (
-        'runners/libero.py', 'native_execution_service.py', 'native_rpc_invocation.py', 'native_policy_rpc.py',
-        'native_episode_media.py', 'native_processes.py', 'native_input_identity.py', 'media.py', 'runtime_identity.py',
-        'runtime_paths.py', 'model_control.py', 'model_entry/control.py')]
+        'runners/libero.py', 'benchmarks/libero_catalog.py', 'native/execution_service.py', 'native/rpc_invocation.py', 'native/policy_rpc.py',
+        'native/episode_media.py', 'native/processes.py', 'native/input_identity.py', 'runs/media.py', 'native/runtime_identity.py',
+        'runtime_paths.py', 'models/control.py', 'model_entry/control.py')]
+    paths += list((project / 'local_platform/native').glob('*.py'))
     paths += list((project / 'config/runtime-specs/libero').glob('*.txt'))
     paths.append(project / 'config/runtime-specs/libero/source.json')
     for source in paths:
@@ -52,7 +53,7 @@ def test_current_model_bytes_native_inputs_and_tool_are_bound_once(fixture):
     assert preflight.freeze(project, models, plan, 'model-A')['sha256'] != original
 
 
-@pytest.mark.parametrize('name', ['local_platform/native_execution_service.py', '.runtimes/tools/bin/ffmpeg'])
+@pytest.mark.parametrize('name', ['local_platform/native/execution_service.py', '.runtimes/tools/bin/ffmpeg'])
 def test_changed_executable_input_invalidates_frozen_identity(fixture, name):
     project, models, plan, _, _ = fixture
     first = preflight.freeze(project, models, plan, 'model-A')

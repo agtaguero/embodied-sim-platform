@@ -1,7 +1,7 @@
 """Retired controller ledger reads and terminal cleanup; no replay or launch."""
 import json
 
-from ..model_control import now
+from local_platform.native.serde import now
 
 TERMINAL = {"succeeded", "failed", "cancelled"}
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import re
 
-from ..dataset import digest
+from local_platform.data_assets.dataset import digest
 
 SOURCE_IDS = {
     'OpenDrawer': 'robocasa-open-drawer-pretrain-20250819-registry-v1',

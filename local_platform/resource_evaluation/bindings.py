@@ -8,7 +8,7 @@ import subprocess
 
 from fastapi import HTTPException
 
-from ..generation.dataset import canonical, digest
+from local_platform.data_assets.dataset import canonical, digest
 from ..resources.models import Reference
 from ..resources.service import reference
 from .leases import ResourceEvaluationLeases

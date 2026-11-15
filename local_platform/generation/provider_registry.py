@@ -1,7 +1,7 @@
 """Repository-owned provider registration and scoped implementation identities.
 
 Registrations are reviewed source files, never request-supplied import paths.
-Adding an unrelated registration changes frozen worker plans but does not change
+Adding an unrelated registration changes neither the frozen worker core nor
 an existing provider's capability identity.
 """
 from __future__ import annotations
@@ -11,16 +11,14 @@ import importlib
 import json
 from pathlib import Path, PurePosixPath
 import re
+from .identity import WORKER_SOURCES
+from ..native.source_identity import with_native_dependencies
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = "generation-provider.v1"
 NAME = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
 FIELDS = {"schema_version", "id", "module", "sources"}
-COMMON_SOURCES = (
-    "local_platform/__init__.py", "local_platform/runtime_paths.py", "local_platform/generation/__init__.py",
-    "local_platform/generation/provider_registry.py",
-    "local_platform/generation/worker.py", "local_platform/generation/dataset.py",
-)
+COMMON_SOURCES = WORKER_SOURCES
 
 
 def _name(value):
@@ -128,6 +126,7 @@ def code_identity(provider, root=None):
     for source in (*COMMON_SOURCES, *value["sources"]):
         paths.update(_files(_source(root, source)))
     paths.update(_files(_module_source(value["module"], root)))
+    paths = {root / name for name in with_native_dependencies(root, [p.relative_to(root).as_posix() for p in paths])}
     content = {path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
                for path in sorted(paths)}
     return hashlib.sha256(json.dumps(content, sort_keys=True, separators=(",", ":")).encode()).hexdigest()

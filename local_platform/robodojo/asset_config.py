@@ -8,7 +8,7 @@ unchanged; an existing conflicting config is never overwritten automatically.
 import hashlib
 from pathlib import Path
 
-from .artifacts import safe_target
+from local_platform.native.artifacts import safe_target
 from .contracts import regular_bytes
 
 

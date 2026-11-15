@@ -4,7 +4,7 @@ import math
 from pathlib import Path
 import re
 
-from ..native_input_identity import file_identity
+from local_platform.native.input_identity import file_identity
 from ..runners.libero import resolve_task
 
 

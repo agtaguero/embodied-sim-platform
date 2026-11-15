@@ -14,9 +14,9 @@ import numpy as np
 
 from local_platform.generation.capture import CaptureService, code_identity, mount_capture_api
 from local_platform.generation.capture_catalog import get_catalog as capture_catalog
-from local_platform.generation.dataset import atomic_json, iter_episodes, read_json
+from local_platform.data_assets.dataset import atomic_json, iter_episodes, read_json
 from local_platform.generation.portable.task import CONTROL_DT, scene, script_targets
-from local_platform.generation.service import GenerationService, now
+from local_platform.generation_control.service import GenerationService, now
 from local_platform.runs.manager import Manager
 
 

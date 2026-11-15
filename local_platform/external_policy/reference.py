@@ -20,7 +20,7 @@ class ReferenceVLAAdapter:
 
     def __init__(self, private_config, request):
         from local_platform.vla.policy import VLAPolicy
-        from local_platform.vla.checkpoint_bridge import CHECKPOINT_PROFILE, mapping_for_benchmark, action_mapping
+        from local_platform.integration.checkpoint_mapping import CHECKPOINT_PROFILE, mapping_for_benchmark, action_mapping
         self.installation_root = private_config.get('installation_root')
         self.manifest_path = str(Path(private_config['manifest_path']).resolve(strict=True))
         with self._installation():
@@ -60,7 +60,7 @@ class ReferenceVLAAdapter:
         self.native.reset(seed)
 
     def predict_chunk(self, observation, instruction=None):
-        from local_platform.vla.checkpoint_bridge import prepare_observation, decode_actions
+        from local_platform.integration.checkpoint_mapping import prepare_observation, decode_actions
         if instruction is not None and instruction != observation['instruction']:
             raise ValueError('Instruction differs from the physical observation')
         chunk = self.native.predict_chunk(prepare_observation(observation, self.bridge), observation['instruction'])

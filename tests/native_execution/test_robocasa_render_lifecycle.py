@@ -1,5 +1,4 @@
 """CPU lifecycle regression checks; no simulator, GPU or model imports."""
-from pathlib import Path
 from types import SimpleNamespace
 import weakref
 

@@ -18,7 +18,7 @@ overlay="$project_dir/.runtimes/overlays/benchmark-rpc/cp311"
 cd "$project_dir"
 PYTHONPATH="$overlay:$project_dir${PYTHONPATH:+:$PYTHONPATH}" "$runtime_python" - <<'PY'
 import json
-from local_platform.benchmark_rpc import freeze_rpc_overlay
-from local_platform.policy_client import PolicyClientV2
+from local_platform.benchmarks.rpc import freeze_rpc_overlay
+from local_platform.models.policy_client import PolicyClientV2
 print(json.dumps(freeze_rpc_overlay("robocasa", "3.11"), indent=2))
 PY

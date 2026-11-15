@@ -18,5 +18,5 @@ manifest 绕过校验。
 从当前工作树移除。35 个文件均与检查点 `checkpoint/2026-11-01-before-residue-cleanup`
 中的副本逐字节一致；它们不描述当前 HTTP API，也没有当前运行调用方。
 历史生成器位于该检查点的 `archive/embodied_platform_v0_6_1/tools/export_contracts.py`。
-需要重现时，按[历史工程恢复说明](../docs/project-layout.md#历史参考工程退役)，将该版本的
+需要重现时，按[历史工程恢复说明](../docs/records/2026-11/project-layout-history.md#历史参考工程退役)，将该版本的
 `archive` 和 `contracts` 一并导出到独立目录。当前 RPC 生成器不生成旧 HTTP/Schema 合同。

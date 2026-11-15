@@ -31,7 +31,7 @@ def main():
         raise RuntimeError('External worker parent identity differs from its host')
     from concurrent.futures import ThreadPoolExecutor
     import grpc
-    from local_platform.policy_runtime import PolicyCore, PolicyServiceV2, MAX_MESSAGE_BYTES
+    from local_platform.models.policy_runtime import PolicyCore, PolicyServiceV2, MAX_MESSAGE_BYTES
     from local_platform.rpc import policy_v2_pb2_grpc
     started = time.monotonic()
     request = config['request']

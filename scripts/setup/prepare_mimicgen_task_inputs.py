@@ -51,7 +51,7 @@ def compare_demonstrations(original, candidate, *, prepared=False):
 
 
 def prepare(runtime_root, task_id, destination, *, asset_manifest_sha256=None):
-    from local_platform.generation.dataset import atomic_json
+    from local_platform.data_assets.dataset import atomic_json
     from local_platform.generation.source_replay import file_hash
     from local_platform.runtime_paths import runtime_source
     from local_platform import robocasa_assets

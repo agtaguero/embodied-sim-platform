@@ -3,15 +3,13 @@ from contextlib import contextmanager
 from copy import deepcopy
 import hashlib
 import json
-import os
 from pathlib import Path
 import sys
 
 from fastapi import HTTPException
-from fastapi.testclient import TestClient
 import pytest
 
-from local_platform.model_control import digest
+from local_platform.native.serde import digest
 from local_platform.resource_evaluation.api import mount_resource_evaluation_api
 from local_platform.resource_evaluation.bindings import implementation_identity
 from local_platform.resource_evaluation.service import ResourceEvaluationService

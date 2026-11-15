@@ -7,7 +7,7 @@ import pytest
 
 from local_platform import robocasa_assets as assets
 from local_platform.generation.acceptance import admission_evidence_fields, evidence_meets_minimum
-from local_platform.generation.dataset import canonical
+from local_platform.data_assets.dataset import canonical
 from local_platform.generation import catalog, provider_registry
 from tests.generation.runtime_layout_identity_baseline import BASELINE, retired_provider_identity
 

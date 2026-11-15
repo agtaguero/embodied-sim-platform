@@ -2,7 +2,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 import json
-import sys
 import threading
 import time
 from types import SimpleNamespace
@@ -12,8 +11,8 @@ from fastapi.testclient import TestClient
 import pytest
 
 from local_platform.generation_control import display
-from local_platform.generation.api import mount_generation_api
-from local_platform.generation.service import GenerationService
+from local_platform.generation_control.api import mount_generation_api
+from local_platform.generation_control.service import GenerationService
 from tests.generation.test_generation_display_process import (context, command, load, worker,
     wait_file, capture_processes, SUCCESS)
 from tests.generation.test_generation_display import value

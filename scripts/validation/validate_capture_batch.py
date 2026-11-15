@@ -20,7 +20,7 @@ import numpy as np
 
 from local_platform.generation.capture_admission import get_catalog as capture_catalog
 from local_platform.generation.catalog import get_catalog
-from local_platform.generation.dataset import atomic_json, iter_episodes, read_manifest
+from local_platform.data_assets.dataset import atomic_json, iter_episodes, read_manifest
 from local_platform.generation.acceptance import (MIN_FORMAL_EPISODES,
     admission_evidence_fields, validation_scope)
 from audit_native_capture import audit

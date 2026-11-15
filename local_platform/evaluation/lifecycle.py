@@ -11,7 +11,7 @@ import threading
 
 from fastapi import APIRouter, HTTPException
 
-from local_platform.model_control import now
+from local_platform.native.serde import now
 from local_platform.evaluation_protocols import digest
 
 

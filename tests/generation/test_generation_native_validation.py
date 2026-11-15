@@ -1,22 +1,22 @@
 """Isolated CPU jobs exercise acceptance; fixtures are not benchmark evidence."""
 import copy
-import json
 import sys
 import time
 
 import pytest
 
-from local_platform.generation import catalog, service as service_module
+from local_platform.generation import catalog
+from local_platform.generation_control import service as service_module
 from local_platform.generation.acceptance import NATIVE_POLICY, evidence_meets_minimum
-from local_platform.generation.dataset import atomic_json, digest, read_json
+from local_platform.data_assets.dataset import atomic_json, digest, read_json
 from local_platform.generation.exports import lerobot_python
 from local_platform.generation.native_validation import evidence_context, index_path, read_evidence
-from tests.generation.test_generation_service import setup, plan, submit, wait
+from tests.generation.test_generation_service import plan, submit, wait
 
 
 @pytest.fixture
-def validation(setup, monkeypatch):
-    service, client, recipes = setup
+def validation(generation_service_setup, monkeypatch):
+    service, client, recipes = generation_service_setup
     declaration = {key:value for key,value in recipes[0].items()
                    if key not in {'available','execution','identity_sha256'}}
     monkeypatch.setattr(catalog, 'recipe_definitions', lambda: [(copy.deepcopy(declaration), 'maniskill')])
@@ -45,6 +45,7 @@ def completed(validation, **request):
     return p, job
 
 
+@pytest.mark.native
 @pytest.mark.skipif(not lerobot_python().is_file(), reason='Pinned independent official LeRobot environment required')
 @pytest.mark.parametrize('partial', [False, True])
 def test_native_job_official_readback_admits_current_catalog_and_preserves_outcome(validation, partial):
@@ -123,8 +124,8 @@ def test_inconsistent_or_changed_native_job_cannot_register_evidence(validation,
         service.executing.discard(job['id'])
 
 
-def test_dataset_generation_is_not_relabelled_as_native_acceptance(setup):
-    service, client, _ = setup
+def test_dataset_generation_is_not_relabelled_as_native_acceptance(generation_service_setup):
+    service, client, _ = generation_service_setup
     job = wait(service, submit(client, plan(client)).json()['id'])
     response = client.post('/api/generations/' + job['id'] + '/validation')
     assert response.status_code == 409

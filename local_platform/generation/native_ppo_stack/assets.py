@@ -1,5 +1,6 @@
 """Fixed StackCube publications and independent task/model/scene identities."""
 from __future__ import annotations
+from ..maniskill_shared.profiles import ppo_profile
 
 from pathlib import Path
 import xml.etree.ElementTree as ET
@@ -8,40 +9,7 @@ from ..native_ppo.assets import REVISION, SOURCE_RELATIVE, SOURCE_SHA256, ASSET_
 from ..native_ppo_ee.assets import dependency_identity
 from ..source_replay_assets import validate_asset_references
 
-MODES = {'pd_ee_delta_pos': {'recipe_id': 'maniskill.StackCube-v1.panda_wristcam.ppo.pd_ee_delta_pos.v1',
-                     'action_dimension': 4,
-                     'checkpoint_name': 'ppo_pd_ee_delta_pos_ckpt.pt',
-                     'checkpoint_sha256': 'ab2525bf1ead6930e5344c8ff08ed3292698a7ce34a056dfdce1690b3ea92e52',
-                     'checkpoint_bytes': 1164322,
-                     'metadata_name': 'trajectory.none.pd_ee_delta_pos.physx_cuda.json',
-                     'metadata_sha256': '3b1cc7a591f0330d5b32ac319aa002116d043dfa84436e75472a6efdaa2f37bd',
-                     'metadata_bytes': 169636,
-                     'metadata_git_blob': '3b40f11c61fdcdc57fcb7b3e462cca7e2582b9f5',
-                     'official_demonstration_commit': 'baab60ede2e89167c1b7aaed41a9aa8e690a9d1e',
-                     'frame': 'root_translation',
-                     'controller_class': 'PDEEPosController'},
- 'pd_ee_delta_pose': {'recipe_id': 'maniskill.StackCube-v1.panda_wristcam.ppo.pd_ee_delta_pose.v1',
-                      'action_dimension': 7,
-                      'checkpoint_name': 'ppo_pd_ee_delta_pose_ckpt.pt',
-                      'checkpoint_sha256': 'c97bbcafa3e689631b1d243552835de3392fb0f0b6343e4f2ae2deeac2b51563',
-                      'checkpoint_bytes': 1167394,
-                      'metadata_name': 'trajectory.none.pd_ee_delta_pose.physx_cuda.json',
-                      'metadata_sha256': '88373dce9b6cc914f047b4194f2175b9f8819c6e9ae45972dfd2aaa1616dfe4f',
-                      'metadata_bytes': 188071,
-                      'metadata_git_blob': 'ff6bcc0505657939c11f317c495f9cbf75252dac',
-                      'official_demonstration_commit': 'baab60ede2e89167c1b7aaed41a9aa8e690a9d1e',
-                      'frame': 'root_translation:root_aligned_body_rotation',
-                      'controller_class': 'PDEEPoseController'},
- 'pd_joint_delta_pos': {'recipe_id': 'maniskill.StackCube-v1.panda_wristcam.ppo.pd_joint_delta_pos.v1',
-                        'action_dimension': 8,
-                        'checkpoint_name': 'ppo_pd_joint_delta_pos_ckpt.pt',
-                        'checkpoint_sha256': '680031c3f423bfab33f52547cac89ecf36f1300d5e585151596f3cd52d5a4ca7',
-                        'checkpoint_bytes': 1168418,
-                        'metadata_name': 'trajectory.none.pd_joint_delta_pos.physx_cuda.json',
-                        'metadata_sha256': 'f2c5418a04ffca6455f6b145190c8f440051d30aeba56ec511e1d8f8f6e06c04',
-                        'metadata_bytes': 178068,
-                        'metadata_git_blob': 'c74fa73dbafac7b6e5bb1885cc7efa96096cbadf',
-                        'official_demonstration_commit': 'baab60ede2e89167c1b7aaed41a9aa8e690a9d1e'}}
+MODES = ppo_profile('native_ppo_stack')["modes"]
 NATIVE_SHA256 = {'envs/sapien_env.py': '459196c275764eaf53ccba8e154e3207036399e54c8bdd45f9e7d0919970464b',
  'agents/base_agent.py': '64b0c9f45577ef842ae41449af36529e476ad68d26e726de5c9d858496f8824d',
  'agents/robots/panda/panda.py': '2a98a2133b49e5a94a83d05019c0ab833ad6767f85ff1bf66265cd9247cb0fda',

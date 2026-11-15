@@ -161,7 +161,7 @@ def generation_loop(spec, output_dir, emit, run_candidate, *, torch=None):
 run_candidate returns (arrays, profile, quality, provenance). Runtime-level
 failures are recorded and never become successful synthetic demonstrations.
 """
-    from .dataset import write_episode
+    from local_platform.data_assets.dataset import write_episode
 
     request, recipe = spec["request"], spec["recipe"]
     resume = spec.get("resume", {})

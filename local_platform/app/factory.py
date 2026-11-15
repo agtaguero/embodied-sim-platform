@@ -64,7 +64,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from local_platform.robocasa_execution.model_registry import RoboCasaModelRegistry
     from local_platform.robocasa_execution.service import RoboCasaExecutionService
     from local_platform.robocasa_execution.api import mount_robocasa_execution_api
-    from local_platform.generation.api import mount_generation_api
+    from local_platform.generation_control.api import mount_generation_api
     from local_platform.generation_control.workbench import GenerationWorkbench, mount_generation_workbench_api
     from local_platform.generation.catalog import get_catalog as generation_catalog
     from local_platform.generation.catalog import resolve_recipe as resolve_generation_recipe

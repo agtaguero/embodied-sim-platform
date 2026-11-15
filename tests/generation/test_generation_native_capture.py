@@ -1,5 +1,4 @@
 """CPU contract checks; these do not constitute native simulator evidence."""
-import copy
 import numpy as np
 import pytest
 from pydantic import ValidationError
@@ -8,7 +7,7 @@ from local_platform.generation.capture_catalog import controls, get_catalog
 from local_platform.generation.capture_models import CaptureInputV2, CaptureLimit, parse_packet
 from local_platform.generation.capture_maniskill import world_velocity_action
 from local_platform.generation.capture_native import NativeCaptureSession
-from local_platform.generation.dataset import read_episode, atomic_json
+from local_platform.data_assets.dataset import read_episode, atomic_json
 
 
 def packet(**changes):
@@ -188,7 +187,7 @@ def test_panda_assets_reject_external_glb_resource(tmp_path,monkeypatch):
 
 
 def test_worker_imports_without_control_plane_packages():
-    import os,subprocess,sys
+    import subprocess,sys
     code='''import importlib.abc,sys
 class RejectControlPlane(importlib.abc.MetaPathFinder):
  def find_spec(self,fullname,path=None,target=None):

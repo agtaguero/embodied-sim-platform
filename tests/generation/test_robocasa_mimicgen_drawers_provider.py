@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from local_platform.generation import robocasa_mimicgen_drawers as provider
-from local_platform.generation.dataset import read_episode
+from local_platform.data_assets.dataset import read_episode
 from local_platform.generation.native import CandidateStop, candidate_seed
 from local_platform.generation.provider_registry import registration, load_provider
 

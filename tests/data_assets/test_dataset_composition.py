@@ -9,12 +9,12 @@ from fastapi.testclient import TestClient
 import numpy as np
 import pytest
 
-from local_platform.data_assets import DataAssetService, mount_data_assets_api
+from local_platform.data_assets.service import DataAssetService
+from local_platform.data_assets.api import mount_data_assets_api
 from local_platform.data_assets.composition import DatasetCompositionService
 from local_platform.data_assets.published import PublishedDatasetAssets
-from local_platform.generation.dataset import (atomic_json, digest, iter_episodes, publish_dataset,
-                                               read_json, read_manifest, write_episode)
-from local_platform.generation.service import GenerationService
+from local_platform.data_assets.dataset import atomic_json, digest, iter_episodes, publish_dataset, read_json, read_manifest, write_episode
+from local_platform.generation_control.service import GenerationService
 
 
 @pytest.fixture

@@ -13,9 +13,10 @@ from contextlib import contextmanager
 from copy import deepcopy
 from fastapi import HTTPException
 from local_platform import runtimes
-from local_platform.benchmark_catalog import RETIRED_BENCHMARKS, manifest_digest
-from local_platform.media_api import read_manifest
-from local_platform.model_control import ModelControl, atomic_private_json, bounded_json
+from local_platform.benchmarks.catalog import RETIRED_BENCHMARKS, manifest_digest
+from local_platform.runs.media_api import read_manifest
+from local_platform.models.control import ModelControl
+from local_platform.native.serde import atomic_private_json, bounded_json
 from .bindings import freeze_execution_binding, integration_runner_identity, verify_execution_binding
 from .codec import encode, now
 from .constants import ROOT, TERMINAL
@@ -313,7 +314,7 @@ class Manager:
             binding["policy"] = policy_binding
             if policy_binding.get("integration_plan"):
                 binding["integration_runner_sha256"] = integration_runner_identity()
-                from local_platform.benchmark_rpc import freeze_rpc_overlay
+                from local_platform.benchmarks.rpc import freeze_rpc_overlay
                 try:
                     overlay = freeze_rpc_overlay(spec.benchmark_id, binding["python_version"])
                 except ValueError as exc:
@@ -440,7 +441,7 @@ class Manager:
                     yield None
                     return
                 process = subprocess.Popen([run["execution_binding"]["policy"]["runtime"]["python"], "-u", "-m",
-                    "local_platform.policy_runtime", "--config", str(output / "policy-private.json"), "--ready-file", str(ready)],
+                    "local_platform.models.policy_runtime", "--config", str(output / "policy-private.json"), "--ready-file", str(ready)],
                     cwd=ROOT, env=self.execution_environment(run_id), stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
                     pass_fds=self.execution_fds(run_id))
                 self.policy_processes[run_id] = process
@@ -600,7 +601,7 @@ class Manager:
         env.update(PYTHONUNBUFFERED="1", OMP_NUM_THREADS="4", MKL_NUM_THREADS="4")
         env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
         if binding.get("rpc_overlay"):
-            from local_platform.benchmark_rpc import configure_rpc_overlay
+            from local_platform.benchmarks.rpc import configure_rpc_overlay
             configure_rpc_overlay(binding["rpc_overlay"], env)
         if spec["capture_mode"] == "video":
             import imageio_ffmpeg
@@ -676,7 +677,7 @@ class Manager:
             result = json.loads(result_path.read_text())
             validate_worker_result(result, {**spec, "_policy_epoch": run.get("_policy_epoch")}, binding)
             if binding.get("policy", {}).get("integration_plan"):
-                from local_platform.evaluation_results import verify_integrated_trace
+                from local_platform.evaluation.results import verify_integrated_trace
                 verify_integrated_trace(output / "policy-actions.jsonl", result)
             if spec["capture_mode"] != "none":
                 read_manifest(output, {**spec, "status": "running"}, require_complete=True)

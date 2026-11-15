@@ -42,7 +42,7 @@ def sha(path):
 
 
 def save(path, value):
-    from local_platform.generation.dataset import atomic_json
+    from local_platform.data_assets.dataset import atomic_json
     atomic_json(path, value)
 
 

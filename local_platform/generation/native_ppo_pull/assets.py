@@ -1,5 +1,6 @@
 """Fixed PullCube publications and independent task/model/scene identities."""
 from __future__ import annotations
+from ..maniskill_shared.profiles import ppo_profile
 
 from pathlib import Path
 import xml.etree.ElementTree as ET
@@ -8,36 +9,7 @@ from ..native_ppo.assets import REVISION, SOURCE_RELATIVE, SOURCE_SHA256, ASSET_
 from ..native_ppo_ee.assets import NATIVE_SHA256 as EE_NATIVE_SHA256, dependency_identity
 from ..source_replay_assets import validate_asset_references
 
-MODES = {'pd_ee_delta_pos': {'recipe_id': 'maniskill.PullCube-v1.panda.ppo.pd_ee_delta_pos.v1',
-                     'action_dimension': 4,
-                     'checkpoint_name': 'ppo_pd_ee_delta_pos_ckpt.pt',
-                     'checkpoint_sha256': '76a7275c0c67adad46fcf32c98c0a7d7bb1397c9119b57b56f80a823292c60ad',
-                     'checkpoint_bytes': 1137698,
-                     'metadata_name': 'trajectory.none.pd_ee_delta_pos.physx_cuda.json',
-                     'metadata_sha256': '56487cf86740dccd6ffcdce084a0049abb847d6f7390e0cf6dd25a1fa77d17fc',
-                     'metadata_bytes': 192342,
-                     'metadata_git_blob': '8ad025752d95cb0d8f243ceec8fc9960cbdfbf09',
-                     'official_demonstration_commit': 'baab60ede2e89167c1b7aaed41a9aa8e690a9d1e'},
- 'pd_ee_delta_pose': {'recipe_id': 'maniskill.PullCube-v1.panda.ppo.pd_ee_delta_pose.v1',
-                      'action_dimension': 7,
-                      'checkpoint_name': 'ppo_pd_ee_delta_pose_ckpt.pt',
-                      'checkpoint_sha256': '796b1a1a8930da1e95198e26163d87d3a09b19622ffaadc6581ad826e91e0c8d',
-                      'checkpoint_bytes': 1140770,
-                      'metadata_name': 'trajectory.none.pd_ee_delta_pose.physx_cuda.json',
-                      'metadata_sha256': '3726932dda702b509259295e219b4bdbd74102258622ed76595d40cbb725b679',
-                      'metadata_bytes': 193062,
-                      'metadata_git_blob': 'a6a7404937ea1cff5dffa65a6877667df161a400',
-                      'official_demonstration_commit': 'baab60ede2e89167c1b7aaed41a9aa8e690a9d1e'},
- 'pd_joint_delta_pos': {'recipe_id': 'maniskill.PullCube-v1.panda.ppo.pd_joint_delta_pos.v1',
-                        'action_dimension': 8,
-                        'checkpoint_name': 'ppo_pd_joint_delta_pos_ckpt.pt',
-                        'checkpoint_sha256': 'fe27ff2ebfc09becf70adf22ccf96f5b336f158408700c155b410dd93a32953a',
-                        'checkpoint_bytes': 1141794,
-                        'metadata_name': 'trajectory.none.pd_joint_delta_pos.physx_cuda.json',
-                        'metadata_sha256': '99ee6a8058e9e087df6d0763ddfd5efd4bde6f624554af1f761340bdfdc7f3a9',
-                        'metadata_bytes': 195582,
-                        'metadata_git_blob': '835f1e58e0e614a45261f5751ef3b81b1085d184',
-                        'official_demonstration_commit': 'baab60ede2e89167c1b7aaed41a9aa8e690a9d1e'}}
+MODES = ppo_profile('native_ppo_pull')["modes"]
 NATIVE_SHA256 = {name: digest for name, digest in EE_NATIVE_SHA256.items()
                  if name not in {'envs/tasks/tabletop/pick_cube.py', 'envs/tasks/tabletop/pick_cube_cfgs.py'}}
 NATIVE_SHA256.update({

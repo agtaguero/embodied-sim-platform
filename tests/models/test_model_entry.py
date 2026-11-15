@@ -196,7 +196,7 @@ def test_frozen_plan_rejects_new_deployment_runtime_or_validation(harness, mutat
 
 def test_consumer_identity_uses_logical_source_paths_and_changes_with_code(tmp_path, monkeypatch):
     roots = [tmp_path / "host-checkout", tmp_path / "container-mount"]
-    names = ["policy_client.py", "policy_runtime.py", "rpc/policy_pb2.py", "rpc/policy_pb2_grpc.py",
+    names = ["models/policy_client.py", "models/policy_runtime.py", "rpc/policy_pb2.py", "rpc/policy_pb2_grpc.py",
              "rpc/policy_v2_pb2.py", "rpc/policy_v2_pb2_grpc.py"]
     names += [name + "/synthetic.py" for name in ("integration", "external_policy", "model_entry", "model_registry")]
     for root in roots:
@@ -208,7 +208,7 @@ def test_consumer_identity_uses_logical_source_paths_and_changes_with_code(tmp_p
     original = controls.consumer_identity()
     monkeypatch.setattr(controls, "ROOT", roots[1])
     assert controls.consumer_identity() == original
-    (roots[1] / "local_platform/policy_client.py").write_text("# changed fixture\n")
+    (roots[1] / "local_platform/models/policy_client.py").write_text("# changed fixture\n")
     assert controls.consumer_identity() != original
 
 
@@ -477,22 +477,21 @@ def test_server_wires_registry_validation_and_legacy_models(tmp_path, monkeypatc
 
 
 # Reuse the real authenticated HTTP host and its explicitly synthetic worker.
-from tests.models.test_external_policy_sessions import serve  # noqa: E402,F401
 
 
-def test_real_probe_admits_unverified_candidate_only_after_two_wire_episodes_and_close(tmp_path, monkeypatch, serve):
+def test_real_probe_admits_unverified_candidate_only_after_two_wire_episodes_and_close(tmp_path, monkeypatch, external_policy_sessions_serve):
     """Actual _probe/HTTP/worker/V2 flow; arrays and model are synthetic, not native acceptance."""
     import numpy as np
-    from local_platform.policy_client import PolicyClientV2
-    from local_platform.vla import checkpoint_bridge
-    from local_platform.vla.profile import OBSERVATIONS
+    from local_platform.models.policy_client import PolicyClientV2
+    from local_platform.integration import checkpoint_mapping as checkpoint_bridge
+    from local_platform.integration.native_profile import OBSERVATIONS
 
     # Use a real supported catalog identity for the public declaration while
     # keeping the implementation explicitly synthetic through the test factory.
     from tests.models.test_external_policy_sessions import descriptor as service_descriptor
     monkeypatch.setattr("tests.models.test_external_policy_sessions.descriptor",
                         lambda: {**service_descriptor(), "algorithm": "pi05-libero"})
-    host, provider, config = serve()
+    host, provider, config = external_policy_sessions_serve()
     fixture = tmp_path / "explicit-synthetic-observation.npz"
     native = {name: np.zeros(shape, dtype=dtype) for name, (dtype, shape) in OBSERVATIONS.items()}
     native["robot0_eef_pos"][:] = [0., 0., .5]

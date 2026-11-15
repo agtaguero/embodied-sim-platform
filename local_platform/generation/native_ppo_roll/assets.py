@@ -1,5 +1,6 @@
 """Fixed RollBall publications and independent task/model/scene identities."""
 from __future__ import annotations
+from ..maniskill_shared.profiles import ppo_profile
 
 from pathlib import Path
 import xml.etree.ElementTree as ET
@@ -8,36 +9,7 @@ from ..native_ppo.assets import REVISION, SOURCE_RELATIVE, SOURCE_SHA256, ASSET_
 from ..native_ppo_ee.assets import NATIVE_SHA256 as EE_NATIVE_SHA256, dependency_identity
 from ..source_replay_assets import validate_asset_references
 
-MODES = {'pd_ee_delta_pos': {'recipe_id': 'maniskill.RollBall-v1.panda.ppo.pd_ee_delta_pos.v1',
-                     'action_dimension': 4,
-                     'checkpoint_name': 'ppo_pd_ee_delta_pos_ckpt.pt',
-                     'checkpoint_sha256': 'fb2b81ce700125bc189d540571fda66f858c84af06becff43dbe0142951a86ac',
-                     'checkpoint_bytes': 1156130,
-                     'metadata_name': 'trajectory.none.pd_ee_delta_pos.physx_cuda.json',
-                     'metadata_sha256': '521452817e13610c837075928b1ba34278cd73ed6011f901de04a95608c49f0d',
-                     'metadata_bytes': 129539,
-                     'metadata_git_blob': 'bc80962443652e1d2b9c17c64108c8d9453f5e19',
-                     'official_demonstration_commit': 'baab60ede2e89167c1b7aaed41a9aa8e690a9d1e'},
- 'pd_ee_delta_pose': {'recipe_id': 'maniskill.RollBall-v1.panda.ppo.pd_ee_delta_pose.v1',
-                      'action_dimension': 7,
-                      'checkpoint_name': 'ppo_pd_ee_delta_pose_ckpt.pt',
-                      'checkpoint_sha256': '18999454150381274856fa0cc7ffc81922741cfd7011c3d9f8212ef897bea16e',
-                      'checkpoint_bytes': 1159202,
-                      'metadata_name': 'trajectory.none.pd_ee_delta_pose.physx_cuda.json',
-                      'metadata_sha256': '7be240f25eaf090138d971f9fa05b1de306b7cd7dc90390c184ba484d2658b9b',
-                      'metadata_bytes': 161697,
-                      'metadata_git_blob': 'e6b507791f518829e7dfd2d180c7e0b51533bea2',
-                      'official_demonstration_commit': 'baab60ede2e89167c1b7aaed41a9aa8e690a9d1e'},
- 'pd_joint_delta_pos': {'recipe_id': 'maniskill.RollBall-v1.panda.ppo.pd_joint_delta_pos.v1',
-                        'action_dimension': 8,
-                        'checkpoint_name': 'ppo_pd_joint_delta_pos_ckpt.pt',
-                        'checkpoint_sha256': '1a71ec851f4ee90c9290c71290abe163dffb735f150ab3e6310c497b254cb809',
-                        'checkpoint_bytes': 1160226,
-                        'metadata_name': 'trajectory.none.pd_joint_delta_pos.physx_cuda.json',
-                        'metadata_sha256': 'dadfd457cb1ece1dca1ece4ed15d8d202e69709c0ca5935edd3a1f8f806fb4c5',
-                        'metadata_bytes': 158665,
-                        'metadata_git_blob': 'edaada958725ed08f0a45d06f1856a04ca1d9356',
-                        'official_demonstration_commit': 'baab60ede2e89167c1b7aaed41a9aa8e690a9d1e'}}
+MODES = ppo_profile('native_ppo_roll')["modes"]
 NATIVE_SHA256 = {name: digest for name, digest in EE_NATIVE_SHA256.items()
                  if name not in {'envs/tasks/tabletop/pick_cube.py', 'envs/tasks/tabletop/pick_cube_cfgs.py'}}
 NATIVE_SHA256.update({'envs/tasks/tabletop/roll_ball.py': 'ab8085ab8981bcedc711ebfa0f9cd3893e7f26bf0c5a66b68059e4ea7f97ba1a',

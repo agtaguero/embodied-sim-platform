@@ -15,7 +15,7 @@ import tempfile
 import threading
 import time
 from fastapi import HTTPException
-from ..model_control import atomic_json, bounded_json
+from local_platform.native.serde import atomic_json, bounded_json
 from .acquisition_io import stamp
 from .registry import canonical, digest
 from .service import now

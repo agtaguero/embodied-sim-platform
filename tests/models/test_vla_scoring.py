@@ -7,7 +7,7 @@ import pytest
 from local_platform.runners.libero import TASK_IDS
 from local_platform.runs.results import validate_worker_result
 from local_platform.vla.artifacts import digest
-from local_platform.vla.profile import protocol
+from local_platform.integration.native_profile import protocol
 
 
 def _summary(result):

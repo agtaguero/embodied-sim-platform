@@ -10,11 +10,10 @@ import h5py
 import numpy as np
 import pytest
 
-from local_platform.generation.api import mount_generation_api
-from local_platform.generation.dataset import (atomic_json, export_dataset, iter_episodes, publish_dataset,
-                                              source_fingerprint, write_episode)
-from local_platform.generation.exports import export_options, write_hdf5
-from local_platform.generation.service import GenerationService
+from local_platform.generation_control.api import mount_generation_api
+from local_platform.data_assets.dataset import atomic_json, export_dataset, publish_dataset, source_fingerprint, write_episode
+from local_platform.generation.exports import write_hdf5
+from local_platform.generation_control.service import GenerationService
 
 
 @pytest.fixture
@@ -309,7 +308,7 @@ def test_export_options_read_only_metadata_but_export_checks_bytes(store, monkey
     if legacy:
         manifest.pop('export_summary')
         manifest.pop('sha256')
-        from local_platform.generation.dataset import digest
+        from local_platform.data_assets.dataset import digest
         manifest['sha256'] = digest(manifest)
         atomic_json(directory/'manifest.json', manifest)
     original = Path.open

@@ -1,6 +1,6 @@
 """Validate a native LIBERO case set before publishing comparable metrics."""
 from .artifacts import digest
-from .profile import protocol
+from local_platform.integration.native_profile import protocol
 
 
 def validate_cases(result, spec, binding):

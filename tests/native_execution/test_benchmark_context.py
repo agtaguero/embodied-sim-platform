@@ -8,17 +8,14 @@ import numpy as np
 import pytest
 from fastapi import HTTPException
 
-from local_platform.benchmark_context import benchmark_context, comparison_context, training_provenance
+from local_platform.benchmarks.context import benchmark_context, comparison_context, training_provenance
 from local_platform.evaluation.comparison.service import EvaluationComparisonService
 from local_platform.evaluation_protocols import digest, get_protocol
 from local_platform.protocol_execution.service import ProtocolExecutionService
-from tests.native_execution.robocasa_history_fixture import service as robocasa_service
-from tests.native_execution.test_robocasa_model_registry import service as robocasa_registry
-from tests.native_execution.test_robotwin_model_registry import service as robotwin_registry
 
 
 @pytest.mark.parametrize("fixture,benchmark,track", [
-    ("robocasa_service", "robocasa", "multitask_pretraining"),
+    ("robocasa_history_fixture_service", "robocasa", "multitask_pretraining"),
 ])
 def test_context_is_frozen_returned_and_used_by_comparison(request, fixture, benchmark, track):
     service = request.getfixturevalue(fixture)
@@ -45,7 +42,7 @@ def test_context_is_frozen_returned_and_used_by_comparison(request, fixture, ben
     assert comparison_context(alternate) == comparison_context(context)
 
 
-@pytest.mark.parametrize("fixture,benchmark", [("robocasa_service", "robocasa")])
+@pytest.mark.parametrize("fixture,benchmark", [("robocasa_history_fixture_service", "robocasa")])
 def test_legacy_absence_is_not_backfilled_and_false_claim_is_rejected(request, fixture, benchmark):
     service = request.getfixturevalue(fixture)
     ProtocolExecutionService(service.manager, service.plans)
@@ -76,8 +73,8 @@ def test_legacy_absence_is_not_backfilled_and_false_claim_is_rejected(request, f
         EvaluationComparisonService(service.store).compare([first["id"], second["id"]])
 
 
-def test_historical_target_keeps_pretraining_transfer_without_finetune_claim(robocasa_service):
-    service = robocasa_service
+def test_historical_target_keeps_pretraining_transfer_without_finetune_claim(robocasa_history_fixture_service):
+    service = robocasa_history_fixture_service
     protocol = get_protocol("robocasa-target50-target.v2")
     plan = service.plans.create({"name": "Target transfer fixture", "selection": {
         "protocol_id": protocol["id"], "expected_sha256": protocol["sha256"],
@@ -88,7 +85,7 @@ def test_historical_target_keeps_pretraining_transfer_without_finetune_claim(rob
     assert context["comparability"]["official_track_qualified"] is False
 
 
-@pytest.mark.parametrize("fixture,benchmark", [("robotwin_registry", "robotwin"), ("robocasa_registry", "robocasa")])
+@pytest.mark.parametrize("fixture,benchmark", [("robotwin_model_registry_service", "robotwin"), ("robocasa_model_registry_service", "robocasa")])
 def test_registry_public_training_declaration_and_new_records(request, fixture, benchmark):
     registry = request.getfixturevalue(fixture)
     expected = training_provenance(benchmark)
@@ -100,8 +97,8 @@ def test_registry_public_training_declaration_and_new_records(request, fixture, 
     assert registry._owned(created["id"]) == before
 
 
-@pytest.mark.parametrize("fixture,benchmark,width", [("robotwin_registry", "robotwin", 14),
-                                                     ("robocasa_registry", "robocasa", 12)])
+@pytest.mark.parametrize("fixture,benchmark,width", [("robotwin_model_registry_service", "robotwin", 14),
+                                                     ("robocasa_model_registry_service", "robocasa", 12)])
 def test_qualification_rechecks_all_actions_despite_finite_claim(request, fixture, benchmark, width):
     registry = request.getfixturevalue(fixture)
     module = importlib.import_module(f"local_platform.{benchmark}_execution.model_registry")

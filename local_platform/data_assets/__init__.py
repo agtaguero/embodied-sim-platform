@@ -1,9 +1,4 @@
-"""Independent metadata registration for original and derived data assets.
+"""Data formats and asset control; HTTP services are imported explicitly.
 
-Registration does not download, inspect, replay, or modify generation datasets.
+Native workers may import format helpers without control-plane dependencies.
 """
-
-from .api import mount_data_assets_api
-from .service import DataAssetService
-
-__all__ = ["DataAssetService", "mount_data_assets_api"]

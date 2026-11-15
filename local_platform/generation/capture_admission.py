@@ -5,7 +5,7 @@ from . import capture_catalog
 from .acceptance import admission_display_fields, evidence_meets_minimum
 from .capture import CaptureService, LEASE_SECONDS
 from .capture_models import PROTOCOL
-from .dataset import read_json
+from local_platform.data_assets.dataset import read_json
 
 
 class AdmissionCaptureService(CaptureService):

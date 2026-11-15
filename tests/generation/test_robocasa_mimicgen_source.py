@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from local_platform.generation import robocasa_mimicgen_source as source
-from local_platform.generation.dataset import atomic_json
+from local_platform.data_assets.dataset import atomic_json
 from local_platform.generation.source_replay import file_hash
 
 

@@ -4,7 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from local_platform.native_policy_rpc import serve
+from local_platform.native.policy_rpc import serve
 from .octo import load_policy
 
 

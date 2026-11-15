@@ -9,6 +9,7 @@ not a completed native policy episode or a benchmark score.
 """
 from __future__ import annotations
 
+from local_platform.native.source_identity import shared_execution_sources
 import argparse
 import numpy as np
 import hashlib
@@ -25,11 +26,14 @@ import uuid
 from datetime import datetime, timezone
 
 from . import io, policy
+from local_platform.native.qualification import NativeModelRegistry
+from local_platform.native.environment import process_environment
+from local_platform.native.qualification_inputs import http_error as _http, sha256 as _sha, snapshot as _snapshot
 from .assets import AssetSnapshot, IMPLEMENTATION_FILES
 from .native import renderer_environment
 
-from ..benchmark_context import training_provenance
-from ..runtime_identity import runtime_identity as _runtime_identity
+from local_platform.benchmarks.context import training_provenance
+from local_platform.native.runtime_identity import runtime_identity as _runtime_identity
 
 ROOT = Path(__file__).resolve().parents[2]
 ALGORITHM = "pi05-libero"
@@ -38,14 +42,6 @@ PATH_FIELDS = ("binding_path", "model_python", "native_python", "native_source")
 MAX_FILES = 20000
 
 
-def process_environment(config):
-    """Use the same explicit GPU for qualification, probing and execution."""
-    environment = {**os.environ, "PYTHONPATH": str(ROOT), "HF_HUB_OFFLINE": "1",
-                   "TRANSFORMERS_OFFLINE": "1", "XLA_PYTHON_CLIENT_PREALLOCATE": "false",
-                   "PYTHONDONTWRITEBYTECODE": "1"}
-    if "cuda_device" in config:
-        environment["CUDA_VISIBLE_DEVICES"] = str(config["cuda_device"])
-    return environment
 
 
 def owns_model(model):
@@ -76,29 +72,12 @@ def atomic_json(path, value):
     temporary.replace(path)
 
 
-def _http(status, message):
-    from fastapi import HTTPException  # The native capture environment needs no control-plane packages.
-    return HTTPException(status, message)
 
 
-def _sha(path):
-    return policy._file_sha(path)
 
 
-def _stamp(path):
-    path = Path(path)
-    value = path.stat()
-    if not path.is_file():
-        raise ValueError(f"Qualification input is not a regular file: {path}")
-    return {"resolved": str(path.resolve()), "device": value.st_dev, "inode": value.st_ino,
-            "size": value.st_size, "mtime_ns": value.st_mtime_ns, "ctime_ns": value.st_ctime_ns}
 
 
-def _snapshot(paths):
-    unique = sorted(set(map(str, paths)))
-    if len(unique) > MAX_FILES:
-        raise ValueError("Qualification input inventory exceeds its file budget")
-    return {path: _stamp(path) for path in unique}
 
 
 def _input_paths(binding, config, runtimes):
@@ -110,8 +89,8 @@ def _input_paths(binding, config, runtimes):
     paths += [policy._safe_file(model, item["path"]) for item in inventory["files"]]
     paths += [ROOT / "local_platform/robotwin_execution" / name
               for name in ("model_registry.py", "policy.py", "io.py", "native.py", "probe.py", "reference.py")]
-    paths.append(ROOT / "local_platform/benchmark_context.py")
-    paths += [ROOT / "local_platform" / name for name in ("native_episode_media.py", "native_processes.py", "media.py", "runtime_paths.py", "runtime_identity.py")]
+    paths.append(ROOT / "local_platform/benchmarks/context.py")
+    paths += [ROOT / "local_platform" / name for name in ("native/episode_media.py", "native/processes.py", "runs/media.py", "runtime_paths.py", "native/runtime_identity.py")]
     paths += [ROOT / "local_platform/runners" / name for name in ("robotwin.py", "robocasa.py")]
     paths += [ROOT / name for name in IMPLEMENTATION_FILES]
     assets = Path(config["native_source"]) / "assets"
@@ -123,6 +102,7 @@ def _input_paths(binding, config, runtimes):
     paths += [Path(config["native_source"]) / item["path"] for item in frozen["sources"][0]["files"]]
     for runtime in runtimes.values():
         paths += runtime["metadata_files"]
+    paths += [ROOT / name for name in shared_execution_sources()]
     return paths
 
 
@@ -154,21 +134,10 @@ def _verify_forward(report, binding, observation):
         raise ValueError("Fresh real forward must advance the official initial RNG")
 
 
-class RoboTwinModelRegistry:
+class RoboTwinModelRegistry(NativeModelRegistry):
+    qualification_name = "RoboTwin"
     """One fixed model family; central model records reference immutable evidence."""
 
-    def __init__(self, manager, *, binding_path=None, native_python=None, model_python=None,
-                 native_source=None, validation_timeout=None):
-        self.manager = manager
-        # VersionedModels delegates local records but also exposes external IDs.
-        # Qualification owns only the local store, whose public reads may call us.
-        self.models = getattr(manager.models, "legacy", manager.models)
-        self.compute_lock = manager.compute_lock
-        self.overrides = {key: value for key, value in locals().items()
-                          if key in (*PATH_FIELDS, "validation_timeout") and value is not None}
-        self.queue, self.stop = queue.Queue(), threading.Event()
-        self.processes, self._pending_execution_cleanup = {}, {}
-        self.thread = None
 
     owns = staticmethod(owns_model)
 
@@ -271,15 +240,6 @@ class RoboTwinModelRegistry:
                 self.queue.put(identifier)
             return model
 
-    def _update(self, identifier, lease=None, **changes):
-        with self.models.lock:
-            if lease is not None:
-                lease.assert_current()
-            model = self._owned(identifier)
-            if model["status"] == "VALIDATING":
-                model.update(changes)
-                self.models._save("models", model)
-            return model
 
     def _request(self, model):
         folder = self._folder(model["id"])
@@ -324,61 +284,12 @@ class RoboTwinModelRegistry:
                 **({"cuda_device": config["cuda_device"]} if "cuda_device" in config else {}),
                 **{key: config[key] for key in ("native_python", "model_python", "native_source")}}
 
-    def start(self):
-        if self.thread and self.thread.is_alive():
-            return
-        for model in self.models.list():
-            if self.owns(model) and model["status"] == "VALIDATING":
-                self._update(model["id"], status="BLOCKED", validation_stage="interrupted",
-                             error="服务重启中断资格验证；需要显式重新验证", finished_at=now())
-        self.thread = threading.Thread(target=self.dispatch, daemon=True, name="robotwin-qualification")
-        self.thread.start()
 
-    def cancel(self, identifier):
-        model = self._update(identifier, status="BLOCKED", validation_stage="cancelled",
-                             error="用户已取消资格验证", finished_at=now())
-        with self.models.lock:
-            process = self.processes.get(identifier)
-        if process is not None:
-            self.models.terminate(process)
-        return model
 
-    def dispatch(self):
-        while not self.stop.is_set():
-            identifier = self.queue.get()
-            if identifier is None:
-                return
-            try:
-                self.execute(identifier)
-            except Exception:
-                logging.getLogger(__name__).exception("RoboTwin qualification failed: %s", identifier)
 
-    def _run(self, identifier, command, lease, deadline, cancelled, log, environment=None):
-        from local_platform.model_control import _execution_pass_fds
-        with self.models.lock:
-            lease.assert_current()
-            if cancelled():
-                raise RuntimeError("Qualification cancelled")
-            process = subprocess.Popen(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
-                start_new_session=True, pass_fds=_execution_pass_fds(self.compute_lock, lease),
-                env=process_environment({}) if environment is None else environment)
-            self.processes[identifier] = process
-        while process.poll() is None:
-            if cancelled():
-                raise RuntimeError("Qualification cancelled")
-            if time.monotonic() >= deadline:
-                raise RuntimeError("Qualification exceeded its wall-clock budget")
-            lease.assert_current()
-            time.sleep(.1)
-        # Reap the process group before starting the next stage or granting READY.
-        self.models.terminate(process)
-        with self.models.lock:
-            self.processes.pop(identifier, None)
-        if process.returncode:
-            raise RuntimeError(f"Controlled qualification subprocess failed ({process.returncode})")
 
     def execute(self, identifier):
-        from local_platform.model_control import _claim_execution_lease, _reap_execution
+        from local_platform.native.leases import claim_execution_lease as _claim_execution_lease, reap_execution as _reap_execution
         model = self._owned(identifier)
         if model["status"] != "VALIDATING":
             return model
@@ -473,26 +384,6 @@ class RoboTwinModelRegistry:
             _reap_execution(self.models, self.processes, self._pending_execution_cleanup,
                             identifier, process, lease, outcome)
 
-    def close(self):
-        from local_platform.model_control import _reap_execution
-        self.stop.set()
-        errors = []
-        for model in self.models.list():
-            if self.owns(model) and model["status"] == "VALIDATING":
-                try:
-                    self.cancel(model["id"])
-                except Exception as exc:
-                    errors.append(exc)
-        self.queue.put(None)
-        if self.thread:
-            self.thread.join(timeout=10)
-        with self.models.lock:
-            pending = list(self._pending_execution_cleanup.items())
-        for identifier, (process, lease, outcome) in pending:
-            _reap_execution(self.models, self.processes, self._pending_execution_cleanup,
-                            identifier, process, lease, outcome)
-        if self.processes or self._pending_execution_cleanup or (self.thread and self.thread.is_alive()):
-            raise errors[-1] if errors else RuntimeError("RoboTwin qualification subprocesses remain active")
 
 
 def _capture(source, output, report):

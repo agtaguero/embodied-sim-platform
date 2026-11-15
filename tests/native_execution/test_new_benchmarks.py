@@ -1,5 +1,4 @@
 """Native adapter contracts; fake simulators here are never runtime fallbacks."""
-import copy
 import importlib.util
 import json
 from pathlib import Path
@@ -21,6 +20,7 @@ def spec(benchmark, task, **changes):
     return value
 
 
+@pytest.mark.native
 @pytest.mark.parametrize("benchmark,count", [("robocasa", 365), ("robotwin", 50), ("simpler", 72)])
 def test_frozen_catalog_matches_complete_pinned_source(benchmark, count):
     source = ROOT / ".runtimes/sources" / f"{benchmark}-source"

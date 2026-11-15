@@ -1,10 +1,9 @@
 """Shared-runtime RPC overlay integrity without importing simulator packages."""
 import copy
-from pathlib import Path
 
 import pytest
 
-from local_platform import benchmark_rpc as rpc
+from local_platform.benchmarks import rpc as rpc
 
 
 @pytest.fixture

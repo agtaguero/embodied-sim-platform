@@ -16,7 +16,7 @@ from pathlib import Path
 import subprocess
 import time
 
-from local_platform.benchmark_catalog import ACTIVE_BENCHMARKS, manifest
+from local_platform.benchmarks.catalog import ACTIVE_BENCHMARKS, manifest
 from local_platform.runtime_paths import runtime_python, runtime_source
 from .acceptance import admission_display_fields, evidence_meets_minimum
 

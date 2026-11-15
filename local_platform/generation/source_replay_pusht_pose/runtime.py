@@ -1,5 +1,7 @@
 """Exact 6D EE-pose replay under current native PushT physics, without state forcing."""
 from __future__ import annotations
+from ..maniskill_shared import replay_runtime
+from ..maniskill_shared.replay_runtime import StructuralReplayError
 
 import importlib
 import importlib.metadata
@@ -30,19 +32,12 @@ TASK_CONSTANTS = {'goal_z_rot': 5 * np.pi / 3, 'intersection_thresh': .90, 'res'
                   'tee_spawnbox_xoffset': -.1, 'tee_spawnbox_yoffset': -.1, 'robot_init_qpos_noise': .02}
 
 
-class StructuralReplayError(RuntimeError):
-    """A recorded execution error stops this provider's entire native batch."""
+
 
 
 def fail_fast_loop(spec, output_dir, emit, candidate, *, torch=None):
-    def checked_emit(kind, **fields):
-        emit(kind, **fields)
-        # generation_loop emits after its exception handler. Raising here keeps
-        # the real rejected ledger entry and fails the worker before candidate2.
-        if kind == 'candidate' and fields.get('reason') == 'native_execution_error':
-            raise StructuralReplayError('PushT replay stopped after native_execution_error: '
-                                        + fields.get('detail', ''))
-    return generation_loop(spec, output_dir, checked_emit, candidate, torch=torch)
+    return replay_runtime.fail_fast_loop(spec, output_dir, emit, candidate, torch=torch,
+                                         label='PushT', loop=generation_loop)
 
 
 def validate_native(native, assets):
@@ -80,15 +75,7 @@ def validate_native(native, assets):
 
 
 def checked_state(state, layout):
-    if set(state) != {'actors', 'articulations'}:
-        raise ValueError('PushT replay native full state categories differ')
-    leaves = {category + '/' + key: array(value)
-              for category, values in state.items() for key, value in values.items()}
-    if set(leaves) != set(layout):
-        raise ValueError('PushT replay native full state fields differ')
-    if any(value.shape != (1, layout[key]) or value.dtype != np.float32 for key, value in leaves.items()):
-        raise ValueError('PushT replay native full state requires singleton float32 batch')
-    return leaves
+    return replay_runtime.checked_state(state, layout, 'PushT')
 
 
 def task_snapshot(native):
