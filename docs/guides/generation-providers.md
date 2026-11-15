@@ -15,10 +15,10 @@ sources 最多 64 个不重复的仓库相对文件/目录，限 local_platform�
 
 ## 两层身份
 
-- 公共 worker 身份绑定 [identity.py](../../local_platform/generation/identity.py) 的 WORKER_SOURCES，
+- 公共 worker 身份绑定 [identity.py](../../local_platform/generation/identity.py) 的 WORKER_SOURCES 入口及完整导入闭包，
   覆盖执行入口、登记校验、数据写入等公共核心。
 - 所选 provider 单独绑定登记 JSON 原字节、模块/包、显式依赖和固定公共文件，
-  并自动纳入这些代码导入的 `local_platform.native` 公共代码及其依赖。
+  并自动纳入全部 `local_platform` 导入依赖和执行的包入口文件。
   worker 在导入 provider 前核对该身份。
 
 无关 provider 的新增或修改不应使其他 provider 的能力或冻结 worker 失效；
@@ -36,7 +36,9 @@ ManiSkill 的 12 个 PPO 与 12 个回放 provider 分别读取
 [隔离回归](../../tests/generation/test_provider_dependency_isolation.py)遍历全部登记，
 禁止跨 provider 入口依赖并检查共享代码登记；真实清单的修改实验验证专属代码、登记和参数
 只更新所选身份，共享代码更新实际依赖者，公共 worker 身份保持独立。
-这项约束不等同于非 native 代码的自动全闭包，剩余边界见[后续工作](../design/roadmap.md)。
+清单以文件为边界，函数内导入也参与递归。动态选择的 provider 由固定登记明确加入清单，
+不通过扫描全部候选入口补闭包；参数 JSON 等非 Python 输入仍显式登记，第三方环境和资产
+使用各自指纹。采集同样只绑定选定后端，其身份计算与展示目录、HTTP 控制代码分开。
 
 新增 provider 同时提供配方、真实依赖清单、边界回归和[原生轨迹验收](native-synthesis-validation.md)。
 登记不授予能力，也不自行解决资源调度；遵循统一租约、取消、回收与发布合同。

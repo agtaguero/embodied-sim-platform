@@ -1,0 +1,99 @@
+{
+  "schema_version": "software-refactor-validation.v1",
+  "date": "2026-11-15",
+  "scope": [
+    "complete repository import closures for execution inventories",
+    "configurable local CPU GPU and dispatcher capacity"
+  ],
+  "base_commit": "eb16dda0",
+  "checkpoint": "checkpoint/2026-11-15-before-execution-closure",
+  "code_commits": [
+    "34b9bc07",
+    "ae533389",
+    "b55da455",
+    "616db2dc",
+    "7dba64a2"
+  ],
+  "decisions": [
+    "Execution entries and explicitly bound data seed a complete local_platform import closure; function-local imports and package initializers are included without executing source discovery.",
+    "Dynamic selections remain fixed registrations or selected checkpoint/worker roots; external packages and assets retain separate identities. No provider exclusion list hides imports.",
+    "Capture execution identity is separate from catalog/HTTP code; portable session code and fixed backend loading keep the three inventories independent.",
+    "LIBERO binds the selected VLA adapter. RoboCasa one-shot qualification binds its protocol and subprocess ownership without the unused streaming client; serial execution binds actual streaming policy code directly.",
+    "Five resource worker families use closed inventories. Four formerly unfrozen requests carry a required implementation digest, checked before execution; resource evaluation reuses its existing frozen runtime identity.",
+    "CPU slots accept positive SQLite integers; GPU pools support 0/1/N distinct visible devices; minimum free GPU memory is persisted, defaults to 2048 MiB and may be zero.",
+    "Legacy CPU CHECK migration is transactional under owner/lease gates, preserving existing values, version and lease history. Active/releasing leases or waiters still block reconfiguration.",
+    "CUDA numeric ordinals are resolved to UUIDs through the driver and filtered by NVIDIA/CUDA allocation masks; the code does not use a numeric CUDA ordinal as a physical nvidia-smi index.",
+    "SIM_PLATFORM_DISPATCH_WORKERS configures each independent queue at startup (default 2). Slot counts and memory screening do not provide per-task RAM/VRAM reservation or cluster scheduling."
+  ],
+  "verification": {
+    "root_focused": {
+      "passed": 326,
+      "warnings": 1,
+      "seconds": 7.08
+    },
+    "integration": {
+      "passed": 296,
+      "warnings": 1,
+      "seconds": 4.09
+    },
+    "benchmark_focused": {
+      "passed": 681,
+      "skipped_without_installed_source_link": 9,
+      "installed_source_followup_passed": 53,
+      "installed_source_followup_skipped": 1
+    },
+    "resource_workers": {
+      "passed": 658,
+      "skipped": 0,
+      "seconds": 39.29,
+      "new_identity_cases": 27
+    },
+    "capacity": {
+      "passed": 197,
+      "seconds": 20.09,
+      "final_gpu_followup_passed": 39
+    },
+    "frontend": {
+      "tests_passed": 333,
+      "build": "passed"
+    },
+    "full_pytest": {
+      "result": "passed",
+      "command": "PYTHONDONTWRITEBYTECODE=1 SIM_PLATFORM_DATA=/tmp/sim-closure-full-data XDG_CACHE_HOME=/tmp/sim-closure-full-cache .venv/bin/python -m pytest -q -ra -p no:cacheprovider tests --basetemp=/tmp/sim-closure-full-pytest",
+      "passed": 8595,
+      "skipped": 8,
+      "warnings": 3,
+      "seconds": 426.87,
+      "skip_reasons": {
+        "independent_LeRobot_export_environment": 6,
+        "LIBERO_metric_native_dependencies": 1,
+        "optional_frozen_LIBERO_fixture": 1
+      },
+      "environment": "Isolated worktree, linked existing venv and pinned runtimes, independent temporary data/cache/output roots; local IPC permitted."
+    },
+    "review": "Independent final review found no blocking issues: full source closures, dynamic selected roots, unchanged portable capture class AST, worker request verification, transactional capacity migration, active lease guards, device allocation and dispatcher lifecycle.",
+    "static_checks": {
+      "result": "passed",
+      "markdown_files": 48,
+      "broken_links": 0,
+      "validation_metadata_errors": 0
+    }
+  },
+  "not_covered": [
+    "No formal model/provider requalification or GPU trajectory/benchmark run. Changed execution identities require new frozen plans and formal validation; old proof digests were not rewritten.",
+    "No changes to the live instance database or deployment environment. Migration is tested on isolated databases and occurs on next service startup.",
+    "GPU allocation and N-device tests include injected discovery/driver mappings; this is not a multi-GPU hardware acceptance or Kubernetes validation."
+  ],
+  "cleanup": {
+    "scope": "Completed task-owned temporary test outputs and worktree build artifacts only; preserve runtime environments, official data, model inputs and the main frontend dist.",
+    "inventory": ".local-data/maintenance/execution-closure-capacity-20261115-01a1df9b.json.gz",
+    "storage_summary": {
+      ".cache": "154 GiB: uv83G, wheels29G, uv-robodojo15G, ov9.4G, uv-robotwin8.1G, uv-groot4.4G plus smaller runtime/install caches; retained.",
+      ".local-data": "100 GiB: source-replay100G, runtime-home8.7M, platform2.2M, maintenance5.6M plus small bindings/logs; retained.",
+      ".runtimes": "219 GiB: envs132G, sources44G, assets42G, tools2.2G, python495M, overlays17M; retained."
+    },
+    "recorded_files_or_links": 78880,
+    "recorded_file_bytes": 1276564172,
+    "count_scope": "Completed pre-merge test outputs; later post-merge cleanup entries are retained in the same maintenance inventory."
+  }
+}

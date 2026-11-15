@@ -37,22 +37,11 @@ CI 尚未启用；需要时配置工作流与权限。控制面可安装包在�
 
 ## 代码整理（2026-11-15 评审）
 
-现行身份均待全面重测，修改受执行身份约束的代码此时不增加验收成本；以下第一组应在正式重测开始前完成，
-否则重测后会再次冻结。执行清单的 native 闭包已自动绑定并有测试，下列为剩余事项。
+现行身份均待全面重测。以下为剩余整理范围；涉及执行代码的改动须在正式重测前完成，
+或在变更后重新验证相应身份。
 
-重测开始前：
-
-1. **执行清单全闭包**：非 native 依赖仍由各清单手写。需先定边界：分派模块的函数内导入使全闭包对每个
-   provider 都过度近似；RoboCasa 模型清单通配 `robocasa_execution/*.py`，LIBERO 绑定 `models/control.py`
-   等控制面文件；串行 preflight 依赖模型资格覆盖策略代码；资源评估、场景组合、组合任务与资产检查 worker
-   的清单尚未纳入闭包测试。
-2. **容量上限**：`cpu_slots` 的 SQLite CHECK 只允许 1/2，GPU 最多 2 张，空闲显存门槛固定 2048 MiB；
-   按[部署差距](scheduling-deployment-audit.md)改为配置，宜在新实例建库前完成以免迁移。
-
-之后：
-
-- **依赖方向**：顶层仍有 6 组双向导入（benchmarks↔integration、benchmarks↔runners、
-  data_assets↔resource_evaluation、evaluation↔runs、models↔vla、native↔runs），全库 525 处函数内项目导入。
+- **依赖方向**：顶层仍有双向导入（benchmarks↔integration、benchmarks↔runners、
+  data_assets↔resource_evaluation、evaluation↔runs、models↔vla、native↔runs），需梳理函数内项目导入的职责边界。
   先把 `MediaRecorder` 下沉解除 native→runs；`native/execution_api.py` 是 HTTP 路由，移出执行核心。
 - **生成分派**：`generation/catalog.py` 按 provider 硬编码分支取源/资产身份（151 处函数内导入），
   改由登记声明入口，新增 provider 不再修改 catalog。

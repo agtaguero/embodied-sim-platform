@@ -33,8 +33,13 @@ JSON 策略进程的子类必须声明协议、消息预算、前向操作及元
 生成 worker 绑定实际公共执行核心，并在导入所选 provider 前独立核对其身份。
 Provider 入口不互相引用，共用实现位于 `generation/*_shared/`；登记显式绑定使用的共享文件。
 ManiSkill 的 24 个 PPO/回放入口共用校验、资产和执行流程，各自参数文件独立参与身份计算。
-模型、原生 preflight、生成 provider 与采集清单经 `native/source_identity.py` 自动绑定所触达的
-`native/` 代码及其全部依赖，闭包由 `tests/native_execution/test_execution_source_closure.py` 核对；
+模型、原生 preflight、生成 provider、采集与资源 worker 清单经 `native/source_identity.py`
+自动绑定全部 `local_platform` 导入闭包，包括函数内导入与每级包入口。
+发现过程只解析源码；动态选择的入口由固定登记或已选 checkpoint 显式加入，
+参数/协议等非 Python 输入仍显式绑定，外部环境和资产保留独立身份。
+闭包由 `tests/native_execution/test_execution_source_closure.py` 独立核对。
+采集身份与展示代码分离，模型清单不靠控制面目录通配；串行预检直接包含策略实现。
+资源 worker 在执行前核对冻结的代码摘要；资源评估沿用冻结运行身份中的同一完整清单。
 目录和实现变化会使旧资格失效。
 当前验收与重测边界见[工程状态](../docs/status.md)，provider 扩展见
 [登记与执行身份](../docs/guides/generation-providers.md)。
