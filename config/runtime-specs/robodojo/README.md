@@ -1,7 +1,7 @@
 # RoboDojo 资产与匹配权重
 
-当前先接续固定版本资产下载；原生桥、安装规格及正式任务验收正在迁入，不能据此
-标为 RoboDojo 已完整接入。阶段状态见[原生模块进度](../../../docs/progress/native-modules-progress.md)。
+本目录固定资产、源码和匹配权重的安装输入。下载和安装完成不表示已取得原生资格；
+当前边界见[RoboDojo](../../../docs/benchmarks/robodojo.md)及[工程状态](../../../docs/status.md)。
 
 `asset-source.json` 固定官方数据仓库 revision、组件范围、文件数、总大小和清单摘要。
 下载器复用已存在的完整文件并验证内容，只对缺失文件联网；失败的分段/顺序断点保留。

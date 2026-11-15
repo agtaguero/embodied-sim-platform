@@ -22,7 +22,7 @@
 排查时可用独立环境的 `--mode direct --output <新JSON路径>` 复测直接路径。
 `--mode wire` 在 CPU 检查同一 fixture 经原生编码/解码及模型输入编码后逐值一致，
 不加载权重，不代替 GPU 推理对照。
-当前真实结果及限制见 [RoboDojo 接入记录](../../docs/benchmarks/robodojo-native-readiness.md)。
+当前真实结果及限制见 [RoboDojo 接入记录](../../docs/benchmarks/robodojo.md)。
 
 `readback_robodojo_invocation.py` 对一个已完成调用做离线结果与完整录像读回。
 从冻结执行取得预期执行ID及案例数，不能用已经完成的部分案例数代替预算：
@@ -45,14 +45,14 @@
 LIBERO额外核对媒体清单、帧尺寸与 `frames = steps + 1`；RoboCasa保留上游录像采样，
 不把控制步数当录像帧数。任何不一致直接失败；输出不改写原结果中的资格或解码标记。
 
-`validate_octo_policy_transport.py` 使用保留的 Simpler 原生相机输入，分别启动独立的
+`validate_octo_policy_transport.py` 使用本次准备的 Simpler 原生相机输入，分别启动独立的
 Octo 直接调用进程和平台实际 `octo_worker`。安装及权重完成后，检查 GPU 空闲并加载
 上述运行环境变量，使用控制面 Python 运行：
 
 ```bash
 .venv/bin/python scripts/validation/validate_octo_policy_transport.py \
   --checkpoint octo-small --gpu 0 \
-  --input-directory <保留的首帧目录> \
+  --input-directory <本次首帧目录> \
   --output .local-data/validation/octo-small-transport-new
 ```
 
@@ -60,5 +60,4 @@ Octo 直接调用进程和平台实际 `octo_worker`。安装及权重完成后�
 `report.json`。每项输入执行两次连续推理，再 reset 后推理一次；保存原始和处理后
 动作的 dtype、形状和数值。输出目录必须不存在；跨进程差异保存到摘要并失败，
 不调整容差或重试推理。原始调用最多900秒、worker启动最多600秒，进程使用现有
-生命周期登记与清理。Octo-small 已完成四项首帧、每路径12次GPU调用的逐值一致对照；
-base仍待执行。此工具只验证接口，重复首帧不是闭环轨迹，不代表完整基准或官方成绩。
+生命周期登记与清理。当前身份的验证边界见[工程状态](../../docs/status.md)。

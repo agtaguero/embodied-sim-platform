@@ -1,8 +1,6 @@
-# 算法与原生 Benchmark 接口
+# 原生策略 I/O
 
-更新：2026-11-13。新版评测按具体checkpoint、机器人、观测和动作语义登记组合。
-本页替换旧的“三个LIBERO检查点跨五基准迁移”说明；历史实验结果保留在原验收记录中，
-不作为当前兼容矩阵或官方原生评测资格。当前验收范围见[验收清单](native-evaluation-acceptance.md)。
+按具体 checkpoint、机器人、观测和动作语义登记组合。当前资格见[工程状态](../status.md)。
 
 ## 原生评测职责
 
@@ -23,12 +21,12 @@ flowchart LR
 
 共享实现包括：
 
-- [native_policy_rpc.py](../../local_platform/native/policy_rpc.py)：LIBERO/Simpler使用的有界数组传输、
+- [policy_rpc.py](../../local_platform/native/policy_rpc.py)：LIBERO/Simpler使用的有界数组传输、
   身份与请求序号校验。传输保留dtype、shape和数组字节；通信层没有图像缩放、额外reset或模型warmup。
   调用结果不明确时关闭连接，不在原RNG流上自动重发。
-- [native_rpc_invocation.py](../../local_platform/native/rpc_invocation.py)：LIBERO/Simpler的独立策略与
+- [rpc_invocation.py](../../local_platform/native/rpc_invocation.py)：LIBERO/Simpler的独立策略与
   原生进程监督，包括启动握手、取消和退出清理。
-- [native_policy_invocation.py](../../local_platform/native/policy_invocation.py)：RoboTwin/RoboCasa
+- [policy_invocation.py](../../local_platform/native/policy_invocation.py)：RoboTwin/RoboCasa
   原生worker的嵌套策略生命周期。各基准保留自己的IO合同、官方策略包装与结果采集。
 - ManiSkill直接调用原版PPO入口；RoboDojo调用锁定原生入口及匹配的策略运行时。
   当前没有强行将六个基准改为同一种策略方法签名。
@@ -58,23 +56,20 @@ reset、RNG作用域、action chunk与重试规则由各原生合同锁定，不
 可直接核对的实现入口：
 
 - [LIBERO合同](../../local_platform/libero_execution/contract.py)与[原生metric桥](../../local_platform/libero_execution/reference.py)。
-- [RoboTwin IO](../../local_platform/robotwin_execution/io.py)及[原生双臂执行](../benchmarks/robotwin-bilateral-execution.md)。
-- [RoboCasa IO](../../local_platform/robocasa_execution/io.py)及[原生执行](../benchmarks/robocasa-native-execution.md)。
-- [ManiSkill原生PPO](../benchmarks/maniskill-native-evaluation.md)、[Simpler原生Octo](../benchmarks/simpler-native-evaluation.md)。
+- [RoboTwin IO](../../local_platform/robotwin_execution/io.py)及[原生双臂执行](../benchmarks/robotwin.md)。
+- [RoboCasa IO](../../local_platform/robocasa_execution/io.py)及[原生执行](../benchmarks/robocasa.md)。
+- [ManiSkill原生PPO](../benchmarks/maniskill.md)、[Simpler原生Octo](../benchmarks/simpler.md)。
 - [RoboDojo合同](../../local_platform/robodojo/contract.py)、[原生入口](../../local_platform/robodojo/native.py)
-  与[接入边界](../benchmarks/robodojo-native-readiness.md)。
+  与[接入边界](../benchmarks/robodojo.md)。
 
 ## 仍由其他功能使用的共享语义
 
 `integration/schema.py`、`integration/wire.py`、`integration/bindings.py`、
-`vla/checkpoint_bridge.py`及`policy_runtime.py`还承担资源固定实例评估、共享策略调用与历史记录等职责。
+`integration/checkpoint_mapping.py`及`models/policy_runtime.py`还承担资源固定实例评估、共享策略调用与历史记录等职责。
 [资源评估服务](../../local_platform/resource_evaluation/service.py)仍通过现有队列和策略会话执行，
 因此不能仅因旧Benchmark新建入口退役就删除这些共享依赖。
 
 这些接口中的`robot-observation.v1`、`robot-action.v1`和gRPC `PolicyInferenceV2`
 保留自己的单位、参考坐标、身份与动作序号检查；其可表达范围不自动扩展新版原生兼容矩阵。
-旧实验中的虚拟LIBERO基座、相机替代、单臂保持和15组短闭环只按历史范围理解。
-[2026-10-24记录](../validation/validation-generic-policy-io.json)仍保留，但不是本轮六基准完整验收。
-
-当前方案版本、官方/自定义差异与统计口径见[协议目录](evaluation-protocol-catalog.md)。
+当前方案版本、官方/自定义差异与统计口径见[协议目录](model-evaluation.md)。
 不得静默修改上游RoboDojo脚本或相机实现来取得通过；不兼容、未运行和失败证据应保留真实状态。

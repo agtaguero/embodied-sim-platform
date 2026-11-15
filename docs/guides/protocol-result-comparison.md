@@ -83,15 +83,3 @@ ensure_ascii=False, allow_nan=False` 生成的 UTF-8 JSON 摘要。导出采用�
 这会增加与报告文件大小成比例的读取开销，内存仍按块受限，不因缓存命中跳过
 内容校验。该边界也适用于容器临时存储及后续持久卷，不依赖宿主文件系统的
 时间戳更新精度。
-
-早期交互验收见[首单元记录](../validation/validation-protocol-comparison-20261102.json)，
-完整规模、导出无损和缓存竞争验收见[规模记录](../validation/validation-protocol-report-scale-20261102.json)。
-
-每读内容校验、同时间戳改写拒绝及大报告读取成本见[缓存修复验收](../validation/validation-comparison-cache-content-20261102.json)。
-
-## 历史与当前验证边界
-
-旧LIBERO逐案例、RoboTwin候选账本、RoboCasa旧顺序流仍可读取已有快照及来源，
-适用其冻结版本的解释规则；不把这些历史规则迁入当前原生执行器。
-历史规模/缓存验证只证明报告存储行为，不证明新版六基准原生评测。
-当前开发进度与真实执行范围见[持续记录](../progress/native-modules-progress.md)。

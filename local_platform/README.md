@@ -27,11 +27,5 @@
 
 生成 worker 绑定实际公共执行核心，并在导入所选 provider 前独立核对其身份。
 模型和原生 preflight 继续绑定抽出的公共代码；目录和实现变化会使旧资格失效。
-本轮按用户授权清空过往运行实例、准备全面重测，保留官方源、环境和模型输入。
-HTTP 路由与数据协议保持；不能改写历史摘要复用旧资格。
-
-本轮范围、验证及重测事项见[结构重构记录](../docs/records/2026-11/structure-refactor-20261115.md)。
-
-原生模块分批迁移范围与局部验收见 [独立 provider 整理](../docs/guides/native-provider-layout.md)。
-
-双抽屉的输入绑定修复与包结构验收见 [MimicGen 局部整理](../docs/records/2026-11/mimicgen-binding-repair.md)。
+当前验收与重测边界见[工程状态](../docs/status.md)，provider 扩展见
+[登记与执行身份](../docs/guides/generation-providers.md)。

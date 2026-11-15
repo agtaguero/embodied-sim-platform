@@ -29,5 +29,5 @@
 新增内容按职责放置：
 
 - 新的安装、转换或下载程序放入 `scripts/setup/`，在 `runtime-specs/<名称>/` 中只保留它读取的固定清单。
-- 新的验收结果放入 `docs/validation/`，命名规则见[文档与验收资料约定](../docs/README.md#放置与命名约定)。
+- 需随源码保留的精简验收结果放入 `docs/validation/`，命名规则见[文档与验收资料约定](../docs/README.md#维护约定)。
 - 新的基准或模型环境新建 `runtime-specs/<名称>/`，至少包含固定来源（`source.json`）和依赖锁。

@@ -15,7 +15,3 @@ bash scripts/setup/setup_capture_mujoco.sh
 采集使用 `portable.panda_push_cube.mujoco.capture.v1`，运行时可用后仍需独立采集验收。
 `validate_data_capture.py` 和 `audit_portable_capture.py` 验证自动输入的采集协议；
 它们不构成物理设备验收，也不提供 benchmark 合成能力。
-
-旧跨引擎生成报告原字节归档至
-[历史报告](../../../docs/validation/validation-retired-portable-generation-20261024.json)，
-仅记录历史，不能作为当前准入。旧环境、缓存和用户数据未删除。
