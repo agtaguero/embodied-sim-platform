@@ -66,3 +66,57 @@ provider 注册、运行规格、协议、模型、数据格式或任何受身�
   环境（如 Python 3.8 的作者入口回归环境）执行 `uv venv` 时会出现不兼容警告，`uv run`/`uv sync` 会尝试同步该项目。版本号若放入
   `local_platform/__init__.py`，会改变全部 provider 身份（该文件在 `COMMON_SOURCES` 中）。
   本轮改用 `pytest.ini` 与 `ruff.toml`，打包需求明确后再评估。
+
+## 第二轮：测试与前端分目录
+
+用户随后确认测试按后端领域分 8 个包，前端一并整理。基点 `main@0fec466`。上文“暂缓事项”中
+的测试分目录、前端分目录两项已在本轮完成；CI 与根目录 `pyproject.toml` 仍暂缓，原因不变。
+
+### 后端测试
+
+- `tests/` 改为 Python 包。326 个文件按被测的主要后端包移入 `control_plane`（24）、`native_execution`（91）、
+  `evaluation`（17）、`models`（30）、`generation`（118）、`data_assets`（12）、`resources`（20）、`tooling`（14）。
+  263 个按导入关系自动归类，63 个（7 个辅助模块与 56 个测试）按文件名或被测脚本显式指定；辅助模块随主要使用方放置。
+  归类规则见[工程目录](project-layout.md#后续文件放置)。
+- 89 处测试之间的导入改为包路径；5 处字符串中的模块名或脚本路径（外部策略 adapter factory、monkeypatch 目标、
+  两个子进程程序、传输夹具脚本）同步修改；4 处子进程 `PYTHONPATH` 去掉 `tests/` 目录；73 处 `parents[1]`
+  改为 `parents[2]`，2 处夹具目录改为 `parents[1]`。`tests/tooling/test_project_layout.py` 新增布局检查。
+- 当前说明中的 12 处测试路径已更新；进度与交接记录保留当时执行的原命令。
+
+### 测试间环境泄漏
+
+第一次在新布局下全量运行时，多出 4 项失败；单独运行这些测试则全部通过。原因是部分被测代码在 pytest
+进程内写入环境变量且不恢复：
+
+- RoboCasa MimicGen 运行时、软件 EGL 选择器及部分 RoboCasa 原生测试调用 `os.environ.setdefault('MUJOCO_GL', 'egl')`
+  等，使之后启动的原生子进程改用 EGL；
+- `robocasa_serial/worker.py` 写入 `IMAGEIO_FFMPEG_EXE`，使之后的 `imageio_ffmpeg.get_ffmpeg_exe()` 返回测试中的假路径。
+
+原平铺顺序恰好让受影响的测试先运行。新增 `tests/conftest.py`，在每个测试后恢复 `os.environ`（只改测试，
+不改被测代码）。修正后，基点记为“需要 EGL”的 3 项中有 2 项（`test_scene_composition_api`、
+`test_scene_composition_worker`）实际是泄漏所致，现在通过；仍失败的 `test_resource_execution`
+在其 worker 子进程内固定使用 EGL，单独运行同样失败。
+
+### 前端
+
+- 先改测试加载器（`apps/web/tests/source-files.cjs`）：按文件名定位源码，相对导入先校验能从导入方解析，
+  再规范为测试替身使用的 `'./名称'`；原 329 项测试逐项一致，新增 2 项守护测试。
+- 再把 80 个文件移入 `src/shared/`（6）与 `src/features/` 下的 `runs`（6）、`models`（10）、`evaluation`（14）、
+  `generation`（12）、`data`（9）、`resources`（23）；入口 `main.tsx`、`App.tsx`、`styles.css` 不动；改写 99 处相对导入。
+
+### 验证
+
+| 运行 | 通过 | 跳过 | 失败 |
+|---|---:|---:|---:|
+| 基点平铺布局（`0fec466`） | 8089 | 86 | 4 |
+| 平铺布局 + 环境恢复 | 8091 | 86 | 2 |
+| 新布局，未恢复环境 | 8086 | 86 | 8 |
+| 新布局 + 环境恢复 | 8092 | 86 | 2 |
+| 新布局 + 环境恢复，8 个包倒序运行 | 8092 | 86 | 2 |
+
+逐项比较：新布局 + 环境恢复相对基点只多出 1 项布局检查，2 项由失败变为通过，没有测试消失或由通过变为失败；
+正序与倒序结果逐项一致。78 个 provider 与生成 worker 的代码身份不变。前端构建通过，8 个产物与基点构建
+逐字节一致（SHA-256 相同），331 项前端测试全部通过。静态检查与链接检查通过。详见
+[验收记录](validation/validation-structure-test-web-layout-20261115.json)。
+
+剩余 2 项失败均为环境限制：`test_resource_execution` 需要 EGL；`test_share_frozen_arrays` 的只读目录检查在 root 下不触发。

@@ -1,0 +1,190 @@
+{
+  "schema_version": "structure-layout-validation.v1",
+  "date": "2026-11-15",
+  "base": "main@0fec466",
+  "branch": "claude/nice-faraday-t9rsgs",
+  "scope": "Backend tests grouped into 8 domain packages; per-test os.environ restoration; frontend test loader made layout-independent; apps/web/src moved into shared/ and features/<domain>/. No local_platform, provider, runtime-spec or protocol change.",
+  "environment": "cloud container, 4 CPU, no GPU/EGL, running as root; .venv from config/requirements/local.lock.txt (CPython 3.10.20)",
+  "backend_layout": {
+    "files": 326,
+    "packages": {
+      "control_plane": 24,
+      "native_execution": 91,
+      "evaluation": 17,
+      "models": 30,
+      "generation": 118,
+      "data_assets": 12,
+      "resources": 20,
+      "tooling": 14
+    },
+    "assigned_by_imports": 263,
+    "explicit_assignments": 63,
+    "rewrites": {
+      "test_to_test_imports": 89,
+      "module_or_script_strings": 5,
+      "subprocess_pythonpath": 4,
+      "root_parents_index": 73,
+      "fixture_parent": 2
+    },
+    "current_docs_test_paths_updated": 12
+  },
+  "environment_leaks": {
+    "renderer": "os.environ.setdefault(\"MUJOCO_GL\", \"egl\") and related writes from RoboCasa MimicGen runtimes, software EGL selectors and RoboCasa native tests",
+    "ffmpeg": "local_platform/robocasa_serial/worker.py writes IMAGEIO_FFMPEG_EXE in-process",
+    "fix": "tests/conftest.py restores os.environ after every test",
+    "reclassified_baseline_failures": [
+      "tests.test_scene_composition_api::test_real_composition_persists_geometry_snapshot_and_scope",
+      "tests.test_scene_composition_worker::test_cli_uses_bounded_worker_contract"
+    ]
+  },
+  "backend_runs": [
+    {
+      "run": "flat layout, main@0fec466",
+      "command": ".venv/bin/python -m pytest -q -p no:cacheprovider",
+      "collected": 8179,
+      "passed": 8089,
+      "skipped": 86,
+      "failed": 4,
+      "seconds": 492,
+      "failed_tests": [
+        "test_resource_execution::test_native_api_restore_persistence_and_reference_protection",
+        "test_scene_composition_api::test_real_composition_persists_geometry_snapshot_and_scope",
+        "test_scene_composition_worker::test_cli_uses_bounded_worker_contract",
+        "test_share_frozen_arrays::test_read_only_directory_fails_before_any_replacement"
+      ]
+    },
+    {
+      "run": "flat layout + tests/conftest.py",
+      "command": ".venv/bin/python -m pytest -q -p no:cacheprovider",
+      "collected": 8179,
+      "passed": 8091,
+      "skipped": 86,
+      "failed": 2,
+      "seconds": 459,
+      "failed_tests": [
+        "test_resource_execution::test_native_api_restore_persistence_and_reference_protection",
+        "test_share_frozen_arrays::test_read_only_directory_fails_before_any_replacement"
+      ]
+    },
+    {
+      "run": "domain packages, before tests/conftest.py",
+      "command": ".venv/bin/python -m pytest -q -p no:cacheprovider",
+      "collected": 8180,
+      "passed": 8086,
+      "skipped": 86,
+      "failed": 8,
+      "seconds": 442,
+      "failed_tests": [
+        "test_asset_inspection_api::test_engine_version_binding_and_declared_units",
+        "test_asset_inspection_api::test_real_subprocess_load_step_geometry_and_restart",
+        "test_asset_inspection_api::test_real_worker_launch_inherits_the_exclusive_gate",
+        "test_asset_native_worker::test_cli_native_load_and_service_parent_guard",
+        "test_resource_execution::test_native_api_restore_persistence_and_reference_protection",
+        "test_scene_composition_api::test_real_composition_persists_geometry_snapshot_and_scope",
+        "test_scene_composition_worker::test_cli_uses_bounded_worker_contract",
+        "test_share_frozen_arrays::test_read_only_directory_fails_before_any_replacement"
+      ]
+    },
+    {
+      "run": "domain packages + tests/conftest.py",
+      "command": ".venv/bin/python -m pytest -q -p no:cacheprovider",
+      "collected": 8180,
+      "passed": 8092,
+      "skipped": 86,
+      "failed": 2,
+      "seconds": 435,
+      "failed_tests": [
+        "test_resource_execution::test_native_api_restore_persistence_and_reference_protection",
+        "test_share_frozen_arrays::test_read_only_directory_fails_before_any_replacement"
+      ]
+    },
+    {
+      "run": "domain packages + tests/conftest.py, packages in reverse order",
+      "command": ".venv/bin/python -m pytest -q -p no:cacheprovider tests/tooling tests/resources tests/native_execution tests/models tests/generation tests/evaluation tests/data_assets tests/control_plane",
+      "collected": 8180,
+      "passed": 8092,
+      "skipped": 86,
+      "failed": 2,
+      "seconds": 441,
+      "failed_tests": [
+        "test_resource_execution::test_native_api_restore_persistence_and_reference_protection",
+        "test_share_frozen_arrays::test_read_only_directory_fails_before_any_replacement"
+      ]
+    }
+  ],
+  "backend_comparisons": {
+    "flat_baseline_vs_flat_with_restore": {
+      "only_first": [],
+      "only_second": [],
+      "changed": [
+        "test_scene_composition_api::test_real_composition_persists_geometry_snapshot_and_scope: failed -> passed",
+        "test_scene_composition_worker::test_cli_uses_bounded_worker_contract: failed -> passed"
+      ]
+    },
+    "flat_baseline_vs_packages_with_restore": {
+      "only_first": [],
+      "only_second": [
+        "test_project_layout::test_tests_are_grouped_into_domain_packages"
+      ],
+      "changed": [
+        "test_scene_composition_api::test_real_composition_persists_geometry_snapshot_and_scope: failed -> passed",
+        "test_scene_composition_worker::test_cli_uses_bounded_worker_contract: failed -> passed"
+      ]
+    },
+    "packages_forward_vs_reverse": {
+      "only_first": [],
+      "only_second": [],
+      "changed": []
+    }
+  },
+  "identity": {
+    "providers": 78,
+    "generation_worker_included": true,
+    "identical": true
+  },
+  "frontend": {
+    "moved_files": 80,
+    "specifier_rewrites": 99,
+    "folders": {
+      "(root)": 3,
+      "shared": 6,
+      "features/runs": 6,
+      "features/models": 10,
+      "features/evaluation": 14,
+      "features/generation": 12,
+      "features/data": 9,
+      "features/resources": 23
+    },
+    "tests": {
+      "base": 329,
+      "loader_change": 329,
+      "after_move": 331,
+      "failed_after_move": 0,
+      "loader_change_identical_to_base": true,
+      "after_move_minus_base": [
+        "relative specifiers normalize to the flat key used by harness mocks",
+        "workbench sources have unique basenames and every relative import resolves"
+      ],
+      "base_minus_after_move": []
+    },
+    "build": {
+      "command": "npm --prefix apps/web run build",
+      "result": "passed with existing chunk-size warning",
+      "assets_compared": 8,
+      "assets_identical_sha256_to_base_build": true
+    }
+  },
+  "static_checks": {
+    "command": "./scripts/dev/static_checks.sh",
+    "result": "passed"
+  },
+  "remaining_failures": {
+    "tests.resources.test_resource_execution::test_native_api_restore_persistence_and_reference_protection": "worker subprocess forces MUJOCO_GL=egl; no EGL in container",
+    "tests.tooling.test_share_frozen_arrays::test_read_only_directory_fails_before_any_replacement": "read-only directory check cannot fail as root"
+  },
+  "not_run": [
+    "GPU/EGL host regression",
+    "native simulation or model qualification (inputs unchanged)",
+    "browser checks (bundle bytes unchanged)"
+  ]
+}
