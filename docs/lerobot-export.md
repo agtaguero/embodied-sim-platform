@@ -29,6 +29,12 @@ uv --cache-dir .cache/uv pip install --python .runtimes/envs/lerobot-export/bin/
 导出，不持有评测/GPU 调度锁。单次超时 30 分钟，失败或超时清理本次临时输出。
 导出期间数据集删除受读取租约保护。环境缺失时接口返回 503，前端明确显示未安装。
 
+2026-11-15 本机审计发现上述独立环境尚未安装，当前服务也没有解释器覆盖配置，
+不能把既有 20 个环境的通过结论当作该导出环境可用。当前实现采用独立 CPU
+子进程，暂不需要 GPU；写入、核验和打包仍需进一步统一到可取消、有资源预算的
+导出作业队列。GPU 编码适用于另行验证的高吞吐视频场景，不能直接改变当前无损
+语义。详细决定及 Kubernetes 边界见[调度与部署审计](scheduling-deployment-audit.md)。
+
 ## 格式与语义
 
 - `POST /api/datasets/{id}/exports`，请求 `{"format":"lerobot_v3"}`；响应包含

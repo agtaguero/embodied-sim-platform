@@ -1,0 +1,100 @@
+{
+  "schema_version": "scheduling-deployment-audit.v1",
+  "date": "2026-11-15",
+  "scope": "Documentation update and source/live-state audit only; no runtime scheduling changes or package installations",
+  "initial_main": "2996e5a10eec4cebf54cc64810777ab026f69f93",
+  "synced_base": "6c777d0817aa612740bd10ab9a782c799dccfbdf",
+  "sync": {
+    "ordinary_fetch": "failed on pre-existing invalid refs/codex/turn-diffs/checkpoints reference",
+    "fallback": "isolated bare fetch succeeded; commit exists in main repository; fast-forwarded clean main to verified remote SHA",
+    "internal_refs_modified": false
+  },
+  "live_capacity": {
+    "status": "ready",
+    "local_only": true,
+    "multi_node": false,
+    "gpu_devices": [
+      {
+        "index": 0,
+        "uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "name": "NVIDIA GeForce RTX 4090",
+        "memory_total_mib": 24564
+      },
+      {
+        "index": 1,
+        "uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+        "name": "NVIDIA GeForce RTX 4090",
+        "memory_total_mib": 24564
+      }
+    ],
+    "cpu_slots": 1,
+    "active_count": 0,
+    "waiting_count": 0,
+    "execution_gate": {
+      "enabled": false,
+      "allowed": true,
+      "reason": null
+    }
+  },
+  "findings": {
+    "all_entrypoints_dual_gpu": false,
+    "shared_scope": "one local data root",
+    "gpu_whitelist": [
+      "ManiSkill environment smoke",
+      "ManiSkill native PPO evaluation",
+      "official ManiSkill PPO generation"
+    ],
+    "other_native_entrypoints": "exclusive",
+    "queue_guarantees": [
+      "single-root FIFO lease admission",
+      "UUID uniqueness",
+      "inherited worker locks",
+      "fencing and cancellation/cleanup regression"
+    ],
+    "resource_guarantee": false,
+    "remaining_hardcoded_limits": [
+      "two selected GPUs",
+      "two evaluation dispatch threads",
+      "two generation dispatch threads",
+      "cpu_slots 1 or 2",
+      "2048 MiB GPU availability floor"
+    ],
+    "kubernetes_executor_implemented": false,
+    "lerobot": {
+      "default_python": "/home/byd/Projects/sim-platform/.runtimes/envs/lerobot-export/bin/python",
+      "installed": false,
+      "service_override": false,
+      "implementation": "independent CPU subprocess; use_videos=False; serialized in-process export lock",
+      "decision": "Retain CPU process; add durable bounded export jobs and whole-pipeline resource/cancellation controls; GPU codec only after measured video encoding need and explicit validation"
+    }
+  },
+  "checks": {
+    "pytest": {
+      "passed": 122,
+      "skipped": 4,
+      "warnings": 1,
+      "seconds": 10.41,
+      "log": "/home/byd/Projects/sim-platform/.local-data/maintenance/scheduling-audit-20261115/targeted-pytest.log",
+      "skip_reason": "Pinned independent LeRobot export environment not installed; actual official writer/reader tests not executed"
+    },
+    "docs": "relative links, source references, JSON and git diff checks"
+  },
+  "sources": [
+    "https://kubernetes.io/docs/tasks/manage-gpus/scheduling-gpus/",
+    "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+    "https://huggingface.co/docs/lerobot/streaming_video_encoding"
+  ],
+  "evidence_root": "/home/byd/Projects/sim-platform/.local-data/maintenance/scheduling-audit-20261115",
+  "evidence_sha256": {
+    "live-capacity.json": "91d3ea20676a971cd7a654a0db5c256d9255db38ffab2c1f39626d9e4a3b050c",
+    "live-deployment-env.json": "84638435da33d42d757dc00a6990fbe89bac1c3bfdf3b8d948c31d999abc9816",
+    "targeted-pytest.log": "55b0530365170abacfccaa35be2614acf599ff6b905aa47b9eba48e00831b2cb"
+  },
+  "cleanup": {
+    "removed_entries": 736,
+    "reclaimed_regular_allocated_bytes": 34344960,
+    "manifest": "/home/byd/Projects/sim-platform/.local-data/maintenance/scheduling-audit-20261115/delete-intent.jsonl.gz",
+    "manifest_sha256": "25abd2233fdeb08ec88706e790f844f782421e8b263ad35ea4a0af1fc59c5ae0",
+    "scope": "Only ended audit fixtures and temporary bare fetch; current platform, Python installation material and source data retained"
+  }
+}
