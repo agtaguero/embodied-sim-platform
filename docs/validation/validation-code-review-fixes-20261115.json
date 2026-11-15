@@ -1,0 +1,51 @@
+{
+  "schema_version": "code-review-fixes-validation.v1",
+  "date": "2026-11-15",
+  "base": "2996e5a",
+  "branch": "claude/wonderful-ritchie-inohk4",
+  "scope": "代码审查问题 1–3 及 Git 推送规则/本地路径文档矛盾修复",
+  "changes": [
+    "前端新增 npm test（node --test tests/*.test.cjs），AGENTS.md 与版本管理文档要求前端改动同时运行构建和全部前端测试；修复 2d827db 与 248a0fe 之后过时的三处前端断言（c75d23b）。",
+    "Manager 将数据目录按 os.path.abspath 词法转为绝对路径，相对 SIM_PLATFORM_DATA 下原生日志、原生录像与评测媒体不再统一返回 409；软链接根目录仍由既有检查拒绝（211e81c）。",
+    "policy-private.json、policy-client-private.json 与组合评测 request-private.json 改用 model_control.atomic_private_json（mkstemp 0600、fsync、原子替换，不新增大小上限）（85e7abb）。",
+    "platform-first-three-goals、version-control、AGENTS.md 的推送规则统一：仅 main 获长期授权、拉取/推送地址都核对、fetch 因本地内部引用失败时的 ls-remote 回退、显式 refs/heads/main、推送后对比推送前记录的本地 main；local-development 更新为 .local-data/platform/ 路径并标明 CEM 训练接口已退役（1b74e82）。"
+  ],
+  "verification": [
+    {
+      "command": "npm --prefix apps/web run build",
+      "result": "passed"
+    },
+    {
+      "command": "npm --prefix apps/web test",
+      "result": "329 passed"
+    },
+    {
+      "command": "python -m pytest -q --basetemp=<短路径>",
+      "result": "8085 passed, 4 failed, 86 skipped",
+      "environment_failures": {
+        "tests/test_resource_execution.py::test_native_api_restore_persistence_and_reference_protection": "云端容器无 EGL（eglQueryString）；在未修改的 main 2996e5a 上同样失败",
+        "tests/test_share_frozen_arrays.py::test_read_only_directory_fails_before_any_replacement": "容器以 root 运行，只读目录不生效；main 上同样失败",
+        "tests/test_scene_composition_api.py::test_real_composition_persists_geometry_snapshot_and_scope": "全量运行顺序下 EGL 失败；单独运行在分支和 main 上均通过，e3dc91e 基线全量运行同样失败",
+        "tests/test_scene_composition_worker.py::test_cli_uses_bounded_worker_contract": "同上"
+      }
+    },
+    {
+      "command": "git remote get-url / ls-remote / cat-file -e / merge-base --is-ancestor / rev-parse refs/heads/main",
+      "result": "文档中的推送核对命令在本仓库实际执行通过"
+    }
+  ],
+  "environment": "Claude Code 云端容器；Python 3.10.20 按 config/requirements/local.lock.txt 安装于会话临时环境；Node 22；无 GPU/EGL；uid 0",
+  "not_covered": [
+    "真实 GPU/EGL 原生渲染与原生评测未在本环境执行",
+    "原生 RPC 套接字测试需短临时路径（AF_UNIX 108 字节上限），生产代码已使用短临时目录"
+  ],
+  "follow_up": [
+    "source_replay_* provider 高度重复及 catalog.py 条件导入链（受 provider 源文件身份约束）",
+    "生成能力执行身份包含绝对路径，capability-gate.json 绑定原机器路径",
+    "依赖 EGL/root/套接字路径长度的测试可增加环境跳过条件"
+  ],
+  "cleanup": {
+    "removed": "测试产生的 __pycache__、临时 worktree 与会话临时目录中的测试数据；apps/web/node_modules 与 dist 为本次验证安装，验证后删除",
+    "preserved": "仓库跟踪文件"
+  }
+}
