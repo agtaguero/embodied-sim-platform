@@ -6,6 +6,7 @@ The selected provider is checked independently immediately before import.
 import hashlib
 import json
 from pathlib import Path
+from ..native.source_identity import with_execution_dependencies
 
 WORKER_SOURCES = (
     "local_platform/__init__.py",
@@ -23,10 +24,14 @@ WORKER_SOURCES = (
 )
 
 
+def worker_code_sources(root):
+    return with_execution_dependencies(root, WORKER_SOURCES)
+
+
 def worker_code_identity(root):
     root = Path(root).resolve()
     content = {}
-    for name in WORKER_SOURCES:
+    for name in worker_code_sources(root):
         path = root / name
         if any(part.is_symlink() for part in (path, *path.parents)) or not path.is_file():
             raise ValueError("Worker source must be an ordinary repository file: " + name)

@@ -1,10 +1,7 @@
-"""Execution inventories bind the shared native code they reach.
+"""Every execution inventory closes all repository imports from its selected entries.
 
-An inventory lists the repository files whose bytes form an execution identity.
-Every ``local_platform.native`` helper a listed file imports must be listed, and
-the native layer is closed over everything it imports, including executed package
-``__init__`` files. Imports are read with a parser independent of
-``native/source_identity.py``; nothing here imports or runs execution code.
+This parser is independent of the production identity builder. Runtime-selected
+entry modules are seeded by the corresponding registry or fixed worker mapping.
 """
 import ast
 from functools import lru_cache
@@ -13,10 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from local_platform.native.source_identity import with_native_dependencies
+from local_platform.native.source_identity import with_execution_dependencies
 
 ROOT = Path(__file__).resolve().parents[2]
-NATIVE = 'local_platform.native'
 PROVIDERS = sorted(path.stem for path in (ROOT / 'local_platform/generation/providers').glob('*.json'))
 
 
@@ -49,32 +45,16 @@ def _executed(dotted, root=ROOT):
     return files
 
 
-def _native(dotted):
-    return dotted == NATIVE or dotted.startswith(NATIVE + '.')
-
-
 def required(listed, root=ROOT):
-    """Native code reached from an inventory, closed over all of its own imports."""
-    python = [name for name in listed if name.endswith('.py')]
-    pending = [name for name in python if name.startswith('local_platform/native/')]
-    for name in python:
-        pending += [file for dotted in _imports(name, root) if _native(dotted) for file in _executed(dotted, root)]
-    core = set()
-    while pending:
-        name = pending.pop()
-        if name not in core:
-            core.add(name)
-            pending += [file for dotted in _imports(name, root) for file in _executed(dotted, root)]
-    return core
-
-
-def _closure(listed):
-    pending, seen = [name for name in listed if name.endswith('.py')], set()
+    pending = [name for name in listed if name.endswith('.py')]
+    seen = set()
     while pending:
         name = pending.pop()
         if name not in seen:
             seen.add(name)
-            pending += [file for dotted in _imports(name) for file in _executed(dotted)]
+            dotted = name.removesuffix('.py').replace('/', '.')
+            pending += _executed(dotted, root)
+            pending += [file for dependency in _imports(name, root) for file in _executed(dependency, root)]
     return seen
 
 
@@ -103,7 +83,7 @@ BENCHMARK_INVENTORIES = sorted(_benchmark_inventories())
 
 
 @pytest.mark.parametrize('inventory', BENCHMARK_INVENTORIES)
-def test_benchmark_inventory_binds_reached_native_code(inventory):
+def test_benchmark_inventory_binds_its_complete_import_closure(inventory):
     listed = _benchmark_inventories()[inventory]()
     assert listed == sorted(set(listed))
     assert sorted(required(listed) - set(listed)) == []
@@ -116,14 +96,14 @@ def test_model_inventories_bind_the_shared_policy_transport(inventory):
 
 
 @pytest.mark.parametrize('provider', PROVIDERS)
-def test_generation_provider_binds_reached_native_code(provider):
+def test_generation_provider_binds_its_complete_import_closure(provider):
     from local_platform.generation.provider_registry import code_sources
     listed = code_sources(provider)
     assert sorted(required(listed) - set(listed)) == []
 
 
 @pytest.mark.parametrize('backend', ['portable', 'maniskill', 'robotwin'])
-def test_capture_backend_binds_reached_native_code(backend):
+def test_capture_backend_binds_its_complete_import_closure(backend):
     from local_platform.generation.capture_catalog import code_sources
     listed = code_sources(backend)
     assert sorted(required(listed) - set(listed)) == []
@@ -131,8 +111,9 @@ def test_capture_backend_binds_reached_native_code(backend):
 
 def test_generation_worker_identity_covers_its_whole_import_closure():
     # Providers are imported dynamically after their own identity check.
-    from local_platform.generation.identity import WORKER_SOURCES
-    assert sorted(_closure(WORKER_SOURCES) - set(WORKER_SOURCES)) == []
+    from local_platform.generation.identity import worker_code_sources
+    listed = worker_code_sources(ROOT)
+    assert sorted(required(listed) - set(listed)) == []
 
 
 def _write(root, name, text=''):
@@ -141,7 +122,7 @@ def _write(root, name, text=''):
     path.write_text(text)
 
 
-def test_native_dependencies_follow_the_core_but_not_listed_callers(tmp_path):
+def test_execution_dependencies_follow_non_native_imports_too(tmp_path):
     for name in ('local_platform/__init__.py', 'local_platform/native/__init__.py', 'local_platform/shared/__init__.py',
                  'local_platform/native/source_identity.py', 'local_platform/shared/media.py', 'local_platform/unused.py'):
         _write(tmp_path, name)
@@ -150,17 +131,18 @@ def test_native_dependencies_follow_the_core_but_not_listed_callers(tmp_path):
     _write(tmp_path, 'local_platform/native/helper.py', 'def f():\n    from ..shared.media import recorder\n')
     _write(tmp_path, 'config/inputs.json', json.dumps({}))
     listed = ['local_platform/caller.py', 'config/inputs.json']
-    actual = with_native_dependencies(tmp_path, listed)
+    actual = with_execution_dependencies(tmp_path, listed)
     assert actual == sorted({
         'config/inputs.json', 'local_platform/__init__.py', 'local_platform/caller.py',
         'local_platform/native/__init__.py', 'local_platform/native/helper.py',
-        'local_platform/native/source_identity.py', 'local_platform/shared/__init__.py', 'local_platform/shared/media.py'})
-    # The independent reader agrees; a caller's non-native imports stay explicit.
+        'local_platform/native/source_identity.py', 'local_platform/shared/__init__.py', 'local_platform/shared/media.py',
+        'local_platform/other.py', 'local_platform/unused.py'})
+    # The independent reader also follows the caller's non-native imports.
     assert required(actual, tmp_path) <= set(actual)
-    assert 'local_platform/other.py' not in actual
+    assert 'local_platform/other.py' in actual
 
 
-def test_native_dependencies_reject_missing_sources(tmp_path):
+def test_execution_dependencies_reject_missing_sources(tmp_path):
     _write(tmp_path, 'local_platform/native/source_identity.py')
     with pytest.raises(ValueError, match='ordinary file'):
-        with_native_dependencies(tmp_path, ['local_platform/missing.py'])
+        with_execution_dependencies(tmp_path, ['local_platform/missing.py'])

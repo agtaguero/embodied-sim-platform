@@ -12,7 +12,7 @@ import json
 from pathlib import Path, PurePosixPath
 import re
 from .identity import WORKER_SOURCES
-from ..native.source_identity import with_native_dependencies
+from ..native.source_identity import with_execution_dependencies
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = "generation-provider.v1"
@@ -119,14 +119,14 @@ def _files(path):
 
 
 def code_sources(provider, root=None):
-    """Selected registration/module, explicit dependencies, common code and reached native helpers."""
+    """Selected registration/module, explicit dependencies, common code and their full import closure."""
     root = Path(root or ROOT).resolve()
     value = registration(provider, root)
     paths = {_source(root, "local_platform/generation/providers/" + provider + ".json")}
     for source in (*COMMON_SOURCES, *value["sources"]):
         paths.update(_files(_source(root, source)))
     paths.update(_files(_module_source(value["module"], root)))
-    return with_native_dependencies(root, [p.relative_to(root).as_posix() for p in paths])
+    return with_execution_dependencies(root, [p.relative_to(root).as_posix() for p in paths])
 
 
 def code_identity(provider, root=None):

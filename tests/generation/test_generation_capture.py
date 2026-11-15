@@ -14,7 +14,8 @@ import pytest
 
 from local_platform.generation.capture import CaptureService, code_identity, mount_capture_api
 from local_platform.generation.capture_models import CaptureRequest
-from local_platform.generation.capture_worker import CaptureLimit, CaptureSession, verify_capture_runtime
+from local_platform.generation.capture_worker import CaptureLimit, verify_capture_runtime
+from local_platform.generation.capture_portable import CaptureSession
 from local_platform.data_assets.dataset import read_episode
 from local_platform.generation.portable.task import ROBOT_ID, TASK_ID, scene
 from local_platform.generation_control.service import GenerationService
@@ -269,9 +270,10 @@ def setup(tmp_path, monkeypatch, request, execution_capacity):
                           " return result\n"
                           "c.CaptureSession.finish = injected_finish\n")
     worker.write_text("import numpy as np\nfrom pathlib import Path\n" + inspect.getsource(FakeKin) + "\n" + inspect.getsource(FakeEngine) + "\n"
-                      "import local_platform.generation.capture_worker as c\n"
+                      "import local_platform.generation.capture_portable as c\n"
+                      "from local_platform.generation.capture_worker import main\n"
                       "import local_platform.generation.portable.engines as e\n"
-                      "c.Kinematics = FakeKin\ne.MujocoEngine = FakeEngine\n" + injection + "c.main()\n")
+                      "c.Kinematics = FakeKin\ne.MujocoEngine = FakeEngine\n" + injection + "main()\n")
     def spawn(directory, recipe):
         environment = os.environ.copy()
         environment["PYTHONPATH"] = str(Path(__file__).resolve().parents[2]) + os.pathsep + environment.get("PYTHONPATH", "")

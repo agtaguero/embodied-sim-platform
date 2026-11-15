@@ -18,7 +18,8 @@ import uuid
 from fastapi import Header, HTTPException
 
 from .capture_models import CapturePacket, CaptureRequest, PROTOCOL, parse_packet
-from .capture_catalog import get_catalog as capture_catalog, code_identity as scoped_identity, controls
+from .capture_catalog import get_catalog as capture_catalog, controls
+from .capture_identity import code_identity as scoped_identity
 from local_platform.data_assets.dataset import atomic_json, canonical, publish_dataset, read_episode, read_json, source_fingerprint, write_episode
 from local_platform.native.serde import now
 from .worker import code_identity as worker_code_identity

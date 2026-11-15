@@ -1,44 +1,14 @@
 """Capture capability evidence is separate from native expert-generation evidence."""
 from __future__ import annotations
 
-import hashlib
 import subprocess
 from pathlib import Path
 
 from local_platform.data_assets.dataset import digest, read_json
-from local_platform.native.source_identity import with_native_dependencies
-from .identity import WORKER_SOURCES
+from .capture_identity import code_identity, code_sources as code_sources
 
 ROOT = Path(__file__).resolve().parents[2]
 EVIDENCE = ROOT / 'docs/validation/validation-capture-capabilities.json'
-COMMON = ('capture.py', 'capture_models.py', 'capture_input.py', 'capture_worker.py', 'capture_catalog.py', 'capture_native.py')
-DEPENDENCIES = {
-    'portable': ('portable',),
-    'maniskill': ('capture_maniskill.py', 'capture_assets.py', 'native.py', 'maniskill_shared/__init__.py', 'maniskill_shared/common.py'),
-    'robotwin': ('capture_assets.py', 'capture_robotwin.py', 'native.py', 'robotwin_shared/__init__.py', 'robotwin_shared/expert.py', 'robotwin_augmentation_kinematics.py'),
-}
-
-
-def code_sources(backend='portable'):
-    if backend not in DEPENDENCIES:
-        raise ValueError('Unregistered capture backend')
-    base = ROOT / 'local_platform/generation'
-    paths = {base / name for name in COMMON}
-    for name in DEPENDENCIES[backend]:
-        path = base / name
-        paths.update(path.rglob('*.py') if path.is_dir() else [path])
-    paths.update(ROOT / name for name in WORKER_SOURCES)
-    if backend in {'maniskill', 'robotwin'}:
-        paths.add(ROOT / 'local_platform/runners' / (backend + '.py'))
-        paths.add(ROOT / 'config/runtime-specs' / backend / 'tasks.json')
-    if backend == 'robotwin':
-        paths.update([ROOT / 'local_platform/runners/robocasa.py', ROOT / 'local_platform/benchmarks/catalog.py'])
-    return with_native_dependencies(ROOT, [str(path.relative_to(ROOT)) for path in paths])
-
-
-def code_identity(backend='portable'):
-    return digest({name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in code_sources(backend)})
-
 
 def controls(backend):
     return {'protocol': 'local-capture-input.v1' if backend == 'portable' else 'local-capture-input.v2',

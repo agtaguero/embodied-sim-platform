@@ -1,10 +1,9 @@
-"""Bind repository code reached through the shared native layer.
+"""Bind complete repository import closures without importing execution code.
 
-Explicit execution inventories bind every ``local_platform.native`` helper their
-listed files import. The native layer is the common execution core, so every
-repository module it imports is bound as well, together with each executed
-package ``__init__``. Sources are parsed, never imported. Dynamic provider
-selection remains bound by reviewed provider registrations.
+Explicit entries and data files seed the closure. All local_platform imports,
+including function-local and literal dynamic imports, bind their package entry
+files and recursive dependencies. Runtime-selected entries come from fixed
+registrations; they are verified independently before their dynamic import.
 """
 import ast
 from functools import lru_cache
@@ -13,19 +12,31 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SELF = "local_platform/native/source_identity.py"
-NATIVE = "local_platform.native"
 
 
 @lru_cache(maxsize=1024)
 def _imports(content, module, package):
     result = set()
-    for node in ast.walk(ast.parse(content)):
+    tree = ast.parse(content)
+    importlib_names = {alias.asname or alias.name for node in ast.walk(tree) if isinstance(node, ast.Import)
+                       for alias in node.names if alias.name == 'importlib'}
+    loaders = {alias.asname or alias.name for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)
+               and node.module == 'importlib' for alias in node.names if alias.name == 'import_module'}
+    for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             result.update(alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom):
             name = resolve_name("." * node.level + (node.module or ""), package) if node.level else node.module
             result.add(name)
             result.update(name + "." + alias.name for alias in node.names)
+        elif isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant):
+            function = node.func
+            is_loader = (isinstance(function, ast.Name) and function.id in {*loaders, '__import__'}
+                         or isinstance(function, ast.Attribute) and function.attr == 'import_module'
+                         and isinstance(function.value, ast.Name) and function.value.id in importlib_names)
+            name = node.args[0].value
+            if is_loader and isinstance(name, str) and name.startswith('local_platform.'):
+                result.add(name)
     return tuple(sorted(name for name in result if name.split(".")[0] == "local_platform"))
 
 
@@ -41,29 +52,33 @@ def _executed_files(root, name):
     return files
 
 
-def with_native_dependencies(root, names):
-    """Return stable repository-relative paths, including the inventory algorithm."""
+def with_execution_dependencies(root, names):
+    """Close explicit entry/data files over every repository import, without importing them.
+
+    Function-local and literal dynamic imports count too. Runtime-selected module
+    names must be seeded by their fixed registration/dispatcher before execution.
+    External packages and native assets retain their separate runtime identities.
+    """
     root = Path(root).resolve()
-    pending = [(name, False) for name in dict.fromkeys([*names, SELF])]
-    result, core = set(), set()
+    pending = list(dict.fromkeys([*names, SELF]))
+    result = set()
     while pending:
-        name, from_core = pending.pop()
-        if name in core or (name in result and not from_core):
+        name = pending.pop()
+        if name in result:
             continue
-        path = root / name
-        if not path.is_file() or any(p.is_symlink() for p in (path, *path.parents)):
-            raise ValueError("Execution source must be an ordinary file: " + name)
+        relative = Path(name)
+        path = root / relative
+        if (relative.is_absolute() or '..' in relative.parts or relative.as_posix() != name
+                or not path.is_file() or any(p.is_symlink() for p in (path, *path.parents))):
+            raise ValueError('Execution source must be an ordinary file: ' + name)
         result.add(name)
-        follow_all = from_core or name.startswith(NATIVE.replace(".", "/") + "/")
-        if follow_all:
-            core.add(name)
-        if path.suffix != ".py":
-            continue
-        module = name.removesuffix(".py").replace("/", ".")
-        package = module.rsplit(".", 1)[0]
-        for dependency in _imports(path.read_bytes(), module, package):
-            if follow_all or dependency == NATIVE or dependency.startswith(NATIVE + "."):
-                pending.extend((target, True) for target in _executed_files(root, dependency))
+        if path.suffix == '.py':
+            module = name.removesuffix('.py').replace('/', '.')
+            package = module.rsplit('.', 1)[0]
+            if module.startswith('local_platform.'):
+                pending.extend(_executed_files(root, module))
+            pending.extend(target for dependency in _imports(path.read_bytes(), module, package)
+                           for target in _executed_files(root, dependency))
     return sorted(result)
 
 
@@ -76,5 +91,5 @@ def shared_execution_sources():
 
 
 def execution_sources(names):
-    """A benchmark inventory: explicit sources, the reviewed core and the native code they reach."""
-    return with_native_dependencies(ROOT, [*names, *shared_execution_sources()])
+    """A benchmark inventory closed over its entries and shared execution core."""
+    return with_execution_dependencies(ROOT, [*names, *shared_execution_sources()])
