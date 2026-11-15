@@ -17,11 +17,11 @@
 ./scripts/run_local.sh
 ```
 
-工作台默认位于 [http://127.0.0.1:8080](http://127.0.0.1:8080)，仅面向本机开发。平台 Python 环境在 `.venv/`。持久化内容位于 `.local-data/`，包括 SQLite 数据库、运行日志和结果；停止服务不会删除这些文件。原生仿真环境单独配置，Isaac Sim 6.2 的隔离安装可放在 `.runtimes/isaacsim-6.2/`，已有其他版本不就地升级。
+工作台默认位于 [http://127.0.0.1:8080](http://127.0.0.1:8080)，仅面向本机开发。平台 Python 环境在 `.venv/`。当前实例的持久化内容默认位于 `.local-data/platform/`，包括 SQLite 数据库、运行日志和结果；停止服务不会删除这些文件，目录职责见[数据保留与运行实例](data-retention.md)。原生仿真环境单独配置，Isaac Sim 6.2 的隔离安装可放在 `.runtimes/isaacsim-6.2/`，已有其他版本不就地升级。
 
-setup脚本需要Python3和Node.js 22或更新版本；优先用已安装uv准备Python依赖，再构建React前端。`SIM_PLATFORM_PORT`可覆盖默认8080，`SIM_PLATFORM_DATA`可指定本地数据目录。默认数据库是 `.local-data/platform.sqlite3`，每次运行的spec、worker日志和result位于 `.local-data/runs/<run_id>/`。
+setup脚本需要Python3和Node.js 22或更新版本；优先用已安装uv准备Python依赖，再构建React前端。`SIM_PLATFORM_PORT`可覆盖默认8080，`SIM_PLATFORM_DATA`可指定本地数据目录。默认数据库是 `.local-data/platform/platform.sqlite3`，每次运行的spec、worker日志和result位于 `.local-data/platform/runs/<run_id>/`；相对的 `SIM_PLATFORM_DATA` 按服务启动目录解析为绝对路径。0.10 阶段旧实例直接使用 `.local-data/` 根目录，不会自动迁移。
 
-模型与训练索引位于 `.local-data/models.sqlite3`；检查点在 `.local-data/models/<model_id>/`，训练配置、采样报告和日志在 `.local-data/training/<job_id>/`。默认根 `.venv` 安装固定的 Gymnasium/MuJoCo、NumPy、gRPC、Protobuf 与 safetensors 依赖，支持本地连续控制训练；使用独立子进程隔离其执行。私有 RPC 配置中的 token 和 endpoint 不属于可下载模型产物。
+模型索引位于数据目录的 `models.sqlite3`，检查点在 `models/<model_id>/`。0.10 阶段的本地连续控制（CEM）训练入口已移除，`/api/training/jobs` 系列接口均返回 410；旧 `.local-data/training/<job_id>/` 只是历史资料。默认根 `.venv` 安装固定的 Gymnasium/MuJoCo、NumPy、gRPC、Protobuf 与 safetensors 依赖。私有 RPC 配置中的 token 和 endpoint 仅以属主可读（0600）文件交给子进程，不属于可下载模型产物。
 
 以下是历史隔离运行时的安装入口；当前五套基准使用[基准安装说明](benchmarks.md)中的命令。仅复原旧实验或重建共享依赖时才需要旧安装入口：
 

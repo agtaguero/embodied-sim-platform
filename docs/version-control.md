@@ -8,11 +8,11 @@
 
 参考用户原有的 `/home/byd/Documents/paper/rule/Git 提交规范指南.md`、`alpha_seed/apps/sim-platform/AGENTS.md` 的本地提交流程，以及本仓库已有提交和检查点。已将适用条款整理到本文，执行本规范不依赖上述外部文件仍然存在。
 
-- 沿用：Conventional Commits、独立逻辑提交、相关验证、只暂存本任务内容、完成后本地提交、报告提交编号及工作区状态；远程推送按本文长期授权执行，创建 PR 仍需用户明确授权。
+- 沿用：Conventional Commits、独立逻辑提交、相关验证、只暂存本任务内容、完成后本地提交、报告提交编号及工作区状态；已验证 `main` 推送到 `origin` 按本文长期授权执行，其他分支、标签、其他远程目标的推送及创建 PR 仍需用户明确授权。
 - 结合本工程：使用现有 `codex/<主题>`，跟踪本仓库的 `AGENTS.md`、测试与 `.gitignore`，保留现有环境和验收目录。
 - 其他项目的 `feat/sim-engine`、隐藏本地测试/指令文件、Conda 专用环境及测试产物清理规则不迁入本工程；原指南中的命令示例不是自动执行授权。
 
-主题分支与稳定主线的依据见 [Git 官方分支工作流](https://git-scm.com/book/en/v2/Git-Branching-Branching-Workflows)，并行工作区见 [git-worktree](https://git-scm.com/docs/git-worktree)。跨对话指令加载机制见 [OpenAI 官方 AGENTS.md 说明](https://learn.chatgpt.com/docs/agent-configuration/agents-md)。本规范是工程约定；尚未配置 Git hook 或远程分支保护，不能将其描述为服务器强制校验。
+主题分支与稳定主线的依据见 [Git 官方分支工作流](https://git-scm.com/book/en/v2/Git-Branching-Branching-Workflows)，并行工作区见 [git-worktree](https://git-scm.com/docs/git-worktree)。跨对话指令加载机制见 [OpenAI 官方 AGENTS.md 说明](https://learn.chatgpt.com/docs/agent-configuration/agents-md)。本规范是工程约定；尚未配置 Git hook 或远程分支保护（2026-11-15 核对远程 `main` 未启用保护），不能将其描述为服务器强制校验。
 
 ## 每次对话的工作流程
 
@@ -165,9 +165,9 @@ git commit -m "docs(git): document verified workflow changes"
 
 ## 远程同步与恢复
 
-2026-11-15 用户明确长期授权：每次代码修改验证通过、线性合入 `main` 并完成合后复核后，必须自动推送到 `origin`，目标为 `https://github.com/agtaguero/embodied-sim-platform.git`，无须逐次确认。纯文档维护按适用检查通过并进入 `main` 后同样推送；用户当次明确要求暂不推送时遵从。本约定由工程协作流程执行，没有新增 Git hook 或后台定时任务。
+2026-11-15 用户明确长期授权：每次代码修改验证通过、线性合入 `main` 并完成合后复核后，必须自动推送到 `origin`，目标为 GitHub 仓库 `agtaguero/embodied-sim-platform`（`https://github.com/agtaguero/embodied-sim-platform`，URL 末尾 `.git` 可有可无），无须逐次确认。纯文档维护按适用检查通过并进入 `main` 后同样推送；用户当次明确要求暂不推送时遵从。本约定由工程协作流程执行，没有新增 Git hook 或后台定时任务。
 
-推送前用 `git remote get-url --push --all origin` 核对实际目标，确认仅指向上述仓库；通过 `git fetch --no-tags origin` 更新远程状态，审查整个 `origin/main..main` 的差异、验证依据及线性历史，不能只核对最后一笔提交。确认远程 `main` 是本地 `main` 的祖先，再执行 `git -c push.followTags=false push origin main:refs/heads/main`，仅推送主线。推送后用 `git ls-remote origin refs/heads/main` 核验远程 SHA 与本次已验证提交一致；不一致时重新核对并报告，不覆盖远程新增提交。
+推送前分别用 `git remote get-url --all origin` 和 `git remote get-url --push --all origin` 核对拉取与推送目标，二者都只能指向上述仓库；拉取地址与推送地址不一致时停止，不能用一个仓库的状态核验另一个仓库。通过 `git fetch --no-tags origin` 更新远程状态；若 fetch 因本地内部引用（例如损坏的 `refs/codex/*`）失败，不修改或删除该引用，改用 `git ls-remote origin refs/heads/main` 取得远程 SHA，且该提交须已在本地存在（`git cat-file -e <远程 SHA>^{commit}`），否则停止推送并报告。以远程 SHA 为基点审查整个 `<远程 SHA>..main` 的差异、验证依据及线性历史，不能只核对最后一笔提交；用 `git merge-base --is-ancestor <远程 SHA> refs/heads/main` 确认远程 `main` 是本地 `main` 的祖先。记录待推送的 `git rev-parse refs/heads/main`，再执行 `git -c push.followTags=false push origin refs/heads/main:refs/heads/main`，仅推送主线分支（显式写 `refs/heads/`，避免同名标签被当作源）。推送后用 `git ls-remote origin refs/heads/main` 核验远程 SHA 等于推送前记录的本地 `main` 提交，且其中每个待推送提交都已通过验证；不一致时重新核对并报告，不覆盖远程新增提交。
 
 网络、认证、分支保护或远程历史分叉阻塞时保留本地提交，记录原因与下一步，不强推、不改写 `main`、不绕过远程保护，也不将失败描述为同步完成。凭据使用本机安全存储，不把 token 写入文档、源码或远程 URL。其他分支、标签、其他目标的推送，以及创建 PR、新增远程仓库仍需用户明确授权。2026-10-24 制定本规范时没有 remote 的记录仅为历史快照。
 
