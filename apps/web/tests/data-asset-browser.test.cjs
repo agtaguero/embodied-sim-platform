@@ -3,7 +3,7 @@ const {test} = require('node:test')
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm')
 const ts = require('../node_modules/typescript')
 const mod = {exports: {}}
-vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/data-asset-browser.ts'), 'utf8'), {
+vm.runInNewContext(ts.transpileModule(fs.readFileSync(require('./source-files.cjs').sourceFile('data-asset-browser.ts'), 'utf8'), {
   compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022},
 }).outputText, {module: mod, exports: mod.exports})
 const {datasetRows, sourceRows, assetRow} = mod.exports

@@ -2,12 +2,13 @@ const assert=require('node:assert/strict')
 const {test}=require('node:test')
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm')
 const ts=require('../node_modules/typescript')
+const {sourceFile,sourceSpecifier}=require('./source-files.cjs')
 const modules=new Map()
 function load(name){
  if(modules.has(name))return modules.get(name)
  const module={exports:{}};modules.set(name,module.exports)
- const code=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src',name),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText
- vm.runInNewContext(code,{module,exports:module.exports,URLSearchParams,require(dep){if(dep==='./workspace-navigation')return load('workspace-navigation.ts');return {}}})
+ const code=ts.transpileModule(fs.readFileSync(sourceFile(name),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText
+ vm.runInNewContext(code,{module,exports:module.exports,URLSearchParams,require(dep){dep=sourceSpecifier(name,dep);if(dep==='./workspace-navigation')return load('workspace-navigation.ts');return {}}})
  modules.set(name,module.exports);return module.exports
 }
 const {workspaceHref,workspaceSections}=load('workspace-navigation.ts')

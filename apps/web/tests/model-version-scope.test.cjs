@@ -5,17 +5,18 @@ const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
 const ts = require('../node_modules/typescript')
-const source = path.resolve(__dirname, '../src')
+const {sourceFile, sourceSpecifier} = require('./source-files.cjs')
 const modules = new Map()
 function load(name) {
   if (modules.has(name)) return modules.get(name).exports
   const mod = {exports: {}}
   modules.set(name, mod)
-  const code = ts.transpileModule(fs.readFileSync(path.join(source, name + '.ts'), 'utf8'), {
+  const code = ts.transpileModule(fs.readFileSync(sourceFile(name + '.ts'), 'utf8'), {
     compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022},
   }).outputText
   vm.runInNewContext(code, {module: mod, exports: mod.exports, URLSearchParams,
     require(dependency) {
+      dependency = sourceSpecifier(name + '.ts', dependency)
       if (dependency === 'react') return {}
       if (dependency === './api') return {api() {throw new Error('Pure scope helpers must not request the API')}}
       if (dependency.startsWith('./')) return load(dependency.slice(2))

@@ -7,7 +7,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
 const ts = require('../node_modules/typescript')
-const source = path.resolve(__dirname, '../src')
+const {sourceFile, sourceSpecifier} = require('./source-files.cjs')
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
 function harness(entry, initialProps = {}, hookOptions, componentName) {
@@ -71,6 +71,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
       module, exports: module.exports, AbortController, URLSearchParams, console, window, Event: class {constructor(type) {this.type = type}},
       document: {getElementById() {return null}},
       require(dependency) {
+        dependency = sourceSpecifier(name, dependency)
         if (dependency === 'react') return React
         if (dependency === 'react/jsx-runtime') return {jsx: (type, props) => ({type, props}), jsxs: (type, props) => ({type, props}), Fragment: 'fragment'}
         if (dependency === './DeleteEvaluationDialog') return load('DeleteEvaluationDialog.tsx')
@@ -83,7 +84,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
         return stub(dependency.replace('./', ''))
       },
     }
-    const code = ts.transpileModule(fs.readFileSync(path.join(source, name), 'utf8') + (name === entry && componentName ? `\nexport {${componentName} as TestedComponent}` : ''), {
+    const code = ts.transpileModule(fs.readFileSync(sourceFile(name), 'utf8') + (name === entry && componentName ? `\nexport {${componentName} as TestedComponent}` : ''), {
       compilerOptions: {module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022},
     }).outputText
     vm.runInNewContext(code, context, {filename: name})

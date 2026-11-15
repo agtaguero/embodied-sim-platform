@@ -6,7 +6,7 @@ const path = require('node:path')
 const vm = require('node:vm')
 const ts = require('../node_modules/typescript')
 const mod = {exports: {}}
-const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/protocol-plan-status.ts'), 'utf8'), {
+const code = ts.transpileModule(fs.readFileSync(require('./source-files.cjs').sourceFile('protocol-plan-status.ts'), 'utf8'), {
   compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022},
 }).outputText
 vm.runInNewContext(code, {module: mod, exports: mod.exports}, {filename: 'protocol-plan-status.ts'})
