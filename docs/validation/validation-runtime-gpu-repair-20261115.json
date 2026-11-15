@@ -342,15 +342,15 @@
       "gib": 0.0006
     },
     ".local-data/runtime-isolation-backups": {
-      "allocated_bytes": 7437684736,
-      "gib": 6.9269
+      "allocated_bytes": 385462272,
+      "gib": 0.359
     },
     ".local-data/benchmark-validation": {
       "allocated_bytes": 11018240,
       "gib": 0.0103
     },
     ".local-data/maintenance": {
-      "allocated_bytes": 2551328768,
+      "allocated_bytes": 2551332864,
       "gib": 2.3761
     },
     ".local-data/protocol-executions": {
@@ -366,7 +366,7 @@
       "gib": 0.0
     },
     ".local-data/worktrees": {
-      "allocated_bytes": 100081664,
+      "allocated_bytes": 100089856,
       "gib": 0.0932
     },
     ".local-data/data-asset-compositions": {
@@ -426,8 +426,8 @@
       "gib": 0.0
     },
     ".local-data": {
-      "allocated_bytes": 159633018880,
-      "gib": 148.6698
+      "allocated_bytes": 152580808704,
+      "gib": 142.102
     },
     ".runtimes/tools": {
       "allocated_bytes": 2287263744,
@@ -458,6 +458,6 @@
       "gib": 218.5394
     }
   },
-  "disk_measurement_note": "du -x allocated blocks, .cache then .local-data then .runtimes; shared cache/backup inodes counted once in combined snapshot. Local-data refreshed after cleanup. Runtime screenshots directory mode 000 prevents reading contents, so runtime total is a lower bound.",
+  "disk_measurement_note": "Final combined du -x allocated blocks in order .cache, .local-data, .runtimes; shared cache/backup hardlinks counted once. Runtime screenshots directory mode 000 prevents reading contents, so runtime total is a lower bound. Main and task worktree have no uncommitted changes after wrapup; no merge/push performed.",
   "worktree_recovery": "Persistent checkout .local-data/worktrees/runtime-gpu; shared environment symlinks used for validation removed at wrapup. Recreate only those links before resuming isolated tests."
 }
