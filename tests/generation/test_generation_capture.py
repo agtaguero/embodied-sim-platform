@@ -5,7 +5,6 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import threading
 import time
 
 from fastapi import FastAPI
@@ -231,10 +230,10 @@ def test_changed_capture_or_worker_code_is_rejected(field):
 
 
 @pytest.fixture
-def setup(tmp_path, monkeypatch, request):
+def setup(tmp_path, monkeypatch, request, execution_capacity):
     class FakeManager:
         directory = tmp_path / "data"
-        compute_lock = threading.Lock()
+        compute_lock = execution_capacity
         terminate = staticmethod(Manager.terminate)
     recipes = [recipe()]
     manager = FakeManager()
@@ -446,5 +445,9 @@ def test_restart_marks_unfinished_capture_and_removes_only_unpublished_outputs(s
     output.mkdir()
     (output / "partial.npz").write_bytes(b"partial")
     recovered = CaptureService(service.manager, generation)
-    assert recovered.get(capture["id"], capture["token"])["status"] == "interrupted"
-    assert not output.exists()
+    recovered.start()
+    try:
+        assert recovered.get(capture["id"], capture["token"])["status"] == "interrupted"
+        assert not output.exists()
+    finally:
+        recovered.close()

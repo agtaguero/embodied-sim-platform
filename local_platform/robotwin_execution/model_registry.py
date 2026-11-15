@@ -14,12 +14,8 @@ import argparse
 import numpy as np
 import hashlib
 import json
-import logging
 import os
 from pathlib import Path
-import queue
-import subprocess
-import threading
 import time
 import uuid
 
@@ -289,12 +285,12 @@ class RoboTwinModelRegistry(NativeModelRegistry):
 
 
     def execute(self, identifier):
-        from local_platform.native.leases import claim_execution_lease as _claim_execution_lease, reap_execution as _reap_execution
+        from local_platform.native.leases import reap_execution as _reap_execution
         model = self._owned(identifier)
         if model["status"] != "VALIDATING":
             return model
         cancelled = lambda: self.stop.is_set() or self._owned(identifier)["status"] != "VALIDATING"
-        lease = _claim_execution_lease(self.compute_lock, "robotwin_model_validation", identifier, cancelled)
+        lease = self.compute_lock.claim("robotwin_model_validation", identifier, mode="exclusive", cancel=cancelled)
         if lease is None:
             return None
         outcome = "failed"

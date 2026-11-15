@@ -210,7 +210,7 @@ def test_close_does_not_start_reads_or_publish_inflight_results():
     assert unopened.read(refresh=True)["catalog_status"]["refreshing"] is False
 
 
-def service_fixture(tmp_path, *, resolver=None):
+def service_fixture(tmp_path, execution_capacity, *, resolver=None):
     recipe = {"id": "unit-script", "benchmark_id": "unit", "task_id": "unit-task", "backend_id": "unit",
               "method": "SCRIPT_PLANNER", "provider": "test_provider", "release": "test.v1", "available": True,
               "robot_id": "unit", "control_mode": "joint_position", "identity_sha256": "identity-one",
@@ -219,12 +219,12 @@ def service_fixture(tmp_path, *, resolver=None):
     def strict():
         calls.append(1)
         return {"items": deepcopy(recipes), "coverage": []}
-    manager = SimpleNamespace(directory=tmp_path, compute_lock=threading.Lock(), terminate=lambda process: None)
+    manager = SimpleNamespace(directory=tmp_path, compute_lock=execution_capacity, terminate=lambda process: None)
     return GenerationService(manager, strict, recipe_resolver=resolver), recipes, calls
 
 
-def test_default_http_stays_strict_and_background_projection_is_opt_in(tmp_path):
-    service, recipes, calls = service_fixture(tmp_path)
+def test_default_http_stays_strict_and_background_projection_is_opt_in(tmp_path, execution_capacity):
+    service, recipes, calls = service_fixture(tmp_path, execution_capacity)
     app = FastAPI()
     mount_generation_api(app, service)
     try:
@@ -245,8 +245,8 @@ def test_default_http_stays_strict_and_background_projection_is_opt_in(tmp_path)
 
 
 @pytest.mark.parametrize("selected", [False, True])
-def test_plan_and_submit_ignore_stale_available_snapshot(tmp_path, selected):
-    service, recipes, full_calls = service_fixture(tmp_path)
+def test_plan_and_submit_ignore_stale_available_snapshot(tmp_path, selected, execution_capacity):
+    service, recipes, full_calls = service_fixture(tmp_path, execution_capacity)
     selected_calls = []
     if selected:
         def resolve(recipe_id):

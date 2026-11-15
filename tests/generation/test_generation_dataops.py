@@ -17,10 +17,10 @@ from local_platform.generation_control.service import GenerationService
 
 
 @pytest.fixture
-def store(tmp_path):
+def store(tmp_path, execution_capacity):
     class Manager:
         directory = tmp_path / "data"
-        compute_lock = threading.Lock()
+        compute_lock = execution_capacity
     service = GenerationService(Manager(), lambda: [])
     app = FastAPI()
     mount_generation_api(app, service)

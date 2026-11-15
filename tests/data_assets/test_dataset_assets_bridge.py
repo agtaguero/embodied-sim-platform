@@ -16,10 +16,10 @@ from local_platform.generation_control.service import GenerationService
 
 
 @pytest.fixture
-def services(tmp_path):
+def services(tmp_path, execution_capacity):
     class Manager:
         directory = tmp_path / "data"
-        compute_lock = threading.Lock()
+        compute_lock = execution_capacity
     generation = GenerationService(Manager(), lambda: [])
     assets = DataAssetService(tmp_path / "assets")
     bridge = PublishedDatasetAssets(assets, generation)
@@ -261,13 +261,13 @@ def test_active_check_and_consumer_delete_race_are_serialized(services, monkeypa
     assert bridge.check(version["id"])["availability"] == "MISSING"
 
 
-def test_legacy_registration_reservations_are_adopted_by_shared_ledger(tmp_path):
+def test_legacy_registration_reservations_are_adopted_by_shared_ledger(tmp_path, execution_capacity):
     assets = DataAssetService(tmp_path / "assets")
     checksum = "a" * 64
     assets.register({"name": "legacy", "split": "DEV", "custom_source": {"files": [{"path": "data.npz", "sha256": checksum}]}})
     class Manager:
         directory = tmp_path / "generation"
-        compute_lock = threading.Lock()
+        compute_lock = execution_capacity
     generation = GenerationService(Manager(), lambda: [])
     bridge = PublishedDatasetAssets(assets, generation)
     bridge.start()

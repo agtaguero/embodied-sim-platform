@@ -4,7 +4,6 @@ import json
 import os
 from pathlib import Path
 import sys
-import threading
 from types import SimpleNamespace
 
 import h5py
@@ -261,7 +260,7 @@ def test_parallel_download_rejects_ignored_range(monkeypatch):
         module.download_source_parallel({"url": "https://official.example/fixed", "size_bytes": 8}, io.BytesIO(), chunk_bytes=3)
 
 
-def test_plan_blocks_source_overbooking_and_cross_split_before_gpu(installed):
+def test_plan_blocks_source_overbooking_and_cross_split_before_gpu(installed, execution_capacity):
     from fastapi import HTTPException
     from local_platform.data_assets.dataset import atomic_json
     from local_platform.generation_control.service import GenerationService
@@ -269,7 +268,7 @@ def test_plan_blocks_source_overbooking_and_cross_split_before_gpu(installed):
     spec = make_spec(root, source)
     recipe = {**spec["recipe"], "id": "unit-source", "available": True, "provider": "unit",
               "identity_sha256": "fixed", "execution": {**spec["execution"], "python": sys.executable}}
-    manager = SimpleNamespace(directory=root / "control", compute_lock=threading.Lock())
+    manager = SimpleNamespace(directory=root / "control", compute_lock=execution_capacity)
     service = GenerationService(manager, lambda: {"items": [recipe], "coverage": []})
     request = {"recipe_id": "unit-source", "max_candidates": 2, "seed": 0}
     assert service.create_plan({**request, "max_candidates": 3})["status"] == "BLOCKED"
@@ -331,12 +330,12 @@ def test_libero_legacy_metadata_stays_bound_to_exact_native_task(tmp_path, monke
         module.inspect_source(source, tmp_path)
 
 
-def test_publication_keeps_source_split_even_with_legacy_output_alias(installed):
+def test_publication_keeps_source_split_even_with_legacy_output_alias(installed, execution_capacity):
     from fastapi import HTTPException
     from local_platform.data_assets.dataset import atomic_json, read_episode, source_fingerprint, write_episode
     from local_platform.generation_control.service import GenerationService
     root, _, source = installed
-    service = GenerationService(SimpleNamespace(directory=root / "control", compute_lock=threading.Lock()), lambda: [])
+    service = GenerationService(SimpleNamespace(directory=root / "control", compute_lock=execution_capacity), lambda: [])
     base = make_spec(root, source)
     base["recipe"]["id"] = "unit-source"
     base["request"].update(split="TRAIN", target_episodes=1, max_bytes=1024**2)

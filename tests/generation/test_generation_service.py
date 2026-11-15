@@ -17,14 +17,14 @@ from local_platform.runs.manager import Manager
 
 
 @pytest.fixture
-def setup(tmp_path, monkeypatch):
+def setup(tmp_path, monkeypatch, execution_capacity):
     recipe = {"id": "unit-script", "benchmark_id": "unit", "task_id": "unit-task", "backend_id": "unit-backend",
               "method": "SCRIPT_PLANNER", "provider": "test_provider", "release": "test.v1", "available": True,
               "robot_id": "unit-robot", "control_mode": "joint_position", "identity_sha256": "identity-one",
               "execution": {"python": sys.executable, "python_version": sys.version.split()[0], "versions": {}}}
     class FakeManager:
         directory = tmp_path / "data"
-        compute_lock = threading.Lock()
+        compute_lock = execution_capacity
         terminate = staticmethod(Manager.terminate)
     recipes = [recipe]
     worker = tmp_path / "worker.py"
@@ -74,7 +74,7 @@ def wait(service, job_id, predicate=None):
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
         value = service.job(job_id)
-        if predicate(value) if predicate else value["status"] in TERMINAL:
+        if predicate(value) if predicate else (value["status"] in TERMINAL and job_id not in service.executing):
             return value
         time.sleep(.025)
     raise AssertionError(value)
@@ -194,9 +194,9 @@ def test_cancel_retry_waits_for_pending_candidate_and_publication(setup, monkeyp
     finally:
         release.set()
     deadline = time.monotonic() + 10
-    while first["id"] in service.processes and time.monotonic() < deadline:
+    while (first["id"] in service.processes or first["id"] in service.executing) and time.monotonic() < deadline:
         time.sleep(.025)
-    assert first["id"] not in service.processes
+    assert first["id"] not in service.processes and first["id"] not in service.executing
     settled = service.job(first["id"])
     assert settled["accepted_episodes"] == 1 and settled["dataset_id"]
     retry = client.post("/api/generations/" + first["id"] + "/retry")

@@ -105,8 +105,8 @@ def test_removed_test_tasks_and_training_cannot_be_submitted(client):
     for identifier in ("classic-control", "mujoco", "robosuite", "physics-lab", "isaaclab"):
         response = client.post("/api/runs", json={"benchmark_id": identifier, "task_id": "retired", "backend_id": "cpu"})
         assert response.status_code == 410
-    assert client.post("/api/training/jobs", json={}).status_code == 410
-    assert client.post("/api/models", json={"name": "old baseline", "weights_base64": "AAAA"}).status_code == 410
+    assert client.post("/api/training/jobs", json={}).status_code == 405
+    assert client.post("/api/models", json={"name": "old baseline", "weights_base64": "AAAA"}).status_code == 405
 
 
 @pytest.mark.parametrize("options,capability", [

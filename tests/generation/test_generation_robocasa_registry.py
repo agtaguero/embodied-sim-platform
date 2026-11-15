@@ -3,7 +3,6 @@ from copy import deepcopy
 import hashlib
 import json
 from types import SimpleNamespace
-import threading
 
 import numpy as np
 import pytest
@@ -96,7 +95,7 @@ def test_resource_paths_are_canonical_and_limited_to_native_asset_types(bad):
     with pytest.raises(ValueError):source.resource_path(bad,'/runtime')
 
 
-def test_install_id_cannot_create_a_new_cross_split_source_family(tmp_path,monkeypatch):
+def test_install_id_cannot_create_a_new_cross_split_source_family(tmp_path,monkeypatch, execution_capacity):
     from local_platform.generation_control.service import GenerationService
     fixed,_,_,_=installed(tmp_path,monkeypatch)
     current=source.source_identity(fixed['id'],tmp_path,fresh=True)
@@ -108,7 +107,7 @@ def test_install_id_cannot_create_a_new_cross_split_source_family(tmp_path,monke
     recipe={**{k:fixed[k] for k in ('benchmark_id','task_id','robot_id','control_mode','method')},
         'id':'unit-source','available':True,'provider':'unit','identity_sha256':'fixed',
         'backend_id':'mujoco','execution':second['execution']}
-    service=GenerationService(SimpleNamespace(directory=tmp_path/'control',compute_lock=threading.Lock()),
+    service=GenerationService(SimpleNamespace(directory=tmp_path/'control',compute_lock=execution_capacity),
                               lambda:{'items':[recipe],'coverage':[]})
     atomic_json(service.root/'source-families.json',{source_replay.source_family(first,0):'TRAIN'})
     assert service.create_plan(dict(recipe_id='unit-source',split='DEV',seed=0,max_candidates=1))['status']=='BLOCKED'

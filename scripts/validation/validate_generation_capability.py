@@ -17,11 +17,11 @@ from pathlib import Path
 import signal
 import subprocess
 import sys
-import threading
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from local_platform.execution_capacity import ExecutionCapacity
 from local_platform.generation.acceptance import (MIN_FORMAL_EPISODES,
     admission_evidence_fields, validation_scope)
 
@@ -29,7 +29,7 @@ from local_platform.generation.acceptance import (MIN_FORMAL_EPISODES,
 class ValidationManager:
     def __init__(self, directory):
         self.directory = directory
-        self.compute_lock = threading.Lock()
+        self.compute_lock = ExecutionCapacity(directory)
 
     def config(self):
         return {}
@@ -140,11 +140,13 @@ def main(argv=None):
         selected = dict(selected, available=True, reason="")
         return {"items": [selected], "coverage": []}
 
-    service, job_id = None, None
+    manager, service, job_id = None, None, None
     try:
         selected = internal_catalog()["items"][0]
         report.update(identity_sha256=selected["identity_sha256"], execution=selected["execution"], method=selected["method"])
-        service = GenerationService(ValidationManager(data_dir), internal_catalog)
+        manager = ValidationManager(data_dir)
+        manager.compute_lock.start()
+        service = GenerationService(manager, internal_catalog)
         service.start()
         request = {"recipe_id": args.recipe_id, "target_episodes": args.episodes, "max_candidates": args.max_candidates,
                    "max_wall_seconds": args.max_wall_seconds, "max_steps": args.max_steps, "max_bytes": args.max_bytes,
@@ -204,8 +206,12 @@ def main(argv=None):
         if service is not None and job_id and service.job(job_id)["status"] not in TERMINAL:
             service.cancel(job_id)
     finally:
-        if service is not None:
-            service.close()
+        try:
+            if service is not None:
+                service.close()
+        finally:
+            if manager is not None:
+                manager.compute_lock.close()
         report["finished_at"] = datetime.now(timezone.utc).isoformat()
         atomic_json(report_path, report)
     print(json.dumps({"status": report["status"], "report": str(report_path.resolve()), "error": report.get("error")}, ensure_ascii=False), flush=True)

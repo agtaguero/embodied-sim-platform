@@ -4,43 +4,19 @@ Model loading and forward validation remain in isolated policy processes.
 """
 from __future__ import annotations
 
-import contextlib
-import hashlib
 import json
-import os
 from pathlib import Path
 import secrets
 import sqlite3
 import subprocess
-import tempfile
 import threading
-from datetime import datetime, timezone
 
 from fastapi import HTTPException
-from local_platform.native.serde import now, canonical, digest, bounded_json
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+from local_platform.native.serde import canonical, digest, bounded_json
 
 
 class ModelControl:
-    def __init__(self, directory: Path, terminate, compute_lock=None):
+    def __init__(self, directory: Path, terminate, compute_lock):
         self.directory, self.terminate = directory, terminate
         self.lock = threading.RLock()
         self.db = sqlite3.connect(directory / "models.sqlite3", check_same_thread=False)
@@ -48,7 +24,7 @@ class ModelControl:
         self.db.execute("CREATE TABLE IF NOT EXISTS models(id TEXT PRIMARY KEY,payload TEXT NOT NULL)")
         self.db.commit()
         from local_platform.vla.control import PretrainedControl
-        self.compute_lock = compute_lock if compute_lock is not None else threading.Lock()
+        self.compute_lock = compute_lock
         self.pretrained = PretrainedControl(self, self.compute_lock)
         self.robotwin_registry = None
         self.robocasa_registry = None

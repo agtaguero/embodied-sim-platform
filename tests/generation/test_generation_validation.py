@@ -105,16 +105,22 @@ def test_cli_default_is_formal_ten_and_explicit_one_remains_diagnostic(tmp_path,
     from local_platform.generation_control import service as service
     from local_platform.generation.acceptance import ADMISSION_POLICY
     count = 10 if target is None else target
-    requests = []
+    requests, capacities = [], []
     item = {"id": "test-task", "available": True, "identity_sha256": "recipe-id",
             "execution": {}, "method": "SCRIPT_PLANNER"}
     monkeypatch.setattr(catalog, "get_catalog", lambda *a, **kw: {"items": [item]})
 
     class FakeService:
-        def __init__(self, *args): pass
-        def start(self): pass
-        def close(self): pass
+        def __init__(self, manager, *_):
+            capacities.append(manager.compute_lock)
+        def start(self):
+            capacities[0].assert_owner()
+        def close(self):
+            assert capacities[0].snapshot()["active"] == []
         def create_plan(self, request):
+            lease = capacities[0].claim("generation", "fixture-job", timeout=0)
+            assert lease is not None and lease.pass_fds
+            lease.release()
             requests.append(request)
             return {"id": "plan", "sha256": "plan-id", "worker_code_sha256": "worker-id"}
         def submit(self, plan_id): return self.job("job")
@@ -134,6 +140,9 @@ def test_cli_default_is_formal_ten_and_explicit_one_remains_diagnostic(tmp_path,
     else:
         args += ["--episodes", str(target)]
     assert validation.main(args) == 0
+    from local_platform.execution_capacity import ExecutionCapacity
+    replacement = ExecutionCapacity(tmp_path / "data").start()
+    replacement.close()
     assert requests[0]["target_episodes"] == count
     result = json.loads(report.read_text())
     if target is None:

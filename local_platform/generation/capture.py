@@ -19,8 +19,7 @@ from fastapi import Header, HTTPException
 
 from .capture_models import CapturePacket, CaptureRequest, PROTOCOL, parse_packet
 from .capture_catalog import get_catalog as capture_catalog, code_identity as scoped_identity, controls
-from local_platform.data_assets.dataset import atomic_json, canonical, digest, publish_dataset, read_episode, read_json, source_fingerprint, write_episode
-from .portable.task import TASK_ID
+from local_platform.data_assets.dataset import atomic_json, canonical, publish_dataset, read_episode, read_json, source_fingerprint, write_episode
 from local_platform.native.serde import now
 from .worker import code_identity as worker_code_identity
 
@@ -45,21 +44,14 @@ class CaptureService:
         self.stop = threading.Event()
         self.thread = None
         self._recovered = False
-        # Real Manager acquires its durable owner at start, after constructing
-        # services. Legacy lock-only fixtures keep their constructor recovery.
-        if not hasattr(getattr(manager, "compute_lock", None), "claim"):
-            self._recover()
 
     def _assert_owner(self):
-        capacity = getattr(self.manager, "compute_lock", None)
-        if hasattr(capacity, "claim"):
-            capacity.assert_owner()
+        self.manager.compute_lock.assert_owner()
 
     def _assert_current(self, record):
         if not record.get("owned") or record.get("ending"):
             raise RuntimeError("Capture execution capacity has been released or is being reclaimed")
-        if record.get("execution_lease") is not None:
-            record["execution_lease"].assert_current()
+        record["execution_lease"].assert_current()
 
     def _recover(self):
         if self._recovered:
@@ -123,14 +115,8 @@ class CaptureService:
             recipe = self._recipe(request["recipe_id"])
             capture_id, token = "cap-" + uuid.uuid4().hex, secrets.token_urlsafe(32)
             capacity = self.manager.compute_lock
-            if hasattr(capacity, "claim"):
-                lease = capacity.claim("capture", capture_id, mode="exclusive", timeout=0)
-                acquired = lease is not None
-            else:
-                # Compatibility for isolated thread-lock fixtures; real Manager
-                # always passes ExecutionCapacity, never this fallback.
-                lease, acquired = None, capacity.acquire(blocking=False)
-            if not acquired:
+            lease = capacity.claim("capture", capture_id, mode="exclusive", timeout=0)
+            if lease is None:
                 raise HTTPException(409, "本机计算资源正被占用；请等待当前作业结束后采集")
             directory = self.root / capture_id
             record = {"owned": True, "execution_lease": lease,
@@ -165,8 +151,8 @@ class CaptureService:
     def _spawn(self, directory, recipe):
         record = self.sessions[directory.name]
         self._assert_current(record)
-        lease = record.get("execution_lease")
-        pass_fds = lease.pass_fds if lease is not None else ()
+        lease = record["execution_lease"]
+        pass_fds = lease.pass_fds
         env = os.environ.copy()
         env.update(MUJOCO_GL="egl", PYOPENGL_PLATFORM="egl", OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1",
                    PYTHONPATH=str(ROOT) + os.pathsep + env.get("PYTHONPATH", ""))
@@ -330,16 +316,13 @@ class CaptureService:
                 for stream in (process.stdin, process.stdout):
                     if stream:
                         stream.close()
-            lease = record.get("execution_lease")
-            if not record.get("execution_released") and lease is not None:
+            lease = record["execution_lease"]
+            if not record.get("execution_released"):
                 outcome = {"saved": "completed", "rejected": "completed", "cancelled": "cancelled",
                            "expired": "cancelled", "interrupted": "interrupted"}.get(status, "failed")
                 # release also fences retries in the service's releasing state;
                 # assert_current would incorrectly reject those safe retries.
                 lease.release(outcome)
-                record["execution_released"] = True
-            elif not record.get("execution_released"):
-                self.manager.compute_lock.release()
                 record["execution_released"] = True
             self._assert_owner()
             summary = dict(record["summary"], status=status, reason=reason, ended_at=now())

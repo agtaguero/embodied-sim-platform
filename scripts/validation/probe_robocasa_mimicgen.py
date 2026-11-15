@@ -11,7 +11,6 @@ import argparse
 import ast
 from datetime import datetime, timezone
 import hashlib
-import importlib.metadata
 import json
 import os
 from pathlib import Path
@@ -73,7 +72,7 @@ def official_pretrain_binding(runtime_root):
 
 def idle(url):
     result = {"checked_at": now(), "coordination": "observed idle, not a global compute lease"}
-    for endpoint in ("/api/runs?status=running", "/api/runs?status=queued", "/api/generations", "/api/training/jobs"):
+    for endpoint in ("/api/runs?status=running", "/api/runs?status=queued", "/api/generations"):
         with urllib.request.urlopen(url.rstrip("/") + endpoint, timeout=15) as response:
             data = json.load(response)
         items = data.get("items")

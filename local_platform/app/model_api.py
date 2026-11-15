@@ -1,4 +1,4 @@
-"""Existing pretrained model and retired training HTTP routes."""
+"""Current pretrained model and report HTTP routes."""
 from __future__ import annotations
 
 from fastapi import HTTPException
@@ -14,11 +14,6 @@ def mount_model_api(app, manager, robotwin_models, robocasa_models):
         return {"items": [model for model in manager.models.list()
                           if model.get("model_kind") in {"vision_language_action", "external_policy_v2"}
                           and model.get("algorithm") in MODELS], "protocols": []}
-
-
-    @app.post("/api/models", status_code=201, deprecated=True)
-    def register_model():
-        raise HTTPException(410, "倒立摆测试模型导入已移除；请使用已支持的机器人模型适配器")
 
 
     @app.get("/api/models/pretrained")
@@ -70,23 +65,3 @@ def mount_model_api(app, manager, robotwin_models, robocasa_models):
             raise HTTPException(409, "模型清单与注册摘要不一致")
         return FileResponse(path, media_type="application/json",
                             filename=f"{model_id}-{name}")
-
-
-    @app.get("/api/training/jobs")
-    def training_jobs():
-        raise HTTPException(410, "旧训练入口已移除；训练接入属于下一阶段")
-
-
-    @app.post("/api/training/jobs", status_code=202, deprecated=True)
-    def train():
-        raise HTTPException(410, "前期倒立摆 CEM 训练入口已移除")
-
-
-    @app.get("/api/training/jobs/{job_id}")
-    def training_job(job_id: str):
-        raise HTTPException(410, "旧训练入口已移除；训练接入属于下一阶段")
-
-
-    @app.post("/api/training/jobs/{job_id}/cancel")
-    def cancel_training(job_id: str):
-        raise HTTPException(410, "旧训练入口已移除；训练接入属于下一阶段")

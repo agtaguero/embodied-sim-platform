@@ -30,9 +30,7 @@ class PublishedDatasetAssets:
     def start(self):
         # Reconciliation writes the shared lineage ledger. App construction is
         # not ownership: a second control plane must fail before this can run.
-        capacity = getattr(self.generation.manager, "compute_lock", None)
-        if hasattr(capacity, "assert_owner"):
-            capacity.assert_owner()
+        self.generation.manager.compute_lock.assert_owner()
         with self.lock, self.data_assets.repository.lock:
             self._ledger(self.data_assets.repository.db)
 

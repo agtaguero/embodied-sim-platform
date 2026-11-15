@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 import signal
 import sys
-import threading
 import time
 from types import SimpleNamespace
 
@@ -210,10 +209,10 @@ def test_worker_rejects_invalid_or_changed_context(monkeypatch,mode):
     assert len(calls)==(1 if mode=='context-after' else 0)
 
 
-def test_fixed_absolute_entry_and_only_native_function_object_is_isolated(tmp_path,monkeypatch):
+def test_fixed_absolute_entry_and_only_native_function_object_is_isolated(tmp_path,monkeypatch, execution_capacity):
     loader=display.CatalogProcessLoader()
     assert loader._command()==[sys.executable,'-B',str(Path(display.__file__).resolve()),'--catalog-worker']
-    manager=SimpleNamespace(directory=tmp_path,config=lambda:{},compute_lock=threading.Lock(),terminate=lambda p:None)
+    manager=SimpleNamespace(directory=tmp_path,config=lambda:{},compute_lock=execution_capacity,terminate=lambda p:None)
     def custom(config):return value()
     custom.__name__='get_catalog'
     a=display.DisplayGenerationService(manager,lambda:value(),display_loader=custom)
@@ -274,8 +273,8 @@ def test_process_lookup_during_signal_still_reaps(monkeypatch):
     assert calls==['signal','signal','wait']
 
 
-def test_generation_service_close_runs_even_if_display_cleanup_fails(tmp_path,monkeypatch):
-    manager=SimpleNamespace(directory=tmp_path,config=lambda:{},compute_lock=threading.Lock(),terminate=lambda p:None)
+def test_generation_service_close_runs_even_if_display_cleanup_fails(tmp_path,monkeypatch, execution_capacity):
+    manager=SimpleNamespace(directory=tmp_path,config=lambda:{},compute_lock=execution_capacity,terminate=lambda p:None)
     service=display.DisplayGenerationService(manager,lambda:value(),display_loader=lambda cfg:value())
     closed=[]
     monkeypatch.setattr(service.display,'close',lambda:(_ for _ in ()).throw(RuntimeError('cleanup failed')))

@@ -407,12 +407,12 @@ class RoboCasaModelRegistry(NativeModelRegistry):
                 **{key: config[key] for key in ("native_python", "model_python", "native_source")}}
 
     def execute(self, identifier):
-        from local_platform.native.leases import claim_execution_lease as _claim_execution_lease, reap_execution as _reap_execution
+        from local_platform.native.leases import reap_execution as _reap_execution
         model = self._owned(identifier)
         if model["status"] != "VALIDATING":
             return model
         cancelled = lambda: self.stop.is_set() or self._owned(identifier)["status"] != "VALIDATING"
-        lease = _claim_execution_lease(self.compute_lock, "robocasa_model_validation", identifier, cancelled)
+        lease = self.compute_lock.claim("robocasa_model_validation", identifier, mode="exclusive", cancel=cancelled)
         if lease is None:
             return None
         outcome = "failed"

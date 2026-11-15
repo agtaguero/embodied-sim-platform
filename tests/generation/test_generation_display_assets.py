@@ -4,7 +4,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import threading
 from types import SimpleNamespace
 
 import pytest
@@ -176,7 +175,7 @@ def test_only_advisory_worker_enters_asset_scope(pinned, monkeypatch, strict):
     assert assets.identity is pinned.original
 
 
-def test_selected_recipe_resolver_never_enters_advisory_scope(pinned, monkeypatch, tmp_path):
+def test_selected_recipe_resolver_never_enters_advisory_scope(pinned, monkeypatch, tmp_path, execution_capacity):
     def forbidden():
         pytest.fail('Selected execution entered advisory asset scope')
 
@@ -187,7 +186,7 @@ def test_selected_recipe_resolver_never_enters_advisory_scope(pinned, monkeypatc
 
     monkeypatch.setattr(display, '_advisory_mimicgen_assets', forbidden)
     manager = SimpleNamespace(directory=tmp_path / 'service', config=lambda: {},
-                              compute_lock=threading.Lock(), terminate=lambda p: None)
+                              compute_lock=execution_capacity, terminate=lambda p: None)
     service = display.DisplayGenerationService(manager, lambda: value(), recipe_resolver=resolve,
                                                display_loader=display._native_catalog_loader)
     try:

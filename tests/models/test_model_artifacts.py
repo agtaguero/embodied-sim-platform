@@ -52,5 +52,5 @@ def test_rejected_model_cannot_export_or_evaluate(tmp_path):
 ])
 def test_retired_entries_do_not_load_or_register_algorithms(tmp_path, method, path):
     with TestClient(create_app(tmp_path)) as client:
-        assert getattr(client, method)(path).status_code == 410
+        assert getattr(client, method)(path).status_code == (405 if method == "post" else 404)
         assert client.get("/api/models").json()["items"] == []

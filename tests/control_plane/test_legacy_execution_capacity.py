@@ -194,15 +194,16 @@ def test_launch_failure_releases_capacity_and_records_failure(registry, monkeypa
     assert not models.pretrained.processes
     assert models.model(identifier)['status'] == 'REJECTED'
 
-def test_thread_lock_serializes_direct_validation(tmp_path, monkeypatch):
+def test_thread_lock_cannot_bypass_execution_capacity(tmp_path, monkeypatch):
     lock = threading.Lock()
     models = ModelControl(tmp_path, lambda process: process.terminate(), lock)
     (identifier, execute, _) = queue_fixture(models, 'pi05-libero', monkeypatch)
     launches = install_finished_workers(models, monkeypatch)
     try:
-        execute(identifier)
-        assert models.model(identifier)['status'] == 'READY'
-        assert launches[0][1]['pass_fds'] == ()
+        with pytest.raises(AttributeError, match='claim'):
+            execute(identifier)
+        assert launches == []
+        assert models.model(identifier)['status'] == 'VALIDATING'
         assert lock.acquire(timeout=0)
         lock.release()
     finally:

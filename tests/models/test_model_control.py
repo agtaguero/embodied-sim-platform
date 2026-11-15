@@ -12,9 +12,9 @@ from local_platform.vla.catalog import MODELS
 
 
 @pytest.fixture(params=tuple(MODELS))
-def registered(tmp_path, monkeypatch, request):
+def registered(tmp_path, monkeypatch, request, execution_capacity):
     """Tiny registry evidence isolates control checks from checkpoint loading."""
-    models = ModelControl(tmp_path, lambda _: pytest.fail("No worker expected"))
+    models = ModelControl(tmp_path, lambda _: pytest.fail("No worker expected"), execution_capacity)
     installation = {"algorithm": request.param, "files": [{"sha256": "a" * 64}]}
     runtime = {"python": "unit-fixture", "code_sha256": "b" * 64, "versions": {"numpy": "fixture"}}
     manifest = {"id": "registered", "name": "control fixture", "algorithm": request.param,
@@ -109,8 +109,8 @@ def test_frozen_policy_rejects_changed_registration_or_runtime(registered, chang
     ("removed-vla", "vision_language_action"),
     ("pi05-libero", "continuous_control_baseline"),
 ])
-def test_unsupported_registration_has_no_protocol_or_execution_fallback(tmp_path, algorithm, kind):
-    models = ModelControl(tmp_path, lambda _: pytest.fail("Unsupported model launched a worker"))
+def test_unsupported_registration_has_no_protocol_or_execution_fallback(tmp_path, algorithm, kind, execution_capacity):
+    models = ModelControl(tmp_path, lambda _: pytest.fail("Unsupported model launched a worker"), execution_capacity)
     model = {"id": "unsupported", "algorithm": algorithm, "model_kind": kind, "status": "READY"}
     models._save("models", model)
     try:
@@ -142,7 +142,7 @@ def test_private_json_replaces_readable_file_owner_only_without_leftovers(tmp_pa
     atomic_private_json(path, {"token": "t" * 32})
     assert path.stat().st_mode & 0o777 == 0o600
     assert json.loads(path.read_text()) == {"token": "t" * 32}
-    monkeypatch.setattr("local_platform.models.control.os.replace", lambda *_: (_ for _ in ()).throw(OSError("full")))
+    monkeypatch.setattr("local_platform.native.serde.os.replace", lambda *_: (_ for _ in ()).throw(OSError("full")))
     with pytest.raises(OSError, match="full"):
         atomic_private_json(path, {"token": "u" * 32})
     assert sorted(item.name for item in tmp_path.iterdir()) == ["policy-private.json"]

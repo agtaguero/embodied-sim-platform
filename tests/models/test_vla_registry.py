@@ -74,7 +74,7 @@ def test_checkpoint_symlink_cannot_reach_an_unlisted_file(installation, tmp_path
         validate_installation(directory, "pi05-libero")
 
 
-def test_duplicate_validation_and_cancellation_share_one_registry_barrier(installation, tmp_path, monkeypatch):
+def test_duplicate_validation_and_cancellation_share_one_registry_barrier(installation, tmp_path, monkeypatch, execution_capacity):
     directory, _ = installation
     fixture_dir = tmp_path / ".local-data/vla-fixtures"
     fixture_dir.mkdir(parents=True)
@@ -86,7 +86,7 @@ def test_duplicate_validation_and_cancellation_share_one_registry_barrier(instal
     monkeypatch.setattr(module, "runtime_identity", lambda _: {"python": "test-no-launch", "versions": {}})
     model_dir = tmp_path / "registry"
     model_dir.mkdir()
-    models = ModelControl(model_dir, lambda _: pytest.fail("cancelled queued validation launched a process"))
+    models = ModelControl(model_dir, lambda _: pytest.fail("cancelled queued validation launched a process"), execution_capacity)
     try:
         first = models.pretrained.submit("pi05-libero")
         assert first["status"] == "VALIDATING" and first["validation"] is None
@@ -194,10 +194,10 @@ def test_complete_replacement_installation_cannot_inherit_ready(installation, mo
     assert row["model_id"] == model["id"] and model["status"] == "READY"
 
 
-def test_validation_of_old_installation_remains_visible_and_cancellable(installation, tmp_path, monkeypatch):
+def test_validation_of_old_installation_remains_visible_and_cancellable(installation, tmp_path, monkeypatch, execution_capacity):
     _, model = catalog_fixture(installation, monkeypatch, "VALIDATING", "queued")
     model["weights_sha256"] = "0" * 64
-    models = ModelControl(tmp_path, lambda *_: pytest.fail("No validation process was launched"))
+    models = ModelControl(tmp_path, lambda *_: pytest.fail("No validation process was launched"), execution_capacity)
     try:
         models._save("models", model)
         row = installation_catalog(models.pretrained)[0]
@@ -221,7 +221,7 @@ def test_missing_installation_retains_active_attempt_without_claiming_ready(inst
     assert "不代表当前安装可用" in row["error"]
 
 
-def test_same_algorithm_bilateral_checkpoint_cannot_enter_single_arm_lifecycle(installation, tmp_path, monkeypatch):
+def test_same_algorithm_bilateral_checkpoint_cannot_enter_single_arm_lifecycle(installation, tmp_path, monkeypatch, execution_capacity):
     directory, _ = installation
     fixture_dir = tmp_path / ".local-data/vla-fixtures"
     fixture_dir.mkdir(parents=True)
@@ -231,7 +231,7 @@ def test_same_algorithm_bilateral_checkpoint_cannot_enter_single_arm_lifecycle(i
     monkeypatch.setattr(module, "paths", lambda key: {"checkpoint_dir": directory, "source_path": tmp_path / "source"})
     monkeypatch.setattr(module, "verify_source", lambda *_: None)
     monkeypatch.setattr(module, "runtime_identity", lambda _: {"python": "test-no-launch", "versions": {}})
-    models = ModelControl(tmp_path, lambda _: pytest.fail("No subprocess is owned by this fixture"))
+    models = ModelControl(tmp_path, lambda _: pytest.fail("No subprocess is owned by this fixture"), execution_capacity)
     bilateral = {"id": "a" * 16, "algorithm": "pi05-libero", "status": "VALIDATING",
                  "model_kind": "vision_language_action", "execution_profile": "robotwin-aloha-agilex-joint.v1",
                  "io_profile_id": "robotwin-aloha-agilex-joint.v1", "benchmark_id": "robotwin"}

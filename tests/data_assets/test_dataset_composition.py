@@ -1,7 +1,6 @@
 """Synthetic unit inputs exercise CPU composition; native acceptance is separate."""
 from pathlib import Path
 import shutil
-import threading
 import time
 
 from fastapi import FastAPI, HTTPException
@@ -18,10 +17,10 @@ from local_platform.generation_control.service import GenerationService
 
 
 @pytest.fixture
-def services(tmp_path):
+def services(tmp_path, execution_capacity):
     class Manager:
         directory = tmp_path / 'data'
-        compute_lock = threading.Lock()
+        compute_lock = execution_capacity
     generation = GenerationService(Manager(), lambda: [])
     assets = DataAssetService(tmp_path / 'assets')
     bridge = PublishedDatasetAssets(assets, generation)

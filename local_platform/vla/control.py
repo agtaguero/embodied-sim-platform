@@ -11,7 +11,7 @@ import uuid
 
 from fastapi import HTTPException
 
-from local_platform.native.leases import claim_execution_lease as _claim_execution_lease, execution_pass_fds as _execution_pass_fds, reap_execution as _reap_execution
+from local_platform.native.leases import execution_pass_fds as _execution_pass_fds, reap_execution as _reap_execution
 from local_platform.native.serde import atomic_json, bounded_json, digest, now
 from .artifacts import IncompleteInstallationError, validate_installation, verify_source, file_sha256
 from .catalog import MODELS, ROOT, paths
@@ -201,7 +201,7 @@ class PretrainedControl:
         if model["status"] != "VALIDATING":
             return
         cancelled = lambda: self.stop.is_set() or self._owned(identifier)["status"] != "VALIDATING"
-        lease = _claim_execution_lease(self.compute_lock, "model_validation", identifier, cancelled)
+        lease = self.compute_lock.claim("model_validation", identifier, mode="exclusive", cancel=cancelled)
         if lease is None:
             return
         process = None

@@ -254,12 +254,12 @@ def test_display_context_checks_small_code_gate_config_and_root_without_native(t
     assert display.display_context({}, tmp_path/'data', root=tmp_path) != before
 
 
-def test_subclass_keeps_strict_methods_and_never_reads_display_for_plan_submit(tmp_path, monkeypatch):
+def test_subclass_keeps_strict_methods_and_never_reads_display_for_plan_submit(tmp_path, monkeypatch, execution_capacity):
     monkeypatch.setattr(display, 'display_context', lambda *args: context())
     recipe={'id':'unit-script','benchmark_id':'unit','task_id':'unit-task','backend_id':'unit',
         'method':'SCRIPT_PLANNER','provider':'test_provider','release':'test.v1','available':True,
         'robot_id':'unit','control_mode':'joint_position','identity_sha256':'one','execution':{'python':sys.executable}}
-    manager=SimpleNamespace(directory=tmp_path, config=lambda:{}, compute_lock=threading.Lock(), terminate=lambda p:None)
+    manager=SimpleNamespace(directory=tmp_path, config=lambda:{}, compute_lock=execution_capacity, terminate=lambda p:None)
     calls=[]
     def resolver(name): calls.append(name); return deepcopy(recipe)
     service=display.DisplayGenerationService(manager, lambda:{'items':[deepcopy(recipe)]}, recipe_resolver=resolver)
@@ -282,9 +282,9 @@ def test_subclass_keeps_strict_methods_and_never_reads_display_for_plan_submit(t
 
 
 @pytest.mark.parametrize('state', ['loading', 'error'])
-def test_native_snapshot_exposes_only_unchecked_definitions_until_scan_finishes(tmp_path, monkeypatch, state):
+def test_native_snapshot_exposes_only_unchecked_definitions_until_scan_finishes(tmp_path, monkeypatch, state, execution_capacity):
     manager = SimpleNamespace(directory=tmp_path, config=lambda: {},
-        compute_lock=threading.Lock(), terminate=lambda process: None)
+        compute_lock=execution_capacity, terminate=lambda process: None)
     service = display.DisplayGenerationService(manager, lambda: pytest.fail('Full catalog read'),
         recipe_resolver=lambda name: None, display_loader=display._native_catalog_loader)
     empty = {'schema_version': 'generation-catalog.v1', 'items': [], 'coverage': [],

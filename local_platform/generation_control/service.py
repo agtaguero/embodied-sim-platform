@@ -574,8 +574,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             try:
                 self._execute(job_id)
             except Exception as exc:
-                if hasattr(self.manager.compute_lock, "assert_owner"):
-                    self.manager.compute_lock.assert_owner()
+                self.manager.compute_lock.assert_owner()
                 self.log(job_id, str(exc), "error")
                 with self.lock:
                     if self.job(job_id)["status"] not in TERMINAL:
@@ -598,21 +597,11 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             from local_platform.execution_capacity.gpu import generation_supports_gpu_lease
             mode = "gpu" if generation_supports_gpu_lease(plan) else "exclusive"
         capacity = self.manager.compute_lock
-        capacity_lease = None
-        if hasattr(capacity, "claim"):
-            capacity_lease = capacity.claim("generation", job_id, mode=mode,
-                cancel=lambda: self.stop.is_set() or self.job(job_id)["status"] != "queued")
-            if capacity_lease is None:
-                return
-            self.capacity_leases[job_id] = capacity_lease
-        else:
-            # Legacy unit fixtures provide a threading.Lock. Production Manager
-            # always provides persistent ExecutionCapacity and never uses this path.
-            while not self.stop.is_set() and self.job(job_id)["status"] == "queued":
-                if capacity.acquire(timeout=.25):
-                    break
-            else:
-                return
+        capacity_lease = capacity.claim("generation", job_id, mode=mode,
+            cancel=lambda: self.stop.is_set() or self.job(job_id)["status"] != "queued")
+        if capacity_lease is None:
+            return
+        self.capacity_leases[job_id] = capacity_lease
         process = None
         outcome = "failed"
         try:
@@ -630,19 +619,18 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 env = os.environ.copy()
                 env.update(PYTHONUNBUFFERED="1", OMP_NUM_THREADS="4", MKL_NUM_THREADS="4", MUJOCO_GL="egl", OMNI_KIT_ACCEPT_EULA="YES")
                 env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
-                if capacity_lease:
-                    env = capacity_lease.child_environment(env)
-                pass_fds = capacity_lease.pass_fds if capacity_lease else ()
+                env = capacity_lease.child_environment(env)
+                pass_fds = capacity_lease.pass_fds
                 process = subprocess.Popen([plan["execution"]["python"], "-u", str(WORKER_SCRIPT), "--spec", str(directory / "spec.json"), "--output-dir", str(directory)],
                                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=ROOT, env=env,
                                            text=True, encoding="utf-8", errors="replace", start_new_session=True,
                                            pass_fds=pass_fds)
                 self.processes[job_id] = process
                 self._update(job_id, status="running", started_at=now(), execution_capacity={
-                    "mode": capacity_lease.mode if capacity_lease else mode,
-                    "gpu_uuid": capacity_lease.gpu_uuid if capacity_lease else None,
-                    "lease_id": capacity_lease.id if capacity_lease else None,
-                    "fencing_token": capacity_lease.fencing_token if capacity_lease else None,
+                    "mode": capacity_lease.mode,
+                    "gpu_uuid": capacity_lease.gpu_uuid,
+                    "lease_id": capacity_lease.id,
+                    "fencing_token": capacity_lease.fencing_token,
                     "renderer": "provider_default"})
             lines = queue.Queue()
             def reader():
@@ -726,11 +714,8 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                     if process.stdout:
                         process.stdout.close()
             finally:
-                if capacity_lease is not None:
-                    self._release_capacity(job_id, capacity_lease, outcome)
-                    self.capacity_leases.pop(job_id, None)
-                else:
-                    capacity.release()
+                self._release_capacity(job_id, capacity_lease, outcome)
+                self.capacity_leases.pop(job_id, None)
 
     def _finish_job(self, job_id, manifest, completion):
         with self.lock:
