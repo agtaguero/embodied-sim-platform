@@ -10,19 +10,23 @@ import pytest
 from local_platform.runners import maniskill as runner
 
 
-def test_catalog_covers_registry_without_control_or_empty_templates():
+def test_catalog_covers_registry_including_control_tasks_but_not_empty_templates():
     data = runner.catalog()
     tasks = data["tasks"]
     ids = {task["id"] for task in tasks}
     excluded = {task["native_id"] for task in data["excluded_tasks"]}
     assert data["source"]["version"] == "3.0.1"
-    assert len(tasks) == len(ids) == 53
-    assert len(excluded) == 21
+    assert len(tasks) == len(ids) == 62
+    assert len(excluded) == 12
     assert len(ids | excluded) == data["source"]["official_registry_count"] == 74
     assert not ids & excluded
-    assert not any(t.startswith("MS-") or "SceneManipulation" in t for t in ids)
+    assert not any("SceneManipulation" in t for t in ids)
     assert "Empty-v1" not in ids and "RoboCasaKitchen-v1" not in ids
-    assert {"tabletop", "dexterity", "humanoid", "quadruped", "mobile_manipulation", "digital_twins", "drawing", "fmb"} == {t["suite"] for t in tasks}
+    assert {"control", "tabletop", "dexterity", "humanoid", "quadruped", "mobile_manipulation", "digital_twins", "drawing", "fmb"} == {t["suite"] for t in tasks}
+    assert {t for t in ids if t.startswith("MS-")} == {
+        "MS-CartpoleBalance-v1", "MS-CartpoleSwingUp-v1", "MS-HopperStand-v1", "MS-HopperHop-v1",
+        "MS-HumanoidStand-v1", "MS-HumanoidWalk-v1", "MS-HumanoidRun-v1", "MS-AntWalk-v1", "MS-AntRun-v1",
+    }
     assert {"PickCube-v1", "PushCube-v1", "TwoRobotPickCube-v1", "AssemblingKits-v1", "PutCarrotOnPlateInScene-v1", "DrawSVG-v1"} <= ids
     assert data["unsupported_scope"][0]["id"] == "maniskill2_soft_body"
     for task in tasks:
@@ -44,6 +48,23 @@ def test_catalog_does_not_import_native_dependencies():
     import subprocess
     probe = "import sys; from local_platform.runners.maniskill import catalog; catalog(); assert 'torch' not in sys.modules; assert 'mani_skill' not in sys.modules"
     subprocess.run([sys.executable, "-c", probe], check=True)
+
+
+@pytest.mark.parametrize("task_id,robot", [
+    ("MS-CartpoleBalance-v1", "cart_pole"), ("MS-CartpoleSwingUp-v1", "cart_pole"),
+    ("MS-HopperStand-v1", "hopper"), ("MS-HopperHop-v1", "hopper"),
+    ("MS-AntWalk-v1", "ant"), ("MS-AntRun-v1", "ant"),
+])
+def test_embedded_control_robots_keep_the_native_class_default(task_id, robot):
+    task = runner.task_metadata(task_id)
+    assert task["default_robot"] == robot and task["fixed_robot"] is True
+    assert task["supported_robots"] == [robot] and task["robot_assets"] == {robot: []}
+    assert task["default_reward_mode"] == "normalized_dense"
+    kwargs = runner._make_kwargs(task, {"robot_id": robot, "simulation_backend": "physx_cpu"}, False, False)
+    assert "robot_uids" not in kwargs
+    assert kwargs["render_backend"] == ("gpu" if robot == "cart_pole" else "none")
+    with pytest.raises(ValueError, match="not supported"):
+        runner._make_kwargs(task, {"robot_id": "panda", "simulation_backend": "physx_cpu"}, False, False)
 
 
 def test_assets_are_visible_before_native_execution(tmp_path):
@@ -74,6 +95,9 @@ def test_cuda_alone_does_not_make_visual_tasks_available(monkeypatch):
     monkeypatch.setattr(runner, "task_availability", lambda *a: (True, None))
     status = runner.runtime_status(sys.executable)
     assert status["tasks"]["PickCube-v1"]["available"]
+    assert status["tasks"]["MS-HopperHop-v1"]["available"]
+    assert not status["tasks"]["MS-CartpoleBalance-v1"]["available"]
+    assert not status["tasks"]["MS-CartpoleSwingUp-v1"]["available"]
     assert not status["tasks"]["PutCarrotOnPlateInScene-v1"]["available"]
     assert not status["tasks"]["DrawTriangle-v1"]["available"]
     assert "rendering device" in status["tasks"]["PutCarrotOnPlateInScene-v1"]["reason"]
@@ -200,7 +224,7 @@ def test_native_horizon_is_never_extended(native_fixture):
 
 def test_rejects_unregistered_tasks_before_importing_simulator():
     with pytest.raises(ValueError, match="Unregistered"):
-        runner.run({"task":"MS-CartpoleBalance-v1"}, lambda *a,**k: None, lambda *a: None)
+        runner.run({"task":"Empty-v1"}, lambda *a,**k: None, lambda *a: None)
 
 
 def test_default_prefers_gpu_and_cpu_must_be_explicit():

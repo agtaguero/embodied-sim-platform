@@ -8,7 +8,7 @@
     "official_registry_count": 74,
     "documentation": "https://maniskill.readthedocs.io/en/latest/tasks/index.html"
   },
-  "scope": "All evaluable rigid-body tasks registered by ManiSkill 3.0.1. Control demos, empty environments and unevaluated scene templates are intentionally excluded.",
+  "scope": "All evaluable rigid-body tasks registered by ManiSkill 3.0.1, including return-based control tasks. Only empty environments and scene templates without task objectives are excluded.",
   "unsupported_scope": [
     {
       "id": "maniskill2_soft_body",
@@ -16,6 +16,360 @@
     }
   ],
   "tasks": [
+    {
+      "id": "MS-AntRun-v1",
+      "name": "MS-Ant Run",
+      "native_id": "MS-AntRun-v1",
+      "suite": "control",
+      "max_episode_steps": 1000,
+      "supported_robots": [
+        "ant"
+      ],
+      "default_robot": "ant",
+      "fixed_robot": true,
+      "supported_observation_modes": [
+        "state",
+        "state_dict",
+        "none",
+        "sensor_data",
+        "any_textures",
+        "pointcloud"
+      ],
+      "default_observation_mode": "state",
+      "supported_reward_modes": [
+        "normalized_dense",
+        "dense",
+        "none"
+      ],
+      "default_reward_mode": "normalized_dense",
+      "requires_cuda_observations": false,
+      "requires_renderer": false,
+      "asset_download_ids": [],
+      "task_assets": [],
+      "required_assets": [],
+      "robot_assets": {
+        "ant": []
+      },
+      "required_packages": [],
+      "description": "Ant moves in x direction at 4 m/s",
+      "task_card_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/mani_skill/envs/tasks/control/ant.py",
+      "source_sha256": "5e9e8c60d52018c63d253ddc15612bc3bd56365bfe71b1953ae78e872b512643"
+    },
+    {
+      "id": "MS-AntWalk-v1",
+      "name": "MS-Ant Walk",
+      "native_id": "MS-AntWalk-v1",
+      "suite": "control",
+      "max_episode_steps": 1000,
+      "supported_robots": [
+        "ant"
+      ],
+      "default_robot": "ant",
+      "fixed_robot": true,
+      "supported_observation_modes": [
+        "state",
+        "state_dict",
+        "none",
+        "sensor_data",
+        "any_textures",
+        "pointcloud"
+      ],
+      "default_observation_mode": "state",
+      "supported_reward_modes": [
+        "normalized_dense",
+        "dense",
+        "none"
+      ],
+      "default_reward_mode": "normalized_dense",
+      "requires_cuda_observations": false,
+      "requires_renderer": false,
+      "asset_download_ids": [],
+      "task_assets": [],
+      "required_assets": [],
+      "robot_assets": {
+        "ant": []
+      },
+      "required_packages": [],
+      "description": "Ant moves in x direction at 0.5 m/s",
+      "task_card_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/mani_skill/envs/tasks/control/ant.py",
+      "source_sha256": "5e9e8c60d52018c63d253ddc15612bc3bd56365bfe71b1953ae78e872b512643"
+    },
+    {
+      "id": "MS-CartpoleBalance-v1",
+      "name": "MS-Cartpole Balance",
+      "native_id": "MS-CartpoleBalance-v1",
+      "suite": "control",
+      "max_episode_steps": 1000,
+      "supported_robots": [
+        "cart_pole"
+      ],
+      "default_robot": "cart_pole",
+      "fixed_robot": true,
+      "supported_observation_modes": [
+        "state",
+        "state_dict",
+        "none",
+        "sensor_data",
+        "any_textures",
+        "pointcloud"
+      ],
+      "default_observation_mode": "state",
+      "supported_reward_modes": [
+        "normalized_dense",
+        "dense",
+        "sparse",
+        "none"
+      ],
+      "default_reward_mode": "normalized_dense",
+      "requires_cuda_observations": false,
+      "requires_renderer": true,
+      "asset_download_ids": [],
+      "task_assets": [],
+      "required_assets": [],
+      "robot_assets": {
+        "cart_pole": []
+      },
+      "required_packages": [],
+      "description": "Use the Cartpole robot to balance a pole on a cart.",
+      "task_card_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/mani_skill/envs/tasks/control/cartpole.py",
+      "source_sha256": "a5b2686df3e5e69077f10905fd4a1f0b2e1cdb5a345fe3b70518a4c78004efc4"
+    },
+    {
+      "id": "MS-CartpoleSwingUp-v1",
+      "name": "MS-Cartpole Swing Up",
+      "native_id": "MS-CartpoleSwingUp-v1",
+      "suite": "control",
+      "max_episode_steps": 1000,
+      "supported_robots": [
+        "cart_pole"
+      ],
+      "default_robot": "cart_pole",
+      "fixed_robot": true,
+      "supported_observation_modes": [
+        "state",
+        "state_dict",
+        "none",
+        "sensor_data",
+        "any_textures",
+        "pointcloud"
+      ],
+      "default_observation_mode": "state",
+      "supported_reward_modes": [
+        "normalized_dense",
+        "dense",
+        "none"
+      ],
+      "default_reward_mode": "normalized_dense",
+      "requires_cuda_observations": false,
+      "requires_renderer": true,
+      "asset_download_ids": [],
+      "task_assets": [],
+      "required_assets": [],
+      "robot_assets": {
+        "cart_pole": []
+      },
+      "required_packages": [],
+      "description": "Use the Cartpole robot to swing up a pole on a cart.",
+      "task_card_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/mani_skill/envs/tasks/control/cartpole.py",
+      "source_sha256": "a5b2686df3e5e69077f10905fd4a1f0b2e1cdb5a345fe3b70518a4c78004efc4"
+    },
+    {
+      "id": "MS-HopperHop-v1",
+      "name": "MS-Hopper Hop",
+      "native_id": "MS-HopperHop-v1",
+      "suite": "control",
+      "max_episode_steps": 600,
+      "supported_robots": [
+        "hopper"
+      ],
+      "default_robot": "hopper",
+      "fixed_robot": true,
+      "supported_observation_modes": [
+        "state",
+        "state_dict",
+        "none",
+        "sensor_data",
+        "any_textures",
+        "pointcloud"
+      ],
+      "default_observation_mode": "state",
+      "supported_reward_modes": [
+        "normalized_dense",
+        "dense",
+        "sparse",
+        "none"
+      ],
+      "default_reward_mode": "normalized_dense",
+      "requires_cuda_observations": false,
+      "requires_renderer": false,
+      "asset_download_ids": [],
+      "task_assets": [],
+      "required_assets": [],
+      "robot_assets": {
+        "hopper": []
+      },
+      "required_packages": [],
+      "description": "Hopper robot stays upright and moves in positive x direction with hopping motion",
+      "task_card_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/mani_skill/envs/tasks/control/hopper.py",
+      "source_sha256": "23019a6b58a30f8b1cac7ceca2a9730d8b9059e1102925751363c9a68b86cc34"
+    },
+    {
+      "id": "MS-HopperStand-v1",
+      "name": "MS-Hopper Stand",
+      "native_id": "MS-HopperStand-v1",
+      "suite": "control",
+      "max_episode_steps": 600,
+      "supported_robots": [
+        "hopper"
+      ],
+      "default_robot": "hopper",
+      "fixed_robot": true,
+      "supported_observation_modes": [
+        "state",
+        "state_dict",
+        "none",
+        "sensor_data",
+        "any_textures",
+        "pointcloud"
+      ],
+      "default_observation_mode": "state",
+      "supported_reward_modes": [
+        "normalized_dense",
+        "dense",
+        "sparse",
+        "none"
+      ],
+      "default_reward_mode": "normalized_dense",
+      "requires_cuda_observations": false,
+      "requires_renderer": false,
+      "asset_download_ids": [],
+      "task_assets": [],
+      "required_assets": [],
+      "robot_assets": {
+        "hopper": []
+      },
+      "required_packages": [],
+      "description": "Hopper robot stands upright",
+      "task_card_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/mani_skill/envs/tasks/control/hopper.py",
+      "source_sha256": "23019a6b58a30f8b1cac7ceca2a9730d8b9059e1102925751363c9a68b86cc34"
+    },
+    {
+      "id": "MS-HumanoidRun-v1",
+      "name": "MS-Humanoid Run",
+      "native_id": "MS-HumanoidRun-v1",
+      "suite": "control",
+      "max_episode_steps": 1000,
+      "supported_robots": [
+        "humanoid"
+      ],
+      "default_robot": "humanoid",
+      "fixed_robot": false,
+      "supported_observation_modes": [
+        "state",
+        "state_dict",
+        "none",
+        "sensor_data",
+        "any_textures",
+        "pointcloud"
+      ],
+      "default_observation_mode": "state",
+      "supported_reward_modes": [
+        "normalized_dense",
+        "dense",
+        "none"
+      ],
+      "default_reward_mode": "normalized_dense",
+      "requires_cuda_observations": false,
+      "requires_renderer": false,
+      "asset_download_ids": [],
+      "task_assets": [],
+      "required_assets": [],
+      "robot_assets": {
+        "humanoid": []
+      },
+      "required_packages": [],
+      "description": "Humanoid moves in x direction at running pace",
+      "task_card_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/mani_skill/envs/tasks/control/humanoid.py",
+      "source_sha256": "b5cc792eb9af8254743bffc7f55239842d7ba741e7f13b8d5c0116c8190370d1"
+    },
+    {
+      "id": "MS-HumanoidStand-v1",
+      "name": "MS-Humanoid Stand",
+      "native_id": "MS-HumanoidStand-v1",
+      "suite": "control",
+      "max_episode_steps": 1000,
+      "supported_robots": [
+        "humanoid"
+      ],
+      "default_robot": "humanoid",
+      "fixed_robot": false,
+      "supported_observation_modes": [
+        "state",
+        "state_dict",
+        "none",
+        "sensor_data",
+        "any_textures",
+        "pointcloud"
+      ],
+      "default_observation_mode": "state",
+      "supported_reward_modes": [
+        "normalized_dense",
+        "dense",
+        "none"
+      ],
+      "default_reward_mode": "normalized_dense",
+      "requires_cuda_observations": false,
+      "requires_renderer": false,
+      "asset_download_ids": [],
+      "task_assets": [],
+      "required_assets": [],
+      "robot_assets": {
+        "humanoid": []
+      },
+      "required_packages": [],
+      "description": "Humanoid robot stands upright",
+      "task_card_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/mani_skill/envs/tasks/control/humanoid.py",
+      "source_sha256": "b5cc792eb9af8254743bffc7f55239842d7ba741e7f13b8d5c0116c8190370d1"
+    },
+    {
+      "id": "MS-HumanoidWalk-v1",
+      "name": "MS-Humanoid Walk",
+      "native_id": "MS-HumanoidWalk-v1",
+      "suite": "control",
+      "max_episode_steps": 1000,
+      "supported_robots": [
+        "humanoid"
+      ],
+      "default_robot": "humanoid",
+      "fixed_robot": false,
+      "supported_observation_modes": [
+        "state",
+        "state_dict",
+        "none",
+        "sensor_data",
+        "any_textures",
+        "pointcloud"
+      ],
+      "default_observation_mode": "state",
+      "supported_reward_modes": [
+        "normalized_dense",
+        "dense",
+        "none"
+      ],
+      "default_reward_mode": "normalized_dense",
+      "requires_cuda_observations": false,
+      "requires_renderer": false,
+      "asset_download_ids": [],
+      "task_assets": [],
+      "required_assets": [],
+      "robot_assets": {
+        "humanoid": []
+      },
+      "required_packages": [],
+      "description": "Humanoid moves in x direction at walking pace",
+      "task_card_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/mani_skill/envs/tasks/control/humanoid.py",
+      "source_sha256": "b5cc792eb9af8254743bffc7f55239842d7ba741e7f13b8d5c0116c8190370d1"
+    },
     {
       "id": "InsertFlower-v1",
       "name": "Insert Flower",
@@ -4791,48 +5145,12 @@
       "reason": "Exploration/scene template without benchmark success metrics; not an evaluable task."
     },
     {
-      "native_id": "MS-CartpoleBalance-v1",
-      "reason": "Preliminary control or empty testing environment; removed from the benchmark catalog."
-    },
-    {
-      "native_id": "MS-CartpoleSwingUp-v1",
-      "reason": "Preliminary control or empty testing environment; removed from the benchmark catalog."
-    },
-    {
-      "native_id": "MS-HopperStand-v1",
-      "reason": "Preliminary control or empty testing environment; removed from the benchmark catalog."
-    },
-    {
-      "native_id": "MS-HopperHop-v1",
-      "reason": "Preliminary control or empty testing environment; removed from the benchmark catalog."
-    },
-    {
-      "native_id": "MS-HumanoidStand-v1",
-      "reason": "Preliminary control or empty testing environment; removed from the benchmark catalog."
-    },
-    {
-      "native_id": "MS-HumanoidWalk-v1",
-      "reason": "Preliminary control or empty testing environment; removed from the benchmark catalog."
-    },
-    {
-      "native_id": "MS-HumanoidRun-v1",
-      "reason": "Preliminary control or empty testing environment; removed from the benchmark catalog."
-    },
-    {
-      "native_id": "MS-AntWalk-v1",
-      "reason": "Preliminary control or empty testing environment; removed from the benchmark catalog."
-    },
-    {
-      "native_id": "MS-AntRun-v1",
-      "reason": "Preliminary control or empty testing environment; removed from the benchmark catalog."
-    },
-    {
       "native_id": "TableTopFreeDraw-v1",
       "reason": "Exploration/scene template without benchmark success metrics; not an evaluable task."
     },
     {
       "native_id": "Empty-v1",
-      "reason": "Preliminary control or empty testing environment; removed from the benchmark catalog."
+      "reason": "Empty testing environment without a task objective."
     },
     {
       "native_id": "RoboCasaKitchen-v1",

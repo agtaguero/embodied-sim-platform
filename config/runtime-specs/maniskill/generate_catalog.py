@@ -16,6 +16,7 @@ os.environ.setdefault('MS_ASSET_DIR', str(ROOT / '.runtimes/assets/maniskill'))
 os.environ.setdefault('MPLCONFIGDIR', str(ROOT / '.cache/matplotlib'))
 
 import mani_skill
+from mani_skill.agents.base_agent import BaseAgent
 from mani_skill.utils.registration import REGISTERED_ENVS
 from mani_skill.agents.registration import REGISTERED_AGENTS
 from mani_skill.utils.assets import DATA_SOURCES, DATA_GROUPS, expand_data_group_into_individual_data_source_ids
@@ -52,8 +53,8 @@ def robot_for(uid, cls):
     raise ValueError(uid)
 
 for uid, spec in REGISTERED_ENVS.items():
-    if uid.startswith('MS-') or uid == 'Empty-v1':
-        excluded.append({'native_id':uid, 'reason':'Preliminary control or empty testing environment; removed from the benchmark catalog.'})
+    if uid == 'Empty-v1':
+        excluded.append({'native_id':uid, 'reason':'Empty testing environment without a task objective.'})
         continue
     if 'SceneManipulation' in uid or uid in ('RoboCasaKitchen-v1','TableTopFreeDraw-v1'):
         excluded.append({'native_id':uid, 'reason':'Exploration/scene template without benchmark success metrics; not an evaluable task.'})
@@ -63,13 +64,23 @@ for uid, spec in REGISTERED_ENVS.items():
     suite = module.split('.tasks.',1)[1].split('.')[0]
     if suite == 'rotate_cube': suite = 'dexterity'
     robot, fixed = robot_for(uid, cls)
-    supported = getattr(cls,'SUPPORTED_ROBOTS',None) or [robot]
-    if fixed: supported = [robot]
-    robot_assets = {}
-    for group in supported:
-        ids = [group] if isinstance(group,str) else list(group)
-        for robot_id in ids:
-            robot_assets[robot_id] = dependencies(REGISTERED_AGENTS[robot_id].asset_download_ids)
+    if inspect.isclass(robot):
+        # Official control tasks pass bundled agent classes, not registry IDs.
+        # Keep the native constructor default rather than forwarding its label.
+        if not issubclass(robot, BaseAgent):
+            raise ValueError(f'{uid}: unsupported native robot class')
+        mjcf = Path(robot.mjcf_path).resolve(strict=True)
+        mjcf.relative_to(Path(mani_skill.__file__).parent.resolve())
+        robot, fixed = robot.uid, True
+        supported, robot_assets = [robot], {robot: []}
+    else:
+        supported = getattr(cls,'SUPPORTED_ROBOTS',None) or [robot]
+        if fixed: supported = [robot]
+        robot_assets = {}
+        for group in supported:
+            ids = [group] if isinstance(group,str) else list(group)
+            for robot_id in ids:
+                robot_assets[robot_id] = dependencies(REGISTERED_AGENTS[robot_id].asset_download_ids)
     default_ids = [robot] if isinstance(robot,str) else list(robot)
     required = dependencies(spec.asset_download_ids)
     # The upstream Door registration omits its inherited asset dependency.
@@ -91,7 +102,8 @@ for uid, spec in REGISTERED_ENVS.items():
         'default_robot':robot,'fixed_robot':fixed,'supported_observation_modes':obs,'default_observation_mode':'state' if 'state' in obs else obs[0],
         'supported_reward_modes':rewards,'default_reward_mode':default_reward,
         'requires_cuda_observations':obs[0] not in ('state','state_dict','none'),
-        'requires_renderer':suite == 'drawing' or uid == 'PushT-v1' or obs[0] not in ('state','state_dict','none'),
+        # Cartpole builds a RenderMaterial even for state-only CPU execution.
+        'requires_renderer':suite == 'drawing' or uid in ('PushT-v1', 'MS-CartpoleBalance-v1', 'MS-CartpoleSwingUp-v1') or obs[0] not in ('state','state_dict','none'),
         'asset_download_ids': sorted(set([x['id'] for x in required])), 'task_assets':task_assets, 'required_assets':required,'robot_assets':robot_assets,
         'required_packages':['svgpathtools'] if uid == 'DrawSVG-v1' else [],
         'description':description,
@@ -100,7 +112,7 @@ for uid, spec in REGISTERED_ENVS.items():
     })
 
 data = {'benchmark_id':'maniskill','source':{'repository':'https://github.com/mani-skill/ManiSkill','version':'3.0.1','revision':'v3.0.1','registry':'mani_skill.utils.registration.REGISTERED_ENVS','official_registry_count':len(REGISTERED_ENVS),'documentation':'https://maniskill.readthedocs.io/en/latest/tasks/index.html'},
-        'scope':'All evaluable rigid-body tasks registered by ManiSkill 3.0.1. Control demos, empty environments and unevaluated scene templates are intentionally excluded.',
+        'scope':'All evaluable rigid-body tasks registered by ManiSkill 3.0.1, including return-based control tasks. Only empty environments and scene templates without task objectives are excluded.',
         'unsupported_scope':[{'id':'maniskill2_soft_body','reason':'ManiSkill 2 soft-body tasks are not integrated into ManiSkill 3.0.1 and require a separate runtime/adapter.'}],
         'tasks':sorted(tasks,key=lambda t:(t['suite'],t['id'])), 'excluded_tasks':excluded}
 (ROOT / 'config/runtime-specs/maniskill/tasks.json').write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')

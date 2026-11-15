@@ -2,7 +2,13 @@
 
 正式任务、合法机器人、控制模式、观测和 CPU/CUDA 条件见[规格](../../config/runtime-specs/maniskill/)。
 任务采用自身原生默认，不统一强制 Panda 或单一控制模式；渲染和资产条件按任务检查。
-控制单元测试、Empty、自由绘画等不具任务成功判据的模板不作为正式评分任务。
+当前固定 ManiSkill 3.0.1 的 74 个注册环境中，收录 62 个任务，包含 9 个官方控制任务。
+控制任务按原生回报评价；上游没有提供 `info.success` 时，成功率保持为空，不补造成功阈值。
+Cartpole、Hopper、Ant 使用任务内置机器人类，保留原生构造默认，不将其标签当作注册机器人 ID 传入。
+另外 12 个 Empty、自由绘画及场景模板没有可评分任务目标，列在规格的 `excluded_tasks` 中。
+ManiSkill 2 软体任务和外部 ManiSkill-HAB 不属于此固定运行时，不能用场景模板冒充接入。
+覆盖范围可对照[官方任务目录](https://maniskill.readthedocs.io/en/latest/tasks/index.html)和
+[控制任务表](https://maniskill.readthedocs.io/en/latest/tasks/control/index.html)。
 
 ## PPO 评测
 

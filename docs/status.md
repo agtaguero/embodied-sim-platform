@@ -27,6 +27,7 @@ Git 内部空引用故障已修复（`af7b0111`），正常 `git fetch --no-tags
 | 项目 | 当前边界 |
 | --- | --- |
 | 模型与六基准评测 | 新身份的前向、原生参考流程、真实闭环、完整预算及媒体读回须重验；不发布旧成绩 |
+| ManiSkill 资产 | `AssemblingKits-v1` 的官方源站 TLS 连接失败（[上游 #1489](https://github.com/mani-skill/ManiSkill/issues/1489)），当前保持未就绪；恢复后执行 `./scripts/setup/setup_maniskill.sh --assets-only --assets AssemblingKits-v1` 并做原生检查 |
 | 原生合成 | 各配方重新执行 NATIVE_VALIDATION；RoboCasa MimicGen 逐任务核验输入、成功轨迹和导出 |
 | LeRobot | 上次环境审计未安装独立导出环境；正式生成验收前先准备并实际写入/读回 |
 | Simpler / RoboDojo | 历史跨进程严格数值对照存在差异；同实例通信对照不能代替跨进程复现，须用新输入重新定位 |
