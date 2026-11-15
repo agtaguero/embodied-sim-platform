@@ -1,0 +1,94 @@
+{
+  "schema_version": "software-refactor-validation.v1",
+  "date": "2026-11-15",
+  "scope": [
+    "provider identity isolation across 78 registrations",
+    "ManiSkill 12 PPO and 12 replay provider convergence",
+    "shared MimicGen frozen-source verification"
+  ],
+  "base_commit": "449481b2",
+  "checkpoint": "checkpoint/2026-11-15-before-provider-isolation",
+  "code_commits": [
+    "095429fe",
+    "b9e11246",
+    "51017310",
+    "9008fd3b",
+    "2fa7fab2"
+  ],
+  "decisions": [
+    "Provider adapters no longer import or bind a different registered adapter; shared logic has explicit per-file inventories including package entry files.",
+    "A generic adapter may serve multiple registrations; task-specific parameter files remain isolated.",
+    "Replace aggregate ManiSkill PPO/replay parameter tables with 24 selected-provider JSON files. Shared workflows preserve raw commands, state restoration, terminal recording and task hooks.",
+    "Replay resolves the actual native joint/EE-pos/EE-pose controller and config classes. Both replay and PPO reject same-name controller substitutes; replay also rejects subclasses.",
+    "Keep PushT fixed goal parameters and RollBall reset history contracts in their owning profile files, not generic shared code.",
+    "Preserve StackCube Panda v3 URDF selection; other reviewed Panda profiles retain v2.",
+    "Unify three MimicGen frozen Git source verifiers; remove the dormant native provider dispatcher and migrate its validation script to the registry."
+  ],
+  "verification": {
+    "full_pytest": {
+      "result": "passed",
+      "command": "PYTHONDONTWRITEBYTECODE=1 SIM_PLATFORM_DATA=/tmp/sim-provider-full-data XDG_CACHE_HOME=/tmp/sim-provider-full-cache .venv/bin/python -m pytest -q -ra -p no:cacheprovider tests --basetemp=/tmp/sim-provider-full-pytest",
+      "passed": 8511,
+      "skipped": 8,
+      "warnings": 3,
+      "seconds": 369.84,
+      "skip_reasons": {
+        "independent_LeRobot_export_environment": 6,
+        "LIBERO_metric_native_dependencies": 1,
+        "optional_frozen_LIBERO_fixture": 1
+      },
+      "environment": "Isolated worktree, linked control-plane venv and pinned runtimes; separate temporary data/cache/output roots; local Unix socket tests enabled."
+    },
+    "integration": {
+      "passed": 678,
+      "warnings": 1,
+      "seconds": 4.75,
+      "scope": "all provider isolation cases, shared family contracts, affected native/LIBERO/RoboTwin recording and source checks"
+    },
+    "focused": {
+      "mimicgen_passed": 2341,
+      "replay_passed": 844,
+      "ppo_passed": 349
+    },
+    "behavior_comparison": {
+      "replay_profiles_and_provenance": 12,
+      "ppo_asset_and_profile_bindings": 26,
+      "ppo_parameter_snapshots": 12,
+      "unchanged_moved_mimicgen_asts": 24
+    },
+    "independent_review": "Final main..2fa7fab2 review found no blocking issue or stale moved-symbol imports; shared inventories and task parameters are isolated. Earlier review findings (PushT/RollBall coupling and missing PPO controller source) were corrected before full regression.",
+    "static_checks": {
+      "result": "passed",
+      "markdown_files": 48,
+      "broken_links": 0,
+      "validation_metadata_errors": 0
+    }
+  },
+  "size": {
+    "base": "449481b2",
+    "adapter_count": 24,
+    "adapter_python_lines_before": 9072,
+    "shared_python_lines_before": 308,
+    "adapter_python_lines_after": 4257,
+    "shared_python_lines_after": 1332,
+    "note": "Python line counts include all 24 adapter packages and the shared package; JSON parameters are separate and not counted as deleted behavior."
+  },
+  "not_covered": [
+    "No renewed model/provider qualification or native GPU rollout; affected execution identities require formal NATIVE_VALIDATION and official LeRobot write/readback.",
+    "Non-native full dependency closure, capacity limits and other roadmap items remain open.",
+    "No frontend changes or frontend validation."
+  ],
+  "cleanup": {
+    "scope": "Only completed task-owned test outputs and temporary review artifacts; preserve fixed environments, source data, runtime assets and model inputs.",
+    "inventory": ".local-data/maintenance/provider-isolation-20261115-01a1df9b.json.gz",
+    "ppo_inventory_limitation": "PPO cleanup recorded 20 artifact root paths; nested file counts and sizes were not retained.",
+    "storage_summary": {
+      ".cache": "154 GiB: uv83G, wheels29G, uv-robodojo15G, ov9.4G, uv-robotwin8.1G, uv-groot4.4G plus smaller installation/runtime caches; retained.",
+      ".local-data": "100 GiB: source-replay100G, runtime-home8.7M, platform2.2M, maintenance4.9M plus small bindings/logs; official inputs and current instance retained.",
+      ".runtimes": "219 GiB: envs132G, sources44G, assets42G, tools2.2G, python495M, overlays17M; installed runtimes retained."
+    },
+    "recorded_files_or_links": 158712,
+    "recorded_file_bytes": 1342344972,
+    "excluded_from_size_totals": "PPO temporary outputs: root paths recorded, nested file sizes unavailable."
+  }
+}

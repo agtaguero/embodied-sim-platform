@@ -25,5 +25,18 @@ sources 最多 64 个不重复的仓库相对文件/目录，限 local_platform�
 共享依赖变化会使实际引用它的 provider 失效。展示、导出协调与未使用的生成模块不整体混入 worker 身份。
 配方参数、解释器、包和资产由各自指纹冻结，任一当前依赖变化都不能复用旧证据。
 
+共享实现放在 `generation/{maniskill,robocasa,robotwin,libero}_shared/`，
+登记逐文件列出实际使用的帮助模块及包入口；provider 不导入或绑定另一个登记入口。
+多个任务使用同一个通用 adapter 时可以共用该入口，但各自的任务参数独立登记。
+ManiSkill 的 12 个 PPO 与 12 个回放 provider 分别读取
+`config/generation/maniskill-{ppo,replay}-profiles/<module>.json`，不再绑定家族总表。
+控制器、资产、录制与执行流程共用实现，任务参数、PushT 固定目标和 RollBall 历史状态合同
+由各 provider 的配置与专属钩子提供。
+
+[隔离回归](../../tests/generation/test_provider_dependency_isolation.py)遍历全部登记，
+禁止跨 provider 入口依赖并检查共享代码登记；真实清单的修改实验验证专属代码、登记和参数
+只更新所选身份，共享代码更新实际依赖者，公共 worker 身份保持独立。
+这项约束不等同于非 native 代码的自动全闭包，剩余边界见[后续工作](../design/roadmap.md)。
+
 新增 provider 同时提供配方、真实依赖清单、边界回归和[原生轨迹验收](native-synthesis-validation.md)。
 登记不授予能力，也不自行解决资源调度；遵循统一租约、取消、回收与发布合同。

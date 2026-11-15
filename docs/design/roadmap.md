@@ -42,20 +42,11 @@ CI 尚未启用；需要时配置工作流与权限。控制面可安装包在�
 
 重测开始前：
 
-1. **Provider 身份影响面**：78 个 provider 中 73 个的 sources 绑定其他 provider 的模块
-   （`robocasa_mimicgen` 被 41 个引用，`native_maniskill` 27 个，`native_ppo_ee` 7 个）；
-   11 个 PPO、12 个回放 provider 各共用一个 `config/generation/maniskill-*-profiles.json`。
-   共享代码移入明确的共享包，参数表按 provider 拆分，增加测试禁止 provider 互相引用，
-   使[登记与执行身份](../guides/generation-providers.md)的隔离要求成立。
-2. **ManiSkill 家族收敛**：回放与 PPO 的 24 个包仍有 8,999 行；回放 runtime 的控制器类型检查已分叉
-   （5 个比较类对象，6 个只比较类名）。统一到 `generation/maniskill_shared/` 与参数表。
-   MimicGen 冻结源 Git 校验仍有 3 份（`robocasa_mimicgen_runtime.py`、`robocasa_mimicgen_drawers/runtime.py`、
-   `robocasa_mimicgen_tasks_runtime.py`）。
-3. **执行清单全闭包**：非 native 依赖仍由各清单手写。需先定边界：分派模块的函数内导入使全闭包对每个
+1. **执行清单全闭包**：非 native 依赖仍由各清单手写。需先定边界：分派模块的函数内导入使全闭包对每个
    provider 都过度近似；RoboCasa 模型清单通配 `robocasa_execution/*.py`，LIBERO 绑定 `models/control.py`
    等控制面文件；串行 preflight 依赖模型资格覆盖策略代码；资源评估、场景组合、组合任务与资产检查 worker
    的清单尚未纳入闭包测试。
-4. **容量上限**：`cpu_slots` 的 SQLite CHECK 只允许 1/2，GPU 最多 2 张，空闲显存门槛固定 2048 MiB；
+2. **容量上限**：`cpu_slots` 的 SQLite CHECK 只允许 1/2，GPU 最多 2 张，空闲显存门槛固定 2048 MiB；
    按[部署差距](scheduling-deployment-audit.md)改为配置，宜在新实例建库前完成以免迁移。
 
 之后：

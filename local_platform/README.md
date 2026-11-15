@@ -31,6 +31,8 @@ JSON 策略进程的子类必须声明协议、消息预算、前向操作及元
 生成目录展示的 TTL 只标记快照过期；已有结果的重新扫描由显式刷新触发，读取展示不会授予执行资格。
 
 生成 worker 绑定实际公共执行核心，并在导入所选 provider 前独立核对其身份。
+Provider 入口不互相引用，共用实现位于 `generation/*_shared/`；登记显式绑定使用的共享文件。
+ManiSkill 的 24 个 PPO/回放入口共用校验、资产和执行流程，各自参数文件独立参与身份计算。
 模型、原生 preflight、生成 provider 与采集清单经 `native/source_identity.py` 自动绑定所触达的
 `native/` 代码及其全部依赖，闭包由 `tests/native_execution/test_execution_source_closure.py` 核对；
 目录和实现变化会使旧资格失效。
