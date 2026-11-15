@@ -113,6 +113,14 @@ def _prepared_annotations(prepared, task_id):
 
 
 def execution_binding(runtime_root, task_id, *, fresh=False):
+    return bind_execution(runtime_root, task_id, task_binding, fresh=fresh)
+
+
+def verify_execution(spec):
+    return verify_bound_execution(spec, recipe_binding, execution_binding)
+
+
+def bind_execution(runtime_root, task_id, task_binding, *, fresh=False):
     """Fail closed until source conversion and official preparation are frozen."""
     root = Path(runtime_root).resolve()
     definition, task = task_binding(task_id)
@@ -189,7 +197,7 @@ def execution_binding(runtime_root, task_id, *, fresh=False):
                 mimicgen_prepared=prepared, mimicgen_runtime=runtime)
 
 
-def verify_execution(spec):
+def verify_bound_execution(spec, recipe_binding, execution_binding):
     """Revalidate this exact task and import only the frozen official code."""
     execution, recipe = spec['execution'], spec['recipe']
     task_id = recipe.get('task_id')

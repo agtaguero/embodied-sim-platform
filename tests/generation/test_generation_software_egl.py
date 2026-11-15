@@ -15,7 +15,7 @@ def test_software_selection_tracks_device_namespace(monkeypatch, renderer, hardw
     import os
 
     fixed = {"required_device_extension": software_egl.DEVICE_EXTENSION}
-    monkeypatch.setattr(renderer, "identity", lambda **_: fixed)
+    monkeypatch.setattr(software_egl, "identity", lambda **_: fixed)
     monkeypatch.setattr(software_egl, "_device_extensions", lambda:
                         ["EGL_EXT_device_drm"] * hardware_count + [software_egl.DEVICE_EXTENSION])
     for key, value in renderer.ENVIRONMENT.items():
@@ -45,13 +45,13 @@ def test_old_fixed_ordinal_identity_cannot_authorize_new_selection(tmp_path, mon
     vendor = tmp_path / "vendor.json"
     vendor.write_text(json.dumps({"ICD": {"library_path": "libEGL_mesa.so.0"}}))
     monkeypatch.setitem(renderer.ENVIRONMENT, "__EGL_VENDOR_LIBRARY_FILENAMES", str(vendor))
-    monkeypatch.setattr(renderer, "DRIVER_FILES", (str(vendor),))
+    monkeypatch.setattr(software_egl, "DRIVER_FILES", (str(vendor),))
     fixed = renderer.identity(fresh=True)
     assert fixed["device_selection_policy"] == software_egl.SELECTION_POLICY
     assert "MUJOCO_EGL_DEVICE_ID" not in fixed["environment"]
     old = deepcopy(fixed)
     old.pop("device_selection_policy")
     old["environment"]["MUJOCO_EGL_DEVICE_ID"] = "2"
-    monkeypatch.setattr(renderer, "configure_device", lambda: pytest.fail("Must reject before EGL"))
+    monkeypatch.setattr(software_egl, "configure_device", lambda: pytest.fail("Must reject before EGL"))
     with pytest.raises(ValueError, match="differs from the frozen plan"):
         renderer.configure(old)

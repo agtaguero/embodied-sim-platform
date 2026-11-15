@@ -114,6 +114,7 @@ def bound_input(tmp_path, monkeypatch, request):
 
 
 def make_bound_input(tmp_path, monkeypatch, task_id, *, runtime=runtime):
+    from local_platform.generation import robocasa_mimicgen_tasks_runtime as shared_runtime
     definition = copy.deepcopy(runtime.load_task_definition(task_id))
     task = definition['runtime']
     source = definition['source']
@@ -163,29 +164,29 @@ def make_bound_input(tmp_path, monkeypatch, task_id, *, runtime=runtime):
     config = tmp_path / 'binding.json'
     config.write_text(json.dumps(definition))
     monkeypatch.setattr(runtime, 'load_task_definition', lambda _: json.loads(config.read_text()))
-    monkeypatch.setattr(runtime.robocasa_mimicgen_assets, 'identity',
+    monkeypatch.setattr(shared_runtime.robocasa_mimicgen_assets, 'identity',
         lambda *a, **kw: {'manifest_sha256': kw['expected_manifest_sha256'], 'assets_verified': kw['fresh']})
     fresh_calls = []
     def source(selected_task, root, *, fresh):
         assert selected_task == task_id
         fresh_calls.append(fresh)
         return copy.deepcopy(official)
-    monkeypatch.setattr(runtime, 'source_identity', source)
+    monkeypatch.setattr(shared_runtime, 'source_identity', source)
     def git(command, **kwargs):
         if command[3] == 'status':
             return ''
         directory = Path(command[2]).name
         return next(record['revision'] for record in task['sources'].values() if record['directory'] == directory)
-    monkeypatch.setattr(runtime.subprocess, 'check_output', git)
+    monkeypatch.setattr(shared_runtime.subprocess, 'check_output', git)
     recipe = dict(id=f'robocasa.{task_id}.mimicgen.v1', provider=task['provider_id'],
         benchmark_id='robocasa', task_id=task_id, robot_id='PandaOmron', method='DEMO_AUGMENT',
         source_kind='official', backend_id='mujoco', control_mode='HYBRID_MOBILE_BASE_OSC_POSE')
     execution = dict(runtime_root=str(tmp_path), versions={'numpy': 'fixed'},
         **runtime.execution_binding(tmp_path, task_id))
-    monkeypatch.setattr(runtime.importlib.metadata, 'version', lambda name: 'fixed')
-    monkeypatch.setattr(runtime.importlib, 'import_module', lambda name: SimpleNamespace(
+    monkeypatch.setattr(shared_runtime.importlib.metadata, 'version', lambda name: 'fixed')
+    monkeypatch.setattr(shared_runtime.importlib, 'import_module', lambda name: SimpleNamespace(
         __file__=str(Path(execution['mimicgen_runtime']['sources'][name]['path']) / name / '__init__.py')))
-    monkeypatch.setattr(runtime.sys, 'path', list(runtime.sys.path))
+    monkeypatch.setattr(shared_runtime.sys, 'path', list(shared_runtime.sys.path))
     for key in ('MUJOCO_GL', 'NUMBA_CACHE_DIR', 'MPLCONFIGDIR'):
         monkeypatch.setenv(key, str(tmp_path / key))
     return SimpleNamespace(spec={'recipe': recipe, 'execution': execution}, root=tmp_path,

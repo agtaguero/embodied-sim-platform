@@ -133,7 +133,8 @@ def test_runtime_and_other_task_configuration_do_not_change_source_identity(task
     assert source.source_identity(f['task'], f['root'], fresh=True) == before
 
 
-def test_temperature_input_preserves_original_initial_state_and_sink_reference(tmp_path, monkeypatch):
+@pytest.mark.parametrize('newline', ['\n', '\r\n'])
+def test_temperature_input_preserves_original_initial_state_and_sink_reference(tmp_path, monkeypatch, newline):
     f = make_task_source(tmp_path, monkeypatch, 'AdjustWaterTemperature')
     originals = {}
     for index, episode in enumerate(f['episodes']):
@@ -142,6 +143,7 @@ def test_temperature_input_preserves_original_initial_state_and_sink_reference(t
         metadata = dict(object_cfgs=[], fixture_refs={'sink': f'sink_{index}_group'},
                         initial_temp_state='cold' if index % 2 == 0 else 'hot')
         atomic_json(path, metadata)
+        path.write_bytes(path.read_bytes().replace(b'\n', newline.encode()))
         originals[key] = path.read_bytes()
         episode.update(fixture_refs=metadata['fixture_refs'], metadata_sha256=file_hash(path))
     f['reseal']()

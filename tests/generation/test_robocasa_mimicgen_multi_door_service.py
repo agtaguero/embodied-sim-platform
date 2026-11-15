@@ -1,7 +1,6 @@
 """Exact dynamic-door admission and publication dispatch."""
 import copy
 import sys
-import threading
 from types import SimpleNamespace
 
 import numpy as np
@@ -18,13 +17,13 @@ from tests.generation.test_robocasa_mimicgen_multi_door_lineage import bound_pla
 
 
 @pytest.fixture(params=['CloseCabinet', 'CloseFridge'])
-def dynamic_service(request, tmp_path, monkeypatch, robocasa_mimicgen_multi_door_lineage_frozen_dynamic_bindings):
+def dynamic_service(request, tmp_path, monkeypatch, robocasa_mimicgen_multi_door_lineage_frozen_dynamic_bindings, execution_capacity):
     spec = bound_plan(request.param)
     recipe = spec['recipe']
     recipe.update(available=True, release='1.0.0', identity_sha256='unit-identity',
                   execution=dict(python=sys.executable, **spec['execution']))
     monkeypatch.setattr(service_module, 'code_identity', lambda: 'unit-worker')
-    manager = SimpleNamespace(directory=tmp_path/'data', compute_lock=threading.Lock())
+    manager = SimpleNamespace(directory=tmp_path/'data', compute_lock=execution_capacity)
     return GenerationService(manager, lambda: [copy.deepcopy(recipe)]), recipe
 
 

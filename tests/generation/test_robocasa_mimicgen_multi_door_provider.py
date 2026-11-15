@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from local_platform.generation import robocasa_mimicgen_multi_door as provider
+from local_platform.generation import robocasa_mimicgen_dynamic as dynamic
 from local_platform.data_assets.dataset import read_episode
 from local_platform.generation.provider_registry import registration, load_provider
 from tests.generation.test_robocasa_mimicgen_tasks_provider import FakeEnv, config, plan
@@ -21,7 +22,7 @@ def test_original_randomization_called_once_and_returns_identical_object():
             calls.append(True)
             return returned
 
-    generator = provider.observing_generator(Generator, observed)()
+    generator = dynamic.observing_generator(Generator, observed)()
     assert generator.randomize_subtask_boundaries() is returned
     assert calls == [True]
     snapshot = copy.deepcopy(observed)
@@ -50,7 +51,7 @@ def test_skip_observes_each_original_call_once_and_empty_segments(skips, lengths
             extraction.append(len(extraction))
             return NS(sample=len(extraction))
 
-    wrapper = provider.DynamicStageInterface(Interface(), recorder)
+    wrapper = dynamic.DynamicStageInterface(Interface(), recorder)
     for stage in range(4):
         wrapper.get_datagen_info()  # Official generator does this even before skipped stages.
         assert wrapper.skip_stage(stage) is skips[stage]
@@ -118,8 +119,8 @@ def install(monkeypatch, one_door, empty_stage):
         demo_keys=lambda *a, **kw: [f'demo_{i}' for i in range(10)],
         env_metadata=lambda **kw: dict(env_kwargs=dict(controller_configs=dict(type='HYBRID_MOBILE_BASE'))))
     monkeypatch.setattr(provider, 'verify_execution', lambda spec: None)
-    monkeypatch.setattr(provider, '_official_api', lambda: api)
-    monkeypatch.setattr(provider, '_config', lambda *a: config())
+    monkeypatch.setattr(dynamic, '_official_api', lambda: api)
+    monkeypatch.setattr(dynamic, '_config', lambda *a: config())
     return created, skips, extracts, randomizations
 
 

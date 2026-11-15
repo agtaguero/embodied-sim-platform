@@ -12,33 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 
-def audit_trajectory(arrays, metadata, count):
-    """Cross-check recorded physical clocks and flags, without a simulator."""
-    import numpy as np
-    if any(len(v) != count+1 for k, v in arrays.items() if k.startswith(('obs__', 'state__'))):
-        raise ValueError('Incomplete T+1 source trajectory')
-    expected_time = np.arange(count+1, dtype=np.int64)*50000000
-    if not np.array_equal(arrays['sim_time_ns'], expected_time):
-        raise ValueError('Replay timing does not record one 20 Hz call per source command')
-    physical = arrays['state__mujoco_flattened']
-    if (physical.ndim != 2 or physical.shape[0] != count+1 or physical.shape[1] < 1
-            or not np.isfinite(physical).all()
-            or not np.allclose(physical[:, 0]-physical[0, 0], expected_time/1e9, rtol=0, atol=1e-8)):
-        raise ValueError('Recorded MuJoCo physical clock differs from trajectory timestamps')
-    success, done = arrays['state__native_success'], arrays['state__native_done']
-    if (success.dtype != np.bool_ or done.dtype != np.bool_
-            or success.shape != (count+1,) or done.shape != (count+1,)
-            or success[0] or not success[-1] or done.any()):
-        raise ValueError('Recorded native success/done flags differ from the finite replay contract')
-    first_success = int(np.flatnonzero(success)[0])
-    if metadata['quality'].get('first_success_step') != first_success:
-        raise ValueError('First native success metadata differs from recorded state flags')
-    for camera in ('robot0_agentview_left', 'robot0_eye_in_hand'):
-        rgb = arrays['obs__rgb_'+camera]
-        if (rgb.dtype != np.uint8 or rgb.shape != (count+1, 128, 128, 3)
-                or not int(np.ptp(rgb[0])) or not np.any(rgb != rgb[0])):
-            raise ValueError('Recorded native RGB camera is incomplete, constant or unchanged')
-    return first_success
+from scripts.validation.validate_robocasa_source_replay import audit_trajectory
 
 
 def audit(directory):

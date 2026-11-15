@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from local_platform.generation.source_replay_libero_suites import source as sources
-from local_platform.generation import libero_software_renderer as renderer
+from local_platform.generation import libero_software_renderer as renderer, software_egl
 from local_platform.generation.source_replay import file_hash
 
 
@@ -124,7 +124,7 @@ def test_worker_rehashes_driver_bytes_even_when_timestamp_cache_is_stale(tmp_pat
     driver = tmp_path / "driver.so"
     driver.write_bytes(b"original")
     monkeypatch.setitem(renderer.ENVIRONMENT, "__EGL_VENDOR_LIBRARY_FILENAMES", str(vendor))
-    monkeypatch.setattr(renderer, "DRIVER_FILES", (str(vendor), str(driver)))
+    monkeypatch.setattr(software_egl, "DRIVER_FILES", (str(vendor), str(driver)))
     fixed = renderer.identity()
     driver.write_bytes(b"modified")
     # Filesystems may retain the same timestamps for two rapid same-size writes.

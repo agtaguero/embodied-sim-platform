@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import shutil
@@ -154,39 +153,7 @@ def _payload(data, episode, modality, mapping, forward):
 
 
 def build_index(data, runtime_root, source):
-    """Validate every retained action/state/model and official action round trip."""
-    data, root = Path(data), Path(runtime_root)
-    meta = _task_metadata(data, source)
-    resources = bootstrap_assets(source, root, fresh=True)
-    assets = {r['path']: r for r in resources}
-    files, episodes = [], []
-    for path in sorted(data.rglob('*')):
-        if path.is_symlink():
-            raise ValueError('Source contains a symlink')
-        if path.is_file():
-            files.append(dict(path=path.relative_to(data).as_posix(), size_bytes=path.stat().st_size,
-                              sha256=file_hash(path)))
-    modality = read_json(data/'meta/modality.json')
-    mapping, forward, _ = _official_forward(root)
-    for number, directory in enumerate(sorted((data/'extras').glob('episode_*'))):
-        if directory.name != f'episode_{number:06d}':
-            raise ValueError('Complete source episode order differs')
-        episode = dict(key=directory.name)
-        raw, actions, states, model, tree, metadata = _payload(data, episode, modality, mapping, forward)
-        references = [n.get('file') for n in tree.iter() if n.get('file')]
-        references.extend(c['info']['mjcf_path'] for c in metadata['object_cfgs'])
-        for name in references:
-            relative = asset_logical_path(asset_path(name, root), root)
-            if relative not in assets:
-                raise ValueError('Source resource is outside the frozen bootstrap subset: '+relative)
-        episodes.append(dict(key=directory.name, steps=len(actions), state_width=states.shape[1],
-                             fixture_refs=metadata['fixture_refs'],
-                             metadata_sha256=file_hash(directory/'ep_meta.json')))
-    if len(episodes) != source['episode_count'] or sum(e['steps'] for e in episodes) != meta['total']:
-        raise ValueError('Complete source episode/sample count differs')
-    _selected_files(episodes, source)
-    return dict(schema_version='robocasa-registry-index.v1', files=files, episodes=episodes,
-                assets=resources, bootstrap_assets_sha256=source['bootstrap_assets_sha256'])
+    return index_source(data, runtime_root, source, _payload)
 
 
 def source_identity(task_id, runtime_root, *, fresh=False):
@@ -279,10 +246,51 @@ def install_source(task_id, runtime_root, archive_path):
 
 
 def prepare_input(runtime_root, *, task_id, n=10, output_directory=None):
+    return convert_input(runtime_root, definition(task_id), _payload,
+                         n=n, output_directory=output_directory)
+
+
+def index_source(data, runtime_root, source, payload):
+    """Validate every retained action/state/model and official action round trip."""
+    data, root = Path(data), Path(runtime_root)
+    meta = _task_metadata(data, source)
+    resources = bootstrap_assets(source, root, fresh=True)
+    assets = {r['path']: r for r in resources}
+    files, episodes = [], []
+    for path in sorted(data.rglob('*')):
+        if path.is_symlink():
+            raise ValueError('Source contains a symlink')
+        if path.is_file():
+            files.append(dict(path=path.relative_to(data).as_posix(), size_bytes=path.stat().st_size,
+                              sha256=file_hash(path)))
+    modality = read_json(data/'meta/modality.json')
+    mapping, forward, _ = _official_forward(root)
+    for number, directory in enumerate(sorted((data/'extras').glob('episode_*'))):
+        if directory.name != f'episode_{number:06d}':
+            raise ValueError('Complete source episode order differs')
+        episode = dict(key=directory.name)
+        raw, actions, states, model, tree, metadata = payload(data, episode, modality, mapping, forward)
+        references = [n.get('file') for n in tree.iter() if n.get('file')]
+        references.extend(c['info']['mjcf_path'] for c in metadata['object_cfgs'])
+        for name in references:
+            relative = asset_logical_path(asset_path(name, root), root)
+            if relative not in assets:
+                raise ValueError('Source resource is outside the frozen bootstrap subset: '+relative)
+        episodes.append(dict(key=directory.name, steps=len(actions), state_width=states.shape[1],
+                             fixture_refs=metadata['fixture_refs'],
+                             metadata_sha256=file_hash(directory/'ep_meta.json')))
+    if len(episodes) != source['episode_count'] or sum(e['steps'] for e in episodes) != meta['total']:
+        raise ValueError('Complete source episode/sample count differs')
+    _selected_files(episodes, source)
+    return dict(schema_version='robocasa-registry-index.v1', files=files, episodes=episodes,
+                assets=resources, bootstrap_assets_sha256=source['bootstrap_assets_sha256'])
+
+
+def convert_input(runtime_root, source, payload, *, n=10, output_directory=None, conversion=None):
     """Write exactly first ten demos, preserving float64 values and raw metadata."""
     import h5py
 
-    source = definition(task_id)
+    task_id = source['task_id']
     if type(n) is not int or n != SOURCE_COUNT:
         raise ValueError('Input requires exactly the frozen first ten episodes')
     root = Path(runtime_root).resolve()
@@ -307,6 +315,8 @@ def prepare_input(runtime_root, *, task_id, n=10, output_directory=None):
         original_hdf5_demo_names_recoverable=False, original_hdf5_masks_recoverable=False,
         datagen_info_present=False, simulation_performed=False,
         verification_scope=dict(VERIFICATION_SCOPE), original_dataset_metadata=meta, selected_episodes=[])
+    if conversion is not None:
+        provenance['platform_conversion'] = conversion
     try:
         hdf5 = temporary/'source.hdf5'
         with h5py.File(hdf5, 'x') as out:
@@ -316,10 +326,10 @@ def prepare_input(runtime_root, *, task_id, n=10, output_directory=None):
                     group.attrs[key] = json.dumps(value, ensure_ascii=False, allow_nan=False) if isinstance(value, (dict, list)) else value
             total = 0
             for i, episode in enumerate(selected):
-                raw, actions, states, model, _, _ = _payload(data, episode, modality, mapping, forward)
+                raw, actions, states, model, _, _ = payload(data, episode, modality, mapping, forward)
                 if states.shape != (episode['steps'], episode['state_width']):
                     raise ValueError('Source payload differs from indexed layout')
-                ep_text = (data/'extras'/episode['key']/'ep_meta.json').read_text(encoding='utf-8')
+                ep_text = (data/'extras'/episode['key']/'ep_meta.json').read_bytes().decode('utf-8')
                 label = f'demo_{i}'
                 demo = group.create_group(label)
                 demo.create_dataset('states', data=states)

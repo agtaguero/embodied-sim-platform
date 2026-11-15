@@ -1,7 +1,6 @@
 """Per-task official MimicGen admission, source ownership and publication contracts."""
 import copy
 import sys
-import threading
 from types import SimpleNamespace
 
 import numpy as np
@@ -21,13 +20,13 @@ pytestmark = pytest.mark.usefixtures("robocasa_mimicgen_tasks_lineage_frozen_bin
 
 
 @pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'AdjustWaterTemperature', 'TurnSinkSpout', 'TurnOnToaster', 'AdjustToasterOvenTemperature', 'TurnOnToasterOven', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnStove', 'TurnOffStove', 'PreheatOven', 'OpenBlenderLid', 'CloseBlenderLid', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine'])
-def drawer(request, tmp_path, monkeypatch):
+def drawer(request, tmp_path, monkeypatch, execution_capacity):
     spec = bound_plan(request.param)
     recipe = spec['recipe']
     recipe.update(available=True, release='1.0.0', identity_sha256='unit-identity',
                   execution=dict(python=sys.executable, **spec['execution']))
     monkeypatch.setattr(service_module, 'code_identity', lambda: 'unit-worker')
-    manager = SimpleNamespace(directory=tmp_path/'data', compute_lock=threading.Lock())
+    manager = SimpleNamespace(directory=tmp_path/'data', compute_lock=execution_capacity)
     service = GenerationService(manager, lambda: [copy.deepcopy(recipe)])
     return service, recipe
 

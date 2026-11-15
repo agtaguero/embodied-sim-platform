@@ -1,7 +1,6 @@
 """Open-specific binding and passive stage observations; no native acceptance."""
 import copy
 import sys
-import threading
 from types import SimpleNamespace as NS
 
 import numpy as np
@@ -10,7 +9,7 @@ from fastapi import HTTPException
 
 from local_platform.generation import catalog
 from local_platform.generation_control import service as service_module
-from local_platform.generation import robocasa_mimicgen_multi_door as close_provider
+from local_platform.generation import robocasa_mimicgen_dynamic as dynamic
 from local_platform.generation import robocasa_mimicgen_multi_door_lineage as close_lineage
 from local_platform.generation import robocasa_mimicgen_multi_door_runtime as close_runtime
 from local_platform.generation import robocasa_mimicgen_open_multi_door as provider
@@ -53,9 +52,7 @@ def stage_record(empty_stage=None):
         source_demo_inds=indices, source_demo_labels=list(indices))
 
 
-def test_open_reuses_only_unchanged_passive_observers():
-    assert provider.DynamicStageInterface is close_provider.DynamicStageInterface
-    assert provider.observing_generator is close_provider.observing_generator
+def test_open_uses_its_exact_runtime_and_stage_validation():
     assert provider.verify_execution is runtime.verify_execution
     assert provider.validate_dynamic_stages is lineage.validate_dynamic_stages
 
@@ -188,8 +185,8 @@ def install(monkeypatch, handle_count, empty_stage):
         demo_keys=lambda *a, **kw: [f'demo_{i}' for i in range(10)],
         env_metadata=lambda **kw: dict(env_kwargs=dict(controller_configs=dict(type='HYBRID_MOBILE_BASE'))))
     monkeypatch.setattr(provider, 'verify_execution', lambda spec: None)
-    monkeypatch.setattr(provider, '_official_api', lambda: api)
-    monkeypatch.setattr(provider, '_config', lambda *a: config())
+    monkeypatch.setattr(dynamic, '_official_api', lambda: api)
+    monkeypatch.setattr(dynamic, '_config', lambda *a: config())
     return created, skips, extracts, randomizations
 
 
@@ -220,7 +217,7 @@ def test_original_four_calls_and_actual_segments_preserve_any_step_success(
 
 
 @pytest.fixture(params=TASKS)
-def open_service(request, tmp_path, monkeypatch):
+def open_service(request, tmp_path, monkeypatch, execution_capacity):
     def binding(task_id):
         value = copy.deepcopy(load_task_definition(task_id))
         value['runtime'].update(input_sha256='b' * 64, prepared=dict(sha256='c' * 64))
@@ -232,7 +229,7 @@ def open_service(request, tmp_path, monkeypatch):
     recipe.update(available=True, release='1.0.0', identity_sha256='unit-identity',
                   execution=dict(python=sys.executable, **spec['execution']))
     monkeypatch.setattr(service_module, 'code_identity', lambda: 'unit-worker')
-    manager = NS(directory=tmp_path/'data', compute_lock=threading.Lock())
+    manager = NS(directory=tmp_path/'data', compute_lock=execution_capacity)
     return GenerationService(manager, lambda: [copy.deepcopy(recipe)]), spec
 
 
@@ -311,6 +308,6 @@ def test_catalog_open_route_uses_own_partial_admission_and_registration(monkeypa
         assert [p for p in entry['sources'] if '/robocasa-mimicgen-tasks/' in p] == [
             f'config/generation/robocasa-mimicgen-tasks/{task}.json',
             f'config/generation/robocasa-mimicgen-tasks/assets/{task}.json']
-        assert 'local_platform/generation/robocasa_mimicgen_multi_door.py' in entry['sources']
+        assert 'local_platform/generation/robocasa_mimicgen_dynamic.py' in entry['sources']
         # The registered package includes its runtime and lineage helper sources.
         assert load_provider(identifier) is provider

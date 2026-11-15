@@ -1,7 +1,6 @@
 """Official-pool plan admission and cross-method source split protection."""
 import copy
 import sys
-import threading
 from types import SimpleNamespace
 
 from fastapi import HTTPException
@@ -16,7 +15,7 @@ from local_platform.generation.source_replay import source_family
 
 
 @pytest.fixture
-def setup(tmp_path, monkeypatch):
+def setup(tmp_path, monkeypatch, execution_capacity):
     original = dict(id='official-source', sha256='a'*64, task_id='PickPlaceCounterToSink',
                     robot_id='PandaOmron', control_mode='HYBRID_MOBILE_BASE_OSC_POSE')
     fixed = dict(source=original, episodes=[{'key': f'episode_{i:06d}'} for i in range(3)])
@@ -29,7 +28,7 @@ def setup(tmp_path, monkeypatch):
         execution=dict(python=sys.executable, official_source=fixed, mimicgen_input=prepared))
     monkeypatch.setattr(service_module, 'code_identity', lambda: 'unit-code')
     recipes = [recipe]
-    manager = SimpleNamespace(directory=tmp_path/'data', compute_lock=threading.Lock())
+    manager = SimpleNamespace(directory=tmp_path/'data', compute_lock=execution_capacity)
     service = GenerationService(manager, lambda: copy.deepcopy(recipes))
     return service, recipes
 

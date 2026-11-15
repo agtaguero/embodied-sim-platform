@@ -4,6 +4,17 @@ import os
 import pytest
 
 
+@pytest.fixture
+def execution_capacity(tmp_path):
+    """Use the production lease contract in isolated service fixtures."""
+    from local_platform.execution_capacity import ExecutionCapacity
+    capacity = ExecutionCapacity(tmp_path / 'execution-owner').start()
+    try:
+        yield capacity
+    finally:
+        capacity.close()
+
+
 @pytest.fixture(autouse=True)
 def _restore_process_environment():
     """Undo ``os.environ`` changes a test makes in-process.

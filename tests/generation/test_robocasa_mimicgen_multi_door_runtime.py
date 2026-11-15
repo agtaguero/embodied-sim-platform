@@ -54,6 +54,6 @@ def test_unprepared_dynamic_input_fails_before_expensive_reads(tmp_path, monkeyp
     definition = copy.deepcopy(runtime.load_task_definition('CloseCabinet'))
     definition['runtime']['input_sha256'] = None
     monkeypatch.setattr(runtime, 'load_task_definition', lambda _: definition)
-    monkeypatch.setattr(runtime, 'source_identity', lambda *a, **kw: pytest.fail('Unprepared source read'))
+    monkeypatch.setattr(fixed_runtime, 'source_identity', lambda *a, **kw: pytest.fail('Unprepared source read'))
     with pytest.raises(ValueError, match='not ready'):
         runtime.execution_binding(tmp_path, 'CloseCabinet')

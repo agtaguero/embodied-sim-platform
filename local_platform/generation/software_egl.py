@@ -2,6 +2,10 @@
 from __future__ import annotations
 
 import ctypes
+import json
+from pathlib import Path
+
+from .source_replay import _cached_hash, file_hash
 import os
 
 DEVICE_EXTENSION = "EGL_MESA_device_software"
@@ -42,3 +46,42 @@ def configure_device():
     index, extensions = matches[0]
     os.environ["MUJOCO_EGL_DEVICE_ID"] = str(index)
     return {"device_index": index, "device_extensions": extensions}
+
+
+ENVIRONMENT = {"__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/50_mesa.json",
+               "LIBGL_ALWAYS_SOFTWARE": "1", "MUJOCO_GL": "egl", "PYOPENGL_PLATFORM": "egl",
+               # Empty CUDA visibility hides every GPU while avoiding robosuite
+               # 1.4's invalid equivalence check between CUDA and EGL indices.
+               "CUDA_VISIBLE_DEVICES": "", "LP_NUM_THREADS": "2"}
+DRIVER_FILES = (ENVIRONMENT["__EGL_VENDOR_LIBRARY_FILENAMES"],
+                "/usr/lib/x86_64-linux-gnu/libEGL.so.1",
+                "/usr/lib/x86_64-linux-gnu/libEGL_mesa.so.0",
+                "/usr/lib/x86_64-linux-gnu/dri/swrast_dri.so")
+
+
+def identity(*, fresh=False):
+    files = {}
+    for selected in DRIVER_FILES:
+        path = Path(selected).resolve(strict=True)
+        before = path.stat()
+        stamp = (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+        digest = file_hash(path) if fresh else _cached_hash(str(path), stamp)
+        after = path.stat()
+        if stamp != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+            raise ValueError("Software rendering driver changed during verification")
+        files[selected] = {"path": str(path), "size_bytes": before.st_size, "sha256": digest}
+    vendor = json.loads(Path(ENVIRONMENT["__EGL_VENDOR_LIBRARY_FILENAMES"]).read_text())
+    if vendor.get("ICD", {}).get("library_path") != "libEGL_mesa.so.0":
+        raise ValueError("Software rendering vendor configuration is not Mesa")
+    return {"environment": dict(ENVIRONMENT), "driver_files": files,
+            "required_device_extension": DEVICE_EXTENSION, "required_renderer": "llvmpipe",
+            "device_selection_policy": SELECTION_POLICY}
+
+
+def configure(expected):
+    if identity(fresh=True) != expected:
+        raise ValueError("Software rendering driver differs from the frozen plan")
+    os.environ.update(ENVIRONMENT)
+    # Device ordinals change when another GPU is hidden from this worker.
+    # Select by the verified vendor's software extension before MuJoCo imports.
+    return configure_device()

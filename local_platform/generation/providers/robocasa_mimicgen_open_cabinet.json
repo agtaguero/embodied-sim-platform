@@ -18,14 +18,13 @@
     "local_platform/robocasa_assets.py",
     "local_platform/generation/robocasa_mimicgen.py",
     "local_platform/generation/robocasa_mimicgen_tasks.py",
-    "local_platform/generation/robocasa_mimicgen_multi_door_runtime.py",
     "local_platform/generation/robocasa_mimicgen_tasks_runtime.py",
     "local_platform/generation/robocasa_mimicgen_tasks_source.py",
-    "local_platform/generation/robocasa_mimicgen_multi_door_lineage.py",
     "local_platform/generation/robocasa_registry_sources.py",
-    "local_platform/generation/robocasa_mimicgen_multi_door.py",
     "config/generation/robocasa-mimicgen-tasks/OpenCabinet.json",
     "config/generation/robocasa-mimicgen-tasks/assets/OpenCabinet.json",
-    "local_platform/data_assets/source_integrity.py"
+    "local_platform/data_assets/source_integrity.py",
+    "local_platform/generation/robocasa_mimicgen_dynamic.py",
+    "local_platform/generation/robocasa_mimicgen_tasks_lineage.py"
   ]
 }
