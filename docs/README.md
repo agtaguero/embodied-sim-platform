@@ -121,7 +121,7 @@
 
 **文档（`docs/*.md`）**
 
-- 每篇新文档都要从本页对应分组链接；`tests/test_doc_links.py` 检查没有遗漏，并检查所有
+- 每篇新文档都要从本页对应分组链接；`tests/tooling/test_doc_links.py` 检查没有遗漏，并检查所有
   Markdown 相对链接和标题锚点（也可运行 `scripts/dev/static_checks.sh`）。
 - 按用途命名：现行说明用 `<领域>-<主题>.md`；范围与规划用 `-scope`、`-plan`、`-goals`
   后缀；进度与交接用 `-progress`、`-handoff` 后缀；一次性阶段记录在文件名末尾加

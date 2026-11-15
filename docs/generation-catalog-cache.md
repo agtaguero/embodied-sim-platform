@@ -19,7 +19,7 @@
 提交可用，过期身份或撤销门禁仍会阻止执行。下面的字节校验规则描述严格读取路径。
 
 前端轮询行为可用 `node apps/web/tests/polling.test.cjs` 复验；后端并发、失败及
-执行隔离见 `tests/test_generation_catalog_snapshot.py`。本轮真实 HTTP、浏览器和
+执行隔离见 `tests/generation/test_generation_catalog_snapshot.py`。本轮真实 HTTP、浏览器和
 完整回归结果见[页面加载验证](validation/validation-generation-page-latency-20261026.json)。
 控制面文件变更会改变全局 worker 计划摘要，因此旧的冻结计划需要重新创建；
 既有 provider 的执行身份与准入证据保持不变。

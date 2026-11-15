@@ -62,7 +62,7 @@ PARTIAL 仅导出已经合格的成功轨迹，保留原始状态、目标数量
 
 ## 验证
 
-`tests/test_generation_lerobot.py` 在独立环境存在时实际调用官方写入器和读取器，
+`tests/generation/test_generation_lerobot.py` 在独立环境存在时实际调用官方写入器和读取器，
 覆盖图像、特权状态、密集控制与原样 NPZ 回读；未安装时明确 skip 原生库测试。
 另有来源跨划分、环境缺失、错误动作转换和异构 profile 拒绝测试。
 这些 CPU fixture 只验证导出实现，不替代 G2 六基准的重新原生执行验收。

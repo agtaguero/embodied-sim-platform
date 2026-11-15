@@ -165,7 +165,7 @@ Commit：`2b2ce5633daac0609375460fd1dd76335db1c09a`；来源：`local:sim-platfo
 
 ## 验证范围
 
-定向测试见 `tests/test_evaluation_protocol_catalog.py`：精确计数、54/42映射、slot和
+定向测试见 `tests/evaluation/test_evaluation_protocol_catalog.py`：精确计数、54/42映射、slot和
 具体初态区别、稳定身份、版本绑定、完整/子集/custom分类、选择与边界拒绝、依赖
 缺项保留分母、RoboDojo配对缺项和来源文件读取边界。测试不调用原生引擎或网络。
 精简执行证据见相应 `docs/validation/validation-evaluation-protocol-catalog-20261102.json`。

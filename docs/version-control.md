@@ -63,7 +63,7 @@ git worktree list
 
 | 修改范围 | 最低验证要求 |
 |---|---|
-| 文档、工程规则 | 检查差异、命令适用性、`git diff --check`；`./scripts/dev/static_checks.sh` 或 `.venv/bin/python -m pytest -q tests/test_doc_links.py` 检查相对链接、标题锚点和文档导航 |
+| 文档、工程规则 | 检查差异、命令适用性、`git diff --check`；`./scripts/dev/static_checks.sh` 或 `.venv/bin/python -m pytest -q tests/tooling/test_doc_links.py` 检查相对链接、标题锚点和文档导航 |
 | 后端局部逻辑 | `.venv/bin/python -m pytest -q tests/<相关测试文件>`；按影响补充有意义的回归；`./scripts/dev/static_checks.sh` 运行 `ruff.toml` 的致命错误类检查（不得对已有文件执行 `ruff format`/`--fix`，以免改变受身份约束的源码） |
 | 跨模块、公共接口或合入主线 | `.venv/bin/python -m pytest -q`，并覆盖相应接口/集成行为 |
 | 前端 | `npm --prefix apps/web run build` 和 `npm --prefix apps/web test`（运行全部前端测试文件，不只挑选相关文件），涉及交互时验证实际页面行为 |

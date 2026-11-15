@@ -60,7 +60,7 @@ archive 路径穿越/特殊文件；现有安装只能逐文件复验并复用�
 合成 CPU 测试：
 
 ```bash
-.venv/bin/python -m pytest -q tests/test_robocasa_pi05_setup.py
+.venv/bin/python -m pytest -q tests/models/test_robocasa_pi05_setup.py
 ```
 
 ## 独立推理环境的补充依赖

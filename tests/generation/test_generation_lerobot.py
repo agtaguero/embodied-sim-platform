@@ -1,0 +1,148 @@
+"""CPU checks, including the actual pinned official writer and reader when installed."""
+import copy
+import json
+from types import SimpleNamespace
+import zipfile
+
+import numpy as np
+import pytest
+
+from local_platform.generation.dataset import iter_episodes, publish_dataset, write_episode
+from local_platform.generation.exports import lerobot_python
+from local_platform.generation.lerobot_export import inspect_source
+from tests.generation.test_generation_dataops import dataset, store
+
+
+@pytest.mark.skipif(not lerobot_python().is_file(), reason="Install the pinned independent LeRobot export environment")
+@pytest.mark.parametrize("dense", [False, True])
+def test_official_v3_export_reads_all_frames_and_preserves_native_contract(store, tmp_path, dense):
+    service, client = store
+    original, arrays, _ = dataset(service, dense=dense)
+    options = client.get("/api/datasets/example/export-options").json()
+    assert options["lerobot_v3"]["supported"] and options["lerobot_v3"]["available"]
+    response = client.post("/api/datasets/example/exports", json={"format": "lerobot_v3"})
+    assert response.status_code == 201, response.text
+    result = response.json()
+    assert result["verification"] == {"lerobot_version": "0.4.4", "episodes": 1, "frames": 2,
+                                      "verified": True, "camera_keys": ["observation.images.rgb", "next.observation.images.rgb"]}
+    download = client.get(result["download_url"])
+    assert download.status_code == 200 and "application/zip" in download.headers["content-type"]
+    archive = tmp_path / "export.zip"
+    archive.write_bytes(download.content)
+    with zipfile.ZipFile(archive) as zipped:
+        zipped.extractall(tmp_path / "readback")
+    root = tmp_path / "readback"
+    report = json.loads((root / "provenance/export.json").read_text())
+    info = json.loads((root / "meta/info.json").read_text())
+    assert info["codebase_version"] == "v3.0" and info["total_frames"] == 2 and info["total_episodes"] == 1
+    assert report["dataset_sha256"] == original["sha256"]
+    assert report["episode_provenance"][0]["metadata"]["source_family_id"] == "unit-family"
+    assert report["episode_provenance"][0]["metadata"]["split"] == "TRAIN"
+    assert report["action_conversion"] == "none"
+    if dense:
+        assert info["features"]["action.joint"]["shape"] == [15, 2]
+        assert info["features"]["action.valid_substeps"]["shape"] == [15]
+    assert "privileged_state.privileged" in info["features"]
+    assert "observation.privileged" not in info["features"]
+    metadata, recovered = next(iter_episodes(root / "provenance/native"))
+    assert metadata["T"] == 2
+    for key, expected in arrays.items():
+        np.testing.assert_array_equal(recovered[key], expected)
+        assert recovered[key].dtype == expected.dtype
+    assert not list((service.root / "exports").glob("lerobot-*"))
+
+
+@pytest.mark.parametrize("same_family", [True, False])
+def test_lerobot_refuses_cross_split_source_identity(store, same_family):
+    service, _ = store
+    _, arrays, metadata = dataset(service)
+    staging = service.root / "split-source"
+    paths = [write_episode(staging, "a", arrays, metadata)]
+    other = copy.deepcopy(metadata)
+    other["split"] = "DEV"
+    if not same_family:
+        other["source_family_id"] = "renamed-to-hide-identity"
+    paths.append(write_episode(staging, "b", arrays, other))
+    manifest = publish_dataset(staging, service.datasets, {"id": "mixed", "status": "READY"}, paths)
+    with pytest.raises(ValueError, match="同源轨迹"):
+        inspect_source(service.dataset_directory(manifest["id"]))
+
+
+def test_missing_official_environment_is_explicit_and_cannot_publish(store, monkeypatch):
+    service, client = store
+    dataset(service)
+    monkeypatch.setenv("SIM_PLATFORM_LEROBOT_PYTHON", str(service.root / "missing-python"))
+    assert client.get("/api/datasets/example/export-options").json()["lerobot_v3"]["available"] is False
+    assert client.post("/api/datasets/example/exports", json={"format": "lerobot_v3"}).status_code == 503
+    assert not list((service.root / "exports").glob("export-*"))
+
+
+def test_lerobot_rejects_action_transform_and_changed_profiles(store):
+    service, client = store
+    dataset(service)
+    assert client.post("/api/datasets/example/exports", json={"format": "lerobot_v3", "action_low": [-1]}).status_code == 422
+    dataset(service, "different", profile_change=True)
+    options = client.get("/api/datasets/different/export-options").json()
+    assert not options["lerobot_v3"]["supported"]
+    assert "机器人控制规格" in options["lerobot_v3"]["reasons"][0]
+
+
+@pytest.mark.skipif(not lerobot_python().is_file(), reason="Install the pinned independent LeRobot export environment")
+def test_official_multi_episode_tasks_precision_and_irregular_time(store):
+    service, client = store
+    _, arrays, metadata = dataset(service)
+    arrays["sim_time_ns"] = np.array([0, 50000000, 100000001], dtype=np.int64)
+    arrays["command__joint"][0, 0] = 1.000000000000001
+    staging = service.root / "multi-source"
+    paths = [write_episode(staging, "first", arrays, metadata)]
+    second = copy.deepcopy(metadata)
+    second["task_id"] = "second-task"
+    paths.append(write_episode(staging, "second", arrays, second))
+    publish_dataset(staging, service.datasets, {"id": "multi", "status": "READY"}, paths)
+    result = client.post("/api/datasets/multi/exports", json={"format": "lerobot_v3"})
+    assert result.status_code == 201, result.text
+    assert result.json()["verification"]["episodes"] == 2
+    assert result.json()["verification"]["frames"] == 4
+
+
+def test_official_worker_failure_cleans_temporary_files_and_releases_lease(store, monkeypatch):
+    service, client = store
+    dataset(service)
+    # Select an existing regular file; the subprocess is replaced below.
+    monkeypatch.setattr("local_platform.generation.exports.lerobot_python", lambda: service.dataset_directory("example") / "manifest.json")
+    def failed(*args, **kwargs):
+        assert kwargs["env"]["CUDA_VISIBLE_DEVICES"] == ""
+        assert kwargs["env"]["HF_HUB_OFFLINE"] == "1"
+        assert kwargs["env"]["OMP_NUM_THREADS"] == "1"
+        kwargs["stdout"].write("official readback mismatch")
+        return SimpleNamespace(returncode=1)
+    monkeypatch.setattr("local_platform.generation.exports.subprocess.run", failed)
+    result = client.post("/api/datasets/example/exports", json={"format": "lerobot_v3"})
+    assert result.status_code == 422 and "official readback mismatch" in result.text
+    assert not list((service.root / "exports").iterdir())
+    assert service._export_leases == {}
+
+
+@pytest.mark.skipif(not lerobot_python().is_file(), reason='Install the pinned independent LeRobot export environment')
+def test_official_export_keeps_successful_partial_dataset_and_quantity_shortfall(store, tmp_path):
+    service, client = store
+    _, arrays, metadata = dataset(service)
+    staging = service.root/'partial-source'
+    relative = write_episode(staging, 'success', arrays, metadata)
+    original = publish_dataset(staging, service.datasets, {
+        'id':'partial', 'status':'PARTIAL', 'target_episodes':10,
+        'quality_origin':'native_generation', 'native_success_verified':True}, [relative])
+    options = client.get('/api/datasets/partial/export-options').json()
+    assert options['lerobot_v3']['supported']
+    response = client.post('/api/datasets/partial/exports', json={'format':'lerobot_v3'})
+    assert response.status_code == 201, response.text
+    assert response.json()['verification']['episodes'] == 1
+    assert response.json()['verification']['verified']
+    payload = client.get(response.json()['download_url']).content
+    archive = tmp_path/'partial.zip';archive.write_bytes(payload)
+    with zipfile.ZipFile(archive) as zipped:
+        preserved = json.loads(zipped.read('provenance/native/manifest.json'))
+    assert preserved == original
+    assert preserved['status'] == 'PARTIAL'
+    assert preserved['accepted_episodes'] == 1 and preserved['target_episodes'] == 10
+    assert service.dataset('partial')['sha256'] == original['sha256']

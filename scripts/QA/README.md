@@ -5,7 +5,7 @@ This QA compares one native reference trajectory with platform run `fb8b1c35d24f
 CPU preparation (does not load a model or initialize CUDA):
 
 ```bash
-.venv/bin/python -m pytest tests/test_pi05_reference_qa.py -q
+.venv/bin/python -m pytest tests/models/test_pi05_reference_qa.py -q
 .venv/bin/python scripts/QA/pi05_reference.py preflight --output /tmp/pi05-qa-preflight.json
 ```
 

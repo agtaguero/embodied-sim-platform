@@ -62,8 +62,8 @@ SIGKILL 后遗留恢复、传输中改写、取消／重试、幂等与来源拒
 针对性回归入口：
 
 ```bash
-.venv/bin/python -m pytest -q tests/test_official_acquisition.py tests/test_data_asset_registry.py \
-  tests/test_dataset_assets_bridge.py tests/test_dataset_composition.py tests/test_generation_source_downloads.py
+.venv/bin/python -m pytest -q tests/data_assets/test_official_acquisition.py tests/data_assets/test_data_asset_registry.py \
+  tests/data_assets/test_dataset_assets_bridge.py tests/data_assets/test_dataset_composition.py tests/data_assets/test_generation_source_downloads.py
 npm --prefix apps/web run build
 ```
 
