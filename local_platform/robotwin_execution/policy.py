@@ -40,22 +40,6 @@ RUNTIME_PACKAGES = ("jax", "jaxlib", "flax", "orbax-checkpoint", "numpy", "torch
                     "ml-dtypes", "tensorstore", "sentencepiece", "pillow", "einops")
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 def _image(value):
     if (not isinstance(value, np.ndarray) or value.dtype != np.uint8 or value.ndim != 3
             or value.shape[2] != 3 or not all(1 <= n <= 2048 for n in value.shape[:2])):
@@ -196,7 +180,7 @@ class JsonPolicyProcess(JsonPolicyTransport):
             self._last_rng = evidence["rng_after"]
             return actions
         except Exception as error:
-            self.close()
+            self.close(error=error)
             raise PolicyError(f"Invalid native policy forward: {error}") from error
 
 
@@ -207,8 +191,6 @@ def _validate_state(value, identity):
             or type(value.get("forward_count")) is not int or value["forward_count"] < 0):
         raise ValueError("Unsupported or mismatched frozen policy RNG state")
     _validate_rng(value["rng"])
-
-
 
 
 def validate_pi05_binding(binding):

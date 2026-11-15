@@ -1,6 +1,8 @@
 """Shared bounded JSON policy transport, process lifetime and RNG continuity."""
+from abc import ABC, abstractmethod
 import contextlib
 import json
+import logging
 import math
 import os
 from pathlib import Path
@@ -14,8 +16,31 @@ from .policy_protocol import (PolicyError, PolicyTimeout, PolicyRemoteError,
 from .processes import process_identity
 
 
-class JsonPolicyTransport:
+class JsonPolicyTransport(ABC):
     """A profile supplies its protocol, packet bound and state/metadata checks."""
+
+    @property
+    @abstractmethod
+    def protocol(self) -> str:
+        """Wire protocol identifier; profiles may provide a class constant."""
+
+    @property
+    @abstractmethod
+    def max_packet(self) -> int:
+        """Maximum request/response bytes; profiles may provide a class constant."""
+
+    @property
+    @abstractmethod
+    def forward_operations(self) -> frozenset[str]:
+        """Operations allowed to advance policy RNG on a remote failure."""
+
+    @abstractmethod
+    def _validate_metadata(self, metadata):
+        """Reject a worker handshake incompatible with the profile."""
+
+    @abstractmethod
+    def _validate_state(self, state):
+        """Reject RNG state incompatible with the profile and model identity."""
 
     def __init__(self, command, identity_sha256, *, timeout=120, startup_timeout=300, stderr_path=None,
                  allow_synthetic=False, pass_fds=(), process_started=None, process_starting=None, bind_parent=False):
@@ -30,6 +55,7 @@ class JsonPolicyTransport:
         self._stderr = None
         self.last_forward = None
         self.last_error = None
+        self.cleanup_error = None
         self._last_rng = None
         self.forward_count = 0
         if (not isinstance(pass_fds, (list, tuple)) or
@@ -67,8 +93,8 @@ class JsonPolicyTransport:
             self._validate_metadata(self.metadata)
             if self.metadata.get("synthetic_worker") and not allow_synthetic:
                 raise PolicyError("Synthetic worker is only allowed in explicit transport tests")
-        except BaseException:
-            self.close()
+        except BaseException as error:
+            self.close(error=error)
             raise
         finally:
             for fd in (gate_read, gate_write):
@@ -133,9 +159,9 @@ class JsonPolicyTransport:
         except BaseException as error:
             if isinstance(error, PolicyRemoteError):
                 if operation == "hello":
-                    self.close()
+                    self.close(error=error)
                 raise
-            self.close()
+            self.close(error=error)
             if isinstance(error, (PolicyError, KeyboardInterrupt, SystemExit)):
                 raise
             raise PolicyError(f"Invalid policy response: {error}") from error
@@ -145,16 +171,17 @@ class JsonPolicyTransport:
 
     def reset(self, seed=None):
         if seed is not None:
-            raise ValueError("Official Pi05 episode reset does not reseed its policy RNG")
+            raise ValueError("Episode reset does not reseed the policy RNG")
         result = self._request("reset", {})
         try:
             _validate_rng(result["rng"])
         except (ValueError, KeyError) as error:
-            self.close()
+            self.close(error=error)
             raise PolicyError(f"Invalid reset RNG evidence: {error}") from error
         if result.get("reseeded") is not False or (self._last_rng is not None and result.get("rng") != self._last_rng):
-            self.close()
-            raise PolicyError("Episode reset changed the official policy RNG")
+            error = PolicyError("Episode reset changed the policy RNG")
+            self.close(error=error)
+            raise error
         self._last_rng = result["rng"]
         return result
 
@@ -167,7 +194,7 @@ class JsonPolicyTransport:
             if self._last_rng is not None and state["rng"] != self._last_rng:
                 raise ValueError("Worker RNG changed outside an acknowledged inference")
         except Exception as error:
-            self.close()
+            self.close(error=error)
             raise PolicyError(f"Invalid worker RNG state: {error}") from error
         self._last_rng = state["rng"]
         return state
@@ -178,34 +205,50 @@ class JsonPolicyTransport:
             raise PolicyError("State restore is only allowed before this process performs any forward")
         result = self._request("restore_state", state)
         if result != state:
-            self.close()
-            raise PolicyError("Worker did not restore the exact frozen RNG state")
+            error = PolicyError("Worker did not restore the exact frozen RNG state")
+            self.close(error=error)
+            raise error
         self.forward_count = state["forward_count"]
         self._last_rng = state["rng"]
         return result
 
-    def close(self):
+    def close(self, *, error=None):
+        """Close owned streams and stop the child, preserving a primary failure.
+
+        A failed cleanup remains available as ``cleanup_error`` and in the log;
+        without a primary failure it is raised. Closing this transport does not
+        certify process reaping or permit the supervisor to release capacity.
+        """
         self._closed = True
         process = getattr(self, "process", None)
-        if process:
-            if process.poll() is None:
-                with contextlib.suppress(ProcessLookupError):
-                    os.killpg(process.pid, signal.SIGTERM)
-                try:
-                    process.wait(timeout=1)
-                except subprocess.TimeoutExpired:
+        try:
+            with contextlib.ExitStack() as streams:
+                if self._stderr:
+                    streams.callback(self._stderr.close)
+                if process:
+                    for stream in (process.stdin, process.stdout):
+                        if stream:
+                            streams.callback(stream.close)
+                    if process.poll() is not None:
+                        return
                     with contextlib.suppress(ProcessLookupError):
-                        os.killpg(process.pid, signal.SIGKILL)
-                    process.wait(timeout=2)
-            for stream in (process.stdin, process.stdout):
-                if stream:
-                    stream.close()
-        if self._stderr:
-            self._stderr.close()
+                        os.killpg(process.pid, signal.SIGTERM)
+                    try:
+                        process.wait(timeout=1)
+                    except subprocess.TimeoutExpired:
+                        with contextlib.suppress(ProcessLookupError):
+                            os.killpg(process.pid, signal.SIGKILL)
+                        process.wait(timeout=2)
+        except Exception as cleanup_error:
+            self.cleanup_error = cleanup_error
+            if error is None:
+                raise
+            logging.getLogger(__name__).exception("Policy cleanup failed while preserving the primary failure")
+        finally:
             self._stderr = None
 
     def __enter__(self):
         return self
 
-    def __exit__(self, *_):
-        self.close()
+    def __exit__(self, exc_type, error, traceback):
+        self.close(error=error)

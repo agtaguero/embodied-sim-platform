@@ -50,5 +50,5 @@ class JsonPolicyProcess(JsonPolicyTransport):
             self._last_rng = evidence["rng_after"]
             return actions
         except Exception as error:
-            self.close()
+            self.close(error=error)
             raise PolicyError(f"Invalid native policy forward: {error}") from error
