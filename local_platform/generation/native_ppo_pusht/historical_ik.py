@@ -7,12 +7,12 @@ This is a declared component compatibility binding, not a historical runtime.
 from __future__ import annotations
 
 import ast
-from contextlib import contextmanager
 import hashlib
+from contextlib import contextmanager
 from pathlib import Path
 from types import MethodType
 
-from ..native_ppo.assets import _file, _regular
+from ..maniskill_shared.ppo_assets import _file, _regular
 
 REVISION = 'baab60ede2e89167c1b7aaed41a9aa8e690a9d1e'
 SOURCE_DIRECTORY = '.runtimes/sources/maniskill-pusht-controller/' + REVISION

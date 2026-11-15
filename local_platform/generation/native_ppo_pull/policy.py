@@ -1,6 +1,5 @@
 """Strict official checkpoint loading for PullCube."""
-from ..native_ppo.official import load_agent_class
-from ..maniskill_shared.ppo_policy import load_checkpoint
+from ..maniskill_shared.ppo_policy import load_agent_class, load_checkpoint
 from ..maniskill_shared.profiles import ppo_profile
 from .assets import MODES
 

@@ -7,6 +7,8 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 
+from tests.generation.ppo_native_types import CONTROLLERS, native_controller_types as native_controller_types
+
 from local_platform.generation import catalog, native_ppo_stack, provider_registry
 from local_platform.generation.native_ppo_stack import assets, policy
 from local_platform.generation.native import CandidateStop, EpisodeBuffer
@@ -340,15 +342,15 @@ def native_fixture(mode):
     common = dict(joint_names=joints, use_delta=True, use_target=False, interpolate=False,
                   normalize_action=True, drive_mode='force')
     if mode == 'pd_joint_delta_pos':
-        arm = type('PDJointPosController', (), {})()
+        arm = CONTROLLERS['PDJointPosController']()
         arm.config = NS(**common, lower=-.1, upper=.1)
     else:
-        arm = type(assets.MODES[mode]['controller_class'], (), {})()
+        arm = CONTROLLERS[assets.MODES[mode]['controller_class']]()
         arm.config = NS(**common, frame=assets.MODES[mode]['frame'], root_link_name=None,
             ee_link='panda_hand_tcp', pos_lower=-.1, pos_upper=.1, rot_lower=-.1, rot_upper=.1,
             delta_solver_config={'type':'levenberg_marquardt','alpha':1.0}, urdf_path='/native/panda_v3.urdf')
         arm.kinematics = NS(use_gpu_ik=True)
-    gripper = NS(config=NS(joint_names=fingers, normalize_action=True, use_delta=False,
+    gripper = CONTROLLERS['PDJointPosMimicController'](config=NS(joint_names=fingers, normalize_action=True, use_delta=False,
         use_target=False, interpolate=False, drive_mode='force', lower=-.01, upper=.04,
         mimic={'panda_finger_joint2': {'joint':'panda_finger_joint1'}}), control_joint_indices=np.array([0]))
     identity = NS(raw_pose=np.array([[0, 0, 0, 1, 0, 0, 0]], dtype=np.float32))

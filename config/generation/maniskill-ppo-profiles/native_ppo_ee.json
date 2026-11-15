@@ -1,0 +1,89 @@
+{
+  "state_dimension": 42,
+  "label": "EE",
+  "modes": {
+    "pd_ee_delta_pos": {
+      "recipe_id": "maniskill.PickCube-v1.panda.ppo.pd_ee_delta_pos.v1",
+      "action_dimension": 4,
+      "checkpoint_name": "ppo_pd_ee_delta_pos_ckpt.pt",
+      "checkpoint_sha256": "0b17b5ed9690ccf83111d0f09af8d1599f69ee7ba0077e1aac48814ac78ce99c",
+      "checkpoint_bytes": 1152034,
+      "metadata_name": "trajectory.none.pd_ee_delta_pos.physx_cuda.json",
+      "metadata_sha256": "4665c6a9cdb342f13c348de2315995905109ae41246355bec8cbfbac108d9661",
+      "metadata_bytes": 192132,
+      "metadata_git_blob": "f51ac0053e5a702f3da4ff7ccd48c17e9bc23001",
+      "official_demonstration_commit": "baab60ede2e89167c1b7aaed41a9aa8e690a9d1e",
+      "frame": "root_translation",
+      "controller_class": "PDEEPosController"
+    },
+    "pd_ee_delta_pose": {
+      "recipe_id": "maniskill.PickCube-v1.panda.ppo.pd_ee_delta_pose.v1",
+      "action_dimension": 7,
+      "checkpoint_name": "ppo_pd_ee_delta_pose_ckpt.pt",
+      "checkpoint_sha256": "5b7c5d2da3e1651e0ba8f2ab64bc848e68ae683cdebca99d1c3ebc3a83723e9e",
+      "checkpoint_bytes": 1155106,
+      "metadata_name": "trajectory.none.pd_ee_delta_pose.physx_cuda.json",
+      "metadata_sha256": "920fe2fc06c0a5efd879e1735e6b5e3710293fd05af9b52f5caa5e4b97226d5a",
+      "metadata_bytes": 191461,
+      "metadata_git_blob": "c455ef2c577e89f9214067cc5e48c78e64b8cd39",
+      "official_demonstration_commit": "baab60ede2e89167c1b7aaed41a9aa8e690a9d1e",
+      "frame": "root_translation:root_aligned_body_rotation",
+      "controller_class": "PDEEPoseController"
+    }
+  },
+  "state_fields": [
+    [
+      "agent.qpos",
+      9
+    ],
+    [
+      "agent.qvel",
+      9
+    ],
+    [
+      "extra.is_grasped",
+      1
+    ],
+    [
+      "extra.tcp_pose",
+      7
+    ],
+    [
+      "extra.goal_pos",
+      3
+    ],
+    [
+      "extra.obj_pose",
+      7
+    ],
+    [
+      "extra.tcp_to_obj_pos",
+      3
+    ],
+    [
+      "extra.obj_to_goal_pos",
+      3
+    ]
+  ],
+  "horizon": 50,
+  "native_sha256": {
+    "envs/tasks/tabletop/pick_cube.py": "6f881f11151bd124a4ec6d1189e86e20b17d366aa1cbcc6e2f751f1f5bb03ed1",
+    "envs/tasks/tabletop/pick_cube_cfgs.py": "9ecd1b870ea7ac9125491f671abb866040b2cde00982ae277761eb6841c8e40d",
+    "envs/sapien_env.py": "459196c275764eaf53ccba8e154e3207036399e54c8bdd45f9e7d0919970464b",
+    "agents/base_agent.py": "64b0c9f45577ef842ae41449af36529e476ad68d26e726de5c9d858496f8824d",
+    "agents/robots/panda/panda.py": "2a98a2133b49e5a94a83d05019c0ab833ad6767f85ff1bf66265cd9247cb0fda",
+    "agents/controllers/base_controller.py": "a39aa1ec3666ccca4820d0c8c42d3422b266a5a2561c0ca38ab34e42a9d5c249",
+    "agents/controllers/pd_joint_pos.py": "ce05feb05c4370ec2be58c60465082dde15fd97e6398a187a648a5e932a4d58e",
+    "utils/common.py": "2ae6b0332840befccb166858b7e1b54f701e6b37b32fcaefed1973eb71643aae",
+    "utils/gym_utils.py": "66f56909b8b913014fba394c2348e4948d87855ab6a81a89597bfca61a4ef325",
+    "utils/structs/pose.py": "f5578775b35bbd23c8cdcf5384467443a8921ce70120e0495fb06ed5481104f9",
+    "utils/structs/actor.py": "dacf82803b63928a4317f400adfb7766cb7863d914058acbe226c47c90f28f24",
+    "utils/structs/link.py": "1a98bbeb8f6b06d0e8a4e7b08f13a0235e975cd28f08493950f4d32c6c532bcc",
+    "utils/geometry/rotation_conversions.py": "1a68afa09de99970954433ef651c5e97e44fd46febb0b2d16c561ad954c77eef",
+    "utils/scene_builder/table/scene_builder.py": "251d40544a4cc3cbcdd7a8fb81835a898d165330ce819fcf2a9a7fab6c309d3a",
+    "utils/building/ground.py": "61a56df7141fb2a1b41918ca59ed28d5eee974fce637e3cdf0540e77375aae05",
+    "agents/controllers/pd_ee_pose.py": "318110fe18cb879eae00ca106f0117eed94679b79ee00ee226bacd38e4755f97",
+    "agents/controllers/utils/kinematics.py": "9e83b6f5bf63c4f54a88a85bd4ba1a4dcf728bd88c154df92b9d9dfe3df14408"
+  },
+  "urdf_name": "panda_v2.urdf"
+}

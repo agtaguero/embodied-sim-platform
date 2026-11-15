@@ -4,13 +4,18 @@
   "module": "native_ppo_pull",
   "sources": [
     "local_platform/generation/native.py",
-    "local_platform/generation/native_maniskill.py",
-    "local_platform/generation/native_ppo",
-    "local_platform/generation/native_ppo_ee",
     "local_platform/generation/source_replay_assets.py",
     "local_platform/runners/maniskill.py",
     "config/runtime-specs/maniskill/tasks.json",
-    "local_platform/generation/maniskill_shared",
-    "config/generation/maniskill-ppo-profiles.json"
+    "local_platform/generation/maniskill_shared/__init__.py",
+    "local_platform/generation/maniskill_shared/common.py",
+    "local_platform/generation/maniskill_shared/ppo_assets.py",
+    "local_platform/generation/maniskill_shared/ppo_controllers.py",
+    "local_platform/generation/maniskill_shared/ppo_panda.py",
+    "local_platform/generation/maniskill_shared/ppo_policy.py",
+    "local_platform/generation/maniskill_shared/ppo_recording.py",
+    "local_platform/generation/maniskill_shared/ppo_runtime.py",
+    "local_platform/generation/maniskill_shared/profiles.py",
+    "config/generation/maniskill-ppo-profiles/native_ppo_pull.json"
   ]
 }

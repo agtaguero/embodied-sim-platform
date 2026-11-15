@@ -11,6 +11,8 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 
+from tests.generation.ppo_native_types import CONTROLLERS, native_controller_types as native_controller_types
+
 from local_platform.generation import catalog, native_ppo_anymal_reach as provider, provider_registry
 from local_platform.generation.acceptance import admission_evidence_fields
 from local_platform.generation.native import CandidateStop, EpisodeBuffer
@@ -130,7 +132,7 @@ def image(step):
 def native_fixture(tmp_path):
     cfg = NS(joint_names=JOINTS, lower=-.225, upper=.225, stiffness=80, damping=2, force_limit=100,
         friction=0, use_delta=True, use_target=False, interpolate=False, normalize_action=True, drive_mode='force')
-    body = type('PDJointPosController', (), {} )()
+    body = CONTROLLERS['PDJointPosController']()
     body.config, body.active_joint_indices = cfg, np.arange(12)
     body.joints = [NS(name=name) for name in JOINTS]
     links = [NS(name='base', disable_gravity=np.array([False]))] + [NS(disable_gravity=np.array([True])) for _ in range(12)]

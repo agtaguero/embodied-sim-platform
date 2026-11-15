@@ -1,0 +1,82 @@
+"""PPO sharing preserves robot assets and rejects lookalike native controllers."""
+from importlib import import_module
+import struct
+from types import SimpleNamespace as NS
+
+import numpy as np
+import pytest
+
+from local_platform.generation import native_ppo, native_ppo_ee
+from local_platform.generation.maniskill_shared import ppo_assets
+from tests.generation.ppo_native_types import native_controller_types as native_controller_types
+from tests.generation.test_generation_ppo import controller_fixture
+from tests.generation.test_generation_maniskill_ppo_stack import native_fixture as wristcam_fixture
+
+
+@pytest.mark.parametrize('provider,mode,part', [
+    ('joint', 'pd_joint_delta_pos', 'arm'), ('joint', 'pd_joint_delta_pos', 'gripper'),
+    ('ee', 'pd_ee_delta_pos', 'arm'), ('ee', 'pd_ee_delta_pose', 'arm'),
+    ('ee', 'pd_ee_delta_pose', 'gripper'),
+    ('stack', 'pd_joint_delta_pos', 'arm'), ('stack', 'pd_ee_delta_pos', 'arm'),
+    ('stack', 'pd_ee_delta_pose', 'gripper'),
+    ('pusht', 'pd_joint_delta_pos', 'arm'), ('pusht', 'pd_ee_delta_pos', 'arm'),
+    ('pusht', 'pd_ee_delta_pose', 'arm'), ('anymal_reach', 'pd_joint_delta_pos', 'body'),
+    ('two_robot_pick', 'pd_joint_delta_pos', 'arm'), ('two_robot_pick', 'pd_joint_delta_pos', 'gripper'),
+    ('two_robot_stack', 'pd_joint_delta_pos', 'arm'), ('two_robot_stack', 'pd_joint_delta_pos', 'gripper'),
+])
+def test_same_name_controller_cannot_pass_native_binding(tmp_path, provider, mode, part):
+    if provider == 'joint':
+        env, assets = controller_fixture(tmp_path)
+        validate = lambda: native_ppo.validate_native(env, assets)
+        components = env.agent.controller.controllers
+    elif provider in {'ee', 'stack'}:
+        env, assets = wristcam_fixture(mode)
+        if provider == 'ee':
+            env.agent.uid = 'panda'
+            validate = lambda: native_ppo_ee.validate_native(env, assets, mode)
+        else:
+            module = import_module('local_platform.generation.native_ppo_stack')
+            validate = lambda: module.validate_native(env, assets, mode)
+        components = env.agent.controller.controllers
+    else:
+        tests = import_module('tests.generation.test_generation_ppo_' + provider)
+        env, assets = tests.native_fixture(mode, tmp_path) if provider == 'pusht' else tests.native_fixture(tmp_path)
+        validate = lambda: tests.validate_native(env, assets, mode)
+        agent = env.unwrapped.agent if provider != 'pusht' else env.agent
+        if provider.startswith('two_robot_'):
+            agent = agent.agents[1]
+        components = agent.controller.controllers
+    validate()
+    original = components[part]
+    lookalike = type(type(original).__name__, (NS,), {'__module__': type(original).__module__})()
+    lookalike.__dict__.update(original.__dict__)
+    components[part] = lookalike
+    with pytest.raises(ValueError):
+        validate()
+
+
+@pytest.mark.parametrize('module_name,expected_urdf', [
+    ('native_ppo', 'panda_v2.urdf'), ('native_ppo_ee', 'panda_v2.urdf'),
+    ('native_ppo_stack', 'panda_v3.urdf'),
+])
+def test_scene_verification_uses_the_selected_robot_urdf(tmp_path, module_name, expected_urdf):
+    assets = import_module('local_platform.generation.' + module_name + '.assets')
+    package = tmp_path / 'mani_skill'
+    for relative in ppo_assets.ASSET_TREES.values():
+        (package / relative).mkdir(parents=True)
+    robot = package / ppo_assets.ASSET_TREES['panda']
+    # Only the selected URDF is valid. Parsing the other Panda variant must fail.
+    for filename in ('panda_v2.urdf', 'panda_v3.urdf'):
+        (robot / filename).write_text('<robot />' if filename == expected_urdf else 'invalid XML')
+    body = b'{}  '
+    (package / ppo_assets.ASSET_TREES['table'] / 'table.glb').write_bytes(
+        struct.pack('<4sII', b'glTF', 2, 20 + len(body)) + struct.pack('<II', len(body), 0x4E4F534A) + body)
+    (package / ppo_assets.ASSET_TREES['ground'] / 'grid_texture.png').write_bytes(b'fixed texture')
+    gpu = tmp_path / '.runtimes/assets/maniskill/physx/105.1-physx-5.3.1.patch0/libPhysXGpu_64.so'
+    gpu.parent.mkdir(parents=True)
+    gpu.write_bytes(b'fixed GPU library')
+    _, urdf, identity = ppo_assets.panda_scene_assets(tmp_path, package,
+        asset_trees=ppo_assets.ASSET_TREES, urdf_name=assets.PARAMETERS['urdf_name'], fresh=True,
+        file_identity=ppo_assets._file, regular=ppo_assets._regular)
+    assert urdf.name == expected_urdf and identity['path'] == str(gpu)
+    assert np.isfinite(identity['size_bytes'])

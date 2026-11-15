@@ -1,29 +1,25 @@
 """Fixed official dual PandaWristCam PPO with native 76D state and raw action16."""
 from __future__ import annotations
-from ..maniskill_shared import ppo_recording
 
 import importlib.metadata
-import os
-from pathlib import Path
 
 import numpy as np
 
-from ..native import CandidateStop, EpisodeBuffer, array, generation_loop, scalar
-from ..native_maniskill import RecordingEnv, _runtime_paths, observation_frame
-from .assets import MODES, REVISION, verify_assets
+from ..maniskill_shared import ppo_recording
+from ..maniskill_shared.common import _runtime_paths, observation_frame
+from ..maniskill_shared.ppo_runtime import installed_assets_only, make_environment, policy_rollout, prepare_runtime
+from ..native import EpisodeBuffer, generation_loop, scalar
+from .assets import MODES, PARAMETERS, REVISION, verify_assets
 from .policy import load_policy
-from .validation import ARM_JOINTS, FINGER_JOINTS, ROBOT_UIDS, AGENT_KEYS, CAMERAS, validate_native, recording_quality
+from .validation import AGENT_KEYS, ARM_JOINTS, CAMERAS, FINGER_JOINTS, ROBOT_UIDS, recording_quality, validate_native
 
 PROVIDER = 'maniskill_official_ppo_two_robot_stack'
-HORIZON = 100
+HORIZON = PARAMETERS['horizon']
 NATIVE_SUCCESS = ('ManiSkill TwoRobotStackCube evaluate/info.success: '
     'norm((cubeA-cubeB).xy) <= norm(cube_half_size.xy) + 0.005 AND '
     'abs((cubeA-cubeB).z - 0.04) <= 0.005 AND norm((cubeB-goal_region).xy) < 0.06 AND '
     'NOT left_agent.is_grasping(cubeA) AND NOT right_agent.is_grasping(cubeB); no static condition')
-STATE_FIELDS = [(f'agent.{key}.{field}', 9) for key in AGENT_KEYS for field in ('qpos', 'qvel')] + [
-    ('extra.left_arm_tcp', 7), ('extra.right_arm_tcp', 7), ('extra.goal_region_pos', 3),
-    ('extra.cubeA_pose', 7), ('extra.cubeB_pose', 7), ('extra.left_arm_tcp_to_cubeA_pos', 3),
-    ('extra.right_arm_tcp_to_cubeB_pos', 3), ('extra.cubeA_to_cubeB_pos', 3)]
+STATE_FIELDS = [tuple(field) for field in PARAMETERS['state_fields']]
 STATE_FIELD_NOTES = {
     'extra.left_arm_tcp_to_cubeA_pos': 'cubeA.pose.p - left_agent.tcp.pose.p',
     'extra.right_arm_tcp_to_cubeB_pos': 'cubeB.pose.p - right_agent.tcp.pose.p',
@@ -62,28 +58,10 @@ def capture(env, obs):
     return frame
 
 
-class RawPolicyRecordingEnv(RecordingEnv):
-    """Record raw actor16 against the official wrapped Box, above native Dict."""
-    def step(self, action):
-        self.buffer.check()
-        command = array(action)
-        if (command.dtype != np.float32 or command.shape != (16,)
-                or command.shape != tuple(self.env.single_action_space.shape)):
-            raise ValueError('TwoRobotStackCube PPO raw command shape/dtype differs from its wrapped action space')
-        obs, reward, terminated, truncated, info = self.env.step(command.copy())
-        self.last_info = info
-        self.success = bool(scalar(info.get('success', False)))
-        terminated, truncated = bool(scalar(terminated)), bool(scalar(truncated))
-        self.buffer.append({'command__environment_action': command}, self.capture(self.env, obs),
-            float(scalar(reward)), terminated or self.success, truncated and not self.success,
-            round((self.buffer.steps + 1) * float(self.unwrapped.control_timestep) * 1_000_000_000))
-        if self.success:
-            raise CandidateStop('native_success', success=True)
-        if terminated or truncated:
-            raise CandidateStop('native_terminated' if terminated else 'native_horizon')
-        if self.buffer.steps >= self.buffer.max_steps:
-            raise CandidateStop('step_budget')
-        return obs, reward, terminated, truncated, info
+class RawPolicyRecordingEnv(ppo_recording.RawPolicyRecordingEnv):
+    dimension = 16
+    label = 'TwoRobotStackCube'
+    wrapped_action_space = True
 
 
 def profile(native, assets, mode):
@@ -148,64 +126,24 @@ def generate(spec, output_dir, emit):
     if importlib.metadata.version('mani-skill') != '3.0.1':
         raise ValueError('Official TwoRobotStackCube PPO requires ManiSkill 3.0.1')
     assets = verify_assets(execution['ppo_two_robot_stack_native_assets'], mode)
-    installed = importlib.metadata.distribution('mani-skill').locate_file('mani_skill').resolve()
-    asset_root, cache_root = _runtime_paths(execution)
-    if (installed != Path(assets['package_root']) or asset_root.resolve()
-            != Path(assets['runtime_root']) / '.runtimes/assets/maniskill'):
-        raise ValueError('TwoRobotStackCube PPO runtime paths differ from frozen execution')
-    os.environ['MS_ASSET_DIR'] = str(asset_root)
-    os.environ.setdefault('MPLCONFIGDIR', str(cache_root / 'matplotlib'))
-    import gymnasium as gym
-    import mani_skill.envs  # noqa: F401
-    import torch
-    from mani_skill.utils import download_asset
-    from mani_skill.utils.registration import REGISTERED_ENVS
-    from local_platform.runners.maniskill import task_metadata, _verify_native_task, _enable_gpu_physics
-    from mani_skill.utils.wrappers import flatten
+    gym, torch, download_asset = prepare_runtime(execution, assets, task_id='TwoRobotStackCube-v1',
+        label='TwoRobotStackCube', runtime_paths=_runtime_paths, initialization=True, action_wrapper=True)
     from mani_skill.utils.wrappers.flatten import FlattenActionSpaceWrapper
-    import transforms3d
-    from transforms3d import euler, quaternions
-    if Path(flatten.__file__).resolve() != installed / 'utils/wrappers/flatten.py':
-        raise ValueError('TwoRobotStackCube PPO imported action wrapper from a different source')
-    initialization_root = Path(assets['initialization_dependencies']['transforms3d']['module_root'])
-    for module, filename in [(transforms3d, '__init__.py'), (euler, 'euler.py'), (quaternions, 'quaternions.py')]:
-        if Path(module.__file__).resolve() != initialization_root / filename:
-            raise ValueError('TwoRobotStackCube PPO imported initialization dependency from a different source')
-    _verify_native_task(task_metadata('TwoRobotStackCube-v1'), REGISTERED_ENVS['TwoRobotStackCube-v1'])
-    if not torch.cuda.is_available():
-        raise ValueError('TwoRobotStackCube PPO requires GPU policy and simulation')
-    torch.set_num_threads(1)
-    _enable_gpu_physics(asset_root)
     policy = load_policy(assets, torch)
-    previous_prompt = download_asset.prompt_yes_no
-    def reject_download(message):
-        raise RuntimeError('Missing installed TwoRobotStackCube PPO asset: ' + str(message))
-    download_asset.prompt_yes_no = reject_download
 
     def candidate(index, seed, deadline, remaining_bytes):
         env = None
         buffer = EpisodeBuffer(min(int(request['max_steps']), HORIZON), remaining_bytes, deadline)
         try:
-            env = gym.make('TwoRobotStackCube-v1', robot_uids=ROBOT_UIDS, num_envs=1, obs_mode='state',
-                control_mode=mode, reward_mode='normalized_dense', reconfiguration_freq=1,
-                sim_backend='physx_cuda', render_backend='gpu', render_mode=None,
-                sensor_configs={'width': 128, 'height': 128, 'shader_pack': 'minimal'}, max_episode_steps=HORIZON)
+            env = make_environment(gym, task_id='TwoRobotStackCube-v1', robot_id=ROBOT_UIDS, mode=mode, horizon=HORIZON)
             native = env.unwrapped
             env = FlattenActionSpaceWrapper(env)
             validate_native(env, assets, mode)
             policy.to(native.device)
             recording = RawPolicyRecordingEnv(env, buffer, seed, capture=capture)
             obs, _ = recording.reset(seed=seed)
-            try:
-                while True:
-                    buffer.check()
-                    policy_state(obs)
-                    with torch.no_grad():
-                        action = policy.actor_mean(obs)
-                    obs, _, _, _, _ = recording.step(raw_command(action, mode))
-            except CandidateStop as exc:
-                if not exc.success:
-                    raise
+            policy_rollout(recording, obs, policy, torch, buffer,
+                policy_state=policy_state, command=lambda action: raw_command(action, mode))
             arrays = buffer.finish()
             camera_quality = recording_quality(arrays, buffer.steps)
             quality = dict(native_success=True, native_success_definition=NATIVE_SUCCESS,
@@ -231,7 +169,5 @@ def generate(spec, output_dir, emit):
         finally:
             if env is not None:
                 env.close()
-    try:
+    with installed_assets_only(download_asset, 'TwoRobotStackCube'):
         return generation_loop(spec, output_dir, emit, candidate, torch=torch)
-    finally:
-        download_asset.prompt_yes_no = previous_prompt

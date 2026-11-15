@@ -1,22 +1,26 @@
 """Fixed PullCube publications and independent task/model/scene identities."""
 from __future__ import annotations
-from ..maniskill_shared.profiles import ppo_profile
 
 from pathlib import Path
-import xml.etree.ElementTree as ET
 
-from ..native_ppo.assets import REVISION, SOURCE_RELATIVE, SOURCE_SHA256, ASSET_TREES, _file, _regular
-from ..native_ppo_ee.assets import NATIVE_SHA256 as EE_NATIVE_SHA256, dependency_identity
-from ..source_replay_assets import validate_asset_references
+from ..maniskill_shared.ppo_assets import (
+    ASSET_TREES,
+    REVISION,
+    SOURCE_SHA256,
+    _file,
+    _regular,
+    dependency_identity,
+    native_source_identity,
+    panda_scene_assets,
+    publication_identity,
+)
+from ..maniskill_shared.profiles import ppo_profile
 
-MODES = ppo_profile('native_ppo_pull')["modes"]
-NATIVE_SHA256 = {name: digest for name, digest in EE_NATIVE_SHA256.items()
-                 if name not in {'envs/tasks/tabletop/pick_cube.py', 'envs/tasks/tabletop/pick_cube_cfgs.py'}}
-NATIVE_SHA256.update({
-    'envs/tasks/tabletop/pull_cube.py': '8aad0889a6dc40f693299467da01f42efea396a7b7889027d74c182a4a82723f',
-    'utils/building/actors/__init__.py': 'da33a059057fb298087d920a1cf11fe0514ebc121261551a76e9aa5870990cff',
-    'utils/building/actors/common.py': '3314dbf270ea34555c009427dd2a0b7fca6296d13972e6af02b186e55971c4d0',
-})
+PARAMETERS = ppo_profile('native_ppo_pull')
+NATIVE_SHA256 = PARAMETERS['native_sha256']
+
+
+MODES = PARAMETERS['modes']
 
 
 def asset_identity(runtime_root, package_asset_root, mode, *, fresh=False):
@@ -25,53 +29,12 @@ def asset_identity(runtime_root, package_asset_root, mode, *, fresh=False):
     fixed = MODES[mode]
     runtime = Path(runtime_root).absolute()
     package = Path(package_asset_root).absolute().parent
-    source = _file(runtime / '.runtimes/sources/maniskill-ppo-source/v3.0.1' / SOURCE_RELATIVE, runtime, fresh)
-    model_root = runtime / '.models/maniskill-ppo' / REVISION / 'PullCube-v1'
-    model = _file(model_root / fixed['checkpoint_name'], runtime, fresh)
-    metadata = _file(model_root / fixed['metadata_name'], runtime, fresh)
-    if (source['sha256'] != SOURCE_SHA256 or model['sha256'] != fixed['checkpoint_sha256']
-            or model['size_bytes'] != fixed['checkpoint_bytes']):
-        raise ValueError('PullCube PPO official source/checkpoint differs from its mode binding')
-    if metadata['sha256'] != fixed['metadata_sha256'] or metadata['size_bytes'] != fixed['metadata_bytes']:
-        raise ValueError('PullCube PPO official metadata differs from its fixed revision')
-    native_sources = {name: _file(package / name, package, fresh) for name in NATIVE_SHA256}
-    if any(native_sources[name]['sha256'] != expected for name, expected in NATIVE_SHA256.items()):
-        raise ValueError('PPO native source differs from official ManiSkill 3.0.1')
-    trees = {}
-    for name, relative in ASSET_TREES.items():
-        root = package / relative
-        if root.is_symlink() or not root.is_dir() or root.resolve() != root:
-            raise ValueError('PPO scene asset directory is missing or linked')
-        files = {}
-        for path in sorted(root.rglob('*')):
-            if path.is_symlink():
-                raise ValueError('PPO scene asset tree contains a symbolic link')
-            if path.is_file():
-                value = _file(path, root, fresh)
-                files[path.relative_to(root).as_posix()] = {k: v for k, v in value.items() if k != 'path'}
-        if not files:
-            raise ValueError('PPO scene asset tree is empty')
-        trees[name] = {'root': str(root), 'files': files}
-    robot = package / ASSET_TREES['panda']
-    urdf = _regular(robot / 'panda_v2.urdf', robot)
-    if urdf.stat().st_size > 4 * 1024**2:
-        raise ValueError('PPO Panda URDF exceeds parsing budget')
-    try:
-        model_xml = ET.parse(urdf)
-    except ET.ParseError as exc:
-        raise ValueError('PPO Panda URDF is invalid') from exc
-    resources = []
-    for node in model_xml.iter():
-        ref = node.get('filename') if node.tag in {'mesh', 'texture'} else None
-        if ref:
-            if any(c in ref for c in (':', '\\', '%', '?', '#')) or Path(ref).is_absolute():
-                raise ValueError('PPO Panda resource URI is invalid')
-            resources.append(_regular(robot / ref, robot))
-    validate_asset_references(resources, robot)
-    for key, filename in [('table', 'table.glb'), ('ground', 'grid_texture.png')]:
-        root = Path(trees[key]['root'])
-        validate_asset_references([_regular(root / filename, root)], root)
-    gpu = _file(runtime / '.runtimes/assets/maniskill/physx/105.1-physx-5.3.1.patch0/libPhysXGpu_64.so', runtime, fresh)
+    source, model, metadata = publication_identity(runtime, 'PullCube-v1', fixed,
+        label=PARAMETERS['label'], source_sha256=SOURCE_SHA256, fresh=fresh, file_identity=_file)
+    native_sources = native_source_identity(package, NATIVE_SHA256, label=PARAMETERS['label'],
+        fresh=fresh, file_identity=_file)
+    trees, urdf, gpu = panda_scene_assets(runtime, package, asset_trees=ASSET_TREES, urdf_name=PARAMETERS['urdf_name'],
+        fresh=fresh, file_identity=_file, regular=_regular)
 
     dependencies = (dependency_identity(package.parent, fresh=fresh)
                     if mode != 'pd_joint_delta_pos' else {})

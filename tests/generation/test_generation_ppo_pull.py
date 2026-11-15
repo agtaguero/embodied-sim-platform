@@ -6,6 +6,7 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 
+from local_platform.generation.maniskill_shared import ppo_assets
 from local_platform.generation import catalog, native_ppo_pull, provider_registry
 from local_platform.generation.native_ppo_pull import assets, policy
 from tests.generation.runtime_layout_identity_baseline import retired_provider_identity
@@ -104,7 +105,7 @@ def test_changed_checkpoint_is_rejected_before_deserialization(tmp_path, monkeyp
 @pytest.mark.parametrize('mode', MODES)
 def test_other_task_metadata_is_rejected_before_native_assets(tmp_path, monkeypatch, mode):
     fixed = dict(assets.MODES[mode])
-    source = tmp_path / '.runtimes/sources/maniskill-ppo-source/v3.0.1' / assets.SOURCE_RELATIVE
+    source = tmp_path / '.runtimes/sources/maniskill-ppo-source/v3.0.1' / ppo_assets.SOURCE_RELATIVE
     source.parent.mkdir(parents=True)
     source.write_bytes(b'# fixed official source fixture')
     model_root = tmp_path / '.models/maniskill-ppo' / assets.REVISION / 'PullCube-v1'

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ..maniskill_shared.ppo_controllers import controller_class
 from .assets import MODES
 
 ARM_JOINTS = [f'panda_joint{i}' for i in range(1, 8)]
@@ -33,7 +34,7 @@ def validate_native(native, assets, mode):
         raise ValueError('PushT PPO requires an arm-only controller action mapping')
     arm = controller.controllers['arm']
     config = arm.config
-    if (type(arm).__name__ != fixed['controller_class'] or list(config.joint_names) != ARM_JOINTS
+    if (type(arm) is not controller_class(fixed['controller_class']) or list(config.joint_names) != ARM_JOINTS
             or not config.use_delta or config.use_target or config.interpolate
             or not config.normalize_action or config.drive_mode != 'force'
             or not np.all(np.asarray(config.stiffness) == 1000)

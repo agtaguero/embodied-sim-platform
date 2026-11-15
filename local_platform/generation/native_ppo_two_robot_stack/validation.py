@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ..maniskill_shared.ppo_controllers import controller_class
 from ..native import array
 from .assets import MODES
 
@@ -75,11 +76,11 @@ def validate_native(env, assets, mode):
                     or not np.all(np.asarray(cfg.friction) == 0)):
                 raise ValueError('TwoRobotStackCube PPO official controller properties differ')
         cfg = arm.config
-        if (type(arm).__name__ != 'PDJointPosController' or list(cfg.joint_names) != ARM_JOINTS
+        if (type(arm) is not controller_class('PDJointPosController') or list(cfg.joint_names) != ARM_JOINTS
                 or not cfg.use_delta or cfg.lower != -.1 or cfg.upper != .1):
             raise ValueError('TwoRobotStackCube PPO official arm delta mapping differs')
         cfg = gripper.config
-        if (type(gripper).__name__ != 'PDJointPosMimicController' or list(cfg.joint_names) != FINGER_JOINTS
+        if (type(gripper) is not controller_class('PDJointPosMimicController') or list(cfg.joint_names) != FINGER_JOINTS
                 or cfg.use_delta or cfg.lower != -.01 or cfg.upper != .04
                 or cfg.mimic != {'panda_finger_joint2': {'joint': 'panda_finger_joint1'}}
                 or array(gripper.control_joint_indices).tolist() != [0]):

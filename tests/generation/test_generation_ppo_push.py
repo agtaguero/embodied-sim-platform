@@ -6,7 +6,8 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 
-from local_platform.generation import catalog, native_ppo, native_ppo_ee, native_ppo_push, provider_registry
+from local_platform.generation.maniskill_shared import ppo_assets, ppo_panda, ppo_recording
+from local_platform.generation import catalog, native_ppo_push, provider_registry
 from local_platform.generation.native_ppo_push import assets, policy
 from tests.generation.runtime_layout_identity_baseline import retired_provider_identity
 
@@ -43,9 +44,9 @@ def test_all_three_modes_preserve_raw_actor_values_and_describe_35d_profile(mode
     command = native_ppo_push.raw_command(action, mode)
     np.testing.assert_array_equal(command, action[0])
     assert not np.shares_memory(command, action)
-    assert native_ppo_push.RawPolicyRecordingEnv is native_ppo_ee.RawPolicyRecordingEnv
-    assert native_ppo_push.validate_joint is native_ppo.validate_native
-    assert native_ppo_push.validate_ee is native_ppo_ee.validate_native
+    assert native_ppo_push.RawPolicyRecordingEnv is ppo_recording.RawPolicyRecordingEnv
+    assert native_ppo_push.validate_joint is ppo_panda.validate_joint
+    assert native_ppo_push.validate_ee is ppo_panda.validate_ee
     profile = native_ppo_push.profile(NS(control_freq=20, sim_freq=100), {'ik_dependencies': {}}, mode)
     assert profile['control_mode'] == mode
     fields = profile['observation_fields']['policy_state']
@@ -97,7 +98,7 @@ def test_another_checkpoint_is_rejected_before_deserialization(tmp_path, monkeyp
 @pytest.mark.parametrize('mode', list(assets.MODES))
 def test_metadata_mutation_rejected_before_native_assets(tmp_path, monkeypatch, mode):
     fixed = dict(assets.MODES[mode])
-    source = tmp_path / '.runtimes/sources/maniskill-ppo-source/v3.0.1' / assets.SOURCE_RELATIVE
+    source = tmp_path / '.runtimes/sources/maniskill-ppo-source/v3.0.1' / ppo_assets.SOURCE_RELATIVE
     source.parent.mkdir(parents=True); source.write_bytes(b'# fixed source')
     model_root = tmp_path / '.models/maniskill-ppo' / assets.REVISION / 'PushCube-v1'
     model_root.mkdir(parents=True)

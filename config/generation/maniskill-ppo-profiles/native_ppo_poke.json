@@ -1,0 +1,109 @@
+{
+  "state_dimension": 54,
+  "label": "PokeCube",
+  "modes": {
+    "pd_ee_delta_pos": {
+      "recipe_id": "maniskill.PokeCube-v1.panda.ppo.pd_ee_delta_pos.v1",
+      "action_dimension": 4,
+      "checkpoint_name": "ppo_pd_ee_delta_pos_ckpt.pt",
+      "checkpoint_sha256": "c78517e7ac9e35dddee010f59863baabda4ba48f6533194d68682d750bc3a94d",
+      "checkpoint_bytes": 1176610,
+      "metadata_name": "trajectory.none.pd_ee_delta_pos.physx_cuda.json",
+      "metadata_sha256": "2d800e6871ef90d61ad21ac7ed9b983366eba4da0876231bd41e13945ddfee10",
+      "metadata_bytes": 143222,
+      "metadata_git_blob": "59609090a1a21f626b73ad41145f29749f4fcbf0",
+      "official_demonstration_commit": "baab60ede2e89167c1b7aaed41a9aa8e690a9d1e"
+    },
+    "pd_ee_delta_pose": {
+      "recipe_id": "maniskill.PokeCube-v1.panda.ppo.pd_ee_delta_pose.v1",
+      "action_dimension": 7,
+      "checkpoint_name": "ppo_pd_ee_delta_pose_ckpt.pt",
+      "checkpoint_sha256": "b2debaac06733bd671bca60655c325ca19ff75f4c8a1dfc14c60f6306df84ed2",
+      "checkpoint_bytes": 1179682,
+      "metadata_name": "trajectory.none.pd_ee_delta_pose.physx_cuda.json",
+      "metadata_sha256": "cbe4b9f6b0c570833f817630008d19f6c6e771a2f08d2b113955327f4833d803",
+      "metadata_bytes": 109683,
+      "metadata_git_blob": "5300dd6e9357f904131ce36c02cfaabf532c819d",
+      "official_demonstration_commit": "baab60ede2e89167c1b7aaed41a9aa8e690a9d1e"
+    },
+    "pd_joint_delta_pos": {
+      "recipe_id": "maniskill.PokeCube-v1.panda.ppo.pd_joint_delta_pos.v1",
+      "action_dimension": 8,
+      "checkpoint_name": "ppo_pd_joint_delta_pos_ckpt.pt",
+      "checkpoint_sha256": "eeb259372a0ae295221f119ab0b618e6f1b1da9286e0c1b2486ea1420cdc10d5",
+      "checkpoint_bytes": 1180706,
+      "metadata_name": "trajectory.none.pd_joint_delta_pos.physx_cuda.json",
+      "metadata_sha256": "82901a1a643a919882187c6bcaf3d5d647747914dc2fd0ab3b07da44ebef89e3",
+      "metadata_bytes": 183400,
+      "metadata_git_blob": "30460df785b5a489360f1cfe512da2af41ecaf85",
+      "official_demonstration_commit": "baab60ede2e89167c1b7aaed41a9aa8e690a9d1e"
+    }
+  },
+  "state_fields": [
+    [
+      "agent.qpos",
+      9
+    ],
+    [
+      "agent.qvel",
+      9
+    ],
+    [
+      "extra.tcp_pose",
+      7
+    ],
+    [
+      "extra.cube_pose",
+      7
+    ],
+    [
+      "extra.peg_pose",
+      7
+    ],
+    [
+      "extra.goal_pos",
+      3
+    ],
+    [
+      "extra.tcp_to_peg_pos",
+      3
+    ],
+    [
+      "extra.peg_to_cube_pos",
+      3
+    ],
+    [
+      "extra.cube_to_goal_pos",
+      3
+    ],
+    [
+      "extra.peghead_to_cube_pos",
+      3
+    ]
+  ],
+  "horizon": 50,
+  "native_sha256": {
+    "envs/sapien_env.py": "459196c275764eaf53ccba8e154e3207036399e54c8bdd45f9e7d0919970464b",
+    "agents/base_agent.py": "64b0c9f45577ef842ae41449af36529e476ad68d26e726de5c9d858496f8824d",
+    "agents/robots/panda/panda.py": "2a98a2133b49e5a94a83d05019c0ab833ad6767f85ff1bf66265cd9247cb0fda",
+    "agents/controllers/base_controller.py": "a39aa1ec3666ccca4820d0c8c42d3422b266a5a2561c0ca38ab34e42a9d5c249",
+    "agents/controllers/pd_joint_pos.py": "ce05feb05c4370ec2be58c60465082dde15fd97e6398a187a648a5e932a4d58e",
+    "utils/common.py": "2ae6b0332840befccb166858b7e1b54f701e6b37b32fcaefed1973eb71643aae",
+    "utils/gym_utils.py": "66f56909b8b913014fba394c2348e4948d87855ab6a81a89597bfca61a4ef325",
+    "utils/structs/pose.py": "f5578775b35bbd23c8cdcf5384467443a8921ce70120e0495fb06ed5481104f9",
+    "utils/structs/actor.py": "dacf82803b63928a4317f400adfb7766cb7863d914058acbe226c47c90f28f24",
+    "utils/structs/link.py": "1a98bbeb8f6b06d0e8a4e7b08f13a0235e975cd28f08493950f4d32c6c532bcc",
+    "utils/geometry/rotation_conversions.py": "1a68afa09de99970954433ef651c5e97e44fd46febb0b2d16c561ad954c77eef",
+    "utils/scene_builder/table/scene_builder.py": "251d40544a4cc3cbcdd7a8fb81835a898d165330ce819fcf2a9a7fab6c309d3a",
+    "utils/building/ground.py": "61a56df7141fb2a1b41918ca59ed28d5eee974fce637e3cdf0540e77375aae05",
+    "agents/controllers/pd_ee_pose.py": "318110fe18cb879eae00ca106f0117eed94679b79ee00ee226bacd38e4755f97",
+    "agents/controllers/utils/kinematics.py": "9e83b6f5bf63c4f54a88a85bd4ba1a4dcf728bd88c154df92b9d9dfe3df14408",
+    "envs/tasks/tabletop/poke_cube.py": "d44ba52e03747e8acc9739ef0b7e871e482b79a7072fdcb26ebaa70690f8a0ed",
+    "utils/building/actors/__init__.py": "da33a059057fb298087d920a1cf11fe0514ebc121261551a76e9aa5870990cff",
+    "utils/building/actors/common.py": "3314dbf270ea34555c009427dd2a0b7fca6296d13972e6af02b186e55971c4d0",
+    "utils/building/actor_builder.py": "d2de84ec1b96294d71e368a4c9c7c9c6302c6073b7a338d1d3624e425bd419f2",
+    "envs/utils/randomization/__init__.py": "ea9f5747dc0d7dde790a7ee5170f38ae78ec2e9dde24969afbddcc617e65fc89",
+    "envs/utils/randomization/pose.py": "f4f3e0f90328ac755eddf5787b74fe05162ed04ffc22d718f6b1d657f8e8ea2d"
+  },
+  "urdf_name": "panda_v2.urdf"
+}

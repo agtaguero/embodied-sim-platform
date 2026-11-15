@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ..maniskill_shared.ppo_controllers import controller_class
 from ..native import array
 from .assets import MODES
 
@@ -48,7 +49,7 @@ def validate_native(env, assets, mode):
         raise ValueError('AnymalC-Reach PPO native body action mapping differs')
     body = controller.controllers['body']
     cfg = body.config
-    if (type(body).__name__ != 'PDJointPosController' or list(cfg.joint_names) != JOINTS
+    if (type(body) is not controller_class('PDJointPosController') or list(cfg.joint_names) != JOINTS
             or [joint.name for joint in body.joints] != JOINTS
             or array(body.active_joint_indices).tolist() != [active_names.index(name) for name in JOINTS]
             or not cfg.use_delta or cfg.use_target or cfg.interpolate or not cfg.normalize_action

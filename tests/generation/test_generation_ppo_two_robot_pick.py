@@ -11,6 +11,8 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 
+from tests.generation.ppo_native_types import CONTROLLERS, native_controller_types as native_controller_types
+
 from local_platform.generation import catalog, native_ppo_two_robot_pick as provider, provider_registry
 from local_platform.generation.native import CandidateStop, EpisodeBuffer
 from local_platform.generation.native_ppo_two_robot_pick import assets, policy
@@ -54,9 +56,9 @@ def native_fixture(tmp_path):
     for index in range(2):
         common = dict(use_target=False, interpolate=False, normalize_action=True, drive_mode='force',
                       stiffness=1000, damping=100, force_limit=100, friction=0.)
-        arm = type('PDJointPosController', (), {})()
+        arm = CONTROLLERS['PDJointPosController']()
         arm.config = NS(**common, joint_names=list(ARM_JOINTS), use_delta=True, lower=-.1, upper=.1)
-        gripper = type('PDJointPosMimicController', (), {})()
+        gripper = CONTROLLERS['PDJointPosMimicController']()
         gripper.config = NS(**common, joint_names=list(FINGER_JOINTS), use_delta=False, lower=-.01, upper=.04,
                             mimic={'panda_finger_joint2': {'joint': 'panda_finger_joint1'}})
         gripper.control_joint_indices = np.array([0], dtype=np.int32)

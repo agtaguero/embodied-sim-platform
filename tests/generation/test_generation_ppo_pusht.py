@@ -7,6 +7,8 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 
+from tests.generation.ppo_native_types import CONTROLLERS, native_controller_types as native_controller_types
+
 from local_platform.generation import catalog, native_ppo_pusht, provider_registry
 from local_platform.generation.native_ppo_pusht import assets, policy
 from local_platform.generation.native_ppo_pusht.validation import ARM_JOINTS, validate_native
@@ -93,7 +95,7 @@ def native_fixture(mode, tmp_path):
         friction=0., lower=-.1, upper=.1, pos_lower=-.1, pos_upper=.1, rot_lower=-.1, rot_upper=.1,
         frame=fixed.get('frame'), root_link_name=None, ee_link='panda_hand_tcp', urdf_path=urdf,
         delta_solver_config={'type': 'levenberg_marquardt', 'alpha': 1.0})
-    arm = type(fixed['controller_class'], (), {})()
+    arm = CONTROLLERS[fixed['controller_class']]()
     arm.config, arm.kinematics = config, NS(use_gpu_ik=True)
     dimension = fixed['action_dimension']
     agent = NS(uid='panda_stick', arm_joint_names=ARM_JOINTS, ee_link_name='panda_hand_tcp', urdf_path=urdf,

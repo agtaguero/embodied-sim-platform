@@ -5,4 +5,4 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def ppo_profile(name):
-    return read_json(ROOT / 'config/generation/maniskill-ppo-profiles.json')[name]
+    return read_json(ROOT / 'config/generation/maniskill-ppo-profiles' / (name + '.json'))

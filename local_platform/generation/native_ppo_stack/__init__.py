@@ -1,28 +1,27 @@
 """Three fixed official StackCube PPO policies using native 48D state."""
 from __future__ import annotations
-from ..maniskill_shared import ppo_recording
 
 import importlib.metadata
-import os
 from pathlib import Path
 
 import numpy as np
 
-from ..native import CandidateStop, EpisodeBuffer, array, generation_loop
-from ..native_maniskill import _runtime_paths, observation_frame
-from ..native_ppo import ARM_JOINTS, FINGER_JOINTS, profile as joint_profile
-from ..native_ppo_ee import RawPolicyRecordingEnv, profile as ee_profile
-from .assets import MODES, REVISION, verify_assets
+from ..maniskill_shared import ppo_recording
+from ..maniskill_shared.common import _runtime_paths, observation_frame
+from ..maniskill_shared.ppo_controllers import controller_class
+from ..maniskill_shared.ppo_panda import ARM_JOINTS, FINGER_JOINTS, panda_profile
+from ..maniskill_shared.ppo_recording import RawPolicyRecordingEnv
+from ..maniskill_shared.ppo_runtime import installed_assets_only, make_environment, policy_rollout, prepare_runtime
+from ..native import EpisodeBuffer, array, generation_loop
+from .assets import MODES, PARAMETERS, REVISION, verify_assets
 from .policy import load_policy
 
 PROVIDER = 'maniskill_official_ppo_stack'
-HORIZON = 50
+HORIZON = PARAMETERS['horizon']
 NATIVE_SUCCESS = ('ManiSkill StackCube evaluate/info.success: cubeA-cubeB XY distance '
     '<= norm(cube_half_size[:2])+0.005, height offset within 0.005 of two half-sizes, '
     'cubeA static (linear<=0.01, angular<=0.5) and not grasped; unmodified native predicate')
-STATE_FIELDS = [('agent.qpos', 9), ('agent.qvel', 9), ('extra.tcp_pose', 7),
-    ('extra.cubeA_pose', 7), ('extra.cubeB_pose', 7), ('extra.tcp_to_cubeA_pos', 3),
-    ('extra.tcp_to_cubeB_pos', 3), ('extra.cubeA_to_cubeB_pos', 3)]
+STATE_FIELDS = [tuple(field) for field in PARAMETERS['state_fields']]
 STATE_FIELD_NOTES = {
     'extra.tcp_to_cubeA_pos': 'self.cubeA.pose.p - self.agent.tcp.pose.p',
     'extra.tcp_to_cubeB_pos': 'self.cubeB.pose.p - self.agent.tcp.pose.p',
@@ -76,9 +75,9 @@ def validate_native(native, assets, mode):
             or config.interpolate or not config.normalize_action or config.drive_mode != 'force'):
         raise ValueError('StackCube PPO native arm delta mapping differs')
     if mode == 'pd_joint_delta_pos':
-        if (type(arm).__name__ != 'PDJointPosController' or config.lower != -.1 or config.upper != .1):
+        if (type(arm) is not controller_class('PDJointPosController') or config.lower != -.1 or config.upper != .1):
             raise ValueError('StackCube PPO native joint delta mapping differs')
-    elif (type(arm).__name__ != fixed['controller_class'] or config.frame != fixed['frame']
+    elif (type(arm) is not controller_class(fixed['controller_class']) or config.frame != fixed['frame']
             or config.root_link_name is not None or config.ee_link != 'panda_hand_tcp'
             or config.pos_lower != -.1 or config.pos_upper != .1
             or config.delta_solver_config != {'type': 'levenberg_marquardt', 'alpha': 1.0}
@@ -88,7 +87,8 @@ def validate_native(native, assets, mode):
     if mode == 'pd_ee_delta_pose' and (config.rot_lower != -.1 or config.rot_upper != .1):
         raise ValueError('StackCube PPO native rotation scale differs')
     config = gripper.config
-    if (list(config.joint_names) != FINGER_JOINTS or not config.normalize_action
+    if (type(gripper) is not controller_class('PDJointPosMimicController')
+            or list(config.joint_names) != FINGER_JOINTS or not config.normalize_action
             or config.use_delta or config.use_target or config.interpolate or config.drive_mode != 'force'
             or config.lower != -.01 or config.upper != .04
             or config.mimic != {'panda_finger_joint2': {'joint': 'panda_finger_joint1'}}
@@ -130,8 +130,7 @@ def recording_quality(arrays, steps):
 def profile(native, assets, mode):
     # Reuse physical recording/controller descriptions, replacing task-specific
     # state and publication fields in this fresh dictionary only.
-    result = (joint_profile(native) if mode == 'pd_joint_delta_pos'
-              else ee_profile(native, assets, mode))
+    result = panda_profile(native, assets, mode, PARAMETERS)
     offset, fields = 0, []
     for name, width in STATE_FIELDS:
         fields.append({'field': name, 'offset_start': offset, 'offset_stop_exclusive': offset + width})
@@ -177,60 +176,22 @@ def generate(spec, output_dir, emit):
     if importlib.metadata.version('mani-skill') != '3.0.1':
         raise ValueError('Official StackCube PPO requires ManiSkill 3.0.1')
     assets = verify_assets(execution['ppo_stack_native_assets'], mode)
-    installed = importlib.metadata.distribution('mani-skill').locate_file('mani_skill').resolve()
-    asset_root, cache_root = _runtime_paths(execution)
-    if (installed != Path(assets['package_root']) or asset_root.resolve()
-            != Path(assets['runtime_root']) / '.runtimes/assets/maniskill'):
-        raise ValueError('StackCube PPO runtime paths differ from frozen execution')
-    os.environ['MS_ASSET_DIR'] = str(asset_root)
-    os.environ.setdefault('MPLCONFIGDIR', str(cache_root / 'matplotlib'))
-    import gymnasium as gym
-    import mani_skill.envs  # noqa: F401
-    import torch
-    from mani_skill.utils import download_asset
-    from mani_skill.utils.registration import REGISTERED_ENVS
-    from local_platform.runners.maniskill import task_metadata, _verify_native_task, _enable_gpu_physics
-    if mode != 'pd_joint_delta_pos':
-        import pytorch_kinematics as pk
-        from lxml import etree
-        deps = assets['ik_dependencies']
-        if (Path(pk.__file__).resolve() != Path(deps['pytorch-kinematics']['module_root']) / '__init__.py'
-                or Path(etree.__file__).resolve().parent != Path(deps['lxml']['module_root'])):
-            raise ValueError('StackCube PPO imported IK dependencies from a different installed source')
-    _verify_native_task(task_metadata('StackCube-v1'), REGISTERED_ENVS['StackCube-v1'])
-    if not torch.cuda.is_available():
-        raise ValueError('StackCube PPO requires GPU policy and simulation')
-    torch.set_num_threads(1)
-    _enable_gpu_physics(asset_root)
+    gym, torch, download_asset = prepare_runtime(execution, assets, task_id='StackCube-v1',
+        label='StackCube', runtime_paths=_runtime_paths, ik=mode != 'pd_joint_delta_pos')
     policy = load_policy(assets, torch)
-    previous_prompt = download_asset.prompt_yes_no
-    def reject_download(message):
-        raise RuntimeError('Missing installed StackCube PPO asset: ' + str(message))
-    download_asset.prompt_yes_no = reject_download
 
     def candidate(index, seed, deadline, remaining_bytes):
         env = None
         buffer = EpisodeBuffer(min(int(request['max_steps']), HORIZON), remaining_bytes, deadline)
         try:
-            env = gym.make('StackCube-v1', robot_uids='panda_wristcam', num_envs=1, obs_mode='state',
-                control_mode=mode, reward_mode='normalized_dense', reconfiguration_freq=1,
-                sim_backend='physx_cuda', render_backend='gpu', render_mode=None,
-                sensor_configs={'width': 128, 'height': 128, 'shader_pack': 'minimal'}, max_episode_steps=HORIZON)
+            env = make_environment(gym, task_id='StackCube-v1', robot_id='panda_wristcam', mode=mode, horizon=HORIZON)
             native = env.unwrapped
             validate_native(native, assets, mode)
             policy.to(native.device)
             recording = RawPolicyRecordingEnv(env, buffer, seed, capture=capture)
             obs, _ = recording.reset(seed=seed)
-            try:
-                while True:
-                    buffer.check()
-                    policy_state(obs)
-                    with torch.no_grad():
-                        action = policy.actor_mean(obs)
-                    obs, _, _, _, _ = recording.step(raw_command(action, mode))
-            except CandidateStop as exc:
-                if not exc.success:
-                    raise
+            policy_rollout(recording, obs, policy, torch, buffer,
+                policy_state=policy_state, command=lambda action: raw_command(action, mode))
             arrays = buffer.finish()
             camera_quality = recording_quality(arrays, buffer.steps)
             quality = dict(native_success=True, native_success_definition=NATIVE_SUCCESS,
@@ -252,7 +213,5 @@ def generate(spec, output_dir, emit):
         finally:
             if env is not None:
                 env.close()
-    try:
+    with installed_assets_only(download_asset, 'StackCube'):
         return generation_loop(spec, output_dir, emit, candidate, torch=torch)
-    finally:
-        download_asset.prompt_yes_no = previous_prompt

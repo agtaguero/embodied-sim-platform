@@ -6,6 +6,9 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 
+from tests.generation.ppo_native_types import CONTROLLERS, native_controller_types as native_controller_types
+
+from local_platform.generation.maniskill_shared import ppo_assets, ppo_policy
 from local_platform.generation import catalog, native_ppo, provider_registry
 from local_platform.generation.native_ppo import assets, official
 from tests.generation.runtime_layout_identity_baseline import retired_provider_identity
@@ -89,7 +92,7 @@ class Agent(nn.Module):
     def get_action_and_value(self, obs, action=None):
         return layer_init(obs, std=self.n_act, bias_const=torch.marker), Normal
 ''')
-    monkeypatch.setattr(official, 'SOURCE_SHA256', hashlib.sha256(source.read_bytes()).hexdigest())
+    monkeypatch.setattr(ppo_policy, 'SOURCE_SHA256', hashlib.sha256(source.read_bytes()).hexdigest())
 
     class Module:
         def __init__(self):
@@ -103,7 +106,7 @@ class Agent(nn.Module):
 
 def test_official_definitions_execute_unchanged_without_training_top_level(reviewed_definitions):
     source, torch_module, normal = reviewed_definitions
-    agent_class = official.load_agent_class(source, torch_module)
+    agent_class = ppo_policy.load_agent_class(source, torch_module)
     agent = agent_class(42, 8, device='cpu')
     value, distribution = agent.get_action_and_value(2)
     assert agent_class.__name__ == 'Agent' and agent.module_initialized
@@ -115,7 +118,7 @@ def test_modified_official_source_is_rejected_before_definition_execution(review
     source.write_bytes(source.read_bytes() + b'\n# unreviewed mutation\n')
     # No usable torch object: verification must reject before consulting it.
     with pytest.raises(ValueError):
-        official.load_agent_class(source, object())
+        ppo_policy.load_agent_class(source, object())
 
 
 def test_single_ppo_recipe_is_closed_without_matching_trajectory_evidence(tmp_path, monkeypatch):
@@ -156,16 +159,16 @@ def test_existing_motionplanning_provider_identities_are_retired_after_layout_mi
 def test_checkpoint_digest_is_verified_before_deserialization(tmp_path, monkeypatch):
     checkpoint = tmp_path / 'checkpoint.pt'
     checkpoint.write_bytes(b'changed checkpoint')
-    monkeypatch.setattr(official, 'CHECKPOINT_BYTES', checkpoint.stat().st_size)
+    monkeypatch.setitem(assets.MODE, 'checkpoint_bytes', checkpoint.stat().st_size)
     # Deliberately omit source and torch: changed model bytes must fail first.
     with pytest.raises(ValueError, match='checkpoint SHA256'):
         official.load_policy({'checkpoint': {'path': str(checkpoint)}}, object())
 
 
 def controller_fixture(tmp_path):
-    arm = NS(config=NS(joint_names=native_ppo.ARM_JOINTS, normalize_action=True, use_delta=True,
+    arm = CONTROLLERS['PDJointPosController'](config=NS(joint_names=native_ppo.ARM_JOINTS, normalize_action=True, use_delta=True,
         use_target=False, interpolate=False, drive_mode='force', lower=-.1, upper=.1))
-    gripper = NS(config=NS(joint_names=native_ppo.FINGER_JOINTS, normalize_action=True, use_delta=False,
+    gripper = CONTROLLERS['PDJointPosMimicController'](config=NS(joint_names=native_ppo.FINGER_JOINTS, normalize_action=True, use_delta=False,
         use_target=False, interpolate=False, drive_mode='force', lower=-.01, upper=.04,
         mimic={'panda_finger_joint2': {'joint': 'panda_finger_joint1'}}), control_joint_indices=np.array([0]))
     urdf = tmp_path / 'panda_v2.urdf'
@@ -192,20 +195,20 @@ def test_panda_delta_arm_and_absolute_gripper_semantics_are_bound(tmp_path, chan
 
 @pytest.mark.parametrize('changed', [b'{"state":2}', b'{"state":1}\n'], ids=['digest', 'size'])
 def test_official_metadata_mutation_is_rejected(tmp_path, monkeypatch, changed):
-    source = tmp_path / '.runtimes/sources/maniskill-ppo-source/v3.0.1' / assets.SOURCE_RELATIVE
+    source = tmp_path / '.runtimes/sources/maniskill-ppo-source/v3.0.1' / ppo_assets.SOURCE_RELATIVE
     source.parent.mkdir(parents=True)
     source.write_bytes(b'# fixed official source fixture')
     model = tmp_path / '.models/maniskill-ppo' / assets.REVISION / 'PickCube-v1/ppo_pd_joint_delta_pos_ckpt.pt'
     model.parent.mkdir(parents=True)
     model.write_bytes(b'fixed checkpoint fixture')
     original = b'{"state":1}'
-    metadata = model.with_name(assets.METADATA_NAME)
+    metadata = model.with_name(assets.MODE['metadata_name'])
     metadata.write_bytes(changed)
     monkeypatch.setattr(assets, 'SOURCE_SHA256', hashlib.sha256(source.read_bytes()).hexdigest())
-    monkeypatch.setattr(assets, 'CHECKPOINT_SHA256', hashlib.sha256(model.read_bytes()).hexdigest())
-    monkeypatch.setattr(assets, 'CHECKPOINT_BYTES', model.stat().st_size)
-    monkeypatch.setattr(assets, 'METADATA_SHA256', hashlib.sha256(original).hexdigest())
-    monkeypatch.setattr(assets, 'METADATA_BYTES', len(original))
+    monkeypatch.setitem(assets.MODE, 'checkpoint_sha256', hashlib.sha256(model.read_bytes()).hexdigest())
+    monkeypatch.setitem(assets.MODE, 'checkpoint_bytes', model.stat().st_size)
+    monkeypatch.setitem(assets.MODE, 'metadata_sha256', hashlib.sha256(original).hexdigest())
+    monkeypatch.setitem(assets.MODE, 'metadata_bytes', len(original))
     # No native assets are supplied: metadata must reject before native setup.
     with pytest.raises(ValueError, match='official metadata'):
         assets.asset_identity(tmp_path, tmp_path / 'mani_skill/assets', fresh=True)

@@ -11,6 +11,8 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 
+from tests.generation.ppo_native_types import native_controller_types as native_controller_types
+
 from local_platform.generation import catalog, native_ppo_two_robot_stack as provider, provider_registry
 from local_platform.generation.native_ppo_two_robot_stack import assets, policy
 from local_platform.generation.native_ppo_two_robot_stack.validation import (

@@ -5,6 +5,7 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 
+from local_platform.generation.maniskill_shared import ppo_assets
 from local_platform.generation import catalog, native_ppo_ee, provider_registry
 from local_platform.generation.native import CandidateStop, EpisodeBuffer
 from local_platform.generation.native_ppo_ee import assets
@@ -162,7 +163,7 @@ def test_checkpoint_from_another_binding_is_rejected_before_load(tmp_path, monke
 def test_selected_metadata_digest_is_bound_before_native_assets(tmp_path, monkeypatch, mode):
     import hashlib
     fixed = dict(assets.MODES[mode])
-    source = tmp_path / '.runtimes/sources/maniskill-ppo-source/v3.0.1' / assets.SOURCE_RELATIVE
+    source = tmp_path / '.runtimes/sources/maniskill-ppo-source/v3.0.1' / ppo_assets.SOURCE_RELATIVE
     source.parent.mkdir(parents=True)
     source.write_bytes(b'# fixed source fixture')
     model_root = tmp_path / '.models/maniskill-ppo' / assets.REVISION / 'PickCube-v1'
@@ -184,8 +185,8 @@ def test_changed_installed_ik_code_invalidates_frozen_execution(tmp_path, monkey
     dist = site / 'pytorch_kinematics-0.7.6.dist-info'; dist.mkdir()
     (dist / 'METADATA').write_text('Metadata-Version: 2.1\nName: pytorch-kinematics\nVersion: 0.7.6\n')
     (dist / 'RECORD').write_text('pytorch_kinematics-0.7.6.dist-info/METADATA,,\npytorch_kinematics/chain.py,,\n')
-    monkeypatch.setattr(assets, 'DEPENDENCIES', {'pytorch-kinematics': 'pytorch_kinematics'})
-    monkeypatch.setattr(assets, 'DEPENDENCY_METADATA', ())
+    monkeypatch.setattr(ppo_assets, 'DEPENDENCIES', {'pytorch-kinematics': 'pytorch_kinematics'})
+    monkeypatch.setattr(ppo_assets, 'DEPENDENCY_METADATA', ())
     mode = 'pd_ee_delta_pos'
     def identity(runtime, package, control, fresh=False):
         return {'runtime_root': str(tmp_path), 'package_root': str(site / 'mani_skill'), 'control_mode': control,
