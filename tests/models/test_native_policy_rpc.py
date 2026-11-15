@@ -1,12 +1,33 @@
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 import socket
 import struct
+from tempfile import TemporaryDirectory
 import threading
 
 import numpy as np
 import pytest
 
 from local_platform.native import policy_rpc as rpc
+
+
+@pytest.fixture
+def rpc_endpoint():
+    # AF_UNIX limits the entire path, including pytest's potentially long basetemp.
+    with TemporaryDirectory(prefix="policy-rpc-", dir="/tmp") as directory:
+        yield Path(directory) / "p.sock"
+
+
+def start_server(pool, endpoint, methods):
+    started_or_finished = threading.Event()
+    future = pool.submit(rpc.serve, endpoint, "fixed", methods,
+                         ready=started_or_finished.set, timeout_seconds=5)
+    future.add_done_callback(lambda _: started_or_finished.set())
+    assert started_or_finished.wait(5), "Native policy server did not become ready"
+    if future.done():
+        future.result()  # Surface bind/startup failures with their original traceback.
+        pytest.fail("Native policy server exited before accepting a client")
+    return future
 
 
 @pytest.mark.parametrize("value", [
@@ -40,9 +61,8 @@ def test_oversized_header_is_rejected_before_body_read():
             rpc.receive(right)
 
 
-def test_native_methods_preserve_images_actions_and_call_order(tmp_path):
-    tmp_path.chmod(0o700)
-    endpoint, ready, calls = tmp_path / "p.sock", threading.Event(), []
+def test_native_methods_preserve_images_actions_and_call_order(tmp_path, rpc_endpoint):
+    endpoint, calls = rpc_endpoint, []
     pixels = np.arange(360, dtype=np.uint8).reshape(10, 12, 3)
     raw = {"world_vector": np.array([0.1, -0.2, 0.3], dtype=np.float64)}
     action = {"gripper": np.array([-1.], dtype=np.float64)}
@@ -61,10 +81,8 @@ def test_native_methods_preserve_images_actions_and_call_order(tmp_path):
         calls.append(("visualize", save_path))
 
     with ThreadPoolExecutor(max_workers=1) as pool:
-        future = pool.submit(rpc.serve, endpoint, "fixed", {
-            "reset": reset, "step": step, "visualize_epoch": visualize}, ready=ready.set,
-            timeout_seconds=5)
-        assert ready.wait(5)
+        future = start_server(pool, endpoint, {
+            "reset": reset, "step": step, "visualize_epoch": visualize})
         client = rpc.Client(endpoint, "fixed", timeout_seconds=5)
         try:
             proxy = rpc.NativePolicy(client)
@@ -82,18 +100,15 @@ def test_native_methods_preserve_images_actions_and_call_order(tmp_path):
     assert not endpoint.exists()
 
 
-def test_native_exception_terminates_stream_and_cannot_replay(tmp_path):
-    tmp_path.chmod(0o700)
-    endpoint, ready, calls = tmp_path / "p.sock", threading.Event(), []
+def test_native_exception_terminates_stream_and_cannot_replay(rpc_endpoint):
+    endpoint, calls = rpc_endpoint, []
 
     def fail():
         calls.append(1)
         raise ArithmeticError("native failure")
 
     with ThreadPoolExecutor(max_workers=1) as pool:
-        future = pool.submit(rpc.serve, endpoint, "fixed", {"step": fail}, ready=ready.set,
-                             timeout_seconds=5)
-        assert ready.wait(5)
+        future = start_server(pool, endpoint, {"step": fail})
         client = rpc.Client(endpoint, "fixed", timeout_seconds=5)
         with pytest.raises(RuntimeError, match="ArithmeticError: native failure"):
             client.call("step")
@@ -104,16 +119,21 @@ def test_native_exception_terminates_stream_and_cannot_replay(tmp_path):
     assert calls == [1]
 
 
-def test_wrong_identity_cannot_invoke_native_policy(tmp_path):
-    tmp_path.chmod(0o700)
-    endpoint, ready, calls = tmp_path / "p.sock", threading.Event(), []
+def test_wrong_identity_cannot_invoke_native_policy(rpc_endpoint):
+    endpoint, calls = rpc_endpoint, []
     with ThreadPoolExecutor(max_workers=1) as pool:
-        future = pool.submit(rpc.serve, endpoint, "fixed", {"step": lambda: calls.append(1)},
-                             ready=ready.set, timeout_seconds=5)
-        assert ready.wait(5)
+        future = start_server(pool, endpoint, {"step": lambda: calls.append(1)})
         client = rpc.Client(endpoint, "other", timeout_seconds=5)
         with pytest.raises(EOFError):
             client.call("step")
         with pytest.raises(ValueError, match="frozen stream"):
             future.result(timeout=5)
     assert calls == []
+
+
+def test_server_startup_failure_reports_original_bind_error(rpc_endpoint):
+    rpc_endpoint.write_text("existing endpoint")
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with pytest.raises(OSError, match="Address already in use"):
+            start_server(pool, rpc_endpoint, {})
+    assert rpc_endpoint.read_text() == "existing endpoint"

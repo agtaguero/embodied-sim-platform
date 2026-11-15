@@ -77,5 +77,4 @@ CI 尚未启用；需要时配置工作流与权限。控制面可安装包在�
 - **测试与前端**：启用 CI；前端测试加载器对未映射的相对导入应直接报错而非替换为空组件，评估
   Testing Library 或 Playwright 冒烟替代手工页面检查，加入 ESLint react-hooks；前端引入 Prettier
   （947 行超过 200 字符）、按路由懒加载（主包 815 KB）、由 OpenAPI 生成接口类型，版本号只保留一处来源。
-  `test_native_policy_rpc` 等待就绪时应暴露服务异常，避免长临时路径触发 Unix socket 108 字节限制时只表现为超时。
 - **部署前安全**：认证与授权；子进程环境变量改为白名单；Python 依赖锁加入 hash。
