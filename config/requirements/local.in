@@ -14,3 +14,4 @@ grpcio>=1.84,<2
 grpcio-tools>=1.84,<2
 protobuf>=7.36,<8
 safetensors>=0.8,<1
+ruff==0.14.3

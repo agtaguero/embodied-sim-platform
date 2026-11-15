@@ -283,6 +283,9 @@ Git 不包含大数据，不能用切换提交恢复已删除的数组；恢复�
 # 当前平台测试
 .venv/bin/python -m pytest -q
 
+# 静态检查：致命错误类 lint 与 Markdown 链接/锚点（不运行测试和原生环境）
+./scripts/dev/static_checks.sh
+
 # 查看基准验收参数
 .venv/bin/python scripts/validation/validate_benchmark_tasks.py --help
 

@@ -1,0 +1,13 @@
+# Static checks for the control plane, tools and tests: `scripts/dev/static_checks.sh`.
+#
+# Only fatal rules are enforced (syntax errors, invalid comparisons, undefined
+# names); the current tree passes them. Wider rule sets such as unused imports
+# would require editing files whose bytes are bound to frozen execution
+# identities, so they are not enabled. Never run `ruff format` or `--fix` on
+# existing files: changing bytes in identity-bound sources invalidates frozen
+# plans and requires formal revalidation (docs/project-layout.md).
+target-version = "py310"
+line-length = 120
+
+[lint]
+select = ["E9", "F63", "F7", "F82"]
