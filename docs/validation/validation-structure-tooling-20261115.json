@@ -1,0 +1,102 @@
+{
+  "schema_version": "structure-tooling-validation.v1",
+  "date": "2026-11-15",
+  "base": "main@a95aaa3",
+  "branch": "claude/nice-faraday-t9rsgs",
+  "scope": "Tier-1 structure review follow-up: docs navigation, placement conventions, config README, pytest import path, fatal-only ruff rules, Markdown link checker. No local_platform, provider, runtime-spec, protocol or frontend source changes.",
+  "environment": {
+    "host": "cloud container, 4 CPU, no GPU/EGL, running as root",
+    "python": ".venv created by uv with CPython 3.10.20 from config/requirements/local.lock.txt",
+    "absent": [
+      ".runtimes/",
+      ".models/",
+      ".local-data/",
+      "EGL library"
+    ]
+  },
+  "checks": [
+    {
+      "command": ".venv/bin/python -m pytest -q -p no:cacheprovider",
+      "tree": "main@a95aaa3 (baseline)",
+      "collected": 8175,
+      "passed": 8085,
+      "skipped": 86,
+      "failed": 4,
+      "seconds": 440
+    },
+    {
+      "command": ".venv/bin/python -m pytest -q -p no:cacheprovider",
+      "tree": "claude/nice-faraday-t9rsgs@2a16eeb (final code tree)",
+      "collected": 8179,
+      "passed": 8089,
+      "skipped": 86,
+      "failed": 4,
+      "seconds": 421
+    },
+    {
+      "comparison": "per-test outcome, baseline vs final",
+      "new_tests": [
+        "tests.test_doc_links::test_every_document_is_listed_in_docs_navigation",
+        "tests.test_doc_links::test_reports_missing_files_and_anchors_but_ignores_code_and_urls",
+        "tests.test_doc_links::test_repository_markdown_links_resolve",
+        "tests.test_doc_links::test_slug_matches_github_style_for_mixed_headings"
+      ],
+      "removed_tests": [],
+      "changed_outcomes": []
+    },
+    {
+      "command": ".venv/bin/ruff check .",
+      "result": "passed",
+      "rules": [
+        "E9",
+        "F63",
+        "F7",
+        "F82"
+      ],
+      "not_enforced": "pyflakes F rules: 272 findings (176 F401, 92 F811, 4 F841) in identity-bound sources"
+    },
+    {
+      "command": ".venv/bin/python scripts/dev/check_doc_links.py",
+      "markdown_files": 120,
+      "broken_links": 0,
+      "fixed_before_commit": "docs/local-development.md anchor vla-models.md#比较协议 -> #历史共同案例协议"
+    },
+    {
+      "command": ".venv/bin/pytest -q tests/test_benchmark_context.py",
+      "without_pythonpath": "collection error (ModuleNotFoundError: local_platform)",
+      "with_pythonpath": "7 passed"
+    },
+    {
+      "check": "provider and generation worker code_identity, baseline tree vs final tree",
+      "providers": 78,
+      "identical": true
+    },
+    {
+      "command": "npm --prefix apps/web run build && npm --prefix apps/web test",
+      "tree": "main@a95aaa3 (frontend unchanged by this work)",
+      "result": "build passed with existing chunk-size warning; 329 passed, 0 failed"
+    }
+  ],
+  "environment_failures": {
+    "tests": [
+      "tests.test_resource_execution::test_native_api_restore_persistence_and_reference_protection",
+      "tests.test_scene_composition_api::test_real_composition_persists_geometry_snapshot_and_scope",
+      "tests.test_scene_composition_worker::test_cli_uses_bounded_worker_contract",
+      "tests.test_share_frozen_arrays::test_read_only_directory_fails_before_any_replacement"
+    ],
+    "reason": "3 require EGL for MuJoCo rendering (eglQueryString on None); test_share_frozen_arrays read-only check cannot fail as root",
+    "same_as_baseline": true
+  },
+  "not_run": [
+    "native simulation or model qualification (inputs unchanged)",
+    "GPU/EGL host regression",
+    "browser checks (frontend unchanged)"
+  ],
+  "deferred": [
+    "tests/ subdirectory layout (grouping needs user decision)",
+    "apps/web/src feature folders (test loader rewrite first)",
+    "GitHub Actions CI (Actions quota and workflow token scope)",
+    "root pyproject.toml"
+  ],
+  "cleanup": "Scratch junit logs, exported trees and identity snapshots were kept outside the repository and removed after this record; .venv and apps/web/node_modules retained as installation material; apps/web/dist, .pytest_cache and __pycache__ removed."
+}
