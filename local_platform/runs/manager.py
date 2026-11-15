@@ -13,6 +13,7 @@ from contextlib import contextmanager
 from copy import deepcopy
 from fastapi import HTTPException
 from local_platform import runtimes
+from local_platform.execution_capacity.configuration import dispatch_workers
 from local_platform.benchmarks.catalog import RETIRED_BENCHMARKS, manifest_digest
 from local_platform.runs.media_api import read_manifest
 from local_platform.models.control import ModelControl
@@ -162,7 +163,7 @@ class Manager:
                 recover_controllers(self.protocol_execution)
             self.models.start()
             self.threads = [threading.Thread(target=self.dispatch, daemon=True,
-                            name=f"local-scheduler-{index}") for index in range(2)]
+                            name=f"local-scheduler-{index}") for index in range(dispatch_workers())]
             self.thread = self.threads[0]
             for thread in self.threads:
                 thread.start()

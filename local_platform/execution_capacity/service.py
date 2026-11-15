@@ -52,8 +52,13 @@ def _now():
 
 
 def _validate_slots(value):
-    if type(value) is not int or value not in (1, 2):
-        raise ValueError("Local CPU slot capacity must be 1 or 2")
+    if type(value) is not int or not 1 <= value <= 2**63 - 1:
+        raise ValueError("Local CPU slot capacity must be a positive SQLite integer")
+
+
+def _validate_gpu_memory(value):
+    if type(value) is not int or not 0 <= value <= 2**63 - 1:
+        raise ValueError("GPU free memory threshold must be a nonnegative SQLite integer")
 
 
 def _validate_request(scope, run_id, mode):
@@ -118,13 +123,15 @@ class ExecutionCapacity:
     leases may be checked/released by another supervisor thread.
     """
 
-    def __init__(self, directory, *, cpu_slots=1):
+    def __init__(self, directory, *, cpu_slots=1, gpu_min_free_memory_mib=2048):
         _validate_slots(cpu_slots)
+        _validate_gpu_memory(gpu_min_free_memory_mib)
         self.directory = Path(directory).resolve()
         self.database_path = self.directory / "execution-capacity.sqlite3"
         self.owner_lock_path = self.directory / "execution-capacity.owner.lock"
         self._lease_directory = self.directory / "execution-capacity-leases"
         self._initial_cpu_slots = cpu_slots
+        self._initial_gpu_min_free_memory_mib = gpu_min_free_memory_mib
         self._admission_gate = AdmissionGate()
         self._condition = threading.Condition(threading.RLock())
         self._local = threading.local()
@@ -175,8 +182,10 @@ class ExecutionCapacity:
                 db.executescript("""
                     CREATE TABLE IF NOT EXISTS capacity_config(
                         singleton INTEGER PRIMARY KEY CHECK(singleton=1),
-                        cpu_slots INTEGER NOT NULL CHECK(cpu_slots IN (1,2)),
-                        version INTEGER NOT NULL);
+                        cpu_slots INTEGER NOT NULL CHECK(typeof(cpu_slots)='integer' AND cpu_slots>0),
+                        version INTEGER NOT NULL,
+                        gpu_min_free_memory_mib INTEGER NOT NULL
+                            CHECK(typeof(gpu_min_free_memory_mib)='integer' AND gpu_min_free_memory_mib>=0));
                     CREATE TABLE IF NOT EXISTS capacity_owners(
                         owner TEXT PRIMARY KEY, pid INTEGER NOT NULL,
                         created_at TEXT NOT NULL, finished_at TEXT, state TEXT NOT NULL);
@@ -209,8 +218,10 @@ class ExecutionCapacity:
                 with self._recoverable_lease_gates() as recovered:
                     with self._transaction():
                         self._migrate_gpu_schema()
+                        self._migrate_capacity_config()
                         db.execute("INSERT OR IGNORE INTO capacity_gpu_config VALUES(1,'[]')")
-                        db.execute("INSERT OR IGNORE INTO capacity_config VALUES(1,?,1)", (self._initial_cpu_slots,))
+                        db.execute("INSERT OR IGNORE INTO capacity_config VALUES(1,?,1,?)",
+                                   (self._initial_cpu_slots, self._initial_gpu_min_free_memory_mib))
                         db.execute("UPDATE capacity_leases SET state='interrupted',finished_at=? WHERE state IN ('active','releasing')", (stamp,))
                         db.execute("DELETE FROM capacity_waiters")
                         db.execute("UPDATE capacity_owners SET state='interrupted',finished_at=? WHERE state='active'", (stamp,))
@@ -247,6 +258,22 @@ class ExecutionCapacity:
         self._db.execute("CREATE UNIQUE INDEX IF NOT EXISTS capacity_one_run ON capacity_leases(scope,run_id) WHERE state='active'")
         self._db.execute("CREATE UNIQUE INDEX IF NOT EXISTS capacity_one_live_run ON capacity_leases(scope,run_id) WHERE state IN ('active','releasing')")
 
+    def _migrate_capacity_config(self):
+        # The old 1/2 CHECK cannot be removed with ALTER COLUMN. Rebuild this
+        # standalone singleton inside the ownership-gated startup transaction.
+        columns = {row[1] for row in self._db.execute("PRAGMA table_info(capacity_config)")}
+        if "gpu_min_free_memory_mib" in columns:
+            return
+        self._db.execute("""CREATE TABLE capacity_config_next(
+            singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+            cpu_slots INTEGER NOT NULL CHECK(typeof(cpu_slots)='integer' AND cpu_slots>0),
+            version INTEGER NOT NULL,
+            gpu_min_free_memory_mib INTEGER NOT NULL
+                CHECK(typeof(gpu_min_free_memory_mib)='integer' AND gpu_min_free_memory_mib>=0))""")
+        self._db.execute("INSERT INTO capacity_config_next SELECT singleton,cpu_slots,version,2048 FROM capacity_config")
+        self._db.execute("DROP TABLE capacity_config")
+        self._db.execute("ALTER TABLE capacity_config_next RENAME TO capacity_config")
+
     def _gpu_devices(self):
         return json.loads(self._db.execute("SELECT devices FROM capacity_gpu_config WHERE singleton=1").fetchone()[0])
 
@@ -262,7 +289,8 @@ class ExecutionCapacity:
                 self._gpu_available = []
             self._gpu_checked_at = time.monotonic()
         busy = {row['gpu_uuid'] for row in active}
-        available = {row['uuid'] for row in self._gpu_available if row['memory_free_mib'] >= 2048}
+        threshold = self._db.execute("SELECT gpu_min_free_memory_mib FROM capacity_config WHERE singleton=1").fetchone()[0]
+        available = {row['uuid'] for row in self._gpu_available if row['memory_free_mib'] >= threshold}
         return next((row['uuid'] for row in configured if row['uuid'] not in busy and row['uuid'] in available), None)
 
     @contextmanager
@@ -512,13 +540,13 @@ class ExecutionCapacity:
                     "local_only": True, "multi_node": False, "gpu_parallelism": False,
                     "exclusive_mode": "blocks_all_other_execution",
                     "budget_kind": "local_cpu_slots_and_exclusive_execution", "gpu_devices": [],
-                    "cpu_slots": None, "configuration_version": None, "owner_id": None,
+                    "cpu_slots": None, "gpu_min_free_memory_mib": None, "configuration_version": None, "owner_id": None,
                     "owner": None, "active": [], "waiting": [], "active_count": 0, "waiting_count": 0}
             try:
                 self._assert_owner()
             except CapacityOwnershipError:
                 return base
-            config = self._db.execute("SELECT cpu_slots,version FROM capacity_config WHERE singleton=1").fetchone()
+            config = self._db.execute("SELECT cpu_slots,version,gpu_min_free_memory_mib FROM capacity_config WHERE singleton=1").fetchone()
             owner = dict(self._db.execute("SELECT * FROM capacity_owners WHERE owner=?", (self._owner,)).fetchone())
             active = [dict(row) for row in self._db.execute("SELECT * FROM capacity_leases WHERE state IN ('active','releasing') ORDER BY fencing_token")]
             gpu_indices = {row['uuid']: row['index'] for row in self._gpu_devices()}
@@ -528,13 +556,16 @@ class ExecutionCapacity:
             return {**base, "status": ("ready" if gate["allowed"] else "paused") if self._accepting else "draining",
                     "accepting": self._accepting and gate["allowed"], "execution_gate": gate, "owner_id": self._owner,
                     "cpu_slots": config["cpu_slots"], "configuration_version": config["version"],
+                    "gpu_min_free_memory_mib": config["gpu_min_free_memory_mib"],
                     "gpu_devices": self._gpu_devices(), "gpu_parallelism": len(self._gpu_devices()) > 1,
                     "budget_kind": "local_cpu_and_whole_gpu_leases" if self._gpu_devices() else base["budget_kind"],
                     "owner": owner, "active": active, "waiting": waiting,
                     "active_count": len(active), "waiting_count": len(waiting)}
 
-    def configure(self, cpu_slots, gpu_devices=None):
+    def configure(self, cpu_slots, gpu_devices=None, gpu_min_free_memory_mib=None):
         _validate_slots(cpu_slots)
+        if gpu_min_free_memory_mib is not None:
+            _validate_gpu_memory(gpu_min_free_memory_mib)
         with self._condition:
             self._assert_owner()
             if not self._accepting:
@@ -543,14 +574,20 @@ class ExecutionCapacity:
                 if (self._db.execute("SELECT 1 FROM capacity_leases WHERE state IN ('active','releasing') LIMIT 1").fetchone()
                         or self._db.execute("SELECT 1 FROM capacity_waiters LIMIT 1").fetchone()):
                     raise CapacityConflict("Capacity can change only when no leases or waiters are active")
+                config = self._db.execute("SELECT * FROM capacity_config WHERE singleton=1").fetchone()
+                threshold = (config["gpu_min_free_memory_mib"] if gpu_min_free_memory_mib is None
+                             else gpu_min_free_memory_mib)
+                changed = cpu_slots != config["cpu_slots"] or threshold != config["gpu_min_free_memory_mib"]
                 if gpu_devices is not None:
                     from .gpu import select
                     selected = select(gpu_devices)
                     if selected != self._gpu_devices():
                         self._db.execute("UPDATE capacity_gpu_config SET devices=? WHERE singleton=1", (json.dumps(selected),))
-                        self._db.execute("UPDATE capacity_config SET version=version+1 WHERE singleton=1")
+                        changed = True
                         self._gpu_checked_at = 0.0
-                self._db.execute("UPDATE capacity_config SET cpu_slots=?,version=version+1 WHERE singleton=1 AND cpu_slots<>?", (cpu_slots, cpu_slots))
+                if changed:
+                    self._db.execute("UPDATE capacity_config SET cpu_slots=?,gpu_min_free_memory_mib=?,version=version+1 WHERE singleton=1",
+                                     (cpu_slots, threshold))
             return self.snapshot()
 
     @contextmanager

@@ -52,7 +52,7 @@ def test_configuration_is_persistent_versioned_and_bounded(capacity):
     changed = capacity.configure(2)
     assert changed["cpu_slots"] == 2 and changed["configuration_version"] == 2
     assert capacity.configure(2)["configuration_version"] == 2
-    for invalid in (0, 3, True, 2.0, "2"):
+    for invalid in (0, -1, True, 2.0, "2", 2**63):
         with pytest.raises(ValueError):
             capacity.configure(invalid)
     capacity.close()

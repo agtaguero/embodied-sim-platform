@@ -18,6 +18,7 @@ import zipfile
 
 from fastapi import HTTPException
 
+from local_platform.execution_capacity.configuration import dispatch_workers
 from local_platform.data_assets.dataset import MAX_BYTES, atomic_json, canonical, digest, export_dataset, file_digest, iter_episodes, publish_dataset, read_episode, read_json, read_manifest, safe_path, source_fingerprint, write_episode
 from local_platform.generation.contracts import GenerationRequest
 from local_platform.generation_control.outcomes import candidate_counts
@@ -157,7 +158,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             self.stop.clear()
             self.queue = queue.Queue()
             self.threads = [threading.Thread(target=self._dispatch, daemon=True,
-                            name=f"generation-dispatch-{index}") for index in range(2)]
+                            name=f"generation-dispatch-{index}") for index in range(dispatch_workers())]
             self.thread = self.threads[0]
             for thread in self.threads:
                 thread.start()

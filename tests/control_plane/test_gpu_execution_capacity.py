@@ -10,6 +10,12 @@ from local_platform.execution_capacity.service import CapacityConflict, Inherite
 from local_platform.execution_capacity import gpu
 
 
+@pytest.fixture(autouse=True)
+def isolated_gpu_environment(monkeypatch):
+    monkeypatch.delenv('CUDA_VISIBLE_DEVICES', raising=False)
+    monkeypatch.delenv('NVIDIA_VISIBLE_DEVICES', raising=False)
+
+
 @pytest.fixture
 def capacity(tmp_path, monkeypatch):
     monkeypatch.setattr(gpu, 'discover', lambda: [

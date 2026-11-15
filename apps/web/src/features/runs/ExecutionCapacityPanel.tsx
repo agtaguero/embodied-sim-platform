@@ -1,14 +1,15 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
 import {Activity, Clock3, Cpu, LoaderCircle, RefreshCw, Save} from 'lucide-react'
 import './ExecutionCapacityPanel.css'
+import {parseCapacityDraft, type CapacityConfiguration, type CapacityDraft} from './executionCapacityConfig'
 
-type CpuSlots = 1 | 2
 type CapacityTask = {id: string; scope: string; run_id: string; mode: 'cpu_shared' | 'exclusive' | 'gpu'; gpu_index?: number; state?: string}
 type CapacitySnapshot = {
   status: 'ready' | 'paused' | 'draining' | 'unavailable'
   execution_gate?: {enabled: boolean; allowed: boolean; reason: string | null}
   accepting: boolean
-  cpu_slots: CpuSlots | null
+  cpu_slots: number | null
+  gpu_min_free_memory_mib: number | null
   owner_id: string | null
   configuration_version: number | null
   active: CapacityTask[]
@@ -27,17 +28,18 @@ class CapacityRequestError extends Error {
   }
 }
 
-async function requestCapacity(signal: AbortSignal, slots?: CpuSlots): Promise<CapacitySnapshot> {
-  const response = await fetch(`/api/execution-capacity${slots === undefined ? '' : '/config'}`, {
-    method: slots === undefined ? 'GET' : 'PUT',
+async function requestCapacity(signal: AbortSignal, configuration?: CapacityConfiguration): Promise<CapacitySnapshot> {
+  const response = await fetch(`/api/execution-capacity${configuration === undefined ? '' : '/config'}`, {
+    method: configuration === undefined ? 'GET' : 'PUT',
     signal,
     cache: 'no-store',
-    ...(slots === undefined ? {} : {headers: {'Content-Type': 'application/json'}, body: JSON.stringify({cpu_slots: slots})}),
+    ...(configuration === undefined ? {} : {headers: {'Content-Type': 'application/json'}, body: JSON.stringify(configuration)}),
   })
   if (!response.ok) throw new CapacityRequestError(response.status)
   const value = await response.json() as CapacitySnapshot
   if (!value || !['ready', 'paused', 'draining', 'unavailable'].includes(value.status) || !Array.isArray(value.active) || !Array.isArray(value.waiting)
-    || (value.status !== 'unavailable' && value.cpu_slots !== 1 && value.cpu_slots !== 2)) {
+    || (value.status !== 'unavailable' && (!Number.isSafeInteger(value.cpu_slots) || value.cpu_slots! < 1
+      || !Number.isSafeInteger(value.gpu_min_free_memory_mib) || value.gpu_min_free_memory_mib! < 0))) {
     throw new Error('执行容量状态无法读取，请刷新后重试。')
   }
   return value
@@ -62,13 +64,13 @@ function CapacityTasks({title, tasks, waiting}: {title: string; tasks: CapacityT
 
 export default function ExecutionCapacityPanel() {
   const [snapshot, setSnapshot] = useState<CapacitySnapshot | null>(null)
-  const [draft, setDraft] = useState<CpuSlots | null>(null)
+  const [draft, setDraft] = useState<CapacityDraft | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [saveMessage, setSaveMessage] = useState<{text: string; error?: boolean} | null>(null)
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null)
-  const draftRef = useRef<CpuSlots | null>(null)
+  const draftRef = useRef<CapacityDraft | null>(null)
   const savingRef = useRef(false)
   const readController = useRef<AbortController | null>(null)
   const saveController = useRef<AbortController | null>(null)
@@ -78,8 +80,11 @@ export default function ExecutionCapacityPanel() {
     setUpdatedAt(new Date())
     setLoadError('')
     // A background read must not replace an unsaved choice, including after a conflict.
-    if (draftRef.current === value.cpu_slots) draftRef.current = null
-    if (draftRef.current === null) setDraft(value.cpu_slots)
+    const saved = {cpuSlots: String(value.cpu_slots ?? ''),
+      gpuMinFreeMemoryMiB: String(value.gpu_min_free_memory_mib ?? ''),
+      gpuDevices: value.gpu_devices?.map(device => device.uuid).join(', ') ?? ''}
+    if (JSON.stringify(draftRef.current) === JSON.stringify(saved)) draftRef.current = null
+    if (draftRef.current === null) setDraft(saved)
   }, [])
 
   const refresh = useCallback(async () => {
@@ -116,10 +121,13 @@ export default function ExecutionCapacityPanel() {
   const draining = snapshot?.status === 'draining'
   const hasTaskStatus = snapshot?.status === 'ready' || paused || draining
   const ready = snapshot?.status === 'ready' && snapshot.accepting && !loadError
-  const dirty = draft !== null && draft !== snapshot?.cpu_slots
+  const configuration = draft ? parseCapacityDraft(draft) : null
+  const dirty = draft !== null && (draft.cpuSlots !== String(snapshot?.cpu_slots ?? '')
+    || draft.gpuMinFreeMemoryMiB !== String(snapshot?.gpu_min_free_memory_mib ?? '')
+    || draft.gpuDevices !== (snapshot?.gpu_devices?.map(device => device.uuid).join(', ') ?? ''))
   const save = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!ready || busy || loading || savingRef.current || !dirty || draft === null) return
+    if (!ready || busy || loading || savingRef.current || !dirty || configuration === null) return
     savingRef.current = true
     readController.current?.abort()
     const controller = new AbortController()
@@ -128,12 +136,12 @@ export default function ExecutionCapacityPanel() {
     setSaveMessage(null)
     let refreshAfterSave = false
     try {
-      const value = await requestCapacity(controller.signal, draft)
+      const value = await requestCapacity(controller.signal, configuration)
       if (controller.signal.aborted) return
       if (value.status !== 'ready' || !value.accepting) throw new CapacityRequestError(503)
       draftRef.current = null
       applySnapshot(value)
-      setSaveMessage({text: `已保存：本机 CPU 并发预算为 ${value.cpu_slots}。`})
+      setSaveMessage({text: `已保存：CPU 并发预算 ${value.cpu_slots}，GPU 池 ${value.gpu_devices?.length ?? 0} 张，空闲显存门槛 ${value.gpu_min_free_memory_mib} MiB。`})
     } catch (error) {
       if (controller.signal.aborted) return
       setSaveMessage({text: error instanceof CapacityRequestError ? error.message : '保存结果尚未确认，请刷新状态后核对。', error: true})
@@ -149,9 +157,11 @@ export default function ExecutionCapacityPanel() {
     }
   }
 
-  const changeDraft = (slots: CpuSlots) => {
-    draftRef.current = slots === snapshot?.cpu_slots ? null : slots
-    setDraft(slots)
+  const changeDraft = (field: keyof CapacityDraft, value: string) => {
+    if (!draft) return
+    const next = {...draft, [field]: value}
+    draftRef.current = next
+    setDraft(next)
     setSaveMessage(null)
   }
   const exclusiveActive = snapshot?.active.some(task => task.mode === 'exclusive')
@@ -175,16 +185,22 @@ export default function ExecutionCapacityPanel() {
       <p className="capacity-help">{snapshot?.gpu_devices?.length ? `GPU 设备池：${snapshot.gpu_devices.map(device => `GPU ${device.index} (${device.name})`).join('、')}。每张卡同时分配一个任务。` : 'GPU 设备池尚未启用，GPU 任务保持串行。'}</p>
       <form onSubmit={event => void save(event)}>
         <fieldset className="capacity-budget" disabled={!ready || busy || saving || loading} aria-describedby="capacity-budget-help">
-          <legend>本机 CPU 并发预算{dirty && <span className="unsaved-label">有未保存更改</span>}</legend>
-          <div className="capacity-options">{([1, 2] as const).map(slots => <label key={slots} className={draft === slots ? 'selected' : ''}>
-            <input type="radio" name="execution-cpu-slots" value={slots} checked={draft === slots} onChange={() => changeDraft(slots)}/>
-            <span><strong>{slots} 个任务</strong><small>{slots === 1 ? '按顺序执行' : '允许符合条件的 CPU 任务共享'}</small></span>
-          </label>)}</div>
+          <legend>本机执行预算{dirty && <span className="unsaved-label">有未保存更改</span>}</legend>
+          <div className="capacity-options">
+            <label><span>CPU 并发任务数</span><input type="number" min="1" step="1" required
+              value={draft?.cpuSlots ?? ''} onChange={event => changeDraft('cpuSlots', event.target.value)}/></label>
+            <label><span>GPU 空闲显存门槛（MiB）</span><input type="number" min="0" step="1" required
+              value={draft?.gpuMinFreeMemoryMiB ?? ''} onChange={event => changeDraft('gpuMinFreeMemoryMiB', event.target.value)}/></label>
+            <label className="capacity-gpu-input"><span>GPU 池（逗号分隔 UUID 或设备索引；留空关闭）</span>
+              <input type="text" value={draft?.gpuDevices ?? ''} placeholder="GPU-… 或 0, 1, 2"
+                onChange={event => changeDraft('gpuDevices', event.target.value)}/></label>
+          </div>
         </fieldset>
-        <p id="capacity-budget-help" className="capacity-help">CPU 共享任务遵循上述预算。支持设备隔离的 ManiSkill 环境检查、原生 PPO 评测和 PPO 生成可各占一张 GPU 并行；其他任务继续排他执行。仅支持本机调度。</p>
+        <p id="capacity-budget-help" className="capacity-help">CPU 共享任务遵循上述预算。支持设备隔离的 ManiSkill 环境检查、原生 PPO 评测和 PPO 生成可各占一张 GPU 并行；其他任务继续排他执行。显存门槛只筛选当前空闲设备，不预留任务显存。仅支持本机调度。</p>
+        {dirty && !configuration && <p className="capacity-message error" role="alert">CPU 数量须为正整数，显存门槛须为非负整数，GPU 列表须使用不重复的 UUID 或非负设备索引。</p>}
         <div className="capacity-save-row">
           <p>{draining ? '正在停止接单，执行容量已锁定。' : busy ? '有活动或等待任务时无法修改，请等待队列空闲。' : !ready ? '容量状态可用后才能修改。' : dirty ? '刷新状态会保留尚未保存的选择。' : '队列空闲时可调整预算。'}</p>
-          <button className="button primary" type="submit" disabled={!ready || busy || loading || saving || !dirty}>{saving ? <LoaderCircle size={15} className="spin"/> : <Save size={15}/>} {saving ? '保存中…' : '保存容量'}</button>
+          <button className="button primary" type="submit" disabled={!ready || busy || loading || saving || !dirty || !configuration}>{saving ? <LoaderCircle size={15} className="spin"/> : <Save size={15}/>} {saving ? '保存中…' : '保存容量'}</button>
         </div>
         {saveMessage && <p className={`capacity-message ${saveMessage.error ? 'error' : 'success'}`} role={saveMessage.error ? 'alert' : 'status'}>{saveMessage.text}</p>}
       </form>

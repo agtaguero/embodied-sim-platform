@@ -23,7 +23,7 @@ def test_api_unavailable_busy_configuration_and_strict_validation(tmp_path):
             assert configured.json()["cpu_slots"] == 2
             assert configured.json()["configuration_version"] == 2
             assert str(tmp_path) not in json.dumps(configured.json())
-            for invalid in ({"cpu_slots": 3}, {"cpu_slots": True}, {"cpu_slots": "2"},
+            for invalid in ({"cpu_slots": 0}, {"cpu_slots": True}, {"cpu_slots": "2"},
                             {"cpu_slots": 2.0}, {"cpu_slots": 1, "gpu_slots": 2}, {}):
                 assert client.put("/api/execution-capacity/config", json=invalid).status_code == 422
             lease = capacity.claim("generation", "active", "cpu_shared")
