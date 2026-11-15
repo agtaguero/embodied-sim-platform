@@ -65,7 +65,7 @@ ManiSkill安装使用Python3.12，先从官方PyTorch CPU索引安装`torch==2.7
 
 当前环境检查目录包含 Classic Control、MuJoCo Locomotion、robosuite、ManiSkill、Physics Lab、LIBERO-10 和 Isaac Lab Cartpole。2026-10-22 的 ManiSkill PickCube/PushCube 真实采样证据保留在历史验收记录中；任务 success 为 false 不影响其作为初始化/reset/step 检查的用途。Physics Lab 的落体/接触场景用于验收 MuJoCo、Isaac Sim 6.2/PhysX 及 Newton 执行路径，不等价于同一机器人策略 benchmark 已经跨引擎通过。
 
-LIBERO 目录提供固定顺序的 10 个原生任务；UI 与 API 的 `init_state_index` 范围为 `0–49`。环境检查中每个回合使用选定官方初态，原生 5 个 settling/warmup 步不计入 `max_steps`、reward 或策略评分，控制频率为 20 Hz。`random`/`zero` 环境检查与原生相机采集已经验收，结果使用原生 BDDL `env.check_success`，不能称为训练模型的 LIBERO 成绩。真实 HTTP 录像例证位于 `validation-local/libero-http.json`。公开 VLA 使用独立评测入口，要求检查点真实前向验证通过；其协议采用 10 步预热和递增初态，详见[公开模型比较协议](vla-models.md#比较协议)。
+LIBERO 目录提供固定顺序的 10 个原生任务；UI 与 API 的 `init_state_index` 范围为 `0–49`。环境检查中每个回合使用选定官方初态，原生 5 个 settling/warmup 步不计入 `max_steps`、reward 或策略评分，控制频率为 20 Hz。`random`/`zero` 环境检查与原生相机采集已经验收，结果使用原生 BDDL `env.check_success`，不能称为训练模型的 LIBERO 成绩。真实 HTTP 录像例证位于 `validation-local/libero-http.json`。公开 VLA 使用独立评测入口，要求检查点真实前向验证通过；其协议采用 10 步预热和递增初态，详见[公开模型历史共同案例协议](vla-models.md#历史共同案例协议)。
 
 下表是原生基准和正式可移植任务的接入规则，不表示这些条目均已在本机完成。
 

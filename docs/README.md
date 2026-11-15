@@ -60,6 +60,46 @@
 - [公开 VLA 模型](vla-models.md)：权重、验证和原模型对照协议。
 - [模型训练](model-training.md)、[可视化](visualization.md)：包含前期阶段记录，支持范围以项目 README 为准。
 
+## 专题、进度与阶段记录
+
+以下文档此前没有从本页列出；按主题补全索引，内容不变。带日期的记录描述当时状态，当前范围以各分组的现行说明为准。
+
+### 工程、环境与数据保留
+
+- [数据保留与运行实例](data-retention.md)：当前平台实例、共享官方源、验证资料与退役归档的入口和保留规则。
+- [清理后存储结构（2026-11-13）](storage-layout-20261113.md)：常驻实例、官方源、安装材料与运行环境的职责和体积来源。
+- [工程精简与控制面分层（2026-11-13）](structure-cleanup.md)：`server.py` 拆分、控制面归组及暂缓的原生迁移。
+- [生成模块局部整理（2026-11-13）](generation-layout.md)、[独立原生 provider 分批整理](native-provider-layout.md)、[MimicGen 小范围输入修复与整理](mimicgen-binding-repair.md)：按身份依赖分批迁移的范围与验收。
+- [固定环境修复与双卡执行](runtime-gpu-repair.md)：2026-11-14 至 11-15 的环境修复、双卡执行及验证。
+- [调度、部署与 LeRobot v3 审计](scheduling-deployment-audit.md)：可变资源与后续 Kubernetes 部署的差距和实施顺序。
+
+### 评测接入、验收与交接
+
+- [算法与原生 Benchmark 接口](generic-policy-io.md)：按检查点、机器人、观测和动作语义登记的组合。
+- [新版评测验收清单](native-evaluation-acceptance.md)：第一阶段十项要求的证据定位与剩余工作。
+- [原生评测与数据合成改造进度](native-modules-progress.md)、[评测改造暂停交接](native-evaluation-review-handoff.md)：执行 ID、队列接续点与暂停时状态。
+- [ManiSkill 原生 PPO 评测接入](maniskill-native-evaluation.md)、[Simpler 原生 Octo 接入进度](simpler-native-evaluation.md)：各基准接入边界与未授予的准入。
+
+### 数据合成：规划、政策与公共机制
+
+- [官方数据生成接入计划与阶段 goal](data-generation-benchmark-plan.md)、[数据生成验收政策](data-generation-acceptance-policy.md)：2026-10-28 起的阶段安排与准入规则。
+- [数据生成器登记与执行身份](generation-providers.md)、[生成目录的字节校验与解析缓存](generation-catalog-cache.md)：provider 注册、源码身份与展示缓存。
+- [LeRobot v3 数据导出](lerobot-export.md)、[原生 benchmark 示范采集](native-data-capture.md)。
+- [G2 原生合成能力范围](native-synthesis-capabilities.md)、[原生合成验收入口](native-synthesis-validation.md)、[原生任务的引擎适配](native-task-engine-ports.md)。
+- [G2 原生数据合成改造进度](native-synthesis-progress.md)、[原生数据合成并行交接](native-synthesis-handoff.md)。
+
+### 数据合成：按基准
+
+- RoboCasa：[官方示范重放](robocasa-source-generation.md)、[多来源原生重放](robocasa-registry-generation.md)、[第二批八来源](robocasa-wave2-generation.md)、[同帧采样与控制器原点修复](robocasa-current-frame-generation.md)、[官方 MimicGen 支持矩阵与 G2 批次](robocasa-mimicgen-support-matrix.md)。
+- LIBERO：[跨 suite 官方示范重放](generation-libero-suite-replay.md)。
+- ManiSkill：[SO100 原生专家数据生成](maniskill-so100-generation.md)、[YCB 几何规划器](maniskill-ycb-generation.md)。
+- RoboTwin：[官方专家生成边界与验收接续](robotwin-generation-support.md)、[原版资产跨引擎重放](robotwin-native-engine-ports.md)、[adjust_bottle 语义资产绑定](robotwin-adjust-semantic-identity.md)、[randomized 语义录制](generation-robotwin-semantic-roles.md)。
+
+### 阶段检查点与专项验证记录
+
+- [数据合成暂停与接续记录](generation-resume-20261024.md)、[额度收尾检查点（2026-10-27）](generation-checkpoint-20261027-quota.md)。
+- [运行环境展示与严格检查分离](validation-runtime-display-snapshot-20261026.md)、[配方历史展示缓存](validation-generation-display-cache-20261026.md)、[展示缓存磁盘等待修复](validation-generation-display-io-20261027.md)、[目录后台扫描隔离验证](validation-generation-display-process-20261027.md)。
+
 ## 验收与历史材料
 
 - [JSON 验收报告](validation/)：集中保存已有验证结果，报告内容保持原样。
