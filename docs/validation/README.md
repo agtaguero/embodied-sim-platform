@@ -7,3 +7,5 @@
 这些文件是特定版本、资产和运行条件下的证据；短闭环或初始化通过不等于完整任务能力成绩。详细适用范围见各报告和上层文档。
 
 本机的大体积运行产物仍在 `.local-data/` 与 `validation-local/`，不随本次目录整理移动或删除。
+
+已有文件保持原名：代码、`config/generation/capability-gate.json`、测试基线和历史报告按原路径引用其中一部分。新增报告的命名（`validation-<领域>-<主题>-YYYYMMDD.json`，计划/基线/状态资料使用 `-plan`、`-baseline`、`-status` 加日期）与 200 KB 体积原则见[放置与命名约定](../README.md#放置与命名约定)。

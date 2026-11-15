@@ -21,9 +21,12 @@ sim-platform/
 ├── local_platform/               # 后端 Python 包、调度、适配器与 RPC 实现
 ├── apps/
 │   └── web/                      # React 前端
-├── config/
+├── config/                       # 目录职责见 config/README.md
 │   ├── requirements/             # 控制面依赖声明和锁定版本
-│   └── runtime-specs/            # 基准/模型清单、依赖与安装辅助程序
+│   ├── runtime-specs/            # 基准/模型清单、依赖与安装辅助程序
+│   ├── evaluation-protocols/     # 版本化官方评测协议及摘要索引
+│   ├── generation/               # 数据合成来源、资产清单与准入门禁
+│   └── generation-workbench/     # 数据合成工作台范围与方法目录
 ├── contracts/                    # 当前策略与仿真 proto
 ├── tests/                        # 当前平台回归测试
 ├── scripts/
@@ -34,12 +37,13 @@ sim-platform/
 │   ├── lib/                      # 脚本根目录定位
 │   └── QA/                       # 独立模型对照工具及历史证据
 ├── docs/
-│   ├── README.md                 # 文档导航
+│   ├── README.md                 # 文档导航及放置/命名约定
 │   ├── version-control.md        # Git 工作约定
 │   ├── validation/               # JSON 验收报告
 │   └── assets/                   # 文档图片
 ├── .sim-platform-root            # 独立工具定位工程根目录的标记
-└── pytest.ini                    # 默认收集 tests 中的当前平台测试
+├── pytest.ini                    # 默认收集 tests 中的当前平台测试，根目录加入导入路径
+└── ruff.toml                     # 静态检查规则（只启用致命错误类规则）
 ```
 
 `local_platform/` 保持为根目录 Python 包，现有环境和模型的物理位置不变。当前平台直接读取根目录 `contracts/` 中的协议文件；旧 HTTP/Schema 合同已从工作树移除，恢复方法见[协议目录](../contracts/README.md)。
@@ -307,5 +311,5 @@ Git 不包含大数据，不能用切换提交恢复已删除的数组；恢复�
 - 固定版本清单和安装辅助程序放入 `config/runtime-specs/<名称>/`；当前活动基准列表仍由后端目录控制。
 - 安装、验收、开发脚本分别放入 `scripts/setup/`、`scripts/validation/`、`scripts/dev/`。
 - 平台回归测试放入 `tests/`；已退役的历史合同测试从上述 Git 检查点查阅，不再加入当前测试收集范围。
-- 说明文档放入 `docs/`，精简 JSON 验收结果放入 `docs/validation/`；大体积运行输出仍使用 `.local-data/`。
+- 说明文档放入 `docs/`，精简 JSON 验收结果放入 `docs/validation/`；大体积运行输出仍使用 `.local-data/`。新文档须从 `docs/README.md` 链接，命名与体积要求见[放置与命名约定](README.md#放置与命名约定)。
 - Git 只跟踪代码、配置、依赖锁和精简证据；环境、权重、数据库及缓存不提交，见[版本管理约定](version-control.md)。

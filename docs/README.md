@@ -111,3 +111,27 @@
 - [协议文件](../contracts/)：原有 RPC 和历史合同描述。
 
 截图在 `assets/`；本机完整日志、录像和执行产物仍在 `.local-data/` 与 `validation-local/`。
+
+## 放置与命名约定
+
+本节约束 2026-11-15 之后新增的文档与验收资料。已有文件保持原名和原位置：代码
+（如 `local_platform/generation/capture_catalog.py`）、`config/generation/capability-gate.json`、
+测试基线和历史报告按原路径引用它们，改名或移动需要按身份和证据规则另行评估。
+
+**文档（`docs/*.md`）**
+
+- 每篇新文档都要从本页对应分组链接；`tests/test_doc_links.py` 检查没有遗漏，并检查所有
+  Markdown 相对链接和标题锚点（也可运行 `scripts/dev/static_checks.sh`）。
+- 按用途命名：现行说明用 `<领域>-<主题>.md`；范围与规划用 `-scope`、`-plan`、`-goals`
+  后缀；进度与交接用 `-progress`、`-handoff` 后缀；一次性阶段记录在文件名末尾加
+  `-YYYYMMDD`，正文写明基点提交和适用范围。
+- 现行说明只写当前状态，迁移经过放入阶段记录并互相链接，避免同一事实在多篇文档中各自更新。
+- 进度文档超过约 1,000 行时结束当前阶段，新阶段另建文件，旧文件末尾链接到新文件。
+
+**验收资料（`docs/validation/`）**
+
+- 验收结果命名为 `validation-<领域>-<主题>-YYYYMMDD.json`；计划、基线、状态等非结果
+  资料命名为 `<领域>-<主题>-<plan|baseline|status>-YYYYMMDD.json`。
+- 只保存精简结论、命令、摘要和逐项状态，单文件原则上不超过 200 KB；逐帧、逐文件明细
+  放在 `.local-data/` 的对应目录，报告中记录路径和 SHA-256。
+- 报告写入后不回写；新的执行结果另存新报告。
