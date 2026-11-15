@@ -20,7 +20,7 @@ RPC 等补充包使用 `.runtimes/overlays/<名称>`；`.venv`、Python 基底�
 sim-platform/
 ├── local_platform/               # 后端 Python 包、调度、适配器与 RPC 实现
 ├── apps/
-│   └── web/                      # React 前端
+│   └── web/                      # React 前端：src/ 下按工作台领域分 features/，公共代码在 shared/
 ├── config/                       # 目录职责见 config/README.md
 │   ├── requirements/             # 控制面依赖声明和锁定版本
 │   ├── runtime-specs/            # 基准/模型清单、依赖与安装辅助程序
@@ -258,6 +258,7 @@ Git 不包含大数据，不能用切换提交恢复已删除的数组；恢复�
 | `web/` | `apps/web/` |
 | `tests_local/` | `tests/` |
 | `tests/test_*.py` 及测试辅助模块（2026-11-15 前） | `tests/<领域>/` 中同名文件，领域划分见“后续文件放置” |
+| `apps/web/src/` 平铺的组件、状态与样式（2026-11-15 前） | `apps/web/src/shared/` 或 `apps/web/src/features/<领域>/` 中同名文件 |
 | `runtime-specs/` | `config/runtime-specs/` |
 | `requirements-local.txt` | `config/requirements/local.in` |
 | `requirements-local.lock.txt` | `config/requirements/local.lock.txt` |
@@ -308,7 +309,7 @@ Git 不包含大数据，不能用切换提交恢复已删除的数组；恢复�
 
 ## 后续文件放置
 
-- 后端业务和适配器放入 `local_platform/` 对应子包，前端功能放入 `apps/web/src/`。
+- 后端业务和适配器放入 `local_platform/` 对应子包。前端入口 `main.tsx`、`App.tsx` 与全局 `styles.css` 留在 `apps/web/src/`；跨工作台复用的 API 客户端、轮询、导航和分页放入 `src/shared/`；其余按工作台领域放入 `src/features/<领域>/`：`runs`（运行媒体、执行容量、运行环境提示）、`models`、`evaluation`（原生评测、协议方案与结果比较）、`generation`（数据合成与采集）、`data`（数据集与来源）、`resources`（资源、文件、资产预览、场景与组合任务）。组件的样式文件与组件放在同一目录。前端测试按文件名定位源码（`apps/web/tests/source-files.cjs`），因此 `src/` 下的文件名必须唯一，`source-files.test.cjs` 会检查。
 - 固定版本清单和安装辅助程序放入 `config/runtime-specs/<名称>/`；当前活动基准列表仍由后端目录控制。
 - 安装、验收、开发脚本分别放入 `scripts/setup/`、`scripts/validation/`、`scripts/dev/`。
 - 平台回归测试放入 `tests/<领域>/`，按被测的主要后端包选择：`control_plane`（`app`、`runs`、执行容量、运行环境目录、媒体）、`native_execution`（各基准 `*_execution`/`*_serial`、`robodojo`、`runners`、`integration`）、`evaluation`（协议、方案、协议执行、比较与生命周期）、`models`（`vla`、模型登记与控制、外部策略、策略 RPC）、`generation`（`generation*` 与采集）、`data_assets`、`resources`（资源、文件、资产检查、场景与组合任务），以及 `tooling`（`scripts/` 工具与工程布局检查）。只测试某个脚本的用例放在该脚本服务的领域，通用工程工具放 `tooling`。`tests/` 是 Python 包：测试之间共享辅助函数时使用包路径导入（如 `from tests.models.test_vla_policy import ExplicitTestVLA`），子进程需要导入测试模块时把工程根目录放入 `PYTHONPATH`；工程根目录用 `Path(__file__).resolve().parents[2]`，共享数据放在 `tests/fixtures/`。`tests/conftest.py` 在每个测试结束后恢复 `os.environ`，避免被测代码在进程内写入的渲染器等环境变量影响后续测试；测试需要改环境变量时使用 `monkeypatch.setenv`。已退役的历史合同测试从上述 Git 检查点查阅，不再加入当前测试收集范围。
