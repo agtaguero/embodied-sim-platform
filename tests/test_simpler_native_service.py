@@ -17,7 +17,18 @@ from local_platform.simpler_execution.api import mount_simpler_execution_api
 
 @pytest.fixture
 def fixture(tmp_path, monkeypatch):
-    manager = Manager(tmp_path / "data")
+    yield from service_fixture(tmp_path, monkeypatch, tmp_path / "data")
+
+
+@pytest.fixture
+def relative_fixture(tmp_path, monkeypatch):
+    # A relative SIM_PLATFORM_DATA is resolved against the service start directory.
+    monkeypatch.chdir(tmp_path)
+    yield from service_fixture(tmp_path, monkeypatch, Path("data"))
+
+
+def service_fixture(tmp_path, monkeypatch, data):
+    manager = Manager(data)
     plans = ProtocolPlanService(manager.directory)
     protocol = get_protocol(module.PROTOCOL_ID)
     config = protocol["configurations"][0]
@@ -92,6 +103,16 @@ def test_native_log_tail_is_bounded_current_and_separate_from_scores(fixture):
     (directory / "policy.log").write_text("policy loading\n")
     assert client.get(url, params={"channel": "policy"}).json()["text"] == "policy loading\n"
     assert manager.store.get(run_id)["status"] == "queued", "Log text must not change scoring or execution state"
+
+
+def test_relative_data_root_serves_native_logs(relative_fixture, tmp_path):
+    manager, _, _, _, client, _ = relative_fixture
+    assert manager.directory == tmp_path / "data"
+    directory, url, _ = log_attempt(relative_fixture)
+    (directory / "native.log").write_bytes(b"native case 1\n")
+    response = client.get(url)
+    assert response.status_code == 200, response.text
+    assert response.json()["text"] == "native case 1\n"
 
 
 def test_log_access_requires_exact_attempt_and_fixed_channel(fixture):

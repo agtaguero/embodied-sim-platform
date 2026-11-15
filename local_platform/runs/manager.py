@@ -26,6 +26,9 @@ from .results import validate_worker_result
 
 class Manager:
     def __init__(self, directory: Path):
+        # Native log/video/media readers compare canonical absolute paths. Make a
+        # relative data root absolute lexically, without following symlinks.
+        directory = Path(os.path.abspath(directory))
         self.store = Store(directory)
         self.directory = directory
         self.queue: queue.Queue[str | None] = queue.Queue()
