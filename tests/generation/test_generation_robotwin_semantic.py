@@ -6,7 +6,8 @@ import numpy as np
 import pytest
 
 from local_platform.generation import native_robotwin_semantic as native
-from local_platform.generation import catalog, native_robotwin, provider_registry
+from local_platform.generation import catalog, provider_registry
+from local_platform.generation.robotwin_shared import expert as native_robotwin
 from local_platform.generation.native import EpisodeBuffer
 from local_platform.data_assets.dataset import read_episode, write_episode
 
@@ -204,7 +205,7 @@ def test_catalog_scoped_dispatch_only_changes_two_randomized_recipes():
     assert all(r['provider']=='robotwin_expert' and r['release']=='1.0.0' for r in records
                if r['task_id'] in native.TASK_ROLES and r['sampling_preset']=='clean')
     assert provider_registry.registration(native.PROVIDER)['module']=='native_robotwin_semantic'
-    assert 'local_platform/generation/native_robotwin.py' in provider_registry.registration(native.PROVIDER)['sources']
+    assert 'local_platform/generation/robotwin_shared/expert.py' in provider_registry.registration(native.PROVIDER)['sources']
 
 
 def test_old_selected_identity_cannot_open_new_contract_gate(monkeypatch,tmp_path):

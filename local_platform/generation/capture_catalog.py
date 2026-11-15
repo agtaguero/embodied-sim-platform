@@ -14,8 +14,8 @@ EVIDENCE = ROOT / 'docs/validation/validation-capture-capabilities.json'
 COMMON = ('capture.py', 'capture_models.py', 'capture_input.py', 'capture_worker.py', 'capture_catalog.py', 'capture_native.py')
 DEPENDENCIES = {
     'portable': ('portable',),
-    'maniskill': ('capture_maniskill.py', 'capture_assets.py', 'native.py', 'native_maniskill.py'),
-    'robotwin': ('capture_assets.py', 'capture_robotwin.py', 'native.py', 'native_robotwin.py', 'robotwin_augmentation_kinematics.py'),
+    'maniskill': ('capture_maniskill.py', 'capture_assets.py', 'native.py', 'maniskill_shared/__init__.py', 'maniskill_shared/common.py'),
+    'robotwin': ('capture_assets.py', 'capture_robotwin.py', 'native.py', 'robotwin_shared/__init__.py', 'robotwin_shared/expert.py', 'robotwin_augmentation_kinematics.py'),
 }
 
 

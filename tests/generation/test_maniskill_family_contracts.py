@@ -833,7 +833,8 @@ def test_transforms3d_initialization_binding_detects_code_changes_and_missing_fi
     metadata.parent.mkdir()
     metadata.write_text('Name: transforms3d\nVersion: 0.4.2\n')
     dist = NS(metadata={'Name': 'transforms3d'}, version='0.4.2', files=[metadata.relative_to(tmp_path)], locate_file=lambda path: tmp_path / path)
-    monkeypatch.setattr(assets.importlib.metadata, 'distributions', lambda **kwargs: [dist])
+    from local_platform.generation.maniskill_shared import ppo_assets
+    monkeypatch.setattr(ppo_assets.importlib.metadata, 'distributions', lambda **kwargs: [dist])
     bound = assets.initialization_dependency_identity(tmp_path, fresh=True)
     assert bound['transforms3d']['version'] == '0.4.2'
     assert set(bound['transforms3d']['files']) == {'__init__.py', 'euler.py', 'quaternions.py', '_version.py'}

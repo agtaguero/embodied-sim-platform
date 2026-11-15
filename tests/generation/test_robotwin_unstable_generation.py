@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from local_platform.generation import native as loop
-from local_platform.generation import native_robotwin as recorder
+from local_platform.generation.robotwin_shared import expert as recorder
 from local_platform.generation import native_robotwin_semantic as semantic
 
 

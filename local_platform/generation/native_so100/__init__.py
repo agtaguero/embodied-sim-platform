@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from ..native import CandidateStop, EpisodeBuffer, generation_loop
-from ..native_maniskill import RecordingEnv, _runtime_paths
+from ..maniskill_shared.common import RecordingEnv, _runtime_paths
 from .assets import JOINTS, verify_assets
 
 TASK = 'PickCubeSO100-v1'

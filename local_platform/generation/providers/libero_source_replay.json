@@ -14,6 +14,8 @@
     "local_platform/generation/software_egl.py",
     "local_platform/generation/libero_software_renderer.py",
     "local_platform/data_assets/source_integrity.py",
-    "local_platform/benchmarks/libero_catalog.py"
+    "local_platform/benchmarks/libero_catalog.py",
+    "local_platform/generation/libero_shared/__init__.py",
+    "local_platform/generation/libero_shared/replay.py"
   ]
 }

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from local_platform.generation.source_replay_libero import observation_frame, step_current_frame
+from local_platform.generation.libero_shared.replay import observation_frame, step_current_frame
 
 
 def environment(*, stale_success=True, current_success=False, horizon=False):

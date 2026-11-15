@@ -4,7 +4,8 @@
   "module": "native_xarm6",
   "sources": [
     "local_platform/generation/native.py",
-    "local_platform/generation/native_maniskill.py",
+    "local_platform/generation/maniskill_shared/__init__.py",
+    "local_platform/generation/maniskill_shared/common.py",
     "local_platform/generation/source_replay_assets.py",
     "local_platform/runners/maniskill.py",
     "config/runtime-specs/maniskill/tasks.json"

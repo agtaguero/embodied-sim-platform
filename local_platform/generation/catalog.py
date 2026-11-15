@@ -297,7 +297,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None):
                     from .libero_software_renderer import identity as software_renderer_identity
                     execution["software_rendering"] = software_renderer_identity()
                 if recipe["provider"] in {"robocasa_source_replay", "robocasa_registry_source_replay"}:
-                    from .source_replay_robocasa import runtime_identity as robocasa_identity
+                    from .robocasa_shared.replay import runtime_identity as robocasa_identity
                     from .robocasa_software_renderer import identity as software_identity
                     execution["robocasa_source_identity"] = robocasa_identity(runtime_root())
                     execution["software_renderer"] = software_identity()

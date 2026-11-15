@@ -8,6 +8,8 @@
     "local_platform/generation/native.py",
     "local_platform/runners/robotwin.py",
     "local_platform/runners/robocasa.py",
-    "config/runtime-specs/robotwin/tasks.json"
+    "config/runtime-specs/robotwin/tasks.json",
+    "local_platform/generation/robotwin_shared/__init__.py",
+    "local_platform/generation/robotwin_shared/expert.py"
   ]
 }

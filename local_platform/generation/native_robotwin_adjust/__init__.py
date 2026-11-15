@@ -34,7 +34,7 @@ def generate(spec, output_dir, emit):
         return binding
 
     binding = check("before_delegate")
-    from .. import native_robotwin
+    from ..robotwin_shared import expert
 
     def guarded_emit(event, **payload):
         if event == "progress":
@@ -43,7 +43,7 @@ def generate(spec, output_dir, emit):
             check("after_candidate")
         return emit(event, **payload)
 
-    result = native_robotwin.generate(spec, output_dir, guarded_emit)
+    result = expert.generate(spec, output_dir, guarded_emit)
     check("after_delegate")
     if (not isinstance(result, dict) or not isinstance(result.get("candidates"), list)
             or checks["before_candidate"] != len(result["candidates"])

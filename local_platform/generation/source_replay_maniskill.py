@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from .native import CandidateStop, EpisodeBuffer, array, generation_loop, scalar
-from .native_maniskill import observation_frame
+from .maniskill_shared.common import observation_frame
 from .source_replay import selected_episode, verify_source
 from .source_replay_maniskill_layouts import command_profile, native_robots, source_layout, validate_native_space
 

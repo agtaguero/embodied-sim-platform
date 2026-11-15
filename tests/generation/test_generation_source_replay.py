@@ -285,7 +285,7 @@ def test_plan_blocks_source_overbooking_and_cross_split_before_gpu(installed, ex
 
 @pytest.mark.parametrize("namespace", ["libero", "chiliocosm"])
 def test_libero_model_relocation_preserves_physics_and_rejects_escape(tmp_path, namespace):
-    from local_platform.generation.source_replay_libero import relocate_model_assets
+    from local_platform.generation.libero_shared.replay import relocate_model_assets
     import xml.etree.ElementTree as ET
     libero, robosuite = tmp_path / "libero-assets", tmp_path / "robosuite-assets"
     libero.mkdir(); robosuite.mkdir()

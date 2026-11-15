@@ -17,7 +17,7 @@ from .source_replay import selected_episode
 from .libero_registry_sources import verify_source
 from .libero_model_names import bind_recorded_model_names
 from .libero_software_renderer import configure as configure_renderer, inspect_current as inspect_renderer
-from .source_replay_libero import observation_frame, relocate_model_assets, step_current_frame
+from .libero_shared.replay import observation_frame, relocate_model_assets, step_current_frame
 
 
 def generate(spec, output_dir, emit):

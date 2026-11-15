@@ -11,7 +11,7 @@ from pathlib import Path
 import time
 
 from ..native import CandidateStop, EpisodeBuffer, generation_loop
-from ..native_robotwin import (RecordingScene, _activate, _setup_demo, _unstable_error_type, drive_command,
+from ..robotwin_shared.expert import (RecordingScene, _activate, _setup_demo, _unstable_error_type, drive_command,
                               robot_entities)
 
 from .contract import PROVIDER, SCHEMA, TASK_ROLES as TASK_ROLES, validate_recipe

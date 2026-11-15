@@ -355,7 +355,8 @@ def test_public_provider_entry_enforces_byte_binding(source, monkeypatch, provid
         emit("progress")
         emit("candidate", status="accepted")
         return {"candidates": [{"status": "accepted"}]}
-    monkeypatch.setattr(native_robotwin if module is native_robotwin_adjust else module, "_generate", delegate)
+    from local_platform.generation.robotwin_shared import expert
+    monkeypatch.setattr(expert if module in (native_robotwin, native_robotwin_adjust) else module, "_generate", delegate)
     if module is native_robotwin_adjust:
         # This test exercises the shared complete tree guard; the narrow bottle
         # semantic contract has its own tests with reviewed object metadata.

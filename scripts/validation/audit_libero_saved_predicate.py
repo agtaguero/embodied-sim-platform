@@ -189,7 +189,7 @@ def audit(directory, runtime_directory, *, max_episodes=32, max_wall_seconds=900
     import numpy as np
     from local_platform.data_assets.dataset import iter_episodes, read_manifest
     from local_platform.runners.libero import source_identity as native_identity, _configure_source, resolve_task, native_task, task_files
-    from local_platform.generation.source_replay_libero import relocate_model_assets
+    from local_platform.generation.libero_shared.replay import relocate_model_assets
     if type(max_episodes) is not int or not 0 < max_episodes <= 32 or not 0 < max_wall_seconds <= 900:
         raise ValueError('Saved predicate audit exceeds bounded scope')
     started = time.monotonic()

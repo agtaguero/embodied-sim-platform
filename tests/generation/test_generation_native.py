@@ -12,8 +12,9 @@ import pytest
 from local_platform.generation.native import (
     CandidateStop, EpisodeBuffer, candidate_seed, generation_loop, isolated_seed,
 )
-from local_platform.generation.native_maniskill import RecordingEnv, drawing_planner_type, native_state_arrays
-from local_platform.generation.native_robotwin import RecordingScene, drive_command, require_unsolved_initial_state
+from local_platform.generation.maniskill_shared.common import RecordingEnv, native_state_arrays
+from local_platform.generation.native_maniskill import drawing_planner_type
+from local_platform.generation.robotwin_shared.expert import RecordingScene, drive_command, require_unsolved_initial_state
 
 
 def buffer(max_steps=10, max_bytes=1_000_000):

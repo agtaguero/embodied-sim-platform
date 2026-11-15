@@ -7,7 +7,7 @@ import numpy as np
 from .capture_assets import verify_panda_assets
 from .capture_native import NativeCaptureSession
 from .native import array, scalar
-from .native_maniskill import observation_frame, _runtime_paths
+from .maniskill_shared.common import observation_frame, _runtime_paths
 
 
 def world_velocity_action(velocity, root_rotation, dt, gripper):

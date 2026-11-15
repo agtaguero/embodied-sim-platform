@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from ..native import CandidateStop, EpisodeBuffer, array, generation_loop
-from ..native_maniskill import RecordingEnv, _runtime_paths
+from ..maniskill_shared.common import RecordingEnv, _runtime_paths
 from .assets import ARM_JOINTS, COMMAND_JOINTS, FINGER_JOINTS, PASSIVE_JOINTS, SOLVERS, verify_assets
 
 PROVIDER = 'maniskill_xarm6_motionplanning'

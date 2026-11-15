@@ -9,7 +9,7 @@ import pytest
 
 from local_platform.generation import catalog
 from local_platform.generation.native import CandidateStop, EpisodeBuffer
-from local_platform.generation.native_maniskill import RecordingEnv
+from local_platform.generation.maniskill_shared.common import RecordingEnv
 from local_platform.generation.native_so100 import profile, validate_controller
 from local_platform.generation.native_so100.assets import JOINTS, ROOTS, SOURCES, asset_identity, verify_assets
 

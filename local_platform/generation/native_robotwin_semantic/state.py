@@ -5,7 +5,7 @@ from functools import wraps
 
 import numpy as np
 
-from ..native_robotwin import observation_frame
+from ..robotwin_shared.expert import observation_frame
 from .contract import TASK_ROLES
 
 def _model_id(value, allowed):

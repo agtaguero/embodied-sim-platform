@@ -64,8 +64,8 @@ def main():
                       "asset_root": str(runtime_root / "assets/maniskill"),
                       "cache_root": str(runtime_root.parent / ".cache")},
     }
-    provider_files = [ROOT / "local_platform/generation" / name for name in
-                      ("native.py", "native_maniskill.py", "native_robotwin.py")]
+    from local_platform.generation.provider_registry import code_sources, load_provider
+    provider_files = [ROOT / name for name in code_sources(provider)]
     spec["execution"]["provider_source_sha256"] = {
         str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest() for path in provider_files}
     packages = ("numpy", "scipy", "mplib", "sapien", "torch", "mani-skill" if args.benchmark == "maniskill" else "nvidia-curobo")
@@ -79,8 +79,7 @@ def main():
         with (args.output / "events.jsonl").open("a") as stream:
             stream.write(json.dumps(event) + "\n")
         print(json.dumps(event), flush=True)
-    from local_platform.generation.native import generate
-    report = generate(spec, args.output, emit)
+    report = load_provider(provider).generate(spec, args.output, emit)
     report.update(spec_sha256=spec["sha256"], benchmark=args.benchmark, task=args.task,
                   interpreter=sys.executable, verification_scope="real native expert generation and T+1/T dataset writing")
     (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n")

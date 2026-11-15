@@ -235,14 +235,3 @@ failures are recorded and never become successful synthetic demonstrations.
     return {"candidates": reports, "stopped_reason": stopped,
             "accepted_episodes": accepted, "elapsed_seconds": time.monotonic() - started,
             "episode_bytes": used_bytes}
-
-
-def generate(spec, output_dir, emit):
-    provider = spec["recipe"].get("provider")
-    if provider in {"maniskill_motionplanning", "maniskill", "native_maniskill"}:
-        from .native_maniskill import generate as run
-    elif provider in {"robotwin_expert", "robotwin", "native_robotwin"}:
-        from .native_robotwin import generate as run
-    else:
-        raise ValueError(f"Unsupported registered generation provider: {provider}")
-    return run(spec, output_dir, emit)

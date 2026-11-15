@@ -11,7 +11,7 @@ import numpy as np
 from .capture_assets import robotwin_identity
 from .capture_native import NativeCaptureSession
 from .native import isolated_seed
-from .native_robotwin import _activate, drive_command, observation_frame, robot_entities
+from .robotwin_shared.expert import _activate, drive_command, observation_frame, robot_entities
 from .robotwin_augmentation_kinematics import Kinematics, pose_vector
 
 
