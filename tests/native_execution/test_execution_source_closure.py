@@ -67,15 +67,16 @@ def _benchmark_inventories():
     from local_platform.robotwin_execution import model_registry as robotwin_model, native as robotwin_native
     from local_platform.robotwin_serial import service as robotwin_serial
     from local_platform.simpler_execution import preflight as simpler
-    from local_platform.vla import control as vla
+    from local_platform.vla import source_identity as vla
     from local_platform.vla.catalog import MODELS
     inventories = {
         'robotwin-model': robotwin_model.platform_sources, 'robotwin-native': robotwin_native.platform_sources,
         'robocasa-model': robocasa_model.platform_sources, 'robotwin-serial': robotwin_serial.implementation_sources,
-        'robocasa-serial': robocasa_serial.implementation_sources, 'libero': libero.implementation_sources,
+        'robocasa-serial': robocasa_serial.implementation_sources,
         'maniskill': maniskill.implementation_sources, 'simpler': simpler.implementation_sources,
         'robodojo': robodojo.implementation_sources}
     inventories.update({'vla-' + key: (lambda key=key: vla.implementation_sources(key)) for key in MODELS})
+    inventories.update({'libero-' + key: (lambda key=key: libero.implementation_sources(key)) for key in MODELS})
     return inventories
 
 
@@ -89,10 +90,19 @@ def test_benchmark_inventory_binds_its_complete_import_closure(inventory):
     assert sorted(required(listed) - set(listed)) == []
 
 
-@pytest.mark.parametrize('inventory', ['robotwin-model', 'robotwin-native', 'robocasa-model'])
-def test_model_inventories_bind_the_shared_policy_transport(inventory):
-    # RoboTwin policy.py and RoboCasa process.py delegate transport, timeouts and RNG checks here.
+@pytest.mark.parametrize('inventory', ['robotwin-model', 'robotwin-native', 'robotwin-serial', 'robocasa-serial'])
+def test_streaming_policy_inventories_bind_the_shared_transport(inventory):
+    # Streaming clients own timeouts and process reaping through this transport.
     assert 'local_platform/native/policy_process.py' in _benchmark_inventories()[inventory]()
+
+
+def test_robocasa_one_shot_qualification_binds_protocol_without_streaming_client():
+    # Qualification invokes `policy forward` through OwnedProcesses; streaming
+    # JsonPolicyProcess is used by the serial evaluator, not the one-shot probe.
+    listed = _benchmark_inventories()['robocasa-model']()
+    assert 'local_platform/native/policy_protocol.py' in listed
+    assert 'local_platform/native/processes.py' in listed
+    assert 'local_platform/native/policy_process.py' not in listed
 
 
 @pytest.mark.parametrize('provider', PROVIDERS)
@@ -107,6 +117,16 @@ def test_capture_backend_binds_its_complete_import_closure(backend):
     from local_platform.generation.capture_catalog import code_sources
     listed = code_sources(backend)
     assert sorted(required(listed) - set(listed)) == []
+
+
+@pytest.mark.parametrize('module', [
+    'asset_inspection', 'scene_composition', 'composed_tasks', 'resource_execution', 'resource_evaluation',
+])
+def test_resource_worker_inventory_covers_its_full_import_closure(module):
+    from local_platform.native.worker_identity import worker_sources
+    listed = worker_sources('local_platform.' + module + '.worker')
+    assert sorted(required(listed) - set(listed)) == []
+    assert not any(name.endswith(('/api.py', '/service.py')) for name in listed)
 
 
 def test_generation_worker_identity_covers_its_whole_import_closure():
