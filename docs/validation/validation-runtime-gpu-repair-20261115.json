@@ -3,28 +3,28 @@
   "date": "2026-11-15",
   "task_base": "8f38207",
   "branch": "codex/runtime-gpu-repair",
-  "status": "incomplete_hardware_blocked",
+  "status": "validated_ready_for_linear_integration",
   "merged_to_main": false,
   "pushed": false,
   "evidence_root": "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-repair-20261114",
   "validation": {
     "full_pytest": {
-      "passed": 8159,
+      "passed": 8165,
       "skipped": 8,
       "warnings": 3,
-      "seconds": 444.23,
-      "log": "full-pytest-recovered.log",
-      "note": "Recovery-action filtering was added after collection; its final delta is separately covered by 41 capacity tests."
+      "seconds": 527.65,
+      "log": "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-continue-20261115/full-pytest.log",
+      "note": "Fresh full regression after rebasing the complete branch on main e3dc91e."
     },
     "final_gpu_health_regression": {
       "passed": 41,
       "log": "gpu-health-regression.log"
     },
-    "frontend_build": "passed; existing chunk-size warning",
+    "frontend_build": "passed; existing chunk-size warning; fresh post-rebase build",
     "declared_scope_dependency_check": {
       "environments": 20,
       "passed": 20,
-      "report": "dependency-profiles-recovered.json"
+      "report": "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-continue-20261115/dependencies.json"
     },
     "unmodified_upstream_pip_check": {
       "passed": 15,
@@ -44,16 +44,15 @@
       "FastAPI/Starlette HTTP request"
     ],
     "mimicgen_isolation": {
-      "regular_files": 41413,
+      "regular_files": 41416,
       "hardlinked_files": 0,
-      "external_package_symlinks": 0,
-      "report": "mimicgen-isolation-after.json"
+      "external_package_links": []
     },
     "kit_extensions": {
       "moved": 2,
       "after_move_inventory_matches": true,
-      "report": "kit-after-native-attempt.json",
-      "native_load_of_exact_versions": "not_verified; base experience loaded URDF 2.4.30 before GPU crash, relocated downloaded extension is 2.4.31"
+      "report": "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-continue-20261115/kit-after-current-native.json",
+      "native_load_of_exact_versions": "passed; actual extension IDs and materialized paths verified"
     },
     "real_gpu_lease": {
       "device": 1,
@@ -61,16 +60,123 @@
       "torch_kernel": "passed before reboot",
       "active_leases_after": 0,
       "dual_physical_gpu_validated": false,
-      "report": "gpu-lease-torch/report.json"
+      "report": "gpu-lease-torch/report.json",
+      "historical_only": true
     },
     "pi05_transport": {
       "seeds_0_1": "same loaded model direct/WebSocket outputs and final RNG exactly equal on GPU 1 before reboot",
-      "seed_2": "incomplete; reboot interrupted first attempt, post-reboot attempt failed BLAS initialization when driver entered reboot-required state",
+      "seed_2": {
+        "status": "same_model_transport_passed",
+        "report": "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-continue-20261115/pi05-seed2/summary.json",
+        "exact_outputs": true,
+        "final_rng_equal": true,
+        "shape": [
+          3,
+          50,
+          14
+        ]
+      },
       "official_task_score_validated": false
     },
-    "mimicgen_native_generation": "interrupted after GPU fault, capability gate unchanged",
-    "robodojo_native": "failed: Vulkan allocation/device-lost then Xid 79; no native acceptance",
-    "gpu_current_status": "Both devices require reboot after recurrence; no new GPU workloads started after fault confirmation."
+    "mimicgen_native_generation": {
+      "status": "passed",
+      "task": "OpenDrawer",
+      "accepted_episodes": 1,
+      "attempted_candidates": 1,
+      "steps": 201,
+      "report": "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-continue-20261115/mimicgen.json",
+      "formal_43_task_gate": "pending_revalidation, unchanged",
+      "scope": "Current-input environment repair validation only"
+    },
+    "robodojo_native": {
+      "extensions": {
+        "omni.kit.pip_archive": {
+          "id": "omni.kit.pip_archive-0.0.0",
+          "path": "/home/byd/Projects/sim-platform/.runtimes/envs/robodojo/lib/python3.11/site-packages/isaacsim/kit/data/Kit/Isaac-Sim/5.1/exts/3/omni.kit.pip_archive-0.0.0+69cbf6ad.lx64.cp311",
+          "materialized": true
+        },
+        "isaacsim.asset.importer.urdf": {
+          "id": "isaacsim.asset.importer.urdf-2.4.31",
+          "path": "/home/byd/Projects/sim-platform/.runtimes/envs/robodojo/lib/python3.11/site-packages/isaacsim/kit/data/Kit/Isaac-Sim/5.1/exts/3/isaacsim.asset.importer.urdf-2.4.31+107.3.3.lx64.r.cp311",
+          "materialized": true
+        }
+      },
+      "steps": 5,
+      "device": "cuda:1",
+      "position": [
+        0.0,
+        0.0,
+        0.9318749308586121
+      ],
+      "finite": true,
+      "gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+      "scope": "Native environment and materialized extensions only; no benchmark score",
+      "report": "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-continue-20261115/robodojo-native.json"
+    },
+    "gpu_current_status": "Both GPU recovery actions None after completed native tasks; no reset or reboot performed by this continuation",
+    "dual_gpu_cuda": {
+      "passed": true,
+      "requested_devices": [
+        0,
+        1
+      ],
+      "overlap_seconds": 2.229522909,
+      "dual_physical_gpu_validated": true,
+      "active_after": 0,
+      "report": "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-continue-20261115/dual-cuda/report.json"
+    },
+    "dual_gpu_maniskill": {
+      "passed": true,
+      "requested_devices": [
+        0,
+        1
+      ],
+      "overlap_seconds": 1.991535379,
+      "dual_physical_gpu_validated": true,
+      "active_after": 0,
+      "report": "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-continue-20261115/dual-maniskill/report.json"
+    },
+    "platform_dual_gpu_queue": {
+      "passed": true,
+      "scope": "Real platform Manager queue and native random/zero-policy smoke; no official benchmark/model qualification",
+      "max_active": 2,
+      "worker_gpu_uuid": {
+        "1c0197f594974406": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "9b07cc1ddbd940eb": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2"
+      },
+      "runs": [
+        {
+          "id": "9b07cc1ddbd940eb",
+          "status": "succeeded",
+          "error": null,
+          "execution_capacity": {
+            "mode": "gpu",
+            "gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+            "lease_id": "e4e20185c5f942078273f8c33da7f672",
+            "fencing_token": 2
+          },
+          "started_at": "2026-11-15T07:05:11.505207+00:00",
+          "finished_at": "2026-11-15T07:05:17.881702+00:00",
+          "completed_episodes": 2
+        },
+        {
+          "id": "1c0197f594974406",
+          "status": "succeeded",
+          "error": null,
+          "execution_capacity": {
+            "mode": "gpu",
+            "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+            "lease_id": "c3c6dbc5e94d4602b39a316338b5c0e4",
+            "fencing_token": 1
+          },
+          "started_at": "2026-11-15T07:05:11.508088+00:00",
+          "finished_at": "2026-11-15T07:05:17.257868+00:00",
+          "completed_episodes": 2
+        }
+      ],
+      "active_after": 0,
+      "report": "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-continue-20261115/platform-queue.json"
+    }
   },
   "hardware": {
     "initial_fault": "2026-11-14 01:00:17 +08:00, predates this task",
@@ -82,12 +188,13 @@
     },
     "after_reboot_fault": "2026-11-15 13:51:25 +08:00: GPU 0 Xid 79, both GPUs Xid 154 Node Reboot Required",
     "report": "gpu-fault-after-reboot.txt",
-    "further_gpu_loads_stopped": true
+    "historical_fault_loads_stopped": true,
+    "continuation": "User requested original dual-GPU plan; after later host recovery both cards were healthy and passed fresh real dual-card tests. This is not a long-term hardware reliability claim."
   },
   "retention": {
     "python_installation_material": "retained",
     "current_platform_unique_sources_valid_evidence": "retained",
-    "mimicgen_original_environment": "retained pending native acceptance",
+    "mimicgen_original_environment": "Native acceptance passed; per-file duplicate and rollback audit completed; retirement recorded in continuation cleanup ledger.",
     ".models": "not modified or expanded",
     "rollback": "Original package archives and Kit move journal retained; Git cannot recover ignored data"
   },
@@ -113,12 +220,7 @@
     "tensorboard_scalar_probe_payload": "retired_after_success; metadata/log only"
   },
   "remaining": [
-    "Stable GPU hardware and driver state",
-    "Two physical GPU CUDA/PhysX/RGB overlap validation",
-    "RoboDojo exact relocated Kit versions and native simulation validation",
-    "Pi05 seed 2 paired inference",
-    "MimicGen current-input native generation validation",
-    "Review entire branch, fresh applicable checks, ff-only main integration, post-merge verification, remove completed task worktree/branch"
+    "ff-only main integration, post-merge smoke, main push and completed worktree/branch cleanup"
   ],
   "disk_after_cleanup": {
     ".cache/conda": {
@@ -182,7 +284,7 @@
       "gib": 0.0
     },
     ".cache/ov": {
-      "allocated_bytes": 10084003840,
+      "allocated_bytes": 10084007936,
       "gib": 9.3915
     },
     ".cache/matplotlib": {
@@ -214,7 +316,7 @@
       "gib": 1.9532
     },
     ".cache": {
-      "allocated_bytes": 164492304384,
+      "allocated_bytes": 164492308480,
       "gib": 153.1954
     },
     ".local-data/execution-capacity-leases": {
@@ -342,16 +444,16 @@
       "gib": 0.0006
     },
     ".local-data/runtime-isolation-backups": {
-      "allocated_bytes": 385462272,
-      "gib": 0.359
+      "allocated_bytes": 212992,
+      "gib": 0.0002
     },
     ".local-data/benchmark-validation": {
       "allocated_bytes": 11018240,
       "gib": 0.0103
     },
     ".local-data/maintenance": {
-      "allocated_bytes": 2551332864,
-      "gib": 2.3761
+      "allocated_bytes": 2572201984,
+      "gib": 2.3955
     },
     ".local-data/protocol-executions": {
       "allocated_bytes": 24576,
@@ -366,8 +468,8 @@
       "gib": 0.0
     },
     ".local-data/worktrees": {
-      "allocated_bytes": 100089856,
-      "gib": 0.0932
+      "allocated_bytes": 101376000,
+      "gib": 0.0944
     },
     ".local-data/data-asset-compositions": {
       "allocated_bytes": 4096,
@@ -426,8 +528,8 @@
       "gib": 0.0
     },
     ".local-data": {
-      "allocated_bytes": 152580808704,
-      "gib": 142.102
+      "allocated_bytes": 152217714688,
+      "gib": 141.7638
     },
     ".runtimes/tools": {
       "allocated_bytes": 2287263744,
@@ -438,8 +540,8 @@
       "gib": 41.4695
     },
     ".runtimes/envs": {
-      "allocated_bytes": 141079113728,
-      "gib": 131.3902
+      "allocated_bytes": 141080543232,
+      "gib": 131.3915
     },
     ".runtimes/python": {
       "allocated_bytes": 518078464,
@@ -454,10 +556,41 @@
       "gib": 0.0163
     },
     ".runtimes": {
-      "allocated_bytes": 234654846976,
-      "gib": 218.5394
+      "allocated_bytes": 234656276480,
+      "gib": 218.5407
     }
   },
-  "disk_measurement_note": "Final combined du -x allocated blocks in order .cache, .local-data, .runtimes; shared cache/backup hardlinks counted once. Runtime screenshots directory mode 000 prevents reading contents, so runtime total is a lower bound. Main and task worktree have no uncommitted changes after wrapup; no merge/push performed.",
-  "worktree_recovery": "Persistent checkout .local-data/worktrees/runtime-gpu; shared environment symlinks used for validation removed at wrapup. Recreate only those links before resuming isolated tests."
+  "disk_measurement_note": "Combined du -x allocated blocks in order .cache, .local-data, .runtimes; shared hardlinks counted once. Runtime screenshots directory mode 000 prevents reading contents; runtime total is a lower bound. Snapshot updated after continuation cleanup.",
+  "worktree_recovery": "Persistent checkout used after /tmp loss; task helper links are removed when releasing completed worktree. Unrelated codex/mimicgen-bindings remains untouched.",
+  "integration_base": "e3dc91e",
+  "continuation_evidence_root": "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-continue-20261115",
+  "evidence_digests": {
+    ".local-data/maintenance/runtime-gpu-continue-20261115/dependencies.json": "4acc7b21a913759a85e5c795c25b12ca7aa34cdf9c13f92dfabfea6f7308cf29",
+    ".local-data/maintenance/runtime-gpu-continue-20261115/mimicgen.json": "8b500237b40c34f9f3c21dcfa5be23884b974e2461d1cc56e21329c95c8916c2",
+    ".local-data/maintenance/runtime-gpu-continue-20261115/robodojo-native.json": "a42c6477e5ade28d97135a899d337e7c9254cca27405101c6d2ee1f422f1383c",
+    ".local-data/maintenance/runtime-gpu-continue-20261115/platform-queue.json": "a7b8742f22d8b55938388475f2835221144876d6e6f03c1c8fd5c359e34dccaa",
+    ".local-data/maintenance/runtime-gpu-continue-20261115/dual-cuda/report.json": "6fe09a445f7e936182642296bcc11cf60ccefff972c8b89159527311a1079043",
+    ".local-data/maintenance/runtime-gpu-continue-20261115/dual-maniskill/report.json": "f951040efbdf7bd758747c3ad18c91e2068c9b55f1054e27485f16eb2cef6d42",
+    ".local-data/maintenance/runtime-gpu-continue-20261115/pi05-seed2/summary.json": "2a7aba4a8c3d1a2ec684f7839751eb8a7d1859861b0ec9c7458018d5ef778348"
+  },
+  "continuation_cleanup": {
+    "removed_entries": 113107,
+    "reclaimed_regular_allocated_bytes": 1271681024,
+    "reclaimed_regular_allocated_gib": 1.1843452453613281,
+    "manifest": "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-continue-20261115/delete-intent.jsonl.gz",
+    "manifest_sha256": "1e0384540a093ca76aa1d67142a0d9fb40a0fc1cda55af756a7f5b5fe24b1505",
+    "removed_roots": [
+      "/home/byd/Projects/sim-platform/.local-data/runtime-isolation-backups/generation-robocasa-mimicgen-5a0acba1de5a",
+      "/tmp/sim-gpu-continue-tests",
+      "/home/byd/Projects/sim-platform/.local-data/worktrees/runtime-gpu/.pytest_cache",
+      "/home/byd/Projects/sim-platform/.local-data/worktrees/runtime-gpu/apps/web/dist",
+      "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-continue-20261115/kit-cache"
+    ],
+    "mimicgen_evidence": {
+      "retained_published_episode": "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-continue-20261115/mimicgen/datasets/dataset-gen-f18db9923f05408aa26d/episodes/candidate-000000.npz",
+      "sha256": "e98bbe1bccc756bc9644c72632c372621f8dd1c844adf08de42cc063fb8ff0df",
+      "worker_and_publication_payloads": "retired; publication byte-identical, worker has 26 byte-identical NPY members with different ZIP container metadata; historical metadata retained"
+    },
+    "backup": "retired after native acceptance; current environment, Python cache and verified original package archives retained; no unique source deleted"
+  }
 }

@@ -1,7 +1,8 @@
 # 固定环境修复与双卡执行（2026-11-14 至 2026-11-15）
 
-基点为 `main@8f38207`，独立分支 `codex/runtime-gpu-repair`。不依赖另一分支
-`codex/mimicgen-bindings`。本轮未完成原生验收时保留 WIP，不快进主线。
+初始基点为 `main@8f38207`，独立分支 `codex/runtime-gpu-repair`，接续时已线性
+更新到 `main@e3dc91e` 并重新完成验证。不依赖另一分支 `codex/mimicgen-bindings`。
+此前因 GPU 故障保存的 WIP 已补齐本轮环境与双卡执行验证。
 具体检查、故障与清理计量见
 [专项记录](validation/validation-runtime-gpu-repair-20261115.json)。
 
@@ -17,7 +18,7 @@
 | generation-maniskill | 保留 mplib 的 NumPy 1.26.4、SciPy 1.15.3；固定 OpenCV 4.11.0.86、contourpy 1.3.2，避免 NumPy 2 依赖。安装入口同步固定。 |
 | robocasa / generation-robocasa | 仅仿真及原生回放，未安装 tianshou 0.4.10、lerobot 0.3.3 的训练栈；这两项缺失明确计入例外。 |
 | policy-robodojo-pi05 | 保留官方 LeRobot 0.4.4；推理经 checkpoints 间接导入 data_loader，不能移除。Rerun 0.22.1 兼容 OpenPI 的 NumPy <2，与 LeRobot 查看器 >=0.24,<0.27 声明存在例外。训练和查看器不在本轮推理验证范围。 |
-| robodojo | IsaacLab 固定 Starlette 0.49.1；配套 FastAPI 0.121.3、annotated-doc 0.0.4。IsaacSim kernel 固定 FastAPI 0.115.7 与之无法同时满足，单列兼容覆盖；HTTP 检查通过仍须验证原生启动。 |
+| robodojo | IsaacLab 固定 Starlette 0.49.1；配套 FastAPI 0.121.3、annotated-doc 0.0.4。IsaacSim kernel 固定 FastAPI 0.115.7 与之无法同时满足，单列兼容覆盖；HTTP 和原生 GPU 启动、步进均通过。 |
 
 MimicGen 的 robomimic 训练精确约束（NumPy 1.23.2、Torch 2.0.1、torchvision
 0.15.2、diffusers 0.11.1）与现有 RoboCasa 生成主栈冲突，仍是明确例外。
@@ -40,7 +41,8 @@ MuJoCo 原生 CPU 物理不会因为安装 CUDA Torch 而自动迁移到 GPU。
 移入 RoboDojo 自身环境的 `isaacsim/kit/data/Kit/Isaac-Sim/5.1/exts/3/`。
 同文件系统重命名保留字节和内部相对库链接，不制造另一份安装副本。
 `scripts/setup/materialize_robodojo_kit.py` 提供先计划、再凭摘要执行的入口。
-目录摘要一致不代表 Kit 已实际加载这两个指定版本；原生复验仍需确认版本和路径。
+原生复验已显式加载这两个指定版本，核对实际路径，并完成 GPU 物理及渲染步进。
+复验后逐文件摘要仍与迁移清单一致，旧位置不存在。
 
 ## 双卡调度
 
@@ -58,7 +60,7 @@ ManiSkill 默认使用 PhysX CUDA，显式 `physx_cpu` 仍保留；其他基准�
 后端。安装入口默认 CUDA，`setup_maniskill.sh --cpu` 保留 CPU 安装。
 GPU 不可用时报告错误，不静默切换物理后端。
 
-GPU 池默认关闭，旧数据根保持串行。完成双卡复验且平台空闲时配置：
+新数据根的 GPU 池默认关闭，旧配置不会自动升级。双卡复验通过后，在平台空闲时配置：
 
 ```bash
 curl --fail-with-body -X PUT http://127.0.0.1:8080/api/execution-capacity/config \
@@ -89,18 +91,32 @@ Reset、Reboot、N/A 或未知恢复状态均阻止新租约。可枚举不等�
 11 月 14 日 GPU 0 的 Xid 79 故障发生在本轮修改之前。用户授权的单次重置被
 `sudo` 密码要求阻止，未实际执行，也未结束桌面会话。11 月 15 日重启后两卡
 恢复可读，但在 13:51:25 原生启动负载下 GPU 0 再次 Xid 79 掉线；两卡随后均
-被驱动标记 `Node Reboot Required`。本轮未继续重置、重启或尝试 GPU 0 负载。
+被驱动标记 `Node Reboot Required`，当时停止了后续 GPU 负载，未擅自重置或重启。
 
 重启清除了 `/tmp/sim-runtime-gpu`，已从 `fee1f67` 和持久安装日志恢复到
 `.local-data/worktrees/runtime-gpu/`。该工作区仅用于未完成任务，完成合入后清理。
 另一个失效 `/tmp/sim-mimicgen-bindings` 登记及其分支不属于本任务，未修改。
 
-后续先处理硬件/驱动稳定性，再运行双卡验证；RoboDojo 要确认指定扩展版本、
-GPU 原生启动与步进；π0.5 补 seed 2 配对前向；MimicGen 使用当前输入重新验证。
-保留现行 pending_revalidation 门禁，不用旧任务或模型成绩代替本次验收。
+用户随后要求维持双卡方案继续。本次接续检查两卡恢复状态均为 `None`，实际完成：
+
+- 全量平台回归 8165 通过、8 跳过，前端构建通过。
+- 20 个环境的声明范围依赖检查通过；原始上游声明仍有 5 个环境的 10 条明确例外。
+- 两物理卡 CUDA 计算重叠 2.230 秒；ManiSkill CUDA 物理和 GPU RGB 重叠 1.992 秒。
+- 真实平台 Manager 同时调度两条 PushCube 任务，逐 PID 核对实际 GPU UUID 与租约
+  一致；两条任务均成功，各完成 2 个 episode，退出后租约为零。
+- RoboDojo 在物理 GPU 1 上加载上述指定扩展，完成 5 步 GPU 物理及渲染，结果有限。
+- π0.5 seed 2 的同模型 direct/WebSocket 输出和最终 RNG 完全一致，补齐本任务
+  seed 0、1、2 的配对前向验证；不宣称完整 RoboDojo 任务成绩。
+- MimicGen 使用当前 OpenDrawer 输入生成并验收 1 条轨迹，共 201 步，原生成功。
+  这是依赖修复的环境验证，43 项完整正式生成验收仍为 `pending_revalidation`。
+
+全部原生任务结束后两卡恢复状态仍为 `None`。这说明本轮执行成功，不保证 GPU 0
+硬件长期稳定。继续使用双卡方案，若驱动再次报告故障，健康检查将阻止新租约。
+本次报告保存在 `.local-data/maintenance/runtime-gpu-continue-20261115/`；历史故障
+记录保持原样，未将旧失败改写为成功，也未放宽现行准入门禁。
 
 迁移检查点 `checkpoint/2026-11-14-before-runtime-gpu-repair` 不包含忽略数据。
 包回滚材料、Kit 迁移日志及所有本轮结果在
-`.local-data/maintenance/runtime-gpu-repair-20261114/`；MimicGen 原环境保留在
-`.local-data/runtime-isolation-backups/`。原生验证未完成前保留必要恢复材料。
+`.local-data/maintenance/runtime-gpu-repair-20261114/`。MimicGen 旧环境在原生验证
+通过后逐文件核对现环境、安装缓存和回滚包，按清单退役；原配置另存精简恢复记录。
 Python 安装缓存、当前平台数据、正式源数据和有效验收证据不在本轮清理范围。
