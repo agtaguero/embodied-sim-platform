@@ -44,7 +44,9 @@ def policy_handoff(tmp_path, monkeypatch, benchmark, *, ready_version="2.0.0", r
     terminated = []
 
     def launch(argv, **kwargs):
-        private = json.loads(Path(argv[argv.index("--config") + 1]).read_text())
+        config_path = Path(argv[argv.index("--config") + 1])
+        assert config_path.stat().st_mode & 0o777 == 0o600, "policy config holds the bearer token"
+        private = json.loads(config_path.read_text())
         assert private["integration_plan"] == plan
         assert private["binding"]["policy_runtime_release_id"] == "local-vla-policy.v3"
         ready = {"manifest_sha256": model["manifest_sha256"], "endpoint": "127.0.0.1:50000",
@@ -63,6 +65,7 @@ def policy_handoff(tmp_path, monkeypatch, benchmark, *, ready_version="2.0.0", r
             patch.setattr(run_manager.subprocess, "Popen", launch)
             patch.setattr(manager, "terminate", terminated.append)
             with manager.policy_session(run["id"]) as client_path:
+                assert client_path.stat().st_mode & 0o777 == 0o600, "client config holds the bearer token"
                 client = json.loads(client_path.read_text())
                 assert client["integration_plan"] == plan
                 assert client["model_identity"]["integration_plan"] == plan

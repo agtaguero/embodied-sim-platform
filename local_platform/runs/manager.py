@@ -15,7 +15,7 @@ from fastapi import HTTPException
 from local_platform import runtimes
 from local_platform.benchmark_catalog import RETIRED_BENCHMARKS, manifest_digest
 from local_platform.media_api import read_manifest
-from local_platform.model_control import ModelControl, atomic_json, bounded_json
+from local_platform.model_control import ModelControl, atomic_private_json, bounded_json
 from .bindings import freeze_execution_binding, integration_runner_identity, verify_execution_binding
 from .codec import encode, now
 from .constants import ROOT, TERMINAL
@@ -432,7 +432,7 @@ class Manager:
                 write_private(path, client_config)
                 yield path
             return
-        atomic_json(output / "policy-private.json", config)
+        atomic_private_json(output / "policy-private.json", config)  # Holds the policy bearer token.
         ready = output / "policy-ready-private.json"
         with (output / "policy.log").open("w") as log:
             with self.proc_lock:
@@ -470,7 +470,7 @@ class Manager:
                     client_config["integration_plan"] = integration
                 client_config["validation"] = identity.get("validation")
                 path = output / "policy-client-private.json"
-                atomic_json(path, client_config)
+                atomic_private_json(path, client_config)
                 yield path
             finally:
                 self.terminate(process)

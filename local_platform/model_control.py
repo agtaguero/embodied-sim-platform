@@ -4,12 +4,15 @@ Model loading and forward validation remain in isolated policy processes.
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
+import os
 from pathlib import Path
 import secrets
 import sqlite3
 import subprocess
+import tempfile
 import threading
 from datetime import datetime, timezone
 
@@ -31,6 +34,23 @@ def atomic_json(path, value):
     temp = path.with_name(path.name + ".tmp")
     temp.write_text(canonical(value))
     temp.replace(path)
+
+
+def atomic_private_json(path, value):
+    """Atomically write owner-only (0600) JSON, e.g. a policy bearer token."""
+    path = Path(path)
+    payload = canonical(value)
+    fd, temporary = tempfile.mkstemp(prefix="." + path.name + ".", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    except BaseException:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(temporary)
+        raise
 
 
 def bounded_json(path, maximum=1024 * 1024):

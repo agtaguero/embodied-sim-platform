@@ -14,7 +14,7 @@ import uuid
 
 from fastapi import HTTPException
 
-from ..model_control import atomic_json, bounded_json, digest, now
+from ..model_control import atomic_json, atomic_private_json, bounded_json, digest, now
 from ..model_profiles import native_execution_requirement
 from ..resources.service import reference
 from ..vla.catalog import MODELS as VLA_MODELS
@@ -362,7 +362,7 @@ class ResourceEvaluationService:
                 "resource_inputs_root": lease["directory"], "policy_config": bounded_json(policy_config, 2 * 1024**2),
                 "frozen_contract": binding["frozen_contract"], "output_dir": str(directory), "max_wall_seconds": run["max_wall_seconds"]}
             path = directory / "request-private.json"
-            atomic_json(path, request)
+            atomic_private_json(path, request)  # Embeds the policy bearer token.
             env = dict(os.environ, PYTHONPATH=str(ROOT) + os.pathsep + os.environ.get("PYTHONPATH", ""),
                 PYTHONUNBUFFERED="1", OMP_NUM_THREADS="4", MKL_NUM_THREADS="4", MUJOCO_GL="egl")
             with (directory / "worker.log").open("w") as log:

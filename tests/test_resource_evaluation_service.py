@@ -306,6 +306,8 @@ def test_cancellation_during_result_validation_cannot_publish_success(setup, tmp
     service.execute_environment(run["id"], policy)
     after = manager.store.get(run["id"])
     assert after["status"] == "cancelled" and after["result"] is None
+    request_path = directory / "request-private.json"
+    assert request_path.stat().st_mode & 0o777 == 0o600, "worker request embeds the policy bearer token"
     assert run["id"] not in manager.processes
 
 
