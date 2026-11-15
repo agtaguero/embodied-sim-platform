@@ -186,3 +186,16 @@ git commit -m "docs(git): document verified workflow changes"
 网络、认证、分支保护或远程历史分叉阻塞时保留本地提交，记录原因与下一步，不强推、不改写 `main`、不绕过远程保护，也不将失败描述为同步完成。凭据使用本机或云端环境的安全存储，不把 token 写入文档、源码或远程 URL，也不经对话传递；对话中出现的 token 视为已泄露，由用户撤销，不使用、不记录。2026-11-15 用户另行长期授权：云端会话指定的开发分支（`claude/*`）在其提交已验证并合入 `main` 后，先确认远程同名分支是本地分支的祖先，再用 `git -c push.followTags=false push -u origin refs/heads/<分支>:refs/heads/<分支>` 普通快进推送，推送后用 `git ls-remote origin refs/heads/<分支>` 核验远程 SHA；不强推、不删除远程分支。其他分支、标签、其他目标的推送，以及创建 PR、新增远程仓库仍需用户明确授权。2026-10-24 制定本规范时没有 remote 的记录仅为历史快照。
 
 查看旧版本可以使用 `git log --oneline` 和 `git show <提交>`；需要恢复历史代码时先保留当前未提交工作，再选择目标文件或新分支。不要通过 `reset --hard`、`clean -fd/-fdx`、整树 `restore/checkout` 或整体 stash 清理其他任务。Git 不保存被忽略的环境、权重和数据库，它们需要独立的备份安排。
+
+### 内部引用故障修复（2026-11-15）
+
+用户专门授权修复此前阻塞 fetch 的内部引用。检查定位到一个 0 字节的
+`refs/codex/turn-diffs/checkpoints/...` 松散引用，无 packed 副本或 reflog；
+其余 95 个有效引用的目标对象存在。备份清单并确认无运行引用后，在独占的引用锁
+保护下将该空文件移出 Git 引用目录，保留所有有效引用、索引和对象，不重写历史。
+普通 `git fetch --no-tags origin` 已恢复，并更新两个远程分支引用；
+`git fsck --full --no-dangling` 通过。
+详情与备份位置见[修复验收](validation/validation-git-fetch-repair-20261115.json)。
+
+本次属于用户明确授权的专项修复，不改变常规同步时不得擅自删除内部引用的约定。
+空文件中没有可恢复的对象编号；不凭猜测将其改指向某个提交或树。
