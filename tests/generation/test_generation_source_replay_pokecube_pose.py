@@ -111,16 +111,6 @@ def buffer(max_steps=50):
     return EpisodeBuffer(max_steps, 10**7, time.monotonic() + 60)
 
 
-
-
-
-
-
-
-
-
-
-
 def test_metadata_binds_historical_collection_and_preserves_finite_index():
     fixed = source.definition()
     metadata = copy.deepcopy(fixed['source_metadata_binding'])
@@ -202,8 +192,6 @@ def test_new_provider_and_registry_do_not_enter_existing_execution_identities(mo
         return value
     monkeypatch.setattr(Path, 'read_bytes', changed_bytes)
     assert before == {provider: provider_registry.code_identity(provider) for provider in before}
-
-
 
 
 def native_controller_fixture():

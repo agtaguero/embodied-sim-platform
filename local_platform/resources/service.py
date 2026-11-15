@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
-from .models import MetadataBundle, ResourceContent, VersionRecord
+from .models import MetadataBundle, ResourceContent
 from .repository import ResourceRepository
 
 CONTENT_FIELDS = tuple(ResourceContent.model_fields)

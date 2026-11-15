@@ -1,8 +1,6 @@
 # Static checks for the control plane, tools and tests: `scripts/dev/static_checks.sh`.
-#
-# Tests enforce all pyflakes rules. Execution sources retain the fatal rule
-# boundary: changing identity-bound bytes requires a new qualification.
-# Review fixture exports before removing unused imports; no whole-tree fixes.
+# Execution source edits change identity-bound bytes and require new qualification.
+# Keep shared exports explicit and annotate imports with registration side effects.
 target-version = "py310"
 line-length = 120
 
@@ -10,6 +8,5 @@ line-length = 120
 select = ["E9", "F"]
 
 [lint.per-file-ignores]
-"local_platform/**" = ["F401", "F811", "F841"]
-"scripts/**" = ["F401", "F811", "F841"]
-"config/**" = ["F401", "F811", "F841"]
+# Generated protobuf imports register dependency descriptors before deserialization.
+"local_platform/rpc/*_pb2.py" = ["F401"]

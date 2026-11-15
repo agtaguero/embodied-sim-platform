@@ -5,7 +5,6 @@ import hashlib
 import importlib.metadata
 import json
 from pathlib import Path
-import secrets
 import sys
 
 from fastapi import HTTPException

@@ -57,8 +57,6 @@ def groups(row):
     return {item["id"]: item["operations"] for item in row["routes"]}
 
 
-
-
 def test_ppo_is_expert_not_real_vla_and_replay_is_not_new_data(setup):
     service, client, _, display, _, _ = setup
     display.value["items"] = [recipe("ppo", "POLICY_ROLLOUT"), recipe("replay", "SOURCE_REPLAY")]
@@ -72,15 +70,6 @@ def test_ppo_is_expert_not_real_vla_and_replay_is_not_new_data(setup):
     replay = next(item for item in row["replay"] if item["kind"] == "replay")
     assert replay["entrypoint"] == {"kind": "recipe", "recipe_id": "replay"}
     assert not replay["creates_new_demonstration"]
-
-
-
-
-
-
-
-
-
 
 
 @pytest.mark.parametrize("identifier,benchmark,preset", [
@@ -181,8 +170,6 @@ def test_get_is_read_only_and_does_not_accept_mutating_methods(setup):
         assert client.get('/api/generation-capabilities').status_code == 200
     assert client.post('/api/generation-capabilities', json={"execute": True}).status_code == 405
     assert list(resources.repository.db.iterdump()) == before
-
-
 
 
 def test_metadata_errors_do_not_hide_other_routes(setup):

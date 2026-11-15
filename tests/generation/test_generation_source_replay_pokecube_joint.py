@@ -110,16 +110,6 @@ def buffer(max_steps=50):
     return EpisodeBuffer(max_steps, 10**7, time.monotonic() + 60)
 
 
-
-
-
-
-
-
-
-
-
-
 def test_metadata_binds_historical_collection_and_preserves_finite_index():
     fixed = source.definition()
     metadata = copy.deepcopy(fixed['source_metadata_binding'])

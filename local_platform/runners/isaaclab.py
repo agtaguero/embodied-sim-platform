@@ -63,7 +63,7 @@ def run(spec, emit, record, register_shutdown, *, media=None):
     import torch
     import gymnasium as gym
     import isaaclab
-    import isaaclab_tasks  # native Gym registrations
+    import isaaclab_tasks  # noqa: F401  # native Gym registrations
     from isaaclab.app import launch_simulation
     from isaaclab_tasks.utils import parse_env_cfg
 

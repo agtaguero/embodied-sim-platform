@@ -1,10 +1,8 @@
-from local_platform.native.artifacts import safe_target, verify_file, _file_digests
+from local_platform.native.artifacts import safe_target, verify_file, _file_digests as _file_digests
 """Pinned remote artifact verification, shared by setup and execution preflight."""
 import fcntl
-from functools import lru_cache
 import hashlib
 import json
-import os
 from pathlib import Path
 
 from .contracts import SPEC, read_json, sealed
@@ -20,13 +18,6 @@ def validate_inventory(files, component):
             or sha != component["inventory_sha256"]):
         raise ValueError("Remote inventory differs from the reviewed pinned inventory")
     return sha
-
-
-
-
-
-
-
 
 
 def verify_installation(root, component):

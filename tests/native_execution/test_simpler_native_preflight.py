@@ -137,7 +137,7 @@ def test_runtime_identity_rejects_cross_environment_references(tmp_path, monkeyp
     from local_platform.native import runtime_identity as runtime_module
     monkeypatch.setattr(runtime_module, "runtime_identity", lambda _: value)
     monkeypatch.setattr(preflight, "required_packages", lambda *a: {"numpy": "1.24.3"})
-    monkeypatch.setattr(preflight.subprocess, "run", lambda *a, **k: SimpleNamespace(stdout=json.dumps(paths)))
+    monkeypatch.setattr(runtime_module.subprocess, "run", lambda *a, **k: SimpleNamespace(stdout=json.dumps(paths)))
     if mode in {"own", "equivalent_version"}:
         assert preflight.inspect_interpreter(tmp_path, "policy-octo", (source,))["metadata_sha256"]
     else:

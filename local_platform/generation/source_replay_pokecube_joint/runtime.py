@@ -1,7 +1,7 @@
 """Exact 8D replay under current native PokeCube physics, without state forcing."""
 from __future__ import annotations
 from ..maniskill_shared import replay_runtime
-from ..maniskill_shared.replay_runtime import StructuralReplayError
+from ..maniskill_shared.replay_runtime import StructuralReplayError as StructuralReplayError
 
 import importlib.metadata
 import os
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..native import CandidateStop, EpisodeBuffer, array, generation_loop, scalar
+from ..native import EpisodeBuffer, array, generation_loop
 from ..native_maniskill import observation_frame
 from ..source_replay import selected_episode
 from .assets import verify_assets
@@ -19,9 +19,6 @@ ARM = [f'panda_joint{i}' for i in range(1, 8)]
 FINGERS = ['panda_finger_joint1', 'panda_finger_joint2']
 NATIVE_SUCCESS = ('ManiSkill PokeCube evaluate/info.success: cube-goal xy distance < 0.05 metres '
                   'AND agent.is_static(0.2); grasp/alignment are reward fields')
-
-
-
 
 
 def fail_fast_loop(spec, output_dir, emit, candidate, *, torch=None):

@@ -1,7 +1,7 @@
 """Exact 7D EE-pose replay under current native RollBall physics, without state forcing."""
 from __future__ import annotations
 from ..maniskill_shared import replay_runtime
-from ..maniskill_shared.replay_runtime import StructuralReplayError
+from ..maniskill_shared.replay_runtime import StructuralReplayError as StructuralReplayError
 
 import importlib
 import importlib.metadata
@@ -21,9 +21,6 @@ FINGERS = ['panda_finger_joint1', 'panda_finger_joint2']
 NATIVE_SUCCESS = 'ManiSkill RollBall evaluate/info.success: ball-goal xy distance < 0.1 metres'
 REWARD_HISTORY = ('official reset initializes reached_status=0; native reward updates it; '
                   'absent from serialized scene state and never restored by this adapter')
-
-
-
 
 
 def fail_fast_loop(spec, output_dir, emit, candidate, *, torch=None):

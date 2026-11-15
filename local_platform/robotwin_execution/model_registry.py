@@ -38,8 +38,6 @@ PATH_FIELDS = ("binding_path", "model_python", "native_python", "native_source")
 MAX_FILES = 20000
 
 
-
-
 def owns_model(model):
     """Algorithm families may have multiple incompatible checkpoint profiles."""
     return model.get("algorithm") == ALGORITHM and model.get("execution_profile") == PROFILE
@@ -275,9 +273,6 @@ class RoboTwinModelRegistry(NativeModelRegistry):
                 "qualification_sha256": model["qualification_sha256"],
                 **({"cuda_device": config["cuda_device"]} if "cuda_device" in config else {}),
                 **{key: config[key] for key in ("native_python", "model_python", "native_source")}}
-
-
-
 
 
     def execute(self, identifier):

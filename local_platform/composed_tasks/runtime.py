@@ -209,7 +209,7 @@ class NativePushRuntime:
         return {"robot_object": bool(robot), "object_supported": bool(support)}
 
     def observation(self):
-        q, d = self.object_qadr, self.object_dadr
+        d = self.object_dadr
         return {"simulation_seconds": float(self.data.time),
             "joint_positions": self.data.qpos[self.qadr].tolist(),
             "joint_velocities": self.data.qvel[self.dadr].tolist(),

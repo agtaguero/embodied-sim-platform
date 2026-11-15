@@ -27,8 +27,6 @@ def episode_fixture(tmp_path, steps=3):
     return identity, episode, actions
 
 
-
-
 @pytest.mark.parametrize('mutation', ['action_width', 'action_dtype', 'nonfinite_action', 'missing_state',
                                      'state_width', 'state_length', 'nonfinite_late_state', 'linked_episode'])
 def test_loader_rejects_incomplete_or_nonfinite_source_before_native(tmp_path, mutation):
@@ -103,18 +101,6 @@ def buffer(max_steps=50):
     return EpisodeBuffer(max_steps, 10**7, time.monotonic() + 60)
 
 
-
-
-
-
-
-
-
-
-
-
-
-
 def test_source_identity_keeps_task_episode_archive_family_separate_from_exact_mode():
     pose = source.definition()
     assert pose['sha256'] == pose['archive']['sha256']
@@ -183,8 +169,6 @@ def test_new_provider_and_registry_do_not_enter_existing_execution_identities(mo
         return value
     monkeypatch.setattr(Path, 'read_bytes', changed_bytes)
     assert before == {provider: provider_registry.code_identity(provider) for provider in before}
-
-
 
 
 def native_controller_fixture():
@@ -295,10 +279,6 @@ def test_robot_assets_require_standard_panda_tcp_and_fingers(tmp_path, tcp_offse
     else:
         with pytest.raises(ValueError):
             assets.robot_asset_identity(tmp_path, fresh=True)
-
-
-
-
 
 
 def test_source_binding_is_checked_fresh_and_cannot_change_after_freeze(monkeypatch):

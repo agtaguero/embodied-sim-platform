@@ -27,7 +27,7 @@ def child(args):
     try:
         if args.engine == 'maniskill':
             import gymnasium as gym
-            import mani_skill.envs
+            import mani_skill.envs  # noqa: F401  # register native tasks
             from local_platform.runners.maniskill import _enable_gpu_physics
             _enable_gpu_physics(args.runtime_root / '.runtimes/assets/maniskill')
             env = gym.make('PushCube-v1', num_envs=2, obs_mode='rgb',

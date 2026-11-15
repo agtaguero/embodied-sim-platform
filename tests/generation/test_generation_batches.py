@@ -263,8 +263,6 @@ def test_cancel_before_dispatch_never_submits_and_resume_uses_frozen_extra_budge
     assert env.service.tick(b["id"])["usage"]["dispatches"] == 1
 
 
-
-
 def source_input(env):
     source_plan = plan(env)
     source_job = env.gen.submit(source_plan["id"])
@@ -325,10 +323,6 @@ def fixed_input(env, p, family="fixed-family"):
     p["sha256"] = digest({k: v for k, v in p.items() if k != "sha256"})
     atomic_json(env.gen._resource("plans", p["id"]), p)
     return p
-
-
-
-
 
 
 def test_mixed_routes_keep_independent_target_units(env):

@@ -1,7 +1,6 @@
 """Native engines for the shared physical task; no emulation fallback."""
 from __future__ import annotations
 
-import numpy as np
 
 from .task import CONTROL_DT, DT, SUBSTEPS, model_xml
 

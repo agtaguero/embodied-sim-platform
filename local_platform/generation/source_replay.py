@@ -5,7 +5,7 @@ Workers verify the approved bytes again and never download missing resources.
 """
 from __future__ import annotations
 
-from local_platform.data_assets.source_integrity import file_hash, cached_hash as _cached_hash, checked_file
+from local_platform.data_assets.source_integrity import file_hash, cached_hash, checked_file
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
 import json
@@ -18,6 +18,9 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
+
+# Shared cache alias used by the provider asset validators.
+_cached_hash = cached_hash
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES_PATH = ROOT / "config/generation/official-sources.json"
@@ -35,12 +38,6 @@ def definition(source_id):
         if source["id"] == source_id:
             return source
     raise ValueError("Unregistered official demonstration source")
-
-
-
-
-
-
 
 
 def inspect_source(source, directory):

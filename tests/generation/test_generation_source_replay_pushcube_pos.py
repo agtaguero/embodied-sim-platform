@@ -27,10 +27,6 @@ def episode_fixture(tmp_path, steps=3):
     return identity, episode, actions
 
 
-
-
-
-
 class ReplayEnv:
     def __init__(self, initial, success_at=2, end=None, changed_restore=False):
         self.unwrapped = self
@@ -77,16 +73,6 @@ def capture(env, obs):
 
 def buffer(max_steps=50):
     return EpisodeBuffer(max_steps, 10**7, time.monotonic() + 60)
-
-
-
-
-
-
-
-
-
-
 
 
 def test_metadata_binds_historical_collection_and_preserves_finite_index():
@@ -179,10 +165,6 @@ def test_new_provider_and_registry_do_not_enter_existing_execution_identities(mo
         return value
     monkeypatch.setattr(Path, 'read_bytes', changed_bytes)
     assert before == {provider: provider_registry.code_identity(provider) for provider in before}
-
-
-
-
 
 
 def native_controller_fixture(monkeypatch):
@@ -329,10 +311,6 @@ def test_robot_assets_require_standard_panda_tcp_and_fingers(tmp_path, tcp_offse
             assets.robot_asset_identity(tmp_path, fresh=True)
 
 
-
-
-
-
 def test_source_binding_is_checked_fresh_and_cannot_change_after_freeze(monkeypatch):
     current = {'source': source.definition(), 'episodes': [{}] * 1021}
     recipe = {'id': source.RECIPE_ID, 'provider': source.PROVIDER, 'method': 'SOURCE_REPLAY',
@@ -385,9 +363,6 @@ def test_dependency_identity_pins_numpy_overlay_and_rejects_missing_overlay(tmp_
     installed[str(overlay)] = [distribution(overlay, 'numpy', '2.5.4')]
     with pytest.raises(ValueError, match='requires the generation NumPy 1.26.4 overlay'):
         assets.dependency_identity(base, tmp_path, fresh=True)
-
-
-
 
 
 # Task-specific inputs used by the parametrized family contracts.

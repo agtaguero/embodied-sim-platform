@@ -121,8 +121,6 @@ def test_prediction_timeout_closes_process_and_never_replays(worker, observation
         child.predict_chunk(observation)
 
 
-
-
 def test_native_evaluator_input_uses_same_owned_process_and_rng(worker, observation):
     from tests.native_execution.test_robocasa_native_reference import model_input
     with worker(allow_synthetic=True) as child:

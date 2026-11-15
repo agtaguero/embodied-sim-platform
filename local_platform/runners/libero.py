@@ -53,7 +53,9 @@ def _asset_hash(path):
     return value
 
 
-from local_platform.benchmarks.libero_catalog import _load_tasks, TASK_ENTRIES, SUITE_TASK_IDS, TASK_IDS, TASKS, _TASK_BY_ID
+from local_platform.benchmarks.libero_catalog import (
+    TASK_ENTRIES as TASK_ENTRIES, SUITE_TASK_IDS, TASK_IDS as TASK_IDS, TASKS as TASKS, _TASK_BY_ID,
+)
 
 def resolve_task(task_id):
     """Return a copy of a registered task; only LIBERO-10 retains raw IDs."""

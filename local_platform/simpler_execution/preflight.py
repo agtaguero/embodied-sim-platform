@@ -3,7 +3,6 @@ from local_platform.native.source_identity import execution_sources
 import fcntl
 import json
 from pathlib import Path
-import subprocess
 
 from ..evaluation_protocols import digest, get_protocol, inspect_sources
 from local_platform.native.input_identity import driver_identity, file_identity, tree_identity

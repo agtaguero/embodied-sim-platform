@@ -1,7 +1,7 @@
 """Exact 6D EE-pose replay under current native PushT physics, without state forcing."""
 from __future__ import annotations
 from ..maniskill_shared import replay_runtime
-from ..maniskill_shared.replay_runtime import StructuralReplayError
+from ..maniskill_shared.replay_runtime import StructuralReplayError as StructuralReplayError
 
 import importlib
 import importlib.metadata
@@ -30,9 +30,6 @@ TASK_CONSTANTS = {'goal_z_rot': 5 * np.pi / 3, 'intersection_thresh': .90, 'res'
                   'uv_half_width': .15, 'T_mass': .8, 'T_dynamic_friction': 3,
                   'T_static_friction': 3, 'tee_spawnbox_xlength': .2, 'tee_spawnbox_ylength': .3,
                   'tee_spawnbox_xoffset': -.1, 'tee_spawnbox_yoffset': -.1, 'robot_init_qpos_noise': .02}
-
-
-
 
 
 def fail_fast_loop(spec, output_dir, emit, candidate, *, torch=None):

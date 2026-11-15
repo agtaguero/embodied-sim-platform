@@ -163,6 +163,34 @@ def test_live_key_change_without_read_cannot_publish_inflight_result(tmp_path):
     cache.close()
 
 
+def test_expired_display_stays_stale_until_explicit_refresh(tmp_path):
+    clock, calls = [0.], []
+
+    def loader(cfg):
+        calls.append(cfg)
+        return value(str(len(calls)))
+
+    cache = display.DurableCatalogDisplay(loader, context, tmp_path/'cache',
+                                          ttl_seconds=60., clock=lambda: clock[0])
+    try:
+        fresh = settled(cache)
+        assert not fresh['catalog_status']['stale']
+        clock[0] = 60.
+        for _ in range(4):
+            expired = cache.read()
+            assert expired['items'] == fresh['items']
+            assert expired['catalog_status']['stale']
+            assert not expired['catalog_status']['refreshing']
+        assert len(calls) == 1
+        cache.read(refresh=True)
+        refreshed = settled(cache)
+        assert refreshed['items'][0]['id'] == '2'
+        assert not refreshed['catalog_status']['stale']
+        assert len(calls) == 2
+    finally:
+        cache.close()
+
+
 def test_failed_refresh_retains_history_and_completion_ttl(tmp_path):
     clock = [0.]; mode = ['good']; calls = []
     def loader(cfg):

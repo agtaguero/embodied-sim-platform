@@ -27,10 +27,6 @@ def episode_fixture(tmp_path, steps=3):
     return identity, episode, actions
 
 
-
-
-
-
 class ReplayEnv:
     def __init__(self, initial, success_at=2, end=None, changed_restore=False):
         self.unwrapped = self
@@ -77,16 +73,6 @@ def capture(env, obs):
 
 def buffer(max_steps=50):
     return EpisodeBuffer(max_steps, 10**7, time.monotonic() + 60)
-
-
-
-
-
-
-
-
-
-
 
 
 def test_metadata_binds_historical_collection_and_preserves_finite_index():
@@ -184,10 +170,6 @@ def test_new_provider_and_registry_do_not_enter_existing_execution_identities(mo
     assert before == {provider: provider_registry.code_identity(provider) for provider in before}
 
 
-
-
-
-
 def native_controller_fixture(monkeypatch):
     urdf = '/fixed/panda_v2.urdf'
     arm_type = type('PDJointPosController', (SimpleNamespace,), {})
@@ -211,8 +193,6 @@ def native_controller_fixture(monkeypatch):
         num_envs=1, control_freq=20, sim_freq=100,
         single_action_space=SimpleNamespace(shape=(8,), dtype=np.float32, low=-np.ones(8), high=np.ones(8)))
     return native, {'robot': {'urdf_path': urdf}}
-
-
 
 
 def test_profile_describes_measured_joint_delta_and_absolute_mimic_gripper():
@@ -256,10 +236,6 @@ def test_robot_assets_require_standard_panda_tcp_and_fingers(tmp_path, tcp_offse
     else:
         with pytest.raises(ValueError):
             assets.robot_asset_identity(tmp_path, fresh=True)
-
-
-
-
 
 
 def test_source_binding_is_checked_fresh_and_cannot_change_after_freeze(monkeypatch):
@@ -314,10 +290,6 @@ def test_dependency_identity_pins_numpy_overlay_and_rejects_missing_overlay(tmp_
     installed[str(overlay)] = [distribution(overlay, 'numpy', '2.5.4')]
     with pytest.raises(ValueError, match='requires the generation NumPy 1.26.4 overlay'):
         assets.dependency_identity(base, tmp_path, fresh=True)
-
-
-
-
 
 
 def test_metadata_order_is_preserved_even_when_ids_are_not_sorted():

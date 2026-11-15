@@ -1,7 +1,7 @@
 """Shared policy errors, SHA and RNG wire validation; no model imports."""
 import hashlib
 import json
-from .processes import await_startup_gate, bind_parent_lifetime
+from .processes import await_startup_gate as await_startup_gate, bind_parent_lifetime as bind_parent_lifetime
 from pathlib import Path
 
 class PolicyError(RuntimeError):

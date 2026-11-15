@@ -6,7 +6,6 @@ import hashlib
 import json
 import re
 from pathlib import Path
-import sqlite3
 import threading
 
 from fastapi import HTTPException

@@ -6,14 +6,12 @@ measured/privileged state and are never silently made policy observations.
 from __future__ import annotations
 
 import hashlib
-import io
 import json
 import math
 import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
-import tempfile
 import uuid
 import zipfile
 

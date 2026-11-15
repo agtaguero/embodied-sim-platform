@@ -256,7 +256,7 @@ def run(spec, emit, record, *, media=None):
     if missing:
         raise RuntimeError(f"Missing assets for {task['id']}: {', '.join(missing)}. Run scripts/setup/setup_maniskill.sh --assets {task['id']}")
     import gymnasium as gym
-    import mani_skill.envs  # noqa: F401; register native tasks
+    import mani_skill.envs  # noqa: F401  # register native tasks
     import torch
     from mani_skill.utils import download_asset
     from mani_skill.utils.registration import REGISTERED_ENVS

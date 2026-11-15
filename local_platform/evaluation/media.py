@@ -3,10 +3,8 @@
 Native recordings are bound through the candidate/attempt ledger, then through
 the media manifest. No directory scan adopts orphaned or unfinished recordings.
 """
-from copy import deepcopy
 import hashlib
 import math
-from pathlib import Path
 import re
 import sqlite3
 from typing import Literal

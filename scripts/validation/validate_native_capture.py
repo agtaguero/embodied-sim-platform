@@ -11,7 +11,6 @@ import argparse
 import hashlib
 from pathlib import Path
 import threading
-import time
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient

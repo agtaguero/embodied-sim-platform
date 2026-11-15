@@ -685,7 +685,8 @@ class DurableCatalogDisplay:
                     return self._snapshot()
                 if self._epoch != epoch:
                     continue
-                expired = self._last_attempt is None or self._clock() - self._last_attempt >= self._ttl
+                # TTL only marks the snapshot stale; subsequent scans require an
+                # explicit refresh so ordinary reads do not repeatedly scan assets.
                 if (not error and not self._running and self._restoring is None
                         and (refresh or self._value is None and self._last_attempt is None)):
                     self._running = True

@@ -1,7 +1,7 @@
 """Exact 8D joint-delta replay under current native LiftPegUpright physics, without state forcing."""
 from __future__ import annotations
 from ..maniskill_shared import replay_runtime
-from ..maniskill_shared.replay_runtime import StructuralReplayError
+from ..maniskill_shared.replay_runtime import StructuralReplayError as StructuralReplayError
 
 import importlib
 import importlib.metadata
@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..native import CandidateStop, EpisodeBuffer, array, generation_loop, scalar
+from ..native import EpisodeBuffer, array, generation_loop
 from ..native_maniskill import observation_frame
 from ..source_replay import selected_episode
 from .assets import DEPENDENCIES, DEPENDENCY_METADATA, verify_assets
@@ -28,9 +28,6 @@ TASK_STATE_POLICY = ('procedural two-color peg half_size=[0.12,0.025,0.025], no 
                      'reward recomputes orientation, height, TCP distance and grasp each step, max3; '
                      'no persistent task reward history; official arm/gripper use_target=False '
                      'and interpolate=False require no controller history')
-
-
-
 
 
 def fail_fast_loop(spec, output_dir, emit, candidate, *, torch=None):

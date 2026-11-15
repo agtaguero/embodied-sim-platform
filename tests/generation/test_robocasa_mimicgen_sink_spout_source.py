@@ -92,12 +92,6 @@ def test_complete_pool_and_first_ten_preserve_objects_refs_and_bytes(sink_source
     assert all(p.read_bytes() == value for p,value in before.items())
 
 
-
-
-
-
-
-
 @pytest.mark.parametrize('task', ['TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'AdjustWaterTemperature', '../TurnSinkSpout', None, []])
 def test_converter_is_limited_to_the_frozen_spout_task(tmp_path, task):
     with pytest.raises(ValueError, match='frozen TurnSinkSpout task'):

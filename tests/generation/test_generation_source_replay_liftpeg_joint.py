@@ -29,8 +29,6 @@ def episode_fixture(tmp_path, steps=3):
     return identity, episode, actions
 
 
-
-
 @pytest.mark.parametrize('mutation', ['action_width', 'action_dtype', 'nonfinite_action', 'missing_state',
                                      'state_width', 'state_length', 'nonfinite_late_state', 'linked_episode'])
 def test_loader_rejects_incomplete_or_nonfinite_source_before_native(tmp_path, mutation):
@@ -129,12 +127,6 @@ def test_replay_restores_once_submits_exact_prefix_and_retains_terminal_observat
             assert env.restores[0][category][key].tobytes() == value.tobytes()
             assert arrays['state__' + category + '_' + key][0].tobytes() == value[0].tobytes()
     assert arrays['state__articulations_panda'][0, :7].tobytes() == initial['articulations']['panda'][0, :7].tobytes()
-
-
-
-
-
-
 
 
 def test_provider_stops_after_first_execution_error_and_emits_actual_rejection(tmp_path):
@@ -243,10 +235,6 @@ def test_new_provider_and_registry_do_not_enter_existing_execution_identities(mo
     assert before == {provider: provider_registry.code_identity(provider) for provider in before}
 
 
-
-
-
-
 def native_controller_fixture(monkeypatch):
     urdf = '/fixed/panda_v2.urdf'
     arm_type = type('PDJointPosController', (SimpleNamespace,), {})
@@ -270,8 +258,6 @@ def native_controller_fixture(monkeypatch):
         num_envs=1, control_freq=20, sim_freq=100,
         single_action_space=SimpleNamespace(shape=(8,), dtype=np.float32, low=-np.ones(8), high=np.ones(8)))
     return native, {'robot': {'urdf_path': urdf}}
-
-
 
 
 def test_profile_describes_measured_joint_delta_and_absolute_mimic_gripper():
@@ -333,8 +319,6 @@ def test_initial_restore_must_preserve_peg_table_and_robot_without_repair(tmp_pa
         runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
     assert len(env.restores) == 1 and not env.commands
     assert env.state[category][name][0, 0] != initial[category][name][0, 0]
-
-
 
 
 def test_source_binding_is_checked_fresh_and_cannot_change_after_freeze(monkeypatch):

@@ -1,7 +1,7 @@
 """Exact 7D EE-pose replay under current native PullCube physics, without state forcing."""
 from __future__ import annotations
 from ..maniskill_shared import replay_runtime
-from ..maniskill_shared.replay_runtime import StructuralReplayError
+from ..maniskill_shared.replay_runtime import StructuralReplayError as StructuralReplayError
 
 import importlib
 import importlib.metadata
@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..native import CandidateStop, EpisodeBuffer, array, generation_loop, scalar
+from ..native import EpisodeBuffer, array, generation_loop
 from ..native_maniskill import observation_frame
 from ..source_replay import selected_episode
 from .assets import DEPENDENCIES, verify_assets
@@ -23,9 +23,6 @@ NATIVE_SUCCESS = ('ManiSkill PullCube evaluate/info.success: cube-goal xy distan
 TASK_STATE_POLICY = ('goal_region is a serialized actor derived from the randomized initial cube; '
                      'restore exact source goal and all physical state once; no goal reconstruction '
                      'or persistent reward-history state')
-
-
-
 
 
 def fail_fast_loop(spec, output_dir, emit, candidate, *, torch=None):

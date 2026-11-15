@@ -7,9 +7,7 @@ from contextlib import nullcontext
 import os
 from pathlib import Path
 
-import numpy as np
-
-from ..native import CandidateStop, EpisodeBuffer, array, generation_loop
+from ..native import CandidateStop, EpisodeBuffer, generation_loop
 from ..native_maniskill import _runtime_paths, observation_frame
 from ..native_ppo_ee import RawPolicyRecordingEnv
 from .assets import MODES, REVISION, verify_assets

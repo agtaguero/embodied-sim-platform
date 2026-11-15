@@ -57,4 +57,4 @@ def parse_packet(value):
     return packet
 
 
-from .capture_input import CaptureLimit  # shared with dependency-minimal native workers
+from .capture_input import CaptureLimit as CaptureLimit  # shared with dependency-minimal native workers

@@ -8,7 +8,7 @@ import numpy as np
 
 from .capture_input import worker_packet, CaptureLimit
 from local_platform.data_assets.dataset import write_episode
-from .native import EpisodeBuffer, array
+from .native import EpisodeBuffer
 
 
 class NativeCaptureSession:

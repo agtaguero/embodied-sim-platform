@@ -1,5 +1,5 @@
 """RoboTwin result semantics over the common owned native/policy supervisor."""
-from local_platform.native.policy_invocation import execute as supervise, reap_policy
+from local_platform.native.policy_invocation import execute as supervise, reap_policy as reap_policy
 from .results import collect
 
 

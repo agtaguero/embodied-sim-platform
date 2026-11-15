@@ -1,7 +1,7 @@
 """Exact 4D EE-position replay under current native PushCube physics, without state forcing."""
 from __future__ import annotations
 from ..maniskill_shared import replay_runtime
-from ..maniskill_shared.replay_runtime import StructuralReplayError
+from ..maniskill_shared.replay_runtime import StructuralReplayError as StructuralReplayError
 
 import importlib
 import importlib.metadata
@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..native import CandidateStop, EpisodeBuffer, array, generation_loop, scalar
+from ..native import EpisodeBuffer, array, generation_loop
 from ..native_maniskill import observation_frame
 from ..source_replay import selected_episode
 from .assets import DEPENDENCIES, DEPENDENCY_METADATA, verify_assets
@@ -24,9 +24,6 @@ TASK_STATE_POLICY = ('goal_region is a serialized actor derived from initial cub
                      'restore exact source goal and all physical state once; no goal reconstruction; '
                      'current reward reached mask is recomputed per step, no persistent reward-history state; '
                      'official arm/gripper use_target=False and interpolate=False require no controller history')
-
-
-
 
 
 def fail_fast_loop(spec, output_dir, emit, candidate, *, torch=None):

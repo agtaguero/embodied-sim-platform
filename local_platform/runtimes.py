@@ -9,7 +9,6 @@ from pathlib import Path
 import platform
 import shutil
 import subprocess
-import sys
 import time
 from local_platform.benchmarks.catalog import ACTIVE_BENCHMARKS, manifest, manifest_digest, protocol_presets
 from .runtime_paths import runtime_python, runtime_source

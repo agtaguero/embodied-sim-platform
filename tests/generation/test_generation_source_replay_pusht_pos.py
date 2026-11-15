@@ -30,8 +30,6 @@ def episode_fixture(tmp_path, steps=3):
     return identity, episode, actions
 
 
-
-
 @pytest.mark.parametrize('mutation', ['action_width', 'action_dtype', 'nonfinite_action', 'missing_state',
                                      'state_width', 'state_length', 'nonfinite_late_state', 'linked_episode', 'invented_task_state'])
 def test_loader_rejects_incomplete_or_nonfinite_source_before_native(tmp_path, mutation):
@@ -116,18 +114,6 @@ def buffer(max_steps=100):
     return EpisodeBuffer(max_steps, 10**7, time.monotonic() + 60)
 
 
-
-
-
-
-
-
-
-
-
-
-
-
 def test_request_cannot_extend_native_horizon(tmp_path):
     fixed, episode, _ = episode_fixture(tmp_path)
     _, initial = source.load_episode(fixed, episode)
@@ -135,8 +121,6 @@ def test_request_cannot_extend_native_horizon(tmp_path):
     with pytest.raises(CandidateStop, match='native_horizon'):
         runtime.run_episode(env, np.zeros((110, 3), np.float32), initial, episode, buffer(1000), capture=capture)
     assert len(env.commands) == 100 and len(env.restores) == 1
-
-
 
 
 def test_metadata_binds_historical_collection_and_preserves_finite_index():

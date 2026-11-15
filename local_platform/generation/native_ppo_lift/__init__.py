@@ -6,9 +6,7 @@ import importlib.metadata
 import os
 from pathlib import Path
 
-import numpy as np
-
-from ..native import CandidateStop, EpisodeBuffer, array, generation_loop
+from ..native import CandidateStop, EpisodeBuffer, generation_loop
 from ..native_maniskill import _runtime_paths, observation_frame
 from ..native_ppo import (profile as joint_profile, validate_native as validate_joint)
 from ..native_ppo_ee import (RawPolicyRecordingEnv, profile as ee_profile, validate_native as validate_ee)

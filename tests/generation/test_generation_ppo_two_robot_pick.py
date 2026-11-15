@@ -308,8 +308,6 @@ def test_generate_uses_official_wrapper_gpu_tuple_and_native100_horizon(tmp_path
     assert download.prompt_yes_no is original_prompt
 
 
-
-
 def test_invalid_single_robot_or_recipe_fails_before_native_import(monkeypatch):
     recipe = dict(id=assets.MODES[MODE]['recipe_id'], task_id='TwoRobotPickCube-v1', robot_id=list(ROBOT_UIDS),
         method='POLICY_ROLLOUT', backend_id='sapien', provider=provider.PROVIDER, control_mode=MODE)

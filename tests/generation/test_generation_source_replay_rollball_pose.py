@@ -30,8 +30,6 @@ def episode_fixture(tmp_path, steps=3):
     return identity, episode, actions
 
 
-
-
 @pytest.mark.parametrize('mutation', ['action_width', 'action_dtype', 'nonfinite_action', 'missing_state',
                                      'state_width', 'state_length', 'nonfinite_late_state', 'linked_episode', 'invented_reward_state'])
 def test_loader_rejects_incomplete_or_nonfinite_source_before_native(tmp_path, mutation):
@@ -135,10 +133,6 @@ def test_replay_restores_once_submits_exact_prefix_and_retains_terminal_observat
         'state__actors_table-workspace': (3, 13), 'state__articulations_panda': (3, 31)}
     assert arrays['state__articulations_panda'][0, :7].tobytes() == initial['articulations']['panda'][0, :7].tobytes()
     assert env.state['articulations']['panda'][0, :7].tobytes() == initial['articulations']['panda'][0, :7].tobytes()
-
-
-
-
 
 
 @pytest.mark.parametrize('stage', ['reset', 'restore'])
@@ -279,8 +273,6 @@ def test_new_provider_and_registry_do_not_enter_existing_execution_identities(mo
         return value
     monkeypatch.setattr(Path, 'read_bytes', changed_bytes)
     assert before == {provider: provider_registry.code_identity(provider) for provider in before}
-
-
 
 
 def native_controller_fixture():
