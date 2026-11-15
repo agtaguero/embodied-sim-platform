@@ -5,9 +5,8 @@ import importlib
 import importlib.metadata
 import os
 from pathlib import Path
-from local_platform.runtime_paths import runtime_source
+from ..robocasa_shared.source_repositories import frozen_sources
 import re
-import subprocess
 import sys
 
 from local_platform.data_assets.dataset import read_json
@@ -89,16 +88,7 @@ def execution_binding(runtime_root, task_id, *, fresh=False):
             or prepared_spec.get('interface_type') != 'robosuite'
             or prepared_spec.get('demo_keys') != [f'demo_{i}' for i in range(10)]):
         raise ValueError('Official drawer task/interface binding differs')
-    sources = {}
-    for name, record in definition['sources'].items():
-        path = (runtime_source(root, record['directory'])).resolve(strict=True)
-        def git(*args):
-            return subprocess.check_output(['git', '-C', str(path), *args],
-                text=True, stderr=subprocess.PIPE, timeout=15).strip()
-        if (git('rev-parse', 'HEAD') != record['revision'] or
-                git('status', '--porcelain', '--untracked-files=no', '--ignore-submodules=untracked')):
-            raise ValueError('MimicGen requires clean frozen official source: ' + name)
-        sources[name] = dict(path=str(path), revision=record['revision'])
+    sources = frozen_sources(root, definition['sources'])
     template = Path(sources['mimicgen']['path']) / task['template']
     compat = definition['pretrain_compat']
     official_pretrain = Path(sources['robocasa']['path']) / compat['source']

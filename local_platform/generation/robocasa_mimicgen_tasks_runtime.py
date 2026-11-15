@@ -5,9 +5,8 @@ import importlib
 import importlib.metadata
 import os
 from pathlib import Path
-from local_platform.runtime_paths import runtime_source
+from .robocasa_shared.source_repositories import frozen_sources
 import re
-import subprocess
 import sys
 
 from local_platform.data_assets.dataset import read_json
@@ -144,16 +143,7 @@ def bind_execution(runtime_root, task_id, task_binding, *, fresh=False):
     if ([row.get('source_key') for row in selected] != definition['source']['frozen_selected_episode_keys']
             or [row.get('adapted_hdf5_key') for row in selected] != prepared_spec['demo_keys']):
         raise ValueError('Official selected source pool differs from the task definition')
-    sources = {}
-    for name, record in task['sources'].items():
-        path = (runtime_source(root, record['directory'])).resolve(strict=True)
-        def git(*args):
-            return subprocess.check_output(['git', '-C', str(path), *args],
-                text=True, stderr=subprocess.PIPE, timeout=15).strip()
-        if (git('rev-parse', 'HEAD') != record['revision'] or
-                git('status', '--porcelain', '--untracked-files=no', '--ignore-submodules=untracked')):
-            raise ValueError('MimicGen requires clean frozen official source: ' + name)
-        sources[name] = dict(path=str(path), revision=record['revision'])
+    sources = frozen_sources(root, task['sources'])
     template = Path(sources['mimicgen']['path']) / task['template']
     compat = task['pretrain_compat']
     official_pretrain = Path(sources['robocasa']['path']) / compat['source']

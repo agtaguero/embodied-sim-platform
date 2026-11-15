@@ -9,7 +9,7 @@ from fastapi import HTTPException
 
 from local_platform.generation import catalog
 from local_platform.generation_control import service as service_module
-from local_platform.generation import robocasa_mimicgen_dynamic as dynamic
+from local_platform.generation.robocasa_shared import mimicgen_dynamic as dynamic
 from local_platform.generation import robocasa_mimicgen_multi_door_lineage as close_lineage
 from local_platform.generation import robocasa_mimicgen_multi_door_runtime as close_runtime
 from local_platform.generation import robocasa_mimicgen_open_multi_door as provider
@@ -308,6 +308,6 @@ def test_catalog_open_route_uses_own_partial_admission_and_registration(monkeypa
         assert [p for p in entry['sources'] if '/robocasa-mimicgen-tasks/' in p] == [
             f'config/generation/robocasa-mimicgen-tasks/{task}.json',
             f'config/generation/robocasa-mimicgen-tasks/assets/{task}.json']
-        assert 'local_platform/generation/robocasa_mimicgen_dynamic.py' in entry['sources']
+        assert 'local_platform/generation/robocasa_shared/mimicgen_dynamic.py' in entry['sources']
         # The registered package includes its runtime and lineage helper sources.
         assert load_provider(identifier) is provider

@@ -1,3 +1,4 @@
+from local_platform.generation.robocasa_shared import source_repositories
 import copy
 import json
 from pathlib import Path
@@ -75,7 +76,7 @@ def bound_input(tmp_path, monkeypatch, request):
             return ''
         directory = Path(command[2]).name
         return next(record['revision'] for record in definition['sources'].values() if record['directory'] == directory)
-    monkeypatch.setattr(runtime.subprocess, 'check_output', git)
+    monkeypatch.setattr(source_repositories.subprocess, 'check_output', git)
     recipe = dict(id=f'robocasa.{task_id}.mimicgen.v1', provider='robocasa_mimicgen_drawers',
         benchmark_id='robocasa', task_id=task_id, robot_id='PandaOmron', method='DEMO_AUGMENT',
         source_kind='official', backend_id='mujoco', control_mode='HYBRID_MOBILE_BASE_OSC_POSE')

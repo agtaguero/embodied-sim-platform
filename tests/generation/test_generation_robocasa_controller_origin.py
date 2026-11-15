@@ -5,7 +5,7 @@ import sys
 import numpy as np
 import pytest
 
-from local_platform.generation.source_replay_robocasa import refresh_controller_origin
+from local_platform.generation.robocasa_shared.replay import refresh_controller_origin
 
 
 def environment(monkeypatch):

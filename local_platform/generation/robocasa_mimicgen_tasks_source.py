@@ -18,7 +18,7 @@ import tempfile
 import numpy as np
 
 from local_platform.data_assets.dataset import atomic_json, canonical, digest, load_arrays, read_json, safe_path
-from .robocasa_mimicgen_source import (
+from .robocasa_shared.source_conversion import (
     SCHEMA, _array_record, _metadata, _native_actions, _official_forward, _read_actions,
 )
 from .robocasa_registry_sources import resource_path

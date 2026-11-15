@@ -16,6 +16,10 @@
     "config/runtime-specs/robocasa/source.json",
     "config/runtime-specs/robocasa/tasks.json",
     "local_platform/robocasa_assets.py",
-    "local_platform/data_assets/source_integrity.py"
+    "local_platform/data_assets/source_integrity.py",
+    "local_platform/generation/robocasa_shared/__init__.py",
+    "local_platform/generation/robocasa_shared/mimicgen.py",
+    "local_platform/generation/robocasa_shared/source_conversion.py",
+    "local_platform/generation/robocasa_shared/source_repositories.py"
   ]
 }

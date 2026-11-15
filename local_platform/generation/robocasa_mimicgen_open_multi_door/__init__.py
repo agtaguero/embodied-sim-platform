@@ -1,5 +1,5 @@
 """Exact registered dynamic-door provider using the shared official flow."""
-from ..robocasa_mimicgen_dynamic import generate as generate_dynamic
+from ..robocasa_shared.mimicgen_dynamic import generate as generate_dynamic
 from .runtime import verify_execution
 from .lineage import validate_dynamic_stages
 

@@ -12,7 +12,8 @@
     "config/runtime-specs/robocasa/source.json",
     "config/runtime-specs/robocasa/tasks.json",
     "local_platform/generation/robocasa_registry_sources.py",
-    "local_platform/generation/source_replay_robocasa.py",
-    "local_platform/data_assets/source_integrity.py"
+    "local_platform/data_assets/source_integrity.py",
+    "local_platform/generation/robocasa_shared/__init__.py",
+    "local_platform/generation/robocasa_shared/replay.py"
   ]
 }

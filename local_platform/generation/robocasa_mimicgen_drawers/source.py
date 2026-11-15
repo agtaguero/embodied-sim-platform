@@ -16,7 +16,7 @@ import numpy as np
 
 from .. import robocasa_registry_sources as registry
 from local_platform.data_assets.dataset import atomic_json, canonical, digest, load_arrays, read_json, safe_path
-from ..robocasa_mimicgen_source import (
+from ..robocasa_shared.source_conversion import (
     SCHEMA, _array_record, _metadata, _native_actions, _official_forward, _read_actions,
 )
 from ..source_replay import checked_file, file_hash

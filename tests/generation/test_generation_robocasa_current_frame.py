@@ -5,7 +5,7 @@ import sys
 import numpy as np
 import pytest
 
-from local_platform.generation.source_replay_robocasa import observation_frame, step_current_frame
+from local_platform.generation.robocasa_shared.replay import observation_frame, step_current_frame
 
 
 def environment(*, current_success=True, stale_success=False, horizon=False):

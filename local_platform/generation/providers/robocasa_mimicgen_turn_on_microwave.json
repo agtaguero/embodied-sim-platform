@@ -4,19 +4,14 @@
   "module": "robocasa_mimicgen_tasks",
   "sources": [
     "local_platform/generation/native.py",
-    "local_platform/generation/robocasa_mimicgen_runtime.py",
-    "local_platform/generation/robocasa_mimicgen_source.py",
-    "local_platform/generation/robocasa_mimicgen_lineage.py",
     "local_platform/generation/robocasa_sources.py",
     "local_platform/generation/source_replay.py",
     "local_platform/runners/robocasa.py",
-    "config/generation/robocasa-mimicgen.json",
     "config/generation/robocasa-sources.json",
     "config/generation/robocasa-bootstrap-assets.json",
     "config/runtime-specs/robocasa/source.json",
     "config/runtime-specs/robocasa/tasks.json",
     "local_platform/robocasa_assets.py",
-    "local_platform/generation/robocasa_mimicgen.py",
     "local_platform/generation/robocasa_mimicgen_tasks_runtime.py",
     "local_platform/generation/robocasa_mimicgen_tasks_source.py",
     "local_platform/generation/robocasa_mimicgen_microwave_power_source.py",
@@ -24,6 +19,12 @@
     "local_platform/generation/robocasa_registry_sources.py",
     "config/generation/robocasa-mimicgen-tasks/TurnOnMicrowave.json",
     "config/generation/robocasa-mimicgen-tasks/assets/TurnOnMicrowave.json",
-    "local_platform/data_assets/source_integrity.py"
+    "local_platform/data_assets/source_integrity.py",
+    "local_platform/generation/robocasa_shared/__init__.py",
+    "local_platform/generation/robocasa_shared/mimicgen.py",
+    "local_platform/generation/robocasa_shared/source_conversion.py",
+    "local_platform/generation/robocasa_shared/source_repositories.py",
+    "local_platform/generation/robocasa_shared/mimicgen_recording.py",
+    "local_platform/generation/robocasa_shared/mimicgen_tasks.py"
   ]
 }

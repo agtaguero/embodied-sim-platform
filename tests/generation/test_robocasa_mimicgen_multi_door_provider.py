@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from local_platform.generation import robocasa_mimicgen_multi_door as provider
-from local_platform.generation import robocasa_mimicgen_dynamic as dynamic
+from local_platform.generation.robocasa_shared import mimicgen_dynamic as dynamic
 from local_platform.data_assets.dataset import read_episode
 from local_platform.generation.provider_registry import registration, load_provider
 from tests.generation.test_robocasa_mimicgen_tasks_provider import FakeEnv, config, plan

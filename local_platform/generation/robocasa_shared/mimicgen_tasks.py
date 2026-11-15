@@ -1,8 +1,7 @@
-"""Exact dynamic-door generation with passive official stage observations.
+"""Official MimicGen generation selected by reviewed per-task bindings.
 
-The bounded candidate flow follows tasks.py. Official generation, selection,
-postprocessing, controls and predicates stay unchanged; only original calls and
-returned source ranges are observed for dynamic lineage validation.
+The shared recording helpers observe the official generator without changing its stages,
+controls, scene randomization, or any-step success semantics.
 """
 from __future__ import annotations
 
@@ -14,54 +13,14 @@ import time
 import numpy as np
 
 from local_platform.data_assets.dataset import canonical
-from .native import CandidateStop, generation_loop
-from .robocasa_mimicgen import (CAMERAS, RecordingInterface,
+from ..native import CandidateStop, generation_loop
+from .mimicgen import (CAMERAS, RecordingInterface,
     _official_api, _config, _terminal, _arrays, _profile)
-from .robocasa_mimicgen_tasks import TaskRecordingEnv
+from ..robocasa_mimicgen_tasks_runtime import verify_execution
+from .mimicgen_recording import TaskRecordingEnv
 
 
-class DynamicStageInterface(RecordingInterface):
-    """Observe each original skip call and the actions between calls."""
-    def __init__(self, interface, recorder):
-        super().__init__(interface, recorder)
-        self.stage_trace = []
-
-    def skip_stage(self, stage_index):
-        if type(stage_index) is not int or stage_index != len(self.stage_trace) or stage_index >= 4:
-            raise ValueError('Official dynamic stage calls changed order or count')
-        count = len(self.recorder.actions)
-        if self.stage_trace:
-            self.stage_trace[-1]['action_end'] = count
-        skipped = self.interface.skip_stage(stage_index)
-        if type(skipped) is not bool:
-            raise ValueError('Official dynamic skip did not return its boolean decision')
-        self.stage_trace.append(dict(stage_index=stage_index, skipped=skipped,
-                                     action_start=count, action_end=count))
-        return skipped
-
-    def finish(self):
-        if len(self.stage_trace) != 4:
-            raise ValueError('Official generator did not visit all four dynamic stages')
-        self.stage_trace[-1]['action_end'] = len(self.recorder.actions)
-        return copy.deepcopy(self.stage_trace)
-
-
-def observing_generator(generator_class, observations):
-    """Keep the one official randomized array and return the identical object."""
-    class ObservedGenerator(generator_class):
-        def randomize_subtask_boundaries(self):
-            if observations:
-                raise ValueError('Official generator randomized source boundaries more than once')
-            result = super().randomize_subtask_boundaries()
-            value = np.asarray(result)
-            if value.ndim != 3 or value.shape[1:] != (4, 2) or value.dtype.kind not in 'iu':
-                raise ValueError('Official randomized dynamic source ranges are invalid')
-            observations['randomized_source_subtask_indices'] = value.copy().tolist()
-            return result
-    return ObservedGenerator
-
-
-def generate(spec, output_dir, emit, *, verify_execution, validate_dynamic_stages):
+def generate(spec, output_dir, emit):
     verify_execution(spec)
     execution, request, recipe = spec['execution'], spec['request'], spec['recipe']
     prepared, runtime = execution['mimicgen_prepared'], execution['mimicgen_runtime']
@@ -90,20 +49,13 @@ def generate(spec, output_dir, emit, *, verify_execution, validate_dynamic_stage
                 max_bytes=remaining_bytes, deadline=deadline,
                 expected_gripper=runtime['resolved_gripper_binding'], diagnostics=detail)
             interface = api.make_interface(prepared['interface_name'], prepared['interface_type'], env=env.base_env)
-            observations = {}
-            generator_class = observing_generator(api.generator, observations)
-            generator = generator_class(task_spec=api.task_spec.from_json(config.task.task_spec.dump()),
+            generator = api.generator(task_spec=api.task_spec.from_json(config.task.task_spec.dump()),
                 dataset_path=prepared['path'], demo_keys=list(selected))
             valid = list(generator.demo_keys)
             if len(valid) < 5 or len(set(valid)) != len(valid) or not set(valid) <= set(selected):
                 raise ValueError('Reviewed source-pool gate requires at least five unique valid frozen source keys')
             detail.update(valid_source_demo_keys=valid, excluded_source_demo_keys=sorted(set(selected) - set(valid)))
-            parsed = np.asarray(generator.src_subtask_indices)
-            if parsed.shape != (len(valid), 4, 2) or parsed.dtype.kind not in 'iu':
-                raise ValueError('Official parser dynamic source ranges are invalid')
-            parsed = parsed.copy().tolist()
-            observed_interface = DynamicStageInterface(interface, recorder)
-            result = generator.generate(env=recorder, env_interface=observed_interface,
+            result = generator.generate(env=recorder, env_interface=RecordingInterface(interface, recorder),
                 select_src_per_subtask=config.experiment.generation.select_src_per_subtask,
                 transform_first_robot_pose=config.experiment.generation.transform_first_robot_pose,
                 interpolate_from_last_target_pose=config.experiment.generation.interpolate_from_last_target_pose,
@@ -120,21 +72,11 @@ def generate(spec, output_dir, emit, *, verify_execution, validate_dynamic_stage
             if raw_indices.ndim != 1 or raw_indices.dtype.kind not in 'iu':
                 raise ValueError('Official source indices must be an integer stage vector')
             indices = raw_indices.tolist()
-            if not indices or any(index < 0 or index >= len(valid) for index in indices):
+            if len(indices) != len(runtime['official_subtasks']) or any(index < 0 or index >= len(valid) for index in indices):
                 raise ValueError('Official source indices are outside the filtered demo pool')
             labels = np.asarray(result['src_demo_labels'])
             if labels.shape != (len(recorder.actions), 1) or labels.dtype.kind not in 'iu' or not set(labels.ravel()) <= set(indices):
                 raise ValueError('Official per-action source labels differ from selected sources')
-            trace = observed_interface.finish()
-            stage_record = dict(dynamic_stage_trace=trace,
-                executed_stage_indices=[row['stage_index'] for row in trace
-                    if not row['skipped'] and row['action_end'] > row['action_start']],
-                source_subtask_indices=parsed, **observations,
-                source_demo_inds=indices, source_demo_labels=labels.ravel().tolist())
-            eligible = validate_dynamic_stages(stage_record, len(recorder.actions), valid)
-            detail.update(dynamic_stage_trace=trace,
-                executed_stage_indices=stage_record['executed_stage_indices'],
-                eligible_source_demo_keys_by_stage=eligible)
             keys = [valid[index] for index in indices]
             initial = result['initial_state']
             ep_meta = json.loads(initial['ep_meta'])
@@ -170,7 +112,6 @@ def generate(spec, output_dir, emit, *, verify_execution, validate_dynamic_stage
                 terminal_state_controls_bitwise_unchanged=True, terminal_extra_physics_steps=0,
                 algorithm_modified=False, controller_modified=False, official_benchmark_score=False,
                 trajectory_memory_guard='3x retained ndarray/string payload plus terminal frame reserve; excludes fixed runtime/engine memory')
-            provenance.update(stage_record)
             if env.base_env.control_freq != 20 or env.base_env.sim.model.opt.timestep != .002:
                 raise ValueError('Official environment control/physics frequency differs')
             recorder.check()

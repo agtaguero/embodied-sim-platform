@@ -14,7 +14,7 @@ import numpy as np
 
 from local_platform.data_assets.dataset import canonical
 from ..native import CandidateStop, generation_loop
-from ..robocasa_mimicgen import (CAMERAS, RecordingEnv, RecordingInterface,
+from ..robocasa_shared.mimicgen import (CAMERAS, RecordingEnv, RecordingInterface,
     _official_api, _config, _terminal, _arrays, _profile)
 from .runtime import verify_execution
 

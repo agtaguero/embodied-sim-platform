@@ -296,7 +296,7 @@ def audit(directory, *, max_episodes=32, max_wall_seconds=900):
     from local_platform.data_assets.dataset import read_manifest, iter_episodes
     from local_platform.generation.provider_registry import code_identity
     from local_platform.generation.robocasa_sources import read_model
-    from local_platform.generation.source_replay_robocasa import runtime_identity
+    from local_platform.generation.robocasa_shared.replay import runtime_identity
 
     if not 0 < max_episodes <= 32 or not 0 < max_wall_seconds <= 1800:
         raise ValueError('Saved-state audit exceeds its bounded scope')

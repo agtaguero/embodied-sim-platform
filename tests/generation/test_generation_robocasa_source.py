@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from local_platform.generation import robocasa_sources as source
-from local_platform.generation import source_replay_robocasa as replay
+from local_platform.generation.robocasa_shared import replay
 from local_platform.generation.native import CandidateStop, EpisodeBuffer
 
 

@@ -7,7 +7,10 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 
-from local_platform.generation import robocasa_mimicgen_tasks as provider
+from local_platform.generation import robocasa_mimicgen_tasks as entry_provider
+from local_platform.generation.robocasa_shared import mimicgen_tasks as provider
+from local_platform.generation.robocasa_shared.mimicgen import RecordingEnv
+from local_platform.generation.robocasa_mimicgen_tasks_runtime import resolved_gripper_binding
 from local_platform.data_assets.dataset import read_episode
 from local_platform.generation.native import CandidateStop, candidate_seed
 from local_platform.generation.provider_registry import registration, load_provider
@@ -96,13 +99,13 @@ class FakeEnv:
 def reference_gripper_binding():
     env = FakeEnv(1)
     env.reset()
-    return provider.resolved_gripper_binding(env)
+    return resolved_gripper_binding(env)
 
 
 def test_uninitialized_gripper_is_not_inferred():
     env = FakeEnv(1)
     with pytest.raises(ValueError, match='not initialized'):
-        provider.resolved_gripper_binding(env)
+        resolved_gripper_binding(env)
     assert env.resets == 0 and not env.actions
 
 def install(monkeypatch, *, succeeds=True, corruption=None, mutate_forward=False, valid_count=9, stage_count=2):
@@ -179,11 +182,12 @@ def install(monkeypatch, *, succeeds=True, corruption=None, mutate_forward=False
     'robocasa_mimicgen_start_coffee_machine'])
 def test_registered_lazy_provider(provider_id):
     assert registration(provider_id)['module'] == 'robocasa_mimicgen_tasks'
-    assert load_provider(provider_id) is provider
+    assert load_provider(provider_id) is entry_provider
+    assert entry_provider.generate is provider.generate
 
 
 def test_recording_interface_preserves_each_official_pose_sample_once():
-    from local_platform.generation.robocasa_mimicgen import RecordingInterface
+    from local_platform.generation.robocasa_shared.mimicgen import RecordingInterface
 
     # StartCoffeeMachine chooses its button on each official pose extraction.
     # The recorder must neither cache that result nor cause an extra extraction.
@@ -214,7 +218,7 @@ def test_recording_interface_preserves_each_official_pose_sample_once():
 ])
 @pytest.mark.parametrize('contact_value,success', [(True, False), (False, True)])
 def test_sink_interfaces_preserve_official_contact_and_success_signals(object_ref, contact, contact_value, success):
-    from local_platform.generation.robocasa_mimicgen import RecordingInterface
+    from local_platform.generation.robocasa_shared.mimicgen import RecordingInterface
 
     # Geometry and sink predicates belong to the official interface. The adapter
     # must preserve independent native signals, rather than infer one from another.
@@ -342,7 +346,7 @@ def test_budget_stops_before_an_extra_control_and_closes(tmp_path, monkeypatch, 
 
 def test_expired_recorder_never_steps_or_resets():
     env = FakeEnv(1)
-    recorder = provider.RecordingEnv(env, max_steps=10, max_bytes=1000000, deadline=0)
+    recorder = RecordingEnv(env, max_steps=10, max_bytes=1000000, deadline=0)
     with pytest.raises(CandidateStop, match='wall_time_budget'):
         recorder.reset()
     with pytest.raises(CandidateStop, match='wall_time_budget'):

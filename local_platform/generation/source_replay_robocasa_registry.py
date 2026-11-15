@@ -12,7 +12,7 @@ import numpy as np
 from .native import CandidateStop, EpisodeBuffer, generation_loop
 from .robocasa_sources import read_model
 from .robocasa_registry_sources import verify_source
-from .source_replay_robocasa import (CAMERAS, PERMUTATION, runtime_identity, native_actions,
+from .robocasa_shared.replay import (CAMERAS, PERMUTATION, runtime_identity, native_actions,
                                       observation_frame, execute_commands, refresh_controller_origin)
 from .source_replay import selected_episode
 

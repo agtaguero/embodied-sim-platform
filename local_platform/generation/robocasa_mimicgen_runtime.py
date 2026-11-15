@@ -5,8 +5,7 @@ import importlib
 import importlib.metadata
 import os
 from pathlib import Path
-from local_platform.runtime_paths import runtime_source
-import subprocess
+from .robocasa_shared.source_repositories import frozen_sources
 import sys
 
 from local_platform.data_assets.dataset import read_json
@@ -23,16 +22,7 @@ def execution_binding(runtime_root, *, fresh=False):
     definition = read_json(DEFINITION)
     if definition.get('schema_version') != 'robocasa-mimicgen-binding.v1':
         raise ValueError('Invalid RoboCasa MimicGen binding')
-    sources = {}
-    for name, record in definition['sources'].items():
-        path = (runtime_source(root, record['directory'])).resolve(strict=True)
-        def git(*args):
-            return subprocess.check_output(['git', '-C', str(path), *args],
-                text=True, stderr=subprocess.PIPE, timeout=15).strip()
-        if (git('rev-parse', 'HEAD') != record['revision'] or
-                git('status', '--porcelain', '--untracked-files=no', '--ignore-submodules=untracked')):
-            raise ValueError('MimicGen requires clean frozen official source: '+name)
-        sources[name] = dict(path=str(path), revision=record['revision'])
+    sources = frozen_sources(root, definition['sources'])
     template = Path(sources['mimicgen']['path'])/definition['template']
     compat = definition['pretrain_compat']
     official_pretrain = Path(sources['robocasa']['path'])/compat['source']

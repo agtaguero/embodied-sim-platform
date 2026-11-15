@@ -1,3 +1,4 @@
+from local_platform.generation.robocasa_shared import source_conversion
 import copy
 import gzip
 import json
@@ -64,7 +65,7 @@ def retained_source(tmp_path, monkeypatch):
         return copy.deepcopy(fixed)
     monkeypatch.setattr(source.robocasa_sources, 'source_identity', identity)
     monkeypatch.setattr(source, '_read_actions', lambda path: arrays[Path(path).stem].copy())
-    helper = tmp_path/'.runtimes/sources/robocasa-source'/source.HELPER
+    helper = tmp_path/'.runtimes/sources/robocasa-source'/source_conversion.HELPER
     helper.parent.mkdir(parents=True)
     # Same pure slice algorithm as the pinned official helper; no simulator import.
     helper.write_text('ACTION_KEY_ORDERING_HDF5 = '+repr(MAPPING)+'\n'+
@@ -74,7 +75,7 @@ def retained_source(tmp_path, monkeypatch):
         '        start, end = ACTION_KEY_ORDERING_HDF5[key]\n'
         '        reordered_action[:, info["start"]:info["end"]] = action_hdf5[:, start:end]\n'
         '    return reordered_action\n')
-    monkeypatch.setattr(source, 'verified_source', lambda name, path: dict(revision='fixed-test-commit'))
+    monkeypatch.setattr(source_conversion, 'verified_source', lambda name, path: dict(revision='fixed-test-commit'))
     return dict(root=tmp_path, data=data, arrays=arrays, states=states, fixed=fixed, calls=calls, helper=helper)
 
 
