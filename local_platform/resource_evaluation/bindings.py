@@ -1,6 +1,5 @@
 """Immutable resource, file, native runtime and evaluation implementation bindings."""
 from copy import deepcopy
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,14 +11,10 @@ from local_platform.data_assets.dataset import canonical, digest
 from ..resources.models import Reference
 from ..resources.service import reference
 from .leases import ResourceEvaluationLeases
+from .identity import implementation_identity as implementation_identity
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = "resource-evaluation-binding.v1"
-
-
-def implementation_identity():
-    paths = sorted(Path(__file__).parent.glob("*.py"))
-    return digest({str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths})
 
 
 def source_family(item):

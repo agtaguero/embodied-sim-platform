@@ -18,6 +18,10 @@ import warnings
 
 from local_platform.asset_inspection import worker as inspection
 from local_platform.resources.models import AssetData, AdaptationData, SceneData
+from local_platform.native.worker_identity import worker_sources, verify_worker_request
+
+WORKER_MODULE = "local_platform.scene_composition.worker"
+
 
 MAX_REQUEST_BYTES = 8 * 1024**2
 MAX_STATE_VALUES = 4096
@@ -28,13 +32,15 @@ def _hash(value):
     return hashlib.sha256(inspection._encode(value)).hexdigest()
 
 
+def implementation_sources():
+    return worker_sources(WORKER_MODULE, _ROOT)
+
+
 def runtime_identity():
     import mujoco as mj
     import numpy as np
 
-    paths = [*Path(__file__).parent.glob("*.py"), Path(inspection.__file__),
-             _ROOT / "local_platform/resources/models.py",
-             _ROOT / "local_platform/generation/portable/task.py"]
+    paths = [_ROOT / name for name in implementation_sources()]
     identity = {"schema_version": "scene-native-runtime.v1",
                 "sources": {path.relative_to(_ROOT).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
                             for path in sorted(paths)},
@@ -304,8 +310,9 @@ def _compose(request, mj, np):
 
 def execute(request):
     if (not isinstance(request, dict) or not {"scene", "nodes", "steps", "seed"} <= set(request)
-            or set(request) - {"scene", "nodes", "steps", "seed", "package_root"}):
+            or set(request) - {"scene", "nodes", "steps", "seed", "package_root", "implementation_sha256"}):
         raise ValueError("Request must contain scene, nodes, steps, seed and optional package_root")
+    verify_worker_request(request, WORKER_MODULE, _ROOT)
     if type(request["steps"]) is not int or not 1 <= request["steps"] <= 100:
         raise ValueError("steps must be an integer within [1, 100]")
     if type(request["seed"]) is not int or not 0 <= request["seed"] <= 2**63-1:

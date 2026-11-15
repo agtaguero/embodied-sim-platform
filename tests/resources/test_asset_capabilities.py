@@ -14,7 +14,8 @@ from local_platform.asset_capabilities.service import AssetCapabilityService
 from local_platform.asset_inspection.service import AssetInspectionService, encoded
 from local_platform.resource_files.api import mount_resource_files_api
 from local_platform.resource_files.service import ResourceFileService
-from local_platform.resources import ResourceService, mount_resource_api
+from local_platform.resources.service import ResourceService
+from local_platform.resources.api import mount_resource_api
 from local_platform.resources.service import reference
 
 XML = b'<mujoco><worldbody><geom type="sphere" size=".1"/></worldbody></mujoco>'
@@ -73,7 +74,7 @@ def save_native(api, record, *, identifier='ain-1', date='2026-01-01', status='c
     if identity is None:
         body = {'schema_version': 'asset-native-runtime.v1',
                 'sources': {name: hashlib.sha256((capability_module.ROOT / name).read_bytes()).hexdigest()
-                            for name in capability_module.NATIVE_SOURCES},
+                            for name in capability_module.native_sources()},
                 'versions': {'python': '3.10.12', 'python_implementation': 'CPython', 'mujoco': '3.16.0', 'numpy': '2.2.6'}}
         identity = {**body, 'sha256': hashlib.sha256(encoded(body)).hexdigest()}
     geom = encoded({'schema_version': 'mujoco-geometry.v1', 'geoms': [], 'meshes': []})
@@ -169,7 +170,7 @@ def test_native_identity_never_confers_current_execution(api, change):
     report = save_native(api, record)
     identity = report['runtime_identity']
     if change == 'source':
-        identity['sources'][capability_module.NATIVE_SOURCES[0]] = '0' * 64
+        identity['sources'][capability_module.native_sources()[0]] = '0' * 64
         identity['sha256'] = hashlib.sha256(encoded({key: value for key, value in identity.items() if key != 'sha256'})).hexdigest()
     elif change == 'digest':
         identity['sha256'] = '0' * 64

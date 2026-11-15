@@ -15,6 +15,10 @@ import platform
 import sys
 import tempfile
 
+from local_platform.native.worker_identity import worker_sources, verify_worker_request
+
+WORKER_MODULE = "local_platform.asset_inspection.worker"
+
 
 MAX_REQUEST_BYTES = 16 * 1024
 MAX_REPORT_BYTES = 1024 * 1024
@@ -34,12 +38,16 @@ def _encode(value):
                       separators=(",", ":"), allow_nan=False).encode("utf-8")
 
 
+def implementation_sources():
+    return worker_sources(WORKER_MODULE, _ROOT)
+
+
 def runtime_identity():
-    """Identify this worker without changing existing execution identities."""
+    """Identify every repository dependency of this fixed worker entry."""
     import mujoco
     import numpy as np
 
-    paths = [Path(__file__), Path(__file__).with_name("__init__.py")]
+    paths = [_ROOT / name for name in implementation_sources()]
     identity = {
         "schema_version": "asset-native-runtime.v1",
         "sources": {path.relative_to(_ROOT).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
@@ -283,8 +291,9 @@ def inspect_asset(entrypoint, steps, *, expected_engine_version=None):
 
 def execute(request):
     if (not isinstance(request, dict) or not {"entrypoint", "steps"} <= set(request)
-            or set(request) - {"entrypoint", "steps", "expected_engine_version"}):
+            or set(request) - {"entrypoint", "steps", "expected_engine_version", "implementation_sha256"}):
         raise ValueError("Request must contain entrypoint, steps, and optionally expected_engine_version")
+    verify_worker_request(request, WORKER_MODULE, _ROOT)
     if not isinstance(request["entrypoint"], str):
         raise ValueError("entrypoint must be a path string")
     if "expected_engine_version" in request and not isinstance(request["expected_engine_version"], str):

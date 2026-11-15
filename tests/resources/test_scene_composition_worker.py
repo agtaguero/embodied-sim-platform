@@ -12,6 +12,7 @@ import pytest
 
 from local_platform.resources.models import AssetData, SceneData
 from local_platform.scene_composition import worker
+from local_platform.native.worker_identity import worker_code_identity
 
 mj = pytest.importorskip("mujoco")
 np = pytest.importorskip("numpy")
@@ -47,7 +48,8 @@ def request(items, *, randomization=None, constraints=None):
     scene = SceneData.model_validate({"objects": objects,
         "physics": {"engine": "mujoco", "gravity_m_s2": [0., 0., -9.81], "timestep_seconds": .002},
         "randomization": randomization or [], "constraints": constraints or []}).model_dump(mode="json")
-    return {"scene": scene, "nodes": nodes, "steps": 5, "seed": 7}
+    return {"scene": scene, "nodes": nodes, "steps": 5, "seed": 7,
+            "implementation_sha256": worker_code_identity(worker.WORKER_MODULE)}
 
 
 def passed(result):

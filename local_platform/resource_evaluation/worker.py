@@ -18,6 +18,7 @@ from local_platform.composed_tasks import worker as task_worker
 from local_platform.data_assets.dataset import file_digest, safe_path
 from local_platform.models.policy_client import PolicyClient
 from .contract import digest, validate_contract
+from .identity import implementation_sources as implementation_sources
 from .native import restore_runtime
 
 MAX_REQUEST_BYTES = 8*1024**2
@@ -29,8 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def runtime_identity():
     import mujoco
     import numpy
-    sources = [Path(__file__), Path(__file__).with_name("contract.py"), Path(__file__).with_name("native.py"), Path(__file__).with_name("inputs.py"),
-               ROOT / "local_platform/data_assets/dataset.py"]
+    sources = [ROOT / name for name in implementation_sources()]
     value = {"schema_version": "composed-model-evaluation-runtime.v1",
         "source_runtime_identity": task_worker.runtime_identity(),
         "sources": {path.relative_to(ROOT).as_posix(): file_digest(path) for path in sources},

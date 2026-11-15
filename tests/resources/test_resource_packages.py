@@ -13,7 +13,7 @@ import zlib
 from fastapi import HTTPException
 import pytest
 
-from local_platform.resources import ResourceService
+from local_platform.resources.service import ResourceService
 from local_platform.resources.service import digest, reference
 from local_platform.resource_files.service import ResourceFileService
 from local_platform.resource_files import packages

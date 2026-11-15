@@ -10,7 +10,8 @@ import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
-from local_platform.resources import ResourceService, mount_resource_api
+from local_platform.resources.service import ResourceService
+from local_platform.resources.api import mount_resource_api
 from local_platform.resource_files.service import ResourceFileService
 from local_platform.resource_files.api import mount_resource_files_api
 from local_platform.resource_files.packages import ResourcePackageService
@@ -182,7 +183,7 @@ def test_crash_after_unlink_resumes_durable_intent(storage, tmp_path):
     plan = gc.preview()
     script = '''import os,sys
 from pathlib import Path
-from local_platform.resources import ResourceService
+from local_platform.resources.service import ResourceService
 from local_platform.resource_files.service import ResourceFileService
 r=ResourceService(Path(sys.argv[1])); f=ResourceFileService(r,Path(sys.argv[1]))
 original=os.unlink
@@ -204,7 +205,7 @@ def test_crashed_temporary_is_owned_and_reclaimable(storage, tmp_path):
     resources, files, gc = storage
     script = '''import os,sys
 from pathlib import Path
-from local_platform.resources import ResourceService
+from local_platform.resources.service import ResourceService
 from local_platform.resource_files.service import ResourceFileService
 r=ResourceService(Path(sys.argv[1])); f=ResourceFileService(r,Path(sys.argv[1]))
 t=f.gc.temporary_directory('.package-import-'); p=Path(t.name)/'decoded'; p.write_bytes(b'partial')
@@ -269,7 +270,7 @@ def crashed_hardlink_pair(tmp_path, kind):
     """Real subprocess dies after publication but before request staging cleanup."""
     script = '''import os,sys,hashlib,json
 from pathlib import Path
-from local_platform.resources import ResourceService
+from local_platform.resources.service import ResourceService
 from local_platform.resources.models import ResourceContent
 from local_platform.resource_files.service import ResourceFileService
 r=ResourceService(Path(sys.argv[1])); f=ResourceFileService(r,Path(sys.argv[1])); data=b'<mujoco/>'; sha=hashlib.sha256(data).hexdigest()
@@ -308,7 +309,7 @@ def test_same_inode_collection_resumes_after_first_alias(storage, tmp_path, kind
     plan = gc.preview()
     script = '''import os,sys
 from pathlib import Path
-from local_platform.resources import ResourceService
+from local_platform.resources.service import ResourceService
 from local_platform.resource_files.service import ResourceFileService
 r=ResourceService(Path(sys.argv[1])); f=ResourceFileService(r,Path(sys.argv[1]))
 if sys.argv[4]=='after_unlink':
@@ -431,7 +432,7 @@ def test_other_live_instance_preview_preserves_crashed_plan_owners(storage, tmp_
     try:
         script = '''import os,sys
 from pathlib import Path
-from local_platform.resources import ResourceService
+from local_platform.resources.service import ResourceService
 from local_platform.resource_files.service import ResourceFileService
 r=ResourceService(Path(sys.argv[1])); f=ResourceFileService(r,Path(sys.argv[1]))
 original=os.unlink

@@ -4,7 +4,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
-from local_platform.resources import ResourceService, mount_resource_api
+from local_platform.resources.service import ResourceService
+from local_platform.resources.api import mount_resource_api
 from local_platform.resources.service import reference
 from local_platform.resource_files.service import ResourceFileService
 from local_platform.resource_files.api import mount_resource_files_api

@@ -10,6 +10,8 @@ from urllib.parse import quote
 
 from fastapi import HTTPException
 
+from ..native.worker_identity import worker_sources
+
 from ..resource_files import service as file_service
 from ..resources.models import Reference
 from ..resources.service import reference
@@ -18,7 +20,8 @@ ROOT = Path(__file__).resolve().parents[2]
 MAX_REFERENCES = 20
 MAX_ADAPTATIONS = 10
 MAX_FILE_OBSERVATIONS = 4096
-NATIVE_SOURCES = ('local_platform/asset_inspection/__init__.py', 'local_platform/asset_inspection/worker.py')
+def native_sources():
+    return worker_sources('local_platform.asset_inspection.worker', ROOT)
 
 
 def _stage(reason='本版本尚无此阶段检查记录'):
@@ -56,7 +59,7 @@ class AssetCapabilityService:
         if len({ref['version_id'] for ref in parsed}) != len(parsed):
             raise HTTPException(422, '固定版本引用不能重复')
         context = {'remaining_files': MAX_FILE_OBSERVATIONS, 'files': {}, 'summaries': {}}
-        # Hash only the two small checker files and the two known native worker files.
+        # Hash the static checker and the native worker import closure.
         # Do not import MuJoCo, launch the interpreter, or traverse runtime/model trees.
         try:
             context['checker'] = file_service.checker_identity()
@@ -64,8 +67,8 @@ class AssetCapabilityService:
             context['checker'] = None
         try:
             context['native_sources'] = {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
-                                         for name in NATIVE_SOURCES}
-        except OSError:
+                                         for name in native_sources()}
+        except (OSError, ValueError):
             context['native_sources'] = None
         context['interpreter'] = self._interpreter()
         with self.repo.lock:

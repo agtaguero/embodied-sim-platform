@@ -13,6 +13,8 @@ import uuid
 
 from fastapi import HTTPException
 
+from ..native.worker_identity import worker_code_identity
+
 from ..resources.service import reference
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -250,6 +252,7 @@ class AssetInspectionService:
         return request
 
     def _run_worker(self, request, scratch):
+        request = dict(request, implementation_sha256=worker_code_identity(self.worker_module, ROOT))
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', PYTHONPATH=str(ROOT),
                    SIM_PLATFORM_ASSET_PARENT_PID=str(os.getpid()), OMP_NUM_THREADS='1',
                    OPENBLAS_NUM_THREADS='1', MKL_NUM_THREADS='1', NUMEXPR_NUM_THREADS='1')

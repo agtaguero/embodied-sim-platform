@@ -18,7 +18,8 @@ from local_platform.composed_tasks.api import mount_composed_tasks_api
 from local_platform.composed_tasks.service import ComposedTaskService
 from local_platform.resource_files.api import mount_resource_files_api
 from local_platform.resource_files.service import ResourceFileService
-from local_platform.resources import ResourceService, mount_resource_api
+from local_platform.resources.service import ResourceService
+from local_platform.resources.api import mount_resource_api
 from local_platform.resources.service import content, digest, reference
 from local_platform.scene_composition.service import SceneCompositionService
 
@@ -359,7 +360,7 @@ import os
 from pathlib import Path
 import sys
 from tests.resources.test_composed_tasks_api import fake_result
-from local_platform.resources import ResourceService
+from local_platform.resources.service import ResourceService
 from local_platform.resources.service import reference
 from local_platform.resource_files.service import ResourceFileService
 from local_platform.composed_tasks.service import ComposedTaskService

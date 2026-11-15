@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from local_platform.asset_inspection import worker
+from local_platform.native.worker_identity import worker_code_identity
 
 
 pytest.importorskip("mujoco")
@@ -147,7 +148,7 @@ def test_declared_engine_version_mismatch_fails_before_native_compilation(tmp_pa
     assert result["physics"]["completed_steps"] == 0
     valid_path = _asset(tmp_path, _falling_xml())
     monkeypatch.chdir(tmp_path)
-    result = worker.execute({"entrypoint": str(valid_path), "steps": 1,
+    result = worker.execute({"implementation_sha256": worker_code_identity(worker.WORKER_MODULE), "entrypoint": str(valid_path), "steps": 1,
                              "expected_engine_version": mujoco.__version__})
     assert result["physics"]["status"] == "passed"
 
@@ -221,7 +222,9 @@ def test_attributes_are_sampled_and_truncation_is_explicit(tmp_path):
 
 def test_worker_identity_contains_only_new_inspection_sources_and_runtime_versions():
     identity = worker.runtime_identity()
-    assert set(identity["sources"]) == {"local_platform/asset_inspection/__init__.py", "local_platform/asset_inspection/worker.py"}
+    assert set(identity["sources"]) == set(worker.implementation_sources())
+    assert "local_platform/native/worker_identity.py" in identity["sources"]
+    assert "local_platform/asset_inspection/service.py" not in identity["sources"]
     assert all(identity["versions"][key] for key in ("python", "numpy", "mujoco"))
     assert identity["sources"]["local_platform/asset_inspection/worker.py"] == hashlib.sha256(Path(worker.__file__).read_bytes()).hexdigest()
     digest = identity.pop("sha256")
@@ -236,7 +239,7 @@ def test_invalid_step_requests_rejected(tmp_path, steps):
 
 def _cli(tmp_path, request, parent_pid=None):
     request_path, result_path = tmp_path / "request.json", tmp_path / "result.json"
-    request_path.write_text(json.dumps(request))
+    request_path.write_text(json.dumps(dict(request, implementation_sha256=worker_code_identity(worker.WORKER_MODULE))))
     env = {**os.environ, "PYTHONPATH": str(ROOT)}
     if parent_pid is not None:
         env["SIM_PLATFORM_ASSET_PARENT_PID"] = str(parent_pid)
@@ -295,7 +298,7 @@ def test_request_and_result_byte_limits_and_staging_boundary(tmp_path, monkeypat
     with pytest.raises(ValueError, match="Duplicate"):
         worker._read_request(request)
     with pytest.raises(ValueError, match="staging directory"):
-        worker.execute({"entrypoint": "/etc/passwd", "steps": 1})
+        worker.execute({"implementation_sha256": worker_code_identity(worker.WORKER_MODULE), "entrypoint": "/etc/passwd", "steps": 1})
     monkeypatch.setattr(worker, "MAX_REPORT_BYTES", 32)
     with pytest.raises(ValueError, match="report exceeds"):
         worker._write_result(tmp_path / "result.json", {"large": "x" * 64})

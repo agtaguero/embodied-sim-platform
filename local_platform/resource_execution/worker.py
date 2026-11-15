@@ -21,6 +21,10 @@ from local_platform.generation.portable.task import (
     DT, HOME, JOINTS, Kinematics, model_xml, quality, script_targets,
 )
 
+from local_platform.native.worker_identity import worker_sources, verify_worker_request
+
+WORKER_MODULE = "local_platform.resource_execution.worker"
+
 MAX_JSON_BYTES = 2 * 1024 * 1024
 STATE_SPEC = "mjSTATE_INTEGRATION"
 _ROOT = Path(__file__).resolve().parents[2]
@@ -37,13 +41,15 @@ def _json_bytes(value):
     return encoded
 
 
+def implementation_sources():
+    return worker_sources(WORKER_MODULE, _ROOT)
+
+
 def runtime_identity():
     """Identify all execution/portable source files and numerical runtimes."""
     import mujoco
 
-    files = sorted({path for directory in (Path(__file__).parent,
-                   _ROOT / "local_platform/generation/portable")
-                   for path in directory.rglob("*.py") if path.is_file()})
+    files = [_ROOT / name for name in implementation_sources()]
     identity = {
         "schema_version": "resource-native-runtime.v1",
         "sources": {path.relative_to(_ROOT).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
@@ -169,8 +175,9 @@ def _png_base64(engine):
 def execute(request):
     """Run a bounded native operation. Trial snapshots come from server storage."""
     _json_bytes(request)
-    if not isinstance(request, dict) or set(request) - {"operation", "settings", "snapshot", "max_steps", "render"}:
+    if not isinstance(request, dict) or set(request) - {"operation", "settings", "snapshot", "max_steps", "render", "implementation_sha256"}:
         raise ValueError("Unsupported worker request fields")
+    verify_worker_request(request, WORKER_MODULE, _ROOT)
     operation = request.get("operation")
     if operation not in ("sample", "trial"):
         raise ValueError("operation must be sample or trial")

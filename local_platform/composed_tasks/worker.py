@@ -17,15 +17,23 @@ from local_platform.resources.models import Reference
 from .contract import integer, validate_task
 from .runtime import NativePushRuntime, digest
 
+from local_platform.native.worker_identity import worker_sources, verify_worker_request
+
+WORKER_MODULE = "local_platform.composed_tasks.worker"
+
 MAX_REQUEST_BYTES = 8*1024**2
 MAX_RESULT_BYTES = 2*1024**2
 _ROOT = Path(__file__).resolve().parents[2]
 
 
+def implementation_sources():
+    return worker_sources(WORKER_MODULE, _ROOT)
+
+
 def runtime_identity():
     import mujoco as mj
     import numpy as np
-    paths = [Path(__file__), Path(__file__).with_name("contract.py"), Path(__file__).with_name("runtime.py")]
+    paths = [_ROOT / name for name in implementation_sources()]
     value = {"schema_version": "composed-task-runtime.v1",
         "sources": {path.relative_to(_ROOT).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths},
         "composition_runtime": composition_worker.runtime_identity(),
@@ -90,8 +98,9 @@ def _render(runtime):
 
 def execute(request):
     if (not isinstance(request, dict) or not {"operation", "composition", "task"} <= set(request)
-            or set(request)-{"operation", "composition", "task", "snapshot", "max_steps", "render"}):
+            or set(request)-{"operation", "composition", "task", "snapshot", "max_steps", "render", "implementation_sha256"}):
         raise ValueError("Request requires operation, composition, task and optional snapshot, max_steps, render")
+    verify_worker_request(request, WORKER_MODULE, _ROOT)
     if len(inspection._encode(request)) > MAX_REQUEST_BYTES:
         raise ValueError("Composed task request exceeds 8 MiB")
     operation = request["operation"]

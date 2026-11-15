@@ -11,13 +11,18 @@ import pytest
 from local_platform.generation.portable.engines import MujocoEngine
 from local_platform.generation.portable.task import HOME, Kinematics, scene, script_targets
 from local_platform.resource_execution import worker
+from local_platform.native.worker_identity import worker_code_identity
+
+
+def execute(request):
+    return worker.execute(dict(request, implementation_sha256=worker_code_identity(worker.WORKER_MODULE)))
 
 
 @pytest.fixture
 def sampled():
     pytest.importorskip("mujoco")
     settings = scene(42)
-    return settings, worker.execute({"operation": "sample", "settings": settings})
+    return settings, execute({"operation": "sample", "settings": settings})
 
 
 def test_native_sample_saves_complete_integration_state_and_physical_pose(sampled):
@@ -44,7 +49,7 @@ def test_native_sample_saves_complete_integration_state_and_physical_pose(sample
 def test_native_trial_restores_every_observation_and_result_exactly(sampled):
     settings, sample = sampled
     request = {"operation": "trial", "settings": settings, "snapshot": sample["snapshot"], "max_steps": 120}
-    first, second = worker.execute(request), worker.execute(copy.deepcopy(request))
+    first, second = execute(request), execute(copy.deepcopy(request))
     assert first == second
     assert first["initial_observation"] == sample["observation"]
     assert len(first["observations"]) == 121
@@ -60,7 +65,7 @@ def test_native_trial_restores_every_observation_and_result_exactly(sampled):
 
 def test_short_native_trial_is_not_success(sampled):
     settings, sample = sampled
-    result = worker.execute({"operation": "trial", "settings": settings,
+    result = execute({"operation": "trial", "settings": settings,
                              "snapshot": sample["snapshot"], "max_steps": 2})
     assert not result["quality"]["native_success"]
     assert result["termination"] == "time_limit"
@@ -92,7 +97,7 @@ def test_restored_saved_state_matches_direct_native_replay_instead_of_default_re
             expected.append(worker._observation(engine))
     finally:
         engine.close()
-    result = worker.execute({"operation": "trial", "settings": settings, "snapshot": snapshot, "max_steps": 8})
+    result = execute({"operation": "trial", "settings": settings, "snapshot": snapshot, "max_steps": 8})
     assert result["initial_observation"] != sample["observation"]
     assert result["observations"] == expected
 
@@ -106,7 +111,7 @@ def test_snapshot_mismatch_is_rejected(sampled, field, value):
     snapshot = copy.deepcopy(sample["snapshot"])
     snapshot[field] = value
     with pytest.raises(ValueError):
-        worker.execute({"operation": "trial", "settings": settings, "snapshot": snapshot})
+        execute({"operation": "trial", "settings": settings, "snapshot": snapshot})
 
 
 @pytest.mark.parametrize("injection", ["nan", "control", "velocity", "external_force"])
@@ -135,7 +140,7 @@ def test_snapshot_cannot_inject_invalid_dynamics(sampled, injection):
     finally:
         engine.close()
     with pytest.raises(ValueError):
-        worker.execute({"operation": "trial", "settings": settings, "snapshot": snapshot})
+        execute({"operation": "trial", "settings": settings, "snapshot": snapshot})
 
 
 def test_runtime_identity_includes_resource_and_portable_sources():
@@ -155,7 +160,7 @@ def test_unsupported_request_fields_are_rejected(sampled, updates):
     settings, sample = sampled
     request = {"operation": "trial", "settings": settings, "snapshot": sample["snapshot"], **updates}
     with pytest.raises(ValueError):
-        worker.execute(request)
+        execute(request)
 
 
 def test_cli_writes_structured_failure_and_limits_input(tmp_path):

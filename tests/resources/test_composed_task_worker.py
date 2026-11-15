@@ -9,6 +9,7 @@ import sys
 import pytest
 
 from local_platform.composed_tasks import contract, worker
+from local_platform.native.worker_identity import worker_code_identity
 from local_platform.resources.models import AssetData, SceneData
 from local_platform.scene_composition.worker import _ref
 
@@ -46,7 +47,8 @@ def native_request(monkeypatch):
     data = contract.default_task_data(scene_ref, 'robot', 'cube', 'goal')
     task = {'kind': 'task', 'resource_id': 'task', 'version_id': 'v_task',
             'content_sha256': worker.digest(data), 'name': 'native push', 'data': data}
-    return {'operation': 'sample', 'task': task, 'composition': {'scene': scene,
+    return {'operation': 'sample', 'task': task, 'implementation_sha256': worker_code_identity(worker.WORKER_MODULE),
+        'composition': {'scene': scene,
         'nodes': [{'node_id': name, 'asset': record, 'adaptation': None, 'entrypoint': str(path) if path else None}
                   for name, record, path, _ in items], 'seed': 2**63-1, 'steps': 1}}
 

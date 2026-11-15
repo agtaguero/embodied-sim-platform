@@ -47,6 +47,10 @@ minimum_distance/above_support 约束基于节点原点，不等于碰撞间隙�
 自研固定实例专家合成已退役，Benchmark 数据合成见[原生合成](data-generation.md)。
 
 资源检查和执行共享本机容量与生命周期约束。独立进程执行原生加载，取消后完成回收再发布终态。
+资产检查、场景组合、组合任务、Portable 试运行和固定实例评估的源码身份从各自 worker 入口
+递归绑定全部仓库导入与包入口。服务启动子进程时冻结代码摘要，worker 在原生执行前核对；
+固定实例评估沿用计划中的运行身份核验。策略 RPC、协议与动作映射代码的变化会使相应身份失效，
+旧的运行记录和保存状态不能通过改写摘要继续使用。资源 schema 包独立于服务及 HTTP 装配。
 API 的实际字段与预算见本地 OpenAPI，以及
 [资源服务](../../local_platform/resources/)、[文件服务](../../local_platform/resource_files/)、
 [场景组合](../../local_platform/scene_composition/)和[组合任务](../../local_platform/composed_tasks/)。

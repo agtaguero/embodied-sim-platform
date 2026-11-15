@@ -14,6 +14,8 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
+from ..native.worker_identity import worker_code_identity
+
 from ..resources.service import digest, reference
 from .template import TASK_ID, LIMITATIONS, compile_task, create_template, resolve, sample_settings, check_native_constraints
 
@@ -74,6 +76,7 @@ class ResourceExecutionService:
                 fcntl.flock(handle, fcntl.LOCK_UN)
 
     def _run_worker(self, request):
+        request = dict(request, implementation_sha256=worker_code_identity('local_platform.resource_execution.worker', ROOT))
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
         env["PYTHONPATH"] = str(ROOT)
         env["SIM_PLATFORM_RESOURCE_PARENT_PID"] = str(os.getpid())
