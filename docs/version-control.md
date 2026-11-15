@@ -52,7 +52,7 @@ git worktree list
 | 文档、工程规则 | 检查差异、相对链接和命令适用性、`git diff --check` |
 | 后端局部逻辑 | `.venv/bin/python -m pytest -q tests/<相关测试文件>`；按影响补充有意义的回归 |
 | 跨模块、公共接口或合入主线 | `.venv/bin/python -m pytest -q`，并覆盖相应接口/集成行为 |
-| 前端 | `npm --prefix apps/web run build`，涉及交互时验证实际页面行为 |
+| 前端 | `npm --prefix apps/web run build` 和 `npm --prefix apps/web test`（运行全部前端测试文件，不只挑选相关文件），涉及交互时验证实际页面行为 |
 | 模型、协议、执行身份 | 相关测试及正式重新验证流程，保存新证据；不得改旧 manifest 复用历史通过状态 |
 | 环境、资产或数据迁移 | 核对路径、依赖、迁移/恢复安排及必要原生验证；Git 检查点不能备份忽略数据 |
 

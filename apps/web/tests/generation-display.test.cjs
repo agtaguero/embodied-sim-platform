@@ -139,10 +139,13 @@ test('route index expands only an explicitly selected task and preserves every d
   h.unmount()
 })
 
+// DataAssetCenter reads one server-paginated browse page per route state.
+const browseUrl = (mode, {query = '', page = 1} = {}) =>
+  '/data-assets/browse?' + new URLSearchParams({mode, query, benchmark_id: '', kind: '', dataset_id: '', page: String(page), page_size: '20'})
+
 test('data sources mount only the source list until an explicit operation', () => {
   const h=harness('DataAssetCenter.tsx',{showNotice(){},routeHash:'#/data/sources'})
-  assert.equal(h.requests.length,2)
-  assert.match(h.requests[0].url,/^\/data-assets\?/)
+  assert.deepEqual(Array.from(h.requests,request=>request.url),[browseUrl('sources')])
   assert.equal(nodes(h.tree).some(n=>n?.type?.name==='DatasetComposition'),false)
   assert.equal(nodes(h.tree).some(n=>n?.type?.name==='RegistrationForm'),false)
   h.route('#/data/sources?action=register')
@@ -182,12 +185,16 @@ test('unified generation history paginates and exact detail only reads its selec
 test('dataset directory paginates twenty entries and returns to its filtered page', async () => {
   const h=harness('DataAssetCenter.tsx',{mode:'datasets',refreshToken:0,showNotice(){},routeHash:'#/data/datasets?q=task'})
   const datasets=Array.from({length:23},(_,index)=>({id:'dataset-'+index,task_id:'task-'+index,status:'READY',accepted_episodes:1,created_at:'2026-11-04',size_bytes:100,split:'TRAIN',episodes:[]}))
-  find(h,'/data-assets?page=1&page_size=100')[0].resolve({items:[],pages:1})
-  find(h,'/datasets')[0].resolve({items:datasets});await h.flush()
+  const page=(number,items)=>({items:[],datasets:items,total:datasets.length,page:number,pages:2,benchmarks:[]})
+  assert.deepEqual(Array.from(h.requests,request=>request.url),[browseUrl('datasets',{query:'task'})])
+  find(h,browseUrl('datasets',{query:'task'}))[0].resolve(page(1,datasets.slice(0,20)));await h.flush()
   const cards=()=>nodes(h.tree).find(n=>n?.type?.name==='DatasetCards')
   assert.equal(cards().props.rows.length,20)
   nodes(h.tree).find(n=>n?.type==='button'&&text(n)==='下一页').props.onClick();await h.flush()
-  assert.equal(cards().props.rows.length,3);assert.match(h.hash,/list_page=2/)
+  assert.match(h.hash,/list_page=2/)
+  assert.equal(find(h,browseUrl('datasets',{query:'task',page:2})).length,1)
+  find(h,browseUrl('datasets',{query:'task',page:2}))[0].resolve(page(2,datasets.slice(20)));await h.flush()
+  assert.equal(cards().props.rows.length,3)
   const selected=cards().props.rows[0];cards().props.onOpen(selected);await h.flush()
   assert.match(h.hash,/dataset_id=/)
   assert.match(new URLSearchParams(h.hash.split('?')[1]).get('return_to'),/list_page=2/)

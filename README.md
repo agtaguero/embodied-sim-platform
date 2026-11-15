@@ -74,6 +74,7 @@ Classic Control、MuJoCo Locomotion、独立 robosuite 小任务、Physics Lab�
 .venv/bin/python -m pytest -q
 cd apps/web
 npm run build
+npm test
 ```
 
 [原公开 VLA 验收](docs/vla-models.md)、[三个模型同案例证据](docs/validation/validation-vla-same-case.json)保留原始身份和结果。完整模型与任务兼容性以相应协议及真实运行证据为准。

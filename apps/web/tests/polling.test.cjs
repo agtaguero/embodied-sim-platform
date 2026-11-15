@@ -522,7 +522,7 @@ test('unchecked task and backend choices explain the check requirement without r
   h.unmount()
 })
 
-test('unchecked ManiSkill capabilities remain blocked without claiming detected GPU failures', () => {
+test('unchecked ManiSkill capabilities remain blocked without claiming detected GPU failures', async () => {
   const benchmark = {id: 'maniskill', name: 'ManiSkill', tasks: [{id: 'task', name: 'Task', available: false, default_observation_mode: 'rgb'}], backends: [{id: 'sapien', name: 'SAPIEN', available: false, capabilities: {cuda_available: false, render_device_available: false, gpu_physics_available: false}}], policies: [{id: 'zero', name: 'Zero'}], runtime_inspection: {state: 'unchecked', checked_at: null}}
   const h = harness('App.tsx', {benchmarks: [benchmark], selected: 'maniskill', setSelected() {}, onCreated() {}, onBatchCreated() {}, showNotice() {}, disabled: false}, undefined, 'CreateRunPanel')
   assert.match(text(h.tree).replace(/\s+/g, ' '), /PhysX CUDA · 尚未检查/)
@@ -532,7 +532,13 @@ test('unchecked ManiSkill capabilities remain blocked without claiming detected 
   assert.ok(nodes(h.tree).filter(node => node?.type === 'button' && node.props.type === 'submit').every(button => button.props.disabled))
   h.update({benchmarks: [{...benchmark, runtime_inspection: {state: 'checked', checked_at: '2026-10-26T10:20:30Z'}}]})
   assert.match(text(h.tree).replace(/\s+/g, ' '), /PhysX CUDA · 未就绪/)
+  // The empty backend choice defaults to PhysX CUDA, so its detected failure is reported first.
+  assert.match(text(h.tree).replace(/\s+/g, ' '), /CUDA 物理依赖尚未就绪/)
+  const device = nodes(h.tree).find(node => node?.type === 'select' && nodes(node).some(option => option?.props?.value === 'physx_cuda'))
+  device.props.onChange({target: {value: 'physx_cpu'}}); await h.flush()
+  assert.doesNotMatch(text(h.tree).replace(/\s+/g, ' '), /CUDA 物理依赖尚未就绪/)
   assert.match(text(h.tree).replace(/\s+/g, ' '), /此视觉观测需要/)
+  assert.ok(nodes(h.tree).filter(node => node?.type === 'button' && node.props.type === 'submit').every(button => button.props.disabled))
   assert.equal(h.requests.length, 0)
   h.unmount()
 })
