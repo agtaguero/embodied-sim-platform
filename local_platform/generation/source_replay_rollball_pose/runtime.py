@@ -1,240 +1,48 @@
-"""Exact 7D EE-pose replay under current native RollBall physics, without state forcing."""
-from __future__ import annotations
-from ..maniskill_shared import replay_runtime
+"""Reviewed RollBall-v1 pd_ee_delta_pose replay adapter."""
+from ..maniskill_shared import replay_runtime, replay_validation
 from ..maniskill_shared.replay_runtime import StructuralReplayError as StructuralReplayError
+from ..maniskill_shared.replay_validation import ARM as ARM, FINGERS as FINGERS
+from ..maniskill_shared.common import observation_frame
+from ..native import generation_loop
+from .assets import verify_assets
+from .source import PROFILE, HORIZON, MODE, definition, load_episode, verify_source
+from ..maniskill_shared.replay_task_state import ResetRewardState
 
-import importlib
-import importlib.metadata
-import os
-from pathlib import Path
+_task_state = ResetRewardState(PROFILE['runtime']['task_state'], PROFILE['runtime']['label'])
+check_reset_reward_history = _task_state.check_reset_reward_history
 
-import numpy as np
+NATIVE_SUCCESS = PROFILE['runtime']['profile']['native_success_definition']
+REWARD_HISTORY = PROFILE['runtime']['profile']['task_reward_history']
 
-from ..native import CandidateStop, EpisodeBuffer, array, generation_loop, scalar
-from ..native_maniskill import observation_frame
-from ..source_replay import selected_episode
-from .assets import DEPENDENCIES, verify_assets
-from .source import HORIZON, MODE, PROVIDER, definition, load_episode, verify_source
 
-ARM = [f'panda_joint{i}' for i in range(1, 8)]
-FINGERS = ['panda_finger_joint1', 'panda_finger_joint2']
-NATIVE_SUCCESS = 'ManiSkill RollBall evaluate/info.success: ball-goal xy distance < 0.1 metres'
-REWARD_HISTORY = ('official reset initializes reached_status=0; native reward updates it; '
-                  'absent from serialized scene state and never restored by this adapter')
+def native_controller_types():
+    return replay_validation.native_controller_types(MODE)
+
+
+def validate_native(native, assets):
+    return replay_validation.validate_native(native, assets, PROFILE, native_controller_types())
 
 
 def fail_fast_loop(spec, output_dir, emit, candidate, *, torch=None):
     return replay_runtime.fail_fast_loop(spec, output_dir, emit, candidate, torch=torch,
-                                         label='RollBall', loop=generation_loop)
-
-
-def validate_native(native, assets):
-    if native.goal_radius != .1 or native.ball_radius != .035:
-        raise ValueError('RollBall native goal/ball radius differs')
-    agent = native.agent
-    urdf = Path(assets['robot']['urdf_path'])
-    if (agent.uid != 'panda' or native.control_mode != MODE or agent.control_mode != MODE
-            or native.obs_mode != 'rgb' or not native.gpu_sim_enabled or native.num_envs != 1
-            or list(agent.arm_joint_names) != ARM
-            or [joint.name for joint in agent.robot.get_active_joints()] != ARM + FINGERS
-            or Path(agent.urdf_path).resolve() != urdf
-            or float(native.control_freq) != 20 or float(native.sim_freq) != 100):
-        raise ValueError('RollBall pose replay native embodiment/controller/GPU/frequency differs')
-    space = native.single_action_space
-    if (tuple(space.shape) != (7,) or not np.all(np.asarray(space.low) == -1)
-            or not np.all(np.asarray(space.high) == 1)):
-        raise ValueError('RollBall pose replay native action space differs')
-    control = agent.controller
-    if (list(control.controllers) != ['arm', 'gripper']
-            or dict(control.action_mapping) != {'arm': (0, 6), 'gripper': (6, 7)}):
-        raise ValueError('RollBall pose replay native command order differs')
-    arm, gripper = control.controllers['arm'], control.controllers['gripper']
-    config = arm.config
-    if (type(arm).__name__ != 'PDEEPoseController' or list(config.joint_names) != ARM
-            or config.frame != 'root_translation:root_aligned_body_rotation'
-            or not config.use_delta or config.use_target or config.interpolate or not config.normalize_action
-            or config.root_link_name is not None or config.ee_link != 'panda_hand_tcp'
-            or config.drive_mode != 'force' or config.pos_lower != -.1 or config.pos_upper != .1
-            or config.rot_lower != -.1 or config.rot_upper != .1
-            or config.delta_solver_config != {'type': 'levenberg_marquardt', 'alpha': 1.0}
-            or Path(config.urdf_path).resolve() != urdf or not arm.kinematics.use_gpu_ik):
-        raise ValueError('RollBall pose replay official EE frame/rotation/GPU IK differs')
-    config = gripper.config
-    if (list(config.joint_names) != FINGERS or not config.normalize_action
-            or config.use_delta or config.use_target or config.interpolate or config.drive_mode != 'force'
-            or config.lower != -.01 or config.upper != .04
-            or config.mimic != {'panda_finger_joint2': {'joint': 'panda_finger_joint1'}}
-            or array(gripper.control_joint_indices).tolist() != [0]):
-        raise ValueError('RollBall pose replay native absolute mimic gripper differs')
+        label=PROFILE['runtime']['label'], loop=generation_loop)
 
 
 def checked_state(state, layout):
-    return replay_runtime.checked_state(state, layout, 'RollBall')
-
-
-def check_reset_reward_history(native):
-    # Official reset owns this reward-only marker; scene restoration excludes it.
-    history = array(native.reached_status)
-    if history.shape != (1,) or history.dtype != np.float32 or np.any(history != 0):
-        raise ValueError('RollBall native reset reward history must be singleton float32 zero')
+    return replay_runtime.checked_state(state, layout, PROFILE['runtime']['label'])
 
 
 def run_episode(env, actions, initial, episode, buffer, *, capture=observation_frame):
-    native = env.unwrapped
-    layout = definition()['state_layout']
-    source_state = checked_state(initial, layout)
-    env.reset(seed=episode['seed'])
-    check_reset_reward_history(native)
-    checked_state(native.get_state_dict(), layout)
-    native.set_state_dict(initial)  # Includes the source Panda root pose; no hardcoded base pose.
-    check_reset_reward_history(native)
-    restored = checked_state(native.get_state_dict(), layout)
-    max_error = max(float(np.max(np.abs(restored[key] - source_state[key]))) for key in layout)
-    if max_error > 1e-6:
-        raise ValueError('RollBall native initial state differs after restoration: ' + str(max_error))
-    obs = native.get_obs()
-    if bool(scalar(native.evaluate()['success'])):
-        raise CandidateStop('initial_state_success')
-    buffer.reset(capture(env, obs))
-    out_of_range, rotation_projected = 0, 0
-    for raw in actions:
-        buffer.check()
-        if buffer.steps >= HORIZON:
-            raise CandidateStop('native_horizon')
-        command = array(raw)
-        if command.dtype != np.float32 or command.shape != (7,):
-            raise ValueError('RollBall replay command requires exact float32 7D source values')
-        recorded = command.copy()
-        # Metrics only. Never clip/project the command before native processing.
-        radial = bool(np.linalg.norm(command[3:6]) > 1)
-        rotation_projected += int(radial)
-        out_of_range += int(np.any(np.abs(command[[0, 1, 2, 6]]) > 1) or radial)
-        obs, reward, terminated, truncated, info = env.step(command)
-        success = bool(scalar(info['success']))
-        terminated, truncated = bool(scalar(terminated)), bool(scalar(truncated))
-        buffer.append({'command__environment_action': recorded}, capture(env, obs), float(scalar(reward)),
-                      terminated or success, truncated and not success,
-                      round((buffer.steps + 1) * float(native.control_timestep) * 1e9))
-        if success:
-            return buffer.finish(), {'out_of_range_transitions': out_of_range,
-                                     'rotation_radial_projection_transitions': rotation_projected,
-                                     'initial_state_max_abs_error': max_error}
-        if terminated or truncated:
-            raise CandidateStop('native_terminated' if terminated else 'native_horizon')
-    raise CandidateStop('source_actions_exhausted_without_native_success')
+    return replay_runtime.run_episode(env, actions, initial, episode, buffer, capture=capture,
+        layout=definition()['state_layout'], horizon=HORIZON, action_dimension=PROFILE['action_dimension'],
+        mode=MODE, label=PROFILE['runtime']['label'], state_checks=_task_state)
 
 
-def profile(native, assets):
-    return {'benchmark_id': 'maniskill', 'backend_id': 'sapien', 'robot_id': 'panda', 'control_mode': MODE,
-            'control_frequency_hz': float(native.control_freq), 'physics_frequency_hz': float(native.sim_freq),
-            'observation_mode': 'rgb+proprioception', 'camera_resolution': [128, 128],
-            'observation_fields': {'rgb_*': {'layout': 'HWC', 'dtype': 'uint8', 'channels': 'RGB'},
-                'qpos': {'joint_order': ARM + FINGERS, 'units': ['rad'] * 7 + ['m'] * 2},
-                'qvel': {'joint_order': ARM + FINGERS, 'units': ['rad/s'] * 7 + ['m/s'] * 2}},
-            'command_fields': {'environment_action': {
-                'order': ['delta_tcp_x', 'delta_tcp_y', 'delta_tcp_z',
-                          'delta_rotation_x', 'delta_rotation_y', 'delta_rotation_z', 'gripper_mimic'],
-                'dtype': 'float32', 'units': ['raw_normalized_requested'] * 7,
-                'mode': 'native pd_ee_delta_pose; exact source command',
-                'declared_native_box': [-1, 1], 'raw_commands_may_exceed_declared_box': True,
-                'recording_clipping': False, 'action_conversion': False,
-                'frame': 'root_translation:root_aligned_body_rotation',
-                'translation_mapping': 'native componentwise clip to [-1,1], then scale by +0.1 metres',
-                'rotation_mapping': 'native r/max(1,L2norm(r)) multiplied by actual rot_lower=-0.1; no adapter projection',
-                'gripper_mapping': '0.015 + 0.025 * native clip(command,-1,1) metres; finger2 mimics finger1',
-                'ik': 'official GPU delta Jacobian Levenberg-Marquardt solve; damping0.0001, alpha1; use_target=False',
-                'rotation_execution': 'scaled 6D delta goes directly to GPU delta IK; no adapter Euler/quaternion conversion',
-                'applied_at': 'one native env.step per transition'}},
-            'ik_dependency_versions': {name: item['version'] for name, item in assets['ik_dependencies'].items()},
-            'state_fields_scope': 'complete privileged native get_state_dict; reward-only reached_status is not serialized; excluded from policy observations',
-            'task_reward_history': REWARD_HISTORY,
-            'state_fields_layout': definition()['state_layout'],
-            'native_success_definition': NATIVE_SUCCESS,
-            'end_condition': 'first current native success; otherwise native horizon 80 or request budget; T+1 terminal frame'}
+def profile(native, assets=None):
+    return replay_runtime.profile(native, assets, PROFILE, definition()['state_layout'])
 
 
 def generate(spec, output_dir, emit):
-    source = verify_source(spec)
-    recipe, request, execution = spec['recipe'], spec['request'], spec['execution']
-    if importlib.metadata.version('mani-skill') != '3.0.1':
-        raise ValueError('Official RollBall pose replay requires ManiSkill 3.0.1')
-    assets = verify_assets(execution['rollball_pose_replay_assets'])
-    package = importlib.metadata.distribution('mani-skill').locate_file('mani_skill').resolve()
-    if (package != Path(assets['package_root']) or Path(execution['asset_root']).resolve()
-            != Path(assets['runtime_root']) / '.runtimes/assets/maniskill'):
-        raise ValueError('RollBall replay imported a different frozen runtime')
-    os.environ['MS_ASSET_DIR'] = execution['asset_root']
-    os.environ.setdefault('MPLCONFIGDIR', str(Path(execution['cache_root']) / 'matplotlib'))
-    import gymnasium as gym
-    import mani_skill.envs  # noqa: F401
-    import torch
-    from lxml import etree
-    from transforms3d import euler
-    from mani_skill.utils import download_asset
-    from mani_skill.utils.registration import REGISTERED_ENVS
-    from local_platform.runners.maniskill import task_metadata, _verify_native_task, _enable_gpu_physics
-    for distribution, module_name in DEPENDENCIES.items():
-        module = importlib.import_module(module_name)
-        expected_root = Path(assets['ik_dependencies'][distribution]['module_root'])
-        if Path(module.__file__).resolve().parent != expected_root:
-            raise ValueError('RollBall pose replay imported IK dependency from a different installed source: ' + distribution)
-    if Path(etree.__file__).resolve().parent != Path(assets['ik_dependencies']['lxml']['module_root']):
-        raise ValueError('RollBall pose replay imported a different lxml binary')
-    if Path(euler.__file__).resolve().parent != Path(assets['ik_dependencies']['transforms3d']['module_root']):
-        raise ValueError('RollBall pose replay imported a different native goal-rotation dependency')
-    task = task_metadata(recipe['task_id'])
-    _verify_native_task(task, REGISTERED_ENVS[recipe['task_id']])
-    if not torch.cuda.is_available():
-        raise ValueError('RollBall source replay requires native GPU simulation')
-    torch.set_num_threads(1)
-    _enable_gpu_physics(Path(execution['asset_root']))
-    previous_prompt = download_asset.prompt_yes_no
-    def reject_download(message):
-        raise RuntimeError('RollBall source replay cannot download assets: ' + str(message))
-    download_asset.prompt_yes_no = reject_download
-
-    def candidate(index, seed, deadline, remaining_bytes):
-        episode = selected_episode(spec, index)
-        actions, initial = load_episode(source, episode)
-        buffer = EpisodeBuffer(min(int(request['max_steps']), HORIZON), remaining_bytes, deadline)
-        env = None
-        try:
-            env = gym.make('RollBall-v1', num_envs=1, robot_uids='panda', obs_mode='rgb', control_mode=MODE,
-                reward_mode='normalized_dense', reconfiguration_freq=1, sim_backend='physx_cuda',
-                render_backend='gpu', render_mode=None, max_episode_steps=HORIZON,
-                sensor_configs={'width': 128, 'height': 128, 'shader_pack': 'minimal'})
-            native = env.unwrapped
-            validate_native(native, assets)
-            arrays, replay = run_episode(env, actions, initial, episode, buffer)
-            quality = {'native_success': True, 'native_success_definition': NATIVE_SUCCESS, 'steps': buffer.steps,
-                       'complete_episode': True, 'finite': True, 'reward_available': True, 'initial_state_success': False}
-            provenance = {'provider': PROVIDER, 'source_id': source['source']['id'],
-                'source_sha256': source['source']['sha256'], 'source_episode': episode['key'],
-                'source_h5_sha256': source['files']['trajectory.h5']['sha256'],
-                'source_family_policy': source['source']['source_family_policy'],
-                'source_seed': episode['seed'], 'source_steps': len(actions), 'source_success_label': episode['source_success'],
-                'source_metadata_sha256': source['files']['trajectory.json']['sha256'],
-                'source_revision': source['source']['source_revision'],
-                'official_demonstration_commit': source['source_metadata']['commit_info']['commit_id'],
-                'source_archive_sha256': source['source']['archive']['sha256'],
-                'runtime_version': '3.0.1', 'source_sim_backend': 'physx_cuda', 'replay_sim_backend': 'physx_cuda',
-                'source_native_environments': 1024, 'replay_native_environments': 1,
-                'initialization': source['source']['reset_policy'], 'initial_state_batch_shape': '[1, native_width]',
-                'initial_state_restore_count': 1, 'initial_state_max_abs_error': replay['initial_state_max_abs_error'],
-                'state_forcing_after_initialization': False, 'generation_method': 'SOURCE_REPLAY',
-                'reward_history_policy': REWARD_HISTORY, 'reward_history_initial_value': 0.0,
-                'reward_history_restore_count': 0,
-                'scene_augmentation': False, 'raw_action_recording': True, 'recording_clipping': False,
-                'action_conversion': False, 'source_controller_clipped_transitions': replay['out_of_range_transitions'],
-                'source_rotation_radial_projection_transitions': replay['rotation_radial_projection_transitions'],
-                'native_ik': 'GPU delta Levenberg-Marquardt, lambda1e-4, alpha1; no adapter IK',
-                'horizon': HORIZON, 'reward_mode': 'normalized_dense',
-                'compatibility_scope': 'current ManiSkill 3.0.1 first-success replay; not historical physics equivalence'}
-            return arrays, profile(native, assets), quality, provenance
-        finally:
-            if env is not None:
-                env.close()
-    try:
-        return fail_fast_loop(spec, output_dir, emit, candidate, torch=torch)
-    finally:
-        download_asset.prompt_yes_no = previous_prompt
+    return replay_runtime.generate(spec, output_dir, emit, binding=PROFILE, verify_source=verify_source,
+        verify_assets=verify_assets, load_episode=load_episode, validate_native=validate_native,
+        run_episode=run_episode, profile=profile, loop=fail_fast_loop)

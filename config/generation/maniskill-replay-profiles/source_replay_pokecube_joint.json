@@ -1,0 +1,158 @@
+{
+  "registry": "config/generation/maniskill-pokecube-joint-source.json",
+  "schema_version": "generation-maniskill-pokecube-joint-source.v1",
+  "provider": "maniskill_source_replay_pokecube_joint",
+  "recipe_id": "maniskill.PokeCube-v1.panda.source_replay.pd_joint_delta_pos.v1",
+  "source_id": "maniskill-PokeCube-v1-panda-pd_joint_delta_pos-v1",
+  "control_mode": "pd_joint_delta_pos",
+  "horizon": 50,
+  "task_id": "PokeCube-v1",
+  "robot_id": "panda",
+  "action_dimension": 8,
+  "episode_id_limit": null,
+  "runtime": {
+    "label": "PokeCube",
+    "asset_key": "pokecube_joint_replay_assets",
+    "profile": {
+      "benchmark_id": "maniskill",
+      "backend_id": "sapien",
+      "robot_id": "panda",
+      "control_mode": "pd_joint_delta_pos",
+      "observation_mode": "rgb+proprioception",
+      "camera_resolution": [
+        128,
+        128
+      ],
+      "observation_fields": {
+        "rgb_*": {
+          "layout": "HWC",
+          "dtype": "uint8",
+          "channels": "RGB"
+        },
+        "qpos": {
+          "joint_order": [
+            "panda_joint1",
+            "panda_joint2",
+            "panda_joint3",
+            "panda_joint4",
+            "panda_joint5",
+            "panda_joint6",
+            "panda_joint7",
+            "panda_finger_joint1",
+            "panda_finger_joint2"
+          ],
+          "units": [
+            "rad",
+            "rad",
+            "rad",
+            "rad",
+            "rad",
+            "rad",
+            "rad",
+            "m",
+            "m"
+          ]
+        },
+        "qvel": {
+          "joint_order": [
+            "panda_joint1",
+            "panda_joint2",
+            "panda_joint3",
+            "panda_joint4",
+            "panda_joint5",
+            "panda_joint6",
+            "panda_joint7",
+            "panda_finger_joint1",
+            "panda_finger_joint2"
+          ],
+          "units": [
+            "rad/s",
+            "rad/s",
+            "rad/s",
+            "rad/s",
+            "rad/s",
+            "rad/s",
+            "rad/s",
+            "m/s",
+            "m/s"
+          ]
+        }
+      },
+      "command_fields": {
+        "environment_action": {
+          "order": [
+            "panda_joint1",
+            "panda_joint2",
+            "panda_joint3",
+            "panda_joint4",
+            "panda_joint5",
+            "panda_joint6",
+            "panda_joint7",
+            "gripper_mimic"
+          ],
+          "dtype": "float32",
+          "units": [
+            "raw_normalized_requested",
+            "raw_normalized_requested",
+            "raw_normalized_requested",
+            "raw_normalized_requested",
+            "raw_normalized_requested",
+            "raw_normalized_requested",
+            "raw_normalized_requested",
+            "raw_normalized_requested"
+          ],
+          "mode": "native pd_joint_delta_pos; exact source command",
+          "declared_native_box": [
+            -1,
+            1
+          ],
+          "raw_commands_may_exceed_declared_box": true,
+          "recording_clipping": false,
+          "action_conversion": false,
+          "arm_mapping": "measured qpos + 0.1 * native clip(command,-1,1) radians; use_target=False",
+          "gripper_mapping": "0.015 + 0.025 * native clip(command,-1,1) metres; finger2 mimics finger1",
+          "applied_at": "one native env.step per transition"
+        }
+      },
+      "state_fields_scope": "complete privileged native get_state_dict; excluded from policy observations",
+      "native_success_definition": "ManiSkill PokeCube evaluate/info.success: cube-goal xy distance < 0.05 metres AND agent.is_static(0.2); grasp/alignment are reward fields",
+      "end_condition": "first current native success; otherwise native horizon 50 or request budget; T+1 terminal frame"
+    },
+    "dependency_field": null,
+    "verify_numpy_overlay": false,
+    "dependency_submodules": {},
+    "provenance": {
+      "provider": "maniskill_source_replay_pokecube_joint",
+      "runtime_version": "3.0.1",
+      "source_sim_backend": "physx_cuda",
+      "replay_sim_backend": "physx_cuda",
+      "source_native_environments": 1024,
+      "replay_native_environments": 1,
+      "initial_state_batch_shape": "[1, native_width]",
+      "initial_state_restore_count": 1,
+      "state_forcing_after_initialization": false,
+      "generation_method": "SOURCE_REPLAY",
+      "scene_augmentation": false,
+      "raw_action_recording": true,
+      "recording_clipping": false,
+      "action_conversion": false,
+      "horizon": 50,
+      "reward_mode": "normalized_dense",
+      "compatibility_scope": "current ManiSkill 3.0.1 first-success replay; not historical physics equivalence"
+    },
+    "replay_metrics": {
+      "initial_state_max_abs_error": "initial_state_max_abs_error",
+      "source_controller_clipped_transitions": "out_of_range_transitions"
+    },
+    "native_task_constants": {}
+  },
+  "assets": {
+    "schema_version": "maniskill-pokecube-joint-replay-assets.v1",
+    "dependency_kind": "none",
+    "dependencies": {},
+    "dependency_metadata": {},
+    "robot_identity": "source_registry",
+    "strict_robot_joints": false,
+    "official_assets": false
+  }
+}

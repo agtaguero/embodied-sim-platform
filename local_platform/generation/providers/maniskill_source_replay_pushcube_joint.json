@@ -5,13 +5,18 @@
   "sources": [
     "config/generation/maniskill-pushcube-joint-source.json",
     "local_platform/generation/native.py",
-    "local_platform/generation/native_maniskill.py",
     "local_platform/generation/source_replay.py",
     "local_platform/generation/source_replay_assets.py",
     "local_platform/runners/maniskill.py",
     "config/runtime-specs/maniskill/tasks.json",
-    "local_platform/generation/maniskill_shared",
-    "config/generation/maniskill-replay-profiles.json",
-    "local_platform/data_assets/source_integrity.py"
+    "local_platform/data_assets/source_integrity.py",
+    "local_platform/generation/maniskill_shared/common.py",
+    "local_platform/generation/maniskill_shared/replay_source.py",
+    "local_platform/generation/maniskill_shared/replay_runtime.py",
+    "local_platform/generation/maniskill_shared/replay_validation.py",
+    "local_platform/generation/maniskill_shared/replay_assets.py",
+    "config/generation/maniskill-replay-profiles/source_replay_pushcube_joint.json",
+    "local_platform/generation/source_replay_maniskill_layouts.py",
+    "local_platform/generation/maniskill_shared/__init__.py"
   ]
 }

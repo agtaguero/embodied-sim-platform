@@ -1,0 +1,183 @@
+{
+  "registry": "config/generation/maniskill-pushcube-pose-source.json",
+  "schema_version": "generation-maniskill-pushcube-pose-source.v1",
+  "provider": "maniskill_source_replay_pushcube_pose",
+  "recipe_id": "maniskill.PushCube-v1.panda.source_replay.pd_ee_delta_pose.v1",
+  "source_id": "maniskill-PushCube-v1-panda-pd_ee_delta_pose-v1",
+  "control_mode": "pd_ee_delta_pose",
+  "horizon": 50,
+  "task_id": "PushCube-v1",
+  "robot_id": "panda",
+  "action_dimension": 7,
+  "episode_id_limit": null,
+  "runtime": {
+    "label": "PushCube",
+    "asset_key": "pushcube_pose_replay_assets",
+    "profile": {
+      "benchmark_id": "maniskill",
+      "backend_id": "sapien",
+      "robot_id": "panda",
+      "control_mode": "pd_ee_delta_pose",
+      "observation_mode": "rgb+proprioception",
+      "camera_resolution": [
+        128,
+        128
+      ],
+      "observation_fields": {
+        "rgb_*": {
+          "layout": "HWC",
+          "dtype": "uint8",
+          "channels": "RGB"
+        },
+        "qpos": {
+          "joint_order": [
+            "panda_joint1",
+            "panda_joint2",
+            "panda_joint3",
+            "panda_joint4",
+            "panda_joint5",
+            "panda_joint6",
+            "panda_joint7",
+            "panda_finger_joint1",
+            "panda_finger_joint2"
+          ],
+          "units": [
+            "rad",
+            "rad",
+            "rad",
+            "rad",
+            "rad",
+            "rad",
+            "rad",
+            "m",
+            "m"
+          ]
+        },
+        "qvel": {
+          "joint_order": [
+            "panda_joint1",
+            "panda_joint2",
+            "panda_joint3",
+            "panda_joint4",
+            "panda_joint5",
+            "panda_joint6",
+            "panda_joint7",
+            "panda_finger_joint1",
+            "panda_finger_joint2"
+          ],
+          "units": [
+            "rad/s",
+            "rad/s",
+            "rad/s",
+            "rad/s",
+            "rad/s",
+            "rad/s",
+            "rad/s",
+            "m/s",
+            "m/s"
+          ]
+        }
+      },
+      "command_fields": {
+        "environment_action": {
+          "order": [
+            "delta_tcp_x",
+            "delta_tcp_y",
+            "delta_tcp_z",
+            "delta_rotation_x",
+            "delta_rotation_y",
+            "delta_rotation_z",
+            "gripper_mimic"
+          ],
+          "dtype": "float32",
+          "units": [
+            "raw_normalized_requested",
+            "raw_normalized_requested",
+            "raw_normalized_requested",
+            "raw_normalized_requested",
+            "raw_normalized_requested",
+            "raw_normalized_requested",
+            "raw_normalized_requested"
+          ],
+          "mode": "native pd_ee_delta_pose; exact source command",
+          "declared_native_box": [
+            -1,
+            1
+          ],
+          "raw_commands_may_exceed_declared_box": true,
+          "recording_clipping": false,
+          "action_conversion": false,
+          "frame": "root_translation:root_aligned_body_rotation",
+          "translation_mapping": "native componentwise clip to [-1,1], then scale by +0.1 metres",
+          "rotation_mapping": "native r/max(1,L2norm(r)) multiplied by actual rot_lower=-0.1; no prior componentwise rotation clipping; no adapter projection",
+          "gripper_mapping": "0.015 + 0.025 * native clip(command,-1,1) metres; finger2 mimics finger1",
+          "ik": "official GPU delta Jacobian Levenberg-Marquardt one solve at current measured qpos; damping0.0001, alpha1; use_target=False; no convergence guarantee",
+          "rotation_execution": "scaled 6D delta goes directly to GPU delta IK, bypassing compute_target_pose; no adapter Euler/quaternion conversion",
+          "applied_at": "one native env.step per transition"
+        }
+      },
+      "state_fields_scope": "complete privileged native get_state_dict; excluded from policy observations",
+      "task_state_policy": "goal_region is a serialized actor derived from initial cube XY + [0.2,0], z=0.001; restore exact source goal and all physical state once; no goal reconstruction; current reward reached mask is recomputed per step, no persistent reward-history state; official arm/gripper use_target=False and interpolate=False require no controller history",
+      "native_success_definition": "ManiSkill PushCube evaluate/info.success: cube-goal xy distance < 0.1 metres AND cube z < 0.025 metres; no static or grasp predicate",
+      "end_condition": "first current native success; otherwise native horizon 50 or request budget; T+1 terminal frame"
+    },
+    "dependency_field": "runtime_dependencies",
+    "verify_numpy_overlay": true,
+    "dependency_submodules": {
+      "lxml": "lxml.etree"
+    },
+    "provenance": {
+      "provider": "maniskill_source_replay_pushcube_pose",
+      "runtime_version": "3.0.1",
+      "source_sim_backend": "physx_cuda",
+      "replay_sim_backend": "physx_cuda",
+      "source_native_environments": 1024,
+      "replay_native_environments": 1,
+      "initial_state_batch_shape": "[1, native_width]",
+      "initial_state_restore_count": 1,
+      "state_forcing_after_initialization": false,
+      "generation_method": "SOURCE_REPLAY",
+      "task_state_policy": "goal_region is a serialized actor derived from initial cube XY + [0.2,0], z=0.001; restore exact source goal and all physical state once; no goal reconstruction; current reward reached mask is recomputed per step, no persistent reward-history state; official arm/gripper use_target=False and interpolate=False require no controller history",
+      "scene_augmentation": false,
+      "raw_action_recording": true,
+      "recording_clipping": false,
+      "action_conversion": false,
+      "native_ik": "GPU delta Levenberg-Marquardt one solve at current measured qpos, lambda1e-4, alpha1; no compute_target_pose or convergence guarantee; no adapter IK",
+      "horizon": 50,
+      "reward_mode": "normalized_dense",
+      "compatibility_scope": "current ManiSkill 3.0.1 singleton first-success replay; not historical physics/reward/visual equivalence",
+      "camera_boundary": "current native base_camera pose retained with 128x128 minimal shader RGB; historical coordinates match but no image equivalence asserted",
+      "historical_task_boundary": "historical success z<0.021 and dense reward max3; current success z<0.025 and dense reward max4 with z_reward; table AABB implementation differs; no physics/reward/RGB equivalence"
+    },
+    "replay_metrics": {
+      "initial_state_max_abs_error": "initial_state_max_abs_error",
+      "source_controller_clipped_transitions": "out_of_range_transitions",
+      "source_rotation_radial_projection_transitions": "rotation_radial_projection_transitions"
+    },
+    "native_task_constants": {}
+  },
+  "assets": {
+    "schema_version": "maniskill-pushcube-pose-replay-assets.v1",
+    "dependency_kind": "runtime",
+    "dependencies": {
+      "pytorch-kinematics": "pytorch_kinematics",
+      "lxml": "lxml",
+      "pytorch-seed": "pytorch_seed",
+      "arm-pytorch-utilities": "arm_pytorch_utilities",
+      "pyyaml": "yaml",
+      "transforms3d": "transforms3d"
+    },
+    "dependency_metadata": {
+      "numpy": "numpy",
+      "torch": "torch",
+      "gymnasium": "gymnasium",
+      "sapien": "sapien",
+      "h5py": "h5py",
+      "matplotlib": "matplotlib",
+      "absl-py": "absl"
+    },
+    "robot_identity": "panda_urdf",
+    "strict_robot_joints": true,
+    "official_assets": true
+  }
+}

@@ -275,7 +275,7 @@ def test_new_provider_and_registry_do_not_enter_existing_execution_identities(mo
     assert before == {provider: provider_registry.code_identity(provider) for provider in before}
 
 
-def native_controller_fixture():
+def native_controller_fixture(monkeypatch=None):
     urdf = '/fixed/panda_v2.urdf'
     arm = type('PDEEPoseController', (), {})()
     arm.config = SimpleNamespace(joint_names=[f'panda_joint{i}' for i in range(1, 8)],
@@ -295,13 +295,25 @@ def native_controller_fixture():
     native = SimpleNamespace(agent=agent, control_mode='pd_ee_delta_pose', obs_mode='rgb', gpu_sim_enabled=True,
         num_envs=1, control_freq=20, sim_freq=100, goal_radius=.1, ball_radius=.035,
         single_action_space=SimpleNamespace(shape=(7,), low=-np.ones(7), high=np.ones(7)))
+    # Exact class identity now comes from the shared guard; these are synthetic native types.
+    native.single_action_space.dtype = np.float32
+    native.agent.ee_link_name = 'panda_hand_tcp'
+    for controller in control.controllers.values():
+        for name, value in {'stiffness': 1000, 'damping': 100, 'force_limit': 100, 'friction': 0}.items():
+            if not hasattr(controller.config, name):
+                setattr(controller.config, name, value)
+    if monkeypatch is not None:
+        types = (type(arm), type(arm.config),
+                 type(control.controllers['gripper']) if 'gripper' in control.controllers else None,
+                 type(control.controllers['gripper'].config) if 'gripper' in control.controllers else None)
+        monkeypatch.setattr(runtime, 'native_controller_types', lambda: types)
     return native, {'robot': {'urdf_path': urdf}}
 
 
 @pytest.mark.parametrize('mutation', ['rotation_sign', 'frame', 'use_target', 'gpu_ik', 'solver',
                                      'controller_class', 'action_order', 'gripper_delta', 'ik_urdf', 'goal_radius', 'ball_radius'])
-def test_native_guard_rejects_different_pose_control_semantics(mutation):
-    native, assets = native_controller_fixture()
+def test_native_guard_rejects_different_pose_control_semantics(mutation, monkeypatch):
+    native, assets = native_controller_fixture(monkeypatch)
     runtime.validate_native(native, assets)
     arm = native.agent.controller.controllers['arm']
     if mutation == 'rotation_sign':

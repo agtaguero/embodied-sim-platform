@@ -1,0 +1,247 @@
+{
+  "registry": "config/generation/maniskill-pusht-pose-source.json",
+  "schema_version": "generation-maniskill-pusht-pose-source.v1",
+  "provider": "maniskill_source_replay_pusht_pose",
+  "recipe_id": "maniskill.PushT-v1.panda_stick.source_replay.pd_ee_delta_pose.v1",
+  "source_id": "maniskill-PushT-v1-panda_stick-pd_ee_delta_pose-v1",
+  "control_mode": "pd_ee_delta_pose",
+  "horizon": 100,
+  "task_id": "PushT-v1",
+  "robot_id": "panda_stick",
+  "action_dimension": 6,
+  "episode_id_limit": null,
+  "runtime": {
+    "label": "PushT",
+    "asset_key": "pusht_pose_replay_assets",
+    "profile": {
+      "benchmark_id": "maniskill",
+      "backend_id": "sapien",
+      "robot_id": "panda_stick",
+      "control_mode": "pd_ee_delta_pose",
+      "observation_mode": "rgb+proprioception",
+      "camera_resolution": [
+        128,
+        128
+      ],
+      "observation_fields": {
+        "rgb_*": {
+          "layout": "HWC",
+          "dtype": "uint8",
+          "channels": "RGB"
+        },
+        "qpos": {
+          "joint_order": [
+            "panda_joint1",
+            "panda_joint2",
+            "panda_joint3",
+            "panda_joint4",
+            "panda_joint5",
+            "panda_joint6",
+            "panda_joint7"
+          ],
+          "units": [
+            "rad",
+            "rad",
+            "rad",
+            "rad",
+            "rad",
+            "rad",
+            "rad"
+          ]
+        },
+        "qvel": {
+          "joint_order": [
+            "panda_joint1",
+            "panda_joint2",
+            "panda_joint3",
+            "panda_joint4",
+            "panda_joint5",
+            "panda_joint6",
+            "panda_joint7"
+          ],
+          "units": [
+            "rad/s",
+            "rad/s",
+            "rad/s",
+            "rad/s",
+            "rad/s",
+            "rad/s",
+            "rad/s"
+          ]
+        }
+      },
+      "command_fields": {
+        "environment_action": {
+          "order": [
+            "delta_tcp_x",
+            "delta_tcp_y",
+            "delta_tcp_z",
+            "delta_rotation_x",
+            "delta_rotation_y",
+            "delta_rotation_z"
+          ],
+          "dtype": "float32",
+          "units": [
+            "raw_normalized_requested",
+            "raw_normalized_requested",
+            "raw_normalized_requested",
+            "raw_normalized_requested",
+            "raw_normalized_requested",
+            "raw_normalized_requested"
+          ],
+          "mode": "native pd_ee_delta_pose; exact source command",
+          "declared_native_box": [
+            -1,
+            1
+          ],
+          "raw_commands_may_exceed_declared_box": true,
+          "recording_clipping": false,
+          "action_conversion": false,
+          "frame": "root_translation:root_aligned_body_rotation",
+          "translation_mapping": "native componentwise clip to [-1,1], then scale by +0.1 metres",
+          "rotation_mapping": "native r/max(1,L2norm(r)) multiplied by actual rot_lower=-0.1; no adapter projection",
+          "gripper": false,
+          "ik": "official GPU delta Jacobian Levenberg-Marquardt solve; damping0.0001, alpha1; use_target=False",
+          "rotation_execution": "scaled 6D delta goes directly to GPU delta IK; no adapter Euler/quaternion conversion",
+          "applied_at": "one native env.step per transition"
+        }
+      },
+      "state_fields_scope": "complete privileged five-leaf native get_state_dict; fixed task transforms/masks are not serialized; excluded from policy observations",
+      "task_extra_state_policy": "official reset constructs fixed goal transforms, 64x64 pseudo-render masks and goal actors; verify source goals agree within 1e-5 metres/native values; restore exact source state once; retain unsaved task attributes unchanged, without repair or geometric acceptance",
+      "native_success_definition": "ManiSkill PushT evaluate/info.success: pseudo_render_intersection() >= 0.90 only",
+      "end_condition": "first current native success; otherwise native horizon 100 or request budget; T+1 terminal frame"
+    },
+    "dependency_field": "ik_dependencies",
+    "verify_numpy_overlay": false,
+    "dependency_submodules": {
+      "lxml": "lxml.etree",
+      "transforms3d": "transforms3d.euler"
+    },
+    "provenance": {
+      "provider": "maniskill_source_replay_pusht_pose",
+      "runtime_version": "3.0.1",
+      "source_sim_backend": "physx_cuda",
+      "replay_sim_backend": "physx_cuda",
+      "source_native_environments": 1024,
+      "replay_native_environments": 1,
+      "initial_state_batch_shape": "[1, native_width]",
+      "initial_state_restore_count": 1,
+      "state_forcing_after_initialization": false,
+      "generation_method": "SOURCE_REPLAY",
+      "task_extra_state_policy": "official reset constructs fixed goal transforms, 64x64 pseudo-render masks and goal actors; verify source goals agree within 1e-5 metres/native values; restore exact source state once; retain unsaved task attributes unchanged, without repair or geometric acceptance",
+      "task_attribute_repair": false,
+      "scene_augmentation": false,
+      "raw_action_recording": true,
+      "recording_clipping": false,
+      "action_conversion": false,
+      "native_ik": "GPU delta Levenberg-Marquardt, lambda1e-4, alpha1; no adapter IK",
+      "horizon": 100,
+      "reward_mode": "normalized_dense",
+      "compatibility_scope": "current ManiSkill 3.0.1 first-success replay; not historical physics equivalence"
+    },
+    "replay_metrics": {
+      "initial_state_max_abs_error": "initial_state_max_abs_error",
+      "fixed_goal_reset_max_abs_error": "fixed_goal_reset_max_abs_error",
+      "unsaved_task_attributes_unchanged": "unsaved_task_attributes_unchanged",
+      "source_controller_clipped_transitions": "out_of_range_transitions",
+      "source_rotation_radial_projection_transitions": "rotation_radial_projection_transitions"
+    },
+    "native_task_constants": {},
+    "task_state": {
+      "array_shapes": {
+        "goal_offset": [
+          2
+        ],
+        "ee_starting_pos2D": [
+          3
+        ],
+        "ee_starting_pos3D": [
+          3
+        ],
+        "center_of_mass": [
+          2
+        ],
+        "world_to_goal_trans": [
+          3,
+          3
+        ],
+        "uv_grid": [
+          2,
+          64,
+          64
+        ],
+        "homo_uv": [
+          3,
+          64,
+          64
+        ],
+        "tee_render": [
+          64,
+          64
+        ]
+      },
+      "constants": {
+        "goal_z_rot": 5.235987755982989,
+        "intersection_thresh": 0.9,
+        "res": 64,
+        "uv_half_width": 0.15,
+        "T_mass": 0.8,
+        "T_dynamic_friction": 3,
+        "T_static_friction": 3,
+        "tee_spawnbox_xlength": 0.2,
+        "tee_spawnbox_ylength": 0.3,
+        "tee_spawnbox_xoffset": -0.1,
+        "tee_spawnbox_yoffset": -0.1,
+        "robot_init_qpos_noise": 0.02
+      },
+      "fixed_values": {
+        "goal_offset": [
+          -0.156,
+          -0.1
+        ],
+        "ee_starting_pos2D": [
+          -0.321,
+          0.284,
+          0.001
+        ],
+        "ee_starting_pos3D": [
+          -0.321,
+          0.284,
+          0.024
+        ],
+        "center_of_mass": [
+          0,
+          0.0375
+        ]
+      },
+      "constant_tolerance": 1e-12,
+      "fixed_value_tolerance": 1e-07,
+      "goal_actors": [
+        "goal_Tee",
+        "goal_ee"
+      ],
+      "goal_tolerance": 1e-05
+    }
+  },
+  "assets": {
+    "schema_version": "maniskill-pusht-pose-replay-assets.v1",
+    "dependency_kind": "ik",
+    "dependencies": {
+      "pytorch-kinematics": "pytorch_kinematics",
+      "lxml": "lxml",
+      "pytorch-seed": "pytorch_seed",
+      "arm-pytorch-utilities": "arm_pytorch_utilities",
+      "pyyaml": "yaml",
+      "transforms3d": "transforms3d"
+    },
+    "dependency_metadata": [
+      "numpy",
+      "torch",
+      "matplotlib",
+      "absl-py"
+    ],
+    "robot_identity": "panda_urdf",
+    "strict_robot_joints": true,
+    "official_assets": true
+  }
+}

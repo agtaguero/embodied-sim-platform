@@ -218,7 +218,7 @@ def test_position_commands_are_not_projected_clipped_scaled_or_padded(tmp_path, 
     assert 'rotation_radial_projection_transitions' not in result
 
 
-def native_controller_fixture():
+def native_controller_fixture(monkeypatch=None):
     urdf = '/fixed/panda_stick.urdf'
     arm = type('PDEEPosController', (), {})()
     arm.config = type('PDEEPosControllerConfig', (SimpleNamespace,), {})(joint_names=[f'panda_joint{i}' for i in range(1, 8)],
@@ -235,13 +235,25 @@ def native_controller_fixture():
     native = SimpleNamespace(agent=agent, control_mode='pd_ee_delta_pos', obs_mode='rgb', gpu_sim_enabled=True,
         num_envs=1, control_freq=20, sim_freq=100,
         single_action_space=SimpleNamespace(shape=(3,), dtype=np.float32, low=-np.ones(3), high=np.ones(3)))
+    # Exact class identity now comes from the shared guard; these are synthetic native types.
+    native.single_action_space.dtype = np.float32
+    native.agent.ee_link_name = 'panda_hand_tcp'
+    for controller in control.controllers.values():
+        for name, value in {'stiffness': 1000, 'damping': 100, 'force_limit': 100, 'friction': 0}.items():
+            if not hasattr(controller.config, name):
+                setattr(controller.config, name, value)
+    if monkeypatch is not None:
+        types = (type(arm), type(arm.config),
+                 type(control.controllers['gripper']) if 'gripper' in control.controllers else None,
+                 type(control.controllers['gripper'].config) if 'gripper' in control.controllers else None)
+        monkeypatch.setattr(runtime, 'native_controller_types', lambda: types)
     return native, {'robot': {'urdf_path': urdf}}
 
 
 @pytest.mark.parametrize('mutation', ['translation_scale', 'config_class', 'frame', 'use_target', 'gpu_ik', 'solver',
                                      'controller_class', 'action_order', 'added_gripper', 'ik_urdf', 'damping', 'tcp'])
-def test_native_guard_rejects_different_position_control_semantics(mutation):
-    native, assets = native_controller_fixture()
+def test_native_guard_rejects_different_position_control_semantics(mutation, monkeypatch):
+    native, assets = native_controller_fixture(monkeypatch)
     runtime.validate_native(native, assets)
     arm = native.agent.controller.controllers['arm']
     if mutation == 'translation_scale':

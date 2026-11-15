@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 class ReplaySource:
     def __init__(self, key):
-        self.profile = read_json(ROOT / 'config/generation/maniskill-replay-profiles.json')[key]
+        self.profile = read_json(ROOT / 'config/generation/maniskill-replay-profiles' / (key + '.json'))
         self.registry_path = ROOT / self.profile['registry']
         self.label = self.profile['task_id'].removesuffix('-v1')
 

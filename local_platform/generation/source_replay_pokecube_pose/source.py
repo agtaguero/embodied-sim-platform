@@ -2,6 +2,7 @@
 from ..maniskill_shared.replay_source import ReplaySource
 
 _source = ReplaySource('source_replay_pokecube_pose')
+PROFILE = _source.profile
 REGISTRY = _source.registry_path
 PROVIDER = _source.profile['provider']
 RECIPE_ID = _source.profile['recipe_id']
