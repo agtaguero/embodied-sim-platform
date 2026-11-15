@@ -1,5 +1,6 @@
 """Read and adjust only this data root's finite local execution budget."""
 from typing import Literal
+import subprocess
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, StrictInt, Field, field_validator
@@ -33,5 +34,7 @@ def mount_execution_capacity_api(app, capacity):
             raise HTTPException(409, str(exc)) from exc
         except CapacityOwnershipError as exc:
             raise HTTPException(503, "Local execution capacity is unavailable") from exc
-        except (ValueError, OSError) as exc:
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise HTTPException(503, "NVIDIA GPU discovery is unavailable") from exc
+        except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc

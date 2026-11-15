@@ -181,7 +181,7 @@ export default function ExecutionCapacityPanel() {
             <span><strong>{slots} 个任务</strong><small>{slots === 1 ? '按顺序执行' : '允许符合条件的 CPU 任务共享'}</small></span>
           </label>)}</div>
         </fieldset>
-        <p id="capacity-budget-help" className="capacity-help">CPU 共享任务遵循上述预算。已验证设备隔离的 ManiSkill 环境检查、原生 PPO 评测和 PPO 生成可各占一张 GPU 并行；其他任务继续排他执行。仅支持本机调度。</p>
+        <p id="capacity-budget-help" className="capacity-help">CPU 共享任务遵循上述预算。支持设备隔离的 ManiSkill 环境检查、原生 PPO 评测和 PPO 生成可各占一张 GPU 并行；其他任务继续排他执行。仅支持本机调度。</p>
         <div className="capacity-save-row">
           <p>{draining ? '正在停止接单，执行容量已锁定。' : busy ? '有活动或等待任务时无法修改，请等待队列空闲。' : !ready ? '容量状态可用后才能修改。' : dirty ? '刷新状态会保留尚未保存的选择。' : '队列空闲时可调整预算。'}</p>
           <button className="button primary" type="submit" disabled={!ready || busy || loading || saving || !dirty}>{saving ? <LoaderCircle size={15} className="spin"/> : <Save size={15}/>} {saving ? '保存中…' : '保存容量'}</button>

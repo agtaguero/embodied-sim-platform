@@ -8,7 +8,7 @@ sim_platform_runtime_paths "$project_dir"
 runtime_dir="$(sim_platform_env_dir "$project_dir" "maniskill")"
 uv_bin="${UV_BIN:-$project_dir/.runtimes/tools/bin/uv}"
 export UV_HTTP_TIMEOUT="${UV_HTTP_TIMEOUT:-120}"
-torch_variant=cpu
+torch_variant=cu128
 asset_selection=""
 assets_only=0
 ppo_evaluation=0
@@ -23,7 +23,7 @@ while (($#)); do
     --ppo-evaluation) ppo_evaluation=1; shift ;;
     -h|--help)
       echo 'Usage: scripts/setup/setup_maniskill.sh [--cpu|--cuda] [--assets TASK_ID|all] [--assets-only] [--ppo-evaluation]'
-      echo 'Installs ManiSkill 3.0.1. --cuda enables native GPU physics/visual observations.'
+      echo 'Installs ManiSkill 3.0.1 with CUDA by default. --cpu keeps a CPU-only environment.'
       echo 'Assets are only downloaded when requested; demonstrations are never downloaded.'
       echo '--ppo-evaluation adds pinned dependencies for the original PPO evaluation entry.'
       exit 0 ;;

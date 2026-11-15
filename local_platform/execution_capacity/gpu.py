@@ -8,15 +8,25 @@ import subprocess
 
 def discover():
     result = subprocess.run([
-        'nvidia-smi', '--query-gpu=index,uuid,name,memory.total,memory.free',
-        '--format=csv,noheader,nounits'], capture_output=True, text=True, timeout=10, check=True)
+        'nvidia-smi', '--query-gpu=index,uuid,name,memory.total,memory.free,gpu_recovery_action',
+        '--format=csv,noheader,nounits'], capture_output=True, text=True, timeout=10)
     devices = []
     for row in csv.reader(io.StringIO(result.stdout)):
-        index, uuid, name, total, free = (value.strip() for value in row)
-        if not re.fullmatch(r'GPU-[a-fA-F0-9-]+', uuid):
-            raise ValueError('Unexpected NVIDIA GPU UUID')
+        # Faulted devices can emit diagnostics beside healthy CSV rows.
+        if len(row) != 6:
+            continue
+        index, uuid, name, total, free, recovery = (value.strip() for value in row)
+        if (not re.fullmatch(r'GPU-[a-fA-F0-9-]+', uuid) or
+                not all(value.isdecimal() for value in (index, total, free))):
+            continue
+        # A GPU can still enumerate while the driver requires a node reboot.
+        # Unsupported/unknown recovery states fail closed as well.
+        if recovery.lower() != 'none':
+            continue
         devices.append({'index': int(index), 'uuid': uuid, 'name': name,
                         'memory_total_mib': int(total), 'memory_free_mib': int(free)})
+    if not devices:
+        raise OSError("No healthy NVIDIA GPU could be queried")
     return devices
 
 

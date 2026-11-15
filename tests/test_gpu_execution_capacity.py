@@ -107,3 +107,37 @@ def test_only_verified_entrypoints_use_device_leases():
     assert not gpu.run_supports_gpu_lease({'source_kind': 'robodojo_native'})
     assert gpu.generation_supports_gpu_lease({'recipe': {'provider': 'maniskill_official_ppo'}})
     assert not gpu.generation_supports_gpu_lease({'recipe': {'provider': 'robocasa_mimicgen'}})
+
+
+def test_gpu_discovery_keeps_healthy_device_when_another_is_off_bus(monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.setattr(gpu.subprocess, 'run', lambda *args, **kwargs: SimpleNamespace(
+        returncode=0, stdout='Unable to determine the device handle for GPU0: Unknown Error\n'
+        '1, GPU-1234-abcd, RTX 4090, 24564, 23000, None\n', stderr=''))
+    assert gpu.select([1])[0]['uuid'] == 'GPU-1234-abcd'
+    with pytest.raises(ValueError, match='unavailable'):
+        gpu.select([0, 1])
+    monkeypatch.setattr(gpu.subprocess, 'run', lambda *args, **kwargs: SimpleNamespace(
+        returncode=1, stdout='1, GPU-1234-abcd, RTX 4090, N/A, N/A, None\n', stderr='failed'))
+    with pytest.raises(OSError, match='No healthy'):
+        gpu.discover()
+
+
+@pytest.mark.parametrize('benchmark,expected', [('maniskill','physx_cuda'), ('libero','physx_cpu'),
+                                               ('robocasa','physx_cpu'), ('simpler','physx_cpu')])
+def test_gpu_default_is_scoped_to_maniskill(benchmark, expected):
+    from local_platform.runs.models import RunCreate, BatchCreate
+    spec = dict(benchmark_id=benchmark, task_id='task', backend_id='backend')
+    assert RunCreate(**spec).simulation_backend == expected
+    assert BatchCreate(benchmark_id=benchmark).simulation_backend == expected
+    assert RunCreate(**spec, simulation_backend='physx_cpu').simulation_backend == 'physx_cpu'
+    assert RunCreate(**spec, simulation_backend='physx_cuda').simulation_backend == 'physx_cuda'
+
+
+@pytest.mark.parametrize('recovery', ['Reboot', 'Reset', 'Drain P2P', 'Drain and Reset', 'N/A', '[Unknown Error]'])
+def test_driver_recovery_required_never_grants_gpu(monkeypatch, recovery):
+    from types import SimpleNamespace
+    monkeypatch.setattr(gpu.subprocess, 'run', lambda *args, **kwargs: SimpleNamespace(
+        returncode=0, stdout=f'1, GPU-1234-abcd, RTX 4090, 24564, 23000, {recovery}\n', stderr=''))
+    with pytest.raises(OSError, match='No healthy'):
+        gpu.select([1])

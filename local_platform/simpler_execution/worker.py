@@ -15,7 +15,7 @@ from .native import SOURCE_REVISION, invocation
 
 def run(config, socket_path, policy_identity, output):
     root = Path(__file__).resolve().parents[2]
-    source = root / ".runtimes/sources/simpler-source"
+    source = (root / ".runtimes/sources/simpler-source").resolve()
     verify_source(source, SOURCE_REVISION)
     output = Path(output).resolve(strict=True)
     if (output / "native-results").exists() or (output / "native-result.json").exists():

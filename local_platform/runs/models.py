@@ -2,10 +2,20 @@
 from __future__ import annotations
 
 from typing import Any, Literal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
-class RunCreate(BaseModel):
+class SimulationDefaults(BaseModel):
+    @model_validator(mode="before")
+    @classmethod
+    def select_native_default(cls, values):
+        if isinstance(values, dict) and "simulation_backend" not in values:
+            values = {**values, "simulation_backend": (
+                "physx_cuda" if values.get("benchmark_id") == "maniskill" else "physx_cpu")}
+        return values
+
+
+class RunCreate(SimulationDefaults):
     model_config = ConfigDict(extra="forbid")
     benchmark_id: str = Field(min_length=1, max_length=100)
     task_id: str = Field(min_length=1, max_length=240)
@@ -28,7 +38,7 @@ class RunCreate(BaseModel):
     simpler_preset: str | None = Field(default=None, min_length=1, max_length=240)
 
 
-class BatchCreate(BaseModel):
+class BatchCreate(SimulationDefaults):
     model_config = ConfigDict(extra="forbid")
     benchmark_id: str = Field(min_length=1, max_length=100)
     suite: str | None = Field(default=None, max_length=100)

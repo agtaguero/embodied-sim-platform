@@ -203,3 +203,9 @@ Octo / RoboDojo 的旧 tokenizer 缓存已清除，主线运行环境通过离�
 位于 `.local-data/maintenance/cache-data-boundaries-20261113/evidence-files.json`。
 本轮已退出的测试产物另有逐文件清单并已清理。旧基准成绩、当前运行数据、有效
 验收依赖和唯一来源保留；本轮检查不代表重新执行全部基准闭环。
+
+## 依赖修复与双卡方案（2026-11-15）
+
+MimicGen 缓存硬链接、固定包兼容范围、RoboDojo Kit 扩展物化及按 GPU UUID
+分配的执行租约见[本轮说明](runtime-gpu-repair.md)。硬件故障期间的部分通过结果
+不能替代原生验收，当前状态及接续步骤以专项记录为准。

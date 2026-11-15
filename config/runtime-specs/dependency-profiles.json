@@ -69,8 +69,9 @@
       }
     },
     "policy-robodojo-pi05": {
-      "scope": "Pinned RoboDojo OpenPI inference only. The official pyproject separates LeRobot 0.4.4 into an optional training dependency group; omit that group, keep NumPy <2 and the compatible optional Rerun viewer.",
+      "scope": "Pinned RoboDojo OpenPI inference. LeRobot 0.4.4 is imported indirectly through policy_config -> checkpoints -> data_loader and must remain installed. OpenPI requires NumPy <2; compatible Rerun 0.22.1 overrides LeRobot viewer >=0.24,<0.27 (those wheels require NumPy >=2). Training and the Rerun viewer are outside this validated inference scope.",
       "install": [
+        "lerobot==0.4.4",
         "rerun-sdk==0.22.1"
       ],
       "require": [
@@ -78,15 +79,14 @@
         "torch==2.10.0",
         "jax==0.5.3",
         "transformers==4.53.2",
-        "rerun-sdk==0.22.1"
+        "rerun-sdk==0.22.1",
+        "lerobot==0.4.4"
       ],
-      "upstream_compatibility_exceptions": {},
-      "remove": [
-        "lerobot"
-      ],
-      "require_absent": [
-        "lerobot"
-      ]
+      "upstream_compatibility_exceptions": {
+        "lerobot": [
+          "rerun-sdk<0.27.0,>=0.24.0"
+        ]
+      }
     },
     "robocasa": {
       "scope": "RoboCasa simulation only. Training, data conversion and policy inference use separate environments.",

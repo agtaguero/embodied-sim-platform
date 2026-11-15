@@ -3,7 +3,7 @@
 
 The new venv owns all effective packages, including NumPy/SciPy. Existing
 ManiSkill packages are copied once, never imported from a sibling environment.
-Pass unpacked wheel directories for a fully offline setup.
+Pass unpacked NumPy/SciPy wheels and retain the local uv cache for offline setup.
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def main():
     marker = target / "generation-runtime.json"
     if bool(args.numpy_source) != bool(args.scipy_source):
         raise ValueError("Provide both unpacked NumPy and SciPy wheels for offline setup")
-    uv = None if args.numpy_source else project_uv(root, environment)
+    uv = project_uv(root, environment)
     probe = "import sys,sysconfig,json; print(json.dumps({'version':sys.version.split()[0],'site':sysconfig.get_paths()['purelib']}))"
     info = json.loads(subprocess.check_output([str(base), "-c", probe], text=True, env=environment))
     if not info["version"].startswith("3.12."):
@@ -62,16 +62,18 @@ def main():
             for path in source.iterdir():
                 if path.name in (package, package + ".libs") or (path.name.startswith(package + "-") and path.name.endswith(".dist-info")):
                     shutil.copytree(path, site / path.name, symlinks=False)
-    else:
-        command = [uv, "pip", "install", "--python", str(python), "--no-deps", "--link-mode", "copy",
-                   "numpy==1.26.4", "scipy==1.15.3"]
-        if not install_from_cache(command, environment=environment):
-            subprocess.run(command, check=True, env=environment)
+    packages = [] if all(sources.values()) else ["numpy==1.26.4", "scipy==1.15.3"]
+    # Newer wheels require NumPy 2 and break mplib's NumPy 1 ABI.
+    packages += ["opencv-python==4.11.0.86", "contourpy==1.3.2"]
+    command = [uv, "pip", "install", "--python", str(python), "--no-deps", "--link-mode", "copy", *packages]
+    if not install_from_cache(command, environment=environment):
+        subprocess.run(command, check=True, env=environment)
     marker.write_text(json.dumps({"materialized_from": str(base.parent.parent),
                                  "independent_site_packages": str(site),
-                                 "numpy": "1.26.4", "scipy": "1.15.3", "mplib": "0.1.1"}, indent=2) + "\n")
+                                 "numpy": "1.26.4", "scipy": "1.15.3", "mplib": "0.1.1",
+                                 "opencv-python": "4.11.0.86", "contourpy": "1.3.2"}, indent=2) + "\n")
     script = """import importlib.metadata as m,json
-expected={'numpy':'1.26.4','scipy':'1.15.3','mplib':'0.1.1'}
+expected={'numpy':'1.26.4','scipy':'1.15.3','mplib':'0.1.1','opencv-python':'4.11.0.86','contourpy':'1.3.2'}
 actual={name:m.version(name) for name in expected}
 assert actual==expected,(actual,expected)
 import numpy,scipy,mplib,sys

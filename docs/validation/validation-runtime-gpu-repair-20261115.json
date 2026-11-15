@@ -1,0 +1,463 @@
+{
+  "schema_version": "runtime-gpu-repair-validation.v1",
+  "date": "2026-11-15",
+  "task_base": "8f38207",
+  "branch": "codex/runtime-gpu-repair",
+  "status": "incomplete_hardware_blocked",
+  "merged_to_main": false,
+  "pushed": false,
+  "evidence_root": "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-repair-20261114",
+  "validation": {
+    "full_pytest": {
+      "passed": 8159,
+      "skipped": 8,
+      "warnings": 3,
+      "seconds": 444.23,
+      "log": "full-pytest-recovered.log",
+      "note": "Recovery-action filtering was added after collection; its final delta is separately covered by 41 capacity tests."
+    },
+    "final_gpu_health_regression": {
+      "passed": 41,
+      "log": "gpu-health-regression.log"
+    },
+    "frontend_build": "passed; existing chunk-size warning",
+    "declared_scope_dependency_check": {
+      "environments": 20,
+      "passed": 20,
+      "report": "dependency-profiles-recovered.json"
+    },
+    "unmodified_upstream_pip_check": {
+      "passed": 15,
+      "explicit_exception_environments": [
+        "robocasa",
+        "generation-robocasa",
+        "generation-robocasa-mimicgen",
+        "robodojo",
+        "policy-robodojo-pi05"
+      ],
+      "report": "raw-pip-check-final-project-cache.json"
+    },
+    "cpu_native_probes": [
+      "TensorBoardX scalar write",
+      "RoboCasa/robomimic import",
+      "NumPy/OpenCV/contourpy and mplib 7-joint planner",
+      "FastAPI/Starlette HTTP request"
+    ],
+    "mimicgen_isolation": {
+      "regular_files": 41413,
+      "hardlinked_files": 0,
+      "external_package_symlinks": 0,
+      "report": "mimicgen-isolation-after.json"
+    },
+    "kit_extensions": {
+      "moved": 2,
+      "after_move_inventory_matches": true,
+      "report": "kit-after-native-attempt.json",
+      "native_load_of_exact_versions": "not_verified; base experience loaded URDF 2.4.30 before GPU crash, relocated downloaded extension is 2.4.31"
+    },
+    "real_gpu_lease": {
+      "device": 1,
+      "uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+      "torch_kernel": "passed before reboot",
+      "active_leases_after": 0,
+      "dual_physical_gpu_validated": false,
+      "report": "gpu-lease-torch/report.json"
+    },
+    "pi05_transport": {
+      "seeds_0_1": "same loaded model direct/WebSocket outputs and final RNG exactly equal on GPU 1 before reboot",
+      "seed_2": "incomplete; reboot interrupted first attempt, post-reboot attempt failed BLAS initialization when driver entered reboot-required state",
+      "official_task_score_validated": false
+    },
+    "mimicgen_native_generation": "interrupted after GPU fault, capability gate unchanged",
+    "robodojo_native": "failed: Vulkan allocation/device-lost then Xid 79; no native acceptance",
+    "gpu_current_status": "Both devices require reboot after recurrence; no new GPU workloads started after fault confirmation."
+  },
+  "hardware": {
+    "initial_fault": "2026-11-14 01:00:17 +08:00, predates this task",
+    "authorized_gpu0_reset_attempt": {
+      "count": 1,
+      "performed": false,
+      "reason": "sudo required password",
+      "report": "gpu0-reset-once.json"
+    },
+    "after_reboot_fault": "2026-11-15 13:51:25 +08:00: GPU 0 Xid 79, both GPUs Xid 154 Node Reboot Required",
+    "report": "gpu-fault-after-reboot.txt",
+    "further_gpu_loads_stopped": true
+  },
+  "retention": {
+    "python_installation_material": "retained",
+    "current_platform_unique_sources_valid_evidence": "retained",
+    "mimicgen_original_environment": "retained pending native acceptance",
+    ".models": "not modified or expanded",
+    "rollback": "Original package archives and Kit move journal retained; Git cannot recover ignored data"
+  },
+  "cleanup": {
+    "status": "completed_for_finished_test_and_build_artifacts",
+    "removed_entries": 129822,
+    "removed_before_resume": 4745,
+    "removed_on_resume": 125077,
+    "regular_unique_allocated_bytes": 1766842368,
+    "regular_unique_allocated_gib": 1.6455001831054688,
+    "manifest": "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-repair-20261114/finished-tests-delete-intent.jsonl.gz",
+    "manifest_sha256": "9091badc96301b4911aef3daccce1a1ec8eecbb1ec2cf272c110ac574899a3fd",
+    "scope": [
+      "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-repair-20261114/pytest-full",
+      "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-repair-20261114/tensorboard-probe",
+      "/home/byd/Projects/sim-platform/.local-data/worktrees/runtime-gpu/.pytest_cache",
+      "/home/byd/Projects/sim-platform/.local-data/worktrees/runtime-gpu/apps/web/dist",
+      "/tmp/sim-rg-health",
+      "/tmp/sim-rg-recovered"
+    ],
+    "note": "Only ended task-owned test/build fixtures, including deliberately created FIFOs and hardlinks. Per-file SHA and metadata retained; ctime changes from deleting sibling fixture hardlinks rechecked by full SHA. Native evidence, package rollback bytes, current data and Python installation materials retained.",
+    "removed_payloads_are_test_fixtures_only": true,
+    "tensorboard_scalar_probe_payload": "retired_after_success; metadata/log only"
+  },
+  "remaining": [
+    "Stable GPU hardware and driver state",
+    "Two physical GPU CUDA/PhysX/RGB overlap validation",
+    "RoboDojo exact relocated Kit versions and native simulation validation",
+    "Pi05 seed 2 paired inference",
+    "MimicGen current-input native generation validation",
+    "Review entire branch, fresh applicable checks, ff-only main integration, post-merge verification, remove completed task worktree/branch"
+  ],
+  "disk_after_cleanup": {
+    ".cache/conda": {
+      "allocated_bytes": 879984640,
+      "gib": 0.8195
+    },
+    ".cache/mesa_shader_cache": {
+      "allocated_bytes": 2019328,
+      "gib": 0.0019
+    },
+    ".cache/pip": {
+      "allocated_bytes": 40001536,
+      "gib": 0.0373
+    },
+    ".cache/uv-groot17-offline": {
+      "allocated_bytes": 4717817856,
+      "gib": 4.3938
+    },
+    ".cache/uv-protobuf": {
+      "allocated_bytes": 34586624,
+      "gib": 0.0322
+    },
+    ".cache/warp": {
+      "allocated_bytes": 8183808,
+      "gib": 0.0076
+    },
+    ".cache/nvidia": {
+      "allocated_bytes": 48017408,
+      "gib": 0.0447
+    },
+    ".cache/jax": {
+      "allocated_bytes": 598016,
+      "gib": 0.0006
+    },
+    ".cache/uv-robotwin": {
+      "allocated_bytes": 8628211712,
+      "gib": 8.0356
+    },
+    ".cache/uv-robodojo-pi05": {
+      "allocated_bytes": 15989219328,
+      "gib": 14.8911
+    },
+    ".cache/robocasa": {
+      "allocated_bytes": 2830336,
+      "gib": 0.0026
+    },
+    ".cache/wheels": {
+      "allocated_bytes": 30290063360,
+      "gib": 28.2098
+    },
+    ".cache/robodojo-pi05": {
+      "allocated_bytes": 4096,
+      "gib": 0.0
+    },
+    ".cache/huggingface": {
+      "allocated_bytes": 210157568,
+      "gib": 0.1957
+    },
+    ".cache/npm": {
+      "allocated_bytes": 36864,
+      "gib": 0.0
+    },
+    ".cache/ov": {
+      "allocated_bytes": 10084003840,
+      "gib": 9.3915
+    },
+    ".cache/matplotlib": {
+      "allocated_bytes": 954368,
+      "gib": 0.0009
+    },
+    ".cache/torch": {
+      "allocated_bytes": 159744,
+      "gib": 0.0001
+    },
+    ".cache/downloads": {
+      "allocated_bytes": 1640763392,
+      "gib": 1.5281
+    },
+    ".cache/robotwin": {
+      "allocated_bytes": 1286144,
+      "gib": 0.0012
+    },
+    ".cache/uv": {
+      "allocated_bytes": 89055023104,
+      "gib": 82.939
+    },
+    ".cache/uv-simpler": {
+      "allocated_bytes": 761143296,
+      "gib": 0.7089
+    },
+    ".cache/isaacsim-6.2": {
+      "allocated_bytes": 2097233920,
+      "gib": 1.9532
+    },
+    ".cache": {
+      "allocated_bytes": 164492304384,
+      "gib": 153.1954
+    },
+    ".local-data/execution-capacity-leases": {
+      "allocated_bytes": 4096,
+      "gib": 0.0
+    },
+    ".local-data/resources": {
+      "allocated_bytes": 167936,
+      "gib": 0.0002
+    },
+    ".local-data/platform": {
+      "allocated_bytes": 4674531328,
+      "gib": 4.3535
+    },
+    ".local-data/resource-evaluation-inputs": {
+      "allocated_bytes": 4096,
+      "gib": 0.0
+    },
+    ".local-data/research": {
+      "allocated_bytes": 1679360,
+      "gib": 0.0016
+    },
+    ".local-data/runtime-home": {
+      "allocated_bytes": 9093120,
+      "gib": 0.0085
+    },
+    ".local-data/source-replay": {
+      "allocated_bytes": 106963800064,
+      "gib": 99.6178
+    },
+    ".local-data/libero-full-catalog-20261022T122640Z": {
+      "allocated_bytes": 108109824,
+      "gib": 0.1007
+    },
+    ".local-data/source-preparation": {
+      "allocated_bytes": 40960,
+      "gib": 0.0
+    },
+    ".local-data/generation-batches": {
+      "allocated_bytes": 32768,
+      "gib": 0.0
+    },
+    ".local-data/robotwin-executions": {
+      "allocated_bytes": 52670464,
+      "gib": 0.0491
+    },
+    ".local-data/model-generation": {
+      "allocated_bytes": 8192,
+      "gib": 0.0
+    },
+    ".local-data/benchmark-ui-validation": {
+      "allocated_bytes": 2797568,
+      "gib": 0.0026
+    },
+    ".local-data/training-validation": {
+      "allocated_bytes": 90112,
+      "gib": 0.0001
+    },
+    ".local-data/qa": {
+      "allocated_bytes": 14475264,
+      "gib": 0.0135
+    },
+    ".local-data/vla-fixtures": {
+      "allocated_bytes": 1003520,
+      "gib": 0.0009
+    },
+    ".local-data/generation-inputs": {
+      "allocated_bytes": 153812992,
+      "gib": 0.1432
+    },
+    ".local-data/training": {
+      "allocated_bytes": 4096,
+      "gib": 0.0
+    },
+    ".local-data/asset-inspections": {
+      "allocated_bytes": 4096,
+      "gib": 0.0
+    },
+    ".local-data/scene-compositions": {
+      "allocated_bytes": 4096,
+      "gib": 0.0
+    },
+    ".local-data/resource-execution": {
+      "allocated_bytes": 4096,
+      "gib": 0.0
+    },
+    ".local-data/validation": {
+      "allocated_bytes": 34245615616,
+      "gib": 31.8937
+    },
+    ".local-data/official-acquisitions": {
+      "allocated_bytes": 4096,
+      "gib": 0.0
+    },
+    ".local-data/retired-worktree-assets": {
+      "allocated_bytes": 1772675072,
+      "gib": 1.6509
+    },
+    ".local-data/robocasa-executions": {
+      "allocated_bytes": 69767168,
+      "gib": 0.065
+    },
+    ".local-data/generation": {
+      "allocated_bytes": 950796288,
+      "gib": 0.8855
+    },
+    ".local-data/comparison-reports": {
+      "allocated_bytes": 131072,
+      "gib": 0.0001
+    },
+    ".local-data/datasets": {
+      "allocated_bytes": 359448576,
+      "gib": 0.3348
+    },
+    ".local-data/model-integration-acceptance": {
+      "allocated_bytes": 286720,
+      "gib": 0.0003
+    },
+    ".local-data/composed-evaluations": {
+      "allocated_bytes": 49152,
+      "gib": 0.0
+    },
+    ".local-data/generic-policy-io-20261024": {
+      "allocated_bytes": 610304,
+      "gib": 0.0006
+    },
+    ".local-data/runtime-isolation-backups": {
+      "allocated_bytes": 7437684736,
+      "gib": 6.9269
+    },
+    ".local-data/benchmark-validation": {
+      "allocated_bytes": 11018240,
+      "gib": 0.0103
+    },
+    ".local-data/maintenance": {
+      "allocated_bytes": 2551328768,
+      "gib": 2.3761
+    },
+    ".local-data/protocol-executions": {
+      "allocated_bytes": 24576,
+      "gib": 0.0
+    },
+    ".local-data/resource-generation-inputs": {
+      "allocated_bytes": 4096,
+      "gib": 0.0
+    },
+    ".local-data/composed-tasks": {
+      "allocated_bytes": 4096,
+      "gib": 0.0
+    },
+    ".local-data/worktrees": {
+      "allocated_bytes": 100081664,
+      "gib": 0.0932
+    },
+    ".local-data/data-asset-compositions": {
+      "allocated_bytes": 4096,
+      "gib": 0.0
+    },
+    ".local-data/protocol-plans": {
+      "allocated_bytes": 25968640,
+      "gib": 0.0242
+    },
+    ".local-data/runs": {
+      "allocated_bytes": 6356992,
+      "gib": 0.0059
+    },
+    ".local-data/native-semantic-probes-20261024": {
+      "allocated_bytes": 950272,
+      "gib": 0.0009
+    },
+    ".local-data/external-model-validations": {
+      "allocated_bytes": 20480,
+      "gib": 0.0
+    },
+    ".local-data/models": {
+      "allocated_bytes": 27320320,
+      "gib": 0.0254
+    },
+    ".local-data/media-validation": {
+      "allocated_bytes": 344064,
+      "gib": 0.0003
+    },
+    ".local-data/logs": {
+      "allocated_bytes": 72712192,
+      "gib": 0.0677
+    },
+    ".local-data/libero-all-suites-20261022-201750": {
+      "allocated_bytes": 4145152,
+      "gib": 0.0039
+    },
+    ".local-data/vla-validation": {
+      "allocated_bytes": 1593344,
+      "gib": 0.0015
+    },
+    ".local-data/external-session-owners": {
+      "allocated_bytes": 4096,
+      "gib": 0.0
+    },
+    ".local-data/model-bindings": {
+      "allocated_bytes": 57344,
+      "gib": 0.0001
+    },
+    ".local-data/catalog-display": {
+      "allocated_bytes": 311296,
+      "gib": 0.0003
+    },
+    ".local-data/capture": {
+      "allocated_bytes": 4096,
+      "gib": 0.0
+    },
+    ".local-data": {
+      "allocated_bytes": 159633018880,
+      "gib": 148.6698
+    },
+    ".runtimes/tools": {
+      "allocated_bytes": 2287263744,
+      "gib": 2.1302
+    },
+    ".runtimes/assets": {
+      "allocated_bytes": 44527550464,
+      "gib": 41.4695
+    },
+    ".runtimes/envs": {
+      "allocated_bytes": 141079113728,
+      "gib": 131.3902
+    },
+    ".runtimes/python": {
+      "allocated_bytes": 518078464,
+      "gib": 0.4825
+    },
+    ".runtimes/sources": {
+      "allocated_bytes": 46225301504,
+      "gib": 43.0507
+    },
+    ".runtimes/overlays": {
+      "allocated_bytes": 17534976,
+      "gib": 0.0163
+    },
+    ".runtimes": {
+      "allocated_bytes": 234654846976,
+      "gib": 218.5394
+    }
+  },
+  "disk_measurement_note": "du -x allocated blocks, .cache then .local-data then .runtimes; shared cache/backup inodes counted once in combined snapshot. Local-data refreshed after cleanup. Runtime screenshots directory mode 000 prevents reading contents, so runtime total is a lower bound.",
+  "worktree_recovery": "Persistent checkout .local-data/worktrees/runtime-gpu; shared environment symlinks used for validation removed at wrapup. Recreate only those links before resuming isolated tests."
+}
