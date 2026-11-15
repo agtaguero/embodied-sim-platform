@@ -11,6 +11,8 @@ const {sourceFile, sourceSpecifier} = require('./source-files.cjs')
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
 function harness(entry, initialProps = {}, hookOptions, componentName) {
+  // Exercise extracted components directly; never replace their behavior with a stub.
+  if (entry === 'App.tsx' && componentName) entry = `${componentName}.tsx`
   const slots = [], modules = new Map(), requests = [], timers = new Map()
   let cursor = 0, dirty = true, mounted = true, props = initialProps, tree, now = 0, timerId = 0
   let effects = []
@@ -80,6 +82,9 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
         if (dependency === './workspace-navigation') return load('workspace-navigation.ts')
         if (dependency === './data-workspace-state') return load('data-workspace-state.tsx')
         if (dependency === './usePolledResource') return load('usePolledResource.ts')
+        if (['RunHistory', 'DeleteRunDialog', 'CreateRunPanel', 'BatchPanel', 'RunTable',
+             'RunDetail', 'Results', 'Trajectory', 'SystemPanel', 'run-presentation',
+             'EmptyState', 'SearchInput'].includes(dependency.slice(2))) return load(`${dependency.slice(2)}.tsx`)
         if (dependency === 'lucide-react') return new Proxy({}, {get: (_, key) => stub(String(key)).default})
         return stub(dependency.replace('./', ''))
       },
