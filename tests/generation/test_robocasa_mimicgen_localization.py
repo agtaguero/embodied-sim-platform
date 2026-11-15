@@ -1,32 +1,28 @@
-import importlib.util
 import hashlib
 import json
 from pathlib import Path
 
 import pytest
 
-from local_platform import robocasa_assets as assets
-from local_platform.generation.acceptance import admission_evidence_fields, evidence_meets_minimum
+from local_platform.generation.acceptance import evidence_meets_minimum
 from local_platform.data_assets.dataset import canonical
 from local_platform.generation import catalog, provider_registry
 from tests.generation.runtime_layout_identity_baseline import BASELINE, retired_provider_identity
 
 
-SCRIPT = Path(__file__).resolve().parents[2] / 'scripts/dev/localize_robocasa_mimicgen_manifest.py'
-SPEC = importlib.util.spec_from_file_location('localize_mimicgen_manifest', SCRIPT)
-MODULE = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(MODULE)
+ROOT = Path(__file__).resolve().parents[2]
+HISTORICAL_GATE = Path('docs/validation/validation-generation-capabilities.json')
 
 
-LOCALIZATION_RECORD = json.loads((SCRIPT.parents[2] /
+LOCALIZATION_RECORD = json.loads((ROOT /
     'docs/validation/validation-mimicgen-runtime-localization-20261103.json').read_text())
-LAYOUT_ASSET_RECORD = json.loads((SCRIPT.parents[2] /
+LAYOUT_ASSET_RECORD = json.loads((ROOT /
     'docs/validation/validation-runtime-layout-mimicgen-assets-20261107.json').read_text())
-SYNTHESIS_INPUT_RECORD = json.loads((SCRIPT.parents[2] /
+SYNTHESIS_INPUT_RECORD = json.loads((ROOT /
     'docs/validation/validation-native-synthesis-input-bindings-20261110.json').read_text())
-WRITABLE_ASSETS_RECORD = json.loads((SCRIPT.parents[2] /
+WRITABLE_ASSETS_RECORD = json.loads((ROOT /
     'docs/validation/validation-native-synthesis-writable-assets-20261111.json').read_text())
-BINDING_REPAIR_RECORD = json.loads((SCRIPT.parents[2] /
+BINDING_REPAIR_RECORD = json.loads((ROOT /
     'docs/validation/validation-mimicgen-binding-diagnosis-20261113.json').read_text())
 
 
@@ -65,7 +61,7 @@ def test_localization_identities_remain_historical_after_layout_migration(provid
 
 
 def test_layout_asset_preparation_preserves_pending_gate_bytes():
-    gate_raw = (provider_registry.ROOT / MODULE.GATE).read_bytes()
+    gate_raw = (provider_registry.ROOT / HISTORICAL_GATE).read_bytes()
     gate = LAYOUT_ASSET_RECORD['capability_gate']
     assert hashlib.sha256(gate_raw).hexdigest() == gate['before_sha256'] == gate['after_sha256']
     assert gate['written'] is False
@@ -79,7 +75,7 @@ def test_layout_asset_preparation_preserves_pending_gate_bytes():
 
 
 def test_localized_recipe_gate_preserves_history_without_current_admission():
-    gate = json.loads((provider_registry.ROOT/MODULE.GATE).read_text())['recipes']
+    gate = json.loads((provider_registry.ROOT/HISTORICAL_GATE).read_text())['recipes']
     affected = {key: row for key, row in gate.items()
                 if key.startswith('robocasa.') and key.endswith('.mimicgen.v1')}
     assert len(affected) == LOCALIZATION_RECORD['current_admission']['affected_recipes'] == 43
@@ -92,110 +88,6 @@ def test_localized_recipe_gate_preserves_history_without_current_admission():
         assert entry['revalidation']['current_asset_manifest_sha256'] == LOCALIZATION_RECORD['asset_manifest']['new_sha256']
         assert entry['revalidation']['validation_performed'] is False
         assert not evidence_meets_minimum(entry, official_mimicgen=True)
-
-
-@pytest.fixture
-def relocated_assets(tmp_path):
-    runtime = tmp_path/'runtime'
-    code = tmp_path/'code'
-    outside = tmp_path/'external.xml'
-    outside.write_bytes(b'<mujoco/>')
-    linked = runtime/assets.TREES['robocasa']/'objects/model.xml'
-    linked.parent.mkdir(parents=True)
-    linked.symlink_to(outside)
-    suite = runtime/assets.TREES['robosuite']/'robot.xml'
-    suite.parent.mkdir(parents=True)
-    suite.write_bytes(b'<robot/>')
-    summary = assets.prepare_manifest(runtime)
-    manifest_raw = (runtime/assets.MANIFEST).read_bytes()
-    linked.unlink()
-    linked.write_bytes(outside.read_bytes())
-    configs = [code/'config/generation/robocasa-mimicgen.json',
-               code/'config/generation/robocasa-mimicgen-tasks/Cup.json']
-    for path in configs:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({'runtime': {'assets_manifest_sha256': summary['manifest_sha256']}}))
-    gate = {'schema_version': 'generation-capability-evidence.v1', 'recipes': {
-        'robocasa.Cup.mimicgen.v1': {'status': 'passed', 'accepted_episodes': 20,
-                                   'report': '/historical/report.json', 'identity_sha256': 'previous'},
-        'robocasa.Drawer.mimicgen.v1': dict(accepted_episodes=1, identity_sha256='previous-partial',
-                                          **admission_evidence_fields(1, shortfall_reason='candidate_budget')),
-        'maniskill.unchanged.v1': {'status': 'passed', 'accepted_episodes': 20, 'identity_sha256': 'untouched'}}}
-    gate_path = code/MODULE.GATE
-    gate_path.parent.mkdir(parents=True)
-    gate_path.write_text(json.dumps(gate, indent=4))
-    return dict(runtime=runtime, code=code, record=tmp_path/'record', old=summary,
-                raw=manifest_raw, linked=linked, configs=configs, gate=gate,
-                gate_raw=gate_path.read_bytes())
-
-
-def migrate(fixture, **kwargs):
-    return MODULE.migrate(fixture['runtime'], fixture['code'], fixture['record'],
-                          fixture['old']['manifest_sha256'], expected_bindings=2,
-                          expected_recipes=2, **kwargs)
-
-
-@pytest.mark.parametrize('execute', [False, True])
-def test_retired_localization_refuses_split_gate_without_writes(relocated_assets, execute):
-    f = relocated_assets
-    current = f['code']/'config/generation/capability-gate.json'
-    current.write_bytes(f['gate_raw'])
-    protected = [current, f['code']/MODULE.GATE, f['runtime']/assets.MANIFEST, *f['configs']]
-    before = {path: path.read_bytes() for path in protected}
-    with pytest.raises(ValueError, match='historical capability gate must remain read-only'):
-        migrate(f, execute=execute)
-    assert not f['record'].exists()
-    assert {path: path.read_bytes() for path in protected} == before
-
-
-def test_localization_rehashes_content_archives_bytes_and_defers_admission(relocated_assets):
-    f = relocated_assets
-    result = migrate(f, execute=True)
-    assert result['status'] == 'completed_pending_revalidation'
-    assert result['new_manifest']['content_digest'] == f['old']['content_digest']
-    assert result['new_manifest']['manifest_sha256'] != f['old']['manifest_sha256']
-    assert (f['record']/'assets-manifest.before.json').read_bytes() == f['raw']
-    assert (f['record']/'capability-gate.before.json').read_bytes() == f['gate_raw']
-    for config in f['configs']:
-        assert json.loads(config.read_text())['runtime']['assets_manifest_sha256'] == result['new_manifest']['manifest_sha256']
-    gate = json.loads((f['code']/MODULE.GATE).read_text())
-    assert gate['recipes']['maniskill.unchanged.v1'] == f['gate']['recipes']['maniskill.unchanged.v1']
-    for key in result['affected_recipe_ids']:
-        old, new = f['gate']['recipes'][key], gate['recipes'][key]
-        assert new['status'] == 'pending_revalidation'
-        assert new['accepted_episodes'] == old['accepted_episodes']
-        assert new['revalidation']['previous_status'] == old['status']
-        assert not evidence_meets_minimum(new, official_mimicgen=True)
-    assert result['native_generation_started'] is False
-
-
-def test_preview_does_not_change_manifest_bindings_or_gate(relocated_assets):
-    f = relocated_assets
-    result = migrate(f)
-    assert result['status'] == 'preview'
-    assert not f['record'].exists()
-    assert (f['runtime']/assets.MANIFEST).read_bytes() == f['raw']
-    assert (f['code']/MODULE.GATE).read_bytes() == f['gate_raw']
-
-
-def test_content_change_restores_old_manifest_and_keeps_gate(relocated_assets):
-    f = relocated_assets
-    f['linked'].write_bytes(b'changed content')
-    with pytest.raises(ValueError, match='content changed'):
-        migrate(f, execute=True)
-    assert (f['runtime']/assets.MANIFEST).read_bytes() == f['raw']
-    assert (f['code']/MODULE.GATE).read_bytes() == f['gate_raw']
-    assert (f['record']/'assets-manifest.failed.json').is_file()
-    assert json.loads((f['record']/'migration-result.json').read_text())['status'] == 'failed_restored_original_bindings'
-
-
-def test_conflicting_binding_fails_before_any_write(relocated_assets):
-    f = relocated_assets
-    f['configs'][0].write_text(json.dumps({'assets_manifest_sha256': '0'*64}))
-    with pytest.raises(ValueError, match='Unexpected existing manifest binding'):
-        migrate(f, execute=True)
-    assert not f['record'].exists()
-    assert (f['runtime']/assets.MANIFEST).read_bytes() == f['raw']
 
 
 def test_pending_status_blocks_catalog_even_with_matching_identity(monkeypatch):
