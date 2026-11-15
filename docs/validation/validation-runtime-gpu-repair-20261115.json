@@ -3,9 +3,9 @@
   "date": "2026-11-15",
   "task_base": "8f38207",
   "branch": "codex/runtime-gpu-repair",
-  "status": "validated_merged_local_remote_push_blocked",
+  "status": "validated_merged_and_synced",
   "merged_to_main": true,
-  "pushed": false,
+  "pushed": true,
   "evidence_root": "/home/byd/Projects/sim-platform/.local-data/maintenance/runtime-gpu-repair-20261114",
   "validation": {
     "full_pytest": {
@@ -219,9 +219,7 @@
     "removed_payloads_are_test_fixtures_only": true,
     "tensorboard_scalar_probe_payload": "retired_after_success; metadata/log only"
   },
-  "remaining": [
-    "Remote main push requires explicit confirmation after automatic approval review rejection"
-  ],
+  "remaining": [],
   "disk_after_cleanup": {
     ".cache/conda": {
       "allocated_bytes": 879984640,
@@ -621,7 +619,14 @@
       "method": "Fresh isolated bare fetch with existing credential configuration; remote main is ancestor of verified local main",
       "ordinary_fetch_blocker": "Existing invalid refs/codex/turn-diffs/checkpoints reference; untouched"
     },
-    "push_blocker": "Automatic approval review rejected GitHub push: trusted conversation authorizes local merge but does not explicitly authorize external publication. No push was performed; user confirmation required."
+    "initial_push_review_rejection": "Automatic approval review rejected GitHub push: trusted conversation authorizes local merge but does not explicitly authorize external publication. No push was performed; user confirmation required.",
+    "main_push": {
+      "authorized": "User explicitly approved main-only push in this conversation",
+      "remote": "https://github.com/agtaguero/embodied-sim-platform.git",
+      "verified_commit": "f32015008c0fd7ef457be1a7020df0c742602e66",
+      "other_branches_or_tags_pushed": false,
+      "final_receipt": ".local-data/maintenance/runtime-gpu-continue-20261115/integration-final.json"
+    }
   },
   "postmerge_cleanup": {
     "removed_entries": 619,
