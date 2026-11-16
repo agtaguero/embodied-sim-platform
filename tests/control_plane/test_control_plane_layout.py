@@ -20,3 +20,27 @@ assert not any(name in sys.modules for name in ('torch', 'jax', 'mujoco', 'sapie
                    env={**os.environ, "SIM_PLATFORM_DATA": str(data), "PYTHONDONTWRITEBYTECODE": "1"},
                    check=True, capture_output=True, text=True, timeout=15)
     assert not data.exists()
+
+
+def test_domain_packages_never_import_the_application_assembly():
+    # app/ wires every domain; a domain importing it back recreates package cycles.
+    import ast
+    from importlib.util import resolve_name
+    root = Path(__file__).resolve().parents[2] / "local_platform"
+    offenders = []
+    for path in sorted(root.rglob("*.py")):
+        relative = path.relative_to(root)
+        if relative.parts[0] in {"app", "server.py"}:
+            continue
+        package = ".".join(("local_platform", *relative.parent.parts))
+        for node in ast.walk(ast.parse(path.read_bytes())):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                base = resolve_name("." * node.level + (node.module or ""), package) if node.level else node.module
+                names = [base, *(base + "." + alias.name for alias in node.names)]
+            else:
+                continue
+            if any(name == "local_platform.app" or name.startswith("local_platform.app.") for name in names):
+                offenders.append(str(relative))
+    assert offenders == []

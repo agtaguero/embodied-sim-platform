@@ -23,7 +23,8 @@
 
 应用工厂装配领域服务；运行存储、队列和业务库不反向导入 `server`。
 媒体编码与 episode 录制共用 `native/media.py`，不依赖运行控制面；共用执行 HTTP 路由位于
-`app/execution_api.py`，由各执行领域的 API 挂载，不属于执行源码清单。
+`protocol_plans/execution_api.py`，由各执行领域的 API 挂载，不属于执行源码清单。
+领域 API 不导入应用工厂 `app/`，避免装配入口与领域包形成双向依赖。
 生成展示和协调放在 `generation_control`，与 `generation` 的 worker 身份分开。
 展示快照不可用于执行准入；现行严格核验仍由原实现负责。
 模型验证、生成与采集统一要求执行容量租约，测试使用同一合同；普通线程锁不能替代准入。

@@ -117,7 +117,7 @@ def test_benchmark_recording_binds_shared_media_without_execution_http(inventory
     listed = _benchmark_inventories()[inventory]()
     if 'local_platform/native/episode_media.py' in listed:
         assert 'local_platform/native/media.py' in listed
-    assert 'local_platform/app/execution_api.py' not in listed
+    assert 'local_platform/protocol_plans/execution_api.py' not in listed
     assert 'local_platform/runs/media.py' not in listed
 
 
