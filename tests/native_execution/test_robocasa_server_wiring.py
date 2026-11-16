@@ -29,8 +29,8 @@ def model(identifier, *, status="VALIDATING", profile_field="execution_profile")
 
 def test_actual_app_mounts_metadata_routes_and_owns_registry_lifecycle(app, monkeypatch):
     manager, service, registry = app.state.manager, app.state.robocasa_serial_execution, app.state.robocasa_models
-    assert service is manager.robocasa_serial_execution and service.registry is registry
-    assert registry.models is manager.models.legacy and manager.models.legacy.robocasa_registry is registry
+    assert service is manager.run_handlers["robocasa_serial_native"] and service.registry is registry
+    assert registry.models is manager.models.legacy and registry in manager.models.legacy.native_registries
     events = []
     original_start, original_close = registry.start, registry.close
 
@@ -63,7 +63,7 @@ def test_actual_app_mounts_metadata_routes_and_owns_registry_lifecycle(app, monk
         # The retired v2 history service has no routes left.
         assert client.get("/api/robocasa-executions").status_code == 404
         assert registry.thread.is_alive()
-        assert manager.models.legacy.robotwin_registry is app.state.robotwin_models
+        assert app.state.robotwin_models in manager.models.legacy.native_registries
     assert events == ["start", "close"] and not registry.thread.is_alive()
     assert not manager._started and not manager.execution_leases
 
@@ -189,16 +189,16 @@ class SyntheticNativeService:
 def manager(tmp_path, monkeypatch):
     value = Manager(tmp_path)
     value.compute_lock.start()
+    value.register_run_handler("robocasa_serial_native", SyntheticNativeService(value))
+    value.register_run_handler("robotwin_serial_native", SyntheticNativeService(value))
     value._started = True
-    value.robocasa_serial_execution = SyntheticNativeService(value)
-    value.robotwin_serial_execution = SyntheticNativeService(value)
     monkeypatch.setattr(value, "policy_session", lambda *_: pytest.fail("Native seed stream entered generic policy session"))
     monkeypatch.setattr(value, "execute_environment", lambda *_: pytest.fail("Native seed stream entered generic worker"))
     monkeypatch.setattr(value, "terminate", lambda process: setattr(process, "terminated", True))
     try:
         yield value
     finally:
-        value.robocasa_serial_execution.blocked = value.robotwin_serial_execution.blocked = False
+        value.run_handlers["robocasa_serial_native"].blocked = value.run_handlers["robotwin_serial_native"].blocked = False
         value.close()
         value.store.db.close()
         value.models.db.close()
@@ -215,31 +215,31 @@ def queued(manager, source="robocasa_serial_native"):
 def test_manager_routes_robocasa_directly_and_releases_capacity_only_after_its_cleanup(manager):
     identifier = queued(manager)
     manager.execute(identifier)
-    assert manager.robocasa_serial_execution.calls == [("prepare", identifier), ("execute", identifier), ("cleanup", identifier)]
-    assert manager.robotwin_serial_execution.calls == []
+    assert manager.run_handlers["robocasa_serial_native"].calls == [("prepare", identifier), ("execute", identifier), ("cleanup", identifier)]
+    assert manager.run_handlers["robotwin_serial_native"].calls == []
     assert manager.store.get(identifier)["status"] == "succeeded"
     assert not manager.execution_leases and not manager._pending_execution_cleanup
     assert manager.compute_lock.snapshot()["active"] == []
     # The generalized release path must still select the bilateral service independently.
     bilateral = queued(manager, "robotwin_serial_native")
     manager.execute(bilateral)
-    assert manager.robotwin_serial_execution.calls == [("prepare", bilateral), ("execute", bilateral), ("cleanup", bilateral)]
-    assert len(manager.robocasa_serial_execution.calls) == 3
+    assert manager.run_handlers["robotwin_serial_native"].calls == [("prepare", bilateral), ("execute", bilateral), ("cleanup", bilateral)]
+    assert len(manager.run_handlers["robocasa_serial_native"].calls) == 3
 
 
 def test_manager_preparation_failure_still_confirms_empty_native_cleanup(manager):
     identifier = queued(manager)
-    manager.robocasa_serial_execution.prepare_error = ValueError("Frozen RoboCasa runtime changed")
+    manager.run_handlers["robocasa_serial_native"].prepare_error = ValueError("Frozen RoboCasa runtime changed")
     with pytest.raises(ValueError, match="runtime changed"):
         manager.execute(identifier)
-    assert manager.robocasa_serial_execution.calls == [("prepare", identifier), ("cleanup", identifier)]
+    assert manager.run_handlers["robocasa_serial_native"].calls == [("prepare", identifier), ("cleanup", identifier)]
     assert not manager.execution_leases and not manager._pending_execution_cleanup
     assert not manager.compute_lock.snapshot()["active"]
 
 
 def test_robocasa_cleanup_failure_holds_owner_capacity_and_delete_barrier_until_retry(manager):
     identifier = queued(manager)
-    manager.robocasa_serial_execution.blocked = True
+    manager.run_handlers["robocasa_serial_native"].blocked = True
     manager.processes[identifier] = SimpleNamespace(terminated=False)
     with pytest.raises(RuntimeError, match="still alive"):
         manager.execute(identifier)
@@ -260,7 +260,7 @@ def test_robocasa_cleanup_failure_holds_owner_capacity_and_delete_barrier_until_
             replacement.start()
     finally:
         replacement.close()
-    manager.robocasa_serial_execution.blocked = False
+    manager.run_handlers["robocasa_serial_native"].blocked = False
     manager.close()
     assert not manager._started and not manager.execution_leases and not manager._pending_execution_cleanup
-    assert not manager.processes and manager.robotwin_serial_execution.calls == []
+    assert not manager.processes and manager.run_handlers["robotwin_serial_native"].calls == []

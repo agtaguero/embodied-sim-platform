@@ -95,7 +95,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     data_assets = DataAssetService(manager.directory)
     official_acquisitions = OfficialAcquisitionService(data_assets, manager.directory, capacity=manager.compute_lock)
     resource_evaluation = ResourceEvaluationService(manager, composed_tasks)
-    manager.resource_evaluation = resource_evaluation
+    manager.register_run_handler("qualified_composed_instances", resource_evaluation)
     dataset_assets = PublishedDatasetAssets(data_assets, generation, resources)
     rollout_assets = RolloutAssets(data_assets, manager)
     generation_workbench = GenerationWorkbench(generation)
@@ -105,9 +105,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     dataset_compositions = DatasetCompositionService(data_assets, dataset_assets)
     protocol_execution = ProtocolExecutionService(manager, protocol_plans)
     robotwin_models = RoboTwinModelRegistry(manager)
-    manager.models.legacy.robotwin_registry = robotwin_models
+    manager.models.legacy.attach_native_registry(robotwin_models)
     robocasa_models = RoboCasaModelRegistry(manager)
-    manager.models.legacy.robocasa_registry = robocasa_models
+    manager.models.legacy.attach_native_registry(robocasa_models)
     from local_platform.robodojo.service import RoboDojoExecutionService
     from local_platform.robodojo.api import mount_robodojo_execution_api
     robodojo_execution = RoboDojoExecutionService(manager, protocol_plans)
@@ -137,13 +137,11 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     robotwin_serial_execution = wrapped["robotwin_serial_execution"]
     robocasa_serial_execution = wrapped["robocasa_serial_execution"]
     libero_execution = wrapped["libero_execution"]
-    manager.protocol_execution = protocol_execution
-    manager.robodojo_execution = robodojo_execution
-    manager.maniskill_execution = maniskill_execution
-    manager.simpler_execution = simpler_execution
-    manager.robotwin_serial_execution = robotwin_serial_execution
-    manager.robocasa_serial_execution = robocasa_serial_execution
-    manager.libero_execution = libero_execution
+    for source_kind, service in (("protocol_cases", protocol_execution), ("robodojo_native", robodojo_execution),
+                                 ("maniskill_native", maniskill_execution), ("simpler_native", simpler_execution),
+                                 ("robotwin_serial_native", robotwin_serial_execution),
+                                 ("robocasa_serial_native", robocasa_serial_execution), ("libero_native", libero_execution)):
+        manager.register_run_handler(source_kind, service)
     from local_platform.composed_evaluations.service import ComposedEvaluationService
     from local_platform.composed_evaluations.api import mount_composed_evaluations_api
     composed_evaluations = ComposedEvaluationService(manager, protocol_plans, protocol_execution)

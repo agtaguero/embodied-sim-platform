@@ -26,8 +26,13 @@ class ModelControl:
         from local_platform.vla.control import PretrainedControl
         self.compute_lock = compute_lock
         self.pretrained = PretrainedControl(self, self.compute_lock)
-        self.robotwin_registry = None
-        self.robocasa_registry = None
+        # Fixed-family registries own their records' views and recovery.
+        self.native_registries = ()
+
+    def attach_native_registry(self, registry):
+        if registry in self.native_registries:
+            raise ValueError("Native model registry is already attached")
+        self.native_registries += (registry,)
 
     def _save(self, table, item):
         assert table == "models"
@@ -51,8 +56,8 @@ class ModelControl:
         return [self._model_view(value) for value in values]
 
     def _model_view(self, model):
-        for registry in (self.robotwin_registry, self.robocasa_registry):
-            if registry is not None and registry.owns(model):
+        for registry in self.native_registries:
+            if registry.owns(model):
                 return registry.model(model["id"])
         return model
 
@@ -139,8 +144,7 @@ class ModelControl:
 
     def start(self):
         for model in self.list():
-            if model["status"] == "VALIDATING" and not any(registry is not None and registry.owns(model)
-                    for registry in (self.robotwin_registry, self.robocasa_registry)):
+            if model["status"] == "VALIDATING" and not any(registry.owns(model) for registry in self.native_registries):
                 model.update(status="REJECTED", error="服务重启时验证中断，请重新注册")
                 self._save("models", model)
         self.pretrained.start()

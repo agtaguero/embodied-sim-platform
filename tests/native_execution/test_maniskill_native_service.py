@@ -39,7 +39,7 @@ def fixture(tmp_path, monkeypatch):
     raw = module.ManiSkillExecutionService(manager, plans, project=tmp_path)
     lifecycle, plans, wrapped = bind_evaluation_lifecycle(manager, plans, maniskill_execution=raw)
     service = wrapped['maniskill_execution']
-    manager.maniskill_execution = service
+    manager.register_run_handler("maniskill_native", service)
     app = FastAPI()
     mount_maniskill_execution_api(app, service)
     mount_evaluation_lifecycle_api(app, lifecycle)

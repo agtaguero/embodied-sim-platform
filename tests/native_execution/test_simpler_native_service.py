@@ -40,7 +40,7 @@ def service_fixture(tmp_path, monkeypatch, data):
     raw = module.SimplerExecutionService(manager, plans, project=tmp_path)
     lifecycle, plans, wrapped = bind_evaluation_lifecycle(manager, plans, simpler_execution=raw)
     service = wrapped['simpler_execution']
-    manager.simpler_execution = service
+    manager.register_run_handler("simpler_native", service)
     app = FastAPI(); mount_simpler_execution_api(app, service); mount_evaluation_lifecycle_api(app, lifecycle)
     manager.compute_lock.start()
     yield manager, service, plan, frozen, TestClient(app), config

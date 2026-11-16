@@ -17,7 +17,7 @@ def app(tmp_path):
 
 def test_actual_app_mounts_metadata_only_robotwin_routes(app, monkeypatch):
     service = app.state.robotwin_serial_execution
-    assert service is app.state.manager.robotwin_serial_execution
+    assert service is app.state.manager.run_handlers["robotwin_serial_native"]
     assert service.registry is app.state.robotwin_models
 
     def forbidden(*args, **kwargs):
@@ -70,7 +70,7 @@ def test_legacy_evaluation_rejects_bilateral_before_reading_single_arm_manifest(
 def test_versioned_wrapper_exposes_bilateral_versions_and_preserves_current_readiness(app):
     manager, registry = app.state.manager, app.state.robotwin_models
     assert registry.models is manager.models.legacy
-    assert manager.models.legacy.robotwin_registry is registry
+    assert registry in manager.models.legacy.native_registries
     identifier = "b" * 16
     original = {"id": identifier, "name": "historical qualification fixture", "algorithm": "pi05-libero",
                 "status": "READY", "model_kind": "vision_language_action",

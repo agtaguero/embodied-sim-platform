@@ -44,7 +44,7 @@ def fixture(tmp_path, monkeypatch):
     raw = module.RoboDojoExecutionService(manager, plans, project=tmp_path)
     lifecycle, plans, wrapped = bind_evaluation_lifecycle(manager, plans, robodojo_execution=raw)
     service = wrapped['robodojo_execution']
-    manager.robodojo_execution = service
+    manager.register_run_handler("robodojo_native", service)
     app = FastAPI()
     mount_robodojo_execution_api(app, service)
     mount_evaluation_lifecycle_api(app, lifecycle)

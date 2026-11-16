@@ -31,7 +31,7 @@ def setup(tmp_path, monkeypatch):
         manager.compute_lock.start()
         service = ResourceEvaluationService(manager, tasks)
         service.start()
-        manager.resource_evaluation = service
+        manager.register_run_handler("qualified_composed_instances", service)
         mount_resource_evaluation_api(client.app, service)
         identity = {"source_runtime_identity": saved["native_validation"]["runtime_identity"], "test_only": True}
         identity["sha256"] = digest(identity)

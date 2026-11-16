@@ -39,7 +39,7 @@ def fixture(tmp_path, monkeypatch):
     raw = module.RoboTwinSerialService(manager, plans, registry, project=tmp_path)
     lifecycle, _, wrapped = bind_evaluation_lifecycle(manager, plans, robotwin_serial_execution=raw)
     service = wrapped['robotwin_serial_execution']
-    manager.robotwin_serial_execution = service
+    manager.register_run_handler("robotwin_serial_native", service)
     app = FastAPI()
     mount_robotwin_serial_api(app, service)
     mount_evaluation_lifecycle_api(app, lifecycle)

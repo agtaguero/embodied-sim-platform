@@ -22,7 +22,8 @@
 
 ## 依赖方向
 
-应用工厂装配领域服务；运行存储、队列和业务库不反向导入 `server`。
+应用工厂装配领域服务；运行存储、队列和业务库不反向导入 `server`。运行管理器按 `source_kind` 通过
+`register_run_handler` 登记负责的执行服务（启动前、每类一次），固定模型族登记表经 `attach_native_registry` 接入。
 媒体编码与 episode 录制共用 `native/media.py`，不依赖运行控制面；共用执行 HTTP 路由位于
 `protocol_plans/execution_api.py`，由各执行领域的 API 挂载，不属于执行源码清单。
 领域 API 不导入应用工厂 `app/`，避免装配入口与领域包形成双向依赖。顶层包之间不新增双向导入

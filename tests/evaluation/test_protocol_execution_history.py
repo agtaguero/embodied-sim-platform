@@ -18,7 +18,7 @@ def history(evaluation_comparison_saved):
     raw = ProtocolExecutionService(manager, plans)
     lifecycle, _, wrapped = bind_evaluation_lifecycle(manager, plans, protocol_execution=raw)
     service = wrapped['protocol_execution']
-    manager.protocol_execution = service
+    manager.register_run_handler("protocol_cases", service)
     value = evaluation_comparison_saved.create('pe-history')
 
     def enqueue(index=0, *, controller=None, driver=False):

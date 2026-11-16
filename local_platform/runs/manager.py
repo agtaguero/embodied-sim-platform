@@ -25,6 +25,8 @@ from .repository import Store
 from .results import validate_worker_result
 from local_platform.native.environment import allowed_environment
 
+RESOURCE_SOURCE = "qualified_composed_instances"
+PROTOCOL_SOURCE = "protocol_cases"
 NATIVE_SOURCES = frozenset({"robodojo_native", "maniskill_native", "simpler_native", "robotwin_serial_native", "robocasa_serial_native", "libero_native"})
 
 
@@ -61,14 +63,17 @@ class Manager:
         self.execution_leases = {}
         self._pending_execution_cleanup = {}
         self.models = ModelControl(directory, self.terminate, self.compute_lock)
-        self.resource_evaluation = None
-        self.protocol_execution = None
-        self.robodojo_execution = None
-        self.maniskill_execution = None
-        self.simpler_execution = None
-        self.robotwin_serial_execution = None
-        self.robocasa_serial_execution = None
-        self.libero_execution = None
+        # Services owning each run source kind, declared once by the app factory.
+        self.run_handlers = {}
+
+    def register_run_handler(self, source_kind, service):
+        if source_kind not in NATIVE_SOURCES | {RESOURCE_SOURCE, PROTOCOL_SOURCE}:
+            raise ValueError("Unknown run source kind: " + str(source_kind))
+        if source_kind in self.run_handlers:
+            raise ValueError("Run source kind already has a handler: " + source_kind)
+        if self._started:
+            raise RuntimeError("Run handlers must be registered before the manager starts")
+        self.run_handlers[source_kind] = service
 
     def config(self) -> dict:
         path = self.directory / "settings.json"
@@ -188,9 +193,9 @@ class Manager:
                     else:
                         self.store.update(run["id"], status="failed", finished_at=now(),
                                           error="控制服务重启；未确认远端attempt的运行不会自动重复执行")
-            if self.protocol_execution is not None:
+            if self.run_handlers.get(PROTOCOL_SOURCE) is not None:
                 from local_platform.protocol_execution.history_controllers import recover_controllers
-                recover_controllers(self.protocol_execution)
+                recover_controllers(self.run_handlers[PROTOCOL_SOURCE])
             self.models.start()
             from local_platform.native.resource_requirements import run_mode
             self.dispatch_pool = DispatchPool(self.queue, self._dispatch_run, self.compute_lock,
@@ -240,10 +245,10 @@ class Manager:
         finish_external_cleanup = getattr(self.models, "finish_external_cleanup", None)
         if finish_external_cleanup:
             finish_external_cleanup()
-        if self.resource_evaluation is not None:
+        if self.run_handlers.get(RESOURCE_SOURCE) is not None:
             # Runtime probes can borrow a run's allocation and retain their
             # inherited descriptor after a failed reap. Stop them first.
-            self.resource_evaluation.close()
+            self.run_handlers[RESOURCE_SOURCE].close()
         for run_id, outcome in list(self._pending_execution_cleanup.items()):
             if self.store.get(run_id).get('source_kind') in NATIVE_SOURCES:
                 self._release_native_execution(run_id, outcome)
@@ -489,15 +494,15 @@ class Manager:
             self.terminate(process)
         if policy_process:
             self.terminate(policy_process)
-        if run.get("protocol_task_controller") and self.protocol_execution:
+        if run.get("protocol_task_controller") and self.run_handlers.get(PROTOCOL_SOURCE):
             from local_platform.protocol_execution.history_controllers import finalize_controller_children
-            finalize_controller_children(self.protocol_execution, run_id)
+            finalize_controller_children(self.run_handlers[PROTOCOL_SOURCE], run_id)
         return run
 
     def delete(self, run_id: str) -> dict:
         with self.proc_lock:
             run = self.store.get(run_id)
-            if run.get("source_kind") in {"robodojo_native", "maniskill_native", "simpler_native", "robotwin_serial_native", "robocasa_serial_native", "libero_native"}:
+            if run.get("source_kind") in NATIVE_SOURCES:
                 native = self._native_execution_service(run["source_kind"])
                 namespace = run["source_kind"].removesuffix("_native")
                 if native is None or not native.get(run[f"{namespace}_execution_id"]).get("deleted"):
@@ -505,9 +510,10 @@ class Manager:
             if run.get("protocol_task_controller") or run.get("protocol_task_controller_id"):
                 # Keep historical case evidence until its parent is completed
                 # or explicitly deleted, even though replay is retired.
-                if self.protocol_execution is None:
+                protocol = self.run_handlers.get(PROTOCOL_SOURCE)
+                if protocol is None:
                     raise HTTPException(409, "无法确认所属评测状态，不能删除历史任务证据")
-                execution = self.protocol_execution.get(run["protocol_execution_id"])
+                execution = protocol.get(run["protocol_execution_id"])
                 if not execution.get("deleted") and not execution["results_complete"]:
                     raise HTTPException(409, "所属历史评测尚未完成；请先删除评测任务再清理证据")
             if controller := run.get("protocol_task_controller_id"):
@@ -527,8 +533,8 @@ class Manager:
             if run.get("source_kind") == "model_generation":
                 raise HTTPException(409, "模型采集尝试属于持久账本，不能删除诊断或发布来源")
             self.store.delete(run_id)
-            if run.get("source_kind") == "qualified_composed_instances" and self.resource_evaluation:
-                self.resource_evaluation.release_run(run_id)
+            if run.get("source_kind") == RESOURCE_SOURCE and self.run_handlers.get(RESOURCE_SOURCE):
+                self.run_handlers[RESOURCE_SOURCE].release_run(run_id)
         return {"id": run_id, "deleted": True}
 
     def _dispatch_run(self, run_id):
@@ -616,12 +622,7 @@ class Manager:
                     self.policy_processes.pop(run_id, None)
 
     def _native_execution_service(self, source):
-        return {"robodojo_native": self.robodojo_execution,
-                "maniskill_native": self.maniskill_execution,
-                "simpler_native": self.simpler_execution,
-                "robotwin_serial_native": self.robotwin_serial_execution,
-                "robocasa_serial_native": self.robocasa_serial_execution,
-                "libero_native": self.libero_execution}.get(source)
+        return self.run_handlers.get(source) if source in NATIVE_SOURCES else None
 
     def _release_native_execution(self, run_id, outcome):
         # Failed cleanup retains the lease and the owner FD until an explicit
@@ -657,8 +658,8 @@ class Manager:
             if run_id in self.processes or run_id in self.policy_processes:
                 raise RuntimeError('运行子进程仍未回收，执行资源保持占用')
             lease = self.execution_leases[run_id]
-        if self.resource_evaluation is not None:
-            probes = self.resource_evaluation.bindings.leases
+        if self.run_handlers.get(RESOURCE_SOURCE) is not None:
+            probes = self.run_handlers[RESOURCE_SOURCE].bindings.leases
             with probes.owner_gate.lock:
                 if lease.id in probes.processes:
                     raise RuntimeError('运行时检查子进程仍未回收，执行资源保持占用')
@@ -675,12 +676,11 @@ class Manager:
         if getattr(self, "cluster_execution", None) is not None:
             if requested.get("source_kind") in {None, "generic_run"}:
                 return self._execute_cluster(run_id)
-            if requested.get("source_kind") == "qualified_composed_instances":
-                if self.resource_evaluation is None:
+            if requested.get("source_kind") == RESOURCE_SOURCE:
+                if self.run_handlers.get(RESOURCE_SOURCE) is None:
                     raise RuntimeError("固定资源评估服务未装配")
-                return self.resource_evaluation.execute_cluster(run_id)
-            if requested.get("source_kind") not in {"libero_native", "maniskill_native", "simpler_native",
-                    "robodojo_native", "robotwin_serial_native", "robocasa_serial_native"}:
+                return self.run_handlers[RESOURCE_SOURCE].execute_cluster(run_id)
+            if requested.get("source_kind") not in NATIVE_SOURCES:
                 raise RuntimeError("该评测入口尚无完整的云端模型与模拟器共置合同；禁止回退本机执行，请使用独立原生入口并重新冻结计划")
             native_service = self._native_execution_service(requested["source_kind"])
             if native_service is None:
@@ -713,7 +713,7 @@ class Manager:
             lease.assert_current()
             if self.stop.is_set() or self.store.get(run_id)["status"] != "queued":
                 return
-            resource = self.resource_evaluation if source == "qualified_composed_instances" else None
+            resource = self.run_handlers.get(RESOURCE_SOURCE) if source == RESOURCE_SOURCE else None
             if source == "model_generation":
                 raise RuntimeError("通用模型采集合成已退役；旧任务仅保留审计与已发布产物")
             if source == "protocol_cases":
@@ -742,9 +742,9 @@ class Manager:
                 external_cleanup_pending = True
             raise
         finally:
-            if source == "protocol_cases" and self.protocol_execution:
+            if source == PROTOCOL_SOURCE and self.run_handlers.get(PROTOCOL_SOURCE):
                 from local_platform.protocol_execution.history_controllers import finalize_controller_children
-                finalize_controller_children(self.protocol_execution, run_id)
+                finalize_controller_children(self.run_handlers[PROTOCOL_SOURCE], run_id)
             if source in NATIVE_SOURCES:
                 self._release_native_execution(run_id, outcome)
             else:

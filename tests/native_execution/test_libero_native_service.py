@@ -36,7 +36,7 @@ def fixture(tmp_path, monkeypatch):
     raw = module.LiberoExecutionService(manager, plans, project=tmp_path)
     lifecycle, _, wrapped = bind_evaluation_lifecycle(manager, plans, libero_execution=raw)
     service = wrapped['libero_execution']
-    manager.libero_execution = service
+    manager.register_run_handler("libero_native", service)
     app = FastAPI(); mount_libero_execution_api(app, service); mount_evaluation_lifecycle_api(app, lifecycle)
     manager.compute_lock.start()
     with authenticated_client(app) as client:
@@ -133,4 +133,4 @@ def test_full_application_mounts_native_libero_and_closes_cleanly(tmp_path):
         assert options.status_code == 200, options.text
         assert options.json()['protocol_ids'] == [module.PROTOCOL_ID]
         assert client.get('/api/libero-executions').json()['total'] == 0
-        assert app.state.manager.libero_execution is app.state.libero_execution
+        assert app.state.manager.run_handlers["libero_native"] is app.state.libero_execution

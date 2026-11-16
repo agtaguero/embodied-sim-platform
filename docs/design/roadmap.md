@@ -51,10 +51,6 @@ CI 尚未启用；需要时配置工作流与权限。控制面可安装包在�
   `generation → data_assets → resource_evaluation → scene_composition → generation`
   （`data_assets/rollout_dataset.py` 校验 `resource_evaluation.contract`、`scene_composition/worker.py`
   读取 `generation.portable.task`）及 `native → worker_resources → execution_capacity → native`。
-- **服务装配**：执行后端（`cluster_execution`）已在工厂中先于其他服务构造，并作为 `Manager`、
-  `ExecutionCapacity` 的构造参数传入。运行管理器仍以属性形式持有评测执行服务、`resource_evaluation`
-  及模型注册表（`manager.models.legacy.*_registry`），因为这些服务构造时需要管理器的存储与队列；
-  下一步把运行分派改为显式的处理器登记，再移除这些属性。
 - **测试与前端**：启用 CI（软件回归已不依赖宿主 CPU/GPU 与驱动，普通 runner 可用 `-m "not egl"` 运行；
   前端加入 build、test、lint、format:check）。逐处复核 34 处 exhaustive-deps 警告，修正后下调
   `--max-warnings`。页面检查采用 Playwright 冒烟（构建产物 + 临时数据根 + 令牌登录 → 各工作区加载），
