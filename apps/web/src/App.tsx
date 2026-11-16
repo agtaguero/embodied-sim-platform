@@ -1,13 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, ArrowRight, ArrowUpRight, Box, BrainCircuit, CheckCircle2, ChevronRight, Clock3, Cpu, FlaskConical, Layers3, LayoutDashboard, LoaderCircle, Menu, RefreshCw, Video, Workflow, X, XCircle } from 'lucide-react'
 import { api } from './shared/api'
 import { usePolledResource } from './shared/usePolledResource'
-import ModelCenter from './features/models/ModelCenter'
-import GenerationCenter from './features/generation/GenerationCenter'
 import type { GenerationDestination, GenerationNavigation } from './features/generation/generation-navigation'
-import CaptureCenter from './features/generation/CaptureCenter'
-import ResourceCenter from './features/resources/ResourceCenter'
-import DataAssetCenter from './features/data/DataAssetCenter'
 import RuntimeInspectionNotice from './features/runs/RuntimeInspectionNotice'
 import ExecutionCapacityPanel from './features/runs/ExecutionCapacityPanel'
 import { LogoutButton } from './features/auth/AccessGate'
@@ -23,6 +18,13 @@ import { BatchPanel } from './features/runs/BatchPanel'
 import { RunTable } from './features/runs/RunTable'
 import { RunDetail } from './features/runs/RunDetail'
 import { SystemPanel } from './features/runs/SystemPanel'
+
+// Each workspace section is its own chunk, fetched on first visit.
+const ModelCenter = lazy(() => import('./features/models/ModelCenter'))
+const GenerationCenter = lazy(() => import('./features/generation/GenerationCenter'))
+const CaptureCenter = lazy(() => import('./features/generation/CaptureCenter'))
+const ResourceCenter = lazy(() => import('./features/resources/ResourceCenter'))
+const DataAssetCenter = lazy(() => import('./features/data/DataAssetCenter'))
 
 const moduleCards = [
   {section: 'resources' as const, view: 'overview', name: '资产与场景', icon: Box, step: '01', summary: '组织可复用的资产、场景和任务', flow: '资产 → 场景模板 → 任务定义 → 任务实例'},
@@ -186,6 +188,7 @@ export default function App() {
         <div className="page-heading"><div><div className="eyebrow">{workspaceSections[section].name}</div><h1>{section === 'overview' ? '开始今天的工作' : title}</h1><p>{sectionDescriptions[section]}</p></div><button className="button secondary refresh-button" disabled={refreshing} onClick={() => void manualRefresh()}><RefreshCw size={15} className={refreshing ? 'spin' : ''}/>刷新状态</button></div>
         {invalidGenerationContext && <div className="alert error" role="alert">生成入口的上下文无效，请重新选择任务与路线。<a className="text-button" href={workspaceHref('data', 'routes')}>返回生成路线</a></div>}
         {overviewEnabled && connectionError && <div className="alert error" role="alert"><XCircle size={18}/><div><strong>无法更新工作台数据</strong><p>{connectionError}。请确认本地 API 服务已启动。{overview ? '当前显示上次成功获取的数据。' : ''}</p></div><button className="text-button" onClick={() => void manualRefresh()}>重试</button></div>}
+        <Suspense fallback={<div className="loading-surface"><LoaderCircle size={26} className="spin"/><strong>正在加载页面</strong></div>}>
         {invalidGenerationContext ? null : section === 'resources' ? <ResourceCenter showNotice={showNotice} refreshToken={modelsRefreshToken}/>
           : section === 'data' ? ['sources', 'datasets'].includes(view) ? <DataAssetCenter mode={view === 'datasets' ? 'datasets' : 'sources'} navigation={generationNavigation} showNotice={showNotice} refreshToken={modelsRefreshToken}/> : <GenerationCenter view="generations" refreshToken={modelsRefreshToken} showNotice={showNotice} navigation={generationNavigation} onOpenDestination={openGenerationDestination}/>
           : loading && !overview ? <div className="loading-surface"><LoaderCircle size={26} className="spin"/><strong>正在读取工作台</strong></div>
@@ -206,6 +209,7 @@ export default function App() {
             </>}
           </>}
         {visitedEvaluation.current && <div hidden={invalidGenerationContext || section !== 'evaluation'}><ModelCenter showNotice={showNotice} refreshToken={modelsRefreshToken} benchmarks={benchmarks}/></div>}
+        </Suspense>
         <footer className="page-footer"><span><Box size={13}/> SIMLAB 本地仿真工作台</span><span>资产与场景 · 模型评测 · 数据合成</span></footer>
       </main>
     </div>
