@@ -148,8 +148,9 @@
       "cleanup_complete": true,
       "objects_cleaned": true
     },
-    "test_cluster_retained_for_parent_cleanup": true,
-    "forced_pod_or_node_deletion": false
+    "test_cluster_retained_for_parent_cleanup": false,
+    "forced_pod_or_node_deletion": false,
+    "dedicated_kind_cluster_removed": true
   },
   "software_regression": {
     "command": "python -m pytest tests/cluster_execution/test_executor.py tests/cluster_execution/test_model_qualification.py -q",
@@ -280,6 +281,190 @@
       "broken_links": 0,
       "validation_metadata_errors": 0
     },
-    "independent_review": "Multi-agent review found and fixed capture publication cancellation races, generic cancellation overwrites, remote-preflight lock blocking, controller dataset decoding, failed external-admission revocation and native catalog model-ID handling."
+    "independent_review": "Multi-agent review found and fixed capture publication cancellation races, generic cancellation overwrites, remote-preflight lock blocking, controller dataset decoding, failed external-admission revocation and native catalog model-ID handling.",
+    "post_merge": {
+      "source_tree_matches_tested_branch": true,
+      "pytest_passed": 265,
+      "pytest_seconds": 9.6,
+      "frontend_test_files_passed": 25,
+      "frontend_build": "passed",
+      "static_checks": "passed",
+      "main_worktree_clean_before_record": true
+    }
+  },
+  "code_commit": "5dbac9f7e1e96c6c3aebe06cae43101cd3c55177",
+  "cleanup": {
+    "status": "completed",
+    "inventory": ".local-data/maintenance/cluster-resource-pool-20261116.json.gz",
+    "temporary_tree_removed_kib": 4092864,
+    "worktree_removed": true,
+    "completed_branch_deleted": true,
+    "scope": "Dedicated kind nodes, worker image tags/known superseded images, isolated test data/logs/credentials and completed task worktree. Existing shared base images and other users temporary directories were not pruned.",
+    "preserved": "Installed environments, official inputs, models, original installation materials, and main frontend build. Environment links were unlinked without traversing targets.",
+    "storage_summary": {
+      ".cache": [
+        {
+          "path": ".cache/conda",
+          "size_kib": 859360
+        },
+        {
+          "path": ".cache/mesa_shader_cache",
+          "size_kib": 1972
+        },
+        {
+          "path": ".cache/pip",
+          "size_kib": 39064
+        },
+        {
+          "path": ".cache/uv-groot17-offline",
+          "size_kib": 4607244
+        },
+        {
+          "path": ".cache/uv-protobuf",
+          "size_kib": 33776
+        },
+        {
+          "path": ".cache/warp",
+          "size_kib": 7992
+        },
+        {
+          "path": ".cache/nvidia",
+          "size_kib": 46892
+        },
+        {
+          "path": ".cache/jax",
+          "size_kib": 584
+        },
+        {
+          "path": ".cache/uv-robotwin",
+          "size_kib": 8425988
+        },
+        {
+          "path": ".cache/uv-robodojo-pi05",
+          "size_kib": 15614472
+        },
+        {
+          "path": ".cache/robocasa",
+          "size_kib": 2764
+        },
+        {
+          "path": ".cache/wheels",
+          "size_kib": 29580140
+        },
+        {
+          "path": ".cache/retired-native-synthesis-20261113",
+          "size_kib": 578828
+        },
+        {
+          "path": ".cache/robodojo-pi05",
+          "size_kib": 4
+        },
+        {
+          "path": ".cache/huggingface",
+          "size_kib": 205232
+        },
+        {
+          "path": ".cache/npm",
+          "size_kib": 40
+        },
+        {
+          "path": ".cache/ov",
+          "size_kib": 9847664
+        },
+        {
+          "path": ".cache/matplotlib",
+          "size_kib": 932
+        },
+        {
+          "path": ".cache/torch",
+          "size_kib": 156
+        },
+        {
+          "path": ".cache/downloads",
+          "size_kib": 1602308
+        },
+        {
+          "path": ".cache/robotwin",
+          "size_kib": 1256
+        },
+        {
+          "path": ".cache/uv",
+          "size_kib": 87001576
+        },
+        {
+          "path": ".cache/uv-simpler",
+          "size_kib": 743304
+        },
+        {
+          "path": ".cache/isaacsim-6.2",
+          "size_kib": 2048080
+        },
+        {
+          "path": ".cache",
+          "size_kib": 161249632
+        }
+      ],
+      ".local-data": [
+        {
+          "path": ".local-data/platform",
+          "size_kib": 2160
+        },
+        {
+          "path": ".local-data/runtime-home",
+          "size_kib": 8880
+        },
+        {
+          "path": ".local-data/source-replay",
+          "size_kib": 104456836
+        },
+        {
+          "path": ".local-data/maintenance",
+          "size_kib": 12756
+        },
+        {
+          "path": ".local-data/logs",
+          "size_kib": 16
+        },
+        {
+          "path": ".local-data/model-bindings",
+          "size_kib": 72
+        },
+        {
+          "path": ".local-data",
+          "size_kib": 104480724
+        }
+      ],
+      ".runtimes": [
+        {
+          "path": ".runtimes/tools",
+          "size_kib": 2233656
+        },
+        {
+          "path": ".runtimes/assets",
+          "size_kib": 43483936
+        },
+        {
+          "path": ".runtimes/envs",
+          "size_kib": 137780996
+        },
+        {
+          "path": ".runtimes/python",
+          "size_kib": 505960
+        },
+        {
+          "path": ".runtimes/sources",
+          "size_kib": 45141928
+        },
+        {
+          "path": ".runtimes/overlays",
+          "size_kib": 17124
+        },
+        {
+          "path": ".runtimes",
+          "size_kib": 229163604
+        }
+      ]
+    },
+    "storage_assessment": "Large existing caches remain reusable runtime/install caches; source-replay is retained official input, and runtime environments/assets/sources are needed for later formal qualification. No model directory expansion was performed."
   }
 }
