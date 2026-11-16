@@ -565,3 +565,40 @@ def test_journal_write_failure_still_stops_child_without_confirming_release(serv
     monkeypatch.setattr(host, '_save', original_save)
     assert sessions.recover() == {'closed': 1, 'pending': 0}
     assert control.query(identifier)['state'] == 'CLOSED'
+
+
+def test_terminal_state_seen_by_renewal_is_reported_instead_of_a_lost_lease(tmp_path, monkeypatch):
+    # Renewal can observe FAILED before the loading poll does; the cause is the
+    # terminal session state, not a lost lease.
+    monkeypatch.setenv(AUTH_ENV, 'private-external-control-test-token')
+    config = config_for('http://127.0.0.1:9')
+    config['lease_seconds'] = 1
+
+    class Control:
+        timeout = 1
+
+        def __init__(self, record):
+            self.record = record
+
+        def state(self, identifier, value):
+            request = self.record['request']
+            return {'id': identifier, 'request_sha256': digest(request), 'model_version': request['model_version'],
+                    'scope': request['scope'], 'binding': request['binding'],
+                    'integration_plan_sha256': request['integration_plan']['sha256'],
+                    'budgets': request['budgets'], 'state': value}
+
+        def create(self, identifier, _request):
+            return self.state(identifier, 'STARTING')
+
+        def query(self, identifier):
+            return self.state(identifier, 'STARTING')
+
+        def renew(self, identifier):
+            return self.state(identifier, 'FAILED')
+
+        def close(self, identifier):
+            return self.state(identifier, 'CLOSED')
+    monkeypatch.setattr(ExternalSessions, '_client', lambda self, record: Control(record))
+    with pytest.raises(RuntimeError, match='became FAILED'):
+        with ExternalSessions(tmp_path / 'platform').session(config):
+            pytest.fail('a failed session cannot yield')

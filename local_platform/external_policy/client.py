@@ -204,6 +204,8 @@ class ExternalSessions:
         with self.lock:
             self.active.add(identifier)
         stop, lease_lost = threading.Event(), threading.Event()
+        # A terminal state seen by renewal is the cause; report it, not the lease.
+        ended = [None]
         renew_thread = None
         last_renewed = [time.monotonic()]
         lease_lock = threading.Lock()
@@ -219,6 +221,7 @@ class ExternalSessions:
                 try:
                     response = self._check_response(client.renew(identifier), record)
                     if response['state'] in TERMINAL:
+                        ended[0] = response['state']
                         lease_lost.set()
                         return
                     with lease_lock:
@@ -241,6 +244,8 @@ class ExternalSessions:
             while time.monotonic() < deadline:
                 if cancel():
                     raise InterruptedError('External policy session cancelled')
+                if ended[0]:
+                    raise RuntimeError('External policy session became ' + ended[0])
                 if lease_lost.is_set():
                     raise RuntimeError('External policy session lease was lost')
                 try:
@@ -266,6 +271,8 @@ class ExternalSessions:
                 stop.wait(min(.1, max(0., deadline - time.monotonic())))
             else:
                 raise TimeoutError('External policy session loading timed out')
+            if ended[0]:
+                raise RuntimeError('External policy session became ' + ended[0])
             if cancel() or lease_lost.is_set():
                 raise InterruptedError('External policy session was cancelled or lost its lease')
             endpoint, token = response.get('endpoint'), response.get('token')
@@ -286,6 +293,8 @@ class ExternalSessions:
                       'input_profile_id': request['model_version']['descriptor']['input_profile'],
                       'output_profile_id': request['model_version']['descriptor']['output_profile']}
             yield result
+            if ended[0]:
+                raise RuntimeError('External policy session became ' + ended[0] + ' during execution')
             if lease_lost.is_set():
                 raise RuntimeError('External policy session lease was lost during execution')
         finally:
