@@ -71,10 +71,14 @@ def _visible_devices(devices):
     if allocation is not None and allocation != 'all':
         tokens = [value.strip() for value in allocation.split(',')]
         # none/void/empty/MIG/unknown assignments cannot grant whole GPUs.
-        if any(not (value.isdecimal() or value.startswith('GPU-')) for value in tokens):
+        if any(not (value.isdecimal() or re.fullmatch(r'GPU-[a-fA-F0-9-]+', value)) for value in tokens):
             return []
-        allowed = {row['uuid'] for row in devices if row['uuid'] in tokens or str(row['index']) in tokens}
-        devices = [row for row in devices if row['uuid'] in allowed]
+        # Numeric tokens select HOST devices when the container is created.
+        # Its nvidia-smi indices may be renumbered, so the current enumeration
+        # is authoritative; do not reinterpret the host indices here. UUID-only
+        # allocations can still be intersected without assuming an index map.
+        if all(value.startswith('GPU-') for value in tokens):
+            devices = [row for row in devices if row['uuid'] in tokens]
     if not devices:
         return []
     mask = os.environ.get('CUDA_VISIBLE_DEVICES')

@@ -124,12 +124,39 @@ def test_api_accepts_n_resources_and_rejects_coercion_atomically(tmp_path, devic
 
 
 @pytest.mark.parametrize('setting,expected', [('all', [0, 1, 2]), ('none', []), ('void', []), ('', []),
-                                            ('GPU-a,GPU-c', [0, 2]), ('1', [1]), ('MIG-a', [])])
+                                            ('GPU-a,GPU-c', [0, 2]), ('MIG-a', []),
+                                            ('0:0', []), ('1,MIG-a', []), ('1,unknown', [])])
 def test_nvidia_allocation_is_a_whole_gpu_boundary(monkeypatch, setting, expected):
     values = [{'index': i, 'uuid': f'GPU-{name}'} for i, name in enumerate('abc')]
     monkeypatch.setenv('NVIDIA_VISIBLE_DEVICES', setting)
     monkeypatch.delenv('CUDA_VISIBLE_DEVICES', raising=False)
     assert [row['index'] for row in gpu._visible_devices(values)] == expected
+
+
+@pytest.mark.parametrize('allocation,uuids', [('1', ['GPU-b']), ('1,3', ['GPU-b', 'GPU-d']),
+                                            ('1,GPU-d', ['GPU-b', 'GPU-d'])])
+def test_host_numeric_allocation_trusts_container_enumeration(monkeypatch, allocation, uuids):
+    # A host GPU selected as 1 is enumerated as index0 inside this container.
+    values = [{'index': i, 'uuid': uuid} for i, uuid in enumerate(uuids)]
+    monkeypatch.setenv('NVIDIA_VISIBLE_DEVICES', allocation)
+    monkeypatch.delenv('CUDA_VISIBLE_DEVICES', raising=False)
+    assert gpu._visible_devices(values) == values
+    monkeypatch.setenv('CUDA_VISIBLE_DEVICES', '0')
+    monkeypatch.setattr(gpu, '_cuda_visible_uuids', lambda: {uuids[0]})
+    assert gpu._visible_devices(values) == values[:1]
+    monkeypatch.setattr(gpu, '_cuda_visible_uuids', lambda: {'GPU-e'})
+    assert gpu._visible_devices(values) == []
+
+
+def test_remapped_container_gpu_can_be_selected_by_local_index_or_uuid(monkeypatch):
+    monkeypatch.setenv('NVIDIA_VISIBLE_DEVICES', '1')
+    monkeypatch.delenv('CUDA_VISIBLE_DEVICES', raising=False)
+    monkeypatch.setattr(gpu.subprocess, 'run', lambda *a, **k: SimpleNamespace(
+        returncode=0, stdout='0, GPU-b, allocated GPU, 24000, 22000, None\n'))
+    assert gpu.select([0])[0]['uuid'] == 'GPU-b'
+    assert gpu.select(['GPU-b'])[0]['index'] == 0
+    with pytest.raises(ValueError, match='unavailable'):
+        gpu.select([1])
 
 
 def test_cuda_ordinals_resolve_to_uuid_and_intersect_container_allocation(monkeypatch):

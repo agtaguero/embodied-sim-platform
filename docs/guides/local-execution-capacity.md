@@ -16,9 +16,12 @@ CPU 数量和显存门槛拒绝字符串、布尔值和小数，以 SQLite 有�
 旧 1/2 槽位表在取得控制面与继承租约锁后事务迁移，保留预算、配置版本和租约历史；
 迁移失败整体回滚。一次成功修改只递增一次配置版本，没有实际变化时不递增。
 
-设备按 UUID 持久化，索引只用于显式选择。发现结果受 `NVIDIA_VISIBLE_DEVICES` 和
-`CUDA_VISIBLE_DEVICES` 的交集约束；CUDA 数字序号由短子进程向 CUDA driver 查询真实 UUID，
-不把逻辑序号当作 `nvidia-smi` 的物理编号。查询失败不给 GPU，不放开到宿主设备列表。
+设备按 UUID 持久化，索引只用于显式选择当前进程中 `nvidia-smi` 枚举的设备。
+[`NVIDIA_VISIBLE_DEVICES`](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/docker-specialized.html#gpu-enumeration)
+的数字是容器运行时使用的宿主选择，容器内可能重新编号；
+此时信任容器内枚举，不用宿主编号再次过滤。纯 UUID 分配仍按 UUID 取交集。
+`CUDA_VISIBLE_DEVICES` 进一步限制可用设备；CUDA 数字序号由短子进程向 CUDA driver 查询真实 UUID，
+不把逻辑序号当作 `nvidia-smi` 编号。查询失败不给 GPU，不放开到宿主设备列表。
 `none`、`void`、空分配关闭整卡可见范围；MIG 分配不提升为整卡权限。
 当前显存读数只是准入筛选，不是显存预留，也不保证任务不会 OOM。
 
