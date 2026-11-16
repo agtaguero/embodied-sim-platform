@@ -50,6 +50,7 @@ for index in range(req['max_candidates']):
  if req['seed']==102 and index==0: sys.exit(0)
 atomic_json(out/'provider-result.json',{'candidates':reports})
 ''')
+    monkeypatch.setattr(module, "provider_resource_mode", lambda provider: "cpu_shared")
     monkeypatch.setattr(module, "WORKER_SCRIPT", worker)
     service = GenerationService(FakeManager(), lambda: {"items": copy.deepcopy(recipes), "coverage": []})
     service.start()
@@ -473,7 +474,7 @@ def test_import_preserves_cross_instance_family_and_hashes_archive_once(setup, m
     metadata, arrays = read_episode(service.dataset_directory(original['id']), original['episodes'][0]['path'])
     metadata = {k: v for k, v in metadata.items() if k not in {'sha256', 'schema_version', 'array_file', 'array_sha256', 'size_bytes', 'arrays', 'T', 'uncompressed_bytes', 'candidate_id'}}
     monkeypatch.setattr(module, 'WORKER_SCRIPT', module.ROOT / 'local_platform/generation/worker.py')
-    receiver = GenerationService(SimpleNamespace(directory=tmp_path/'receiver'), lambda: [])
+    receiver = GenerationService(SimpleNamespace(directory=tmp_path/'receiver', compute_lock=service.manager.compute_lock), lambda: [])
     calls = []
     real_digest = module.file_digest
     monkeypatch.setattr(module, 'file_digest', lambda path: (calls.append(path), real_digest(path))[1])

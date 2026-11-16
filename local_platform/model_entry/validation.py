@@ -31,6 +31,7 @@ class ExternalValidations:
         self.queue = queue.Queue()
         self.stop = threading.Event()
         self.thread = None
+        self.dispatch_pool = None
 
     def _save(self, value):
         with self.lock, self.db:
@@ -102,78 +103,84 @@ class ExternalValidations:
                 if value['status'] not in TERMINAL:
                     value.update(status='INTERRUPTED', finished_at=now(), error='控制服务已重启；原检查不自动重复推理，请新建检查')
                     self._save(value)
-        self.thread = threading.Thread(target=self._dispatch, name='external-model-validation', daemon=True)
-        self.thread.start()
+        from local_platform.worker_resources import DispatchPool
+        self.dispatch_pool = DispatchPool(self.queue, self._execute, self.capacity, self.stop, 'external-model-validation').start()
+        self.thread = self.dispatch_pool.thread
 
     def close(self):
         self.stop.set()
-        self.queue.put(None)
-        if self.thread:
-            self.thread.join(timeout=15)
-            if self.thread.is_alive():
-                raise RuntimeError('外部模型检查尚未收尾，保留控制面所有权')
+        if self.dispatch_pool:
+            self.dispatch_pool.close(timeout=15)
         self.db.close()
 
-    def _dispatch(self):
-        while not self.stop.is_set():
-            identifier = self.queue.get()
-            if identifier is None:
-                break
-            value = self.get(identifier)
-            if value['status'] != 'QUEUED':
-                continue
-            cancelled = lambda: self.stop.is_set() or self.get(identifier)['status'] == 'CANCELLED'
-            lease = self.capacity.claim('external_model_validation', identifier, mode='exclusive', cancel=cancelled)
-            if lease is None:
-                self.cancel(identifier)
-                continue
-            outcome, held = 'failed', False
-            try:
-                lease.assert_current()
-                with self.lock:
-                    if cancelled() or self.get(identifier)['status'] != 'QUEUED':
-                        raise RuntimeError('检查已取消')
-                    value.update(status='RUNNING', started_at=now())
+    def _execute(self, identifier):
+        value = self.get(identifier)
+        if value['status'] != 'QUEUED':
+            return
+        cancelled = lambda: self.stop.is_set() or self.get(identifier)['status'] == 'CANCELLED'
+        try:
+            lease = self.capacity.claim('external_model_validation', identifier, mode='cpu_shared', cancel=cancelled)
+        except (RuntimeError, ValueError) as exc:
+            self.capacity.assert_owner()
+            with self.lock:
+                current = self.get(identifier)
+                if current['status'] == 'QUEUED':
+                    current.update(status='FAILED', finished_at=now(), error=str(exc)[:1800])
+                    self._save(current)
+            return
+        if lease is None:
+            self.cancel(identifier)
+            return
+        outcome, held = 'failed', False
+        try:
+            lease.assert_current()
+            with self.lock:
+                if cancelled() or self.get(identifier)['status'] != 'QUEUED':
+                    raise RuntimeError('检查已取消')
+                value.update(status='RUNNING', started_at=now())
+                self._save(value)
+            report, checks = self._probe(value, cancelled)
+            lease.assert_current()
+            with self.lock:
+                if cancelled():
+                    raise RuntimeError('观测动作检查已取消')
+                if consumer_identity() != value['consumer_runtime_identity']:
+                    raise RuntimeError('检查期间客户端代码或依赖发生变化，未授予准入')
+                recorded = self.registry.record_validation(value['version_id'], value['deployment_id'],
+                    consumer_runtime_identity=value['consumer_runtime_identity'], passed=True, checks=checks)
+                value.update(status='PASSED', finished_at=now(), report=report, validation=recorded)
+                self._save(value)
+                outcome = 'completed'
+        except Exception as exc:
+            # An attempt that lost ownership may not overwrite the recovering
+            # owner's validation or terminal job record, including with failure.
+            lease.assert_current()
+            from ..external_policy import ExternalCleanupPending
+            if isinstance(exc, ExternalCleanupPending):
+                self.cleanup.hold(lease, exc.session_ids)
+                held = True
+                value['cleanup_pending'] = True
+                value['cleanup_session_ids'] = list(exc.session_ids)
+            with self.lock:
+                current = self.get(identifier)
+                if current['status'] in TERMINAL:
+                    # Cancellation already published its outcome. Only append
+                    # later cleanup evidence; preserve its timestamp/reason.
+                    for key in ('cleanup_pending', 'cleanup_session_ids'):
+                        if key in value:
+                            current[key] = value[key]
+                    self._save(current)
+                else:
+                    error = ('检查已取消' if cancelled() else str(exc))[:1800]
+                    value.update(status='CANCELLED' if cancelled() else 'FAILED', finished_at=now(), error=error)
+                    if value['status'] == 'FAILED':
+                        value['validation'] = self.registry.record_validation(value['version_id'], value['deployment_id'],
+                            consumer_runtime_identity=value['consumer_runtime_identity'], passed=False,
+                            checks={'protocol_io': False}, error=error)
                     self._save(value)
-                report, checks = self._probe(value, cancelled)
-                lease.assert_current()
-                with self.lock:
-                    if cancelled():
-                        raise RuntimeError('观测动作检查已取消')
-                    if consumer_identity() != value['consumer_runtime_identity']:
-                        raise RuntimeError('检查期间客户端代码或依赖发生变化，未授予准入')
-                    recorded = self.registry.record_validation(value['version_id'], value['deployment_id'],
-                        consumer_runtime_identity=value['consumer_runtime_identity'], passed=True, checks=checks)
-                    value.update(status='PASSED', finished_at=now(), report=report, validation=recorded)
-                    self._save(value)
-                    outcome = 'completed'
-            except Exception as exc:
-                from ..external_policy import ExternalCleanupPending
-                if isinstance(exc, ExternalCleanupPending):
-                    self.cleanup.hold(lease, exc.session_ids)
-                    held = True
-                    value['cleanup_pending'] = True
-                    value['cleanup_session_ids'] = list(exc.session_ids)
-                with self.lock:
-                    current = self.get(identifier)
-                    if current['status'] in TERMINAL:
-                        # Cancellation already published its outcome. Only append
-                        # later cleanup evidence; preserve its timestamp/reason.
-                        for key in ('cleanup_pending', 'cleanup_session_ids'):
-                            if key in value:
-                                current[key] = value[key]
-                        self._save(current)
-                    else:
-                        error = ('检查已取消' if cancelled() else str(exc))[:1800]
-                        value.update(status='CANCELLED' if cancelled() else 'FAILED', finished_at=now(), error=error)
-                        if value['status'] == 'FAILED':
-                            value['validation'] = self.registry.record_validation(value['version_id'], value['deployment_id'],
-                                consumer_runtime_identity=value['consumer_runtime_identity'], passed=False,
-                                checks={'protocol_io': False}, error=error)
-                        self._save(value)
-            finally:
-                if not held:
-                    lease.release(outcome)
+        finally:
+            if not held:
+                lease.release(outcome)
 
     def _probe(self, job, cancelled):
         import numpy as np

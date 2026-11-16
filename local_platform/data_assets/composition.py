@@ -19,6 +19,8 @@ from .models import CompositionPreview, CompositionPublish
 from .registry import canonical
 from .service import identifier, now
 from local_platform.data_assets.dataset import atomic_json, digest, read_json, read_manifest, safe_path
+from local_platform.execution_capacity.configuration import dispatch_workers
+from local_platform.worker_resources import DispatchPool, cpu_lease, reap_process
 
 ROOT = Path(__file__).resolve().parents[2]
 ACTIVE = {'QUEUED', 'RUNNING', 'PUBLISHING'}
@@ -31,8 +33,10 @@ class DatasetCompositionService:
         self.root = self.generation.root.parent / 'data-asset-compositions'
         self.root.mkdir(parents=True, exist_ok=True)
         self.queue, self.stop = queue.Queue(), threading.Event()
-        self.thread, self.lease, self.process = None, None, None
-        self.preview_slots = threading.BoundedSemaphore(2)
+        self.thread = self.lease = self.dispatch_pool = None
+        self.capacity = self.generation.manager.compute_lock
+        self.processes = {}
+        self.pending_leases = {}
         with assets.repository.transaction() as db:
             db.execute('''CREATE TABLE IF NOT EXISTS composition_operations (
                 id TEXT PRIMARY KEY, idempotency_key TEXT NOT NULL UNIQUE,
@@ -137,26 +141,32 @@ class DatasetCompositionService:
             with self.lock, self.assets.repository.transaction() as db:
                 db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?', ('DATASET_COMPOSITION_PREVIEW', owner))
 
-    def _worker(self, request, directory):
+    def _worker(self, request, directory, execution_lease):
         directory.mkdir(parents=True, exist_ok=True)
         request_file, response_file = directory / 'request.json', directory / 'response.json'
         atomic_json(request_file, request)
         response_file.unlink(missing_ok=True)
-        environment = dict(os.environ, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1',
-                           PYTHONPATH=str(ROOT), CUDA_VISIBLE_DEVICES='', SIM_PLATFORM_COMPOSITION_PARENT_PID=str(os.getpid()))
-        process = subprocess.Popen([sys.executable, '-m', 'local_platform.data_assets.composition_worker',
-                                    str(request_file), str(response_file)], cwd=ROOT, env=environment,
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-        if request.get('mode') == 'publish':
-            self.process = process
+        environment = execution_lease.child_environment(dict(os.environ, PYTHONPATH=str(ROOT),
+                           SIM_PLATFORM_COMPOSITION_PARENT_PID=str(os.getpid())))
+        with self.lock:
+            if self.stop.is_set():
+                raise HTTPException(409, '组合服务正在停止')
+            execution_lease.assert_current()
+            process = subprocess.Popen([sys.executable, '-m', 'local_platform.data_assets.composition_worker',
+                                        str(request_file), str(response_file)], cwd=ROOT, env=environment,
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+                                       pass_fds=execution_lease.pass_fds)
+            self.processes[execution_lease.id] = process
         try:
             process.wait(timeout=120)
         except subprocess.TimeoutExpired as exc:
             process.kill(); process.wait()
             raise HTTPException(409, '组合CPU执行超过120秒预算') from exc
         finally:
-            if self.process is process:
-                self.process = None
+            reap_process(process)
+            with self.lock:
+                self.processes.pop(execution_lease.id, None)
+        execution_lease.assert_current()
         if not response_file.is_file():
             raise HTTPException(409, '组合CPU校验中断或超出资源预算')
         response = read_json(response_file)
@@ -169,13 +179,11 @@ class DatasetCompositionService:
 
     def preview(self, request):
         spec = CompositionPreview.model_validate(request).model_dump()
-        if not self.preview_slots.acquire(blocking=False):
-            raise HTTPException(429, '组合预览CPU资源正在使用，请稍后重试')
-        try:
+        with cpu_lease(self.capacity, 'composition_preview', identifier('preview'), cancel=self.stop, pending=self.pending_leases) as execution_lease:
             with self._inputs(spec) as inputs, tempfile.TemporaryDirectory(prefix='preview-', dir=self.root) as temporary:
-                return self._worker(inputs, Path(temporary))
-        finally:
-            self.preview_slots.release()
+                result = self._worker(inputs, Path(temporary), execution_lease)
+                execution_lease.assert_current()
+                return result
 
     def publish(self, request, key):
         spec = CompositionPublish.model_validate(request).model_dump()
@@ -200,8 +208,9 @@ class DatasetCompositionService:
             if any(self._parent(db, parent['version_id']) != parent for parent in preview['parents']):
                 raise HTTPException(409, '父版本或原生证据在预览后发生变化')
             active = sum(json.loads(row[0])['status'] in ACTIVE for row in db.execute('SELECT record FROM composition_operations'))
-            if active >= 8:
-                raise HTTPException(429, '本地组合队列已达8项预算')
+            limit = dispatch_workers(self.capacity.snapshot())
+            if active >= limit:
+                raise HTTPException(429, f'本地组合队列已达资源池{limit}项预算')
             operation_id = identifier('composition')
             record = {'id': operation_id, 'status': 'QUEUED', 'created_at': now(), 'updated_at': now(),
                       'name': spec['name'], 'dataset_id': 'dataset-' + operation_id, 'preview': preview, 'error': None}
@@ -237,6 +246,24 @@ class DatasetCompositionService:
         return operation
 
     def _execute(self, operation_id):
+        try:
+            with cpu_lease(self.capacity, 'dataset_composition', operation_id, cancel=self.stop, pending=self.pending_leases) as execution_lease:
+                self._execute_admitted(operation_id, execution_lease)
+                status = self.operation(operation_id)['status']
+                execution_lease.release('completed' if status == 'READY' else
+                                        'interrupted' if self.stop.is_set() else 'failed')
+        except Exception as exc:
+            with self.lock, self.assets.repository.transaction() as db:
+                operation = self._get(db, operation_id)
+                if self.stop.is_set():
+                    return
+                if operation['status'] == 'QUEUED' and not self.stop.is_set():
+                    self._save(db, operation, status='FAILED', error=str(exc)[:500])
+                    db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?',
+                               ('DATASET_COMPOSITION', operation_id))
+            raise
+
+    def _execute_admitted(self, operation_id, execution_lease):
         with self.lock, self.assets.repository.transaction() as db:
             operation = self._get(db, operation_id)
             if operation['status'] not in ACTIVE:
@@ -252,11 +279,16 @@ class DatasetCompositionService:
             with self.lock, self.assets.repository.lock:
                 if any(self._parent(self.assets.repository.db, parent['version_id']) != parent for parent in preview['parents']):
                     raise HTTPException(409, '冻结父版本在发布前已变化')
-            manifest = self._worker(request, directory)
+            manifest = self._worker(request, directory, execution_lease)
             with self.lock, self.assets.repository.transaction() as db:
+                execution_lease.assert_current()
+                if self.stop.is_set():
+                    raise RuntimeError('Dataset composition stopped before publication')
                 self._save(db, operation, status='PUBLISHING')
+            execution_lease.assert_current()
             binding = self.bridge.ensure_published(manifest, name=operation['name'])
             with self.lock, self.assets.repository.transaction() as db:
+                execution_lease.assert_current()
                 self._save(db, operation, status='READY', manifest_sha256=manifest['sha256'],
                            asset_id=binding['asset_id'], version_id=binding['version_id'], error=None)
                 db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?', ('DATASET_COMPOSITION', operation_id))
@@ -270,21 +302,19 @@ class DatasetCompositionService:
                     db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?', ('DATASET_COMPOSITION', operation_id))
         finally:
             # CPU inputs/results are reconstructible from the persisted frozen record.
-            if directory.exists():
-                shutil.rmtree(directory)
-            for partial in self.generation.datasets.glob('.' + operation['dataset_id'] + '.*.partial'):
-                shutil.rmtree(partial)
-
-    def _dispatch(self):
-        while not self.stop.is_set():
-            operation_id = self.queue.get()
-            if operation_id is None:
-                return
-            self._execute(operation_id)
+            # A failed reap retains both the process handle and its input files.
+            with self.lock:
+                still_running = execution_lease.id in self.processes
+            if not still_running:
+                if directory.exists():
+                    shutil.rmtree(directory)
+                for partial in self.generation.datasets.glob('.' + operation['dataset_id'] + '.*.partial'):
+                    shutil.rmtree(partial)
 
     def start(self):
         if self.thread is not None:
             return
+        self.capacity.assert_owner()
         lease = (self.root / 'worker.lock').open('a')
         try:
             fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -300,22 +330,24 @@ class DatasetCompositionService:
         for operation in operations:
             if operation['status'] in ACTIVE:
                 self.queue.put(operation['id'])
-        self.thread = threading.Thread(target=self._dispatch, daemon=True, name='dataset-composition-cpu')
-        self.thread.start()
+        self.dispatch_pool = DispatchPool(self.queue, self._execute, self.capacity, self.stop, 'dataset-composition-cpu').start()
+        self.thread = self.dispatch_pool.thread
 
     def close(self):
         self.stop.set()
-        self.queue.put(None)
-        if self.process is not None:
-            try:
-                self.process.terminate()
-            except ProcessLookupError:
-                pass
-        if self.thread is not None:
-            self.thread.join(timeout=125)
-            if self.thread.is_alive():
-                raise RuntimeError("Dataset composition dispatcher did not stop; worker lease remains held")
-            self.thread = None
+        with self.lock:
+            processes = tuple(self.processes.values())
+        for process in processes:
+            reap_process(process)
+        if self.dispatch_pool is not None:
+            self.dispatch_pool.close()
+            self.dispatch_pool = self.thread = None
+        with self.lock:
+            if self.processes:
+                raise RuntimeError("Dataset composition processes remain; worker lease is retained")
+        for lease_id, lease in tuple(self.pending_leases.items()):
+            lease.release('failed')
+            self.pending_leases.pop(lease_id)
         if self.lease is not None:
             self.lease.close()
             self.lease = None

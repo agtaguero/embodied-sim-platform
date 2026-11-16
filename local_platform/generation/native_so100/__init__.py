@@ -1,6 +1,8 @@
 """Official SO100 PickCube expert with six absolute revolute-joint commands."""
 from __future__ import annotations
 
+from local_platform.native.cpu_resources import assigned_cpu_threads
+
 import importlib
 import importlib.metadata
 import os
@@ -78,7 +80,7 @@ def generate(spec, output_dir, emit):
     from local_platform.runners.maniskill import task_metadata, _verify_native_task
     task = task_metadata(TASK)
     _verify_native_task(task, REGISTERED_ENVS[TASK])
-    torch.set_num_threads(1)
+    torch.set_num_threads(assigned_cpu_threads())
     solve = importlib.import_module('mani_skill.examples.motionplanning.so100.solutions.pick_cube').solve
     planner_seed = getattr(pymp, 'set_global_seed', None)
     previous_prompt = download_asset.prompt_yes_no

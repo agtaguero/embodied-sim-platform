@@ -9,5 +9,5 @@ def process_environment(config):
                    "TRANSFORMERS_OFFLINE": "1", "XLA_PYTHON_CLIENT_PREALLOCATE": "false",
                    "PYTHONDONTWRITEBYTECODE": "1"}
     if "cuda_device" in config:
-        environment["CUDA_VISIBLE_DEVICES"] = str(config["cuda_device"])
+        raise ValueError("Select GPU devices in execution capacity, not in model bindings")
     return environment

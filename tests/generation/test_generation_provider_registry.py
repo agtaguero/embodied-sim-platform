@@ -16,7 +16,7 @@ def repository(tmp_path):
     directory = tmp_path / "local_platform/generation/providers"
     directory.mkdir()
     value = {"schema_version": registry.SCHEMA, "id": "example", "module": "expert",
-             "sources": ["local_platform/helper.py"]}
+             "sources": ["local_platform/helper.py"], "resource_mode": "cpu_shared"}
     (directory / "example.json").write_text(json.dumps(value))
     return tmp_path
 
@@ -34,6 +34,22 @@ def test_existing_registrations_preserve_dispatch_and_have_scoped_identity(provi
     assert catalog.code_identity(provider) == registry.code_identity(provider)
 
 
+def test_every_provider_declares_its_actual_cpu_or_gpu_requirement():
+    for path in (registry.ROOT / "local_platform/generation/providers").glob("*.json"):
+        value = registry.registration(path.stem)
+        expected = "gpu" if path.stem.startswith(("maniskill_", "robotwin_")) else "cpu_shared"
+        assert value["resource_mode"] == registry.resource_mode(path.stem) == expected
+
+
+def test_resource_requirement_changes_invalidate_provider_identity(repository):
+    before = registry.code_identity("example", repository)
+    path = registration_path(repository)
+    value = json.loads(path.read_text())
+    value["resource_mode"] = "gpu"
+    path.write_text(json.dumps(value))
+    assert registry.code_identity("example", repository) != before
+
+
 @pytest.mark.parametrize("provider", ["../expert", "foo.bar", "os/path", "/tmp/expert", "", None])
 def test_request_provider_cannot_select_arbitrary_module(provider, repository, monkeypatch):
     monkeypatch.setattr(registry, "ROOT", repository)
@@ -48,6 +64,7 @@ def test_request_provider_cannot_select_arbitrary_module(provider, repository, m
     ("module", "os.path"), ("module", "../outside"), ("module", "/tmp/outside"),
     ("module", "native-hyphen"), ("id", "different"), ("schema_version", "future"),
     ("sources", "local_platform/helper.py"), ("sources", ["local_platform/helper.py"] * 2),
+    ("resource_mode", "exclusive"), ("resource_mode", "unknown"),
     ("extra", "ignored"),
 ])
 def test_registration_schema_is_strict(repository, field, value):
@@ -88,7 +105,7 @@ def test_unrelated_registration_and_implementation_leave_existing_capability_val
     frozen = {"execution": {"python": sys.executable, "versions": {}},
               "worker_code_sha256": worker.code_identity()}
     worker.verify_runtime(frozen)
-    other = {"schema_version": registry.SCHEMA, "id": "unrelated", "module": "new_expert", "sources": []}
+    other = {"schema_version": registry.SCHEMA, "id": "unrelated", "module": "new_expert", "sources": [], "resource_mode": "cpu_shared"}
     directory = repository / "local_platform/generation"
     (directory / "providers/unrelated.json").write_text(json.dumps(other))
     # An unrelated registration is outside the frozen worker and selected provider.

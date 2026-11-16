@@ -13,9 +13,9 @@ from local_platform.resources.service import content, reference
 
 
 @pytest.fixture
-def system(tmp_path):
+def system(tmp_path, execution_capacity):
     resources = ResourceService(tmp_path)
-    service = ResourceExecutionService(resources, tmp_path)
+    service = ResourceExecutionService(resources, tmp_path, capacity=execution_capacity)
     app = FastAPI()
     mount_resource_api(app, resources)
     mount_resource_execution_api(app, service)
@@ -122,7 +122,7 @@ def test_native_api_restore_persistence_and_reference_protection(system, tmp_pat
     # Reopen independent DB/service to verify real persisted state survives process lifetime.
     reopened = ResourceService(tmp_path)
     try:
-        restored = ResourceExecutionService(reopened, tmp_path)
+        restored = ResourceExecutionService(reopened, tmp_path, capacity=service.capacity)
         second = restored.trial(ref, max_steps=120)
         assert second["status"] == "completed", second.get("error")
         assert first["result"]["observations"] == second["result"]["observations"]
@@ -168,7 +168,7 @@ def test_single_local_worker_gate_and_restart_marks_interrupted(system):
         assert exc.value.status_code == 409
     with resources.repository.transaction():
         service._save({"trial_id": "trial_interrupted", "status": "running"})
-    ResourceExecutionService(resources, service.directory.parent)
+    ResourceExecutionService(resources, service.directory.parent, capacity=service.capacity)
     assert service.get("trial_interrupted")["status"] == "interrupted"
 
 
@@ -185,7 +185,7 @@ def test_next_gate_acquisition_recovers_previously_busy_startup(system):
     with service._gate():
         with resources.repository.transaction():
             service._save({"trial_id": "trial_busy_startup", "status": "running"})
-        other = ResourceExecutionService(resources, service.directory.parent)
+        other = ResourceExecutionService(resources, service.directory.parent, capacity=service.capacity)
         assert other.get("trial_busy_startup")["status"] == "running"
     with other._gate():
         assert other.get("trial_busy_startup")["status"] == "interrupted"

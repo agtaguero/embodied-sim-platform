@@ -23,7 +23,7 @@ def until(predicate, timeout=3):
 
 @pytest.fixture
 def capacity(tmp_path):
-    value = ExecutionCapacity(tmp_path).start()
+    value = ExecutionCapacity(tmp_path, cpu_slots=1).start()
     try:
         yield value
     finally:

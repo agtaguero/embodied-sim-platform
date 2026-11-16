@@ -1,4 +1,4 @@
-"""Native human capture sessions, with a lease and exclusive compute ownership."""
+"""Native human capture sessions with isolated resource-pool leases."""
 from __future__ import annotations
 
 import hashlib
@@ -23,6 +23,7 @@ from .capture_identity import code_identity as scoped_identity
 from local_platform.data_assets.dataset import atomic_json, canonical, publish_dataset, read_episode, read_json, source_fingerprint, write_episode
 from local_platform.native.serde import now
 from .worker import code_identity as worker_code_identity
+from local_platform.execution_capacity import CapacityUnavailable
 
 ROOT = Path(__file__).resolve().parents[2]
 LEASE_SECONDS = 8
@@ -116,7 +117,13 @@ class CaptureService:
             recipe = self._recipe(request["recipe_id"])
             capture_id, token = "cap-" + uuid.uuid4().hex, secrets.token_urlsafe(32)
             capacity = self.manager.compute_lock
-            lease = capacity.claim("capture", capture_id, mode="exclusive", timeout=0)
+            mode = recipe["resource_mode"]
+            if mode not in {"gpu", "cpu_shared"}:
+                raise ValueError("Capture recipe must declare its resource mode")
+            try:
+                lease = capacity.claim("capture", capture_id, mode=mode, timeout=0)
+            except CapacityUnavailable as exc:
+                raise HTTPException(409, str(exc)) from exc
             if lease is None:
                 raise HTTPException(409, "本机计算资源正被占用；请等待当前作业结束后采集")
             directory = self.root / capture_id
@@ -125,7 +132,9 @@ class CaptureService:
                       "last_contact": time.monotonic(), "started": time.monotonic(), "view": {},
                       "summary": {"id": capture_id, "created_at": now(), "status": "starting", "request": request,
                                   "token_sha256": hashlib.sha256(token.encode()).hexdigest(), "steps": 0,
-                                  "capture_code_sha256": None}}
+                                  "capture_code_sha256": None,
+                                  "execution_capacity": {"mode": lease.mode, "gpu_uuid": lease.gpu_uuid,
+                                                         "cpu_slots": lease.cpu_slots, "lease_id": lease.id}}}
             self.sessions[capture_id] = record
             try:
                 self._assert_current(record)
@@ -155,8 +164,9 @@ class CaptureService:
         lease = record["execution_lease"]
         pass_fds = lease.pass_fds
         env = os.environ.copy()
-        env.update(MUJOCO_GL="egl", PYOPENGL_PLATFORM="egl", OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1",
+        env.update(MUJOCO_GL="egl", PYOPENGL_PLATFORM="egl",
                    PYTHONPATH=str(ROOT) + os.pathsep + env.get("PYTHONPATH", ""))
+        env = lease.child_environment(env)
         # Native libraries may write diagnostics; stderr is never an RPC channel.
         return subprocess.Popen([recipe["execution"]["python"], "-u", "-m", "local_platform.generation.capture_worker",
                                  "--spec", str(directory / "spec.json"), "--output-dir", str(directory / "output")],

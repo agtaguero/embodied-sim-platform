@@ -3,18 +3,23 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from datetime import datetime, timezone
-import fcntl
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
+import shutil
+import threading
+from contextvars import ContextVar
 import tempfile
 from uuid import uuid4
 
 from fastapi import HTTPException
 
 from ..native.worker_identity import worker_code_identity
+from ..native.service_gate import ConcurrentServiceGate
+from ..worker_resources import cpu_lease, reap_process
+from ..execution_capacity.configuration import dispatch_workers
 
 from ..resources.service import digest, reference
 from .template import TASK_ID, LIMITATIONS, compile_task, create_template, resolve, sample_settings, check_native_constraints
@@ -28,11 +33,16 @@ def now():
 
 
 class ResourceExecutionService:
-    def __init__(self, resources, data_dir, *, runner=None):
+    def __init__(self, resources, data_dir, *, runner=None, capacity=None):
         self.resources = resources
+        self.capacity = capacity
         self.repo = resources.repository
         self.directory = Path(data_dir) / "resource-execution"
         self.directory.mkdir(parents=True, exist_ok=True)
+        self.owner_gate = ConcurrentServiceGate(self.directory / 'worker.lock')
+        self.execution_lease = ContextVar('resource_lease_' + str(id(self)), default=None)
+        self.processes, self.pending_leases = {}, {}
+        self.stop = threading.Event()
         self.python = os.environ.get("SIM_PLATFORM_RESOURCE_PYTHON", sys.executable)
         self.runner = runner or self._run_worker
         with self.repo.lock:
@@ -46,13 +56,14 @@ class ResourceExecutionService:
                 );
             """)
             self.repo.db.commit()
-        # Recover only under the same process gate used for every native request.
-        try:
-            with self._gate():
-                pass
-        except HTTPException as exc:
-            if exc.status_code != 409:
-                raise
+        # Constructors cannot recover records before application ownership.
+        if capacity is not None and capacity.snapshot()['status'] != 'unavailable':
+            try:
+                with self._gate():
+                    pass
+            except HTTPException as exc:
+                if exc.status_code != 409:
+                    raise
 
     def _recover(self):
         with self.repo.transaction():
@@ -64,39 +75,78 @@ class ResourceExecutionService:
 
     @contextmanager
     def _gate(self):
-        with (self.directory / "worker.lock").open("a") as handle:
+        with self.owner_gate.claim(self.capacity, self._recover):
+            yield
+
+    @contextmanager
+    def _execution(self, identifier):
+        with self._gate(), cpu_lease(self.capacity, 'resource_trial', identifier, cancel=self.stop,
+                                     pending=self.pending_leases) as lease:
+            token = self.execution_lease.set(lease)
             try:
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError as exc:
-                raise HTTPException(409, "本地资源试运行繁忙，请等待当前请求完成") from exc
-            try:
-                self._recover()
-                yield
+                yield lease
             finally:
-                fcntl.flock(handle, fcntl.LOCK_UN)
+                self.execution_lease.reset(token)
+
+    def _assert_execution(self):
+        lease = self.execution_lease.get()
+        if lease is None:
+            raise RuntimeError('Resource publication requires an active resource lease')
+        lease.assert_current()
+        return lease
+
+    def start(self):
+        self.stop.clear()
+        with self._gate():
+            pass
+
+    def close(self):
+        self.stop.set()
+        with self.owner_gate.lock:
+            processes = tuple(self.processes.items())
+        for identifier, process in processes:
+            reap_process(process)
+            with self.owner_gate.lock:
+                self.processes.pop(identifier, None)
+        with self.owner_gate.lock:
+            if self.owner_gate.users:
+                raise RuntimeError('Resource requests are still publishing; retain control-plane ownership')
+        for identifier, lease in tuple(self.pending_leases.items()):
+            lease.release('failed')
+            self.pending_leases.pop(identifier)
 
     def _run_worker(self, request):
+        lease = self._assert_execution()
         request = dict(request, implementation_sha256=worker_code_identity('local_platform.resource_execution.worker', ROOT))
-        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
-        env["PYTHONPATH"] = str(ROOT)
-        env["SIM_PLATFORM_RESOURCE_PARENT_PID"] = str(os.getpid())
-        env.setdefault("MUJOCO_GL", "egl")
-        env.setdefault("PYOPENGL_PLATFORM", "egl")
-        mesa = Path("/usr/share/glvnd/egl_vendor.d/50_mesa.json")
-        if mesa.exists():
-            env.setdefault("__EGL_VENDOR_LIBRARY_FILENAMES", str(mesa))
-            env.setdefault("LIBGL_ALWAYS_SOFTWARE", "1")
-        with tempfile.TemporaryDirectory(prefix="request-", dir=self.directory) as scratch:
-            scratch = Path(scratch)
+        env = lease.child_environment(dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONPATH=str(ROOT),
+                                            SIM_PLATFORM_RESOURCE_PARENT_PID=str(os.getpid())))
+        from local_platform.native.software_egl_driver import software_environment
+        env.update(software_environment())
+        scratch = Path(tempfile.mkdtemp(prefix='request-', dir=self.directory))
+        process = None
+        try:
             request_path, result_path = scratch / "request.json", scratch / "result.json"
             request_path.write_text(json.dumps(request, allow_nan=False))
             try:
                 with (scratch / "stderr.log").open("wb") as stderr:
-                    process = subprocess.run([self.python, "-m", "local_platform.resource_execution.worker",
-                                              str(request_path), str(result_path)], cwd=ROOT, env=env,
-                                             stdout=subprocess.DEVNULL, stderr=stderr, timeout=90)
+                    with self.owner_gate.lock:
+                        if self.stop.is_set():
+                            raise RuntimeError('Resource execution service is stopping')
+                        lease.assert_current()
+                        process = subprocess.Popen([self.python, "-m", "local_platform.resource_execution.worker",
+                                                   str(request_path), str(result_path)], cwd=ROOT, env=env,
+                                                   stdout=subprocess.DEVNULL, stderr=stderr, start_new_session=True,
+                                                   pass_fds=(*lease.pass_fds, self.owner_gate.descriptor))
+                        self.processes[lease.id] = process
+                    process.wait(timeout=90)
             except (OSError, subprocess.TimeoutExpired) as exc:
                 raise HTTPException(503, "原生worker不可用或超过90秒限制：" + type(exc).__name__) from exc
+            finally:
+                if process is not None:
+                    reap_process(process)
+                    with self.owner_gate.lock:
+                        self.processes.pop(lease.id, None)
+            lease.assert_current()
             if not result_path.is_file() or result_path.stat().st_size > 2 * 1024**2:
                 log = scratch / "stderr.log"
                 with log.open("rb") as stream:
@@ -110,12 +160,19 @@ class ResourceExecutionService:
             if process.returncode or "error" in result:
                 raise HTTPException(422, "原生执行失败：" + str(result.get("error", "worker exited"))[:600])
             return result
+        finally:
+            with self.owner_gate.lock:
+                reaped = lease.id not in self.processes
+            if reaped:
+                shutil.rmtree(scratch)
 
     def templates(self):
         return {"items": [{"template_id": TASK_ID, "name": "MuJoCo · Panda 推方块",
                             "purpose": "configuration_trial", "limitations": LIMITATIONS,
                             "max_control_steps": 120, "supports_native_saved_state": True}],
-                "execution": {"adapter": "local_subprocess", "concurrency": 1, "timeout_seconds": 90,
+                "execution": {"adapter": "local_subprocess", "concurrency": (
+                    dispatch_workers(self.capacity.snapshot()) if self.capacity is not None and
+                    self.capacity.snapshot()['cpu_slots'] is not None else None), "timeout_seconds": 90,
                               "durable_queue": False, "automatic_retry": False}}
 
     def create_template(self, name):
@@ -128,7 +185,7 @@ class ResourceExecutionService:
                     "native_checked": False, "limitations": LIMITATIONS}
 
     def sample(self, task_ref, seed, name):
-        with self._gate():
+        with self._execution('sample-' + uuid4().hex):
             with self.repo.lock:
                 task, scene = compile_task(self.resources, task_ref)
                 settings, attempts = sample_settings(scene, seed)
@@ -136,6 +193,7 @@ class ResourceExecutionService:
             snapshot = native["snapshot"]
             constraints = check_native_constraints(scene, settings, native["observation"])
             with self.repo.transaction():
+                self._assert_execution()
                 # Re-resolve after the native operation, so concurrent deletion cannot orphan it.
                 compile_task(self.resources, task_ref)
                 instance = self.resources._create({"kind": "instance", "name": name, "data": {
@@ -161,7 +219,7 @@ class ResourceExecutionService:
         return instance, task, snapshot
 
     def trial(self, instance_ref, *, max_steps=None, render=False):
-        with self._gate():
+        with self._execution('trial-' + uuid4().hex):
             with self.repo.transaction():
                 instance, task, snapshot = self._instance(instance_ref)
                 steps = max_steps if max_steps is not None else task["data"]["max_steps"]
@@ -182,6 +240,7 @@ class ResourceExecutionService:
                 record.update(status="failed", error=str(exc.detail if isinstance(exc, HTTPException) else exc)[:800])
             record["finished_at"] = now()
             with self.repo.transaction():
+                self._assert_execution()
                 self._save(record)
             return record
 

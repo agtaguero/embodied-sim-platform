@@ -77,6 +77,9 @@ def sequence(policy, manifest):
 
 
 def direct(args, manifest):
+    from local_platform.native.allocated_resources import configure_worker
+    if configure_worker() is None:
+        raise RuntimeError('Direct policy validation requires its coordinator GPU lease')
     from local_platform.vla.octo import load_policy
 
     policy = load_policy(ROOT, args.checkpoint, init_rng=args.seed)
@@ -108,16 +111,23 @@ def compare(left, right):
 def validate(args, manifest):
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
+    from scripts.validation.resource_pool import diagnostic_lease
+    with diagnostic_lease(output/'capacity', 'octo_transport', mode='gpu', gpu=args.gpu,
+                          cpu_threads=args.cpu_threads) as lease:
+        return _validate(args, manifest, output, lease)
+
+
+def _validate(args, manifest, output, lease):
     save(output / "inputs.json", manifest)
-    environment = {**os.environ, "CUDA_VISIBLE_DEVICES": args.gpu, "PYTHONNOUSERSITE": "1",
-                   "PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1"}
+    environment = lease.child_environment({**os.environ, "PYTHONNOUSERSITE": "1",
+                   "PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1"})
     python = str(ROOT / ".runtimes/envs/policy-octo/bin/python")
     command = [python, str(Path(__file__).resolve()), "--direct", "--checkpoint", args.checkpoint,
                "--seed", str(args.seed), "--output", str(output / "direct.json")]
     for item in manifest:
         command += ["--input-directory", item["directory"]]
     with OwnedProcesses(output / "direct-processes.json") as owner, (output / "direct.log").open("x") as log:
-        process = owner.start(command, cwd=ROOT, env=environment, stdout=log)
+        process = owner.start(command, cwd=ROOT, env=environment, stdout=log, pass_fds=lease.pass_fds)
         if process.wait(timeout=900) != 0:
             raise RuntimeError("Direct policy failed; see direct.log")
     reference = json.loads((output / "direct.json").read_text())
@@ -134,7 +144,7 @@ def validate(args, manifest):
         command = [python, "-u", "-m", "local_platform.vla.octo_worker", "--config", str(output / "policy-config.json"),
                    "--identity", identity, "--socket", str(endpoint), "--ready", str(ready_path)]
         with OwnedProcesses(output / "worker-processes.json") as owner, (output / "worker.log").open("x") as log:
-            process = owner.start(command, cwd=ROOT, env=environment, stdout=log)
+            process = owner.start(command, cwd=ROOT, env=environment, stdout=log, pass_fds=lease.pass_fds)
             deadline = time.monotonic() + 600
             while not ready_path.exists():
                 if process.poll() is not None:
@@ -180,7 +190,8 @@ if __name__ == "__main__":
     parser.add_argument("--input-directory", type=Path, action="append", required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--gpu", default="0")
+    parser.add_argument("--gpu",help="Optional visible GPU index or UUID; default selects from the pool")
+    parser.add_argument("--cpu-threads",type=int,help="Optional per-task CPU budget; default follows the pool")
     parser.add_argument("--direct", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if not 0 <= args.seed < 2**32:

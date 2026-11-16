@@ -17,5 +17,6 @@
     "local_platform/benchmarks/libero_catalog.py",
     "local_platform/generation/libero_shared/__init__.py",
     "local_platform/generation/libero_shared/replay.py"
-  ]
+  ],
+  "resource_mode": "cpu_shared"
 }

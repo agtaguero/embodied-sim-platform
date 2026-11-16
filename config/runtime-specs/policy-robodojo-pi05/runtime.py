@@ -172,8 +172,10 @@ def serve(args, root: Path, source: Path) -> None:
             raise FileNotFoundError(checkpoint / required)
     if (checkpoint / "model.safetensors").exists():
         raise RuntimeError("The admitted RoboDojo checkpoint uses Orbax/JAX, not a Torch override")
-    os.environ["XLA_PYTHON_CLIENT_MEM_FRACTION"] = "0.3"
-    os.environ["CUDA_VISIBLE_DEVICES"] = args.gpu
+    assigned = os.environ.get("SIM_PLATFORM_ASSIGNED_GPU")
+    if not assigned or os.environ.get("CUDA_VISIBLE_DEVICES") != assigned:
+        raise RuntimeError("Policy execution requires the assigned GPU lease")
+    os.environ["XLA_PYTHON_CLIENT_PREALLOCATE"] = "false"
     os.environ["JAX_PLATFORMS"] = "cuda"
     import yaml
     from setup_policy_server import main
@@ -198,7 +200,6 @@ def main() -> None:
     parser.add_argument("--task")
     parser.add_argument("--seed", type=int, default=0, choices=(0, 1, 2))
     parser.add_argument("--port", type=int, default=6000)
-    parser.add_argument("--gpu", default="0")
     args = parser.parse_args()
     root = args.project_root.expanduser().resolve()
     source = audit(root)

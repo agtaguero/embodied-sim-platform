@@ -31,6 +31,11 @@ class Lease:
         if not self.current:
             raise RuntimeError("lease fenced")
 
+    def child_environment(self, environment=None):
+        return {**(environment or {}), "CUDA_VISIBLE_DEVICES": "GPU-allocated",
+                "SIM_PLATFORM_ASSIGNED_GPU": "GPU-allocated", "SIM_PLATFORM_CPU_SLOTS": "2",
+                "OMP_NUM_THREADS": "2"}
+
     def release(self, outcome):
         self.assert_current()
         self.released.append(outcome)
@@ -42,6 +47,9 @@ class Capacity:
     def __init__(self):
         self.claims = []
         self.lease = Lease()
+
+    def snapshot(self):
+        return {"cpu_slots": 2, "task_cpu_slots": 1}
 
     def claim(self, scope, identifier, **kwargs):
         self.claims.append((scope, identifier, kwargs["mode"]))
@@ -154,7 +162,7 @@ def test_only_fixed_bilateral_family_is_registered_and_leased(service):
     assert model["algorithm"] == "pi05-libero"
     assert model["model_kind"] == "vision_language_action"
     assert model["execution_profile"] == io.PROFILE
-    assert service.test.capacity.claims == [("robotwin_model_validation", model["id"], "exclusive")]
+    assert service.test.capacity.claims == [("robotwin_model_validation", model["id"], "gpu")]
     assert service.test.capacity.lease.released == ["completed"]
     assert [command[3] for command in service.test.calls] == [
         "local_platform.robotwin_execution.policy", "local_platform.robotwin_execution.model_registry",
@@ -307,6 +315,7 @@ def test_native_source_can_use_server_runtime_setting(service):
 
 
 def test_capture_rejects_more_than_three_native_candidates(tmp_path, monkeypatch, robotwin_asset_fixtures_source):
+    monkeypatch.setattr("local_platform.native.allocated_resources.configure_worker", lambda renderer: None)
     from local_platform.robotwin_execution import native
     seeds, closed = [], []
     class InvalidNative:
@@ -353,8 +362,7 @@ def test_fenced_execution_cannot_publish_ready(service, monkeypatch):
     service.close()
 
 
-@pytest.mark.parametrize("device", [None, 0])
-def test_controlled_process_inherits_capacity_descriptors_and_is_reaped(service, tmp_path, monkeypatch, device):
+def test_controlled_process_inherits_capacity_descriptors_and_is_reaped(service, tmp_path, monkeypatch):
     captured = {}
     class Process:
         returncode = 0
@@ -367,7 +375,7 @@ def test_controlled_process_inherits_capacity_descriptors_and_is_reaped(service,
     service.compute_lock.owner_pass_fds = (17,)
     service.test.capacity.lease.pass_fds = (19,)
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "1,2")
-    environment = registry.process_environment({"cuda_device": device}) if device is not None else None
+    environment = registry.process_environment({})
     with (tmp_path / "process.log").open("w") as log:
         registry.RoboTwinModelRegistry._run(service, "a" * 16, [sys.executable, "fixed-cli"],
             service.test.capacity.lease, float("inf"), lambda: False, log, environment)
@@ -375,7 +383,8 @@ def test_controlled_process_inherits_capacity_descriptors_and_is_reaped(service,
     assert captured["start_new_session"] is True
     assert captured["env"]["HF_HUB_OFFLINE"] == "1"
     assert captured["env"]["PYTHONPATH"] == str(registry.ROOT)
-    assert captured["env"]["CUDA_VISIBLE_DEVICES"] == ("0" if device == 0 else "1,2")
+    assert captured["env"]["CUDA_VISIBLE_DEVICES"] == "GPU-allocated"
+    assert captured["env"]["OMP_NUM_THREADS"] == "2"
     assert len(service.test.terminated) == 1
     assert not service.processes
 
@@ -459,9 +468,8 @@ def test_failed_descendant_cleanup_keeps_qualification_lease_until_close_retry(s
     assert not service.processes and not service._pending_execution_cleanup
 
 
-def test_explicit_gpu_is_frozen_across_all_qualification_stages(service, monkeypatch):
+def test_allocated_gpu_is_shared_across_stages_but_not_frozen(service, monkeypatch):
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "1,2")
-    service.test.config["cuda_device"] = 0
     environments = []
 
     def run(identifier, command, lease, deadline, cancelled, log, environment):
@@ -471,18 +479,15 @@ def test_explicit_gpu_is_frozen_across_all_qualification_stages(service, monkeyp
     monkeypatch.setattr(service, "_run", run)
     model = ready(service)
     assert model["status"] == "READY"
-    assert environments == ["0"] * 4
-    assert service.binding(model["id"])["cuda_device"] == 0
+    assert environments == ["GPU-allocated"] * 4
+    assert "cuda_device" not in service.binding(model["id"])
     request = registry.bounded_json(service._folder(model["id"]) / "robotwin-request.json")
-    assert request["config"]["cuda_device"] == 0
-    service.test.config["cuda_device"] = 1
-    current = service.model(model["id"])
-    assert current["status"] == "BLOCKED"
-    assert "configuration" in current["error"]
-    assert service.models.model(model["id"])["status"] == "READY"
+    assert "cuda_device" not in request["config"]
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "GPU-another-host")
+    assert service.model(model["id"])["status"] == "READY"
 
 
-@pytest.mark.parametrize("device", [-1, True, "0", "0,1", None])
+@pytest.mark.parametrize("device", [-1, 0, True, "0", "0,1", None])
 def test_invalid_gpu_setting_never_queues_qualification(service, device):
     service.test.config["cuda_device"] = device
     model = service.submit()
@@ -491,9 +496,8 @@ def test_invalid_gpu_setting_never_queues_qualification(service, device):
     assert service.queue.empty()
 
 
-@pytest.mark.parametrize('field', ['CUDA_DEVICE_ORDER', 'LD_LIBRARY_PATH'])
+@pytest.mark.parametrize('field', ['LD_LIBRARY_PATH'])
 def test_renderer_environment_drift_revokes_current_qualification(service, monkeypatch, field):
-    service.test.config['cuda_device'] = 0
     model = ready(service)
     monkeypatch.setenv(field, 'changed-after-qualification')
     current = service.model(model['id'])

@@ -148,10 +148,7 @@ class RoboTwinModelRegistry(NativeModelRegistry):
             raise ValueError("RoboTwin validation_timeout must be an integer in [30, 3600]")
         result["validation_timeout"] = timeout
         if "cuda_device" in config:
-            device = config["cuda_device"]
-            if type(device) is not int or device < 0:
-                raise ValueError("RoboTwin cuda_device must be a nonnegative CUDA device index")
-            result["cuda_device"] = device
+            raise ValueError("Move cuda_device selection to the execution resource pool")
         return result
 
     def _folder(self, identifier):
@@ -281,7 +278,11 @@ class RoboTwinModelRegistry(NativeModelRegistry):
         if model["status"] != "VALIDATING":
             return model
         cancelled = lambda: self.stop.is_set() or self._owned(identifier)["status"] != "VALIDATING"
-        lease = self.compute_lock.claim("robotwin_model_validation", identifier, mode="exclusive", cancel=cancelled)
+        try:
+            lease = self.compute_lock.claim("robotwin_model_validation", identifier, mode="gpu", cancel=cancelled)
+        except Exception as exc:
+            self._update(identifier, status="BLOCKED", validation_stage="failed", error=str(exc))
+            raise
         if lease is None:
             return None
         outcome = "failed"
@@ -289,7 +290,7 @@ class RoboTwinModelRegistry(NativeModelRegistry):
             lease.assert_current()
             request = self._request(model)
             config, folder = request["config"], self._folder(identifier)
-            environment = process_environment(config)
+            environment = lease.child_environment(process_environment(config))
             binding = bounded_json(folder / "robotwin-binding.json", maximum=4 * 1024**2)
             runtimes = {key: _runtime_identity(config[key + "_python"]) for key in ("model", "native")}
             if (runtimes["model"]["python_version"] != binding["python_version"]
@@ -374,6 +375,8 @@ class RoboTwinModelRegistry(NativeModelRegistry):
 
 
 def _capture(source, output, report):
+    from local_platform.native.allocated_resources import configure_worker
+    configure_worker('sapien')
     """Only executed in the dedicated native process while its parent owns a lease."""
     from .native import NativeRoboTwin
     if output.exists() or report.exists():

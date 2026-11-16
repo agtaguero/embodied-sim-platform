@@ -1,4 +1,6 @@
 """Fixed GPU runtime setup and deterministic official PPO rollout loop."""
+
+from local_platform.native.cpu_resources import assigned_cpu_threads
 import importlib.metadata
 import os
 from contextlib import contextmanager
@@ -57,7 +59,7 @@ def prepare_runtime(execution, assets, *, task_id, label, runtime_paths,
     _verify_native_task(task_metadata(task_id), REGISTERED_ENVS[task_id])
     if not torch.cuda.is_available():
         raise ValueError(f'{label} PPO requires GPU policy and simulation')
-    torch.set_num_threads(1)
+    torch.set_num_threads(assigned_cpu_threads())
     _enable_gpu_physics(asset_root)
     return gym, torch, download_asset
 

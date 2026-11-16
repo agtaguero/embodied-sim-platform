@@ -14,7 +14,7 @@ from local_platform.generation import (
 def test_software_selection_tracks_device_namespace(monkeypatch, renderer, hardware_count):
     import os
 
-    fixed = {"required_device_extension": software_egl.DEVICE_EXTENSION}
+    fixed = {"required_device_extension": software_egl.DEVICE_EXTENSION, "environment": dict(renderer.ENVIRONMENT)}
     monkeypatch.setattr(software_egl, "identity", lambda **_: fixed)
     monkeypatch.setattr(software_egl, "_device_extensions", lambda:
                         ["EGL_EXT_device_drm"] * hardware_count + [software_egl.DEVICE_EXTENSION])
@@ -44,8 +44,8 @@ def test_missing_ambiguous_or_hardware_devices_never_select_a_fallback(monkeypat
 def test_old_fixed_ordinal_identity_cannot_authorize_new_selection(tmp_path, monkeypatch, renderer):
     vendor = tmp_path / "vendor.json"
     vendor.write_text(json.dumps({"ICD": {"library_path": "libEGL_mesa.so.0"}}))
-    monkeypatch.setitem(renderer.ENVIRONMENT, "__EGL_VENDOR_LIBRARY_FILENAMES", str(vendor))
-    monkeypatch.setattr(software_egl, "DRIVER_FILES", (str(vendor),))
+    monkeypatch.setattr(software_egl, "_driver_configuration", lambda:
+                        ({**renderer.ENVIRONMENT, "__EGL_VENDOR_LIBRARY_FILENAMES": str(vendor)}, (vendor,)))
     fixed = renderer.identity(fresh=True)
     assert fixed["device_selection_policy"] == software_egl.SELECTION_POLICY
     assert "MUJOCO_EGL_DEVICE_ID" not in fixed["environment"]
@@ -55,3 +55,28 @@ def test_old_fixed_ordinal_identity_cannot_authorize_new_selection(tmp_path, mon
     monkeypatch.setattr(software_egl, "configure_device", lambda: pytest.fail("Must reject before EGL"))
     with pytest.raises(ValueError, match="differs from the frozen plan"):
         renderer.configure(old)
+
+
+def test_explicit_driver_layout_is_not_tied_to_host_architecture(tmp_path, monkeypatch):
+    vendor = tmp_path / "deployment/vendor.json"
+    vendor.parent.mkdir()
+    vendor.write_text(json.dumps({"ICD": {"library_path": "libEGL_mesa.so.0"}}))
+    library = tmp_path / "custom-architecture/lib"
+    library.mkdir(parents=True)
+    for variable, filename in (("SIM_PLATFORM_EGL_LIBRARY", "libEGL.so.1"),
+                               ("SIM_PLATFORM_MESA_EGL_LIBRARY", "libEGL_mesa.so.0"),
+                               ("SIM_PLATFORM_MESA_DRI_LIBRARY", "swrast_dri.so")):
+        path = library / filename
+        path.write_bytes(b"frozen driver fixture")
+        monkeypatch.setenv(variable, str(path))
+    monkeypatch.setenv("SIM_PLATFORM_MESA_VENDOR_JSON", str(vendor))
+    monkeypatch.setenv("LP_NUM_THREADS", "7")
+    from local_platform.native import software_egl_driver
+    monkeypatch.setattr(software_egl_driver.ctypes.util, "find_library", lambda name: pytest.fail("Explicit deployment paths must be used"))
+    actual = software_egl.identity(fresh=True)
+    assert actual["environment"]["LIBGL_DRIVERS_PATH"] == str(library)
+    assert actual["environment"]["LD_LIBRARY_PATH"].split(":")[0] == str(library)
+    assert "LP_NUM_THREADS" not in actual["environment"]
+    monkeypatch.setattr(software_egl, "configure_device", lambda: {})
+    software_egl.configure(actual)
+    assert __import__("os").environ["LP_NUM_THREADS"] == "7"

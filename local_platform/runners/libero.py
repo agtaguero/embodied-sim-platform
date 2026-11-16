@@ -187,6 +187,8 @@ def run(spec, emit, record, *, media=None, output_dir, source_path=None):
     init_index = spec.get("init_state_index", 0)
     if type(init_index) is not int or not 0 <= init_index < entry["reference_initial_state_count"]:
         raise ValueError("init_state_index must select an official reference state (0–49)")
+    from local_platform.native.allocated_resources import configure_worker
+    configure_worker('egl')
     identity = source_identity(source_path)
     output_dir = Path(output_dir).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)

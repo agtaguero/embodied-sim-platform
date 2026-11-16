@@ -171,7 +171,8 @@ def test_portable_robot_extracts_only_robot_subtree(stage):
 
 @pytest.mark.native
 def test_full_native_panda_composition(stage, monkeypatch):
-    directory = Path("/home/byd/Projects/sim-platform/.cache/downloads/mujoco-menagerie-b0655057a9df/franka_emika_panda")
+    directory = Path(os.environ.get('SIM_PLATFORM_TEST_PANDA_ASSETS',
+        str(Path(__file__).resolve().parents[2] / '.cache/downloads/mujoco-menagerie-b0655057a9df/franka_emika_panda')))
     path = directory / "panda.xml"
     if not path.is_file():
         pytest.skip("Local read-only Menagerie Panda fixture is unavailable")

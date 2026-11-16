@@ -16,5 +16,6 @@
     "local_platform/generation/maniskill_shared/ppo_runtime.py",
     "local_platform/generation/maniskill_shared/profiles.py",
     "config/generation/maniskill-ppo-profiles/native_ppo.json"
-  ]
+  ],
+  "resource_mode": "gpu"
 }

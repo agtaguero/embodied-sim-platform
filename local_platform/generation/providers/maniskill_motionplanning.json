@@ -10,5 +10,6 @@
     "local_platform/generation/source_replay_assets.py",
     "local_platform/generation/maniskill_shared/__init__.py",
     "local_platform/generation/maniskill_shared/common.py"
-  ]
+  ],
+  "resource_mode": "gpu"
 }

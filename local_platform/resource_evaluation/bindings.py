@@ -1,13 +1,16 @@
 """Immutable resource, file, native runtime and evaluation implementation bindings."""
 from copy import deepcopy
+from contextlib import nullcontext
 import json
 import os
 from pathlib import Path
 import subprocess
+import uuid
 
 from fastapi import HTTPException
 
 from local_platform.data_assets.dataset import canonical, digest
+from local_platform.worker_resources import cpu_lease, reap_process
 from ..resources.models import Reference
 from ..resources.service import reference
 from .leases import ResourceEvaluationLeases
@@ -37,19 +40,37 @@ def source_family(item):
 
 
 class ResourceEvaluationBindings:
-    def __init__(self, composed, data_dir):
+    def __init__(self, composed, data_dir, *, capacity, worker_active):
         self.composed, self.repo = composed, composed.repo
-        self.leases = ResourceEvaluationLeases(composed, data_dir)
+        self.leases = ResourceEvaluationLeases(composed, data_dir, capacity=capacity, worker_active=worker_active)
 
-    def runtime(self):
+    def runtime(self, *, lease=None):
         env = dict(os.environ, PYTHONPATH=str(ROOT) + os.pathsep + os.environ.get("PYTHONPATH", ""))
         command = "import json; from local_platform.resource_evaluation.worker import runtime_identity; print(json.dumps(runtime_identity(),sort_keys=True))"
         try:
-            result = subprocess.run([self.composed.python, "-c", command], cwd=ROOT, env=env,
-                capture_output=True, timeout=30, check=True)
-            if len(result.stdout) > 256 * 1024:
+            allocation = nullcontext(lease) if lease is not None else cpu_lease(
+                self.leases.capacity, 'resource_runtime', uuid.uuid4().hex,
+                cancel=self.leases.stop, pending=self.leases.pending_leases)
+            with self.leases._gate(), allocation as allocated:
+                with self.leases.owner_gate.lock:
+                    if self.leases.stop.is_set():
+                        raise RuntimeError('Resource runtime inspection is stopping')
+                    process = subprocess.Popen([self.composed.python, "-c", command], cwd=ROOT,
+                        env=allocated.child_environment(env), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                        start_new_session=True, pass_fds=(*allocated.pass_fds, self.leases._gate_fd))
+                    self.leases.processes[allocated.id] = process
+                try:
+                    output, _ = process.communicate(timeout=30)
+                    if process.returncode:
+                        raise subprocess.CalledProcessError(process.returncode, process.args)
+                finally:
+                    reap_process(process)
+                    with self.leases.owner_gate.lock:
+                        self.leases.processes.pop(allocated.id, None)
+                allocated.assert_current()
+            if len(output) > 256 * 1024:
                 raise ValueError("Runtime identity exceeds its bound")
-            identity = json.loads(result.stdout)
+            identity = json.loads(output)
             source = identity["source_runtime_identity"]
             if identity["sha256"] != digest({k: v for k, v in identity.items() if k != "sha256"}):
                 raise ValueError("Runtime identity hash differs")
@@ -60,11 +81,11 @@ class ResourceEvaluationBindings:
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
             raise HTTPException(409, "固定实例模型评估运行时不可用：" + str(exc)[-800:]) from exc
 
-    def verify(self, plan):
+    def verify(self, plan, *, lease=None):
         binding = plan["resource_binding"]
         if binding.get("identity_sha256") != digest({k: v for k, v in binding.items() if k != "identity_sha256"}):
             raise HTTPException(409, "固定实例评估绑定摘要无效")
-        current = self.runtime()
+        current = self.runtime(lease=lease)
         if current != plan["execution"] or self.freeze(plan["request"]["instances"], current) != binding:
             raise HTTPException(409, "模型评估输入、原生环境或实现身份变化，请重新创建计划")
         self._verify_pin("resource_evaluation_plan", plan["id"], binding)

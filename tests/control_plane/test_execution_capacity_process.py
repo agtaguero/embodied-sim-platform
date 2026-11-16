@@ -142,3 +142,58 @@ os._exit(0)
         except ProcessLookupError:
             pass
         replacement.close()
+
+
+@pytest.mark.parametrize('tracked',[False,True])
+def test_generic_manager_cleanup_retries_after_child_reclamation(tmp_path,monkeypatch,tracked):
+    from contextlib import contextmanager
+    from local_platform.runs.manager import Manager
+    manager=Manager(tmp_path)
+    monkeypatch.setattr('local_platform.native.resource_requirements.run_mode',lambda _: 'cpu_shared')
+    manager.start()
+    run,_=manager.store.create({'benchmark_id':'cleanup-fixture'}, {}, None)
+    run_id=run['id']
+    children=[]
+    @contextmanager
+    def policy(_):
+        yield None
+    def execute(identifier,_):
+        child=subprocess.Popen([sys.executable,'-u','-c',"import sys;print('ready',flush=True);sys.stdin.read()"],
+            stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,start_new_session=True,
+            pass_fds=manager.execution_fds(identifier))
+        children.append(child)
+        assert child.stdout.readline().strip()=='ready'
+        if tracked:
+            with manager.proc_lock:
+                manager.processes[identifier]=child
+    monkeypatch.setattr(manager,'policy_session',policy)
+    monkeypatch.setattr(manager,'execute_environment',execute)
+    try:
+        with pytest.raises((CapacityConflict,RuntimeError)):
+            manager.execute(run_id)
+        assert run_id in manager.execution_leases and run_id in manager._pending_execution_cleanup
+        terminate=manager.terminate
+        if tracked:
+            def fail_reap(_):
+                raise RuntimeError('controlled reap failure')
+            monkeypatch.setattr(manager,'terminate',fail_reap)
+        with pytest.raises((CapacityConflict,RuntimeError)):
+            manager.close()
+        assert manager.compute_lock.snapshot()['status']=='draining'
+        assert run_id in manager.execution_leases
+        if tracked:
+            monkeypatch.setattr(manager,'terminate',terminate)
+        else:
+            children[0].communicate(timeout=5)
+        manager.close()
+        assert not manager.execution_leases and not manager._pending_execution_cleanup
+        assert not manager.processes and manager.compute_lock.snapshot()['status']=='unavailable'
+    finally:
+        for child in children:
+            if child.poll() is None:
+                Manager.terminate(child)
+            child.communicate(timeout=5)
+        monkeypatch.setattr(manager,'terminate',Manager.terminate)
+        manager.close()
+        manager.models.db.close()
+        manager.store.db.close()

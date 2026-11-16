@@ -20,6 +20,7 @@ def main():
     preview.add_argument('--runtime-root',type=Path,required=True)
     preview.add_argument('--directory',type=Path,required=True)
     preview.add_argument('--output',type=Path,required=True)
+    preview.add_argument('--workers',type=int,help='Optional parallel source cap; default follows the resource pool')
     run = commands.add_parser('apply')
     run.add_argument('--plan',type=Path,required=True)
     run.add_argument('--resume-interrupted',action='store_true',help='Explicitly resume finite candidate ledgers, at most two attempts per phase')
@@ -27,7 +28,7 @@ def main():
     if args.command == 'plan':
         if args.output.exists():
             parser.error('Plan output already exists; preserve it and use a new filename')
-        result = make_plan(args.source_id,args.runtime_root,args.directory)
+        result = make_plan(args.source_id,args.runtime_root,args.directory,workers=args.workers)
         atomic_json(args.output,result)
         print(json.dumps({'sha256':result['sha256'],'sources':len(result['sources']),'limits':result['limits']}))
     else:

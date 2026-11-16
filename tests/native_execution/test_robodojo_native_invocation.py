@@ -19,9 +19,16 @@ def project(tmp_path):
     assets = tmp_path / '.runtimes/assets/robodojo' / ASSET_REVISION / 'Assets'
     assets.mkdir(parents=True)
     (source / 'Assets').symlink_to(assets, target_is_directory=True)
-    for name in ('env_cfg', 'src', 'XPolicyLab'):
+    for name in ('env_cfg', 'src', 'XPolicyLab', 'env', 'task', 'utils'):
         (source / name).mkdir()
         (source / name / 'marker').write_text('fixed source')
+    shell = source / 'scripts/eval_policy.sh'
+    shell.parent.mkdir()
+    shell.write_text('export CUDA_VISIBLE_DEVICES="${device_id}"\npython -u src/eval_client/main.py "$@"\n')
+    subprocess.run(['git', 'init', '-q', str(source)], check=True)
+    subprocess.run(['git', '-C', str(source), 'add', 'scripts/eval_policy.sh'], check=True)
+    subprocess.run(['git', '-C', str(source), '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                    'commit', '-qm', 'fixed shell'], check=True)
     return tmp_path
 
 
@@ -60,9 +67,13 @@ def test_workspace_preserves_sources_and_cannot_reuse_old_output(project):
     command = spec(project)
     prepare_workspace(command)
     output = Path(command['cwd'])
-    for name in ('env_cfg', 'src', 'XPolicyLab'):
+    for name in ('env_cfg', 'src', 'XPolicyLab', 'env', 'task', 'utils'):
         assert (output / name).is_symlink()
         assert (output / name / 'marker').read_text() == 'fixed source'
+    shell = (output / 'scripts/eval_policy.sh').read_text()
+    assert '${SIM_PLATFORM_ASSIGNED_GPU:?GPU lease required}' in shell
+    assert 'local_platform.native.allocated_entry --renderer kit' in shell
+    assert 'export CUDA_VISIBLE_DEVICES="${device_id}"' in (Path(command['source']) / 'scripts/eval_policy.sh').read_text()
     assert not (Path(command['source']) / 'eval_result').exists()
     with pytest.raises(FileExistsError):
         prepare_workspace(command)
@@ -88,17 +99,19 @@ def test_policy_bootstrap_selects_own_environment_and_removes_inherited_python(p
     runtime = project / 'config/runtime-specs/policy-robodojo-pi05/runtime.py'
     runtime.parent.mkdir(parents=True)
     runtime.write_text("import json,os,sys; print(json.dumps({'args':sys.argv,'env':{key:os.getenv(key) for key in "
-                       "('PATH','PYTHONPATH','PYTHONHOME','VIRTUAL_ENV','CONDA_PREFIX','PYTHONNOUSERSITE')}}))")
-    command = policy_invocation(project, project / 'checkpoint', task='stack_bowls', policy_port=6010, seed=seed, device=1)
+                       "('PATH','PYTHONPATH','PYTHONHOME','VIRTUAL_ENV','CONDA_PREFIX','PYTHONNOUSERSITE','CUDA_VISIBLE_DEVICES')}}))")
+    command = policy_invocation(project, project / 'checkpoint', task='stack_bowls', policy_port=6010, seed=seed)
     env = {**os.environ, 'PYTHONHOME': '/foreign/python', 'PYTHONPATH': '/foreign/packages',
-           'VIRTUAL_ENV': '/foreign/env', 'CONDA_PREFIX': '/foreign/conda'}
+           'VIRTUAL_ENV': '/foreign/env', 'CONDA_PREFIX': '/foreign/conda',
+           'SIM_PLATFORM_ASSIGNED_GPU': 'GPU-allocated', 'CUDA_VISIBLE_DEVICES': 'GPU-allocated'}
     result = json.loads(subprocess.check_output(command, env=env, text=True, timeout=10))
     assert result['env']['PATH'].split(':')[0] == str(python.parent)
     assert result['env']['PYTHONPATH'] == str(project)
     assert result['env']['PYTHONHOME'] is result['env']['VIRTUAL_ENV'] is result['env']['CONDA_PREFIX'] is None
     assert result['env']['PYTHONNOUSERSITE'] == '1'
     assert result['args'][1:] == ['serve', '--project-root', str(project), '--checkpoint', str(project / 'checkpoint'),
-                                  '--task', 'stack_bowls', '--seed', str(seed), '--port', '6010', '--gpu', '1']
+                                  '--task', 'stack_bowls', '--seed', str(seed), '--port', '6010']
+    assert result['env']['CUDA_VISIBLE_DEVICES'] == 'GPU-allocated'
 
 
 @pytest.mark.parametrize('seed', [0, 1, 2])
@@ -127,8 +140,21 @@ def test_official_server_receives_matched_training_configuration(tmp_path, monke
     monkeypatch.setitem(sys.modules, 'yaml', SimpleNamespace(safe_load=json.loads))
     for key in ('XLA_PYTHON_CLIENT_MEM_FRACTION', 'CUDA_VISIBLE_DEVICES', 'JAX_PLATFORMS'):
         monkeypatch.setenv(key, 'fixture')
-    runtime.serve(SimpleNamespace(checkpoint=checkpoint, seed=seed, task='stack_bowls', port=6010, gpu='0'),
+    monkeypatch.setenv('SIM_PLATFORM_ASSIGNED_GPU', 'fixture')
+    runtime.serve(SimpleNamespace(checkpoint=checkpoint, seed=seed, task='stack_bowls', port=6010),
                   tmp_path, source)
     assert seen[0]['train_config_name'] == f'pi05_base_aloha_full_sim_arx-x5_seed_{seed}'
     assert seen[0]['seed'] == seed and seen[0]['model_path'] == str(checkpoint)
     assert seen[0]['action_dim'] == 14 and seen[0]['action_type'] == 'joint'
+
+
+def test_native_output_uses_external_data_root_and_rejects_escape(project, tmp_path):
+    data = tmp_path / 'mounted-data'
+    data.mkdir()
+    output = data / 'attempt'
+    fields = dict(task='stack_bowls', seed=0, run_id='fixture', policy_port=6010, data_root=data)
+    assert invocation(project, output, **fields)['cwd'] == str(output)
+    (data / 'escape').symlink_to(tmp_path, target_is_directory=True)
+    for invalid in (data, tmp_path / 'outside', data / 'escape' / 'attempt'):
+        with pytest.raises(ValueError, match='private data root'):
+            invocation(project, invalid, **fields)

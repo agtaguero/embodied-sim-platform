@@ -1,14 +1,14 @@
 """CPU checks, including the actual pinned official writer and reader when installed."""
 import copy
 import json
-from types import SimpleNamespace
+import sys
 import zipfile
 
 import numpy as np
 import pytest
 
 from local_platform.data_assets.dataset import iter_episodes, publish_dataset, write_episode
-from local_platform.generation.exports import lerobot_python
+from local_platform.generation.exports import lerobot_python, _run_lerobot
 from local_platform.generation.export_identity import code_identity
 from local_platform.generation.lerobot_export import inspect_source
 from tests.generation.test_generation_dataops import dataset
@@ -115,17 +115,34 @@ def test_official_worker_failure_cleans_temporary_files_and_releases_lease(gener
     dataset(service)
     # Select an existing regular file; the subprocess is replaced below.
     monkeypatch.setattr("local_platform.generation.exports.lerobot_python", lambda: service.dataset_directory("example") / "manifest.json")
-    def failed(*args, **kwargs):
-        assert kwargs["env"]["CUDA_VISIBLE_DEVICES"] == ""
-        assert kwargs["env"]["HF_HUB_OFFLINE"] == "1"
-        assert kwargs["env"]["OMP_NUM_THREADS"] == "1"
-        kwargs["stdout"].write("official readback mismatch")
-        return SimpleNamespace(returncode=1)
-    monkeypatch.setattr("local_platform.generation.exports.subprocess.run", failed)
+    service.manager.compute_lock.configure(4, [], task_cpu_slots=2)
+    def failed(command, work, environment, lease, log, **kwargs):
+        assert environment["CUDA_VISIBLE_DEVICES"] == ""
+        assert environment["HF_HUB_OFFLINE"] == "1"
+        assert environment["OMP_NUM_THREADS"] == "2"
+        assert lease.cpu_slots == 2 and len(lease.pass_fds) == 2
+        log.write("official readback mismatch")
+        return 1
+    monkeypatch.setattr("local_platform.generation.exports._run_lerobot", failed)
     result = client.post("/api/datasets/example/exports", json={"format": "lerobot_v3"})
     assert result.status_code == 422 and "official readback mismatch" in result.text
     assert not list((service.root / "exports").iterdir())
     assert service._export_leases == {}
+    assert service.manager.compute_lock.snapshot()["cpu_used"] == 0
+
+
+def test_cancelled_export_reaps_child_before_releasing_cpu_lease(execution_capacity, tmp_path):
+    from fastapi import HTTPException
+    from local_platform.native.processes import _read_registry, _live_group
+    lease = execution_capacity.claim("dataset_export", "cancelled-export", mode="cpu_shared")
+    with (tmp_path / "log.txt").open("w") as log:
+        with pytest.raises(HTTPException, match="导出已取消"):
+            with lease:
+                _run_lerobot([sys.executable, "-c", "import time; time.sleep(30)"], tmp_path,
+                             lease.child_environment(), lease, log, cancelled=lambda: True, max_wall_seconds=30)
+    registry = _read_registry(tmp_path / "processes.json")
+    assert all(not _live_group(identity) for identity in registry["processes"])
+    assert execution_capacity.snapshot()["cpu_used"] == 0
 
 
 @pytest.mark.native

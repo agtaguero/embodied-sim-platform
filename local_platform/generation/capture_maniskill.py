@@ -1,6 +1,8 @@
 """Single-reset Panda capture using native pd_ee_delta_pos control."""
 from __future__ import annotations
 
+from local_platform.native.cpu_resources import assigned_cpu_threads
+
 import os
 import numpy as np
 
@@ -42,7 +44,7 @@ class ManiSkillCapture(NativeCaptureSession):
             from mani_skill.utils import download_asset
             from mani_skill.utils.registration import REGISTERED_ENVS
             from local_platform.runners.maniskill import task_metadata, missing_assets, _verify_native_task
-            torch.set_num_threads(1)
+            torch.set_num_threads(assigned_cpu_threads())
             task = task_metadata(recipe['task_id'])
             _verify_native_task(task, REGISTERED_ENVS[recipe['task_id']])
             if missing_assets(task, asset_root, 'panda'):

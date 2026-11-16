@@ -23,6 +23,7 @@ import time
 import uuid
 
 from .admission_gate import AdmissionGate
+from local_platform.native.cpu_resources import available_slots
 
 
 MODES = frozenset({"exclusive", "cpu_shared", "gpu"})
@@ -41,6 +42,10 @@ class LeaseLostError(CapacityOwnershipError):
 
 class CapacityConflict(RuntimeError):
     """The requested run or configuration conflicts with active work."""
+
+
+class CapacityUnavailable(RuntimeError):
+    """A task cannot fit the configured CPU/GPU resource pool."""
 
 
 class InheritedLeaseBusy(CapacityConflict):
@@ -87,11 +92,12 @@ class ExecutionLease:
     _capacity: "ExecutionCapacity" = field(repr=False, compare=False)
 
     gpu_uuid: str | None = None
+    cpu_slots: int = 1
 
     def child_environment(self, environment=None):
         from .gpu import child_environment
         self.assert_current()
-        return child_environment(self.gpu_uuid, environment)
+        return child_environment(self.gpu_uuid, environment, cpu_slots=self.cpu_slots)
 
     @property
     def pass_fds(self):
@@ -112,7 +118,7 @@ class ExecutionLease:
 
 
 class ExecutionCapacity:
-    """Persistent FIFO capacity for supervisors sharing one canonical data root.
+    """Persistent resource reservations for one canonical data root.
 
     ``start`` must precede application recovery. A second control plane using
     this root fails closed. ``close`` follows child termination and supervisor
@@ -123,8 +129,9 @@ class ExecutionCapacity:
     supervisor thread; capacity state is observed through ``snapshot``.
     """
 
-    def __init__(self, directory, *, cpu_slots=1, gpu_min_free_memory_mib=2048):
-        _validate_slots(cpu_slots)
+    def __init__(self, directory, *, cpu_slots="auto", gpu_min_free_memory_mib=2048):
+        if cpu_slots != "auto":
+            _validate_slots(cpu_slots)
         _validate_gpu_memory(gpu_min_free_memory_mib)
         self.directory = Path(directory).resolve()
         self.database_path = self.directory / "execution-capacity.sqlite3"
@@ -146,6 +153,7 @@ class ExecutionCapacity:
         self._lease_inodes = {}
         self._gpu_available = []
         self._gpu_checked_at = 0.0
+        self._gpu_discovery_error = None
 
     @contextmanager
     def _transaction(self):
@@ -218,9 +226,12 @@ class ExecutionCapacity:
                     with self._transaction():
                         self._migrate_gpu_schema()
                         self._migrate_capacity_config()
+                        existing = db.execute("SELECT 1 FROM capacity_config WHERE singleton=1").fetchone()
                         db.execute("INSERT OR IGNORE INTO capacity_gpu_config VALUES(1,'[]')")
+                        initial_cpu = available_slots() if self._initial_cpu_slots == "auto" else self._initial_cpu_slots
                         db.execute("INSERT OR IGNORE INTO capacity_config VALUES(1,?,1,?)",
-                                   (self._initial_cpu_slots, self._initial_gpu_min_free_memory_mib))
+                                   (initial_cpu, self._initial_gpu_min_free_memory_mib))
+                        self._migrate_resource_schema(existing=bool(existing))
                         db.execute("UPDATE capacity_leases SET state='interrupted',finished_at=? WHERE state IN ('active','releasing')", (stamp,))
                         db.execute("DELETE FROM capacity_waiters")
                         db.execute("UPDATE capacity_owners SET state='interrupted',finished_at=? WHERE state='active'", (stamp,))
@@ -273,24 +284,75 @@ class ExecutionCapacity:
         self._db.execute("DROP TABLE capacity_config")
         self._db.execute("ALTER TABLE capacity_config_next RENAME TO capacity_config")
 
+    def _migrate_resource_schema(self, *, existing):
+        self._db.execute("""CREATE TABLE IF NOT EXISTS capacity_resource_config(
+            singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+            cpu_policy TEXT NOT NULL CHECK(cpu_policy IN ('auto','manual')),
+            gpu_policy TEXT NOT NULL CHECK(gpu_policy IN ('auto','manual')),
+            task_cpu_slots INTEGER NOT NULL CHECK(typeof(task_cpu_slots)='integer' AND task_cpu_slots>0))""")
+        cpu_policy = "manual" if existing or self._initial_cpu_slots != "auto" else "auto"
+        self._db.execute("INSERT OR IGNORE INTO capacity_resource_config VALUES(1,?,?,1)",
+                         (cpu_policy, "manual" if existing else "auto"))
+        for table in ("capacity_leases", "capacity_waiters"):
+            columns = {row[1] for row in self._db.execute(f"PRAGMA table_info({table})")}
+            if "cpu_slots" not in columns:
+                self._db.execute(f"ALTER TABLE {table} ADD COLUMN cpu_slots INTEGER NOT NULL DEFAULT 1 CHECK(cpu_slots>0)")
+
+    def _resource_config(self):
+        return self._db.execute("SELECT * FROM capacity_resource_config WHERE singleton=1").fetchone()
+
+    def _cpu_slots(self):
+        configured = self._db.execute("SELECT cpu_slots FROM capacity_config WHERE singleton=1").fetchone()[0]
+        detected = available_slots()
+        return detected if self._resource_config()["cpu_policy"] == "auto" else min(configured, detected)
+
+    def _discover_gpu(self):
+        from .gpu import discover
+        if not self._gpu_checked_at or time.monotonic() - self._gpu_checked_at > 1:
+            # A device query never expands container visibility. Existing leases
+            # remain reserved when a GPU is unhealthy or temporarily missing.
+            try:
+                self._gpu_available = discover()
+                self._gpu_discovery_error = None
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                self._gpu_available = []
+                self._gpu_discovery_error = str(exc)
+            self._gpu_checked_at = time.monotonic()
+        return self._gpu_available
+
     def _gpu_devices(self):
+        if self._resource_config()["gpu_policy"] == "auto":
+            return [{key: value for key, value in row.items() if key != "memory_free_mib"}
+                    for row in self._discover_gpu()]
         return json.loads(self._db.execute("SELECT devices FROM capacity_gpu_config WHERE singleton=1").fetchone()[0])
 
     def _available_gpu(self, active):
-        from .gpu import discover
         configured = self._gpu_devices()
-        if time.monotonic() - self._gpu_checked_at > 1:
-            # A failed device query grants no GPU. A previously granted lease
-            # remains reserved until its child tree exits and is reaped.
-            try:
-                self._gpu_available = discover()
-            except (OSError, ValueError, subprocess.SubprocessError):
-                self._gpu_available = []
-            self._gpu_checked_at = time.monotonic()
         busy = {row['gpu_uuid'] for row in active}
         threshold = self._db.execute("SELECT gpu_min_free_memory_mib FROM capacity_config WHERE singleton=1").fetchone()[0]
-        available = {row['uuid'] for row in self._gpu_available if row['memory_free_mib'] >= threshold}
+        available = {row['uuid'] for row in self._discover_gpu() if row['memory_free_mib'] >= threshold}
         return next((row['uuid'] for row in configured if row['uuid'] not in busy and row['uuid'] in available), None)
+
+    def _next_eligible(self, active, slots):
+        """Oldest satisfiable waiter; an explicit exclusive request is a barrier."""
+        used = sum(row['cpu_slots'] for row in active)
+        if any(row['mode'] == 'exclusive' for row in active):
+            return None, None
+        available_gpu = None
+        checked_gpu = False
+        for waiter in self._db.execute('SELECT id,mode,cpu_slots FROM capacity_waiters ORDER BY position'):
+            if waiter['mode'] == 'exclusive':
+                return (waiter['id'], None) if not active and waiter['cpu_slots'] <= slots else (None, None)
+            if used + waiter['cpu_slots'] > slots:
+                continue
+            if waiter['mode'] == 'gpu':
+                if not checked_gpu:
+                    available_gpu, checked_gpu = self._available_gpu(active), True
+                if available_gpu is None:
+                    continue
+                return waiter['id'], available_gpu
+            return waiter['id'], None
+        return None, None
 
     @contextmanager
     def _recoverable_lease_gates(self):
@@ -365,7 +427,7 @@ class ExecutionCapacity:
                 raise LeaseLostError("Execution lease no longer owns its worker descriptor")
             return (self._owner_fd, descriptor)
 
-    def claim(self, scope, run_id, mode="exclusive", timeout=None, *, cancel=None):
+    def claim(self, scope, run_id, mode="exclusive", timeout=None, *, cancel=None, cpu_slots=None):
         _validate_request(scope, run_id, mode)
         if timeout is not None and (isinstance(timeout, bool) or not isinstance(timeout, (float, int))
                                     or not math.isfinite(timeout) or timeout < 0):
@@ -379,16 +441,20 @@ class ExecutionCapacity:
             self._assert_owner()
             if not self._accepting or cancelled:
                 return None
+            requested_cpu = self._resource_config()["task_cpu_slots"] if cpu_slots is None else cpu_slots
+            _validate_slots(requested_cpu)
+            if requested_cpu > self._cpu_slots():
+                raise CapacityUnavailable("Task CPU request exceeds the process resource pool")
             if mode == "gpu" and not self._gpu_devices():
-                mode = "exclusive"  # GPU allocation is opt-in; legacy config stays serial.
+                raise CapacityUnavailable("GPU task requires an available GPU pool; no CPU fallback is allowed")
             with self._transaction():
                 active = self._db.execute("SELECT 1 FROM capacity_leases WHERE scope=? AND run_id=? AND state IN ('active','releasing')",
                                           (scope, run_id)).fetchone()
                 waiting = self._db.execute("SELECT 1 FROM capacity_waiters WHERE scope=? AND run_id=?", (scope, run_id)).fetchone()
                 if active or waiting:
                     raise CapacityConflict("This execution scope/run already has an active lease or waiter")
-                self._db.execute("INSERT INTO capacity_waiters(id,owner,scope,run_id,mode,created_at) VALUES(?,?,?,?,?,?)",
-                                 (request_id, self._owner, scope, run_id, mode, _now()))
+                self._db.execute("INSERT INTO capacity_waiters(id,owner,scope,run_id,mode,created_at,cpu_slots) VALUES(?,?,?,?,?,?,?)",
+                                 (request_id, self._owner, scope, run_id, mode, _now(), requested_cpu))
         attempted = False
         try:
             while True:
@@ -402,22 +468,19 @@ class ExecutionCapacity:
                     if attempted and deadline is not None and time.monotonic() >= deadline:
                         return None
                     with self._transaction():
-                        head = self._db.execute("SELECT id FROM capacity_waiters ORDER BY position LIMIT 1").fetchone()
-                        active = self._db.execute("SELECT mode,gpu_uuid FROM capacity_leases WHERE state IN ('active','releasing')").fetchall()
-                        slots = self._db.execute("SELECT cpu_slots FROM capacity_config WHERE singleton=1").fetchone()[0]
-                        gpu_uuid = self._available_gpu(active) if mode == "gpu" else None
-                        eligible = (bool(gpu_uuid) and all(row["mode"] == "gpu" for row in active)) if mode == "gpu" else (
-                            not active or (mode == "cpu_shared" and len(active) < slots
-                                           and all(row["mode"] == "cpu_shared" for row in active)))
-                        if (head and head["id"] == request_id and eligible
-                                and self._admission_gate.snapshot()["allowed"]):
+                        active = self._db.execute("SELECT mode,gpu_uuid,cpu_slots FROM capacity_leases WHERE state IN ('active','releasing')").fetchall()
+                        slots = self._cpu_slots()
+                        if requested_cpu > slots:
+                            raise CapacityUnavailable("CPU allocation shrank below the task request")
+                        next_id, gpu_uuid = self._next_eligible(active, slots)
+                        if next_id == request_id and self._admission_gate.snapshot()["allowed"]:
                             lease_id = uuid.uuid4().hex
                             path = self._lease_directory / (lease_id + ".lock")
                             descriptor = os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_CLOEXEC | os.O_NOFOLLOW, 0o600)
                             try:
                                 fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                                cursor = self._db.execute("INSERT INTO capacity_leases(id,owner,scope,run_id,mode,state,created_at,gpu_uuid) VALUES(?,?,?,?,?,'active',?,?)",
-                                                          (lease_id, self._owner, scope, run_id, mode, _now(), gpu_uuid))
+                                cursor = self._db.execute("INSERT INTO capacity_leases(id,owner,scope,run_id,mode,state,created_at,gpu_uuid,cpu_slots) VALUES(?,?,?,?,?,'active',?,?,?)",
+                                                          (lease_id, self._owner, scope, run_id, mode, _now(), gpu_uuid, requested_cpu))
                                 self._db.execute("DELETE FROM capacity_waiters WHERE id=?", (request_id,))
                             except BaseException:
                                 os.close(descriptor)
@@ -426,7 +489,7 @@ class ExecutionCapacity:
                             self._lease_fds[lease_id] = descriptor
                             info = os.fstat(descriptor)
                             self._lease_inodes[lease_id] = (info.st_dev, info.st_ino)
-                            lease = ExecutionLease(lease_id, cursor.lastrowid, self._owner, scope, run_id, mode, self, gpu_uuid)
+                            lease = ExecutionLease(lease_id, cursor.lastrowid, self._owner, scope, run_id, mode, self, gpu_uuid, requested_cpu)
                         else:
                             lease = None
                     if lease is not None:
@@ -476,7 +539,7 @@ class ExecutionCapacity:
             raise LeaseLostError("Execution lease belongs to another owner")
         row = self._db.execute("SELECT * FROM capacity_leases WHERE id=? AND fencing_token=? AND owner=?",
                                (lease.id, lease.fencing_token, lease.owner)).fetchone()
-        if row is None or (row["scope"], row["run_id"], row["mode"], row["gpu_uuid"]) != (lease.scope, lease.run_id, lease.mode, lease.gpu_uuid):
+        if row is None or (row["scope"], row["run_id"], row["mode"], row["gpu_uuid"], row["cpu_slots"]) != (lease.scope, lease.run_id, lease.mode, lease.gpu_uuid, lease.cpu_slots):
             raise LeaseLostError("Execution lease fencing token or run scope changed")
         return row
 
@@ -538,33 +601,47 @@ class ExecutionCapacity:
                     "accepting": False,
                     "local_only": True, "multi_node": False, "gpu_parallelism": False,
                     "exclusive_mode": "blocks_all_other_execution",
-                    "budget_kind": "local_cpu_slots_and_exclusive_execution", "gpu_devices": [],
-                    "cpu_slots": None, "gpu_min_free_memory_mib": None, "configuration_version": None, "owner_id": None,
+                    "budget_kind": "local_cpu_and_whole_gpu_leases", "gpu_devices": [],
+                    "cpu_slots": None, "configured_cpu_slots": None, "cpu_policy": None, "gpu_policy": None,
+                    "task_cpu_slots": None, "cpu_used": 0, "cpu_available": 0,
+                    "gpu_discovery_error": None,
+                    "gpu_min_free_memory_mib": None, "configuration_version": None, "owner_id": None,
                     "owner": None, "active": [], "waiting": [], "active_count": 0, "waiting_count": 0}
             try:
                 self._assert_owner()
             except CapacityOwnershipError:
                 return base
             config = self._db.execute("SELECT cpu_slots,version,gpu_min_free_memory_mib FROM capacity_config WHERE singleton=1").fetchone()
+            resource = self._resource_config()
             owner = dict(self._db.execute("SELECT * FROM capacity_owners WHERE owner=?", (self._owner,)).fetchone())
             active = [dict(row) for row in self._db.execute("SELECT * FROM capacity_leases WHERE state IN ('active','releasing') ORDER BY fencing_token")]
-            gpu_indices = {row['uuid']: row['index'] for row in self._gpu_devices()}
+            devices = self._gpu_devices()
+            gpu_indices = {row['uuid']: row['index'] for row in devices}
             active = [{**row, "gpu_index": gpu_indices.get(row["gpu_uuid"])} for row in active]
             waiting = [dict(row) for row in self._db.execute("SELECT * FROM capacity_waiters ORDER BY position")]
             gate = self._admission_gate.snapshot()
+            cpu_slots = self._cpu_slots()
+            used = sum(row["cpu_slots"] for row in active)
             return {**base, "status": ("ready" if gate["allowed"] else "paused") if self._accepting else "draining",
                     "accepting": self._accepting and gate["allowed"], "execution_gate": gate, "owner_id": self._owner,
-                    "cpu_slots": config["cpu_slots"], "configuration_version": config["version"],
+                    "cpu_slots": cpu_slots, "configured_cpu_slots": config["cpu_slots"] if resource["cpu_policy"] == "manual" else None,
+                    "cpu_policy": resource["cpu_policy"], "gpu_policy": resource["gpu_policy"],
+                    "task_cpu_slots": resource["task_cpu_slots"], "cpu_used": used,
+                    "cpu_available": max(0, cpu_slots - used),
+                    "configuration_version": config["version"],
                     "gpu_min_free_memory_mib": config["gpu_min_free_memory_mib"],
-                    "gpu_devices": self._gpu_devices(), "gpu_parallelism": len(self._gpu_devices()) > 1,
-                    "budget_kind": "local_cpu_and_whole_gpu_leases" if self._gpu_devices() else base["budget_kind"],
+                    "gpu_devices": devices, "gpu_parallelism": len(devices) > 1,
+                    "gpu_discovery_error": self._gpu_discovery_error,
                     "owner": owner, "active": active, "waiting": waiting,
                     "active_count": len(active), "waiting_count": len(waiting)}
 
-    def configure(self, cpu_slots, gpu_devices=None, gpu_min_free_memory_mib=None):
-        _validate_slots(cpu_slots)
+    def configure(self, cpu_slots=None, gpu_devices=None, gpu_min_free_memory_mib=None, task_cpu_slots=None):
+        if cpu_slots is not None and cpu_slots != "auto":
+            _validate_slots(cpu_slots)
         if gpu_min_free_memory_mib is not None:
             _validate_gpu_memory(gpu_min_free_memory_mib)
+        if task_cpu_slots is not None:
+            _validate_slots(task_cpu_slots)
         with self._condition:
             self._assert_owner()
             if not self._accepting:
@@ -574,19 +651,33 @@ class ExecutionCapacity:
                         or self._db.execute("SELECT 1 FROM capacity_waiters LIMIT 1").fetchone()):
                     raise CapacityConflict("Capacity can change only when no leases or waiters are active")
                 config = self._db.execute("SELECT * FROM capacity_config WHERE singleton=1").fetchone()
-                threshold = (config["gpu_min_free_memory_mib"] if gpu_min_free_memory_mib is None
-                             else gpu_min_free_memory_mib)
-                changed = cpu_slots != config["cpu_slots"] or threshold != config["gpu_min_free_memory_mib"]
+                resource = self._resource_config()
+                cpu_policy = resource["cpu_policy"] if cpu_slots is None else "auto" if cpu_slots == "auto" else "manual"
+                cpu_budget = config["cpu_slots"] if cpu_slots in (None, "auto") else cpu_slots
+                task_budget = resource["task_cpu_slots"] if task_cpu_slots is None else task_cpu_slots
+                effective_cpu = available_slots() if cpu_policy == "auto" else min(cpu_budget, available_slots())
+                if task_budget > effective_cpu:
+                    raise ValueError("Per-task CPU slots exceed the process resource pool")
+                threshold = config["gpu_min_free_memory_mib"] if gpu_min_free_memory_mib is None else gpu_min_free_memory_mib
+                gpu_policy = resource["gpu_policy"]
+                previous_devices = json.loads(self._db.execute("SELECT devices FROM capacity_gpu_config WHERE singleton=1").fetchone()[0])
+                selected = previous_devices
                 if gpu_devices is not None:
-                    from .gpu import select
-                    selected = select(gpu_devices)
-                    if selected != self._gpu_devices():
-                        self._db.execute("UPDATE capacity_gpu_config SET devices=? WHERE singleton=1", (json.dumps(selected),))
-                        changed = True
-                        self._gpu_checked_at = 0.0
+                    if gpu_devices == "auto":
+                        gpu_policy, selected = "auto", []
+                    else:
+                        from .gpu import select
+                        gpu_policy, selected = "manual", select(gpu_devices)
+                changed = (cpu_budget != config["cpu_slots"] or threshold != config["gpu_min_free_memory_mib"]
+                           or cpu_policy != resource["cpu_policy"] or gpu_policy != resource["gpu_policy"]
+                           or task_budget != resource["task_cpu_slots"] or selected != previous_devices)
                 if changed:
                     self._db.execute("UPDATE capacity_config SET cpu_slots=?,gpu_min_free_memory_mib=?,version=version+1 WHERE singleton=1",
-                                     (cpu_slots, threshold))
+                                     (cpu_budget, threshold))
+                    self._db.execute("UPDATE capacity_resource_config SET cpu_policy=?,gpu_policy=?,task_cpu_slots=? WHERE singleton=1",
+                                     (cpu_policy, gpu_policy, task_budget))
+                    self._db.execute("UPDATE capacity_gpu_config SET devices=? WHERE singleton=1", (json.dumps(selected),))
+                    self._gpu_checked_at = 0.0
             return self.snapshot()
 
     def close(self):

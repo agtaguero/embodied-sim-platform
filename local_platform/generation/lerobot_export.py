@@ -6,6 +6,8 @@ the portable dataset to retain exact types, nanoseconds, T+1 and provenance.
 """
 from __future__ import annotations
 
+from local_platform.native.cpu_resources import assigned_cpu_threads
+
 import argparse
 import importlib.metadata
 from pathlib import Path
@@ -68,7 +70,7 @@ def write_and_verify(directory, destination, *, expected_code_sha256):
 
     if CODEBASE_VERSION != "v3.0":
         raise ValueError("官方数据格式不是 LeRobot v3.0")
-    torch.set_num_threads(1)
+    torch.set_num_threads(assigned_cpu_threads())
     manifest, features, mapping, fps = inspect_source(directory)
     first_metadata, _ = next(iter_episodes(directory, manifest))
     destination = Path(destination)

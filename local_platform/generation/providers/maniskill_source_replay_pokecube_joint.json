@@ -18,5 +18,6 @@
     "local_platform/generation/maniskill_shared/replay_assets.py",
     "config/generation/maniskill-replay-profiles/source_replay_pokecube_joint.json",
     "local_platform/generation/maniskill_shared/__init__.py"
-  ]
+  ],
+  "resource_mode": "gpu"
 }

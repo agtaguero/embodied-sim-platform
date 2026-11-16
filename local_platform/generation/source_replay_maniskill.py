@@ -1,6 +1,8 @@
 """Action replay of fixed official ManiSkill demonstrations, not augmentation."""
 from __future__ import annotations
 
+from local_platform.native.cpu_resources import assigned_cpu_threads
+
 import importlib.metadata
 import os
 from pathlib import Path
@@ -36,7 +38,7 @@ def generate(spec, output_dir, emit):
     from mani_skill.utils import download_asset
     from mani_skill.utils.registration import REGISTERED_ENVS
     from local_platform.runners.maniskill import task_metadata, missing_assets, _verify_native_task, _enable_gpu_physics
-    torch.set_num_threads(1)
+    torch.set_num_threads(assigned_cpu_threads())
     if (Path(PACKAGE_ASSET_DIR).resolve() != Path(execution["source_robot_assets"]["package_asset_root"]) or
             Path(execution["asset_root"]).resolve() != Path(execution["source_robot_assets"]["asset_root"])):
         raise ValueError("Native robot asset paths differ from the frozen source runtime")

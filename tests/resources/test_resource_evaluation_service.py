@@ -20,6 +20,9 @@ from tests.resources.test_composed_tasks_api import application, make_scene, mak
 
 @pytest.fixture
 def setup(tmp_path, monkeypatch):
+    monkeypatch.setattr("local_platform.execution_capacity.gpu.discover", lambda: [
+        {"index": 0, "uuid": "GPU-00000000-0000-0000-0000-000000000001", "name": "test",
+         "memory_total_mib": 8192, "memory_free_mib": 8192}])
     with application(tmp_path) as (client, resources, files, tasks):
         scene, _ = make_scene(client, native_robot=True)
         task = make_task(client, scene, max_steps=10)
@@ -35,7 +38,7 @@ def setup(tmp_path, monkeypatch):
         execution = {"python": sys.executable, "python_version": sys.version.split()[0], "versions": {},
             "resource_inputs_root": str(service.bindings.leases.directory), "composed_runtime_identity": identity["source_runtime_identity"],
             "evaluation_runtime_identity": identity, "code_sha256": implementation_identity()}
-        monkeypatch.setattr(service.bindings, "runtime", lambda: deepcopy(execution))
+        monkeypatch.setattr(service.bindings, "runtime", lambda **_: deepcopy(execution))
         model = {"id": "registered", "name": "Fabricated lifecycle fixture", "algorithm": "pi05-libero",
             "model_kind": "vision_language_action", "status": "READY", "manifest_sha256": "a"*64, "weights_sha256": "b"*64}
         manager.models._save("models", model)
@@ -45,6 +48,7 @@ def setup(tmp_path, monkeypatch):
         request = {"model_id": "registered", "instances": [reference(saved["instance"])], "max_steps": 10,
             "policy_seed": 42, "capture": False}
         yield service, manager, client, resources, request, execution, fixed
+        service.close()
         manager.compute_lock.close()
         manager.store.db.close()
 
@@ -158,6 +162,37 @@ def test_private_staging_has_independent_bytes_and_durable_cleanup(setup):
     with service.bindings.repo.lock:
         row = service.bindings.repo.db.execute("SELECT document FROM asset_inspections WHERE id=?", ("rein-"+run["id"],)).fetchone()
     assert json.loads(row[0])["staging_cleanup"]["status"] == "completed"
+
+
+def test_private_staging_stays_pinned_until_worker_reclamation_is_confirmed(setup):
+    service,manager,_,_,request,_,_=setup
+    run_id=service.execute_plan(service.create_plan(request)['id'])['run_ids'][0]
+    binding=manager.store.get(run_id,private=True)['execution_binding']['resource_binding']
+    try:
+        with pytest.raises(HTTPException,match='暂存目录无法安全清理'):
+            with service.bindings.leases.prepare(binding,run_id) as lease:
+                root=Path(lease['directory'])
+                with manager.proc_lock:
+                    manager.processes[run_id]=object()  # A failed reap keeps this tracked.
+                raise RuntimeError('controlled process reclamation failure')
+        assert root.is_dir() and list(root.rglob('*'))
+        with service.bindings.repo.lock:
+            report=json.loads(service.bindings.repo.db.execute(
+                'SELECT document FROM asset_inspections WHERE id=?',('rein-'+run_id,)).fetchone()[0])
+            assert service.bindings.repo.db.execute(
+                'SELECT 1 FROM resource_external_references WHERE owner_kind=? AND owner_id=?',
+                ('asset_inspection','rein-'+run_id)).fetchone()
+        assert report['status']=='failed' and report['staging_cleanup']['status']=='retained'
+    finally:
+        with manager.proc_lock:
+            manager.processes.pop(run_id,None)
+    with service.bindings.leases._gate():
+        pass  # Once the group is reaped, normal recovery retires its scratch and pins.
+    assert not root.exists()
+    with service.bindings.repo.lock:
+        assert not service.bindings.repo.db.execute(
+            'SELECT 1 FROM resource_external_references WHERE owner_kind=? AND owner_id=?',
+            ('asset_inspection','rein-'+run_id)).fetchone()
 
 
 def test_manager_uses_same_compute_lock_and_policy_session_for_resource_case(setup, monkeypatch):
@@ -275,8 +310,7 @@ def test_policy_startup_cancellation_remains_cancelled_after_dispatch_exception(
         raise RuntimeError("Policy process stopped during startup")
         yield  # pragma: no cover
     monkeypatch.setattr(manager, "policy_session", interrupted)
-    manager.queue.put(None)
-    manager.dispatch()
+    manager._dispatch_run(run_id)
     assert manager.store.get(run_id)["status"] == "cancelled" and run_id not in manager.executing
 
 

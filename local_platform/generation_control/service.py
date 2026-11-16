@@ -18,7 +18,8 @@ import zipfile
 
 from fastapi import HTTPException
 
-from local_platform.execution_capacity.configuration import dispatch_workers
+from local_platform.worker_resources import DispatchPool
+from local_platform.generation.provider_registry import resource_mode as provider_resource_mode
 from local_platform.data_assets.dataset import MAX_BYTES, atomic_json, canonical, digest, export_dataset, file_digest, iter_episodes, publish_dataset, read_episode, read_json, read_manifest, safe_path, source_fingerprint, write_episode
 from local_platform.generation.contracts import GenerationRequest
 from local_platform.generation_control.outcomes import candidate_counts
@@ -78,6 +79,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         self.log_cursors = {}
         self.thread = None
         self.threads = []
+        self.dispatch_pool = None
         self.executing = set()
         self.capacity_leases = {}
         self.dataset_assets = None
@@ -157,11 +159,12 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                         pass
             self.stop.clear()
             self.queue = queue.Queue()
-            self.threads = [threading.Thread(target=self._dispatch, daemon=True,
-                            name=f"generation-dispatch-{index}") for index in range(dispatch_workers())]
-            self.thread = self.threads[0]
-            for thread in self.threads:
-                thread.start()
+            self.dispatch_pool = DispatchPool(self.queue, self._dispatch_one, self.manager.compute_lock,
+                                              self.stop, "generation-dispatch",
+                                              resource_mode=lambda identifier: provider_resource_mode(
+                                                  self.plan(self.job(identifier)["plan_id"])["recipe"]["provider"])).start()
+            self.thread = self.dispatch_pool.thread
+            self.threads = [self.thread]
 
     def _link_dataset(self, manifest):
         """Recoverable metadata registration never repeats native generation."""
@@ -214,16 +217,15 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             processes = list(self.processes.values())
         for process in processes:
             self.manager.terminate(process)
-        for thread in self.threads:
-            thread.join(timeout=15)
-        if any(thread.is_alive() for thread in self.threads):
-            raise RuntimeError("生成执行线程仍在收尾，保持容量与输入所有权，不能重新启动")
+        if self.dispatch_pool is not None:
+            self.dispatch_pool.close()
         with self.lock:
             for job in self.list_jobs()["items"]:
                 if job["status"] not in TERMINAL:
                     self._update(job["id"], status="interrupted", finished_at=now(), error="控制服务已停止。")
             self.thread = None
             self.threads = []
+            self.dispatch_pool = None
 
     def _resource(self, kind, resource_id):
         if not isinstance(resource_id, str) or not resource_id or Path(resource_id).name != resource_id or resource_id in {".", ".."}:
@@ -563,26 +565,22 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         job = self.job(job_id)
         return self.submit(job["plan_id"], key, retry_of=job_id)
 
-    def _dispatch(self):
-        while not self.stop.is_set():
-            job_id = self.queue.get()
-            if job_id is None:
+    def _dispatch_one(self, job_id):
+        with self.lock:
+            if job_id in self.executing or self.job(job_id)["status"] != "queued":
                 return
+            self.executing.add(job_id)
+        try:
+            self._execute(job_id)
+        except Exception as exc:
+            self.manager.compute_lock.assert_owner()
+            self.log(job_id, str(exc), "error")
             with self.lock:
-                if job_id in self.executing or self.job(job_id)["status"] != "queued":
-                    continue
-                self.executing.add(job_id)
-            try:
-                self._execute(job_id)
-            except Exception as exc:
-                self.manager.compute_lock.assert_owner()
-                self.log(job_id, str(exc), "error")
-                with self.lock:
-                    if self.job(job_id)["status"] not in TERMINAL:
-                        self._update(job_id, status="failed", finished_at=now(), error=str(exc))
-            finally:
-                with self.lock:
-                    self.executing.discard(job_id)
+                if self.job(job_id)["status"] not in TERMINAL:
+                    self._update(job_id, status="failed", finished_at=now(), error=str(exc))
+        finally:
+            with self.lock:
+                self.executing.discard(job_id)
 
     def _assert_capacity(self, job_id):
         lease = self.capacity_leases.get(job_id)
@@ -595,8 +593,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 return
             plan = self.plan(self.job(job_id)["plan_id"])
             self._verify_plan(plan)
-            from local_platform.execution_capacity.gpu import generation_supports_gpu_lease
-            mode = "gpu" if generation_supports_gpu_lease(plan) else "exclusive"
+            mode = provider_resource_mode(plan["recipe"]["provider"])
         capacity = self.manager.compute_lock
         capacity_lease = capacity.claim("generation", job_id, mode=mode,
             cancel=lambda: self.stop.is_set() or self.job(job_id)["status"] != "queued")
@@ -618,7 +615,11 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                             resume={"completed_indices": [v["index"] for v in candidates], "accepted_episodes": self._counts(candidates)["accepted_episodes"]})
                 atomic_json(directory / "spec.json", spec)
                 env = os.environ.copy()
-                env.update(PYTHONUNBUFFERED="1", OMP_NUM_THREADS="4", MKL_NUM_THREADS="4", MUJOCO_GL="egl", OMNI_KIT_ACCEPT_EULA="YES")
+                env.update(PYTHONUNBUFFERED="1", MUJOCO_GL="egl", OMNI_KIT_ACCEPT_EULA="YES")
+                for field in ("software_renderer", "software_rendering"):
+                    if field in plan["execution"]:
+                        # Select frozen GL loader paths before this interpreter starts.
+                        env.update(plan["execution"][field]["environment"])
                 env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
                 env = capacity_lease.child_environment(env)
                 pass_fds = capacity_lease.pass_fds
@@ -630,6 +631,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 self._update(job_id, status="running", started_at=now(), execution_capacity={
                     "mode": capacity_lease.mode,
                     "gpu_uuid": capacity_lease.gpu_uuid,
+                    "cpu_slots": capacity_lease.cpu_slots,
                     "lease_id": capacity_lease.id,
                     "fencing_token": capacity_lease.fencing_token,
                     "renderer": "provider_default"})
@@ -880,24 +882,43 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         return {"items": [{**value, **self._dataset_binding(value)} for value in self.list_datasets()["items"]]}
 
     def download(self, dataset_id):
-        with self.lock:
-            directory = self.dataset_directory(dataset_id)
+        with self._export_lease(dataset_id) as directory:
             exports = self.root / "exports"
             exports.mkdir(exist_ok=True)
             path = exports / (dataset_id + ".zip")
-            return export_dataset(directory, path)
+            export_id = identifier("download")
+            lease = self.manager.compute_lock.claim("dataset_download", export_id, mode="cpu_shared", cancel=self.stop)
+            if lease is None:
+                raise HTTPException(503, "下载准备已取消或执行资源池正在停止接单")
+            temporary = exports / (export_id + ".zip")
+            try:
+                with lease:
+                    export_dataset(directory, temporary)
+                    lease.assert_current()
+                    temporary.replace(path)
+                return path
+            finally:
+                temporary.unlink(missing_ok=True)
 
     def import_archive(self, archive):
         """Validate untrusted ZIP/NPZ in a separate bounded CPU process."""
         import_id = identifier("import")
+        lease = self.manager.compute_lock.claim("dataset_import", import_id, mode="cpu_shared", cancel=self.stop)
+        if lease is None:
+            raise HTTPException(503, "导入已取消或执行资源池正在停止接单")
+        with lease:
+            return self._import_archive(archive, import_id, lease)
+
+    def _import_archive(self, archive, import_id, lease):
         staging = self.root / "imports" / import_id
         staging.parent.mkdir(exist_ok=True)
         environment = os.environ.copy()
-        environment.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1")
         environment["PYTHONPATH"] = str(ROOT) + os.pathsep + environment.get("PYTHONPATH", "")
+        environment = lease.child_environment(environment)
         try:
             completed = subprocess.run([sys.executable, str(WORKER_SCRIPT), "--import-archive", str(archive), "--output-dir", str(staging), "--max-bytes", str(MAX_BYTES)],
-                                       capture_output=True, text=True, env=environment, cwd=ROOT, timeout=45)
+                                       capture_output=True, text=True, env=environment, cwd=ROOT, timeout=45,
+                                       pass_fds=lease.pass_fds)
             if completed.returncode:
                 raise HTTPException(422, "导入文件未通过独立校验：" + completed.stdout[-1500:])
             archive_sha256 = file_digest(archive)
@@ -930,6 +951,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                         "quality_origin": "imported_claim_structurally_validated", "format_verified": True,
                         "native_success_verified": False, "source_archive_sha256": archive_sha256}
             with self.lock:
+                lease.assert_current()
                 families = self._merge_families(families)
                 aliases = self._merge_aliases(aliases)
                 if self.dataset_assets is not None:

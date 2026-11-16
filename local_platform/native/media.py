@@ -9,6 +9,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from .cpu_resources import assigned_cpu_threads
+
 
 class MediaRecorder:
     def __init__(self, output_dir, mode="none", *, fps=20, width=640, height=480,
@@ -70,10 +72,12 @@ class MediaRecorder:
             raise RuntimeError("Video recording requires an executable absolute SIM_PLATFORM_FFMPEG path")
         self._temporary = self.directory / f"episode-{self._episode:04d}.mp4.tmp"
         self._stderr = tempfile.TemporaryFile()
+        threads = str(assigned_cpu_threads())
         argv = [self.ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo",
                 "-pixel_format", "rgb24", "-video_size", f"{self.width}x{self.height}",
                 "-framerate", str(self.fps), "-i", "pipe:0", "-an", "-c:v", "libx264",
-                "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-threads", "2",
+                "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-threads", threads,
+                "-filter_threads", threads,
                 "-movflags", "+faststart", "-f", "mp4", str(self._temporary)]
         # Inherit the worker process group so cancellation also kills the encoder.
         self._process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,

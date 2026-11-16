@@ -16,8 +16,15 @@ from local_platform.robodojo.process import execute, listening
 @pytest.fixture
 def invocation(tmp_path):
     source = tmp_path / "source"
-    for name in ("src", "env_cfg", "XPolicyLab"):
+    for name in ("src", "env_cfg", "XPolicyLab", "env", "task", "utils"):
         (source / name).mkdir(parents=True)
+    shell = source / "scripts/eval_policy.sh"
+    shell.parent.mkdir()
+    shell.write_text('export CUDA_VISIBLE_DEVICES="${device_id}"\npython -u src/eval_client/main.py "$@"\n')
+    subprocess.run(["git", "init", "-q", str(source)], check=True)
+    subprocess.run(["git", "-C", str(source), "add", "scripts/eval_policy.sh"], check=True)
+    subprocess.run(["git", "-C", str(source), "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                    "commit", "-qm", "fixed shell"], check=True)
     output = tmp_path / "invocation"
     result = output / "results"
     with socket.socket() as listener:

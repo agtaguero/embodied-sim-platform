@@ -12,15 +12,15 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
-import numpy as np
-import torch
-from torch import nn
-from torch.distributions.normal import Normal
-
 from local_platform.maniskill_execution.native import verified_bytes
+from local_platform.native.cpu_resources import assigned_cpu_threads
 
 
 def agent_class(source, filename):
+    import numpy as np
+    import torch
+    from torch import nn
+    from torch.distributions.normal import Normal
     # Import only these original definitions, avoiding module __main__, optional
     # training integrations and simulator creation. Neither definition is edited.
     tree = ast.parse(source, filename=filename)
@@ -34,13 +34,14 @@ def agent_class(source, filename):
 
 
 def validate(root):
+    import torch
     root = Path(root).resolve(strict=True)
     catalog_path = root / "config/runtime-specs/maniskill/ppo-checkpoints.json"
     catalog_bytes = catalog_path.read_bytes()
     catalog = json.loads(catalog_bytes)
     basic = agent_class(verified_bytes(root, catalog["native_evaluator"]), catalog["native_evaluator"]["path"])
     fast = agent_class(verified_bytes(root, catalog["training_evaluator"]), catalog["training_evaluator"]["path"])
-    torch.set_num_threads(1)
+    torch.set_num_threads(assigned_cpu_threads())
     records = []
     for entry in catalog["checkpoints"]:
         checkpoint = verified_bytes(root, entry["checkpoint"])
@@ -78,8 +79,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--cpu-threads",type=int,help="Optional per-task CPU budget; default follows the pool")
     args = parser.parse_args()
-    report = validate(args.project_root)
+    import os
+    from scripts.validation.resource_pool import diagnostic_lease
+    with diagnostic_lease(args.output.with_suffix('.capacity'), 'ppo_schema', mode='cpu_shared',
+                          cpu_threads=args.cpu_threads) as lease:
+        os.environ.update(lease.child_environment())
+        report = validate(args.project_root)
     with args.output.open("x") as stream:
         json.dump(report, stream, indent=2)
     print(f"Matched {len(report['checkpoint_actor_compatibility'])} fixed checkpoint actors on CPU fixtures")

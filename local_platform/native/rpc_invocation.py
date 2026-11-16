@@ -13,7 +13,7 @@ class NativeProcessError(RuntimeError):
 
 
 def execute(spec, *, prepare_workspace, collect, wall_seconds=3600, startup_seconds=600, log_bytes=8 * 1024**2,
-            cancelled=lambda: False, phase=lambda value: None, lease_fds=(), ownership=None):
+            cancelled=lambda: False, phase=lambda value: None, lease_fds=(), ownership=None, runtime_environment=None):
     for name, value in (("wall_seconds", wall_seconds), ("startup_seconds", startup_seconds), ("log_bytes", log_bytes)):
         if type(value) is not int or value <= 0:
             raise ValueError(f"{name} must be a positive integer")
@@ -25,7 +25,7 @@ def execute(spec, *, prepare_workspace, collect, wall_seconds=3600, startup_seco
         logs = {name: output / f"{name}.log" for name in ("policy", "native")}
         owner = OwnedProcesses(output / "processes.json", context=ownership)
         environment = {**os.environ, **spec.get('environment', {}),
-                       "PYTHONPATH": spec["project"], "PYTHONDONTWRITEBYTECODE": "1", "PYTHONNOUSERSITE": "1"}
+                       "PYTHONPATH": spec["project"], "PYTHONDONTWRITEBYTECODE": "1", "PYTHONNOUSERSITE": "1", **(runtime_environment or {})}
         environment.pop('PYTHONHOME', None)
         environment.pop('PYTHONUSERBASE', None)
         deadline = time.monotonic() + wall_seconds

@@ -7,8 +7,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import signal
-import subprocess
 import sys
 import time
 
@@ -17,8 +15,11 @@ sys.path.insert(0, str(ROOT))
 
 
 def child(args):
+    from local_platform.native.allocated_resources import configure_worker
+    from local_platform.native.cpu_resources import assigned_cpu_threads
+    configure_worker('sapien' if args.engine == 'maniskill' else None)
     import torch
-    torch.set_num_threads(1)
+    torch.set_num_threads(assigned_cpu_threads())
     assert torch.cuda.device_count() == 1
     selected = os.environ['SIM_PLATFORM_ASSIGNED_GPU']
     actual = 'GPU-' + str(torch.cuda.get_device_properties(0).uuid).removeprefix('GPU-')
@@ -66,16 +67,22 @@ def child(args):
 
 def coordinate(args):
     from local_platform.execution_capacity import ExecutionCapacity
+    from local_platform.native.processes import OwnedProcesses
     from scripts.setup.runtime_installation import installation_environment
     args.output.mkdir(parents=True, exist_ok=False)
     capacity = ExecutionCapacity(args.output / 'capacity').start()
     processes, leases, logs = [], [], []
+    owner = None
     report = dict(schema='gpu-execution-validation.v1', passed=False,
                   engine=args.engine, requested_devices=args.devices,
                   scope='Infrastructure only; no benchmark or model qualification')
     try:
-        report['devices'] = capacity.configure(1, args.devices)['gpu_devices']
-        for index in args.devices:
+        owner = OwnedProcesses(args.output/'processes.json')
+        snapshot=capacity.configure(gpu_devices=args.devices,task_cpu_slots=args.cpu_threads)
+        report['devices'] = snapshot['gpu_devices']
+        if not report['devices']:
+            raise RuntimeError('No visible GPUs are available for this diagnostic')
+        for index,_ in enumerate(report['devices']):
             lease = capacity.claim('validation', str(index), mode='gpu', timeout=0)
             if lease is None:
                 raise RuntimeError('Requested GPU could not be leased')
@@ -87,8 +94,8 @@ def coordinate(args):
             command = [str(args.runtime_root / '.runtimes/envs/maniskill/bin/python'), '-u', '-B',
                        str(Path(__file__).resolve()), '--child', '--runtime-root', str(args.runtime_root),
                        '--output', str(args.output), '--engine', args.engine, '--timeout', str(args.timeout)]
-            processes.append(subprocess.Popen(command, env=environment, stdout=log,
-                             stderr=subprocess.STDOUT, pass_fds=lease.pass_fds, start_new_session=True))
+            processes.append(owner.start(command, cwd=ROOT, env=environment, stdout=log,
+                                         pass_fds=lease.pass_fds))
         deadline = time.monotonic() + args.timeout
         while not all((args.output / (lease.gpu_uuid + '.ready')).exists() for lease in leases):
             if any(p.poll() is not None for p in processes):
@@ -102,25 +109,26 @@ def coordinate(args):
                 raise RuntimeError('GPU child failed; inspect log')
         results = [json.loads((args.output / (lease.gpu_uuid + '.json')).read_text()) for lease in leases]
         overlap = min(r['ended_ns'] for r in results) - max(r['started_ns'] for r in results)
-        assert overlap > 0 and len({r['actual_gpu_uuid'] for r in results}) == len(args.devices)
+        assert overlap > 0 and len({r['actual_gpu_uuid'] for r in results}) == len(report['devices'])
         report.update(passed=True, results=results, overlap_seconds=overlap/1e9,
                       dual_physical_gpu_validated=len(results)==2)
     except Exception as exc:
         report['error'] = str(exc)
     finally:
-        for p in processes:
-            if p.poll() is None:
-                os.killpg(p.pid, signal.SIGTERM)
-                try:
-                    p.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    os.killpg(p.pid, signal.SIGKILL); p.wait(timeout=5)
+        cleanup_failed = False
+        try:
+            if owner is not None:
+                owner.close()  # Includes live descendants after the leader exits.
+            for lease in leases:
+                lease.release(outcome='completed' if report['passed'] else 'failed')
+        except Exception as exc:
+            cleanup_failed = True
+            report.update(passed=False,cleanup_error=str(exc),ownership_retained=True)
         for log in logs:
             log.close()
-        for lease in leases:
-            lease.release(outcome='completed' if report['passed'] else 'failed')
         report['active_after'] = capacity.snapshot()['active_count']
-        capacity.close()
+        if not cleanup_failed:
+            capacity.close()
         (args.output / 'report.json').write_text(json.dumps(report, indent=2)+'\n')
     print(json.dumps(report, indent=2))
     return 0 if report['passed'] else 1
@@ -130,7 +138,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime-root', type=Path, default=ROOT)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--devices', nargs='+', type=int, default=[0, 1])
+    parser.add_argument('--devices', nargs='+', type=int,help='Optional visible GPU indices; default discovers the visible pool')
+    parser.add_argument('--cpu-threads',type=int,help='Optional per-task CPU budget; default follows the pool')
     parser.add_argument('--engine', choices=['torch', 'maniskill'], default='maniskill')
     parser.add_argument('--timeout', type=int, default=120)
     parser.add_argument('--child', action='store_true', help=argparse.SUPPRESS)

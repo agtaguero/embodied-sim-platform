@@ -22,10 +22,10 @@ XML = b'<mujoco><worldbody><geom type="sphere" size=".1"/></worldbody></mujoco>'
 
 
 @pytest.fixture
-def api(tmp_path):
+def api(tmp_path, execution_capacity):
     resources = ResourceService(tmp_path)
     files = ResourceFileService(resources, tmp_path)
-    inspections = AssetInspectionService(files, tmp_path)
+    inspections = AssetInspectionService(files, tmp_path, capacity=execution_capacity)
     summaries = AssetCapabilityService(files, inspections)
     app = FastAPI()
     mount_resource_api(app, resources)

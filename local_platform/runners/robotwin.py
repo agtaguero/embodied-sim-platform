@@ -97,12 +97,9 @@ def runtime_status(python, source_path=None):
         devices = require_nvidia_gpu()
         source = Path(identity["source_path"])
         _activate(source)
-        import sapien.core as sapien
         import torch
         if not torch.cuda.is_available():
             raise RuntimeError("RoboTwin cuRobo requires a CUDA-enabled PyTorch runtime with a reachable GPU")
-        renderer = sapien.SapienRenderer(offscreen_only=True)
-        del renderer
         tasks = {}
         for task in catalog("robotwin")["tasks"]:
             try:
@@ -112,7 +109,7 @@ def runtime_status(python, source_path=None):
                 tasks[task["id"]] = {**configs["clean"], "validation_status": "not_run", "task_config_availability": configs}
             except Exception as exc:
                 tasks[task["id"]] = {"available": False, "reason": f"{type(exc).__name__}: {exc}"}
-        return {"reason": "", "tasks": tasks, "source": identity, "gpu_devices": devices,
+        return {"reason": "", "tasks": tasks, "source": identity, "gpu_devices": devices, "render_execution_validated": False,
                 "validation_scope": "Pinned source, native imports, robot assets, and mode-specific checksum-verified archive completion; not all-task execution validation."}
     except Exception as exc:
         return {"reason": f"{type(exc).__name__}: {exc}", "tasks": {}}
@@ -157,6 +154,8 @@ class _CountingScene:
 
 def run(spec, emit, record, *, media=None):
     task = selected_task("robotwin", spec, "sapien")
+    from local_platform.native.allocated_resources import configure_worker
+    configure_worker('sapien')
     identity = source_identity(spec.get("source_path"))
     source = Path(identity["source_path"])
     reason = asset_reason(source, task, spec.get("robotwin_task_config", "clean"))

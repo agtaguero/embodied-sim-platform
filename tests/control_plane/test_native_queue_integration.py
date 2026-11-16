@@ -51,8 +51,12 @@ class SyntheticService:
 
 @pytest.fixture
 def manager(tmp_path, monkeypatch):
+    monkeypatch.setattr("local_platform.execution_capacity.gpu.discover", lambda: [
+        {"index": 0, "uuid": "GPU-00000000-0000-0000-0000-000000000001", "name": "test",
+         "memory_total_mib": 8192, "memory_free_mib": 8192}])
     value = Manager(tmp_path)
     value.compute_lock.start()
+    value.compute_lock.configure(cpu_slots=1)
     value._started = True
     value.robotwin_serial_execution = SyntheticService(value)
     # Neither a generic policy RPC nor a legacy environment may serve RoboTwin.
@@ -117,7 +121,7 @@ def test_native_cleanup_retries_inherited_lease_without_holding_control_lock(man
         thread.join(timeout=3)
 
 
-def test_bilateral_queue_routes_directly_and_holds_exclusive_lease_through_cleanup(manager):
+def test_bilateral_queue_routes_directly_and_holds_gpu_lease_through_cleanup(manager):
     run_id = queued(manager)
     manager.execute(run_id)
     assert manager.robotwin_serial_execution.calls == [("prepare", run_id), ("execute", run_id), ("cleanup", run_id)]

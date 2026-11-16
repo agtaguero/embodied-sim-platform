@@ -412,8 +412,8 @@ def test_renderer_identity_preserves_explicit_selection_and_conflicts(metadata_r
     before = dict(os.environ)
     _, _, identity = native.inspect_runtime(metadata_runtime, "CloseToasterOvenDoor", "pretrain")
     assert identity["renderer_environment"] == {
-        "MUJOCO_GL": backend, "PYOPENGL_PLATFORM": platform, "CUDA_VISIBLE_DEVICES": "2",
-        "MUJOCO_EGL_DEVICE_ID": "2", "__EGL_VENDOR_LIBRARY_FILENAMES": "/fixture/vendor.json",
+        "MUJOCO_GL": backend, "PYOPENGL_PLATFORM": platform, "CUDA_VISIBLE_DEVICES": "execution_lease_gpu_uuid",
+        "MUJOCO_EGL_DEVICE_ID": "execution_lease_egl_uuid", "__EGL_VENDOR_LIBRARY_FILENAMES": "/fixture/vendor.json",
         "LIBGL_ALWAYS_SOFTWARE": "1"}
     assert dict(os.environ) == before
 

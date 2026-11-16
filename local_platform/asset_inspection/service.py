@@ -1,7 +1,6 @@
 """Bounded native asset diagnostics with immutable input and separate stage evidence."""
 from contextlib import contextmanager
 from datetime import datetime, timezone
-import fcntl
 import hashlib
 import json
 import os
@@ -9,11 +8,15 @@ from pathlib import Path
 import stat
 import subprocess
 import sys
+import threading
+from contextvars import ContextVar
 import uuid
 
 from fastapi import HTTPException
 
 from ..native.worker_identity import worker_code_identity
+from ..native.service_gate import ConcurrentServiceGate
+from ..worker_resources import cpu_lease, reap_process
 
 from ..resources.service import reference
 
@@ -40,14 +43,18 @@ class AssetInspectionService:
     directory_env = 'SIM_PLATFORM_ASSET_WORK_DIR'
     python_env = 'SIM_PLATFORM_ASSET_PYTHON'
 
-    def __init__(self, files, data_dir, *, runner=None):
+    def __init__(self, files, data_dir, *, runner=None, capacity=None):
         self.files = files
+        self.capacity = capacity
         self.resources = files.resources
         self.repo = files.repository
         self.directory = Path(os.environ.get(self.directory_env, str(Path(data_dir) / self.directory_name)))
         self.directory.mkdir(parents=True, exist_ok=True)
         self.directory = self.directory.resolve()
-        self._gate_fd = None
+        self.owner_gate = ConcurrentServiceGate(self.directory / 'worker.lock')
+        self.execution_lease = ContextVar('inspection_lease_' + str(id(self)), default=None)
+        self.processes, self.pending_leases = {}, {}
+        self.stop = threading.Event()
         self.python = os.environ.get(self.python_env, os.environ.get('SIM_PLATFORM_RESOURCE_PYTHON', sys.executable))
         self.runner = runner or self._run_worker
         with self.repo.transaction():
@@ -64,10 +71,11 @@ class AssetInspectionService:
                 document TEXT NOT NULL
             )''')
             self.repo.db.execute('CREATE INDEX IF NOT EXISTS asset_inspection_versions ON asset_inspections(version_id,created_at)')
-        try:
-            with self._gate(): pass
-        except HTTPException as exc:
-            if exc.status_code != 409: raise
+        if capacity is not None and capacity.snapshot()['status'] != 'unavailable':
+            try:
+                with self._gate(): pass
+            except HTTPException as exc:
+                if exc.status_code != 409: raise
 
     def _recover(self):
         with self.repo.lock:
@@ -106,12 +114,17 @@ class AssetInspectionService:
     def _cleanup_staging(self, report):
         """Delete only owned, idle scratch after a durable per-file inventory.
 
-        The API and its native child share the flock's open file description.
-        Acquiring that gate proves neither process still owns a native operation;
-        normal cleanup runs after subprocess.run has joined the child.
+        The directory gate excludes other service instances and old children.
+        Sibling jobs may share it; normal cleanup additionally requires this
+        job's process group to be reaped. Recovery enters with no active jobs.
         """
         if self._gate_fd is None:
-            raise RuntimeError('Staging cleanup requires the exclusive native worker gate')
+            raise RuntimeError('Staging cleanup requires the native service owner gate')
+        lease = self.execution_lease.get()
+        with self.owner_gate.lock:
+            if lease is not None and lease.id in self.processes:
+                report['staging_cleanup'] = {'status': 'retained', 'diagnosis': 'Native process group has not been reaped'}
+                return False
         try:
             ownership = report['staging']
             if (ownership['root'] != str(self.directory) or ownership['name'] != 'request-' + report['id']
@@ -200,19 +213,56 @@ class AssetInspectionService:
             report['staging_cleanup'] = {'status': 'retained', 'diagnosis': str(exc)[:1000]}
             return False
 
+    @property
+    def _gate_fd(self):
+        return self.owner_gate.descriptor
+
     @contextmanager
     def _gate(self):
-        with (self.directory / 'worker.lock').open('a') as handle:
-            try: fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError as exc: raise HTTPException(409, '本地资产原生检查繁忙，请等待当前请求完成') from exc
+        with self.owner_gate.claim(self.capacity, self._recover):
+            yield
+
+    @contextmanager
+    def _execution(self, identifier):
+        with self._gate(), cpu_lease(self.capacity, self.inspection_type + '_inspection', identifier,
+                                     cancel=self.stop, pending=self.pending_leases) as lease:
+            token = self.execution_lease.set(lease)
             try:
-                self._gate_fd = handle.fileno()
-                self._recover()
-                yield
+                yield lease
             finally:
-                self._gate_fd = None
-            # Closing our descriptor releases the lock only after an inherited
-            # child descriptor closes too. LOCK_UN would unlock both processes.
+                self.execution_lease.reset(token)
+
+    def _assert_execution(self):
+        lease = self.execution_lease.get()
+        if lease is None:
+            raise RuntimeError('Native publication requires an active resource lease')
+        lease.assert_current()
+        return lease
+
+    def _concurrency(self):
+        from local_platform.execution_capacity.configuration import dispatch_workers
+        snapshot = self.capacity.snapshot() if self.capacity is not None else None
+        return dispatch_workers(snapshot) if snapshot and snapshot['cpu_slots'] is not None else None
+
+    def start(self):
+        self.stop.clear()
+        with self._gate():
+            pass
+
+    def close(self):
+        self.stop.set()
+        with self.owner_gate.lock:
+            processes = tuple(self.processes.items())
+        for identifier, process in processes:
+            reap_process(process)
+            with self.owner_gate.lock:
+                self.processes.pop(identifier, None)
+        with self.owner_gate.lock:
+            if self.owner_gate.users:
+                raise RuntimeError('Native requests are still publishing; retain control-plane ownership')
+        for identifier, lease in tuple(self.pending_leases.items()):
+            lease.release('failed')
+            self.pending_leases.pop(identifier)
 
     def _format(self, record):
         data = record['data']
@@ -252,19 +302,36 @@ class AssetInspectionService:
         return request
 
     def _run_worker(self, request, scratch):
+        lease = self._assert_execution()
         request = dict(request, implementation_sha256=worker_code_identity(self.worker_module, ROOT))
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', PYTHONPATH=str(ROOT),
-                   SIM_PLATFORM_ASSET_PARENT_PID=str(os.getpid()), OMP_NUM_THREADS='1',
-                   OPENBLAS_NUM_THREADS='1', MKL_NUM_THREADS='1', NUMEXPR_NUM_THREADS='1')
+                   SIM_PLATFORM_ASSET_PARENT_PID=str(os.getpid()))
+        env = lease.child_environment(env)
+        if self.worker_module == 'local_platform.composed_tasks.worker' and request.get('render'):
+            from local_platform.native.software_egl_driver import software_environment
+            env.update(software_environment())
         input_path, result_path = scratch / 'request.json', scratch / 'result.json'
         input_path.write_bytes(encoded(request))
+        process = None
         try:
             with (scratch / 'stderr.log').open('wb') as stderr:
-                process = subprocess.run([self.python, '-m', self.worker_module, str(input_path), str(result_path)],
-                                         cwd=scratch, env=env, stdout=subprocess.DEVNULL, stderr=stderr, timeout=65,
-                                         pass_fds=(self._gate_fd,))
+                with self.owner_gate.lock:
+                    if self.stop.is_set():
+                        raise RuntimeError('Native inspection service is stopping')
+                    lease.assert_current()
+                    process = subprocess.Popen([self.python, '-m', self.worker_module, str(input_path), str(result_path)],
+                                               cwd=scratch, env=env, stdout=subprocess.DEVNULL, stderr=stderr,
+                                               start_new_session=True, pass_fds=(*lease.pass_fds, self._gate_fd))
+                    self.processes[lease.id] = process
+                process.wait(timeout=65)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise HTTPException(503, '资产原生worker不可用或超时：' + type(exc).__name__) from exc
+        finally:
+            if process is not None:
+                reap_process(process)
+                with self.owner_gate.lock:
+                    self.processes.pop(lease.id, None)
+        lease.assert_current()
         if process.returncode or not result_path.is_file() or result_path.stat().st_size > MAX_RESULT:
             with (scratch / 'stderr.log').open('rb') as stream:
                 stream.seek(max(0, (scratch / 'stderr.log').stat().st_size - 1000)); tail = stream.read(1000).decode(errors='replace')
@@ -285,8 +352,9 @@ class AssetInspectionService:
                   'settings': self._report_settings(settings), 'task_execution': 'not_checked',
                   'engine_load': {'status': 'not_checked'}, 'physics': {'status': 'not_checked', 'requested_steps': steps},
                   'limitations': ['原生加载和短步有限数值检查不等于控制器兼容或任务判据验证', '几何预览对应编译后的初始状态，不是物理检查结束状态']}
-        with self._gate():
+        with self._execution(report['id']):
             with self.repo.transaction():
+                self._assert_execution()
                 self._record(resource_id, version_id)
                 self.repo.db.execute('INSERT INTO asset_inspections VALUES(?,?,?,?)', (report['id'], version_id, report['created_at'], encoded(report).decode()))
                 self.repo.pin('asset_inspection', report['id'], version_id)
@@ -352,6 +420,7 @@ class AssetInspectionService:
             finally:
                 report['finished_at'] = now()
                 with self.repo.transaction():
+                    self._assert_execution()
                     if report.get('staging_cleanup', {}).get('status') != 'retained':
                         self.repo.unpin('asset_inspection', report['id'])
                     self.repo.db.execute('UPDATE asset_inspections SET document=? WHERE id=?', (encoded(report).decode(), report['id']))

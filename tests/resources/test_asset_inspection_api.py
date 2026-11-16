@@ -44,9 +44,9 @@ def triangle():
 
 
 @pytest.fixture
-def api(tmp_path):
+def api(tmp_path, execution_capacity):
     resources=ResourceService(tmp_path);files=ResourceFileService(resources,tmp_path)
-    inspections=AssetInspectionService(files,tmp_path)
+    inspections=AssetInspectionService(files,tmp_path, capacity=execution_capacity)
     app=FastAPI();mount_resource_api(app,resources);mount_resource_files_api(app,files);mount_asset_inspection_api(app,inspections)
     with TestClient(app) as client:yield client,resources,files,inspections
     resources.close()
@@ -88,7 +88,7 @@ def test_real_subprocess_load_step_geometry_and_restart(api,tmp_path):
     assert client.get('/api/resources/'+record['resource_id']).json()==record
     assert client.get('/api/resources/'+record['resource_id']+'/references').json()['external_items']==[]
     assert not list(service.directory.glob('request-*'))
-    restarted=AssetInspectionService(files,tmp_path)
+    restarted=AssetInspectionService(files,tmp_path, capacity=service.capacity)
     assert restarted.history(record['resource_id'],record['version_id'])['items']==[report]
 
 
@@ -168,7 +168,7 @@ def test_native_gate_busy_and_orphan_recovery(api,tmp_path):
     with resources.repository.transaction():
         resources.repository.db.execute('INSERT INTO asset_inspections VALUES(?,?,?,?)',(pending['id'],record['version_id'],'old',json.dumps(pending)))
         resources.repository.pin('asset_inspection',pending['id'],record['version_id'])
-    recovered=AssetInspectionService(files,tmp_path).history(record['resource_id'],record['version_id'])['items'][0]
+    recovered=AssetInspectionService(files,tmp_path, capacity=service.capacity).history(record['resource_id'],record['version_id'])['items'][0]
     assert recovered['status']=='interrupted'
     assert client.delete('/api/resources/'+record['resource_id']).status_code==200
 
@@ -193,7 +193,7 @@ def test_owned_orphan_recovery_inventories_files_and_preserves_unknown_directori
         (scratch / 'stderr.log').write_text('diagnostic')
     unknown = service.directory / 'request-unknown'
     unknown.mkdir(); (unknown / 'unowned.txt').write_text('keep')
-    restarted = AssetInspectionService(files, tmp_path)
+    restarted = AssetInspectionService(files, tmp_path, capacity=service.capacity)
     report = restarted.history(record['resource_id'], record['version_id'])['items'][0]
     assert report['status'] == 'interrupted' and report['staging_cleanup']['status'] == 'completed'
     assert not scratch.exists() and (unknown / 'unowned.txt').read_text() == 'keep'
@@ -214,14 +214,14 @@ def test_recovery_does_not_unlink_symlinks_or_release_protected_input(api, tmp_p
     with service._gate():
         pending, scratch = _pending_staging(resources, service, record, 'ain-symlink-orphan')
         (scratch / 'unsafe').symlink_to(outside)
-    restarted = AssetInspectionService(files, tmp_path)
+    restarted = AssetInspectionService(files, tmp_path, capacity=service.capacity)
     report = restarted.history(record['resource_id'], record['version_id'])['items'][0]
     assert report['staging_cleanup']['status'] == 'retained'
     assert outside.read_text() == 'keep' and (scratch / 'unsafe').is_symlink()
     assert client.delete('/api/resources/' + record['resource_id']).status_code == 409
     assert client.post(route(record), json={}).status_code == 409
     (scratch / 'unsafe').unlink()
-    restarted = AssetInspectionService(files, tmp_path)
+    restarted = AssetInspectionService(files, tmp_path, capacity=service.capacity)
     assert not scratch.exists()
     assert restarted.history(record['resource_id'], record['version_id'])['items'][0]['staging_cleanup']['status'] == 'completed'
     assert client.delete('/api/resources/' + record['resource_id']).status_code == 200
@@ -237,14 +237,14 @@ def test_cleanup_restarts_from_durable_inventory_after_partial_deletion(api, tmp
         if path == scratch / 'files' / 'model.xml': raise OSError('simulated cleanup interruption')
         return original(path, *args, **kwargs)
     monkeypatch.setattr(Path, 'unlink', interrupted)
-    restarted = AssetInspectionService(files, tmp_path)
+    restarted = AssetInspectionService(files, tmp_path, capacity=service.capacity)
     assert restarted.history(record['resource_id'], record['version_id'])['items'][0]['staging_cleanup']['status'] == 'retained'
     assert not (scratch / '.asset-inspection-owner.json').exists()
     journal = json.loads(resources.repository.db.execute(
         'SELECT document FROM asset_inspection_cleanup WHERE report_id=?', (pending['id'],)).fetchone()[0])
     assert journal['status'] == 'deleting' and len(journal['files']) == 2
     monkeypatch.setattr(Path, 'unlink', original)
-    restarted = AssetInspectionService(files, tmp_path)
+    restarted = AssetInspectionService(files, tmp_path, capacity=service.capacity)
     assert not scratch.exists()
     report = restarted.history(record['resource_id'], record['version_id'])['items'][0]
     assert report['staging_cleanup']['status'] == 'completed' and report['staging_cleanup']['file_count'] == 2
@@ -262,12 +262,12 @@ def test_inherited_worker_gate_prevents_recovery_until_child_exits(api, tmp_path
                 "import sys; print('ready', flush=True); sys.stdin.read(1)"],
                 pass_fds=(service._gate_fd,), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
             assert child.stdout.readline().strip() == 'ready'
-        restarted = AssetInspectionService(files, tmp_path)
+        restarted = AssetInspectionService(files, tmp_path, capacity=service.capacity)
         assert scratch.exists()
         assert restarted.history(record['resource_id'], record['version_id'])['items'][0]['status'] == 'running'
         assert client.post(route(record), json={}).status_code == 409
         child.stdin.close(); child.wait(timeout=5)
-        restarted = AssetInspectionService(files, tmp_path)
+        restarted = AssetInspectionService(files, tmp_path, capacity=service.capacity)
         assert not scratch.exists()
         assert restarted.history(record['resource_id'], record['version_id'])['items'][0]['status'] == 'interrupted'
     finally:
@@ -278,17 +278,72 @@ def test_inherited_worker_gate_prevents_recovery_until_child_exits(api, tmp_path
 def test_real_worker_launch_inherits_the_exclusive_gate(api, monkeypatch):
     client, _, _, service = api
     record = create(client)
-    original = subprocess.run
+    original = subprocess.Popen
     inherited = []
     def run(*args, **kwargs):
         inherited.extend(kwargs['pass_fds'])
-        assert kwargs['pass_fds'] == (service._gate_fd,)
+        assert len(kwargs['pass_fds']) == 3 and service._gate_fd in kwargs['pass_fds']
+        assert kwargs['env']['SIM_PLATFORM_CPU_SLOTS'] == kwargs['env']['OMP_NUM_THREADS']
+        assert kwargs['env']['CUDA_VISIBLE_DEVICES'] == ''
         os.fstat(kwargs['pass_fds'][0])
         return original(*args, **kwargs)
-    monkeypatch.setattr(subprocess, 'run', run)
+    monkeypatch.setattr(subprocess, 'Popen', run)
     report = client.post(route(record), json={}).json()
-    assert report['physics']['status'] == 'passed' and len(inherited) == 1
+    assert report['physics']['status'] == 'passed' and len(inherited) == 3
     assert report['staging_cleanup']['status'] == 'completed'
+
+
+def test_same_service_inspections_overlap_without_recovering_active_siblings(api, tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    import threading
+    import time
+    client, resources, files, service = api
+    record = create(client)
+    service.capacity.configure(2)
+    ready, finish, leases = threading.Condition(), threading.Event(), []
+    def worker(request, scratch):
+        lease = service._assert_execution()
+        with ready:
+            leases.append(lease.id)
+            ready.notify_all()
+        assert finish.wait(5)
+        lease.assert_current()
+        return fake_result()
+    monkeypatch.setattr(service, 'runner', worker)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(service.inspect, record['resource_id'], record['version_id']) for _ in range(2)]
+        try:
+            with ready:
+                deadline = time.monotonic() + 3
+                while len(leases) < 2 and time.monotonic() < deadline:
+                    ready.wait(.05)
+            assert len(set(leases)) == 2 and service.capacity.snapshot()['cpu_used'] == 2
+            competing = AssetInspectionService(files, tmp_path, capacity=service.capacity)
+            assert all(report['status'] == 'running' for report in competing.history(record['resource_id'], record['version_id'])['items'])
+            with pytest.raises(HTTPException) as error:
+                competing.inspect(record['resource_id'], record['version_id'])
+            assert error.value.status_code == 409
+        finally:
+            finish.set()
+        assert all(future.result(3)['status'] == 'completed' for future in futures)
+    assert service.capacity.snapshot()['cpu_used'] == 0
+    assert not resources.incoming(record['resource_id'])['external_items']
+
+
+def test_inspection_lost_lease_cannot_publish_geometry(api, monkeypatch):
+    from local_platform.execution_capacity import LeaseLostError
+    client, resources, _, service = api
+    record = create(client)
+    def lose_lease(request, scratch):
+        service._assert_execution().release('failed')
+        return fake_result()
+    monkeypatch.setattr(service, 'runner', lose_lease)
+    with pytest.raises(LeaseLostError):
+        service.inspect(record['resource_id'], record['version_id'])
+    rows = service.history(record['resource_id'], record['version_id'])['items']
+    assert len(rows) == 1 and rows[0]['status'] == 'running'
+    assert resources.repository.db.execute('SELECT count(*) FROM asset_inspection_geometry').fetchone()[0] == 0
+    service.close()
 
 
 def test_geometry_corruption_and_history_retention(api):

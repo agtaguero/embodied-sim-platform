@@ -6,7 +6,7 @@ import sys
 import pytest
 
 from local_platform.execution_capacity import ExecutionCapacity
-from local_platform.execution_capacity.service import CapacityConflict, InheritedLeaseBusy
+from local_platform.execution_capacity.service import CapacityConflict, CapacityUnavailable, InheritedLeaseBusy
 from local_platform.execution_capacity import gpu
 
 
@@ -22,7 +22,7 @@ def capacity(tmp_path, monkeypatch):
         {'index': n, 'uuid': 'GPU-' + str(n), 'name': 'test GPU',
          'memory_total_mib': 24000, 'memory_free_mib': 22000} for n in range(2)])
     value = ExecutionCapacity(tmp_path).start()
-    value.configure(1, [0, 1])
+    value.configure(2, [0, 1])
     yield value
     value.close()
 
@@ -79,11 +79,13 @@ def test_unavailable_or_low_memory_device_is_not_granted(capacity, monkeypatch):
     assert capacity.snapshot()['waiting_count'] == 0
 
 
-def test_gpu_off_preserves_exclusive_serial_semantics(capacity):
+def test_gpu_off_rejects_gpu_task_without_unisolated_fallback(capacity):
     capacity.configure(1, [])
-    with capacity.claim('test', 'one', mode='gpu') as lease:
-        assert lease.mode == 'exclusive' and lease.gpu_uuid is None
-        assert capacity.claim('test', 'two', mode='gpu', timeout=0) is None
+    with pytest.raises(CapacityUnavailable, match='no CPU fallback'):
+        capacity.claim('test', 'one', mode='gpu')
+    assert not capacity.snapshot()['active']
+    with capacity.claim('test', 'cpu', mode='cpu_shared') as lease:
+        assert lease.gpu_uuid is None and lease.child_environment()['CUDA_VISIBLE_DEVICES'] == ''
 
 
 def test_legacy_database_migration_preserves_fencing_and_history(tmp_path, monkeypatch):
@@ -104,15 +106,6 @@ def test_legacy_database_migration_preserves_fencing_and_history(tmp_path, monke
         assert row['state'] == 'completed' and row['gpu_uuid'] is None
     finally:
         value.close()
-
-
-def test_only_verified_entrypoints_use_device_leases():
-    assert gpu.run_supports_gpu_lease({'source_kind': 'maniskill_native'})
-    assert gpu.run_supports_gpu_lease({'benchmark_id': 'maniskill'})
-    assert not gpu.run_supports_gpu_lease({'benchmark_id': 'maniskill', 'purpose': 'model_evaluation'})
-    assert not gpu.run_supports_gpu_lease({'source_kind': 'robodojo_native'})
-    assert gpu.generation_supports_gpu_lease({'recipe': {'provider': 'maniskill_official_ppo'}})
-    assert not gpu.generation_supports_gpu_lease({'recipe': {'provider': 'robocasa_mimicgen'}})
 
 
 def test_gpu_discovery_keeps_healthy_device_when_another_is_off_bus(monkeypatch):

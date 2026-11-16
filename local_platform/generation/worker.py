@@ -83,7 +83,9 @@ def main():
         raise ValueError("Generation plan checksum differs")
     verify_runtime(spec)
     verify_provider(spec)
-    from local_platform.generation.provider_registry import load_provider
+    from local_platform.generation.provider_registry import load_provider, resource_mode
+    from local_platform.native.allocated_resources import configure_worker
+    configure_worker("sapien" if resource_mode(spec["recipe"]["provider"]) == "gpu" else None)
     module = load_provider(spec["recipe"]["provider"])
     args.output_dir.mkdir(parents=True, exist_ok=True)
     result = module.generate(spec, args.output_dir, emit)

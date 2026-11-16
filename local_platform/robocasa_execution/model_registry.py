@@ -414,7 +414,11 @@ class RoboCasaModelRegistry(NativeModelRegistry):
         if model["status"] != "VALIDATING":
             return model
         cancelled = lambda: self.stop.is_set() or self._owned(identifier)["status"] != "VALIDATING"
-        lease = self.compute_lock.claim("robocasa_model_validation", identifier, mode="exclusive", cancel=cancelled)
+        try:
+            lease = self.compute_lock.claim("robocasa_model_validation", identifier, mode="gpu", cancel=cancelled)
+        except Exception as exc:
+            self._update(identifier, status="BLOCKED", validation_stage="failed", error=str(exc))
+            raise
         if lease is None:
             return None
         outcome = "failed"
@@ -499,6 +503,8 @@ class RoboCasaModelRegistry(NativeModelRegistry):
 
 
 def _capture(source, output, report):
+    from local_platform.native.allocated_resources import configure_worker
+    configure_worker('egl')
     from .native import NativeRoboCasa
     source = _path(str(source), directory=True)
     output, report = Path(output), Path(report)

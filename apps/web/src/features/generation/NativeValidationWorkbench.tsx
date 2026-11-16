@@ -12,7 +12,7 @@ type Budget = {target: number; candidates: number; seconds: number; steps: numbe
 type Plan = {id: string; sha256: string; status: string; reasons: string[]; request: {recipe_id: string; purpose: string; target_episodes: number; max_candidates: number; max_wall_seconds: number; max_bytes: number}}
 type Checked = {recipe_id: string; plan?: Plan; error?: string}
 type Prepared = {signature: string; items: Checked[]}
-type BatchBody = {name: string; members: {kind: 'generation'; plan_id: string; expected_sha256: string}[]; max_inflight: number; max_elapsed_seconds: number; max_dispatches: number; max_reserved_output_bytes: number}
+type BatchBody = {name: string; members: {kind: 'generation'; plan_id: string; expected_sha256: string}[]; max_inflight: number | null; max_elapsed_seconds: number; max_dispatches: number; max_reserved_output_bytes: number}
 type Group = {body: BatchBody; key: string; id?: string; attempted?: boolean; error?: string}
 type Submission = {signature: string; groups: Group[]}
 const catalogPath = '/generation-recipes?background=true'
@@ -28,7 +28,7 @@ function groupsFor(name: string, plans: Plan[]): Group[] {
     const seconds = plan.request.max_wall_seconds + 30
     let group = groups.at(-1)
     if (!group || group.body.members.length === 32 || group.body.max_elapsed_seconds + seconds > 604800) {
-      group = {key: '', body: {name: `${name.trim()} · ${groups.length + 1}`, members: [], max_inflight: 1, max_elapsed_seconds: 60, max_dispatches: 0, max_reserved_output_bytes: 0}}
+      group = {key: '', body: {name: `${name.trim()} · ${groups.length + 1}`, members: [], max_inflight: null, max_elapsed_seconds: 60, max_dispatches: 0, max_reserved_output_bytes: 0}}
       groups.push(group)
     }
     group.body.members.push({kind: 'generation', plan_id: plan.id, expected_sha256: plan.sha256})

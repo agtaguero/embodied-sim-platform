@@ -17,7 +17,7 @@ def reap_policy(output, ownership):
 
 
 def execute(spec, *, benchmark, worker_module, requested_cases, collect, wall_seconds=14400, log_bytes=8 * 1024**2, cancelled=lambda: False,
-            phase=lambda value: None, lease_fds=(), ownership=None):
+            phase=lambda value: None, lease_fds=(), ownership=None, runtime_environment=None):
     output = Path(spec["cwd"])
     output.mkdir(parents=True, exist_ok=False)
     request = {key: spec[key] for key in ("configuration", "source", "model_binding_path",
@@ -31,7 +31,7 @@ def execute(spec, *, benchmark, worker_module, requested_cases, collect, wall_se
             "--request", str(request_path), "--identity", spec["request_sha256"], "--output", str(output)]
     for fd in lease_fds:
         argv.extend(("--lease-fd", str(fd)))
-    environment = process_environment(spec["model_binding"])
+    environment = {**process_environment(spec["model_binding"]), **(runtime_environment or {})}
     owner = OwnedProcesses(output / "processes.json", context=ownership)
     log = output / "native.log"
     deadline = time.monotonic() + wall_seconds

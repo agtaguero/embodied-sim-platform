@@ -249,6 +249,8 @@ def run(spec, emit, record, *, media=None):
     for key in ("episodes", "max_steps"):
         if isinstance(spec[key], bool) or not isinstance(spec[key], int) or spec[key] < 1:
             raise ValueError(f"{key} must be a positive integer")
+    from local_platform.native.allocated_resources import configure_worker
+    configure_worker('sapien')
     os.environ.setdefault("MS_ASSET_DIR", str(ASSET_ROOT))
     os.environ.setdefault("MPLCONFIGDIR", str(ROOT / ".cache/matplotlib"))
     asset_root = Path(os.environ["MS_ASSET_DIR"])
@@ -268,7 +270,10 @@ def run(spec, emit, record, *, media=None):
     for package in task.get("required_packages", []):
         if importlib.util.find_spec(package) is None:
             raise RuntimeError(f"Missing task dependency {package}; run scripts/setup/setup_maniskill.sh")
-    torch.set_num_threads(1)
+    from local_platform.native.allocated_resources import cpu_threads
+    threads = cpu_threads()
+    if threads is not None:
+        torch.set_num_threads(threads)
     cuda_available = torch.cuda.is_available()
     rendering = bool(media is not None and media.enabled)
     kwargs = _make_kwargs(task, spec, rendering, cuda_available)

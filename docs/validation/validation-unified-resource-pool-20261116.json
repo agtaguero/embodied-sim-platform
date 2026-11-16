@@ -1,0 +1,244 @@
+{
+  "schema_version": "software-resource-pool-validation.v1",
+  "date": "2026-11-16",
+  "base_commit": "226f6d73c07edbf582d26ce97ae32ca9b440a3ac",
+  "checkpoint": "checkpoint/2026-11-16-before-unified-resource-pool",
+  "scope": [
+    "automatic CPU/GPU discovery and task admission",
+    "generation, evaluation, capture, model validation and CPU data services",
+    "native CUDA/rendering binding and dynamic thread budgets",
+    "offline validation, media encoding/readback, cancellation and process reclamation"
+  ],
+  "decisions": [
+    "User selected independent tasks distributed across GPUs and CPU resources; each GPU task owns one whole GPU, not single-task multi-GPU sharding.",
+    "New instances use automatic discovery. Existing explicit settings remain manual until configured; the default instance was explicitly switched to auto and reopened for verification.",
+    "CPU capacity follows affinity and cgroup v1/v2 ancestors. GPU UUIDs are restricted to container/CUDA visibility; unhealthy devices do not hide healthy allocated devices.",
+    "CPU and GPU dispatch waiters have separate bounded dispatch threads while actual execution consumes the same persistent CPU budget. GPU memory waiting cannot conceal runnable CPU tasks.",
+    "Native renderers verify the allocated GPU; Kit isolates task data/logs and uses its standard shared compiler cache. PhysX, Torch, numerical libraries and FFmpeg consume the assigned thread budget.",
+    "Process groups, inherited descriptors and fencing govern resource release. Failed reclamation retains leases and staging inputs; close can retry after descendants exit.",
+    "Fixed task horizons, protocol candidate counts, media limits and RPC/I/O handler bounds remain semantic contracts rather than hardware capacity.",
+    "No old qualification hashes were rewritten. Changed execution identities require new plans and formal native qualification."
+  ],
+  "verification": {
+    "status": "passed",
+    "integration_before_final_media_budget": {
+      "passed": 8729,
+      "skipped": 8,
+      "warnings": 3,
+      "seconds": 402.87
+    },
+    "final_media_budget": {
+      "passed": 32
+    },
+    "final_native_execution": {
+      "passed": 1553,
+      "skipped": 1
+    },
+    "validation_cli_and_tooling": {
+      "passed": 209
+    },
+    "final_media_readback_cli": {
+      "passed": 25
+    },
+    "frontend": {
+      "test_command": "npm --prefix apps/web test",
+      "test_files_passed": 25,
+      "failed": 0,
+      "build": "passed",
+      "build_warning": "Existing bundles exceed Vite 500 kB warning threshold."
+    },
+    "static_checks": {
+      "ruff": "passed",
+      "markdown_files": 48,
+      "broken_links": 0,
+      "validation_metadata_errors": 0
+    },
+    "independent_review": "Cross-module review covered provider requirements, worker import closure, CPU/GPU queue backfill, native rendering, process-group reclamation, offline cancellation and frontend/API auto configuration.",
+    "full_pytest": {
+      "passed": 8738,
+      "skipped": 8,
+      "warnings": 3,
+      "seconds": 447.24,
+      "command": "PYTHONDONTWRITEBYTECODE=1 SIM_PLATFORM_DATA=<isolated-data> XDG_CACHE_HOME=<isolated-cache> SIM_PLATFORM_TEST_PANDA_ASSETS=<installed-Panda-assets> .venv/bin/python -m pytest -q -ra -p no:cacheprovider tests --basetemp=<isolated-pytest>",
+      "environment": "Stable final source in isolated worktree; pinned environments linked; local subprocess and IPC permitted.",
+      "skip_reasons": {
+        "independent_LeRobot_export_environment": 6,
+        "LIBERO_metric_native_dependencies": 1,
+        "optional_frozen_LIBERO_fixture": 1
+      }
+    },
+    "post_full_whitespace_check": {
+      "change": "Removed one trailing blank line from the new Mesa discovery helper; AST unchanged.",
+      "software_egl_and_execution_identity_tests_passed": 29,
+      "static_checks": "passed"
+    }
+  },
+  "native_device_checks": {
+    "schema": "resource-pool-native-device-checks.v1",
+    "recorded_at": "2026-11-16T03:23:22.909506+00:00",
+    "checks": {
+      "kit0-cpu1": {
+        "result": {
+          "uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+          "active_gpu": 0,
+          "physics_gpu": 0,
+          "multi_gpu": false,
+          "max_gpu_count": 1,
+          "threads": 1,
+          "physics_threads": 1,
+          "data_root": "/tmp/evaluation-pool-kit/work-kit0/kit-runtime/data",
+          "logs_root": "/tmp/evaluation-pool-kit/work-kit0/kit-runtime/logs",
+          "cache_root": "/home/byd/Projects/sim-platform/.runtimes/envs/robodojo/lib/python3.11/site-packages/isaacsim/kit/cache/Kit/107.3/69cbf6ad"
+        },
+        "exit_code": 0,
+        "log_sha256": "6486961d98326ff97f2b1c78e3f335505db91ccdc18a37237ed1f4b4092a934b"
+      },
+      "kit1-cpu1": {
+        "result": {
+          "uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+          "active_gpu": 1,
+          "physics_gpu": 0,
+          "multi_gpu": false,
+          "max_gpu_count": 1,
+          "threads": 1,
+          "physics_threads": 1,
+          "data_root": "/tmp/evaluation-pool-kit/work-kit1/kit-runtime/data",
+          "logs_root": "/tmp/evaluation-pool-kit/work-kit1/kit-runtime/logs",
+          "cache_root": "/home/byd/Projects/sim-platform/.runtimes/envs/robodojo/lib/python3.11/site-packages/isaacsim/kit/cache/Kit/107.3/69cbf6ad"
+        },
+        "exit_code": 0,
+        "log_sha256": "19eb01f71ffbef1ffc1a81eb7ca33f5c0cb8462bff6df7789f93548cc374b80c"
+      },
+      "sapien0-final": {
+        "result": {
+          "uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+          "scene_pci": "0000:01:00.0",
+          "scene_cuda": 0
+        },
+        "exit_code": 0,
+        "log_sha256": "a5ada57f1619380a6ee4d88d04f9f07115d7210001157158e498fe18f01ea85b"
+      },
+      "sapien1-final": {
+        "result": {
+          "uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+          "scene_pci": "0000:03:00.0",
+          "scene_cuda": 0
+        },
+        "exit_code": 0,
+        "log_sha256": "7e03d94ea830f1c3c84b0a52aca206c0baba2409a8cf554246473d18962420df"
+      },
+      "egl0-final": {
+        "result": {
+          "uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+          "egl_device": 0
+        },
+        "exit_code": 0,
+        "log_sha256": "cda396a63398bf45803188ac302dea37d1c3ab4f0536c573f8d5d2f6fa06c5fe"
+      },
+      "egl1-final": {
+        "result": {
+          "uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+          "egl_device": 1
+        },
+        "exit_code": 0,
+        "log_sha256": "e6de857692ca157f31d73c29d9bdaf894b9c11bd264c008a783e2aadf1408e66"
+      }
+    },
+    "source_sha256": {
+      "allocated_resources.py": "ba6d28c85b520e4c8f89f3edd00eb409f269b34d853b7ef5e276f5d30849bf95",
+      "allocated_entry.py": "f6424554f5a6f72032ab4f39e005fb6826ef67776f73d5542d7173130a7898cf",
+      "cpu_resources.py": "0b9663b0c5d0416f01928f57c63db1f37fb32370402fb6819f8895b13695033b"
+    },
+    "scope": "Minimal device construction or Kit startup/update/close; no models, trajectories, or formal benchmark qualification.",
+    "allocation": "Each probe used ExecutionCapacity.claim(mode=gpu), child_environment, inherited lease descriptors, and sequential teardown.",
+    "external_gpu0_load": "Existing Chrome and VSCode graphics processes retained.",
+    "kit_storage": "Per-task data and logs, standard Kit shared cache; final one-CPU budget also applied to PhysX.",
+    "failed_investigations": [
+      "python -c triggered native crash-reporter startup fault; final real-script entry succeeded.",
+      "Isolating the entire Kit cache hit 65s and 180s probe budgets; final code isolates task data/logs while sharing the supported compiler cache."
+    ],
+    "test_results": {
+      "native_execution": "1553 passed, 1 skipped",
+      "final_allocated_native_commands": "49 passed"
+    }
+  },
+  "real_concurrent_gpu_check": {
+    "schema": "gpu-execution-validation.v1",
+    "passed": true,
+    "engine": "maniskill",
+    "requested_devices": null,
+    "scope": "Infrastructure only; no benchmark or model qualification",
+    "devices": [
+      {
+        "index": 0,
+        "uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "name": "NVIDIA GeForce RTX 4090",
+        "memory_total_mib": 24564
+      },
+      {
+        "index": 1,
+        "uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+        "name": "NVIDIA GeForce RTX 4090",
+        "memory_total_mib": 24564
+      }
+    ],
+    "results": [
+      {
+        "gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "actual_gpu_uuid": "GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f",
+        "engine": "maniskill",
+        "pid": 127301,
+        "started_ns": 1794799837331897249,
+        "ended_ns": 1794799839338710456,
+        "steps": 201,
+        "torch_version": "2.9.0+cu128",
+        "passed": true,
+        "gpu_rgb_validated": true
+      },
+      {
+        "gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+        "actual_gpu_uuid": "GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2",
+        "engine": "maniskill",
+        "pid": 127304,
+        "started_ns": 1794799837331893364,
+        "ended_ns": 1794799839334061601,
+        "steps": 118,
+        "torch_version": "2.9.0+cu128",
+        "passed": true,
+        "gpu_rgb_validated": true
+      }
+    ],
+    "overlap_seconds": 2.002164352,
+    "dual_physical_gpu_validated": true,
+    "active_after": 0
+  },
+  "default_instance_configuration": {
+    "cpu_policy": "auto",
+    "gpu_policy": "auto",
+    "detected_cpu_slots": 32,
+    "detected_gpu_count": 2,
+    "task_cpu_slots": 1,
+    "gpu_min_free_memory_mib": 2048,
+    "active_count": 0,
+    "waiting_count": 0,
+    "history_preserved": true,
+    "sqlite_integrity": "ok",
+    "verified_after_reopen": true
+  },
+  "not_covered": [
+    "Formal model/provider requalification, complete benchmark runs and official LeRobot export/readback were not performed.",
+    "Independent LeRobot environment and optional LIBERO native fixtures remain absent; corresponding skips are not passes.",
+    "Resource ownership is local to one machine/container and canonical data root. Independent offline invocations and external processes do not share accounting.",
+    "No Kubernetes multi-node executor, OS CPU isolation, or per-task RAM/VRAM/temporary-storage reservations were implemented."
+  ],
+  "cleanup": {
+    "status": "completed",
+    "inventory": ".local-data/maintenance/unified-resource-pool-20261116.json.gz",
+    "scope": "Only this task's temporary tests, failed probes, verified configuration backup and isolated worktree build artifacts; official inputs, models, installed runtimes and main frontend build are retained.",
+    "storage_summary": {
+      ".cache": "154G: uv83G, wheels29G, uv-robodojo15G, ov9.4G, uv-robotwin8.1G, uv-groot4.4G and other installation/runtime caches; retained.",
+      ".local-data": "100G: source-replay100G, runtime-home8.7M, platform2.2M, maintenance manifests and small bindings/logs; retained.",
+      ".runtimes": "219G: envs132G, sources44G, assets42G, tools2.2G, python495M, overlays17M; retained."
+    }
+  }
+}

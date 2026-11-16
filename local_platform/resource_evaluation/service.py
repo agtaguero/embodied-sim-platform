@@ -28,7 +28,8 @@ TERMINAL = {"succeeded", "failed", "cancelled"}
 class ResourceEvaluationService:
     def __init__(self, manager, composed):
         self.manager, self.store = manager, manager.store
-        self.bindings = ResourceEvaluationBindings(composed, manager.directory)
+        self.bindings = ResourceEvaluationBindings(composed, manager.directory, capacity=manager.compute_lock,
+                                                   worker_active=self._worker_active)
         self.lock = threading.RLock()
         with self.store.lock, self.store.db:
             self.store.db.executescript("""
@@ -44,7 +45,16 @@ class ResourceEvaluationService:
             """)
     def start(self):
         self.manager.compute_lock.assert_owner()
+        self.bindings.leases.start()
         self._recover_pins()
+
+    def close(self):
+        # Manager joins evaluation workers before releasing this staging owner.
+        self.bindings.leases.close()
+
+    def _worker_active(self, run_id):
+        with self.manager.proc_lock:
+            return run_id in self.manager.processes
 
     def _recover_pins(self):
         """Resolve conservative cross-database pins left before/after a durable write."""
@@ -197,10 +207,10 @@ class ResourceEvaluationService:
             _command_prefix=[binding["python"], "-u", "-m", "local_platform.resource_evaluation.worker"],
             _expected_versions=dict(binding["versions"]))
 
-    def _verify_plan(self, plan):
+    def _verify_plan(self, plan, *, lease=None):
         if self._archived(plan["id"]):
             raise HTTPException(409, "计划已归档，请创建新计划")
-        self.bindings.verify(plan)
+        self.bindings.verify(plan, lease=lease)
         fresh = self.manager.models.evaluation_binding(plan["model_id"])
         fixed = plan["_members"][0]["execution_binding"]["policy"]
         if any(fresh[key] != fixed[key] for key in ("model_id", "model_manifest_sha256", "weights_sha256", "runtime")):
@@ -344,7 +354,9 @@ class ResourceEvaluationService:
     def prepare_run(self, run_id):
         run = self.store.get(run_id, private=True)
         plan = self._load(run["evaluation_plan_id"])
-        self._verify_plan(plan)
+        with self.manager.proc_lock:
+            lease = self.manager.execution_leases.get(run_id)
+        self._verify_plan(plan, lease=lease)
         self.bindings._verify_pin("resource_evaluation_run", run_id, run["execution_binding"]["resource_binding"])
 
     def execute_environment(self, run_id, policy_config):
@@ -364,12 +376,13 @@ class ResourceEvaluationService:
             path = directory / "request-private.json"
             atomic_private_json(path, request)  # Embeds the policy bearer token.
             env = dict(os.environ, PYTHONPATH=str(ROOT) + os.pathsep + os.environ.get("PYTHONPATH", ""),
-                PYTHONUNBUFFERED="1", OMP_NUM_THREADS="4", MKL_NUM_THREADS="4", MUJOCO_GL="egl")
+                PYTHONUNBUFFERED="1", MUJOCO_GL="egl")
             with (directory / "worker.log").open("w") as log:
                 with self.manager.proc_lock:
                     if self.store.get(run_id)["status"] != "queued" or self.manager.stop.is_set():
                         return
                     self.store.update(run_id, status="running", started_at=now())
+                    env = self.manager.execution_environment(run_id, env)
                     process = subprocess.Popen([binding["python"], "-u", "-m", "local_platform.resource_evaluation.worker",
                         "--request", str(path), "--output-dir", str(directory)], cwd=ROOT, env=env, stdout=log,
                         stderr=subprocess.STDOUT, start_new_session=True,

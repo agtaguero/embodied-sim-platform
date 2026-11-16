@@ -4,7 +4,6 @@ from local_platform.runs import manager as run_manager
 from local_platform.runs import repository as run_repository
 from local_platform.runs import codec as run_codec
 import json
-import threading
 
 import pytest
 from fastapi.testclient import TestClient
@@ -140,12 +139,9 @@ def test_deleted_cancelled_queue_entry_does_not_kill_scheduler(client, monkeypat
     next_run = saved_run(client, status="queued")
     executed = []
     monkeypatch.setattr(manager, "execute", lambda identifier: executed.append(identifier))
-    manager.queue.put(next_run["id"])
-    manager.queue.put(None)
-    thread = threading.Thread(target=manager.dispatch)
-    thread.start()
-    thread.join(timeout=2)
-    assert not thread.is_alive() and executed == [next_run["id"]]
+    manager._dispatch_run(removed["id"])
+    manager._dispatch_run(next_run["id"])
+    assert executed == [next_run["id"]]
     assert not manager.executing
 
 

@@ -1,6 +1,8 @@
 """Official ManiSkill xArm6/Robotiq planners with raw-angle command recording."""
 from __future__ import annotations
 
+from local_platform.native.cpu_resources import assigned_cpu_threads
+
 import importlib
 import importlib.metadata
 import os
@@ -101,7 +103,7 @@ def generate(spec, output_dir, emit):
     from local_platform.runners.maniskill import task_metadata, _verify_native_task
     task = task_metadata(task_id)
     _verify_native_task(task, REGISTERED_ENVS[task_id])
-    torch.set_num_threads(1)
+    torch.set_num_threads(assigned_cpu_threads())
     solver_module = importlib.import_module('mani_skill.examples.motionplanning.xarm6.solutions.' + SOLVERS[task_id])
     if Path(solver_module.__file__).resolve() != installed_root / 'examples/motionplanning/xarm6/solutions' / (SOLVERS[task_id] + '.py'):
         raise ValueError('xArm6 official solver imported from a different source')

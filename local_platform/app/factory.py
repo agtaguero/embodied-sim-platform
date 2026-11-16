@@ -80,15 +80,15 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         display_loader=generation_catalog, batch_gate=batch_gate)
     capture = AdmissionCaptureService(manager, generation, catalog=lambda: capture_admission_catalog(generation.catalog(), manager.config()))
     resources = ResourceService(manager.directory)
-    resource_execution = ResourceExecutionService(resources, manager.directory)
+    resource_execution = ResourceExecutionService(resources, manager.directory, capacity=manager.compute_lock)
     resource_files = ResourceFileService(resources, manager.directory, blob_root=os.environ.get("SIM_PLATFORM_RESOURCE_BLOBS"))
     resource_packages = ResourcePackageService(resource_files)
-    asset_inspection = AssetInspectionService(resource_files, manager.directory)
+    asset_inspection = AssetInspectionService(resource_files, manager.directory, capacity=manager.compute_lock)
     asset_capabilities = AssetCapabilityService(resource_files, asset_inspection)
-    scene_composition = SceneCompositionService(resource_files, manager.directory)
-    composed_tasks = ComposedTaskService(resource_files, manager.directory)
+    scene_composition = SceneCompositionService(resource_files, manager.directory, capacity=manager.compute_lock)
+    composed_tasks = ComposedTaskService(resource_files, manager.directory, capacity=manager.compute_lock)
     data_assets = DataAssetService(manager.directory)
-    official_acquisitions = OfficialAcquisitionService(data_assets, manager.directory)
+    official_acquisitions = OfficialAcquisitionService(data_assets, manager.directory, capacity=manager.compute_lock)
     resource_evaluation = ResourceEvaluationService(manager, composed_tasks)
     manager.resource_evaluation = resource_evaluation
     dataset_assets = PublishedDatasetAssets(data_assets, generation, resources)
@@ -149,7 +149,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
                                                  manager.directory / "comparison-reports")
 
     lifespan = application_lifespan(manager, resource_evaluation, dataset_assets, resources, data_assets,
-        (robotwin_models, robocasa_models, rollout_assets, generation, dataset_compositions,
+        (asset_inspection, scene_composition, composed_tasks, resource_execution,
+         robotwin_models, robocasa_models, rollout_assets, generation, dataset_compositions,
          official_acquisitions, capture, generation_batches))
 
     app = FastAPI(title="Sim Platform · 本地仿真工作台", version="0.11.0-dev", lifespan=lifespan)

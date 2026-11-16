@@ -17,7 +17,7 @@ from ..native.source_identity import with_execution_dependencies
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = "generation-provider.v1"
 NAME = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
-FIELDS = {"schema_version", "id", "module", "sources"}
+FIELDS = {"schema_version", "id", "module", "sources", "resource_mode"}
 COMMON_SOURCES = WORKER_SOURCES
 
 
@@ -72,6 +72,8 @@ def registration(provider, root=None):
             or value["schema_version"] != SCHEMA or value["id"] != provider):
         raise ValueError("Invalid provider registration schema: " + provider)
     _name(value["module"])
+    if value["resource_mode"] not in {"gpu", "cpu_shared"}:
+        raise ValueError("Provider resource_mode must declare gpu or cpu_shared")
     sources = value["sources"]
     if (not isinstance(sources, list) or len(sources) > 64
             or any(not isinstance(source, str) for source in sources)
@@ -81,6 +83,11 @@ def registration(provider, root=None):
         _source(root, source)
     _module_source(value["module"], root)
     return value
+
+
+def resource_mode(provider):
+    """Resource demand belongs to the verified provider, never client labels."""
+    return registration(provider)["resource_mode"]
 
 
 def _module_source(module, root):

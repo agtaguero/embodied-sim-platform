@@ -18,5 +18,6 @@
     "local_platform/generation/source_replay_assets.py",
     "local_platform/data_assets/source_integrity.py",
     "local_platform/benchmarks/libero_catalog.py"
-  ]
+  ],
+  "resource_mode": "cpu_shared"
 }

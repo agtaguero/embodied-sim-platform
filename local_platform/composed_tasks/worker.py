@@ -194,11 +194,10 @@ def main(argv=None):
     try:
         os.environ.setdefault("MUJOCO_GL", "egl")
         os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
-        os.environ.setdefault("LP_NUM_THREADS", "1")
-        mesa = Path("/usr/share/glvnd/egl_vendor.d/50_mesa.json")
-        if mesa.is_file():
-            os.environ.setdefault("__EGL_VENDOR_LIBRARY_FILENAMES", str(mesa))
-            os.environ.setdefault("LIBGL_ALWAYS_SOFTWARE", "1")
+        from local_platform.native.cpu_resources import assigned_cpu_threads
+        os.environ["LP_NUM_THREADS"] = str(assigned_cpu_threads())
+        from local_platform.native.software_egl_driver import software_environment
+        os.environ.update(software_environment())
         inspection._configure_service_limits()
         import resource
         resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_RESULT_BYTES, MAX_RESULT_BYTES))

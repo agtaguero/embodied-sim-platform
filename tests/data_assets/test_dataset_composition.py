@@ -215,6 +215,34 @@ def test_preview_reader_protects_archive_and_deletion(services, monkeypatch):
     assert assets.references(one['version_id'])['items'] == []
 
 
+def test_composition_keeps_cpu_lease_through_worker_and_publication(services, monkeypatch):
+    from local_platform.data_assets import composition as module
+    _, _, bridge, composition = services
+    one, _ = parent(services)
+    composition.capacity.configure(task_cpu_slots=2)
+    popen, ensure_published = module.subprocess.Popen, bridge.ensure_published
+    launches, publications = [], []
+    def inspect(*args, **kwargs):
+        active = composition.capacity.snapshot()['active']
+        assert len(active) == 1 and active[0]['cpu_slots'] == 2
+        assert active[0]['mode'] == 'cpu_shared'
+        assert kwargs['env']['OMP_NUM_THREADS'] == '2' and kwargs['env']['CUDA_VISIBLE_DEVICES'] == ''
+        assert len(kwargs['pass_fds']) == 2
+        launches.append(active[0]['scope'])
+        return popen(*args, **kwargs)
+    def publish_with_lease(*args, **kwargs):
+        active = composition.capacity.snapshot()['active']
+        assert len(active) == 1 and active[0]['scope'] == 'dataset_composition'
+        publications.append(active[0]['id'])
+        return ensure_published(*args, **kwargs)
+    monkeypatch.setattr(module.subprocess, 'Popen', inspect)
+    monkeypatch.setattr(bridge, 'ensure_published', publish_with_lease)
+    operation = publish(services, spec(one))
+    assert operation['status'] == 'READY' and publications
+    assert set(launches) == {'composition_preview', 'dataset_composition'}
+    assert not composition.capacity.snapshot()['active']
+
+
 def test_http_strict_inputs_preview_and_publish(services):
     one, _ = parent(services)
     app = FastAPI()

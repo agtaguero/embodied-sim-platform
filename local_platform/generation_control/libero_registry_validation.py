@@ -18,6 +18,8 @@ from local_platform.generation.acceptance import ADMISSION_POLICY, MIN_FORMAL_EP
 from local_platform.generation.libero_registry_sources import PROVIDER, definition, source_identity
 from local_platform.generation.contracts import GenerationRequest
 from local_platform.data_assets.transfers import exclusive, ordinary_directory
+from local_platform.execution_capacity import ExecutionCapacity
+from local_platform.execution_capacity.configuration import dispatch_workers
 
 ROOT = Path(__file__).resolve().parents[2]
 GIB = 1024**3
@@ -49,13 +51,16 @@ def selected_recipe(source_id, *, catalog=None):
 
 
 def make_plan(source_ids, runtime_root, directory, *, max_attempts=2, max_execution_seconds=86400,
-              minimum_free_bytes=100*GIB, other_reserved_bytes=79*GIB, pending_source_bytes=8*GIB):
+              minimum_free_bytes=100*GIB, other_reserved_bytes=79*GIB, pending_source_bytes=8*GIB,
+              workers=None):
     from local_platform.generation.catalog import get_catalog
     ids = list(source_ids)
     if not ids or len(set(ids)) != len(ids) or type(max_attempts) is not int or not 1 <= max_attempts <= 2:
         raise ValueError('Select unique sources and one or two bounded attempts per phase')
     if any(type(n) is not int or n < 0 for n in (max_execution_seconds,minimum_free_bytes,other_reserved_bytes,pending_source_bytes)):
         raise ValueError('Validation budgets must be nonnegative integers')
+    if workers is not None and (type(workers) is not int or workers < 1):
+        raise ValueError('Validation workers must be a positive integer or automatic')
     runtime_root, directory = Path(runtime_root).resolve(), Path(directory).absolute()
     if directory == runtime_root/'.local-data' or (directory/'platform.sqlite3').exists():
         raise ValueError('Validation must use a dedicated directory, never live platform data')
@@ -91,7 +96,7 @@ def make_plan(source_ids, runtime_root, directory, *, max_attempts=2, max_execut
     plan = dict(schema_version='generation-libero-validation-plan.v1',created_at=datetime.now(timezone.utc).isoformat(),
         runtime_root=str(runtime_root),directory=str(directory),sources=rows,validation_code_sha256=validation_identity(),
         acceptance_policy=ADMISSION_POLICY,
-        limits=dict(workers=2,max_attempts=max_attempts,max_execution_seconds=max_execution_seconds,
+        limits=dict(workers=workers,max_attempts=max_attempts,max_execution_seconds=max_execution_seconds,
                     reserved_execution_seconds=execution_seconds,output_reserved_bytes=output_bytes,
                     minimum_free_bytes=minimum_free_bytes,other_reserved_bytes=other_reserved_bytes,pending_source_bytes=pending_source_bytes),
         scope='Finite original source replay, same TRAIN families; no scene augmentation; installation is not admission.')
@@ -151,7 +156,7 @@ def recover_plan_and_job(service, request, key, *, resume_interrupted, max_attem
     return plan,job
 
 
-def run_phase(row, phase, root, *, resume_interrupted, max_attempts, stop):
+def run_phase(row, phase, root, *, resume_interrupted, max_attempts, stop, capacity):
     from local_platform.generation_control.service import GenerationService, TERMINAL
     from scripts.validation.validate_generation_capability import ValidationManager,check_dataset
     from scripts.validation.audit_libero_source_replay import audit
@@ -164,7 +169,8 @@ def run_phase(row, phase, root, *, resume_interrupted, max_attempts, stop):
         if recipe['identity_sha256'] != row['identity_sha256'] or digest(recipe['execution']['official_source']) != row['official_source_sha256']:
             raise ValueError('Native/source identity changed after validation plan freeze')
         return {'items':[recipe],'coverage':[]}
-    service = GenerationService(ValidationManager(directory),catalog)
+    capacity.assert_owner()
+    service = GenerationService(ValidationManager(directory, capacity=capacity),catalog)
     report = None
     try:
         service.start()
@@ -237,7 +243,8 @@ def apply_plan(plan, *, resume_interrupted=False):
             plan.get('acceptance_policy') != ADMISSION_POLICY):
         raise ValueError('Validation plan or supervisor code changed')
     limits = plan['limits']
-    if (any(type(n) is not int or n < 0 for n in limits.values()) or limits['workers'] != 2 or
+    if (any(type(n) is not int or n < 0 for key,n in limits.items() if key != 'workers') or
+            limits['workers'] is not None and (type(limits['workers']) is not int or limits['workers'] < 1) or
             not 1 <= limits['max_attempts'] <= 2 or not plan['sources'] or
             len({row['source_id'] for row in plan['sources']}) != len(plan['sources'])):
         raise ValueError('Invalid validation selection or budget')
@@ -269,6 +276,7 @@ def apply_plan(plan, *, resume_interrupted=False):
         if state.get('plan_sha256') != plan['sha256']:
             raise ValueError('Validation directory belongs to another plan')
         lock = threading.RLock(); stop = threading.Event()
+        capacity = ExecutionCapacity(root).start()
         def run(row):
             try:
                 with lock:
@@ -282,7 +290,8 @@ def apply_plan(plan, *, resume_interrupted=False):
                     required = sum(limits[key] for key in ('minimum_free_bytes','other_reserved_bytes','pending_source_bytes','output_reserved_bytes'))
                     if shutil.disk_usage(plan['runtime_root']).free < required:
                         raise ValueError('Validation disk reservation/floor is no longer available')
-                    report = run_phase(row,phase,root,resume_interrupted=resume_interrupted,max_attempts=limits['max_attempts'],stop=stop)
+                    report = run_phase(row,phase,root,resume_interrupted=resume_interrupted,
+                                       max_attempts=limits['max_attempts'],stop=stop,capacity=capacity)
                     with lock:
                         state['sources'].setdefault(row['source_id'],{})[phase] = report
                         atomic_json(state_path,state)
@@ -299,8 +308,10 @@ def apply_plan(plan, *, resume_interrupted=False):
                     state['sources'].setdefault(row['source_id'],{}).update(current_status='failed',error=str(exc))
                     atomic_json(state_path,state)
         state['status'] = 'running'; atomic_json(state_path,state)
-        pool = ThreadPoolExecutor(max_workers=2)
+        pool = None
         try:
+            workers = limits['workers'] or dispatch_workers(capacity.snapshot())
+            pool = ThreadPoolExecutor(max_workers=min(len(plan['sources']),workers))
             futures = [pool.submit(run,row) for row in plan['sources']]
             for future in futures:
                 future.result()
@@ -308,7 +319,11 @@ def apply_plan(plan, *, resume_interrupted=False):
             stop.set()
             raise
         finally:
-            pool.shutdown(wait=True,cancel_futures=True)
+            if pool is not None:
+                pool.shutdown(wait=True,cancel_futures=True)
+            if capacity.snapshot()['active_count']:
+                raise RuntimeError('Validation workers still own resources; capacity ownership is retained')
+            capacity.close()
             passed = all(state['sources'].get(row['source_id'],{}).get('current_status')=='passed' for row in plan['sources'])
             admitted = all(state['sources'].get(row['source_id'],{}).get('current_status') in {'passed','accepted_partial'} for row in plan['sources'])
             state['status'] = 'completed' if passed else 'accepted_partial' if admitted else 'partial'

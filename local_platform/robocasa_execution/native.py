@@ -95,6 +95,8 @@ def _source_identity(source, package, revision):
 
 def renderer_environment(environment):
     """Effective default renderer identity without changing the launch environment."""
+    from local_platform.native.allocated_resources import renderer_identity
+    environment = renderer_identity(environment)
     values = {name: environment.get(name) for name in
               ("MUJOCO_GL", "PYOPENGL_PLATFORM", "CUDA_VISIBLE_DEVICES", "MUJOCO_EGL_DEVICE_ID",
                "__EGL_VENDOR_LIBRARY_FILENAMES", "LIBGL_ALWAYS_SOFTWARE")}

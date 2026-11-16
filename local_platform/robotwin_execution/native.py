@@ -45,6 +45,8 @@ def platform_sources():
 
 
 def renderer_environment(environment):
+    from local_platform.native.allocated_resources import renderer_identity
+    environment = renderer_identity(environment)
     return {key: environment.get(key) for key in
             ("CUDA_VISIBLE_DEVICES", "CUDA_DEVICE_ORDER", "DISPLAY", "LD_LIBRARY_PATH",
              "VK_ICD_FILENAMES", "SAPIEN_DISABLE_RAY_TRACING")}

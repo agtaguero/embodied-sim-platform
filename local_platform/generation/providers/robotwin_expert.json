@@ -11,5 +11,6 @@
     "config/runtime-specs/robotwin/tasks.json",
     "local_platform/generation/robotwin_shared/__init__.py",
     "local_platform/generation/robotwin_shared/expert.py"
-  ]
+  ],
+  "resource_mode": "gpu"
 }

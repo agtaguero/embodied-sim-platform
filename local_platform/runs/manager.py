@@ -5,7 +5,6 @@ import json
 import os
 from pathlib import Path
 import queue
-import signal
 import subprocess
 import threading
 import time
@@ -13,7 +12,7 @@ from contextlib import contextmanager
 from copy import deepcopy
 from fastapi import HTTPException
 from local_platform import runtimes
-from local_platform.execution_capacity.configuration import dispatch_workers
+from local_platform.worker_resources import DispatchPool, reap_process
 from local_platform.benchmarks.catalog import RETIRED_BENCHMARKS, manifest_digest
 from local_platform.runs.media_api import read_manifest
 from local_platform.models.control import ModelControl
@@ -24,6 +23,9 @@ from .constants import ROOT, TERMINAL
 from .models import RunCreate
 from .repository import Store
 from .results import validate_worker_result
+
+NATIVE_SOURCES = frozenset({"robotwin_native", "robocasa_native_stream", "robodojo_native", "maniskill_native",
+                            "simpler_native", "robotwin_serial_native", "robocasa_serial_native", "libero_native"})
 
 
 class Manager:
@@ -51,6 +53,7 @@ class Manager:
         self.inspection_epoch = 0
         self.thread: threading.Thread | None = None
         self.threads = []
+        self.dispatch_pool = None
         self._started = False
         from local_platform.execution_capacity import ExecutionCapacity
         self.compute_lock = ExecutionCapacity(directory)
@@ -162,11 +165,12 @@ class Manager:
                 from local_platform.protocol_execution.history_controllers import recover_controllers
                 recover_controllers(self.protocol_execution)
             self.models.start()
-            self.threads = [threading.Thread(target=self.dispatch, daemon=True,
-                            name=f"local-scheduler-{index}") for index in range(dispatch_workers())]
-            self.thread = self.threads[0]
-            for thread in self.threads:
-                thread.start()
+            from local_platform.native.resource_requirements import run_mode
+            self.dispatch_pool = DispatchPool(self.queue, self._dispatch_run, self.compute_lock,
+                                              self.stop, "local-scheduler",
+                                              resource_mode=lambda identifier: run_mode(self.store.get(identifier))).start()
+            self.thread = self.dispatch_pool.thread
+            self.threads = [self.thread]
         except BaseException:
             self.close()
             raise
@@ -175,25 +179,7 @@ class Manager:
     def terminate(process: subprocess.Popen):
         # The session leader may already have exited while native helpers remain.
         # We own the process group created by start_new_session, not just its leader.
-        try:
-            os.killpg(process.pid, signal.SIGTERM)
-        except ProcessLookupError:
-            process.wait(timeout=5)
-            return
-        deadline = time.monotonic() + 5
-        while time.monotonic() < deadline:
-            process.poll()  # Reap our child, allowing its empty process group to vanish.
-            try:
-                os.killpg(process.pid, 0)
-            except ProcessLookupError:
-                break
-            time.sleep(0.05)
-        else:
-            try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-        process.wait(timeout=5)
+        reap_process(process)
 
     def close(self, *, release_owner=True):
         if not self._started:
@@ -202,10 +188,16 @@ class Manager:
         self.stop.set()
         self.models.close()
         with self.proc_lock:
-            active = list(self.processes.items()) + list(self.policy_processes.items())
-        for run_id, process in active:
+            active = [(mapping, run_id, process) for mapping in (self.processes, self.policy_processes)
+                      for run_id, process in mapping.items()]
+        for mapping, run_id, process in active:
             self.store.update(run_id, status="failed", finished_at=now(), error="服务停止，运行中断")
             self.terminate(process)
+            with self.proc_lock:
+                if mapping.get(run_id) is process:
+                    mapping.pop(run_id)
+        if self.dispatch_pool is not None:
+            self.dispatch_pool.close(timeout=10)
         schedulers = self.threads or ([self.thread] if self.thread else [])
         for _ in schedulers:
             self.queue.put(None)
@@ -218,8 +210,15 @@ class Manager:
         finish_external_cleanup = getattr(self.models, "finish_external_cleanup", None)
         if finish_external_cleanup:
             finish_external_cleanup()
+        if self.resource_evaluation is not None:
+            # Runtime probes can borrow a run's allocation and retain their
+            # inherited descriptor after a failed reap. Stop them first.
+            self.resource_evaluation.close()
         for run_id, outcome in list(self._pending_execution_cleanup.items()):
-            self._release_native_execution(run_id, outcome)
+            if self.store.get(run_id).get('source_kind') in NATIVE_SOURCES:
+                self._release_native_execution(run_id, outcome)
+            else:
+                self._release_generic_execution(run_id, outcome)
         if self._pending_execution_cleanup or self.execution_leases:
             raise RuntimeError("执行资源仍在清理，控制面所有权保持占用")
         if release_owner:
@@ -393,29 +392,25 @@ class Manager:
                 self.resource_evaluation.release_run(run_id)
         return {"id": run_id, "deleted": True}
 
-    def dispatch(self):
-        while not self.stop.is_set():
-            run_id = self.queue.get()
-            if run_id is None:
-                break
-            with self.proc_lock:
-                try:
-                    run = self.store.get(run_id)
-                except HTTPException as exc:
-                    if exc.status_code == 404:
-                        continue  # A cancelled queued run may have been deleted.
-                    raise
-                if run["status"] in TERMINAL:
-                    continue
-                self.executing.add(run_id)
+    def _dispatch_run(self, run_id):
+        with self.proc_lock:
             try:
-                self.execute(run_id)
-            except Exception as exc:
-                self.store.log(run_id, str(exc), "error")
-                self.store.update(run_id, status="failed", finished_at=now(), error=str(exc))
-            finally:
-                with self.proc_lock:
-                    self.executing.discard(run_id)
+                run = self.store.get(run_id)
+            except HTTPException as exc:
+                if exc.status_code == 404:
+                    return
+                raise
+            if run["status"] in TERMINAL:
+                return
+            self.executing.add(run_id)
+        try:
+            self.execute(run_id)
+        except Exception as exc:
+            self.store.log(run_id, str(exc), "error")
+            self.store.update(run_id, status="failed", finished_at=now(), error=str(exc))
+        finally:
+            with self.proc_lock:
+                self.executing.discard(run_id)
 
     @contextmanager
     def policy_session(self, run_id):
@@ -517,10 +512,28 @@ class Manager:
             self.execution_leases.pop(run_id)
             self._pending_execution_cleanup.pop(run_id)
 
+    def _release_generic_execution(self, run_id, outcome):
+        with self.proc_lock:
+            self._pending_execution_cleanup[run_id] = outcome
+            if run_id in self.processes or run_id in self.policy_processes:
+                raise RuntimeError('运行子进程仍未回收，执行资源保持占用')
+            lease = self.execution_leases[run_id]
+        if self.resource_evaluation is not None:
+            probes = self.resource_evaluation.bindings.leases
+            with probes.owner_gate.lock:
+                if lease.id in probes.processes:
+                    raise RuntimeError('运行时检查子进程仍未回收，执行资源保持占用')
+        # Inherited helpers may still own the descriptor even after the tracked
+        # process tree exits. Preserve this attempt for an explicit close retry.
+        lease.release(outcome=outcome)
+        with self.proc_lock:
+            self.execution_leases.pop(run_id)
+            self._pending_execution_cleanup.pop(run_id)
+
     def execute(self, run_id: str):
-        from local_platform.execution_capacity.gpu import run_supports_gpu_lease
+        from local_platform.native.resource_requirements import run_mode
         requested = self.store.get(run_id)
-        mode = "gpu" if run_supports_gpu_lease(requested) else "exclusive"
+        mode = run_mode(requested)
         lease = self.compute_lock.claim("run", run_id, mode=mode,
             cancel=lambda: self.stop.is_set() or self.store.get(run_id)["status"] != "queued")
         if lease is None:
@@ -528,7 +541,7 @@ class Manager:
         with self.proc_lock:
             self.execution_leases[run_id] = lease
             self.store.update(run_id, execution_capacity={"mode": lease.mode,
-                "gpu_uuid": lease.gpu_uuid, "lease_id": lease.id,
+                "gpu_uuid": lease.gpu_uuid, "cpu_slots": lease.cpu_slots, "lease_id": lease.id,
                 "fencing_token": lease.fencing_token})
         outcome, external_cleanup_pending = "failed", False
         source = self.store.get(run_id).get("source_kind")
@@ -543,7 +556,7 @@ class Manager:
                 raise RuntimeError("旧 LIBERO 案例执行已退役，请使用原生 v2 新任务")
             if source in {"robotwin_native", "robocasa_native_stream"}:
                 raise RuntimeError("旧 RoboTwin/RoboCasa v2 执行已退役，请使用对应原生 v3 新任务")
-            if source in {"robotwin_native", "robocasa_native_stream", "robodojo_native", "maniskill_native", "simpler_native", "robotwin_serial_native", "robocasa_serial_native", "libero_native"}:
+            if source in NATIVE_SOURCES:
                 native_service = self._native_execution_service(source)
                 if native_service is None:
                     raise RuntimeError("独立原生执行服务未装配")
@@ -570,13 +583,14 @@ class Manager:
             if source == "protocol_cases" and self.protocol_execution:
                 from local_platform.protocol_execution.history_controllers import finalize_controller_children
                 finalize_controller_children(self.protocol_execution, run_id)
-            if source in {"robotwin_native", "robocasa_native_stream", "robodojo_native", "maniskill_native", "simpler_native", "robotwin_serial_native", "robocasa_serial_native", "libero_native"}:
+            if source in NATIVE_SOURCES:
                 self._release_native_execution(run_id, outcome)
             else:
                 if not external_cleanup_pending:
-                    lease.release(outcome=outcome)
-                with self.proc_lock:
-                    self.execution_leases.pop(run_id, None)
+                    self._release_generic_execution(run_id, outcome)
+                else:
+                    with self.proc_lock:
+                        self.execution_leases.pop(run_id, None)
 
     def execute_environment(self, run_id: str, policy_config=None):
         run = self.store.get(run_id, private=True)
@@ -599,7 +613,7 @@ class Manager:
         if policy_config:
             argv += ["--policy-config", str(policy_config)]
         env = os.environ.copy()
-        env.update(PYTHONUNBUFFERED="1", OMP_NUM_THREADS="4", MKL_NUM_THREADS="4")
+        env.update(PYTHONUNBUFFERED="1")
         env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
         if binding.get("rpc_overlay"):
             from local_platform.benchmarks.rpc import configure_rpc_overlay

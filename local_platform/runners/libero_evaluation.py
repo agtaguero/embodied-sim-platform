@@ -68,6 +68,8 @@ def run(spec, emit, record, policy_config, media=None, *, output_dir, source_pat
     output_dir = Path(output_dir).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     config_file = native._configure_source(output_dir, identity["source_path"])
+    from local_platform.native.allocated_resources import configure_worker
+    configure_worker("egl")
     import torch
     import libero.libero as native_libero
     from libero.libero import benchmark

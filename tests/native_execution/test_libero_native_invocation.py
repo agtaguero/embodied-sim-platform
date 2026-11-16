@@ -136,6 +136,7 @@ def test_recording_bytes_are_bound_to_case_and_changed_video_is_rejected(spec):
 
 
 def test_worker_closes_policy_after_native_error_without_success_result(spec, monkeypatch):
+    monkeypatch.setattr("local_platform.native.allocated_resources.configure_worker", lambda renderer: None)
     output = Path(spec['cwd']); output.mkdir()
     closed = []
     class Client:

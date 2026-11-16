@@ -1,10 +1,10 @@
 """Supervised registration for the three fixed public checkpoints, without ML imports."""
 import json
-import logging
 import os
 import queue
 import subprocess
 import threading
+from local_platform.worker_resources import DispatchPool
 import time
 import uuid
 
@@ -38,6 +38,7 @@ class PretrainedControl:
         self.queue = queue.Queue()
         self.stop = threading.Event()
         self.thread = None
+        self.dispatch_pool = None
         self.processes = {}
         self._pending_execution_cleanup = {}
 
@@ -121,8 +122,9 @@ class PretrainedControl:
             return model
 
     def start(self):
-        self.thread = threading.Thread(target=self.dispatch, daemon=True, name="vla-validation")
-        self.thread.start()
+        self.dispatch_pool = DispatchPool(self.queue, self.execute, self.compute_lock,
+                                          self.stop, "vla-validation", resource_mode="gpu").start()
+        self.thread = self.dispatch_pool.thread
 
     def _update(self, identifier, execution_lease=None, **changes):
         with self.models.lock:
@@ -153,9 +155,8 @@ class PretrainedControl:
                 self.cancel(identifier)
             except Exception as exc:
                 errors.append(exc)
-        self.queue.put(None)
-        if self.thread:
-            self.thread.join(timeout=10)
+        if self.dispatch_pool is not None:
+            self.dispatch_pool.close(timeout=10)
         with self.models.lock:
             pending = list(self._pending_execution_cleanup.items())
         for identifier, (process, lease, outcome) in pending:
@@ -164,24 +165,16 @@ class PretrainedControl:
         if self.processes or self._pending_execution_cleanup or (self.thread and self.thread.is_alive()):
             raise errors[-1] if errors else RuntimeError("模型验证子进程尚未完成回收")
 
-    def dispatch(self):
-        while not self.stop.is_set():
-            identifier = self.queue.get()
-            if identifier is None:
-                return
-            try:
-                self.execute(identifier)
-            except Exception:
-                # Failure publication belongs to execute's current lease. Never
-                # let a delayed dispatcher overwrite the successor's state.
-                logging.getLogger(__name__).exception("Model validation failed: %s", identifier)
-
     def execute(self, identifier):
         model = self._owned(identifier)
         if model["status"] != "VALIDATING":
             return
         cancelled = lambda: self.stop.is_set() or self._owned(identifier)["status"] != "VALIDATING"
-        lease = self.compute_lock.claim("model_validation", identifier, mode="exclusive", cancel=cancelled)
+        try:
+            lease = self.compute_lock.claim("model_validation", identifier, mode="gpu", cancel=cancelled)
+        except Exception as exc:
+            self._update(identifier, status="REJECTED", validation_stage="failed", error=str(exc))
+            raise
         if lease is None:
             return
         process = None
@@ -203,7 +196,7 @@ class PretrainedControl:
                         "--config", str(folder / "validation-config.json"), "--output", str(folder / "validation.json")],
                         cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
                         pass_fds=_execution_pass_fds(self.compute_lock, lease),
-                        env={**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "XLA_PYTHON_CLIENT_PREALLOCATE": "false"})
+                        env=lease.child_environment({**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "XLA_PYTHON_CLIENT_PREALLOCATE": "false"}))
                     self.processes[identifier] = process
                     self._update(identifier, execution_lease=lease, validation_stage="checkpoint_forward")
                 deadline = time.monotonic() + 1800

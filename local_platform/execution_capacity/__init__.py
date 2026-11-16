@@ -3,11 +3,12 @@
 from .service import (
     CapacityConflict,
     CapacityOwnershipError,
+    CapacityUnavailable,
     ExecutionCapacity,
     ExecutionLease,
     InheritedLeaseBusy,
     LeaseLostError,
 )
 
-__all__ = ["CapacityConflict", "CapacityOwnershipError", "ExecutionCapacity",
+__all__ = ["CapacityConflict", "CapacityOwnershipError", "CapacityUnavailable", "ExecutionCapacity",
            "ExecutionLease", "InheritedLeaseBusy", "LeaseLostError"]

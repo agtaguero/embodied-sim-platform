@@ -11,9 +11,8 @@ import os
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
-import subprocess
 import tempfile
-import threading
+import time
 import uuid
 import zipfile
 
@@ -22,41 +21,51 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from local_platform.data_assets.dataset import atomic_json, canonical, digest, iter_episodes, read_json, read_manifest, safe_path
+from local_platform.native.processes import OwnedProcesses
 from .export_identity import code_identity as export_code_identity, verify_code_identity
-
-_LEROBOT_EXPORT_LOCK = threading.Lock()
-
 
 def lerobot_python():
     return Path(os.environ.get("SIM_PLATFORM_LEROBOT_PYTHON", str(
         Path(__file__).resolve().parents[2] / ".runtimes/envs/lerobot-export/bin/python")))
 
 
-def write_lerobot(directory, destination):
+def _run_lerobot(command, work, environment, lease, log, *, cancelled, max_wall_seconds):
+    """Retain CPU ownership until the writer and its process group are reaped."""
+    deadline = time.monotonic() + max_wall_seconds
+    with OwnedProcesses(work / "processes.json", context={"lease_id": lease.id}) as owner:
+        process = owner.start(command, cwd=Path(__file__).resolve().parents[2], env=environment,
+                              stdout=log, pass_fds=lease.pass_fds)
+        while process.poll() is None:
+            lease.assert_current()
+            if cancelled():
+                raise HTTPException(503, "LeRobot 导出已取消，未发布文件")
+            if time.monotonic() >= deadline:
+                raise HTTPException(504, "LeRobot CPU 导出超时，未发布文件，可重试")
+            time.sleep(.05)
+        return process.returncode
+
+
+def write_lerobot(directory, destination, *, lease, cancelled=lambda: False, max_wall_seconds=1800):
     """Run the pinned official writer and reader outside the control environment."""
     python = lerobot_python()
     if not python.is_file():
         raise HTTPException(503, "请安装独立 LeRobot v3 导出环境，见 docs/lerobot-export.md")
     destination = Path(destination)
-    # Serialize exports only; never occupy the GPU/evaluation scheduling lease.
-    with _LEROBOT_EXPORT_LOCK, tempfile.TemporaryDirectory(prefix="lerobot-", dir=destination.parent) as work:
+    # Each export owns an isolated workspace and a CPU resource-pool lease.
+    with tempfile.TemporaryDirectory(prefix="lerobot-", dir=destination.parent) as work:
         work = Path(work)
         code_sha256 = export_code_identity()
-        env = dict(os.environ, CUDA_VISIBLE_DEVICES="", OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1",
-                   MKL_NUM_THREADS="1", HF_HUB_OFFLINE="1", HF_DATASETS_OFFLINE="1",
+        env = dict(os.environ, HF_HUB_OFFLINE="1", HF_DATASETS_OFFLINE="1",
                    HF_HOME=str(work / "cache"), HF_LEROBOT_HOME=str(work / "cache"),
                    PYTHONDONTWRITEBYTECODE="1", TOKENIZERS_PARALLELISM="false")
         env.pop("PYTHONPATH", None)
+        env = lease.child_environment(env)
         with (work / "worker.log").open("w+") as log:
-            try:
-                process = subprocess.run([str(python.absolute()), "-B", "-m", "local_platform.generation.lerobot_export",
-                                          str(Path(directory).resolve()), str(work / "dataset"),
-                                          "--code-sha256", code_sha256],
-                                         cwd=Path(__file__).resolve().parents[2], env=env,
-                                         stdout=log, stderr=subprocess.STDOUT, timeout=1800, check=False)
-            except subprocess.TimeoutExpired as exc:
-                raise HTTPException(504, "LeRobot CPU 导出超时，未发布文件，可重试") from exc
-            if process.returncode:
+            returncode = _run_lerobot([str(python.absolute()), "-B", "-m", "local_platform.generation.lerobot_export",
+                                      str(Path(directory).resolve()), str(work / "dataset"),
+                                      "--code-sha256", code_sha256], work, env, lease, log,
+                                     cancelled=cancelled, max_wall_seconds=max_wall_seconds)
+            if returncode:
                 log.seek(max(0, log.tell() - 6000))
                 raise ValueError("LeRobot 官方写入或读回失败：" + log.read())
         report = read_json(work / "dataset/provenance/export.json")
@@ -69,6 +78,7 @@ def write_lerobot(directory, destination):
                 if path.is_file():
                     archive.write(path, path.relative_to(work / "dataset"))
         verify_code_identity(code_sha256)
+        lease.assert_current()
         temporary.replace(destination)
     return report
 
@@ -80,6 +90,7 @@ class ExportRequest(BaseModel):
     action_low: list[float] | None = Field(default=None, min_length=1, max_length=1024)
     action_high: list[float] | None = Field(default=None, min_length=1, max_length=1024)
     observation_keys: list[str] | None = Field(default=None, min_length=1, max_length=256)
+    max_wall_seconds: int = Field(default=1800, ge=1, le=604800)
 
 
 def _h5py():
@@ -239,23 +250,29 @@ class DatasetExportMixin:
             lerobot = request["format"] == "lerobot_v3"
             extension = ".zip" if lerobot else ".hdf5"
             path = exports / (export_id + extension)
-            try:
+            lease = self.manager.compute_lock.claim("dataset_export", export_id, mode="cpu_shared", cancel=self.stop)
+            if lease is None:
+                raise HTTPException(503, "导出已取消或执行资源池正在停止接单")
+            with lease:
+                try:
+                    if lerobot:
+                        if any(request[key] is not None for key in ("action_key", "action_low", "action_high", "observation_keys")):
+                            raise ValueError("LeRobot v3 不接受隐式字段筛选或动作变换")
+                        report = write_lerobot(directory, path, lease=lease, cancelled=self.stop.is_set,
+                                              max_wall_seconds=request["max_wall_seconds"])
+                    else:
+                        write_hdf5(directory, path, request)
+                except (ValueError, OSError, KeyError) as exc:
+                    raise HTTPException(422, str(exc)) from exc
+                result = {"id": export_id, "dataset_id": dataset_id, "dataset_sha256": self.dataset(dataset_id)["sha256"],
+                          "format": request["format"], "extension": extension, "size_bytes": path.stat().st_size,
+                          "download_url": "/api/dataset-exports/" + export_id}
                 if lerobot:
-                    if any(request[key] is not None for key in ("action_key", "action_low", "action_high", "observation_keys")):
-                        raise ValueError("LeRobot v3 不接受隐式字段筛选或动作变换")
-                    report = write_lerobot(directory, path)
-                else:
-                    write_hdf5(directory, path, request)
-            except (ValueError, OSError, KeyError) as exc:
-                raise HTTPException(422, str(exc)) from exc
-            result = {"id": export_id, "dataset_id": dataset_id, "dataset_sha256": self.dataset(dataset_id)["sha256"],
-                      "format": request["format"], "extension": extension, "size_bytes": path.stat().st_size,
-                      "download_url": "/api/dataset-exports/" + export_id}
-            if lerobot:
-                result["verification"] = {key: report[key] for key in
-                    ("lerobot_version", "episodes", "frames", "verified", "camera_keys", "export_code_sha256")}
-            atomic_json(exports / (export_id + ".json"), result)
-            return result
+                    result["verification"] = {key: report[key] for key in
+                        ("lerobot_version", "episodes", "frames", "verified", "camera_keys", "export_code_sha256")}
+                lease.assert_current()
+                atomic_json(exports / (export_id + ".json"), result)
+                return result
 
     def training_export(self, export_id):
         if not export_id.startswith("export-") or len(export_id) != 39 or any(char not in "0123456789abcdef" for char in export_id[7:]):

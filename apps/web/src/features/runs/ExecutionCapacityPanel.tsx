@@ -3,12 +3,18 @@ import {Activity, Clock3, Cpu, LoaderCircle, RefreshCw, Save} from 'lucide-react
 import './ExecutionCapacityPanel.css'
 import {parseCapacityDraft, type CapacityConfiguration, type CapacityDraft} from './executionCapacityConfig'
 
-type CapacityTask = {id: string; scope: string; run_id: string; mode: 'cpu_shared' | 'exclusive' | 'gpu'; gpu_index?: number; state?: string}
+type CapacityTask = {id: string; scope: string; run_id: string; mode: 'cpu_shared' | 'exclusive' | 'gpu'; gpu_index?: number; cpu_slots: number; state?: string}
 type CapacitySnapshot = {
   status: 'ready' | 'paused' | 'draining' | 'unavailable'
   execution_gate?: {enabled: boolean; allowed: boolean; reason: string | null}
   accepting: boolean
   cpu_slots: number | null
+  configured_cpu_slots: number | null
+  cpu_policy: 'auto' | 'manual'
+  gpu_policy: 'auto' | 'manual'
+  task_cpu_slots: number
+  cpu_used: number
+  cpu_available: number
   gpu_min_free_memory_mib: number | null
   owner_id: string | null
   configuration_version: number | null
@@ -17,6 +23,7 @@ type CapacitySnapshot = {
   exclusive_mode: string
   multi_node: false
   gpu_parallelism: boolean
+  gpu_discovery_error?: string | null
   gpu_devices?: Array<{index: number; uuid: string; name: string}>
 }
 
@@ -57,7 +64,7 @@ function CapacityTasks({title, tasks, waiting}: {title: string; tasks: CapacityT
     {tasks.length ? <ul>{tasks.map(task => <li key={task.id}>
       <div className="capacity-task-heading"><strong>{scopeLabels[task.scope] || task.scope}</strong><span className={`capacity-mode ${task.mode === 'exclusive' ? 'exclusive' : ''}`}>{task.mode === 'cpu_shared' ? 'CPU 共享' : task.mode === 'gpu' ? `GPU ${task.gpu_index ?? '待分配'}` : '排他'}</span></div>
       <div className="capacity-task-id"><span>任务 ID</span><code>{task.run_id}</code></div>
-      <small>{task.scope} · {waiting ? '等待执行' : task.state === 'releasing' ? '正在回收，仍占用容量' : '执行中'}</small>
+      <small>{task.scope} · {task.cpu_slots} CPU · {waiting ? '等待执行' : task.state === 'releasing' ? '正在回收，仍占用容量' : '执行中'}</small>
     </li>)}</ul> : <p className="capacity-empty">{waiting ? '暂无等待任务' : '暂无活动任务'}</p>}
   </div>
 }
@@ -80,9 +87,10 @@ export default function ExecutionCapacityPanel() {
     setUpdatedAt(new Date())
     setLoadError('')
     // A background read must not replace an unsaved choice, including after a conflict.
-    const saved = {cpuSlots: String(value.cpu_slots ?? ''),
+    const saved = {cpuSlots: value.cpu_policy === 'auto' ? 'auto' : String(value.configured_cpu_slots ?? value.cpu_slots ?? ''),
       gpuMinFreeMemoryMiB: String(value.gpu_min_free_memory_mib ?? ''),
-      gpuDevices: value.gpu_devices?.map(device => device.uuid).join(', ') ?? ''}
+      gpuDevices: value.gpu_policy === 'auto' ? 'auto' : value.gpu_devices?.map(device => device.uuid).join(', ') ?? '',
+      taskCpuSlots: String(value.task_cpu_slots ?? '')}
     if (JSON.stringify(draftRef.current) === JSON.stringify(saved)) draftRef.current = null
     if (draftRef.current === null) setDraft(saved)
   }, [])
@@ -122,9 +130,10 @@ export default function ExecutionCapacityPanel() {
   const hasTaskStatus = snapshot?.status === 'ready' || paused || draining
   const ready = snapshot?.status === 'ready' && snapshot.accepting && !loadError
   const configuration = draft ? parseCapacityDraft(draft) : null
-  const dirty = draft !== null && (draft.cpuSlots !== String(snapshot?.cpu_slots ?? '')
+  const dirty = draft !== null && (draft.cpuSlots !== (snapshot?.cpu_policy === 'auto' ? 'auto' : String(snapshot?.configured_cpu_slots ?? snapshot?.cpu_slots ?? ''))
     || draft.gpuMinFreeMemoryMiB !== String(snapshot?.gpu_min_free_memory_mib ?? '')
-    || draft.gpuDevices !== (snapshot?.gpu_devices?.map(device => device.uuid).join(', ') ?? ''))
+    || draft.gpuDevices !== (snapshot?.gpu_policy === 'auto' ? 'auto' : snapshot?.gpu_devices?.map(device => device.uuid).join(', ') ?? '')
+    || draft.taskCpuSlots !== String(snapshot?.task_cpu_slots ?? ''))
   const save = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!ready || busy || loading || savingRef.current || !dirty || configuration === null) return
@@ -141,7 +150,7 @@ export default function ExecutionCapacityPanel() {
       if (value.status !== 'ready' || !value.accepting) throw new CapacityRequestError(503)
       draftRef.current = null
       applySnapshot(value)
-      setSaveMessage({text: `已保存：CPU 并发预算 ${value.cpu_slots}，GPU 池 ${value.gpu_devices?.length ?? 0} 张，空闲显存门槛 ${value.gpu_min_free_memory_mib} MiB。`})
+      setSaveMessage({text: `已保存：CPU 总预算 ${value.cpu_slots}，每任务 ${value.task_cpu_slots} CPU，GPU 池 ${value.gpu_devices?.length ?? 0} 张。`})
     } catch (error) {
       if (controller.signal.aborted) return
       setSaveMessage({text: error instanceof CapacityRequestError ? error.message : '保存结果尚未确认，请刷新状态后核对。', error: true})
@@ -168,7 +177,7 @@ export default function ExecutionCapacityPanel() {
 
   return <section className="section-panel execution-capacity-panel" aria-labelledby="execution-capacity-title">
     <div className="section-heading">
-      <div><h2 id="execution-capacity-title"><Cpu size={18}/>执行容量</h2><p>配置本机并发预算，查看活动与等待任务</p></div>
+      <div><h2 id="execution-capacity-title"><Cpu size={18}/>执行容量</h2><p>自动发现当前机器或容器的资源，按任务分配 CPU 和 GPU</p></div>
       <button type="button" className="button secondary" disabled={loading || saving} onClick={() => {setSaveMessage(null); void refresh()}}><RefreshCw size={14} className={loading ? 'spin' : ''}/>刷新容量</button>
     </div>
     <div className="capacity-content">
@@ -178,26 +187,33 @@ export default function ExecutionCapacityPanel() {
       {draining && <p className="capacity-message error" role="status">正在停止接单，等待任务收尾。当前不接受新任务，也无法修改执行容量。</p>}
       {paused && <p className="capacity-message" role="status">资源保护已暂停任务执行，网页和结果查询仍可使用。条件恢复后自动继续排队任务。{snapshot?.execution_gate?.reason && <>原因：{snapshot.execution_gate.reason}</>}</p>}
       <div className="capacity-summary">
-        <div><span>已保存 CPU 并发预算</span><strong>{snapshot?.cpu_slots ?? '—'}<small>个任务</small></strong></div>
+        <div><span>CPU 总预算</span><strong>{snapshot?.cpu_slots ?? '—'}<small>逻辑 CPU · 已用 {snapshot?.cpu_used ?? '—'}</small></strong></div>
         <div><span>活动任务</span><strong>{hasTaskStatus && snapshot ? snapshot.active.length : '—'}<small>{exclusiveActive ? '排他占用中' : '个任务'}</small></strong></div>
         <div><span>等待任务</span><strong>{hasTaskStatus && snapshot ? snapshot.waiting.length : '—'}<small>个任务</small></strong></div>
       </div>
-      <p className="capacity-help">{snapshot?.gpu_devices?.length ? `GPU 设备池：${snapshot.gpu_devices.map(device => `GPU ${device.index} (${device.name})`).join('、')}。每张卡同时分配一个任务。` : 'GPU 设备池尚未启用，GPU 任务保持串行。'}</p>
+      <p className="capacity-help">{snapshot?.gpu_devices?.length ? `GPU 设备池：${snapshot.gpu_devices.map(device => `GPU ${device.index} (${device.name})`).join('、')}。每张卡同时分配一个任务。` : '当前资源池没有可用 GPU，CPU 任务仍可执行；GPU 任务需要可用设备。'}</p>
+      {snapshot?.gpu_discovery_error && <p className="capacity-message" role="status">GPU 探测结果：{snapshot.gpu_discovery_error}</p>}
       <form onSubmit={event => void save(event)}>
         <fieldset className="capacity-budget" disabled={!ready || busy || saving || loading} aria-describedby="capacity-budget-help">
           <legend>本机执行预算{dirty && <span className="unsaved-label">有未保存更改</span>}</legend>
           <div className="capacity-options">
-            <label><span>CPU 并发任务数</span><input type="number" min="1" step="1" required
-              value={draft?.cpuSlots ?? ''} onChange={event => changeDraft('cpuSlots', event.target.value)}/></label>
+            <label><span>自动发现 CPU</span><input type="checkbox" checked={draft?.cpuSlots === 'auto'}
+              onChange={event => changeDraft('cpuSlots', event.target.checked ? 'auto' : String(snapshot?.configured_cpu_slots ?? snapshot?.cpu_slots ?? ''))}/></label>
+            <label><span>CPU 总预算</span><input type="number" min="1" step="1" required disabled={draft?.cpuSlots === 'auto'}
+              value={draft?.cpuSlots === 'auto' ? snapshot?.cpu_slots ?? '' : draft?.cpuSlots ?? ''} onChange={event => changeDraft('cpuSlots', event.target.value)}/></label>
+            <label><span>每任务 CPU 数量</span><input type="number" min="1" step="1" required
+              value={draft?.taskCpuSlots ?? ''} onChange={event => changeDraft('taskCpuSlots', event.target.value)}/></label>
             <label><span>GPU 空闲显存门槛（MiB）</span><input type="number" min="0" step="1" required
               value={draft?.gpuMinFreeMemoryMiB ?? ''} onChange={event => changeDraft('gpuMinFreeMemoryMiB', event.target.value)}/></label>
-            <label className="capacity-gpu-input"><span>GPU 池（逗号分隔 UUID 或设备索引；留空关闭）</span>
-              <input type="text" value={draft?.gpuDevices ?? ''} placeholder="GPU-… 或 0, 1, 2"
+            <label><span>自动发现 GPU</span><input type="checkbox" checked={draft?.gpuDevices === 'auto'}
+              onChange={event => changeDraft('gpuDevices', event.target.checked ? 'auto' : snapshot?.gpu_devices?.map(device => device.uuid).join(', ') ?? '')}/></label>
+            <label className="capacity-gpu-input"><span>手动 GPU 池（逗号分隔 UUID 或设备索引；留空关闭）</span>
+              <input type="text" disabled={draft?.gpuDevices === 'auto'} value={draft?.gpuDevices === 'auto' ? '' : draft?.gpuDevices ?? ''} placeholder={draft?.gpuDevices === 'auto' ? '使用当前获分配的全部可见设备' : 'GPU-… 或 0, 1, 2'}
                 onChange={event => changeDraft('gpuDevices', event.target.value)}/></label>
           </div>
         </fieldset>
-        <p id="capacity-budget-help" className="capacity-help">CPU 共享任务遵循上述预算。支持设备隔离的 ManiSkill 环境检查、原生 PPO 评测和 PPO 生成可各占一张 GPU 并行；其他任务继续排他执行。显存门槛只筛选当前空闲设备，不预留任务显存。仅支持本机调度。</p>
-        {dirty && !configuration && <p className="capacity-message error" role="alert">CPU 数量须为正整数，显存门槛须为非负整数，GPU 列表须使用不重复的 UUID 或非负设备索引。</p>}
+        <p id="capacity-budget-help" className="capacity-help">任务按执行器需求申请 CPU 或 CPU + GPU，可同时运行。自动模式遵守容器 CPU 配额和 GPU 可见范围，换机器后重新发现。每任务 CPU 数量同时用于容量预留和子进程线程预算。显存门槛不等于显存预留；当前调度范围为单机或单个容器。</p>
+        {dirty && !configuration && <p className="capacity-message error" role="alert">CPU 数量须为正整数，每任务数量不能超过总预算；显存门槛须为非负整数，GPU 列表须使用不重复的 UUID 或非负设备索引。</p>}
         <div className="capacity-save-row">
           <p>{draining ? '正在停止接单，执行容量已锁定。' : busy ? '有活动或等待任务时无法修改，请等待队列空闲。' : !ready ? '容量状态可用后才能修改。' : dirty ? '刷新状态会保留尚未保存的选择。' : '队列空闲时可调整预算。'}</p>
           <button className="button primary" type="submit" disabled={!ready || busy || loading || saving || !dirty || !configuration}>{saving ? <LoaderCircle size={15} className="spin"/> : <Save size={15}/>} {saving ? '保存中…' : '保存容量'}</button>

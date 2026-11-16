@@ -52,7 +52,7 @@ class RoboDojoExecutionService(NativeExecutionService):
             reservation.bind(("127.0.0.1", 0))
             port = reservation.getsockname()[1]
         spec = invocation(self.project, output, task=stream["configuration_id"], seed=stream["eval_seed"],
-                          run_id=run["id"], policy_port=port,
+                          run_id=run["id"], policy_port=port, data_root=self.manager.directory,
                           episodes=stream["requested_cases"] if stream["budget_kind"] == "custom" else None)
         seed = str(stream["eval_seed"])
         checkpoint = value["preflight"]["checkpoints"][seed]

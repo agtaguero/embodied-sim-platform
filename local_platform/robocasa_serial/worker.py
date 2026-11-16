@@ -13,6 +13,8 @@ from ..robocasa_execution.reference import evaluate, load_evaluator
 
 
 def run(request, output, lease_fds):
+    from local_platform.native.allocated_resources import configure_worker
+    configure_worker('egl')
     output = Path(output).resolve(strict=True)
     binding_path = Path(request["model_binding_path"])
     binding = json.loads(binding_path.read_text())

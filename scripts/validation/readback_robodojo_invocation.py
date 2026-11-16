@@ -1,15 +1,38 @@
 """Audit a completed native invocation without changing its sealed qualification."""
 import argparse
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import re
 import subprocess
+import tempfile
+import uuid
 
 from local_platform.robodojo.contracts import read_json, verify_seal
 from local_platform.robodojo.results import CAMERAS
+from local_platform.native.processes import OwnedProcesses
+from scripts.validation.resource_pool import diagnostic_lease
+
+_READBACK_RESOURCES = ContextVar('native_readback_resources', default=None)
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@contextmanager
+def readback_resources(directory, *, cpu_threads=None):
+    """All decoders borrow the audit's CPU lease through report publication."""
+    directory = Path(directory).resolve()
+    with diagnostic_lease(directory/'capacity', 'native_media_readback', mode='cpu_shared',
+                          cpu_threads=cpu_threads) as lease:
+        token = _READBACK_RESOURCES.set((lease,directory))
+        try:
+            yield lease
+        finally:
+            _READBACK_RESOURCES.reset(token)
 
 
 def file_hash(path):
@@ -21,13 +44,28 @@ def file_hash(path):
 
 
 def decode_video(path, ffmpeg):
-    process = subprocess.run(
-        ["nice", "-n", "15", str(ffmpeg), "-v", "info", "-nostats", "-xerror",
-         "-threads", "1", "-i", str(path), "-progress", "pipe:1", "-f", "null", "-"],
-        capture_output=True, text=True, timeout=120, check=True,
-    )
-    progress = dict(line.split("=", 1) for line in process.stdout.splitlines() if "=" in line)
-    header = next(line for line in process.stderr.splitlines() if "Stream #" in line and "Video:" in line)
+    resources = _READBACK_RESOURCES.get()
+    if resources is None:
+        raise RuntimeError('Video readback requires a CPU resource lease')
+    lease,directory = resources
+    lease.assert_current()
+    threads = str(lease.cpu_slots)
+    command = ["nice", "-n", "15", str(ffmpeg), "-v", "info", "-nostats", "-xerror",
+               "-threads", threads, "-filter_threads", threads, "-filter_complex_threads", threads,
+               "-i", str(path), "-progress", "pipe:1", "-threads", threads, "-f", "null", "-"]
+    registry = directory/('decode-'+uuid.uuid4().hex+'.json')
+    environment = lease.child_environment({**os.environ,'PYTHONPATH':str(ROOT)+os.pathsep+os.environ.get('PYTHONPATH','')})
+    with OwnedProcesses(registry) as owner, tempfile.TemporaryFile() as log:
+        process = owner.start(command,cwd=Path.cwd(),env=environment,stdout=log,
+                              pass_fds=lease.pass_fds)
+        code = process.wait(timeout=120)
+        log.seek(0)
+        output = log.read().decode('utf-8',errors='replace')
+        if code:
+            raise subprocess.CalledProcessError(code,command,output=output)
+    lease.assert_current()
+    progress = dict(line.split("=", 1) for line in output.splitlines() if "=" in line)
+    header = next(line for line in output.splitlines() if "Stream #" in line and "Video:" in line)
     dimensions = re.search(r"\b(\d{2,5})x(\d{2,5})\b", header)
     if progress.get("progress") != "end" or int(progress["frame"]) < 1 or dimensions is None:
         raise ValueError(f"Incomplete video decode: {path}")
@@ -94,19 +132,26 @@ def audit(result_path, *, execution_id, expected_cases, ffmpeg):
     return report
 
 
-if __name__ == "__main__":
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--result", type=Path, required=True)
     parser.add_argument("--execution-id", required=True)
     parser.add_argument("--expected-cases", type=int, required=True)
     parser.add_argument("--ffmpeg", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    args = parser.parse_args()
+    parser.add_argument("--cpu-threads",type=int,help="Optional per-audit CPU budget; default follows the pool")
+    args = parser.parse_args(argv)
     if args.output.exists():
         raise FileExistsError(args.output)
-    report = audit(args.result, execution_id=args.execution_id,
-                   expected_cases=args.expected_cases, ffmpeg=args.ffmpeg)
-    with args.output.open("x") as stream:
-        json.dump(report, stream, indent=2)
-        stream.write("\n")
+    with readback_resources(args.output.with_suffix('.resources'),cpu_threads=args.cpu_threads) as lease:
+        report = audit(args.result, execution_id=args.execution_id,
+                       expected_cases=args.expected_cases, ffmpeg=args.ffmpeg)
+        lease.assert_current()
+        with args.output.open("x") as stream:
+            json.dump(report, stream, indent=2)
+            stream.write("\n")
     print(json.dumps({k: v for k, v in report.items() if k != "videos"}))
+
+
+if __name__ == "__main__":
+    main()

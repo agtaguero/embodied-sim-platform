@@ -14,9 +14,17 @@ class ResourceEvaluationLeases(SceneCompositionService):
     directory_name = "resource-evaluation-inputs"
     directory_env = "SIM_PLATFORM_RESOURCE_EVALUATION_WORK_DIR"
 
-    def __init__(self, composed, data_dir):
+    def __init__(self, composed, data_dir, *, capacity, worker_active):
         self.composed = composed
-        super().__init__(composed.files, data_dir)
+        self.worker_active = worker_active
+        super().__init__(composed.files, data_dir, capacity=capacity)
+
+    def _cleanup_staging(self, report):
+        if self.worker_active(report['run_id']):
+            report['staging_cleanup'] = {'status': 'retained',
+                'diagnosis': 'Evaluation process group has not been reaped'}
+            return False
+        return super()._cleanup_staging(report)
 
     def _record(self, resource_id, version_id):
         return self.resources.get(resource_id, version_id)
@@ -60,6 +68,7 @@ class ResourceEvaluationLeases(SceneCompositionService):
                 report["status"] = "failed"
                 raise
             finally:
+                self.capacity.assert_owner()
                 report["finished_at"] = now()
                 cleaned = self._cleanup_staging(report) if "staging" in report else True
                 with self.repo.transaction():

@@ -123,8 +123,8 @@ def test_worker_rehashes_driver_bytes_even_when_timestamp_cache_is_stale(tmp_pat
     vendor.write_text(json.dumps({"ICD": {"library_path": "libEGL_mesa.so.0"}}))
     driver = tmp_path / "driver.so"
     driver.write_bytes(b"original")
-    monkeypatch.setitem(renderer.ENVIRONMENT, "__EGL_VENDOR_LIBRARY_FILENAMES", str(vendor))
-    monkeypatch.setattr(software_egl, "DRIVER_FILES", (str(vendor), str(driver)))
+    monkeypatch.setattr(software_egl, "_driver_configuration", lambda:
+                        ({**renderer.ENVIRONMENT, "__EGL_VENDOR_LIBRARY_FILENAMES": str(vendor)}, (vendor, driver)))
     fixed = renderer.identity()
     driver.write_bytes(b"modified")
     # Filesystems may retain the same timestamps for two rapid same-size writes.

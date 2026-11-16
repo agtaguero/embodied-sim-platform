@@ -13,8 +13,9 @@ from local_platform.native.worker_identity import worker_code_identity
 from local_platform.resources.models import AssetData, SceneData
 from local_platform.scene_composition.worker import _ref
 
-PANDA = Path('/home/byd/Projects/sim-platform/.cache/downloads/mujoco-menagerie-b0655057a9df/franka_emika_panda')
 ROOT = Path(__file__).resolve().parents[2]
+PANDA = Path(os.environ.get('SIM_PLATFORM_TEST_PANDA_ASSETS',
+    str(ROOT / '.cache/downloads/mujoco-menagerie-b0655057a9df/franka_emika_panda')))
 
 
 def asset(name, kind='object', props=None, path=None):
@@ -146,7 +147,8 @@ def test_full_native_cli_containment_and_render(native_request, tmp_path):
     request_path, result_path = tmp_path/'request.json', tmp_path/'sample.json'
     request_path.write_text(json.dumps(native_request))
     env = {**os.environ, 'PYTHONPATH': str(ROOT), 'PYTHONDONTWRITEBYTECODE': '1',
-           'SIM_PLATFORM_ASSET_PARENT_PID': str(os.getpid())}
+           'SIM_PLATFORM_ASSET_PARENT_PID': str(os.getpid()),
+           'SIM_PLATFORM_CPU_SLOTS': '1', 'SIM_PLATFORM_CPU_THREADS': '1'}
     command = [sys.executable, '-m', 'local_platform.composed_tasks.worker', str(request_path)]
     sample = subprocess.run([*command, str(result_path)], cwd=PANDA, env=env, capture_output=True, text=True, timeout=65)
     assert sample.returncode == 0, sample.stderr

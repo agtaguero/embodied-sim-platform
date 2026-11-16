@@ -17,6 +17,7 @@ from .models import OfficialAcquisition
 from .registry import canonical, digest
 from .service import identifier, now
 from local_platform.data_assets.dataset import atomic_json, read_json
+from local_platform.worker_resources import DispatchPool, cpu_lease, reap_process
 
 ROOT = Path(__file__).resolve().parents[2]
 ACTIVE = {'QUEUED','RUNNING','CANCELLING'}
@@ -64,7 +65,7 @@ class PinnedRead:
 
 
 class OfficialAcquisitionService:
-    def __init__(self, assets, directory, *, runtime_root=None):
+    def __init__(self, assets, directory, *, runtime_root=None, capacity=None):
         self.assets = assets
         self.root = Path(directory)/'official-acquisitions'
         self.root.mkdir(parents=True, exist_ok=True)
@@ -72,7 +73,10 @@ class OfficialAcquisitionService:
             raise ValueError('Acquisition storage cannot contain symlinks')
         self.runtime_root = Path(runtime_root or os.environ.get('SIM_PLATFORM_RUNTIME_ROOT',ROOT)).resolve()
         self.queue, self.stop = queue.Queue(), threading.Event()
-        self.thread = self.lease = self.process = None
+        self.thread = self.lease = self.dispatch_pool = None
+        self.capacity = capacity
+        self.processes = {}
+        self.pending_leases = {}
         assets.acquisitions = self
 
     def _get(self, db, operation_id):
@@ -161,8 +165,9 @@ class OfficialAcquisitionService:
             record = self._save(db,record,status=status)
             if status=='CANCELLED':
                 db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?',('OFFICIAL_ACQUISITION',operation_id))
-            if self.process is not None and self.process[0]==operation_id:
-                try: self.process[1].terminate()
+            process = self.processes.get(operation_id)
+            if process is not None:
+                try: process.terminate()
                 except ProcessLookupError: pass
             return self._public(record)
 
@@ -187,6 +192,30 @@ class OfficialAcquisitionService:
         return self.retry(row[0],check=True)
 
     def _execute(self, operation_id):
+        def cancelled():
+            with self.assets.repository.lock:
+                return self.stop.is_set() or self._get(self.assets.repository.db, operation_id)['status'] != 'QUEUED'
+        if cancelled():
+            return
+        try:
+            with cpu_lease(self.capacity, 'official_acquisition', operation_id, cancel=cancelled, pending=self.pending_leases) as execution_lease:
+                if not cancelled():
+                    self._execute_admitted(operation_id, execution_lease)
+                    status = self.operation(operation_id)['status']
+                    execution_lease.release({'READY': 'completed', 'CANCELLED': 'cancelled',
+                                             'QUEUED': 'interrupted'}.get(status, 'failed'))
+        except Exception as exc:
+            with self.assets._transaction() as db:
+                record = self._get(db, operation_id)
+                if record['status'] == 'CANCELLED' or self.stop.is_set():
+                    return
+                if record['status'] == 'QUEUED' and not self.stop.is_set():
+                    self._save(db, record, status='FAILED', error=str(exc)[:500])
+                    db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?',
+                               ('OFFICIAL_ACQUISITION', operation_id))
+            raise
+
+    def _execute_admitted(self, operation_id, execution_lease):
         directory = self.root/operation_id
         started = time.monotonic()
         process = None
@@ -210,28 +239,32 @@ class OfficialAcquisitionService:
             atomic_json(directory/'request.json',request)
             response_file.unlink(missing_ok=True)
             if remaining<=0: raise ValueError('累计时间预算已耗尽')
-            environment = dict(os.environ,PYTHONPATH=str(ROOT),CUDA_VISIBLE_DEVICES='',OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1',MKL_NUM_THREADS='1',HDF5_PLUGIN_PATH='',SIM_PLATFORM_ACQUISITION_PARENT_PID=str(os.getpid()))
+            environment = execution_lease.child_environment(dict(os.environ, PYTHONPATH=str(ROOT), HDF5_PLUGIN_PATH='', SIM_PLATFORM_ACQUISITION_PARENT_PID=str(os.getpid())))
             with self.assets.repository.lock:
                 current = self._get(self.assets.repository.db,operation_id)
-                if current['status']=='CANCELLING': raise ValueError('获取已取消')
+                if current['status']=='CANCELLING' or self.stop.is_set(): raise ValueError('获取已取消')
+                execution_lease.assert_current()
                 process = subprocess.Popen([sys.executable,'-m','local_platform.data_assets.acquisition_worker',
                     str(directory/'request.json'),str(response_file)],cwd=ROOT,env=environment,
-                    stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
-                self.process = (operation_id,process)
+                    stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True,
+                    pass_fds=execution_lease.pass_fds)
+                self.processes[operation_id] = process
             try: process.wait(timeout=max(.01,remaining))
             except subprocess.TimeoutExpired:
                 process.terminate()
                 try: process.wait(timeout=3)
                 except subprocess.TimeoutExpired: process.kill(); process.wait()
                 raise ValueError('累计时间预算已耗尽；传输检查点保留')
+            reap_process(process)
             response = read_json(response_file)
             if process.returncode or not response.get('ok'):
                 raise ValueError(response.get('error') or '获取worker中断；传输检查点保留')
             result = response['result']
             with self.assets._transaction() as db:
+                execution_lease.assert_current()
                 current = self._get(db,operation_id)
                 self._pin(db,current)
-                if current['status']=='CANCELLING': raise ValueError('获取已取消')
+                if current['status']=='CANCELLING' or self.stop.is_set(): raise ValueError('获取已取消')
                 file_path = directory/result['file_name']
                 if result['file_name'] != 'source.'+record['source']['archive'] or stamp(file_path) != result['fingerprint']:
                     raise ValueError('获取发布文件身份变化')
@@ -258,7 +291,10 @@ class OfficialAcquisitionService:
                 if status!='QUEUED':
                     db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?',('OFFICIAL_ACQUISITION',operation_id))
         finally:
-            self.process = None
+            if process is not None:
+                reap_process(process)
+            with self.assets.repository.lock:
+                self.processes.pop(operation_id, None)
 
     def refresh(self, db, *, version_id=None, asset_id=None):
         current_checker = checker_identity()
@@ -312,14 +348,11 @@ class OfficialAcquisitionService:
             checksum = version['descriptor']['files'][0]['sha256']
             return PinnedRead(stream,self.assets,owner,version_id,json.loads(row['fingerprint']),checksum), row['file_name'],s.st_size,checksum
 
-    def _dispatch(self):
-        while not self.stop.is_set():
-            operation_id = self.queue.get()
-            if operation_id is None: return
-            self._execute(operation_id)
-
     def start(self):
         if self.thread is not None: return
+        if self.capacity is None:
+            raise RuntimeError('Official acquisition requires the application resource pool')
+        self.capacity.assert_owner()
         lease = (self.root/'worker.lock').open('a')
         try: fcntl.flock(lease,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:
@@ -340,21 +373,24 @@ class OfficialAcquisitionService:
                 if cancelled:
                     db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?',('OFFICIAL_ACQUISITION',record['id']))
                 else: self.queue.put(record['id'])
-        self.thread = threading.Thread(target=self._dispatch,daemon=True,name='official-source-io')
-        self.thread.start()
+        self.dispatch_pool = DispatchPool(self.queue, self._execute, self.capacity, self.stop, 'official-source-io').start()
+        self.thread = self.dispatch_pool.thread
 
     def close(self):
-        self.stop.set(); self.queue.put(None)
-        if self.process:
-            try: self.process[1].terminate()
-            except ProcessLookupError: pass
-        if self.thread:
-            self.thread.join(timeout=10)
-            if self.thread.is_alive():
-                if self.process:
-                    self.process[1].kill(); self.process[1].wait()
-                self.thread.join(timeout=5)
-            if self.thread.is_alive():
-                raise RuntimeError("Official acquisition worker did not stop; worker lease remains held")
-            self.thread=None
-        if self.lease: self.lease.close(); self.lease=None
+        self.stop.set()
+        with self.assets.repository.lock:
+            processes = tuple(self.processes.values())
+        for process in processes:
+            reap_process(process)
+        if self.dispatch_pool is not None:
+            self.dispatch_pool.close()
+            self.dispatch_pool = self.thread = None
+        with self.assets.repository.lock:
+            if self.processes:
+                raise RuntimeError("Official acquisition processes remain; worker lease is retained")
+        for lease_id, lease in tuple(self.pending_leases.items()):
+            lease.release('failed')
+            self.pending_leases.pop(lease_id)
+        if self.lease:
+            self.lease.close()
+            self.lease = None

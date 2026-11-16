@@ -350,8 +350,9 @@ def _configure_service_limits():
 
     if sys.platform != "linux":
         raise RuntimeError("Native asset inspection containment requires Linux")
+    from local_platform.native.cpu_resources import assigned_cpu_threads
     for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
-        os.environ[name] = "1"
+        os.environ[name] = str(assigned_cpu_threads())
     parent = os.environ.get("SIM_PLATFORM_ASSET_PARENT_PID")
     if parent is not None:
         expected = int(parent)

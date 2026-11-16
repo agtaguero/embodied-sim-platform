@@ -14,6 +14,8 @@ from .native import SOURCE_REVISION, invocation
 
 
 def run(config, socket_path, policy_identity, output):
+    from local_platform.native.allocated_resources import configure_worker
+    configure_worker('sapien')
     root = Path(__file__).resolve().parents[2]
     source = (root / ".runtimes/sources/simpler-source").resolve()
     verify_source(source, SOURCE_REVISION)

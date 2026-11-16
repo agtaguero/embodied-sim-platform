@@ -80,6 +80,7 @@ def test_source_mismatch_blocks_before_assets(monkeypatch, tmp_path):
 
 @pytest.mark.parametrize("capture", [False, True])
 def test_simpler_runs_native_api_and_cleans_up_on_failure(monkeypatch, capture):
+    monkeypatch.setattr("local_platform.native.allocated_resources.configure_worker", lambda renderer: None)
     class Space:
         shape = (7,)
         dtype = np.float32
@@ -129,6 +130,7 @@ def test_simpler_runs_native_api_and_cleans_up_on_failure(monkeypatch, capture):
 
 @pytest.mark.parametrize("missing_reset_return", [False, True])
 def test_robocasa_native_success_and_reward_are_not_inferred(monkeypatch, missing_reset_return):
+    monkeypatch.setattr("local_platform.native.allocated_resources.configure_worker", lambda renderer: None)
     class Env:
         control_freq = 20
         action_spec = (np.full(12, -1.), np.ones(12))
@@ -171,6 +173,7 @@ def test_robotwin_fails_invalid_configuration_before_native_instantiation(tmp_pa
 
 
 def test_robotwin_native_actions_count_physics_and_restore_working_directory(monkeypatch, tmp_path):
+    monkeypatch.setattr("local_platform.native.allocated_resources.configure_worker", lambda renderer: None)
     class Env:
         robot = types.SimpleNamespace(left_arm_joints=[1], right_arm_joints=[1])
         eval_success = False
@@ -387,3 +390,27 @@ def test_robotwin_reconnect_is_bounded_preserves_resume_and_verifies_hash(monkey
         with pytest.raises(ValueError, match="official size/SHA256"):
             module.download_archive(tmp_path, "objects.zip")
     assert len(calls) == 2 and control.read_bytes() == b"resume"
+
+
+@pytest.mark.parametrize('module', [robocasa, robotwin, simpler])
+def test_runtime_inventory_never_creates_an_unleased_renderer(module, monkeypatch, tmp_path):
+    def forbidden(*args, **kwargs):
+        raise AssertionError('Status inventory must not initialize GPU rendering')
+
+    native = types.SimpleNamespace(ALL_KITCHEN_ENVIRONMENTS=['fixture'])
+    monkeypatch.setattr(module, 'source_identity', lambda source: {'source_path': str(tmp_path)})
+    monkeypatch.setattr(module, 'require_nvidia_gpu', lambda: ['visible-device'])
+    monkeypatch.setattr(module, '_activate', lambda source: native)
+    monkeypatch.setattr(module, 'catalog', lambda name: {'tasks': [
+        {'id': 'fixture', 'native_id': 'fixture', 'protocol_available': True}]})
+    monkeypatch.setitem(sys.modules, 'mujoco', types.SimpleNamespace(GLContext=forbidden))
+    monkeypatch.setitem(sys.modules, 'sapien', types.SimpleNamespace(core=types.SimpleNamespace(SapienRenderer=forbidden)))
+    monkeypatch.setitem(sys.modules, 'sapien.core', types.SimpleNamespace(SapienRenderer=forbidden))
+    monkeypatch.setitem(sys.modules, 'gymnasium', types.SimpleNamespace(registry={'fixture': object()}))
+    monkeypatch.setitem(sys.modules, 'torch', types.SimpleNamespace(cuda=types.SimpleNamespace(is_available=lambda: True)))
+    if module is robotwin:
+        monkeypatch.setattr(module, '_native_class', lambda *args: object)
+        monkeypatch.setattr(module, 'asset_reason', lambda *args: '')
+    result = module.runtime_status('python', tmp_path)
+    assert result['reason'] == '' and result['tasks']['fixture']['available']
+    assert result['render_execution_validated'] is False

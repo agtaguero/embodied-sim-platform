@@ -1,5 +1,6 @@
 """Process-local, bounded display caches; never evidence for execution admission."""
 from collections import OrderedDict
+from contextlib import nullcontext
 import threading
 
 
@@ -9,12 +10,14 @@ def file_stamp(path):
 
 
 class ReadCache:
-    def __init__(self, *, max_entries=32, max_bytes=128 * 1024**2, weight=lambda value: 1):
+    def __init__(self, *, max_entries=32, max_bytes=128 * 1024**2, weight=lambda value: 1, max_loaders=2):
+        if max_loaders is not None and (type(max_loaders) is not int or max_loaders < 1):
+            raise ValueError('max_loaders must be a positive integer or None')
         self.max_entries, self.max_bytes, self.weight = max_entries, max_bytes, weight
         self.lock = threading.Lock()
         self.values, self.pending = OrderedDict(), {}
         self.bytes = 0
-        self.loaders = threading.BoundedSemaphore(2)
+        self.loaders = nullcontext() if max_loaders is None else threading.BoundedSemaphore(max_loaders)
 
     def get(self, key, load):
         while True:
@@ -30,7 +33,7 @@ class ReadCache:
             event.wait()
         try:
             # Heavy IO/decode runs without a shared service/cache lock. Limit
-            # cold concurrent decodes as well as retained memory.
+            # cold concurrent decodes unless the caller owns resource admission.
             with self.loaders:
                 value = load()
             size = self.weight(value)

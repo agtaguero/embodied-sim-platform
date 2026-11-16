@@ -19,5 +19,6 @@
     "config/generation/maniskill-replay-profiles/source_replay_rollball_pose.json",
     "local_platform/generation/source_replay_maniskill_layouts.py",
     "local_platform/generation/maniskill_shared/__init__.py"
-  ]
+  ],
+  "resource_mode": "gpu"
 }

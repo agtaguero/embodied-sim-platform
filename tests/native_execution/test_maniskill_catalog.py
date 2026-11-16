@@ -139,6 +139,7 @@ def test_dict_actions_and_observations_preserve_multi_robot_structure():
 
 @pytest.fixture
 def native_fixture(monkeypatch):
+    monkeypatch.setattr("local_platform.native.allocated_resources.configure_worker", lambda renderer: None)
     state = SimpleNamespace(success_steps={1}, failures=set(), no_success=False, closes=0, events=[], made=[], steps=0)
     space = gym.spaces.Dict({"robot-a": gym.spaces.Box(-1, 1, (1, 2)), "robot-b": gym.spaces.Box(-1, 1, (1, 2))})
 

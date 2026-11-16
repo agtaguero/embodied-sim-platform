@@ -114,7 +114,9 @@ def test_whole_zip_and_cpu_frame_preview_use_leases_and_cleanup(published):
     with pytest.raises(HTTPException):storage.preview(version_id,4)
     reader,item=storage.open_archive(version_id)
     assert storage.active and list(storage.root.glob('delivery-*'))
-    with pytest.raises(HTTPException):storage.open_archive(version_id)
+    second,_=storage.open_archive(version_id)
+    assert storage.active[version_id]==2 and len(list(storage.root.glob('delivery-*')))==2
+    second.close()
     with pytest.raises(HTTPException):assets.archive(version_id,{'archived':True})
     value=b''.join(reader)
     assert hashlib.sha256(value).hexdigest()==item['sha256']
@@ -188,3 +190,142 @@ def test_preview_cache_and_selected_frame_scope(published, monkeypatch):
     assert storage.check(version_id)['integrity'] == 'FAILED'
     (directory/'rollout/frame-000000.npz').write_bytes(b'broken selected frame')
     with pytest.raises(HTTPException): storage.preview(version_id, 0)
+
+
+def test_whole_check_keeps_one_cpu_lease_from_hashing_through_publication(published,monkeypatch):
+    from contextlib import contextmanager
+    storage,assets,bound,*_=published
+    capacity=storage.manager.compute_lock
+    claims=[]
+    claim=capacity.claim
+    def counted(*args,**kwargs):
+        value=claim(*args,**kwargs)
+        claims.append(value)
+        return value
+    monkeypatch.setattr(capacity,'claim',counted)
+    files=storage._files
+    def admitted_files(*args,**kwargs):
+        assert len(capacity.snapshot()['active'])==1
+        return files(*args,**kwargs)
+    monkeypatch.setattr(storage,'_files',admitted_files)
+    transaction=assets._transaction
+    @contextmanager
+    def admitted_transaction():
+        assert len(capacity.snapshot()['active'])==1
+        with transaction() as db:
+            yield db
+            assert len(capacity.snapshot()['active'])==1
+    monkeypatch.setattr(assets,'_transaction',admitted_transaction)
+    assert storage.check(bound['version_id'])['readability']=='PASSED'
+    assert len(claims)==1
+    assert not capacity.snapshot()['active']
+
+
+def test_lost_check_lease_cannot_publish(published,monkeypatch):
+    storage,assets,bound,*_=published
+    with assets._read() as db:
+        before=db.execute('SELECT COUNT(*) FROM rollout_checks').fetchone()[0]
+    def lose_lease(directory,expected,files):
+        storage.execution_lease.get().release('failed')
+        return validate_rollout(directory)
+    monkeypatch.setattr(storage,'validate',lose_lease)
+    with pytest.raises(RuntimeError):
+        storage.check(bound['version_id'])
+    with assets._read() as db:
+        assert db.execute('SELECT COUNT(*) FROM rollout_checks').fetchone()[0]==before
+    assert not storage.active and not storage.requests
+
+
+def test_failed_process_reap_defers_publication_and_scratch_cleanup(published,monkeypatch):
+    from local_platform.data_assets import rollouts
+    storage,assets,bound,*_=published
+    reap=rollouts.reap_process
+    def fail_reap(process):
+        raise RuntimeError('controlled process cleanup failure')
+    monkeypatch.setattr(rollouts,'reap_process',fail_reap)
+    with pytest.raises(RuntimeError,match='process cleanup failure'):
+        storage.check(bound['version_id'])
+    assert storage.processes and storage.scratch and storage.pending_leases
+    with assets._read() as db:
+        assert db.execute('SELECT COUNT(*) FROM rollout_checks').fetchone()[0]==1
+    with pytest.raises(RuntimeError,match='process cleanup failure'):
+        storage.close()
+    assert storage.ownership is not None
+    monkeypatch.setattr(rollouts,'reap_process',reap)
+    storage.close()
+    assert not storage.processes and not storage.scratch and not storage.pending_leases
+    storage.start()
+
+
+@pytest.mark.parametrize('archive',[False,True])
+def test_close_retains_owner_until_reader_is_closed(published,archive):
+    storage,assets,bound,*_=published
+    reader,_=(storage.open_archive(bound['version_id']) if archive else
+              storage.open_file(bound['version_id'],'rollout/manifest.json'))
+    with pytest.raises(RuntimeError,match='readers are still active'):
+        storage.close()
+    other=RolloutAssets(assets,storage.manager)
+    try:
+        with pytest.raises(RuntimeError,match='Another rollout owner'):
+            other.start()
+        with pytest.raises(HTTPException):
+            storage.preview(bound['version_id'],0)
+        reader.close()
+        storage.close()
+        assert storage.ownership is None and not storage.requests
+        storage.start()
+    finally:
+        reader.close()
+        other.close()
+        assets.rollouts=storage
+
+
+def test_close_during_hash_keeps_owner_and_prevents_publication(published,monkeypatch):
+    import threading
+    storage,assets,bound,*_=published
+    entered,release=threading.Event(),threading.Event()
+    files=storage._files
+    errors=[]
+    def blocked(*args,**kwargs):
+        entered.set()
+        assert release.wait(5)
+        return files(*args,**kwargs)
+    monkeypatch.setattr(storage,'_files',blocked)
+    def run():
+        try:
+            storage.check(bound['version_id'])
+        except BaseException as exc:
+            errors.append(exc)
+    thread=threading.Thread(target=run)
+    thread.start()
+    try:
+        assert entered.wait(5)
+        with pytest.raises(RuntimeError,match='requests or readers'):
+            storage.close()
+        assert storage.ownership is not None
+    finally:
+        release.set()
+        thread.join(5)
+    assert not thread.is_alive() and len(errors)==1
+    assert isinstance(errors[0],RuntimeError)
+    assert not storage.active and not storage.requests
+    with assets._read() as db:
+        assert db.execute('SELECT COUNT(*) FROM rollout_checks').fetchone()[0]==1
+    assert not storage.manager.compute_lock.snapshot()['active']
+
+
+@pytest.mark.parametrize('max_loaders',[None,3])
+def test_cache_loads_use_caller_resource_budget(max_loaders):
+    from concurrent.futures import ThreadPoolExecutor
+    import threading
+    from local_platform.read_cache import ReadCache
+    cache=ReadCache(max_loaders=max_loaders)
+    barrier=threading.Barrier(3)
+    def get(key):
+        def load():
+            barrier.wait(timeout=5)
+            return key
+        return cache.get(key,load)
+    with ThreadPoolExecutor(max_workers=3) as workers:
+        futures=[workers.submit(get,key) for key in range(3)]
+        assert [future.result(timeout=5) for future in futures]==[0,1,2]

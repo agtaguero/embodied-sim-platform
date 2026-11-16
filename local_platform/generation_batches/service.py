@@ -21,7 +21,7 @@ BUDGET_NOTES = [
     "初始子计划预算合计是计划规模；每次生成提交或重试重新预留其 max_bytes。",
     "输出额度不等于全部物理磁盘占用，不包含所有中间文件、日志、缓存或模型；原子服务继续执行自身存储门禁。",
     "累计活动时间包含排队、控制服务停机和恢复核对，人工停止后的暂停不计时；截止后取消并等待实际收尾。",
-    "最大在途成员数仅限制派发；实际 CPU 槽和排他执行沿用本地容量门禁，不承诺 GPU 或多节点并行。",
+    "未指定在途上限时按当前资源池派发；每个成员仍须领取 CPU 与所需 GPU，单任务不拆分到多卡。",
     "成功示范与源轨迹回放分开计量；同源家族不会因重复执行成为新的独立来源。",
 ]
 
@@ -510,7 +510,11 @@ class BatchService:
                         if entry["eligible_epoch"] != state["epoch"]:
                             continue
                         inflight = sum(not item["observation"].get("settled", True) for item in state["members"])
-                        if inflight >= frozen["budgets"]["max_inflight"]:
+                        limit = frozen["budgets"]["max_inflight"]
+                        if limit is None:
+                            capacity = self.manager.compute_lock.snapshot()
+                            limit = max(1, capacity["cpu_slots"] // capacity["task_cpu_slots"])
+                        if inflight >= limit:
                             continue
                         reason = self._new_intent(identifier, frozen, state, index)
                         if reason:

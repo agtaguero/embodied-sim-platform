@@ -28,6 +28,9 @@ def inputs(episodes=1, index=7):
 
 @pytest.fixture
 def harness(monkeypatch, tmp_path):
+    # This harness replaces the native engine; hardware lease binding has its
+    # own device tests and must not initialize a real driver in accounting tests.
+    monkeypatch.setattr('local_platform.native.allocated_resources.configure_worker', lambda *args: None)
     state = SimpleNamespace(success_step=2, error=None, describe_error=None, envs=[], clients=[],
                             frames=[], raw=[], opened=[], closed=[], media_episodes=[], events=[])
     image = np.zeros((256, 256, 3), dtype=np.uint8)

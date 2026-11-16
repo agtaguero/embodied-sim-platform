@@ -132,12 +132,12 @@ def ready(service):
     return service.execute(model["id"])
 
 
-def test_fixed_fresh_native_and_forward_stages_own_exclusive_lease(service):
+def test_fixed_fresh_native_and_forward_stages_own_gpu_lease(service):
     model = ready(service)
     assert model["status"] == "READY" and model["model_ready"] is True
     assert model["benchmark_id"] == "robocasa" and model["execution_profile"] == io.PROFILE
     assert model["native_control_verified"] is False
-    assert service.test.capacity.claims == [("robocasa_model_validation", model["id"], "exclusive")]
+    assert service.test.capacity.claims == [("robocasa_model_validation", model["id"], "gpu")]
     assert service.test.capacity.lease.released == ["completed"]
     assert [call[3] for call in service.test.calls] == [
         "local_platform.robocasa_execution.policy", "local_platform.robocasa_execution.model_registry",
@@ -209,7 +209,7 @@ def test_ready_reads_block_drift_and_preserve_history_without_loading_model(serv
     elif change == "binding": Path(service.test.config["binding_path"]).write_text("{}")
     elif change == "proof": Path(model["qualification_path"]).write_text("{}")
     elif change == "evidence": (service._folder(model["id"]) / "robocasa-forward.json").write_text("{}")
-    elif change == "environment": monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "changed-device")
+    elif change == "environment": monkeypatch.setenv("LIBGL_ALWAYS_SOFTWARE", "changed-renderer")
     else: service.test.config["validation_timeout"] = 31
     monkeypatch.setattr(registry, "_runtime_identity", lambda *_: pytest.fail("GET probed runtime"))
     monkeypatch.setattr(policy, "validate_pi05_binding", lambda *_: pytest.fail("GET loaded/hashed model"))
@@ -315,6 +315,7 @@ def test_failed_cleanup_retains_lease_until_explicit_close_retry(service, monkey
 
 
 def test_capture_closes_before_writing_and_never_publishes_failed_cleanup(tmp_path, monkeypatch):
+    monkeypatch.setattr("local_platform.native.allocated_resources.configure_worker", lambda renderer: None)
     from local_platform.robocasa_execution import native as native_module
     source = tmp_path / "source"
     source.mkdir()

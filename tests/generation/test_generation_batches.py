@@ -25,6 +25,7 @@ from local_platform.runs.manager import Manager
 def env(tmp_path):
     manager = Manager(tmp_path)
     manager.compute_lock.start()
+    manager.compute_lock.configure(1, [])
     gate = BatchMutationGate()
     recipe = {"id": "unit-script", "benchmark_id": "unit", "task_id": "unit-task", "backend_id": "unit-backend",
         "method": "SCRIPT_PLANNER", "provider": "test_provider", "release": "test.v1", "available": True,
@@ -61,6 +62,24 @@ def ref(plan, kind="generation"):
 
 def batch(env, plans, **changes):
     return env.service.create({"name": "unit batch", "members": plans, **changes})
+
+
+def test_default_batch_parallelism_tracks_current_pool_without_fixed_single_job_cap(env):
+    env.manager.compute_lock.configure(2, [])
+    members = [ref(plan(env, seed=seed)) for seed in (1, 2, 3)]
+    value = batch(env, members)
+    assert value["budgets"]["max_inflight"] is None
+    env.service.action(value["id"], "start")
+    env.service.tick(value["id"])
+    assert len(env.gen.list_jobs()["items"]) == 2
+
+
+def test_explicit_batch_parallelism_remains_an_upper_bound(env):
+    env.manager.compute_lock.configure(4, [])
+    value = batch(env, [ref(plan(env, seed=seed)) for seed in (1, 2)], max_inflight=1)
+    env.service.action(value["id"], "start")
+    env.service.tick(value["id"])
+    assert len(env.gen.list_jobs()["items"]) == 1
 
 
 def complete(env, job_id, *, status="succeeded", count=1, family="shared-family"):

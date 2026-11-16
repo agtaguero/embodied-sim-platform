@@ -31,7 +31,7 @@ def test_four_cpu_slots_and_four_gpus_are_independently_enforced_and_persisted(t
         cpus = [capacity.claim('test', f'cpu-{i}', mode='cpu_shared', timeout=0) for i in range(4)]
         assert all(cpus)
         assert capacity.claim('test', 'cpu-full', mode='cpu_shared', timeout=0) is None
-        assert capacity.claim('test', 'gpu-during-cpu', mode='gpu', timeout=0) is None
+        assert capacity.claim('test', 'gpu-during-cpu', mode='gpu', timeout=0) is None  # CPU pool is full
         for lease in cpus:
             lease.release()
         gpus = [capacity.claim('test', f'gpu-{i}', mode='gpu', timeout=0) for i in range(4)]
@@ -181,6 +181,25 @@ def test_uuid_masks_do_not_need_driver_ordinal_resolution(monkeypatch):
         assert gpu._visible_devices(values) == []
 
 
+@pytest.mark.parametrize('memory,recovery',[('24000, 0','Reset'),('N/A, N/A','[Unknown Error]')])
+def test_uuid_mask_preserves_healthy_peer_of_known_faulted_gpu(monkeypatch,memory,recovery):
+    monkeypatch.setenv('CUDA_VISIBLE_DEVICES','GPU-a,GPU-b')
+    monkeypatch.setenv('NVIDIA_VISIBLE_DEVICES','GPU-a,GPU-b')
+    monkeypatch.setattr(gpu.subprocess,'run',lambda *a,**k:SimpleNamespace(returncode=0,stdout=(
+        f'0, GPU-a, faulted, {memory}, {recovery}\n'
+        '1, GPU-b, healthy, 24000, 22000, None\n')))
+    healthy=gpu.discover()
+    assert [row['uuid'] for row in healthy]==['GPU-b']
+    assert healthy[0]['memory_free_mib']==22000
+    assert 'recovery' not in healthy[0]
+    monkeypatch.setenv('CUDA_VISIBLE_DEVICES','GPU-a,GPU-b,GPU-c')
+    with pytest.raises(OSError,match='No healthy'):
+        gpu.discover()
+    monkeypatch.setenv('CUDA_VISIBLE_DEVICES','GPU-a')
+    with pytest.raises(OSError,match='No healthy'):
+        gpu.discover()
+
+
 def test_driver_uuid_query_rejects_failed_or_malformed_results(monkeypatch):
     monkeypatch.setattr(gpu.subprocess, 'run', lambda *a, **k: SimpleNamespace(returncode=1, stdout=''))
     with pytest.raises(OSError, match='UUID query'):
@@ -201,14 +220,35 @@ def test_dispatch_worker_configuration_rejects_nonpositive_or_coerced_values(mon
 
 
 def test_both_real_queues_use_configured_dispatch_workers(tmp_path, monkeypatch):
+    import threading
+    import time
     from local_platform.app.factory import create_app
     from tests.control_plane.test_execution_capacity_lifecycle import _close_connections
     monkeypatch.setenv('SIM_PLATFORM_DISPATCH_WORKERS', '4')
     app = create_app(tmp_path)
+    gate, lock, started = threading.Event(), threading.Lock(), []
+    def work(item):
+        with lock:
+            started.append(item)
+        assert gate.wait(5)
+    monkeypatch.setattr(app.state.manager, '_dispatch_run', work)
+    monkeypatch.setattr(app.state.generation, '_dispatch_one', work)
     try:
         with TestClient(app):
-            assert len(app.state.manager.threads) == len(app.state.generation.threads) == 4
-            assert all(thread.is_alive() for thread in (*app.state.manager.threads, *app.state.generation.threads))
-        assert not any(thread.is_alive() for thread in (*app.state.manager.threads, *app.state.generation.threads))
+            pools = [app.state.manager.dispatch_pool, app.state.generation.dispatch_pool]
+            assert all(not pool.workers for pool in pools)  # No idle per-slot threads.
+            try:
+                for index, pool in enumerate(pools):
+                    for item in range(5):
+                        pool.queue.put(f'{index}-{item}')
+                deadline = time.monotonic() + 3
+                while len(started) < 8 and time.monotonic() < deadline:
+                    time.sleep(.01)
+                assert len(started) == 8 and all(len(pool.workers) == 4 for pool in pools)
+                assert all(thread.is_alive() for pool in pools for thread in pool.workers)
+            finally:
+                gate.set()
+        assert not any(pool.thread.is_alive() or pool.workers for pool in pools)
     finally:
+        gate.set()
         _close_connections(app)

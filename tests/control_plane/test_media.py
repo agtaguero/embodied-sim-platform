@@ -27,6 +27,29 @@ def manifest(path):
     return json.loads((path / "media.json").read_text())
 
 
+@pytest.mark.parametrize('cpu_threads', [1, 3])
+def test_video_encoding_uses_assigned_cpu_budget(tmp_path, ffmpeg, monkeypatch, cpu_threads):
+    monkeypatch.setenv('SIM_PLATFORM_CPU_SLOTS', str(cpu_threads))
+    monkeypatch.setenv('SIM_PLATFORM_CPU_THREADS', str(cpu_threads))
+    calls = []
+    original = subprocess.Popen
+
+    def start(argv, **kwargs):
+        calls.append(argv)
+        return original(argv, **kwargs)
+
+    monkeypatch.setattr(subprocess, 'Popen', start)
+    recorder = MediaRecorder(tmp_path, 'video', ffmpeg_path=ffmpeg, width=64, height=48)
+    recorder.start_episode(1)
+    recorder.capture(frame(), step=0, simulation_time=0)
+    recorder.end_episode()
+    recorder.close()
+    assert len(calls) == 1
+    for option in ('-threads', '-filter_threads'):
+        assert calls[0][calls[0].index(option) + 1] == str(cpu_threads)
+    assert manifest(tmp_path)['status'] == 'complete'
+
+
 def test_disabled_capture_never_renders_or_requires_encoder(tmp_path):
     recorder = MediaRecorder(tmp_path)
     recorder.start_episode(1)

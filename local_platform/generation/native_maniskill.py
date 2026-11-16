@@ -1,6 +1,8 @@
 """Pinned ManiSkill 3.0.1 experts with real control-period recording."""
 from __future__ import annotations
 
+from local_platform.native.cpu_resources import assigned_cpu_threads
+
 import importlib
 import importlib.metadata
 import os
@@ -63,7 +65,7 @@ def generate(spec, output_dir, emit):
     from mani_skill.utils.registration import REGISTERED_ENVS
     from local_platform.runners.maniskill import task_metadata, missing_assets, _verify_native_task
 
-    torch.set_num_threads(1)
+    torch.set_num_threads(assigned_cpu_threads())
     task = task_metadata(task_id)
     _verify_native_task(task, REGISTERED_ENVS[task_id])
     robot = recipe.get("robot_id") or task["default_robot"]

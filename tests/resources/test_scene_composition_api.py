@@ -17,9 +17,9 @@ from tests.resources.test_asset_inspection_api import create, fake_result
 
 
 @pytest.fixture
-def api(tmp_path):
+def api(tmp_path, execution_capacity):
     resources=ResourceService(tmp_path);files=ResourceFileService(resources,tmp_path)
-    assets=AssetInspectionService(files,tmp_path);scenes=SceneCompositionService(files,tmp_path)
+    assets=AssetInspectionService(files,tmp_path, capacity=execution_capacity);scenes=SceneCompositionService(files,tmp_path, capacity=execution_capacity)
     app=FastAPI();mount_resource_api(app,resources);mount_resource_files_api(app,files)
     mount_asset_inspection_api(app,assets);mount_scene_composition_api(app,scenes)
     with TestClient(app) as client:yield client,resources,files,assets,scenes
@@ -60,7 +60,7 @@ def test_real_composition_persists_geometry_snapshot_and_scope(api,tmp_path):
     composition=report['model']['composition'];assert composition['compiled_initial_state']['sha256']
     assert report['staging_cleanup']['status']=='completed'
     assert not list(service.directory.glob('request-*'))
-    restarted=SceneCompositionService(files,tmp_path)
+    restarted=SceneCompositionService(files,tmp_path, capacity=service.capacity)
     assert restarted.history(record['resource_id'],record['version_id'])['items']==[report]
     assert client.get('/api/asset-inspections/reports/'+report['id']+'/geometry').status_code==404
     assert resources.get(record['resource_id'],record['version_id'])==record
@@ -118,7 +118,7 @@ def test_scope_recovery_does_not_interrupt_other_running_worker(api,tmp_path):
             resources.repository.db.execute('INSERT INTO asset_inspections VALUES(?,?,?,?)',(id,resource['version_id'],report['created_at'],encoded(report).decode()))
             resources.repository.pin('asset_inspection',id,resource['version_id'])
     insert('asset',asset,'ain-asset-running');insert('scene',record,'ain-scene-running')
-    SceneCompositionService(files,tmp_path)
+    SceneCompositionService(files,tmp_path, capacity=scenes.capacity)
     assert assets.history(asset['resource_id'],asset['version_id'])['items'][0]['status']=='running'
     assert scenes.history(record['resource_id'],record['version_id'])['items'][0]['status']=='interrupted'
 

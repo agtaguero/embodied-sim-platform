@@ -18,16 +18,21 @@ def discover():
         if len(row) != 6:
             continue
         index, uuid, name, total, free, recovery = (value.strip() for value in row)
-        if (not re.fullmatch(r'GPU-[a-fA-F0-9-]+', uuid) or
-                not all(value.isdecimal() for value in (index, total, free))):
+        if not re.fullmatch(r'GPU-[a-fA-F0-9-]+', uuid) or not index.isdecimal():
             continue
-        # A GPU can still enumerate while the driver requires a node reboot.
-        # Unsupported/unknown recovery states fail closed as well.
-        if recovery.lower() != 'none':
-            continue
+        # Retain enumerated identities until visibility has been resolved: a
+        # known faulted UUID in a mask does not make its healthy peer unknown.
         devices.append({'index': int(index), 'uuid': uuid, 'name': name,
-                        'memory_total_mib': int(total), 'memory_free_mib': int(free)})
+                        'memory_total_mib': total, 'memory_free_mib': free,
+                        'recovery': recovery})
     devices = _visible_devices(devices)
+    # A GPU can still enumerate while the driver requires a node reboot.
+    # Unsupported/unknown recovery or memory states fail closed independently.
+    devices = [{**{key: value for key, value in row.items() if key != 'recovery'},
+                'memory_total_mib': int(row['memory_total_mib']),
+                'memory_free_mib': int(row['memory_free_mib'])}
+               for row in devices if row['recovery'].lower() == 'none' and
+               row['memory_total_mib'].isdecimal() and row['memory_free_mib'].isdecimal()]
     if not devices:
         raise OSError("No healthy NVIDIA GPU is visible in this process allocation")
     return devices
@@ -116,26 +121,22 @@ def select(devices):
     return selected
 
 
-def child_environment(uuid, environment=None):
+def child_environment(uuid, environment=None, *, cpu_slots=None):
     env = dict(os.environ if environment is None else environment)
+    if cpu_slots is None:
+        from local_platform.native.cpu_resources import assigned_cpu_threads
+        cpu_slots = assigned_cpu_threads(env)
+    if type(cpu_slots) is not int or cpu_slots < 1:
+        raise ValueError('Assigned CPU slots must be a positive integer')
+    for name in ('SIM_PLATFORM_CPU_SLOTS', 'SIM_PLATFORM_CPU_THREADS', 'OMP_NUM_THREADS',
+                 'MKL_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'NUMEXPR_NUM_THREADS', 'LP_NUM_THREADS'):
+        env[name] = str(cpu_slots)
     if uuid:
         # CUDA numbering in each child is private: its assigned physical GPU is
         # always logical cuda:0. Never mutate the threaded supervisor's environ.
         env.update(CUDA_VISIBLE_DEVICES=uuid, CUDA_DEVICE_ORDER='PCI_BUS_ID',
                    SIM_PLATFORM_ASSIGNED_GPU=uuid)
+    else:
+        env['CUDA_VISIBLE_DEVICES'] = ''
+        env.pop('SIM_PLATFORM_ASSIGNED_GPU', None)
     return env
-
-
-def run_supports_gpu_lease(run):
-    if run.get('source_kind') == 'maniskill_native':
-        return True
-    return (not run.get('source_kind') and run.get('benchmark_id') == 'maniskill'
-            and run.get('purpose', 'environment_smoke_test') == 'environment_smoke_test')
-
-
-def generation_supports_gpu_lease(plan):
-    # These providers use CUDA PhysX and select their render device through
-    # SAPIEN's CUDA device mapping. MuJoCo/EGL and external model services still
-    # require separate device/identity verification and retain global exclusivity.
-    provider = plan.get('recipe', {}).get('provider', '')
-    return provider == 'maniskill_official_ppo' or provider.startswith('maniskill_official_ppo_')

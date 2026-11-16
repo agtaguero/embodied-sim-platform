@@ -24,8 +24,8 @@ class ComposedTaskService(SceneCompositionService):
     directory_env = 'SIM_PLATFORM_COMPOSED_TASK_WORK_DIR'
     python_env = 'SIM_PLATFORM_COMPOSED_TASK_PYTHON'
 
-    def __init__(self, files, data_dir, *, runner=None):
-        super().__init__(files, data_dir, runner=runner)
+    def __init__(self, files, data_dir, *, runner=None, capacity=None):
+        super().__init__(files, data_dir, runner=runner, capacity=capacity)
         with self.repo.transaction():
             self.repo.db.execute('''CREATE TABLE IF NOT EXISTS composed_task_instances (
                 version_id TEXT PRIMARY KEY REFERENCES versions(id) ON DELETE CASCADE,
@@ -65,7 +65,7 @@ class ComposedTaskService(SceneCompositionService):
         defaults = default_task_data({'kind': 'scene', 'resource_id': 'scene', 'version_id': 'version',
                                       'content_sha256': '0'*64}, 'robot', 'object', 'goal')
         return {'template_id': TEMPLATE_ID, 'task_defaults': defaults,
-                'limits': {'max_steps': 600, 'concurrency': 1, 'timeout_seconds': 65,
+                'limits': {'max_steps': 600, 'concurrency': self._concurrency(), 'timeout_seconds': 65,
                            'max_result_bytes': MAX_RESULT},
                 'purpose': 'configuration_trial', 'native_saved_state': True,
                 'execution': 'local_subprocess', 'automatic_retry': False, 'durable_queue': False,
@@ -190,6 +190,7 @@ class ComposedTaskService(SceneCompositionService):
                     if not isinstance(native_snapshot, dict) or not native_snapshot:
                         raise HTTPException(502, '原生初态必须是非空对象')
                     with self.repo.transaction():
+                        self._assert_execution()
                         self._compile(reference(task))
                         instance = self.resources._create({'kind': 'instance', 'name': name, 'data': {
                             'task': reference(task), 'seed': seed,
@@ -219,6 +220,7 @@ class ComposedTaskService(SceneCompositionService):
         finally:
             report['finished_at'] = now()
             with self.repo.transaction():
+                self._assert_execution()
                 if report.get('staging_cleanup', {}).get('status') != 'retained':
                     self.repo.unpin('asset_inspection', report['id'])
                 self.repo.db.execute('UPDATE asset_inspections SET document=? WHERE id=?',
@@ -226,7 +228,7 @@ class ComposedTaskService(SceneCompositionService):
         return report, instance
 
     def sample(self, *, task, seed, name):
-        with self._gate():
+        with self._execution('sample-' + uuid4().hex):
             with self.repo.lock: record, scene = self._compile(task)
             report, instance = self._native(operation='sample', task=record, scene=scene,
                 target=record, seed=seed, name=name)
@@ -239,7 +241,7 @@ class ComposedTaskService(SceneCompositionService):
             'observation': result['observation'], 'staging_cleanup': report.get('staging_cleanup')}}
 
     def trial(self, *, instance, max_steps=None, render=False):
-        with self._gate():
+        with self._execution('trial-' + uuid4().hex):
             with self.repo.lock:
                 record, task, scene, snapshot = self._instance(instance)
                 steps = task['data']['max_steps'] if max_steps is None else max_steps

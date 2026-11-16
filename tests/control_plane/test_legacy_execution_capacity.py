@@ -5,7 +5,7 @@ import threading
 import time
 import pytest
 from local_platform.models import control as model_module
-from local_platform.execution_capacity import ExecutionCapacity
+from local_platform.execution_capacity import ExecutionCapacity, gpu
 from local_platform.models.control import ModelControl
 from local_platform.native.serde import atomic_json
 from local_platform.vla import control as vla_module
@@ -35,7 +35,9 @@ def wait_until(predicate):
     raise AssertionError('execution did not reach the expected boundary')
 
 @pytest.fixture
-def registry(tmp_path):
+def registry(tmp_path, monkeypatch):
+    monkeypatch.setattr(gpu, 'discover', lambda: [dict(index=0, uuid='GPU-00000000-0000-0000-0000-000000000001',
+                         name='unit GPU', memory_total_mib=24000, memory_free_mib=22000)])
     capacity = ExecutionCapacity(tmp_path, cpu_slots=2).start()
     terminated = []
 
@@ -77,7 +79,7 @@ def install_finished_workers(models, monkeypatch):
 def test_waiting_cancellation_never_starts_worker(registry, monkeypatch, algorithm):
     (models, capacity, _) = registry
     (identifier, execute, cancel) = queue_fixture(models, algorithm, monkeypatch)
-    blocker = capacity.claim('evaluation', 'active', mode='cpu_shared')
+    blocker = capacity.claim('evaluation', 'active', mode='gpu')
     launches = install_finished_workers(models, monkeypatch)
     errors = []
 
@@ -100,7 +102,7 @@ def test_waiting_cancellation_never_starts_worker(registry, monkeypatch, algorit
         thread.join(timeout=3)
 
 @pytest.mark.parametrize('algorithm', ['pi05-libero', 'groot17-libero10', 'oft-libero10'])
-def test_exclusive_worker_inherits_owner_and_holds_lease_through_cleanup(registry, monkeypatch, algorithm):
+def test_gpu_worker_inherits_owner_and_holds_lease_through_cleanup(registry, monkeypatch, algorithm):
     (models, capacity, terminated) = registry
     (identifier, execute, _) = queue_fixture(models, algorithm, monkeypatch)
     observed = []
@@ -110,12 +112,12 @@ def test_exclusive_worker_inherits_owner_and_holds_lease_through_cleanup(registr
     def cleanup(process):
         active = capacity.snapshot()['active']
         assert len(active) == 1 and active[0]['run_id'] == identifier
-        assert active[0]['mode'] == 'exclusive'
-        assert capacity.claim('evaluation', 'during-cleanup', mode='cpu_shared', timeout=0) is None
+        assert active[0]['mode'] == 'gpu'
+        assert capacity.claim('evaluation', 'during-cleanup', mode='gpu', timeout=0) is None
         observed.append('cleanup')
         terminate(process)
     models.terminate = cleanup
-    blocker = capacity.claim('evaluation', 'active', mode='cpu_shared')
+    blocker = capacity.claim('evaluation', 'active', mode='gpu')
     errors = []
 
     def run():
@@ -203,7 +205,7 @@ def test_thread_lock_cannot_bypass_execution_capacity(tmp_path, monkeypatch):
         with pytest.raises(AttributeError, match='claim'):
             execute(identifier)
         assert launches == []
-        assert models.model(identifier)['status'] == 'VALIDATING'
+        assert models.model(identifier)['status'] == 'REJECTED'
         assert lock.acquire(timeout=0)
         lock.release()
     finally:
@@ -215,12 +217,13 @@ def test_dispatch_acquires_once_and_releases_execution_lease(registry, monkeypat
     (identifier, _, _) = queue_fixture(models, algorithm, monkeypatch)
     launches = install_finished_workers(models, monkeypatch)
     control = models.pretrained
-    control.queue.put(identifier)
-    control.queue.put(None)
-    thread = threading.Thread(target=control.dispatch)
-    thread.start()
-    thread.join(timeout=3)
-    assert not thread.is_alive()
+    control.start()
+    try:
+        control.queue.put(identifier)
+        wait_until(lambda: models.model(identifier)['status'] == 'READY')
+    finally:
+        control.close()
+    assert not control.thread.is_alive()
     assert len(launches) == 1
     assert not capacity.snapshot()['active']
     assert not capacity.snapshot()['waiting']

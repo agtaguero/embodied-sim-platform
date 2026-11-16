@@ -45,7 +45,5 @@ class ManiSkillExecutionService(NativeExecutionService):
 
     def execute_native(self, run, value, stream, output, **supervision):
         spec = invocation(self.project, output, checkpoint_id=stream["checkpoint_id"],
-                          episodes=stream["requested_cases"], seed=stream["eval_seed"])
-        environment = (self.manager.execution_environment(run["id"])
-                       if hasattr(self.manager, "execution_environment") else None)
-        return execute(spec, **run["_maniskill_budget"], **supervision, runtime_environment=environment)
+                          episodes=stream["requested_cases"], seed=stream["eval_seed"], data_root=self.manager.directory)
+        return execute(spec, **run["_maniskill_budget"], **supervision)

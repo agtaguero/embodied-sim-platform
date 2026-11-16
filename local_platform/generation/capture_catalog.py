@@ -29,7 +29,7 @@ def portable_recipe(config=None):
     recipe = {'id': 'portable.panda_push_cube.mujoco.capture.v1',
               'task_id': TASK_ID, 'benchmark_id': 'portable', 'backend_id': 'mujoco',
               'robot_id': ROBOT_ID, 'control_mode': 'joint_position',
-              'capture_backend': 'portable', 'capture_schema': 'native-capture.v1',
+              'capture_backend': 'portable', 'capture_schema': 'native-capture.v1', 'resource_mode': 'gpu',
               'method': 'HUMAN_TELEOPERATION', 'controls': controls('portable'),
               'task_spec_sha256': task_identity(), 'execution': execution}
     return recipe, '' if runtime.get('available') else runtime.get('reason') or '采集运行时不可用'
@@ -83,7 +83,7 @@ def get_catalog(generation, config=None):
                 reason = str(exc)
         recipe = {key: source[key] for key in ('task_id', 'benchmark_id', 'backend_id', 'robot_id') if key in source}
         recipe.update(id=source['id'].replace('.script.', '.capture.'),
-                      capture_backend=backend, capture_schema='native-capture.v2',
+                      capture_backend=backend, capture_schema='native-capture.v2', resource_mode='gpu',
                       control_mode={'maniskill': 'pd_ee_delta_pos',
                                     'robotwin': 'native_dense_joint_position_velocity'}[backend],
                       method='HUMAN_TELEOPERATION', controls=controls(backend), execution=execution,

@@ -22,7 +22,7 @@ from local_platform.data_assets.registry import OfficialSourceRegistry, FILES
 
 
 @pytest.fixture
-def bundle(tmp_path):
+def bundle(tmp_path, execution_capacity):
     root=tmp_path/'runtime'; root.mkdir()
     registry_root=tmp_path/'registry'; config=registry_root/'config/generation'; config.mkdir(parents=True)
     raw=io.BytesIO()
@@ -44,7 +44,7 @@ def bundle(tmp_path):
         (config/name).write_text(json.dumps({'schema_version':schema,'sources':[source] if name=='official-sources.json' else []}))
     cached=root/'.cache/downloads/source-replay'/('maniskill-unit-v1.zip'); cached.parent.mkdir(parents=True); cached.write_bytes(payload)
     assets=DataAssetService(tmp_path/'data',registry=OfficialSourceRegistry(registry_root))
-    service=OfficialAcquisitionService(assets,tmp_path/'data',runtime_root=root)
+    service=OfficialAcquisitionService(assets,tmp_path/'data',runtime_root=root,capacity=execution_capacity)
     version=assets.register({'name':'Unit official','official_source_id':source['id']})['latest_version']
     app=FastAPI();mount_data_assets_api(app,assets)
     with TestClient(app) as client:
@@ -80,6 +80,49 @@ def test_cached_original_binding_readback_and_separate_states(bundle):
     assets.archive(version['id'],{'archived':True})
     assert client.get(f"/api/data-asset-versions/{version['id']}/official-file").status_code==409
     assert client.post(f"/api/data-asset-versions/{version['id']}/check-official").status_code==409
+
+
+def test_acquisition_worker_uses_shared_cpu_budget_and_inherited_lease(bundle, monkeypatch):
+    from local_platform.data_assets import acquisition as module
+    _, service, *_ = bundle
+    service.capacity.configure(task_cpu_slots=2)
+    original, launches = module.subprocess.Popen, []
+    def inspect(*args, **kwargs):
+        active = service.capacity.snapshot()['active']
+        assert len(active) == 1 and active[0]['scope'] == 'official_acquisition'
+        assert active[0]['cpu_slots'] == 2 and active[0]['mode'] == 'cpu_shared'
+        assert kwargs['env']['OMP_NUM_THREADS'] == kwargs['env']['MKL_NUM_THREADS'] == '2'
+        assert kwargs['env']['CUDA_VISIBLE_DEVICES'] == ''
+        assert len(kwargs['pass_fds']) == 2
+        launches.append(args)
+        return original(*args, **kwargs)
+    monkeypatch.setattr(module.subprocess, 'Popen', inspect)
+    operation = acquire(bundle)
+    service._execute(operation['id'])
+    assert service.operation(operation['id'])['status'] == 'READY'
+    assert len(launches) == 1 and not service.capacity.snapshot()['active']
+
+
+def test_cancel_waiting_acquisition_releases_queue_without_launch(bundle, monkeypatch):
+    from local_platform.data_assets import acquisition as module
+    _, service, *_ = bundle
+    blocker = service.capacity.claim('test', 'busy', mode='cpu_shared',
+                                     cpu_slots=service.capacity.snapshot()['cpu_slots'])
+    monkeypatch.setattr(module.subprocess, 'Popen', lambda *a, **k: pytest.fail('Cancelled waiter launched'))
+    operation = acquire(bundle)
+    thread = threading.Thread(target=service._execute, args=(operation['id'],))
+    thread.start()
+    try:
+        deadline = time.monotonic() + 3
+        while not service.capacity.snapshot()['waiting'] and time.monotonic() < deadline:
+            time.sleep(.01)
+        assert service.capacity.snapshot()['waiting']
+        assert service.cancel(operation['id'])['status'] == 'CANCELLED'
+        thread.join(3)
+        assert not thread.is_alive() and not service.capacity.snapshot()['waiting']
+    finally:
+        blocker.release()
+        thread.join(3)
 
 
 def test_formal_original_is_reused_without_download_cache(bundle):
@@ -139,7 +182,7 @@ def test_durable_queue_and_single_worker_lease(bundle):
     assets,service,version,source,payload,cached,client=bundle
     operation=acquire(bundle)
     service.start()
-    other=OfficialAcquisitionService(assets,service.root.parent,runtime_root=service.runtime_root)
+    other=OfficialAcquisitionService(assets,service.root.parent,runtime_root=service.runtime_root,capacity=service.capacity)
     with pytest.raises(RuntimeError):other.start()
     assets.acquisitions=service
     deadline=time.time()+10
@@ -339,8 +382,8 @@ def test_cancel_running_worker_releases_pin_and_preserves_elapsed_budget(bundle,
     monkeypatch.setattr(module.subprocess,'Popen',slow_worker)
     operation=acquire(bundle);thread=threading.Thread(target=service._execute,args=(operation['id'],));thread.start()
     deadline=time.time()+5
-    while service.process is None and time.time()<deadline:time.sleep(.01)
-    assert service.process is not None
+    while not service.processes and time.time()<deadline:time.sleep(.01)
+    assert service.processes
     assert service.cancel(operation['id'])['status']=='CANCELLING'
     thread.join(5)
     assert not thread.is_alive()

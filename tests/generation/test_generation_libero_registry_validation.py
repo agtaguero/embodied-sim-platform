@@ -67,15 +67,17 @@ def test_orphan_detection_is_scoped_to_exact_validation_tree_and_blocks_before_s
     assert batch.orphan_workers(directory,proc=proc)==[11]
     monkeypatch.setattr(batch,'orphan_workers',lambda _: [11])
     with pytest.raises(ValueError,match='orphan worker'):
-        batch.run_phase({'source_id':'source'},'formal',directory,resume_interrupted=True,max_attempts=2,stop=threading.Event())
+        batch.run_phase({'source_id':'source'},'formal',directory,resume_interrupted=True,max_attempts=2,
+                        stop=threading.Event(),capacity=None)
     assert not list(directory.glob('**/generation'))
 
 
-def test_supervisor_interruption_preserves_service_interrupted_lifecycle_not_user_cancel(tmp_path,monkeypatch):
+def test_supervisor_interruption_preserves_service_interrupted_lifecycle_not_user_cancel(tmp_path,monkeypatch,execution_capacity):
     from local_platform.generation_control import service as service_module
     job={'id':'gen-one','status':'running'}
     class Lifecycle:
-        def __init__(self,*args):pass
+        def __init__(self,manager,*args):
+            assert manager.compute_lock is execution_capacity
         def start(self):pass
         def cancel(self,_):job['status']='cancelled'
         def close(self):
@@ -86,7 +88,8 @@ def test_supervisor_interruption_preserves_service_interrupted_lifecycle_not_use
     stop=threading.Event();stop.set()
     row={'source_id':'source','requests':{'formal':{'max_wall_seconds':2400}}}
     with pytest.raises(InterruptedError,match='supervisor interrupted'):
-        batch.run_phase(row,'formal',tmp_path,resume_interrupted=True,max_attempts=2,stop=stop)
+        batch.run_phase(row,'formal',tmp_path,resume_interrupted=True,max_attempts=2,stop=stop,
+                        capacity=execution_capacity)
     assert job['status']=='interrupted'
 
 
@@ -114,6 +117,7 @@ def test_plan_freezes_two_phases_current_source_and_all_retained_output_attempts
     assert row['identity_sha256']==recipe['identity_sha256']
     assert plan['limits']['reserved_execution_seconds']==6480
     assert plan['limits']['output_reserved_bytes']==6*(640+32)*1024**2
+    assert plan['limits']['workers'] is None
 
 
 def test_plan_only_bypasses_evidence_not_source_runtime_or_asset_failure(batch_plan):
@@ -142,6 +146,49 @@ def test_failed_current_recheck_never_reuses_prior_passed_evidence(batch_plan,mo
     assert state['status']=='partial' and state['sources'][row['source_id']]['formal']['status']=='passed'
     assert 'changed current identity' in state['sources'][row['source_id']]['error']
     assert read_json(directory/'evidence-for-review.json')['recipes']=={}
+
+
+@pytest.mark.parametrize('workers,expected', [(None,2),(1,1)])
+def test_batch_sources_share_one_pool_and_auto_or_explicit_parallelism(batch_plan,monkeypatch,workers,expected):
+    from copy import deepcopy
+    from types import SimpleNamespace
+    import time
+    from local_platform.execution_capacity import ExecutionCapacity
+    plan,_=batch_plan
+    extra=deepcopy(plan['sources'][0]);extra['source_id']='another-source'
+    plan['sources'].append(extra)
+    plan['limits']['workers']=workers
+    for key in ('reserved_execution_seconds','output_reserved_bytes'):
+        plan['limits'][key]*=2
+    plan['sha256']=digest({k:v for k,v in plan.items() if k!='sha256'})
+    monkeypatch.setattr(batch,'definition',lambda _: {})
+    monkeypatch.setattr(batch.shutil,'disk_usage',lambda _:SimpleNamespace(free=10**12))
+    capacities=[];active=0;maximum=0;lock=threading.Lock();barrier=threading.Barrier(2)
+    def capacity(directory):
+        value=ExecutionCapacity(directory,cpu_slots=2)
+        capacities.append(value)
+        return value
+    monkeypatch.setattr(batch,'ExecutionCapacity',capacity)
+    def phase(row,name,*args,capacity,**kwargs):
+        nonlocal active,maximum
+        assert capacity is capacities[0] and name=='small'
+        with capacity.claim('validation_fixture',row['source_id'],mode='cpu_shared') as lease:
+            assert lease.cpu_slots==1
+            with lock:
+                active+=1;maximum=max(maximum,active)
+            if expected==2:
+                barrier.wait(timeout=3)
+                assert capacity.snapshot()['active_count']==2
+                barrier.wait(timeout=3)
+            else:
+                time.sleep(.03)
+            with lock:
+                active-=1
+        return {'status':'failed','accepted_episodes':0}
+    monkeypatch.setattr(batch,'run_phase',phase)
+    assert batch.apply_plan(plan)['status']=='partial'
+    assert len(capacities)==1 and maximum==expected and capacities[0]._closed
+    assert not list(Path(plan['directory']).glob('*/execution-capacity.sqlite3'))
 
 
 def test_formal_shortfall_is_admitted_without_relabelling_target_or_phase(batch_plan, monkeypatch):

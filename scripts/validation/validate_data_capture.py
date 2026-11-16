@@ -6,7 +6,6 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
-import threading
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -17,7 +16,7 @@ from local_platform.generation.capture_catalog import get_catalog as capture_cat
 from local_platform.data_assets.dataset import atomic_json, iter_episodes, read_json
 from local_platform.generation.portable.task import CONTROL_DT, scene, script_targets
 from local_platform.generation_control.service import GenerationService, now
-from local_platform.runs.manager import Manager
+from scripts.validation.validate_generation_capability import ValidationManager
 
 
 def selected_catalog():
@@ -39,11 +38,7 @@ def main():
     if args.data_dir.exists() or args.report.exists():
         raise ValueError("Validation requires new isolated data and report paths")
     args.data_dir.mkdir(parents=True)
-    class ValidationManager:
-        directory = args.data_dir
-        compute_lock = threading.Lock()
-        terminate = staticmethod(Manager.terminate)
-    manager = ValidationManager()
+    manager = ValidationManager(args.data_dir)
     generation = GenerationService(manager, selected_catalog)
     def admitted_catalog():
         # Offline capture admission only; runtime prerequisites remain enforced.
@@ -51,7 +46,6 @@ def main():
         return {"items": [dict(item, available=True) if item.get("capture_backend") == "portable"
                           and item.get("dependencies_available") else item for item in items]}
     capture = CaptureService(manager, generation, catalog=admitted_catalog)
-    capture.start()
     app = FastAPI()
     mount_capture_api(app, capture)
     report = {"validation_kind": "automated_external_input_native_capture", "created_at": now(),
@@ -65,6 +59,8 @@ def main():
                                for name in ('validate_data_capture.py', 'audit_portable_capture.py')},
               "limitations": ["Keyboard, gamepad and VR hardware are not exercised by this automated protocol test."]}
     try:
+        manager.compute_lock.start()
+        capture.start()
         with TestClient(app) as client:
             choices = capture.options()["items"]
             recipe = next(item for item in choices if item["available"] and item["capture_backend"] == "portable")
@@ -127,8 +123,11 @@ def main():
         report.update(error_type=type(exc).__name__, error=str(exc)[:2000])
         raise
     finally:
-        capture.close()
-        atomic_json(args.report, report)
+        try:
+            capture.close()
+            manager.compute_lock.close()
+        finally:
+            atomic_json(args.report, report)
     print(f"capture native validation passed: {args.report}")
 
 

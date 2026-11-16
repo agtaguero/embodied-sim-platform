@@ -250,6 +250,8 @@ def execute(request, *, client_factory=PolicyClient):
 
 
 def main(argv=None):
+    from local_platform.native.allocated_resources import configure_worker
+    configure_worker()  # The paired policy owns the GPU; frozen resource rendering remains Mesa.
     # A killed parent must not leave this worker holding input leases or render resources.
     if sys.platform == "linux":
         import ctypes
@@ -260,12 +262,8 @@ def main(argv=None):
     parser.add_argument("--request", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     args = parser.parse_args(argv)
-    os.environ.setdefault("MUJOCO_GL", "egl")
-    os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
-    os.environ.setdefault("LIBGL_ALWAYS_SOFTWARE", "1")
-    mesa = Path("/usr/share/glvnd/egl_vendor.d/50_mesa.json")
-    if mesa.is_file():
-        os.environ.setdefault("__EGL_VENDOR_LIBRARY_FILENAMES", str(mesa))
+    from local_platform.native.software_egl_driver import software_environment
+    os.environ.update(software_environment())
     request = task_worker._read_request(args.request)
     if Path(request["output_dir"]).resolve() != args.output_dir.resolve():
         raise ValueError("Output directory differs from the private request")

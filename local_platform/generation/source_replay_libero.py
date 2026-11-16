@@ -1,6 +1,8 @@
 """Pinned LIBERO human-demo action replay with fresh native observations."""
 from __future__ import annotations
 
+from local_platform.native.cpu_resources import assigned_cpu_threads
+
 import hashlib
 import json
 from pathlib import Path
@@ -30,7 +32,7 @@ def generate(spec, output_dir, emit):
     from libero.libero.envs.env_wrapper import OffScreenRenderEnv
     if Path(native_libero.config_file).resolve() != config:
         raise ValueError("LIBERO must import with the isolated replay configuration")
-    torch.set_num_threads(1)
+    torch.set_num_threads(assigned_cpu_threads())
     device["cuda_device_count"] = torch.cuda.device_count()
     if device["cuda_device_count"] != 0:
         raise ValueError("LIBERO software rendering must not expose CUDA devices")

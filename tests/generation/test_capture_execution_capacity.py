@@ -61,9 +61,10 @@ def in_thread(function):
 @pytest.fixture
 def capture(tmp_path, monkeypatch):
     capacity = ExecutionCapacity(tmp_path, cpu_slots=2).start()
+    capacity.configure(2, [])
     manager = SimpleNamespace(directory=tmp_path, compute_lock=capacity, terminate=Manager.terminate)
     recipe = {"id": "unit-capture-capacity", "task_id": "transport-only", "available": True,
-              "backend_id": "mujoco", "execution": {"python": sys.executable}}
+              "backend_id": "mujoco", "resource_mode": "cpu_shared", "execution": {"python": sys.executable}}
     service = CaptureService(manager, None, catalog=lambda: {"items": [recipe]})
     calls = []
 
@@ -100,7 +101,7 @@ def test_create_and_end_on_different_threads_release_exact_lease(capture, operat
     record = service.sessions[session["id"]]
     active = capacity.snapshot()["active"]
     assert len(active) == 1
-    assert (active[0]["scope"], active[0]["run_id"], active[0]["mode"]) == ("capture", session["id"], "exclusive")
+    assert (active[0]["scope"], active[0]["run_id"], active[0]["mode"]) == ("capture", session["id"], "cpu_shared")
     assert len(calls[0]["pass_fds"]) == 2
     assert tuple(session["inherited_fds"]) == calls[0]["pass_fds"]
     assert set(capacity.owner_pass_fds).issubset(calls[0]["pass_fds"])
@@ -132,7 +133,7 @@ def test_watchdog_expiry_releases_cross_thread_capture(capture):
 
 def test_capture_rejects_busy_capacity_without_spawn(capture):
     service, capacity, calls = capture
-    blocker = capacity.claim("evaluation", "cpu-active", mode="cpu_shared")
+    blocker = capacity.claim("evaluation", "cpu-active", mode="cpu_shared", cpu_slots=2)
     try:
         with pytest.raises(module.HTTPException) as caught:
             in_thread(lambda: create(service))
@@ -141,6 +142,23 @@ def test_capture_rejects_busy_capacity_without_spawn(capture):
         assert len(capacity.snapshot()["active"]) == 1
     finally:
         blocker.release("completed")
+
+
+def test_independent_cpu_capture_sessions_share_the_pool_and_inherit_threads(capture):
+    service, capacity, calls = capture
+    first = create(service)
+    second = create(service)
+    assert capacity.snapshot()["cpu_used"] == 2
+    assert {row["run_id"] for row in capacity.snapshot()["active"]} == {first["id"], second["id"]}
+    for call in calls:
+        assert call["env"]["CUDA_VISIBLE_DEVICES"] == ""
+        assert call["env"]["OMP_NUM_THREADS"] == call["env"]["SIM_PLATFORM_CPU_THREADS"] == "1"
+    with pytest.raises(module.HTTPException) as caught:
+        create(service)
+    assert caught.value.status_code == 409
+    service.command(first["id"], first["token"], "cancel")
+    assert capacity.snapshot()["cpu_used"] == 1
+    service.command(second["id"], second["token"], "cancel")
 
 
 def test_live_inherited_child_keeps_capacity_reserved_until_end_retry(capture):

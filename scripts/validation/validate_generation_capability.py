@@ -27,9 +27,9 @@ from local_platform.generation.acceptance import (MIN_FORMAL_EPISODES,
 
 
 class ValidationManager:
-    def __init__(self, directory):
+    def __init__(self, directory, *, capacity=None):
         self.directory = directory
-        self.compute_lock = ExecutionCapacity(directory)
+        self.compute_lock = capacity if capacity is not None else ExecutionCapacity(directory)
 
     def config(self):
         return {}

@@ -28,7 +28,7 @@ def test_budget_uses_each_native_horizon_and_does_not_claim_official_scores():
 
 
 @pytest.mark.parametrize("kwargs", [dict(episodes=True), dict(episodes=0), dict(episodes=1001),
-                                   dict(seed=-1), dict(device=16), dict(checkpoint_id="unknown")])
+                                   dict(seed=-1), dict(checkpoint_id="unknown")])
 def test_invalid_native_requests_are_rejected(kwargs):
     with pytest.raises(ValueError):
         invocation(ROOT, ROOT / ".local-data/invocation-test", **{"checkpoint_id": PUSH, **kwargs})
@@ -85,3 +85,23 @@ def test_outputs_cannot_target_models_or_data_root():
     for output in (ROOT / ".models/native-test", ROOT / ".local-data"):
         with pytest.raises(ValueError, match="private"):
             invocation(ROOT, output, checkpoint_id=PUSH)
+
+
+def test_native_command_has_no_physical_device_override():
+    with pytest.raises(TypeError, match="device"):
+        invocation(ROOT, ROOT / ".local-data/invocation-test", checkpoint_id=PUSH, device=0)
+    spec = invocation(ROOT, ROOT / ".local-data/invocation-test", checkpoint_id=PUSH)
+    assert "CUDA_VISIBLE_DEVICES=" not in spec["argv"][2]
+    assert "local_platform.native.allocated_entry" in spec["argv"]
+
+
+def test_native_output_uses_configured_external_data_root_and_rejects_escape(tmp_path):
+    data = tmp_path / 'mounted-data'
+    data.mkdir()
+    output = data / 'attempt'
+    spec = invocation(ROOT, output, checkpoint_id=PUSH, data_root=data)
+    assert spec['cwd'] == str(output)
+    (data / 'escape').symlink_to(tmp_path, target_is_directory=True)
+    for invalid in (data, tmp_path / 'outside', data / 'escape' / 'attempt'):
+        with pytest.raises(ValueError, match='private data root'):
+            invocation(ROOT, invalid, checkpoint_id=PUSH, data_root=data)

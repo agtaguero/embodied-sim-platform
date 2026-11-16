@@ -217,7 +217,8 @@ def audit(directory, runtime_directory, *, max_episodes=32, max_wall_seconds=900
             or Path(native_libero.__file__).resolve() != (Path(native['source_path'])/'libero/libero/__init__.py').resolve()
             or Path(robosuite.__file__).resolve() != Path(importlib.metadata.distribution('robosuite').locate_file('robosuite/__init__.py')).resolve()):
         raise ValueError('Imported native modules/config differ from fixed runtime')
-    torch.set_num_threads(1)
+    from local_platform.native.cpu_resources import assigned_cpu_threads
+    torch.set_num_threads(assigned_cpu_threads())
     if torch.cuda.device_count() != 0:
         raise ValueError('Saved predicate audit must not expose CUDA devices')
     suite, index, _ = native_task(benchmark, task)
@@ -301,18 +302,21 @@ def main():
     parser.add_argument('--report', type=Path, required=True)
     parser.add_argument('--max-episodes', type=int, default=32)
     parser.add_argument('--max-wall-seconds', type=int, default=900)
+    parser.add_argument('--cpu-threads',type=int,help='Optional per-task CPU budget; default follows the pool')
     args = parser.parse_args()
     runtime_directory = args.report.with_suffix('').with_name(args.report.stem+'-runtime')
     if args.report.exists() or runtime_directory.exists():
         parser.error('Use a new report/runtime path; existing evidence is retained')
-    os.environ.update(CUDA_VISIBLE_DEVICES='', MUJOCO_GL='disable', LIBGL_ALWAYS_SOFTWARE='1',
-                      __EGL_VENDOR_LIBRARY_FILENAMES='/usr/share/glvnd/egl_vendor.d/50_mesa.json',
-                      PYOPENGL_PLATFORM='egl', LP_NUM_THREADS='1')
     sys.path.insert(0, str(ROOT))
     from local_platform.data_assets.dataset import atomic_json
+    from scripts.validation.resource_pool import diagnostic_lease
     try:
-        result = audit(args.dataset_directory, runtime_directory, max_episodes=args.max_episodes,
-                       max_wall_seconds=args.max_wall_seconds)
+        with diagnostic_lease(runtime_directory/'capacity', 'libero_saved_predicate', mode='cpu_shared',
+                              cpu_threads=args.cpu_threads) as lease:
+            os.environ.update(lease.child_environment())
+            os.environ.update(MUJOCO_GL='disable', LIBGL_ALWAYS_SOFTWARE='1', PYOPENGL_PLATFORM='egl')
+            result = audit(args.dataset_directory, runtime_directory, max_episodes=args.max_episodes,
+                           max_wall_seconds=args.max_wall_seconds)
     except Exception as exc:
         result = dict(schema_version='libero-saved-predicate-audit.v1', status='failed',
                       error=str(exc), exception_type=type(exc).__name__, traceback=traceback.format_exc(),

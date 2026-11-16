@@ -1,9 +1,9 @@
 """Benchmark-independent model qualification queue and lifecycle."""
-import logging
 from pathlib import Path
 import queue
 import subprocess
 import threading
+from local_platform.worker_resources import DispatchPool
 import time
 from .environment import process_environment
 from .serde import now
@@ -25,6 +25,7 @@ class NativeModelRegistry:
         self.queue, self.stop = queue.Queue(), threading.Event()
         self.processes, self._pending_execution_cleanup = {}, {}
         self.thread = None
+        self.dispatch_pool = None
 
 
     def _update(self, identifier, lease=None, **changes):
@@ -45,8 +46,9 @@ class NativeModelRegistry:
             if self.owns(model) and model["status"] == "VALIDATING":
                 self._update(model["id"], status="BLOCKED", validation_stage="interrupted",
                              error="服务重启中断资格验证；需要显式重新验证", finished_at=now())
-        self.thread = threading.Thread(target=self.dispatch, daemon=True, name=self.qualification_name.lower()+"-qualification")
-        self.thread.start()
+        self.dispatch_pool = DispatchPool(self.queue, self.execute, self.compute_lock, self.stop,
+                                          self.qualification_name.lower() + "-qualification", resource_mode="gpu").start()
+        self.thread = self.dispatch_pool.thread
 
 
     def cancel(self, identifier):
@@ -59,17 +61,6 @@ class NativeModelRegistry:
         return model
 
 
-    def dispatch(self):
-        while not self.stop.is_set():
-            identifier = self.queue.get()
-            if identifier is None:
-                return
-            try:
-                self.execute(identifier)
-            except Exception:
-                logging.getLogger(__name__).exception("%s qualification failed: %s", self.qualification_name, identifier)
-
-
     def _run(self, identifier, command, lease, deadline, cancelled, log, environment=None):
         from local_platform.native.leases import execution_pass_fds as _execution_pass_fds
         with self.models.lock:
@@ -78,7 +69,7 @@ class NativeModelRegistry:
                 raise RuntimeError("Qualification cancelled")
             process = subprocess.Popen(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
                 start_new_session=True, pass_fds=_execution_pass_fds(self.compute_lock, lease),
-                env=process_environment({}) if environment is None else environment)
+                env=lease.child_environment(process_environment({}) if environment is None else environment))
             self.processes[identifier] = process
         while process.poll() is None:
             if cancelled():
@@ -105,9 +96,8 @@ class NativeModelRegistry:
                     self.cancel(model["id"])
                 except Exception as exc:
                     errors.append(exc)
-        self.queue.put(None)
-        if self.thread:
-            self.thread.join(timeout=10)
+        if self.dispatch_pool is not None:
+            self.dispatch_pool.close(timeout=10)
         with self.models.lock:
             pending = list(self._pending_execution_cleanup.items())
         for identifier, (process, lease, outcome) in pending:

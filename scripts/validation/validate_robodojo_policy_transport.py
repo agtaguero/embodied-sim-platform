@@ -14,7 +14,6 @@ import importlib.util
 import json
 import os
 from pathlib import Path
-import subprocess
 import sys
 import time
 
@@ -151,12 +150,16 @@ def paired_sequence(model):
 
 
 def child(root, mode, seed=0):
+    sys.path.insert(0, str(root))
+    from local_platform.native.allocated_resources import configure_worker
+    if mode != 'wire' and configure_worker() is None:
+        raise RuntimeError('Policy validation requires its coordinator GPU lease')
     runtime = runtime_module(root)
     source = runtime.audit(root)
     runtime.setup_paths(root, source)
     runtime.tokenizer(root, install=False)
     os.environ["JAX_PLATFORMS"] = "cpu" if mode == "wire" else "cuda"
-    os.environ["XLA_PYTHON_CLIENT_MEM_FRACTION"] = "0.3"
+    os.environ["XLA_PYTHON_CLIENT_PREALLOCATE"] = "false"
     if mode == "wire":
         return wire_fixture()
     import jax
@@ -180,25 +183,36 @@ def child(root, mode, seed=0):
             "source_revisions": runtime.SPEC["source_revisions"]}
 
 
-def validate(root, output, gpu, *, paired=False, seed=0):
+def validate(root, output, gpu=None, *, paired=False, seed=0, cpu_threads=None):
+    sys.path.insert(0, str(root))
+    from scripts.validation.resource_pool import diagnostic_lease
+    output = output.resolve()
+    output.mkdir(parents=True, exist_ok=False)
+    with diagnostic_lease(output/'capacity', 'robodojo_transport', mode='gpu', gpu=gpu,
+                          cpu_threads=cpu_threads) as lease:
+        return _validate(root, output, lease, paired=paired, seed=seed)
+
+
+def _validate(root, output, lease, *, paired, seed):
     sys.path.insert(0, str(root))
     from local_platform.robodojo.artifacts import verify_installation
+    from local_platform.native.processes import OwnedProcesses
     import numpy as np
 
     runtime = runtime_module(root)
     runtime.audit(root)
     revision = runtime.SPEC["checkpoints"][str(seed)]["revision"]
     checkpoint = verify_installation(root / f".models/robodojo-pi05-seed{seed}" / revision, f"pi05-seed{seed}")
-    output.mkdir(parents=True, exist_ok=False)
-    environment = {**os.environ, "CUDA_VISIBLE_DEVICES": gpu, "PYTHONNOUSERSITE": "1"}
+    environment = lease.child_environment({**os.environ, "PYTHONNOUSERSITE": "1", "PYTHONPATH":str(root)})
     reports = []
     for mode in (("paired",) if paired else ("direct", "websocket")):
         report_path = output / f"{mode}.json"
         command = [str(root / ".runtimes/envs/policy-robodojo-pi05/bin/python"), str(Path(__file__).resolve()),
                    "--project-root", str(root), "--seed", str(seed), "--mode", mode, "--output", str(report_path)]
-        with (output / f"{mode}.log").open("x") as log:
-            subprocess.run(command, cwd=root, env=environment, stdout=log, stderr=subprocess.STDOUT,
-                           timeout=900, check=True)
+        with OwnedProcesses(output/f'{mode}-processes.json') as owner, (output / f"{mode}.log").open("x") as log:
+            process=owner.start(command,cwd=root,env=environment,stdout=log,pass_fds=lease.pass_fds)
+            if process.wait(timeout=900) != 0:
+                raise RuntimeError('Policy transport child failed; inspect its log')
         reports.append(json.loads(report_path.read_text()))
     if paired:
         result = reports[0]
@@ -245,15 +259,25 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--gpu", default="0")
+    parser.add_argument("--gpu",help="Optional visible GPU index or UUID; default selects from the pool")
+    parser.add_argument("--cpu-threads",type=int,help="Optional per-task CPU budget; default follows the pool")
     parser.add_argument("--seed", type=int, choices=(0, 1, 2), default=0)
     parser.add_argument("--mode", choices=("direct", "websocket", "wire", "paired"))
     parser.add_argument("--paired", action="store_true", help="Compare native calls using the same loaded model; diagnostic RNG branch restore only")
     args = parser.parse_args()
     root = args.project_root.resolve(strict=True)
     if args.mode:
-        result = child(root, args.mode, args.seed)
+        if args.mode=='wire':
+            sys.path.insert(0,str(root))
+            from scripts.validation.resource_pool import diagnostic_lease
+            with diagnostic_lease(args.output.with_suffix('.capacity'),'robodojo_wire',mode='cpu_shared',
+                                  cpu_threads=args.cpu_threads) as lease:
+                os.environ.update(lease.child_environment())
+                result = child(root, args.mode, args.seed)
+        else:
+            result = child(root, args.mode, args.seed)
         with args.output.open("x") as stream:
             json.dump(result, stream, indent=2)
     else:
-        print(json.dumps(validate(root, args.output, args.gpu, paired=args.paired, seed=args.seed), indent=2))
+        print(json.dumps(validate(root, args.output, args.gpu, paired=args.paired, seed=args.seed,
+                                  cpu_threads=args.cpu_threads), indent=2))

@@ -10,7 +10,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 from pathlib import Path
-import threading
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -22,7 +21,7 @@ from local_platform.generation.catalog import get_catalog
 from local_platform.data_assets.dataset import atomic_json, iter_episodes
 from local_platform.generation_control.service import GenerationService, now
 from local_platform.generation.worker import code_identity
-from local_platform.runs.manager import Manager
+from scripts.validation.validate_generation_capability import ValidationManager
 
 
 def main():
@@ -36,17 +35,12 @@ def main():
     if args.data_dir.exists() or args.report.exists():
         raise ValueError('Validation requires fresh isolated data/report paths')
     args.data_dir.mkdir(parents=True)
-    class ValidationManager:
-        directory=args.data_dir
-        compute_lock=threading.Lock()
-        terminate=staticmethod(Manager.terminate)
-    manager=ValidationManager()
+    manager=ValidationManager(args.data_dir)
     generation=GenerationService(manager,lambda:get_catalog({}))
     def catalog():
         items=capture_catalog(generation.catalog())['items']
         return {'items':[dict(item,available=True) if item['task_id']==args.task and item['dependencies_available'] else item for item in items]}
     capture=CaptureService(manager,generation,catalog=catalog)
-    capture.start()
     app=FastAPI();mount_capture_api(app,capture)
     recipe=next(r for r in catalog()['items'] if r['task_id']==args.task)
     report={'validation_kind':'automated_external_input_native_capture','created_at':now(),'hardware_validated':[],
@@ -56,6 +50,8 @@ def main():
             'seed':args.seed,'mode':args.mode,'passed':False,'accepted_episodes':0}
     session=None
     try:
+        manager.compute_lock.start()
+        capture.start()
         assert recipe['dependencies_available'],recipe['reason']
         with TestClient(app) as client:
             result=client.post('/api/capture-sessions',json={'recipe_id':recipe['id'],'device':'external','seed':args.seed,
@@ -193,7 +189,11 @@ def main():
             report['last_view']={k:v for k,v in session.items() if k not in {'frame_jpeg','token'}}
         raise
     finally:
-        capture.close();atomic_json(args.report,report)
+        try:
+            capture.close()
+            manager.compute_lock.close()
+        finally:
+            atomic_json(args.report,report)
     print(str(args.report),flush=True)
 
 

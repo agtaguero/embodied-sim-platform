@@ -7,6 +7,7 @@ from local_platform.robocasa_serial import worker
 
 
 def test_worker_passes_frozen_inputs_and_closes_policy_before_publication(tmp_path, monkeypatch):
+    monkeypatch.setattr("local_platform.native.allocated_resources.configure_worker", lambda renderer: None)
     monkeypatch.setenv('PATH', os.environ['PATH'])
     events = []
     binding_path = tmp_path/'binding.json'

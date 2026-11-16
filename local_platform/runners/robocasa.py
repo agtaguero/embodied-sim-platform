@@ -103,16 +103,12 @@ def runtime_status(python, source_path=None):
         identity = source_identity(source_path)
         devices = require_nvidia_gpu()
         native = _activate(Path(identity["source_path"]))
-        import mujoco
-        context = mujoco.GLContext(16, 16)
-        context.make_current()
-        context.free()
         registered = set(native.ALL_KITCHEN_ENVIRONMENTS)
         tasks = {t["id"]: {"available": t["native_id"] in registered,
                  "reason": "" if t["native_id"] in registered else "Task absent from native registry",
                  "validation_status": "not_run", "protocol_available": t["protocol_available"]}
                  for t in catalog("robocasa")["tasks"]}
-        return {"reason": "", "tasks": tasks, "source": identity, "gpu_devices": devices,
+        return {"reason": "", "tasks": tasks, "source": identity, "gpu_devices": devices, "render_execution_validated": False,
                 "validation_scope": "Source, native registrations and nonempty asset samples; not full per-task execution acceptance."}
     except Exception as exc:
         return {"reason": f"{type(exc).__name__}: {exc}", "tasks": {}}
@@ -125,6 +121,8 @@ def run(spec, emit, record, *, media=None):
     split = spec.get("dataset_split", "target")
     if split not in {"pretrain", "target"}:
         raise ValueError("dataset_split must be pretrain or target")
+    from local_platform.native.allocated_resources import configure_worker
+    configure_worker('egl')
     identity = source_identity(spec.get("source_path"))
     _activate(Path(identity["source_path"]))
     import numpy as np

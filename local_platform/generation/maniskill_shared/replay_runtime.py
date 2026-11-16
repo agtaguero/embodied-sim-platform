@@ -3,6 +3,8 @@
 PushT goal/reward-history and RollBall initial-state semantics remain in their
 task adapters. Raw commands are recorded before the native controller acts.
 """
+
+from local_platform.native.cpu_resources import assigned_cpu_threads
 from copy import deepcopy
 import importlib
 import importlib.metadata
@@ -155,7 +157,7 @@ def generate(spec, output_dir, emit, *, binding, verify_source, verify_assets, l
     _verify_native_task(task, REGISTERED_ENVS[recipe['task_id']])
     if not torch.cuda.is_available():
         raise ValueError(f'{label} source replay requires native GPU simulation')
-    torch.set_num_threads(1)
+    torch.set_num_threads(assigned_cpu_threads())
     _enable_gpu_physics(Path(execution['asset_root']))
     previous_prompt = download_asset.prompt_yes_no
     def reject_download(message):

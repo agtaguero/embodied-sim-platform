@@ -1,5 +1,6 @@
 """Legacy model rollout CPU checks and pinned file readers; no collection."""
 from contextlib import contextmanager
+from contextvars import ContextVar
 import hashlib
 import fcntl
 import sys
@@ -18,11 +19,16 @@ from fastapi import HTTPException
 from local_platform.native.serde import atomic_json, bounded_json
 from .acquisition_io import stamp
 from .registry import canonical, digest
-from .service import now
+from .service import identifier, now
 from ..read_cache import ReadCache
+from ..worker_resources import cpu_lease, reap_process
 
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+class RolloutCleanupPending(RuntimeError):
+    """A child still owns its allocation; do not publish or remove scratch."""
 
 
 def checker_identity():
@@ -61,29 +67,42 @@ class Reader:
             if self.hash.hexdigest()!=self.checksum:
                 raise ValueError('Rollout stream checksum changed')
         except (OSError,ValueError):
-            self.changed(); self.close(); raise
+            try:
+                self.changed()
+            finally:
+                self.close()
+            raise
         self.close(); raise StopIteration
 
     def close(self):
         if not self.closed:
-            self.closed=True; self.stream.close(); self.release()
+            self.closed=True
+            try:
+                self.stream.close()
+            finally:
+                self.release()
 
 
 class RolloutAssets:
     def __init__(self, assets, manager):
         self.assets, self.manager = assets, manager
         self.python = sys.executable
-        self.previews = ReadCache(max_entries=64, max_bytes=16 * 1024**2, weight=lambda v: len(canonical(v)))
+        self.previews = ReadCache(max_entries=64, max_bytes=16 * 1024**2, weight=lambda v: len(canonical(v)), max_loaders=None)
         self.stop = threading.Event()
         self.ownership = None
         self.root = manager.directory/'model-generation'
         self.root.mkdir(parents=True,exist_ok=True)
         (self.root/'datasets').mkdir(exist_ok=True)
-        self.active={}; self.delivery_lock=threading.Lock(); self.check_lock=threading.Lock(); self.process_lock=threading.Lock(); self.processes=set()
+        self.active={}
+        self.process_lock=threading.RLock()
+        self.processes={}; self.scratch=set(); self.pending_leases={}; self.requests=0
+        self.execution_lease=ContextVar('rollout_lease_'+str(id(self)),default=None)
         assets.rollouts=self
 
     def start(self):
         self.manager.compute_lock.assert_owner()
+        if self.ownership is not None:
+            raise RuntimeError('Rollout owner is already started')
         owner = (self.root/'controller.lock').open('a')
         try:
             fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -91,34 +110,109 @@ class RolloutAssets:
             owner.close()
             raise RuntimeError('Another rollout owner is still using this directory')
         self.ownership = owner
+        self.stop.clear()
         self.recover_scratch()
 
     def close(self):
-        self.stop.set()
         with self.process_lock:
+            self.stop.set()
             processes=list(self.processes)
         for process in processes:
-            self.manager.terminate(process)
-        if self.ownership is not None:
-            self.ownership.close()
-            self.ownership = None
+            reap_process(process)
+            with self.process_lock:
+                self.processes.pop(process,None)
+        with self.process_lock:
+            if self.requests or self.processes:
+                raise RuntimeError('Rollout requests or readers are still active; retain resource ownership')
+            for lease_id,lease in tuple(self.pending_leases.items()):
+                lease.release('failed')
+                self.pending_leases.pop(lease_id)
+            for path in tuple(self.scratch):
+                shutil.rmtree(path)
+                self.scratch.discard(path)
+            if self.ownership is not None:
+                self.ownership.close()
+                self.ownership = None
+
+    @contextmanager
+    def _request(self):
+        with self.process_lock:
+            if self.stop.is_set() or self.ownership is None:
+                raise HTTPException(409,'旧数据读回服务正在停止或尚未启动')
+            self.manager.compute_lock.assert_owner()
+            self.requests+=1
+        try:
+            yield
+        finally:
+            with self.process_lock:
+                self.requests-=1
+
+    @contextmanager
+    def _execution(self,scope):
+        existing=self.execution_lease.get()
+        if existing is not None:
+            self._assert_execution(existing)
+            yield existing
+            return
+        with cpu_lease(self.manager.compute_lock,scope,identifier('rollout'),
+                       cancel=self.stop.is_set,pending=self.pending_leases) as lease:
+            token=self.execution_lease.set(lease)
+            try:
+                yield lease
+            finally:
+                self.execution_lease.reset(token)
+
+    def _assert_execution(self,lease):
+        if self.stop.is_set():
+            raise RuntimeError('旧数据读回服务正在停止')
+        lease.assert_current()
+
+    @contextmanager
+    def _scratch(self):
+        path=Path(tempfile.mkdtemp(prefix='check-',dir=self.root))
+        with self.process_lock:
+            self.scratch.add(path)
+        try:
+            yield path
+        finally:
+            self._remove_scratch(path)
+
+    def _remove_scratch(self,path):
+        with self.process_lock:
+            if not any(path in paths for paths in self.processes.values()):
+                shutil.rmtree(path)
+                self.scratch.discard(path)
+
+    def _reap(self,process):
+        try:
+            reap_process(process)
+        except RuntimeError as exc:
+            raise RolloutCleanupPending(str(exc)) from exc
+        with self.process_lock:
+            self.processes.pop(process,None)
 
     def validate(self, directory, expected, expected_files=None, *, max_seconds=135):
+        with self._request(), self._execution('rollout_check') as lease:
+            result = self._validate_claimed(directory, expected, expected_files, max_seconds=max_seconds, lease=lease)
+            self._assert_execution(lease)
+            return result
+
+    def _validate_claimed(self, directory, expected, expected_files=None, *, max_seconds=135, lease):
         # The control process never imports numpy, reads frames or loads engines.
         deadline=time.monotonic()+min(135,max_seconds)
-        with self.check_lock, tempfile.TemporaryDirectory(prefix='check-',dir=self.root) as tmp:
+        with self._scratch() as tmp:
             if time.monotonic()>=deadline: raise ValueError('Rollout checking time budget exhausted')
             before=checker_identity()
             fingerprints=self._files(directory,expected_files) if expected_files is not None else None
             source=Path(tmp)/'expected.json'; output=Path(tmp)/'result.json'
             atomic_json(source,expected)
-            env=dict(os.environ,PYTHONPATH=str(ROOT),CUDA_VISIBLE_DEVICES='',OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1',MKL_NUM_THREADS='1')
+            env=lease.child_environment(dict(os.environ, PYTHONPATH=str(ROOT)))
             command=[self.python,'-m','local_platform.data_assets.rollout_dataset',
                      '--directory',str(directory),'--expected',str(source),'--output',str(output)]
             with self.process_lock:
                 if self.stop.is_set(): raise RuntimeError('旧数据读回服务正在停止')
-                process=subprocess.Popen(command,cwd=ROOT,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
-                self.processes.add(process)
+                process=subprocess.Popen(command,cwd=ROOT,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True,pass_fds=(*lease.pass_fds,self.ownership.fileno()))
+                self.processes[process]=(tmp,)
             try:
                 try: process.wait(timeout=max(.01,deadline-time.monotonic()))
                 except subprocess.TimeoutExpired as exc: raise ValueError('Rollout CPU check timed out') from exc
@@ -130,8 +224,7 @@ class RolloutAssets:
                     raise ValueError('Rollout files changed during validation')
                 return value['result']
             finally:
-                self.manager.terminate(process)
-                with self.process_lock: self.processes.discard(process)
+                self._reap(process)
 
     def _row(self,db,version_id):
         row=db.execute('SELECT * FROM rollout_bindings WHERE version_id=?',(version_id,)).fetchone()
@@ -158,12 +251,13 @@ class RolloutAssets:
 
     @contextmanager
     def lease(self,version_id):
-        with self.assets._read() as db:
-            row=self._row(db,version_id)
-            if self.assets._version(db,version_id)['archived']: raise HTTPException(409,'Rollout 已归档')
-            self.active[version_id]=self.active.get(version_id,0)+1
-        try: yield row
-        finally: self._release(version_id)
+        with self._request():
+            with self.assets._read() as db:
+                row=self._row(db,version_id)
+                if self.assets._version(db,version_id)['archived']: raise HTTPException(409,'Rollout 已归档')
+                self.active[version_id]=self.active.get(version_id,0)+1
+            try: yield row
+            finally: self._release(version_id)
 
     def _release(self,version_id):
         with self.assets.repository.lock:
@@ -209,7 +303,7 @@ class RolloutAssets:
             self.require_available(db,parent,visited)
 
     def check(self,version_id):
-        with self.lease(version_id) as row:
+        with self.lease(version_id) as row, self._execution('rollout_check') as lease:
             directory=self._directory(row); before=checker_identity(); fingerprints=None
             report=json.loads(row['report'])
             state={'availability':'AVAILABLE','integrity':'NOT_CHECKED','readability':'NOT_CHECKED',
@@ -221,6 +315,7 @@ class RolloutAssets:
                     with (directory/item['path']).open('rb') as stream:
                         remaining=item['size_bytes']
                         while remaining:
+                            self._assert_execution(lease)
                             data=stream.read(min(1024*1024,remaining))
                             if not data: raise ValueError('Rollout truncated')
                             checksum.update(data); remaining-=len(data)
@@ -232,11 +327,14 @@ class RolloutAssets:
                 if checked!=report or before!=checker_identity() or self._files(directory,report['files'])!=fingerprints:
                     raise ValueError('Frozen report or check identity changed')
                 state['readability']='PASSED'
+            except RolloutCleanupPending:
+                raise
             except (ValueError,OSError,RuntimeError,subprocess.SubprocessError):
                 if state['integrity']!='PASSED':
                     state.update(availability='MISSING' if not directory.exists() else 'CORRUPT',integrity='FAILED')
                 state.update(readability='FAILED',errors=['Rollout 字节、身份或格式检查失败'])
             with self.assets._transaction() as db:
+                self._assert_execution(lease)
                 if fingerprints and state['integrity']=='PASSED':
                     db.execute('UPDATE rollout_bindings SET fingerprints=? WHERE version_id=?',(canonical(fingerprints),version_id))
                 db.execute('UPDATE rollout_bindings SET current_state=? WHERE version_id=?',(canonical(state),version_id))
@@ -244,7 +342,13 @@ class RolloutAssets:
             return dict(state,check_id=cursor.lastrowid)
 
     def _delivery_process(self,directory,expected,report,*,frame=None,destination=None):
-        with self.check_lock, tempfile.TemporaryDirectory(prefix='check-',dir=self.root) as tmp:
+        with self._request(), self._execution('rollout_delivery') as lease:
+            result = self._delivery_claimed(directory, expected, report, frame=frame, destination=destination, lease=lease)
+            self._assert_execution(lease)
+            return result
+
+    def _delivery_claimed(self,directory,expected,report,*,frame=None,destination=None,lease):
+        with self._scratch() as tmp:
             tmp=Path(tmp); output=tmp/'result.json'; source=tmp/'expected.json'
             atomic_json(source,expected)
             files = report['files'] if destination is not None else [item for item in report['files']
@@ -259,12 +363,12 @@ class RolloutAssets:
                 module='local_platform.data_assets.rollout_delivery'
                 report_path=tmp/'report.json';atomic_json(report_path,report)
                 arguments+=['--report',str(report_path),'--destination',str(destination)]
-            env=dict(os.environ,PYTHONPATH=str(ROOT),CUDA_VISIBLE_DEVICES='',OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1',MKL_NUM_THREADS='1')
+            env=lease.child_environment(dict(os.environ, PYTHONPATH=str(ROOT)))
             with self.process_lock:
                 if self.stop.is_set(): raise HTTPException(409,'旧数据读回服务正在停止')
                 process=subprocess.Popen([self.python,'-m',module,*arguments],cwd=ROOT,env=env,
-                    stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
-                self.processes.add(process)
+                    stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True,pass_fds=(*lease.pass_fds,self.ownership.fileno()))
+                self.processes[process]=(tmp,) if destination is None else (tmp,Path(destination).parent)
             try:
                 process.wait(timeout=135)
                 value=bounded_json(output,1024**2)
@@ -279,8 +383,7 @@ class RolloutAssets:
                     return result['preview']
                 return value['result']
             finally:
-                self.manager.terminate(process)
-                with self.process_lock: self.processes.discard(process)
+                self._reap(process)
 
     def preview(self,version_id,frame):
         with self.lease(version_id) as row:
@@ -302,8 +405,6 @@ class RolloutAssets:
                 raise HTTPException(409,'Rollout 预览未通过独立 CPU 检查') from exc
 
     def open_archive(self,version_id):
-        if not self.delivery_lock.acquire(blocking=False):
-            raise HTTPException(409,'另一个完整数据集正在打包或下载，请稍后重试')
         lease=self.lease(version_id); entered=False; tmp=None
         try:
             row=lease.__enter__();entered=True
@@ -313,6 +414,8 @@ class RolloutAssets:
             if shutil.disk_usage(self.root).free<required+1024**3:
                 raise HTTPException(409,'完整下载临时空间不足；至少保留 1 GiB 空闲')
             tmp=Path(tempfile.mkdtemp(prefix='delivery-',dir=self.root))
+            with self.process_lock:
+                self.scratch.add(tmp)
             atomic_json(tmp/'owner.json',{'schema_version':'model-rollout-delivery.v1','version_id':version_id})
             destination=tmp/'dataset.zip'
             metadata=self._delivery_process(self._directory(row),json.loads(row['expected']),report,destination=destination)
@@ -321,14 +424,15 @@ class RolloutAssets:
                 os.close(fd);raise ValueError('Delivery archive changed on open')
             def close():
                 try:
-                    shutil.rmtree(tmp)
+                    self._remove_scratch(tmp)
                 finally:
-                    lease.__exit__(None,None,None);self.delivery_lock.release()
+                    lease.__exit__(None,None,None)
             return Reader(os.fdopen(fd,'rb'),fingerprint,metadata['sha256'],close,lambda:None),dict(metadata,path='model-rollout-'+row['dataset_id']+'.zip')
         except BaseException:
-            if tmp is not None: shutil.rmtree(tmp)
-            if entered: lease.__exit__(None,None,None)
-            self.delivery_lock.release()
+            try:
+                if tmp is not None: self._remove_scratch(tmp)
+            finally:
+                if entered: lease.__exit__(None,None,None)
             raise
 
     def recover_scratch(self):
@@ -343,9 +447,9 @@ class RolloutAssets:
             shutil.rmtree(path)
 
     def open_file(self,version_id,name):
-        with self.assets._read() as db:
-            row=self._row(db,version_id)
-            if self.assets._version(db,version_id)['archived']: raise HTTPException(409,'Rollout 已归档')
+        lease=self.lease(version_id)
+        row=lease.__enter__()
+        try:
             item=next((x for x in json.loads(row['report'])['files'] if x['path']==name),None)
             if not item: raise HTTPException(404,'Rollout 文件不在冻结清单中')
             path=self._directory(row)/name
@@ -354,13 +458,16 @@ class RolloutAssets:
             fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW)
             if fd_stamp(fd)!=expected:
                 os.close(fd); raise HTTPException(409,'Rollout 打开期间改变')
-            self.active[version_id]=self.active.get(version_id,0)+1
+        except BaseException:
+            lease.__exit__(None,None,None)
+            raise
         def changed():
             with self.assets._transaction() as db:
+                self.manager.compute_lock.assert_owner()
                 row=self._row(db,version_id)
                 if json.loads(row['fingerprints']).get(name)!=expected: return
                 state=json.loads(row['current_state'])
                 state.update(integrity='FAILED',readability='NOT_CHECKED',errors=['Rollout 读回期间发生变化'])
                 db.execute('UPDATE rollout_bindings SET current_state=? WHERE version_id=?',(canonical(state),version_id))
                 db.execute('INSERT INTO rollout_checks(version_id,report) VALUES(?,?)',(version_id,canonical(dict(state,checked_at=now(),check_kind='STREAM_FAILURE'))))
-        return Reader(os.fdopen(fd,'rb'),expected,item['sha256'],lambda:self._release(version_id),changed),item
+        return Reader(os.fdopen(fd,'rb'),expected,item['sha256'],lambda:lease.__exit__(None,None,None),changed),item

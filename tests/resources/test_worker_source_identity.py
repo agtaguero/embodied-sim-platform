@@ -4,7 +4,9 @@ import importlib
 import json
 from pathlib import Path
 import shutil
+import subprocess
 from types import SimpleNamespace
+from contextlib import contextmanager
 
 import pytest
 
@@ -80,29 +82,55 @@ def test_runtime_sources_equal_complete_worker_inventory(family):
     assert sources == expected
 
 
+@contextmanager
+def service_worker(tmp_path, monkeypatch, family):
+    from local_platform.execution_capacity import ExecutionCapacity
+    from local_platform.resources.service import ResourceService
+    from local_platform.resource_files.service import ResourceFileService
+    names = {'asset_inspection': 'AssetInspectionService', 'scene_composition': 'SceneCompositionService',
+             'composed_tasks': 'ComposedTaskService', 'resource_execution': 'ResourceExecutionService'}
+    module = importlib.import_module('local_platform.' + family + '.service')
+    resources = ResourceService(tmp_path)
+    capacity = ExecutionCapacity(tmp_path / 'capacity', cpu_slots=1).start()
+    inputs = resources if family == 'resource_execution' else ResourceFileService(resources, tmp_path)
+    instance = getattr(module, names[family])(inputs, tmp_path, capacity=capacity)
+    observed = []
+    original_popen = subprocess.Popen
+
+    def popen(command, **kwargs):
+        if '-m' not in command:
+            return original_popen(command, **kwargs)
+        observed.append(json.loads(Path(command[-2]).read_text()))
+        assert kwargs['env']['SIM_PLATFORM_CPU_SLOTS'] == '1'
+        assert kwargs['env']['CUDA_VISIBLE_DEVICES'] == ''
+        assert len(kwargs['pass_fds']) == 3
+        Path(command[-1]).write_text('{"ok":true}')
+        return SimpleNamespace(returncode=0, wait=lambda **_: 0)
+
+    # This test verifies controller-side identity freezing and allocation.
+    # Native process lifetime is exercised by the service integration tests.
+    implementation = importlib.import_module('local_platform.' +
+        ('resource_execution' if family == 'resource_execution' else 'asset_inspection') + '.service')
+    monkeypatch.setattr(implementation.subprocess, 'Popen', popen)
+    monkeypatch.setattr(implementation, 'reap_process', lambda _: None)
+    try:
+        with instance._execution('identity-check'):
+            yield instance, observed
+    finally:
+        instance.close()
+        capacity.close()
+        resources.close()
+
+
 @pytest.mark.parametrize('family', ['asset_inspection', 'scene_composition', 'composed_tasks'])
 def test_service_freezes_its_fixed_worker_without_importing_native_runtime(tmp_path, monkeypatch, family):
-    from local_platform.asset_inspection import service
-    instance = SimpleNamespace(python='python', _gate_fd=10, worker_module='local_platform.' + family + '.worker')
-    observed = []
-    def run(command, **kwargs):
-        observed.append(json.loads(Path(command[-2]).read_text()))
-        Path(command[-1]).write_text('{"ok":true}')
-        return SimpleNamespace(returncode=0)
-    monkeypatch.setattr(service.subprocess, 'run', run)
-    assert service.AssetInspectionService._run_worker(instance, {'steps': 1}, tmp_path) == {'ok': True}
-    assert observed == [{'steps': 1, 'implementation_sha256': worker_code_identity(instance.worker_module)}]
+    with service_worker(tmp_path, monkeypatch, family) as (instance, observed):
+        assert instance._run_worker({'steps': 1}, tmp_path) == {'ok': True}
+        assert observed == [{'steps': 1, 'implementation_sha256': worker_code_identity(instance.worker_module)}]
 
 
 def test_resource_service_freezes_portable_worker(tmp_path, monkeypatch):
-    from local_platform.resource_execution import service
-    instance = SimpleNamespace(python='python', directory=tmp_path)
-    observed = []
-    def run(command, **kwargs):
-        observed.append(json.loads(Path(command[-2]).read_text()))
-        Path(command[-1]).write_text('{"ok":true}')
-        return SimpleNamespace(returncode=0)
-    monkeypatch.setattr(service.subprocess, 'run', run)
-    assert service.ResourceExecutionService._run_worker(instance, {'operation': 'sample'}) == {'ok': True}
-    assert observed == [{'operation': 'sample', 'implementation_sha256':
-                         worker_code_identity('local_platform.resource_execution.worker')}]
+    with service_worker(tmp_path, monkeypatch, 'resource_execution') as (instance, observed):
+        assert instance._run_worker({'operation': 'sample'}) == {'ok': True}
+        assert observed == [{'operation': 'sample', 'implementation_sha256':
+                             worker_code_identity('local_platform.resource_execution.worker')}]

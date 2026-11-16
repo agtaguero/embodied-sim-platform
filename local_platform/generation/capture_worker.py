@@ -48,6 +48,9 @@ def main():
     try:
         verify_capture_runtime(spec)
         backend = spec["recipe"].get("capture_backend", "portable")
+        from local_platform.native.allocated_resources import configure_worker
+        renderer = ("egl" if backend == "portable" else "sapien") if spec["recipe"]["resource_mode"] == "gpu" else None
+        configure_worker(renderer)
         spec["output_dir"] = str(Path(args.output_dir).resolve())
         from .capture_identity import load_backend
         capture = load_backend(backend)(spec)

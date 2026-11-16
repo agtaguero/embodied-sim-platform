@@ -72,7 +72,9 @@ ADAPTER_CLASSES = {"libero": "LiberoAdapter", "maniskill": "ManiSkillAdapter", "
 
 
 def create_adapter(spec, plan, protocol, output_dir):
+    from local_platform.native.allocated_resources import configure_worker
     name = spec["benchmark"]
+    configure_worker("egl" if name in {"libero", "robocasa"} else "sapien")
     module = import_module("local_platform.benchmarks." + name)
     return getattr(module, ADAPTER_CLASSES[name])(spec, plan, protocol, output_dir)
 

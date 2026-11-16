@@ -8,18 +8,18 @@ const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/fea
 }).outputText
 vm.runInNewContext(code, {module: holder, exports: holder.exports})
 const parse = value => JSON.parse(JSON.stringify(holder.exports.parseCapacityDraft(value)))
-const draft = {cpuSlots: '8', gpuDevices: '0, 1, 2, 3', gpuMinFreeMemoryMiB: '512'}
+const draft = {cpuSlots: '8', gpuDevices: '0, 1, 2, 3', gpuMinFreeMemoryMiB: '512', taskCpuSlots: '2'}
 
 test('capacity form submits arbitrary positive CPU budget and N GPUs with explicit memory threshold', () => {
-  assert.deepEqual(parse(draft), {cpu_slots: 8, gpu_devices: [0, 1, 2, 3], gpu_min_free_memory_mib: 512})
+  assert.deepEqual(parse(draft), {cpu_slots: 8, gpu_devices: [0, 1, 2, 3], gpu_min_free_memory_mib: 512, task_cpu_slots: 2})
   assert.deepEqual(parse({...draft, gpuDevices: 'GPU-abcd，GPU-1234', gpuMinFreeMemoryMiB: '0'}), {
-    cpu_slots: 8, gpu_devices: ['GPU-abcd', 'GPU-1234'], gpu_min_free_memory_mib: 0,
+    cpu_slots: 8, gpu_devices: ['GPU-abcd', 'GPU-1234'], gpu_min_free_memory_mib: 0, task_cpu_slots: 2,
   })
   assert.deepEqual(parse({...draft, gpuDevices: ''}).gpu_devices, [])
 })
 
 test('capacity form never coerces invalid or lossy integer values into a submission', () => {
-  for (const field of ['cpuSlots', 'gpuMinFreeMemoryMiB']) {
+  for (const field of ['cpuSlots', 'gpuMinFreeMemoryMiB', 'taskCpuSlots']) {
     for (const value of ['', '-1', '1.5', '2e3', ' 2', 'true', '9007199254740992']) {
       assert.equal(parse({...draft, [field]: value}), null, `${field}: ${value}`)
     }
@@ -28,4 +28,12 @@ test('capacity form never coerces invalid or lossy integer values into a submiss
   for (const value of ['0,0', 'GPU-abcd,GPU-abcd', '0,,1', '-1', 'true', '1.5', 'MIG-abc']) {
     assert.equal(parse({...draft, gpuDevices: value}), null, value)
   }
+})
+
+ test('automatic resource selection survives form submission and CPU demand fits manual pool', () => {
+  assert.deepEqual(parse({...draft, cpuSlots: 'auto', gpuDevices: 'auto'}), {
+    cpu_slots: 'auto', gpu_devices: 'auto', gpu_min_free_memory_mib: 512, task_cpu_slots: 2,
+  })
+  assert.equal(parse({...draft, taskCpuSlots: '9'}), null)
+  assert.equal(parse({...draft, taskCpuSlots: '0'}), null)
 })

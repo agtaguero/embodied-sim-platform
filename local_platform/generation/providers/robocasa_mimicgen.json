@@ -21,5 +21,6 @@
     "local_platform/generation/robocasa_shared/mimicgen.py",
     "local_platform/generation/robocasa_shared/source_conversion.py",
     "local_platform/generation/robocasa_shared/source_repositories.py"
-  ]
+  ],
+  "resource_mode": "cpu_shared"
 }

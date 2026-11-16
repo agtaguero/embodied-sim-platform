@@ -21,9 +21,9 @@ class SceneCompositionService(AssetInspectionService):
     directory_env = 'SIM_PLATFORM_SCENE_WORK_DIR'
     python_env = 'SIM_PLATFORM_SCENE_PYTHON'
 
-    def __init__(self, files, data_dir, *, runner=None):
+    def __init__(self, files, data_dir, *, runner=None, capacity=None):
         self.checker_sha256 = self._checker_identity()
-        super().__init__(files, data_dir, runner=runner)
+        super().__init__(files, data_dir, runner=runner, capacity=capacity)
 
     @staticmethod
     def _checker_identity():

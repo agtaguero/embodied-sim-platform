@@ -11,6 +11,8 @@ from .native import prepare
 
 
 def run(config, socket_path, policy_identity, output):
+    from local_platform.native.allocated_resources import configure_worker
+    configure_worker('egl')
     output = Path(output).resolve(strict=True)
     path = output / 'native-result.json'
     if path.exists() or any(output.glob('task-*')):

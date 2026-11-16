@@ -117,6 +117,7 @@ def test_invalid_reference_state_is_rejected_before_source_loading(index, monkey
 
 @pytest.mark.parametrize("suite_name", list(libero.SUITE_COUNTS))
 def test_each_suite_smoke_runner_uses_selected_task_and_official_state(suite_name, monkeypatch, tmp_path):
+    monkeypatch.setattr("local_platform.native.allocated_resources.configure_worker", lambda renderer: None)
     entry = first_task(suite_name)
     source = tmp_path / "source"
     package = source / "libero/libero"

@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 from ..runtime_paths import runtime_env
+from local_platform.native.allocated_entry import entry_argv
 
 CATALOG = "config/runtime-specs/maniskill/ppo-checkpoints.json"
 BOOTSTRAP = '''set -euo pipefail
@@ -15,9 +16,8 @@ source "$1"
 sim_platform_runtime_environment "$2"
 export HOME="$3/home" XDG_CONFIG_HOME="$3/home/.config" XDG_DATA_HOME="$3/home/.local/share"
 export MS_ASSET_DIR="$2/.runtimes/assets/maniskill"
-export CUDA_VISIBLE_DEVICES="${SIM_PLATFORM_ASSIGNED_GPU:-$4}"
-export PATH="$5/bin:$PATH"
-shift 5
+export PATH="$4/bin:$PATH"
+shift 4
 exec "$@"
 '''
 
@@ -40,7 +40,7 @@ def verified_bytes(project, item):
     return body
 
 
-def invocation(project, output, *, checkpoint_id, episodes=20, seed=1, device=0):
+def invocation(project, output, *, checkpoint_id, episodes=20, seed=1, data_root=None):
     """Build one continuous native rollout, with no per-episode reset shim.
 
     A caller must still verify runtime/assets, acquire capacity and supervise the
@@ -48,11 +48,11 @@ def invocation(project, output, *, checkpoint_id, episodes=20, seed=1, device=0)
     """
     project = Path(project).resolve(strict=True)
     output = Path(output).resolve()
-    if not output.is_relative_to(project / ".local-data") or output == project / ".local-data":
-        raise ValueError("Native output must be a private project data subdirectory")
+    data_root = Path(data_root if data_root is not None else project / ".local-data").resolve()
+    if output == data_root or not output.is_relative_to(data_root):
+        raise ValueError("Native output must be a private data root subdirectory")
     _integer(episodes, "episodes", 1, 1000)
     _integer(seed, "seed", 0, 2**31 - 1)
-    _integer(device, "device", 0, 15)
     catalog_bytes = (project / CATALOG).read_bytes()
     catalog = json.loads(catalog_bytes)
     binding = next((entry for entry in catalog["checkpoints"] if entry["id"] == checkpoint_id), None)
@@ -62,8 +62,8 @@ def invocation(project, output, *, checkpoint_id, episodes=20, seed=1, device=0)
     runtime = runtime_env(project, "maniskill")
     steps = episodes * binding["max_episode_steps"]
     command = ["bash", "-c", BOOTSTRAP, "maniskill-native",
-               str(project / "scripts/lib/runtime_paths.sh"), str(project), str(output), str(device),
-               str(runtime), str(runtime / "bin/python"), "-u", str(project / source["path"]),
+               str(project / "scripts/lib/runtime_paths.sh"), str(project), str(output),
+               str(runtime), *entry_argv(runtime / "bin/python", project / source["path"], "sapien"),
                "--evaluate", "--env-id", binding["task_id"],
                "--control-mode", binding["control_mode"], "--checkpoint", str(output / "checkpoint.pt"),
                "--num-eval-envs", "1", "--num-eval-steps", str(steps), "--seed", str(seed)]

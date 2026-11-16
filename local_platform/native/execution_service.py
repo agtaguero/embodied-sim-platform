@@ -313,6 +313,7 @@ class NativeExecutionService:
         result = self.execute_native(run, value, stream, output, cancelled=cancelled,
                     phase=lambda phase: self._phase(run_id, phase),
                     lease_fds=self.manager.execution_fds(run_id),
+                    runtime_environment=self.manager.execution_environment(run_id),
                     ownership={"run_id": run_id, "execution_id": value["id"], "stream_id": stream["stream_id"]})
         count = len(result["cases"])
         if count > stream["requested_cases"] or (result["status"] == "completed" and count != stream["requested_cases"]):

@@ -40,7 +40,10 @@ class ManiSkillAdapter(NativeAdapter):
         for package in self.task.get("required_packages", []):
             if importlib.util.find_spec(package) is None:
                 raise RuntimeError(f"Missing native ManiSkill dependency: {package}")
-        torch.set_num_threads(1)
+        from local_platform.native.allocated_resources import cpu_threads
+        threads = cpu_threads()
+        if threads is not None:
+            torch.set_num_threads(threads)
         self.cuda = torch.cuda.is_available()
         # state_dict + an actual native render camera also works with CPU torch;
         # sensor RGB tensors themselves require CUDA-enabled torch in this version.

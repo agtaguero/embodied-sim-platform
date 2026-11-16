@@ -62,7 +62,7 @@ test('all 346 selected recipes freeze sequentially and partition into bounded na
  for(let i=0;i<11;i++){
   const check=find(h,'/generation-batches/preview')[i];assert.ok(check)
   const body=JSON.parse(check.init.body);assert.equal(body.members.length,i===10?26:32)
-  assert.equal(body.max_inflight,1);assert.equal(body.max_dispatches,body.members.length)
+  assert.equal(body.max_inflight,null);assert.equal(body.max_dispatches,body.members.length)
   assert.equal(body.max_reserved_output_bytes,body.members.length*1024**3)
   assert.ok(body.max_elapsed_seconds<=604800)
   check.resolve(preview());await h.flush()

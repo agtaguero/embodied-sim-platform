@@ -16,6 +16,7 @@ import pytest
 from local_platform.asset_inspection.service import AssetInspectionService, STAGING_OWNER, encoded
 from local_platform.composed_tasks.api import mount_composed_tasks_api
 from local_platform.composed_tasks.service import ComposedTaskService
+from local_platform.execution_capacity import ExecutionCapacity
 from local_platform.resource_files.api import mount_resource_files_api
 from local_platform.resource_files.service import ResourceFileService
 from local_platform.resources.service import ResourceService
@@ -55,7 +56,8 @@ def fake_result(request, scratch):
 def application(directory):
     resources = ResourceService(directory)
     files = ResourceFileService(resources, directory)
-    tasks = ComposedTaskService(files, directory, runner=fake_result)
+    capacity = ExecutionCapacity(directory / 'execution-owner').start()
+    tasks = ComposedTaskService(files, directory, runner=fake_result, capacity=capacity)
     app = FastAPI()
     mount_resource_api(app, resources)
     mount_resource_files_api(app, files)
@@ -64,6 +66,8 @@ def application(directory):
         with TestClient(app, raise_server_exceptions=False) as client:
             yield client, resources, files, tasks
     finally:
+        tasks.close()
+        tasks.capacity.close()
         resources.close()
 
 
@@ -165,7 +169,7 @@ def test_capabilities_validation_and_exact_seed_snapshot_persistence(api, tmp_pa
     assert saved["native_validation"]["staging_cleanup"]["status"] == "completed"
     assert not list(service.directory.glob("request-*"))
     assert client.get("/api/composed-tasks/trials").json()["total"] == 0
-    restarted = ComposedTaskService(files, tmp_path, runner=fake_result)
+    restarted = ComposedTaskService(files, tmp_path, runner=fake_result, capacity=service.capacity)
     assert restarted._instance(reference(instance))[0] == instance
     assert resources.incoming(task["resource_id"])["external_items"] == []
 
@@ -364,11 +368,13 @@ from local_platform.resources.service import ResourceService
 from local_platform.resources.service import reference
 from local_platform.resource_files.service import ResourceFileService
 from local_platform.composed_tasks.service import ComposedTaskService
+from local_platform.execution_capacity import ExecutionCapacity
 
 directory = Path(sys.argv[1])
 resources = ResourceService(directory)
 files = ResourceFileService(resources, directory)
-service = ComposedTaskService(files, directory, runner=fake_result)
+capacity = ExecutionCapacity(directory / 'execution-owner').start()
+service = ComposedTaskService(files, directory, runner=fake_result, capacity=capacity)
 def terminate_before_cleanup(report):
     os._exit(73)
 service._cleanup_staging = terminate_before_cleanup
@@ -376,11 +382,13 @@ task = resources.get(sys.argv[2], sys.argv[3])
 service.sample(task=reference(task), seed=9007199254740993, name='Committed before process exit')
 raise AssertionError('Sample unexpectedly returned past process exit hook')
 """
+    service.capacity.close()  # Transfer this isolated test control plane to the crash process.
     child = subprocess.run([sys.executable, "-c", child_code, str(tmp_path),
                             task["resource_id"], task["version_id"]],
                            cwd=project, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1",
                            "PYTHONPATH": str(project)},
                            capture_output=True, text=True, timeout=20)
+    service.capacity = ExecutionCapacity(tmp_path / 'execution-owner').start()
     assert child.returncode == 73, child.stderr
     rows = resources.repository.db.execute("SELECT document FROM asset_inspections").fetchall()
     assert len(rows) == 1
@@ -394,7 +402,7 @@ raise AssertionError('Sample unexpectedly returned past process exit hook')
     assert [pin["owner_kind"] for pin in resources.incoming(task["resource_id"])["external_items"]] == ["asset_inspection"]
     assert client.delete("/api/composed-tasks/trials/" + pending["id"]).status_code == 409
 
-    restarted = ComposedTaskService(files, tmp_path, runner=fake_result)
+    restarted = ComposedTaskService(files, tmp_path, runner=fake_result, capacity=service.capacity)
     recovered = restarted.get_trial(pending["id"])
     assert recovered["status"] == "interrupted" and recovered["staging_cleanup"]["status"] == "completed"
     assert recovered["instance"] == reference(instance) and recovered["result"] == pending["result"]
@@ -500,7 +508,7 @@ def test_recovery_only_owns_composed_reports_and_keeps_trial_pin(api, tmp_path):
     client, resources, files, service = api
     scene, assets = make_scene(client); task = make_task(client, scene)
     instance = sample(client, task)["instance"]
-    other_services = [AssetInspectionService(files, tmp_path), SceneCompositionService(files, tmp_path)]
+    other_services = [AssetInspectionService(files, tmp_path, capacity=service.capacity), SceneCompositionService(files, tmp_path, capacity=service.capacity)]
     pending = []
     for kind, record, id in [("asset", assets[0], "ain-other-asset"), ("scene", scene, "ain-other-scene"),
                              ("composed_task", instance, "ct-owned-trial")]:
@@ -516,7 +524,7 @@ def test_recovery_only_owns_composed_reports_and_keeps_trial_pin(api, tmp_path):
     (scratch / "diagnostic.txt").write_text("orphan")
     unknown = service.directory / "request-unowned"; unknown.mkdir()
     (unknown / "keep.txt").write_text("not ours")
-    restarted = ComposedTaskService(files, tmp_path, runner=fake_result)
+    restarted = ComposedTaskService(files, tmp_path, runner=fake_result, capacity=service.capacity)
     for other, record in zip(other_services, [assets[0], scene]):
         assert other.history(record["resource_id"], record["version_id"])["items"][0]["status"] == "running"
     assert client.get("/api/composed-tasks/trials/ain-other-asset").status_code == 404
@@ -547,7 +555,7 @@ def test_retained_staging_blocks_deletion_and_retry_until_safe_recovery(api, tmp
     service.runner = lambda *_: pytest.fail("unsafe retained staging must block new work")
     assert client.post("/api/composed-tasks/sample", json={"task": reference(task), "name": "Blocked"}).status_code == 409
     markers[0][0].write_bytes(markers[0][1])
-    restarted = ComposedTaskService(files, tmp_path, runner=fake_result)
+    restarted = ComposedTaskService(files, tmp_path, runner=fake_result, capacity=service.capacity)
     assert restarted.get_trial(report["id"])["staging_cleanup"]["status"] == "completed"
     assert not markers[0][0].parent.exists()
     assert client.delete("/api/composed-tasks/trials/" + report["id"]).status_code == 200

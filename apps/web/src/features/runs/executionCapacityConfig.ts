@@ -1,9 +1,10 @@
 export type CapacityConfiguration = {
-  cpu_slots: number
-  gpu_devices: Array<number | string>
+  cpu_slots: number | 'auto'
+  gpu_devices: Array<number | string> | 'auto'
   gpu_min_free_memory_mib: number
+  task_cpu_slots: number
 }
-export type CapacityDraft = {cpuSlots: string; gpuDevices: string; gpuMinFreeMemoryMiB: string}
+export type CapacityDraft = {cpuSlots: string; gpuDevices: string; gpuMinFreeMemoryMiB: string; taskCpuSlots: string}
 
 export function parseCapacityDraft(draft: CapacityDraft): CapacityConfiguration | null {
   const integer = (text: string, minimum: number) => {
@@ -11,9 +12,12 @@ export function parseCapacityDraft(draft: CapacityDraft): CapacityConfiguration 
     const value = Number(text)
     return Number.isSafeInteger(value) && value >= minimum ? value : null
   }
-  const cpu_slots = integer(draft.cpuSlots, 1)
+  const cpu_slots = draft.cpuSlots === 'auto' ? 'auto' : integer(draft.cpuSlots, 1)
   const gpu_min_free_memory_mib = integer(draft.gpuMinFreeMemoryMiB, 0)
-  if (cpu_slots === null || gpu_min_free_memory_mib === null) return null
+  const task_cpu_slots = integer(draft.taskCpuSlots, 1)
+  if (cpu_slots === null || gpu_min_free_memory_mib === null || task_cpu_slots === null
+    || (cpu_slots !== 'auto' && task_cpu_slots > cpu_slots)) return null
+  if (draft.gpuDevices === 'auto') return {cpu_slots, gpu_devices: 'auto', gpu_min_free_memory_mib, task_cpu_slots}
   const gpu_devices: Array<number | string> = []
   if (draft.gpuDevices.trim()) {
     for (const part of draft.gpuDevices.replaceAll('，', ',').split(',')) {
@@ -23,5 +27,5 @@ export function parseCapacityDraft(draft: CapacityDraft): CapacityConfiguration 
       gpu_devices.push(value)
     }
   }
-  return {cpu_slots, gpu_devices, gpu_min_free_memory_mib}
+  return {cpu_slots, gpu_devices, gpu_min_free_memory_mib, task_cpu_slots}
 }

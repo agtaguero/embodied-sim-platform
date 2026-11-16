@@ -27,6 +27,7 @@ def test_official_streams_keep_native_range_and_policy_rng_separate():
 
 @pytest.fixture
 def native_modules(tmp_path, monkeypatch):
+    monkeypatch.setattr("local_platform.native.allocated_resources.configure_worker", lambda renderer: None)
     monkeypatch.chdir(tmp_path)  # Restore the process cwd after the native worker changes it.
     source = Path(worker.__file__).resolve().parents[2] / ".runtimes/sources/simpler-source"
     monkeypatch.setattr(worker, "verify_source", lambda *args: None)

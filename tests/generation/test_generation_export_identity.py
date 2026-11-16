@@ -1,7 +1,6 @@
 """Software evidence for the export identity gate; no native acceptance is produced."""
 from pathlib import Path
 import shutil
-from types import SimpleNamespace
 
 import pytest
 
@@ -92,7 +91,7 @@ def test_export_controller_rejects_missing_stale_or_changed_worker_identity(
     monkeypatch.setattr(exports, 'lerobot_python', lambda: service.dataset_directory('example') / 'manifest.json')
     identity = export_identity.code_identity()
 
-    def run(command, **kwargs):
+    def run(command, *args, **kwargs):
         position = command.index('--code-sha256')
         assert command[position + 1] == identity
         report = {'verified': True, 'dataset_sha256': manifest['sha256']}
@@ -101,9 +100,9 @@ def test_export_controller_rejects_missing_stale_or_changed_worker_identity(
         atomic_json(Path(command[position - 1]) / 'provenance/export.json', report)
         if damage == 'changed_during_export':
             monkeypatch.setattr(export_identity, 'code_identity', lambda: '1' * 64)
-        return SimpleNamespace(returncode=0)
+        return 0
 
-    monkeypatch.setattr(exports.subprocess, 'run', run)
+    monkeypatch.setattr(exports, '_run_lerobot', run)
     result = client.post('/api/datasets/example/exports', json={'format': 'lerobot_v3'})
     assert result.status_code == 422, result.text
     assert not list((service.root / 'exports').iterdir())

@@ -90,14 +90,11 @@ def runtime_status(python, source_path=None):
         identity = source_identity(source_path)
         devices = require_nvidia_gpu()
         _activate(Path(identity["source_path"]))
-        import sapien.core as sapien
-        renderer = sapien.SapienRenderer(offscreen_only=True)
-        del renderer
         import gymnasium as gym
         tasks = {t["id"]: {"available": t["native_id"] in gym.registry,
                   "reason": "" if t["native_id"] in gym.registry else "Native scene is not registered",
                   "validation_status": "not_run"} for t in catalog("simpler")["tasks"]}
-        return {"reason": "", "tasks": tasks, "source": identity, "gpu_devices": devices,
+        return {"reason": "", "tasks": tasks, "source": identity, "gpu_devices": devices, "render_execution_validated": False,
                 "validation_scope": "Pinned sources, tracked assets and native registrations; no claim of full policy benchmark completion."}
     except Exception as exc:
         return {"reason": f"{type(exc).__name__}: {exc}", "tasks": {}}
@@ -106,6 +103,8 @@ def runtime_status(python, source_path=None):
 def run(spec, emit, record, *, media=None):
     task = selected_task("simpler", spec, "sapien")
     preset = protocol_preset(spec.get("simpler_preset"), task)
+    from local_platform.native.allocated_resources import configure_worker
+    configure_worker('sapien')
     identity = source_identity(spec.get("source_path"))
     _activate(Path(identity["source_path"]))
     import gymnasium as gym
