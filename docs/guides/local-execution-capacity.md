@@ -10,6 +10,12 @@ CPU + 独占 GPU；单任务不会被自动拆成多卡分布式计算。跨节�
 分配范围内的健康整卡。自动模式保存发现策略，
 不把旧机器的卡号或 UUID 当成新机器配置。已有显式配置保留，可在执行容量面板恢复自动。
 
+cgroup 只体现 CPU 上限（Kubernetes `limits.cpu`、`docker --cpus`），不体现
+`requests.cpu` 或 CPU 份额。只设 requests、不设 limits 的 Pod 没有 `cpu.max` 配额，
+自动预算会退回进程 affinity（通常是整个节点的核数），多个 Pod 共用节点时会超额并行。
+在 Kubernetes 中部署时应设置 `limits.cpu`（或使用静态 CPU 管理器的 cpuset），
+否则用手动 `cpu_slots` 设为与 requests 一致的值。
+
 `GET /api/execution-capacity` 返回发现策略、有效预算、CPU 使用量、GPU 列表、活动与等待租约。
 `PUT /api/execution-capacity/config` 在队列空闲时更新配置，例如：
 
