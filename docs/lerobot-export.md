@@ -13,7 +13,7 @@
 `SIM_PLATFORM_LEROBOT_PYTHON`。不接受来自导出请求的解释器或脚本路径。
 Python 3.11，依赖见 [独立导出锁](../config/requirements/lerobot-export.lock.txt)。
 该锁只包含官方数据集写入/读回的依赖闭包，不包含训练、硬件或可选视频编码组件。
-安装时使用 `--no-deps`，避免拉入完整训练环境；这不是完整 LeRobot 训练环境。
+安装时使用 `--no-deps --require-hashes`，避免拉入完整训练环境并核对每个文件摘要；这不是完整 LeRobot 训练环境。
 
 在工程根目录，使用已有 uv/Python 工具创建独立环境，优先从本地 wheel/cache 安装。
 缓存缺包时可使用以下等价安装方式（`uv` 与 `python3.11` 应替换为本机工具路径）：
@@ -21,7 +21,7 @@ Python 3.11，依赖见 [独立导出锁](../config/requirements/lerobot-export.
 ```bash
 uv --cache-dir .cache/uv venv --python python3.11 .runtimes/envs/lerobot-export
 uv --cache-dir .cache/uv pip install --python .runtimes/envs/lerobot-export/bin/python \
-  --no-deps --extra-index-url https://download.pytorch.org/whl/cpu \
+  --no-deps --require-hashes --extra-index-url https://download.pytorch.org/whl/cpu \
   --index-strategy unsafe-best-match -r config/requirements/lerobot-export.lock.txt
 ```
 
