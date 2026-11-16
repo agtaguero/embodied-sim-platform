@@ -8,6 +8,7 @@ OFT_TRANSFORMERS_REVISION = "bc339d9ad707454c0c115970db43c260067c61ab"
 MODELS = {
     "groot17-libero10": {"name": "NVIDIA GR00T N1.7 · LIBERO-10", "module": "groot17",
         "runtime": "policy-groot17", "source": "groot17-source",
+        "official_minimum_vram": True,
         "checkpoint": "groot17-libero10/libero_10",
         "repository": "https://huggingface.co/nvidia/GR00T-N1.7-LIBERO",
         "access_note": "Cosmos-Reason2-2B 需要 Hugging Face 访问授权及本机登录；完成安装后再验证。"},

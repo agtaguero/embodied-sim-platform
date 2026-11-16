@@ -195,3 +195,27 @@ def test_unavailable_or_failing_pool_neither_dispatches_nor_stops_the_dispatcher
     finally:
         pool.close()
         capacity.close()
+
+
+def test_remote_dispatch_uses_configured_controller_budget_without_local_gpu_limit(tmp_path):
+    from types import SimpleNamespace
+    capacity = ExecutionCapacity(tmp_path, cpu_slots=1).start()
+    capacity.configure(gpu_devices=[])
+    capacity.cluster_execution = SimpleNamespace(executor=SimpleNamespace(configuration=SimpleNamespace(dispatch_workers=3)))
+    pending, stop, release = queue.Queue(), threading.Event(), threading.Event()
+    started = []
+    def execute(identifier):
+        started.append(identifier)
+        assert release.wait(5)
+    pool = DispatchPool(pending, execute, capacity, stop, 'remote-workers', resource_mode='gpu', workload='execution').start()
+    try:
+        for identifier in range(4):
+            pending.put(str(identifier))
+        wait_until(lambda: len(started) == 3)
+        assert len(pool.workers) == 3 and capacity.snapshot()['cpu_used'] == 0
+        release.set()
+        wait_until(lambda: len(started) == 4)
+    finally:
+        release.set()
+        pool.close()
+        capacity.close()

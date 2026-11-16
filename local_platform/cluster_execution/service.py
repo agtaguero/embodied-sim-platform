@@ -1,0 +1,125 @@
+"""Application-owned remote executor and durable reconciliation lifecycle."""
+from __future__ import annotations
+
+import logging
+import os
+from pathlib import Path
+import threading
+
+
+class ClusterService:
+    close_after_manager = True
+    def __init__(self, executor, *, interval=1.0):
+        self.executor = executor
+        from .model_qualification import ClusterModelQualifications
+        self.model_qualifications = ClusterModelQualifications(self)
+        from .external_models import ClusterExternalModels
+        self.external_models = ClusterExternalModels(self)
+        self.interval = interval
+        self.stop = threading.Event()
+        self.thread = None
+
+    @classmethod
+    def from_environment(cls, directory):
+        path = os.environ.get('SIM_PLATFORM_CLUSTER_CONFIG')
+        backend = os.environ.get('SIM_PLATFORM_EXECUTION_BACKEND', 'kubernetes' if path else 'local')
+        if backend not in {'local', 'kubernetes'}:
+            raise ValueError('SIM_PLATFORM_EXECUTION_BACKEND must be local or kubernetes')
+        if backend == 'local' and path:
+            raise ValueError('A cluster configuration conflicts with the explicit local execution backend')
+        if backend == 'kubernetes' and not path:
+            raise ValueError('Kubernetes execution requires SIM_PLATFORM_CLUSTER_CONFIG; local fallback is forbidden')
+        if backend == 'local':
+            return None
+        from .configuration import ClusterConfiguration
+        from .executor import ClusterExecutor
+        from .kubernetes import KubernetesClient
+        from .store import AttemptStore
+        configuration = ClusterConfiguration.load(Path(path))
+        client = KubernetesClient.from_configuration(configuration)
+        return cls(ClusterExecutor(AttemptStore(directory), client, configuration))
+
+    def start(self):
+        if self.thread is not None:
+            raise RuntimeError('Cluster reconciliation already started')
+        self.thread = threading.Thread(target=self._reconcile, name='cluster-reconciliation', daemon=True)
+        self.thread.start()
+
+    def _reconcile(self):
+        while not self.stop.is_set():
+            for attempt in self.executor.store.list(unreclaimed_only=True):
+                if self.stop.is_set():
+                    break
+                try:
+                    self.executor.reconcile(attempt['attempt_id'])
+                except Exception:
+                    # An API outage never proves that a remote process has exited.
+                    logging.getLogger(__name__).exception('Remote attempt reconciliation failed: %s', attempt['attempt_id'])
+            self.stop.wait(self.interval)
+
+    def close(self):
+        self.stop.set()
+        if self.thread is not None:
+            self.thread.join(timeout=30)
+            if self.thread.is_alive():
+                raise RuntimeError('Cluster reconciliation is still active')
+        # Running Pods retain their attempt records. Restart resumes reconciliation;
+        # controller shutdown does not convert remote work into a local interruption.
+        self.executor.client.close()
+        self.executor.store.close()
+
+    def profile_for(self, handler, *, route=None):
+        return self.executor.resolve_profile(route or handler, handler)
+
+    def profile_for_model(self, model_id, models, handler, fallback_route):
+        """Select an administrator profile from a trusted registered model."""
+        if model_id is None:
+            return self.profile_for(handler, route=fallback_route)
+        from .models import AttemptFenced
+        if not isinstance(model_id, str) or not model_id:
+            raise ValueError('Model execution requires a registered model identity')
+        if model_id.startswith('mv_'):
+            from .external_models import route_for
+            registry = self.external_models.registry
+            if registry is None:
+                raise AttemptFenced('Managed model registry is not attached')
+            model = registry.model(model_id, consumer_runtime_identity=self.external_models.consumer_identity())
+            if model.get('status') != 'READY' or not isinstance(model.get('deployment'), dict):
+                raise AttemptFenced('Managed model has no current deployment admission')
+            profile = self.profile_for('service.external_validation',
+                route=route_for(self, model['deployment']['id']))
+            self.external_models.projection(model_id, profile)
+        else:
+            model = models._get('models', model_id)
+            profile = self.executor.configuration.profiles.get(model.get('cluster_profile_id'))
+            if (model.get('status') != 'READY' or profile is None
+                    or model.get('cluster_profile_sha256') != profile.sha256
+                    or model.get('cluster_image_digest') != profile.image):
+                raise AttemptFenced('Model requires a current target-image profile qualification')
+            proof = self.model_qualifications.binding(model_id, profile)
+            if model.get('cluster_qualification_sha256') != proof['qualification_sha256']:
+                raise AttemptFenced('Model record differs from its registered qualification')
+        if handler not in profile.handlers:
+            raise AttemptFenced('Qualified model profile does not authorize this execution handler')
+        return profile
+
+    def native_profile(self, service, request):
+        from .native_adapter import execution_profile
+        return execution_profile(self, service, request)
+
+    def prepare_native(self, service, record, contract, request):
+        from .native_adapter import prepare_native
+        return prepare_native(self, service, record, contract, request)
+
+    def execute_native(self, service, run, value, stream, output, cancelled):
+        from .native_adapter import execute_native
+        return execute_native(self, service, run, value, stream, output, cancelled)
+
+    def submit(self, scope, run_id, handler, payload):
+        profile = self.profile_for(handler, route=scope)
+        return self.executor.submit(scope, run_id, handler=handler, payload=payload, profile_id=profile.id)
+
+    def snapshot(self):
+        return {**self.executor.snapshot(), 'attempts': self.executor.store.list(),
+                'controller_topology': 'single_controller_local_sqlite',
+                'gpu_policy': 'exclusive_whole_device'}

@@ -325,3 +325,21 @@ def test_export_options_read_only_metadata_but_export_checks_bytes(store, monkey
     assert opened == []
     (directory/'episodes/candidate-0.npz').write_bytes(b'corrupt')
     assert client.post('/api/datasets/example/exports', json={'format': 'native_hdf5'}).status_code == 422
+
+
+def test_portable_export_worker_verifies_frozen_code_and_preserves_dense_arrays(store, tmp_path):
+    from local_platform.generation.export_worker import code_identity, export
+    service, _ = store
+    manifest, arrays, _ = dataset(service, dense=True)
+    destination = tmp_path / 'remote.hdf5'
+    request = {'directory': str(service.dataset_directory(manifest['id'])), 'destination': str(destination),
+               'request': {'format': 'native_hdf5'}, 'implementation_sha256': code_identity(), 'lerobot_code_sha256': None}
+    result = export(request)
+    assert result == {'dataset_sha256': manifest['sha256'], 'report': None}
+    with h5py.File(destination) as output:
+        for key, expected in arrays.items():
+            np.testing.assert_array_equal(output['data/demo_0'][key][:], expected)
+            assert output['data/demo_0'][key].dtype == expected.dtype
+    with pytest.raises(ValueError, match='implementation'):
+        export({**request, 'implementation_sha256': '0' * 64, 'destination': str(tmp_path / 'not-written.hdf5')})
+    assert not (tmp_path / 'not-written.hdf5').exists()

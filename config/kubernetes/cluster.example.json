@@ -1,0 +1,781 @@
+{
+  "schema": "sim-platform-cluster.v1",
+  "namespace": "sim-platform",
+  "api_url": "https://kubernetes.default.svc",
+  "token_path": "/var/run/secrets/kubernetes.io/serviceaccount/token",
+  "ca_path": "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt",
+  "callback_url": "https://REPLACE_WITH_CONTROLLER_CALLBACK_HOST",
+  "input_root": "/inputs",
+  "output_root": "/outputs",
+  "runtime_root": "/app",
+  "controller_input_root": "/shared/inputs",
+  "controller_output_root": "/shared/outputs",
+  "startup_seconds": 300,
+  "termination_seconds": 30,
+  "routes": {
+    "system.resource_probe": "cpu-data",
+    "cli.dataset_import": "cpu-data",
+    "cli.dataset_export": "cpu-data",
+    "cli.dataset_transfer": "cpu-data",
+    "cli.data_composition": "cpu-data",
+    "cli.data_acquisition": "cpu-data",
+    "cli.rollout_check": "cpu-data",
+    "cli.rollout_delivery": "cpu-data",
+    "cli.lerobot_export": "cpu-data",
+    "generation.publish": "cpu-data",
+    "capture.publish": "cpu-data",
+    "dataset.inspect": "cpu-data",
+    "dataset.preview": "cpu-data",
+    "cli.resource_inspection": "cpu-inspection",
+    "cli.scene_composition": "cpu-inspection",
+    "runtime.probe": "cpu-inspection",
+    "runtime.resource_evaluation": "cpu-inspection",
+    "official_acquisition": "cpu-data",
+    "composition_preview": "cpu-data",
+    "dataset_composition": "cpu-data",
+    "rollout_check": "cpu-data",
+    "rollout_delivery": "cpu-data",
+    "dataset_publication": "cpu-data",
+    "capture_publication": "cpu-data",
+    "dataset_import": "cpu-data",
+    "dataset_download": "cpu-data",
+    "dataset_inspection": "cpu-data",
+    "dataset_preview": "cpu-data",
+    "asset_inspection": "cpu-inspection",
+    "scene_inspection": "cpu-inspection",
+    "runtime_inspection": "cpu-inspection",
+    "resource_evaluation_inspection": "cpu-inspection",
+    "resource_trial": "mujoco-resource-rendering",
+    "composed_task_inspection": "mujoco-resource-rendering",
+    "generic_run": "mujoco-resource-rendering",
+    "qualified_composed_instances": "mujoco-resource-rendering",
+    "model_validation": "libero-pi05",
+    "model_validation.groot17-libero10": "libero-groot17",
+    "model_validation.pi05-libero": "libero-pi05",
+    "model_validation.oft-libero10": "libero-oft",
+    "robotwin_model_validation": "robotwin-pi05",
+    "robocasa_model_validation": "robocasa-pi05",
+    "libero_native": "libero-pi05",
+    "robotwin_serial_native": "robotwin-pi05",
+    "robocasa_serial_native": "robocasa-pi05",
+    "maniskill_native": "native-maniskill",
+    "simpler_native": "native-simpler",
+    "robodojo_native": "native-robodojo",
+    "external_model_validation": "managed-external-model",
+    "capture.portable": "mujoco-resource-rendering",
+    "capture.maniskill": "generation-maniskill",
+    "capture.robotwin": "generation-robotwin",
+    "generation.maniskill_motionplanning": "generation-maniskill",
+    "generation.maniskill_so100_motionplanning": "generation-maniskill",
+    "generation.maniskill_xarm6_motionplanning": "generation-maniskill",
+    "generation.maniskill_official_ppo": "generation-maniskill",
+    "generation.maniskill_official_ppo_ee": "generation-maniskill",
+    "generation.maniskill_official_ppo_push": "generation-maniskill",
+    "generation.maniskill_official_ppo_pull": "generation-maniskill",
+    "generation.maniskill_official_ppo_poke": "generation-maniskill",
+    "generation.maniskill_official_ppo_roll": "generation-maniskill",
+    "generation.maniskill_official_ppo_stack": "generation-maniskill",
+    "generation.maniskill_official_ppo_lift": "generation-maniskill",
+    "generation.maniskill_official_ppo_pusht": "generation-maniskill",
+    "generation.maniskill_official_ppo_two_robot_pick": "generation-maniskill",
+    "generation.maniskill_official_ppo_two_robot_stack": "generation-maniskill",
+    "generation.maniskill_official_ppo_anymal_reach": "generation-maniskill",
+    "generation.robotwin_adjust_bottle_expert": "generation-robotwin",
+    "generation.robotwin_expert": "generation-robotwin",
+    "generation.robotwin_semantic_roles_expert": "generation-robotwin",
+    "generation.maniskill_source_replay": "generation-maniskill",
+    "generation.libero_source_replay": "generation-libero-replay",
+    "generation.libero_suite_source_replay": "generation-libero-replay",
+    "generation.robocasa_source_replay": "generation-robocasa-replay",
+    "generation.robocasa_registry_source_replay": "generation-robocasa-replay",
+    "generation.libero_registry_source_replay": "generation-libero-replay",
+    "generation.maniskill_source_replay_pokecube_joint": "generation-maniskill",
+    "generation.maniskill_source_replay_pokecube_pose": "generation-maniskill",
+    "generation.maniskill_source_replay_rollball_pose": "generation-maniskill",
+    "generation.maniskill_source_replay_pusht_pose": "generation-maniskill",
+    "generation.maniskill_source_replay_pusht_pos": "generation-maniskill",
+    "generation.maniskill_source_replay_pullcube_pose": "generation-maniskill",
+    "generation.maniskill_source_replay_pullcube_pos": "generation-maniskill",
+    "generation.maniskill_source_replay_pullcube_joint": "generation-maniskill",
+    "generation.maniskill_source_replay_pushcube_pos": "generation-maniskill",
+    "generation.maniskill_source_replay_pushcube_joint": "generation-maniskill",
+    "generation.maniskill_source_replay_liftpeg_joint": "generation-maniskill",
+    "generation.maniskill_source_replay_pushcube_pose": "generation-maniskill",
+    "generation.robocasa_mimicgen": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_drawers": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_close_fridge_drawer": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_open_fridge_drawer": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_slide_dishwasher_rack": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_slide_oven_rack": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_slide_toaster_oven_rack": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_open_oven": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_close_oven": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_open_toaster_oven_door": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_close_toaster_oven_door": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_open_dishwasher": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_close_dishwasher": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_open_microwave": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_close_microwave": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_open_stand_mixer_head": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_close_stand_mixer_head": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_open_electric_kettle_lid": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_close_electric_kettle_lid": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_turn_on_electric_kettle": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_turn_on_sink_faucet": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_turn_off_sink_faucet": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_adjust_water_temperature": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_turn_sink_spout": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_turn_on_toaster": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_adjust_toaster_oven_temperature": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_turn_on_toaster_oven": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_turn_on_microwave": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_turn_off_microwave": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_turn_on_stove": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_turn_off_stove": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_preheat_oven": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_open_blender_lid": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_close_blender_lid": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_turn_on_blender": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_coffee_serve_mug": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_coffee_setup_mug": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_start_coffee_machine": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_close_cabinet": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_close_fridge": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_open_cabinet": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_open_fridge": "generation-robocasa-mimicgen"
+  },
+  "volumes": [
+    {
+      "name": "inputs",
+      "claim_name": "sim-platform-inputs",
+      "mount_path": "/inputs",
+      "read_only": true
+    },
+    {
+      "name": "outputs",
+      "claim_name": "sim-platform-outputs",
+      "mount_path": "/outputs",
+      "read_only": false
+    }
+  ],
+  "profiles": [
+    {
+      "id": "cpu-data",
+      "image": "REPLACE_WITH_CPU_DATA_IMAGE@sha256:REPLACE_WITH_DIGEST",
+      "service_account": "sim-platform-worker",
+      "run_as_user": 1000,
+      "run_as_group": 1000,
+      "fs_group": 1000,
+      "handlers": [
+        "system.resource_probe",
+        "cli.dataset_import",
+        "cli.dataset_export",
+        "cli.dataset_transfer",
+        "cli.data_composition",
+        "cli.data_acquisition",
+        "cli.rollout_check",
+        "cli.rollout_delivery",
+        "cli.lerobot_export",
+        "generation.publish",
+        "capture.publish",
+        "dataset.inspect",
+        "dataset.preview"
+      ],
+      "resources": {
+        "cpu_slots": 2,
+        "memory_mib": 4096,
+        "gpu_memory_mib": 0,
+        "ephemeral_storage_mib": 8192
+      },
+      "wall_seconds": 3600
+    },
+    {
+      "id": "cpu-inspection",
+      "image": "REPLACE_WITH_CPU_INSPECTION_IMAGE@sha256:REPLACE_WITH_DIGEST",
+      "service_account": "sim-platform-worker",
+      "run_as_user": 1000,
+      "run_as_group": 1000,
+      "fs_group": 1000,
+      "handlers": [
+        "cli.resource_inspection",
+        "cli.scene_composition",
+        "runtime.probe",
+        "runtime.resource_evaluation"
+      ],
+      "resources": {
+        "cpu_slots": 2,
+        "memory_mib": 4096,
+        "gpu_memory_mib": 0,
+        "ephemeral_storage_mib": 8192
+      },
+      "wall_seconds": 3600
+    },
+    {
+      "id": "mujoco-resource-rendering",
+      "image": "REPLACE_WITH_MUJOCO_RESOURCE_RENDERING_IMAGE@sha256:REPLACE_WITH_DIGEST",
+      "service_account": "sim-platform-worker",
+      "run_as_user": 1000,
+      "run_as_group": 1000,
+      "fs_group": 1000,
+      "handlers": [
+        "cli.resource_execution",
+        "cli.composed_tasks",
+        "cli.resource_evaluation",
+        "service.resource_evaluation",
+        "service.resource_evaluation_preflight",
+        "service.evaluation",
+        "service.evaluation_preflight",
+        "capture",
+        "capture.freeze",
+        "capture.catalog"
+      ],
+      "resources": {
+        "cpu_slots": 8,
+        "memory_mib": 32768,
+        "gpu_memory_mib": 32768,
+        "ephemeral_storage_mib": 32768
+      },
+      "wall_seconds": 3600,
+      "gpu_class": {
+        "name": "replace-with-exclusive-gpu-class",
+        "product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+        "memory_mib": 40960,
+        "sharing": "exclusive",
+        "homogeneous": true,
+        "node_selector": {
+          "nvidia.com/gpu.product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+          "execution.sim-platform.io/gpu-sharing": "exclusive"
+        }
+      }
+    },
+    {
+      "id": "libero-groot17",
+      "image": "REPLACE_WITH_LIBERO_GROOT17_IMAGE@sha256:REPLACE_WITH_DIGEST",
+      "service_account": "sim-platform-worker",
+      "run_as_user": 1000,
+      "run_as_group": 1000,
+      "fs_group": 1000,
+      "handlers": [
+        "service.model_qualification",
+        "service.native",
+        "service.native_preflight",
+        "service.evaluation",
+        "service.evaluation_preflight",
+        "service.resource_evaluation",
+        "service.resource_evaluation_preflight",
+        "cli.evaluation",
+        "cli.vla_validate",
+        "cli.libero_probe"
+      ],
+      "resources": {
+        "cpu_slots": 8,
+        "memory_mib": 32768,
+        "gpu_memory_mib": 32768,
+        "ephemeral_storage_mib": 32768
+      },
+      "wall_seconds": 3600,
+      "gpu_class": {
+        "name": "replace-with-exclusive-gpu-class",
+        "product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+        "memory_mib": 40960,
+        "sharing": "exclusive",
+        "homogeneous": true,
+        "node_selector": {
+          "nvidia.com/gpu.product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+          "execution.sim-platform.io/gpu-sharing": "exclusive"
+        }
+      },
+      "qualification": {
+        "vla": {
+          "algorithms": [
+            "groot17-libero10"
+          ]
+        }
+      }
+    },
+    {
+      "id": "libero-pi05",
+      "image": "REPLACE_WITH_LIBERO_PI05_IMAGE@sha256:REPLACE_WITH_DIGEST",
+      "service_account": "sim-platform-worker",
+      "run_as_user": 1000,
+      "run_as_group": 1000,
+      "fs_group": 1000,
+      "handlers": [
+        "service.model_qualification",
+        "service.native",
+        "service.native_preflight",
+        "service.evaluation",
+        "service.evaluation_preflight",
+        "service.resource_evaluation",
+        "service.resource_evaluation_preflight",
+        "cli.evaluation",
+        "cli.vla_validate",
+        "cli.libero_probe"
+      ],
+      "resources": {
+        "cpu_slots": 8,
+        "memory_mib": 32768,
+        "gpu_memory_mib": 32768,
+        "ephemeral_storage_mib": 32768
+      },
+      "wall_seconds": 3600,
+      "gpu_class": {
+        "name": "replace-with-exclusive-gpu-class",
+        "product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+        "memory_mib": 40960,
+        "sharing": "exclusive",
+        "homogeneous": true,
+        "node_selector": {
+          "nvidia.com/gpu.product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+          "execution.sim-platform.io/gpu-sharing": "exclusive"
+        }
+      },
+      "qualification": {
+        "vla": {
+          "algorithms": [
+            "pi05-libero"
+          ]
+        }
+      }
+    },
+    {
+      "id": "libero-oft",
+      "image": "REPLACE_WITH_LIBERO_OFT_IMAGE@sha256:REPLACE_WITH_DIGEST",
+      "service_account": "sim-platform-worker",
+      "run_as_user": 1000,
+      "run_as_group": 1000,
+      "fs_group": 1000,
+      "handlers": [
+        "service.model_qualification",
+        "service.native",
+        "service.native_preflight",
+        "service.evaluation",
+        "service.evaluation_preflight",
+        "service.resource_evaluation",
+        "service.resource_evaluation_preflight",
+        "cli.evaluation",
+        "cli.vla_validate",
+        "cli.libero_probe"
+      ],
+      "resources": {
+        "cpu_slots": 8,
+        "memory_mib": 32768,
+        "gpu_memory_mib": 32768,
+        "ephemeral_storage_mib": 32768
+      },
+      "wall_seconds": 3600,
+      "gpu_class": {
+        "name": "replace-with-exclusive-gpu-class",
+        "product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+        "memory_mib": 40960,
+        "sharing": "exclusive",
+        "homogeneous": true,
+        "node_selector": {
+          "nvidia.com/gpu.product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+          "execution.sim-platform.io/gpu-sharing": "exclusive"
+        }
+      },
+      "qualification": {
+        "vla": {
+          "algorithms": [
+            "oft-libero10"
+          ]
+        }
+      }
+    },
+    {
+      "id": "robotwin-pi05",
+      "image": "REPLACE_WITH_ROBOTWIN_PI05_IMAGE@sha256:REPLACE_WITH_DIGEST",
+      "service_account": "sim-platform-worker",
+      "run_as_user": 1000,
+      "run_as_group": 1000,
+      "fs_group": 1000,
+      "handlers": [
+        "service.model_qualification",
+        "service.native",
+        "service.native_preflight",
+        "service.evaluation",
+        "service.evaluation_preflight",
+        "service.resource_evaluation",
+        "service.resource_evaluation_preflight",
+        "cli.evaluation",
+        "cli.robotwin_qualification_capture",
+        "cli.robotwin_policy_validation",
+        "cli.robotwin_probe"
+      ],
+      "resources": {
+        "cpu_slots": 8,
+        "memory_mib": 32768,
+        "gpu_memory_mib": 32768,
+        "ephemeral_storage_mib": 32768
+      },
+      "wall_seconds": 3600,
+      "gpu_class": {
+        "name": "replace-with-exclusive-gpu-class",
+        "product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+        "memory_mib": 40960,
+        "sharing": "exclusive",
+        "homogeneous": true,
+        "node_selector": {
+          "nvidia.com/gpu.product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+          "execution.sim-platform.io/gpu-sharing": "exclusive"
+        }
+      },
+      "qualification": {
+        "robotwin": {
+          "binding_path": ".local-data/model-bindings/REPLACE_WITH_robotwin_BINDING.json",
+          "model_python": ".runtimes/envs/REPLACE_WITH_ROBOTWIN_POLICY/bin/python",
+          "native_python": ".runtimes/envs/REPLACE_WITH_ROBOTWIN_NATIVE/bin/python",
+          "native_source": ".runtimes/sources/REPLACE_WITH_ROBOTWIN_SOURCE",
+          "validation_timeout": 1800
+        }
+      }
+    },
+    {
+      "id": "robocasa-pi05",
+      "image": "REPLACE_WITH_ROBOCASA_PI05_IMAGE@sha256:REPLACE_WITH_DIGEST",
+      "service_account": "sim-platform-worker",
+      "run_as_user": 1000,
+      "run_as_group": 1000,
+      "fs_group": 1000,
+      "handlers": [
+        "service.model_qualification",
+        "service.native",
+        "service.native_preflight",
+        "service.evaluation",
+        "service.evaluation_preflight",
+        "service.resource_evaluation",
+        "service.resource_evaluation_preflight",
+        "cli.evaluation",
+        "cli.robocasa_qualification_capture",
+        "cli.robocasa_policy_validation",
+        "cli.robocasa_probe"
+      ],
+      "resources": {
+        "cpu_slots": 8,
+        "memory_mib": 32768,
+        "gpu_memory_mib": 32768,
+        "ephemeral_storage_mib": 32768
+      },
+      "wall_seconds": 3600,
+      "gpu_class": {
+        "name": "replace-with-exclusive-gpu-class",
+        "product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+        "memory_mib": 40960,
+        "sharing": "exclusive",
+        "homogeneous": true,
+        "node_selector": {
+          "nvidia.com/gpu.product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+          "execution.sim-platform.io/gpu-sharing": "exclusive"
+        }
+      },
+      "qualification": {
+        "robocasa": {
+          "binding_path": ".local-data/model-bindings/REPLACE_WITH_robocasa_BINDING.json",
+          "model_python": ".runtimes/envs/REPLACE_WITH_ROBOCASA_POLICY/bin/python",
+          "native_python": ".runtimes/envs/REPLACE_WITH_ROBOCASA_NATIVE/bin/python",
+          "native_source": ".runtimes/sources/REPLACE_WITH_ROBOCASA_SOURCE",
+          "validation_timeout": 1800
+        }
+      }
+    },
+    {
+      "id": "native-maniskill",
+      "image": "REPLACE_WITH_NATIVE_MANISKILL_IMAGE@sha256:REPLACE_WITH_DIGEST",
+      "service_account": "sim-platform-worker",
+      "run_as_user": 1000,
+      "run_as_group": 1000,
+      "fs_group": 1000,
+      "handlers": [
+        "service.native",
+        "service.native_preflight"
+      ],
+      "resources": {
+        "cpu_slots": 8,
+        "memory_mib": 32768,
+        "gpu_memory_mib": 32768,
+        "ephemeral_storage_mib": 32768
+      },
+      "wall_seconds": 3600,
+      "gpu_class": {
+        "name": "replace-with-exclusive-gpu-class",
+        "product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+        "memory_mib": 40960,
+        "sharing": "exclusive",
+        "homogeneous": true,
+        "node_selector": {
+          "nvidia.com/gpu.product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+          "execution.sim-platform.io/gpu-sharing": "exclusive"
+        }
+      }
+    },
+    {
+      "id": "native-simpler",
+      "image": "REPLACE_WITH_NATIVE_SIMPLER_IMAGE@sha256:REPLACE_WITH_DIGEST",
+      "service_account": "sim-platform-worker",
+      "run_as_user": 1000,
+      "run_as_group": 1000,
+      "fs_group": 1000,
+      "handlers": [
+        "service.native",
+        "service.native_preflight"
+      ],
+      "resources": {
+        "cpu_slots": 8,
+        "memory_mib": 32768,
+        "gpu_memory_mib": 32768,
+        "ephemeral_storage_mib": 32768
+      },
+      "wall_seconds": 3600,
+      "gpu_class": {
+        "name": "replace-with-exclusive-gpu-class",
+        "product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+        "memory_mib": 40960,
+        "sharing": "exclusive",
+        "homogeneous": true,
+        "node_selector": {
+          "nvidia.com/gpu.product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+          "execution.sim-platform.io/gpu-sharing": "exclusive"
+        }
+      }
+    },
+    {
+      "id": "native-robodojo",
+      "image": "REPLACE_WITH_NATIVE_ROBODOJO_IMAGE@sha256:REPLACE_WITH_DIGEST",
+      "service_account": "sim-platform-worker",
+      "run_as_user": 1000,
+      "run_as_group": 1000,
+      "fs_group": 1000,
+      "handlers": [
+        "service.native",
+        "service.native_preflight"
+      ],
+      "resources": {
+        "cpu_slots": 8,
+        "memory_mib": 32768,
+        "gpu_memory_mib": 32768,
+        "ephemeral_storage_mib": 32768
+      },
+      "wall_seconds": 3600,
+      "gpu_class": {
+        "name": "replace-with-exclusive-gpu-class",
+        "product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+        "memory_mib": 40960,
+        "sharing": "exclusive",
+        "homogeneous": true,
+        "node_selector": {
+          "nvidia.com/gpu.product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+          "execution.sim-platform.io/gpu-sharing": "exclusive"
+        }
+      }
+    },
+    {
+      "id": "generation-maniskill",
+      "image": "REPLACE_WITH_GENERATION_MANISKILL_IMAGE@sha256:REPLACE_WITH_DIGEST",
+      "service_account": "sim-platform-worker",
+      "run_as_user": 1000,
+      "run_as_group": 1000,
+      "fs_group": 1000,
+      "handlers": [
+        "generation.freeze",
+        "generation.catalog",
+        "cli.generation",
+        "capture.freeze",
+        "capture.catalog",
+        "capture"
+      ],
+      "resources": {
+        "cpu_slots": 8,
+        "memory_mib": 32768,
+        "gpu_memory_mib": 32768,
+        "ephemeral_storage_mib": 32768
+      },
+      "wall_seconds": 3600,
+      "gpu_class": {
+        "name": "replace-with-exclusive-gpu-class",
+        "product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+        "memory_mib": 40960,
+        "sharing": "exclusive",
+        "homogeneous": true,
+        "node_selector": {
+          "nvidia.com/gpu.product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+          "execution.sim-platform.io/gpu-sharing": "exclusive"
+        }
+      }
+    },
+    {
+      "id": "generation-robotwin",
+      "image": "REPLACE_WITH_GENERATION_ROBOTWIN_IMAGE@sha256:REPLACE_WITH_DIGEST",
+      "service_account": "sim-platform-worker",
+      "run_as_user": 1000,
+      "run_as_group": 1000,
+      "fs_group": 1000,
+      "handlers": [
+        "generation.freeze",
+        "generation.catalog",
+        "cli.generation",
+        "capture.freeze",
+        "capture.catalog",
+        "capture"
+      ],
+      "resources": {
+        "cpu_slots": 8,
+        "memory_mib": 32768,
+        "gpu_memory_mib": 32768,
+        "ephemeral_storage_mib": 32768
+      },
+      "wall_seconds": 3600,
+      "gpu_class": {
+        "name": "replace-with-exclusive-gpu-class",
+        "product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+        "memory_mib": 40960,
+        "sharing": "exclusive",
+        "homogeneous": true,
+        "node_selector": {
+          "nvidia.com/gpu.product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+          "execution.sim-platform.io/gpu-sharing": "exclusive"
+        }
+      }
+    },
+    {
+      "id": "generation-libero-replay",
+      "image": "REPLACE_WITH_GENERATION_LIBERO_REPLAY_IMAGE@sha256:REPLACE_WITH_DIGEST",
+      "service_account": "sim-platform-worker",
+      "run_as_user": 1000,
+      "run_as_group": 1000,
+      "fs_group": 1000,
+      "handlers": [
+        "generation.freeze",
+        "generation.catalog",
+        "cli.generation",
+        "capture.freeze",
+        "capture.catalog",
+        "capture"
+      ],
+      "resources": {
+        "cpu_slots": 8,
+        "memory_mib": 32768,
+        "gpu_memory_mib": 32768,
+        "ephemeral_storage_mib": 32768
+      },
+      "wall_seconds": 3600,
+      "gpu_class": {
+        "name": "replace-with-exclusive-gpu-class",
+        "product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+        "memory_mib": 40960,
+        "sharing": "exclusive",
+        "homogeneous": true,
+        "node_selector": {
+          "nvidia.com/gpu.product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+          "execution.sim-platform.io/gpu-sharing": "exclusive"
+        }
+      }
+    },
+    {
+      "id": "generation-robocasa-replay",
+      "image": "REPLACE_WITH_GENERATION_ROBOCASA_REPLAY_IMAGE@sha256:REPLACE_WITH_DIGEST",
+      "service_account": "sim-platform-worker",
+      "run_as_user": 1000,
+      "run_as_group": 1000,
+      "fs_group": 1000,
+      "handlers": [
+        "generation.freeze",
+        "generation.catalog",
+        "cli.generation",
+        "capture.freeze",
+        "capture.catalog",
+        "capture"
+      ],
+      "resources": {
+        "cpu_slots": 8,
+        "memory_mib": 32768,
+        "gpu_memory_mib": 32768,
+        "ephemeral_storage_mib": 32768
+      },
+      "wall_seconds": 3600,
+      "gpu_class": {
+        "name": "replace-with-exclusive-gpu-class",
+        "product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+        "memory_mib": 40960,
+        "sharing": "exclusive",
+        "homogeneous": true,
+        "node_selector": {
+          "nvidia.com/gpu.product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+          "execution.sim-platform.io/gpu-sharing": "exclusive"
+        }
+      }
+    },
+    {
+      "id": "generation-robocasa-mimicgen",
+      "image": "REPLACE_WITH_GENERATION_ROBOCASA_MIMICGEN_IMAGE@sha256:REPLACE_WITH_DIGEST",
+      "service_account": "sim-platform-worker",
+      "run_as_user": 1000,
+      "run_as_group": 1000,
+      "fs_group": 1000,
+      "handlers": [
+        "generation.freeze",
+        "generation.catalog",
+        "cli.generation",
+        "capture.freeze",
+        "capture.catalog",
+        "capture"
+      ],
+      "resources": {
+        "cpu_slots": 8,
+        "memory_mib": 32768,
+        "gpu_memory_mib": 32768,
+        "ephemeral_storage_mib": 32768
+      },
+      "wall_seconds": 3600,
+      "gpu_class": {
+        "name": "replace-with-exclusive-gpu-class",
+        "product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+        "memory_mib": 40960,
+        "sharing": "exclusive",
+        "homogeneous": true,
+        "node_selector": {
+          "nvidia.com/gpu.product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+          "execution.sim-platform.io/gpu-sharing": "exclusive"
+        }
+      }
+    },
+    {
+      "id": "managed-external-model",
+      "image": "REPLACE_WITH_MANAGED_EXTERNAL_MODEL_IMAGE@sha256:REPLACE_WITH_DIGEST",
+      "service_account": "sim-platform-worker",
+      "run_as_user": 1000,
+      "run_as_group": 1000,
+      "fs_group": 1000,
+      "handlers": [
+        "service.external_validation",
+        "service.evaluation",
+        "service.evaluation_preflight",
+        "service.resource_evaluation",
+        "service.resource_evaluation_preflight"
+      ],
+      "resources": {
+        "cpu_slots": 8,
+        "memory_mib": 32768,
+        "gpu_memory_mib": 32768,
+        "ephemeral_storage_mib": 32768
+      },
+      "wall_seconds": 3600,
+      "gpu_class": {
+        "name": "replace-with-exclusive-gpu-class",
+        "product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+        "memory_mib": 40960,
+        "sharing": "exclusive",
+        "homogeneous": true,
+        "node_selector": {
+          "nvidia.com/gpu.product": "REPLACE_WITH_ACTUAL_GPU_PRODUCT",
+          "execution.sim-platform.io/gpu-sharing": "exclusive"
+        }
+      },
+      "external_host": {
+        "config_path": "config/deployment/REPLACE_WITH_MODEL_HOST.json",
+        "python": ".runtimes/envs/REPLACE_WITH_POLICY_ENV/bin/python"
+      }
+    }
+  ],
+  "dispatch_workers": 32
+}

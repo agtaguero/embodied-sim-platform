@@ -1,0 +1,37 @@
+# Replace the storage classes and capacities with the deployment's provisioned
+# shared filesystems. ReadWriteMany must work across every selected worker node.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sim-platform-inputs
+  namespace: sim-platform
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: REPLACE_WITH_RWX_STORAGE_CLASS
+  resources:
+    requests:
+      storage: 100Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sim-platform-outputs
+  namespace: sim-platform
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: REPLACE_WITH_RWX_STORAGE_CLASS
+  resources:
+    requests:
+      storage: 200Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sim-platform-controller
+  namespace: sim-platform
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: REPLACE_WITH_RWO_STORAGE_CLASS
+  resources:
+    requests:
+      storage: 20Gi

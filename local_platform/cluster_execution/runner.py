@@ -1,0 +1,413 @@
+"""Controller adapters for immutable inputs and verified attempt-private artifacts."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import json
+from pathlib import Path
+import shutil
+import uuid
+
+from .artifacts import (INPUT_SCHEMA, OUTPUT_SCHEMA, PAYLOAD_SCHEMA, MAX_FILES, digest,
+                        file_identity, ordinary, relative)
+from .models import AttemptFenced, ClusterExecutionError
+
+
+def stage_tree(directory, prefix='inputs'):
+    """Describe files for copying; reject links instead of relocating their targets."""
+    root = Path(directory).absolute()
+    ordinary(root, '.')
+    if not root.is_dir():
+        raise ValueError('Input tree must be an ordinary directory')
+    relative(prefix)
+    result = {}
+    for path in sorted(root.rglob('*')):
+        if path.is_symlink() or not (path.is_dir() or path.is_file()):
+            raise ValueError('Portable inputs cannot contain symbolic links or special files')
+        if path.is_file():
+            result[prefix + '/' + path.relative_to(root).as_posix()] = path
+            if len(result) > MAX_FILES:
+                raise ValueError('Portable input tree exceeds its file budget')
+    return result
+
+
+def _json(path, limit):
+    if path.stat().st_size > limit:
+        raise ValueError('Remote result exceeds its bounded JSON size')
+    return json.loads(path.read_bytes(), parse_constant=lambda _: (_ for _ in ()).throw(ValueError('Nonfinite JSON')))
+
+
+def _descriptor(directory, value, name, *, maximum):
+    if not isinstance(value, dict) or value.get('path') != name:
+        raise ValueError('Remote result has an invalid fixed artifact descriptor')
+    if type(value.get('size_bytes')) is not int or not 0 <= value['size_bytes'] <= maximum:
+        raise ValueError('Remote artifact descriptor exceeds its byte budget')
+    path = ordinary(directory, name)
+    if file_identity(path) != {'sha256': value.get('sha256'), 'size_bytes': value['size_bytes']}:
+        raise ValueError('Remote artifact does not match its published content identity')
+    return path
+
+
+@dataclass
+class VerifiedRemoteResult:
+    handle: 'RemoteHandle'
+    attempt: dict
+    result: dict
+    directory: Path
+    manifest: dict
+    allow_failure: bool = False
+
+    def assert_current(self):
+        self.handle.assert_current(require_completed=True, allow_terminal_failure=self.allow_failure)
+        return self
+
+    def path(self, name):
+        relative(name)
+        row = next((row for row in self.manifest['files'] if row['path'] == name), None)
+        if row is None:
+            raise ValueError('Requested file is not in the sealed attempt manifest')
+        path = ordinary(self.directory, name)
+        if file_identity(path) != {key: row[key] for key in ('sha256', 'size_bytes')}:
+            raise ValueError('Attempt artifact changed after verification')
+        return path
+
+    def json(self, name, max_bytes=16 * 1024**2):
+        self.assert_current()
+        return _json(self.path(name), max_bytes)
+
+    def copy_file(self, name, destination, *, overwrite=False):
+        source = self.path(name)
+        expected = file_identity(source)
+        destination = Path(destination)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        temporary = destination.parent / ('.remote-' + uuid.uuid4().hex)
+        try:
+            shutil.copyfile(source, temporary, follow_symlinks=False)
+            if file_identity(temporary) != expected or file_identity(source) != expected:
+                raise ValueError('Remote artifact changed during promotion')
+            with self.handle.executor.store.lock:
+                self.assert_current()
+                if destination.exists() or destination.is_symlink():
+                    if destination.is_symlink():
+                        raise ValueError('Published destination cannot be a symbolic link')
+                    if file_identity(destination) != expected:
+                        if not overwrite:
+                            raise ValueError('Published destination contains different content')
+                        temporary.replace(destination)
+                else:
+                    temporary.rename(destination)
+        finally:
+            temporary.unlink(missing_ok=True)
+        return destination
+
+    def copy_tree(self, prefix, destination):
+        relative(prefix, root=True)
+        destination = Path(destination)
+        if destination.exists() or destination.is_symlink():
+            raise ValueError('Remote directory publication requires a new destination')
+        selected = [row for row in self.manifest['files'] if prefix == '.' or row['path'].startswith(prefix + '/')]
+        if not selected:
+            raise ValueError('No sealed artifacts exist under the requested output prefix')
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        temporary = destination.parent / ('.remote-' + uuid.uuid4().hex)
+        temporary.mkdir(mode=0o700)
+        try:
+            for row in selected:
+                name = row['path'] if prefix == '.' else row['path'][len(prefix) + 1:]
+                target = ordinary(temporary, name, exists=False)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                source = self.path(row['path'])
+                shutil.copyfile(source, target, follow_symlinks=False)
+                if file_identity(target) != {key: row[key] for key in ('sha256', 'size_bytes')}:
+                    raise ValueError('Remote artifact copy does not match its sealed identity')
+            with self.handle.executor.store.lock:
+                self.assert_current()
+                temporary.rename(destination)
+        finally:
+            if temporary.exists():
+                shutil.rmtree(temporary)
+        return destination
+
+    def verify_tree(self, prefix, destination):
+        """An idempotent publication must match every sealed byte, not only JSON."""
+        relative(prefix, root=True)
+        destination = ordinary(Path(destination), '.')
+        selected = {row['path'] if prefix == '.' else row['path'][len(prefix) + 1:]: row
+                    for row in self.manifest['files'] if prefix == '.' or row['path'].startswith(prefix + '/')}
+        if not selected:
+            raise ValueError('No sealed artifacts exist under the requested output prefix')
+        actual = set()
+        for path in destination.rglob('*'):
+            if path.is_symlink() or not (path.is_file() or path.is_dir()):
+                raise ValueError('Existing publication contains a nonordinary entry')
+            if path.is_file():
+                actual.add(path.relative_to(destination).as_posix())
+        if actual != set(selected):
+            raise ValueError('Existing publication file inventory differs from sealed output')
+        for name, row in selected.items():
+            if file_identity(ordinary(destination, name)) != {key: row[key] for key in ('sha256', 'size_bytes')}:
+                raise ValueError('Existing publication bytes differ from sealed output')
+        self.assert_current()
+        return destination
+
+    def readback(self, destination):
+        return self.copy_tree('.', destination)
+
+
+class RemoteHandle:
+    def __init__(self, runner, attempt, input_directory):
+        self.runner, self.executor = runner, runner.executor
+        self.attempt_id = attempt['attempt_id']
+        self.fencing_token = attempt['fencing_token']
+        self.input_directory = input_directory
+
+    @property
+    def attempt(self):
+        return self.executor.store.get(self.attempt_id)
+
+    def assert_current(self, *, require_completed=False, allow_terminal_failure=False):
+        with self.executor.store.lock:
+            attempt = self.attempt
+            latest = max((row['fencing_token'] for row in self.executor.store.list()
+                          if (row['scope'], row['run_id']) == (attempt['scope'], attempt['run_id'])), default=0)
+            terminal_allowed = allow_terminal_failure and attempt['cleanup_complete']
+            if (attempt['fencing_token'] != self.fencing_token or latest != self.fencing_token
+                    or not terminal_allowed and (attempt.get('cancelled_at') or attempt['state'] in {'cancelled', 'cancelling', 'failed'})):
+                raise AttemptFenced('Remote result belongs to a cancelled or superseded attempt')
+            if require_completed and (not attempt['cleanup_complete'] or not terminal_allowed and attempt['state'] != 'succeeded'):
+                raise AttemptFenced('Remote work has not completed verified reclamation')
+        return self
+
+    def cancel(self):
+        return self.executor.cancel(self.attempt_id)
+
+    def wait(self, timeout=None, cancelled=None, *, allow_failure=False):
+        attempt = self.executor.wait(self.attempt_id, timeout=timeout, cancelled=cancelled)
+        if not attempt['cleanup_complete']:
+            raise ClusterExecutionError('Remote cleanup has not been verified')
+        if attempt['state'] != 'succeeded' and not allow_failure:
+            raise ClusterExecutionError('Remote attempt ' + attempt['state'] + ': ' + str(attempt.get('last_error') or 'worker failed'))
+        self.assert_current(require_completed=True, allow_terminal_failure=allow_failure)
+        return self.runner.verify(self, attempt, allow_failure=allow_failure)
+
+    def readback(self, destination):
+        return self.runner.verify(self, self.attempt).readback(destination)
+
+    def cleanup_inputs(self):
+        """Delete only this staged copy after every referencing Pod is reclaimed."""
+        with self.executor.store.lock:
+            attempt = self.attempt
+            if not attempt['cleanup_complete']:
+                raise ClusterExecutionError('Remote inputs remain in use until reclamation is confirmed')
+            payload = attempt['envelope']['payload']
+            subdirectory = payload['input_subdirectory']
+            for other in self.executor.store.list():
+                if (not other['cleanup_complete'] and other['envelope'].get('payload', {}).get('input_subdirectory') == subdirectory):
+                    raise ClusterExecutionError('Another remote attempt still references these input bytes')
+            root = ordinary(Path(self.runner.configuration.controller_input_root), subdirectory, exists=False)
+            if not root.exists():
+                return False
+            expected = {row['path'] for row in payload['inputs']['files']}
+            actual = set()
+            for path in root.rglob('*'):
+                if path.is_symlink() or not (path.is_dir() or path.is_file()):
+                    raise ValueError('Staged input cleanup found an unowned entry')
+                if path.is_file():
+                    actual.add(path.relative_to(root).as_posix())
+            if actual != expected:
+                raise ValueError('Staged input cleanup inventory changed; preserve it for inspection')
+            shutil.rmtree(root)
+            return True
+
+
+class RemoteWorkerRunner:
+    def __init__(self, cluster_service):
+        self.service = cluster_service
+        self.executor = cluster_service.executor
+        self.configuration = self.executor.configuration
+        if not self.configuration.controller_input_root or not self.configuration.controller_output_root:
+            raise ValueError('Automatic remote routes require explicit controller input/output PVC mounts')
+
+    def begin(self, scope, run_id, handler, invocation, *, inputs=None, route=None, profile=None):
+        if profile is not None:
+            from .configuration import ClusterProfile
+            if not isinstance(profile, ClusterProfile):
+                raise ValueError('Explicit execution profiles must come from trusted model routing')
+            current = self.configuration.profiles.get(profile.id)
+            if (current is None or current.sha256 != profile.sha256 or current.image != profile.image
+                    or handler not in current.handlers):
+                raise AttemptFenced('Selected model execution profile changed or does not authorize this handler')
+            profile = current
+        inputs = inputs or {}
+        if not isinstance(inputs, dict) or len(inputs) > MAX_FILES:
+            raise ValueError('Portable inputs must be a bounded mapping of relative files')
+        root = ordinary(Path(self.configuration.controller_input_root), '.')
+        bundle = 'bundles/' + uuid.uuid4().hex
+        directory = ordinary(root, bundle, exists=False)
+        directory.mkdir(parents=True, mode=0o700)
+        files = []
+        submission_started = False
+        try:
+            for name, source in sorted(inputs.items()):
+                relative(name)
+                target = ordinary(directory, name, exists=False)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if isinstance(source, bytes):
+                    with target.open('xb') as stream:
+                        stream.write(source)
+                    identity = file_identity(target)
+                else:
+                    source = Path(source)
+                    if source.is_symlink():
+                        raise ValueError('Portable source files cannot be symbolic links')
+                    identity = file_identity(source)
+                    with source.open('rb') as original, target.open('xb') as copied:
+                        shutil.copyfileobj(original, copied, length=1024**2)
+                    if file_identity(source) != identity or file_identity(target) != identity:
+                        raise ValueError('Portable source changed during staging')
+                files.append({'path': name, **identity})
+            manifest = {'schema': INPUT_SCHEMA, 'files': files, 'sha256': digest(files)}
+            payload = {'schema': PAYLOAD_SCHEMA, 'inputs': manifest, 'input_subdirectory': bundle, 'invocation': invocation}
+            profile = profile or self.executor.resolve_profile(route or scope, handler)
+            # Once submit begins, its Job may exist even if the response is lost.
+            # Keep input bytes for reconciliation; never delete them on ambiguity.
+            submission_started = True
+            attempt = self.executor.submit(scope, run_id, handler=handler, payload=payload, profile_id=profile.id)
+            return RemoteHandle(self, attempt, directory)
+        except BaseException:
+            if not submission_started:
+                shutil.rmtree(directory)
+            # Submission failure is ambiguous: keep bytes for a possible Pod.
+            raise
+
+    def run(self, scope, run_id, handler, invocation, *, inputs=None, route=None, profile=None, timeout=None, cancelled=None):
+        handle = self.begin(scope, run_id, handler, invocation, inputs=inputs, route=route, profile=profile)
+        try:
+            return handle.wait(timeout, cancelled)
+        finally:
+            # Inputs are staged copies, not output evidence. A timeout or lost
+            # response keeps them until durable reclamation is confirmed.
+            if handle.attempt['cleanup_complete']:
+                handle.cleanup_inputs()
+
+    def verify(self, handle, attempt, *, allow_failure=False):
+        handle.assert_current(require_completed=True, allow_terminal_failure=allow_failure)
+        publication = attempt.get('result')
+        if not isinstance(publication, dict) or (not allow_failure and publication.get('status') != 'succeeded') or publication.get('cleanup_complete') is not True:
+            raise ValueError('Remote attempt lacks an authenticated successful result')
+        identity = {key: attempt[key] for key in ('scope', 'run_id', 'attempt_id', 'fencing_token', 'pod_uid')}
+        if not identity['pod_uid']:
+            raise ValueError('Remote attempt has no authenticated Pod identity')
+        relative_output = '/'.join(str(identity[key]) for key in ('scope', 'run_id', 'attempt_id', 'pod_uid'))
+        expected_worker_path = str(Path(self.configuration.output_root) / relative_output)
+        if publication.get('output_directory') != expected_worker_path:
+            raise ValueError('Remote result path differs from its attempt-private directory')
+        directory = ordinary(Path(self.configuration.controller_output_root), 'attempts/' + attempt['attempt_id'] + '/' + relative_output)
+        descriptor = publication.get('artifacts')
+        if not isinstance(descriptor, dict) or descriptor.get('schema') != 'sim-platform-artifact-reference.v1':
+            raise ValueError('Remote result lacks its bounded artifact manifest reference')
+        manifest_path = _descriptor(directory, descriptor, 'artifact-manifest.json', maximum=32 * 1024**2)
+        manifest = _json(manifest_path, 32 * 1024**2)
+        if (not isinstance(manifest, dict) or set(manifest) != {'schema', *identity, 'files', 'size_bytes', 'sha256'}
+                or manifest['schema'] != OUTPUT_SCHEMA or any(manifest[key] != value for key, value in identity.items())
+                or digest({key: value for key, value in manifest.items() if key != 'sha256'}) != manifest['sha256']
+                or descriptor.get('manifest_sha256') != manifest['sha256']):
+            raise ValueError('Remote artifact manifest identity or digest differs')
+        rows = manifest['files']
+        if not isinstance(rows, list) or len(rows) > MAX_FILES or descriptor.get('file_count') != len(rows):
+            raise ValueError('Remote artifact inventory exceeds its file budget')
+        seen, total = set(), 0
+        for row in rows:
+            if not isinstance(row, dict) or set(row) != {'path', 'sha256', 'size_bytes'}:
+                raise ValueError('Invalid remote artifact row')
+            name = relative(row['path'])
+            if name in seen or name == 'artifact-manifest.json':
+                raise ValueError('Duplicate or recursive artifact manifest entry')
+            seen.add(name)
+            if file_identity(ordinary(directory, name)) != {key: row[key] for key in ('sha256', 'size_bytes')}:
+                raise ValueError('Remote output content differs from its sealed artifact manifest')
+            total += row['size_bytes']
+        maximum = attempt['envelope']['requirements']['ephemeral_storage_mib'] * 1024**2
+        if total != manifest['size_bytes'] or total > maximum:
+            raise ValueError('Remote artifacts exceed their reserved storage budget')
+        result_file = publication.get('result_file')
+        result_limit = min(maximum, 32 * 1024**2)
+        result_path = _descriptor(directory, result_file, 'attempt-result.json', maximum=result_limit)
+        if {'path': 'attempt-result.json', **file_identity(result_path)} not in rows:
+            raise ValueError('Worker result is not part of the sealed artifact inventory')
+        result = _json(result_path, result_limit)
+        if not isinstance(result, dict) or (not allow_failure and result.get('status') != 'succeeded') or result.get('cleanup_complete') is not True:
+            raise ValueError('Worker result did not complete its execution contract')
+        return VerifiedRemoteResult(handle, attempt, result, directory, manifest, allow_failure)
+
+
+class RemoteCoordinationLease:
+    """Retain controller publication ownership without charging local compute.
+
+    Every execution must go through ``run``. Local subprocess interfaces fail
+    closed, so adding a cloud configuration cannot silently launch local work.
+    """
+    remote = True
+    mode = 'cpu_shared'
+
+    def __init__(self, capacity, scope, run_id, cancelled=None):
+        self.capacity, self.scope, self.run_id = capacity, scope, run_id
+        self.cancelled = cancelled
+        self.id = 'remote-' + uuid.uuid4().hex
+        self.runner = RemoteWorkerRunner(capacity.cluster_execution)
+        self.handles = []
+        self.released = False
+
+    def _cancelled(self):
+        return bool(self.cancelled() if callable(self.cancelled) else self.cancelled.is_set()) if self.cancelled else False
+
+    def assert_current(self):
+        self.capacity.assert_owner()
+        if self.released:
+            raise AttemptFenced('Controller task coordination has already ended')
+        for handle in self.handles:
+            handle.assert_current()
+        return self
+
+    def run(self, handler, invocation, *, inputs=None, timeout=None, route=None, allow_failure=False):
+        self.assert_current()
+        if self._cancelled():
+            raise InterruptedError('Remote task cancelled before submission')
+        name = self.run_id + '-worker-' + str(len(self.handles) + 1)
+        handle = self.runner.begin(self.scope, name, handler, invocation, inputs=inputs, route=route or self.scope)
+        self.handles.append(handle)
+        try:
+            result = handle.wait(timeout=timeout, cancelled=self._cancelled, allow_failure=allow_failure)
+        except TimeoutError:
+            handle.cancel()
+            terminal = self.runner.executor.wait(handle.attempt_id,
+                timeout=self.runner.configuration.termination_seconds + 10)
+            if not allow_failure:
+                raise
+            result = self.runner.verify(handle, terminal, allow_failure=True)
+        result.assert_current()
+        return result
+
+    def child_environment(self, environment=None):
+        raise RuntimeError('Cluster route cannot execute a local worker; use its portable remote handler')
+
+    @property
+    def pass_fds(self):
+        raise RuntimeError('Local lease descriptors cannot be passed across cluster nodes')
+
+    def release(self, outcome='completed'):
+        if self.released:
+            return False
+        self.capacity.assert_owner()
+        for handle in self.handles:
+            if not handle.attempt['cleanup_complete']:
+                raise ClusterExecutionError('Remote child reclamation is not confirmed; retain controller ownership')
+        for handle in self.handles:
+            handle.cleanup_inputs()
+        self.released = True
+        return True
+
+    def __enter__(self):
+        return self.assert_current()
+
+    def __exit__(self, exc_type, exc, traceback):
+        self.release('failed' if exc_type else 'completed')

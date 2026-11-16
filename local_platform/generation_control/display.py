@@ -792,11 +792,32 @@ class DisplayGenerationService(GenerationService):
         self.display = DurableCatalogDisplay(loader, context,
             Path(manager.directory) / 'catalog-display',
             invalidated=self._strict_reads.invalidate if native else None)
+        self._cloud_display = False
+        self._cloud_display_lock = threading.Lock()
+
+    def _select_display(self):
+        if getattr(self.manager, 'cluster_execution', None) is None or self._cloud_display:
+            return
+        with self._cloud_display_lock:
+            if self._cloud_display:
+                return
+            from local_platform.cluster_execution.catalog import ClusterCatalogReader, catalog_context
+            self.display.close()
+            if self._strict_reads is not None:
+                self._strict_reads.close()
+            context = lambda: catalog_context(self)
+            loader = ClusterCatalogReader(self)
+            self._strict_reads = StrictCatalogReads(loader, context)
+            self.display = DurableCatalogDisplay(loader, context,
+                Path(self.manager.directory) / 'catalog-display-cluster', invalidated=self._strict_reads.invalidate)
+            self._cloud_display = True
 
     def catalog(self):
+        self._select_display()
         return self._strict_reads.read() if self._strict_reads is not None else super().catalog()
 
     def catalog_snapshot(self, *, refresh=False):
+        self._select_display()
         result = self.display.read(refresh=refresh)
         if self._strict_reads is not None and not self.stop.is_set() and not result['items']:
             # Definitions let the validation workbench select a recipe while a

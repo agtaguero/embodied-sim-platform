@@ -142,6 +142,30 @@ class DatasetCompositionService:
                 db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?', ('DATASET_COMPOSITION_PREVIEW', owner))
 
     def _worker(self, request, directory, execution_lease):
+        if getattr(execution_lease, 'remote', False):
+            from local_platform.cluster_execution.runner import stage_tree
+            portable, inputs = dict(request), {}
+            for parent in request['parents']:
+                dataset_id = parent['dataset_id']
+                inputs.update(stage_tree(Path(request['dataset_root']) / dataset_id, 'datasets/' + dataset_id))
+            portable['dataset_root'] = {'$input': 'datasets'}
+            if request.get('mode') == 'publish':
+                portable.update(output_root={'$output': 'datasets'}, staging={'$output': 'episodes-staging'})
+            result = execution_lease.run('cli.data_composition',
+                {'request': portable, 'result_path': {'$output': 'response.json'}}, inputs=inputs, timeout=120)
+            response = result.json('response.json', 1024**2)
+            if not response.get('ok'):
+                raise HTTPException(409, str(response.get('error') or '组合远程执行失败')[:500])
+            if request.get('mode') == 'publish':
+                destination = Path(request['output_root']) / request['dataset_id']
+                if destination.exists():
+                    if read_manifest(destination) != response['result']:
+                        raise HTTPException(409, '组合发布位置被另一内容占用')
+                    result.verify_tree('datasets/' + request['dataset_id'], destination)
+                else:
+                    result.copy_tree('datasets/' + request['dataset_id'], destination)
+            execution_lease.assert_current()
+            return response['result']
         directory.mkdir(parents=True, exist_ok=True)
         request_file, response_file = directory / 'request.json', directory / 'response.json'
         atomic_json(request_file, request)
@@ -208,9 +232,11 @@ class DatasetCompositionService:
             if any(self._parent(db, parent['version_id']) != parent for parent in preview['parents']):
                 raise HTTPException(409, '父版本或原生证据在预览后发生变化')
             active = sum(json.loads(row[0])['status'] in ACTIVE for row in db.execute('SELECT record FROM composition_operations'))
-            limit = dispatch_workers(self.capacity.snapshot())
+            cluster = getattr(self.capacity, 'cluster_execution', None)
+            limit = (DispatchPool._remote_dispatch_limit(cluster) if cluster is not None
+                     else dispatch_workers(self.capacity.snapshot()))
             if active >= limit:
-                raise HTTPException(429, f'本地组合队列已达资源池{limit}项预算')
+                raise HTTPException(429, f'组合队列已达调度器{limit}项预算')
             operation_id = identifier('composition')
             record = {'id': operation_id, 'status': 'QUEUED', 'created_at': now(), 'updated_at': now(),
                       'name': spec['name'], 'dataset_id': 'dataset-' + operation_id, 'preview': preview, 'error': None}

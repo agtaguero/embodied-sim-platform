@@ -582,6 +582,8 @@ def test_external_ready_artifacts_and_legacy_route_boundaries(tmp_path, monkeypa
     """Read-only downloads use registry records; admission evidence here is synthetic."""
     monkeypatch.setenv("SIM_PLATFORM_DATA", str(tmp_path / "module-default"))
     monkeypatch.setattr(controls, "consumer_identity", lambda: IDENTITY)
+    # Factory routes and model projections share the validation service identity.
+    monkeypatch.setattr(validations_module, "consumer_identity", lambda: IDENTITY)
     from local_platform.integration.external_bindings import descriptor_digest
     from local_platform.app.factory import create_app
     app = create_app(tmp_path / "server")

@@ -32,6 +32,11 @@ class ExternalValidations:
         self.stop = threading.Event()
         self.thread = None
         self.dispatch_pool = None
+        self.remote_handles = {}
+
+    def current_identity(self):
+        cluster = getattr(self.capacity, 'cluster_execution', None)
+        return cluster.external_models.consumer_identity() if cluster is not None else consumer_identity()
 
     def _save(self, value):
         with self.lock, self.db:
@@ -69,7 +74,7 @@ class ExternalValidations:
             raise HTTPException(409, '当前检查输入仅覆盖 LIBERO Panda；该模型声明的目标尚未适配')
         request = {'version_id': version_id, 'deployment_id': deployment_id,
                    'model_content_sha256': model['content_sha256'], 'deployment_content_sha256': deployment['content_sha256'],
-                   'consumer_runtime_identity': consumer_identity()}
+                   'consumer_runtime_identity': self.current_identity()}
         digest = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
         with self.lock, self.db:
             if idempotency_key:
@@ -91,7 +96,10 @@ class ExternalValidations:
             if value['status'] not in TERMINAL:
                 value.update(status='CANCELLED', finished_at=now(), error='用户取消观测动作检查')
                 self._save(value)
-            return value
+            handle = self.remote_handles.get(identifier)
+        if handle is not None:
+            handle.cancel()
+        return value
 
     def start(self):
         if self.thread and self.thread.is_alive():
@@ -101,6 +109,11 @@ class ExternalValidations:
             for row in rows:
                 value = json.loads(row[0])
                 if value['status'] not in TERMINAL:
+                    if value.get('cluster_attempt_id'):
+                        cluster = getattr(self.capacity, 'cluster_execution', None)
+                        if cluster is None:
+                            raise RuntimeError('恢复托管模型检查需要原集群配置，不能假定远程已退出')
+                        cluster.executor.cancel(value['cluster_attempt_id'])
                     value.update(status='INTERRUPTED', finished_at=now(), error='控制服务已重启；原检查不自动重复推理，请新建检查')
                     self._save(value)
         from local_platform.worker_resources import DispatchPool
@@ -109,14 +122,23 @@ class ExternalValidations:
 
     def close(self):
         self.stop.set()
+        for handle in tuple(self.remote_handles.values()):
+            handle.cancel()
         if self.dispatch_pool:
             self.dispatch_pool.close(timeout=15)
+        for identifier, handle in tuple(self.remote_handles.items()):
+            if not handle.executor.wait(handle.attempt_id, timeout=30)['cleanup_complete']:
+                raise RuntimeError('托管模型 Pod 尚未确认退出，保留任务账本')
+            self.remote_handles.pop(identifier)
         self.db.close()
 
     def _execute(self, identifier):
         value = self.get(identifier)
         if value['status'] != 'QUEUED':
             return
+        cluster = getattr(self.capacity, 'cluster_execution', None)
+        if cluster is not None:
+            return cluster.external_models.execute_validation(self, identifier)
         cancelled = lambda: self.stop.is_set() or self.get(identifier)['status'] == 'CANCELLED'
         try:
             lease = self.capacity.claim('external_model_validation', identifier, mode='cpu_shared', cancel=cancelled)

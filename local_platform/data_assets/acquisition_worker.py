@@ -66,6 +66,26 @@ def clear_inspection(root, source, state):
 
 def run(request, *, opener=None):
     root = Path(request['operation_root'])
+    resume = request.get('resume_root')
+    if resume is not None:
+        import shutil
+        source = Path(resume)
+        if source.is_symlink() or not source.is_dir():
+            raise ValueError('Remote acquisition checkpoint must be an ordinary input directory')
+        root.mkdir(parents=True, exist_ok=True)
+        source_name = 'source.' + request['source']['archive']
+        for path in sorted(source.rglob('*')):
+            if path.is_symlink() or not (path.is_dir() or path.is_file()):
+                raise ValueError('Remote acquisition checkpoint contains an unsafe entry')
+            if path.is_file():
+                name = path.relative_to(source).as_posix()
+                if not (name in {source_name, 'source.copy.partial', 'budget.json', 'inspection-owner.json'}
+                        or name.startswith(('transport/', 'inspection/'))):
+                    raise ValueError('Remote acquisition checkpoint contains an unowned file')
+                target = root / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with path.open('rb') as incoming, target.open('xb') as outgoing:
+                    shutil.copyfileobj(incoming, outgoing)
     if any(p.is_symlink() for p in (root,*root.parents)):
         raise ValueError('Acquisition storage contains a symlink')
     with exclusive(root/'operation.lock'):

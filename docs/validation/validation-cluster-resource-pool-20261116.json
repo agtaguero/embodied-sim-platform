@@ -1,0 +1,285 @@
+{
+  "schema_version": "kubernetes-execution-validation.v1",
+  "date": "2026-11-16",
+  "base_commit": "4afbc351",
+  "scope": "Real Kubernetes CPU worker execution, resource admission and attempt lifecycle; software validation only for GPU/native model paths.",
+  "environment": {
+    "orchestrator": "kind, three containerized Kubernetes nodes on one physical host",
+    "kubernetes_version": "v1.37.0",
+    "nodes": [
+      {
+        "name": "sim-platform-validation-control-plane",
+        "role": "control-plane",
+        "scheduling": "control-plane taint excludes the probes"
+      },
+      {
+        "name": "sim-platform-validation-worker",
+        "role": "worker"
+      },
+      {
+        "name": "sim-platform-validation-worker2",
+        "role": "worker"
+      }
+    ],
+    "allocatable_per_node": {
+      "cpu_slots": 32,
+      "memory_mib": 64012,
+      "ephemeral_storage_bytes": 4030220222464
+    },
+    "worker_image": "docker.io/sim-platform-validation/worker@sha256:dea2ee2b01ea7919bff5c7132f0c6d3b7a596e83b5f2e271b0e2b2e5630be04a",
+    "image_scope": "Minimal stdlib CPU resource probe image loaded only into the isolated kind cluster; no image push and no production simulator/model runtime qualification.",
+    "controller": "One actual FastAPI/uvicorn process, TLS-authenticated Kubernetes client, private local SQLite attempt ledger; worker callbacks over explicitly enabled isolated development HTTP.",
+    "storage": "Two PVCs backed by the same test-only host directory mounted into each kind node; demonstrates shared artifact readback, not production RWX storage durability."
+  },
+  "resource_contract": {
+    "requests_equal_limits": {
+      "cpu": "17",
+      "memory": "128Mi",
+      "ephemeral-storage": "64Mi"
+    },
+    "scratch_empty_dir_size_limit": "64Mi",
+    "bootstrap_measured": {
+      "cpu_slots": 17,
+      "cpu_quota_slots": 17,
+      "memory_limit_mib": 128,
+      "gpu_devices": []
+    },
+    "probe_memory_touched_mib": 4,
+    "ephemeral_validation": "Kubernetes request/limit and emptyDir bound verified; no disk-pressure eviction stress test. Shared PVC free bytes are not a cgroup storage limit."
+  },
+  "real_cluster_results": {
+    "parallel_cross_node_execution": {
+      "nodes": {
+        "parallel-95da8d08-0": "sim-platform-validation-worker2",
+        "parallel-95da8d08-1": "sim-platform-validation-worker"
+      },
+      "cpu_slots_per_job": 17,
+      "results": [
+        {
+          "run_id": "parallel-95da8d08-0",
+          "state": "succeeded",
+          "cleanup_complete": true,
+          "probe": {
+            "checksum": "370ce72c6bc0149dc26b2f9abe73a950f73f3452556ca5da0208f9bec7018a43",
+            "cpu_slots": 17,
+            "hash_iterations": 12895,
+            "hostname": "sim-15385019afca4956bff568fccca8ffc9-xsxbn",
+            "memory_touched_mib": 4,
+            "native_qualification": false,
+            "pod_uid": "08b0670c-6c1a-4bf4-8009-7a653251d18a",
+            "schema": "sim-platform-resource-probe.v1"
+          }
+        },
+        {
+          "run_id": "parallel-95da8d08-1",
+          "state": "succeeded",
+          "cleanup_complete": true,
+          "probe": {
+            "checksum": "9f37171b3388fe66c6cced37600f596ced27cb922261d8e95d93026707e4acfb",
+            "cpu_slots": 17,
+            "hash_iterations": 12907,
+            "hostname": "sim-b955b00573f840929a985095a8d92b81-pmg82",
+            "memory_touched_mib": 4,
+            "native_qualification": false,
+            "pod_uid": "1fc63f9b-421e-453b-aeb2-bd5e1d76724d",
+            "schema": "sim-platform-resource-probe.v1"
+          }
+        }
+      ],
+      "gpu_execution_validated": false
+    },
+    "cpu_saturation": {
+      "passed": true,
+      "cpu_slots_per_job": 17,
+      "nodes": {
+        "attempt-fba971bb87a847c9849ee95f950e6aa5": "sim-platform-validation-worker2",
+        "attempt-1b3628ecf0964f3db43deb22d114967c": "sim-platform-validation-worker"
+      },
+      "pending_reason": "0/3 nodes are available: 1 node(s) had untolerated taint(s), 2 Insufficient cpu. preemption: 0/3 nodes are available: 1 Preemption is not helpful for scheduling, 2 No preemption victims found for incoming pod."
+    },
+    "cancel_pending": {
+      "passed": true,
+      "attempt_id": "attempt-b6a717834a0c4418bf69364a6703bbc8",
+      "never_started": true,
+      "cleanup_complete": true
+    },
+    "cancel_running": {
+      "passed": true,
+      "attempt_id": "attempt-fba971bb87a847c9849ee95f950e6aa5",
+      "pod_uid": "fced36be-079e-4605-8708-7d149d1c36b9",
+      "cleanup_complete": true
+    },
+    "controller_restart": {
+      "passed": true,
+      "old_controller_pid": 389359,
+      "new_controller_pid": 390273,
+      "restart_seconds": 0.429,
+      "attempt_id": "attempt-d254abb1fc88419d80d3c8488ae42db8",
+      "pod_uid_before": "be5c5f6f-367d-4543-abd5-286637795272",
+      "pod_uid_after": "be5c5f6f-367d-4543-abd5-286637795272",
+      "job_uid_before": "f1b48426-112e-4bd0-9e96-02e4abb1c6b6",
+      "job_uid_after": "f1b48426-112e-4bd0-9e96-02e4abb1c6b6",
+      "same_attempt_succeeded": true,
+      "duplicate_submission_created_new_attempt": false
+    },
+    "node_pause": {
+      "passed": true,
+      "node": "sim-platform-validation-worker2",
+      "pause_seconds": 43.338,
+      "kubernetes_ready_during_pause": "Unknown",
+      "cleanup_held_while_unreachable": true,
+      "single_pod_during_pause": true,
+      "same_attempt_id": "attempt-c91e36c43f3f4d669ca73467cf401cfc",
+      "cleanup_after_restore_and_cancel": true,
+      "node_was_deleted": false,
+      "pod_was_force_deleted": false
+    }
+  },
+  "recovery_and_cleanup": {
+    "worker_nodes_independently_checked_after_test": {
+      "paused": false,
+      "running": true
+    },
+    "controller_processes_exited": [
+      389359,
+      390273
+    ],
+    "all_lifecycle_started_attempts": {
+      "cleanup_complete": true,
+      "objects_cleaned": true
+    },
+    "test_cluster_retained_for_parent_cleanup": true,
+    "forced_pod_or_node_deletion": false
+  },
+  "software_regression": {
+    "command": "python -m pytest tests/cluster_execution/test_executor.py tests/cluster_execution/test_model_qualification.py -q",
+    "passed": 24,
+    "coverage": [
+      "UID and fencing tokens; deterministic duplicate submission; replacement Pod start rejection",
+      "Current profile startup checks and frozen submitted manifest for reclamation after profile change",
+      "Init failure without worker start, omitted safe Kubernetes defaults, persisted failure diagnostics",
+      "Lost node/missing object/DELETE response do not prove reclamation; cleanup transport failure remains reconcilable",
+      "NVIDIA homogeneous exclusive class checks and worker actual VRAM mismatch refusal",
+      "Attempt-private input/output PVC mappings, including nested configured data roots",
+      "Separate native/external admission indexes; failed external revalidation revokes old proof heartbeat authority"
+    ]
+  },
+  "reproduction": [
+    "Use an isolated three-node kind cluster, administrator TLS files, shared input/output PVCs and a digest-pinned stdlib resource probe image.",
+    "Start one controller with system.resource_probe profile (17 CPU, 128 MiB RAM, 64 MiB temporary storage). Submit two 60-second probes; assert distinct worker nodes. Submit a third probe; assert Pending/Insufficient cpu and no claimed Pod UID.",
+    "Cancel the Pending probe and one Running probe; wait for confirmed terminal-container reclamation and verify cancellation state.",
+    "Start a 25-second probe, wait for a fresh heartbeat, terminate/restart the controller process, repeat the same request and require the same attempt/JobUID/PodUID to finish successfully.",
+    "Start a 60-second probe, pause only its isolated kind worker for less than 50 seconds with unconditional finally-unpause; observe Ready=Unknown, cleanup false and exactly one Pod. Restore node, cancel attempt and require confirmed cleanup."
+  ],
+  "not_covered": [
+    "Physical multi-host networking, storage and power-loss failure domains; kind nodes share one host.",
+    "Real NVIDIA GPU assignment, VRAM exhaustion, whole-device reservation, DRA/MIG/time-slicing support; this backend deliberately accepts only homogeneous exclusive NVIDIA whole devices.",
+    "VLA/RoboTwin/RoboCasa real model forwards, production simulator images, external managed-model host configuration, native generation/capture, or formal target-image admission.",
+    "Production TLS callback/proxy deployment, long controller outage, production RWX durability, RAM OOM and ephemeral disk-pressure stress."
+  ],
+  "harness_sha256": {
+    "validate.py": "f0c01c6312e19fc9634b6d4567746655ae49b7d1b6462a8b5141fee575b1b183",
+    "validate_lifecycle.py": "bc50a69137f8b6cd7a1094897d1774f18f834d58edaf3c1f98c9cf796df21f69"
+  },
+  "checkpoint": "checkpoint/2026-11-16-before-cluster-resource-pool",
+  "final_source_cross_node_test": {
+    "image": "docker.io/sim-platform-validation/worker@sha256:eceb0cda07d8a4d01f79092493a593af9c6d16732725b38eb4421e6737692a7d",
+    "passed": true,
+    "results": {
+      "nodes": {
+        "parallel-ef0a09b8-0": "sim-platform-validation-worker2",
+        "parallel-ef0a09b8-1": "sim-platform-validation-worker"
+      },
+      "cpu_slots_per_job": 17,
+      "results": [
+        {
+          "run_id": "parallel-ef0a09b8-0",
+          "state": "succeeded",
+          "cleanup_complete": true,
+          "probe": {
+            "checksum": "3380202f480e7eea4d3ea6e9fbe7c6257a12e9e89b8c600057074af5ed3ca5ae",
+            "cpu_slots": 17,
+            "hash_iterations": 13051,
+            "hostname": "sim-287a7e2ee207437a901996e3e8d55de4-8msd8",
+            "memory_touched_mib": 4,
+            "native_qualification": false,
+            "pod_uid": "db7ca7fb-720b-45aa-8b61-84623705aa69",
+            "schema": "sim-platform-resource-probe.v1"
+          }
+        },
+        {
+          "run_id": "parallel-ef0a09b8-1",
+          "state": "succeeded",
+          "cleanup_complete": true,
+          "probe": {
+            "checksum": "1f16a70a1072a01a264956a7cdd88d604f483561ee60e70495d1522445cb1baa",
+            "cpu_slots": 17,
+            "hash_iterations": 13054,
+            "hostname": "sim-cccaa211b35c4c489d82b5fa6704172d-xzvzg",
+            "memory_touched_mib": 4,
+            "native_qualification": false,
+            "pod_uid": "faea74a0-d249-447f-b419-6d5fb3446bcd",
+            "schema": "sim-platform-resource-probe.v1"
+          }
+        }
+      ],
+      "gpu_execution_validated": false
+    },
+    "harness_sha256": "b8045dae71babf908cdc9ce12e1bd93055a47cb6c84d7c2cb72bdf4e73b1cbbd",
+    "source_sha256": {
+      "local_platform/cluster_execution/executor.py": "65570c8d67b46c99de088aeba969c3d565cd8fdc8ddf89f356cf208bb607c297",
+      "local_platform/cluster_execution/worker.py": "a31a9a92bdf30e5ce21083dfa6775059d26623dba21529cc412b568adc335515",
+      "local_platform/cluster_execution/store.py": "187a0a222d7269417035cc40e3a9d353cb6d3cc2fdec814ccaba9ea52457da08",
+      "local_platform/cluster_execution/configuration.py": "3b9982cc84b9d29f6cb8ae1f31276fbbb48f04bcc1fca0b34f581f1cb1e81924",
+      "local_platform/runs/manager.py": "f21855fa1315f4132398714f26aab1449c793a1155ab6ba8f9f5e11b320a20cd"
+    }
+  },
+  "implementation_decisions": [
+    "Independent tasks are distributed across allocated GPUs/CPUs; one task does not shard a model across nodes.",
+    "Local automatic RAM/scratch reservations are cooperative; Kubernetes requests equal limits, GPUs use exclusive whole-device classes.",
+    "Model-consuming tasks select the trusted model qualification profile automatically. Profiles and immutable runtime images are deployment configuration, not workstation device numbers or paths.",
+    "External models are task-Pod managed hosts. Administrator-provided model images/configuration and fresh model/native admission remain deployment prerequisites.",
+    "Recipe scans, capture publication, dataset inspection/preview, import/export and composition execute in the configured resource pool. Controller metadata and sealed byte verification remain local.",
+    "Missing Kubernetes configuration fails explicitly; no automatic fallback to workstation execution.",
+    "Previous local READY, native/capture/generation evidence and frozen plans are not rewritten or reused as target-image admission."
+  ],
+  "frontend": {
+    "build": "passed",
+    "test_files_passed": 25,
+    "failed": 0,
+    "build_warning": "Existing Vite chunks exceed the 500 kB advisory threshold."
+  },
+  "verification": {
+    "status": "passed",
+    "full_pytest": {
+      "passed": 8918,
+      "skipped": 8,
+      "warnings": 3,
+      "seconds": 410.61,
+      "command": "PYTHONDONTWRITEBYTECODE=1 SIM_PLATFORM_DATA=<isolated-data> XDG_CACHE_HOME=<isolated-cache> SIM_PLATFORM_TEST_PANDA_ASSETS=<installed-Panda-assets> .venv/bin/python -m pytest -q -rs -p no:cacheprovider tests --basetemp=<isolated-pytest>",
+      "skip_reasons": {
+        "independent_official_LeRobot_environment": 6,
+        "dedicated_LIBERO_metric_environment": 1,
+        "optional_native_LIBERO_fixture": 1
+      }
+    },
+    "final_controller_cancellation_guard": {
+      "passed": 141,
+      "seconds": 4.39,
+      "scope": "Generic controller cancellation before submit, during submit and before publication; generic/resource integration and complete execution source closure.",
+      "collection_boundary": "The full suite had already collected before this final controller-only guard and its four new tests were added; the guard and affected integration/source boundaries were then tested separately."
+    },
+    "frontend": {
+      "build": "passed",
+      "test_files_passed": 25,
+      "failed": 0
+    },
+    "static_checks": {
+      "ruff": "passed",
+      "markdown_files": 49,
+      "broken_links": 0,
+      "validation_metadata_errors": 0
+    },
+    "independent_review": "Multi-agent review found and fixed capture publication cancellation races, generic cancellation overwrites, remote-preflight lock blocking, controller dataset decoding, failed external-admission revocation and native catalog model-ID handling."
+  }
+}

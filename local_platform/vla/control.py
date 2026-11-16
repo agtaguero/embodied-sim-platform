@@ -83,7 +83,10 @@ class PretrainedControl:
             items.append(row)
         return items
 
-    def submit(self, key):
+    def submit(self, key, *, _identifier=None):
+        cluster = getattr(self.compute_lock, 'cluster_execution', None)
+        if cluster is not None:
+            return cluster.model_qualifications.submit(self, 'vla', algorithm=key)
         if key not in MODELS:
             raise HTTPException(404, "未知公开模型")
         if self.stop.is_set():
@@ -102,7 +105,9 @@ class PretrainedControl:
                     raise ValueError("真实 LIBERO 输入样本尚未生成")
             except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
                 raise HTTPException(409, "模型安装尚未完成：" + str(exc)[-1500:]) from exc
-            identifier = uuid.uuid4().hex[:16]
+            identifier = _identifier or uuid.uuid4().hex[:16]
+            if len(identifier) != 16 or any(c not in '0123456789abcdef' for c in identifier):
+                raise ValueError('Qualification model identifier must be 16 hexadecimal characters')
             folder = self.models.directory / "models" / identifier
             folder.mkdir(parents=True)
             manifest = {"id": identifier, "name": MODELS[key]["name"], "created_at": now(), "algorithm": key,
@@ -166,12 +171,17 @@ class PretrainedControl:
             raise errors[-1] if errors else RuntimeError("模型验证子进程尚未完成回收")
 
     def execute(self, identifier):
+        cluster = getattr(self.compute_lock, 'cluster_execution', None)
+        if cluster is not None:
+            return cluster.model_qualifications.execute(self, identifier, 'vla')
         model = self._owned(identifier)
         if model["status"] != "VALIDATING":
             return
         cancelled = lambda: self.stop.is_set() or self._owned(identifier)["status"] != "VALIDATING"
         try:
-            lease = self.compute_lock.claim("model_validation", identifier, mode="gpu", cancel=cancelled, workload="execution")
+            from local_platform.native.resource_requirements import minimum_model_vram
+            lease = self.compute_lock.claim("model_validation", identifier, mode="gpu", cancel=cancelled, workload="execution",
+                                            minimum_gpu_memory_mib=minimum_model_vram(model))
         except Exception as exc:
             self._update(identifier, status="REJECTED", validation_stage="failed", error=str(exc))
             raise

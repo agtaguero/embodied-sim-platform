@@ -1,0 +1,14 @@
+# The administrator supplies an already installed, qualified runtime image.
+# This layer deliberately copies no host virtualenv, model, database or cache.
+ARG RUNTIME_IMAGE
+FROM ${RUNTIME_IMAGE}
+ARG RUNTIME_IMAGE
+RUN python -c 'import os,re; assert re.fullmatch(r"[^\s@]+@sha256:[0-9a-f]{64}", os.environ["RUNTIME_IMAGE"]), "RUNTIME_IMAGE must be pinned by digest"'
+WORKDIR /app
+COPY local_platform /app/local_platform
+COPY config /app/config
+COPY contracts /app/contracts
+COPY scripts /app/scripts
+ENV PYTHONPATH=/app PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 SIM_PLATFORM_RUNTIME_ROOT=/app
+RUN python -c 'from local_platform.cluster_execution.worker import main'
+ENTRYPOINT ["python", "-m", "local_platform.cluster_execution.worker"]

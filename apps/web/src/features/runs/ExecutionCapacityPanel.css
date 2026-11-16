@@ -11,7 +11,7 @@
 .capacity-budget .unsaved-label{display:inline-block;margin-left:12px;font-size:10px}
 .capacity-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .capacity-options label{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:13px 15px;border:1px solid #e3e6ef;border-radius:6px;min-width:0}
-.capacity-options input{width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--border);border-radius:4px;padding:8px;color:inherit;background:white}
+.capacity-options input,.capacity-options select{width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--border);border-radius:4px;padding:8px;color:inherit;background:white}
 .capacity-options .capacity-gpu-input{grid-column:1/-1}
 .capacity-options label>span{font-size:11px;color:#5b6378}
 .capacity-budget:disabled label{cursor:not-allowed;opacity:.65}

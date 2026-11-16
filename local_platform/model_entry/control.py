@@ -61,9 +61,10 @@ def external_config(model, deployment, scope, integration, protocol):
 
 class VersionedModels:
     """Delegate legacy behavior; only explicit mv_ identities use external IO."""
-    def __init__(self, legacy, registry, sessions, validations, cleanup):
+    def __init__(self, legacy, registry, sessions, validations, cleanup, *, identity=None):
         self.legacy, self.registry, self.sessions, self.validations = legacy, registry, sessions, validations
         self.cleanup = cleanup
+        self.current_identity = identity or (lambda: consumer_identity())
 
     def __getattr__(self, name):
         return getattr(self.legacy, name)
@@ -71,12 +72,12 @@ class VersionedModels:
     def list(self, table='models'):
         values = self.legacy.list(table)
         if table == 'models':
-            values += self.registry.models(consumer_runtime_identity=consumer_identity())
+            values += self.registry.models(consumer_runtime_identity=self.current_identity())
         return values
 
     def model(self, identifier):
         if identifier.startswith('mv_'):
-            return self.registry.model(identifier, consumer_runtime_identity=consumer_identity())
+            return self.registry.model(identifier, consumer_runtime_identity=self.current_identity())
         return self.legacy.model(identifier)
 
     def evaluation_binding(self, identifier, task_id=None, init_state_index=0, episodes=1):
@@ -98,7 +99,7 @@ class VersionedModels:
                 'deployment': {key: deployment[key] for key in ('id', 'content_sha256', 'endpoint_url', 'auth_env_var')},
                 'validation_id': model['validation']['id'],
                 'protocol': protocol, 'protocol_sha256': digest(protocol),
-                'runtime': {'deployment': 'external_v2_session', 'consumer_sha256': consumer_identity(),
+                'runtime': {'deployment': 'external_v2_session', 'consumer_sha256': self.current_identity(),
                             'release_id': model['descriptor']['release_id'],
                             'deployment_id': deployment['id'], 'deployment_sha256': deployment['content_sha256']}}
 

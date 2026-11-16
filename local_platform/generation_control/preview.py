@@ -22,6 +22,68 @@ class EpisodePreview:
         self.episodes = ReadCache(max_entries=8, max_bytes=MAX_PREVIEW_BYTES,
                                  weight=lambda value: sum(array.nbytes for array in value[1].values()))
         self.frames = ReadCache(max_entries=128, max_bytes=16 * 1024**2, weight=len)
+        self.remote_details = ReadCache(max_entries=8, max_bytes=8 * 1024**2, weight=lambda value: len(str(value)))
+
+    def _remote_inputs(self, dataset_id, episode_id):
+        directory = self.service.dataset_directory(dataset_id)
+        manifest = self.service.dataset(dataset_id)
+        if manifest.get('id') != dataset_id:
+            raise HTTPException(409, '数据集目录与清单身份不一致')
+        entry = next((row for row in manifest['episodes'] if row['candidate_id'] == episode_id), None)
+        if entry is None:
+            raise HTTPException(404, '数据集内不存在此轨迹')
+        index_path = safe_path(directory, entry['path'])
+        index = read_json(index_path)
+        if index.get('sha256') != entry['sha256'] or index['sha256'] != digest({k: v for k, v in index.items() if k != 'sha256'}):
+            raise HTTPException(409, '轨迹索引与冻结数据集身份不一致')
+        if index['uncompressed_bytes'] > MAX_PREVIEW_BYTES:
+            raise HTTPException(413, '单条轨迹超过网页回放的 128 MiB 解码上限')
+        array_path = safe_path(directory, index['array_file'])
+        paths = (directory / 'manifest.json', index_path, array_path)
+        stamps = tuple(file_stamp(path) for path in paths)
+        cluster = self.service.manager.cluster_execution
+        profile = cluster.profile_for('dataset.preview', route='dataset_preview')
+        key = (str(directory), dataset_id, episode_id, manifest['sha256'], entry['sha256'],
+               index['array_sha256'], stamps, profile.sha256)
+        inputs = {'dataset/manifest.json': paths[0], 'dataset/' + entry['path']: index_path,
+                  'dataset/' + index['array_file']: array_path}
+        return key, inputs, paths, stamps
+
+    def _remote(self, operation, dataset_id, episode_id, inputs, paths, stamps, *, index=None, field=None):
+        import uuid
+        from local_platform.cluster_execution.runner import RemoteWorkerRunner
+        invocation = {'operation': operation, 'directory': {'$input': 'dataset'},
+                      'dataset_id': dataset_id, 'episode_id': episode_id}
+        if operation == 'frame':
+            invocation.update(index=index, field=field)
+        cluster = self.service.manager.cluster_execution
+        verified = RemoteWorkerRunner(cluster).run('dataset_preview', 'preview-' + uuid.uuid4().hex,
+            'dataset.preview', invocation, inputs=inputs, route='dataset_preview', cancelled=self.service.stop.is_set)
+        try:
+            if tuple(file_stamp(path) for path in paths) != stamps:
+                raise HTTPException(409, '预览期间文件已改变，请重试')
+            if operation == 'metadata':
+                return verified.result['preview']
+            path = verified.path('preview.png')
+            if path.stat().st_size > MAX_PREVIEW_BYTES:
+                raise HTTPException(413, '预览图像超过有界大小')
+            value = path.read_bytes()
+            import hashlib
+            expected = next(row for row in verified.manifest['files'] if row['path'] == 'preview.png')
+            if len(value) != expected['size_bytes'] or hashlib.sha256(value).hexdigest() != expected['sha256']:
+                raise HTTPException(409, '预览图像读回摘要变化')
+            verified.assert_current()
+            return value
+        finally:
+            verified.handle.cleanup_inputs()
+
+    def details(self, dataset_id, episode_id):
+        if getattr(getattr(self.service, 'manager', None), 'cluster_execution', None) is not None:
+            key, inputs, paths, stamps = self._remote_inputs(dataset_id, episode_id)
+            return self.remote_details.get(key, lambda: self._remote('metadata', dataset_id, episode_id, inputs, paths, stamps))
+        metadata, arrays = self.load(dataset_id, episode_id)
+        return {'metadata': metadata, 'fields': metadata['arrays'], 'frames': metadata['T'] + 1,
+                'image_keys': self.image_keys(arrays)}
 
     def _load(self, dataset_id, episode_id):
         directory = self.service.dataset_directory(dataset_id)
@@ -58,6 +120,10 @@ class EpisodePreview:
         return self._load(dataset_id, episode_id)[1]
 
     def frame(self, dataset_id, episode_id, index, field):
+        if getattr(getattr(self.service, 'manager', None), 'cluster_execution', None) is not None:
+            key, inputs, paths, stamps = self._remote_inputs(dataset_id, episode_id)
+            return self.frames.get((key, index, field), lambda: self._remote('frame', dataset_id, episode_id,
+                inputs, paths, stamps, index=index, field=field))
         key, (metadata, arrays) = self._load(dataset_id, episode_id)
         if field not in self.image_keys(arrays):
             raise HTTPException(422, "请选择已记录的 RGB 观测字段")
@@ -81,9 +147,7 @@ def mount_preview_api(app, service):
 
     @app.get("/api/datasets/{dataset_id}/episodes/{episode_id}")
     def episode(dataset_id: str, episode_id: str):
-        metadata, arrays = preview.load(dataset_id, episode_id)
-        return {"metadata": metadata, "fields": metadata["arrays"], "frames": metadata["T"] + 1,
-                "image_keys": preview.image_keys(arrays)}
+        return preview.details(dataset_id, episode_id)
 
     @app.get("/api/datasets/{dataset_id}/episodes/{episode_id}/frame")
     def frame(dataset_id: str, episode_id: str, index: int = Query(default=0, ge=0),

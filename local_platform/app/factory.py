@@ -19,7 +19,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     from local_platform.model_registry import Registry, mount_model_registry_api
     from local_platform.external_policy import ExternalSessions
-    from local_platform.model_entry.control import VersionedModels, consumer_identity
+    from local_platform.model_entry.control import VersionedModels
     from local_platform.model_entry.validation import ExternalValidations
     from local_platform.model_entry.cleanup import ExternalCleanup
     from local_platform.model_entry.api import mount_external_models_api
@@ -27,7 +27,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     external_sessions = ExternalSessions(manager.directory)
     external_cleanup = ExternalCleanup(external_sessions, manager.compute_lock)
     external_validations = ExternalValidations(manager.directory, model_registry, external_sessions, manager.compute_lock, external_cleanup)
-    manager.models = VersionedModels(manager.models, model_registry, external_sessions, external_validations, external_cleanup)
+    manager.models = VersionedModels(manager.models, model_registry, external_sessions, external_validations, external_cleanup,
+                                    identity=external_validations.current_identity)
 
     from local_platform.protocol_plans import ProtocolPlanService, mount_protocol_plans_api
     from local_platform.resources.api import mount_resource_api
@@ -148,8 +149,16 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     evaluation_comparison = ComparisonReportStore(EvaluationComparisonService(manager.store, manager),
                                                  manager.directory / "comparison-reports")
 
+    from local_platform.cluster_execution.service import ClusterService
+    from local_platform.cluster_execution.api import mount_cluster_execution_api
+    cluster_execution = ClusterService.from_environment(manager.directory)
+    manager.cluster_execution = cluster_execution
+    manager.compute_lock.cluster_execution = cluster_execution
+    if cluster_execution is not None:
+        cluster_execution.external_models.attach_registry(model_registry)
     lifespan = application_lifespan(manager, resource_evaluation, dataset_assets, resources, data_assets,
-        (asset_inspection, scene_composition, composed_tasks, resource_execution,
+        ((cluster_execution,) if cluster_execution is not None else ())
+        + (asset_inspection, scene_composition, composed_tasks, resource_execution,
          robotwin_models, robocasa_models, rollout_assets, generation, dataset_compositions,
          official_acquisitions, capture, generation_batches))
 
@@ -157,10 +166,12 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.manager = manager
     app.state.model_registry = model_registry
     app.state.external_validations = external_validations
-    mount_model_registry_api(app, model_registry, validate=external_validations.submit, current_identity=consumer_identity)
+    mount_model_registry_api(app, model_registry, validate=external_validations.submit, current_identity=external_validations.current_identity)
     mount_external_models_api(app, external_validations)
     from local_platform.execution_capacity.api import mount_execution_capacity_api
     mount_execution_capacity_api(app, manager.compute_lock)
+    app.state.cluster_execution = cluster_execution
+    mount_cluster_execution_api(app, cluster_execution)
     app.state.generation = generation
     app.state.capture = capture
     app.state.resources = resources

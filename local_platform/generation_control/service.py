@@ -94,6 +94,32 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
     def _current_recipe(self, recipe_id):
         # Plans/submissions always resolve freshly; presentation snapshots must
         # never authorize execution. Custom catalogs retain the original path.
+        cluster = getattr(self.manager, "cluster_execution", None)
+        if cluster is not None:
+            from local_platform.cluster_execution.runner import RemoteWorkerRunner
+            from local_platform.generation.catalog import recipe_definitions
+            from local_platform.generation.native_validation import read_evidence
+            declared = next((row for row, _runtime in recipe_definitions() if row["id"] == recipe_id), None)
+            if declared is None:
+                return None
+            route = "generation." + declared["provider"]
+            expected = cluster.profile_for("cli.generation", route=route)
+            checked = RemoteWorkerRunner(cluster).run("generation_freeze", identifier("gfreeze"),
+                "generation.freeze", {"recipe_id": recipe_id}, route=route, cancelled=self.stop.is_set)
+            result, binding = checked.result, checked.result["cluster"]
+            if binding["image_digest"] != expected.image or binding["profile_sha256"] != expected.sha256:
+                raise HTTPException(409, "生成预检必须使用实际生成任务的冻结镜像与资源profile")
+            recipe = dict(result["recipe"])
+            identity = digest({"recipe_identity": recipe["identity_sha256"], "image_digest": expected.image,
+                               "profile_sha256": expected.sha256, "worker_code_sha256": result["worker_code_sha256"]})
+            proof = read_evidence(self.manager.directory, recipe_id, identity)
+            recipe.update(identity_sha256=identity, available=bool(proof), validation_evidence=proof,
+                reason="" if proof else "当前云端镜像尚未完成原生生成与官方导出验收；请创建原生验收作业",
+                cluster={**binding, "route": route, "worker_code_sha256": result["worker_code_sha256"],
+                         "preflight_attempt_id": checked.attempt["attempt_id"],
+                         "preflight_result_sha256": checked.attempt["result_sha256"]})
+            checked.handle.cleanup_inputs()
+            return recipe
         if self.recipe_resolver is not None:
             return self.recipe_resolver(recipe_id)
         return next((item for item in self.catalog()["items"] if item["id"] == recipe_id), None)
@@ -102,8 +128,20 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         with self.lock:
             if self.thread is not None:
                 return
+            remote_recovery = []
+            cluster = getattr(self.manager, "cluster_execution", None)
             for job in self.list_jobs()["items"]:
                 if job["status"] not in TERMINAL:
+                    if cluster is not None and any(row["scope"] == "generation" and row["run_id"] == job["id"]
+                                                   for row in cluster.executor.store.list()):
+                        self._update(job["id"], status="queued", recovery_reason="reconciling_remote_attempt")
+                        remote_recovery.append(job["id"])
+                        continue
+                    if cluster is not None:
+                        self._update(job["id"], status="interrupted", finished_at=now(),
+                                     stopped_reason="needs_new_cluster_plan", recovery_reason="no_remote_attempt",
+                                     error="历史作业没有可核验的云端 attempt；已保留原始数据，请在目标镜像创建新计划。")
+                        continue
                     published = self.datasets / ("dataset-" + job["id"])
                     try:
                         if (published / "manifest.json").exists():
@@ -166,6 +204,8 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                                               workload="execution").start()
             self.thread = self.dispatch_pool.thread
             self.threads = [self.thread]
+            for job_id in remote_recovery:
+                self.queue.put(job_id)
 
     def _link_dataset(self, manifest):
         """Recoverable metadata registration never repeats native generation."""
@@ -303,11 +343,26 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         request = GenerationRequest.model_validate(request).model_dump()
         if request["max_candidates"] < request["target_episodes"]:
             raise HTTPException(422, "候选预算不能少于目标回合数")
+        cluster = getattr(self.manager, "cluster_execution", None)
+        if cluster is not None:
+            with self.lock:
+                previous = self._idempotent("plan", key, request)
+                if previous and previous.get("id"):
+                    return self.plan(previous["id"])
+            # Waiting for remote capacity must not hold the lock needed to
+            # cancel the very jobs occupying that capacity. Recheck the key and
+            # current profile after returning from image inspection.
+            remote_recipe = self._current_recipe(request["recipe_id"])
         with self.lock:
             previous = self._idempotent("plan", key, request)
             if previous and previous.get("id"):
                 return self.plan(previous["id"])
-            recipe = self._current_recipe(request["recipe_id"])
+            recipe = remote_recipe if cluster is not None else self._current_recipe(request["recipe_id"])
+            if cluster is not None and recipe is not None:
+                frozen = recipe["cluster"]
+                profile = cluster.profile_for("cli.generation", route=frozen["route"])
+                if profile.sha256 != frozen["profile_sha256"] or profile.image != frozen["image_digest"]:
+                    raise HTTPException(409, "目标生成镜像或资源配置在预检期间已改变")
             if recipe is None:
                 raise HTTPException(404, "生成配方不存在")
             recipe = json.loads(canonical(recipe))
@@ -360,7 +415,11 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                         reasons.append(f"源数据集只有 {len(manifest['episodes'])} 条示范，重放候选不能重复")
                     try:
                         required = recipe.get("source_required_fields", [])
-                        for metadata, arrays in iter_episodes(source["directory"]):
+                        # Cloud source-dataset plans are explicitly blocked
+                        # below until that provider has a portable input plan.
+                        # Do not decode their arrays on the coordinator.
+                        episodes = () if cluster is not None else iter_episodes(source["directory"])
+                        for metadata, arrays in episodes:
                             missing = [name for name in required if name not in arrays]
                             if missing:
                                 reasons.append("源示范缺少扩增字段：" + ", ".join(missing))
@@ -380,8 +439,14 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             plan = {"schema_version": "generation-plan.v1", "id": identifier("gplan"), "created_at": now(),
                     "status": "BLOCKED" if reasons else "READY", "reasons": reasons, "request": request,
                     "recipe": recipe, "execution": execution, "worker_code_sha256": code_identity()}
+            if recipe.get("cluster"):
+                plan.update(schema_version="generation-plan.cluster.v1", cluster=recipe["cluster"],
+                            worker_code_sha256=recipe["cluster"]["worker_code_sha256"])
             if source:
                 plan["source"] = source
+                if recipe.get("cluster"):
+                    plan["status"] = "BLOCKED"
+                    plan["reasons"].append("已发布源数据集需要新的便携输入计划；本机绝对路径不可自动跨节点复用")
             plan["sha256"] = digest(plan)
             atomic_json(self._resource("plans", plan["id"]), plan)
             if previous:
@@ -396,14 +461,33 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             raise HTTPException(409, "生成计划摘要无效")
         if plan["status"] != "READY":
             raise HTTPException(409, "生成计划被阻止：" + "；".join(plan["reasons"]))
-        current = self._current_recipe(plan["recipe"]["id"])
+        cluster = getattr(self.manager, "cluster_execution", None)
+        if cluster is not None:
+            binding = plan.get("cluster")
+            if plan.get("schema_version") != "generation-plan.cluster.v1" or not binding:
+                raise HTTPException(409, "旧本机生成计划不可跨节点执行；请在目标镜像中新建计划")
+            profile = cluster.profile_for("cli.generation", route=binding["route"])
+            if binding["profile_sha256"] != profile.sha256 or binding["image_digest"] != profile.image:
+                raise HTTPException(409, "云端生成镜像或资源profile已变化，请重新冻结计划")
+            proof = cluster.executor.store.get(binding["preflight_attempt_id"])
+            if proof["state"] != "succeeded" or not proof["cleanup_complete"] or proof["result_sha256"] != binding["preflight_result_sha256"]:
+                raise HTTPException(409, "云端生成预检证据不可用")
+            current = plan["recipe"]
+            if plan["request"].get("purpose") != "NATIVE_VALIDATION":
+                from local_platform.generation.native_validation import read_evidence
+                if not read_evidence(self.manager.directory, current["id"], current["identity_sha256"]):
+                    raise HTTPException(409, "云端生成资格尚未通过当前镜像的原生运行与官方导出验收")
+        else:
+            if plan.get("cluster"):
+                raise HTTPException(409, "云端生成计划不能回退到本机执行")
+            current = self._current_recipe(plan["recipe"]["id"])
         if not current or self._recipe_block_reason(current, plan["request"]):
             raise HTTPException(409, "生成配方当前不可执行")
         for key in ("identity_sha256", "execution", "provider", "release", "task_id", "method", "robot_id", "control_mode",
                     "source_required_fields", "source_transfer_policy", "source_adapter", "source_kind", "sampling", "quality", "task_spec_sha256"):
             if current.get(key) != plan["recipe"].get(key):
                 raise HTTPException(409, "生成配方或运行身份已改变，请重新创建计划")
-        if plan["worker_code_sha256"] != code_identity():
+        if cluster is None and plan["worker_code_sha256"] != code_identity():
             raise HTTPException(409, "生成代码已改变，请重新创建计划")
         if plan["recipe"].get("method") == "SOURCE_REPLAY" and plan["recipe"].get("source_kind") != "dataset":
             from local_platform.generation.source_replay import source_family
@@ -463,11 +547,26 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 candidates = self._candidates(parent["id"])
                 for candidate in candidates:
                     if candidate["status"] == "accepted":
-                        metadata, _ = read_episode(self._job_dir(parent["id"]), candidate["episode_path"])
+                        portable = plan.get("cluster") is not None
+                        if portable:
+                            from local_platform.cluster_execution.artifacts import file_identity
+                            metadata = read_json(safe_path(self._job_dir(parent["id"]), candidate["episode_path"]))
+                            if metadata.get("sha256") != digest({key: value for key, value in metadata.items() if key != "sha256"}):
+                                raise ValueError("Cloud retry candidate metadata digest changed")
+                        else:
+                            metadata, _ = read_episode(self._job_dir(parent["id"]), candidate["episode_path"])
                         for name in (candidate["episode_path"], metadata["array_file"]):
                             destination = safe_path(directory, name)
                             destination.parent.mkdir(parents=True, exist_ok=True)
-                            shutil.copyfile(safe_path(self._job_dir(parent["id"]), name), destination)
+                            source = safe_path(self._job_dir(parent["id"]), name)
+                            if portable:
+                                expected = ({"sha256": metadata["array_sha256"], "size_bytes": metadata["size_bytes"]}
+                                            if name == metadata["array_file"] else file_identity(source))
+                                if file_identity(source) != expected:
+                                    raise ValueError("Cloud retry candidate bytes changed")
+                            shutil.copyfile(source, destination)
+                            if portable and (file_identity(source) != expected or file_identity(destination) != expected):
+                                raise ValueError("Cloud retry candidate changed during copying")
                 job.update(self._counts(candidates))
             atomic_json(directory / "candidates.json", candidates)
             atomic_json(self._resource("jobs", job_id), job)
@@ -503,7 +602,12 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                     return previous
                 raise ValueError("Completed candidate cannot be changed or re-published")
             if report["status"] == "accepted":
-                metadata, _ = read_episode(self._job_dir(job_id), report["episode_path"], max_bytes=min(plan["request"]["max_bytes"], MAX_BYTES))
+                if plan.get("cluster"):
+                    # The remote publication worker performs array validation;
+                    # this coordinator handles only its bounded metadata ledger.
+                    metadata = read_json(safe_path(self._job_dir(job_id), report["episode_path"]))
+                else:
+                    metadata, _ = read_episode(self._job_dir(job_id), report["episode_path"], max_bytes=min(plan["request"]["max_bytes"], MAX_BYTES))
                 if metadata["candidate_id"] != report["candidate_id"] or metadata["quality"].get("accepted") is not True or metadata["quality"].get("native_success") is not True:
                     raise ValueError("Accepted candidate lacks complete quality evidence")
                 used = 0
@@ -589,6 +693,8 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             lease.assert_current()
 
     def _execute(self, job_id):
+        if getattr(self.manager, "cluster_execution", None) is not None:
+            return self._execute_cluster(job_id)
         with self.lock:
             if self.stop.is_set() or self.job(job_id)["status"] != "queued":
                 return
@@ -721,6 +827,68 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 self._release_capacity(job_id, capacity_lease, outcome)
                 self.capacity_leases.pop(job_id, None)
 
+    def _execute_cluster(self, job_id):
+        from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
+        cluster = self.manager.cluster_execution
+        runner = RemoteWorkerRunner(cluster)
+        with self.lock:
+            if self.stop.is_set() or self.job(job_id)["status"] != "queued":
+                return
+            plan = self.plan(self.job(job_id)["plan_id"])
+            self._verify_plan(plan)
+            directory = self._job_dir(job_id)
+            candidates = self._candidates(job_id)
+            spec = dict(plan, runtime_job_id=job_id,
+                        resume={"completed_indices": [row["index"] for row in candidates],
+                                "accepted_episodes": self._counts(candidates)["accepted_episodes"]})
+            atomic_json(directory / "spec.json", spec)
+            self._update(job_id, status="running", started_at=now(), execution_backend="kubernetes")
+        cancelled = lambda: self.stop.is_set() or self.job(job_id)["status"] == "cancelled"
+        attempts = [row for row in cluster.executor.store.list() if row["scope"] == "generation" and row["run_id"] == job_id]
+        if attempts:
+            attempt = max(attempts, key=lambda row: row["fencing_token"])
+            handle = RemoteHandle(runner, attempt, Path(runner.configuration.controller_input_root) /
+                                  attempt["envelope"]["payload"]["input_subdirectory"])
+        else:
+            handle = runner.begin("generation", job_id, "cli.generation",
+                {"arguments": ["--spec", {"$input": "plan.json"}, "--output-dir", {"$output": "result"}]},
+                inputs={"plan.json": canonical(spec)}, route=plan["cluster"]["route"])
+        self._update(job_id, remote_attempt_id=handle.attempt_id)
+        verified = handle.wait(cancelled=cancelled, allow_failure=True)
+        self.capacity_leases[job_id] = verified
+        try:
+            for row in verified.manifest["files"]:
+                if row["path"].startswith("result/"):
+                    verified.copy_file(row["path"], directory / row["path"].removeprefix("result/"))
+            names = {row["path"] for row in verified.manifest["files"]}
+            if "result/provider-result.json" in names:
+                report = verified.json("result/provider-result.json", max_bytes=64 * 1024**2)
+            else:
+                records = []
+                if "worker.log" in names:
+                    for line in verified.path("worker.log").read_text(errors="replace").splitlines():
+                        try:
+                            event = json.loads(line)
+                        except ValueError:
+                            continue
+                        if isinstance(event, dict) and event.get("type") == "candidate":
+                            records.append({key: value for key, value in event.items() if key != "type"})
+                report = {"candidates": records, "stopped_reason": "worker_report_missing"}
+            for candidate in report["candidates"]:
+                self._assert_capacity(job_id)
+                self._candidate(job_id, candidate)
+            succeeded = verified.result.get("status") == "succeeded"
+            completion = {"plan_sha256": plan["sha256"], "worker_returncode": 0 if succeeded else 1,
+                "counts": self._counts(self._candidates(job_id)), "error": verified.result.get("error"), "interrupted": self.stop.is_set(),
+                "stopped_reason": report.get("stopped_reason") or "completed",
+                "remote_attempt_id": handle.attempt_id, "pod_uid": verified.attempt["pod_uid"]}
+            atomic_json(directory / "completion.json", completion)
+            manifest = self._publish_job(job_id, plan)
+            self._finish_job(job_id, manifest, completion)
+            handle.cleanup_inputs()
+        finally:
+            self.capacity_leases.pop(job_id, None)
+
     def _finish_job(self, job_id, manifest, completion):
         with self.lock:
             job = self.job(job_id)
@@ -774,6 +942,8 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         return families
 
     def _publish_job(self, job_id, plan):
+        if getattr(getattr(self, "manager", None), "cluster_execution", None) is not None:
+            return self._publish_cluster_job(job_id, plan)
         if plan.get("resource_binding"):
             raise ValueError("自定义资源合成已退役，不能恢复发布；已有产物保留")
         candidates = self._candidates(job_id)
@@ -860,6 +1030,49 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         self._link_dataset(result)
         return result
 
+    def _publish_cluster_job(self, job_id, plan):
+        from local_platform.cluster_execution.runner import RemoteWorkerRunner, stage_tree
+        cluster = self.manager.cluster_execution
+        profile = cluster.profile_for("generation.publish", route="dataset_publication")
+        job = self.job(job_id)
+        jobs = {job_id: job}
+        if job.get("retry_of"):
+            jobs[job["retry_of"]] = self.job(job["retry_of"])
+        document = {"schema": "cluster-generation-publication.v1",
+            "cluster": {"image_digest": profile.image, "profile_sha256": profile.sha256},
+            "job_id": job_id, "jobs": jobs, "plan": plan, "candidates": self._candidates(job_id),
+            "families": self._families(), "aliases": self._family_aliases()}
+        inputs = stage_tree(self._job_dir(job_id), "job")
+        inputs["publication.json"] = canonical(document)
+        result = RemoteWorkerRunner(cluster).run("dataset_publication", identifier("publication"), "generation.publish",
+            {"document": {"$input": "publication.json"}, "job_directory": {"$input": "job"}},
+            inputs=inputs, route="dataset_publication",
+            cancelled=self.stop.is_set)
+        value = result.result
+        manifest = value["manifest"]
+        if (manifest["id"] != "dataset-" + job_id or manifest.get("generation_id") != job_id
+                or manifest.get("plan_sha256") != plan["sha256"]):
+            raise ValueError("Remote publication belongs to another frozen generation")
+        with self.lock:
+            self._assert_capacity(job_id)
+            result.assert_current()
+            families = self._merge_families(value["families"])
+            aliases = self._merge_aliases(value["aliases"])
+            if self.dataset_assets is not None:
+                self.dataset_assets.reserve_families(families)
+            atomic_json(self.root / "source-families.json", families)
+            atomic_json(self.root / "source-family-aliases.json", aliases)
+            destination = self.datasets / manifest["id"]
+            if destination.exists():
+                if read_manifest(destination) != manifest:
+                    raise ValueError("Existing dataset differs from its verified remote publication")
+                result.verify_tree(value["dataset_prefix"], destination)
+            else:
+                result.copy_tree(value["dataset_prefix"], destination)
+        self._link_dataset(manifest)
+        result.handle.cleanup_inputs()
+        return manifest
+
     def dataset_directory(self, dataset_id):
         if not isinstance(dataset_id, str) or Path(dataset_id).name != dataset_id or dataset_id in {".", ".."}:
             raise HTTPException(404, "数据集不存在")
@@ -884,6 +1097,24 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
 
     def download(self, dataset_id):
         with self._export_lease(dataset_id) as directory:
+            if getattr(self.manager, "cluster_execution", None) is not None:
+                from local_platform.cluster_execution.runner import RemoteWorkerRunner, stage_tree
+                exports = self.root / "exports"
+                exports.mkdir(exist_ok=True)
+                result = RemoteWorkerRunner(self.manager.cluster_execution).run("dataset_download", identifier("download"),
+                    "cli.dataset_transfer", {"request": {"operation": "download", "directory": {"$input": "dataset"},
+                        "output": {"$output": "dataset.zip"}}, "result_path": {"$output": "result.json"}},
+                    inputs=stage_tree(directory, "dataset"), route="dataset_download", cancelled=self.stop.is_set)
+                temporary = exports / (identifier("download") + ".zip")
+                try:
+                    result.copy_file("dataset.zip", temporary)
+                    result.assert_current()
+                    path = exports / (dataset_id + ".zip")
+                    temporary.replace(path)
+                    result.handle.cleanup_inputs()
+                    return path
+                finally:
+                    temporary.unlink(missing_ok=True)
             exports = self.root / "exports"
             exports.mkdir(exist_ok=True)
             path = exports / (dataset_id + ".zip")
@@ -904,6 +1135,29 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
     def import_archive(self, archive):
         """Validate untrusted ZIP/NPZ in a separate bounded CPU process."""
         import_id = identifier("import")
+        if getattr(self.manager, "cluster_execution", None) is not None:
+            from local_platform.cluster_execution.runner import RemoteWorkerRunner
+            result = RemoteWorkerRunner(self.manager.cluster_execution).run("dataset_import", import_id,
+                "cli.dataset_transfer", {"request": {"operation": "import", "archive": {"$input": "archive.zip"},
+                    "output": {"$output": "data"}, "import_id": import_id,
+                    "families": self._families(), "aliases": self._family_aliases()},
+                    "result_path": {"$output": "result.json"}},
+                inputs={"archive.zip": Path(archive)}, route="dataset_import", cancelled=self.stop.is_set)
+            value = result.result["value"]
+            manifest = value["manifest"]
+            if manifest.get("source_archive_sha256") != file_digest(archive):
+                raise ValueError("Remote import belongs to different input bytes")
+            with self.lock:
+                result.assert_current()
+                families = self._merge_families(value["families"])
+                aliases = self._merge_aliases(value["aliases"])
+                if self.dataset_assets is not None:
+                    self.dataset_assets.reserve_families(families)
+                atomic_json(self.root / "source-families.json", families)
+                atomic_json(self.root / "source-family-aliases.json", aliases)
+                result.copy_tree("data/datasets/" + manifest["id"], self.datasets / manifest["id"])
+            result.handle.cleanup_inputs()
+            return {**manifest, **self._link_dataset(manifest)}
         lease = self.manager.compute_lock.claim("dataset_import", import_id, mode="cpu_shared", cancel=self.stop)
         if lease is None:
             raise HTTPException(503, "导入已取消或执行资源池正在停止接单")

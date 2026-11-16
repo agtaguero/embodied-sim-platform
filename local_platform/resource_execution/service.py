@@ -118,6 +118,14 @@ class ResourceExecutionService:
     def _run_worker(self, request):
         lease = self._assert_execution()
         request = dict(request, implementation_sha256=worker_code_identity('local_platform.resource_execution.worker', ROOT))
+        if getattr(lease, 'remote', False):
+            result = lease.run('cli.resource_execution',
+                {'request': request, 'result_path': {'$output': 'result.json'}}, timeout=90)
+            value = result.json('result.json', 2 * 1024**2)
+            if not isinstance(value, dict) or 'error' in value:
+                raise HTTPException(422, '原生执行失败：' + str(value.get('error', 'worker exited'))[:600])
+            lease.assert_current()
+            return value
         env = lease.child_environment(dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONPATH=str(ROOT),
                                             SIM_PLATFORM_RESOURCE_PARENT_PID=str(os.getpid())))
         from local_platform.native.software_egl_driver import software_environment

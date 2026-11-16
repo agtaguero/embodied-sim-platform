@@ -1,0 +1,327 @@
+"""One authenticated, fenced Pod attempt; no control-plane database access."""
+from dataclasses import dataclass, field
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import ssl
+import threading
+import time
+from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
+
+from .artifacts import (PAYLOAD_SCHEMA, canonical, file_identity, identifier, localize_inputs, ordinary,
+                        prepare_output, relative, resolve_references, seal_outputs)
+from .handlers import HANDLERS, run_handler
+from .models import MAX_DOCUMENT_BYTES, validate_envelope
+
+
+MIB = 1024**2
+
+
+def _memory_limits(cgroup_file=Path("/proc/self/cgroup"), mount_file=Path("/proc/self/mountinfo")):
+    groups = [line.split(":", 2) for line in cgroup_file.read_text().splitlines()]
+    limits = []
+    decode = lambda value: value.replace("\\040", " ").replace("\\011", "\t").replace("\\134", "\\")
+    for line in mount_file.read_text().splitlines():
+        parts = line.split(); split = parts.index("-")
+        kind, options = parts[split + 1], parts[split + 3].split(",")
+        unified = kind == "cgroup2"
+        if not unified and not (kind == "cgroup" and "memory" in options):
+            continue
+        selected = next((name for _, controllers, name in groups
+                         if controllers == "" and unified or not unified and "memory" in controllers.split(",")), None)
+        if selected is None:
+            continue
+        root, mount = Path(decode(parts[3])), Path(decode(parts[4]))
+        path = Path(selected)
+        if path.is_relative_to(root):
+            directory = mount / path.relative_to(root)
+        elif path == Path("/"):
+            directory = mount
+        else:
+            continue
+        while directory.is_relative_to(mount):
+            file = directory / ("memory.max" if unified else "memory.limit_in_bytes")
+            if file.is_file():
+                raw = file.read_text().strip()
+                if raw != "max":
+                    value = int(raw)
+                    if 0 < value < 2**60:
+                        limits.append(value)
+            if directory == mount:
+                break
+            directory = directory.parent
+    return limits
+
+
+def bootstrap(requirements, output):
+    """Measure this container allocation, never a controller's physical GPU IDs."""
+    from local_platform.native.cpu_resources import available_slots, quota_limits
+    quotas = quota_limits()
+    memory = _memory_limits()
+    if not quotas or not memory:
+        raise RuntimeError("Pod worker requires finite CPU and memory cgroup limits")
+    cpu, quota, memory_mib = available_slots(), min(quotas), min(memory) // MIB
+    if (cpu < requirements["cpu_slots"] or quota != requirements["cpu_slots"]
+            or not requirements["memory_mib"] <= memory_mib <= requirements["memory_mib"] + 1):
+        raise RuntimeError("Actual Pod CPU/memory allocation differs from the frozen profile")
+    storage = os.statvfs(output)
+    free_mib = storage.f_bavail * storage.f_frsize // MIB
+    if free_mib < requirements["ephemeral_storage_mib"]:
+        raise RuntimeError("Attempt filesystem has insufficient free bytes")
+    devices, visible = [], []
+    if requirements["gpu_memory_mib"]:
+        from local_platform.execution_capacity.gpu import discover, _cuda_visible_uuids
+        devices = discover()
+        visible = sorted(_cuda_visible_uuids())
+        if (len(devices) != 1 or visible != [devices[0]["uuid"]]
+                or not re.fullmatch(r"GPU-[a-fA-F0-9-]+", visible[0])
+                or devices[0]["memory_total_mib"] < requirements["gpu_memory_mib"]
+                or devices[0]["memory_free_mib"] < requirements["gpu_memory_mib"]):
+            raise RuntimeError("Pod must expose exactly its healthy whole GPU with the required VRAM")
+        devices = [{key: row[key] for key in ("uuid", "memory_total_mib", "memory_free_mib")} for row in devices]
+    elif list(Path("/dev").glob("nvidia[0-9]*")):
+        raise RuntimeError("CPU profile unexpectedly exposes NVIDIA compute devices")
+    return {"schema": "sim-platform-bootstrap.v1", "cpu_slots": cpu, "cpu_quota_slots": quota,
+            "memory_limit_mib": memory_mib, "ephemeral_storage_free_mib": free_mib,
+            "ephemeral_storage_evidence": "filesystem_free_bytes_not_cgroup_quota",
+            "gpu_devices": devices, "cuda_visible_uuids": visible}
+
+
+class ControlClient:
+    def __init__(self, envelope, token, pod_uid):
+        url = envelope["callback_url"].rstrip("/")
+        parsed = urlsplit(url)
+        if (parsed.scheme not in {"https", "http"} or not parsed.hostname or parsed.username or parsed.password
+                or parsed.query or parsed.fragment):
+            raise ValueError("Invalid controller callback URL")
+        self.url = url + "/api/cluster-execution/attempts/" + envelope["attempt_id"]
+        self.token, self.pod_uid, self.fencing_token = token, pod_uid, envelope["fencing_token"]
+        ca_file = os.environ.get("SIM_PLATFORM_CONTROLLER_CA")
+        self.ssl_context = ssl.create_default_context(cafile=ca_file)
+
+    def call(self, operation, **fields):
+        if operation not in {"start", "heartbeat", "result"}:
+            raise ValueError("Unknown controller operation")
+        payload = {"fencing_token": self.fencing_token, "pod_uid": self.pod_uid, **fields}
+        request = Request(self.url + "/" + operation, data=canonical(payload), method="POST",
+            headers={"Authorization": "Bearer " + self.token, "Content-Type": "application/json"})
+        # No retry: a failed start must never launch work; a failed heartbeat
+        # revokes local permission and an ambiguous result is reconciled remotely.
+        with urlopen(request, timeout=10, context=self.ssl_context) as response:
+            body = response.read(MAX_DOCUMENT_BYTES + 1)
+        if len(body) > MAX_DOCUMENT_BYTES:
+            raise ValueError("Controller response exceeds its budget")
+        value = json.loads(body)
+        if not isinstance(value, dict) or value.get("accepted") is not True:
+            raise RuntimeError("Controller rejected or fenced this Pod attempt")
+        return value
+
+
+@dataclass
+class Context:
+    envelope: dict
+    pod_uid: str
+    output: Path
+    runtime_root: Path
+    environment: dict
+    token: str
+    control: object
+    stop: threading.Event
+    deadline: float
+    log_bytes: int = 8 * MIB
+    _report: dict = field(default_factory=dict)
+    _lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def cancelled(self):
+        return self.stop.is_set() or time.monotonic() >= self.deadline
+
+    def check(self):
+        if self.stop.is_set():
+            raise InterruptedError("Attempt cancelled or its controller lease was lost")
+        if time.monotonic() >= self.deadline:
+            raise TimeoutError("Attempt wall deadline exceeded")
+
+    def report(self, value):
+        with self._lock:
+            self._report.update(value)
+
+    def evidence(self):
+        with self._lock:
+            return dict(self._report)
+
+
+def _heartbeat(context, done, interval):
+    while not done.wait(interval):
+        try:
+            value = context.control.call("heartbeat", evidence=context.evidence())
+            if value.get("cancelled") is True:
+                context.stop.set()
+                return
+        except Exception:
+            context.stop.set()
+            return
+
+
+def _descendants():
+    parents = {}
+    for path in Path("/proc").iterdir():
+        if not path.name.isdigit():
+            continue
+        try:
+            raw = (path / "stat").read_text(); fields = raw[raw.rfind(")") + 2:].split()
+            if fields[0] != "Z":
+                parents[int(path.name)] = int(fields[1])
+        except (FileNotFoundError, ProcessLookupError, PermissionError):
+            continue
+    owned, frontier = set(), {os.getpid()}
+    while frontier:
+        frontier = {pid for pid, parent in parents.items() if parent in frontier} - owned
+        owned.update(frontier)
+    return owned
+
+
+def reap_descendants():
+    """Pod PID1/subreaper owns orphaned model sessions as well as direct children."""
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        deadline = time.monotonic() + (1 if sig == signal.SIGTERM else 5)
+        while True:
+            children = _descendants()
+            if not children:
+                while True:
+                    try:
+                        if os.waitpid(-1, os.WNOHANG)[0] == 0:
+                            break
+                    except ChildProcessError:
+                        break
+                return
+            for pid in children:
+                try:
+                    os.kill(pid, sig)
+                except ProcessLookupError:
+                    pass
+            if time.monotonic() >= deadline:
+                break
+            time.sleep(.02)
+    raise RuntimeError("Worker descendants remain alive; result publication is forbidden")
+
+
+def run(envelope, *, token, pod_uid, input_root, output_root, runtime_root,
+        control=None, bootstrap_probe=bootstrap, handler_runner=run_handler,
+        reaper=reap_descendants, stop=None, heartbeat_seconds=2):
+    validate_envelope(envelope)
+    identifier(pod_uid)
+    if not isinstance(token, str) or len(token) < 16 or envelope["handler"] not in HANDLERS:
+        raise ValueError("Authenticated worker and fixed handler are required")
+    payload = envelope["payload"]
+    if (set(payload) - {"schema", "inputs", "input_subdirectory", "invocation"}
+            or payload.get("schema") != PAYLOAD_SCHEMA or not isinstance(payload.get("invocation"), dict)):
+        raise ValueError("A new portable payload is required; historical plans cannot be relocated")
+    output = prepare_output(output_root, envelope["scope"], envelope["run_id"], envelope["attempt_id"], pod_uid)
+    runtime_root = Path(runtime_root).resolve(strict=True)
+    allocated = bootstrap_probe(envelope["requirements"], output)
+    allocated["image_digest"] = envelope["image_digest"]
+    control = control or ControlClient(envelope, token, pod_uid)
+    # Admission is before native imports, input scanning or execution.
+    control.call("start", evidence=allocated)
+    stop = stop or threading.Event()
+    from local_platform.execution_capacity.gpu import child_environment
+    gpu = allocated["gpu_devices"][0]["uuid"] if allocated["gpu_devices"] else None
+    environment = child_environment(gpu, cpu_slots=envelope["requirements"]["cpu_slots"])
+    environment.update(SIM_PLATFORM_EXECUTION_IMAGE=envelope["image_digest"],
+                       SIM_PLATFORM_EXECUTION_PROFILE_SHA256=envelope["profile_sha256"],
+                       SIM_PLATFORM_RESOURCE_PROFILE=envelope["profile_id"],
+                       SIM_PLATFORM_RESOURCE_PROFILE_SHA256=envelope["profile_sha256"],
+                       SIM_PLATFORM_IMAGE_DIGEST=envelope["image_digest"],
+                       SIM_PLATFORM_MEMORY_MIB=str(envelope["requirements"]["memory_mib"]),
+                       SIM_PLATFORM_GPU_MEMORY_MIB=str(envelope["requirements"]["gpu_memory_mib"]),
+                       SIM_PLATFORM_EPHEMERAL_STORAGE_MIB=str(envelope["requirements"]["ephemeral_storage_mib"]))
+    context = Context(envelope, pod_uid, output, runtime_root, environment, token, control, stop,
+                      time.monotonic() + envelope["deadline_seconds"])
+    done = threading.Event()
+    heartbeat = threading.Thread(target=_heartbeat, args=(context, done, heartbeat_seconds),
+                                 daemon=True, name="cluster-attempt-heartbeat")
+    heartbeat.start()
+    value = None
+    original_environment = dict(os.environ)
+    try:
+        context.check()
+        subdirectory = payload.get("input_subdirectory", ".")
+        relative(subdirectory, root=True)
+        inputs = localize_inputs(payload["inputs"], ordinary(input_root, subdirectory))
+        if output.resolve().is_relative_to(inputs.root.resolve()) or inputs.root.resolve().is_relative_to(output.resolve()):
+            raise ValueError("Input and output mounts must not overlap")
+        invocation = resolve_references(payload["invocation"], inputs, output, runtime_root)
+        with (output / "localization.json").open("xb") as stream:
+            stream.write(canonical({**inputs.provenance, "image_digest": envelope["image_digest"],
+                                    "request_sha256": envelope["request_sha256"]}))
+        # Fixed in-process handlers (native probes/qualification) also spawn
+        # trusted children. They see the Pod allocation and no callback secret.
+        from .handlers import child_environment as handler_environment
+        os.environ.clear()
+        os.environ.update(handler_environment(environment))
+        value = handler_runner(envelope["handler"], invocation, context)
+        context.check()
+        if not isinstance(value, dict) or value.get("cleanup_complete") is not True:
+            raise RuntimeError("Handler did not report complete reclamation")
+    except Exception as exc:
+        value = {**(value if isinstance(value, dict) else {}),
+                 "status": "cancelled" if isinstance(exc, InterruptedError) else "failed",
+                 "error": str(exc)[:2000], "cleanup_complete": False}
+    finally:
+        os.environ.clear()
+        os.environ.update(original_environment)
+        # Never publish until all descendants, including independent model
+        # sessions, are gone. A reclamation exception escapes without a result.
+        try:
+            reaper()
+        finally:
+            done.set()
+            heartbeat.join(timeout=12)
+    if heartbeat.is_alive():
+        raise RuntimeError("Heartbeat transport remains active; publication is forbidden")
+    value["cleanup_complete"] = True
+    result_file = output / "attempt-result.json"
+    with result_file.open("xb") as stream:
+        stream.write(canonical(value))
+    identity = {key: envelope[key] for key in ("scope", "run_id", "attempt_id", "fencing_token")}
+    identity["pod_uid"] = pod_uid
+    manifest = seal_outputs(output, identity, max_bytes=envelope["requirements"]["ephemeral_storage_mib"] * MIB)
+    manifest_file = output / "artifact-manifest.json"
+    with manifest_file.open("xb") as stream:
+        stream.write(canonical(manifest))
+    # Large native cases/trajectories never enter the control-plane transaction.
+    # The controller resolves both immutable descriptors before domain publication.
+    result = {"status": value["status"], "cleanup_complete": True,
+              "result_file": {"path": result_file.name, **file_identity(result_file)},
+              "artifacts": {"schema": "sim-platform-artifact-reference.v1", "path": manifest_file.name,
+                            **file_identity(manifest_file), "file_count": len(manifest["files"]),
+                            "manifest_sha256": manifest["sha256"]},
+              "output_directory": str(output), "bootstrap": allocated}
+    control.call("result", result=result)
+    return result
+
+
+def main():
+    import ctypes
+    if ctypes.CDLL(None, use_errno=True).prctl(36, 1, 0, 0, 0) != 0:
+        raise RuntimeError("Worker could not become the descendant subreaper")
+    path = Path(os.environ["SIM_PLATFORM_JOB_ENVELOPE_PATH"])
+    raw = path.read_bytes()
+    if len(raw) > MAX_DOCUMENT_BYTES:
+        raise ValueError("Worker envelope exceeds its byte budget")
+    envelope = json.loads(raw)
+    stop = threading.Event()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, lambda *_: stop.set())
+    result = run(envelope, token=os.environ["SIM_PLATFORM_WORKER_TOKEN"], pod_uid=os.environ["SIM_PLATFORM_POD_UID"],
+        input_root=os.environ.get("SIM_PLATFORM_INPUT_ROOT", "/inputs"),
+        output_root=os.environ.get("SIM_PLATFORM_OUTPUT_ROOT", "/outputs"),
+        runtime_root=os.environ.get("SIM_PLATFORM_RUNTIME_ROOT", str(Path(__file__).resolve().parents[2])), stop=stop)
+    return 0 if result.get("status") == "succeeded" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

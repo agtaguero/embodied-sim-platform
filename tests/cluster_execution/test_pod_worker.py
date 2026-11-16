@@ -1,0 +1,150 @@
+import ast
+import json
+import os
+from pathlib import Path
+import time
+from types import SimpleNamespace
+
+import pytest
+
+from local_platform.cluster_execution import worker
+from local_platform.cluster_execution.artifacts import INPUT_SCHEMA, PAYLOAD_SCHEMA, digest
+from local_platform.cluster_execution.handlers import CLI_MODULES, NATIVE_SERVICES, run_handler
+
+
+def envelope():
+    return {"schema": "sim-platform-job.v1", "scope": "test", "run_id": "run", "attempt_id": "attempt",
+            "fencing_token": 1, "profile_id": "cpu", "profile_sha256": "a" * 64,
+            "image_digest": "image@sha256:" + "a" * 64, "handler": "system.resource_probe",
+            "payload": {"schema": PAYLOAD_SCHEMA, "inputs": {"schema": INPUT_SCHEMA, "files": [], "sha256": digest([])},
+                        "invocation": {}},
+            "requirements": {"cpu_slots": 1, "memory_mib": 128, "gpu_memory_mib": 0, "ephemeral_storage_mib": 4},
+            "callback_url": "https://controller.test", "deadline_seconds": 5, "request_sha256": "b" * 64}
+
+
+class Controller:
+    def __init__(self, *, reject_start=False, cancel=False):
+        self.calls, self.reject_start, self.cancel = [], reject_start, cancel
+
+    def call(self, operation, **body):
+        self.calls.append((operation, body))
+        if operation == "start" and self.reject_start:
+            raise RuntimeError("fenced")
+        return {"accepted": True, "cancelled": self.cancel}
+
+
+def setup_worker(tmp_path, monkeypatch, **options):
+    inputs = tmp_path / "inputs"; inputs.mkdir()
+    real = os.statvfs
+    monkeypatch.setattr(os, "statvfs", lambda path: SimpleNamespace(f_flag=real(path).f_flag | os.ST_RDONLY))
+    return dict(token="test-worker-token-long", pod_uid="pod-a", input_root=inputs,
+                output_root=tmp_path / "outputs", runtime_root=tmp_path,
+                bootstrap_probe=lambda *_: {"gpu_devices": [], "cpu_slots": 1}, reaper=lambda: None, **options)
+
+
+def test_worker_start_precedes_execution_and_reap_precedes_publication(tmp_path, monkeypatch):
+    control = Controller(); events = []
+    def handler(name, invocation, context):
+        assert control.calls[0][0] == "start"
+        events.append("execute")
+        (context.output / "proof").write_text("done")
+        return {"status": "succeeded", "cleanup_complete": True}
+    args = setup_worker(tmp_path, monkeypatch, control=control, handler_runner=handler)
+    args["reaper"] = lambda: events.append("reap")
+    result = worker.run(envelope(), **args)
+    assert events == ["execute", "reap"]
+    assert control.calls[-1][0] == "result"
+    manifest = json.loads((Path(result["output_directory"]) / result["artifacts"]["path"]).read_bytes())
+    assert manifest["pod_uid"] == "pod-a"
+    assert result["status"] == "succeeded"
+
+
+def test_rejected_start_never_runs_handler(tmp_path, monkeypatch):
+    args = setup_worker(tmp_path, monkeypatch, control=Controller(reject_start=True),
+        handler_runner=lambda *_: pytest.fail("fenced worker executed"))
+    with pytest.raises(RuntimeError, match="fenced"):
+        worker.run(envelope(), **args)
+
+
+def test_large_result_is_immutable_artifact_not_control_transaction(tmp_path, monkeypatch):
+    monkeypatch.setenv("SIM_PLATFORM_WORKER_TOKEN", "must-not-reach-native-children")
+    control = Controller()
+    def handler(name, invocation, context):
+        assert os.environ["SIM_PLATFORM_MEMORY_MIB"] == "128"
+        assert "SIM_PLATFORM_WORKER_TOKEN" not in os.environ
+        return {"status": "succeeded", "cleanup_complete": True, "large": "x" * 1024**2}
+    result = worker.run(envelope(), **setup_worker(tmp_path, monkeypatch, control=control, handler_runner=handler))
+    assert len(json.dumps(control.calls[-1][1]).encode()) < 16384
+    assert result["result_file"]["size_bytes"] > 1024**2
+    assert json.loads((Path(result["output_directory"]) / "attempt-result.json").read_bytes())["large"] == "x" * 1024**2
+    assert os.environ["SIM_PLATFORM_WORKER_TOKEN"] == "must-not-reach-native-children"
+
+
+def test_failed_reclamation_cannot_publish(tmp_path, monkeypatch):
+    control = Controller()
+    args = setup_worker(tmp_path, monkeypatch, control=control,
+        handler_runner=lambda *_: {"status": "succeeded", "cleanup_complete": True})
+    def failed_reap():
+        raise RuntimeError("unreaped")
+    args["reaper"] = failed_reap
+    with pytest.raises(RuntimeError, match="unreaped"):
+        worker.run(envelope(), **args)
+    assert not any(name == "result" for name, _ in control.calls)
+
+
+def test_heartbeat_cancellation_reaches_handler_and_cleanup(tmp_path, monkeypatch):
+    control = Controller(cancel=True)
+    def handler(name, invocation, context):
+        until = time.monotonic() + 2
+        while time.monotonic() < until:
+            context.check()
+            time.sleep(.01)
+        pytest.fail("cancellation did not reach handler")
+    args = setup_worker(tmp_path, monkeypatch, control=control, handler_runner=handler, heartbeat_seconds=.01)
+    result = worker.run(envelope(), **args)
+    assert result["status"] == "cancelled"
+    assert result["cleanup_complete"] is True
+
+
+def test_bootstrap_checks_actual_cgroup_and_cuda_uuid(tmp_path, monkeypatch):
+    from local_platform.native import cpu_resources
+    from local_platform.execution_capacity import gpu
+    monkeypatch.setattr(cpu_resources, "available_slots", lambda: 2)
+    monkeypatch.setattr(cpu_resources, "quota_limits", lambda: [2])
+    monkeypatch.setattr(worker, "_memory_limits", lambda: [128 * worker.MIB])
+    monkeypatch.setattr(os, "statvfs", lambda _: SimpleNamespace(f_bavail=1024 * worker.MIB, f_frsize=1))
+    monkeypatch.setattr(gpu, "discover", lambda: [{"uuid": "GPU-aaaa", "memory_total_mib": 100, "memory_free_mib": 80}])
+    monkeypatch.setattr(gpu, "_cuda_visible_uuids", lambda: {"GPU-aaaa"})
+    requirements = {"cpu_slots": 2, "memory_mib": 128, "gpu_memory_mib": 64, "ephemeral_storage_mib": 100}
+    assert worker.bootstrap(requirements, tmp_path)["cuda_visible_uuids"] == ["GPU-aaaa"]
+    monkeypatch.setattr(gpu, "_cuda_visible_uuids", lambda: {"GPU-bbbb"})
+    with pytest.raises(RuntimeError, match="exactly"):
+        worker.bootstrap(requirements, tmp_path)
+    monkeypatch.setattr(cpu_resources, "quota_limits", lambda: [])
+    with pytest.raises(RuntimeError, match="finite"):
+        worker.bootstrap(requirements, tmp_path)
+
+
+def test_registry_entries_exist_and_arbitrary_module_is_rejected():
+    root = Path(__file__).resolve().parents[2]
+    for module in CLI_MODULES.values():
+        parsed = ast.parse((root / (module.replace(".", "/") + ".py")).read_text())
+        assert any(isinstance(item, ast.If) and "__main__" in ast.unparse(item.test) for item in parsed.body), module
+    for module, name in NATIVE_SERVICES.values():
+        parsed = ast.parse((root / (module.replace(".", "/") + ".py")).read_text())
+        assert any(isinstance(item, ast.ClassDef) and item.name == name for item in parsed.body)
+    with pytest.raises(ValueError, match="Unknown trusted"):
+        run_handler("os.system", {"arguments": ["anything"]}, None)
+
+
+def test_resource_probe_runs_bounded_work_and_does_not_claim_qualification(tmp_path, monkeypatch):
+    control = Controller()
+    args = setup_worker(tmp_path, monkeypatch, control=control)
+    result = worker.run(envelope(), **args)
+    assert result["status"] == "succeeded"
+    root = Path(result["output_directory"])
+    value = json.loads((root / result["result_file"]["path"]).read_bytes())
+    assert value["probe"]["hash_iterations"] > 0
+    assert value["probe"]["native_qualification"] is False
+    manifest = json.loads((root / result["artifacts"]["path"]).read_bytes())
+    assert any(row["path"] == "resource-probe.json" for row in manifest["files"])

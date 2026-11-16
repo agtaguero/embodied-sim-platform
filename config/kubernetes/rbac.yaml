@@ -1,0 +1,66 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sim-platform
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sim-platform-controller
+  namespace: sim-platform
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sim-platform-worker
+  namespace: sim-platform
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: sim-platform-execution
+  namespace: sim-platform
+rules:
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [get, list, create, patch, delete]
+  - apiGroups: [""]
+    resources: [pods, secrets, configmaps]
+    verbs: [get, list, create, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: sim-platform-execution
+  namespace: sim-platform
+subjects:
+  - kind: ServiceAccount
+    name: sim-platform-controller
+    namespace: sim-platform
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: sim-platform-execution
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: sim-platform-node-inventory
+rules:
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: sim-platform-node-inventory
+subjects:
+  - kind: ServiceAccount
+    name: sim-platform-controller
+    namespace: sim-platform
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: sim-platform-node-inventory

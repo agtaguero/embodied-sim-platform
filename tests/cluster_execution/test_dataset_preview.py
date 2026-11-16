@@ -1,0 +1,82 @@
+import hashlib
+import io
+import os
+import threading
+from types import SimpleNamespace
+
+import numpy as np
+from PIL import Image
+import pytest
+
+from local_platform.cluster_execution.preview import run_preview
+from local_platform.data_assets.dataset import publish_dataset, read_manifest, write_episode
+from local_platform.generation_control.preview import EpisodePreview
+
+
+@pytest.fixture
+def dataset(tmp_path):
+    rgb = np.zeros((3, 8, 8, 3), np.uint8); rgb[1, :, :, 1] = 120
+    arrays = {'obs__rgb': rgb, 'obs__qpos': np.zeros((3, 2), np.float32),
+        'command__joint_position': np.ones((2, 2), np.float32), 'rewards': np.ones(2, np.float32),
+        'terminated': np.array([False, True]), 'truncated': np.zeros(2, bool),
+        'sim_time_ns': np.array([0, 100, 200], np.int64)}
+    metadata = {'task_id': 'push', 'profile': {'control_hz': 20}, 'provenance': {'backend_id': 'mujoco'},
+                'quality': {'accepted': True, 'native_success': True}, 'source_family_id': 'family', 'split': 'TRAIN'}
+    source = tmp_path / 'source'
+    path = write_episode(source, 'candidate-000000', arrays, metadata)
+    datasets = tmp_path / 'datasets'
+    publish_dataset(source, datasets, {'id': 'dataset', 'status': 'READY', 'task_id': 'push'}, [path])
+    return datasets / 'dataset'
+
+
+def test_preview_worker_decodes_exact_recorded_frame(dataset, tmp_path):
+    output = tmp_path / 'worker'; output.mkdir()
+    invocation = {'operation': 'frame', 'directory': str(dataset), 'dataset_id': 'dataset',
+                  'episode_id': 'candidate-000000', 'index': 1, 'field': 'obs__rgb'}
+    result = run_preview(invocation, SimpleNamespace(output=output, check=lambda: None))
+    rgb = np.asarray(Image.open(output / result['preview_file']))
+    assert rgb.shape == (8, 8, 3) and np.all(rgb[:, :, 1] == 120)
+    array = dataset / 'episodes/candidate-000000.npz'
+    array.write_bytes(b'corrupted')
+    with pytest.raises(Exception, match='完整性校验'):
+        run_preview(invocation, SimpleNamespace(output=output, check=lambda: None))
+
+
+def test_cloud_preview_never_decodes_arrays_on_controller_and_invalidates_cache(dataset, tmp_path, monkeypatch):
+    from local_platform.cluster_execution import runner
+    from local_platform.generation_control import preview as module
+    pixels = np.zeros((8, 8, 3), np.uint8)
+    image = io.BytesIO(); Image.fromarray(pixels).save(image, format='PNG')
+    raw = image.getvalue()
+    frame = tmp_path / 'preview.png'; frame.write_bytes(raw)
+    profile = SimpleNamespace(sha256='profile-one')
+    service = SimpleNamespace(dataset_directory=lambda _: dataset, dataset=lambda _: read_manifest(dataset),
+        stop=threading.Event(), manager=SimpleNamespace(cluster_execution=SimpleNamespace(profile_for=lambda *a, **kw: profile)))
+    calls = []
+    class Runner:
+        def __init__(self, _):
+            pass
+        def run(self, scope, identifier, handler, invocation, **kwargs):
+            assert handler == 'dataset.preview' and kwargs['route'] == 'dataset_preview'
+            assert set(kwargs['inputs']) == {'dataset/manifest.json', 'dataset/episodes/candidate-000000.json',
+                                             'dataset/episodes/candidate-000000.npz'}
+            calls.append(invocation['operation'])
+            return SimpleNamespace(result={'preview': {'frames': 3, 'image_keys': ['obs__rgb']}},
+                path=lambda _: frame, assert_current=lambda: None,
+                manifest={'files': [{'path': 'preview.png', 'size_bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()}]},
+                handle=SimpleNamespace(cleanup_inputs=lambda: None))
+    monkeypatch.setattr(runner, 'RemoteWorkerRunner', Runner)
+    monkeypatch.setattr(module, 'read_episode', lambda *a, **kw: pytest.fail('Controller decoded NPZ'))
+    preview = EpisodePreview(service)
+    assert preview.details('dataset', 'candidate-000000')['frames'] == 3
+    assert preview.frame('dataset', 'candidate-000000', 1, 'obs__rgb') == raw
+    assert preview.frame('dataset', 'candidate-000000', 1, 'obs__rgb') == raw
+    assert calls == ['metadata', 'frame']
+    array = dataset / 'episodes/candidate-000000.npz'; before = array.stat()
+    data = array.read_bytes(); array.write_bytes(data[:-1] + bytes([data[-1] ^ 1]))
+    os.utime(array, ns=(before.st_atime_ns, before.st_mtime_ns))
+    preview.frame('dataset', 'candidate-000000', 1, 'obs__rgb')
+    assert calls == ['metadata', 'frame', 'frame']
+    profile.sha256 = 'new-image-profile'
+    preview.frame('dataset', 'candidate-000000', 1, 'obs__rgb')
+    assert calls == ['metadata', 'frame', 'frame', 'frame']

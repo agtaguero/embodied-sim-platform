@@ -324,7 +324,10 @@ class RoboCasaModelRegistry(NativeModelRegistry):
             row["error"] = str(exc)
         return dict(row, training_provenance=training_provenance("robocasa"))
 
-    def submit(self, name=None):
+    def submit(self, name=None, *, _identifier=None):
+        cluster = getattr(self.compute_lock, 'cluster_execution', None)
+        if cluster is not None:
+            return cluster.model_qualifications.submit(self, 'robocasa', name=name)
         if name is not None and (not isinstance(name, str) or not 1 <= len(name) <= 120):
             raise _http(422, "模型名称需要 1–120 字符")
         if self.stop.is_set():
@@ -333,7 +336,7 @@ class RoboCasaModelRegistry(NativeModelRegistry):
             for old in self.models.list():
                 if self.owns(old) and old["status"] == "VALIDATING":
                     return old
-            identifier = uuid.uuid4().hex[:16]
+            identifier = _identifier or uuid.uuid4().hex[:16]
             folder = self._folder(identifier)
             folder.mkdir(parents=True)
             model = {"id": identifier, "name": name or "Official RoboCasa Pi0.5 PandaOmron", "created_at": now(),
@@ -378,6 +381,9 @@ class RoboCasaModelRegistry(NativeModelRegistry):
         return request
 
     def model(self, identifier, require_ready=False):
+        cluster = getattr(self.compute_lock, 'cluster_execution', None)
+        if cluster is not None:
+            return cluster.model_qualifications.model(self, identifier, 'robocasa', require_ready=require_ready)
         model = self._owned(identifier)
         if model["status"] == "READY":
             try:
@@ -401,6 +407,11 @@ class RoboCasaModelRegistry(NativeModelRegistry):
         return dict(model, training_provenance=training_provenance("robocasa"))
 
     def binding(self, identifier):
+        cluster = getattr(self.compute_lock, 'cluster_execution', None)
+        if cluster is not None:
+            profile = cluster.executor.resolve_profile('robocasa_model_validation', 'service.model_qualification')
+            proof = cluster.model_qualifications.binding(identifier, profile)
+            return {**proof['binding'], 'qualification_sha256': proof['qualification_sha256']}
         model = self.model(identifier, require_ready=True)
         config = self._request(model)["config"]
         return {"model_id": model["id"], "model_name": model["name"], "identity_sha256": model["identity_sha256"],
@@ -409,6 +420,9 @@ class RoboCasaModelRegistry(NativeModelRegistry):
                 **{key: config[key] for key in ("native_python", "model_python", "native_source")}}
 
     def execute(self, identifier):
+        cluster = getattr(self.compute_lock, 'cluster_execution', None)
+        if cluster is not None:
+            return cluster.model_qualifications.execute(self, identifier, 'robocasa')
         from local_platform.native.leases import reap_execution as _reap_execution
         model = self._owned(identifier)
         if model["status"] != "VALIDATING":

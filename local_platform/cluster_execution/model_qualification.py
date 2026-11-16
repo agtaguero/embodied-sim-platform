@@ -1,0 +1,479 @@
+"""Fresh whole-Pod model qualification; old host READY records grant no admission.
+
+The original native pipelines run unchanged against an in-memory model store.
+Their local stat snapshots remain race checks inside this Pod. The portable
+proof binds image/profile and freshly hashed input bytes, never inode authority.
+"""
+from __future__ import annotations
+
+from copy import deepcopy
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import threading
+from types import SimpleNamespace
+import uuid
+
+from .models import AttemptFenced
+
+
+SCHEMA = "cluster-model-qualification.v1"
+HANDLER = "service.model_qualification"
+SCOPES = {"vla": "model_validation", "robotwin": "robotwin_model_validation", "robocasa": "robocasa_model_validation"}
+MAX_PROOF_BYTES = 16 * 1024**2
+
+
+def _canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+
+
+def _digest(value):
+    return hashlib.sha256(_canonical(value)).hexdigest()
+
+
+def _identifier(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{16}", value):
+        raise ValueError("Model qualification requires a registered 16-character model identity")
+    return value
+
+
+def _read(path):
+    raw = Path(path).read_bytes()
+    if len(raw) > MAX_PROOF_BYTES:
+        raise ValueError("Model qualification proof exceeds its byte budget")
+    return json.loads(raw, parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
+
+
+def _write(path, value):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    raw = _canonical(value)
+    if len(raw) > MAX_PROOF_BYTES:
+        raise ValueError("Model qualification proof exceeds its byte budget")
+    with path.open("xb") as stream:
+        stream.write(raw)
+
+
+def _file_identity(path):
+    path = Path(path)
+    before = path.stat()
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        while chunk := stream.read(1024**2):
+            digest.update(chunk)
+    after = path.stat()
+    if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
+            after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+        raise ValueError("Model qualification input changed while hashing")
+    return {"sha256": digest.hexdigest(), "size_bytes": after.st_size}
+
+
+class _MemoryModels:
+    def __init__(self, directory):
+        self.directory = Path(directory)
+        self.directory.mkdir(parents=True)
+        self.lock = threading.RLock()
+        self.records = {}
+        from local_platform.worker_resources import reap_process
+        self.terminate = reap_process
+
+    def _get(self, table, identifier):
+        if table != "models":
+            raise ValueError("Qualification projection contains only model records")
+        return deepcopy(self.records[identifier])
+
+    def _save(self, table, value):
+        if table != "models":
+            raise ValueError("Qualification projection contains only model records")
+        self.records[value["id"]] = deepcopy(value)
+
+    def model(self, identifier):
+        return self._get("models", identifier)
+
+    def list(self):
+        return deepcopy(list(self.records.values()))
+
+
+class _PodLease:
+    def __init__(self, allocation):
+        self.allocation = allocation
+        self.id = allocation.context.envelope["attempt_id"]
+        self.fencing_token = allocation.context.envelope["fencing_token"]
+        self.cpu_slots = allocation.context.envelope["requirements"]["cpu_slots"]
+        self.gpu_uuid = allocation.context.environment.get("SIM_PLATFORM_ASSIGNED_GPU")
+        self.released = False
+
+    @property
+    def pass_fds(self):
+        self.assert_current()
+        return ()
+
+    def assert_current(self):
+        self.allocation.context.check()
+        if self.released:
+            raise AttemptFenced("Pod's qualification allocation was already reclaimed")
+        return self
+
+    def child_environment(self, environment=None):
+        from local_platform.execution_capacity.gpu import child_environment
+        from .handlers import child_environment as private_environment
+        self.assert_current()
+        return private_environment(child_environment(self.gpu_uuid, environment, cpu_slots=self.cpu_slots))
+
+    def release(self, outcome="completed"):
+        from .worker import reap_descendants
+        reap_descendants()
+        self.released = True
+
+
+class _PodAllocation:
+    """Use the already enforced container allocation, not a second local pool."""
+    owner_pass_fds = ()
+
+    def __init__(self, context):
+        self.context, self.lease = context, None
+
+    def assert_owner(self):
+        self.context.check()
+
+    def claim(self, scope, run_id, *, mode, cancel=None, **_):
+        self.context.check()
+        if mode != "gpu" or self.context.envelope["requirements"]["gpu_memory_mib"] <= 0:
+            raise ValueError("Real checkpoint qualification requires the assigned whole GPU")
+        if self.lease is not None:
+            raise RuntimeError("Qualification may consume its Pod allocation exactly once")
+        if cancel is not None and cancel():
+            return None
+        self.lease = _PodLease(self)
+        return self.lease
+
+
+def _runtime_settings(settings, context):
+    result = {}
+    for key in ("binding_path", "model_python", "native_python", "native_source"):
+        value = settings[key]
+        path = Path(value)
+        if not path.is_absolute():
+            path = context.runtime_root / path
+        if ".." in path.parts or not path.is_relative_to(context.runtime_root):
+            raise ValueError("Qualification runtime paths must remain inside the administrator's image root")
+        result[key] = str(path)
+    result["validation_timeout"] = min(settings.get("validation_timeout", 1800), context.envelope["deadline_seconds"])
+    return result
+
+
+def _inventory(paths, context):
+    records = []
+    for value in sorted(set(map(str, paths))):
+        context.check()
+        path = Path(value)
+        if path.is_relative_to(context.output):
+            # Generated requests/manifests are embedded in the immutable proof;
+            # their per-attempt locations are never cross-Pod input authority.
+            continue
+        if not path.is_absolute() or ".." in path.parts:
+            raise ValueError("Qualification inventory contains a noncanonical image location")
+        records.append({"path": str(path), **_file_identity(path)})
+    if not records or len(records) > 20000:
+        raise ValueError("Qualification requires a bounded nonempty content inventory")
+    return records
+
+
+def run_qualification(invocation, context):
+    if set(invocation) - {"kind", "model_id", "algorithm", "name", "settings"}:
+        raise ValueError("Unknown fixed qualification request field")
+    kind, model_id = invocation.get("kind"), _identifier(invocation.get("model_id"))
+    from local_platform.native.resource_requirements import minimum_model_vram
+    minimum = minimum_model_vram(invocation)
+    if minimum and context.envelope["requirements"]["gpu_memory_mib"] < minimum:
+        raise ValueError("Pod resource profile is below the known model minimum VRAM")
+    if kind not in SCOPES or not isinstance(invocation.get("settings"), dict):
+        raise ValueError("Model family requires administrator-owned image settings")
+    if Path(__file__).resolve().parents[2] != context.runtime_root:
+        raise ValueError("Qualification runtime root must match the imported immutable image code")
+    # The callback client retains its token in memory; descendants need no copy.
+    os.environ.pop("SIM_PLATFORM_WORKER_TOKEN", None)
+    models = _MemoryModels(context.output / "qualification")
+    allocation = _PodAllocation(context)
+    if kind == "vla":
+        from local_platform.vla.control import PretrainedControl
+        algorithm = invocation.get("algorithm")
+        if algorithm not in invocation["settings"].get("algorithms", []):
+            raise ValueError("VLA algorithm is not authorized by the image profile")
+        registry = PretrainedControl(models, allocation)
+        model = registry.submit(algorithm, _identifier=model_id)
+    else:
+        from importlib import import_module
+        module = import_module("local_platform." + kind + "_execution.model_registry")
+        registry_class = getattr(module, "RoboTwinModelRegistry" if kind == "robotwin" else "RoboCasaModelRegistry")
+        settings = _runtime_settings(invocation["settings"], context)
+        manager = SimpleNamespace(models=models, compute_lock=allocation, config=lambda: {kind + "_execution": settings})
+        registry = registry_class(manager)
+        model = registry.submit(invocation.get("name"), _identifier=model_id)
+    if model["status"] != "VALIDATING":
+        raise ValueError(model.get("error") or "Image model installation did not pass registration")
+    context.report({"phase": "model_qualification", "model_id": model_id, "kind": kind})
+    registry.execute(model_id)
+    model = models.model(model_id)
+    if model["status"] != "READY" or registry.processes or registry._pending_execution_cleanup:
+        raise ValueError("The complete native qualification pipeline did not finish READY and reclaimed")
+    context.check()
+    folder = models.directory / "models" / model_id
+    manifest = None
+    if kind == "vla":
+        from local_platform.models.control import ModelControl
+        from local_platform.vla.catalog import paths, ROOT
+        from local_platform.vla.control import implementation_sources
+        manifest = _read(folder / "manifest.json")
+        binding = ModelControl.pretrained_binding(models, model_id, verify_weights=True)
+        locations = paths(model["algorithm"])
+        installation = _read(locations["checkpoint_dir"] / "installation.json")
+        inputs = [locations["python"], locations["checkpoint_dir"] / "installation.json",
+                  ROOT / ".local-data/vla-fixtures/libero10-task0-init0.npz",
+                  ROOT / ".local-data/vla-fixtures/libero10-task0-init0.json"]
+        inputs += [locations["checkpoint_dir"] / row["path"] for row in installation["files"]]
+        inputs += [ROOT / name for name in implementation_sources(model["algorithm"])]
+    else:
+        local_proof = _read(folder / (kind + "-qualification.json"))
+        if local_proof.get("real_model_forward") is not True:
+            raise ValueError("Qualification lacks a verified real native checkpoint forward")
+        inputs = list(local_proof["input_snapshot"])
+        binding = registry.binding(model_id)
+        binding["binding_path"] = settings["binding_path"]
+        binding.pop("qualification_sha256", None)
+    content = _inventory(inputs, context)
+    portable_model = {key: value for key, value in model.items()
+                      if key not in {"qualification_path", "qualification_sha256", "manifest_path", "binding_path"}}
+    proof = {"schema": SCHEMA, "model_id": model_id, "kind": kind,
+        "profile_id": context.envelope["profile_id"], "profile_sha256": context.envelope["profile_sha256"],
+        "image_digest": context.envelope["image_digest"], "real_model_forward": True,
+        "native_control_verified": False, "model": portable_model, "manifest": manifest, "binding": binding,
+        "input_content": content, "input_content_sha256": _digest(content)}
+    proof["qualification_sha256"] = _digest(proof)
+    _write(context.output / "cluster-qualification.json", proof)
+    return {"status": "succeeded", "cleanup_complete": True, "qualification": proof}
+
+
+def _validate_proof(proof, profile_sha256, image_digest, model_id=None):
+    if (not isinstance(proof, dict) or proof.get("schema") != SCHEMA
+            or proof.get("real_model_forward") is not True or proof.get("kind") not in SCOPES
+            or proof.get("profile_sha256") != profile_sha256 or proof.get("image_digest") != image_digest
+            or (model_id is not None and proof.get("model_id") != model_id)):
+        raise AttemptFenced("Model qualification belongs to a different image/profile or lacks real forward evidence")
+    _identifier(proof.get("model_id"))
+    if (_digest({key: value for key, value in proof.items() if key != "qualification_sha256"}) != proof.get("qualification_sha256")
+            or _digest(proof.get("input_content")) != proof.get("input_content_sha256")
+            or proof.get("model", {}).get("id") != proof["model_id"] or proof["model"].get("status") != "READY"):
+        raise AttemptFenced("Portable model qualification content digest changed")
+    return proof
+
+
+def verify_proof(proof, context):
+    _validate_proof(proof, context.envelope["profile_sha256"], context.envelope["image_digest"])
+    from local_platform.native.resource_requirements import minimum_model_vram
+    minimum = minimum_model_vram(proof["model"])
+    if minimum and context.envelope["requirements"]["gpu_memory_mib"] < minimum:
+        raise AttemptFenced("Consumer Pod resource profile is below the known model minimum VRAM")
+    response = context.control.call("heartbeat", evidence={"qualification": {
+        "model_id": proof["model_id"], "qualification_sha256": proof["qualification_sha256"]}})
+    if response.get("cancelled"):
+        raise AttemptFenced("Model qualification consumer was cancelled")
+    content = proof["input_content"]
+    if not isinstance(content, list) or not 1 <= len(content) <= 20000:
+        raise ValueError("Portable qualification input inventory is invalid")
+    for row in content:
+        context.check()
+        path = Path(row["path"])
+        if not path.is_absolute() or ".." in path.parts or _file_identity(path) != {
+                "sha256": row.get("sha256"), "size_bytes": row.get("size_bytes")}:
+            raise AttemptFenced("Qualified image/model input bytes changed")
+    return proof
+
+
+class _FrozenRegistry:
+    def __init__(self, proof, context):
+        self.proof = proof
+        # This path is private to the Pod's emptyDir, but stable across attempts
+        # so a frozen native invocation does not retain another Pod's output path.
+        self.directory = Path("/tmp/sim-platform-qualified-models")
+        if proof["kind"] == "vla":
+            path = self.directory / "models" / proof["model_id"] / "manifest.json"
+            if path.exists():
+                if _read(path) != proof["manifest"]:
+                    raise AttemptFenced("Qualification projection already contains different model content")
+            else:
+                _write(path, proof["manifest"])
+
+    def model(self, model_id, **_):
+        if model_id != self.proof["model_id"]:
+            raise AttemptFenced("Requested model is outside the qualified projection")
+        return deepcopy(self.proof["model"])
+
+    def pretrained_binding(self, model_id, *, verify_weights=False):
+        from local_platform.models.control import ModelControl
+        return ModelControl.pretrained_binding(self, model_id, verify_weights=verify_weights)
+
+    def evaluation_binding(self, model_id, task_id=None, init_state_index=0, episodes=1):
+        from local_platform.models.control import ModelControl
+        return ModelControl.evaluation_binding(self, model_id, task_id, init_state_index, episodes)
+
+    def policy_config(self, run):
+        from local_platform.models.control import ModelControl
+        return ModelControl.policy_config(self, run)
+
+    def list(self):
+        return [deepcopy(self.proof["model"])]
+
+    def _get(self, table, identifier):
+        if table != 'models':
+            raise ValueError('Qualified projection only contains its model record')
+        return self.model(identifier)
+
+    def binding(self, model_id):
+        self.model(model_id)
+        return {**deepcopy(self.proof["binding"]), "qualification_sha256": self.proof["qualification_sha256"]}
+
+
+def frozen_registry(proof, context):
+    verify_proof(proof, context)
+    return _FrozenRegistry(proof, context)
+
+
+class ClusterModelQualifications:
+    def __init__(self, cluster_service):
+        self.service, self.executor = cluster_service, cluster_service.executor
+        self.directory = self.executor.store.directory / "models"
+
+    def _profile(self, kind, *, algorithm=None, model=None):
+        if model is not None:
+            profile = self.executor.configuration.profiles.get(model.get("cluster_profile_id"))
+            if (profile is None or model.get("cluster_profile_sha256") != profile.sha256
+                    or model.get("cluster_image_digest") != profile.image or HANDLER not in profile.handlers):
+                raise AttemptFenced("Frozen qualification profile changed; register a new model")
+        else:
+            route = SCOPES[kind]
+            selected = route + "." + algorithm if kind == "vla" and isinstance(algorithm, str) else route
+            if selected in self.executor.configuration.routes:
+                route = selected
+            profile = self.executor.resolve_profile(route, HANDLER)
+        if kind not in profile.qualification:
+            raise ValueError("Administrator must configure model qualification for this image family")
+        return profile
+
+    def submit(self, control, kind, *, algorithm=None, name=None):
+        from local_platform.native.serde import now
+        from local_platform.benchmarks.context import training_provenance
+        if kind not in SCOPES or control.stop.is_set():
+            raise ValueError("Model qualification is unavailable or stopping")
+        if name is not None and (not isinstance(name, str) or not 1 <= len(name) <= 120):
+            raise ValueError("Model name must contain 1..120 characters")
+        profile = self._profile(kind, algorithm=algorithm)
+        from local_platform.native.resource_requirements import require_model_vram
+        require_model_vram(profile, {"algorithm": algorithm})
+        if kind == "vla":
+            from local_platform.vla.catalog import MODELS
+            from local_platform.integration.native_profile import IO_PROFILE
+            if algorithm not in MODELS or algorithm not in profile.qualification[kind]["algorithms"]:
+                raise ValueError("VLA algorithm is not authorized by this execution profile")
+            execution_profile, benchmark = IO_PROFILE, "libero"
+            name = MODELS[algorithm]["name"]
+        else:
+            from importlib import import_module
+            module = import_module("local_platform." + kind + "_execution.model_registry")
+            algorithm, execution_profile, benchmark = module.ALGORITHM, module.PROFILE, kind
+            name = name or ("Official " + kind + " cloud qualification")
+        with control.models.lock:
+            for model in control.models.list():
+                if (model.get("cluster_model_kind") == kind and model.get("algorithm") == algorithm
+                        and model.get("status") == "VALIDATING" and model.get("cluster_profile_sha256") == profile.sha256
+                        and model.get("cluster_image_digest") == profile.image):
+                    return model
+            identifier = uuid.uuid4().hex[:16]
+            model = {"id": identifier, "name": name, "created_at": now(), "algorithm": algorithm,
+                "model_kind": "vision_language_action", "benchmark_id": benchmark,
+                "execution_profile": execution_profile, "io_profile_id": execution_profile,
+                "status": "VALIDATING", "model_ready": False, "native_control_verified": False,
+                "validation_stage": "queued", "validation": None, "error": None,
+                "cluster_model_kind": kind, "cluster_profile_id": profile.id,
+                "cluster_profile_sha256": profile.sha256, "cluster_image_digest": profile.image,
+                "training": training_provenance(benchmark), "manifest_path": None,
+                "manifest_sha256": None, "weights_sha256": None}
+            (self.directory / identifier).mkdir(parents=True)
+            control.models._save("models", model)
+            control.queue.put(identifier)
+            return model
+
+    def execute(self, control, identifier, kind):
+        from local_platform.native.serde import now
+        from .runner import RemoteWorkerRunner
+        model = control._owned(identifier)
+        if model["status"] != "VALIDATING":
+            return model
+        cancelled = lambda: control.stop.is_set() or control._owned(identifier)["status"] != "VALIDATING"
+        try:
+            profile = self._profile(kind, model=model)
+            from local_platform.native.resource_requirements import require_model_vram
+            require_model_vram(profile, model)
+            if (model.get("cluster_profile_sha256") != profile.sha256
+                    or model.get("cluster_image_digest") != profile.image):
+                raise AttemptFenced("Qualification profile changed while queued; register a new model")
+            invocation = {"kind": kind, "model_id": identifier, "name": model["name"]}
+            if kind == "vla":
+                invocation["algorithm"] = model["algorithm"]
+            verified = RemoteWorkerRunner(self.service).run(SCOPES[kind], "qualification-" + identifier,
+                HANDLER, invocation, route=SCOPES[kind], profile=profile, cancelled=cancelled)
+            proof = verified.result.get("qualification")
+            _validate_proof(proof, profile.sha256, profile.image, identifier)
+            if verified.json("cluster-qualification.json", max_bytes=MAX_PROOF_BYTES) != proof:
+                raise ValueError("Qualification result differs from its sealed proof file")
+            with control.models.lock:
+                if cancelled():
+                    raise AttemptFenced("Model qualification was cancelled before publication")
+                verified.assert_current()
+                folder = self.directory / identifier
+                verified.copy_file("cluster-qualification.json", folder / "cluster-qualification.json")
+                if proof["manifest"] is not None:
+                    source = "qualification/models/" + identifier + "/manifest.json"
+                    verified.copy_file(source, folder / "manifest.json")
+                self.executor.store.record_qualification(verified.attempt["attempt_id"], proof)
+                changes = deepcopy(proof["model"])
+                changes.update(cluster_model_kind=kind, cluster_profile_id=profile.id,
+                    cluster_profile_sha256=profile.sha256, cluster_image_digest=profile.image,
+                    cluster_qualification_sha256=proof["qualification_sha256"],
+                    qualification_sha256=proof["qualification_sha256"],
+                    qualification_path=str(folder / "cluster-qualification.json"),
+                    status="READY", model_ready=True, validation_stage="complete", finished_at=now())
+                control.models._save("models", changes)
+                return changes
+        except Exception as exc:
+            with control.models.lock:
+                current = control._owned(identifier)
+                if current["status"] == "VALIDATING":
+                    current.update(status="REJECTED" if kind == "vla" else "BLOCKED", model_ready=False,
+                                   validation_stage="failed", error=str(exc)[-3000:], finished_at=now())
+                    control.models._save("models", current)
+            raise
+
+    def binding(self, model_id, profile):
+        _identifier(model_id)
+        proof = _read(self.directory / model_id / "cluster-qualification.json")
+        _validate_proof(proof, profile.sha256, profile.image, model_id)
+        from local_platform.native.resource_requirements import require_model_vram
+        require_model_vram(profile, proof["model"])
+        self.executor.store.verify_qualification(model_id, proof["qualification_sha256"],
+                                                profile_sha256=profile.sha256, image_digest=profile.image)
+        return proof
+
+    def model(self, control, identifier, kind, *, require_ready=False):
+        model = control._owned(identifier)
+        if model["status"] == "READY":
+            try:
+                self.binding(identifier, self._profile(kind, model=model))
+            except (OSError, ValueError, AttemptFenced) as exc:
+                model.update(status="BLOCKED", model_ready=False, qualified_status="READY",
+                             error="Target-image qualification required: " + str(exc))
+        if require_ready and model["status"] != "READY":
+            raise ValueError(model.get("error") or "Model has no current target-image qualification")
+        return model

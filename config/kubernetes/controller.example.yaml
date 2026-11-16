@@ -1,0 +1,60 @@
+# Supply a controller image containing the locked control-plane dependencies.
+# Expose the callback Service through the deployment's authenticated TLS proxy.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sim-platform-controller
+  namespace: sim-platform
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: sim-platform-controller
+  template:
+    metadata:
+      labels:
+        app: sim-platform-controller
+    spec:
+      serviceAccountName: sim-platform-controller
+      containers:
+        - name: controller
+          image: REPLACE_WITH_CONTROLLER_IMAGE@sha256:REPLACE_WITH_DIGEST
+          command: [python, -m, uvicorn, local_platform.server:app, --host, "0.0.0.0", --port, "8000", --workers, "1"]
+          ports:
+            - containerPort: 8000
+              name: http
+          env:
+            - {name: SIM_PLATFORM_DATA, value: /state/platform}
+            - {name: SIM_PLATFORM_EXECUTION_BACKEND, value: kubernetes}
+            - {name: SIM_PLATFORM_CLUSTER_CONFIG, value: /etc/sim-platform/cluster.json}
+            - {name: SIM_PLATFORM_ALLOWED_HOSTS, value: "REPLACE_WITH_CONTROLLER_CALLBACK_HOST,sim-platform-controller,sim-platform-controller.sim-platform.svc"}
+          resources:
+            requests: {cpu: "2", memory: 2Gi, ephemeral-storage: 2Gi}
+            limits: {cpu: "2", memory: 2Gi, ephemeral-storage: 2Gi}
+          volumeMounts:
+            - {name: state, mountPath: /state}
+            - {name: inputs, mountPath: /shared/inputs}
+            - {name: outputs, mountPath: /shared/outputs}
+            - {name: configuration, mountPath: /etc/sim-platform, readOnly: true}
+      volumes:
+        - name: state
+          persistentVolumeClaim: {claimName: sim-platform-controller}
+        - name: inputs
+          persistentVolumeClaim: {claimName: sim-platform-inputs}
+        - name: outputs
+          persistentVolumeClaim: {claimName: sim-platform-outputs}
+        - name: configuration
+          configMap: {name: sim-platform-cluster-config}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sim-platform-controller
+  namespace: sim-platform
+spec:
+  selector:
+    app: sim-platform-controller
+  ports:
+    - {name: http, port: 8000, targetPort: http}

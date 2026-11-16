@@ -73,11 +73,16 @@ class NativeExecutionService:
             raise HTTPException(409, "需要未归档且身份有效的新计划")
         try:
             contract = self.contract(record["plan"])
-            preflight = self.freeze(record["plan"], contract["streams"], request)
+            cluster = getattr(self.manager, "cluster_execution", None)
+            cloud = None
+            if cluster is not None:
+                preflight, cloud = cluster.prepare_native(self, record, contract, request)
+            else:
+                preflight = self.freeze(record["plan"], contract["streams"], request)
         except (OSError, ValueError) as exc:
             raise HTTPException(409, f"{self.label} 原生预检未通过：" + str(exc)) from exc
         return {"request": request, "plan": record["plan"], "plan_name": record["name"],
-                "contract": contract, "preflight": preflight}
+                "contract": contract, "preflight": preflight, **({"cluster": cloud} if cloud is not None else {})}
 
     def preview(self, payload):
         built = self._build(payload)
@@ -110,6 +115,8 @@ class NativeExecutionService:
                      "requested_cases": built["plan"]["requested_cases"],
                      "streams": [{**row, "stream_id": self.id_prefix + digest([identifier, row["configuration_id"], row["eval_seed"]])}
                                  for row in built["contract"]["streams"]]}
+            if "cluster" in built:
+                value["cluster"] = built["cluster"]
             with self.store.lock, self.store.db:
                 self.store.db.execute(f"INSERT INTO {self.namespace}_executions VALUES(?,?,?,?)",
                                       (identifier, value["created_at"], encode(value), digest(value)))
@@ -194,6 +201,22 @@ class NativeExecutionService:
             raise HTTPException(409, "来源方案已归档或身份已变化")
         if self.contract(record["plan"]) != value["contract"]:
             raise HTTPException(409, "原生执行契约已改变")
+        cluster = getattr(self.manager, "cluster_execution", None)
+        if cluster is not None:
+            binding = value.get("cluster")
+            if not binding:
+                raise HTTPException(409, "需要在当前云端镜像中新建原生预检；旧本机资格不能迁移")
+            profile = cluster.native_profile(self, binding["preflight_request"])
+            if (not binding or binding.get("profile_sha256") != profile.sha256
+                    or binding.get("image_digest") != profile.image):
+                raise HTTPException(409, "需要在当前云端镜像中新建原生预检；旧本机资格不能迁移")
+            proof = cluster.executor.store.get(binding["preflight_attempt_id"])
+            if (proof["state"] != "succeeded" or not proof["cleanup_complete"]
+                    or proof["result_sha256"] != binding["preflight_result_sha256"]):
+                raise HTTPException(409, "云端原生预检证据不可用")
+            return value["preflight"]
+        if value.get("cluster"):
+            raise HTTPException(409, "云端执行定义只能在其冻结资源池中运行")
         current = self.freeze(value["plan"], value["streams"], value["preflight"])
         if current != value["preflight"]:
             raise HTTPException(409, "原生源码、模型、资产或运行环境已改变，请创建新执行")
@@ -310,11 +333,15 @@ class NativeExecutionService:
                 return
             self.store.update(run_id, status="running", started_at=now(), phase=self.starting_phase)
         cancelled = lambda: self.manager.stop.is_set() or self.store.get(run_id)["status"] == "cancelled"
-        result = self.execute_native(run, value, stream, output, cancelled=cancelled,
-                    phase=lambda phase: self._phase(run_id, phase),
-                    lease_fds=self.manager.execution_fds(run_id),
-                    runtime_environment=self.manager.execution_environment(run_id),
-                    ownership={"run_id": run_id, "execution_id": value["id"], "stream_id": stream["stream_id"]})
+        remote = None
+        if getattr(self.manager, "cluster_execution", None) is not None:
+            result, remote = self._execute_cluster(run, value, stream, output, cancelled)
+        else:
+            result = self.execute_native(run, value, stream, output, cancelled=cancelled,
+                        phase=lambda phase: self._phase(run_id, phase),
+                        lease_fds=self.manager.execution_fds(run_id),
+                        runtime_environment=self.manager.execution_environment(run_id),
+                        ownership={"run_id": run_id, "execution_id": value["id"], "stream_id": stream["stream_id"]})
         count = len(result["cases"])
         if count > stream["requested_cases"] or (result["status"] == "completed" and count != stream["requested_cases"]):
             raise ValueError("Native completion differs from the frozen case count")
@@ -324,7 +351,10 @@ class NativeExecutionService:
                          "plan_sha256": value["plan"]["sha256"], "preflight_sha256": value["preflight"]["sha256"]}
         result["sha256"] = digest(result)
         atomic_json(output / "platform-result.json", result)
-        self.manager.execution_fds(run_id)
+        if remote is not None:
+            remote.assert_current()
+        else:
+            self.manager.execution_fds(run_id)
         with self.store.lock, self.store.db:
             self.store.db.execute(f"UPDATE {self.namespace}_attempt_state SET result=?,sha256=?,phase='finished' WHERE run_id=?",
                                   (encode(result), result["sha256"], run_id))
@@ -334,6 +364,11 @@ class NativeExecutionService:
             status = "succeeded" if result["status"] == "completed" else "failed"
             self.store.update(run_id, status=status, finished_at=now(), result=result,
                               error=None if status == "succeeded" else result["stop_reason"] or result["status"])
+        if remote is not None:
+            remote.handle.cleanup_inputs()
+
+    def _execute_cluster(self, run, value, stream, output, cancelled):
+        return self.manager.cluster_execution.execute_native(self, run, value, stream, output, cancelled)
 
     def _phase(self, run_id, phase):
         # Cancelled runs are terminal in Store; cleanup evidence still advances

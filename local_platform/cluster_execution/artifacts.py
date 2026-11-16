@@ -1,0 +1,197 @@
+"""Content-bound inputs and attempt-private outputs for a remote worker.
+
+Locations are explicit references in a new portable payload. This module never
+rewrites historical absolute paths, qualification records, or their digests.
+"""
+from dataclasses import dataclass
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import stat
+
+
+INPUT_SCHEMA = "sim-platform-inputs.v1"
+PAYLOAD_SCHEMA = "sim-platform-portable-payload.v1"
+OUTPUT_SCHEMA = "sim-platform-attempt-artifacts.v1"
+MAX_FILES = 100_000
+_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\Z")
+_SHA = re.compile(r"[a-f0-9]{64}\Z")
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+
+
+def digest(value):
+    return hashlib.sha256(canonical(value)).hexdigest()
+
+
+def identifier(value):
+    if not isinstance(value, str) or not _ID.fullmatch(value):
+        raise ValueError("Invalid attempt path component")
+    return value
+
+
+def relative(value, *, root=False):
+    if root and value == ".":
+        return value
+    if (not isinstance(value, str) or not value or "\\" in value or "\x00" in value
+            or PurePosixPath(value).is_absolute() or any(p in {"", ".", ".."} for p in value.split("/"))):
+        raise ValueError("Artifact paths must be normalized relative POSIX paths")
+    return value
+
+
+def ordinary(root, name, *, exists=True):
+    root = Path(root).absolute()
+    target = root if name == "." else root / relative(name)
+    # Inspect the lexical path, including the mount root, before resolving it.
+    current = root
+    if current.is_symlink():
+        raise ValueError("Artifact roots must not be symbolic links")
+    for component in target.relative_to(root).parts:
+        current /= component
+        if current.is_symlink():
+            raise ValueError("Artifact paths must not contain symbolic links")
+    if exists and not target.exists():
+        raise ValueError("Missing artifact: " + name)
+    if not target.resolve().is_relative_to(root.resolve()):
+        raise ValueError("Artifact escapes its mount")
+    return target
+
+
+def file_identity(path):
+    path = Path(path)
+    before = path.lstat()
+    if not stat.S_ISREG(before.st_mode):
+        raise ValueError("Artifact must be an ordinary file")
+    stamp = lambda value: (value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns, value.st_ctime_ns)
+    sha = hashlib.sha256()
+    with path.open("rb") as stream:
+        if stamp(os.fstat(stream.fileno())) != stamp(before):
+            raise ValueError("Artifact changed before reading")
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            sha.update(block)
+        if stamp(os.fstat(stream.fileno())) != stamp(before):
+            raise ValueError("Artifact changed while reading")
+    if stamp(path.lstat()) != stamp(before):
+        raise ValueError("Artifact changed after reading")
+    return {"sha256": sha.hexdigest(), "size_bytes": before.st_size}
+
+
+@dataclass(frozen=True)
+class LocalizedInputs:
+    root: Path
+    manifest: dict
+
+    def path(self, name):
+        relative(name, root=True)
+        declared = {row["path"] for row in self.manifest["files"]}
+        if name != "." and name not in declared and not any(p.startswith(name + "/") for p in declared):
+            raise ValueError("Input reference is absent from the frozen manifest")
+        return ordinary(self.root, name)
+
+    @property
+    def provenance(self):
+        return {"schema": "sim-platform-localization.v1", "input_manifest_sha256": self.manifest["sha256"],
+                "mount_root": str(self.root), "identity_kind": "content_sha256", "historical_qualification_reused": False}
+
+
+def localize_inputs(manifest, root):
+    if not isinstance(manifest, dict) or set(manifest) != {"schema", "files", "sha256"} or manifest["schema"] != INPUT_SCHEMA:
+        raise ValueError("A newly frozen portable input manifest is required")
+    files = manifest["files"]
+    if not isinstance(files, list) or len(files) > MAX_FILES or digest(files) != manifest["sha256"]:
+        raise ValueError("Input manifest digest or file budget differs")
+    root = ordinary(Path(root), ".")
+    if not root.is_dir() or not os.statvfs(root).f_flag & os.ST_RDONLY:
+        raise ValueError("Worker input mount must be read-only")
+    declared = set()
+    for row in files:
+        if (not isinstance(row, dict) or set(row) != {"path", "sha256", "size_bytes"}
+                or not isinstance(row["sha256"], str) or not _SHA.fullmatch(row["sha256"])
+                or type(row["size_bytes"]) is not int or row["size_bytes"] < 0):
+            raise ValueError("Invalid input artifact identity")
+        name = relative(row["path"])
+        if name in declared:
+            raise ValueError("Duplicate input artifact")
+        declared.add(name)
+        if file_identity(ordinary(root, name)) != {key: row[key] for key in ("sha256", "size_bytes")}:
+            raise ValueError("Input content differs from its frozen manifest: " + name)
+    # A directory reference must not expose unbound files to an engine/importer.
+    actual = set()
+    for base, directories, names in os.walk(root, followlinks=False):
+        for name in list(directories):
+            if (Path(base) / name).is_symlink():
+                raise ValueError("Input trees must not contain symbolic links")
+        for name in names:
+            path = Path(base) / name
+            if path.is_symlink() or not path.is_file():
+                raise ValueError("Input trees must contain ordinary files")
+            actual.add(path.relative_to(root).as_posix())
+            if len(actual) > MAX_FILES:
+                raise ValueError("Input tree exceeds its file budget")
+    if actual != declared:
+        raise ValueError("Input mount contains undeclared or missing files")
+    return LocalizedInputs(root, manifest)
+
+
+def prepare_output(root, scope, run_id, attempt_id, pod_uid):
+    root = Path(root).absolute()
+    root.mkdir(parents=True, exist_ok=True)
+    relative_name = "/".join(identifier(v) for v in (scope, run_id, attempt_id, pod_uid))
+    destination = ordinary(root, relative_name, exists=False)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.mkdir(mode=0o700, exist_ok=False)
+    return destination
+
+
+def resolve_references(value, inputs, output, runtime_root):
+    """Resolve only explicit references; reject a legacy absolute-path payload."""
+    if isinstance(value, dict):
+        if any(key in value for key in ("$input", "$output", "$runtime")):
+            if len(value) != 1:
+                raise ValueError("Artifact references cannot contain extra fields")
+            key, name = next(iter(value.items()))
+            relative(name, root=True)
+            if key == "$input":
+                return str(inputs.path(name))
+            if key == "$runtime":
+                # Image-owned virtualenv executables legitimately use symlinks.
+                # Keep the lexical venv path while requiring the resolved bytes
+                # to remain on an immutable mount. Input references stay stricter.
+                path = Path(runtime_root) / name
+                if not path.exists() or not os.statvfs(path.resolve()).f_flag & os.ST_RDONLY:
+                    raise ValueError("Runtime references require immutable image files")
+                return str(path)
+            return str(ordinary(output, name, exists=False))
+        return {key: resolve_references(item, inputs, output, runtime_root) for key, item in value.items()}
+    if isinstance(value, list):
+        return [resolve_references(item, inputs, output, runtime_root) for item in value]
+    if isinstance(value, str) and value.startswith("/"):
+        raise ValueError("Legacy absolute paths require a newly frozen portable plan")
+    return value
+
+
+def seal_outputs(directory, identity, *, max_bytes):
+    """Describe private bytes only. The control plane owns final publication."""
+    directory = Path(directory)
+    files, total = [], 0
+    for base, directories, names in os.walk(directory, followlinks=False):
+        for name in list(directories):
+            if (Path(base) / name).is_symlink():
+                # Native engines create local asset links. They are never artifacts.
+                directories.remove(name)
+        for name in sorted(names):
+            path = Path(base) / name
+            if path.is_symlink():
+                continue
+            row = {"path": path.relative_to(directory).as_posix(), **file_identity(path)}
+            total += row["size_bytes"]
+            if total > max_bytes or len(files) >= MAX_FILES:
+                raise ValueError("Attempt output exceeds its artifact budget")
+            files.append(row)
+    files.sort(key=lambda row: row["path"])
+    value = {"schema": OUTPUT_SCHEMA, **identity, "files": files, "size_bytes": total}
+    return {**value, "sha256": digest(value)}

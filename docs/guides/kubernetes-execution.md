@@ -1,0 +1,193 @@
+# Kubernetes 执行资源池
+
+平台支持单控制面将独立任务分配到 Kubernetes 节点。控制面真实调用 HTTPS API 创建、
+观察和回收 Job/Pod；不会仅生成 YAML，也不会在集群不可用时改为本机执行。
+每个 attempt 使用一个 Pod，模拟器、策略进程、Unix socket 和本机子进程监管留在同一 Pod。
+这不等于单任务多节点模型并行，也不支持增加控制面副本数获得高可用。
+
+## 部署输入
+
+- 控制面保留独占本地/RWO 数据根，包括领域 SQLite 和 `cluster-attempts.sqlite3`。
+  所有 Pod worker 均不打开控制面数据库；不要将 SQLite WAL 放入 RWX/NFS。
+  部署固定为一个副本、一个 uvicorn worker，并使用 Recreate 更新；同一数据根的独占
+  owner lock 阻止第二个控制面。不能将多个独立数据根作为同一业务控制面的扩容方案。
+- 输入和输出使用跨节点可挂载的 RWX PVC。控制面分别挂载为 `controller_input_root`、
+  `controller_output_root`；worker 用 `input_root`、`output_root`。模型/官方源另用只读挂载，
+  或放入经过资格验证的 runtime 镜像。
+- 所有 profile 指定不可变镜像 digest、允许的固定 handler、CPU、RAM、最低 VRAM、临时空间、
+  时间预算。资源数值由管理员按真实执行验证制定；示例中的数字只展示格式，不授予模型资格。
+- worker 镜像必须已安装该 handler 的锁定依赖和独立原生运行环境。
+  [Dockerfile.worker](../../config/kubernetes/Dockerfile.worker) 只向已安装环境的基础镜像复制源码，
+  不安装权重、不复制主机虚拟环境，也不把普通 Python 镜像视为可运行所有模拟器的镜像。
+  profile 的 `command` 仅可指定镜像内 Python 路径，后续参数固定为
+  `-m local_platform.cluster_execution.worker`，所有原生任务经过 worker 启动 fencing。
+
+按部署实际修改 [RBAC](../../config/kubernetes/rbac.yaml)、
+[PVC](../../config/kubernetes/storage.example.yaml)、
+[profile 配置](../../config/kubernetes/cluster.example.json) 和
+[单副本控制面](../../config/kubernetes/controller.example.yaml)。示例含明确占位符，不能原样发布。
+
+```bash
+docker build -f config/kubernetes/Dockerfile.worker \
+  --build-arg RUNTIME_IMAGE=<已安装运行环境的镜像@sha256:摘要> -t <工作镜像标签> .
+kubectl apply -f config/kubernetes/rbac.yaml
+kubectl apply -f <已配置的PVC清单>
+kubectl -n sim-platform create configmap sim-platform-cluster-config \
+  --from-file=cluster.json=<已配置的cluster.json>
+kubectl apply -f <已配置的controller清单>
+```
+
+构建并推送镜像后，将仓库返回的 digest 写入 profile。生产 callback 使用 HTTPS；私有 CA
+需要放入运行镜像的信任库。隔离开发集群可显式设置 `allow_http_callback: true`。
+Kubernetes API 始终校验 TLS；默认使用自动轮换的 ServiceAccount token 文件和 CA 文件，
+外部控制面也可配置 `client_certificate`、`client_key`。不在配置 JSON 或任务中传递 token 内容。
+
+`SIM_PLATFORM_EXECUTION_BACKEND=kubernetes` 和 `SIM_PLATFORM_CLUSTER_CONFIG` 选择集群后端；
+`SIM_PLATFORM_ALLOWED_HOSTS` 明确列出 callback/工作台主机名。profile 的 `routes` 为可信业务
+入口选择资源池；同一 handler 有多个 profile 时必须明确路由，不由客户端调低预算。
+
+示例完整列出各入口，镜像摘要、GPU 产品/容量、环境路径和资源数值均须按目标部署替换。
+`cpu-data` 需要数据格式、归档和导出依赖；`cpu-inspection` 需要其检查器依赖；渲染、模拟器、
+模型和托管外部策略分别配置运行镜像。JSON 中的资源数值仅是格式示例，不是实测最低需求。
+`dispatch_workers` 是控制面并发协调线程预算，既不是集群容量，也不以本机 GPU 数量限流。
+
+| 业务入口/route | 固定 handler | 示例 profile 与选择规则 |
+| --- | --- | --- |
+| `official_acquisition`、`composition_preview`、`dataset_composition` | `cli.data_acquisition`、`cli.data_composition` | `cpu-data` |
+| `rollout_check`、`rollout_delivery`、`dataset_inspection`、`dataset_preview` | `cli.rollout_check`、`cli.rollout_delivery`、`cli.lerobot_export`、`dataset.inspect`、`dataset.preview` | `cpu-data`；导出 profile 仍须具备官方读写器 |
+| `dataset_import`、`dataset_download`、`dataset_publication` | `cli.dataset_transfer`、`generation.publish` | `cpu-data` |
+| `asset_inspection`、`scene_inspection`、`runtime_inspection`、`resource_evaluation_inspection` | `cli.resource_inspection`、`cli.scene_composition`、`runtime.probe`、`runtime.resource_evaluation` | `cpu-inspection` |
+| `resource_trial`、`composed_task_inspection` | `cli.resource_execution`、`cli.composed_tasks` | `mujoco-resource-rendering`，预算包含原生渲染 |
+| `model_validation.<algorithm>` | `service.model_qualification` | `libero-groot17`、`libero-pi05`、`libero-oft`；缺少算法 override 时才查 `model_validation` |
+| `robotwin_model_validation`、`robocasa_model_validation` | `service.model_qualification` | `robotwin-pi05`、`robocasa-pi05`，完整资格流水线同 Pod |
+| 已注册模型的 native、`generic_run`、`qualified_composed_instances` | `service.native[_preflight]`、`service.evaluation[_preflight]`、`service.resource_evaluation[_preflight]` | 自动使用该模型已冻结的 `cluster_profile_id`，重新核对 profile/image/证明及 handler 授权 |
+| `external_model_validation[.<deployment_id>]` | `service.external_validation` | `managed-external-model`；不同托管配置使用 deployment override，后续模型评测自动沿用对应验证 profile |
+| 无注册模型的 `generic_run`、`qualified_composed_instances` | 对应 evaluation/preflight handler | 使用业务 route；不会通过请求参数选择更低资源 profile |
+| `maniskill_native`、`simpler_native`、`robodojo_native` | `service.native`、`service.native_preflight` | 各自 `native-*` 镜像；镜像内置策略 ID 不冒充已注册模型 |
+| `generation.<provider>` | `generation.freeze`、`generation.catalog`、`cli.generation` | 示例列出当前所有 provider；同一任务的 freeze 与执行使用相同 profile |
+| 可选 `generation_catalog.<provider>` | `generation.catalog` | 仅展示扫描可单独配同 image 的 CPU profile；不授权实际生成 |
+| `capture.portable`、`capture.maniskill`、`capture.robotwin` | `capture.catalog`、`capture.freeze`、`capture` | 按 recipe 选择 MuJoCo、ManiSkill、RoboTwin profile，整段交互会话保留同一个 Pod |
+| `capture_publication` | `capture.publish` | `cpu-data`，读回完整录制并形成发布产物 |
+
+模型的资格、预检和执行不能通过不同 profile 复用证明；模型路由来自已登记的资格记录，
+客户端无权指定 profile。管理员修改 profile/image 后，需要重新资格验证并冻结新任务。
+多个 VLA 算法不必修改同一全局 route 来切换；算法专用 override 在注册时选择并保存。
+
+示例的 `generation-maniskill` 等家族 profile 是部署分组示例。只有同一镜像实际包含该组
+每个 provider 所需的独立运行环境、源码与资产，才能保留这种分组；否则按 provider 拆分
+profile，并将对应 `generation.<provider>` route 指向其真实镜像。资源预算需覆盖组内最大
+已验证需求。不同算法的模型资格仍各自登记，不能以共享 GPU 型号代替模型或镜像资格。
+
+配置还列出固定 CLI 的内部阶段入口，例如 `cli.vla_validate`、原生 probe 和 qualification
+capture；这些单阶段 handler 便于同镜像调用，不产生完整模型资格。只有
+`service.model_qualification` 完成全部阶段并被控制面登记后，模型才获得执行授权。
+
+## 资源与隔离
+
+CPU、memory、ephemeral-storage 的 requests 与 limits 相等。CPU/RAM 在 worker 启动前
+重新测量实际 cgroup 边界。临时 `emptyDir` 设置 sizeLimit；PVC 输出仍受该存储系统自身配额
+及任务文件预算约束，不能把 PVC 空闲字节检查称为容器临时存储隔离。
+
+worker 只挂载输入清单指定的子目录。输出 PVC 由固定初始化容器创建 `attempts/<attempt_id>`，
+业务 worker 只获得该目录的可写挂载。初始化容器与 worker 使用相同镜像身份和 CPU/RAM/
+临时空间预算，初始化不申请 GPU。基础镜像的用户身份必须对输出卷有创建权限，初始化和
+worker 使用相同身份；目录权限为 `0700`。实际产物继续位于该目录下的
+`<scope>/<run_id>/<attempt_id>/<pod_uid>`，重复 Pod 不共享结果文件。
+若 `output_root` 是 PVC mount_path 的子目录，该子目录仍计入 PVC subPath；业务容器只在
+`output_root` 挂载自己的 attempt 目录。`controller_output_root` 必须指向同一逻辑数据根。
+通过 profile 的 `run_as_user`、`run_as_group`、`fs_group` 明确配置卷所属身份；这些字段作用于
+整个 Pod，初始化与业务容器继承相同设置。不能用 `0777` 代替正确的存储权限。
+
+GPU profile 使用整个 `nvidia.com/gpu: 1`，并声明 `gpu_class`：
+
+```json
+{
+  "name": "qualified-a100-40gb",
+  "product": "NVIDIA-A100-SXM4-40GB",
+  "memory_mib": 40536,
+  "sharing": "exclusive",
+  "homogeneous": true,
+  "node_selector": {
+    "nvidia.com/gpu.product": "NVIDIA-A100-SXM4-40GB",
+    "execution.sim-platform.io/gpu-sharing": "exclusive"
+  }
+}
+```
+
+示例型号和容量必须替换成实际节点信息。管理员仅为同型号、同显存的整卡池设置 exclusive
+标记；控制面核对 GFD 的 `gpu.count`、`gpu.memory`、产品、replicas/MIG/sharing 信息以及
+设备插件发布的整卡数量，拒绝 time-slicing、MPS、MIG 和容量不匹配的池。worker 再核对实际
+唯一 GPU UUID、可见设备及显存总量/余量。每次 attempt 独占整卡；这提供整卡级 VRAM 预留，
+并不提供多个任务共享一张卡的按 MiB 强制隔离。增加不同型号池只需新增经过验证的 profile，
+不依赖机器物理卡号。
+
+## 目标镜像的模型资格
+
+VLA、RoboTwin、RoboCasa 的注册和完整资格流水线在同一 Pod 中执行；包括安装身份检查、
+原生输入捕获、真实 checkpoint forward、结束身份复核和子进程回收。原资格代码使用 Pod
+内存中的模型仓储，不打开控制面 SQLite。控制面只保存经过封存读回的新证明。
+
+为包含 `service.model_qualification` 的 GPU profile 配置可信 `qualification`，例如：
+
+```json
+{
+  "qualification": {
+    "robotwin": {
+      "binding_path": ".local-data/model-bindings/robotwin-pi05.json",
+      "model_python": ".runtimes/envs/policy-pi05/bin/python",
+      "native_python": ".runtimes/envs/robotwin/bin/python",
+      "native_source": ".runtimes/sources/robotwin-source",
+      "validation_timeout": 1800
+    },
+    "vla": {"algorithms": ["pi05-libero"]}
+  }
+}
+```
+
+这些是格式示例，路径必须对应实际镜像及其固定绑定。客户端不能覆盖 settings。
+用于资格、preflight 和执行的 profile/image 必须一致；资源预算也包含同时存在的模拟器与
+策略。新证明采用 `cluster-model-qualification.v1`，绑定 image/profile、输入内容摘要及完整
+真实前向结果。inode/stat 只在资格 Pod 内检测读取竞争，不作为其他节点的资格身份。
+控制面将成功且已回收的资格 attempt 登记为唯一证明；原生 worker 使用前向控制面核验登记
+并重新核对输入字节，客户端自造 `real_model_forward: true` 不会获得资格。
+
+同 Pod 托管的外部模型使用 profile 的 `external_host` 指定 image 内固定配置和可选 Python
+路径，例如 `{"config_path":"config/deployment/model-host.json","python":".runtimes/envs/policy/bin/python"}`。
+外部模型任务仍须为 host、策略子进程和消费者合计声明资源。客户端不能提供任意启动命令，
+外部模型托管配置也不能替代观测/动作协议检查与原生评测资格。
+外部模型重新验证明确失败后撤销既有云端执行证明；旧 projection 即使仍在磁盘上也不能
+再次获得 worker 授权。取消验证保留已有证明，新的成功验证重新登记。
+
+## 所有权、故障和可观察状态
+
+`GET /api/cluster-execution` 提供 profile、节点容量/可分配上限、attempt 状态及 Pending 原因。
+这些节点容量不是实时空闲量，实际调度与资源竞争由 Kubernetes scheduler 处理。
+
+确定性 Job 名与持久 UID 绑定处理重复提交；worker 在导入原生库前以 Secret 中的随机 token、
+fencing token 和 Pod UID 领取执行权。即使 Job 控制器创建重复/替代 Pod，也只有一个 Pod 可
+执行该 attempt。Secret 不进入公开 attempt 响应，worker 不挂载 Kubernetes ServiceAccount token。
+
+结果只在当前 attempt 下发布一次。取消先禁止发布，再请求删除；自定义 Pod finalizer 保留
+终止证据，观察到容器真实退出后才确认回收。Job/Pod 消失、心跳超时、节点失联和 DELETE 成功
+均不单独证明进程已退出；不确定状态保留为未回收，阻止自动重试和迟到结果发布。
+不要手工移除 finalizer 或强制删 Pod 来伪造回收完成。节点丢失时先完成基础设施隔离和
+真实进程停止处置，再恢复控制面可核验的证据。
+
+控制面退出保留远程 attempt；重新启动继续 reconcile。worker 丢失控制面心跳时回收自身
+子进程。默认不重放仿真，不自动重试采集 step，不把已发布结果当作远程资源已释放。
+
+## 验证边界
+
+软件回归覆盖真实 HTTP 客户端、UID/权限 fencing、重复 Pod、取消、对象丢失、资源篡改和
+显存不足；真实 Kubernetes 验证另记录实际 Pod、节点、cgroup、取消及重启恢复证据。
+CPU 容器闭环不授予 GPU、模型、生成或导出资格。路径、镜像、协议或 runtime 身份改变后，
+原本机资格保持历史记录，必须在目标镜像重新资格验证并创建新计划。
+
+[2026-11-16 真实 kind 验收](../validation/validation-cluster-resource-pool-20261116.json)
+覆盖三节点中的双 worker 调度、CPU 饱和排队、运行前后取消、真实控制面进程重启及节点暂停。
+节点失联时未提前回收，恢复后才确认回收；重启后相同 attempt 和 Pod 成功完成。kind 节点
+共用一台物理主机，该证据不覆盖物理多机故障、生产共享存储或目标 GPU/runtime 镜像资格。
+
+Kubernetes 允许 Job 程序重复启动，且 GPU requests/limits 有独立约束；设计依据见
+[Job 文档](https://kubernetes.io/docs/concepts/workloads/controllers/job/) 和
+[GPU 调度文档](https://kubernetes.io/docs/tasks/manage-gpus/scheduling-gpus/)。

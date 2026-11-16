@@ -52,21 +52,25 @@ class ResourceEvaluationBindings:
                 self.leases.capacity, 'resource_runtime', uuid.uuid4().hex,
                 cancel=self.leases.stop, pending=self.leases.pending_leases)
             with self.leases._gate(), allocation as allocated:
-                with self.leases.owner_gate.lock:
-                    if self.leases.stop.is_set():
-                        raise RuntimeError('Resource runtime inspection is stopping')
-                    process = subprocess.Popen([self.composed.python, "-c", command], cwd=ROOT,
-                        env=allocated.child_environment(env), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                        start_new_session=True, pass_fds=(*allocated.pass_fds, self.leases._gate_fd))
-                    self.leases.processes[allocated.id] = process
-                try:
-                    output, _ = process.communicate(timeout=30)
-                    if process.returncode:
-                        raise subprocess.CalledProcessError(process.returncode, process.args)
-                finally:
-                    reap_process(process)
+                if getattr(allocated, 'remote', False):
+                    remote = allocated.run('runtime.resource_evaluation', {}, timeout=30)
+                    output = canonical(remote.result['identity'])
+                else:
                     with self.leases.owner_gate.lock:
-                        self.leases.processes.pop(allocated.id, None)
+                        if self.leases.stop.is_set():
+                            raise RuntimeError('Resource runtime inspection is stopping')
+                        process = subprocess.Popen([self.composed.python, "-c", command], cwd=ROOT,
+                            env=allocated.child_environment(env), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            start_new_session=True, pass_fds=(*allocated.pass_fds, self.leases._gate_fd))
+                        self.leases.processes[allocated.id] = process
+                    try:
+                        output, _ = process.communicate(timeout=30)
+                        if process.returncode:
+                            raise subprocess.CalledProcessError(process.returncode, process.args)
+                    finally:
+                        reap_process(process)
+                        with self.leases.owner_gate.lock:
+                            self.leases.processes.pop(allocated.id, None)
                 allocated.assert_current()
             if len(output) > 256 * 1024:
                 raise ValueError("Runtime identity exceeds its bound")
@@ -81,11 +85,11 @@ class ResourceEvaluationBindings:
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
             raise HTTPException(409, "固定实例模型评估运行时不可用：" + str(exc)[-800:]) from exc
 
-    def verify(self, plan, *, lease=None):
+    def verify(self, plan, *, lease=None, execution=None):
         binding = plan["resource_binding"]
         if binding.get("identity_sha256") != digest({k: v for k, v in binding.items() if k != "identity_sha256"}):
             raise HTTPException(409, "固定实例评估绑定摘要无效")
-        current = self.runtime(lease=lease)
+        current = self.runtime(lease=lease) if execution is None else execution
         if current != plan["execution"] or self.freeze(plan["request"]["instances"], current) != binding:
             raise HTTPException(409, "模型评估输入、原生环境或实现身份变化，请重新创建计划")
         self._verify_pin("resource_evaluation_plan", plan["id"], binding)

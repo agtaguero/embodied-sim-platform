@@ -1,0 +1,88 @@
+"""Versioned, bounded contracts shared by the controller and Pod workers."""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+
+
+SCHEMA = "sim-platform-job.v1"
+POD_FINALIZER = "execution.sim-platform.io/observed-termination"
+JOB_FINALIZER = "execution.sim-platform.io/observed-attempt"
+MAX_DOCUMENT_BYTES = 512 * 1024
+_IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\Z")
+_HANDLER = re.compile(r"[a-z][a-z0-9_.-]{0,95}\Z")
+_DNS_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z")
+
+
+class ClusterExecutionError(RuntimeError):
+    """A remote attempt could not satisfy its execution contract."""
+
+
+class AttemptConflict(ClusterExecutionError):
+    """An attempt or immutable execution identity conflicts with existing work."""
+
+
+class AttemptFenced(AttemptConflict):
+    """The caller is not the current, authenticated worker of this attempt."""
+
+
+class ClusterUnavailable(ClusterExecutionError):
+    """Cluster state is unavailable; do not fall back to local execution."""
+
+
+def canonical_json(value):
+    raw = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    if len(raw) > MAX_DOCUMENT_BYTES:
+        raise ValueError("Cluster execution document exceeds its byte budget")
+    return raw
+
+
+def document_digest(value):
+    return hashlib.sha256(canonical_json(value)).hexdigest()
+
+
+def identifier(value, name="identifier"):
+    if not isinstance(value, str) or not _IDENTIFIER.fullmatch(value):
+        raise ValueError(f"Invalid execution {name}")
+    return value
+
+
+def handler_name(value):
+    if not isinstance(value, str) or not _HANDLER.fullmatch(value):
+        raise ValueError("Invalid trusted execution handler")
+    return value
+
+
+def dns_label(value, name="Kubernetes name"):
+    if not isinstance(value, str) or not _DNS_LABEL.fullmatch(value):
+        raise ValueError(f"Invalid {name}")
+    return value
+
+
+def validate_envelope(value):
+    """Validate transport shape, not qualification or administrator authority."""
+    from local_platform.execution_capacity.resources import Resources
+
+    expected = {"schema", "scope", "run_id", "attempt_id", "fencing_token", "profile_id",
+                "profile_sha256", "image_digest", "handler", "payload", "requirements",
+                "callback_url", "deadline_seconds", "request_sha256"}
+    if not isinstance(value, dict) or set(value) != expected or value["schema"] != SCHEMA:
+        raise ValueError("Unsupported cluster execution envelope")
+    for name in ("scope", "run_id", "attempt_id", "profile_id"):
+        identifier(value[name], name)
+    handler_name(value["handler"])
+    if type(value["fencing_token"]) is not int or value["fencing_token"] < 1:
+        raise ValueError("Invalid execution fencing token")
+    if type(value["deadline_seconds"]) is not int or not 1 <= value["deadline_seconds"] <= 604800:
+        raise ValueError("Invalid execution deadline")
+    if not isinstance(value["payload"], dict):
+        raise ValueError("Execution payload must be an object")
+    Resources.from_dict(value["requirements"])
+    for key in ("profile_sha256", "request_sha256"):
+        if not isinstance(value[key], str) or not re.fullmatch(r"[0-9a-f]{64}", value[key]):
+            raise ValueError(f"Invalid {key}")
+    if not isinstance(value["image_digest"], str) or not re.fullmatch(r"[^\s@]+@sha256:[0-9a-f]{64}", value["image_digest"]):
+        raise ValueError("Execution image must be pinned by sha256 digest")
+    canonical_json(value)
+    return value

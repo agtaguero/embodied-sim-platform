@@ -1,6 +1,7 @@
 """Local-origin middleware and static frontend delivery."""
 from __future__ import annotations
 
+import os
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -9,7 +10,15 @@ from local_platform.runs.constants import ROOT
 
 
 def mount_local_middleware(app):
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
+    hosts = ["localhost", "127.0.0.1", "[::1]", "testserver"]
+    for host in os.environ.get('SIM_PLATFORM_ALLOWED_HOSTS', '').split(','):
+        host = host.strip()
+        if not host:
+            continue
+        if '*' in host or '/' in host or any(character.isspace() for character in host):
+            raise ValueError('SIM_PLATFORM_ALLOWED_HOSTS requires explicit hostnames')
+        hosts.append(host)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
 
     @app.middleware("http")
     async def local_origin(request: Request, call_next):

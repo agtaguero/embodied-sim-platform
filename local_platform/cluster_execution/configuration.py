@@ -1,0 +1,251 @@
+"""Administrator-owned cluster profiles; requests cannot lower resource budgets."""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+import json
+from pathlib import Path, PurePosixPath
+import re
+from urllib.parse import urlsplit
+
+from local_platform.execution_capacity.resources import Resources
+from .models import dns_label, document_digest, handler_name, identifier
+
+
+def _url(value, *, allow_http=False):
+    parsed = urlsplit(value)
+    if (parsed.scheme not in ({"https", "http"} if allow_http else {"https"}) or not parsed.hostname
+            or parsed.username or parsed.password or parsed.query or parsed.fragment):
+        raise ValueError("Cluster endpoints require a trusted HTTPS URL without credentials")
+    return value.rstrip("/")
+
+
+def _absolute(value):
+    path = PurePosixPath(value)
+    if not path.is_absolute() or ".." in path.parts or str(path) != value or value == "/":
+        raise ValueError("Volume mount must be a canonical absolute directory")
+    return value
+
+
+@dataclass(frozen=True)
+class Volume:
+    name: str
+    claim_name: str
+    mount_path: str
+    read_only: bool = True
+    sub_path: str | None = None
+
+    def __post_init__(self):
+        dns_label(self.name)
+        dns_label(self.claim_name, "persistent volume claim")
+        _absolute(self.mount_path)
+        if type(self.read_only) is not bool:
+            raise ValueError("Volume read_only must be explicit")
+        if self.sub_path is not None:
+            path = PurePosixPath(self.sub_path)
+            if not self.sub_path or path.is_absolute() or ".." in path.parts or str(path) != self.sub_path:
+                raise ValueError("Volume sub_path must be a canonical relative directory")
+
+
+@dataclass(frozen=True)
+class GPUClass:
+    """A homogeneous, exclusive NVIDIA device-plugin allocation class.
+
+    The selector must identify a product and an administrator-attested exclusive
+    node pool. At submission the controller also verifies GFD physical counts,
+    memory, replica and MIG labels, and worker startup verifies the assigned GPU.
+    """
+
+    name: str
+    product: str
+    memory_mib: int
+    node_selector: dict[str, str]
+    resource_name: str = "nvidia.com/gpu"
+    sharing: str = "exclusive"
+    homogeneous: bool = True
+
+    def __post_init__(self):
+        identifier(self.name, "GPU class")
+        if (self.resource_name != "nvidia.com/gpu" or self.sharing != "exclusive"
+                or self.homogeneous is not True):
+            raise ValueError("This executor requires homogeneous exclusive whole NVIDIA GPUs")
+        if type(self.memory_mib) is not int or self.memory_mib < 1:
+            raise ValueError("GPU class memory must be positive MiB")
+        if not self.product or self.product.endswith("-SHARED"):
+            raise ValueError("GPU class cannot use shared device-plugin products")
+        if (not isinstance(self.node_selector, dict)
+                or self.node_selector.get("nvidia.com/gpu.product") != self.product
+                or self.node_selector.get("execution.sim-platform.io/gpu-sharing") != "exclusive"
+                or any(not isinstance(k, str) or not isinstance(v, str) or not k or not v
+                       for k, v in self.node_selector.items())):
+            raise ValueError("GPU class requires product and exclusive-pool node selectors")
+
+
+@dataclass(frozen=True)
+class ClusterProfile:
+    id: str
+    image: str
+    handlers: tuple[str, ...]
+    resources: Resources
+    wall_seconds: int = 3600
+    command: tuple[str, ...] = ("python", "-m", "local_platform.cluster_execution.worker")
+    gpu_class: GPUClass | None = None
+    service_account: str = "default"
+    run_as_user: int | None = None
+    run_as_group: int | None = None
+    fs_group: int | None = None
+    qualification: dict = field(default_factory=dict)
+    external_host: dict | None = None
+
+    def __post_init__(self):
+        identifier(self.id, "profile")
+        if not re.fullmatch(r"[^\s@]+@sha256:[0-9a-f]{64}", self.image):
+            raise ValueError("Cluster profile image must be pinned by sha256 digest")
+        if not self.handlers or len(set(self.handlers)) != len(self.handlers):
+            raise ValueError("Cluster profile requires distinct trusted handlers")
+        for name in self.handlers:
+            handler_name(name)
+        if not isinstance(self.resources, Resources):
+            raise ValueError("Cluster profile requires validated Resources")
+        if type(self.wall_seconds) is not int or not 1 <= self.wall_seconds <= 604800:
+            raise ValueError("Cluster profile wall_seconds is outside the execution budget")
+        if not self.command or any(not isinstance(v, str) or not v or "\x00" in v for v in self.command):
+            raise ValueError("Cluster worker command must be a trusted nonempty argument vector")
+        if tuple(self.command[1:]) != ("-m", "local_platform.cluster_execution.worker"):
+            raise ValueError("Cluster command must launch the fenced worker with its image-owned Python interpreter")
+        dns_label(self.service_account, "worker service account")
+        for value in (self.run_as_user, self.run_as_group, self.fs_group):
+            if value is not None and (type(value) is not int or not 0 <= value <= 2**31 - 1):
+                raise ValueError("Container user/group IDs must be nonnegative integers")
+        if not isinstance(self.qualification, dict) or set(self.qualification) - {"vla", "robotwin", "robocasa"}:
+            raise ValueError("Unknown trusted model qualification family")
+        for kind, settings in self.qualification.items():
+            if not isinstance(settings, dict):
+                raise ValueError("Model qualification settings must be an object")
+            if kind == "vla":
+                if (set(settings) != {"algorithms"} or not isinstance(settings["algorithms"], list)
+                        or not settings["algorithms"] or any(not isinstance(key, str) for key in settings["algorithms"])):
+                    raise ValueError("VLA qualification must declare its allowed image algorithms")
+            else:
+                required = {"binding_path", "model_python", "native_python", "native_source"}
+                if not required <= set(settings) or set(settings) - required - {"validation_timeout"}:
+                    raise ValueError("Native qualification requires fixed image runtime paths")
+                for key in required:
+                    value = settings[key]
+                    if not isinstance(value, str) or not value or ".." in PurePosixPath(value).parts:
+                        raise ValueError("Qualification paths must be trusted image locations")
+            if not self.resources.gpu_count:
+                raise ValueError("Real model qualification requires an exclusive GPU profile")
+        if self.external_host is not None:
+            if (not isinstance(self.external_host, dict) or "config_path" not in self.external_host
+                    or set(self.external_host) - {"config_path", "python"}):
+                raise ValueError("External model host requires administrator-owned image configuration")
+            for value in self.external_host.values():
+                path = PurePosixPath(value) if isinstance(value, str) else None
+                if (path is None or not value or path.is_absolute() or ".." in path.parts
+                        or str(path) != value or value == "."):
+                    raise ValueError("External model host paths must be canonical relative image paths")
+        if bool(self.resources.gpu_memory_mib) != bool(self.gpu_class):
+            raise ValueError("GPU profiles must declare a matching exclusive GPU class")
+        if self.gpu_class and self.resources.gpu_memory_mib > self.gpu_class.memory_mib:
+            raise ValueError("Profile VRAM requirement exceeds its GPU allocation class")
+
+    @property
+    def sha256(self):
+        return document_digest(asdict(self))
+
+
+@dataclass(frozen=True)
+class ClusterConfiguration:
+    namespace: str
+    callback_url: str
+    profiles: dict[str, ClusterProfile]
+    volumes: tuple[Volume, ...]
+    input_root: str = "/inputs"
+    output_root: str = "/outputs"
+    runtime_root: str = "/app"
+    controller_input_root: str | None = None
+    controller_output_root: str | None = None
+    routes: dict[str, str] = field(default_factory=dict)
+    api_url: str = "https://kubernetes.default.svc"
+    token_path: str | None = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+    ca_path: str | None = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+    client_certificate: str | None = None
+    client_key: str | None = None
+    # Cluster-internal HTTP may be explicitly selected by an administrator. The
+    # Kubernetes API itself always verifies TLS and never permits verify=False.
+    allow_http_callback: bool = False
+    startup_seconds: int = 300
+    termination_seconds: int = 30
+    dispatch_workers: int | None = None
+    labels: dict[str, str] = field(default_factory=dict)
+
+    def __post_init__(self):
+        dns_label(self.namespace, "Kubernetes namespace")
+        _url(self.api_url)
+        _url(self.callback_url, allow_http=self.allow_http_callback)
+        if not self.profiles or any(key != profile.id for key, profile in self.profiles.items()):
+            raise ValueError("Cluster profiles must be indexed by their trusted identity")
+        if not self.volumes or sum(not volume.read_only for volume in self.volumes) != 1:
+            raise ValueError("Cluster execution requires exactly one writable output PVC mapping")
+        if (len({v.name for v in self.volumes}) != len(self.volumes)
+                or len({v.mount_path for v in self.volumes}) != len(self.volumes)):
+            raise ValueError("Cluster volume names and mount points must be distinct")
+        for path in (self.input_root, self.output_root, self.runtime_root):
+            _absolute(path)
+        for path in (self.controller_input_root, self.controller_output_root):
+            if path is not None:
+                _absolute(path)
+                if Path(path).resolve() != Path(path):
+                    raise ValueError("Controller PVC roots must be canonical local absolute paths")
+        for route, profile_id in self.routes.items():
+            identifier(route, "execution route")
+            if profile_id not in self.profiles:
+                raise ValueError("Execution route references an unknown trusted profile")
+        if not any(not volume.read_only and (self.output_root == volume.mount_path
+                   or self.output_root.startswith(volume.mount_path + "/")) for volume in self.volumes):
+            raise ValueError("Cluster output root must be inside an explicitly writable PVC")
+        if self.input_root == self.output_root:
+            raise ValueError("Cluster input and output roots must be distinct")
+        roots = [PurePosixPath(path) for path in (self.input_root, self.output_root, self.runtime_root)]
+        if any(left.is_relative_to(right) or right.is_relative_to(left)
+               for index, left in enumerate(roots) for right in roots[index + 1:]):
+            raise ValueError("Portable data roots must not shadow immutable runtime code or each other")
+        for value in (self.startup_seconds, self.termination_seconds):
+            if type(value) is not int or not 1 <= value <= 3600:
+                raise ValueError("Cluster lifecycle timeout must be in 1..3600 seconds")
+        if self.dispatch_workers is not None and (type(self.dispatch_workers) is not int or self.dispatch_workers < 1):
+            raise ValueError("Controller dispatch_workers must be a positive integer")
+        if bool(self.client_certificate) != bool(self.client_key):
+            raise ValueError("Kubernetes client certificate and key must be configured together")
+        if any(key.startswith("execution.sim-platform.io/") for key in self.labels):
+            raise ValueError("Deployment labels cannot override attempt ownership labels")
+
+    @classmethod
+    def from_dict(cls, value):
+        if not isinstance(value, dict) or value.get("schema") != "sim-platform-cluster.v1":
+            raise ValueError("Unsupported administrator cluster configuration")
+        fields = dict(value)
+        fields.pop("schema")
+        profiles = {}
+        for row in fields.pop("profiles"):
+            row = dict(row)
+            row["resources"] = Resources.from_dict(row["resources"])
+            row["handlers"] = tuple(row["handlers"])
+            if "command" in row:
+                row["command"] = tuple(row["command"])
+            if row.get("gpu_class") is not None:
+                row["gpu_class"] = GPUClass(**row["gpu_class"])
+            profile = ClusterProfile(**row)
+            if profile.id in profiles:
+                raise ValueError("Duplicate trusted cluster profile")
+            profiles[profile.id] = profile
+        fields["profiles"] = profiles
+        fields["volumes"] = tuple(Volume(**row) for row in fields["volumes"])
+        return cls(**fields)
+
+    @classmethod
+    def load(cls, path):
+        path = Path(path)
+        if path.stat().st_size > 256 * 1024:
+            raise ValueError("Cluster configuration exceeds its size budget")
+        return cls.from_dict(json.loads(path.read_text()))

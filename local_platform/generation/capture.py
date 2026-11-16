@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+from contextlib import nullcontext
 import json
 import logging
 import os
@@ -37,8 +38,11 @@ def code_identity(recipe=None):
 class CaptureService:
     def __init__(self, manager, generation, *, catalog=None):
         self.manager, self.generation = manager, generation
-        self.catalog = catalog or (lambda: capture_catalog(generation.catalog(),
+        self._local_catalog = catalog or (lambda: capture_catalog(generation.catalog(),
             manager.config() if callable(getattr(manager, "config", None)) else {}))
+        self.catalog = self._catalog
+        self.catalog_lock = threading.Lock()
+        self.cluster_catalog_cache = None
         self.root = Path(manager.directory) / "capture"
         self.root.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
@@ -46,6 +50,12 @@ class CaptureService:
         self.stop = threading.Event()
         self.thread = None
         self._recovered = False
+
+    def _catalog(self):
+        if getattr(self.manager, 'cluster_execution', None) is not None:
+            from local_platform.cluster_execution.capture import catalog
+            return catalog(self)
+        return self._local_catalog()
 
     def _assert_owner(self):
         self.manager.compute_lock.assert_owner()
@@ -55,6 +65,17 @@ class CaptureService:
             raise RuntimeError("Capture execution capacity has been released or is being reclaimed")
         record["execution_lease"].assert_current()
 
+    def _end_guard(self, record):
+        with self.lock:
+            return record.setdefault("end_lock", threading.RLock())
+
+    @staticmethod
+    def _publication_committed(record, manifest):
+        # Called under the same guard as _end: a successful promotion wins the
+        # terminal decision before cancellation can report a different outcome.
+        record["summary"]["dataset_id"] = manifest["id"]
+        record["ending"] = ("saved", "operator_finished", False)
+
     def _recover(self):
         if self._recovered:
             return
@@ -62,6 +83,14 @@ class CaptureService:
         for path in self.root.glob("cap-*/session.json"):
             saved = read_json(path)
             if saved.get("status") not in TERMINAL:
+                if saved.get('cluster_attempt_id'):
+                    cluster = getattr(self.manager, 'cluster_execution', None)
+                    if cluster is None:
+                        raise RuntimeError('恢复远程采集需要原集群配置；不能把失联 Pod 当作已回收')
+                    cluster.executor.cancel(saved['cluster_attempt_id'])
+                    attempt = cluster.executor.wait(saved['cluster_attempt_id'], timeout=30)
+                    if not attempt['cleanup_complete']:
+                        raise RuntimeError('远程采集尚未确认退出，保留恢复记录')
                 saved.update(status="interrupted", reason="control_plane_restarted", ended_at=now())
                 self._assert_owner()
                 atomic_json(path, saved)
@@ -81,12 +110,13 @@ class CaptureService:
         self.stop.set()
         errors = []
         with self.lock:
-            for record in self.sessions.values():
-                if record.get("owned") or record["summary"]["status"] not in TERMINAL:
-                    try:
-                        self._end(record, "interrupted", "control_plane_shutdown")
-                    except Exception as exc:
-                        errors.append(exc)
+            records = list(self.sessions.values())
+        for record in records:
+            if record.get("owned") or record["summary"]["status"] not in TERMINAL:
+                try:
+                    self._end(record, "interrupted", "control_plane_shutdown")
+                except Exception as exc:
+                    errors.append(exc)
         if self.thread:
             self.thread.join(timeout=2)
         if errors:
@@ -112,6 +142,9 @@ class CaptureService:
 
     def create(self, request):
         request = CaptureRequest.model_validate(request).model_dump()
+        if getattr(self.manager, 'cluster_execution', None) is not None:
+            from local_platform.cluster_execution.capture import create
+            return create(self, request)
         with self.lock:
             self._recover()
             recipe = self._recipe(request["recipe_id"])
@@ -121,7 +154,7 @@ class CaptureService:
             if mode not in {"gpu", "cpu_shared"}:
                 raise ValueError("Capture recipe must declare its resource mode")
             try:
-                lease = capacity.claim("capture", capture_id, mode=mode, timeout=0)
+                lease = capacity.claim("capture", capture_id, mode=mode, timeout=0, workload="execution")
             except CapacityUnavailable as exc:
                 raise HTTPException(409, str(exc)) from exc
             if lease is None:
@@ -233,57 +266,78 @@ class CaptureService:
     def command(self, capture_id, token, operation, packet=None):
         with self.lock:
             record = self._record(capture_id, token)
-            if record["summary"]["status"] in TERMINAL:
-                if operation == "cancel":
-                    return self._public(record)
-                raise HTTPException(409, "采集会话已结束")
-            if operation == "cancel":
+            command_lock = record.setdefault("command_lock", threading.RLock())
+        if operation == "cancel":
+            if record["summary"]["status"] not in TERMINAL:
                 self._end(record, "cancelled", "operator_cancelled")
-                return self._public(record)
-            self._assert_current(record)
-            if operation not in {"step", "heartbeat", "finish"}:
-                raise HTTPException(422, "未知采集操作")
-            if time.monotonic() - record["last_contact"] > LEASE_SECONDS:
-                self._end(record, "expired", "device_disconnected")
-                raise HTTPException(409, "设备连接租约已过期，会话已停止")
-            if time.monotonic() - record["started"] > record["summary"]["request"]["max_wall_seconds"]:
-                self._end(record, "expired", "wall_budget")
-                raise HTTPException(409, "采集时间预算已用尽")
-            if operation == "step":
-                try:
-                    packet = parse_packet(packet)
-                    packet.bounded_velocity()
-                except ValueError as exc:
-                    raise HTTPException(422, str(exc)) from exc
-                packet = packet.model_dump(mode="json")
-            record["last_contact"] = time.monotonic()
+            return self._public(record)
+        with command_lock:
+            record["command_active"] = True
             try:
-                record["process"].stdin.write(json.dumps({"operation": operation, "input": packet}) + "\n")
-                record["process"].stdin.flush()
-                result = self._receive(record, preserve_output=operation == "finish")
-                if operation == "finish":
-                    if result.get("episode_path"):
-                        record["summary"]["dataset_id"] = self._publish(record, result["episode_path"])["id"]
-                    record["summary"]["quality"] = result["quality"]
-                    self._end(record, "saved" if result.get("episode_path") else "rejected", "operator_finished")
-                else:
-                    record["view"] = result
-                    record["summary"]["steps"] = result["steps"]
-                return self._public(record)
-            except HTTPException:
-                # Recoverable input errors leave the native process responsive;
-                # finish failures cannot keep an exited worker owning compute.
-                if operation == "finish" and record["summary"]["status"] not in TERMINAL:
-                    self._end(record, "failed", "publication_failed", preserve_output=True)
-                raise
-            except Exception as exc:
-                self._end(record, "failed", "publication_failed" if operation == "finish" else "native_capture_failed",
-                          preserve_output=operation == "finish")
-                raise HTTPException(500, "采集已停止：" + str(exc)[:300]) from exc
+                if record["summary"]["status"] in TERMINAL:
+                    if operation == "cancel":
+                        return self._public(record)
+                    raise HTTPException(409, "采集会话已结束")
+                if operation == "cancel":
+                    self._end(record, "cancelled", "operator_cancelled")
+                    return self._public(record)
+                self._assert_current(record)
+                if operation not in {"step", "heartbeat", "finish"}:
+                    raise HTTPException(422, "未知采集操作")
+                if time.monotonic() - record["last_contact"] > LEASE_SECONDS:
+                    self._end(record, "expired", "device_disconnected")
+                    raise HTTPException(409, "设备连接租约已过期，会话已停止")
+                if time.monotonic() - record["started"] > record["summary"]["request"]["max_wall_seconds"]:
+                    self._end(record, "expired", "wall_budget")
+                    raise HTTPException(409, "采集时间预算已用尽")
+                if operation == "step":
+                    try:
+                        packet = parse_packet(packet)
+                        packet.bounded_velocity()
+                    except ValueError as exc:
+                        raise HTTPException(422, str(exc)) from exc
+                    packet = packet.model_dump(mode="json")
+                record["last_contact"] = time.monotonic()
+                try:
+                    if record.get('remote_capture'):
+                        response = record['remote_capture'].command(operation, packet)
+                        if operation == 'finish' and response.get('ok') and response.get('episode_path'):
+                            verified = record['remote_capture'].handle.wait(timeout=60)
+                            verified.copy_tree('capture', record['directory'] / 'output')
+                        record['responses'].put(response)
+                    else:
+                        record["process"].stdin.write(json.dumps({"operation": operation, "input": packet}) + "\n")
+                        record["process"].stdin.flush()
+                    result = self._receive(record, preserve_output=operation == "finish")
+                    self._assert_current(record)
+                    if operation == "finish":
+                        record["summary"]["quality"] = result["quality"]
+                        if result.get("episode_path"):
+                            record["summary"]["dataset_id"] = self._publish(record, result["episode_path"])["id"]
+                        self._end(record, "saved" if result.get("episode_path") else "rejected", "operator_finished")
+                    else:
+                        record["view"] = result
+                        record["summary"]["steps"] = result["steps"]
+                    return self._public(record)
+                except HTTPException:
+                    # Recoverable input errors leave the native process responsive;
+                    # finish failures cannot keep an exited worker owning compute.
+                    if operation == "finish" and record["summary"]["status"] not in TERMINAL:
+                        self._end(record, "failed", "publication_failed", preserve_output=True)
+                    raise
+                except Exception as exc:
+                    self._end(record, "failed", "publication_failed" if operation == "finish" else "native_capture_failed",
+                              preserve_output=operation == "finish")
+                    raise HTTPException(500, "采集已停止：" + str(exc)[:300]) from exc
+            finally:
+                record["command_active"] = False
 
     def _publish(self, record, path):
         self._assert_current(record)
         spec = record["spec"]
+        if record.get('remote_capture'):
+            from local_platform.cluster_execution.capture import publish
+            return publish(self, record, path)
         current = self._recipe(spec["recipe"]["id"])
         if current.get("identity_sha256") != spec["recipe"].get("identity_sha256") or current.get("execution") != spec["recipe"].get("execution"):
             raise HTTPException(409, "任务运行身份已改变，采集结果不能发布")
@@ -308,16 +362,22 @@ class CaptureService:
                         "target_episodes": 1, "split": split, "quality_origin": "native_teleoperation",
                         "format_verified": True, "native_success_verified": True, "device": spec["request"]["device"],
                         "capture_code_sha256": spec["capture_code_sha256"], "execution": spec["recipe"]["execution"]}
-            self._assert_current(record)
-            atomic_json(generation.root / "source-families.json", families)
-            atomic_json(generation.root / "source-family-aliases.json", aliases)
-            return publish_dataset(publication, generation.datasets, manifest, [path], max_bytes=spec["request"]["max_bytes"])
+            # The Pod-only normalization helper has no controller session. Real
+            # sessions arbitrate publication with cancel/close/watchdog cleanup.
+            with self._end_guard(record) if record.get("owned") else nullcontext():
+                self._assert_current(record)
+                atomic_json(generation.root / "source-families.json", families)
+                atomic_json(generation.root / "source-family-aliases.json", aliases)
+                manifest = publish_dataset(publication, generation.datasets, manifest, [path], max_bytes=spec["request"]["max_bytes"])
+                if record.get("owned"):
+                    self._publication_committed(record, manifest)
+                return manifest
 
     def _end(self, record, status, reason, *, preserve_output=False):
         # create, HTTP commands, close and watchdog may run on different threads.
         # Keep one explicit lease until both process reclamation and its durable
         # release succeed; retrying a failed end must preserve its first result.
-        with self.lock:
+        with self._end_guard(record):
             if not record.get("owned"):
                 return
             status, reason, preserve_output = record.setdefault("ending", (status, reason, preserve_output))
@@ -352,25 +412,30 @@ class CaptureService:
     def _watch(self):
         while not self.stop.wait(.5):
             with self.lock:
-                for record in self.sessions.values():
-                    if record["summary"]["status"] in TERMINAL and not record.get("owned"):
+                records = list(self.sessions.values())
+            for record in records:
+                if record["summary"]["status"] in TERMINAL and not record.get("owned"):
+                    continue
+                try:
+                    if record.get("ending"):
+                        self._end(record, *record["ending"][:2], preserve_output=record["ending"][2])
                         continue
-                    try:
-                        if record.get("ending"):
-                            self._end(record, *record["ending"][:2], preserve_output=record["ending"][2])
-                            continue
-                        elapsed = time.monotonic() - record["started"]
-                        if elapsed > record["summary"]["request"]["max_wall_seconds"]:
-                            self._end(record, "expired", "wall_budget")
-                        elif time.monotonic() - record["last_contact"] > LEASE_SECONDS:
-                            self._end(record, "expired", "device_disconnected")
-                        elif record["process"].poll() is not None:
-                            self._end(record, "failed", "native_worker_exited")
-                    except Exception:
-                        # A failed kill or inherited child descriptor keeps its
-                        # capacity reserved. Leave the handle available to retry.
-                        logging.getLogger(__name__).exception("Capture cleanup remains pending: %s", record["summary"]["id"])
-
+                    elapsed = time.monotonic() - record["started"]
+                    if elapsed > record["summary"]["request"]["max_wall_seconds"]:
+                        self._end(record, "expired", "wall_budget")
+                    elif record.get('remote_capture') and record['summary']['status'] == 'starting':
+                        if time.monotonic() > record['startup_deadline']:
+                            self._end(record, 'failed', 'remote_startup_timeout')
+                    elif record.get("command_active"):
+                        continue
+                    elif time.monotonic() - record["last_contact"] > LEASE_SECONDS:
+                        self._end(record, "expired", "device_disconnected")
+                    elif (record.get('remote_capture') or record["process"]).poll() is not None:
+                        self._end(record, "failed", "native_worker_exited")
+                except Exception:
+                    # A failed kill or inherited child descriptor keeps its
+                    # capacity reserved. Leave the handle available to retry.
+                    logging.getLogger(__name__).exception("Capture cleanup remains pending: %s", record["summary"]["id"])
 
 def mount_capture_api(app, service):
     @app.get("/api/capture-options")

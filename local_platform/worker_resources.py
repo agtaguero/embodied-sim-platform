@@ -43,7 +43,11 @@ def reap_process(process):
 def cpu_lease(capacity, scope, identifier, *, cancel=None, pending=None):
     if capacity is None:
         raise RuntimeError("Worker execution requires the application's resource pool")
-    lease = capacity.claim(scope, identifier, mode="cpu_shared", cancel=cancel)
+    if getattr(capacity, 'cluster_execution', None) is not None:
+        from local_platform.cluster_execution.runner import RemoteCoordinationLease
+        lease = RemoteCoordinationLease(capacity, scope, identifier, cancel)
+    else:
+        lease = capacity.claim(scope, identifier, mode="cpu_shared", cancel=cancel)
     if lease is None:
         raise RuntimeError("CPU execution cancelled or resource pool is stopping")
     try:
@@ -78,9 +82,21 @@ class DispatchPool:
     def start(self):
         # Reject bad deployment settings before accepting work, not after a
         # coordinator has dequeued and stranded the first task.
-        dispatch_workers(self.capacity.snapshot(), self.workload)
+        cluster = getattr(self.capacity, 'cluster_execution', None)
+        if cluster is not None:
+            self.capacity.assert_owner()
+            self._remote_dispatch_limit(cluster)
+        else:
+            dispatch_workers(self.capacity.snapshot(), self.workload)
         self.thread.start()
         return self
+
+    @staticmethod
+    def _remote_dispatch_limit(cluster):
+        configured = cluster.executor.configuration.dispatch_workers
+        # This bounds controller supervisor threads, not cluster compute capacity.
+        # Kubernetes admits each Pod from its complete, trusted profile.
+        return configured if configured is not None else dispatch_workers()
 
     def _run(self, item):
         try:
@@ -110,14 +126,18 @@ class DispatchPool:
             if not pending:
                 continue
             try:
-                snapshot = self.capacity.snapshot()
-                # An unavailable pool (closed or ownership lost) grants nothing; never
-                # hand work to claims that can only fail. Recheck on the next wake.
-                limit = dispatch_workers(snapshot, self.workload) if snapshot.get("cpu_slots") is not None else 0
+                cluster = getattr(self.capacity, 'cluster_execution', None)
+                if cluster is not None:
+                    self.capacity.assert_owner()
+                    snapshot, limit = {}, self._remote_dispatch_limit(cluster)
+                else:
+                    snapshot = self.capacity.snapshot()
+                    # An unavailable local owner cannot dispatch local workers.
+                    limit = dispatch_workers(snapshot, self.workload) if snapshot.get("cpu_slots") is not None else 0
             except Exception:
                 logging.getLogger(__name__).exception("%s could not read the resource pool", self.name)
                 continue
-            gpu_limit = min(limit, max(1, len(snapshot.get("gpu_devices", ())))) if limit else 0
+            gpu_limit = limit if cluster is not None else min(limit, max(1, len(snapshot.get("gpu_devices", ())))) if limit else 0
             with self.condition:
                 if self.stop.is_set():
                     return
@@ -133,8 +153,9 @@ class DispatchPool:
                     # devices without reserving any CPU. Keep CPU dispatchers
                     # independent so those waiters cannot hide runnable work
                     # from the resource pool's oldest-satisfiable admission.
-                    if ((mode == "gpu" and gpu_workers >= gpu_limit) or
-                            (mode != "gpu" and len(self.workers) - gpu_workers >= limit)):
+                    if ((cluster is not None and len(self.workers) >= limit) or
+                            (cluster is None and ((mode == "gpu" and gpu_workers >= gpu_limit) or
+                             (mode != "gpu" and len(self.workers) - gpu_workers >= limit)))):
                         continue
                     pending.remove(item)
                     worker = threading.Thread(target=self._run, args=(item,), name=self.name + "-task", daemon=True)

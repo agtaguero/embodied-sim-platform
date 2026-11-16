@@ -20,7 +20,11 @@ def application_lifespan(manager, resource_evaluation, dataset_assets, resources
             errors = []
             if manager._started:
                 manager.compute_lock.begin_shutdown()
+            deferred = []
             for service in reversed(started):
+                if getattr(service, 'close_after_manager', False):
+                    deferred.append(service)
+                    continue
                 try:
                     service.close()
                 except BaseException as exc:
@@ -34,6 +38,10 @@ def application_lifespan(manager, resource_evaluation, dataset_assets, resources
                 # inherit the owner FD. Keep our FD and databases until that
                 # thread can be reaped; never permit a concurrent recovery.
                 raise RuntimeError("服务收尾未完成，已停止接单并保留控制面与数据所有权") from errors[0]
+            # Remote callbacks and reconciliation remain available until every
+            # run/model dispatcher has finished cancelling or publishing.
+            for service in deferred:
+                service.close()
             try:
                 resources.close()
             finally:

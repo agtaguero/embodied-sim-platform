@@ -140,8 +140,18 @@ class NativeValidationMixin:
                     or completion.get('stopped_reason') != job.get('stopped_reason')
                     or completion.get('counts') != self._counts(self._candidates(job_id))):
                 raise HTTPException(409, '原生验收缺少一致的执行完成记录')
+            inspection_receipt = None
+            if getattr(self.manager, 'cluster_execution', None) is not None:
+                if self.dataset_assets is None:
+                    raise HTTPException(409, '云端原生验收需要已连接的托管数据检查服务')
+                inspection, inspection_receipt = self.dataset_assets._remote_inspect(manifest['id'], manifest['sha256'])
+                if inspection[0] != manifest:
+                    raise HTTPException(409, '远端数据检查与原生验收清单不一致')
+                episode_metadata = inspection[2]
+            else:
+                episode_metadata = (metadata for metadata, _ in iter_episodes(directory, manifest))
             frames = 0
-            for metadata, _ in iter_episodes(directory, manifest):
+            for metadata in episode_metadata:
                 if (metadata['quality'].get('accepted') is not True
                         or metadata['quality'].get('native_success') is not True
                         or metadata['task_id'] != plan['recipe']['task_id']):
@@ -153,6 +163,8 @@ class NativeValidationMixin:
                     raise HTTPException(409, '已有验收证据无法读回，请提交新的原生验收作业')
                 with self.lock:
                     self._verify_plan(plan)
+                    if inspection_receipt is not None:
+                        self.dataset_assets._sealed_inspection(manifest['id'], manifest['sha256'], inspection_receipt)
                     self._publish_native_validation(existing)
                 return existing
             exported = self.export_training_dataset(job['dataset_id'], {'format':'lerobot_v3'})
@@ -186,12 +198,14 @@ class NativeValidationMixin:
                 raise HTTPException(409, '原生验收证据不完整')
             with self.lock:
                 self._verify_plan(plan)  # Identity may change during a long CPU export.
+                if inspection_receipt is not None:
+                    self.dataset_assets._sealed_inspection(manifest['id'], manifest['sha256'], inspection_receipt)
                 if self.dataset(job['dataset_id'])['sha256'] != manifest['sha256']:
                     raise HTTPException(409, '验收期间数据集身份已改变')
                 record['sha256'] = digest(record)
                 self._publish_native_validation(record)
             return record
-        except (OSError, ValueError, KeyError, TypeError) as exc:
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
             raise HTTPException(409, '原生验收登记失败：' + str(exc)) from exc
         finally:
             lease.__exit__(None, None, None)

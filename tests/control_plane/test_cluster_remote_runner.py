@@ -1,0 +1,215 @@
+"""Existing services use content-bound remote attempts, not arbitrary local paths."""
+from pathlib import Path
+from types import SimpleNamespace
+import threading
+
+import pytest
+
+from local_platform.cluster_execution.artifacts import canonical, file_identity, seal_outputs
+from local_platform.cluster_execution.models import AttemptFenced
+from local_platform.cluster_execution.runner import RemoteWorkerRunner, stage_tree
+
+
+class Store:
+    def __init__(self):
+        self.lock = threading.RLock()
+        self.rows = []
+
+    def get(self, attempt_id):
+        return next(row for row in self.rows if row['attempt_id'] == attempt_id)
+
+    def list(self):
+        return list(self.rows)
+
+
+@pytest.fixture
+def remote(tmp_path):
+    inputs, outputs = tmp_path / 'inputs', tmp_path / 'outputs'
+    inputs.mkdir(); outputs.mkdir()
+    config = SimpleNamespace(controller_input_root=str(inputs), controller_output_root=str(outputs), output_root='/outputs')
+    store = Store()
+
+    def submit(scope, run_id, **kwargs):
+        attempt_id = 'attempt-' + str(len(store.rows) + 1)
+        identity = dict(scope=scope, run_id=run_id, attempt_id=attempt_id, fencing_token=len(store.rows) + 1, pod_uid='pod-1')
+        output_name = '/'.join(str(identity[key]) for key in ('scope', 'run_id', 'attempt_id', 'pod_uid'))
+        directory = outputs / 'attempts' / attempt_id / output_name
+        directory.mkdir(parents=True)
+        value = {'status': 'succeeded', 'cleanup_complete': True, 'value': {'answer': 42}}
+        (directory / 'attempt-result.json').write_bytes(canonical(value))
+        (directory / 'result.json').write_bytes(canonical({'answer': 42}))
+        manifest = seal_outputs(directory, identity, max_bytes=1024**2)
+        (directory / 'artifact-manifest.json').write_bytes(canonical(manifest))
+        result = {'status': 'succeeded', 'cleanup_complete': True, 'output_directory': '/outputs/' + output_name,
+                  'result_file': {'path': 'attempt-result.json', **file_identity(directory / 'attempt-result.json')},
+                  'artifacts': {'schema': 'sim-platform-artifact-reference.v1', 'path': 'artifact-manifest.json',
+                      **file_identity(directory / 'artifact-manifest.json'), 'manifest_sha256': manifest['sha256'],
+                      'file_count': len(manifest['files'])}}
+        attempt = {**identity, 'state': 'succeeded', 'cleanup_complete': True, 'cancelled_at': None,
+                   'result': result, 'envelope': {'requirements': {'ephemeral_storage_mib': 1}, 'payload': kwargs['payload']}}
+        store.rows.append(attempt)
+        return attempt
+
+    executor = SimpleNamespace(configuration=config, store=store, submit=submit,
+        resolve_profile=lambda route, handler: SimpleNamespace(id='trusted-profile'),
+        wait=lambda attempt_id, **kwargs: store.get(attempt_id))
+    runner = RemoteWorkerRunner(SimpleNamespace(executor=executor))
+    return runner, store
+
+
+def test_runner_freezes_inputs_and_verifies_all_artifacts_before_publishing(remote, tmp_path):
+    runner, store = remote
+    source = tmp_path / 'source'
+    source.write_text('verified input')
+    result = runner.run('inspection', 'request-1', 'cli.resource_inspection',
+                        {'request': {'entrypoint': {'$input': 'model.xml'}}}, inputs={'model.xml': source})
+    payload = store.rows[0]['envelope']['payload']
+    assert payload['inputs']['files'] == [{'path': 'model.xml', **file_identity(source)}]
+    staged = Path(runner.configuration.controller_input_root) / payload['input_subdirectory'] / 'model.xml'
+    assert not staged.exists()
+    assert source.read_text() == 'verified input'
+    assert result.result['value'] == {'answer': 42}
+    assert result.json('result.json') == {'answer': 42}
+    destination = tmp_path / 'published' / 'result.json'
+    result.copy_file('result.json', destination)
+    assert destination.read_text() == '{"answer":42}'
+    destination.write_text('existing unrelated content')
+    with pytest.raises(ValueError, match='different'):
+        result.copy_file('result.json', destination)
+
+
+def test_changed_artifact_or_published_path_is_rejected(remote):
+    runner, store = remote
+    handle = runner.begin('inspection', 'request-1', 'cli.resource_inspection', {'request': {}})
+    verified = handle.wait()
+    (verified.directory / 'result.json').write_text('{}')
+    with pytest.raises(ValueError, match='content'):
+        handle.wait()
+    store.rows[0]['result']['output_directory'] = '/outputs/another-attempt'
+    with pytest.raises(ValueError, match='path'):
+        handle.wait()
+
+
+def test_superseded_attempt_cannot_promote_a_previous_result(remote, tmp_path):
+    runner, store = remote
+    result = runner.run('inspection', 'request-1', 'cli.resource_inspection', {'request': {}})
+    store.rows.append({**store.rows[0], 'attempt_id': 'new-attempt', 'fencing_token': 2})
+    with pytest.raises(AttemptFenced, match='superseded'):
+        result.copy_file('result.json', tmp_path / 'must-not-publish')
+    assert not (tmp_path / 'must-not-publish').exists()
+
+
+def test_inputs_cannot_copy_symlinks_and_pre_submission_failure_cleans_its_bundle(remote, tmp_path):
+    runner, _ = remote
+    tree = tmp_path / 'tree'
+    tree.mkdir()
+    (tree / 'payload').write_text('data')
+    (tree / 'link').symlink_to(tree / 'payload')
+    with pytest.raises(ValueError, match='symbolic'):
+        stage_tree(tree)
+    with pytest.raises(ValueError, match='symbolic'):
+        runner.begin('inspection', 'request-1', 'cli.resource_inspection', {'request': {}}, inputs={'link': tree / 'link'})
+    assert list((Path(runner.configuration.controller_input_root) / 'bundles').iterdir()) == []
+
+
+def test_failed_reaped_attempt_exposes_only_verified_checkpoint_for_recovery(remote, tmp_path):
+    runner, store = remote
+    handle = runner.begin('official_acquisition', 'operation-1', 'cli.data_acquisition', {'request': {}})
+    before = handle.wait()
+    row = store.rows[0]
+    row['state'] = 'failed'
+    value = {'status': 'failed', 'cleanup_complete': True, 'error': 'download interrupted'}
+    (before.directory / 'attempt-result.json').write_bytes(canonical(value))
+    (before.directory / 'artifact-manifest.json').unlink()
+    identity = {key: row[key] for key in ('scope', 'run_id', 'attempt_id', 'fencing_token', 'pod_uid')}
+    manifest = seal_outputs(before.directory, identity, max_bytes=1024**2)
+    (before.directory / 'artifact-manifest.json').write_bytes(canonical(manifest))
+    row['result'].update(status='failed', result_file={'path': 'attempt-result.json', **file_identity(before.directory / 'attempt-result.json')},
+        artifacts={'schema': 'sim-platform-artifact-reference.v1', 'path': 'artifact-manifest.json',
+                   **file_identity(before.directory / 'artifact-manifest.json'), 'manifest_sha256': manifest['sha256'],
+                   'file_count': len(manifest['files'])})
+    from local_platform.cluster_execution.models import ClusterExecutionError
+    with pytest.raises(ClusterExecutionError):
+        handle.wait()
+    checkpoint = handle.wait(allow_failure=True)
+    assert checkpoint.result['status'] == 'failed'
+    checkpoint.copy_file('result.json', tmp_path / 'checkpoint.json')
+    row['cleanup_complete'] = False
+    with pytest.raises(AttemptFenced):
+        checkpoint.copy_file('result.json', tmp_path / 'must-not-copy')
+
+
+def test_existing_inspection_and_resource_workers_route_without_local_subprocess(remote, tmp_path, monkeypatch):
+    from local_platform.cluster_execution.runner import RemoteCoordinationLease
+    from local_platform.asset_inspection.service import AssetInspectionService
+    from local_platform.resource_execution.service import ResourceExecutionService
+    runner, store = remote
+    cluster = SimpleNamespace(executor=runner.executor)
+    capacity = SimpleNamespace(cluster_execution=cluster, assert_owner=lambda: None)
+    lease = RemoteCoordinationLease(capacity, 'asset_inspection', 'inspection-1')
+    scratch = tmp_path / 'scratch'
+    package = scratch / 'files'
+    package.mkdir(parents=True)
+    (package / 'model.xml').write_text('<mujoco/>')
+    instance = SimpleNamespace(_assert_execution=lambda: lease, worker_module='local_platform.asset_inspection.worker')
+    monkeypatch.setattr('subprocess.Popen', lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError('local subprocess bypass')))
+    assert AssetInspectionService._run_worker(instance, {'entrypoint': str(package / 'model.xml'), 'steps': 1}, scratch) == {'answer': 42}
+    invocation = store.rows[0]['envelope']['payload']['invocation']
+    assert invocation['request']['entrypoint'] == {'$input': 'files/model.xml'}
+    lease.release()
+    lease = RemoteCoordinationLease(capacity, 'resource_trial', 'trial-1')
+    instance = SimpleNamespace(_assert_execution=lambda: lease)
+    assert ResourceExecutionService._run_worker(instance, {'operation': 'sample', 'seed': 1}) == {'answer': 42}
+    lease.release()
+
+
+def test_selected_model_profile_bypasses_default_route_but_is_bound_to_trusted_registry(remote):
+    from dataclasses import replace
+    from local_platform.cluster_execution.configuration import ClusterProfile
+    from local_platform.execution_capacity.resources import Resources
+    runner, _ = remote
+    selected = ClusterProfile('qualified-model', 'image@sha256:' + 'a' * 64,
+                              ('cli.resource_inspection',), Resources(1, 512, 0, 1024))
+    runner.configuration.profiles = {selected.id: selected}
+    calls = []
+    submit = runner.executor.submit
+    def recording(*a, **kw):
+        calls.append(kw['profile_id'])
+        return submit(*a, **kw)
+    runner.executor.submit = recording
+    runner.executor.resolve_profile = lambda *a: pytest.fail('Selected model cannot be redirected by the generic fallback')
+    runner.run('inspection', 'qualified', 'cli.resource_inspection', {}, profile=selected)
+    assert calls == [selected.id]
+    with pytest.raises(ValueError, match='trusted model'):
+        runner.begin('inspection', 'forged', 'cli.resource_inspection', {}, profile={'id': selected.id})
+    runner.configuration.profiles[selected.id] = replace(selected, resources=Resources(1, 1024, 0, 1024))
+    with pytest.raises(AttemptFenced, match='profile changed'):
+        runner.begin('inspection', 'stale', 'cli.resource_inspection', {}, profile=selected)
+
+
+def test_existing_publication_checks_all_bytes_and_missing_files(remote, tmp_path):
+    runner, _ = remote
+    result = runner.run('inspection', 'tree', 'cli.resource_inspection', {})
+    directory = result.copy_tree('.', tmp_path / 'published')
+    result.verify_tree('.', directory)
+    (directory / 'result.json').write_text('changed bytes')
+    with pytest.raises(ValueError, match='bytes differ'):
+        result.verify_tree('.', directory)
+    (directory / 'result.json').unlink()
+    with pytest.raises(ValueError, match='inventory differs'):
+        result.verify_tree('.', directory)
+
+
+@pytest.mark.parametrize('cleanup_complete', [True, False])
+def test_sync_runner_cleans_only_durably_reclaimed_inputs_after_wait_failure(remote, cleanup_complete):
+    runner, store = remote
+    def interrupted(attempt_id, **kwargs):
+        store.get(attempt_id)['cleanup_complete'] = cleanup_complete
+        raise TimeoutError('remote wait timed out')
+    runner.executor.wait = interrupted
+    with pytest.raises(TimeoutError):
+        runner.run('inspection', 'interrupted', 'cli.resource_inspection', {}, inputs={'source.txt': b'input'})
+    payload = store.rows[0]['envelope']['payload']
+    staged = Path(runner.configuration.controller_input_root) / payload['input_subdirectory']
+    assert staged.exists() is not cleanup_complete
+    assert (Path(runner.configuration.controller_output_root) / 'attempts').exists()

@@ -304,6 +304,35 @@ class AssetInspectionService:
     def _run_worker(self, request, scratch):
         lease = self._assert_execution()
         request = dict(request, implementation_sha256=worker_code_identity(self.worker_module, ROOT))
+        if getattr(lease, 'remote', False):
+            from copy import deepcopy
+            from local_platform.cluster_execution.runner import stage_tree
+            handlers = {'local_platform.asset_inspection.worker': 'cli.resource_inspection',
+                        'local_platform.scene_composition.worker': 'cli.scene_composition',
+                        'local_platform.composed_tasks.worker': 'cli.composed_tasks'}
+            portable = deepcopy(request)
+            package = scratch / 'files'
+            def reference(value):
+                path = Path(value)
+                if not path.is_relative_to(package):
+                    raise ValueError('Inspection input is outside its newly staged file package')
+                return {'$input': 'files/' + path.relative_to(package).as_posix()}
+            if 'entrypoint' in portable:
+                portable['entrypoint'] = reference(portable['entrypoint'])
+            composition = portable.get('composition', portable)
+            if 'package_root' in composition:
+                if Path(composition['package_root']) != package:
+                    raise ValueError('Inspection package differs from its staged inputs')
+                composition['package_root'] = {'$input': '.'}
+                for node in composition['nodes']:
+                    if node.get('entrypoint'):
+                        node['entrypoint'] = reference(node['entrypoint'])
+            result = lease.run(handlers[self.worker_module],
+                {'request': portable, 'result_path': {'$output': 'result.json'}},
+                inputs=stage_tree(package, 'files'), timeout=65)
+            value = result.json('result.json', MAX_RESULT)
+            lease.assert_current()
+            return value
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', PYTHONPATH=str(ROOT),
                    SIM_PLATFORM_ASSET_PARENT_PID=str(os.getpid()))
         env = lease.child_environment(env)

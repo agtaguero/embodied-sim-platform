@@ -117,9 +117,8 @@ class ResourceEvaluationService:
         model = self.manager.models.model(spec.model_id)
         if model.get("model_kind") != "vision_language_action" or model.get("status") != "READY":
             raise HTTPException(409, "固定实例评估需要已验证READY公开VLA模型")
-        execution = self.bindings.runtime()
+        execution, fixed, receipt = self._execution_model(spec.model_id)
         resource_binding = self.bindings.freeze(request["instances"], execution)
-        fixed = self.manager.models.evaluation_binding(spec.model_id)
         members, cases = [], []
         for index, item in enumerate(resource_binding["instances"]):
             if spec.max_steps > item["task"]["data"]["max_steps"]:
@@ -145,6 +144,8 @@ class ResourceEvaluationService:
                 "python_version": execution["python_version"], "versions": execution["versions"], "policy": policy,
                 "resource_binding": self.bindings.case_binding(resource_binding, index), "frozen_contract": contract,
                 "resource_evaluation_code_sha256": execution["code_sha256"]}
+            if "cluster" in execution:
+                binding["cluster"] = deepcopy(execution["cluster"])
             fields = {"benchmark_id": "custom", "task_id": item["task"]["version_id"], "backend_id": "mujoco",
                 "policy_id": "registered_model", "model_id": spec.model_id, "purpose": "model_evaluation",
                 "source_kind": SOURCE, "episodes": 1, "seed": spec.policy_seed, "max_steps": spec.max_steps,
@@ -162,7 +163,17 @@ class ResourceEvaluationService:
                            f"模型预测分块{contract['timing']['prediction_horizon']}步，执行分块{contract['timing']['execution_horizon']}步；仅分块首步进行真实前向",
                            "夹爪固定到实例配置；模型夹爪通道明确屏蔽", "墙钟预算覆盖原生执行；策略首次加载另有独立启动预算"],
             "comparison_scope": "custom_fixed_instance", "official_benchmark_score": False,
-            "resource_binding": resource_binding, "execution": execution, "_members": members}
+            "resource_binding": resource_binding, "execution": execution, "_members": members,
+            **({"_cloud_preflight": receipt} if receipt is not None else {})}
+
+    def _execution_model(self, model_id):
+        if getattr(self.manager, "cluster_execution", None) is not None:
+            from .cluster import freeze_execution
+            try:
+                return freeze_execution(self, model_id)
+            except (OSError, ValueError, RuntimeError) as exc:
+                raise HTTPException(409, "目标镜像固定实例预检不可用：" + str(exc)[-1000:]) from exc
+        return self.bindings.runtime(), self.manager.models.evaluation_binding(model_id), None
 
     def preview(self, request):
         try:
@@ -210,8 +221,19 @@ class ResourceEvaluationService:
     def _verify_plan(self, plan, *, lease=None):
         if self._archived(plan["id"]):
             raise HTTPException(409, "计划已归档，请创建新计划")
-        self.bindings.verify(plan, lease=lease)
-        fresh = self.manager.models.evaluation_binding(plan["model_id"])
+        if getattr(self.manager, "cluster_execution", None) is not None:
+            if "cluster" not in plan["execution"] or "_cloud_preflight" not in plan:
+                raise HTTPException(409, "本机历史计划不能用于云端执行，请重新创建目标镜像计划")
+            current, fresh, _ = self._execution_model(plan["model_id"])
+            self.bindings.verify(plan, execution=current)
+            receipt = plan["_cloud_preflight"]
+            attempt = self.manager.cluster_execution.executor.store.get(receipt["attempt_id"])
+            if (attempt["state"] != "succeeded" or not attempt["cleanup_complete"]
+                    or attempt["result_sha256"] != receipt["result_sha256"]):
+                raise HTTPException(409, "目标镜像预检证据不可用，请重新创建计划")
+        else:
+            self.bindings.verify(plan, lease=lease)
+            fresh = self.manager.models.evaluation_binding(plan["model_id"])
         fixed = plan["_members"][0]["execution_binding"]["policy"]
         if any(fresh[key] != fixed[key] for key in ("model_id", "model_manifest_sha256", "weights_sha256", "runtime")):
             raise HTTPException(409, "冻结模型身份变化，请创建新计划")
@@ -358,6 +380,10 @@ class ResourceEvaluationService:
             lease = self.manager.execution_leases.get(run_id)
         self._verify_plan(plan, lease=lease)
         self.bindings._verify_pin("resource_evaluation_run", run_id, run["execution_binding"]["resource_binding"])
+
+    def execute_cluster(self, run_id):
+        from .cluster import execute_resource
+        return execute_resource(self, run_id)
 
     def execute_environment(self, run_id, policy_config):
         run = self.store.get(run_id, private=True)

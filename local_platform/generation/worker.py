@@ -31,6 +31,19 @@ def emit(kind, **fields):
     print(json.dumps(dict(fields, type=kind), ensure_ascii=False, allow_nan=False), flush=True)
 
 
+def constrain_import_memory():
+    """Keep archive expansion inside this attempt's declared address-space budget."""
+    import resource
+    value = os.environ.get('SIM_PLATFORM_MEMORY_MIB', '')
+    if not value.isascii() or not value.isdecimal() or int(value) <= 0:
+        raise RuntimeError('Dataset import requires an admitted memory budget')
+    limit = int(value) * 1024**2
+    current = resource.getrlimit(resource.RLIMIT_AS)[1]
+    if current != resource.RLIM_INFINITY:
+        limit = min(limit, current)
+    resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+
+
 def verify_runtime(spec):
     fixed = spec["execution"]
     if fixed.get("python") != sys.executable:
@@ -70,15 +83,21 @@ def main():
             raise RuntimeError("Could not bind worker lifetime to control service")
     from local_platform.data_assets.dataset import atomic_json, digest, read_json, unpack_dataset
     if args.import_archive:
-        import resource
-        resource.setrlimit(resource.RLIMIT_CPU, (30, 30))
-        # Include interpreter/NumPy address-space overhead plus bounded arrays.
-        limit = max(3 * 1024**3, args.max_bytes * 4)
-        resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+        # The supervisor owns the wall deadline. RAM comes from the resource
+        # request; archive size is a separate content limit, not a RAM estimate.
+        constrain_import_memory()
         unpack_dataset(args.import_archive, args.output_dir, max_bytes=args.max_bytes)
         emit("import_validated")
         return
     spec = read_json(args.spec)
+    if os.environ.get("SIM_PLATFORM_EXECUTION_IMAGE"):
+        binding = spec.get("cluster", {})
+        if (spec.get("schema_version") != "generation-plan.cluster.v1"
+                or binding.get("image_digest") != os.environ["SIM_PLATFORM_EXECUTION_IMAGE"]
+                or binding.get("profile_sha256") != os.environ.get("SIM_PLATFORM_EXECUTION_PROFILE_SHA256")):
+            raise ValueError("A newly frozen plan for this Pod image/profile is required; historical local plans cannot be relocated")
+    elif spec.get("schema_version") == "generation-plan.cluster.v1":
+        raise ValueError("Cloud generation plans require their authenticated Pod executor")
     if spec.get("sha256") != digest({k: v for k, v in spec.items() if k not in {"sha256", "resume", "runtime_job_id"}}):
         raise ValueError("Generation plan checksum differs")
     verify_runtime(spec)

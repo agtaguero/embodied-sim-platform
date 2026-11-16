@@ -181,7 +181,10 @@ class RoboTwinModelRegistry(NativeModelRegistry):
             row["error"] = str(exc)
         return dict(row, training_provenance=training_provenance("robotwin"))
 
-    def submit(self, name=None):
+    def submit(self, name=None, *, _identifier=None):
+        cluster = getattr(self.compute_lock, 'cluster_execution', None)
+        if cluster is not None:
+            return cluster.model_qualifications.submit(self, 'robotwin', name=name)
         if name is not None and (not isinstance(name, str) or not 1 <= len(name) <= 120):
             raise _http(422, "模型名称需要 1–120 字符")
         if self.stop.is_set():
@@ -190,7 +193,7 @@ class RoboTwinModelRegistry(NativeModelRegistry):
             for model in self.models.list():
                 if self.owns(model) and model["status"] == "VALIDATING":
                     return model
-            identifier = uuid.uuid4().hex[:16]
+            identifier = _identifier or uuid.uuid4().hex[:16]
             folder = self._folder(identifier)
             folder.mkdir(parents=True)
             model = {"id": identifier, "name": name or "Official RoboTwin Pi0.5 Aloha AgileX",
@@ -241,6 +244,9 @@ class RoboTwinModelRegistry(NativeModelRegistry):
         return request
 
     def model(self, identifier, require_ready=False):
+        cluster = getattr(self.compute_lock, 'cluster_execution', None)
+        if cluster is not None:
+            return cluster.model_qualifications.model(self, identifier, 'robotwin', require_ready=require_ready)
         model = self._owned(identifier)
         if model["status"] == "READY":
             try:
@@ -262,6 +268,11 @@ class RoboTwinModelRegistry(NativeModelRegistry):
         return dict(model, training_provenance=training_provenance("robotwin"))
 
     def binding(self, identifier):
+        cluster = getattr(self.compute_lock, 'cluster_execution', None)
+        if cluster is not None:
+            profile = cluster.executor.resolve_profile('robotwin_model_validation', 'service.model_qualification')
+            proof = cluster.model_qualifications.binding(identifier, profile)
+            return {**proof['binding'], 'qualification_sha256': proof['qualification_sha256']}
         model = self.model(identifier, require_ready=True)
         config = self._request(model)["config"]
         return {"model_id": model["id"], "model_name": model["name"],
@@ -273,6 +284,9 @@ class RoboTwinModelRegistry(NativeModelRegistry):
 
 
     def execute(self, identifier):
+        cluster = getattr(self.compute_lock, 'cluster_execution', None)
+        if cluster is not None:
+            return cluster.model_qualifications.execute(self, identifier, 'robotwin')
         from local_platform.native.leases import reap_execution as _reap_execution
         model = self._owned(identifier)
         if model["status"] != "VALIDATING":

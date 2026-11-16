@@ -1,0 +1,103 @@
+"""Controller-side native dispatch, outside native execution source inventories."""
+from pathlib import Path
+import uuid
+
+
+QUALIFIED_SOURCES = frozenset({"libero_native", "robotwin_serial_native", "robocasa_serial_native"})
+
+
+def execution_profile(cluster, service, request):
+    # Other native sources have image-owned catalog policy IDs, not entries in
+    # ModelControl. Only registered-model sources carry qualification authority.
+    model_id = request.get("model_id") if service.source in QUALIFIED_SOURCES else None
+    if service.source in QUALIFIED_SOURCES and not model_id:
+        raise ValueError("Native evaluation requires its registered qualified model")
+    return cluster.profile_for_model(model_id, service.manager.models, "service.native", service.source)
+
+
+def prepare_native(cluster, service, record, contract, request):
+    from local_platform.cluster_execution.artifacts import canonical
+    from local_platform.cluster_execution.runner import RemoteWorkerRunner
+    profile = execution_profile(cluster, service, request)
+    document = {"schema": "cluster-native-preflight.v1",
+        "cluster": {"image_digest": profile.image, "profile_sha256": profile.sha256},
+        "source": service.source, "plan": record["plan"], "streams": contract["streams"], "inputs": request}
+    invocation = {"document": {"$input": "preflight.json"}}
+    inputs = {"preflight.json": canonical(document)}
+    if service.source in QUALIFIED_SOURCES:
+        qualification = cluster.model_qualifications.binding(request["model_id"], profile)
+        inputs["qualification.json"] = canonical(qualification)
+        invocation["qualification_file"] = {"$input": "qualification.json"}
+    inspected = RemoteWorkerRunner(cluster).run("native_preflight", "preflight-" + uuid.uuid4().hex,
+        "service.native_preflight", invocation, inputs=inputs, route=service.source, profile=profile,
+        cancelled=service.manager.stop.is_set)
+    preflight, cloud = inspected.result["preflight"], inspected.result["cluster"]
+    if cloud["profile_sha256"] != profile.sha256 or cloud["image_digest"] != profile.image:
+        raise ValueError("Remote preflight must use the native execution profile")
+    cloud = {**cloud, "preflight_attempt_id": inspected.attempt["attempt_id"],
+             "preflight_request": request, "preflight_result_sha256": inspected.attempt["result_sha256"]}
+    inspected.handle.cleanup_inputs()
+    return preflight, cloud
+
+
+def execute_native(cluster, service, run, value, stream, output, cancelled):
+    from local_platform.cluster_execution.artifacts import canonical
+    from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
+    runner = RemoteWorkerRunner(cluster)
+    profile = execution_profile(cluster, service, value["cluster"]["preflight_request"])
+    if (value["cluster"].get("profile_id") != profile.id
+            or value["cluster"].get("profile_sha256") != profile.sha256
+            or value["cluster"].get("image_digest") != profile.image):
+        raise ValueError("Frozen native execution differs from the model's current qualified profile")
+    attempts = [row for row in cluster.executor.store.list()
+                if row["scope"] == "native" and row["run_id"] == run["id"]]
+    if attempts:
+        attempt = max(attempts, key=lambda row: row["fencing_token"])
+        if (attempt["envelope"]["profile_sha256"] != profile.sha256
+                or attempt["envelope"]["image_digest"] != profile.image):
+            raise ValueError("Existing native attempt belongs to another frozen model profile")
+        handle = RemoteHandle(runner, attempt, Path(runner.configuration.controller_input_root) /
+                              attempt["envelope"]["payload"]["input_subdirectory"])
+    else:
+        projected = {key: item for key, item in run.items()
+                     if key not in {"_runtime_config", "_command_prefix", "_expected_versions"}}
+        document = {"schema": "cluster-native-invocation.v1", "cluster": value["cluster"],
+                    "source": service.source, "run": projected, "value": value, "stream": stream}
+        invocation, inputs = {"document": {"$input": "invocation.json"}}, {"invocation.json": canonical(document)}
+        if service.source in QUALIFIED_SOURCES:
+            qualification = cluster.model_qualifications.binding(value["cluster"]["preflight_request"]["model_id"], profile)
+            inputs["qualification.json"] = canonical(qualification)
+            invocation["qualification_file"] = {"$input": "qualification.json"}
+        handle = runner.begin("native", run["id"], "service.native", invocation, inputs=inputs,
+                              route=service.source, profile=profile)
+    service.store.update(run["id"], execution_backend="kubernetes", remote_attempt_id=handle.attempt_id)
+    verified = handle.wait(cancelled=cancelled, allow_failure=True)
+    if "native_result" not in verified.result:
+        raise RuntimeError("Native attempt did not produce a domain result: " + str(verified.result.get("error", "worker failed")))
+    worker_root = Path(verified.attempt["result"]["output_directory"])
+    output.mkdir(parents=True, exist_ok=True)
+    verified.copy_file("execution-preflight.json", output / "execution-preflight.json")
+    for row in verified.manifest["files"]:
+        name = row["path"]
+        if name.startswith("native/") and Path(name).name not in {"processes.json", "policy-processes.json"}:
+            verified.copy_file(name, output / name.removeprefix("native/"))
+    def project_artifacts(item):
+        if isinstance(item, list):
+            return [project_artifacts(value) for value in item]
+        if not isinstance(item, dict):
+            return item
+        result = {key: project_artifacts(value) for key, value in item.items()}
+        if isinstance(item.get("path"), str) and "size_bytes" in item:
+            path = Path(item["path"])
+            if path.is_relative_to(worker_root / "native"):
+                relative = path.relative_to(worker_root).as_posix()
+                actual = verified.path(relative)
+                if actual.stat().st_size != item["size_bytes"]:
+                    raise ValueError("Native artifact size differs from sealed remote bytes")
+                result["path"] = str(output / path.relative_to(worker_root / "native"))
+        return result
+    result = project_artifacts(verified.result["native_result"])
+    result["remote_execution"] = {"attempt_id": handle.attempt_id, "pod_uid": verified.attempt["pod_uid"],
+                                  "profile_sha256": value["cluster"]["profile_sha256"],
+                                  "artifact_manifest_sha256": verified.manifest["sha256"]}
+    return result, verified

@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from local_platform.data_assets.dataset import atomic_json, canonical, digest, iter_episodes, read_json, read_manifest, safe_path
 from local_platform.native.processes import OwnedProcesses
+from local_platform.worker_resources import cpu_lease
 from .export_identity import code_identity as export_code_identity, verify_code_identity
 
 def lerobot_python():
@@ -250,12 +251,23 @@ class DatasetExportMixin:
             lerobot = request["format"] == "lerobot_v3"
             extension = ".zip" if lerobot else ".hdf5"
             path = exports / (export_id + extension)
-            lease = self.manager.compute_lock.claim("dataset_export", export_id, mode="cpu_shared", cancel=self.stop)
-            if lease is None:
-                raise HTTPException(503, "导出已取消或执行资源池正在停止接单")
-            with lease:
+            with cpu_lease(self.manager.compute_lock, 'dataset_export', export_id, cancel=self.stop) as lease:
                 try:
-                    if lerobot:
+                    if getattr(lease, 'remote', False):
+                        from local_platform.cluster_execution.runner import stage_tree
+                        from .export_worker import code_identity
+                        remote = lease.run('cli.dataset_export', {'request': {
+                            'directory': {'$input': 'dataset'}, 'destination': {'$output': 'dataset' + extension},
+                            'request': request, 'implementation_sha256': code_identity(),
+                            'lerobot_code_sha256': export_code_identity() if lerobot else None},
+                            'result_path': {'$output': 'response.json'}}, inputs=stage_tree(directory, 'dataset'),
+                            timeout=request['max_wall_seconds'])
+                        response = remote.json('response.json', 32 * 1024**2)
+                        if not response.get('ok') or response['result']['dataset_sha256'] != self.dataset(dataset_id)['sha256']:
+                            raise ValueError('远程导出与冻结数据集身份不一致')
+                        remote.copy_file('dataset' + extension, path)
+                        report = response['result']['report']
+                    elif lerobot:
                         if any(request[key] is not None for key in ("action_key", "action_low", "action_high", "observation_keys")):
                             raise ValueError("LeRobot v3 不接受隐式字段筛选或动作变换")
                         report = write_lerobot(directory, path, lease=lease, cancelled=self.stop.is_set,

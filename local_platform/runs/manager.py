@@ -92,8 +92,17 @@ class Manager:
             try:
                 if refresh:
                     runtimes.invalidate_probe_cache()
-                catalog = runtimes.get_catalog(config)
-                system = runtimes.probe_system(config)
+                cluster = getattr(self, "cluster_execution", None)
+                if cluster is not None:
+                    import uuid
+                    from local_platform.cluster_execution.runner import RemoteWorkerRunner
+                    inspected = RemoteWorkerRunner(cluster).run("runtime_inspection", "runtime-" + uuid.uuid4().hex,
+                        "runtime.probe", {"config": {}}, route="runtime_inspection", cancelled=self.stop.is_set)
+                    catalog, system = inspected.result["catalog"], inspected.result["system"]
+                    inspected.handle.cleanup_inputs()
+                else:
+                    catalog = runtimes.get_catalog(config)
+                    system = runtimes.probe_system(config)
                 with self.cache_lock:
                     if epoch != self.inspection_epoch or self.config() != config:
                         raise HTTPException(409, "运行时设置已改变，请重新检查")
@@ -160,7 +169,26 @@ class Manager:
         self.compute_lock.start()
         self._started = True
         try:
-            self.store.recover()
+            remote_recovery = []
+            cluster = getattr(self, "cluster_execution", None)
+            if cluster is None:
+                self.store.recover()
+            else:
+                with self.store.lock:
+                    rows = self.store.db.execute("SELECT id FROM runs WHERE status NOT IN ('succeeded','failed','cancelled')").fetchall()
+                attempts = cluster.executor.store.list()
+                for row in rows:
+                    run = self.store.get(row[0], private=True)
+                    scope = ("native" if run.get("source_kind") in NATIVE_SOURCES else
+                             "qualified_composed_instances" if run.get("source_kind") == "qualified_composed_instances" else "generic_run")
+                    remote = any(item["scope"] == scope and item["run_id"] == run["id"] for item in attempts)
+                    if (run.get("source_kind") in NATIVE_SOURCES or run.get("source_kind") in
+                            {None, "generic_run", "qualified_composed_instances"}) and remote:
+                        self.store.update(run["id"], status="queued", phase="reconciling_remote_attempt")
+                        remote_recovery.append(run["id"])
+                    else:
+                        self.store.update(run["id"], status="failed", finished_at=now(),
+                                          error="控制服务重启；未确认远端attempt的运行不会自动重复执行")
             if self.protocol_execution is not None:
                 from local_platform.protocol_execution.history_controllers import recover_controllers
                 recover_controllers(self.protocol_execution)
@@ -172,6 +200,8 @@ class Manager:
                                               workload="execution").start()
             self.thread = self.dispatch_pool.thread
             self.threads = [self.thread]
+            for run_id in remote_recovery:
+                self.queue.put(run_id)
         except BaseException:
             self.close()
             raise
@@ -242,6 +272,10 @@ class Manager:
         return lease.child_environment(environment) if lease else dict(os.environ if environment is None else environment)
 
     def prepare(self, spec: RunCreate, *, policy_binding=None) -> dict:
+        if getattr(self, "cluster_execution", None) is not None:
+            if policy_binding is not None:
+                raise HTTPException(409, "云端策略必须由目标镜像的新资格与预检生成，不能继承本机冻结策略")
+            return self._prepare_cluster(spec)
         if spec.benchmark_id in RETIRED_BENCHMARKS:
             raise HTTPException(410, "此前期测试任务已移除，请选择 RoboCasa、LIBERO、RoboTwin、ManiSkill 或 SimplerEnv")
         catalog, _ = self.inspect()
@@ -324,6 +358,111 @@ class Manager:
                     binding["rpc_overlay"] = overlay
                     binding["versions"].update(overlay["versions"])
         return binding
+
+    def _prepare_cluster(self, spec):
+        from local_platform.cluster_execution.artifacts import canonical
+        from local_platform.cluster_execution.runner import RemoteWorkerRunner
+        import uuid
+        cluster = self.cluster_execution
+        profile = (cluster.profile_for_model(spec.model_id, self.models, "service.evaluation", "generic_run")
+                   if spec.purpose == "model_evaluation" and spec.model_id
+                   else cluster.profile_for("service.evaluation", route="generic_run"))
+        if spec.purpose == "model_evaluation" and spec.model_id and not str(spec.model_id).startswith("mv_"):
+            from local_platform.native.resource_requirements import require_model_vram
+            require_model_vram(profile, self.models.model(spec.model_id))
+        document = {"schema": "cluster-evaluation-preflight.v1", "spec": spec.model_dump(),
+                    "cluster": {"image_digest": profile.image, "profile_sha256": profile.sha256}}
+        invocation, inputs = {"document": {"$input": "preflight.json"}}, {"preflight.json": canonical(document)}
+        if spec.purpose == "model_evaluation":
+            if not spec.model_id:
+                raise HTTPException(422, "模型评测需要已注册模型")
+            if spec.model_id.startswith("mv_"):
+                inputs["external.json"] = canonical(cluster.external_models.projection(spec.model_id, profile))
+                invocation["external_file"] = {"$input": "external.json"}
+            else:
+                from local_platform.cluster_execution.model_qualification import ClusterModelQualifications
+                proof = ClusterModelQualifications(cluster).binding(spec.model_id, profile)
+                inputs["qualification.json"] = canonical(proof)
+                invocation["qualification_file"] = {"$input": "qualification.json"}
+        verified = RemoteWorkerRunner(cluster).run("evaluation_preflight", "epreflight-" + uuid.uuid4().hex,
+            "service.evaluation_preflight", invocation, inputs=inputs, route="generic_run", profile=profile, cancelled=self.stop.is_set)
+        binding = verified.result["binding"]
+        identity = verified.result["cluster"]
+        if identity["profile_sha256"] != profile.sha256 or identity["image_digest"] != profile.image:
+            raise ValueError("Generic preflight must use the actual evaluation image/profile")
+        verified.handle.cleanup_inputs()
+        return {**binding, "cluster": {**identity, "preflight_attempt_id": verified.attempt["attempt_id"],
+                                      "preflight_result_sha256": verified.attempt["result_sha256"]}}
+
+    def _execute_cluster(self, run_id):
+        from local_platform.cluster_execution.artifacts import canonical
+        from local_platform.cluster_execution.models import AttemptFenced
+        from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
+        cluster = self.cluster_execution
+        with self.proc_lock:
+            run = self.store.get(run_id, private=True)
+            if self.stop.is_set() or run['status'] not in {'queued', 'running'}:
+                return
+        binding = run.get("execution_binding", {})
+        identity = binding.get("cluster", {})
+        profile = (cluster.profile_for_model(run["model_id"], self.models, "service.evaluation", "generic_run")
+                   if run.get("purpose") == "model_evaluation" and run.get("model_id")
+                   else cluster.profile_for("service.evaluation", route="generic_run"))
+        if identity.get("image_digest") != profile.image or identity.get("profile_sha256") != profile.sha256:
+            raise RuntimeError("旧本机运行或已变化的云端镜像不能执行；请重新冻结运行")
+        receipt = cluster.executor.store.get(identity["preflight_attempt_id"])
+        if (receipt["state"] != "succeeded" or not receipt["cleanup_complete"]
+                or receipt["result_sha256"] != identity["preflight_result_sha256"]):
+            raise RuntimeError("云端运行预检证据不可用")
+        runner = RemoteWorkerRunner(cluster)
+        attempts = [row for row in cluster.executor.store.list() if row["scope"] == "generic_run" and row["run_id"] == run_id]
+        if attempts:
+            attempt = max(attempts, key=lambda row: row["fencing_token"])
+            handle = RemoteHandle(runner, attempt, Path(runner.configuration.controller_input_root) /
+                                  attempt["envelope"]["payload"]["input_subdirectory"])
+        else:
+            projected = {key: value for key, value in run.items()
+                         if key not in {"_runtime_config", "_command_prefix", "_expected_versions"}}
+            document = {"schema": "cluster-evaluation-invocation.v1", "cluster": identity, "run": projected}
+            invocation, inputs = {"document": {"$input": "run.json"}}, {"run.json": canonical(document)}
+            if run.get("purpose") == "model_evaluation":
+                if run["model_id"].startswith("mv_"):
+                    inputs["external.json"] = canonical(cluster.external_models.projection(run["model_id"], profile))
+                    invocation["external_file"] = {"$input": "external.json"}
+                else:
+                    from local_platform.cluster_execution.model_qualification import ClusterModelQualifications
+                    proof = ClusterModelQualifications(cluster).binding(run["model_id"], profile)
+                    inputs["qualification.json"] = canonical(proof)
+                    invocation["qualification_file"] = {"$input": "qualification.json"}
+            handle = runner.begin("generic_run", run_id, "service.evaluation", invocation, inputs=inputs, route="generic_run", profile=profile)
+        with self.proc_lock:
+            cancelled = self.stop.is_set() or self.store.get(run_id)['status'] not in {'queued', 'running'}
+            if not cancelled:
+                self.store.update(run_id, status="running", started_at=run.get("started_at") or now(),
+                                  execution_backend="kubernetes", remote_attempt_id=handle.attempt_id)
+        try:
+            if cancelled:
+                handle.cancel()
+            verified = handle.wait(cancelled=lambda: self.stop.is_set() or self.store.get(run_id)["status"] == "cancelled")
+            output = self.directory / "runs" / run_id
+            prefix = "runs/" + run_id + "/"
+            for row in verified.manifest["files"]:
+                if row["path"].startswith(prefix):
+                    verified.copy_file(row["path"], output / row["path"][len(prefix):])
+            result = verified.result["run"]["result"]
+            validate_worker_result(result, run, binding)
+            if run.get("capture_mode") != "none":
+                read_manifest(output, {**run, "status": "running"}, require_complete=True)
+            with self.proc_lock:
+                if self.stop.is_set() or self.store.get(run_id)['status'] != 'running':
+                    raise AttemptFenced('Generic evaluation was cancelled before publication')
+                verified.assert_current()
+                self.store.update(run_id, status="succeeded", finished_at=now(), progress=1,
+                                  completed_episodes=run["episodes"], result=result)
+                self.store.log(run_id, "Pod内模型与模拟器执行完成，全部产物已校验并回收。")
+        finally:
+            if handle.attempt['cleanup_complete']:
+                handle.cleanup_inputs()
 
     def submit(self, spec: RunCreate, key=None) -> dict:
         if key is not None and not 1 <= len(key) <= 128:
@@ -408,7 +547,9 @@ class Manager:
             self.execute(run_id)
         except Exception as exc:
             self.store.log(run_id, str(exc), "error")
-            self.store.update(run_id, status="failed", finished_at=now(), error=str(exc))
+            with self.proc_lock:
+                if self.store.get(run_id)['status'] not in TERMINAL:
+                    self.store.update(run_id, status="failed", finished_at=now(), error=str(exc))
         finally:
             with self.proc_lock:
                 self.executing.discard(run_id)
@@ -534,8 +675,33 @@ class Manager:
     def execute(self, run_id: str):
         from local_platform.native.resource_requirements import run_mode
         requested = self.store.get(run_id)
+        if getattr(self, "cluster_execution", None) is not None:
+            if requested.get("source_kind") in {None, "generic_run"}:
+                return self._execute_cluster(run_id)
+            if requested.get("source_kind") == "qualified_composed_instances":
+                if self.resource_evaluation is None:
+                    raise RuntimeError("固定资源评估服务未装配")
+                return self.resource_evaluation.execute_cluster(run_id)
+            if requested.get("source_kind") not in {"libero_native", "maniskill_native", "simpler_native",
+                    "robodojo_native", "robotwin_serial_native", "robocasa_serial_native"}:
+                raise RuntimeError("该评测入口尚无完整的云端模型与模拟器共置合同；禁止回退本机执行，请使用独立原生入口并重新冻结计划")
+            native_service = self._native_execution_service(requested["source_kind"])
+            if native_service is None:
+                raise RuntimeError("独立原生执行服务未装配")
+            native_service.prepare_run(run_id)
+            native_service.execute_environment(run_id)
+            return
         mode = run_mode(requested)
+        from local_platform.native.resource_requirements import minimum_model_vram
+        source = requested.get("source_kind")
+        registered_model = (source in {"libero_native", "qualified_composed_instances"}
+            or source in {None, "generic_run"} and requested.get("purpose") == "model_evaluation")
+        # Other native services expose image-owned catalog checkpoint IDs. They
+        # are not ModelControl registrations and have no declared VRAM minimum.
+        model = (self.models.model(requested["model_id"]) if registered_model and mode == "gpu" and requested.get("model_id")
+                 and not str(requested["model_id"]).startswith("mv_") else {})
         lease = self.compute_lock.claim("run", run_id, mode=mode, workload="execution",
+            minimum_gpu_memory_mib=minimum_model_vram(model),
             cancel=lambda: self.stop.is_set() or self.store.get(run_id)["status"] != "queued")
         if lease is None:
             return

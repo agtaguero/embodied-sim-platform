@@ -1,0 +1,181 @@
+"""Portable qualification/fencing contracts; synthetic fixtures grant no native readiness."""
+from copy import deepcopy
+import json
+from pathlib import Path
+import queue
+import threading
+from types import SimpleNamespace
+
+import pytest
+
+from local_platform.cluster_execution import model_qualification as qualification
+from local_platform.cluster_execution.models import AttemptFenced
+from local_platform.cluster_execution.store import AttemptStore
+
+
+def proof_for(path):
+    content = [{"path": str(path), **qualification._file_identity(path)}]
+    value = {"schema": qualification.SCHEMA, "model_id": "0123456789abcdef", "kind": "robotwin",
+        "profile_id": "test", "profile_sha256": "a" * 64, "image_digest": "image@sha256:" + "b" * 64,
+        "real_model_forward": True, "native_control_verified": False,
+        "model": {"id": "0123456789abcdef", "status": "READY"}, "manifest": None,
+        "binding": {"model_id": "0123456789abcdef", "binding_path": str(path)},
+        "input_content": content, "input_content_sha256": qualification._digest(content)}
+    value["qualification_sha256"] = qualification._digest(value)
+    return value
+
+
+def recorded_attempt(store, proof, *, handler=qualification.HANDLER, run_id="fixture"):
+    request = {"profile_id": "test", "profile_sha256": proof["profile_sha256"], "image_digest": proof["image_digest"],
+        "handler": handler, "payload": {"invocation": {"model_id": proof["model_id"]}},
+        "requirements": {"cpu_slots": 1, "memory_mib": 512, "gpu_memory_mib": 1024, "ephemeral_storage_mib": 1024},
+        "callback_url": "https://controller.example", "deadline_seconds": 3600}
+    value = store.create(scope="robotwin_model_validation", run_id=run_id, namespace="test", request=request)
+    store.bind_job(value["attempt_id"], "job-uid")
+    auth = {"fencing_token": value["fencing_token"], "pod_uid": "pod-uid", "token": store.worker_token(value["attempt_id"])}
+    store.start_worker(value["attempt_id"], evidence={}, **auth)
+    store.publish(value["attempt_id"], result={"status": "succeeded", "cleanup_complete": True}, **auth)
+    store.observe_pod(value["attempt_id"], {"metadata": {"uid": "pod-uid", "name": "pod"},
+        "status": {"phase": "Succeeded", "containerStatuses": [{"state": {"terminated": {"exitCode": 0}}}]}})
+    store.mark_reclaimed(value["attempt_id"])
+    return value
+
+
+def test_model_admission_requires_registered_completed_attempt_and_current_content(tmp_path):
+    source = tmp_path / "model-content"
+    source.write_bytes(b"synthetic input; no model qualification")
+    proof = proof_for(source)
+    store = AttemptStore(tmp_path / "ledger")
+    envelope = {"profile_sha256": proof["profile_sha256"], "image_digest": proof["image_digest"]}
+    calls = []
+
+    class Control:
+        def call(self, operation, **fields):
+            calls.append(operation)
+            store.verify_qualification(**fields["evidence"]["qualification"], **envelope)
+            return {"accepted": True, "cancelled": False}
+
+    context = SimpleNamespace(envelope=envelope, control=Control(), check=lambda: None)
+    try:
+        with pytest.raises(AttemptFenced, match="no registered"):
+            qualification.verify_proof(proof, context)
+        attempt = recorded_attempt(store, proof)
+        store.record_qualification(attempt["attempt_id"], proof)
+        assert qualification.verify_proof(proof, context) == proof
+        # An identical file with a new inode remains the same qualified content.
+        replacement = tmp_path / "replacement"
+        replacement.write_bytes(source.read_bytes())
+        replacement.replace(source)
+        assert qualification.verify_proof(proof, context) == proof
+        source.write_bytes(b"changed bytes")
+        with pytest.raises(AttemptFenced, match="bytes changed"):
+            qualification.verify_proof(proof, context)
+        forged = deepcopy(proof)
+        forged["input_content"][0].update(qualification._file_identity(source))
+        forged["input_content_sha256"] = qualification._digest(forged["input_content"])
+        forged["qualification_sha256"] = qualification._digest({k: v for k, v in forged.items() if k != "qualification_sha256"})
+        with pytest.raises(AttemptFenced, match="no registered"):
+            qualification.verify_proof(forged, context)
+        assert calls and set(calls) == {"heartbeat"}
+    finally:
+        store.close()
+
+
+@pytest.mark.parametrize("changed", ["image_digest", "profile_sha256"])
+def test_previous_image_or_profile_ready_proof_is_not_reused(tmp_path, changed):
+    source = tmp_path / "input"
+    source.write_text("fixture")
+    proof = proof_for(source)
+    context = SimpleNamespace(envelope={"profile_sha256": proof["profile_sha256"], "image_digest": proof["image_digest"]})
+    context.envelope[changed] = "different"
+    with pytest.raises(AttemptFenced, match="different image/profile"):
+        qualification.verify_proof(proof, context)
+
+
+@pytest.mark.parametrize("kind", ["robotwin", "robocasa"])
+def test_whole_pipeline_runs_once_inside_one_pod_and_exports_content_not_inode(tmp_path, monkeypatch, kind):
+    from importlib import import_module
+    module = import_module("local_platform." + kind + "_execution.model_registry")
+    events = []
+    source = tmp_path / "image-model"
+    source.write_bytes(b"synthetic stage fixture")
+    output = tmp_path / "output"
+    output.mkdir()
+    identifier = "0123456789abcdef"
+
+    class Registry:
+        def __init__(self, manager):
+            self.models, self.settings = manager.models, manager.config()[kind + "_execution"]
+            self.processes, self._pending_execution_cleanup = {}, {}
+
+        def submit(self, name, *, _identifier):
+            events.append("register")
+            value = {"id": _identifier, "status": "VALIDATING"}
+            self.models._save("models", value)
+            return value
+
+        def execute(self, model_id):
+            events.extend(("installation_identity", "native_observation", "checkpoint_forward", "post_identity_check"))
+            self.models._save("models", {"id": model_id, "status": "READY"})
+            folder = self.models.directory / "models" / model_id
+            folder.mkdir(parents=True)
+            (folder / (kind + "-qualification.json")).write_text(json.dumps({
+                "real_model_forward": True, "input_snapshot": {str(source): {"inode": 12345, "device": 9}}}))
+
+        def binding(self, model_id):
+            return {"model_id": model_id, "binding_path": "/old-pod/output/binding.json", "qualification_sha256": "local-stat-proof"}
+
+    monkeypatch.setattr(module, "RoboTwinModelRegistry" if kind == "robotwin" else "RoboCasaModelRegistry", Registry)
+    import sqlite3
+    monkeypatch.setattr(sqlite3, "connect", lambda *_a, **_k: pytest.fail("Pod opened a model database"))
+    context = SimpleNamespace(output=output, runtime_root=Path(qualification.__file__).resolve().parents[2],
+        envelope={"profile_id": "fixture", "profile_sha256": "a" * 64,
+                  "image_digest": "image@sha256:" + "b" * 64, "deadline_seconds": 3600},
+        check=lambda: None, report=lambda _: None)
+    settings = {key: ".runtimes/test/" + key for key in ("binding_path", "model_python", "native_python", "native_source")}
+    result = qualification.run_qualification({"kind": kind, "model_id": identifier, "name": "fixture", "settings": settings}, context)
+    proof = result["qualification"]
+    assert events == ["register", "installation_identity", "native_observation", "checkpoint_forward", "post_identity_check"]
+    assert result["status"] == "succeeded" and result["cleanup_complete"]
+    assert "inode" not in json.dumps(proof) and "device" not in json.dumps(proof)
+    assert proof["binding"]["binding_path"].startswith(str(context.runtime_root))
+    assert proof["input_content"] == [{"path": str(source), **qualification._file_identity(source)}]
+
+
+def test_cloud_registry_submission_never_probes_controller_runtime(tmp_path, monkeypatch):
+    from local_platform.robotwin_execution.model_registry import RoboTwinModelRegistry
+    profile = SimpleNamespace(id="gpu", sha256="a" * 64, image="worker@sha256:" + "b" * 64,
+                              qualification={"robotwin": {}})
+    executor = SimpleNamespace(store=SimpleNamespace(directory=tmp_path), resolve_profile=lambda *_: profile,
+                               configuration=SimpleNamespace(routes={}))
+    facade = qualification.ClusterModelQualifications(SimpleNamespace(executor=executor))
+    models = qualification._MemoryModels(tmp_path / "memory")
+    registry = object.__new__(RoboTwinModelRegistry)
+    registry.models, registry.stop, registry.queue = models, threading.Event(), queue.Queue()
+    registry.compute_lock = SimpleNamespace(cluster_execution=SimpleNamespace(model_qualifications=facade))
+    monkeypatch.setattr(registry, "_config", lambda: pytest.fail("Controller inspected a native runtime"))
+    model = registry.submit("Cloud model")
+    assert model["status"] == "VALIDATING" and model["model_ready"] is False
+    assert registry.queue.get_nowait() == model["id"]
+    assert model["cluster_image_digest"] == profile.image
+
+
+def test_external_admission_has_separate_fixed_handler_authority(tmp_path):
+    source = tmp_path / "fixture"
+    source.write_text("not native evidence")
+    proof = proof_for(source)
+    store = AttemptStore(tmp_path / "ledger")
+    try:
+        native = recorded_attempt(store, proof)
+        with pytest.raises(AttemptFenced, match="managed-validation"):
+            store.record_external_validation(native["attempt_id"], "mv_model", "dep_model", "c" * 64)
+        external = recorded_attempt(store, proof, handler="service.external_validation", run_id="external")
+        store.record_external_validation(external["attempt_id"], "mv_model", "dep_model", "c" * 64)
+        fields = {"profile_sha256": proof["profile_sha256"], "image_digest": proof["image_digest"]}
+        assert store.verify_external_validation("mv_model", "dep_model", "c" * 64, **fields)["attempt_id"] == external["attempt_id"]
+        with pytest.raises(AttemptFenced, match="no registered"):
+            store.verify_external_validation("mv_model", "dep_model", "d" * 64, **fields)
+        with pytest.raises(AttemptFenced, match="fixed qualification"):
+            store.record_qualification(external["attempt_id"], proof)
+    finally:
+        store.close()

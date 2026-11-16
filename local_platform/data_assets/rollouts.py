@@ -200,6 +200,25 @@ class RolloutAssets:
     def _validate_claimed(self, directory, expected, expected_files=None, *, max_seconds=135, lease):
         # The control process never imports numpy, reads frames or loads engines.
         deadline=time.monotonic()+min(135,max_seconds)
+        if getattr(lease, 'remote', False):
+            from local_platform.cluster_execution.runner import stage_tree
+            before = checker_identity()
+            fingerprints = self._files(directory, expected_files) if expected_files is not None else None
+            inputs = stage_tree(directory, 'dataset')
+            inputs['expected.json'] = canonical(expected).encode() if isinstance(canonical(expected), str) else canonical(expected)
+            result = lease.run('cli.rollout_check', {'arguments': [
+                '--directory', {'$input': 'dataset'}, '--expected', {'$input': 'expected.json'},
+                '--output', {'$output': 'result.json'}], 'result_path': {'$output': 'result.json'}},
+                inputs=inputs, timeout=min(135, max_seconds))
+            response = result.json('result.json', 1024**2)
+            if not response.get('ok'):
+                raise ValueError(response.get('error', 'Remote rollout check failed'))
+            if before != checker_identity():
+                raise ValueError('Rollout checker changed during validation')
+            if fingerprints is not None and (response['result']['files'] != expected_files
+                    or self._files(directory, expected_files) != fingerprints):
+                raise ValueError('Rollout files changed during validation')
+            return response['result']
         with self._scratch() as tmp:
             if time.monotonic()>=deadline: raise ValueError('Rollout checking time budget exhausted')
             before=checker_identity()
@@ -348,6 +367,37 @@ class RolloutAssets:
             return result
 
     def _delivery_claimed(self,directory,expected,report,*,frame=None,destination=None,lease):
+        if getattr(lease, 'remote', False):
+            before = checker_identity()
+            files = report['files'] if destination is not None else [item for item in report['files']
+                if item['path'] in {'rollout/manifest.json', f'rollout/frame-{frame:06d}.npz'}]
+            fingerprints = self._files(directory, files, minimum=2)
+            inputs = {'dataset/' + item['path']: Path(directory) / item['path'] for item in files}
+            for name, value in [('expected.json', expected), ('report.json', report)]:
+                encoded = canonical(value)
+                inputs[name] = encoded.encode() if isinstance(encoded, str) else encoded
+            arguments = ['--directory', {'$input': 'dataset'}, '--expected', {'$input': 'expected.json'},
+                         '--report', {'$input': 'report.json'}, '--output', {'$output': 'result.json'}]
+            if destination is None:
+                handler = 'cli.rollout_check'
+                arguments += ['--preview-frame', str(frame)]
+            else:
+                handler = 'cli.rollout_delivery'
+                arguments += ['--destination', {'$output': 'delivery.zip'}]
+            result = lease.run(handler, {'arguments': arguments, 'result_path': {'$output': 'result.json'}},
+                               inputs=inputs, timeout=135)
+            response = result.json('result.json', 1024**2)
+            if not response.get('ok'):
+                raise ValueError(response.get('error', 'Remote rollout delivery failed'))
+            if before != checker_identity() or fingerprints != self._files(directory, files, minimum=2):
+                raise ValueError('Rollout changed during delivery')
+            if destination is None:
+                value = response['result']
+                if {key: value for key, value in value.items() if key != 'preview'} != report:
+                    raise ValueError('Preview report differs from frozen inventory')
+                return value['preview']
+            result.copy_file('delivery.zip', destination)
+            return response['result']
         with self._scratch() as tmp:
             tmp=Path(tmp); output=tmp/'result.json'; source=tmp/'expected.json'
             atomic_json(source,expected)

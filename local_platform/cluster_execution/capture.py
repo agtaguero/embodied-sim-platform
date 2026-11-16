@@ -1,0 +1,313 @@
+"""Controller-side interactive capture over a fenced remote Pod session."""
+from __future__ import annotations
+
+import hashlib
+from copy import deepcopy
+import ipaddress
+import queue
+import secrets
+import shutil
+import time
+import uuid
+
+import httpx
+from fastapi import HTTPException
+
+from local_platform.data_assets.dataset import atomic_json, canonical
+from local_platform.native.serde import now
+from .models import AttemptFenced, ClusterExecutionError
+from .runner import RemoteWorkerRunner
+
+
+class CaptureAllocation:
+    """Retain the remote reservation until Kubernetes proves termination."""
+    def __init__(self, handle, mode):
+        self.handle, self.mode = handle, mode
+        self.id, self.fencing_token = handle.attempt_id, handle.fencing_token
+        self.cpu_slots = handle.attempt['envelope']['requirements']['cpu_slots']
+
+    @property
+    def gpu_uuid(self):
+        devices = (self.handle.attempt.get('bootstrap') or {}).get('gpu_devices', [])
+        return devices[0]['uuid'] if devices else None
+
+    def assert_current(self):
+        return self.handle.assert_current()
+
+    def release(self, outcome='completed'):
+        attempt = self.handle.attempt
+        if not attempt['cleanup_complete']:
+            if attempt['state'] != 'succeeded':
+                self.handle.cancel()
+            attempt = self.handle.executor.wait(self.id, timeout=30)
+        if not attempt['cleanup_complete']:
+            raise ClusterExecutionError('Capture Pod reclamation remains unconfirmed')
+        self.handle.cleanup_inputs()
+
+
+class CaptureTransport:
+    def __init__(self, handle):
+        self.handle, self.sequence = handle, 0
+        self.session = None
+        self.failed = False
+
+    def ready(self, timeout):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            self.handle.assert_current()
+            attempt = self.handle.attempt
+            session = (attempt.get('progress') or {}).get('session')
+            if session:
+                if (session.get('id') != self.handle.attempt_id or session.get('sequence') != 0
+                        or session.get('path') != '/commands'
+                        or type(session.get('port')) is not int or not 1 <= session['port'] <= 65535
+                        or not isinstance(session.get('initial'), dict)):
+                    raise AttemptFenced('Capture readiness differs from its authenticated session')
+                self.session = session
+                return session['initial']
+            if attempt['cleanup_complete']:
+                raise ClusterExecutionError('Capture terminated before readiness')
+            time.sleep(.1)
+        raise TimeoutError('Capture Pod did not become ready before its startup deadline')
+
+    def _endpoint(self):
+        attempt = self.handle.attempt
+        pods = self.handle.executor._owned_pods(attempt)
+        pod = next((value for value in pods if value['metadata']['uid'] == attempt['pod_uid']), None)
+        if pod is None or pod.get('status', {}).get('phase') != 'Running':
+            raise AttemptFenced('Capture Pod is not the current running worker')
+        self.handle.executor._validate_pod_spec(attempt, pod)
+        address = ipaddress.ip_address(pod['status']['podIP'])
+        host = '[' + str(address) + ']' if address.version == 6 else str(address)
+        return f'http://{host}:{self.session["port"]}/commands'
+
+    def command(self, operation, packet=None):
+        self.handle.assert_current()
+        if self.session is None or self.failed:
+            raise RuntimeError('Capture session has not become ready')
+        self.sequence += 1  # A lost response never permits replaying this command.
+        payload = {'session_id': self.handle.attempt_id, 'sequence': self.sequence, 'operation': operation}
+        if operation == 'step':
+            payload['input'] = packet
+        token = self.handle.executor.store.worker_token(self.handle.attempt_id)
+        try:
+            with httpx.Client(timeout=35, trust_env=False, follow_redirects=False) as client:
+                response = client.post(self._endpoint(), json=payload, headers={'Authorization': 'Bearer ' + token})
+            if len(response.content) > 4 * 1024**2:
+                raise ValueError('Capture response exceeds its transport budget')
+            response.raise_for_status()
+            result = response.json()
+            if (result.get('session_id') != self.handle.attempt_id or result.get('sequence') != self.sequence
+                    or not isinstance(result.get('response'), dict)):
+                raise AttemptFenced('Capture response belongs to a different command')
+            return result['response']
+        except BaseException:
+            self.failed = True
+            self.handle.cancel()
+            raise
+
+    def poll(self):
+        attempt = self.handle.attempt
+        return 0 if attempt['cleanup_complete'] else None
+
+
+def capture_route(recipe_id):
+    """Select a profile from declarations; admission is checked in that image."""
+    if recipe_id == 'portable.panda_push_cube.mujoco.capture.v1':
+        return 'capture.portable'
+    from local_platform.generation.catalog import recipe_definitions
+    source_id = recipe_id.replace('.capture.', '.script.')
+    source = next((value for value, _runtime in recipe_definitions() if value['id'] == source_id), None)
+    if source and source.get('provider') == 'maniskill_motionplanning':
+        return 'capture.maniskill'
+    if source and source.get('provider') == 'robotwin_expert':
+        return 'capture.robotwin'
+    raise HTTPException(422, '该任务没有固定的云端录制运行时路由')
+
+
+def catalog(service):
+    """Presentation-only target-image options; creation always performs a new freeze."""
+    from local_platform.generation.catalog import recipe_definitions
+    declarations = [{'id': 'portable.panda_push_cube.mujoco.capture.v1', 'task_id': 'panda_push_cube',
+                     'backend_id': 'mujoco', 'capture_backend': 'portable'}]
+    for recipe, _runtime in recipe_definitions():
+        backend = None
+        if (recipe.get('provider') == 'maniskill_motionplanning' and recipe.get('task_id') in {'PushCube-v1', 'PickCube-v1'}
+                and recipe.get('robot_id') == 'panda'):
+            backend = 'maniskill'
+        elif (recipe.get('provider') == 'robotwin_expert' and recipe.get('task_id') == 'stack_blocks_two'
+                and recipe.get('robotwin_task_config') == 'clean' and recipe.get('robot_id') == 'aloha-agilex'):
+            backend = 'robotwin'
+        if backend:
+            declarations.append({**recipe, 'id': recipe['id'].replace('.script.', '.capture.'), 'capture_backend': backend})
+    cluster = service.manager.cluster_execution
+    profiles = cluster.executor.configuration.profiles
+    key = canonical({'profiles': {name: profile.sha256 for name, profile in profiles.items()},
+                     'routes': cluster.executor.configuration.routes, 'ids': [row['id'] for row in declarations]})
+    with service.catalog_lock:
+        cached = service.cluster_catalog_cache
+        if cached and cached['key'] == key and time.monotonic() - cached['time'] < 60:
+            return deepcopy(cached['value'])
+        groups = {}
+        for row in declarations:
+            groups.setdefault(capture_route(row['id']), []).append(row)
+        items = []
+        for route, declared in groups.items():
+            try:
+                profile = cluster.profile_for('capture', route=route)
+                verified = RemoteWorkerRunner(cluster).run('capture_catalog', 'catalog-' + uuid.uuid4().hex,
+                    'capture.catalog', {'recipe_ids': [row['id'] for row in declared]},
+                    route=route, cancelled=service.stop.is_set)
+                try:
+                    result = verified.result
+                    if (result.get('cluster') != {'image_digest': profile.image, 'profile_sha256': profile.sha256}
+                            or {row['id'] for row in result['items']} != {row['id'] for row in declared}):
+                        raise ValueError('目标镜像的录制声明或 profile 身份不一致')
+                    items.extend(result['items'])
+                finally:
+                    verified.handle.cleanup_inputs()
+            except (ValueError, RuntimeError, HTTPException) as exc:
+                reason = str(getattr(exc, 'detail', exc))[:300]
+                items.extend({**row, 'available': False, 'dependencies_available': False,
+                              'reason': '目标镜像录制目录不可用：' + reason,
+                              'validation_status': 'unavailable'} for row in declared)
+        value = {'items': items, 'verification_scope': 'DISPLAY_SNAPSHOT', 'execution_backend': 'kubernetes'}
+        service.cluster_catalog_cache = {'key': key, 'time': time.monotonic(), 'value': deepcopy(value)}
+        return value
+
+
+def create(service, request):
+    cluster = service.manager.cluster_execution
+    runner = RemoteWorkerRunner(cluster)
+    capture_id, token = 'cap-' + uuid.uuid4().hex, secrets.token_urlsafe(32)
+    route = capture_route(request['recipe_id'])
+    # Resolve both runtime and admission evidence inside the target image. A
+    # historical workstation recipe never gains qualification by path rewriting.
+    inspection = runner.run('capture_freeze', capture_id, 'capture.freeze',
+                        {'recipe_id': request['recipe_id']}, route=route,
+                        cancelled=service.stop.is_set)
+    frozen = inspection.result
+    profile = cluster.profile_for('capture', route=route)
+    if (frozen['cluster']['profile_sha256'] != profile.sha256
+            or frozen['cluster']['image_digest'] != profile.image):
+        raise HTTPException(409, '采集预检必须使用实际录制的目标镜像与资源 profile')
+    recipe = frozen['recipe']
+    if not recipe.get('available'):
+        raise HTTPException(409, recipe.get('reason') or '目标镜像的采集任务尚未通过原生验收')
+    spec = {'schema': 'cluster-capture-spec.v1', 'id': capture_id, 'recipe': recipe,
+            'request': request, 'capture_code_sha256': frozen['capture_code_sha256'],
+            'worker_code_sha256': frozen['worker_code_sha256'], 'execution': recipe['execution'],
+            'cluster': {**frozen['cluster'], 'route': route, 'preflight_attempt_id': inspection.attempt['attempt_id'],
+                        'preflight_result_sha256': inspection.attempt['result_sha256']}}
+    inspection.handle.cleanup_inputs()
+    directory = service.root / capture_id
+    with service.lock:
+        service._recover()
+        if service.stop.is_set():
+            raise HTTPException(409, '采集服务正在停止')
+        directory.mkdir()
+        atomic_json(directory / 'spec.json', spec)
+        handle = runner.begin('capture', capture_id, 'capture', {'spec_file': {'$input': 'capture.json'}},
+                              inputs={'capture.json': canonical(spec)}, route=route)
+        lease = CaptureAllocation(handle, recipe['resource_mode'])
+        record = {'owned': True, 'execution_lease': lease, 'remote_capture': CaptureTransport(handle),
+                  'process': None, 'directory': directory, 'last_contact': time.monotonic(),
+                  'responses': queue.Queue(maxsize=4),
+                  'startup_deadline': time.monotonic() + min(90, request['max_wall_seconds']),
+                  'started': time.monotonic(), 'view': {}, 'spec': spec,
+                  'summary': {'id': capture_id, 'created_at': now(), 'status': 'starting', 'request': request,
+                              'token_sha256': hashlib.sha256(token.encode()).hexdigest(), 'steps': 0,
+                              'capture_code_sha256': spec['capture_code_sha256'],
+                              'cluster_attempt_id': handle.attempt_id,
+                              'execution_capacity': {'backend': 'kubernetes', 'mode': lease.mode,
+                                  'cpu_slots': lease.cpu_slots, 'lease_id': lease.id,
+                                  'fencing_token': lease.fencing_token}}}
+        service.sessions[capture_id] = record
+        atomic_json(directory / 'session.json', record['summary'])
+    try:
+        initial = record['remote_capture'].ready(min(90, request['max_wall_seconds']))
+        if initial.get('ok') is not True:
+            raise RuntimeError('Remote native capture initialization failed')
+        with service.lock:
+            service._assert_current(record)
+            record['view'] = {key: value for key, value in initial.items() if key != 'ok'}
+            record['summary']['status'] = 'running'
+            record['summary']['execution_capacity']['gpu_uuid'] = lease.gpu_uuid
+            record['last_contact'] = time.monotonic()
+            atomic_json(directory / 'session.json', record['summary'])
+            return {**service._public(record), 'token': token}
+    except Exception:
+        service._end(record, 'failed', 'remote_native_initialization_failed')
+        raise
+
+
+def publish(service, record, episode_path):
+    """Remote array validation/normalization, followed by fenced metadata promotion."""
+    from .runner import stage_tree
+    from local_platform.data_assets.dataset import read_manifest
+    cluster, spec = service.manager.cluster_execution, record['spec']
+    identity = spec.get('cluster', {})
+    profile = cluster.profile_for('capture', route=identity['route'])
+    if identity.get('profile_sha256') != profile.sha256 or identity.get('image_digest') != profile.image:
+        raise HTTPException(409, '目标采集镜像或资源 profile 已改变，结果不能发布')
+    receipt = cluster.executor.store.get(identity['preflight_attempt_id'])
+    if (receipt['state'] != 'succeeded' or not receipt['cleanup_complete']
+            or receipt['result_sha256'] != identity['preflight_result_sha256']):
+        raise HTTPException(409, '目标镜像采集资格预检证据不可用')
+    original = record['remote_capture'].handle.wait(timeout=60)
+    original.assert_current()
+    publication_profile = cluster.profile_for('capture.publish', route='capture_publication')
+    generation = service.generation
+    document = {'schema': 'cluster-capture-publication.v1',
+        'cluster': {'image_digest': publication_profile.image, 'profile_sha256': publication_profile.sha256},
+        'spec': spec, 'episode_path': episode_path,
+        'capture_attempt_id': original.attempt['attempt_id'], 'capture_artifacts_sha256': original.manifest['sha256'],
+        'families': generation._families(), 'aliases': generation._family_aliases()}
+    inputs = stage_tree(record['directory'] / 'output', 'capture')
+    inputs['publication.json'] = canonical(document)
+    verified = RemoteWorkerRunner(cluster).run('capture_publication', spec['id'], 'capture.publish',
+        {'document': {'$input': 'publication.json'}, 'capture_directory': {'$input': 'capture'}},
+        inputs=inputs, route='capture_publication', cancelled=lambda: service.stop.is_set()
+            or not record.get('owned') or bool(record.get('ending')))
+    value, manifest = verified.result, verified.result['manifest']
+    expected = {'id': 'dataset-' + spec['id'], 'capture_id': spec['id'], 'task_id': spec['recipe']['task_id'],
+                'capture_code_sha256': spec['capture_code_sha256'], 'execution': spec['recipe']['execution']}
+    if (any(manifest.get(key) != item for key, item in expected.items())
+            or value.get('capture_attempt_id') != original.attempt['attempt_id']
+            or value.get('capture_artifacts_sha256') != original.manifest['sha256']):
+        raise ValueError('Remote capture publication belongs to different frozen input evidence')
+    staging = generation.root / ('.capture-publication-' + uuid.uuid4().hex)
+    try:
+        # Copy and hash large artifacts without holding the session's terminal
+        # guard. Cancellation can finish during this work, but nothing here is
+        # visible as a published dataset.
+        verified.copy_tree(value['dataset_prefix'], staging)
+        with service._end_guard(record):
+            service._assert_current(record)
+            original.assert_current()
+            verified.assert_current()
+            with generation.lock:
+                families = generation._merge_families(value['families'])
+                aliases = generation._merge_aliases(value['aliases'])
+                if generation.dataset_assets is not None:
+                    generation.dataset_assets.reserve_families(families)
+                destination = generation.datasets / manifest['id']
+                if destination.exists():
+                    if read_manifest(destination) != manifest:
+                        raise ValueError('Existing capture dataset differs from sealed publication')
+                    verified.verify_tree(value['dataset_prefix'], destination)
+                atomic_json(generation.root / 'source-families.json', families)
+                atomic_json(generation.root / 'source-family-aliases.json', aliases)
+                with verified.handle.executor.store.lock:
+                    service._assert_current(record)
+                    original.assert_current()
+                    verified.assert_current()
+                    if not destination.exists():
+                        destination.parent.mkdir(parents=True, exist_ok=True)
+                        staging.rename(destination)
+                    service._publication_committed(record, manifest)
+            generation._link_dataset(manifest)
+        return manifest
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+        verified.handle.cleanup_inputs()

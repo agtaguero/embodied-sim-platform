@@ -39,7 +39,7 @@ def test_validation_entrypoint_works_outside_project(tmp_path):
 
 def test_tests_are_grouped_into_domain_packages():
     tests = ROOT / "tests"
-    groups = {"control_plane", "native_execution", "evaluation", "models", "generation",
+    groups = {"control_plane", "cluster_execution", "native_execution", "evaluation", "models", "generation",
               "data_assets", "resources", "tooling"}
     assert (tests / "__init__.py").is_file()
     assert sorted(path.name for path in tests.glob("*.py")) == ["__init__.py", "conftest.py"]

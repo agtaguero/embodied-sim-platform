@@ -175,6 +175,8 @@ class OfficialAcquisitionService:
         with self.assets._transaction() as db:
             record = self._get(db,operation_id)
             if record['status'] in ACTIVE: return self._public(record)
+            if record.get('remote_checkpoint_unavailable'):
+                raise HTTPException(409, '远程获取检查点尚未验证；为保留累计传输预算，须先恢复该远程任务，不能重新下载')
             if record['status']=='READY' and not check:
                 return self._public(record)
             self._pin(db,record)
@@ -215,6 +217,50 @@ class OfficialAcquisitionService:
                                ('OFFICIAL_ACQUISITION', operation_id))
             raise
 
+    def _remote_worker(self, request, directory, execution_lease):
+        from local_platform.cluster_execution.runner import stage_tree
+        directory.mkdir(exist_ok=True)
+        source_name = 'source.' + request['source']['archive']
+        def owned(name):
+            return (name in {source_name, 'source.copy.partial', 'budget.json', 'inspection-owner.json'}
+                    or name.startswith(('transport/', 'inspection/')))
+        inputs = {}
+        if directory.exists():
+            inputs = {name: path for name, path in stage_tree(directory, 'resume').items()
+                      if owned(name.removeprefix('resume/'))}
+        portable = dict(request, operation_root={'$output': '.'}, runtime_root={'$runtime': '.'}, registry_root={'$runtime': '.'})
+        if inputs:
+            portable['resume_root'] = {'$input': 'resume'}
+        try:
+            remote = execution_lease.run('cli.data_acquisition',
+                {'request': portable, 'result_path': {'$output': 'response.json'}}, inputs=inputs,
+                timeout=request['remaining_seconds'], allow_failure=True)
+            # Failed/cancelled jobs may still have consumed network budget. Their
+            # authenticated, fully reaped checkpoint must precede every retry.
+            for row in remote.manifest['files']:
+                name = row['path']
+                if owned(name):
+                    remote.copy_file(name, directory / name, overwrite=name != source_name)
+            response = (remote.json('response.json', 1024**2) if any(row['path'] == 'response.json' for row in remote.manifest['files'])
+                        else {'ok': False, 'error': remote.result.get('error', '远程获取未完成')})
+        except Exception:
+            if execution_lease.handles:
+                with self.assets._transaction() as db:
+                    current = self._get(db, request['id'])
+                    self._save(db, current, remote_checkpoint_unavailable=True)
+            raise
+        if remote.result.get('status') != 'succeeded' or not response.get('ok'):
+            raise ValueError(response.get('error') or remote.result.get('error') or '远程获取已停止；已保留验证过的传输检查点')
+        result = response['result']
+        expected = {'sha256': request['source']['sha256'], 'size_bytes': request['source']['size_bytes']}
+        from local_platform.cluster_execution.artifacts import file_identity
+        if result['file_name'] != source_name or file_identity(directory / source_name) != expected:
+            raise ValueError('远程原文件与冻结官方来源摘要不符')
+        # Device/inode/time are local observations, never transferable evidence.
+        result = dict(result, remote_fingerprint=result['fingerprint'], fingerprint=stamp(directory / source_name),
+                      remote_attempt_id=remote.attempt['attempt_id'])
+        return result
+
     def _execute_admitted(self, operation_id, execution_lease):
         directory = self.root/operation_id
         started = time.monotonic()
@@ -233,33 +279,36 @@ class OfficialAcquisitionService:
         request = dict(record, operation_root=str(directory),runtime_root=str(self.runtime_root),
                        registry_root=str(self.assets.registry.root),remaining_seconds=max(.01,remaining))
         try:
-            if any(p.is_symlink() for p in (directory,*directory.parents)):
-                raise ValueError('获取操作存储路径包含符号链接')
-            directory.mkdir(exist_ok=True)
-            atomic_json(directory/'request.json',request)
-            response_file.unlink(missing_ok=True)
-            if remaining<=0: raise ValueError('累计时间预算已耗尽')
-            environment = execution_lease.child_environment(dict(os.environ, PYTHONPATH=str(ROOT), HDF5_PLUGIN_PATH='', SIM_PLATFORM_ACQUISITION_PARENT_PID=str(os.getpid())))
-            with self.assets.repository.lock:
-                current = self._get(self.assets.repository.db,operation_id)
-                if current['status']=='CANCELLING' or self.stop.is_set(): raise ValueError('获取已取消')
-                execution_lease.assert_current()
-                process = subprocess.Popen([sys.executable,'-m','local_platform.data_assets.acquisition_worker',
-                    str(directory/'request.json'),str(response_file)],cwd=ROOT,env=environment,
-                    stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True,
-                    pass_fds=execution_lease.pass_fds)
-                self.processes[operation_id] = process
-            try: process.wait(timeout=max(.01,remaining))
-            except subprocess.TimeoutExpired:
-                process.terminate()
-                try: process.wait(timeout=3)
-                except subprocess.TimeoutExpired: process.kill(); process.wait()
-                raise ValueError('累计时间预算已耗尽；传输检查点保留')
-            reap_process(process)
-            response = read_json(response_file)
-            if process.returncode or not response.get('ok'):
-                raise ValueError(response.get('error') or '获取worker中断；传输检查点保留')
-            result = response['result']
+            if getattr(execution_lease, 'remote', False):
+                result = self._remote_worker(request, directory, execution_lease)
+            else:
+                if any(p.is_symlink() for p in (directory,*directory.parents)):
+                    raise ValueError('获取操作存储路径包含符号链接')
+                directory.mkdir(exist_ok=True)
+                atomic_json(directory/'request.json',request)
+                response_file.unlink(missing_ok=True)
+                if remaining<=0: raise ValueError('累计时间预算已耗尽')
+                environment = execution_lease.child_environment(dict(os.environ, PYTHONPATH=str(ROOT), HDF5_PLUGIN_PATH='', SIM_PLATFORM_ACQUISITION_PARENT_PID=str(os.getpid())))
+                with self.assets.repository.lock:
+                    current = self._get(self.assets.repository.db,operation_id)
+                    if current['status']=='CANCELLING' or self.stop.is_set(): raise ValueError('获取已取消')
+                    execution_lease.assert_current()
+                    process = subprocess.Popen([sys.executable,'-m','local_platform.data_assets.acquisition_worker',
+                        str(directory/'request.json'),str(response_file)],cwd=ROOT,env=environment,
+                        stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True,
+                        pass_fds=execution_lease.pass_fds)
+                    self.processes[operation_id] = process
+                try: process.wait(timeout=max(.01,remaining))
+                except subprocess.TimeoutExpired:
+                    process.terminate()
+                    try: process.wait(timeout=3)
+                    except subprocess.TimeoutExpired: process.kill(); process.wait()
+                    raise ValueError('累计时间预算已耗尽；传输检查点保留')
+                reap_process(process)
+                response = read_json(response_file)
+                if process.returncode or not response.get('ok'):
+                    raise ValueError(response.get('error') or '获取worker中断；传输检查点保留')
+                result = response['result']
             with self.assets._transaction() as db:
                 execution_lease.assert_current()
                 current = self._get(db,operation_id)

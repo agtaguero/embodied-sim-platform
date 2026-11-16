@@ -16,6 +16,11 @@ def test_api_unavailable_busy_configuration_and_strict_validation(tmp_path):
         with TestClient(app) as client:
             initial = client.get("/api/execution-capacity")
             assert initial.status_code == 200 and initial.json()["status"] == "unavailable"
+            assert initial.json()['execution_backend'] == 'local'
+            capacity.cluster_execution = object()
+            remote = client.get('/api/execution-capacity').json()
+            assert remote['execution_backend'] == 'kubernetes' and remote['budget_scope'] == 'controller_local'
+            capacity.cluster_execution = None
             assert client.put("/api/execution-capacity/config", json={"cpu_slots": 2}).status_code == 503
             capacity.start()
             configured = client.put("/api/execution-capacity/config", json={"cpu_slots": 2})

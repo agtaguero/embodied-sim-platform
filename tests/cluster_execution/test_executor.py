@@ -1,0 +1,399 @@
+"""HTTP-level Kubernetes contracts; these tests do not grant native qualification."""
+from copy import deepcopy
+import json
+from types import SimpleNamespace
+
+import httpx
+import pytest
+
+from local_platform.cluster_execution import (AttemptStore, ClusterConfiguration, ClusterExecutor,
+                                              ClusterProfile, GPUClass, KubernetesClient, Volume)
+from local_platform.cluster_execution.models import AttemptConflict, AttemptFenced, ClusterUnavailable, POD_FINALIZER
+from local_platform.execution_capacity.resources import Resources
+
+
+class FakeKubernetes:
+    def __init__(self):
+        self.objects = {kind: {} for kind in ("jobs", "pods", "secrets", "configmaps", "nodes")}
+        self.calls = []
+        self.counter = 0
+        self.transport = httpx.MockTransport(self.handle)
+
+    def save(self, kind, value):
+        self.counter += 1
+        value = deepcopy(value)
+        metadata = value.setdefault("metadata", {})
+        metadata.setdefault("namespace", "tests")
+        metadata.setdefault("uid", "uid-" + str(self.counter))
+        metadata["resourceVersion"] = str(self.counter)
+        self.objects[kind][metadata["name"]] = value
+        return value
+
+    def handle(self, request):
+        self.calls.append(request)
+        parts = request.url.path.split("/")
+        if parts[-1] == "nodes":
+            kind, name = "nodes", None
+        elif parts[-2] in self.objects:
+            kind, name = parts[-2:]
+        else:
+            kind, name = parts[-1], None
+        items = self.objects[kind]
+        if request.method == "GET":
+            if name:
+                return httpx.Response(200, json=items[name]) if name in items else httpx.Response(404)
+            values = list(items.values())
+            selectors = request.url.params.get("labelSelector", "")
+            for selector in selectors.split(",") if selectors else []:
+                key, value = selector.split("=", 1)
+                values = [item for item in values if item["metadata"].get("labels", {}).get(key) == value]
+            return httpx.Response(200, json={"items": values, "metadata": {}})
+        body = json.loads(request.content)
+        if request.method == "POST":
+            if body["metadata"]["name"] in items:
+                return httpx.Response(409)
+            return httpx.Response(201, json=self.save(kind, body))
+        if name not in items:
+            return httpx.Response(404)
+        if request.method == "DELETE":
+            if body["preconditions"]["uid"] != items[name]["metadata"]["uid"]:
+                return httpx.Response(409)
+            items[name]["metadata"]["deletionTimestamp"] = "2026-11-16T00:00:00Z"
+            if kind == "jobs":
+                finalizers = items[name]["metadata"].setdefault("finalizers", [])
+                if "foregroundDeletion" not in finalizers:
+                    finalizers.append("foregroundDeletion")
+            return httpx.Response(200, json=deepcopy(items[name]))
+        if request.method == "PATCH":
+            if (body["metadata"]["uid"] != items[name]["metadata"]["uid"]
+                    or body["metadata"]["resourceVersion"] != items[name]["metadata"]["resourceVersion"]):
+                return httpx.Response(409)
+            items[name]["metadata"].update(body["metadata"])
+            return httpx.Response(200, json=self.save(kind, items[name]))
+        raise AssertionError(request.method)
+
+    def pod(self, job, name="worker-one", phase="Running"):
+        template = deepcopy(job["spec"]["template"])
+        template["metadata"].update(name=name, namespace="tests", ownerReferences=[{
+            "kind": "Job", "name": job["metadata"]["name"], "uid": job["metadata"]["uid"], "controller": True}])
+        template["status"] = {"phase": phase, "containerStatuses": [{"name": "worker", "state": {"running": {}}}]}
+        template["spec"]["nodeName"] = "worker-node"
+        return self.save("pods", template)
+
+
+@pytest.fixture
+def rig(tmp_path):
+    kube = FakeKubernetes()
+    profile = ClusterProfile("cpu-test", "test/worker@sha256:" + "a" * 64, ("cpu.probe",), Resources(1, 512, 0, 1024))
+    config = ClusterConfiguration("tests", "https://controller.example", {profile.id: profile},
+        (Volume("inputs", "input-pvc", "/inputs"), Volume("outputs", "output-pvc", "/outputs", False)),
+        token_path=None, ca_path=None)
+    store = AttemptStore(tmp_path)
+    client = KubernetesClient("https://kube.example", "tests", client=httpx.Client(transport=kube.transport))
+    executor = ClusterExecutor(store, client, config)
+    yield SimpleNamespace(kube=kube, profile=profile, config=config, store=store, executor=executor, client=client)
+    store.close()
+    client.client.close()
+
+
+def submit(rig, **changes):
+    args = {"handler": "cpu.probe", "payload": {}, "profile_id": "cpu-test", **changes}
+    return rig.executor.submit("tests", "run-1", **args)
+
+
+def start(rig, attempt, pod=None, evidence=None):
+    job = rig.kube.objects["jobs"][attempt["job_name"]]
+    pod = pod or rig.kube.pod(job)
+    evidence = evidence or {"schema": "sim-platform-bootstrap.v1", "cpu_slots": 1, "cpu_quota_slots": 1,
+        "memory_limit_mib": 512, "ephemeral_storage_free_mib": 1000, "gpu_devices": [],
+        "cuda_visible_uuids": [], "image_digest": rig.profile.image}
+    auth = {"fencing_token": attempt["fencing_token"], "pod_uid": pod["metadata"]["uid"],
+            "token": rig.store.worker_token(attempt["attempt_id"])}
+    value = rig.executor.start_worker(attempt["attempt_id"], evidence=evidence, **auth)
+    return value, auth, pod
+
+
+def test_real_api_submission_idempotency_private_pvc_and_complete_resources(rig):
+    attempt = submit(rig, payload={"input_subdirectory": "bundles/frozen"})
+    duplicate = submit(rig, payload={"input_subdirectory": "bundles/frozen"})
+    assert duplicate["attempt_id"] == attempt["attempt_id"]
+    assert len(rig.kube.objects["jobs"]) == 1
+    assert len(rig.kube.objects["secrets"]) == 1
+    assert "worker_token" not in json.dumps(attempt)
+    job = rig.kube.objects["jobs"][attempt["job_name"]]
+    spec = job["spec"]["template"]["spec"]
+    resources = spec["containers"][0]["resources"]
+    assert resources["requests"] == resources["limits"] == {"cpu": "1", "memory": "512Mi", "ephemeral-storage": "1024Mi"}
+    assert spec["automountServiceAccountToken"] is False
+    mounts = {value["name"]: value for value in spec["containers"][0]["volumeMounts"]}
+    assert mounts["outputs"]["subPath"] == "attempts/" + attempt["attempt_id"]
+    assert mounts["inputs"]["subPath"] == "bundles/frozen"
+    assert mounts["inputs"]["mountPath"] == "/inputs/bundles/frozen"
+    assert spec["initContainers"][0]["resources"] == resources
+    assert POD_FINALIZER in job["spec"]["template"]["metadata"]["finalizers"]
+    assert any(call.method == "POST" and call.url.path.endswith("/jobs") for call in rig.kube.calls)
+
+
+def test_nested_pvc_data_roots_keep_controller_and_worker_paths_aligned(rig):
+    from dataclasses import replace
+    rig.executor.configuration = replace(rig.config, input_root="/input-volume/data", output_root="/output-volume/data",
+        volumes=(Volume("inputs", "input-pvc", "/input-volume", sub_path="tenant"),
+                 Volume("outputs", "output-pvc", "/output-volume", False, sub_path="tenant")))
+    attempt = submit(rig, payload={"input_subdirectory": "bundles/frozen"})
+    spec = rig.kube.objects["jobs"][attempt["job_name"]]["spec"]["template"]["spec"]
+    mounts = {value["name"]: value for value in spec["containers"][0]["volumeMounts"]}
+    assert mounts["outputs"]["mountPath"] == "/output-volume/data"
+    assert mounts["outputs"]["subPath"] == "tenant/data/attempts/" + attempt["attempt_id"]
+    assert mounts["inputs"]["mountPath"] == "/input-volume/data/bundles/frozen"
+    assert mounts["inputs"]["subPath"] == "tenant/data/bundles/frozen"
+    assert repr(mounts["outputs"]["subPath"]) in spec["initContainers"][0]["command"][-1]
+
+
+def test_failed_external_revalidation_revokes_worker_admission_but_keeps_history(rig):
+    from dataclasses import replace
+    rig.config.profiles[rig.profile.id] = replace(rig.profile,
+        handlers=("cpu.probe", "service.external_validation"), external_host={"config_path": "config/model.json"})
+    source = submit(rig, handler="service.external_validation", payload={"invocation": {}})
+    _, auth, pod = start(rig, source)
+    rig.executor.publish(source["attempt_id"], result={"status": "succeeded", "cleanup_complete": True}, **auth)
+    pod["status"] = {"phase": "Succeeded", "containerStatuses": [{"state": {"terminated": {"exitCode": 0}}}]}
+    rig.kube.objects["jobs"][source["job_name"]]["status"] = {"conditions": [{"type": "Complete", "status": "True"}]}
+    rig.executor.reconcile(source["attempt_id"])
+    rig.store.record_external_validation(source["attempt_id"], "model", "deployment", "c" * 64)
+    target = rig.executor.submit("tests", "run-2", handler="cpu.probe", payload={}, profile_id=rig.profile.id)
+    target_pod = rig.kube.pod(rig.kube.objects["jobs"][target["job_name"]], "target-worker")
+    _, auth, _ = start(rig, target, target_pod)
+    evidence = {"external_validation": {"model_id": "model", "deployment_id": "deployment", "proof_sha256": "c" * 64}}
+    assert rig.executor.heartbeat(target["attempt_id"], evidence=evidence, **auth)["accepted"]
+    rig.store.revoke_external_validation("model", "deployment")
+    with pytest.raises(AttemptFenced, match="no registered"):
+        rig.executor.heartbeat(target["attempt_id"], evidence=evidence, **auth)
+    assert rig.store.get(source["attempt_id"])["state"] == "succeeded"
+
+
+def test_duplicate_pod_never_starts_and_cancel_fences_late_result(rig):
+    attempt = submit(rig)
+    running, auth, pod = start(rig, attempt)
+    assert running["state"] == "running"
+    second = rig.kube.pod(rig.kube.objects["jobs"][attempt["job_name"]], "replacement")
+    with pytest.raises(AttemptFenced, match="Another Pod"):
+        start(rig, attempt, second)
+    rig.executor.cancel(attempt["attempt_id"])
+    assert rig.executor.heartbeat(attempt["attempt_id"], **auth)["cancelled"]
+    with pytest.raises(AttemptFenced, match="Cancelled"):
+        rig.executor.publish(attempt["attempt_id"], result={"status": "succeeded", "cleanup_complete": True}, **auth)
+    assert not rig.store.get(attempt["attempt_id"])["cleanup_complete"]
+
+
+def test_result_is_fenced_immutable_and_cleanup_waits_for_terminal_pod(rig):
+    attempt = submit(rig)
+    running, auth, pod = start(rig, attempt)
+    published = rig.executor.publish(attempt["attempt_id"], result={"status": "succeeded", "value": 4, "cleanup_complete": True}, **auth)
+    assert published["state"] == "succeeded" and not published["cleanup_complete"]
+    with pytest.raises(AttemptFenced, match="different immutable"):
+        rig.executor.publish(attempt["attempt_id"], result={"status": "succeeded", "value": 5, "cleanup_complete": True}, **auth)
+    with pytest.raises(AttemptConflict, match="cleanup"):
+        submit(rig, retry=True)
+    job = rig.kube.objects["jobs"][attempt["job_name"]]
+    job["status"] = {"conditions": [{"type": "Complete", "status": "True"}]}
+    # A terminal Job condition alone is insufficient while its Pod is live.
+    assert not rig.executor.reconcile(attempt["attempt_id"])["cleanup_complete"]
+    pod["status"] = {"phase": "Succeeded", "containerStatuses": [{"state": {"terminated": {"exitCode": 0}}}]}
+    rig.kube.save("pods", pod)
+    assert rig.executor.reconcile(attempt["attempt_id"])["cleanup_complete"]
+
+
+def test_node_loss_or_successful_delete_does_not_release_or_allow_retry(rig):
+    attempt = submit(rig)
+    _, auth, pod = start(rig, attempt)
+    rig.executor.cancel(attempt["attempt_id"])
+    rig.kube.objects["pods"].pop(pod["metadata"]["name"])
+    job = rig.kube.objects["jobs"][attempt["job_name"]]
+    job["metadata"]["finalizers"].remove("foregroundDeletion")
+    value = rig.executor.reconcile(attempt["attempt_id"])
+    assert not value["cleanup_complete"] and "termination" in value["pending_reason"]
+    with pytest.raises(AttemptConflict):
+        submit(rig, retry=True)
+    rig.kube.objects["jobs"].clear()
+    assert not rig.executor.reconcile(attempt["attempt_id"])["cleanup_complete"]
+    assert len([call for call in rig.kube.calls if call.method == "POST" and call.url.path.endswith("/jobs")]) == 1
+
+
+def test_pod_mutated_resource_or_unbounded_cgroup_cannot_start(rig):
+    attempt = submit(rig)
+    pod = rig.kube.pod(rig.kube.objects["jobs"][attempt["job_name"]])
+    pod["spec"]["containers"][0]["resources"]["limits"]["memory"] = "1Gi"
+    with pytest.raises(AttemptFenced, match="resources differ"):
+        start(rig, attempt, pod)
+    pod["spec"]["containers"][0]["resources"]["limits"]["memory"] = "512Mi"
+    evidence = {"schema": "sim-platform-bootstrap.v1", "cpu_slots": 1, "cpu_quota_slots": None,
+        "memory_limit_mib": 512, "gpu_devices": [], "cuda_visible_uuids": [], "image_digest": rig.profile.image}
+    with pytest.raises(AttemptFenced, match="non-finite"):
+        start(rig, attempt, pod, evidence)
+
+
+def test_authentication_and_latest_progress_survive_in_ledger(rig):
+    attempt = submit(rig)
+    _, auth, _ = start(rig, attempt)
+    with pytest.raises(AttemptFenced):
+        rig.executor.heartbeat(attempt["attempt_id"], **{**auth, "fencing_token": auth["fencing_token"] + 1})
+    rig.executor.heartbeat(attempt["attempt_id"], evidence={"phase": "evaluating", "completed": 2}, **auth)
+    assert rig.store.get(attempt["attempt_id"])["progress"]["completed"] == 2
+    with pytest.raises(AttemptConflict, match="Another controller"):
+        AttemptStore(rig.store.directory)
+
+
+def test_gpu_replication_and_insufficient_actual_vram_are_rejected(rig):
+    gpu = GPUClass("a100", "NVIDIA-A100", 40960, {"nvidia.com/gpu.product": "NVIDIA-A100",
+        "execution.sim-platform.io/gpu-sharing": "exclusive"})
+    profile = ClusterProfile("gpu-test", rig.profile.image, ("cpu.probe",), Resources(1, 512, 32768, 1024), gpu_class=gpu)
+    rig.config.profiles[profile.id] = profile
+    labels = {**gpu.node_selector, "nvidia.com/gpu.memory": "40960", "nvidia.com/gpu.count": "2",
+              "nvidia.com/gpu.replicas": "2"}
+    node = rig.kube.save("nodes", {"metadata": {"name": "gpu-node", "labels": labels},
+                                   "status": {"capacity": {"nvidia.com/gpu": "4"}}})
+    with pytest.raises(ClusterUnavailable, match="shared"):
+        submit(rig, profile_id="gpu-test")
+    assert not rig.kube.objects["jobs"]
+    node["metadata"]["labels"]["nvidia.com/gpu.replicas"] = "1"
+    node["status"]["capacity"]["nvidia.com/gpu"] = "2"
+    attempt = submit(rig, profile_id="gpu-test")
+    job = rig.kube.objects["jobs"][attempt["job_name"]]
+    assert job["spec"]["template"]["spec"]["containers"][0]["resources"]["limits"]["nvidia.com/gpu"] == "1"
+    assert "nvidia.com/gpu" not in job["spec"]["template"]["spec"]["initContainers"][0]["resources"]["limits"]
+    evidence = {"schema": "sim-platform-bootstrap.v1", "cpu_slots": 1, "cpu_quota_slots": 1,
+        "memory_limit_mib": 512, "image_digest": profile.image,
+        "gpu_devices": [{"uuid": "GPU-real", "memory_total_mib": 24576, "memory_free_mib": 24000}],
+        "cuda_visible_uuids": ["GPU-real"]}
+    with pytest.raises(AttemptFenced, match="insufficient VRAM"):
+        start(rig, attempt, evidence=evidence)
+
+
+def test_configuration_rejects_unpinned_image_and_shared_gpu(rig):
+    with pytest.raises(ValueError, match="pinned"):
+        ClusterProfile("bad", "python:latest", ("cpu.probe",), rig.profile.resources)
+    with pytest.raises(ValueError, match="exclusive"):
+        GPUClass("bad", "NVIDIA-A100", 40000, {}, sharing="timeslicing")
+
+
+def test_failed_initializer_proves_main_worker_never_started(rig):
+    attempt = submit(rig)
+    job = rig.kube.objects["jobs"][attempt["job_name"]]
+    pod = rig.kube.pod(job, phase="Failed")
+    pod["status"] = {"phase": "Failed", "initContainerStatuses": [{"name": "prepare-attempt-output",
+        "state": {"terminated": {"exitCode": 1, "reason": "Error", "message": "Permission denied: output PVC"}}}],
+        "containerStatuses": [{"name": "worker", "ready": False, "started": False,
+                               "state": {"waiting": {"reason": "PodInitializing"}}}]}
+    job["status"] = {"conditions": [{"type": "Failed", "status": "True"}]}
+    value = rig.executor.reconcile(attempt["attempt_id"])
+    assert value["state"] == "failed" and value["cleanup_complete"]
+    assert "Permission denied" in value["last_error"]
+
+
+def test_profile_uid_gid_are_shared_by_initializer_and_worker(rig):
+    from dataclasses import replace
+    profile = replace(rig.profile, run_as_user=1000, run_as_group=1000, fs_group=1000)
+    rig.config.profiles[profile.id] = profile
+    attempt = submit(rig)
+    spec = rig.kube.objects["jobs"][attempt["job_name"]]["spec"]["template"]["spec"]
+    assert spec["securityContext"] == {"runAsUser": 1000, "runAsGroup": 1000, "fsGroup": 1000}
+    assert "runAsUser" not in spec["initContainers"][0]["securityContext"]
+    assert "runAsUser" not in spec["containers"][0]["securityContext"]
+
+
+def test_profile_command_cannot_bypass_worker_start_fencing(rig):
+    from dataclasses import replace
+    with pytest.raises(ValueError, match="fenced worker"):
+        replace(rig.profile, command=("sh", "-c", "run-native-work"))
+    selected = replace(rig.profile, command=("/opt/runtime/bin/python", "-m", "local_platform.cluster_execution.worker"))
+    assert selected.command[0] == "/opt/runtime/bin/python"
+
+
+def test_profile_upgrade_preserves_old_manifest_and_allows_reclamation(rig):
+    from dataclasses import replace
+    attempt = submit(rig)
+    frozen = rig.store.manifest(attempt["attempt_id"])
+    job = rig.kube.objects["jobs"][attempt["job_name"]]
+    pod = rig.kube.pod(job, phase="Failed")
+    pod["status"] = {"phase": "Failed", "initContainerStatuses": [{"state": {"terminated": {"exitCode": 1}}}],
+                     "containerStatuses": [{"state": {"waiting": {"reason": "PodInitializing"}}, "started": False}]}
+    job["status"] = {"conditions": [{"type": "Failed", "status": "True"}]}
+    rig.config.profiles[rig.profile.id] = replace(rig.profile, run_as_user=1000)
+    assert rig.executor._manifest(attempt) == frozen
+    assert rig.executor.reconcile(attempt["attempt_id"])["cleanup_complete"]
+
+
+def test_kubernetes_client_rotates_tokens_and_uses_uid_preconditions(tmp_path):
+    token_file = tmp_path / "token"
+    token_file.write_text("first")
+    kube = FakeKubernetes()
+    client = KubernetesClient("https://kube.example", "tests", token_path=token_file,
+                              client=httpx.Client(transport=kube.transport))
+    client.get_job("missing")
+    token_file.write_text("second")
+    client.get_job("missing")
+    assert [call.headers["Authorization"] for call in kube.calls] == ["Bearer first", "Bearer second"]
+    kube.save("jobs", {"metadata": {"name": "owned"}})
+    with pytest.raises(AttemptConflict):
+        client.delete_job("owned", uid="wrong", grace_seconds=30)
+    assert kube.calls[-1].url.scheme == "https"
+    client.client.close()
+
+
+def test_worker_import_does_not_load_controller_http_client():
+    from pathlib import Path
+    import subprocess
+    import sys
+    root = Path(__file__).resolve().parents[2]
+    script = """import builtins, sys
+sys.path.insert(0, sys.argv[1])
+original = builtins.__import__
+def guarded(name, *args, **kwargs):
+    if name == 'httpx' or name.startswith('httpx.'):
+        raise AssertionError('Pod worker imported controller-only httpx')
+    return original(name, *args, **kwargs)
+builtins.__import__ = guarded
+from local_platform.cluster_execution.worker import main
+assert 'local_platform.cluster_execution.executor' not in sys.modules
+"""
+    subprocess.run([sys.executable, "-I", "-c", script, str(root)], check=True, timeout=15)
+
+
+def test_kubernetes_omits_safe_false_defaults_but_not_security_contract(rig):
+    attempt = submit(rig)
+    pod = rig.kube.pod(rig.kube.objects["jobs"][attempt["job_name"]])
+    for volume in pod["spec"]["volumes"]:
+        pvc = volume.get("persistentVolumeClaim", {})
+        if pvc.get("readOnly") is False:
+            pvc.pop("readOnly")
+    for container in [*pod["spec"]["containers"], *pod["spec"]["initContainers"]]:
+        for mount in container["volumeMounts"]:
+            if mount.get("readOnly") is False:
+                mount.pop("readOnly")
+        for variable in container["env"]:
+            if variable.get("value") == "":
+                variable.pop("value")
+    assert start(rig, attempt, pod)[0]["accepted"]
+    pod["spec"]["containers"][0]["securityContext"].pop("allowPrivilegeEscalation")
+    with pytest.raises(AttemptFenced, match="contract changed"):
+        start(rig, attempt, pod)
+
+
+def test_cleanup_transport_failure_remains_reconcilable_after_process_exit(rig, monkeypatch):
+    attempt = submit(rig)
+    _, auth, pod = start(rig, attempt)
+    rig.executor.publish(attempt["attempt_id"], result={"status": "succeeded", "cleanup_complete": True}, **auth)
+    job = rig.kube.objects["jobs"][attempt["job_name"]]
+    job["status"] = {"conditions": [{"type": "Complete", "status": "True"}]}
+    pod["status"] = {"phase": "Succeeded", "containerStatuses": [{"state": {"terminated": {"exitCode": 0}}}]}
+    original = rig.client.delete_secret
+    monkeypatch.setattr(rig.client, "delete_secret", lambda *_a, **_k: (_ for _ in ()).throw(ClusterUnavailable("outage")))
+    with pytest.raises(ClusterUnavailable, match="outage"):
+        rig.executor.reconcile(attempt["attempt_id"])
+    assert rig.store.get(attempt["attempt_id"])["cleanup_complete"]
+    assert not rig.store.get(attempt["attempt_id"])["objects_cleaned"]
+    assert len(rig.store.list(unreclaimed_only=True)) == 1
+    monkeypatch.setattr(rig.client, "delete_secret", original)
+    rig.kube.objects["jobs"].clear()
+    assert rig.executor.reconcile(attempt["attempt_id"])["objects_cleaned"]
+    assert not rig.store.list(unreclaimed_only=True)

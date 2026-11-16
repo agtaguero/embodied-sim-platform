@@ -146,6 +146,7 @@ def test_capture_rejects_busy_capacity_without_spawn(capture):
 
 def test_independent_cpu_capture_sessions_share_the_pool_and_inherit_threads(capture):
     service, capacity, calls = capture
+    capacity.configure(execution_cpu_slots=1, task_cpu_slots=2)
     first = create(service)
     second = create(service)
     assert capacity.snapshot()["cpu_used"] == 2
@@ -287,3 +288,15 @@ def test_spawn_failure_releases_capture_capacity(capture, monkeypatch):
     record = next(iter(service.sessions.values()))
     assert record["summary"]["status"] == "failed" and not record["owned"]
     assert not capacity.snapshot()["active"]
+
+
+def test_capture_uses_execution_budget_and_carries_all_resource_quantities(capture):
+    service, capacity, calls = capture
+    capacity.configure(execution_cpu_slots=2, task_cpu_slots=1)
+    session = create(service)
+    assert capacity.snapshot()['cpu_used'] == 2
+    assert calls[0]['env']['SIM_PLATFORM_CPU_THREADS'] == '2'
+    for name in ('SIM_PLATFORM_MEMORY_MIB', 'SIM_PLATFORM_EPHEMERAL_STORAGE_MIB'):
+        assert int(calls[0]['env'][name]) > 0
+    assert calls[0]['env']['SIM_PLATFORM_GPU_MEMORY_MIB'] == '0'
+    service.command(session['id'], session['token'], 'cancel')
