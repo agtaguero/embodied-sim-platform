@@ -10,6 +10,18 @@ const ts = require('../node_modules/typescript')
 const {sourceFile, sourceSpecifier} = require('./source-files.cjs')
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
+// Child components these tests render shallowly, as named placeholders. Any other
+// unmapped import fails instead of silently becoming an empty component.
+const SHALLOW = new Set([
+  'AccessGate', 'BenchmarkContext', 'CaptureCenter', 'DataAssetCenter', 'DataImportPanel',
+  'DatasetOperations', 'ExecutionCapacityPanel', 'ExternalModelRegistry', 'GenerationBatchWorkbench',
+  'GenerationCapabilitiesPanel', 'GenerationCenter', 'GenerationTasksPanel', 'ModelCenter',
+  'ModelVersionCatalog', 'NativeEvaluationsPanel', 'NativeModelBindings', 'NativeRunMedia',
+  'NativeValidationWorkbench', 'OfficialAcquisitionPanel', 'Pagination', 'PretrainedInstallPanel',
+  'ProtocolComparisonPanel', 'ProtocolPlanEditor', 'ProtocolPlansPanel', 'PublishedDatasetLinker',
+  'ResourceCenter', 'RolloutStatus', 'RunMedia', 'RuntimeInspectionNotice',
+])
+
 function harness(entry, initialProps = {}, hookOptions, componentName) {
   // Exercise extracted components directly; never replace their behavior with a stub.
   if (entry === 'App.tsx' && componentName) entry = `${componentName}.tsx`
@@ -38,6 +50,9 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
       if (!slots[index] || !same(slots[index].deps, deps)) slots[index] = {value: fn(), deps}
       return slots[index].value
     },
+    // import() is made synchronous below, so a lazy section is its placeholder at once.
+    lazy(factory) { let component; factory().then(module => { component = module.default }); return component },
+    Suspense: function Suspense() { return null },
     useSyncExternalStore(subscribe, snapshot) { React.useEffect(() => subscribe(() => {dirty = true}), [subscribe]); return snapshot() },
     useCallback(fn, deps) { return React.useMemo(() => fn, deps) },
     useEffect(fn, deps) {
@@ -65,6 +80,8 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
     clearInterval() {},
   }
   const stub = name => ({default: {[name]: () => null}[name]})
+  // Default and named exports of a shallow module are placeholders named after the export.
+  const shallow = name => new Proxy({}, {get: (_, key) => stub(key === 'default' ? name : String(key)).default})
   function load(name) {
     if (modules.has(name)) return modules.get(name)
     const module = {exports: {}}
@@ -86,12 +103,14 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
              'RunDetail', 'Results', 'Trajectory', 'SystemPanel', 'run-presentation',
              'EmptyState', 'SearchInput'].includes(dependency.slice(2))) return load(`${dependency.slice(2)}.tsx`)
         if (dependency === 'lucide-react') return new Proxy({}, {get: (_, key) => stub(String(key)).default})
-        return stub(dependency.replace('./', ''))
+        if (dependency.endsWith('.css')) return {}
+        if (SHALLOW.has(dependency.slice(2))) return shallow(dependency.slice(2))
+        throw new Error(`Unmapped workbench import ${dependency} from ${name}; map it or add it to SHALLOW`)
       },
     }
     const code = ts.transpileModule(fs.readFileSync(sourceFile(name), 'utf8') + (name === entry && componentName ? `\nexport {${componentName} as TestedComponent}` : ''), {
       compilerOptions: {module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022},
-    }).outputText
+    }).outputText.replace(/Promise\.resolve\(\)\.then\(\(\) => (require\([^()]*\))\)/g, '({then: resolve => resolve($1)})')
     vm.runInNewContext(code, context, {filename: name})
     modules.set(name, module.exports)
     return module.exports
