@@ -154,6 +154,8 @@ class ExecutionCapacity:
         self._gpu_available = []
         self._gpu_checked_at = 0.0
         self._gpu_discovery_error = None
+        # Serializes driver queries, which always run outside ``_condition``.
+        self._gpu_refresh = threading.Lock()
 
     @contextmanager
     def _transaction(self):
@@ -306,18 +308,39 @@ class ExecutionCapacity:
         detected = available_slots()
         return detected if self._resource_config()["cpu_policy"] == "auto" else min(configured, detected)
 
-    def _discover_gpu(self):
+    def _refresh_gpu(self, *, admission=False):
+        """Query the driver without the capacity lock or an open transaction.
+
+        GPU admission always needs current availability; status reads query only
+        when the automatic policy derives the pool from discovery. A slow or hung
+        query must not stall unrelated claims and releases: one caller queries at
+        a time, and while a snapshot exists the others keep using it instead of
+        waiting. Never call this while holding ``_condition``.
+        """
         from .gpu import discover
-        if not self._gpu_checked_at or time.monotonic() - self._gpu_checked_at > 1:
-            # A device query never expands container visibility. Existing leases
-            # remain reserved when a GPU is unhealthy or temporarily missing.
+        with self._condition:
+            if self._db is None or not (admission or self._resource_config()["gpu_policy"] == "auto"):
+                return
+        if not self._gpu_refresh.acquire(blocking=not self._gpu_checked_at):
+            return
+        try:
+            if self._gpu_checked_at and time.monotonic() - self._gpu_checked_at <= 1:
+                return
             try:
-                self._gpu_available = discover()
-                self._gpu_discovery_error = None
+                devices, error = discover(), None
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
-                self._gpu_available = []
-                self._gpu_discovery_error = str(exc)
-            self._gpu_checked_at = time.monotonic()
+                devices, error = [], str(exc)
+            with self._condition:
+                # A device query never expands container visibility. Existing leases
+                # remain reserved when a GPU is unhealthy or temporarily missing.
+                self._gpu_available, self._gpu_discovery_error = devices, error
+                self._gpu_checked_at = time.monotonic()
+                self._condition.notify_all()
+        finally:
+            self._gpu_refresh.release()
+
+    def _discover_gpu(self):
+        """The last ``_refresh_gpu`` snapshot; locked paths never query the driver."""
         return self._gpu_available
 
     def _gpu_devices(self):
@@ -415,7 +438,7 @@ class ExecutionCapacity:
                     self._db.execute("DELETE FROM capacity_waiters WHERE owner=?", (self._owner,))
             finally:
                 self._condition.notify_all()
-            return self.snapshot()
+        return self.snapshot()
 
     stop_accepting = begin_shutdown
 
@@ -437,6 +460,8 @@ class ExecutionCapacity:
         # Caller callbacks may take application locks. Never invoke them while
         # holding the capacity lock: publication takes those locks before fencing.
         cancelled = _cancelled(cancel)
+        if mode == "gpu":
+            self._refresh_gpu(admission=True)  # CPU claims use the snapshot GPU waiters keep fresh.
         with self._condition:
             self._assert_owner()
             if not self._accepting or cancelled:
@@ -459,6 +484,8 @@ class ExecutionCapacity:
         try:
             while True:
                 cancelled = _cancelled(cancel)
+                if mode == "gpu":
+                    self._refresh_gpu(admission=True)
                 with self._condition:
                     if not self._started or not self._accepting:
                         return None
@@ -596,6 +623,7 @@ class ExecutionCapacity:
             return True
 
     def snapshot(self):
+        self._refresh_gpu()
         with self._condition:
             base = {"schema_version": "local-execution-capacity.v1", "status": "unavailable",
                     "accepting": False,
@@ -642,6 +670,10 @@ class ExecutionCapacity:
             _validate_gpu_memory(gpu_min_free_memory_mib)
         if task_cpu_slots is not None:
             _validate_slots(task_cpu_slots)
+        requested_devices = None
+        if gpu_devices is not None and gpu_devices != "auto":
+            from .gpu import select
+            requested_devices = select(gpu_devices)  # Driver query outside the capacity lock.
         with self._condition:
             self._assert_owner()
             if not self._accepting:
@@ -666,8 +698,7 @@ class ExecutionCapacity:
                     if gpu_devices == "auto":
                         gpu_policy, selected = "auto", []
                     else:
-                        from .gpu import select
-                        gpu_policy, selected = "manual", select(gpu_devices)
+                        gpu_policy, selected = "manual", requested_devices
                 changed = (cpu_budget != config["cpu_slots"] or threshold != config["gpu_min_free_memory_mib"]
                            or cpu_policy != resource["cpu_policy"] or gpu_policy != resource["gpu_policy"]
                            or task_budget != resource["task_cpu_slots"] or selected != previous_devices)
@@ -678,7 +709,7 @@ class ExecutionCapacity:
                                      (cpu_policy, gpu_policy, task_budget))
                     self._db.execute("UPDATE capacity_gpu_config SET devices=? WHERE singleton=1", (json.dumps(selected),))
                     self._gpu_checked_at = 0.0
-            return self.snapshot()
+        return self.snapshot()
 
     def close(self):
         with self._condition:
