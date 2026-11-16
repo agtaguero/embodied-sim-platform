@@ -353,7 +353,7 @@ class _ExternalProjection:
         scope = {'project_id': 'local-default', 'run_id': run['id'],
                  'attempt_id': self.context.envelope['attempt_id'], 'shard_id': 'shard-0',
                  'policy_epoch': run['_policy_epoch']}
-        integration = verify_binding(fixed['integration_plan'], require_current=True)
+        integration = verify_binding(fixed["integration_plan"])
         config = external_config(model, deployment, scope, integration, fixed['protocol'])
         config.update(model_identity=fixed, validation=model['validation'])
         return config

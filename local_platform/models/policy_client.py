@@ -244,7 +244,7 @@ separate v2 service and explicitly identifies the observation/action schemas.
     def __init__(self, endpoint, scope, binding, token, integration_plan):
         from local_platform.integration import INPUT_PROFILE, validate_binding
         from local_platform.rpc import policy_v2_pb2_grpc as service_v2
-        self.integration_plan = validate_binding(integration_plan, require_current=True)
+        self.integration_plan = validate_binding(integration_plan)
         if binding.get("io_profile_id") != INPUT_PROFILE or binding.get("model_id") != integration_plan["model_id"]:
             raise ValueError("Policy binding differs from the integration plan")
         super().__init__(endpoint, scope, binding, token)

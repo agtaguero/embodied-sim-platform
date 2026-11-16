@@ -132,7 +132,7 @@ class ModelControl:
                 "recovery_deadline_ms": 600000, "startup_timeout_seconds": 1800}
         if fixed.get("integration_plan"):
             from local_platform.integration import verify_binding
-            verify_binding(fixed["integration_plan"], require_current=True)
+            verify_binding(fixed["integration_plan"])
             config["integration_plan"] = fixed["integration_plan"]
             config["binding"]["policy_runtime_release_id"] = "local-vla-policy.v3"
         return config

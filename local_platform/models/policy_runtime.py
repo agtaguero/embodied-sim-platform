@@ -94,7 +94,7 @@ class PolicyCore:
         self.generic_io = bool(self.integration_plan and self.integration_plan.get("input_profile") == "robot-observation-v1")
         if self.integration_plan is not None:
             from local_platform.integration import validate_binding
-            validate_binding(self.integration_plan, require_current=True)
+            validate_binding(self.integration_plan)
         if injected:
             from local_platform.integration.bindings import PHYSICAL_SCHEMA_VERSION
             if (not self.generic_io or self.integration_plan.get("schema_version") != PHYSICAL_SCHEMA_VERSION
@@ -371,7 +371,7 @@ wire as an executable environment command.
     """
     def __init__(self, core, plan):
         from local_platform.integration import validate_binding
-        self.core, self.plan = core, validate_binding(plan, require_current=True)
+        self.core, self.plan = core, validate_binding(plan)
         if (core.binding.model_id != plan["model_id"] or core.binding.io_profile_id != plan["input_profile"]
                 or core.execution_horizon != plan["execution_horizon"] or core.prediction_horizon != plan["prediction_horizon"]):
             raise ValueError("Policy runtime differs from its frozen v2 descriptor")

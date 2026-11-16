@@ -106,7 +106,7 @@ def test_paginated_cases_belong_only_to_this_run_and_video_supports_range(native
     foreign, _ = create(other)
     base = f"/api/runs/{run}/evaluation-media"
     index = client.get(base, params={"limit": 1}).json()
-    assert index["scope"] == "run" and index["total"] == 1
+    assert "scope" not in index and index["total"] == 1
     assert [item["id"] for item in index["items"]] == [own]
     assert client.get(base, params={"offset": 1}).json()["items"] == []
     assert client.get(base + "/cases/" + foreign).status_code == 404
@@ -186,27 +186,24 @@ def test_corrupt_video_is_an_explicit_error_without_eager_index_reads(native, da
     assert client.get(base + f"/cases/{identifier}/videos/episode-0001.mp4").status_code == 409
 
 
-def test_rw_legacy_scope_excludes_other_owned_runs_and_preserves_history(robotwin_history_fixture_service, monkeypatch):
+def test_rw_candidates_without_an_owner_are_not_attributed_or_served(robotwin_history_fixture_service, monkeypatch):
     service = robotwin_history_fixture_service
     service.manager.robotwin_execution = service
     execution = service.create(service.test.payload); service.test.execution = execution
     stream = execution["streams"][0]["stream_id"]
     old = invocation(service, "robotwin", execution, stream)
     other = invocation(service, "robotwin", execution, stream)
-    legacy, _ = rw_attempt(service, stream, None, monkeypatch)
+    unowned, _ = rw_attempt(service, stream, None, monkeypatch)
     owned, _ = rw_attempt(service, stream, other, monkeypatch)
     app = FastAPI(); mount_evaluation_media_api(app, service.manager)
     before = list(service.store.db.iterdump())
     with TestClient(app) as client:
         result = client.get(f"/api/runs/{old}/evaluation-media").json()
-        assert result["scope"] == "stream" and "不能归属于本次" in result["reason"]
-        assert [case["id"] for case in result["items"]] == [legacy]
+        assert result["total"] == 0 and result["items"] == [] and result["availability"] == "not_recorded"
+        assert client.get(f"/api/runs/{old}/evaluation-media/cases/{unowned}").status_code == 404
         assert client.get(f"/api/runs/{old}/evaluation-media/cases/{owned}").status_code == 404
-        base = f"/api/native-evaluation-media/robotwin/{execution['id']}/streams/{stream}/cases/{legacy}"
-        retained = client.get(base).json()
-        assert retained["id"] == legacy and retained["scope"] == "stream"
-        assert retained["attempt"] == 1 and retained["videos"] == []
-        assert retained["images"] and "不能归属于本次" in retained["reason"]
+        base = f"/api/native-evaluation-media/robotwin/{execution['id']}/streams/{stream}/cases/{unowned}"
+        assert client.get(base).status_code == 404
         assert client.get(base + "/videos/episode-0001.mp4").status_code == 404
     assert before == list(service.store.db.iterdump())
 
@@ -245,6 +242,6 @@ def test_libero_existing_manifest_is_available_without_native_case_mapping(roboc
     with TestClient(app) as client:
         base = f"/api/runs/{run['id']}/evaluation-media"
         index = client.get(base).json()
-        assert index["scope"] == "run" and index["items"][0]["id"] == "episode-0001"
+        assert index["items"][0]["id"] == "episode-0001"
         detail = client.get(base + "/cases/episode-0001").json()
         assert detail["availability"] == "available" and detail["videos"][0]["name"] == "episode-0001.mp4"

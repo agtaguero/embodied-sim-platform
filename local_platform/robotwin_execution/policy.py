@@ -122,10 +122,9 @@ def _pack_action_chunk(value):
 
 
 def _unpack_action_chunk(value, shape):
-    if not isinstance(value, dict):
-        return value  # Historical finite JSON lists remain readable.
+    """Decode the worker's float32 envelope; plain JSON lists are not accepted."""
     size = math.prod(shape) * 4
-    if (set(value) != {"encoding", "shape", "data"}
+    if (not isinstance(value, dict) or set(value) != {"encoding", "shape", "data"}
             or value["encoding"] != "float32-le-base64"
             or value["shape"] != list(shape)
             or any(type(n) is not int for n in value["shape"])
@@ -138,10 +137,14 @@ def _unpack_action_chunk(value, shape):
 
 
 def _chunk(value):
-    result = io.action_chunk(_unpack_action_chunk(value, (HORIZON, 14)), max_actions=HORIZON)
+    result = io.action_chunk(value, max_actions=HORIZON)
     if result.shape != (HORIZON, 14):
         raise ValueError("Pi05 requires the complete native 50x14 action chunk")
     return result
+
+
+def _decode_chunk(value):
+    return _chunk(_unpack_action_chunk(value, (HORIZON, 14)))
 
 
 class JsonPolicyProcess(JsonPolicyTransport):
@@ -163,7 +166,7 @@ class JsonPolicyProcess(JsonPolicyTransport):
         encoded = encode_observation(observation)
         response = self._request("predict", encoded)
         try:
-            actions = _chunk(response["actions"])
+            actions = _decode_chunk(response["actions"])
             evidence = response["forward"]
             if evidence.get("real_model_forward") is not True and not self.allow_synthetic:
                 raise ValueError("A real checkpoint forward is required")

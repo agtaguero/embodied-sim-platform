@@ -222,12 +222,14 @@ def test_binary_chunk_preserves_nan_bits_and_rejects_tampered_envelope():
     values.view("<u4")[-1, 0] = 0x7FC01234
     packet = policy._pack_action_chunk(values)
     assert b"NaN" not in policy._json(packet)
-    assert policy._chunk(packet).tobytes() == values.tobytes()
+    assert policy._decode_chunk(packet).tobytes() == values.tobytes()
     for field, value in [("shape", [50, 12]), ("shape", None), ("shape", [50.0, 14]),
                          ("encoding", "float64"), ("data", "A"),
                          ("data", "!" * len(packet["data"]))]:
         with pytest.raises(ValueError):
-            policy._chunk({**packet, field: value})
+            policy._decode_chunk({**packet, field: value})
+    with pytest.raises(ValueError, match="encoding"):
+        policy._decode_chunk(values.tolist())  # Retired plain-list worker responses.
 
 
 @pytest.mark.parametrize("benchmark,width", [("robotwin", 14), ("robocasa", 12)])

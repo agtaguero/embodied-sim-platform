@@ -1,4 +1,4 @@
-"""Legacy projections use frozen evidence without rewriting historical identities."""
+"""Relation projections use frozen evidence without rewriting stored identities."""
 from copy import deepcopy
 from unittest.mock import patch
 
@@ -8,7 +8,7 @@ import pytest
 
 from local_platform.data_assets.api import mount_data_assets_api
 from local_platform.data_assets.registry import digest
-from local_platform.data_assets.dataset import atomic_json, read_manifest, file_digest
+from local_platform.data_assets.dataset import atomic_json, read_manifest
 from tests.data_assets.test_dataset_assets_bridge import published
 
 
@@ -55,11 +55,13 @@ def legacy(dataset_assets_bridge_services, identifier, **kwargs):
     return manifest, version, plan
 
 
-def test_legacy_scope_filter_paginates_after_resolving_without_rewriting(dataset_assets_bridge_services):
-    generation, assets, _ = dataset_assets_bridge_services
-    saved = [legacy(dataset_assets_bridge_services, "old-" + str(i), benchmark="robocasa" if i < 3 else "libero") for i in range(4)]
-    original_rows = [tuple(row) for row in assets.repository.db.execute("SELECT id,descriptor,descriptor_sha256,benchmark_id FROM versions ORDER BY id")]
-    file_hashes = {manifest["id"]: file_digest(generation.dataset_directory(manifest["id"]) / "manifest.json") for manifest, _, _ in saved}
+def test_benchmark_filter_pages_the_frozen_column_only(dataset_assets_bridge_services):
+    generation, assets, bridge = dataset_assets_bridge_services
+    for i in range(4):
+        manifest, _, _ = evidence(generation, "new-" + str(i), benchmark="robocasa" if i < 3 else "libero")
+        link(assets, bridge, manifest)
+    # A version without a frozen benchmark is not re-resolved for filtering.
+    _, unfrozen, _ = legacy(dataset_assets_bridge_services, "unfrozen")
     app = FastAPI()
     mount_data_assets_api(app, assets)
     with TestClient(app) as client:
@@ -67,18 +69,13 @@ def test_legacy_scope_filter_paginates_after_resolving_without_rewriting(dataset
         second = client.get("/api/data-assets?benchmark_id=robocasa&page_size=2&page=2").json()
         assert first["total"] == second["total"] == 3 and first["pages"] == second["pages"] == 2
         assert len(first["items"]) == 2 and len(second["items"]) == 1
-        assert len({row["id"] for row in first["items"] + second["items"]}) == 3
-        for row in first["items"] + second["items"]:
-            version = row["latest_version"]
-            assert version["resolved_scope"]["benchmark_id"] == "robocasa"
-            assert version["resolved_scope"]["status"] == "verified"
-            assert version["resolved_scope"]["kind"] == "CUSTOM"
-            assert version["descriptor"]["publication"]["kind"] == "PLATFORM_DERIVED"
-            assert version["descriptor"]["scope"]["benchmark_id"] is None
-            assert client.get("/api/data-asset-versions/" + version["id"]).json()["resolved_scope"] == version["resolved_scope"]
+        rows = first["items"] + second["items"]
+        assert len({row["id"] for row in rows}) == 3 and unfrozen["asset_id"] not in {row["id"] for row in rows}
+        for row in rows:
+            assert row["latest_version"]["descriptor"]["scope"]["benchmark_id"] == "robocasa"
         assert client.get("/api/data-assets?benchmark_id=robocasa&page_size=2&page=3").json()["items"] == []
-    assert [tuple(row) for row in assets.repository.db.execute("SELECT id,descriptor,descriptor_sha256,benchmark_id FROM versions ORDER BY id")] == original_rows
-    assert {manifest["id"]: file_digest(generation.dataset_directory(manifest["id"]) / "manifest.json") for manifest, _, _ in saved} == file_hashes
+        browsed = client.get("/api/data-assets/browse?benchmark_id=robocasa&page_size=10").json()
+        assert unfrozen["id"] not in {item["latest_version"]["id"] for item in browsed["items"]}
 
 
 def test_new_binding_freezes_verified_benchmark_and_parent(dataset_assets_bridge_services):

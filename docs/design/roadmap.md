@@ -47,8 +47,8 @@ CI 尚未启用；需要时配置工作流与权限。控制面可安装包在�
   data_assets↔resource_evaluation、evaluation↔runs、models↔vla），需梳理函数内项目导入的职责边界。
 - **生成分派**：`generation/catalog.py` 按 provider 硬编码分支取源/资产身份（151 处函数内导入），
   改由登记声明入口，新增 provider 不再修改 catalog。
-- **历史读取**：RoboTwin 历史 JSON 动作块、integration v1 计划、评测媒体无归属候选、数据资产旧缺列仍有兼容路径。
-  新实例不读旧库则删除；保留须写明对应数据。需用户决定。
+- **历史服务**：`robotwin_execution` 与 `robocasa_execution` 的 v2 服务已无生产代码写入候选/尝试账本，
+  现仅读取旧库（含评测对比、组合评测来源与案例媒体）。新实例不读旧库时可整体移除，涉及前端页面，需用户决定。
 - **服务装配**：`app/factory.py` 通过给 manager 挂属性互相注入，逐步改为显式构造参数。
 - **测试与前端**：启用 CI（软件回归已不依赖宿主 CPU/GPU 与驱动，普通 runner 可用 `-m "not egl"` 运行）；前端测试加载器对未映射的相对导入应直接报错而非替换为空组件，评估
   Testing Library 或 Playwright 冒烟替代手工页面检查，加入 ESLint react-hooks；前端引入 Prettier

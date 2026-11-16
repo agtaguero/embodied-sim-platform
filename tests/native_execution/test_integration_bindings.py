@@ -6,8 +6,7 @@ import pytest
 
 from local_platform.integration import resolve_binding, make_evaluation_protocol, verify_binding
 from local_platform.integration.processors import compose_delta_pose
-from local_platform.integration.bindings import (digest, LEGACY_SCHEMA_VERSION, LEGACY_INPUT_PROFILE,
-                                                LEGACY_OUTPUT_PROFILE, validate_binding)
+from local_platform.integration.bindings import digest, validate_binding
 
 
 def model(**changes):
@@ -19,11 +18,11 @@ def task(benchmark="libero", **changes):
     return dict(benchmark_id=benchmark, id="test-task", suite="libero_10", max_episode_steps=400, **changes)
 
 
-def legacy_plan():
-    """The historical checkpoint-tensor bridge is not used by new evaluations."""
+def retired_plan():
+    """The retired v1 checkpoint-tensor bridge, kept only to prove rejection."""
     plan = resolve_binding(model(), task())
-    plan.update(schema_version=LEGACY_SCHEMA_VERSION, input_profile=LEGACY_INPUT_PROFILE,
-                output_profile=LEGACY_OUTPUT_PROFILE)
+    plan.update(schema_version="algorithm-benchmark-binding.v1", input_profile="libero-model-input-v1",
+                output_profile="libero-panda-osc-command-v1")
     for key in ("checkpoint_profile", "observation_mapping", "action_mapping"):
         plan.pop(key)
     for key in ("frame", "reference_point"):
@@ -76,13 +75,12 @@ def test_pose_increment_respects_frame_and_quaternion_order():
     np.testing.assert_allclose(abs(rotation[2]), 1., atol=1e-6)
 
 
-def test_legacy_binding_can_be_read_but_cannot_start_new_evaluation():
-    historical = legacy_plan()
-    assert verify_binding(historical) == historical
-    with pytest.raises(ValueError, match="historical"):
-        validate_binding(historical, require_current=True)
-    with pytest.raises(ValueError, match="historical"):
-        make_evaluation_protocol(model(), task(), binding=historical)
+def test_retired_v1_binding_is_neither_read_nor_executed():
+    retired = retired_plan()
+    with pytest.raises(ValueError, match="Unknown integration binding schema"):
+        verify_binding(retired)
+    with pytest.raises(ValueError, match="Unknown integration binding schema"):
+        make_evaluation_protocol(model(), task(), binding=retired)
 
 
 def test_new_binding_freezes_generic_profiles_and_checkpoint_private_semantics():
@@ -127,7 +125,7 @@ def test_rehashed_old_cross_benchmark_binding_cannot_execute():
     plan["benchmark_id"] = plan["target"]["benchmark_id"] = "robotwin"
     plan["sha256"] = digest({key: value for key, value in plan.items() if key != "sha256"})
     with pytest.raises(ValueError, match="retired cross-benchmark"):
-        validate_binding(plan, require_current=True)
+        validate_binding(plan)
 
 
 def test_native_readiness_distinguishes_model_assets_and_runtime():

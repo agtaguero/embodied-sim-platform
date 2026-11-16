@@ -8,8 +8,8 @@ const button = (h, name) => nodes(h.tree).find(n=>n?.type==='button' && (n.props
 const control = (h, label) => nodes(h.tree).find(n=>n?.props?.['aria-label']===label)
 const child = (h, name) => nodes(h.tree).find(n=>n?.type?.name===name)
 const run = (id='r', source_kind='robotwin_native', status='succeeded') => ({id,source_kind,status,capture_mode:'preview',benchmark_id:source_kind==='robotwin_native'?'robotwin':'robocasa',episodes:2,created_at:'2026-11-04',task_id:'task'})
-const item = id => ({id,label:`案例 ${id}`,task_id:'task',attempt:1,slot_index:0,status:'completed',success:true,steps:20,scope:'run',detail_url:'/#/evaluation/robotwin?execution=e&stream=s&area=evidence'})
-const listing = (items=[item('a'),item('b')], extra={}) => ({run_id:'r',benchmark_id:'robotwin',scope:'run',availability:'available',reason:null,detail_url:'/#/evaluation/robotwin?execution=e',items,total:items.length,offset:0,limit:12,...extra})
+const item = id => ({id,label:`案例 ${id}`,task_id:'task',attempt:1,slot_index:0,status:'completed',success:true,steps:20,detail_url:'/#/evaluation/robotwin?execution=e&stream=s&area=evidence'})
+const listing = (items=[item('a'),item('b')], extra={}) => ({run_id:'r',benchmark_id:'robotwin',availability:'available',reason:null,detail_url:'/#/evaluation/robotwin?execution=e',items,total:items.length,offset:0,limit:12,...extra})
 const detail = (id='a', extra={}) => ({...item(id),images:[],videos:[],metadata:{},availability:'not_recorded',reason:'历史记录仅保存首尾图像，未录制视频',...extra})
 const video = {name:'main.mp4',url:'/api/runs/r/evaluation-media/cases/a/videos/main.mp4',frames:20,fps:20,duration_seconds:1,width:256,height:256,status:'complete'}
 const images = ['before_cam_high','before_left_wrist','before_right_wrist','after_cam_high','after_left_wrist','after_right_wrist','video_preview'].map(name=>({name,url:`/api/images/${name}.png`}))
@@ -65,12 +65,6 @@ test('active media refreshes, terminal run stops polling, and retry recovers a f
  const count=h.requests.length;await h.advance(5000);assert.equal(h.requests.length,count)
  button(h,'重新读取案例目录').props.onClick();await h.flush();h.requests.at(-1).resolve(listing([item('a')]));await h.flush()
  assert.equal(h.requests.at(-1).url,'/runs/r/evaluation-media/cases/a');h.unmount();assert.equal(h.requests.at(-1).init.signal.aborted,true)
-})
-
-test('stream-scoped legacy media is explicitly distinguished from current-run evidence',async()=>{
- const h=start();h.requests[0].resolve(listing([item('a')],{scope:'stream',reason:'旧记录无法绑定运行'}));await h.flush()
- assert.match(text(h.tree),/可能包含其他批次/);assert.match(text(h.tree),/旧记录无法绑定运行/)
- assert.equal(nodes(h.tree).find(n=>n?.type==='a'&&text(n).includes('查看案例证据')).props.href,item('a').detail_url);h.unmount()
 })
 
 test('missing or corrupt case data remains an error and can be retried without changing case',async()=>{

@@ -116,7 +116,7 @@ def checked_request(raw, descriptor):
         raise ValueError('External service model descriptor differs from the frozen version')
     if not isinstance(version['id'], str) or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,95}', version['id']):
         raise ValueError('Invalid immutable model version identifier')
-    plan = validate_binding(value['integration_plan'], require_current=True)
+    plan = validate_binding(value['integration_plan'])
     if (plan.get('schema_version') != 'physical-policy-binding.v1' or plan['model_id'] != version['id']
             or plan.get('model_descriptor') != descriptor or plan['model_descriptor_sha256'] != version['content_sha256']):
         raise ValueError('External session integration plan differs from its model version')

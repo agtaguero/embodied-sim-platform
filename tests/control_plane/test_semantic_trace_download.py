@@ -30,7 +30,7 @@ def artifact(tmp_path):
         yield client, manager.store, run["id"], path, content, trace
 
 
-@pytest.mark.parametrize("schema", ["libero-executed-actions.v1", "model-executed-actions.v2", "model-executed-actions.v3"])
+@pytest.mark.parametrize("schema", ["libero-executed-actions.v1", "model-executed-actions.v3"])
 def test_downloads_completed_current_and_historical_trace_bytes(artifact, schema):
     client, store, run_id, _, content, trace = artifact
     trace["schema"] = schema

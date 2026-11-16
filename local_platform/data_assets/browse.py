@@ -4,7 +4,6 @@ import json
 
 from fastapi import HTTPException
 
-from local_platform.data_assets.relations import DataAssetRelations
 from local_platform.data_assets.dataset import read_manifest
 from ..read_cache import ReadCache, file_stamp
 
@@ -55,10 +54,6 @@ class AssetBrowser:
                 clauses.append("instr(lower(a.name || ' ' || a.id || ' ' || v.id || ' ' || v.descriptor),lower(?))>0")
                 values.append(query.strip())
             where = ' WHERE ' + ' AND '.join(clauses)
-            resolver = DataAssetRelations(self.assets, db)
-            legacy = {}
-            for row in db.execute('SELECT v.id' + source + where + ' AND v.benchmark_id IS NULL', values):
-                legacy[row['id']] = resolver.scope(self.assets._version(db, row['id']))['benchmark_id']
             linked = {row[0] for row in db.execute('SELECT dataset_id FROM managed_bindings')}
         unbound = []
         generation = self.assets.dataset_assets.generation if self.assets.dataset_assets else None
@@ -75,12 +70,11 @@ class AssetBrowser:
                 unbound.append({k: v for k, v in manifest.items() if k not in {'episodes', 'export_summary'}})
         # SQLite counts, filters and pages the combined scalar index. Neither
         # descriptors nor multi-version details are materialized off-page.
-        cte = """WITH candidates AS (SELECT v.id,v.asset_id,v.created_at,
-            coalesce(v.benchmark_id,(SELECT value FROM json_each(?) WHERE key=v.id)) AS benchmark_id,
+        cte = """WITH candidates AS (SELECT v.id,v.asset_id,v.created_at,v.benchmark_id,
             a.name,a.description,a.created_at AS asset_created_at,NULL AS dataset""" + source + where + """
             UNION ALL SELECT json_extract(value,'$.id'),NULL,json_extract(value,'$.created_at'),
             json_extract(value,'$.benchmark_id'),NULL,NULL,NULL,value FROM json_each(?)) """
-        args = (json.dumps(legacy), *values, json.dumps(unbound))
+        args = (*values, json.dumps(unbound))
         selected_where = ' WHERE benchmark_id=?' if benchmark_id else ''
         selected_args = (*args, benchmark_id) if benchmark_id else args
         with self.assets._read() as db:

@@ -17,7 +17,6 @@ from local_platform.runs.media_api import artifact_path, read_manifest
 
 MAX_OFFSET = 2**31 - 1
 MAX_VIDEO_BYTES = 8 * 1024**2
-LEGACY_REASON = "旧候选未记录所属运行；以下仅为执行流历史证据，不能归属于本次运行。"
 _RW = re.compile(r"rw-(\d{1,10})-(\d{1,10})\Z")
 _RC = re.compile(r"rc-([A-Za-z0-9_-]{1,240})\Z")
 _SHA = re.compile(r"[0-9a-f]{64}\Z")
@@ -70,7 +69,7 @@ class EvaluationMedia:
 
     def _rw_rows(self, run, service, stream, offset, limit, selected=None):
         # Begin events, unlike the candidate's own rwc-* directory ID, carry
-        # the outer invocation identity. Old events deliberately remain null.
+        # the outer invocation identity; candidates without one are not shown.
         joined = (" FROM robotwin_admission_attempts a JOIN robotwin_admission_events e ON "
                   "e.stream_id=a.stream_id AND e.kind='candidate_started' AND "
                   "json_extract(e.document,'$.token.candidate_seed')=a.candidate_seed AND "
@@ -78,13 +77,8 @@ class EvaluationMedia:
         owner = "json_extract(e.document,'$.metadata.outer_run_id')"
         with service.ledger._connection() as db:
             db.execute("BEGIN")
-            total = db.execute("SELECT COUNT(*)" + joined + f" AND {owner}=?", (stream, run["id"])).fetchone()[0]
-            scope, params = "run", (stream, run["id"])
-            predicate = f" AND {owner}=?"
-            if not total and run["status"] not in {"queued", "running"}:
-                legacy = db.execute("SELECT COUNT(*)" + joined + f" AND {owner} IS NULL", (stream,)).fetchone()[0]
-                if legacy:
-                    scope, total, params, predicate = "stream", legacy, (stream,), f" AND {owner} IS NULL"
+            params, predicate = (stream, run["id"]), f" AND {owner}=?"
+            total = db.execute("SELECT COUNT(*)" + joined + predicate, params).fetchone()[0]
             if selected is not None:
                 predicate += " AND a.candidate_seed=? AND a.attempt=?"
                 params += selected
@@ -95,10 +89,10 @@ class EvaluationMedia:
                 item = dict(row)
                 event = service.ledger._event_document({"document": item.pop("event_document"), "sha256": item.pop("event_sha")})
                 token = {key: item[key] for key in ("stream_id", "candidate_seed", "attempt", "slot_index", "run_id")}
-                if event.get("token") != token or event.get("metadata", {}).get("outer_run_id") != (run["id"] if scope == "run" else None):
+                if event.get("token") != token or event.get("metadata", {}).get("outer_run_id") != run["id"]:
                     raise ValueError("候选归属证据不一致")
                 result.append(item)
-        return scope, total, result
+        return total, result
 
     def _rc_rows(self, run, service, stream, offset, limit, selected=None):
         with service.ledger._connection() as db:
@@ -113,20 +107,20 @@ class EvaluationMedia:
             result = [service.ledger._attempt(db, stream, row[0]) for row in rows]
             if any(item["owner_id"] != run["id"] for item in result):
                 raise ValueError("案例归属证据不一致")
-        return "run", total, result
+        return total, result
 
     def _native_items(self, run, binding, offset, limit, selected=None):
         benchmark, service, execution, stream = binding
         if benchmark == "robotwin":
-            scope, total, rows = self._rw_rows(run, service, stream, offset, limit, selected)
+            total, rows = self._rw_rows(run, service, stream, offset, limit, selected)
             items = [{"id": f"rw-{row['candidate_seed']}-{row['attempt']}", "label": f"位置 {row['slot_index'] + 1} · 尝试 {row['attempt']}",
                       "task_id": run["task_id"], "attempt": row["attempt"], "slot_index": row["slot_index"],
                       "status": row["outcome"] or row["status"], "success": None if row["success"] is None else bool(row["success"]),
-                      "steps": row["returned_actions"], "scope": scope,
+                      "steps": row["returned_actions"],
                       "detail_url": self._link(benchmark, execution, stream, f"{row['candidate_seed']}/{row['attempt']}")}
                      for row in rows]
         else:
-            scope, total, rows = self._rc_rows(run, service, stream, offset, limit, selected)
+            total, rows = self._rc_rows(run, service, stream, offset, limit, selected)
             context = service.ledger.context(stream)
             if context["binding"]["execution_id"] != execution:
                 raise ValueError("案例流关联不一致")
@@ -138,9 +132,9 @@ class EvaluationMedia:
                 items.append({"id": "rc-" + row["attempt_id"], "label": f"案例 {row['case_index'] + 1} · {case['task_id']}",
                               "task_id": case["task_id"], "attempt": None, "slot_index": case["episode_index"],
                               "status": row["outcome"] or row["status"], "success": row["success"] if row["completed"] else None,
-                              "steps": row["steps"], "scope": scope,
+                              "steps": row["steps"],
                               "detail_url": self._link(benchmark, execution, stream, row["attempt_id"])})
-        return scope, total, items, rows
+        return total, items, rows
 
     def list(self, run_id, offset=0, limit=20):
         if type(offset) is not int or not 0 <= offset <= MAX_OFFSET or type(limit) is not int or not 1 <= limit <= 100:
@@ -152,16 +146,16 @@ class EvaluationMedia:
             rows = manifest["clips"]
             items = [{"id": f"episode-{clip['episode']:04d}", "label": f"回合 {clip['episode']}", "task_id": run.get("task_id"),
                       "attempt": None, "slot_index": clip["episode"] - 1, "status": manifest["status"], "success": None,
-                      "steps": None, "scope": "run", "detail_url": None} for clip in rows[offset:offset + limit]]
-            scope, total, link = "run", len(rows), None
+                      "steps": None, "detail_url": None} for clip in rows[offset:offset + limit]]
+            total, link = len(rows), None
         else:
-            scope, total, items, _ = self._native_items(run, binding, offset, limit)
+            total, items, _ = self._native_items(run, binding, offset, limit)
             link = self._link(binding[0], binding[2], binding[3])
         availability = "available" if total else "pending" if run["status"] in {"queued", "running"} else "not_recorded"
         if run.get("capture_mode", "none") == "none":
             availability = "disabled"
-        reason = LEGACY_REASON if scope == "stream" else ("本次运行没有已登记的媒体案例。" if not total else None)
-        return {"run_id": run_id, "benchmark_id": run.get("benchmark_id"), "scope": scope, "availability": availability,
+        reason = None if total else "本次运行没有已登记的媒体案例。"
+        return {"run_id": run_id, "benchmark_id": run.get("benchmark_id"), "availability": availability,
                 "reason": reason, "detail_url": link, "items": items, "total": total, "offset": offset, "limit": limit}
 
     def _selected(self, run, binding, case_id):
@@ -169,7 +163,7 @@ class EvaluationMedia:
         if not match:
             raise HTTPException(404, "本次运行不存在此媒体案例")
         selected = tuple(map(int, match.groups())) if binding[0] == "robotwin" else match[1]
-        _, _, items, rows = self._native_items(run, binding, 0, 1, selected)
+        _, items, rows = self._native_items(run, binding, 0, 1, selected)
         if not items:
             raise HTTPException(404, "媒体案例不属于本次运行")
         return items[0], rows[0]
@@ -181,7 +175,7 @@ class EvaluationMedia:
                 detail = service.candidate(execution, stream, row["candidate_seed"], row["attempt"])
             result = detail["result"] or {}
             metadata = result.get("metadata", {})
-            if item["scope"] == "run" and result and metadata.get("outer_run_id") != run["id"]:
+            if result and metadata.get("outer_run_id") != run["id"]:
                 raise ValueError("候选结果与开始记录的运行归属不一致")
             media = metadata.get("media")
             if not media or not media.get("manifest"):
@@ -229,7 +223,7 @@ class EvaluationMedia:
                 if file_name != clip["file"]:
                     raise HTTPException(404, "录像不存在")
                 return artifact_path(directory, file_name)
-            return {"id": case_id, "label": f"回合 {clip['episode']}", "scope": "run", "detail_url": None,
+            return {"id": case_id, "label": f"回合 {clip['episode']}", "detail_url": None,
                     "images": [], "videos": [{**clip, "name": clip["file"], "status": manifest["status"],
                         "url": f"/api/runs/{run_id}/artifacts/{clip['file']}"}], "metadata": {},
                     "availability": "available", "reason": None}
@@ -259,16 +253,7 @@ class EvaluationMedia:
             detail = service.attempt(execution, stream, match[1])
             owner = detail["attempt"]["owner_id"]
         if not owner:
-            if file_name is not None:
-                raise HTTPException(404, "历史案例没有已登记的录像归属")
-            row = detail["attempt"]
-            return {"id": case_id, "label": "历史案例", "scope": "stream", "detail_url": None,
-                    "task_id": configuration.get("task_id", ""), "attempt": row.get("attempt"),
-                    "slot_index": row.get("slot_index"), "status": row["outcome"] or row["status"],
-                    "success": None if row["success"] is None else bool(row["success"]),
-                    "steps": row.get("returned_actions"),
-                    "images": detail["media"], "videos": [], "metadata": {},
-                    "availability": "not_recorded", "reason": LEGACY_REASON}
+            raise HTTPException(404, "案例没有已登记的运行归属")
         # This is ledger ownership context, not a reconstructed live run. The
         # original capture setting is unknown when its run row has been removed.
         context = {"id": owner, "task_id": configuration.get("task_id"),
@@ -316,7 +301,7 @@ class EvaluationMedia:
             if (media or {}).get("status") == "error" or (manifest or {}).get("status") == "error":
                 response.update(availability="error", reason="本次录像失败；保留已经登记的可用画面。")
             elif response["videos"] or response["images"]:
-                response.update(availability="available", reason=LEGACY_REASON if item["scope"] == "stream" else None)
+                response.update(availability="available", reason=None)
             elif run.get("capture_mode") == "none":
                 response.update(availability="disabled", reason="本次运行未启用画面采集。")
             elif row.get("status") == "running":

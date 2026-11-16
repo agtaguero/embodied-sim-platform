@@ -41,7 +41,7 @@ def test_external_binding_uses_declared_algorithm_and_native_physics_without_che
     from local_platform.benchmarks.libero import LiberoAdapter
     assert plan["target"]["frame"] == LiberoAdapter.action_frame
     assert plan["target"]["reference_point"] == LiberoAdapter.reference_point
-    assert validate_binding(plan, require_current=True) == plan
+    assert validate_binding(plan) == plan
     protocol = make_evaluation_protocol(model, libero_task(), {"episodes": 2, "init_state_index": 3}, plan)
     assert protocol["initial_state_indices"] == [3, 4]
     assert protocol["max_steps"] == 520 and protocol["control_frequency_hz"] == 20

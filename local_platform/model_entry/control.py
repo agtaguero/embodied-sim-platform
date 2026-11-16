@@ -112,7 +112,7 @@ class VersionedModels:
             if fresh.get(key) != fixed.get(key):
                 raise RuntimeError('冻结的外部模型、部署或验证身份已变化，请重新创建计划')
         from ..integration import verify_binding
-        integration = verify_binding(fixed['integration_plan'], require_current=True)
+        integration = verify_binding(fixed['integration_plan'])
         model = self.model(fixed['model_id'])
         scope = {'project_id': 'local-default', 'run_id': run['id'], 'attempt_id': 'attempt-1',
                  'shard_id': 'shard-0', 'policy_epoch': run['_policy_epoch']}

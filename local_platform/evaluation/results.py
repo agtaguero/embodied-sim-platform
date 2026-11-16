@@ -14,10 +14,7 @@ def _rpc_episode_id(case_id):
     return "case-" + hashlib.sha256(case_id.encode("utf-8")).hexdigest()
 
 
-def _trace_schema(plan):
-    from local_platform.integration.bindings import SCHEMA_VERSION
-    from local_platform.integration.external_bindings import PHYSICAL_SCHEMA_VERSION
-    return "model-executed-actions.v3" if plan["schema_version"] in {SCHEMA_VERSION, PHYSICAL_SCHEMA_VERSION} else "model-executed-actions.v2"
+TRACE_SCHEMA = "model-executed-actions.v3"
 
 
 def validate_integrated_score(result, spec, binding):
@@ -25,7 +22,6 @@ def validate_integrated_score(result, spec, binding):
     plan, protocol = fixed["integration_plan"], fixed["protocol"]
     from local_platform.integration import verify_binding
     verify_binding(plan)
-    semantic = _trace_schema(plan) == "model-executed-actions.v3"
     if fixed.get("protocol_sha256") != digest(protocol):
         raise RuntimeError("评测协议摘要不一致")
     if (protocol.get("integration_plan_sha256") != plan["sha256"]
@@ -60,7 +56,7 @@ def validate_integrated_score(result, spec, binding):
                 or episode.get("seed") != seed or episode.get("episode") != index + 1):
             raise RuntimeError("评测案例身份不一致或重复")
         case_ids.add(expected_case)
-        if semantic and episode.get("rpc_episode_id") != _rpc_episode_id(expected_case):
+        if episode.get("rpc_episode_id") != _rpc_episode_id(expected_case):
             raise RuntimeError("评测 RPC 回合身份与完整案例身份不一致")
         success, outcome = episode.get("success"), episode.get("outcome")
         if (type(success) is not bool or type(episode.get("native_success")) is not bool
@@ -88,7 +84,7 @@ def validate_integrated_score(result, spec, binding):
     if provenance.get("policy_error_cases") != errors:
         raise RuntimeError("策略错误案例计数不一致")
     trace = provenance.get("action_trace", {})
-    if (trace.get("file") != "policy-actions.jsonl" or trace.get("schema") != _trace_schema(plan)
+    if (trace.get("file") != "policy-actions.jsonl" or trace.get("schema") != TRACE_SCHEMA
             or trace.get("row_count") != sum(item["steps"] for item in episodes)
             or type(trace.get("size_bytes")) is not int or not 0 <= trace["size_bytes"] <= MAX_ACTION_TRACE_BYTES
             or not re.fullmatch(r"[0-9a-f]{64}", trace.get("sha256", ""))):
@@ -98,20 +94,17 @@ def validate_integrated_score(result, spec, binding):
 def verify_integrated_trace(path, result):
     """Check the persisted native-action evidence before accepting a score."""
     trace = result["provenance"]["action_trace"]
-    schema = trace.get("schema")
-    if schema not in {"model-executed-actions.v2", "model-executed-actions.v3"}:
+    if trace.get("schema") != TRACE_SCHEMA:
         raise RuntimeError("未知动作记录协议")
-    semantic = schema == "model-executed-actions.v3"
     plan = result["provenance"].get("integration_plan")
-    if semantic:
-        from local_platform.integration.bindings import validate_binding
-        from local_platform.integration.schema import validate_action, jsonable
-        try:
-            validate_binding(plan, require_current=True)
-        except (ValueError, KeyError, TypeError) as exc:
-            raise RuntimeError("语义动作记录缺少冻结绑定") from exc
-        if plan["sha256"] != result["provenance"].get("integration_plan_sha256"):
-            raise RuntimeError("语义动作记录绑定摘要不一致")
+    from local_platform.integration.bindings import validate_binding
+    from local_platform.integration.schema import validate_action, jsonable
+    try:
+        validate_binding(plan)
+    except (ValueError, KeyError, TypeError) as exc:
+        raise RuntimeError("语义动作记录缺少冻结绑定") from exc
+    if plan["sha256"] != result["provenance"].get("integration_plan_sha256"):
+        raise RuntimeError("语义动作记录绑定摘要不一致")
     if path.is_symlink() or not path.is_file() or path.stat().st_size != trace["size_bytes"]:
         raise RuntimeError("动作记录文件缺失或大小不一致")
     checksum, size, rows = hashlib.sha256(), 0, 0
@@ -131,60 +124,57 @@ def verify_integrated_trace(path, result):
                 if (row.get("episode") != episode["episode"] or row.get("case_id") != episode["case_id"]
                         or row.get("step") != step or row.get("inference_seq") != step):
                     raise RuntimeError("动作记录案例、顺序与回合不一致")
-                for key in (("action",) if semantic else ("action", "source_action")):
-                    values = row.get(key)
-                    if (not isinstance(values, list) or not values
-                            or key == "source_action" and len(values) != 7
-                            or any(type(x) not in (int, float) or not math.isfinite(x) for x in values)):
-                        raise RuntimeError("动作记录含无效命令")
-                if semantic:
-                    try:
-                        action = validate_action(row.get("semantic_action"))
-                    except (ValueError, KeyError, TypeError) as exc:
-                        raise RuntimeError("动作记录含无效语义命令") from exc
-                    groups = {group["name"]: group for group in action["groups"]}
-                    arm, gripper = groups.get("arm", {}), groups.get("gripper", {})
-                    if (set(groups) != {"arm", "gripper"} or arm.get("kind") != "ee_delta_pose"
-                            or gripper.get("kind") != "gripper_direction"
-                            or arm.get("frame") != plan["target"]["frame"]
-                            or arm.get("reference_point") != plan["target"]["reference_point"]
-                            or arm.get("reference") != "measured"):
-                        raise RuntimeError("语义动作与冻结控制器映射不一致")
-                    if action["sample_period_s"] != 1. / plan["source_control_frequency_hz"]:
-                        raise RuntimeError("语义动作采样周期与冻结映射不一致")
-                    source = action.get("source")
-                    if source is not None and row.get("source_action") != jsonable(source["values"]):
-                        raise RuntimeError("动作记录的源输出诊断不一致")
-                    if source is None and "source_action" in row:
-                        raise RuntimeError("动作记录含无来源的检查点输出")
-                    if (row.get("rpc_episode_id") != _rpc_episode_id(episode["case_id"])
-                            or row["rpc_episode_id"] != episode.get("rpc_episode_id")
-                            or not isinstance(row.get("conversion_diagnostics"), dict)
-                            or not re.fullmatch(r"[0-9a-f]{64}", row.get("observation_payload_sha256", ""))):
-                        raise RuntimeError("动作记录缺少有效身份或转换诊断")
-                    horizon = plan["execution_horizon"]
-                    chunk_id, offset = row.get("chunk_id"), row.get("chunk_offset")
-                    if (row.get("execution_horizon") != horizon
-                            or row.get("prediction_horizon") != plan["prediction_horizon"]
-                            or not isinstance(chunk_id, str) or not chunk_id or len(chunk_id.encode()) > 128
-                            or type(offset) is not int or offset != (step - 1) % horizon
-                            or last_chunk is not None and ((offset > 0) != (chunk_id == last_chunk))):
-                        raise RuntimeError("动作记录的预测块消费顺序无效")
-                    if action.get("source_observation_seq") != step - offset:
-                        raise RuntimeError("语义动作的源观测序号与预测块不一致")
-                    last_chunk = chunk_id
-                    compute = row.get("prediction_compute_ns")
-                    if type(compute) is not int or compute < 0:
-                        raise RuntimeError("动作记录的推理计算时间无效")
-                    physical = row.get("physics_steps")
-                    if physical is not None:
-                        if type(physical) is not int or physical <= last_physics:
-                            raise RuntimeError("动作记录的物理步数没有推进")
-                        last_physics = physical
-                    if any(type(row.get(key)) is not bool for key in ("native_success", "native_done", "native_truncated")):
-                        raise RuntimeError("动作记录缺少原生成功和终止证据")
-                    final_success = row["native_success"]
-                    native_success = native_success or final_success
+                values = row.get("action")
+                if (not isinstance(values, list) or not values
+                        or any(type(x) not in (int, float) or not math.isfinite(x) for x in values)):
+                    raise RuntimeError("动作记录含无效命令")
+                try:
+                    action = validate_action(row.get("semantic_action"))
+                except (ValueError, KeyError, TypeError) as exc:
+                    raise RuntimeError("动作记录含无效语义命令") from exc
+                groups = {group["name"]: group for group in action["groups"]}
+                arm, gripper = groups.get("arm", {}), groups.get("gripper", {})
+                if (set(groups) != {"arm", "gripper"} or arm.get("kind") != "ee_delta_pose"
+                        or gripper.get("kind") != "gripper_direction"
+                        or arm.get("frame") != plan["target"]["frame"]
+                        or arm.get("reference_point") != plan["target"]["reference_point"]
+                        or arm.get("reference") != "measured"):
+                    raise RuntimeError("语义动作与冻结控制器映射不一致")
+                if action["sample_period_s"] != 1. / plan["source_control_frequency_hz"]:
+                    raise RuntimeError("语义动作采样周期与冻结映射不一致")
+                source = action.get("source")
+                if source is not None and row.get("source_action") != jsonable(source["values"]):
+                    raise RuntimeError("动作记录的源输出诊断不一致")
+                if source is None and "source_action" in row:
+                    raise RuntimeError("动作记录含无来源的检查点输出")
+                if (row.get("rpc_episode_id") != _rpc_episode_id(episode["case_id"])
+                        or row["rpc_episode_id"] != episode.get("rpc_episode_id")
+                        or not isinstance(row.get("conversion_diagnostics"), dict)
+                        or not re.fullmatch(r"[0-9a-f]{64}", row.get("observation_payload_sha256", ""))):
+                    raise RuntimeError("动作记录缺少有效身份或转换诊断")
+                horizon = plan["execution_horizon"]
+                chunk_id, offset = row.get("chunk_id"), row.get("chunk_offset")
+                if (row.get("execution_horizon") != horizon
+                        or row.get("prediction_horizon") != plan["prediction_horizon"]
+                        or not isinstance(chunk_id, str) or not chunk_id or len(chunk_id.encode()) > 128
+                        or type(offset) is not int or offset != (step - 1) % horizon
+                        or last_chunk is not None and ((offset > 0) != (chunk_id == last_chunk))):
+                    raise RuntimeError("动作记录的预测块消费顺序无效")
+                if action.get("source_observation_seq") != step - offset:
+                    raise RuntimeError("语义动作的源观测序号与预测块不一致")
+                last_chunk = chunk_id
+                compute = row.get("prediction_compute_ns")
+                if type(compute) is not int or compute < 0:
+                    raise RuntimeError("动作记录的推理计算时间无效")
+                physical = row.get("physics_steps")
+                if physical is not None:
+                    if type(physical) is not int or physical <= last_physics:
+                        raise RuntimeError("动作记录的物理步数没有推进")
+                    last_physics = physical
+                if any(type(row.get(key)) is not bool for key in ("native_success", "native_done", "native_truncated")):
+                    raise RuntimeError("动作记录缺少原生成功和终止证据")
+                final_success = row["native_success"]
+                native_success = native_success or final_success
                 current = row.get("simulation_time_seconds")
                 if type(current) not in (int, float) or not math.isfinite(current) or current <= elapsed:
                     raise RuntimeError("动作记录没有真实推进的仿真时间")
@@ -192,8 +182,8 @@ def verify_integrated_trace(path, result):
                 rows += 1
             if not math.isclose(elapsed, episode["simulation_duration_seconds"], rel_tol=1e-8, abs_tol=1e-8):
                 raise RuntimeError("动作记录与回合的仿真时间不一致")
-            if semantic and (episode.get("native_success") is not native_success
-                             or episode.get("success_at_end") is not final_success):
+            if (episode.get("native_success") is not native_success
+                    or episode.get("success_at_end") is not final_success):
                 raise RuntimeError("动作记录与回合的原生成功证据不一致")
         if stream.read(1) or checksum.hexdigest() != trace["sha256"] or rows != trace["row_count"]:
             raise RuntimeError("动作记录摘要或覆盖数量不一致")

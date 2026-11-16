@@ -11,10 +11,7 @@ import json
 INPUT_PROFILE = "robot-observation-v1"
 OUTPUT_PROFILE = "robot-action-v1"
 SCHEMA_VERSION = "algorithm-benchmark-binding.v2"
-LEGACY_SCHEMA_VERSION = "algorithm-benchmark-binding.v1"
 PHYSICAL_SCHEMA_VERSION = "physical-policy-binding.v1"
-LEGACY_INPUT_PROFILE = "libero-model-input-v1"
-LEGACY_OUTPUT_PROFILE = "libero-panda-osc-command-v1"
 CHECKPOINT_PROFILE = "libero-panda-checkpoint.v1"
 ALGORITHMS = {
     "pi05-libero": {"family": "pi05", "prediction_horizon": 10, "execution_horizon": 5},
@@ -52,20 +49,16 @@ def _validate_semantic_mapping(plan):
         raise ValueError("Target frame or reference point differs from its semantic mapping")
 
 
-def validate_binding(plan, *, require_current=False):
-    """Validate frozen plans; legacy plans are readable but cannot execute anew."""
+def validate_binding(plan):
+    """Validate a frozen semantic or physical binding; retired v1 plans are rejected."""
     if isinstance(plan, dict) and plan.get("schema_version") == PHYSICAL_SCHEMA_VERSION:
         from .external_bindings import validate_physical_binding
         return validate_physical_binding(plan)
-    if not isinstance(plan, dict) or plan.get("schema_version") not in {SCHEMA_VERSION, LEGACY_SCHEMA_VERSION}:
+    if not isinstance(plan, dict) or plan.get("schema_version") != SCHEMA_VERSION:
         raise ValueError("Unknown integration binding schema")
-    current = plan["schema_version"] == SCHEMA_VERSION
-    if require_current and not current:
-        raise ValueError("Legacy integration plans are historical only; create a new semantic binding")
     if plan.get("sha256") != digest({k: v for k, v in plan.items() if k != "sha256"}):
         raise ValueError("Integration binding contents differ from their SHA256")
-    expected_input, expected_output = (INPUT_PROFILE, OUTPUT_PROFILE) if current else (LEGACY_INPUT_PROFILE, LEGACY_OUTPUT_PROFILE)
-    if (plan.get("input_profile") != expected_input or plan.get("output_profile") != expected_output
+    if (plan.get("input_profile") != INPUT_PROFILE or plan.get("output_profile") != OUTPUT_PROFILE
             or plan.get("algorithm") not in ALGORITHMS):
         raise ValueError("Unregistered input/output profile or algorithm")
     if plan.get("compatibility") == "INCOMPATIBLE" or not plan.get("runnable"):
@@ -85,8 +78,7 @@ def validate_binding(plan, *, require_current=False):
             raise ValueError("Integration target differs from its binding")
     if target.get("active_arm") != plan.get("controlled_arm"):
         raise ValueError("Integration arm differs from its binding")
-    if current:
-        _validate_semantic_mapping(plan)
+    _validate_semantic_mapping(plan)
     return plan
 
 
@@ -162,7 +154,7 @@ def _integer(value, name, minimum, maximum):
 
 def make_evaluation_protocol(model, benchmark_task, options=None, binding=None):
     options = dict(options or {})
-    plan = validate_binding(binding or resolve_binding(model, benchmark_task, options), require_current=True)
+    plan = validate_binding(binding or resolve_binding(model, benchmark_task, options))
     if plan["model_id"] != model.get("id") or plan["algorithm"] != model.get("algorithm") or plan["task_id"] != benchmark_task.get("id"):
         raise ValueError("Evaluation model/task differs from the integration binding")
     external = plan["schema_version"] == PHYSICAL_SCHEMA_VERSION

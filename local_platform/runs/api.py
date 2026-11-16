@@ -65,7 +65,7 @@ def mount_runs_api(app, manager):
             trace = ((run.get("result") or {}).get("provenance") or {}).get("action_trace")
             if (run["status"] != "succeeded" or not isinstance(trace, dict)
                     or trace.get("file") != name or trace.get("schema") not in {
-                        "libero-executed-actions.v1", "model-executed-actions.v2", "model-executed-actions.v3"}):
+                        "libero-executed-actions.v1", "model-executed-actions.v3"}):
                 raise HTTPException(404, "完整动作记录尚未生成")
             try:
                 path = artifact_path(directory, name)

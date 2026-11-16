@@ -37,7 +37,7 @@ class VLAPolicy:
         self.integration_plan = None
         if config.get("integration_plan") is not None:
             from local_platform.integration import INPUT_PROFILE, validate_binding
-            plan = validate_binding(config["integration_plan"], require_current=True)
+            plan = validate_binding(config["integration_plan"])
             if plan["model_id"] != self.manifest["id"] or plan["algorithm"] != key:
                 raise ValueError("Integration plan differs from the loaded model")
             self.integration_plan = plan

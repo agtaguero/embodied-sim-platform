@@ -237,7 +237,7 @@ class ExternalValidations:
         task = {'id': TASK_IDS[0], 'benchmark_id': 'libero', 'suite': 'libero_10'}
         # A private probe binding permits IO testing; no READY model is persisted here.
         probe_model = dict(model, status='READY')
-        integration = verify_binding(resolve_binding(probe_model, task), require_current=True)
+        integration = verify_binding(resolve_binding(probe_model, task))
         protocol = make_evaluation_protocol(probe_model, task, {'episodes': 2}, binding=integration)
         scope = {'project_id': 'local-default', 'run_id': job['id'], 'attempt_id': 'probe-1',
                  'shard_id': 'probe-0', 'policy_epoch': uuid.uuid4().hex}

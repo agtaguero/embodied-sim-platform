@@ -180,22 +180,18 @@ class DataAssetService:
         if publication_kind:
             clauses.append("v.publication_kind=?")
             values.append(publication_kind)
+        if benchmark_id:
+            # The frozen column is authoritative; descriptors are never re-resolved here.
+            clauses.append("v.benchmark_id=?")
+            values.append(benchmark_id)
         source = " FROM assets a JOIN versions v ON v.asset_id=a.id AND v.version=(SELECT MAX(version) FROM versions WHERE asset_id=a.id)"
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
         with self._read() as db:
             from local_platform.data_assets.relations import DataAssetRelations
             resolver = DataAssetRelations(self, db)
-            if benchmark_id:
-                # Resolve legacy missing columns before pagination. Only frozen
-                # metadata is read here; no episode bytes are read.
-                candidates = db.execute("SELECT a.id,v.id AS version_id" + source + where + " ORDER BY a.created_at DESC,a.id DESC", values).fetchall()
-                matching = [row for row in candidates if resolver.scope(self._version(db, row["version_id"]))["benchmark_id"] == benchmark_id]
-                total = len(matching)
-                ids = matching[(page - 1) * page_size:page * page_size]
-            else:
-                total = db.execute("SELECT COUNT(*)" + source + where, values).fetchone()[0]
-                ids = db.execute("SELECT a.id" + source + where + " ORDER BY a.created_at DESC,a.id DESC LIMIT ? OFFSET ?",
-                                 (*values, page_size, (page - 1) * page_size)).fetchall()
+            total = db.execute("SELECT COUNT(*)" + source + where, values).fetchone()[0]
+            ids = db.execute("SELECT a.id" + source + where + " ORDER BY a.created_at DESC,a.id DESC LIMIT ? OFFSET ?",
+                             (*values, page_size, (page - 1) * page_size)).fetchall()
             items = [self._present_asset(db, self._asset(db, row[0], detailed=False), resolver) for row in ids]
         return {"items": items, "total": total, "page": page, "page_size": page_size,
                 "pages": (total + page_size - 1) // page_size}

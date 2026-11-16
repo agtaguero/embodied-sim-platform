@@ -23,7 +23,7 @@ def rpc_episode_id(case_id):
 
 def _validate_protocol(spec, policy_config):
     from local_platform.integration.bindings import digest, validate_binding
-    plan = validate_binding(policy_config["integration_plan"], require_current=True)
+    plan = validate_binding(policy_config["integration_plan"])
     fixed = policy_config["model_identity"]
     if _canonical(fixed.get("integration_plan")) != _canonical(plan):
         raise ValueError("Frozen model identity differs from the integration plan")
