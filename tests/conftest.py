@@ -1,7 +1,30 @@
 """Shared pytest configuration for the platform suite."""
 import os
+from pathlib import Path
 
 import pytest
+
+FAKE_DRIVER_BIN = Path(__file__).parent / 'fixtures/bin'
+SOFTWARE_HOST_CPU_SLOTS = 8
+
+
+@pytest.fixture(autouse=True)
+def _software_host(request, monkeypatch):
+    """Give software tests one host shape: 8 CPU slots and two healthy fake GPUs.
+
+    Results must not depend on the developer's or CI runner's CPUs, GPUs or
+    driver. Discovery parsers stay under test: their tests patch the probes they
+    exercise (``subprocess.run``, ``quota_limits``, affinity), which override this.
+    Tests marked ``gpu`` keep the real driver and the host CPU allocation.
+    """
+    if request.node.get_closest_marker('gpu'):
+        return
+    monkeypatch.delenv('CUDA_VISIBLE_DEVICES', raising=False)
+    monkeypatch.delenv('NVIDIA_VISIBLE_DEVICES', raising=False)
+    monkeypatch.setenv('PATH', str(FAKE_DRIVER_BIN) + os.pathsep + os.environ.get('PATH', ''))
+    from local_platform.execution_capacity import configuration, service
+    for module in (service, configuration):
+        monkeypatch.setattr(module, 'available_slots', lambda: SOFTWARE_HOST_CPU_SLOTS)
 
 
 @pytest.fixture

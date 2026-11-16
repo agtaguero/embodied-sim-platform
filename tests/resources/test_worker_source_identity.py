@@ -130,6 +130,9 @@ def test_service_freezes_its_fixed_worker_without_importing_native_runtime(tmp_p
 
 
 def test_resource_service_freezes_portable_worker(tmp_path, monkeypatch):
+    # Controller-side identity freezing only; the host Mesa lookup has its own tests.
+    from local_platform.native import software_egl_driver
+    monkeypatch.setattr(software_egl_driver, 'software_environment', lambda: {'MUJOCO_GL': 'egl'})
     with service_worker(tmp_path, monkeypatch, 'resource_execution') as (instance, observed):
         assert instance._run_worker({'operation': 'sample'}) == {'ok': True}
         assert observed == [{'operation': 'sample', 'implementation_sha256':

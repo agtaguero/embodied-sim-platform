@@ -33,7 +33,11 @@ npm --prefix apps/web test
 后端修改运行相关 pytest，跨模块/主线集成运行完整回归；前端修改执行完整测试及构建。
 纯文档修改检查差异、链接和命令适用性。不要为低影响改动添加只复述实现的测试。
 
-`native`、`gpu`、`egl` 标记说明环境要求，不自动跳过用例；真实缺少依赖的 skip 不能记作通过。
+软件回归使用固定主机形态：资源池 8 个 CPU 槽位，`tests/fixtures/bin/nvidia-smi` 提供两张健康的
+假 GPU，并清除宿主的 `CUDA_VISIBLE_DEVICES`/`NVIDIA_VISIBLE_DEVICES`，结果不随开发机或 CI 的
+CPU、GPU 和驱动变化（见 `tests/conftest.py`）。发现逻辑本身的测试自行替换所测的探针。
+`native`、`gpu`、`egl` 标记说明环境要求，不自动跳过用例；`gpu` 用例改用真实驱动和宿主 CPU 分配。
+缺少相应环境时用 `-m` 显式排除（例如无 EGL 的 CI 用 `-m "not egl"`）并记录；真实缺少依赖的 skip 不能记作通过。
 TestClient/gRPC 需要本机 socket 权限，受限沙箱挂起应在有相应权限的环境核对。
 不要对受执行身份约束的代码顺带格式化。
 
