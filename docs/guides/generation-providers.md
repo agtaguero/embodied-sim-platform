@@ -24,6 +24,8 @@ sources 最多 64 个不重复的仓库相对文件/目录，限 local_platform�
 无关 provider 的新增或修改不应使其他 provider 的能力或冻结 worker 失效；
 共享依赖变化会使实际引用它的 provider 失效。展示、导出协调与未使用的生成模块不整体混入 worker 身份。
 配方参数、解释器、包和资产由各自指纹冻结，任一当前依赖变化都不能复用旧证据。
+准入指纹（`catalog.recipe_identity`）把执行条件中运行根下的路径替换为 `<runtime-root>/…`，
+不随检出或挂载位置变化；冻结计划仍保存并逐项比对绝对路径。新证据的报告位置记为工程相对路径。
 
 共享实现放在 `generation/{maniskill,robocasa,robotwin,libero}_shared/`，
 登记逐文件列出实际使用的帮助模块及包入口；provider 不导入或绑定另一个登记入口。

@@ -34,3 +34,18 @@ def test_protects_references_without_turning_unreferenced_data_into_garbage(tmp_
     assert result['gate_report_check_counts'] == {'matched': 1}
     report.write_text('changed')
     assert audit(tmp_path, local / 'platform')['gate_report_check_counts'] == {'changed': 1}
+
+
+def test_project_relative_gate_reports_resolve_against_the_project(tmp_path):
+    local = tmp_path / '.local-data'
+    (local / 'validation/current').mkdir(parents=True)
+    (local / 'platform').mkdir()
+    report = local / 'validation/current/report.json'
+    report.write_text('{"passed":true}')
+    gate = tmp_path / 'config/generation/capability-gate.json'
+    gate.parent.mkdir(parents=True)
+    gate.write_text(json.dumps({'recipes': {'recipe': {'status': 'passed', 'report': '.local-data/validation/current/report.json',
+                          'report_sha256': hashlib.sha256(report.read_bytes()).hexdigest()}}}))
+    result = audit(tmp_path, local / 'platform')
+    assert result['gate_report_check_counts'] == {'matched': 1}
+    assert {x['path']: x for x in result['units']}['.local-data/validation/current']['status'] == 'protected_current_reference'

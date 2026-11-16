@@ -81,6 +81,42 @@ def canonical_hash(value):
                                      ensure_ascii=False, allow_nan=False).encode()).hexdigest()
 
 
+RUNTIME_ROOT_TOKEN = "<runtime-root>"
+
+
+def location_independent(value, root):
+    """Replace the runtime root in an identity value; file bytes stay bound by their own hashes."""
+    prefixes = sorted({str(root).rstrip("/"), os.path.realpath(root).rstrip("/")} - {""}, key=len, reverse=True)
+
+    def convert(item):
+        if isinstance(item, dict):
+            result = {}
+            for key, entry in item.items():
+                key = convert(key)
+                if key in result:
+                    raise ValueError("Identity paths collide after removing the runtime root")
+                result[key] = convert(entry)
+            return result
+        if isinstance(item, list):
+            return [convert(entry) for entry in item]
+        if isinstance(item, str):
+            for prefix in prefixes:
+                if item == prefix or item.startswith(prefix + "/"):
+                    return RUNTIME_ROOT_TOKEN + item[len(prefix):]
+        return item
+    return convert(value)
+
+
+def recipe_identity(recipe, execution):
+    """Admission fingerprint of a recipe and its execution conditions, not of the checkout location.
+
+    Frozen plans still compare the complete ``execution`` with its absolute paths.
+    """
+    value = {"recipe": recipe, "execution": execution}
+    root = execution.get("runtime_root")
+    return canonical_hash(location_independent(value, root) if isinstance(root, str) and root else value)
+
+
 def code_identity(provider):
     from .provider_registry import code_identity as provider_identity
     return provider_identity(provider, ROOT)
@@ -509,7 +545,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None):
                     execution.update(execution_binding(runtime_root()))
             except (ValueError, RuntimeError, OSError, KeyError, subprocess.SubprocessError) as exc:
                 source_reason = "官方 MimicGen 输入或版本绑定不可用：" + str(exc)
-        fingerprint = canonical_hash({"recipe": recipe, "execution": execution})
+        fingerprint = recipe_identity(recipe, execution)
         validation = evidence.get(recipe["id"], {})
         if data_root is not None:
             from .native_validation import read_evidence

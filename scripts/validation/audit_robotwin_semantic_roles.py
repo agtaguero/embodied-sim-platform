@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 import time
@@ -46,6 +47,37 @@ def digest(value):
                                     ensure_ascii=False, allow_nan=False).encode()).hexdigest()
 
 
+RUNTIME_ROOT_TOKEN = "<runtime-root>"
+
+
+def location_independent(value, root):
+    """Independent copy of the catalog rule: replace the runtime root, keep everything else."""
+    prefixes = sorted({str(root).rstrip("/"), os.path.realpath(root).rstrip("/")} - {""}, key=len, reverse=True)
+
+    def convert(item):
+        if isinstance(item, dict):
+            result = {}
+            for key, entry in item.items():
+                key = convert(key)
+                require(key not in result, "Identity paths collide after removing the runtime root")
+                result[key] = convert(entry)
+            return result
+        if isinstance(item, list):
+            return [convert(entry) for entry in item]
+        if isinstance(item, str):
+            for prefix in prefixes:
+                if item == prefix or item.startswith(prefix + "/"):
+                    return RUNTIME_ROOT_TOKEN + item[len(prefix):]
+        return item
+    return convert(value)
+
+
+def recipe_identity(recipe, execution):
+    value = {"recipe": recipe, "execution": execution}
+    root = execution.get("runtime_root")
+    return digest(location_independent(value, root) if isinstance(root, str) and root else value)
+
+
 def integer(value, name, low=0):
     require(type(value) is int and value >= low, "Invalid integer: " + name)
     return value
@@ -70,7 +102,7 @@ def validate_spec(spec):
                     robotwin_task_config="randomized")
     require(task in ROLES and all(recipe.get(k) == v for k, v in expected.items()), "Unregistered semantic recipe")
     require(recipe.get("execution") == execution, "Recipe execution differs from spec")
-    identity = digest({"recipe": {k: v for k, v in recipe.items() if k not in DISPLAY_FIELDS}, "execution": execution})
+    identity = recipe_identity({k: v for k, v in recipe.items() if k not in DISPLAY_FIELDS}, execution)
     require(recipe.get("identity_sha256") == identity, "Recipe identity differs")
     require(request.get("recipe_id") == recipe["id"] and request.get("source_dataset_id") is None,
             "Request recipe/source differs")

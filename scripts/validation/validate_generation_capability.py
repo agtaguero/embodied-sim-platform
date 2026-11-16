@@ -88,6 +88,12 @@ def check_dataset(directory, *, allow_partial=False):
             "rgb_observation_samples": image_samples, "t_plus_one_contract": "passed", "episodes": episodes}
 
 
+def _evidence_path(path):
+    """Project-relative evidence location, so a reviewed gate does not name one checkout."""
+    path = Path(path).resolve()
+    return path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else str(path)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--recipe-id", required=True)
@@ -197,7 +203,7 @@ def main(argv=None):
             if evidence.get("schema_version") != "generation-capability-evidence.v1":
                 raise ValueError("Evidence output has an incompatible schema")
             evidence["recipes"][args.recipe_id] = {**admission, "identity_sha256": report["identity_sha256"],
-                "accepted_episodes": report["accepted_episodes"], "report": str(report_path.resolve()),
+                "accepted_episodes": report["accepted_episodes"], "report": _evidence_path(report_path),
                 "generation_id": job_id, "plan_sha256": report["plan_sha256"], "dataset_sha256": report["dataset_sha256"],
                 "commands": report["commands"], "worker_code_sha256": report["worker_code_sha256"]}
             atomic_json(args.evidence_output, evidence)

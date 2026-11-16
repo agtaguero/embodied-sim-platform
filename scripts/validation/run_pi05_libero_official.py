@@ -371,7 +371,7 @@ def launch_detached(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("campaign", "suite", "server"), default="campaign")
-    parser.add_argument("--platform-root", type=Path, default=Path("/home/byd/Projects/sim-platform"))
+    parser.add_argument("--platform-root", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--port", type=int, default=18081)
     parser.add_argument("--suite", choices=tuple(SUITES))

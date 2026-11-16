@@ -88,6 +88,8 @@ def audit(project, platform):
         report, expected = entry.get('report'), entry.get('report_sha256')
         if report and expected:
             path = Path(report)
+            if not path.is_absolute():
+                path = project / path
             actual = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
             report_checks.append({'recipe': recipe, 'path': report, 'expected_sha256': expected,
                                   'status': 'matched' if actual == expected else 'missing' if actual is None else 'changed'})
