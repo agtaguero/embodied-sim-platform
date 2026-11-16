@@ -65,7 +65,7 @@ def test_request_provider_cannot_select_arbitrary_module(provider, repository, m
     ("module", "native-hyphen"), ("id", "different"), ("schema_version", "future"),
     ("sources", "local_platform/helper.py"), ("sources", ["local_platform/helper.py"] * 2),
     ("resource_mode", "exclusive"), ("resource_mode", "unknown"),
-    ("extra", "ignored"),
+    ("extra", "ignored"), ("catalog", "not-a-declaration"), ("catalog", []),
 ])
 def test_registration_schema_is_strict(repository, field, value):
     path = registration_path(repository)

@@ -3,10 +3,25 @@
 生成器在 `local_platform/generation/providers/<provider_id>.json` 登记，
 HTTP 和计划只引用 ID，不接受模块、函数或源码路径。新增 provider 无需修改 worker 分派逻辑。
 
-登记格式为 generation-provider.v1，只含 schema_version、id、module、sources 四个字段。
+登记格式为 generation-provider.v1，必含 schema_version、id、module、sources、resource_mode
+（`gpu` 或 `cpu_shared`），可选 catalog。
 id 与文件名一致，id/module 使用 1–64 位小写 ASCII 标识符，以字母开头，其余为字母、数字或下划线。
 模块必须位于本仓库 `local_platform.generation.<module>`，提供 `generate(spec, output_dir, emit)`。
 未知 ID、导入到另一 checkout 或缺少入口均拒绝执行。
+
+## 目录身份读取
+
+catalog 声明目录为该 provider 的配方读取哪些官方源、资产和运行输入，并写入执行条件；
+[catalog.py](../../local_platform/generation/catalog.py) 不按 provider 名称分支，新增 provider 只改自己的登记。
+`groups` 按序执行，每组的 `steps` 遇到首个失败即停止，失败原因加上组的 `error` 前缀成为配方的
+不可用原因，后续失败组覆盖前面的原因；`requires_runtime` 的组或步骤只在运行环境就绪时执行。
+步骤以 `read` 指定 `generation.*` 或 `runners.*` 模块中的函数，写入 `field`（或以 `merge` 合并结果），
+参数只取 `runtime_root`、`recipe.<字段>`、`execution.<字段>` 或 `callable:<函数>`；
+`fresh` 传入 `fresh=True`，`shared` 在同一次目录请求内按参数和运行绑定复用结果（含失败）。
+`require_versions` 检查运行环境已报告的包版本。可选 `robots` 读取需核对资产的机器人列表，
+`evidence: official_mimicgen` 采用官方 MimicGen 证据门槛。格式与语义以
+[catalog_reads.py](../../local_platform/generation/catalog_reads.py) 为准。
+登记 JSON 原字节属于 provider 身份，修改声明会使该 provider 的配方指纹变化。
 
 sources 最多 64 个不重复的仓库相对文件/目录，限 local_platform、config、contracts 范围。
 模块自身自动纳入；目录递归覆盖源文件与非 Python 资源，排除字节码缓存。

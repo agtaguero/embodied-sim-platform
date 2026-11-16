@@ -174,6 +174,9 @@ COMPUTED_REPOSITORY_IMPORTS = {
     ('local_platform/model_evaluation/runner.py', 'local_platform.benchmarks.'): 'runs.bindings seeds ADAPTER_CLASSES',
     ('local_platform/generation/provider_registry.py', 'local_platform.generation.'): 'provider registration module',
     ('local_platform/generation/capture_identity.py', 'local_platform.generation.'): 'capture backend dependencies',
+    # Catalog reads run in the control plane; their results enter the recipe
+    # fingerprint and the registration bytes enter the provider identity.
+    ('local_platform/generation/catalog_reads.py', 'local_platform.'): 'provider registration catalog reads',
     ('local_platform/vla/policy.py', 'local_platform.vla.'): 'vla.source_identity seeds the selected adapter',
 }
 # A plain variable module name loads pinned upstream packages, except the external

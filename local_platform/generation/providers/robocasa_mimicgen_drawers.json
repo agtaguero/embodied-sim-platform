@@ -23,5 +23,31 @@
     "local_platform/generation/robocasa_shared/source_conversion.py",
     "local_platform/generation/robocasa_shared/source_repositories.py"
   ],
-  "resource_mode": "cpu_shared"
+  "resource_mode": "cpu_shared",
+  "catalog": {
+    "evidence": "official_mimicgen",
+    "groups": [
+      {
+        "requires_runtime": true,
+        "error": "官方 MimicGen 输入或版本绑定不可用：",
+        "steps": [
+          {
+            "require_versions": [
+              "mimicgen",
+              "robomimic"
+            ],
+            "message": "缺少官方 MimicGen/robomimic 依赖身份"
+          },
+          {
+            "merge": true,
+            "read": "generation.robocasa_mimicgen_drawers.runtime:execution_binding",
+            "arguments": [
+              "runtime_root",
+              "recipe.task_id"
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }

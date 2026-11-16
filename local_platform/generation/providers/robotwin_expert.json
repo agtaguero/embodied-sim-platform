@@ -12,5 +12,25 @@
     "local_platform/generation/robotwin_shared/__init__.py",
     "local_platform/generation/robotwin_shared/expert.py"
   ],
-  "resource_mode": "gpu"
+  "resource_mode": "gpu",
+  "catalog": {
+    "groups": [
+      {
+        "requires_runtime": true,
+        "error": "RoboTwin 原生资产内容不可用：",
+        "steps": [
+          {
+            "field": "robotwin_generation_assets",
+            "read": "generation.robotwin_generation_assets:asset_identity",
+            "arguments": [
+              "execution.source_path",
+              "recipe.robotwin_task_config",
+              "recipe.robot_id"
+            ],
+            "shared": true
+          }
+        ]
+      }
+    ]
+  }
 }

@@ -209,20 +209,28 @@ def test_libero_native_assets_are_read_once_per_catalog_request(monkeypatch):
     assert first[1]["identity_sha256"] != second[1]["identity_sha256"]
 
 
-def test_libero_request_identity_distinguishes_paths_and_runtime_bindings(monkeypatch):
+def test_shared_reads_distinguish_arguments_and_runtime_bindings(monkeypatch):
+    from local_platform.generation.catalog_reads import CatalogReads
     from local_platform.runners import libero
     calls = []
     def current_identity(path):
         calls.append(path)
         return {"source_path": path, "read": len(calls)}
     monkeypatch.setattr(libero, "source_identity", current_identity)
-    cache = {}
-    first = catalog._libero_identity_for_request(cache, "/source/a", ready_runtime())
-    assert catalog._libero_identity_for_request(cache, "/source/a", deepcopy(ready_runtime())) == first
-    other_path = catalog._libero_identity_for_request(cache, "/source/b", ready_runtime())
-    changed_runtime = {**ready_runtime(), "python": "/other/python"}
-    other_runtime = catalog._libero_identity_for_request(cache, "/source/a", changed_runtime)
-    assert [first["read"], other_path["read"], other_runtime["read"]] == [1, 2, 3]
+    declaration = {"groups": [{"steps": [{"field": "libero_source_identity", "read": "runners.libero:source_identity",
+                                          "arguments": ["execution.source_path"], "shared": True}]}]}
+    reads = CatalogReads("/runtime")
+    def read(path, binding):
+        execution = {"source_path": path}
+        assert reads.apply(declaration, {}, execution, binding) == ""
+        return execution["libero_source_identity"]
+    first = read("/source/a", ready_runtime())
+    assert read("/source/a", deepcopy(ready_runtime())) == first
+    first["read"] = "caller mutation"
+    assert read("/source/a", ready_runtime())["read"] == 1
+    other_path = read("/source/b", ready_runtime())
+    other_runtime = read("/source/a", {**ready_runtime(), "python": "/other/python"})
+    assert [other_path["read"], other_runtime["read"]] == [2, 3]
     assert calls == ["/source/a", "/source/b", "/source/a"]
 
 

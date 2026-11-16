@@ -14,5 +14,45 @@
     "local_platform/generation/source_replay_assets.py",
     "local_platform/data_assets/source_integrity.py"
   ],
-  "resource_mode": "gpu"
+  "resource_mode": "gpu",
+  "catalog": {
+    "robots": {
+      "read": "generation.source_replay_maniskill_layouts:native_robots",
+      "arguments": [
+        "execution.official_source.source"
+      ]
+    },
+    "groups": [
+      {
+        "steps": [
+          {
+            "field": "official_source",
+            "read": "generation.source_replay:source_identity",
+            "arguments": [
+              "recipe.official_source_id",
+              "runtime_root"
+            ],
+            "fresh": true
+          },
+          {
+            "field": "physx_gpu_library",
+            "read": "generation.source_replay:physx_library_identity",
+            "arguments": [
+              "runtime_root"
+            ]
+          },
+          {
+            "field": "source_robot_assets",
+            "read": "generation.source_replay_maniskill_layouts:robot_asset_identity",
+            "arguments": [
+              "execution.official_source.source",
+              "execution.asset_root",
+              "execution.maniskill_package_asset_root"
+            ],
+            "fresh": true
+          }
+        ]
+      }
+    ]
+  }
 }

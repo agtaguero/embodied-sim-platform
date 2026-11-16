@@ -51,8 +51,6 @@ CI 尚未启用；需要时配置工作流与权限。控制面可安装包在�
   `generation → data_assets → resource_evaluation → scene_composition → generation`
   （`data_assets/rollout_dataset.py` 校验 `resource_evaluation.contract`、`scene_composition/worker.py`
   读取 `generation.portable.task`）及 `native → worker_resources → execution_capacity → native`。
-- **生成分派**：`generation/catalog.py` 按 provider 硬编码分支取源/资产身份（151 处函数内导入），
-  改由登记声明入口，新增 provider 不再修改 catalog。
 - **历史服务**：`robotwin_execution` 与 `robocasa_execution` 的 v2 服务已无生产代码写入候选/尝试账本，
   现仅读取旧库（含评测对比、组合评测来源与案例媒体）。新实例不读旧库时可整体移除，涉及前端页面，需用户决定。
 - **服务装配**：`app/factory.py` 通过给 manager 挂属性互相注入，逐步改为显式构造参数。

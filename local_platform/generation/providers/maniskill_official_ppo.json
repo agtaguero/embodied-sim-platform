@@ -17,5 +17,23 @@
     "local_platform/generation/maniskill_shared/profiles.py",
     "config/generation/maniskill-ppo-profiles/native_ppo.json"
   ],
-  "resource_mode": "gpu"
+  "resource_mode": "gpu",
+  "catalog": {
+    "groups": [
+      {
+        "error": "官方 PPO 模型或资产不可用：",
+        "steps": [
+          {
+            "field": "ppo_native_assets",
+            "read": "generation.native_ppo.assets:asset_identity",
+            "arguments": [
+              "runtime_root",
+              "execution.maniskill_package_asset_root"
+            ],
+            "fresh": true
+          }
+        ]
+      }
+    ]
+  }
 }

@@ -12,5 +12,37 @@
     "local_platform/runners/robocasa.py",
     "config/runtime-specs/robotwin/tasks.json"
   ],
-  "resource_mode": "gpu"
+  "resource_mode": "gpu",
+  "catalog": {
+    "groups": [
+      {
+        "requires_runtime": true,
+        "error": "RoboTwin 原生资产内容不可用：",
+        "steps": [
+          {
+            "field": "robotwin_generation_assets",
+            "read": "generation.robotwin_generation_assets:asset_identity",
+            "arguments": [
+              "execution.source_path",
+              "recipe.robotwin_task_config",
+              "recipe.robot_id"
+            ],
+            "shared": true
+          }
+        ]
+      },
+      {
+        "error": "adjust_bottle 语义资产不可用：",
+        "steps": [
+          {
+            "field": "robotwin_adjust_semantic_assets",
+            "read": "generation.native_robotwin_adjust.assets:asset_identity",
+            "arguments": [
+              "execution.source_path"
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }

@@ -11,5 +11,23 @@
     "local_platform/generation/maniskill_shared/__init__.py",
     "local_platform/generation/maniskill_shared/common.py"
   ],
-  "resource_mode": "gpu"
+  "resource_mode": "gpu",
+  "catalog": {
+    "groups": [
+      {
+        "error": "Panda 原生专家资产不可用：",
+        "steps": [
+          {
+            "field": "panda_expert_assets",
+            "read": "generation.native_maniskill_assets:asset_identity",
+            "arguments": [
+              "execution.maniskill_package_asset_root",
+              "recipe.robot_id"
+            ],
+            "shared": true
+          }
+        ]
+      }
+    ]
+  }
 }

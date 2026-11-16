@@ -62,6 +62,7 @@ def test_catalog_export_change_invalidates_the_previous_admission(export_checkou
     monkeypatch.setattr(catalog, 'recipe_definitions', lambda: [(recipe, 'maniskill')])
     monkeypatch.setattr(catalog, '_runtime', lambda *args: {'available': True, 'reason': ''})
     monkeypatch.setattr(catalog, 'code_identity', lambda provider: 'fixed-provider')
+    monkeypatch.setattr(catalog, 'provider_reads', lambda provider: {})
     monkeypatch.setattr(catalog, '_evidence', lambda: evidence)
     initial = catalog.get_catalog(recipe_ids=[recipe['id']])['items'][0]
     evidence[recipe['id']] = {'identity_sha256': initial['identity_sha256'],

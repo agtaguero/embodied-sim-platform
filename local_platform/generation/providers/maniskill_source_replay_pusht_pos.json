@@ -20,5 +20,31 @@
     "local_platform/generation/source_replay_maniskill_layouts.py",
     "local_platform/generation/maniskill_shared/__init__.py"
   ],
-  "resource_mode": "gpu"
+  "resource_mode": "gpu",
+  "catalog": {
+    "groups": [
+      {
+        "steps": [
+          {
+            "field": "official_source",
+            "read": "generation.source_replay_pusht_pos.source:source_identity",
+            "arguments": [
+              "recipe.official_source_id",
+              "runtime_root"
+            ],
+            "fresh": true
+          },
+          {
+            "field": "pusht_pos_replay_assets",
+            "read": "generation.source_replay_pusht_pos.assets:asset_identity",
+            "arguments": [
+              "runtime_root",
+              "execution.maniskill_package_asset_root"
+            ],
+            "fresh": true
+          }
+        ]
+      }
+    ]
+  }
 }

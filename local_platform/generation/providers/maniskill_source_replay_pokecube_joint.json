@@ -19,5 +19,37 @@
     "config/generation/maniskill-replay-profiles/source_replay_pokecube_joint.json",
     "local_platform/generation/maniskill_shared/__init__.py"
   ],
-  "resource_mode": "gpu"
+  "resource_mode": "gpu",
+  "catalog": {
+    "robots": {
+      "read": "generation.source_replay_maniskill_layouts:native_robots",
+      "arguments": [
+        "execution.official_source.source"
+      ]
+    },
+    "groups": [
+      {
+        "steps": [
+          {
+            "field": "official_source",
+            "read": "generation.source_replay_pokecube_joint.source:source_identity",
+            "arguments": [
+              "recipe.official_source_id",
+              "runtime_root"
+            ],
+            "fresh": true
+          },
+          {
+            "field": "pokecube_joint_replay_assets",
+            "read": "generation.source_replay_pokecube_joint.assets:asset_identity",
+            "arguments": [
+              "runtime_root",
+              "execution.maniskill_package_asset_root"
+            ],
+            "fresh": true
+          }
+        ]
+      }
+    ]
+  }
 }

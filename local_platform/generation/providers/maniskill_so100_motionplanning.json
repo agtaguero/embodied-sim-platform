@@ -10,5 +10,22 @@
     "local_platform/runners/maniskill.py",
     "config/runtime-specs/maniskill/tasks.json"
   ],
-  "resource_mode": "gpu"
+  "resource_mode": "gpu",
+  "catalog": {
+    "groups": [
+      {
+        "error": "SO100 原生专家资产不可用：",
+        "steps": [
+          {
+            "field": "so100_native_assets",
+            "read": "generation.native_so100.assets:asset_identity",
+            "arguments": [
+              "execution.maniskill_package_asset_root"
+            ],
+            "fresh": true
+          }
+        ]
+      }
+    ]
+  }
 }

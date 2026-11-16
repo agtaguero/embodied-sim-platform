@@ -18,5 +18,36 @@
     "local_platform/generation/libero_shared/__init__.py",
     "local_platform/generation/libero_shared/replay.py"
   ],
-  "resource_mode": "cpu_shared"
+  "resource_mode": "cpu_shared",
+  "catalog": {
+    "groups": [
+      {
+        "steps": [
+          {
+            "field": "official_source",
+            "read": "generation.source_replay:source_identity",
+            "arguments": [
+              "recipe.official_source_id",
+              "runtime_root"
+            ],
+            "fresh": true
+          },
+          {
+            "field": "software_rendering",
+            "read": "generation.libero_software_renderer:identity",
+            "arguments": []
+          },
+          {
+            "field": "libero_source_identity",
+            "read": "runners.libero:source_identity",
+            "arguments": [
+              "execution.source_path"
+            ],
+            "shared": true,
+            "requires_runtime": true
+          }
+        ]
+      }
+    ]
+  }
 }

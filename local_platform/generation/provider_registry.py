@@ -18,6 +18,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = "generation-provider.v1"
 NAME = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
 FIELDS = {"schema_version", "id", "module", "sources", "resource_mode"}
+# The catalog validates and applies this optional declaration; workers never read it.
+OPTIONAL_FIELDS = {"catalog"}
 COMMON_SOURCES = WORKER_SOURCES
 
 
@@ -68,8 +70,9 @@ def registration(provider, root=None):
         value = json.loads(path.read_text(), object_pairs_hook=_unique_object)
     except (OSError, ValueError) as exc:
         raise ValueError("Invalid provider registration: " + provider) from exc
-    if (not isinstance(value, dict) or set(value) != FIELDS
-            or value["schema_version"] != SCHEMA or value["id"] != provider):
+    if (not isinstance(value, dict) or not FIELDS <= set(value) <= FIELDS | OPTIONAL_FIELDS
+            or value["schema_version"] != SCHEMA or value["id"] != provider
+            or not isinstance(value.get("catalog", {}), dict)):
         raise ValueError("Invalid provider registration schema: " + provider)
     _name(value["module"])
     if value["resource_mode"] not in {"gpu", "cpu_shared"}:

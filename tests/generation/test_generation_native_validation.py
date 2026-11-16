@@ -25,6 +25,7 @@ def validation(generation_service_setup, monkeypatch):
     monkeypatch.setattr(catalog, '_runtime', lambda *args: {
         'available':True, 'reason':'', 'python':sys.executable, 'versions':{}, 'source_path':''})
     monkeypatch.setattr(catalog, 'code_identity', lambda provider:'unit-provider-code')
+    monkeypatch.setattr(catalog, 'provider_reads', lambda provider: {})
     monkeypatch.setattr(catalog, '_evidence', lambda: {})
     service.recipe_catalog = lambda: catalog.get_catalog(data_root=service.manager.directory)
     service.recipe_resolver = lambda key: catalog.resolve_recipe({}, key, data_root=service.manager.directory)

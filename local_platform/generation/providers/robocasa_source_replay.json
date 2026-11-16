@@ -17,5 +17,34 @@
     "local_platform/generation/robocasa_shared/__init__.py",
     "local_platform/generation/robocasa_shared/replay.py"
   ],
-  "resource_mode": "cpu_shared"
+  "resource_mode": "cpu_shared",
+  "catalog": {
+    "groups": [
+      {
+        "steps": [
+          {
+            "field": "official_source",
+            "read": "generation.catalog_identity_cache:robocasa_source_identity",
+            "arguments": [
+              "callable:generation.robocasa_sources:source_identity",
+              "recipe.official_source_id",
+              "runtime_root"
+            ]
+          },
+          {
+            "field": "robocasa_source_identity",
+            "read": "generation.robocasa_shared.replay:runtime_identity",
+            "arguments": [
+              "runtime_root"
+            ]
+          },
+          {
+            "field": "software_renderer",
+            "read": "generation.robocasa_software_renderer:identity",
+            "arguments": []
+          }
+        ]
+      }
+    ]
+  }
 }

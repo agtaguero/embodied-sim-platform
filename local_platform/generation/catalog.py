@@ -7,7 +7,6 @@ evidence matching its implementation and runtime is required for admission.
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
-from copy import deepcopy
 import functools
 import hashlib
 import json
@@ -123,6 +122,13 @@ def code_identity(provider):
     return provider_identity(provider, ROOT)
 
 
+def provider_reads(provider):
+    """The registration's validated catalog read declaration."""
+    from .catalog_reads import validate
+    from .provider_registry import registration
+    return validate(registration(provider, ROOT).get("catalog", {}))
+
+
 def runtime_root():
     return Path(os.environ.get("SIM_PLATFORM_RUNTIME_ROOT", str(ROOT)))
 
@@ -192,26 +198,6 @@ def _evidence():
         return {}
 
 
-def _libero_identity_for_request(cache, source_path, runtime_binding):
-    """Reuse one current native read per binding, only within this request.
-
-    The source reader hashes three shared asset trees. Repeating that for every
-    task does not add an independent admission check. Failures also stay blocked
-    for the remainder of this request; the next request always reads again.
-    """
-    from local_platform.runners.libero import source_identity
-    key = (str(source_path), canonical_hash(runtime_binding))
-    if key not in cache:
-        try:
-            cache[key] = (source_identity(source_path), None)
-        except (ValueError, OSError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
-            cache[key] = (None, exc)
-    identity, error = cache[key]
-    if error is not None:
-        raise error
-    return deepcopy(identity)
-
-
 def resolve_recipe(config, recipe_id, *, data_root=None):
     """Strict selected-recipe read for plan creation and submission only."""
     try:
@@ -234,9 +220,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None):
                 or any(not isinstance(value, str) or not value for value in recipe_ids)):
             raise ValueError("recipe_ids must be a collection of nonempty recipe IDs")
         recipe_ids = frozenset(recipe_ids)
-    from .source_replay import source_identity as replay_source_identity
-    from .source_replay_libero_suites.source import source_identity as suite_source_identity
-    from .libero_registry_sources import source_identity as registry_source_identity
+    from .catalog_reads import CatalogReads
     config = config or {}
     from . import catalog_identity_cache as catalog_cache
     if refresh:
@@ -276,9 +260,8 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None):
     evidence = _evidence()
     export_identity = export_code_identity(ROOT)
     identities = {}
-    libero_native_identities = {}
-    panda_asset_identities = {}
-    robotwin_asset_identities = {}
+    declarations = {}
+    reads = CatalogReads(runtime_root())
     items = []
     known_recipe_ids = set()
 
@@ -295,259 +278,11 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None):
                          lerobot_export_code_sha256=export_identity,
                          asset_root=str(runtime_root() / ".runtimes/assets/maniskill"),
                          cache_root=str(runtime_root() / ".cache"))
-        source_reason = ""
-        if recipe["method"] == "SOURCE_REPLAY" and recipe.get("source_kind") != "dataset":
-            try:
-                source_reader = {"libero_suite_source_replay": suite_source_identity,
-                                 "libero_registry_source_replay": registry_source_identity}.get(recipe["provider"], replay_source_identity)
-                if recipe["provider"] == "maniskill_source_replay_pokecube_joint":
-                    from .source_replay_pokecube_joint.source import source_identity as source_reader
-                if recipe["provider"] == "maniskill_source_replay_pokecube_pose":
-                    from .source_replay_pokecube_pose.source import source_identity as source_reader
-                if recipe["provider"] == "maniskill_source_replay_rollball_pose":
-                    from .source_replay_rollball_pose.source import source_identity as source_reader
-                if recipe["provider"] == "maniskill_source_replay_pusht_pose":
-                    from .source_replay_pusht_pose.source import source_identity as source_reader
-                if recipe["provider"] == "maniskill_source_replay_pusht_pos":
-                    from .source_replay_pusht_pos.source import source_identity as source_reader
-                if recipe["provider"] == "maniskill_source_replay_pullcube_pose":
-                    from .source_replay_pullcube_pose.source import source_identity as source_reader
-                if recipe["provider"] == "maniskill_source_replay_pullcube_pos":
-                    from .source_replay_pullcube_pos.source import source_identity as source_reader
-                if recipe["provider"] == "maniskill_source_replay_pullcube_joint":
-                    from .source_replay_pullcube_joint.source import source_identity as source_reader
-                if recipe["provider"] == "maniskill_source_replay_pushcube_pos":
-                    from .source_replay_pushcube_pos.source import source_identity as source_reader
-                if recipe["provider"] == "maniskill_source_replay_pushcube_joint":
-                    from .source_replay_pushcube_joint.source import source_identity as source_reader
-                if recipe["provider"] == "maniskill_source_replay_liftpeg_joint":
-                    from .source_replay_liftpeg_joint.source import source_identity as source_reader
-                if recipe["provider"] == "maniskill_source_replay_pushcube_pose":
-                    from .source_replay_pushcube_pose.source import source_identity as source_reader
-                if recipe["provider"] == "robocasa_source_replay":
-                    from .robocasa_sources import source_identity as source_reader
-                if recipe["provider"] == "robocasa_registry_source_replay":
-                    from .robocasa_registry_sources import source_identity as source_reader
-                execution["official_source"] = (catalog_cache.robocasa_source_identity(
-                    source_reader, recipe["official_source_id"], runtime_root())
-                    if recipe["provider"] in {"robocasa_source_replay", "robocasa_registry_source_replay"} else
-                    source_reader(recipe["official_source_id"], runtime_root(), fresh=True))
-                if recipe["provider"] in {"libero_source_replay", "libero_suite_source_replay", "libero_registry_source_replay"}:
-                    from .libero_software_renderer import identity as software_renderer_identity
-                    execution["software_rendering"] = software_renderer_identity()
-                if recipe["provider"] in {"robocasa_source_replay", "robocasa_registry_source_replay"}:
-                    from .robocasa_shared.replay import runtime_identity as robocasa_identity
-                    from .robocasa_software_renderer import identity as software_identity
-                    execution["robocasa_source_identity"] = robocasa_identity(runtime_root())
-                    execution["software_renderer"] = software_identity()
-                if recipe["provider"] == "maniskill_source_replay_pokecube_joint":
-                    from .source_replay_pokecube_joint.assets import asset_identity
-                    execution["pokecube_joint_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
-                elif recipe["provider"] == "maniskill_source_replay_pokecube_pose":
-                    from .source_replay_pokecube_pose.assets import asset_identity
-                    execution["pokecube_pose_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
-                elif recipe["provider"] == "maniskill_source_replay_rollball_pose":
-                    from .source_replay_rollball_pose.assets import asset_identity
-                    execution["rollball_pose_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
-                elif recipe["provider"] == "maniskill_source_replay_pusht_pose":
-                    from .source_replay_pusht_pose.assets import asset_identity
-                    execution["pusht_pose_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
-                elif recipe["provider"] == "maniskill_source_replay_pullcube_pose":
-                    from .source_replay_pullcube_pose.assets import asset_identity
-                    execution["pullcube_pose_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
-                elif recipe["provider"] == "maniskill_source_replay_pullcube_pos":
-                    from .source_replay_pullcube_pos.assets import asset_identity
-                    execution["pullcube_pos_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
-                elif recipe["provider"] == "maniskill_source_replay_pullcube_joint":
-                    from .source_replay_pullcube_joint.assets import asset_identity
-                    execution["pullcube_joint_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
-                elif recipe["provider"] == "maniskill_source_replay_pushcube_pos":
-                    from .source_replay_pushcube_pos.assets import asset_identity
-                    execution["pushcube_pos_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
-                elif recipe["provider"] == "maniskill_source_replay_pushcube_joint":
-                    from .source_replay_pushcube_joint.assets import asset_identity
-                    execution["pushcube_joint_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
-                elif recipe["provider"] == "maniskill_source_replay_liftpeg_joint":
-                    from .source_replay_liftpeg_joint.assets import asset_identity
-                    execution["liftpeg_joint_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
-                elif recipe["provider"] == "maniskill_source_replay_pushcube_pose":
-                    from .source_replay_pushcube_pose.assets import asset_identity
-                    execution["pushcube_pose_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
-                elif recipe["provider"] == "maniskill_source_replay_pusht_pos":
-                    from .source_replay_pusht_pos.assets import asset_identity
-                    execution["pusht_pos_replay_assets"] = asset_identity(
-                        runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
-                elif recipe["benchmark_id"] == "maniskill":
-                    from .source_replay import physx_library_identity
-                    from .source_replay_maniskill_layouts import robot_asset_identity
-                    execution["physx_gpu_library"] = physx_library_identity(runtime_root())
-                    execution["source_robot_assets"] = robot_asset_identity(execution["official_source"]["source"],
-                        execution["asset_root"], execution["maniskill_package_asset_root"], fresh=True)
-                if recipe["benchmark_id"] == "libero" and runtime[runtime_key]["available"]:
-                    execution["libero_source_identity"] = _libero_identity_for_request(
-                        libero_native_identities, execution["source_path"], runtime[runtime_key])
-            except (ValueError, OSError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
-                source_reason = str(exc)
-        if recipe["provider"] == "maniskill_motionplanning":
-            try:
-                from .native_maniskill_assets import asset_identity
-                key = (execution["maniskill_package_asset_root"], recipe["robot_id"])
-                if key not in panda_asset_identities:
-                    panda_asset_identities[key] = asset_identity(*key)
-                execution["panda_expert_assets"] = deepcopy(panda_asset_identities[key])
-            except (ValueError, OSError, KeyError, TypeError) as exc:
-                source_reason = "Panda 原生专家资产不可用：" + str(exc)
-        if recipe["provider"] == "maniskill_so100_motionplanning":
-            try:
-                from .native_so100.assets import asset_identity
-                execution["so100_native_assets"] = asset_identity(execution["maniskill_package_asset_root"], fresh=True)
-            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
-                source_reason = "SO100 原生专家资产不可用：" + str(exc)
-        if recipe["provider"] == "maniskill_xarm6_motionplanning":
-            try:
-                from .native_xarm6.assets import asset_identity
-                execution["xarm6_native_assets"] = asset_identity(
-                    execution["asset_root"], execution["maniskill_package_asset_root"], fresh=True)
-            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
-                source_reason = "xArm6 原生专家资产不可用：" + str(exc)
-        if recipe["provider"] == "maniskill_official_ppo":
-            try:
-                from .native_ppo.assets import asset_identity
-                execution["ppo_native_assets"] = asset_identity(runtime_root(), execution["maniskill_package_asset_root"], fresh=True)
-            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
-                source_reason = "官方 PPO 模型或资产不可用：" + str(exc)
-        if recipe["provider"] == "maniskill_official_ppo_ee":
-            try:
-                from .native_ppo_ee.assets import asset_identity
-                execution["ppo_ee_native_assets"] = asset_identity(
-                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"], fresh=True)
-            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
-                source_reason = "官方 EE PPO 模型或 IK 资产不可用：" + str(exc)
-        if recipe["provider"] == "maniskill_official_ppo_push":
-            try:
-                from .native_ppo_push.assets import asset_identity
-                execution["ppo_push_native_assets"] = asset_identity(
-                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"], fresh=True)
-            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
-                source_reason = "官方 PushCube PPO 模型或资产不可用：" + str(exc)
-        if recipe["provider"] == "maniskill_official_ppo_pull":
-            try:
-                from .native_ppo_pull.assets import asset_identity
-                execution["ppo_pull_native_assets"] = asset_identity(
-                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"], fresh=True)
-            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
-                source_reason = "官方 PullCube PPO 模型或资产不可用：" + str(exc)
-        if recipe["provider"] == "maniskill_official_ppo_poke":
-            try:
-                from .native_ppo_poke.assets import asset_identity
-                execution["ppo_poke_native_assets"] = asset_identity(
-                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"], fresh=True)
-            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
-                source_reason = "官方 PokeCube PPO 模型或资产不可用：" + str(exc)
-        if recipe["provider"] == "maniskill_official_ppo_roll":
-            try:
-                from .native_ppo_roll.assets import asset_identity
-                execution["ppo_roll_native_assets"] = asset_identity(
-                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"], fresh=True)
-            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
-                source_reason = "官方 RollBall PPO 模型或资产不可用：" + str(exc)
-        if recipe["provider"] == "maniskill_official_ppo_stack":
-            try:
-                from .native_ppo_stack.assets import asset_identity
-                execution["ppo_stack_native_assets"] = asset_identity(
-                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"], fresh=True)
-            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
-                source_reason = "官方 StackCube PPO 模型或资产不可用：" + str(exc)
-        if recipe["provider"] == "maniskill_official_ppo_lift":
-            try:
-                from .native_ppo_lift.assets import asset_identity
-                execution["ppo_lift_native_assets"] = asset_identity(
-                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"], fresh=True)
-            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
-                source_reason = "官方 LiftPegUpright PPO 模型或资产不可用：" + str(exc)
-        if recipe["provider"] == "maniskill_official_ppo_pusht":
-            try:
-                from .native_ppo_pusht.assets import asset_identity
-                execution["ppo_pusht_native_assets"] = asset_identity(
-                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"], fresh=True)
-            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
-                source_reason = "官方 PushT PPO 模型或 PandaStick 资产不可用：" + str(exc)
-        if recipe["provider"] == "maniskill_official_ppo_two_robot_pick":
-            try:
-                from .native_ppo_two_robot_pick.assets import asset_identity
-                execution["ppo_two_robot_pick_native_assets"] = asset_identity(
-                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"], fresh=True)
-            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
-                source_reason = "官方 TwoRobotPickCube PPO 模型或双 PandaWristCam 资产不可用：" + str(exc)
-        if recipe["provider"] == "maniskill_official_ppo_two_robot_stack":
-            try:
-                from .native_ppo_two_robot_stack.assets import asset_identity
-                execution["ppo_two_robot_stack_native_assets"] = asset_identity(
-                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"], fresh=True)
-            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
-                source_reason = "官方 TwoRobotStackCube PPO 模型或双 PandaWristCam 资产不可用：" + str(exc)
-        if recipe["provider"] == "maniskill_official_ppo_anymal_reach":
-            try:
-                from .native_ppo_anymal_reach.assets import asset_identity
-                execution["ppo_anymal_reach_native_assets"] = asset_identity(
-                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"], fresh=True)
-            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
-                source_reason = "官方 AnymalC-Reach PPO 模型或四足资产不可用：" + str(exc)
-        if recipe["benchmark_id"] == "robotwin" and runtime[runtime_key]["available"]:
-            try:
-                from local_platform.generation.robotwin_generation_assets import FIELD, asset_identity
-                key = (execution["source_path"], recipe["robotwin_task_config"], recipe["robot_id"])
-                # Share a fresh byte read within this request only, never use a
-                # stat-keyed cache to admit later requests after content changes.
-                if key not in robotwin_asset_identities:
-                    try:
-                        robotwin_asset_identities[key] = asset_identity(*key)
-                    except (ValueError, OSError, KeyError, TypeError) as exc:
-                        robotwin_asset_identities[key] = exc
-                if isinstance(robotwin_asset_identities[key], Exception):
-                    raise robotwin_asset_identities[key]
-                execution[FIELD] = robotwin_asset_identities[key]
-            except (ValueError, OSError, KeyError, TypeError) as exc:
-                source_reason = "RoboTwin 原生资产内容不可用：" + str(exc)
-        if recipe["provider"] == "robotwin_adjust_bottle_expert":
-            try:
-                from .native_robotwin_adjust.assets import FIELD, asset_identity
-                execution[FIELD] = asset_identity(execution["source_path"])
-            except (ValueError, OSError, KeyError, TypeError) as exc:
-                source_reason = "adjust_bottle 语义资产不可用：" + str(exc)
-        official_mimicgen = recipe.get("provider") in ({"robocasa_mimicgen", "robocasa_mimicgen_drawers"} | MIMICGEN_TASK_PROVIDERS | MIMICGEN_DYNAMIC_DOOR_PROVIDERS | MIMICGEN_OPEN_DYNAMIC_DOOR_PROVIDERS)
-        if official_mimicgen and runtime[runtime_key]["available"]:
-            try:
-                if not all(execution.get("versions", {}).get(name) for name in ("mimicgen", "robomimic")):
-                    raise ValueError("缺少官方 MimicGen/robomimic 依赖身份")
-                if recipe["provider"] in MIMICGEN_OPEN_DYNAMIC_DOOR_PROVIDERS:
-                    from .robocasa_mimicgen_open_multi_door.runtime import execution_binding
-                    execution.update(execution_binding(runtime_root(), recipe["task_id"]))
-                elif recipe["provider"] in MIMICGEN_DYNAMIC_DOOR_PROVIDERS:
-                    from .robocasa_mimicgen_multi_door_runtime import execution_binding
-                    execution.update(execution_binding(runtime_root(), recipe["task_id"]))
-                elif recipe["provider"] in MIMICGEN_TASK_PROVIDERS:
-                    from .robocasa_mimicgen_tasks_runtime import execution_binding
-                    execution.update(execution_binding(runtime_root(), recipe["task_id"]))
-                elif recipe["provider"] == "robocasa_mimicgen_drawers":
-                    from .robocasa_mimicgen_drawers.runtime import execution_binding
-                    execution.update(execution_binding(runtime_root(), recipe["task_id"]))
-                else:
-                    from .robocasa_mimicgen_runtime import execution_binding
-                    execution.update(execution_binding(runtime_root()))
-            except (ValueError, RuntimeError, OSError, KeyError, subprocess.SubprocessError) as exc:
-                source_reason = "官方 MimicGen 输入或版本绑定不可用：" + str(exc)
+        if recipe["provider"] not in declarations:
+            declarations[recipe["provider"]] = provider_reads(recipe["provider"])
+        declaration = declarations[recipe["provider"]]
+        official_mimicgen = declaration.get("evidence") == "official_mimicgen"
+        source_reason = reads.apply(declaration, recipe, execution, runtime[runtime_key])
         fingerprint = recipe_identity(recipe, execution)
         validation = evidence.get(recipe["id"], {})
         if data_root is not None:
@@ -560,10 +295,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None):
         reason = runtime[runtime_key].get("reason", "") or source_reason
         if not reason and recipe["benchmark_id"] == "maniskill":
             from local_platform.runners.maniskill import missing_assets, task_metadata
-            robots = recipe["robot_id"] if isinstance(recipe["robot_id"], list) else [recipe["robot_id"]]
-            if recipe["method"] == "SOURCE_REPLAY" and recipe["provider"] not in {"maniskill_source_replay_pokecube_pose", "maniskill_source_replay_rollball_pose", "maniskill_source_replay_pusht_pose", "maniskill_source_replay_pusht_pos", "maniskill_source_replay_pullcube_pose", "maniskill_source_replay_pullcube_pos", "maniskill_source_replay_pullcube_joint", "maniskill_source_replay_pushcube_pos", "maniskill_source_replay_pushcube_joint", "maniskill_source_replay_pushcube_pose", "maniskill_source_replay_liftpeg_joint"}:
-                from .source_replay_maniskill_layouts import native_robots
-                robots = native_robots(execution["official_source"]["source"])
+            robots = reads.robots(declaration, recipe, execution)
             missing = sorted({asset for robot in robots for asset in
                               missing_assets(task_metadata(recipe["task_id"]), runtime_root() / ".runtimes/assets/maniskill", robot)})
             if missing:
