@@ -41,12 +41,9 @@ CI 尚未启用；需要时配置工作流与权限。控制面可安装包在�
 或在变更后重新验证相应身份。
 
 - **依赖方向**：顶层仍有双向导入（benchmarks↔integration、benchmarks↔runners、
-  data_assets↔resource_evaluation、evaluation↔runs、models↔vla、native↔runs），需梳理函数内项目导入的职责边界。
-  先把 `MediaRecorder` 下沉解除 native→runs；`native/execution_api.py` 是 HTTP 路由，移出执行核心。
+  data_assets↔resource_evaluation、evaluation↔runs、models↔vla），需梳理函数内项目导入的职责边界。
 - **生成分派**：`generation/catalog.py` 按 provider 硬编码分支取源/资产身份（151 处函数内导入），
   改由登记声明入口，新增 provider 不再修改 catalog。
-- **租约收尾**：`ExecutionCapacity` 仍保留线程锁兼容接口（`acquire/release/__enter__/scope` 及 `legacy` 兜底），
-  只有测试和两个验证脚本的 `locked()` 使用，删除并改用 `snapshot()`。
 - **历史读取**：RoboTwin 历史 JSON 动作块、integration v1 计划、评测媒体无归属候选、数据资产旧缺列仍有兼容路径。
   新实例不读旧库则删除；保留须写明对应数据。需用户决定。
 - **服务装配**：`app/factory.py` 通过给 manager 挂属性互相注入，逐步改为显式构造参数。
@@ -57,19 +54,10 @@ CI 尚未启用；需要时配置工作流与权限。控制面可安装包在�
 
 2026-11-16 复审新增：
 
-- **LeRobot 导出身份**：生成准入要求官方 LeRobot 写入/读回，但证据只记录配方/provider、worker 身份和
-  LeRobot 版本，`generation/lerobot_export.py` 的代码身份不在其中，修改导出映射不使旧准入失效。
-  按入口闭包记录导出代码身份并纳入准入检查。
-- **容器内 GPU 编号**：`execution_capacity/gpu.py` 用 `NVIDIA_VISIBLE_DEVICES` 中的宿主编号匹配
-  `nvidia-smi` 的 index；容器内设备从 0 重新编号，按编号分配（如 `docker --gpus device=1`）会少卡或无卡，
-  测试用例 `('1', [1])` 写入了这一假设。UUID 分配不受影响。改为信任容器内枚举或只接受 UUID。
 - **模型资格可迁移性**：RoboTwin/RoboCasa 模型资格的输入快照记录绝对路径、inode 与 mtime，
   原生身份含解释器路径；这是本机变更检测，换机或换挂载路径后须重新验证。若需跨节点复用 READY，
   需改为内容摘要并评估权重哈希成本，属部署前决定。
 - **家族总表**：`config/runtime-specs/robocasa/tasks.json`（365 个任务）被 36 个 MimicGen provider 共同绑定，
   修改任一任务条目会使全部失效；上游目录少变，按需拆分。
-- **疑似死代码**：`local_platform/runners/isaac62.py` 无导入、无基准 ID 也无分派引用，确认后删除。
-- **测试耗时**：`test_task_binding_catalog_requires_current_evidence_independently` 的 36 个参数各约 4 秒，
-  占全量回归约 2.4 分钟，可共享一次目录计算。
 - **历史准入记录**：`config/generation/capability-gate.json` 现有条目的 `report` 等字段仍是旧机器绝对路径，
   且指纹已随本轮身份更新失效；重测后整体替换，不回写旧记录。

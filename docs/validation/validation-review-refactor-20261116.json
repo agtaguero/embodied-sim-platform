@@ -1,0 +1,100 @@
+{
+  "schema_version": "software-refactor-validation.v1",
+  "date": "2026-11-16",
+  "base_commit": "824a3dcc",
+  "checkpoint": "checkpoint/2026-11-16-before-review-refactor",
+  "scope": [
+    "LeRobot export execution identity and generation admission",
+    "container GPU enumeration and explicit capacity leases",
+    "media and HTTP dependency boundaries",
+    "retired runner and admission-test cleanup"
+  ],
+  "verification": {
+    "status": "passed",
+    "retired_runner": {
+      "passed": 117,
+      "warnings": 1,
+      "seconds": 2.43
+    },
+    "admission_cases": {
+      "passed": 34,
+      "seconds": 1.63,
+      "baseline_single_case_seconds": 2.27
+    },
+    "execution_boundaries": {
+      "passed": 267,
+      "warnings": 1,
+      "seconds": 20.69,
+      "moved_files_ast": "unchanged"
+    },
+    "capacity": {
+      "passed": 224,
+      "warnings": 1,
+      "seconds": 22.24
+    },
+    "export_identity": {
+      "passed": 436,
+      "skipped": 6,
+      "warnings": 1,
+      "seconds": 14.62
+    },
+    "integration": {
+      "passed": 170,
+      "warnings": 1,
+      "seconds": 4.07
+    },
+    "static_checks": {
+      "ruff": "passed",
+      "markdown_files": 48,
+      "broken_links": 0,
+      "validation_metadata_errors": 0
+    },
+    "independent_review": "Final full-diff review found no blocking issues: media/HTTP AST-preserving moves and identity inventories, independent export closure and admission checks, explicit lease lifecycle, host/container numbering, unused runner removal and preserved per-task evidence assertions.",
+    "full_pytest": {
+      "passed": 8647,
+      "skipped": 8,
+      "warnings": 3,
+      "seconds": 378.08,
+      "command": "PYTHONDONTWRITEBYTECODE=1 SIM_PLATFORM_DATA=/tmp/sim-refactor-full-data XDG_CACHE_HOME=/tmp/sim-refactor-full-cache .venv/bin/python -m pytest -q -ra -p no:cacheprovider tests --basetemp=/tmp/sim-refactor-full-pytest",
+      "environment": "Isolated worktree and temporary data/cache/output; existing venv and pinned runtimes linked; local subprocess/IPC access permitted.",
+      "skip_reasons": {
+        "independent_LeRobot_export_environment": 6,
+        "LIBERO_metric_native_dependencies": 1,
+        "optional_frozen_LIBERO_fixture": 1
+      }
+    }
+  },
+  "not_covered": [
+    "No formal native model/provider requalification or real container/GPU hardware acceptance.",
+    "Independent LeRobot export environment is absent; official writer/reader tests may skip.",
+    "Historical non-native-policy admission formats are retained; old records are not rewritten.",
+    "No live instance database or deployment environment changes."
+  ],
+  "cleanup": {
+    "inventory": ".local-data/maintenance/review-refactor-20261116-01a1df9b.json.gz",
+    "scope": "Task-owned temporary test outputs only; preserve official data, installed runtimes, models and main frontend dist.",
+    "storage_summary": {
+      ".cache": "154G: uv83G, wheels29G, uv-robodojo15G, ov9.4G, uv-robotwin8.1G, uv-groot4.4G and other installation/runtime caches; retained.",
+      ".local-data": "100G: source-replay100G, runtime-home8.7M, platform2.1M, maintenance manifests and small bindings/logs; retained.",
+      ".runtimes": "219G: envs132G, sources44G, assets42G, tools2.2G, python495M, overlays17M; retained."
+    }
+  },
+  "code_commits": [
+    "95cb1b3f",
+    "0622edef",
+    "73236eb1",
+    "048c2990",
+    "17175653",
+    "79346179",
+    "6e44b464"
+  ],
+  "decisions": [
+    "LeRobot exporter, field mapping, dataset readers and package initializers form an independent repository import closure; provider and generation worker identities remain separate.",
+    "The export digest enters recipe.execution and its admission fingerprint. The controller freezes and passes it to the worker; worker startup, report writing, ZIP publication, native admission and retained evidence reads check the same current identity.",
+    "NVIDIA_VISIBLE_DEVICES numeric values select host devices at container creation. Container enumeration is authoritative; UUID-only allocations and CUDA driver UUID mappings still restrict the visible set. Empty, none, void, unknown and MIG whole-device assignments remain denied.",
+    "ExecutionCapacity exposes explicit claim/ExecutionLease and snapshot only; thread-local lock adapters and implicit legacy owners were removed. Retained lease admission, reclamation and fencing methods are unchanged.",
+    "MediaRecorder moved from runs to native, and shared execution HTTP routing moved from native to app; both moved implementations have identical ASTs to the fetched base.",
+    "The unregistered Isaac 6.2 runner had no import or dispatch references and was deleted; installed runtime materials were preserved.",
+    "Only evidence-variation tests reuse real provider hashes within their module. Each admission scenario still constructs its own evidence and checks the actual catalog; source-mutation tests keep fresh reads."
+  ]
+}
