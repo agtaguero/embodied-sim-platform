@@ -16,8 +16,8 @@ import zlib
 
 import numpy as np
 
-from local_platform.generation.portable.engines import MujocoEngine
-from local_platform.generation.portable.task import (
+from local_platform.portable.engines import MujocoEngine
+from local_platform.portable.task import (
     DT, HOME, JOINTS, Kinematics, model_xml, quality, script_targets,
 )
 

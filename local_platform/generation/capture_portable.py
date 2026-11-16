@@ -8,8 +8,8 @@ import numpy as np
 
 from .capture_input import worker_packet, CaptureLimit
 from local_platform.data_assets.dataset import write_episode
-from .portable import profile
-from .portable.task import CONTROL_DT, HOME, ROBOT_ID, TASK_ID, Kinematics, quality, scene, script_targets, task_identity
+from local_platform.portable import profile
+from local_platform.portable.task import CONTROL_DT, HOME, ROBOT_ID, TASK_ID, Kinematics, quality, scene, script_targets, task_identity
 
 
 class CaptureSession:
@@ -20,7 +20,7 @@ class CaptureSession:
         self.target = script_targets(self.settings)[0]
         self.q = self.kin.solve(self.target, HOME, iterations=250)
         if engine is None:
-            from .portable.engines import MujocoEngine
+            from local_platform.portable.engines import MujocoEngine
             engine = MujocoEngine(self.settings, self.q, rgb=True)
         self.engine = engine
         self.states, self.images = [engine.state()], [engine.image()]

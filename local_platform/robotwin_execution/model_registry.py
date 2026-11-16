@@ -22,7 +22,7 @@ import uuid
 from datetime import datetime, timezone
 
 from . import io, policy
-from local_platform.native.qualification import NativeModelRegistry
+from local_platform.models.native_registry import NativeModelRegistry
 from local_platform.native.environment import process_environment
 from local_platform.native.qualification_inputs import http_error as _http, sha256 as _sha, snapshot as _snapshot
 from .assets import AssetSnapshot, IMPLEMENTATION_FILES

@@ -108,7 +108,7 @@ def audit_transcript(report, arrays, initial_target):
 
 def audit_candidate(report_path, dataset_path=None, *, expected_seed=None, expected_renderer='nvidia'):
     import mujoco
-    from local_platform.generation.portable.task import HOME, Kinematics, model_xml, script_targets, task_identity
+    from local_platform.portable.task import HOME, Kinematics, model_xml, script_targets, task_identity
     report_path = Path(report_path)
     report = read_json(report_path)
     require(report.get('passed') is True and report.get('accepted_episodes') == 1, 'Candidate did not pass')

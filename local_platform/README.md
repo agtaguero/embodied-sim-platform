@@ -9,8 +9,8 @@
 | `evaluation/comparison/` | 当前与历史评测的比较投影、API 和不可变导出 |
 | `evaluation/lifecycle.py`、`evaluation/results.py` | 评测删除/恢复边界及冻结成绩、动作记录核验 |
 | `data_assets/` | 数据格式、官方源完整性、导出字段映射及数据资产登记、获取、组合、读回 |
-| `native/` | 共享进程环境、所有权与租约、资格生命周期、JSON 模型进程传输、媒体录制、策略校验、执行源码清单，以及无项目依赖的位姿几何（`geometry.py`）和内容摘要/路径约束（`content.py`） |
-| `models/` | 模型控制、原生 profile 路由、策略 RPC 客户端和运行入口 |
+| `native/` | 共享进程环境、所有权与租约、资格输入快照、JSON 模型进程传输、媒体录制、策略校验、执行源码清单，以及无项目依赖的位姿几何（`geometry.py`）和内容摘要/路径约束（`content.py`） |
+| `models/` | 模型控制、固定模型族资格登记基类（`native_registry.py`）、原生 profile 路由、策略 RPC 客户端和运行入口 |
 | `generation_control/` | 生成请求、结果统计、数据集生命周期/预览、展示缓存与批次协调，不授予执行资格 |
 | `generation/` | 原生生成、采集、公共执行合同及 provider；ManiSkill 共用重放与 PPO 流程，MimicGen 共用输入转换、执行绑定、动态门生成和来源检查，任务参数位于 `config/generation/` |
 | `generation_batches/` | 本地多来源生产批次的控制权、预算及收尾 |
@@ -18,6 +18,7 @@
 | `*_execution/`、`*_serial/`、`robodojo/` | 原生执行；`robotwin_execution/`、`robocasa_execution/` 只保留串行流程与集群共用的模型登记、策略、IO、原生检查和参考评测代码 |
 | `vla/`、`model_entry/`、`model_registry/`、`external_policy/` | 固定模型、外部推理与资格；公共 profile/检查点映射位于 `integration/` |
 | `rpc/`、`integration/`、`benchmarks/`、`runners/` | 协议、模型 profile 路由（`integration/execution_profiles.py`）、观测/动作适配与原生仿真封装 |
+| `portable/` | 便携 Panda 推方块任务模型与 MuJoCo 引擎，供采集、资源执行和场景组合共用 |
 | `model_evaluation/` | 运行 worker 子进程内的模型评测入口：组合基准适配、策略 RPC 与原生封装 |
 
 ## 依赖方向

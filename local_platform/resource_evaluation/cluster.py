@@ -53,7 +53,7 @@ def freeze_execution(service, model_id):
     from local_platform.cluster_execution.runner import RemoteWorkerRunner
     cluster = service.manager.cluster_execution
     profile = cluster.profile_for_model(model_id, service.manager.models, HANDLER, ROUTE)
-    from local_platform.native.resource_requirements import require_model_vram
+    from local_platform.vla.resources import require_model_vram
     require_model_vram(profile, service.manager.models.model(model_id))
     proof = ClusterModelQualifications(cluster).binding(model_id, profile)
     identity = {"image_digest": profile.image, "profile_sha256": profile.sha256}

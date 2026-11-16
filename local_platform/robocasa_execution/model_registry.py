@@ -23,7 +23,7 @@ from . import io, policy
 from .artifacts import EpisodeArtifacts, _encode, _object
 from .native import renderer_environment
 from ..evaluation_protocols import get_protocol
-from local_platform.native.qualification import NativeModelRegistry
+from local_platform.models.native_registry import NativeModelRegistry
 from local_platform.native.qualification_inputs import http_error as _http, snapshot as _snapshot, sha256 as _sha
 from local_platform.native.runtime_identity import runtime_identity as _runtime_identity
 from local_platform.native.serde import now, digest

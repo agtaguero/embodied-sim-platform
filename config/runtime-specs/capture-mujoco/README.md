@@ -2,7 +2,7 @@
 
 `portable_panda_push_cube_v1` 是独立的简化 Panda 推方块任务，供手动采集、场景编辑与
 资源评测共享使用，不是官方 benchmark，也不再提供自动生成或示范扩增。
-共享任务与物理实现保留在 `local_platform/generation/portable/`。
+共享任务与物理实现保留在 `local_platform/portable/`。
 
 安装新环境（拒绝覆盖已有环境，复用工程安装缓存）：
 

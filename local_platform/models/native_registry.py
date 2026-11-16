@@ -5,8 +5,8 @@ import subprocess
 import threading
 from local_platform.worker_resources import DispatchPool
 import time
-from .environment import process_environment
-from .serde import now
+from local_platform.native.environment import process_environment
+from local_platform.native.serde import now
 ROOT = Path(__file__).resolve().parents[2]
 PATH_FIELDS = ("binding_path", "model_python", "native_python", "native_source")
 

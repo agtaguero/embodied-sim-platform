@@ -4,7 +4,7 @@ import threading
 
 import pytest
 
-from local_platform.native.resource_requirements import minimum_model_vram, require_model_vram
+from local_platform.vla.resources import minimum_model_vram, require_model_vram
 
 GROOT = {'algorithm': 'groot17-libero10'}
 

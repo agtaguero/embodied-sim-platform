@@ -185,7 +185,7 @@ def run_qualification(invocation, context):
     if set(invocation) - {"kind", "model_id", "algorithm", "name", "settings"}:
         raise ValueError("Unknown fixed qualification request field")
     kind, model_id = invocation.get("kind"), _identifier(invocation.get("model_id"))
-    from local_platform.native.resource_requirements import minimum_model_vram
+    from local_platform.vla.resources import minimum_model_vram
     minimum = minimum_model_vram(invocation)
     if minimum and context.envelope["requirements"]["gpu_memory_mib"] < minimum:
         raise ValueError("Pod resource profile is below the known model minimum VRAM")
@@ -272,7 +272,7 @@ def _validate_proof(proof, profile_sha256, image_digest, model_id=None):
 
 def verify_proof(proof, context):
     _validate_proof(proof, context.envelope["profile_sha256"], context.envelope["image_digest"])
-    from local_platform.native.resource_requirements import minimum_model_vram
+    from local_platform.vla.resources import minimum_model_vram
     minimum = minimum_model_vram(proof["model"])
     if minimum and context.envelope["requirements"]["gpu_memory_mib"] < minimum:
         raise AttemptFenced("Consumer Pod resource profile is below the known model minimum VRAM")
@@ -370,7 +370,7 @@ class ClusterModelQualifications:
         if name is not None and (not isinstance(name, str) or not 1 <= len(name) <= 120):
             raise ValueError("Model name must contain 1..120 characters")
         profile = self._profile(kind, algorithm=algorithm)
-        from local_platform.native.resource_requirements import require_model_vram
+        from local_platform.vla.resources import require_model_vram
         require_model_vram(profile, {"algorithm": algorithm})
         if kind == "vla":
             from local_platform.vla.catalog import MODELS
@@ -414,7 +414,7 @@ class ClusterModelQualifications:
         cancelled = lambda: control.stop.is_set() or control._owned(identifier)["status"] != "VALIDATING"
         try:
             profile = self._profile(kind, model=model)
-            from local_platform.native.resource_requirements import require_model_vram
+            from local_platform.vla.resources import require_model_vram
             require_model_vram(profile, model)
             if (model.get("cluster_profile_sha256") != profile.sha256
                     or model.get("cluster_image_digest") != profile.image):
@@ -460,7 +460,7 @@ class ClusterModelQualifications:
         _identifier(model_id)
         proof = _read(self.directory / model_id / "cluster-qualification.json")
         _validate_proof(proof, profile.sha256, profile.image, model_id)
-        from local_platform.native.resource_requirements import require_model_vram
+        from local_platform.vla.resources import require_model_vram
         require_model_vram(profile, proof["model"])
         self.executor.store.verify_qualification(model_id, proof["qualification_sha256"],
                                                 profile_sha256=profile.sha256, image_digest=profile.image)

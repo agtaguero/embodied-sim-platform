@@ -158,7 +158,7 @@ def test_reject_unsupported_configuration(stage, mutation):
 
 
 def test_portable_robot_extracts_only_robot_subtree(stage):
-    from local_platform.generation.portable.task import ROBOT_ID
+    from local_platform.portable.task import ROBOT_ID
     robot = asset("robot", kind="robot", props={"builtin_id": ROBOT_ID})
     req = request([("robot", robot, None, [1., 0., 0.])])
     result = worker.execute(req)

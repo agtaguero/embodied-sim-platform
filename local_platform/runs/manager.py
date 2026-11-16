@@ -372,7 +372,7 @@ class Manager:
                    if spec.purpose == "model_evaluation" and spec.model_id
                    else cluster.profile_for("service.evaluation", route="generic_run"))
         if spec.purpose == "model_evaluation" and spec.model_id and not str(spec.model_id).startswith("mv_"):
-            from local_platform.native.resource_requirements import require_model_vram
+            from local_platform.vla.resources import require_model_vram
             require_model_vram(profile, self.models.model(spec.model_id))
         document = {"schema": "cluster-evaluation-preflight.v1", "spec": spec.model_dump(),
                     "cluster": {"image_digest": profile.image, "profile_sha256": profile.sha256}}
@@ -689,7 +689,7 @@ class Manager:
             native_service.execute_environment(run_id)
             return
         mode = run_mode(requested)
-        from local_platform.native.resource_requirements import minimum_model_vram
+        from local_platform.vla.resources import minimum_model_vram
         source = requested.get("source_kind")
         registered_model = (source in {"libero_native", "qualified_composed_instances"}
             or source in {None, "generic_run"} and requested.get("purpose") == "model_evaluation")

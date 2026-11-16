@@ -17,7 +17,7 @@ from local_platform.generation.capture_models import CaptureRequest
 from local_platform.generation.capture_worker import CaptureLimit, verify_capture_runtime
 from local_platform.generation.capture_portable import CaptureSession
 from local_platform.data_assets.dataset import read_episode
-from local_platform.generation.portable.task import ROBOT_ID, TASK_ID, scene
+from local_platform.portable.task import ROBOT_ID, TASK_ID, scene
 from local_platform.generation_control.service import GenerationService
 from local_platform.generation.worker import code_identity as worker_code_identity
 from local_platform.runs.manager import Manager
@@ -272,7 +272,7 @@ def setup(tmp_path, monkeypatch, request, execution_capacity):
     worker.write_text("import numpy as np\nfrom pathlib import Path\n" + inspect.getsource(FakeKin) + "\n" + inspect.getsource(FakeEngine) + "\n"
                       "import local_platform.generation.capture_portable as c\n"
                       "from local_platform.generation.capture_worker import main\n"
-                      "import local_platform.generation.portable.engines as e\n"
+                      "import local_platform.portable.engines as e\n"
                       "c.Kinematics = FakeKin\ne.MujocoEngine = FakeEngine\n" + injection + "main()\n")
     def spawn(directory, recipe):
         environment = os.environ.copy()

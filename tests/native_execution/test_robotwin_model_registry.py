@@ -15,7 +15,7 @@ from fastapi import HTTPException
 
 
 from local_platform.models.control import ModelControl
-from local_platform.native import qualification
+from local_platform.models import native_registry as qualification
 from local_platform.robotwin_execution import io, policy
 from local_platform.robotwin_execution import model_registry as registry
 

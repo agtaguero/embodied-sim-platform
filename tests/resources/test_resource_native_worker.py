@@ -8,8 +8,8 @@ import sys
 import numpy as np
 import pytest
 
-from local_platform.generation.portable.engines import MujocoEngine
-from local_platform.generation.portable.task import HOME, Kinematics, scene, script_targets
+from local_platform.portable.engines import MujocoEngine
+from local_platform.portable.task import HOME, Kinematics, scene, script_targets
 from local_platform.resource_execution import worker
 from local_platform.native.worker_identity import worker_code_identity
 
@@ -148,7 +148,7 @@ def test_runtime_identity_includes_resource_and_portable_sources():
     identity = worker.runtime_identity()
     assert "local_platform/resource_execution/worker.py" in identity["sources"]
     for name in ("__init__.py", "task.py", "engines.py"):
-        assert f"local_platform/generation/portable/{name}" in identity["sources"]
+        assert f"local_platform/portable/{name}" in identity["sources"]
     assert all(identity["versions"][key] for key in ("python", "numpy", "mujoco"))
     assert len(identity["sha256"]) == 64
 

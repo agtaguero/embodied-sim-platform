@@ -179,7 +179,7 @@ class PretrainedControl:
             return
         cancelled = lambda: self.stop.is_set() or self._owned(identifier)["status"] != "VALIDATING"
         try:
-            from local_platform.native.resource_requirements import minimum_model_vram
+            from local_platform.vla.resources import minimum_model_vram
             lease = self.compute_lock.claim("model_validation", identifier, mode="gpu", cancel=cancelled, workload="execution",
                                             minimum_gpu_memory_mib=minimum_model_vram(model))
         except Exception as exc:

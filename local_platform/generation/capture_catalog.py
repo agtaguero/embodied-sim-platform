@@ -23,7 +23,7 @@ def controls(backend):
 def portable_recipe(config=None):
     """Manual capture owns this task; it is not a generation capability."""
     from .catalog import _runtime
-    from .portable.task import ROBOT_ID, TASK_ID, task_identity
+    from local_platform.portable.task import ROBOT_ID, TASK_ID, task_identity
     runtime = _runtime(config or {}, 'generation-mujoco', ('numpy', 'mujoco'), None)
     execution = {key: value for key, value in runtime.items() if key not in {'available', 'reason'}}
     execution['code_sha256'] = code_identity('portable')

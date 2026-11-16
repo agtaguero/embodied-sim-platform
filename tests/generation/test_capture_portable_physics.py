@@ -2,12 +2,12 @@
 import numpy as np
 import pytest
 
-from local_platform.generation.portable.task import HOME, Kinematics, quality, scene, script_targets
+from local_platform.portable.task import HOME, Kinematics, quality, scene, script_targets
 
 
 def _native_episode(settings, targets=None, start=None):
     pytest.importorskip("mujoco")
-    from local_platform.generation.portable.engines import MujocoEngine
+    from local_platform.portable.engines import MujocoEngine
     kin = Kinematics(settings)
     default_start, default_targets = script_targets(settings)
     start = default_start if start is None else start
@@ -49,7 +49,7 @@ def test_static_cube_near_goal_is_not_success_without_a_push():
 
 def test_mujoco_records_post_step_fk_object_pose_and_rgb_without_advancing_time():
     pytest.importorskip('mujoco')
-    from local_platform.generation.portable.engines import MujocoEngine
+    from local_platform.portable.engines import MujocoEngine
     settings = scene(42)
     kin = Kinematics(settings)
     start, targets = script_targets(settings)

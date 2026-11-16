@@ -83,7 +83,7 @@ def _package_imports():
 KNOWN_TWO_WAY_IMPORTS = {
     ("cluster_execution", "data_assets"), ("cluster_execution", "generation"),
     ("cluster_execution", "generation_control"), ("cluster_execution", "resource_evaluation"),
-    ("cluster_execution", "runs"), ("native", "vla"),
+    ("cluster_execution", "runs"),
 }
 
 

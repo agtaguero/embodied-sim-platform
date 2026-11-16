@@ -17,7 +17,7 @@ DEPENDENCIES = {
     'asset_inspection': 'local_platform/native/worker_identity.py',
     'scene_composition': 'local_platform/resources/models.py',
     'composed_tasks': 'local_platform/scene_composition/worker.py',
-    'resource_execution': 'local_platform/generation/portable/task.py',
+    'resource_execution': 'local_platform/portable/task.py',
     'resource_evaluation': 'local_platform/models/policy_client.py',
 }
 

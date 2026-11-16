@@ -7,7 +7,7 @@ from copy import deepcopy
 
 from fastapi import HTTPException
 
-from ..generation.portable.task import TASK_ID, ROBOT_ID, CAMERA_EYE, CAMERA_TARGET, DT
+from ..portable.task import TASK_ID, ROBOT_ID, CAMERA_EYE, CAMERA_TARGET, DT
 from ..resources.models import ResourceContent
 from ..resources.service import reference
 

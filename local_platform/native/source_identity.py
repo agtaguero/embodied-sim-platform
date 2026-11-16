@@ -86,7 +86,7 @@ def shared_execution_sources():
     """Reviewed process/qualification core used by benchmark preflights."""
     return ["local_platform/native/" + name + ".py" for name in (
         "__init__", "source_identity", "serde", "leases", "environment",
-        "qualification", "qualification_inputs", "policy_protocol", "artifacts",
+        "qualification_inputs", "policy_protocol", "artifacts",
         "processes", "runtime_identity", "input_identity")]
 
 

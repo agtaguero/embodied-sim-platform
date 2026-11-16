@@ -91,7 +91,7 @@ def _primitive(mj, asset):
     data, spec = asset["data"], mj.MjSpec()
     props = data["declared_properties"]
     if "builtin_id" in props:
-        from local_platform.generation.portable.task import ROBOT_ID, model_xml
+        from local_platform.portable.task import ROBOT_ID, model_xml
         if props != {"builtin_id": ROBOT_ID} or data["asset_type"] != "robot":
             raise ValueError("Unsupported primitive builtin_id or builtin properties")
         spec = mj.MjSpec.from_string(model_xml({"cube_position_m": [.4, 0, .026],
