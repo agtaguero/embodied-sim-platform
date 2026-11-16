@@ -41,6 +41,10 @@ MAX_STRICT_SCAN_BYTES = 16 * 1024**2
 MAX_SCAN_INPUT = 64 * 1024
 MAX_SCAN_STDERR = 64 * 1024
 SCAN_TIMEOUT_SECONDS = 900.
+# Catalog scans are control-plane reads outside the execution resource pool:
+# strict scans run during plan verification inside leased jobs, so a scan lease
+# could deadlock a full pool. Background display scans yield CPU instead.
+DISPLAY_SCAN_NICENESS = 10
 SCAN_TERMINATE_SECONDS = 1.
 SCAN_REAP_SECONDS = 5.
 COVERAGE_FIELDS = frozenset({'benchmark_id', 'total_tasks', 'implemented_script_tasks',
@@ -269,6 +273,14 @@ class CatalogProcessLoader:
                 process = subprocess.Popen(self._command(), stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env,
                     cwd=os.getcwd(), start_new_session=True, bufsize=0)
+                if self._protocol == SCAN_PROTOCOL:
+                    # Its metadata probes inherit the lower priority. Strict scans
+                    # gate plan verification and keep the control plane's priority.
+                    niceness = min(19, os.getpriority(os.PRIO_PROCESS, 0) + DISPLAY_SCAN_NICENESS)
+                    try:
+                        os.setpriority(os.PRIO_PROCESS, process.pid, niceness)
+                    except ProcessLookupError:
+                        pass  # Already exited; the pipe loop reports its result.
             output, errors = bytearray(), bytearray()
             offset = 0
             deadline = time.monotonic() + self._timeout

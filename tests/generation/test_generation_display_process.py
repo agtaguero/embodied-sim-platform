@@ -291,3 +291,26 @@ def test_cleanup_observation_error_closes_loader_and_reaps_leader(monkeypatch):
     assert processes[0].returncode==0
     with pytest.raises(RuntimeError,match='closed'):load(loader)
     with pytest.raises(RuntimeError,match='cannot observe'):loader.close()
+
+
+@pytest.mark.parametrize('strict', [False, True])
+def test_display_scans_yield_cpu_while_strict_scans_keep_priority(monkeypatch, strict):
+    loader = display.CatalogProcessLoader(timeout_seconds=2, strict=strict)
+    command(monkeypatch, loader, "time.sleep(.3)\n" + SUCCESS)
+    processes = capture_processes(monkeypatch)
+    calls = []
+    original = display.os.setpriority
+
+    def record(which, pid, value):
+        calls.append(display.os.getpriority(display.os.PRIO_PROCESS, pid))
+        original(which, pid, value)
+        calls.append(display.os.getpriority(display.os.PRIO_PROCESS, pid))
+    monkeypatch.setattr(display.os, 'setpriority', record)
+    try:
+        load(loader)
+    except ValueError:
+        assert strict  # This child answers the display protocol only.
+    own = display.os.getpriority(display.os.PRIO_PROCESS, 0)
+    assert len(processes) == 1
+    assert calls == ([] if strict else [own, min(19, own + display.DISPLAY_SCAN_NICENESS)])
+    loader.close()
