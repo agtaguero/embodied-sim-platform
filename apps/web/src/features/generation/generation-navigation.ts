@@ -1,9 +1,7 @@
 import type { Reference } from '../resources/ResourceCenter'
 
 export type GenerationEntrypoint =
-  | {kind: 'recipe'; recipe_id: string}
-  | {kind: 'dataset_import'}
-  | {kind: 'official_source'; source_id: string}
+  { kind: 'recipe'; recipe_id: string } | { kind: 'dataset_import' } | { kind: 'official_source'; source_id: string }
 
 export type GenerationDestination = {
   benchmark_id: string
@@ -11,8 +9,11 @@ export type GenerationDestination = {
   task_name: string
   entrypoint: GenerationEntrypoint
 }
-export type GenerationNavigation = GenerationDestination & {requestId: number}
+export type GenerationNavigation = GenerationDestination & { requestId: number }
 
-export const sameReference = (left: Reference, right: Reference) => left.kind === right.kind
-  && left.resource_id === right.resource_id && left.version_id === right.version_id
-  && !!right.content_sha256 && left.content_sha256 === right.content_sha256
+export const sameReference = (left: Reference, right: Reference) =>
+  left.kind === right.kind &&
+  left.resource_id === right.resource_id &&
+  left.version_id === right.version_id &&
+  !!right.content_sha256 &&
+  left.content_sha256 === right.content_sha256

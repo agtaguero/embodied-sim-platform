@@ -9,7 +9,10 @@ type Options<T> = {
 }
 
 /** One request at a time; schedule from completion, and ignore disposed responses. */
-export function usePolledResource<T>(path: string, {enabled = true, intervalMs = 0, refreshToken = 0, pollWhile}: Options<T> = {}) {
+export function usePolledResource<T>(
+  path: string,
+  { enabled = true, intervalMs = 0, refreshToken = 0, pollWhile }: Options<T> = {},
+) {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(enabled)
@@ -32,15 +35,17 @@ export function usePolledResource<T>(path: string, {enabled = true, intervalMs =
       setRefreshing(false)
       return
     }
-    let disposed = false, timer = 0
+    let disposed = false,
+      timer = 0
     let controller: AbortController | null = null
     let pending: Promise<void> | null = null
     let queuedPath: string | null = null
     const refreshWaiters = new Set<() => void>()
-    const settle = (waiters: (() => void)[]) => waiters.forEach(resolve => {
-      refreshWaiters.delete(resolve)
-      resolve()
-    })
+    const settle = (waiters: (() => void)[]) =>
+      waiters.forEach((resolve) => {
+        refreshWaiters.delete(resolve)
+        resolve()
+      })
     const poll = (requestPath = path): Promise<void> => {
       if (disposed) return Promise.resolve()
       if (pending) return pending
@@ -52,7 +57,7 @@ export function usePolledResource<T>(path: string, {enabled = true, intervalMs =
         // Resources with a completion predicate stop on errors until explicitly retried.
         let again = !pollWhile
         try {
-          const value = await api<T>(requestPath, {signal: controller!.signal})
+          const value = await api<T>(requestPath, { signal: controller!.signal })
           if (disposed || queuedPath !== null) return
           loaded.current = true
           setData(value)
@@ -82,7 +87,7 @@ export function usePolledResource<T>(path: string, {enabled = true, intervalMs =
     }
     refreshRef.current = (requestPath = path) => {
       if (disposed) return Promise.resolve()
-      return new Promise(resolve => {
+      return new Promise((resolve) => {
         refreshWaiters.add(resolve)
         if (!pending) {
           void poll(requestPath)
@@ -102,5 +107,5 @@ export function usePolledResource<T>(path: string, {enabled = true, intervalMs =
     }
   }, [path, enabled, intervalMs, refreshToken, pollWhile])
 
-  return {data, setData, error, loading, refreshing, refresh}
+  return { data, setData, error, loading, refreshing, refresh }
 }

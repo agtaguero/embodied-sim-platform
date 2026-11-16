@@ -1,25 +1,61 @@
 import { useSyncExternalStore } from 'react'
 
 export const workspaceSections = {
-  overview: {name: '工作台', views: {home: '开始工作'}},
-  resources: {name: '资产与场景', views: {overview: '关系总览', assets: '资产库', scenes: '场景模板', tasks: '任务定义', instances: '任务实例', adaptations: '引擎适配', trials: '试运行记录', import: '资源导入', maintenance: '资源维护'}},
-  evaluation: {name: '模型评测', views: {models: '待评测算法', protocols: '评测方案', libero: 'Libero任务', robotwin: 'Robotwin任务', robocasa: 'Robocasa任务', robodojo: 'RoboDojo任务', maniskill: 'ManiSkill任务', simpler: 'Simpler任务', comparisons: '结果对比'}},
-  data: {name: '数据合成', views: {create: '新建生成', tasks: '生成任务', datasets: '数据集', sources: '来源管理'}},
-  runs: {name: '运行记录', views: {history: '运行历史', batches: '检查批次'}},
-  system: {name: '本机环境', views: {environment: '环境配置', capacity: '执行资源', checks: '环境检查'}},
-  capture: {name: '示范采集', views: {live: '原生采集'}},
+  overview: { name: '工作台', views: { home: '开始工作' } },
+  resources: {
+    name: '资产与场景',
+    views: {
+      overview: '关系总览',
+      assets: '资产库',
+      scenes: '场景模板',
+      tasks: '任务定义',
+      instances: '任务实例',
+      adaptations: '引擎适配',
+      trials: '试运行记录',
+      import: '资源导入',
+      maintenance: '资源维护',
+    },
+  },
+  evaluation: {
+    name: '模型评测',
+    views: {
+      models: '待评测算法',
+      protocols: '评测方案',
+      libero: 'Libero任务',
+      robotwin: 'Robotwin任务',
+      robocasa: 'Robocasa任务',
+      robodojo: 'RoboDojo任务',
+      maniskill: 'ManiSkill任务',
+      simpler: 'Simpler任务',
+      comparisons: '结果对比',
+    },
+  },
+  data: { name: '数据合成', views: { create: '新建生成', tasks: '生成任务', datasets: '数据集', sources: '来源管理' } },
+  runs: { name: '运行记录', views: { history: '运行历史', batches: '检查批次' } },
+  system: { name: '本机环境', views: { environment: '环境配置', capacity: '执行资源', checks: '环境检查' } },
+  capture: { name: '示范采集', views: { live: '原生采集' } },
 } as const
 export type WorkspaceSection = keyof typeof workspaceSections
-export type WorkspaceRoute = {section: WorkspaceSection; view: string; params: URLSearchParams}
-const defaults: Record<WorkspaceSection, string> = {overview: 'home', resources: 'overview', evaluation: 'models', data: 'create', runs: 'history', system: 'environment', capture: 'live'}
+export type WorkspaceRoute = { section: WorkspaceSection; view: string; params: URLSearchParams }
+const defaults: Record<WorkspaceSection, string> = {
+  overview: 'home',
+  resources: 'overview',
+  evaluation: 'models',
+  data: 'create',
+  runs: 'history',
+  system: 'environment',
+  capture: 'live',
+}
 const eventName = 'workspace-route-change'
 const guards = new Set<(nextHash: string) => boolean>()
 let approvedHash: string | undefined
 export function registerWorkspaceGuard(guard: (nextHash: string) => boolean): () => void {
   guards.add(guard)
-  return () => { guards.delete(guard) }
+  return () => {
+    guards.delete(guard)
+  }
 }
-const allowNavigation = (hash: string) => [...guards].every(guard => guard(hash))
+const allowNavigation = (hash: string) => [...guards].every((guard) => guard(hash))
 
 /** Old deep links retain their selected records within the four data workspaces. */
 export function normalizeDataRoute(view: string, input: URLSearchParams) {
@@ -28,10 +64,13 @@ export function normalizeDataRoute(view: string, input: URLSearchParams) {
     params.set('method', view === 'recipes' ? 'recipe' : 'choose')
     view = 'create'
   } else if (view === 'jobs') {
-    params.set('kind', 'generation'); view = 'tasks'
+    params.set('kind', 'generation')
+    view = 'tasks'
   } else if (view === 'model' || view === 'batches') {
     const kind = view === 'model' ? 'model' : 'batch'
-    const creating = params.get('action') === 'new' || (view === 'model' && params.has('context') && !params.has('plan_id') && params.get('action') !== 'history')
+    const creating =
+      params.get('action') === 'new' ||
+      (view === 'model' && params.has('context') && !params.has('plan_id') && params.get('action') !== 'history')
     params.delete('action')
     params.set(creating ? 'method' : 'kind', kind)
     view = creating ? 'create' : 'tasks'
@@ -39,32 +78,52 @@ export function normalizeDataRoute(view: string, input: URLSearchParams) {
     if (!params.has('tab')) params.set('tab', 'versions')
     view = 'datasets'
   } else if (view === 'import') {
-    params.set('action', 'import'); view = 'sources'
+    params.set('action', 'import')
+    view = 'sources'
   }
-  return {view, params}
+  return { view, params }
 }
 
-export function workspaceHref(section: WorkspaceSection, view = defaults[section], params: Record<string, string | undefined> = {}): string {
+export function workspaceHref(
+  section: WorkspaceSection,
+  view = defaults[section],
+  params: Record<string, string | undefined> = {},
+): string {
   let search = new URLSearchParams()
-  Object.entries(params).forEach(([key, value]) => { if (value !== undefined && value !== '') search.set(key, value) })
-  if (section === 'data') ({view, params: search} = normalizeDataRoute(view, search))
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== '') search.set(key, value)
+  })
+  if (section === 'data') ({ view, params: search } = normalizeDataRoute(view, search))
   return `#/${section}/${view}${search.size ? `?${search.toString()}` : ''}`
 }
 
-export function navigateWorkspace(section: WorkspaceSection, view = defaults[section], params: Record<string, string | undefined> = {}, replace = false) {
+export function navigateWorkspace(
+  section: WorkspaceSection,
+  view = defaults[section],
+  params: Record<string, string | undefined> = {},
+  replace = false,
+) {
   const next = workspaceHref(section, view, params)
   if (window.location.hash === next) return
   if (!allowNavigation(next)) return
   approvedHash = next
-  if (replace) { window.history.replaceState(null, '', next); window.dispatchEvent(new Event(eventName)) }
-  else window.location.hash = next
+  if (replace) {
+    window.history.replaceState(null, '', next)
+    window.dispatchEvent(new Event(eventName))
+  } else window.location.hash = next
 }
 
 function subscribe(callback: () => void) {
-  const onChange = () => { snapshot(); callback() }
+  const onChange = () => {
+    snapshot()
+    callback()
+  }
   window.addEventListener('hashchange', onChange)
   window.addEventListener(eventName, onChange)
-  return () => { window.removeEventListener('hashchange', onChange); window.removeEventListener(eventName, onChange) }
+  return () => {
+    window.removeEventListener('hashchange', onChange)
+    window.removeEventListener(eventName, onChange)
+  }
 }
 let lastHash: string | undefined
 let lastRoute: WorkspaceRoute
@@ -75,8 +134,13 @@ function snapshot(): WorkspaceRoute {
   const retiredBatch = requestedSection === 'evaluation' && requestedView === 'composed'
   const retiredDirectory = requestedSection === 'evaluation' && requestedView === 'benchmarks'
   const data = requestedSection === 'data' ? normalizeDataRoute(requestedView, new URLSearchParams(search)) : null
-  const hash = retiredBatch ? '#/evaluation/protocols' : retiredDirectory ? `#/evaluation/protocols${search ? `?${search}` : ''}`
-    : data && data.view !== requestedView ? `#/data/${data.view}${data.params.size ? `?${data.params.toString()}` : ''}` : requestedHash
+  const hash = retiredBatch
+    ? '#/evaluation/protocols'
+    : retiredDirectory
+      ? `#/evaluation/protocols${search ? `?${search}` : ''}`
+      : data && data.view !== requestedView
+        ? `#/data/${data.view}${data.params.size ? `?${data.params.toString()}` : ''}`
+        : requestedHash
   if (hash !== requestedHash) window.history.replaceState(null, '', hash)
   if (hash === lastHash) return lastRoute
   if (lastHash !== undefined && hash !== approvedHash && !allowNavigation(hash)) {
@@ -84,11 +148,22 @@ function snapshot(): WorkspaceRoute {
     return lastRoute
   }
   approvedHash = undefined
-  const section: WorkspaceSection = Object.hasOwn(workspaceSections, requestedSection) ? requestedSection as WorkspaceSection : 'overview'
+  const section: WorkspaceSection = Object.hasOwn(workspaceSections, requestedSection)
+    ? (requestedSection as WorkspaceSection)
+    : 'overview'
   const targetView = data?.view || requestedView
-  const view = retiredDirectory || retiredBatch ? 'protocols' : Object.hasOwn(workspaceSections[section].views, targetView) ? targetView : defaults[section]
+  const view =
+    retiredDirectory || retiredBatch
+      ? 'protocols'
+      : Object.hasOwn(workspaceSections[section].views, targetView)
+        ? targetView
+        : defaults[section]
   lastHash = hash
-  lastRoute = {section, view, params: retiredBatch ? new URLSearchParams() : data?.params || new URLSearchParams(search)}
+  lastRoute = {
+    section,
+    view,
+    params: retiredBatch ? new URLSearchParams() : data?.params || new URLSearchParams(search),
+  }
   return lastRoute
 }
 

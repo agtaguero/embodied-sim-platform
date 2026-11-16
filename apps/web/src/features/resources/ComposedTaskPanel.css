@@ -1,2 +1,190 @@
-.composed-task-panel h3{display:flex;align-items:center;gap:8px}.composed-task-panel h4{margin:0;color:#414e67;font-size:14px}.composed-task-panel .composed-selection{border-left:3px solid #8c6ebe;padding-left:12px;overflow-wrap:anywhere}.composed-selection code{display:block;font-size:11px;margin-top:4px}.composed-task-form{display:flex;flex-direction:column;align-items:flex-start;gap:15px;min-width:0}.composed-task-form>.registry-form,.composed-task-form>form,.composed-task-form>details{width:100%}.composed-task-form textarea{min-height:230px;font-family:monospace;font-size:12px}.composed-task-form details>.button{margin-top:12px}.composed-task-form .registry-checks{padding-top:29px}.composed-feedback{width:100%;padding:12px;border:1px solid #cedfd5;border-radius:7px;background:#f4faf6;color:#39694c;font-size:13px;overflow-wrap:anywhere}.composed-feedback details{margin-top:8px}.composed-pending{display:flex;align-items:center;gap:8px;padding:12px;background:#f4f0fa;color:#695384;border-radius:6px}.composed-pending svg{flex-shrink:0}.composed-history{border-top:1px solid #e1e7ef;padding-top:18px;display:flex;flex-direction:column;gap:15px;scroll-margin-top:20px}.composed-history-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.composed-history-layout{display:grid;grid-template-columns:minmax(240px,.75fr) minmax(350px,1.25fr);gap:20px}.composed-history-layout>div{min-width:0}.composed-trial-list{border:1px solid #e4e8ef;border-radius:7px;overflow:hidden}.composed-trial-list code{display:block;font-size:11px;overflow-wrap:anywhere;margin-top:5px}.composed-history .registry-pagination{padding:12px 0}.composed-trial-report{display:flex;flex-direction:column;gap:15px}.composed-outcomes{display:grid;grid-template-columns:1fr 1fr;gap:12px}.composed-outcomes>div{display:flex;flex-direction:column;gap:5px;padding:12px;background:#f5f7fb;border:1px solid #e0e6ef;border-radius:7px}.composed-success{color:#32714e}.composed-incomplete{color:#945d32}.composed-images{display:grid;grid-template-columns:1fr 1fr;gap:12px}.composed-images figure{min-width:0;margin:0}.composed-images img{display:block;width:100%;border:1px solid #e1e7ef;border-radius:7px}.composed-images figcaption{margin-top:6px;font-size:12px;color:#6d7a90}.composed-task-panel a.button{text-decoration:none;display:inline-flex;align-items:center}.composed-delete{margin-top:20px;border-top:1px solid #e7eaf0;padding-top:14px}.composed-delete .button{margin-top:12px}.composed-task-panel .registry-error>.text-button{display:block;margin-top:8px}
-@media(max-width:1150px){.composed-history-layout{grid-template-columns:1fr}.composed-trial-list{max-height:360px;overflow:auto}}@media(max-width:620px){.composed-images{grid-template-columns:1fr}.composed-task-form .registry-checks{padding-top:0}.composed-history-heading{align-items:flex-start}.composed-pending{font-size:12px;align-items:flex-start}}
+.composed-task-panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.composed-task-panel h4 {
+  margin: 0;
+  color: #414e67;
+  font-size: 14px;
+}
+.composed-task-panel .composed-selection {
+  border-left: 3px solid #8c6ebe;
+  padding-left: 12px;
+  overflow-wrap: anywhere;
+}
+.composed-selection code {
+  display: block;
+  font-size: 11px;
+  margin-top: 4px;
+}
+.composed-task-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 15px;
+  min-width: 0;
+}
+.composed-task-form > .registry-form,
+.composed-task-form > form,
+.composed-task-form > details {
+  width: 100%;
+}
+.composed-task-form textarea {
+  min-height: 230px;
+  font-family: monospace;
+  font-size: 12px;
+}
+.composed-task-form details > .button {
+  margin-top: 12px;
+}
+.composed-task-form .registry-checks {
+  padding-top: 29px;
+}
+.composed-feedback {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #cedfd5;
+  border-radius: 7px;
+  background: #f4faf6;
+  color: #39694c;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.composed-feedback details {
+  margin-top: 8px;
+}
+.composed-pending {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  background: #f4f0fa;
+  color: #695384;
+  border-radius: 6px;
+}
+.composed-pending svg {
+  flex-shrink: 0;
+}
+.composed-history {
+  border-top: 1px solid #e1e7ef;
+  padding-top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  scroll-margin-top: 20px;
+}
+.composed-history-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.composed-history-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 0.75fr) minmax(350px, 1.25fr);
+  gap: 20px;
+}
+.composed-history-layout > div {
+  min-width: 0;
+}
+.composed-trial-list {
+  border: 1px solid #e4e8ef;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.composed-trial-list code {
+  display: block;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  margin-top: 5px;
+}
+.composed-history .registry-pagination {
+  padding: 12px 0;
+}
+.composed-trial-report {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+.composed-outcomes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.composed-outcomes > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px;
+  background: #f5f7fb;
+  border: 1px solid #e0e6ef;
+  border-radius: 7px;
+}
+.composed-success {
+  color: #32714e;
+}
+.composed-incomplete {
+  color: #945d32;
+}
+.composed-images {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.composed-images figure {
+  min-width: 0;
+  margin: 0;
+}
+.composed-images img {
+  display: block;
+  width: 100%;
+  border: 1px solid #e1e7ef;
+  border-radius: 7px;
+}
+.composed-images figcaption {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #6d7a90;
+}
+.composed-task-panel a.button {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+.composed-delete {
+  margin-top: 20px;
+  border-top: 1px solid #e7eaf0;
+  padding-top: 14px;
+}
+.composed-delete .button {
+  margin-top: 12px;
+}
+.composed-task-panel .registry-error > .text-button {
+  display: block;
+  margin-top: 8px;
+}
+@media (max-width: 1150px) {
+  .composed-history-layout {
+    grid-template-columns: 1fr;
+  }
+  .composed-trial-list {
+    max-height: 360px;
+    overflow: auto;
+  }
+}
+@media (max-width: 620px) {
+  .composed-images {
+    grid-template-columns: 1fr;
+  }
+  .composed-task-form .registry-checks {
+    padding-top: 0;
+  }
+  .composed-history-heading {
+    align-items: flex-start;
+  }
+  .composed-pending {
+    font-size: 12px;
+    align-items: flex-start;
+  }
+}

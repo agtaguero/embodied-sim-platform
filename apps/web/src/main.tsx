@@ -5,4 +5,10 @@ import AccessGate from './features/auth/AccessGate'
 import './styles.css'
 import './shared/WorkspaceNavigation.css'
 
-ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><AccessGate><App /></AccessGate></React.StrictMode>)
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <AccessGate>
+      <App />
+    </AccessGate>
+  </React.StrictMode>,
+)

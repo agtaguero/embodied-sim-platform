@@ -1,15 +1,46 @@
 import type { Run } from '../../shared/api'
 
-export const statusLabels: Record<Run['status'], string> = {queued: '排队中', running: '运行中', succeeded: '已完成', failed: '失败', cancelled: '已取消'}
+export const statusLabels: Record<Run['status'], string> = {
+  queued: '排队中',
+  running: '运行中',
+  succeeded: '已完成',
+  failed: '失败',
+  cancelled: '已取消',
+}
 
-export const formatTime = (value?: string) => value && Number.isFinite(new Date(value).getTime()) ? new Date(value).toLocaleString('zh-CN', {month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false}) : '—'
+export const formatTime = (value?: string) =>
+  value && Number.isFinite(new Date(value).getTime())
+    ? new Date(value).toLocaleString('zh-CN', {
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      })
+    : '—'
 
-export const number = (value?: number, digits = 1) => typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString('zh-CN', {maximumFractionDigits: digits}) : '—'
+export const number = (value?: number, digits = 1) =>
+  typeof value === 'number' && Number.isFinite(value)
+    ? value.toLocaleString('zh-CN', { maximumFractionDigits: digits })
+    : '—'
 
-export const isModelEvaluation = (run: Run) => run.purpose === 'model_evaluation' || run.result?.validation_kind === 'model_evaluation'
+export const isModelEvaluation = (run: Run) =>
+  run.purpose === 'model_evaluation' || run.result?.validation_kind === 'model_evaluation'
 
-export const completedCount = (run: Run) => run.source_kind === 'robotwin_native' ? run.result?.state?.next_slot ?? run.completed_episodes ?? 0 : run.source_kind === 'robocasa_native_stream' ? run.result?.cursor ?? run.completed_episodes ?? 0 : run.completed_episodes ?? run.result?.episodes?.length ?? 0
+export const completedCount = (run: Run) =>
+  run.source_kind === 'robotwin_native'
+    ? (run.result?.state?.next_slot ?? run.completed_episodes ?? 0)
+    : run.source_kind === 'robocasa_native_stream'
+      ? (run.result?.cursor ?? run.completed_episodes ?? 0)
+      : (run.completed_episodes ?? run.result?.episodes?.length ?? 0)
 
 export const isActive = (run: Pick<Run, 'status'>) => run.status === 'running' || run.status === 'queued'
 
-export function Status({status}: {status: Run['status']}) { return <span className={`badge status-${status}`}><span className="status-dot" />{statusLabels[status] || status}</span> }
+export function Status({ status }: { status: Run['status'] }) {
+  return (
+    <span className={`badge status-${status}`}>
+      <span className="status-dot" />
+      {statusLabels[status] || status}
+    </span>
+  )
+}

@@ -1,3 +1,133 @@
-.generation-view-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}.generation-view-tabs a,.generation-view-tabs button{color:#697389;background:#f7f8fb;border:1px solid #e8eaf1;padding:8px 13px;border-radius:6px;text-decoration:none;font-size:12px}.generation-view-tabs .is-active,.generation-view-tabs [aria-pressed=true]{color:#6854bb;border-color:#cfc5ec;background:#f3efff}.generation-task-search{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.generation-task-search input{max-width:100%;padding:8px;border:1px solid #e3e6ef;border-radius:6px}.generation-advanced{border:1px solid #e6e9f0;padding:12px 16px;border-radius:7px;margin:12px 0 20px}.generation-advanced>summary{cursor:pointer;color:#697389}.generation-advanced[open]>summary{margin-bottom:16px}.generation-stage-heading{grid-column:1/-1;margin:6px 0 0}.generation-stepper{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}.generation-stepper button{border:1px solid #e0e4ed;border-radius:6px;padding:9px 14px;background:#fff;color:#677187}.generation-stepper button[aria-current=step]{background:#f3efff;color:#6854bb;border-color:#cfc5ec}.generation-detail-select{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:18px 0}.generation-detail-select select{max-width:100%;padding:8px;border:1px solid #e3e6ef;border-radius:6px}.generation-detail-region{margin-top:16px}.generation-detail-region pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}.generation-form-grid>.generation-advanced{grid-column:1/-1}.generation-body>h3{font-size:13px;color:#4b556d;margin:22px 0 12px}.generation-body progress{max-width:100%;width:100%;accent-color:#7661d9}
+.generation-view-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 18px;
+}
+.generation-view-tabs a,
+.generation-view-tabs button {
+  color: #697389;
+  background: #f7f8fb;
+  border: 1px solid #e8eaf1;
+  padding: 8px 13px;
+  border-radius: 6px;
+  text-decoration: none;
+  font-size: 12px;
+}
+.generation-view-tabs .is-active,
+.generation-view-tabs [aria-pressed='true'] {
+  color: #6854bb;
+  border-color: #cfc5ec;
+  background: #f3efff;
+}
+.generation-task-search {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.generation-task-search input {
+  max-width: 100%;
+  padding: 8px;
+  border: 1px solid #e3e6ef;
+  border-radius: 6px;
+}
+.generation-advanced {
+  border: 1px solid #e6e9f0;
+  padding: 12px 16px;
+  border-radius: 7px;
+  margin: 12px 0 20px;
+}
+.generation-advanced > summary {
+  cursor: pointer;
+  color: #697389;
+}
+.generation-advanced[open] > summary {
+  margin-bottom: 16px;
+}
+.generation-stage-heading {
+  grid-column: 1/-1;
+  margin: 6px 0 0;
+}
+.generation-stepper {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+.generation-stepper button {
+  border: 1px solid #e0e4ed;
+  border-radius: 6px;
+  padding: 9px 14px;
+  background: #fff;
+  color: #677187;
+}
+.generation-stepper button[aria-current='step'] {
+  background: #f3efff;
+  color: #6854bb;
+  border-color: #cfc5ec;
+}
+.generation-detail-select {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 18px 0;
+}
+.generation-detail-select select {
+  max-width: 100%;
+  padding: 8px;
+  border: 1px solid #e3e6ef;
+  border-radius: 6px;
+}
+.generation-detail-region {
+  margin-top: 16px;
+}
+.generation-detail-region pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 320px;
+  overflow: auto;
+}
+.generation-form-grid > .generation-advanced {
+  grid-column: 1/-1;
+}
+.generation-body > h3 {
+  font-size: 13px;
+  color: #4b556d;
+  margin: 22px 0 12px;
+}
+.generation-body progress {
+  max-width: 100%;
+  width: 100%;
+  accent-color: #7661d9;
+}
 
-.generation-methods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.generation-methods>a{display:grid;gap:5px;border:1px solid #e3e6ef;border-radius:7px;padding:14px;color:#4e5871;text-decoration:none}.generation-methods>a:hover{border-color:#bdb0e3;background:#faf8ff}.generation-methods span{font-size:11px;color:#7a8397}@media(max-width:700px){.generation-methods{grid-template-columns:1fr}}
+.generation-methods {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.generation-methods > a {
+  display: grid;
+  gap: 5px;
+  border: 1px solid #e3e6ef;
+  border-radius: 7px;
+  padding: 14px;
+  color: #4e5871;
+  text-decoration: none;
+}
+.generation-methods > a:hover {
+  border-color: #bdb0e3;
+  background: #faf8ff;
+}
+.generation-methods span {
+  font-size: 11px;
+  color: #7a8397;
+}
+@media (max-width: 700px) {
+  .generation-methods {
+    grid-template-columns: 1fr;
+  }
+}
