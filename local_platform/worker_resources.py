@@ -13,6 +13,11 @@ import time
 
 from local_platform.execution_capacity.configuration import dispatch_workers
 
+# A finished worker frees a dispatch slot: re-evaluate pending work at once.
+_WAKE = object()
+# Capacity configuration or device changes have no event; re-check this often.
+_RECHECK_SECONDS = 1.0
+
 
 def reap_process(process):
     """Reap a service-created process session before returning its allocation."""
@@ -54,7 +59,11 @@ def cpu_lease(capacity, scope, identifier, *, cancel=None, pending=None):
 
 
 class DispatchPool:
-    """Bound CPU/GPU dispatcher groups; leases bound their shared execution."""
+    """Bound CPU/GPU dispatcher groups; leases bound their shared execution.
+
+    The dispatcher sleeps on its queue: new items and finished workers wake it,
+    and a periodic recheck covers capacity changes.
+    """
 
     def __init__(self, queue, execute, capacity, stop, name, *, resource_mode="cpu_shared"):
         self.queue, self.execute, self.capacity, self.stop = queue, execute, capacity, stop
@@ -82,25 +91,32 @@ class DispatchPool:
                 self.workers.discard(threading.current_thread())
                 self.worker_modes.pop(threading.current_thread(), None)
                 self.condition.notify_all()
+            self.queue.put(_WAKE)
 
     def _dispatch(self):
         pending = []
         while not self.stop.is_set():
             try:
-                item = self.queue.get(timeout=.05) if pending else self.queue.get()
-                if item is None:
-                    return
-                pending.append(item)
+                item = self.queue.get(timeout=_RECHECK_SECONDS) if pending else self.queue.get()
                 while True:
-                    item = self.queue.get_nowait()
                     if item is None:
                         return
-                    pending.append(item)
+                    if item is not _WAKE:
+                        pending.append(item)
+                    item = self.queue.get_nowait()
             except queue_module.Empty:
                 pass
-            snapshot = self.capacity.snapshot()
-            limit = dispatch_workers(snapshot)
-            gpu_limit = min(limit, max(1, len(snapshot.get("gpu_devices", ()))))
+            if not pending:
+                continue
+            try:
+                snapshot = self.capacity.snapshot()
+                # An unavailable pool (closed or ownership lost) grants nothing; never
+                # hand work to claims that can only fail. Recheck on the next wake.
+                limit = dispatch_workers(snapshot) if snapshot.get("cpu_slots") is not None else 0
+            except Exception:
+                logging.getLogger(__name__).exception("%s could not read the resource pool", self.name)
+                continue
+            gpu_limit = min(limit, max(1, len(snapshot.get("gpu_devices", ())))) if limit else 0
             with self.condition:
                 if self.stop.is_set():
                     return

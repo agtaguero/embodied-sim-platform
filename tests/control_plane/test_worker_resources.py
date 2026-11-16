@@ -142,3 +142,56 @@ def test_all_gpu_workers_waiting_for_memory_do_not_block_cpu_jobs(tmp_path,monke
         pool.close()
         assert not capacity.snapshot()['active'] and not capacity.snapshot()['waiting']
         capacity.close()
+
+
+def test_a_finished_worker_wakes_the_dispatcher_without_polling(tmp_path, monkeypatch):
+    from local_platform import worker_resources
+    monkeypatch.setenv('SIM_PLATFORM_DISPATCH_WORKERS', '1')
+    monkeypatch.setattr(worker_resources, '_RECHECK_SECONDS', 30)  # Only events may dispatch.
+    capacity = ExecutionCapacity(tmp_path).start()
+    pending, stop, release = queue.Queue(), threading.Event(), threading.Event()
+    started = []
+
+    def execute(identifier):
+        started.append(identifier)
+        if identifier == 'first':
+            assert release.wait(5)
+
+    pool = DispatchPool(pending, execute, capacity, stop, 'event-driven').start()
+    try:
+        pending.put('first')
+        pending.put('second')
+        wait_until(lambda: started == ['first'])
+        release.set()
+        wait_until(lambda: started == ['first', 'second'])
+    finally:
+        release.set()
+        pool.close()
+        capacity.close()
+
+
+def test_unavailable_or_failing_pool_neither_dispatches_nor_stops_the_dispatcher(tmp_path, monkeypatch):
+    from local_platform import worker_resources
+    monkeypatch.delenv('SIM_PLATFORM_DISPATCH_WORKERS', raising=False)
+    monkeypatch.setattr(worker_resources, '_RECHECK_SECONDS', .02)
+    capacity = ExecutionCapacity(tmp_path).start()
+    pending, stop, started = queue.Queue(), threading.Event(), []
+    pool = DispatchPool(pending, started.append, capacity, stop, 'unavailable-pool').start()
+    original = capacity.snapshot
+    states = iter([{'cpu_slots': None, 'task_cpu_slots': None, 'gpu_devices': []}, RuntimeError('pool read failed')])
+
+    def snapshot():
+        state = next(states, None)
+        if state is None:
+            return original()
+        if isinstance(state, Exception):
+            raise state
+        return state
+    monkeypatch.setattr(capacity, 'snapshot', snapshot)
+    try:
+        pending.put('job')
+        wait_until(lambda: started == ['job'])  # Dispatched once the pool is readable again.
+        assert pool.thread.is_alive()
+    finally:
+        pool.close()
+        capacity.close()
