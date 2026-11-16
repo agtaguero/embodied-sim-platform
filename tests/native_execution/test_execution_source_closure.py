@@ -216,6 +216,13 @@ def test_generation_worker_identity_covers_its_whole_import_closure():
     assert sorted(required(listed) - set(listed)) == []
 
 
+def test_lerobot_export_identity_covers_its_whole_import_closure():
+    from local_platform.generation.export_identity import code_sources
+    listed = code_sources(ROOT)
+    assert listed == sorted(set(listed))
+    assert sorted(required(listed) - set(listed)) == []
+
+
 def _write(root, name, text=''):
     path = root / name
     path.parent.mkdir(parents=True, exist_ok=True)
