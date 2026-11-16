@@ -51,6 +51,9 @@ CI 尚未启用；需要时配置工作流与权限。控制面可安装包在�
 - **测试与前端**：启用 CI（软件回归已不依赖宿主 CPU/GPU 与驱动，普通 runner 可用 `-m "not egl"` 运行）；前端测试加载器对未映射的相对导入应直接报错而非替换为空组件，评估
   Testing Library 或 Playwright 冒烟替代手工页面检查，加入 ESLint react-hooks；前端引入 Prettier
   （947 行超过 200 字符）、按路由懒加载（主包 815 KB）、由 OpenAPI 生成接口类型，版本号只保留一处来源。
+- **不稳定测试**：`tests/models/test_external_policy_sessions.py::test_model_mismatch_worker_failure_and_state_directory_ownership`
+  在 CPU 负载下偶发失败：租约续期失败先于轮询观察到 `FAILED`，客户端报 "lease was lost"。
+  在 `dd97fff` 上同样复现，与资源池改动无关；需让客户端在租约丢失前优先报告已终止的会话状态。
 - **部署前安全**：认证与授权；子进程环境变量改为白名单；Python 依赖锁加入 hash。
 
 2026-11-16 复审新增：
