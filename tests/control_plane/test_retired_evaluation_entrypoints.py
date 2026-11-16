@@ -5,9 +5,9 @@ from local_platform.runs import codec as run_codec
 import json
 
 import pytest
-from fastapi.testclient import TestClient
 
 from local_platform import runtimes
+from tests.control_plane.authenticated import authenticated_client
 
 
 @pytest.fixture
@@ -19,7 +19,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(run_manager.Manager, "start", start_without_dispatch)
     monkeypatch.setattr(runtimes, "get_catalog", lambda config: [])
     monkeypatch.setattr(runtimes, "probe_system", lambda config: {})
-    with TestClient(app_factory.create_app(tmp_path)) as value:
+    with authenticated_client(app_factory.create_app(tmp_path)) as value:
         yield value
 
 

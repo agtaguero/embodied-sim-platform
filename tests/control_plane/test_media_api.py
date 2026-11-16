@@ -2,17 +2,17 @@ import json
 import hashlib
 
 import pytest
-from fastapi.testclient import TestClient
 
 from local_platform.runs.media_api import read_manifest
 from local_platform.runs.models import RunCreate
 from local_platform.app.factory import create_app
+from tests.control_plane.authenticated import authenticated_client
 
 
 @pytest.fixture
 def media_run(tmp_path):
     app = create_app(tmp_path / "data")
-    with TestClient(app) as client:
+    with authenticated_client(app) as client:
         spec = RunCreate(benchmark_id="classic-control", task_id="CartPole-v1", backend_id="cpu",
                          episodes=1, max_steps=100, capture_mode="video").model_dump()
         manager = app.state.manager

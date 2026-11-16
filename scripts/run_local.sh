@@ -9,4 +9,7 @@ if [ ! -x .venv/bin/python ] || [ ! -f apps/web/dist/index.html ]; then
   echo '请先运行 ./scripts/setup/setup_local.sh'; exit 1
 fi
 export PYTHONPATH="$root"
+if [ -z "${SIM_PLATFORM_AUTH_TOKEN:-}" ]; then
+  echo "访问令牌位于 ${SIM_PLATFORM_DATA:-$root/.local-data/platform}/auth-token（首次启动时生成）"
+fi
 exec .venv/bin/python -m uvicorn local_platform.server:app --host 127.0.0.1 --port "${SIM_PLATFORM_PORT:-8080}"

@@ -9,9 +9,9 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
-from fastapi.testclient import TestClient
 
 from local_platform import runtimes
+from tests.control_plane.authenticated import authenticated_client
 
 
 def benchmark(available=True):
@@ -167,7 +167,7 @@ def test_prepare_uses_strict_cache_expiry_not_stale_display(setup, monkeypatch):
 
 def test_http_display_routes_do_not_probe_but_explicit_refresh_does(setup):
     state, tmp = setup
-    with TestClient(app_factory.create_app(tmp)) as client:
+    with authenticated_client(app_factory.create_app(tmp)) as client:
         for moment in (0, 35, 75):
             state["time"] = moment
             for route in ('/api/overview', '/api/benchmarks', '/api/system'):
@@ -185,7 +185,7 @@ def test_http_display_routes_do_not_probe_but_explicit_refresh_does(setup):
 
 def test_settings_update_invalidates_display_without_running_probe(setup):
     state, tmp = setup
-    with TestClient(app_factory.create_app(tmp)) as client:
+    with authenticated_client(app_factory.create_app(tmp)) as client:
         client.get('/api/system?refresh=true')
         assert client.put('/api/settings', json={"runtimes": {"libero": {"python": sys.executable}}}).status_code == 200
         state["time"] = 31
@@ -204,7 +204,7 @@ def test_settings_update_does_not_wait_for_probe_and_invalidates_even_identical_
         assert release.wait(3)
         return [benchmark()]
     monkeypatch.setattr(runtimes, "get_catalog", native)
-    with TestClient(app_factory.create_app(tmp)) as client:
+    with authenticated_client(app_factory.create_app(tmp)) as client:
         payload = {"runtimes": {}}
         assert client.put('/api/settings', json=payload).status_code == 200
         manager = client.app.state.manager

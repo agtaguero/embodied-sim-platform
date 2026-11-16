@@ -9,6 +9,13 @@ SOFTWARE_HOST_CPU_SLOTS = 8
 
 
 @pytest.fixture(autouse=True)
+def _access_token(monkeypatch):
+    """The assembled app reads a deployment token; tests authenticate with it."""
+    from tests.control_plane.authenticated import TEST_TOKEN
+    monkeypatch.setenv("SIM_PLATFORM_AUTH_TOKEN", TEST_TOKEN)
+
+
+@pytest.fixture(autouse=True)
 def _software_host(request, monkeypatch):
     """Give software tests one host shape: 8 CPU slots and two healthy fake GPUs.
 

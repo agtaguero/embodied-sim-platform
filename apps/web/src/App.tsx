@@ -10,6 +10,7 @@ import ResourceCenter from './features/resources/ResourceCenter'
 import DataAssetCenter from './features/data/DataAssetCenter'
 import RuntimeInspectionNotice from './features/runs/RuntimeInspectionNotice'
 import ExecutionCapacityPanel from './features/runs/ExecutionCapacityPanel'
+import { LogoutButton } from './features/auth/AccessGate'
 import { navigateWorkspace, useWorkspaceRoute, workspaceHref, workspaceSections } from './shared/workspace-navigation'
 import type { WorkspaceSection } from './shared/workspace-navigation'
 import type { Batch, LogLine, Overview, Run, SystemInfo } from './shared/api'
@@ -177,7 +178,7 @@ export default function App() {
         <div className="nav-caption">运行与管理</div>
         <nav aria-label="辅助导航">{auxiliaryNav.map(item => <div key={item.section}><a className={`nav-item ${section === item.section ? 'active' : ''}`} href={workspaceHref(item.section, item.view)} aria-current={section === item.section ? 'page' : undefined} onClick={event => {event.preventDefault(); navigate(item.section, item.view)}}><item.icon size={19}/><span>{item.name}</span>{item.section === 'runs' && active > 0 && <span className="nav-count">{active}</span>}</a>{section === item.section && Object.keys(workspaceSections[item.section].views).length > 1 && secondaryNav(item.section)}</div>)}</nav>
       </div>
-      <div className="sidebar-footer">{overviewEnabled && <span className={`connection-dot ${connectionError ? 'offline' : ''}`}/>}<span>{overviewEnabled && connectionError ? '本地服务连接异常' : '本地工作空间'}</span><small>v{__APP_VERSION__}</small></div>
+      <div className="sidebar-footer">{overviewEnabled && <span className={`connection-dot ${connectionError ? 'offline' : ''}`}/>}<span>{overviewEnabled && connectionError ? '本地服务连接异常' : '本地工作空间'}</span><small>v{__APP_VERSION__}</small><LogoutButton/></div>
     </aside>
     <div className="main-shell">
       <header className="topbar"><div className="breadcrumb"><button className="icon-button mobile-menu" aria-label="打开导航" onClick={() => setMobileNav(true)}><Menu size={21}/></button><a href={workspaceHref('overview', 'home')}>工作空间</a><ChevronRight size={14}/><span>{workspaceSections[section].name}</span><ChevronRight size={14}/><strong>{title}</strong></div><div className="topbar-right"><span className="local-badge"><span/> 本机运行</span><span className="user-avatar">L</span></div></header>

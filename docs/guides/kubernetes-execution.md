@@ -43,7 +43,9 @@ Kubernetes API 始终校验 TLS；默认使用自动轮换的 ServiceAccount tok
 外部控制面也可配置 `client_certificate`、`client_key`。不在配置 JSON 或任务中传递 token 内容。
 
 `SIM_PLATFORM_EXECUTION_BACKEND=kubernetes` 和 `SIM_PLATFORM_CLUSTER_CONFIG` 选择集群后端；
-`SIM_PLATFORM_ALLOWED_HOSTS` 明确列出 callback/工作台主机名。profile 的 `routes` 为可信业务
+`SIM_PLATFORM_ALLOWED_HOSTS` 明确列出 callback/工作台主机名。工作台与 API 的访问令牌由
+`sim-platform-access` Secret 注入 `SIM_PLATFORM_AUTH_TOKEN`；worker 回调只用各 attempt 的 token，不需要它。
+profile 的 `routes` 为可信业务
 入口选择资源池；同一 handler 有多个 profile 时必须明确路由，不由客户端调低预算。
 
 示例完整列出各入口，镜像摘要、GPU 产品/容量、环境路径和资源数值均须按目标部署替换。

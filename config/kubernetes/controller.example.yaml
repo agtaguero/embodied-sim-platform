@@ -30,6 +30,9 @@ spec:
             - {name: SIM_PLATFORM_EXECUTION_BACKEND, value: kubernetes}
             - {name: SIM_PLATFORM_CLUSTER_CONFIG, value: /etc/sim-platform/cluster.json}
             - {name: SIM_PLATFORM_ALLOWED_HOSTS, value: "REPLACE_WITH_CONTROLLER_CALLBACK_HOST,sim-platform-controller,sim-platform-controller.sim-platform.svc"}
+            # Workbench/API access token (at least 32 characters), never stored in the image or ConfigMap.
+            - name: SIM_PLATFORM_AUTH_TOKEN
+              valueFrom: {secretKeyRef: {name: sim-platform-access, key: token}}
           resources:
             requests: {cpu: "2", memory: 2Gi, ephemeral-storage: 2Gi}
             limits: {cpu: "2", memory: 2Gi, ephemeral-storage: 2Gi}

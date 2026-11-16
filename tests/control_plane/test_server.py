@@ -10,12 +10,12 @@ import time
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
 from local_platform import runtimes
 from local_platform.runs.manager import Manager
 from local_platform.runs.repository import Store
 from local_platform.app.factory import create_app
+from tests.control_plane.authenticated import authenticated_client
 
 
 SPEC = dict(benchmark_id="libero", task_id="synthetic-control-plane-task", backend_id="cpu", policy_id="random", episodes=2, max_steps=30, seed=42)
@@ -54,7 +54,7 @@ result={'episodes':episodes,'summary':{'episodes':len(episodes)},'trajectory':[]
     monkeypatch.setattr(run_repository, "WORKER_SCRIPT", worker)
     monkeypatch.setattr(runtimes, "build_command", lambda *args: pytest.fail("execution must not reselect a runtime"))
     app = create_app(tmp_path / "data")
-    with TestClient(app) as test_client:
+    with authenticated_client(app) as test_client:
         yield test_client
 
 

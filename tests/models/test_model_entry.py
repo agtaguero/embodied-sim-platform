@@ -10,7 +10,6 @@ import time
 from types import SimpleNamespace
 
 from fastapi import FastAPI, HTTPException
-from fastapi.testclient import TestClient
 import pytest
 
 from local_platform.execution_capacity import ExecutionCapacity
@@ -23,6 +22,7 @@ from local_platform.model_entry.cleanup import ExternalCleanup
 from local_platform.model_entry.control import VersionedModels
 from local_platform.model_entry.validation import ExternalValidations
 from local_platform.model_registry import Registry, mount_model_registry_api
+from tests.control_plane.authenticated import authenticated_client
 
 IDENTITY = "9" * 64
 
@@ -414,7 +414,7 @@ def test_discovery_returns_only_declaration_and_jobs_api_is_observable(harness, 
     mount_external_models_api(app, h.validations)
     mount_model_registry_api(app, h.registry, validate=h.validations.submit, current_identity=lambda: IDENTITY)
     h.validations.start()
-    with TestClient(app) as client:
+    with authenticated_client(app) as client:
         response = client.post("/api/external-model-services/describe", json={
             "endpoint_url": "http://127.0.0.1:8100/", "auth_env_var": "SYNTHETIC_PROVIDER_TOKEN"})
         assert response.status_code == 200, response.text
@@ -449,7 +449,7 @@ def test_server_wires_registry_validation_and_legacy_models(tmp_path, monkeypatc
     monkeypatch.setattr(app.state.external_validations, "_probe", lambda *_: (
         {"synthetic_test_fixture": True}, {"synthetic_fixture": True}))
     try:
-        with TestClient(app) as client:
+        with authenticated_client(app) as client:
             manager.models.legacy._save("models", {"id": "legacy-kept", "name": "Legacy model",
                 "model_kind": "vision_language_action", "algorithm": "pi05-libero", "status": "UNVERIFIED"})
             family = client.post("/api/model-registry/families", json={"name": "Server synthetic"}).json()
@@ -589,7 +589,7 @@ def test_external_ready_artifacts_and_legacy_route_boundaries(tmp_path, monkeypa
     app = create_app(tmp_path / "server")
     manager, registry = app.state.manager, app.state.model_registry
     try:
-        with TestClient(app) as client:
+        with authenticated_client(app) as client:
             family = registry.create_family("Synthetic artifact test")
             version = registry.create_version(family["id"], name="Artifact candidate",
                                                descriptor=descriptor(), expected_revision=1)

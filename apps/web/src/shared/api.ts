@@ -33,7 +33,11 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return readJsonResponse<T>(response)
 }
 
+/** Dispatched on any 401 so the access gate can ask for the token again. */
+export const AUTH_REQUIRED_EVENT = 'sim-platform:auth-required'
+
 export async function readJsonResponse<T>(response: Response): Promise<T> {
+  if (response.status === 401) window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT))
   let data: unknown
   try { data = await response.json() } catch { throw new Error(`服务响应无法解析（HTTP ${response.status}）`) }
   if (!response.ok) {

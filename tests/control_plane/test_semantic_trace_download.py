@@ -2,17 +2,17 @@
 import hashlib
 
 import pytest
-from fastapi.testclient import TestClient
 
 from local_platform.runs.models import RunCreate
 
 from local_platform.app.factory import create_app
+from tests.control_plane.authenticated import authenticated_client
 
 
 @pytest.fixture
 def artifact(tmp_path):
     app = create_app(tmp_path / "data")
-    with TestClient(app) as client:
+    with authenticated_client(app) as client:
         manager = app.state.manager
         spec = RunCreate(benchmark_id="libero", task_id="transport-only-fixture", backend_id="mujoco",
                          purpose="model_evaluation", model_id="transport-only-model", policy_id="registered_model",

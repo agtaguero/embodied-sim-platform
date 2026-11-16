@@ -2,11 +2,11 @@
 import json
 import sqlite3
 
-from fastapi.testclient import TestClient
 import pytest
 
 from local_platform.execution_capacity import CapacityOwnershipError, ExecutionCapacity
 from local_platform.app.factory import create_app
+from tests.control_plane.authenticated import authenticated_client
 
 
 def _connections(app):
@@ -42,7 +42,7 @@ def test_second_app_cannot_recover_live_capture_pins_or_lineage_before_ownership
     second = None
     lease = None
     try:
-        with TestClient(first) as client:
+        with authenticated_client(first) as client:
             manager = first.state.manager
             lease = manager.compute_lock.claim("capture", "publication-in-progress")
             owner_id = manager.compute_lock.snapshot()["owner_id"]
@@ -89,7 +89,7 @@ def test_second_app_cannot_recover_live_capture_pins_or_lineage_before_ownership
             assert second.state.capture._recovered is False
             assert_live_state_unchanged()
             with pytest.raises(CapacityOwnershipError, match="still owns"):
-                with TestClient(second):
+                with authenticated_client(second):
                     pytest.fail("A second controller must fail before ASGI startup completes")
             assert_live_state_unchanged()
             response = client.get("/api/execution-capacity")
@@ -125,7 +125,7 @@ def test_any_service_close_failure_retains_draining_owner_and_databases(tmp_path
     lease = None
     try:
         with pytest.raises(RuntimeError, match="服务收尾未完成") as failure:
-            with TestClient(app):
+            with authenticated_client(app):
                 lease = app.state.manager.compute_lock.claim("generation", "finishing-publication")
                 owner_id = lease.owner
         assert failure.value.__cause__ is injected
@@ -176,7 +176,7 @@ def test_partial_start_failure_reaps_started_services_and_releases_owner(tmp_pat
     monkeypatch.setattr(service, "start", partial_start)
     try:
         with pytest.raises(RuntimeError, match="startup-failed-" + stage) as failure:
-            with TestClient(app):
+            with authenticated_client(app):
                 pytest.fail("Partial startup failure must prevent serving requests")
         assert failure.value is injected
         assert app.state.manager._started is False

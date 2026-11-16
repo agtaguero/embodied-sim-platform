@@ -2,9 +2,9 @@
 import json
 import pytest
 from fastapi import HTTPException
-from fastapi.testclient import TestClient
 from local_platform.native.serde import digest
 from local_platform.app.factory import create_app
+from tests.control_plane.authenticated import authenticated_client
 
 
 def registered_fixture(manager, key, status="READY"):
@@ -21,7 +21,7 @@ def registered_fixture(manager, key, status="READY"):
 
 @pytest.mark.parametrize("key", ["pi05-libero", "groot17-libero10", "oft-libero10"])
 def test_current_report_exports_reject_changed_files_and_unlisted_paths(tmp_path, key):
-    with TestClient(create_app(tmp_path)) as client:
+    with authenticated_client(create_app(tmp_path)) as client:
         model, folder = registered_fixture(client.app.state.manager, key)
         prefix = f"/api/models/{model['id']}/artifacts/"
         assert client.get(prefix + "manifest.json").json()["id"] == model["id"]
@@ -36,7 +36,7 @@ def test_current_report_exports_reject_changed_files_and_unlisted_paths(tmp_path
 
 
 def test_rejected_model_cannot_export_or_evaluate(tmp_path):
-    with TestClient(create_app(tmp_path)) as client:
+    with authenticated_client(create_app(tmp_path)) as client:
         manager = client.app.state.manager
         model, _ = registered_fixture(manager, "pi05-libero", status="REJECTED")
         assert client.get(f"/api/models/{model['id']}/artifacts/manifest.json").status_code == 404
@@ -51,6 +51,6 @@ def test_rejected_model_cannot_export_or_evaluate(tmp_path):
     ("post", "/api/models"),
 ])
 def test_retired_entries_do_not_load_or_register_algorithms(tmp_path, method, path):
-    with TestClient(create_app(tmp_path)) as client:
+    with authenticated_client(create_app(tmp_path)) as client:
         assert getattr(client, method)(path).status_code == (405 if method == "post" else 404)
         assert client.get("/api/models").json()["items"] == []

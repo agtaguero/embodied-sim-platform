@@ -1,12 +1,12 @@
 """HTTP boundary tests; fabricated reports are not native evaluation evidence."""
 from fastapi import FastAPI, HTTPException
-from fastapi.testclient import TestClient
 from io import BytesIO
 import asyncio
 from starlette.requests import ClientDisconnect
 import pytest
 
 from local_platform.evaluation.comparison.api import mount_evaluation_comparison_api
+from tests.control_plane.authenticated import authenticated_client
 
 
 @pytest.fixture
@@ -49,7 +49,7 @@ def api():
     service = Reports()
     app = FastAPI()
     app.state.comparison_router = mount_evaluation_comparison_api(app, service)
-    with TestClient(app) as client:
+    with authenticated_client(app) as client:
         yield client, service
 
 
@@ -121,7 +121,7 @@ def test_platform_mount_reads_history_without_runtime_inspection(tmp_path, monke
 
     monkeypatch.setattr(Manager, "inspect", no_probe)
     app = create_app(tmp_path)
-    with TestClient(app) as client:
+    with authenticated_client(app) as client:
         store = app.state.manager.store
         before = store.db.total_changes
         response = client.post("/api/protocol-comparisons", json={"execution_ids": ["missing-a", "missing-b"]})

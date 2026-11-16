@@ -2,7 +2,6 @@
 from types import SimpleNamespace
 
 from fastapi import HTTPException
-from fastapi.testclient import TestClient
 import pytest
 
 from local_platform.execution_capacity import CapacityOwnershipError, ExecutionCapacity
@@ -11,6 +10,7 @@ from local_platform.robocasa_execution.io import PROFILE
 from local_platform.runs.manager import Manager
 from local_platform.app.factory import create_app
 from local_platform.vla import control as single_arm
+from tests.control_plane.authenticated import authenticated_client
 
 
 @pytest.fixture
@@ -51,7 +51,7 @@ def test_actual_app_mounts_metadata_routes_and_owns_registry_lifecycle(app, monk
     monkeypatch.setattr(registry, "close", close)
     monkeypatch.setattr(registry, "submit", forbidden)
     monkeypatch.setattr(app.state.robocasa_serial_execution, "freeze", forbidden)
-    with TestClient(app) as client:
+    with authenticated_client(app) as client:
         response = client.get("/api/robocasa-executions/options")
         assert response.status_code == 200, response.text
         options = response.json()
@@ -78,7 +78,7 @@ def test_restart_routes_robo_casa_validation_recovery_to_its_registry(app):
                "io_profile_id": "libero-raw-two-camera-v1"}
     for record in (native, generic):
         manager.models._save("models", record)
-    with TestClient(app) as client:
+    with authenticated_client(app) as client:
         result = client.get(f"/api/robocasa-executions/models/{native['id']}")
         assert result.status_code == 200
         assert result.json()["status"] == "BLOCKED" and result.json()["validation_stage"] == "interrupted"
@@ -90,7 +90,7 @@ def test_public_model_versions_use_robocasa_readiness_without_rewriting_historic
     manager = app.state.manager
     original = model("c" * 16, status="READY")
     manager.models._save("models", original)
-    with TestClient(app) as client:
+    with authenticated_client(app) as client:
         public = client.get("/api/models").json()["items"]
         record = next(item for item in public if item["id"] == original["id"])
         assert record["algorithm"] == "pi05-libero" and record["execution_profile"] == PROFILE
@@ -104,7 +104,7 @@ def test_qualification_routes_preserve_other_pi05_profiles_and_reject_command_in
     manager, registry = app.state.manager, app.state.robocasa_models
     submitted = []
     monkeypatch.setattr(registry, "submit", lambda name=None: submitted.append(name) or {"status": "VALIDATING", "name": name})
-    with TestClient(app) as client:
+    with authenticated_client(app) as client:
         response = client.post("/api/robocasa-executions/models/validate", json={"name": "Explicit RoboCasa check"})
         assert response.status_code == 202 and submitted == ["Explicit RoboCasa check"]
         for payload in ({"command": ["python"]}, {"binding_path": "/tmp/arbitrary"}, {"name": "x" * 121}):
@@ -151,7 +151,7 @@ def test_every_single_arm_entry_rejects_either_robocasa_profile_before_manifests
         manager.models.policy_config({"execution_binding": {"policy": {"model_id": record["id"]}}})
     with pytest.raises(ValueError, match="RoboCasa"):
         single_arm.evaluation_protocol(record)
-    with TestClient(app) as client:
+    with authenticated_client(app) as client:
         response = client.post("/api/evaluations", json={"model_id": record["id"]})
         assert response.status_code in {404, 405}
     assert not (manager.directory / "models" / record["id"] / "manifest.json").exists()

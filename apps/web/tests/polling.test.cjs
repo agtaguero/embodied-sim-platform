@@ -111,6 +111,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
   render()
   return {
     route(value) {window.location.hash = value; return render()}, get hash() {return hash},
+    emit(type) {window.dispatchEvent({type}); return render()},
     requests, timers, get tree() { return render() }, flush,
     update(next) { props = {...props, ...next}; dirty = true; return render() },
     async advance(ms) {

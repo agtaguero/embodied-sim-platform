@@ -7,7 +7,6 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
-from fastapi.testclient import TestClient
 
 from local_platform.models.control import ModelControl
 from local_platform.native.serde import atomic_json, digest
@@ -18,6 +17,7 @@ from local_platform.vla import artifacts
 from local_platform.vla.catalog import MODELS
 from local_platform.integration.native_profile import protocol
 from local_platform.runners.libero import TASK_IDS
+from tests.control_plane.authenticated import authenticated_client
 
 
 @pytest.fixture
@@ -110,7 +110,7 @@ def test_duplicate_validation_and_cancellation_share_one_registry_barrier(instal
 
 def test_public_catalog_does_not_import_model_code_or_claim_downloaded_is_ready(tmp_path, monkeypatch):
     monkeypatch.setattr(module, "paths", lambda key: {"checkpoint_dir": tmp_path / key})
-    with TestClient(create_app(tmp_path / "service")) as client:
+    with authenticated_client(create_app(tmp_path / "service")) as client:
         result = client.get("/api/models/pretrained")
         assert result.status_code == 200
         rows = result.json()["items"]

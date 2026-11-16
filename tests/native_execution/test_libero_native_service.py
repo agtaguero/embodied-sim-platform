@@ -4,7 +4,6 @@ import hashlib
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.testclient import TestClient
 import pytest
 
 from local_platform.evaluation.lifecycle import bind_evaluation_lifecycle, mount_evaluation_lifecycle_api
@@ -14,6 +13,7 @@ from local_platform.runs.manager import Manager
 from local_platform.app.factory import create_app
 from local_platform.libero_execution import service as module
 from local_platform.libero_execution.api import mount_libero_execution_api
+from tests.control_plane.authenticated import authenticated_client
 
 
 @pytest.fixture
@@ -39,7 +39,7 @@ def fixture(tmp_path, monkeypatch):
     manager.libero_execution = service
     app = FastAPI(); mount_libero_execution_api(app, service); mount_evaluation_lifecycle_api(app, lifecycle)
     manager.compute_lock.start()
-    with TestClient(app) as client:
+    with authenticated_client(app) as client:
         yield manager, service, plan, frozen, client
     manager.compute_lock.close(); manager.store.db.close(); manager.models.db.close()
 
@@ -128,7 +128,7 @@ def test_changed_admission_is_rejected_before_publishing_queue_entries(fixture):
 
 def test_full_application_mounts_native_libero_and_closes_cleanly(tmp_path):
     app = create_app(tmp_path / 'application')
-    with TestClient(app) as client:
+    with authenticated_client(app) as client:
         options = client.get('/api/libero-executions/options')
         assert options.status_code == 200, options.text
         assert options.json()['protocol_ids'] == [module.PROTOCOL_ID]

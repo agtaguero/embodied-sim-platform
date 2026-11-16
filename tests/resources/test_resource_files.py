@@ -4,13 +4,13 @@ import hashlib
 import os
 
 from fastapi import FastAPI
-from fastapi.testclient import TestClient
 import pytest
 
 from local_platform.resources.service import ResourceService
 from local_platform.resources.api import mount_resource_api
 from local_platform.resource_files.api import mount_resource_files_api
 from local_platform.resource_files.service import ResourceFileService, FILE_BYTES
+from tests.control_plane.authenticated import authenticated_client
 
 
 XML = b'<mujoco model="cube"><worldbody><geom type="box" size=".1 .1 .1"/></worldbody></mujoco>'
@@ -37,7 +37,7 @@ def api(tmp_path):
     app = FastAPI()
     mount_resource_api(app, resources)
     mount_resource_files_api(app, files)
-    with TestClient(app) as client:
+    with authenticated_client(app) as client:
         yield client, resources, files
     resources.close()
 
@@ -234,7 +234,7 @@ def test_server_mounts_configurable_storage(tmp_path, monkeypatch):
     app = create_app(tmp_path / 'server')
     try:
         assert app.state.resource_files.root == tmp_path / 'mounted'
-        client = TestClient(app)
+        client = authenticated_client(app)
         try:
             response = client.get('/api/resource-files/absent/versions/absent')
             assert response.status_code == 404 and response.json()['detail'] == '资源或版本不存在'

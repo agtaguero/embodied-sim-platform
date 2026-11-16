@@ -4,13 +4,13 @@ import sqlite3
 from types import SimpleNamespace
 
 from fastapi import FastAPI
-from fastapi.testclient import TestClient
 import pytest
 
 from local_platform.execution_capacity import ExecutionCapacity
 from local_platform.execution_capacity import gpu
 from local_platform.execution_capacity.api import mount_execution_capacity_api
 from local_platform.execution_capacity.configuration import dispatch_workers
+from tests.control_plane.authenticated import authenticated_client
 
 
 @pytest.fixture
@@ -105,7 +105,7 @@ def test_api_accepts_n_resources_and_rejects_coercion_atomically(tmp_path, devic
     app = FastAPI()
     mount_execution_capacity_api(app, capacity)
     try:
-        with TestClient(app) as client:
+        with authenticated_client(app) as client:
             response = client.put('/api/execution-capacity/config', json={
                 'cpu_slots': 8, 'gpu_devices': [4, 5, 6, 7], 'gpu_min_free_memory_mib': 512})
             assert response.status_code == 200 and response.json()['gpu_min_free_memory_mib'] == 512
@@ -234,7 +234,7 @@ def test_both_real_queues_use_configured_dispatch_workers(tmp_path, monkeypatch)
     monkeypatch.setattr(app.state.manager, '_dispatch_run', work)
     monkeypatch.setattr(app.state.generation, '_dispatch_one', work)
     try:
-        with TestClient(app):
+        with authenticated_client(app):
             pools = [app.state.manager.dispatch_pool, app.state.generation.dispatch_pool]
             assert all(not pool.workers for pool in pools)  # No idle per-slot threads.
             try:

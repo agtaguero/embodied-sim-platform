@@ -14,6 +14,12 @@
 
 默认地址 http://127.0.0.1:8080，控制面环境 `.venv/`，数据根 `.local-data/platform/`。
 `SIM_PLATFORM_PORT` 和 `SIM_PLATFORM_DATA` 可分别覆盖端口及实例目录。
+
+全部 `/api` 接口和接口文档都需要访问令牌（单一角色）。部署方可用 `SIM_PLATFORM_AUTH_TOKEN`
+注入至少 32 位的令牌；未设置时，首次启动在数据根生成仅属主可读的 `auth-token` 文件。
+浏览器登录页用令牌换取 12 小时的 HttpOnly、SameSite=Strict 会话 Cookie，页面不保存令牌；
+脚本可直接发送 `Authorization: Bearer <令牌>`。更换令牌即作废全部会话。
+Kubernetes worker 回调使用各自 attempt 的 token，不经过此登录。
 原生环境、源码与模型安装见[运行环境](runtime-layout.md)和[基准目录](../benchmarks/benchmarks.md)。
 使用固定规格，安装结果不等于任务验收通过；任务请求只选择已登记的入口。
 

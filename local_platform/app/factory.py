@@ -10,6 +10,7 @@ from local_platform.runs.constants import ROOT
 from local_platform.runs.api import mount_runs_api
 from local_platform.runs.batches import install_routes as install_batch_routes
 from .api import mount_platform_api
+from .auth import load_token, mount_authentication
 from .http import mount_frontend, mount_local_middleware
 from .lifespan import application_lifespan
 from .model_api import mount_model_api
@@ -22,6 +23,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from local_platform.cluster_execution.api import mount_cluster_execution_api
     cluster_execution = ClusterService.from_environment(directory)
     manager = Manager(directory, cluster_execution=cluster_execution)
+    access_token = load_token(manager.directory)
 
     from local_platform.model_registry import Registry, mount_model_registry_api
     from local_platform.external_policy import ExternalSessions
@@ -161,6 +163,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
          official_acquisitions, capture, generation_batches))
 
     app = FastAPI(title="Sim Platform · 本地仿真工作台", version=VERSION, lifespan=lifespan)
+    mount_authentication(app, access_token)
     app.state.manager = manager
     app.state.model_registry = model_registry
     app.state.external_validations = external_validations
