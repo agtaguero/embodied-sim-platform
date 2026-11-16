@@ -8,8 +8,9 @@
     "test": "node --test tests/*.test.cjs",
     "preview": "vite preview --host 127.0.0.1",
     "lint": "eslint src --max-warnings 0",
-    "format": "prettier --write src vite.config.ts eslint.config.js",
-    "format:check": "prettier --check src vite.config.ts eslint.config.js"
+    "smoke": "node scripts/smoke.cjs",
+    "format": "prettier --write src scripts vite.config.ts eslint.config.js",
+    "format:check": "prettier --check src scripts vite.config.ts eslint.config.js"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

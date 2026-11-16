@@ -47,6 +47,17 @@ npm --prefix apps/web run format:check
 前端 lint 只检查 React hooks 规则，不允许任何警告。以资源版本或 URL 键为身份的 effect 在键变化时
 运行，并经 `useEffectEvent` 读取最新值，不靠省略依赖；格式由 Prettier 统一（`npm --prefix apps/web run format` 写入）。
 前端组件测试的加载器只把列入 `SHALLOW` 的子组件替换为同名占位，未映射的导入直接失败。
+
+页面冒烟用构建产物、临时数据根和随机令牌启动服务，经登录页进入后逐个打开导航中的全部工作区，
+页面异常、控制台错误（含资源加载失败）、API 5xx 或标题不符即失败：
+
+```bash
+npm --prefix apps/web run build && npm --prefix apps/web run smoke
+```
+
+Playwright 与 Chromium 由运行环境提供（`npm install` 不下载浏览器）；浏览器在其他位置时设置
+`PLAYWRIGHT_CHROMIUM`，控制面解释器默认 `.venv/bin/python`，可用 `PYTHON` 指定。
+
 后端修改运行相关 pytest，跨模块/主线集成运行完整回归；前端修改执行完整测试及构建。
 纯文档修改检查差异、链接和命令适用性。不要为低影响改动添加只复述实现的测试。
 
