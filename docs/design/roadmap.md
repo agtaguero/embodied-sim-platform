@@ -54,3 +54,22 @@ CI 尚未启用；需要时配置工作流与权限。控制面可安装包在�
   Testing Library 或 Playwright 冒烟替代手工页面检查，加入 ESLint react-hooks；前端引入 Prettier
   （947 行超过 200 字符）、按路由懒加载（主包 815 KB）、由 OpenAPI 生成接口类型，版本号只保留一处来源。
 - **部署前安全**：认证与授权；子进程环境变量改为白名单；Python 依赖锁加入 hash。
+
+2026-11-16 复审新增：
+
+- **LeRobot 导出身份**：生成准入要求官方 LeRobot 写入/读回，但证据只记录配方/provider、worker 身份和
+  LeRobot 版本，`generation/lerobot_export.py` 的代码身份不在其中，修改导出映射不使旧准入失效。
+  按入口闭包记录导出代码身份并纳入准入检查。
+- **容器内 GPU 编号**：`execution_capacity/gpu.py` 用 `NVIDIA_VISIBLE_DEVICES` 中的宿主编号匹配
+  `nvidia-smi` 的 index；容器内设备从 0 重新编号，按编号分配（如 `docker --gpus device=1`）会少卡或无卡，
+  测试用例 `('1', [1])` 写入了这一假设。UUID 分配不受影响。改为信任容器内枚举或只接受 UUID。
+- **模型资格可迁移性**：RoboTwin/RoboCasa 模型资格的输入快照记录绝对路径、inode 与 mtime，
+  原生身份含解释器路径；这是本机变更检测，换机或换挂载路径后须重新验证。若需跨节点复用 READY，
+  需改为内容摘要并评估权重哈希成本，属部署前决定。
+- **家族总表**：`config/runtime-specs/robocasa/tasks.json`（365 个任务）被 36 个 MimicGen provider 共同绑定，
+  修改任一任务条目会使全部失效；上游目录少变，按需拆分。
+- **疑似死代码**：`local_platform/runners/isaac62.py` 无导入、无基准 ID 也无分派引用，确认后删除。
+- **测试耗时**：`test_task_binding_catalog_requires_current_evidence_independently` 的 36 个参数各约 4 秒，
+  占全量回归约 2.4 分钟，可共享一次目录计算。
+- **历史准入记录**：`config/generation/capability-gate.json` 现有条目的 `report` 等字段仍是旧机器绝对路径，
+  且指纹已随本轮身份更新失效；重测后整体替换，不回写旧记录。
