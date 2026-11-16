@@ -58,7 +58,5 @@ CI 尚未启用；需要时配置工作流与权限。控制面可安装包在�
   完整任务验证；外部模型镜像及固定 host 配置尚待部署方提供。
 - **家族总表**：`config/runtime-specs/robocasa/tasks.json`（365 个任务）被 36 个 MimicGen provider 共同绑定，
   修改任一任务条目会使全部失效；上游目录少变，按需拆分。
-- **偶发失败**：`test_legacy_execution_capacity.py::test_gpu_worker_inherits_owner_and_holds_lease_through_cleanup[oft-libero10]`
-  在一次完整回归中失败，单独、整文件及四核满载下各重复均通过；测试以 3 秒等待线程结束，需在复现时记录线程状态再定位。
 - **历史准入记录**：`config/generation/capability-gate.json` 现有条目的 `report` 等字段仍是旧机器绝对路径，
   且指纹已随本轮身份更新失效；重测后整体替换，不回写旧记录。

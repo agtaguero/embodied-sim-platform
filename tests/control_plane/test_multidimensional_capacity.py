@@ -81,6 +81,29 @@ def test_external_memory_pressure_waits_without_allocating_other_resources(pool)
         lease.release()
 
 
+def test_automatic_whole_pool_waiter_is_budgeted_when_granted(pool):
+    # Single-GPU default: one execution takes every CPU slot and so the whole
+    # free RAM/scratch share. Writes and allocations while it waits must not
+    # leave it waiting for that exact amount to become free again.
+    capacity, availability = pool
+    slots = capacity.snapshot()['cpu_slots']
+    blocker = capacity.claim('test', 'blocker', mode='gpu', request=request(vram=3000))
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        pending = executor.submit(capacity.claim, 'test', 'auto', mode='gpu', workload='execution',
+                                  cpu_slots=slots, timeout=3)
+        deadline = time.monotonic() + 2
+        while not capacity.snapshot()['waiting'] and time.monotonic() < deadline:
+            time.sleep(.005)
+        queued = capacity.snapshot()['waiting'][0]
+        assert (queued['memory_mib'], queued['ephemeral_storage_mib']) == (8000, 16000)
+        availability.update(ram=7999, storage=15999)
+        blocker.release()
+        lease = pending.result(2)
+    assert (lease.memory_mib, lease.ephemeral_storage_mib) == (7999, 15999)
+    assert lease.profile_id == 'automatic-cpu-share.v1'
+    lease.release()
+
+
 def test_unsatisfiable_memory_waiter_does_not_hide_smaller_request(pool):
     capacity, _ = pool
     first = capacity.claim('test', 'first', mode='cpu_shared', request=request(ram=6000))

@@ -591,6 +591,7 @@ class ExecutionCapacity:
                 raise CapacityUnavailable("Task CPU request exceeds the process resource pool")
             if mode == "gpu" and not self._gpu_devices():
                 raise CapacityUnavailable("GPU task requires an available GPU pool; no CPU fallback is allowed")
+            automatic = request is None
             request = request or self._automatic_request(mode, requested_cpu, pool_cpu, initial_pool, minimum_gpu_memory_mib)
             resources = request.resources
             if (mode == 'gpu') != bool(resources.gpu_count):
@@ -633,6 +634,17 @@ class ExecutionCapacity:
                         pool = self._memory_pool() if attempted else initial_pool
                         if requested_cpu > slots:
                             raise CapacityUnavailable("CPU allocation shrank below the task request")
+                        if automatic and attempted:
+                            # An automatic budget is a share of the pool when it is granted.
+                            # Frozen at queue entry, a whole-pool share would wait for the
+                            # host to free that exact amount again: any write to the data
+                            # root or allocation meanwhile would starve it indefinitely.
+                            request = self._automatic_request(mode, requested_cpu, slots, pool, minimum_gpu_memory_mib)
+                            resources = request.resources
+                            self._db.execute("UPDATE capacity_waiters SET memory_mib=?,gpu_memory_mib=?,ephemeral_storage_mib=?,"
+                                             "profile_sha256=? WHERE id=?",
+                                             (resources.memory_mib, resources.gpu_memory_mib, resources.ephemeral_storage_mib,
+                                              request.profile_sha256, request_id))
                         for key in ('memory_mib', 'ephemeral_storage_mib'):
                             if getattr(resources, key) > pool[key]:
                                 raise CapacityUnavailable('Resource allocation shrank below task ' + key + ' request')
