@@ -1,0 +1,161 @@
+"""Software evidence for the export identity gate; no native acceptance is produced."""
+from pathlib import Path
+import shutil
+from types import SimpleNamespace
+
+import pytest
+
+from local_platform.data_assets.dataset import atomic_json
+from local_platform.generation import catalog, export_identity, exports, lerobot_export
+from local_platform.generation.identity import worker_code_sources
+from local_platform.generation.native_validation import index_path, read_evidence
+from local_platform.generation.provider_registry import code_sources as provider_sources
+from tests.generation.test_generation_dataops import dataset
+from tests.generation import test_generation_native_validation as native_validation_tests
+
+validation = native_validation_tests.validation
+
+
+@pytest.fixture
+def export_checkout(tmp_path):
+    root = tmp_path / 'checkout'
+    for name in export_identity.code_sources():
+        target = root / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(export_identity.ROOT / name, target)
+    return root
+
+
+def test_export_closes_its_entry_mapping_and_data_reader_without_control_or_providers():
+    sources = set(export_identity.code_sources())
+    assert {'local_platform/generation/lerobot_export.py', 'local_platform/generation/export_identity.py',
+            'local_platform/data_assets/lerobot_schema.py', 'local_platform/data_assets/dataset.py',
+            'local_platform/generation/__init__.py'} <= sources
+    assert not sources & {'local_platform/generation/catalog.py', 'local_platform/generation/exports.py',
+                          'local_platform/generation/worker.py', 'local_platform/generation/provider_registry.py'}
+    entry = 'local_platform/generation/lerobot_export.py'
+    assert entry not in worker_code_sources(export_identity.ROOT)
+    assert entry not in provider_sources('maniskill_motionplanning')
+
+
+@pytest.mark.parametrize('name', ['generation/lerobot_export.py', 'data_assets/lerobot_schema.py',
+                                'data_assets/dataset.py', 'generation/__init__.py'])
+def test_export_identity_changes_for_entry_and_transitive_dependencies(export_checkout, name):
+    before = export_identity.code_identity(export_checkout)
+    path = export_checkout / 'local_platform' / name
+    path.write_text(path.read_text() + '\n# changed export dependency\n')
+    assert export_identity.code_identity(export_checkout) != before
+
+
+def test_export_identity_is_content_based_and_does_not_import_the_exporter(export_checkout, monkeypatch):
+    assert export_identity.code_identity(export_checkout) == export_identity.code_identity()
+    path = export_checkout / 'local_platform/generation/lerobot_export.py'
+    path.write_text(path.read_text() + '\nraise RuntimeError("must never import for discovery")\n')
+    assert len(export_identity.code_identity(export_checkout)) == 64
+
+
+@pytest.mark.parametrize('name', ['generation/lerobot_export.py', 'data_assets/lerobot_schema.py'])
+def test_catalog_export_change_invalidates_the_previous_admission(export_checkout, monkeypatch, name):
+    recipe = {'id': 'fixture.export.v1', 'provider': 'fixture', 'task_id': 'task',
+              'benchmark_id': 'fixture', 'method': 'EXPERT', 'robot_id': 'fixture'}
+    evidence = {}
+    monkeypatch.setattr(catalog, 'ROOT', export_checkout)
+    monkeypatch.setattr(catalog, 'recipe_definitions', lambda: [(recipe, 'maniskill')])
+    monkeypatch.setattr(catalog, '_runtime', lambda *args: {'available': True, 'reason': ''})
+    monkeypatch.setattr(catalog, 'code_identity', lambda provider: 'fixed-provider')
+    monkeypatch.setattr(catalog, '_evidence', lambda: evidence)
+    initial = catalog.get_catalog(recipe_ids=[recipe['id']])['items'][0]
+    evidence[recipe['id']] = {'identity_sha256': initial['identity_sha256'],
+                              'status': 'passed', 'accepted_episodes': 1}
+    assert catalog.get_catalog(recipe_ids=[recipe['id']])['items'][0]['available']
+    path = export_checkout / 'local_platform' / name
+    path.write_text(path.read_text() + '\n# changed mapping\n')
+    current = catalog.get_catalog(recipe_ids=[recipe['id']])['items'][0]
+    assert not current['available']
+    assert current['execution']['code_sha256'] == initial['execution']['code_sha256']
+    assert current['execution']['lerobot_export_code_sha256'] != initial['execution']['lerobot_export_code_sha256']
+    assert current['identity_sha256'] != initial['identity_sha256']
+
+
+def test_worker_rejects_frozen_code_mismatch_before_loading_official_runtime(monkeypatch, tmp_path):
+    monkeypatch.setattr(lerobot_export.importlib.metadata, 'version',
+                        lambda package: pytest.fail('must reject before loading official dependencies'))
+    with pytest.raises(ValueError, match='代码身份已改变'):
+        lerobot_export.write_and_verify(tmp_path, tmp_path / 'result', expected_code_sha256='0' * 64)
+
+
+@pytest.mark.parametrize('damage', ['missing', 'different', 'changed_during_export'])
+def test_export_controller_rejects_missing_stale_or_changed_worker_identity(
+        generation_dataops_store, monkeypatch, damage):
+    service, client = generation_dataops_store
+    manifest, _, _ = dataset(service)
+    monkeypatch.setattr(exports, 'lerobot_python', lambda: service.dataset_directory('example') / 'manifest.json')
+    identity = export_identity.code_identity()
+
+    def run(command, **kwargs):
+        position = command.index('--code-sha256')
+        assert command[position + 1] == identity
+        report = {'verified': True, 'dataset_sha256': manifest['sha256']}
+        if damage != 'missing':
+            report['export_code_sha256'] = '0' * 64 if damage == 'different' else identity
+        atomic_json(Path(command[position - 1]) / 'provenance/export.json', report)
+        if damage == 'changed_during_export':
+            monkeypatch.setattr(export_identity, 'code_identity', lambda: '1' * 64)
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(exports.subprocess, 'run', run)
+    result = client.post('/api/datasets/example/exports', json={'format': 'lerobot_v3'})
+    assert result.status_code == 422, result.text
+    assert not list((service.root / 'exports').iterdir())
+    assert service._export_leases == {}
+
+
+def fake_export(service, dataset_id, code_sha256):
+    export_id = 'export-' + '1' * 32
+    value = {'id': export_id, 'dataset_id': dataset_id, 'dataset_sha256': service.dataset(dataset_id)['sha256'],
+             'format': 'lerobot_v3', 'extension': '.zip',
+             'verification': {'verified': True, 'lerobot_version': '0.4.4', 'episodes': 1, 'frames': 2,
+                              'camera_keys': ['rgb'], 'export_code_sha256': code_sha256}}
+    directory = service.root / 'exports'
+    directory.mkdir(exist_ok=True)
+    (directory / (export_id + '.zip')).write_bytes(b'bounded-software-export-fixture')
+    atomic_json(directory / (export_id + '.json'), value)
+    return value
+
+
+@pytest.mark.parametrize('damage', ['missing', 'different', 'changed_during_export'])
+def test_native_validation_does_not_publish_a_changed_export_identity(validation, monkeypatch, damage):
+    service, client, _ = validation
+    plan, job = native_validation_tests.completed(validation)
+
+    def export(dataset_id, request):
+        identity = plan['execution']['lerobot_export_code_sha256']
+        value = fake_export(service, dataset_id, '0' * 64 if damage == 'different' else identity)
+        if damage == 'missing':
+            del value['verification']['export_code_sha256']
+        if damage == 'changed_during_export':
+            monkeypatch.setattr(catalog, 'export_code_identity', lambda root: '1' * 64)
+        return value
+
+    monkeypatch.setattr(service, 'export_training_dataset', export)
+    response = client.post('/api/generations/' + job['id'] + '/validation')
+    assert response.status_code == 409, response.text
+    assert not index_path(service.manager.directory, plan['recipe']['id']).exists()
+    assert service._export_leases == {} and service._validation_jobs == set()
+
+
+def test_retained_native_evidence_cannot_admit_after_export_code_changes(validation, monkeypatch):
+    service, client, _ = validation
+    plan, job = native_validation_tests.completed(validation)
+    identity = plan['execution']['lerobot_export_code_sha256']
+    monkeypatch.setattr(service, 'export_training_dataset', lambda dataset_id, request: fake_export(service, dataset_id, identity))
+    response = client.post('/api/generations/' + job['id'] + '/validation')
+    assert response.status_code == 201, response.text
+    record = response.json()
+    assert record['export']['verification']['export_code_sha256'] == identity
+    assert read_evidence(service.manager.directory, plan['recipe']['id']) == record
+    assert service.catalog()['items'][0]['available']
+    monkeypatch.setattr(export_identity, 'code_identity', lambda: '1' * 64)
+    assert read_evidence(service.manager.directory, plan['recipe']['id']) == {}
+    assert not service.catalog()['items'][0]['available']
+    assert service.job(job['id'])['status'] == job['status']

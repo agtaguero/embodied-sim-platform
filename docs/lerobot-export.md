@@ -29,6 +29,12 @@ uv --cache-dir .cache/uv pip install --python .runtimes/envs/lerobot-export/bin/
 导出，不持有评测/GPU 调度锁。单次超时 30 分钟，失败或超时清理本次临时输出。
 导出期间数据集删除受读取租约保护。环境缺失时接口返回 503，前端明确显示未安装。
 
+导出入口及项目内递归依赖（含字段映射、原始数据读取和包初始化）形成独立代码摘要。
+控制面冻结摘要并传给导出进程，进程执行前、写回报告前和控制面发布 ZIP 前分别核对；
+`provenance/export.json` 与接口 `verification.export_code_sha256` 保存实际验证的摘要。
+该摘要进入配方准入身份；导出代码变化需重新冻结原生验收计划并登记新证据，旧记录不回写。
+导出身份独立于生成 worker 和 provider 身份，不把 HTTP 导出装配或其他 provider 纳入其闭包。
+
 当前环境和重测状态见[工程状态](status.md)，导出队列与部署待办见[部署审计](design/scheduling-deployment-audit.md)。
 
 ## 格式与语义

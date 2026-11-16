@@ -12,6 +12,7 @@ from pathlib import Path
 from fastapi import HTTPException
 
 from .acceptance import NATIVE_POLICY, evidence_meets_minimum
+from .export_identity import verify_code_identity
 from local_platform.data_assets.dataset import atomic_json, digest, file_digest, iter_episodes, read_json, read_manifest, safe_path
 
 
@@ -63,6 +64,7 @@ def read_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None):
             return {}
         if identity_sha256 is not None and record['identity_sha256'] != identity_sha256:
             return {}  # No need to read old payloads for an obsolete execution identity.
+        verify_code_identity(record['export']['verification']['export_code_sha256'])
         manifest = read_manifest(safe_path(Path(data_root) / 'datasets', record['dataset_id']))
         export = record['export']
         metadata = read_json(safe_path(root / 'exports', export['id'] + '.json'))
@@ -71,6 +73,7 @@ def read_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None):
                 or manifest.get('generation_id') != record['job_id']
                 or manifest.get('plan_sha256') != record['plan_sha256']
                 or digest(metadata) != export['metadata_sha256']
+                or metadata.get('verification') != export['verification']
                 or file_digest(archive) != export['sha256']):
             return {}
         return record
@@ -155,6 +158,7 @@ class NativeValidationMixin:
             exported = self.export_training_dataset(job['dataset_id'], {'format':'lerobot_v3'})
             verification = exported.get('verification', {})
             if (verification.get('verified') is not True or verification.get('lerobot_version') != '0.4.4'
+                    or verification.get('export_code_sha256') != plan['execution']['lerobot_export_code_sha256']
                     or verification.get('episodes') != manifest['accepted_episodes']
                     or verification.get('frames') != frames
                     or exported['dataset_sha256'] != manifest['sha256']):

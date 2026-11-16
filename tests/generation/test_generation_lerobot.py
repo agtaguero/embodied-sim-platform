@@ -9,6 +9,7 @@ import pytest
 
 from local_platform.data_assets.dataset import iter_episodes, publish_dataset, write_episode
 from local_platform.generation.exports import lerobot_python
+from local_platform.generation.export_identity import code_identity
 from local_platform.generation.lerobot_export import inspect_source
 from tests.generation.test_generation_dataops import dataset
 
@@ -25,6 +26,7 @@ def test_official_v3_export_reads_all_frames_and_preserves_native_contract(gener
     assert response.status_code == 201, response.text
     result = response.json()
     assert result["verification"] == {"lerobot_version": "0.4.4", "episodes": 1, "frames": 2,
+                                      "export_code_sha256": code_identity(),
                                       "verified": True, "camera_keys": ["observation.images.rgb", "next.observation.images.rgb"]}
     download = client.get(result["download_url"])
     assert download.status_code == 200 and "application/zip" in download.headers["content-type"]
@@ -37,6 +39,7 @@ def test_official_v3_export_reads_all_frames_and_preserves_native_contract(gener
     info = json.loads((root / "meta/info.json").read_text())
     assert info["codebase_version"] == "v3.0" and info["total_frames"] == 2 and info["total_episodes"] == 1
     assert report["dataset_sha256"] == original["sha256"]
+    assert report["export_code_sha256"] == result["verification"]["export_code_sha256"]
     assert report["episode_provenance"][0]["metadata"]["source_family_id"] == "unit-family"
     assert report["episode_provenance"][0]["metadata"]["split"] == "TRAIN"
     assert report["action_conversion"] == "none"

@@ -19,6 +19,7 @@ import time
 from local_platform.benchmarks.catalog import ACTIVE_BENCHMARKS, manifest
 from local_platform.runtime_paths import runtime_python, runtime_source
 from .acceptance import admission_display_fields, evidence_meets_minimum
+from .export_identity import code_identity as export_code_identity
 
 ROOT = Path(__file__).resolve().parents[2]
 EVIDENCE_PATH = ROOT / "config/generation/capability-gate.json"
@@ -273,6 +274,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None):
             futures = {key: pool.submit(read_runtime, key) for key in definitions}
             runtime = {key: future.result() for key, future in futures.items()}
     evidence = _evidence()
+    export_identity = export_code_identity(ROOT)
     identities = {}
     libero_native_identities = {}
     panda_asset_identities = {}
@@ -290,6 +292,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None):
             identities[recipe["provider"]] = code_identity(recipe["provider"])
         execution = {key: value for key, value in runtime[runtime_key].items() if key not in {"available", "reason"}}
         execution.update(code_sha256=identities[recipe["provider"]], runtime_root=str(runtime_root()),
+                         lerobot_export_code_sha256=export_identity,
                          asset_root=str(runtime_root() / ".runtimes/assets/maniskill"),
                          cache_root=str(runtime_root() / ".cache"))
         source_reason = ""

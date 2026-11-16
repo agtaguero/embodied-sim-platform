@@ -10,6 +10,7 @@ from local_platform.generation_control import service as service_module
 from local_platform.generation.acceptance import NATIVE_POLICY, evidence_meets_minimum
 from local_platform.data_assets.dataset import atomic_json, digest, read_json
 from local_platform.generation.exports import lerobot_python
+from local_platform.generation.export_identity import code_identity as export_code_identity
 from local_platform.generation.native_validation import evidence_context, index_path, read_evidence
 from tests.generation.test_generation_service import plan, submit, wait
 
@@ -153,7 +154,8 @@ def test_identity_change_during_official_export_cannot_publish_current_admission
         export_id = 'export-' + '1'*32
         value = {'id':export_id,'dataset_id':dataset_id,'dataset_sha256':service.dataset(dataset_id)['sha256'],
                  'format':'lerobot_v3','extension':'.zip',
-                 'verification':{'verified':True,'lerobot_version':'0.4.4','episodes':1,'frames':2,'camera_keys':['rgb']}}
+                 'verification':{'verified':True,'lerobot_version':'0.4.4','episodes':1,'frames':2,
+                                 'camera_keys':['rgb'],'export_code_sha256':export_code_identity()}}
         directory=service.root/'exports';directory.mkdir(exist_ok=True)
         (directory/(export_id+'.zip')).write_bytes(b'test-export')
         atomic_json(directory/(export_id+'.json'),value)
@@ -170,13 +172,15 @@ def test_identity_change_during_official_export_cannot_publish_current_admission
     {'accepted_episodes':0}, {'target_episodes':0}, {'target_reached':False},
     {'validation_scope':'diagnostic'}, {'native_execution_performed':False},
     {'export':{}}, {'export':[]},
+    {'export':{'verification':{'verified':True,'lerobot_version':'0.4.4','episodes':1,'frames':2,'camera_keys':['rgb']}}},
     {'export':{'verification':{'verified':False,'lerobot_version':'0.4.4','episodes':1,'frames':2,'camera_keys':['rgb']}}},
 ])
 def test_native_policy_requires_positive_success_and_official_readback(change):
     original = {'acceptance_policy':NATIVE_POLICY,'validation_scope':'native_workbench',
         'native_execution_performed':True,'minimum_successful_episodes':1,
         'accepted_episodes':1,'target_episodes':1,'target_reached':True,'quantity_shortfall':None,'status':'passed',
-        'export':{'verification':{'verified':True,'lerobot_version':'0.4.4','episodes':1,'frames':2,'camera_keys':['rgb']}}}
+        'export':{'verification':{'verified':True,'lerobot_version':'0.4.4','episodes':1,'frames':2,
+                                 'camera_keys':['rgb'],'export_code_sha256':'a'*64}}}
     assert evidence_meets_minimum(original, official_mimicgen=True)
     assert not evidence_meets_minimum({**original,**change}, official_mimicgen=True)
 

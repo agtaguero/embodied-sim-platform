@@ -1,4 +1,5 @@
 """Generation admission policy; formal targets and historical evidence stay intact."""
+import re
 
 FORMAL_POLICY = "generation-formal-10.v1"
 ADMISSION_POLICY = "generation-positive-success.v1"
@@ -76,6 +77,8 @@ def evidence_meets_minimum(evidence, *, official_mimicgen=False):
                 or evidence.get("minimum_successful_episodes") != 1
                 or type(evidence.get("target_reached")) is not bool
                 or report.get("verified") is not True or report.get("lerobot_version") != "0.4.4"
+                or not isinstance(report.get("export_code_sha256"), str)
+                or re.fullmatch(r"[0-9a-f]{64}", report["export_code_sha256"]) is None
                 or report.get("episodes") != count or type(report.get("frames")) is not int
                 or report["frames"] < count or not report.get("camera_keys")):
             return False

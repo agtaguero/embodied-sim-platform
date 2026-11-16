@@ -14,6 +14,7 @@ import shutil
 import numpy as np
 
 from local_platform.data_assets.dataset import atomic_json, digest, iter_episodes, read_episode, read_manifest, safe_path, source_fingerprint
+from local_platform.generation.export_identity import verify_code_identity
 
 LEROBOT_VERSION = "0.4.4"
 
@@ -58,7 +59,8 @@ def inspect_source(directory):
     return manifest, schema[0], schema[1], fps
 
 
-def write_and_verify(directory, destination):
+def write_and_verify(directory, destination, *, expected_code_sha256):
+    verify_code_identity(expected_code_sha256)
     if importlib.metadata.version("lerobot") != LEROBOT_VERSION:
         raise ValueError("LeRobot 导出环境必须锁定为 " + LEROBOT_VERSION)
     from lerobot.datasets.lerobot_dataset import CODEBASE_VERSION, LeRobotDataset
@@ -127,12 +129,14 @@ def write_and_verify(directory, destination):
     for _ in iter_episodes(native):
         pass
     report = {"schema_version": "local-lerobot-export.v1", "lerobot_version": LEROBOT_VERSION,
+              "export_code_sha256": expected_code_sha256,
               "codebase_version": CODEBASE_VERSION, "dataset_sha256": manifest["sha256"],
               "episodes": len(episodes), "frames": total, "fps": fps,
               "timestamp_mode": "timestamp=frame_index/nominal_fps; actual time is native.sim_time_ns; no resampling",
               "camera_keys": [key for key, feature in features.items() if feature["dtype"] == "image"],
               "features": features, "mapping": mapping, "episode_provenance": episodes,
               "verified": True, "action_conversion": "none", "native_artifacts": "provenance/native"}
+    verify_code_identity(expected_code_sha256)
     atomic_json(destination / "provenance" / "export.json", report)
     return report
 
@@ -141,5 +145,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("source", type=Path)
     parser.add_argument("destination", type=Path)
+    parser.add_argument("--code-sha256", required=True)
     arguments = parser.parse_args()
-    write_and_verify(arguments.source, arguments.destination)
+    write_and_verify(arguments.source, arguments.destination, expected_code_sha256=arguments.code_sha256)

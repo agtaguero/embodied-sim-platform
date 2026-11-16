@@ -22,6 +22,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from local_platform.data_assets.dataset import atomic_json, canonical, digest, iter_episodes, read_json, read_manifest, safe_path
+from .export_identity import code_identity as export_code_identity, verify_code_identity
 
 _LEROBOT_EXPORT_LOCK = threading.Lock()
 
@@ -40,6 +41,7 @@ def write_lerobot(directory, destination):
     # Serialize exports only; never occupy the GPU/evaluation scheduling lease.
     with _LEROBOT_EXPORT_LOCK, tempfile.TemporaryDirectory(prefix="lerobot-", dir=destination.parent) as work:
         work = Path(work)
+        code_sha256 = export_code_identity()
         env = dict(os.environ, CUDA_VISIBLE_DEVICES="", OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1",
                    MKL_NUM_THREADS="1", HF_HUB_OFFLINE="1", HF_DATASETS_OFFLINE="1",
                    HF_HOME=str(work / "cache"), HF_LEROBOT_HOME=str(work / "cache"),
@@ -48,7 +50,8 @@ def write_lerobot(directory, destination):
         with (work / "worker.log").open("w+") as log:
             try:
                 process = subprocess.run([str(python.absolute()), "-B", "-m", "local_platform.generation.lerobot_export",
-                                          str(Path(directory).resolve()), str(work / "dataset")],
+                                          str(Path(directory).resolve()), str(work / "dataset"),
+                                          "--code-sha256", code_sha256],
                                          cwd=Path(__file__).resolve().parents[2], env=env,
                                          stdout=log, stderr=subprocess.STDOUT, timeout=1800, check=False)
             except subprocess.TimeoutExpired as exc:
@@ -57,13 +60,15 @@ def write_lerobot(directory, destination):
                 log.seek(max(0, log.tell() - 6000))
                 raise ValueError("LeRobot 官方写入或读回失败：" + log.read())
         report = read_json(work / "dataset/provenance/export.json")
-        if report.get("verified") is not True or report.get("dataset_sha256") != read_manifest(directory)["sha256"]:
+        if (report.get("verified") is not True or report.get("dataset_sha256") != read_manifest(directory)["sha256"]
+                or report.get("export_code_sha256") != code_sha256):
             raise ValueError("LeRobot 导出读回证据不匹配")
         temporary = work / "dataset.zip"
         with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for path in sorted((work / "dataset").rglob("*")):
                 if path.is_file():
                     archive.write(path, path.relative_to(work / "dataset"))
+        verify_code_identity(code_sha256)
         temporary.replace(destination)
     return report
 
@@ -247,7 +252,8 @@ class DatasetExportMixin:
                       "format": request["format"], "extension": extension, "size_bytes": path.stat().st_size,
                       "download_url": "/api/dataset-exports/" + export_id}
             if lerobot:
-                result["verification"] = {key: report[key] for key in ("lerobot_version", "episodes", "frames", "verified", "camera_keys")}
+                result["verification"] = {key: report[key] for key in
+                    ("lerobot_version", "episodes", "frames", "verified", "camera_keys", "export_code_sha256")}
             atomic_json(exports / (export_id + ".json"), result)
             return result
 
