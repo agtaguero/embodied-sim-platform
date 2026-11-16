@@ -1,5 +1,6 @@
 """Per-task official MimicGen admission, source ownership and publication contracts."""
 import copy
+import functools
 import sys
 from types import SimpleNamespace
 
@@ -17,6 +18,13 @@ from tests.generation.test_robocasa_mimicgen_tasks_lineage import bound_plan, ep
 from tests.generation.runtime_layout_identity_baseline import retired_provider_identity
 
 pytestmark = pytest.mark.usefixtures("robocasa_mimicgen_tasks_lineage_frozen_bindings")
+
+
+@pytest.fixture(scope="module")
+def admission_provider_identities():
+    # These cases vary evidence, never source files. Compute real provider
+    # identities once; source-mutation tests keep their independent fresh reads.
+    return functools.lru_cache(maxsize=None)(catalog.code_identity)
 
 
 @pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'AdjustWaterTemperature', 'TurnSinkSpout', 'TurnOnToaster', 'AdjustToasterOvenTemperature', 'TurnOnToasterOven', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnStove', 'TurnOffStove', 'PreheatOven', 'OpenBlenderLid', 'CloseBlenderLid', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine'])
@@ -133,7 +141,9 @@ def test_task_binding_publication_checks_actual_source_keys_and_reserves_whole_p
     ('CoffeeSetupMug', 'StartCoffeeMachine'),
     ('StartCoffeeMachine', 'CoffeeServeMug'),
 ])
-def test_task_binding_catalog_requires_current_evidence_independently(monkeypatch, selected, sibling):
+def test_task_binding_catalog_requires_current_evidence_independently(
+        monkeypatch, selected, sibling, admission_provider_identities):
+    monkeypatch.setattr(catalog, 'code_identity', admission_provider_identities)
     keys={f'robocasa.{task}.mimicgen.v1' for task in ('CloseFridgeDrawer','OpenFridgeDrawer','SlideDishwasherRack','SlideOvenRack','SlideToasterOvenRack','OpenOven','CloseOven','OpenToasterOvenDoor','CloseToasterOvenDoor','OpenDishwasher','CloseDishwasher','OpenMicrowave','CloseMicrowave','OpenStandMixerHead','CloseStandMixerHead','OpenElectricKettleLid','CloseElectricKettleLid','TurnOnElectricKettle','TurnOnSinkFaucet','TurnOffSinkFaucet','AdjustWaterTemperature','TurnSinkSpout','TurnOnToaster','AdjustToasterOvenTemperature','TurnOnToasterOven','TurnOnMicrowave','TurnOffMicrowave','TurnOnStove','TurnOffStove','PreheatOven','OpenBlenderLid','CloseBlenderLid','TurnOnBlender','CoffeeServeMug','CoffeeSetupMug','StartCoffeeMachine')}
     monkeypatch.setattr(catalog,'_runtime',lambda *a:{'available':True,'reason':'','versions':{'mimicgen':'fixed','robomimic':'fixed'},'python':'/test/python'})
     monkeypatch.setattr(runtime,'execution_binding',lambda root,task:{'task_id':task,'mimicgen_input':{'selected_episodes':[{}]*10}})
