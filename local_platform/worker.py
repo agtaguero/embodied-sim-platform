@@ -98,11 +98,11 @@ def main():
                 raise ValueError("Model evaluation requires an isolated remote policy process")
             policy_config = json.loads(args.policy_config.read_text())
             if policy_config.get("integration_plan"):
-                from local_platform.runners.model_evaluation import run
+                from local_platform.model_evaluation.runner import run
                 episodes, trajectory, versions, details = run(spec, emit, record, policy_config, media,
                                                               output_dir=args.output_dir, source_path=spec.get("source_path"))
             elif spec["benchmark"] == "libero":
-                from local_platform.runners.libero_evaluation import run
+                from local_platform.model_evaluation.libero import run
                 episodes, trajectory, versions, details = run(spec, emit, record, policy_config, media,
                                                               output_dir=args.output_dir, source_path=spec.get("source_path"))
             else:

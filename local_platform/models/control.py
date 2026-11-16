@@ -62,7 +62,7 @@ class ModelControl:
     def pretrained_binding(self, identifier, *, verify_weights=False):
         """Current local checkpoint admission, independent of a rollout protocol."""
         model = self.model(identifier)
-        from local_platform.models.profiles import native_execution_requirement
+        from local_platform.integration.execution_profiles import native_execution_requirement
         if reason := native_execution_requirement(model):
             raise HTTPException(409, reason)
         from local_platform.vla.catalog import MODELS
@@ -107,7 +107,7 @@ class ModelControl:
         if "protocol_execution" in fixed.get("protocol", {}):
             raise RuntimeError("旧 LIBERO 案例策略配置已退役，请使用原生评测创建新任务")
         model = self.model(fixed["model_id"])
-        from local_platform.models.profiles import native_execution_requirement
+        from local_platform.integration.execution_profiles import native_execution_requirement
         if reason := native_execution_requirement(model):
             raise RuntimeError(reason)
         from local_platform.vla.control import runtime_identity

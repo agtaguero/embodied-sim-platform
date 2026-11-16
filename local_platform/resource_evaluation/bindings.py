@@ -9,7 +9,7 @@ import uuid
 
 from fastapi import HTTPException
 
-from local_platform.data_assets.dataset import canonical, digest
+from local_platform.native.content import canonical, digest
 from local_platform.worker_resources import cpu_lease, reap_process
 from ..resources.models import Reference
 from ..resources.service import reference

@@ -1,9 +1,7 @@
-"""Shared physical geometry and native LIBERO tensor validation."""
+"""Pose geometry shared by benchmark adapters and model integration bindings."""
 from __future__ import annotations
 
 import numpy as np
-
-from local_platform.integration.native_profile import OBSERVATIONS
 
 
 def _finite(value, shape, name):
@@ -54,14 +52,3 @@ def compose_delta_pose(position, quaternion, delta_position, delta_rotation, fra
     else:
         raise ValueError("Unknown delta pose reference frame")
     return result_position.astype(np.float32), unit_quaternion(result_rotation).astype(np.float32)
-
-
-def validate_model_observation(observation):
-    if not isinstance(observation, dict) or set(observation) != set(OBSERVATIONS):
-        raise ValueError("Model input must contain exactly the registered camera and state tensors")
-    for name, (dtype, shape) in OBSERVATIONS.items():
-        value = observation[name]
-        if not isinstance(value, np.ndarray) or value.dtype != np.dtype(dtype) or value.shape != shape or not np.isfinite(value).all():
-            raise ValueError(f"Invalid model input tensor {name}")
-    unit_quaternion(observation["robot0_eef_quat"])
-    return observation

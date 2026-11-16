@@ -53,7 +53,7 @@ def _asset_hash(path):
     return value
 
 
-from local_platform.benchmarks.libero_catalog import (
+from local_platform.runners.libero_catalog import (
     TASK_ENTRIES as TASK_ENTRIES, SUITE_TASK_IDS, TASK_IDS as TASK_IDS, TASKS as TASKS, _TASK_BY_ID,
 )
 

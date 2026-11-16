@@ -15,7 +15,7 @@ import sys
 import time
 
 from local_platform.composed_tasks import worker as task_worker
-from local_platform.data_assets.dataset import file_digest, safe_path
+from local_platform.native.content import file_digest, safe_path
 from local_platform.models.policy_client import PolicyClient
 from .contract import digest, validate_contract
 from .identity import implementation_sources as implementation_sources

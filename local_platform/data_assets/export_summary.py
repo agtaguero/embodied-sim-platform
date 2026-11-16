@@ -3,7 +3,8 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from local_platform.data_assets.dataset import digest, source_fingerprint
+from local_platform.data_assets.dataset import source_fingerprint
+from local_platform.native.content import digest
 from .lerobot_schema import feature_mapping
 
 

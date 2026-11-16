@@ -11,7 +11,8 @@ import tarfile
 import tempfile
 import xml.etree.ElementTree as ET
 
-from local_platform.data_assets.dataset import atomic_json, digest, read_json
+from local_platform.data_assets.dataset import atomic_json, read_json
+from local_platform.native.content import digest
 from .source_replay import checked_file, file_hash
 from local_platform.runtime_paths import runtime_source
 

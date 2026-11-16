@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from local_platform.generation.acceptance import evidence_meets_minimum
-from local_platform.data_assets.dataset import canonical
+from local_platform.native.content import canonical
 from local_platform.generation import catalog, provider_registry
 from tests.generation.runtime_layout_identity_baseline import BASELINE, retired_provider_identity
 

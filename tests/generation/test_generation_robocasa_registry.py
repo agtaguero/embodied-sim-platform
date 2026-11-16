@@ -10,7 +10,8 @@ import pytest
 from local_platform.generation import robocasa_registry_sources as source
 from local_platform.generation import source_replay
 from local_platform.generation import source_replay_robocasa_registry as replay
-from local_platform.data_assets.dataset import atomic_json, digest
+from local_platform.data_assets.dataset import atomic_json
+from local_platform.native.content import digest
 from local_platform.generation.native import CandidateStop
 
 

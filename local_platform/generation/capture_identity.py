@@ -3,7 +3,7 @@ import hashlib
 import importlib
 from pathlib import Path
 
-from local_platform.data_assets.dataset import digest
+from local_platform.native.content import digest
 from local_platform.native.source_identity import with_execution_dependencies
 
 ROOT = Path(__file__).resolve().parents[2]

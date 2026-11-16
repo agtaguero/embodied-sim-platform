@@ -7,7 +7,8 @@ from pathlib import Path
 import resource
 import shutil
 
-from local_platform.data_assets.dataset import MAX_BYTES, atomic_json, canonical, digest, publish_dataset, read_episode, read_json, read_manifest, source_fingerprint, write_episode
+from local_platform.data_assets.dataset import MAX_BYTES, atomic_json, publish_dataset, read_episode, read_json, read_manifest, source_fingerprint, write_episode
+from local_platform.native.content import canonical, digest
 
 MAX_EPISODES = 256
 MAX_INPUT_BYTES = 512 * 1024**2

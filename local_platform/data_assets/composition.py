@@ -18,7 +18,8 @@ from fastapi import HTTPException
 from .models import CompositionPreview, CompositionPublish
 from .registry import canonical
 from .service import identifier, now
-from local_platform.data_assets.dataset import atomic_json, digest, read_json, read_manifest, safe_path
+from local_platform.data_assets.dataset import atomic_json, read_json, read_manifest
+from local_platform.native.content import digest, safe_path
 from local_platform.execution_capacity.configuration import dispatch_workers
 from local_platform.worker_resources import DispatchPool, cpu_lease, reap_process
 

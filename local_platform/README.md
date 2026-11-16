@@ -5,11 +5,11 @@
 | 位置 | 职责 |
 |---|---|
 | `app/` | 应用工厂、服务装配、启动/关闭、平台、模型及共用原生执行 HTTP 路由、同源与静态页面边界 |
-| `runs/` | 运行请求/结果、SQLite 记录、队列、执行绑定、批次、历史展示与运行 API |
+| `runs/` | 运行请求/结果、SQLite 记录、队列、执行绑定、批次、历史展示、运行 API 及评测案例媒体读取（`evaluation_media.py`） |
 | `evaluation/comparison/` | 当前与历史评测的比较投影、API 和不可变导出 |
-| `evaluation/lifecycle.py`、`evaluation/media.py` | 评测删除/恢复边界及历史媒体读取 |
+| `evaluation/lifecycle.py`、`evaluation/results.py` | 评测删除/恢复边界及冻结成绩、动作记录核验 |
 | `data_assets/` | 数据格式、官方源完整性、导出字段映射及数据资产登记、获取、组合、读回 |
-| `native/` | 共享进程环境、所有权与租约、资格生命周期、JSON 模型进程传输、媒体录制、策略校验和执行源码清单 |
+| `native/` | 共享进程环境、所有权与租约、资格生命周期、JSON 模型进程传输、媒体录制、策略校验、执行源码清单，以及无项目依赖的位姿几何（`geometry.py`）和内容摘要/路径约束（`content.py`） |
 | `models/` | 模型控制、原生 profile 路由、策略 RPC 客户端和运行入口 |
 | `generation_control/` | 生成请求、结果统计、数据集生命周期/预览、展示缓存与批次协调，不授予执行资格 |
 | `generation/` | 原生生成、采集、公共执行合同及 provider；ManiSkill 共用重放与 PPO 流程，MimicGen 共用输入转换、执行绑定、动态门生成和来源检查，任务参数位于 `config/generation/` |
@@ -17,14 +17,17 @@
 | `resources/`、`resource_files/` 等 | 资源登记、文件与原生场景/任务服务；按原职责保留 |
 | `*_execution/`、`*_serial/`、`robodojo/` | 原生执行及历史读回；包中共用模型代码仍被当前流程使用 |
 | `vla/`、`model_entry/`、`model_registry/`、`external_policy/` | 固定模型、外部推理与资格；公共 profile/检查点映射位于 `integration/` |
-| `rpc/`、`integration/`、`benchmarks/`、`runners/` | 协议、观测/动作适配与隔离仿真入口 |
+| `rpc/`、`integration/`、`benchmarks/`、`runners/` | 协议、模型 profile 路由（`integration/execution_profiles.py`）、观测/动作适配与原生仿真封装 |
+| `model_evaluation/` | 运行 worker 子进程内的模型评测入口：组合基准适配、策略 RPC 与原生封装 |
 
 ## 依赖方向
 
 应用工厂装配领域服务；运行存储、队列和业务库不反向导入 `server`。
 媒体编码与 episode 录制共用 `native/media.py`，不依赖运行控制面；共用执行 HTTP 路由位于
 `protocol_plans/execution_api.py`，由各执行领域的 API 挂载，不属于执行源码清单。
-领域 API 不导入应用工厂 `app/`，避免装配入口与领域包形成双向依赖。
+领域 API 不导入应用工厂 `app/`，避免装配入口与领域包形成双向依赖。顶层包之间不新增双向导入
+（含函数内导入和字面量动态导入），布局测试按待拆清单检查；`runners/` 只放原生封装，评测入口位于
+`model_evaluation/`，`benchmarks/` 适配器依赖 `runners/` 而不反向。
 生成展示和协调放在 `generation_control`，与 `generation` 的 worker 身份分开。
 展示快照不可用于执行准入；现行严格核验仍由原实现负责。
 模型验证、生成与采集统一要求执行容量租约，测试使用同一合同；普通线程锁不能替代准入。

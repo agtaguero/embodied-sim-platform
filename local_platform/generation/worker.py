@@ -81,7 +81,8 @@ def main():
         parent = os.getppid()
         if ctypes.CDLL(None).prctl(1, signal.SIGTERM, 0, 0, 0) != 0 or parent != os.getppid():
             raise RuntimeError("Could not bind worker lifetime to control service")
-    from local_platform.data_assets.dataset import atomic_json, digest, read_json, unpack_dataset
+    from local_platform.data_assets.dataset import atomic_json, read_json, unpack_dataset
+    from local_platform.native.content import digest
     if args.import_archive:
         # The supervisor owns the wall deadline. RAM comes from the resource
         # request; archive size is a separate content limit, not a RAM estimate.

@@ -147,7 +147,7 @@ def test_resource_worker_inventory_covers_its_full_import_closure(module):
 
 def test_run_worker_identity_binds_its_dispatch_candidates_and_policy_client():
     from local_platform.runners import NATIVE_RUNNERS
-    from local_platform.runners.model_evaluation import ADAPTER_CLASSES
+    from local_platform.model_evaluation.runner import ADAPTER_CLASSES
     from local_platform.runs.bindings import integration_runner_sources
     listed = integration_runner_sources()
     assert sorted(required(listed) - set(listed)) == []
@@ -171,7 +171,7 @@ def test_external_consumer_identity_binds_its_entries_without_control_plane_stor
 # each site's candidates are seeded by the inventory named here.
 COMPUTED_REPOSITORY_IMPORTS = {
     ('local_platform/worker.py', 'local_platform.runners.'): 'runs.bindings seeds runners.NATIVE_RUNNERS',
-    ('local_platform/runners/model_evaluation.py', 'local_platform.benchmarks.'): 'runs.bindings seeds ADAPTER_CLASSES',
+    ('local_platform/model_evaluation/runner.py', 'local_platform.benchmarks.'): 'runs.bindings seeds ADAPTER_CLASSES',
     ('local_platform/generation/provider_registry.py', 'local_platform.generation.'): 'provider registration module',
     ('local_platform/generation/capture_identity.py', 'local_platform.generation.'): 'capture backend dependencies',
     ('local_platform/vla/policy.py', 'local_platform.vla.'): 'vla.source_identity seeds the selected adapter',

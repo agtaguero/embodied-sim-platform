@@ -8,7 +8,8 @@ import pytest
 from local_platform.generation import catalog
 from local_platform.generation_control import service as service_module
 from local_platform.generation.acceptance import NATIVE_POLICY, evidence_meets_minimum
-from local_platform.data_assets.dataset import atomic_json, digest, read_json
+from local_platform.data_assets.dataset import atomic_json, read_json
+from local_platform.native.content import digest
 from local_platform.generation.exports import lerobot_python
 from local_platform.generation.export_identity import code_identity as export_code_identity
 from local_platform.generation.native_validation import evidence_context, index_path, read_evidence

@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import uuid
 
 from local_platform.cluster_execution.artifacts import canonical, file_identity, ordinary
-from local_platform.data_assets.dataset import digest
+from local_platform.native.content import digest
 from local_platform.cluster_execution.models import AttemptFenced
 
 HANDLER = "service.resource_evaluation"

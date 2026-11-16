@@ -8,7 +8,7 @@ import pytest
 
 from local_platform.generation import libero_registry_sources as registry
 from local_platform.generation import libero_registry_prepare as prepare
-from local_platform.data_assets.dataset import digest
+from local_platform.native.content import digest
 from local_platform.generation.source_replay import file_hash
 
 

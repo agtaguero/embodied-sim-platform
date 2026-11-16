@@ -12,7 +12,8 @@ import pytest
 
 from local_platform.cluster_execution import capture as remote
 from local_platform.cluster_execution.capture_publication import run_publication
-from local_platform.data_assets.dataset import canonical, write_episode, iter_episodes
+from local_platform.data_assets.dataset import write_episode, iter_episodes
+from local_platform.native.content import canonical
 from local_platform.generation import capture as local
 
 

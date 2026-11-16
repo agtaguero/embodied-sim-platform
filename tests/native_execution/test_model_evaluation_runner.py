@@ -10,7 +10,7 @@ import pytest
 from local_platform.models import policy_client as policy_client
 from local_platform.benchmarks.base import NativeAdapter, NativeStep
 from local_platform.integration.bindings import digest, resolve_binding, make_evaluation_protocol
-from local_platform.runners import model_evaluation as runner
+from local_platform.model_evaluation import runner
 
 
 def inputs(benchmark="libero", episodes=2, task_id="test-task"):

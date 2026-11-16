@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from local_platform.execution_capacity import CapacityOwnershipError, ExecutionCapacity
-from local_platform.models.profiles import native_execution_requirement
+from local_platform.integration.execution_profiles import native_execution_requirement
 from local_platform.robocasa_execution.io import PROFILE
 from local_platform.runs.manager import Manager
 from local_platform.app.factory import create_app

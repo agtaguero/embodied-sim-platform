@@ -13,7 +13,8 @@ import uuid
 import httpx
 from fastapi import HTTPException
 
-from local_platform.data_assets.dataset import atomic_json, canonical
+from local_platform.data_assets.dataset import atomic_json
+from local_platform.native.content import canonical
 from local_platform.native.serde import now
 from .models import AttemptFenced, ClusterExecutionError
 from .runner import RemoteWorkerRunner

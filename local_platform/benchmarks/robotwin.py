@@ -135,7 +135,7 @@ class RoboTwinAdapter(NativeAdapter):
 
     def step(self, semantic_action):
         import numpy as np
-        from local_platform.integration.processors import compose_delta_pose
+        from local_platform.native.geometry import compose_delta_pose
         command = semantic_command(semantic_action, frame=self.action_frame, reference_point=self.reference_point)
         endpose = self.obs["endpose"]
         values = {}

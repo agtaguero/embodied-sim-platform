@@ -13,7 +13,8 @@ import shutil
 import threading
 import time
 
-from local_platform.data_assets.dataset import atomic_json, digest, file_digest, read_json
+from local_platform.data_assets.dataset import atomic_json, read_json
+from local_platform.native.content import digest, file_digest
 from local_platform.generation.acceptance import ADMISSION_POLICY, MIN_FORMAL_EPISODES, admission_evidence_fields
 from local_platform.generation.libero_registry_sources import PROVIDER, definition, source_identity
 from local_platform.generation.contracts import GenerationRequest

@@ -4,7 +4,8 @@ import zipfile
 import numpy as np
 import pytest
 
-from local_platform.data_assets.dataset import export_dataset, iter_transitions, load_arrays, publish_dataset, read_episode, read_manifest, safe_path, source_fingerprint, unpack_dataset, validate_arrays, write_episode
+from local_platform.data_assets.dataset import export_dataset, iter_transitions, load_arrays, publish_dataset, read_episode, read_manifest, source_fingerprint, unpack_dataset, validate_arrays, write_episode
+from local_platform.native.content import safe_path
 
 
 def episode():

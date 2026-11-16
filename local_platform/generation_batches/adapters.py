@@ -4,7 +4,8 @@ import json
 
 from fastapi import HTTPException
 
-from local_platform.data_assets.dataset import digest, read_json
+from local_platform.data_assets.dataset import read_json
+from local_platform.native.content import digest
 from local_platform.generation_control.outcomes import OUTCOMES, candidate_outcome
 from local_platform.generation_control.service import TERMINAL as GENERATION_TERMINAL
 from local_platform.generation_control.workbench import scope_decisions

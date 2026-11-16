@@ -13,7 +13,8 @@ from fastapi import HTTPException
 
 from .acceptance import NATIVE_POLICY, evidence_meets_minimum
 from .export_identity import verify_code_identity
-from local_platform.data_assets.dataset import atomic_json, digest, file_digest, iter_episodes, read_json, read_manifest, safe_path
+from local_platform.data_assets.dataset import atomic_json, iter_episodes, read_json, read_manifest
+from local_platform.native.content import digest, file_digest, safe_path
 
 
 def index_path(data_root, recipe_id):

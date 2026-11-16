@@ -20,7 +20,8 @@ from fastapi import HTTPException
 
 from local_platform.worker_resources import DispatchPool
 from local_platform.generation.provider_registry import resource_mode as provider_resource_mode
-from local_platform.data_assets.dataset import MAX_BYTES, atomic_json, canonical, digest, export_dataset, file_digest, iter_episodes, publish_dataset, read_episode, read_json, read_manifest, safe_path, source_fingerprint, write_episode
+from local_platform.data_assets.dataset import MAX_BYTES, atomic_json, export_dataset, iter_episodes, publish_dataset, read_episode, read_json, read_manifest, source_fingerprint, write_episode
+from local_platform.native.content import canonical, digest, file_digest, safe_path
 from local_platform.generation.contracts import GenerationRequest
 from local_platform.generation_control.outcomes import candidate_counts
 from local_platform.generation.exports import DatasetExportMixin

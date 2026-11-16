@@ -50,7 +50,7 @@ def pose_xyzw(pose):
 def pose_matrix(position, quaternion):
     """Construct a measured world-from-base transform from an xyzw pose."""
     import numpy as np
-    from local_platform.integration.processors import quaternion_to_matrix
+    from local_platform.native.geometry import quaternion_to_matrix
     result = np.eye(4, dtype=np.float64)
     result[:3, :3] = quaternion_to_matrix(quaternion)
     result[:3, 3] = vector(position)
@@ -75,7 +75,7 @@ def observation_envelope(*, images, position, quaternion, frame, reference_point
                          gripper_joints=None, gripper_joint_names=None):
     """Native state with explicit frames; checkpoint tensor layouts live elsewhere."""
     import numpy as np
-    from local_platform.integration.processors import unit_quaternion
+    from local_platform.native.geometry import unit_quaternion
     transform = np.asarray(world_from_robot_base, dtype=np.float64)
     if (transform.shape != (4, 4) or not np.isfinite(transform).all()
             or not np.allclose(transform[3], [0, 0, 0, 1])
@@ -216,7 +216,7 @@ def maniskill_arm_command(controller, command, diagnostics=None):
     normalized rotation by config.rot_lower. Read that value, not its abs().
     """
     import numpy as np
-    from local_platform.integration.processors import quaternion_to_matrix, rotvec_to_quaternion
+    from local_platform.native.geometry import quaternion_to_matrix, rotvec_to_quaternion
     config = controller.config
     if not config.use_delta or config.frame != "root_translation:root_aligned_body_rotation":
         raise ValueError("Unsupported ManiSkill end-effector controller semantics")
@@ -258,7 +258,7 @@ def simple_arm_command(controller, command):
         raise ValueError("Expected native Simpler physical-action controller")
     if not getattr(config, "use_target", False):
         return np.asarray([*command["delta_position"], *command["delta_rotation"]], dtype=np.float32)
-    from local_platform.integration.processors import compose_delta_pose, quaternion_to_matrix, unit_quaternion
+    from local_platform.native.geometry import compose_delta_pose, quaternion_to_matrix, unit_quaternion
     # WidowX increments its previous controller target. Convert an increment
     # from the measured EE pose into that target accumulator's coordinates.
     current_pose = controller.compute_fk(controller.qpos) if config.frame == "ee_align2" else controller.ee_pose_at_base

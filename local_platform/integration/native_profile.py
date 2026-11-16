@@ -15,7 +15,7 @@ WARMUP_ACTION = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0]
 
 
 def protocol(task_id, init_state_index=0, episodes=1):
-    from local_platform.benchmarks.libero_catalog import TASK_IDS, SOURCE_REVISION
+    from local_platform.runners.libero_catalog import TASK_IDS, SOURCE_REVISION
     if task_id not in TASK_IDS or not 0 <= init_state_index < 50 or not 1 <= episodes <= 10:
         raise ValueError("Invalid registered LIBERO case selection")
     if init_state_index + episodes > 50:

@@ -43,8 +43,14 @@ CI 尚未启用；需要时配置工作流与权限。控制面可安装包在�
 现行身份均待全面重测。以下为剩余整理范围；涉及执行代码的改动须在正式重测前完成，
 或在变更后重新验证相应身份。
 
-- **依赖方向**：顶层仍有双向导入（benchmarks↔integration、benchmarks↔runners、
-  data_assets↔resource_evaluation、evaluation↔runs、models↔vla），需梳理函数内项目导入的职责边界。
+- **依赖方向**：原有五组双向导入已拆除，布局测试按清单守护。新增 `cluster_execution` 与
+  data_assets、generation、generation_control、resource_evaluation、runs 及顶层 `worker_resources.py`
+  互相导入：领域服务使用其 runner/artifacts/models，而 capture、handlers、catalog、evaluation、preview、
+  model_qualification 又导入各领域；需把远程执行核心与领域适配拆成上下两层。
+  `native/resource_requirements.py` 读取 `vla.catalog` 形成 native↔vla。另有更长的环
+  `generation → data_assets → resource_evaluation → scene_composition → generation`
+  （`data_assets/rollout_dataset.py` 校验 `resource_evaluation.contract`、`scene_composition/worker.py`
+  读取 `generation.portable.task`）及 `native → worker_resources → execution_capacity → native`。
 - **生成分派**：`generation/catalog.py` 按 provider 硬编码分支取源/资产身份（151 处函数内导入），
   改由登记声明入口，新增 provider 不再修改 catalog。
 - **历史服务**：`robotwin_execution` 与 `robocasa_execution` 的 v2 服务已无生产代码写入候选/尝试账本，

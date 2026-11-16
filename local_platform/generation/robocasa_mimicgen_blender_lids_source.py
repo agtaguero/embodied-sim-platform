@@ -10,7 +10,8 @@ from pathlib import Path
 import numpy as np
 
 from . import robocasa_mimicgen_tasks_source as base
-from local_platform.data_assets.dataset import canonical, load_arrays, read_json
+from local_platform.data_assets.dataset import load_arrays, read_json
+from local_platform.native.content import canonical
 from .robocasa_sources import read_model
 from .source_replay import file_hash
 

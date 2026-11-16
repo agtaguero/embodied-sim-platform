@@ -8,7 +8,8 @@ from types import ModuleType, SimpleNamespace
 import numpy as np
 import pytest
 
-from local_platform.runners import libero, libero_evaluation
+from local_platform.model_evaluation import libero as libero_evaluation
+from local_platform.runners import libero
 from local_platform.integration import native_profile as profile
 
 

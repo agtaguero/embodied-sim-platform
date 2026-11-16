@@ -13,7 +13,7 @@ import time
 
 import numpy as np
 
-from local_platform.data_assets.dataset import canonical
+from local_platform.native.content import canonical
 from .native import CandidateStop, generation_loop
 from .robocasa_mimicgen_runtime import verify_execution
 from .robocasa_shared.mimicgen import (CAMERAS, RecordingEnv, RecordingInterface,

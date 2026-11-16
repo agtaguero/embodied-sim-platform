@@ -13,7 +13,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 from local_platform.generation.acceptance import admission_evidence_fields
 from local_platform.generation.capture_admission import get_catalog as capture_catalog
 from local_platform.generation.catalog import get_catalog
-from local_platform.data_assets.dataset import atomic_json, file_digest, read_json
+from local_platform.data_assets.dataset import atomic_json, read_json
+from local_platform.native.content import file_digest
 from audit_portable_capture import validate_batch_shape
 from validate_capture_batch import verified_result
 

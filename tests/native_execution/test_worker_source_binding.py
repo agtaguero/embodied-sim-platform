@@ -44,8 +44,8 @@ def run(received_spec, emit, record, *args, media=None, output_dir, source_path=
               "success": False, "terminated": False, "truncated": True}],
             [], {"libero": "fixture"}, {"source_path": source_path})
 
-module = "libero_evaluation" if spec["purpose"] == "model_evaluation" else "libero"
-runner = types.ModuleType("local_platform.runners." + module)
+module = "model_evaluation.libero" if spec["purpose"] == "model_evaluation" else "runners.libero"
+runner = types.ModuleType("local_platform." + module)
 runner.run = run
 sys.modules[runner.__name__] = runner
 sys.argv = ["worker", "--spec", spec_path, "--output-dir", output_path,

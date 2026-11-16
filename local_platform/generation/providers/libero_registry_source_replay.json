@@ -19,7 +19,7 @@
     "local_platform/generation/source_replay_maniskill_layouts.py",
     "local_platform/generation/source_replay_assets.py",
     "local_platform/data_assets/source_integrity.py",
-    "local_platform/benchmarks/libero_catalog.py"
+    "local_platform/runners/libero_catalog.py"
   ],
   "resource_mode": "cpu_shared"
 }

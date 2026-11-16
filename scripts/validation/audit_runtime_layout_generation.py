@@ -20,7 +20,8 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import numpy as np
-from local_platform.data_assets.dataset import digest, read_episode, read_manifest, source_fingerprint
+from local_platform.data_assets.dataset import read_episode, read_manifest, source_fingerprint
+from local_platform.native.content import digest
 from local_platform.generation.native import candidate_seed
 
 STORAGE = {'sha256', 'schema_version', 'array_file', 'array_sha256', 'size_bytes',

@@ -20,7 +20,8 @@ import numpy as np
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from local_platform.data_assets.dataset import atomic_json, canonical, digest, iter_episodes, read_json, read_manifest, safe_path
+from local_platform.data_assets.dataset import atomic_json, iter_episodes, read_json, read_manifest
+from local_platform.native.content import canonical, digest, safe_path
 from local_platform.native.processes import OwnedProcesses
 from local_platform.worker_resources import cpu_lease
 from .export_identity import code_identity as export_code_identity, verify_code_identity

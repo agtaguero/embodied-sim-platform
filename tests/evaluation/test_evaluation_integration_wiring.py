@@ -112,8 +112,8 @@ def integrated(spec, emit, record, config, media, *, output_dir, source_path):
 def legacy(*args, **kwargs):
     raise AssertionError("Frozen v2 plan reached legacy model runner")
 
-for name, run in (("model_evaluation", integrated), ("libero_evaluation", legacy)):
-    module = types.ModuleType("local_platform.runners." + name)
+for name, run in (("runner", integrated), ("libero", legacy)):
+    module = types.ModuleType("local_platform.model_evaluation." + name)
     module.run = run
     sys.modules[module.__name__] = module
 

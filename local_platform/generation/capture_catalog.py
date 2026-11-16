@@ -4,7 +4,8 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from local_platform.data_assets.dataset import digest, read_json
+from local_platform.data_assets.dataset import read_json
+from local_platform.native.content import digest
 from .capture_identity import code_identity, code_sources as code_sources
 
 ROOT = Path(__file__).resolve().parents[2]

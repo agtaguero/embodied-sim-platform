@@ -13,7 +13,8 @@ import pytest
 
 from local_platform.data_assets.service import DataAssetService
 from local_platform.data_assets.published import PublishedDatasetAssets
-from local_platform.data_assets.dataset import atomic_json, digest, write_episode
+from local_platform.data_assets.dataset import atomic_json, write_episode
+from local_platform.native.content import digest
 from local_platform.generation_batches.api import mount_generation_batches_api
 from local_platform.generation_batches.controls import BatchMutationGate, ControlledGenerationService
 from local_platform.generation_batches.service import BatchService

@@ -9,7 +9,7 @@ import time
 import pytest
 
 from local_platform.generation import catalog_identity_cache as cache
-from local_platform.data_assets.dataset import digest
+from local_platform.native.content import digest
 
 
 def sha(path):

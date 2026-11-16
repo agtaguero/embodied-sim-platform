@@ -4,7 +4,8 @@ import threading
 import pytest
 
 from local_platform.generation_control import libero_registry_validation as batch
-from local_platform.data_assets.dataset import atomic_json, digest, read_json
+from local_platform.data_assets.dataset import atomic_json, read_json
+from local_platform.native.content import digest
 
 
 class ServiceLedger:

@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from local_platform.integration import resolve_binding, make_evaluation_protocol, verify_binding
-from local_platform.integration.processors import compose_delta_pose
+from local_platform.native.geometry import compose_delta_pose
 from local_platform.integration.bindings import digest, validate_binding
 
 

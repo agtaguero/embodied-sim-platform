@@ -250,7 +250,7 @@ def audit_episode(meta, arrays, spec):
 def check_current_execution(execution):
     """Only file identities and read-only native Git status; no runtime imports."""
     from local_platform.generation.provider_registry import code_identity
-    from local_platform.data_assets.dataset import file_digest
+    from local_platform.native.content import file_digest
     from local_platform.generation.worker import code_identity as worker_identity
     from local_platform.runners.robotwin import source_identity
 
@@ -266,7 +266,8 @@ def check_current_execution(execution):
 
 
 def audit(directory, spec_path, validation_report_path):
-    from local_platform.data_assets.dataset import file_digest, read_episode, read_json, read_manifest, safe_path
+    from local_platform.data_assets.dataset import read_episode, read_json, read_manifest
+    from local_platform.native.content import file_digest, safe_path
 
     started = time.monotonic()
     directory, spec_path, validation_report_path = map(Path, (directory, spec_path, validation_report_path))

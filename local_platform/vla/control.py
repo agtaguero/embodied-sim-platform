@@ -237,10 +237,10 @@ class PretrainedControl:
 
 
 def evaluation_protocol(model, task_id=None, init_state_index=0, episodes=1):
-    from local_platform.models.profiles import native_execution_requirement
+    from local_platform.integration.execution_profiles import native_execution_requirement
     if reason := native_execution_requirement(model):
         raise ValueError(reason)
     if model.get("model_kind") != "vision_language_action" or model.get("algorithm") not in MODELS:
         raise ValueError("仅支持已注册的三个 VLA 算法")
-    from local_platform.benchmarks.libero_catalog import TASK_IDS
+    from local_platform.runners.libero_catalog import TASK_IDS
     return protocol(task_id or TASK_IDS[0], init_state_index, episodes)

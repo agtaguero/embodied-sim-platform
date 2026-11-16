@@ -7,7 +7,7 @@ import os
 import pytest
 
 from local_platform import robocasa_assets as assets
-from local_platform.data_assets.dataset import canonical
+from local_platform.native.content import canonical
 
 
 @pytest.fixture

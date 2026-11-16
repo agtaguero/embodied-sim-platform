@@ -8,7 +8,7 @@ import pytest
 from local_platform.evaluation.results import validate_integrated_score, verify_integrated_trace
 from local_platform.integration import make_evaluation_protocol, resolve_binding
 from local_platform.native.serde import digest
-from local_platform.runners.model_evaluation import rpc_episode_id
+from local_platform.model_evaluation.runner import rpc_episode_id
 
 
 def evidence(benchmark="libero"):

@@ -22,7 +22,7 @@ def public_catalog(value):
     if not isinstance(value, dict) or not isinstance(value.get("items"), list):
         raise ValueError("Invalid generation catalog snapshot")
     from .catalog import recipe_definitions
-    from local_platform.data_assets.dataset import digest
+    from local_platform.native.content import digest
     from .acceptance import evidence_meets_minimum
     declarations = {item["id"]: item for item, _ in recipe_definitions()}
     items = []

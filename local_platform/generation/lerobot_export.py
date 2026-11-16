@@ -15,7 +15,8 @@ import shutil
 
 import numpy as np
 
-from local_platform.data_assets.dataset import atomic_json, digest, iter_episodes, read_episode, read_manifest, safe_path, source_fingerprint
+from local_platform.data_assets.dataset import atomic_json, iter_episodes, read_episode, read_manifest, source_fingerprint
+from local_platform.native.content import digest, safe_path
 from local_platform.generation.export_identity import verify_code_identity
 
 LEROBOT_VERSION = "0.4.4"

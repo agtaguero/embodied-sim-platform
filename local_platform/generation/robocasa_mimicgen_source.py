@@ -15,7 +15,8 @@ import tempfile
 import numpy as np
 
 from . import robocasa_sources
-from local_platform.data_assets.dataset import atomic_json, digest, load_arrays, read_json
+from local_platform.data_assets.dataset import atomic_json, load_arrays, read_json
+from local_platform.native.content import digest
 from .source_replay import checked_file, file_hash
 
 from .robocasa_shared.source_conversion import (

@@ -34,7 +34,7 @@ def test_cloud_generation_freezes_target_image_and_refuses_legacy_plan(tmp_path,
     assert fresh["identity_sha256"] != recipe["identity_sha256"]
     assert not fresh["available"] and fresh["cluster"]["preflight_result_sha256"] == "receipt"
     assert calls == [("generation_freeze", "generation.freeze", {"recipe_id": "unit"}, "generation.unit")]
-    from local_platform.data_assets.dataset import digest
+    from local_platform.native.content import digest
     old = {"id": "old", "status": "READY", "schema_version": "generation-plan.v1"}
     old["sha256"] = digest(old)
     with pytest.raises(HTTPException, match="旧本机生成计划"):
@@ -64,7 +64,8 @@ def test_remote_generation_publication_uses_private_output_and_no_controller_sto
 
 def test_cloud_retry_copies_checked_bytes_without_decoding_arrays(tmp_path, monkeypatch):
     import hashlib
-    from local_platform.data_assets.dataset import atomic_json, digest
+    from local_platform.data_assets.dataset import atomic_json
+    from local_platform.native.content import digest
     import local_platform.generation_control.service as module
     service = GenerationService(SimpleNamespace(directory=tmp_path), lambda: {})
     plan = {"id": "plan", "cluster": {"image_digest": "image"}, "request": {"target_episodes": 2},
@@ -93,7 +94,8 @@ def test_cloud_retry_copies_checked_bytes_without_decoding_arrays(tmp_path, monk
 
 def test_cloud_retry_rejects_changed_candidate_bytes(tmp_path, monkeypatch):
     import local_platform.generation_control.service as module
-    from local_platform.data_assets.dataset import atomic_json, digest
+    from local_platform.data_assets.dataset import atomic_json
+    from local_platform.native.content import digest
     service = GenerationService(SimpleNamespace(directory=tmp_path), lambda: {})
     atomic_json(service._resource('plans', 'plan'), {'id': 'plan', 'cluster': {}, 'request': {'target_episodes': 2}, 'recipe': {'id': 'recipe'}})
     monkeypatch.setattr(service, '_verify_plan', lambda _: None)

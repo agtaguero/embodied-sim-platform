@@ -308,7 +308,7 @@ def test_export_options_read_only_metadata_but_export_checks_bytes(store, monkey
     if legacy:
         manifest.pop('export_summary')
         manifest.pop('sha256')
-        from local_platform.data_assets.dataset import digest
+        from local_platform.native.content import digest
         manifest['sha256'] = digest(manifest)
         atomic_json(directory/'manifest.json', manifest)
     original = Path.open

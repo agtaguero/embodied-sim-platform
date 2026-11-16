@@ -9,7 +9,8 @@ import shutil
 import tempfile
 import time
 
-from local_platform.data_assets.dataset import atomic_json, digest, read_json
+from local_platform.data_assets.dataset import atomic_json, read_json
+from local_platform.native.content import digest
 from . import libero_registry_sources as sources
 from local_platform.data_assets.transfers import TransferBudget, download, exclusive, ordinary_directory
 from .source_replay import checked_file, file_hash, inspect_source

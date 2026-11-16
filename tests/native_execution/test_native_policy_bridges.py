@@ -11,7 +11,7 @@ from local_platform.benchmarks.maniskill import ManiSkillAdapter
 from local_platform.benchmarks.simpler import SimplerAdapter
 from local_platform.benchmarks.robocasa import RoboCasaAdapter
 from local_platform.benchmarks.robotwin import RoboTwinAdapter, measured_gripper_open, execute_with_planning_feedback
-from local_platform.integration.processors import quaternion_to_matrix, rotvec_to_quaternion
+from local_platform.native.geometry import quaternion_to_matrix, rotvec_to_quaternion
 
 
 def command():

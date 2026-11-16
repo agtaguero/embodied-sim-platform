@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
-from local_platform.evaluation.media import mount_evaluation_media_api
+from local_platform.runs.evaluation_media import mount_evaluation_media_api
 from local_platform.robocasa_execution.artifacts import EpisodeArtifacts
 from tests.native_execution.robotwin_history_fixture import finish_candidate
 

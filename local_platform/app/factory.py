@@ -217,7 +217,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     mount_robotwin_serial_api(app, robotwin_serial_execution)
     mount_robocasa_serial_api(app, robocasa_serial_execution)
     mount_libero_execution_api(app, libero_execution)
-    from local_platform.evaluation.media import mount_evaluation_media_api
+    from local_platform.runs.evaluation_media import mount_evaluation_media_api
     app.state.evaluation_media = mount_evaluation_media_api(app, manager)
     mount_composed_evaluations_api(app, composed_evaluations)
     mount_resource_api(app, resources)

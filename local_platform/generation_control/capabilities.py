@@ -9,7 +9,7 @@ from pathlib import Path
 
 from local_platform.generation.acceptance import evidence_meets_minimum
 from local_platform.generation.catalog import recipe_definitions
-from local_platform.data_assets.dataset import digest
+from local_platform.native.content import digest
 
 ROOT = Path(__file__).resolve().parents[2]
 METHOD_ROUTE = {"SCRIPT_PLANNER": "expert", "EXPERT_SCRIPT": "expert", "POLICY_ROLLOUT": "expert",

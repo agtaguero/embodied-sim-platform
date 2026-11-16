@@ -7,7 +7,7 @@ from pathlib import Path
 from local_platform.composed_tasks.contract import integer
 from local_platform.resources.models import Reference
 from local_platform.scene_composition import worker as composition_worker
-from local_platform.data_assets.dataset import file_digest, safe_path
+from local_platform.native.content import file_digest, safe_path
 
 
 def _ref(record):
