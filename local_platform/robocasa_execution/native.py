@@ -22,6 +22,7 @@ import threading
 import weakref
 
 from . import io
+from local_platform.native.environment import allowed_environment
 
 _ROOT = Path(__file__).resolve().parents[2]
 _REVISION = "2ce1aecdd76e29b52d32fdb160436c5a3e230b07"
@@ -69,7 +70,7 @@ def _source_identity(source, package, revision):
     source = Path(source).resolve()
     def git(*args):
         return subprocess.check_output(["git", "-C", str(source), *args], text=True,
-                                       stderr=subprocess.PIPE, timeout=30).strip()
+                                       stderr=subprocess.PIPE, timeout=30, env=allowed_environment()).strip()
     if git("rev-parse", "HEAD") != revision:
         raise ValueError(f"Pinned {package} revision differs")
     if git("status", "--porcelain", "--untracked-files=no", "--ignore-submodules=untracked"):

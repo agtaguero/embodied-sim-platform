@@ -19,6 +19,7 @@ from local_platform.benchmarks.catalog import ACTIVE_BENCHMARKS, manifest
 from local_platform.runtime_paths import runtime_python, runtime_source
 from .acceptance import admission_display_fields, evidence_meets_minimum
 from .export_identity import code_identity as export_code_identity
+from local_platform.native.environment import allowed_environment
 
 ROOT = Path(__file__).resolve().parents[2]
 EVIDENCE_PATH = ROOT / "config/generation/capability-gate.json"
@@ -157,7 +158,7 @@ print(json.dumps(result))
 """
     try:
         result = subprocess.run([python, "-c", script, json.dumps(packages)], text=True,
-                                capture_output=True, timeout=20)
+                                capture_output=True, timeout=20, env=allowed_environment())
         if result.returncode:
             raise ValueError("运行时元数据检查失败：" + (result.stderr or result.stdout)[-400:])
         info = json.loads(result.stdout.strip().splitlines()[-1])
@@ -166,9 +167,9 @@ print(json.dumps(result))
         info.update(python=python, source_path=source)
         if expected_revision and not reason:
             revision = subprocess.run(["git", "-C", source, "rev-parse", "HEAD"],
-                                      capture_output=True, text=True, timeout=10)
+                                      capture_output=True, text=True, timeout=10, env=allowed_environment())
             dirty = subprocess.run(["git", "-C", source, "status", "--porcelain", "--untracked-files=no"],
-                                   capture_output=True, text=True, timeout=10)
+                                   capture_output=True, text=True, timeout=10, env=allowed_environment())
             if revision.returncode or dirty.returncode or revision.stdout.strip() != expected_revision or dirty.stdout.strip():
                 reason = "生成器原生源码与固定版本不一致，或有未提交修改"
             info["source_commit"] = revision.stdout.strip()

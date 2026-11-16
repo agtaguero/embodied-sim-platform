@@ -23,6 +23,7 @@ from ..execution_capacity.configuration import dispatch_workers
 
 from ..resources.service import digest, reference
 from .template import TASK_ID, LIMITATIONS, compile_task, create_template, resolve, sample_settings, check_native_constraints
+from local_platform.native.environment import allowed_environment
 
 ROOT = Path(__file__).resolve().parents[2]
 MAX_BUNDLE_BYTES = 8 * 1024**2
@@ -126,7 +127,7 @@ class ResourceExecutionService:
                 raise HTTPException(422, '原生执行失败：' + str(value.get('error', 'worker exited'))[:600])
             lease.assert_current()
             return value
-        env = lease.child_environment(dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONPATH=str(ROOT),
+        env = lease.child_environment(allowed_environment(PYTHONDONTWRITEBYTECODE="1", PYTHONPATH=str(ROOT),
                                             SIM_PLATFORM_RESOURCE_PARENT_PID=str(os.getpid())))
         from local_platform.native.software_egl_driver import software_environment
         env.update(software_environment())

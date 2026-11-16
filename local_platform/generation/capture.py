@@ -26,6 +26,7 @@ from local_platform.native.content import canonical
 from local_platform.native.serde import now
 from .worker import code_identity as worker_code_identity
 from local_platform.execution_capacity import CapacityUnavailable
+from local_platform.native.environment import allowed_environment
 
 ROOT = Path(__file__).resolve().parents[2]
 LEASE_SECONDS = 8
@@ -197,7 +198,7 @@ class CaptureService:
         self._assert_current(record)
         lease = record["execution_lease"]
         pass_fds = lease.pass_fds
-        env = os.environ.copy()
+        env = allowed_environment()
         env.update(MUJOCO_GL="egl", PYOPENGL_PLATFORM="egl",
                    PYTHONPATH=str(ROOT) + os.pathsep + env.get("PYTHONPATH", ""))
         env = lease.child_environment(env)

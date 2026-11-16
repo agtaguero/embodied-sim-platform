@@ -7,6 +7,7 @@ import re
 
 from ..runtime_paths import runtime_env, runtime_source
 from .contracts import ASSET_REVISION, integer, task_record
+from local_platform.native.environment import allowed_environment
 
 # Use the upstream shell's native restart policy and Kit extensions as well as
 # main.py. This entrypoint does not edit source or camera implementations.
@@ -89,7 +90,7 @@ def prepare_workspace(spec):
     original = source / "scripts/eval_policy.sh"
     content = original.read_bytes()
     expected = subprocess.check_output(["git", "-C", str(source), "rev-parse", "HEAD:scripts/eval_policy.sh"],
-                                       text=True, timeout=30).strip()
+                                       text=True, timeout=30, env=allowed_environment()).strip()
     if hashlib.sha1(b"blob " + str(len(content)).encode() + b"\0" + content).hexdigest() != expected:
         raise ValueError("Native evaluation shell differs from its Git pin")
     text = content.decode()

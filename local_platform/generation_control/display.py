@@ -20,6 +20,7 @@ import stat
 import threading
 import time
 import uuid
+from local_platform.native.environment import allowed_environment
 
 # A fixed absolute script entry preserves the parent's cwd (relative runtime
 # settings) while importing this exact checkout, not a different cwd checkout.
@@ -261,8 +262,7 @@ class CatalogProcessLoader:
             self._finished.clear()
         process = None
         try:
-            env = os.environ.copy()
-            env.pop('PYTHONOPTIMIZE', None)
+            env = allowed_environment()
             env.update(PYTHONDONTWRITEBYTECODE='1', GIT_OPTIONAL_LOCKS='0')
             # Keep the raw runtime-root environment (including unset/relative/
             # symlink spelling) and cwd: catalog execution identities use it.

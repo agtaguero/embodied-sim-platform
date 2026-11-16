@@ -25,6 +25,7 @@ from local_platform.native.content import canonical, digest, safe_path
 from local_platform.native.processes import OwnedProcesses
 from local_platform.worker_resources import cpu_lease
 from .export_identity import code_identity as export_code_identity, verify_code_identity
+from local_platform.native.environment import allowed_environment
 
 def lerobot_python():
     return Path(os.environ.get("SIM_PLATFORM_LEROBOT_PYTHON", str(
@@ -57,7 +58,7 @@ def write_lerobot(directory, destination, *, lease, cancelled=lambda: False, max
     with tempfile.TemporaryDirectory(prefix="lerobot-", dir=destination.parent) as work:
         work = Path(work)
         code_sha256 = export_code_identity()
-        env = dict(os.environ, HF_HUB_OFFLINE="1", HF_DATASETS_OFFLINE="1",
+        env = allowed_environment(HF_HUB_OFFLINE="1", HF_DATASETS_OFFLINE="1",
                    HF_HOME=str(work / "cache"), HF_LEROBOT_HOME=str(work / "cache"),
                    PYTHONDONTWRITEBYTECODE="1", TOKENIZERS_PARALLELISM="false")
         env.pop("PYTHONPATH", None)

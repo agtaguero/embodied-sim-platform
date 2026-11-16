@@ -10,6 +10,7 @@ from local_platform.native.runtime_identity import runtime_identity
 from ..runtime_paths import runtime_python, runtime_source
 from .contract import PROTOCOL_IDS
 from .native import CATALOG, verified_bytes
+from local_platform.native.environment import allowed_environment
 
 
 def implementation_sources():
@@ -32,7 +33,7 @@ def inspect_interpreter(project, specification):
         raise ValueError("ManiSkill interpreter or fixed native evaluation dependencies differ")
     probe = subprocess.run([str(python), "-I", "-c",
         "import json,sys;print(json.dumps({'prefix':sys.prefix,'base_prefix':sys.base_prefix,'path':sys.path}))"],
-        text=True, capture_output=True, check=True, timeout=15)
+        text=True, capture_output=True, check=True, timeout=15, env=allowed_environment())
     paths = json.loads(probe.stdout)
     base = Path(paths["base_prefix"]).resolve(strict=True)
     if paths["prefix"] != str(environment) or not base.is_relative_to(project / ".runtimes/python"):

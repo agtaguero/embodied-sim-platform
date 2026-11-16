@@ -7,6 +7,7 @@ from local_platform.native.processes import OwnedProcesses
 from .contracts import integer
 from .native import prepare_workspace
 from .results import collect, execution_errors
+from local_platform.native.environment import allowed_environment
 
 
 class NativeProcessError(RuntimeError):
@@ -60,7 +61,7 @@ def execute(spec, policy_command, inventory, *, policy_port, wall_seconds,
     policy = engine = None
     failure = None
     owner = OwnedProcesses(output / "processes.json", context=ownership)
-    environment = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2]),
+    environment = {**allowed_environment(), "PYTHONPATH": str(Path(__file__).resolve().parents[2]),
                    "PYTHONDONTWRITEBYTECODE": "1", **(runtime_environment or {})}
 
     def check():

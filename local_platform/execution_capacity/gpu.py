@@ -6,12 +6,13 @@ import os
 import re
 import subprocess
 import sys
+from local_platform.native.environment import allowed_environment
 
 
 def discover():
     result = subprocess.run([
         'nvidia-smi', '--query-gpu=index,uuid,name,memory.total,memory.free,gpu_recovery_action',
-        '--format=csv,noheader,nounits'], capture_output=True, text=True, timeout=10)
+        '--format=csv,noheader,nounits'], capture_output=True, text=True, timeout=10, env=allowed_environment())
     devices = []
     for row in csv.reader(io.StringIO(result.stdout)):
         # Faulted devices can emit diagnostics beside healthy CSV rows.
@@ -61,7 +62,7 @@ print(json.dumps(values))
 
 def _cuda_visible_uuids():
     result = subprocess.run([sys.executable, '-c', _CUDA_VISIBLE_UUIDS],
-                            capture_output=True, text=True, timeout=10)
+                            capture_output=True, text=True, timeout=10, env=allowed_environment())
     if result.returncode:
         raise OSError('CUDA visible-device UUID query failed')
     values = json.loads(result.stdout)
@@ -122,7 +123,7 @@ def select(devices):
 
 
 def child_environment(uuid, environment=None, *, cpu_slots=None):
-    env = dict(os.environ if environment is None else environment)
+    env = allowed_environment() if environment is None else dict(environment)
     if cpu_slots is None:
         from local_platform.native.cpu_resources import assigned_cpu_threads
         cpu_slots = assigned_cpu_threads(env)

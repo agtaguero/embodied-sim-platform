@@ -20,6 +20,7 @@ from ..resources.service import reference
 from ..vla.catalog import MODELS as VLA_MODELS
 from .bindings import ResourceEvaluationBindings, ROOT, implementation_identity
 from .models import ResourceEvaluationRequest
+from local_platform.native.environment import allowed_environment
 
 SOURCE = "qualified_composed_instances"
 TERMINAL = {"succeeded", "failed", "cancelled"}
@@ -401,7 +402,7 @@ class ResourceEvaluationService:
                 "frozen_contract": binding["frozen_contract"], "output_dir": str(directory), "max_wall_seconds": run["max_wall_seconds"]}
             path = directory / "request-private.json"
             atomic_private_json(path, request)  # Embeds the policy bearer token.
-            env = dict(os.environ, PYTHONPATH=str(ROOT) + os.pathsep + os.environ.get("PYTHONPATH", ""),
+            env = allowed_environment(PYTHONPATH=str(ROOT) + os.pathsep + os.environ.get("PYTHONPATH", ""),
                 PYTHONUNBUFFERED="1", MUJOCO_GL="egl")
             with (directory / "worker.log").open("w") as log:
                 with self.manager.proc_lock:

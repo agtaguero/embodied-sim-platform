@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+from local_platform.native.environment import allowed_environment
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG_PATH = ROOT / "config/runtime-specs/maniskill/tasks.json"
@@ -77,7 +78,7 @@ except RuntimeError:
 print(json.dumps({'version':importlib.metadata.version('mani-skill'), 'physx_version':sapien.physx.version(), 'cuda_available':torch.cuda.is_available(), 'render_device_available':render_device_available, 'tasks':sorted(REGISTERED_ENVS), 'svgpathtools':importlib.util.find_spec('svgpathtools') is not None}))
 """
     asset_root = Path(os.environ.get("MS_ASSET_DIR", str(ASSET_ROOT)))
-    env = dict(os.environ, MS_ASSET_DIR=str(asset_root), MPLCONFIGDIR=str(ROOT / ".cache/matplotlib"))
+    env = allowed_environment(MS_ASSET_DIR=str(asset_root), MPLCONFIGDIR=str(ROOT / ".cache/matplotlib"))
     try:
         result = subprocess.run([str(python), "-c", probe], env=env, text=True, capture_output=True, timeout=25, check=True)
         data = json.loads(result.stdout.strip().splitlines()[-1])
@@ -382,12 +383,12 @@ def _download_cached_archive(url, destination, checksum=None):
                    "--dir", str(destination.parent), "--out", destination.name]
         if checksum:
             command.append(f"--checksum=sha-256={checksum}")
-        result = subprocess.run([*command, url], timeout=3600)
+        result = subprocess.run([*command, url], timeout=3600, env=allowed_environment())
         if result.returncode == 13 and destination.exists():
             # GitHub codeload has no length/range support. A partial archive
             # from another transport must be restarted, not falsely resumed.
             command[command.index("--allow-overwrite=false")] = "--allow-overwrite=true"
-            result = subprocess.run([*command, url], timeout=3600)
+            result = subprocess.run([*command, url], timeout=3600, env=allowed_environment())
         result.check_returncode()
     else:
         # The optional accelerator does not change the native asset source.

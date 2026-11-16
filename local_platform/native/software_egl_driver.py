@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+from local_platform.native.environment import allowed_environment
 
 ENVIRONMENT = {"LIBGL_ALWAYS_SOFTWARE": "1", "MUJOCO_GL": "egl", "PYOPENGL_PLATFORM": "egl",
                # Empty CUDA visibility hides every GPU while avoiding robosuite
@@ -22,7 +23,7 @@ def _library_path(name, setting):
     for directory in os.environ.get("LD_LIBRARY_PATH", "").split(os.pathsep):
         if directory and (Path(directory) / soname).is_file():
             return (Path(directory) / soname).resolve(strict=True)
-    result = subprocess.run(["ldconfig", "-p"], capture_output=True, text=True, timeout=5, check=True)
+    result = subprocess.run(["ldconfig", "-p"], capture_output=True, text=True, timeout=5, check=True, env=allowed_environment())
     paths = {Path(line.split("=>", 1)[1].strip()).resolve(strict=True)
              for line in result.stdout.splitlines()
              if "=>" in line and line.split()[0] == soname}

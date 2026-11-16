@@ -23,6 +23,7 @@ from .constants import ROOT, TERMINAL
 from .models import RunCreate
 from .repository import Store
 from .results import validate_worker_result
+from local_platform.native.environment import allowed_environment
 
 NATIVE_SOURCES = frozenset({"robotwin_native", "robocasa_native_stream", "robodojo_native", "maniskill_native",
                             "simpler_native", "robotwin_serial_native", "robocasa_serial_native", "libero_native"})
@@ -270,7 +271,7 @@ class Manager:
     def execution_environment(self, run_id, environment=None):
         with self.proc_lock:
             lease = self.execution_leases.get(run_id)
-        return lease.child_environment(environment) if lease else dict(os.environ if environment is None else environment)
+        return lease.child_environment(environment) if lease else (allowed_environment() if environment is None else dict(environment))
 
     def prepare(self, spec: RunCreate, *, policy_binding=None) -> dict:
         if getattr(self, "cluster_execution", None) is not None:
@@ -780,7 +781,7 @@ class Manager:
         argv = run["_command_prefix"] + ["--spec", str(output / "spec.json"), "--output-dir", str(output)]
         if policy_config:
             argv += ["--policy-config", str(policy_config)]
-        env = os.environ.copy()
+        env = allowed_environment()
         env.update(PYTHONUNBUFFERED="1")
         env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
         if binding.get("rpc_overlay"):

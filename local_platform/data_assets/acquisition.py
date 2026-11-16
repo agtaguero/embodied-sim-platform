@@ -18,6 +18,7 @@ from .registry import canonical, digest
 from .service import identifier, now
 from local_platform.data_assets.dataset import atomic_json, read_json
 from local_platform.worker_resources import DispatchPool, cpu_lease, reap_process
+from local_platform.native.environment import allowed_environment
 
 ROOT = Path(__file__).resolve().parents[2]
 ACTIVE = {'QUEUED','RUNNING','CANCELLING'}
@@ -288,7 +289,7 @@ class OfficialAcquisitionService:
                 atomic_json(directory/'request.json',request)
                 response_file.unlink(missing_ok=True)
                 if remaining<=0: raise ValueError('累计时间预算已耗尽')
-                environment = execution_lease.child_environment(dict(os.environ, PYTHONPATH=str(ROOT), HDF5_PLUGIN_PATH='', SIM_PLATFORM_ACQUISITION_PARENT_PID=str(os.getpid())))
+                environment = execution_lease.child_environment(allowed_environment(PYTHONPATH=str(ROOT), HDF5_PLUGIN_PATH='', SIM_PLATFORM_ACQUISITION_PARENT_PID=str(os.getpid())))
                 with self.assets.repository.lock:
                     current = self._get(self.assets.repository.db,operation_id)
                     if current['status']=='CANCELLING' or self.stop.is_set(): raise ValueError('获取已取消')

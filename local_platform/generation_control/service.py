@@ -29,6 +29,7 @@ from local_platform.generation_control.dataset_lifecycle import DatasetLifecycle
 from local_platform.generation.catalog_snapshot import CatalogSnapshot
 from local_platform.generation.native_validation import NativeValidationMixin
 from local_platform.generation.worker import ROOT, code_identity
+from local_platform.native.environment import allowed_environment
 
 TERMINAL = {"succeeded", "partial", "failed", "cancelled", "interrupted"}
 WORKER_SCRIPT = ROOT / "local_platform/generation/worker.py"
@@ -722,7 +723,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 spec = dict(plan, runtime_job_id=job_id,
                             resume={"completed_indices": [v["index"] for v in candidates], "accepted_episodes": self._counts(candidates)["accepted_episodes"]})
                 atomic_json(directory / "spec.json", spec)
-                env = os.environ.copy()
+                env = allowed_environment()
                 env.update(PYTHONUNBUFFERED="1", MUJOCO_GL="egl", OMNI_KIT_ACCEPT_EULA="YES")
                 for field in ("software_renderer", "software_rendering"):
                     if field in plan["execution"]:
@@ -1168,7 +1169,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
     def _import_archive(self, archive, import_id, lease):
         staging = self.root / "imports" / import_id
         staging.parent.mkdir(exist_ok=True)
-        environment = os.environ.copy()
+        environment = allowed_environment()
         environment["PYTHONPATH"] = str(ROOT) + os.pathsep + environment.get("PYTHONPATH", "")
         environment = lease.child_environment(environment)
         try:

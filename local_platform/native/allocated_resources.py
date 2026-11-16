@@ -14,6 +14,7 @@ import sys
 import uuid
 
 from .cpu_resources import assigned_cpu_threads
+from local_platform.native.environment import allowed_environment
 
 
 _BOUND_SAPIEN = None
@@ -196,7 +197,7 @@ def configure_isaaclab():
     assigned = _require_gpu_lease()
     _verify_cuda(assigned)
     result = subprocess.run(["nvidia-smi", "--query-gpu=index,uuid", "--format=csv,noheader,nounits"],
-                            capture_output=True, text=True, check=True, timeout=10)
+                            capture_output=True, text=True, check=True, timeout=10, env=allowed_environment())
     matches = [int(row[0].strip()) for row in csv.reader(io.StringIO(result.stdout))
                if len(row) == 2 and row[0].strip().isdecimal() and row[1].strip() == assigned]
     if len(matches) != 1:

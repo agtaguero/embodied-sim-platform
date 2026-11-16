@@ -4,6 +4,7 @@ import json
 from pathlib import Path, PurePosixPath
 import subprocess
 import re
+from local_platform.native.environment import allowed_environment
 
 
 class IncompleteInstallationError(ValueError):
@@ -113,7 +114,7 @@ def validate_installation(directory, key, *, verify_bytes=False):
 
 
 def verify_source(source, revision):
-    actual = subprocess.check_output(["git", "-C", str(source), "rev-parse", "HEAD"], text=True, timeout=15).strip()
-    changes = subprocess.check_output(["git", "-C", str(source), "status", "--porcelain", "--untracked-files=no"], text=True, timeout=15).strip()
+    actual = subprocess.check_output(["git", "-C", str(source), "rev-parse", "HEAD"], text=True, timeout=15, env=allowed_environment()).strip()
+    changes = subprocess.check_output(["git", "-C", str(source), "status", "--porcelain", "--untracked-files=no"], text=True, timeout=15, env=allowed_environment()).strip()
     if actual != revision or changes:
         raise ValueError("Pinned model source changed; rebuild and revalidate this release")

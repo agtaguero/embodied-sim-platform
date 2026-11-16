@@ -3,6 +3,7 @@ from pathlib import Path
 import subprocess
 
 from local_platform.runtime_paths import runtime_source
+from local_platform.native.environment import allowed_environment
 
 
 def frozen_sources(root, records):
@@ -12,7 +13,7 @@ def frozen_sources(root, records):
 
         def git(*args):
             return subprocess.check_output(['git', '-C', str(path), *args],
-                text=True, stderr=subprocess.PIPE, timeout=15).strip()
+                text=True, stderr=subprocess.PIPE, timeout=15, env=allowed_environment()).strip()
 
         if (git('rev-parse', 'HEAD') != record['revision'] or
                 git('status', '--porcelain', '--untracked-files=no', '--ignore-submodules=untracked')):

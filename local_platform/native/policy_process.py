@@ -14,6 +14,7 @@ import time
 from .policy_protocol import (PolicyError, PolicyTimeout, PolicyRemoteError,
     is_sha256 as _sha, json_bytes as _json, validate_rng as _validate_rng)
 from .processes import process_identity
+from local_platform.native.environment import allowed_environment
 
 
 class JsonPolicyTransport(ABC):
@@ -77,7 +78,7 @@ class JsonPolicyTransport(ABC):
                                             stderr=self._stderr, start_new_session=True, bufsize=0,
                                             close_fds=True, pass_fds=inherited,
                                             cwd=Path(__file__).resolve().parents[2],
-                                            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+                                            env=allowed_environment(PYTHONDONTWRITEBYTECODE="1"))
             self.process_identity = process_identity(self.process.pid)
             if process_started:
                 process_started(self.process_identity)

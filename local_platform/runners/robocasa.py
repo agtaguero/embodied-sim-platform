@@ -9,6 +9,7 @@ from pathlib import Path
 import subprocess
 import sys
 from local_platform.runtime_paths import runtime_source
+from local_platform.native.environment import allowed_environment
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -21,7 +22,7 @@ def verified_source(benchmark, source_path=None):
     manifest = catalog(benchmark)
     source = Path(source_path or runtime_source(ROOT, f"{benchmark}-source")).resolve()
     def git(*args):
-        return subprocess.check_output(["git", "-C", str(source), *args], text=True, stderr=subprocess.PIPE, timeout=30).strip()
+        return subprocess.check_output(["git", "-C", str(source), *args], text=True, stderr=subprocess.PIPE, timeout=30, env=allowed_environment()).strip()
     try:
         revision = git("rev-parse", "HEAD")
         if revision != manifest["source"]["revision"]:
@@ -46,7 +47,7 @@ def versions(*names):
 def require_nvidia_gpu():
     try:
         result = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
-                                capture_output=True, text=True, timeout=15)
+                                capture_output=True, text=True, timeout=15, env=allowed_environment())
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise RuntimeError("Native rendered benchmark requires an accessible NVIDIA GPU") from exc
     if result.returncode or not result.stdout.strip():

@@ -4,11 +4,12 @@ from pathlib import Path
 import subprocess
 
 from .contracts import digest, regular_bytes
+from local_platform.native.environment import allowed_environment
 
 
 def _git(source: Path, *args):
     return subprocess.check_output(["git", "-C", str(source), *args], text=True,
-                                   stderr=subprocess.PIPE, timeout=60).strip()
+                                   stderr=subprocess.PIPE, timeout=60, env=allowed_environment()).strip()
 
 
 def _selected_source(name, path):

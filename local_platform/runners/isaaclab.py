@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+from local_platform.native.environment import allowed_environment
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE_REVISION = "4b081ff69eee56bb65137b762f2d265eb92ec36e"
@@ -24,7 +25,7 @@ def source_identity():
     """Verify pinned source and cached official assets without native imports."""
     source = ROOT / ".runtimes/sources/isaaclab-source"
     def git(*args):
-        return subprocess.check_output(["git", "-C", str(source), *args], text=True, timeout=30).strip()
+        return subprocess.check_output(["git", "-C", str(source), *args], text=True, timeout=30, env=allowed_environment()).strip()
     if git("rev-parse", "HEAD") != SOURCE_REVISION:
         raise RuntimeError("Isaac Lab source does not match the supported pinned revision")
     if git("status", "--porcelain", "--untracked-files=no"):

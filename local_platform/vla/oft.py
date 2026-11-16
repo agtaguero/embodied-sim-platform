@@ -20,6 +20,7 @@ import sys
 from types import ModuleType
 
 from .catalog import OFT_TRANSFORMERS_REVISION as TRANSFORMERS_REVISION
+from local_platform.native.environment import allowed_environment
 
 SOURCE_REVISION = "e4287e94541f459edc4feabc4e181f537cd569a8"
 MODEL_REPOSITORY = "moojink/openvla-7b-oft-finetuned-libero-10"
@@ -29,7 +30,7 @@ UNNORM_KEY = "libero_10_no_noops"
 
 def _verify_checkout(directory: Path, revision: str):
     def git(*args):
-        return subprocess.check_output(["git", "-C", str(directory), *args], text=True, timeout=30).strip()
+        return subprocess.check_output(["git", "-C", str(directory), *args], text=True, timeout=30, env=allowed_environment()).strip()
     if git("rev-parse", "HEAD") != revision or git("status", "--porcelain", "--untracked-files=no"):
         raise RuntimeError(f"OFT requires clean pinned source {revision} at {directory}")
 

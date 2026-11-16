@@ -1,11 +1,11 @@
 """Supervise one original PPO invocation and retain operational failures."""
-import os
 from pathlib import Path
 import time
 
 from local_platform.native.processes import OwnedProcesses
 from .native import prepare_workspace
 from .results import collect
+from local_platform.native.environment import allowed_environment
 
 
 def execute(spec, *, wall_seconds=3600, log_bytes=8 * 1024**2, cancelled=lambda: False,
@@ -17,7 +17,7 @@ def execute(spec, *, wall_seconds=3600, log_bytes=8 * 1024**2, cancelled=lambda:
     prepare_workspace(spec)
     log = output / "native.log"
     owner = OwnedProcesses(output / "processes.json", context=ownership)
-    environment = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2]),
+    environment = {**allowed_environment(), "PYTHONPATH": str(Path(__file__).resolve().parents[2]),
                    "PYTHONDONTWRITEBYTECODE": "1"}
     if runtime_environment:
         environment.update(runtime_environment)

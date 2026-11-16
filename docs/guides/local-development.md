@@ -17,6 +17,12 @@
 原生环境、源码与模型安装见[运行环境](runtime-layout.md)和[基准目录](../benchmarks/benchmarks.md)。
 使用固定规格，安装结果不等于任务验收通过；任务请求只选择已登记的入口。
 
+控制面启动的子进程只继承白名单内的环境变量：路径、语言区域、临时目录、设备与渲染、代理与证书、
+模型缓存目录、`SIM_PLATFORM_*` 及 `LC_`/`XDG_`/`CUDA_`/`NVIDIA_`/`MESA_` 等前缀。名称含 TOKEN、SECRET、
+PASSW、CREDENTIAL、PRIVATE、API_KEY、ACCESS_KEY、AUTH、COOKIE 的变量即使匹配前缀也不传递；
+其他设置由调用处显式写入。清单见 [environment.py](../../local_platform/native/environment.py)。
+运维方运行的外部推理 host 按自身配置传递环境，仅去掉其访问密钥；Kubernetes Pod 的环境由部署注入。
+
 ## 软件检查
 
 ```bash

@@ -19,6 +19,7 @@ from ..native.service_gate import ConcurrentServiceGate
 from ..worker_resources import cpu_lease, reap_process
 
 from ..resources.service import reference
+from local_platform.native.environment import allowed_environment
 
 ROOT = Path(__file__).resolve().parents[2]
 MAX_RESULT = 18 * 1024**2
@@ -333,7 +334,7 @@ class AssetInspectionService:
             value = result.json('result.json', MAX_RESULT)
             lease.assert_current()
             return value
-        env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', PYTHONPATH=str(ROOT),
+        env = allowed_environment(PYTHONDONTWRITEBYTECODE='1', PYTHONPATH=str(ROOT),
                    SIM_PLATFORM_ASSET_PARENT_PID=str(os.getpid()))
         env = lease.child_environment(env)
         if self.worker_module == 'local_platform.composed_tasks.worker' and request.get('render'):

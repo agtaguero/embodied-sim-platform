@@ -7,6 +7,7 @@ import subprocess
 import numpy as np
 
 from ..native import CandidateStop
+from local_platform.native.environment import allowed_environment
 
 PERMUTATION = (5, 6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4)
 CAMERAS = ('robot0_agentview_left', 'robot0_eye_in_hand')
@@ -19,7 +20,7 @@ def runtime_identity(runtime_root):
     casa = verified_source('robocasa', root/'.runtimes/sources/robocasa-source')
     suite = root/'.runtimes/sources/robocasa-robosuite-source'
     def git(*args):
-        return subprocess.check_output(['git','-C',str(suite),*args], text=True, stderr=subprocess.PIPE, timeout=30).strip()
+        return subprocess.check_output(['git','-C',str(suite),*args], text=True, stderr=subprocess.PIPE, timeout=30, env=allowed_environment()).strip()
     if git('rev-parse','HEAD') != SUITE_REVISION or git('status','--porcelain','--untracked-files=no'):
         raise ValueError('RoboCasa replay requires the fixed clean Robosuite source')
     return dict(robocasa=casa, robosuite=dict(source_path=str(suite), revision=SUITE_REVISION, tracked_source_clean=True))

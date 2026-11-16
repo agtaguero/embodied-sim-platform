@@ -6,6 +6,7 @@ import subprocess
 import re
 
 from packaging.version import Version
+from local_platform.native.environment import allowed_environment
 
 
 def runtime_identity(python):
@@ -17,7 +18,7 @@ def runtime_identity(python):
             "'metadata_files':sorted({str(pathlib.Path(d._path)/n) for d in ds "
             "for n in ('METADATA','RECORD','direct_url.json') if (pathlib.Path(d._path)/n).is_file()})}))")
     result = subprocess.run([str(python), "-I", "-c", code], capture_output=True, text=True,
-                            timeout=30, check=True)
+                            timeout=30, check=True, env=allowed_environment())
     if len(result.stdout) > 2 * 1024**2:
         raise ValueError("Runtime metadata exceeds qualification budget")
     value = json.loads(result.stdout)
@@ -51,7 +52,7 @@ def inspect_environment(project, runtime, *, allowed_sources=(), modules=None, p
         "print(json.dumps({'prefix':sys.prefix,'base_prefix':sys.base_prefix,'path':sys.path,"
         "'sources':{name:list(s.submodule_search_locations or []) if s else [] for name,s in specs.items()}}))",
         json.dumps(list(modules))],
-        text=True, capture_output=True, check=True, timeout=15)
+        text=True, capture_output=True, check=True, timeout=15, env=allowed_environment())
     paths = json.loads(probe.stdout)
     base = Path(paths["base_prefix"]).resolve(strict=True)
     if (paths["prefix"] != str(environment) or environment.resolve(strict=True) != environment

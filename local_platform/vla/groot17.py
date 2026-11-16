@@ -18,6 +18,7 @@ import subprocess
 import sys
 
 import numpy as np
+from local_platform.native.environment import allowed_environment
 
 
 SOURCE_REVISION = "dac54b313160c201c450f97df0fd74ebd379c892"
@@ -119,7 +120,7 @@ class Adapter:
         source_path = Path(source_path).resolve(strict=True)
         revision = subprocess.check_output(
             ["git", "-C", str(source_path), "rev-parse", "HEAD"], text=True
-        ).strip()
+        , env=allowed_environment()).strip()
         if revision != SOURCE_REVISION:
             raise ValueError(f"GR00T source revision must be {SOURCE_REVISION}; got {revision}")
         cache = self.checkpoint_dir / "dependencies/huggingface"

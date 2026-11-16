@@ -7,6 +7,7 @@ import struct
 import xml.etree.ElementTree as ET
 
 from local_platform.native.content import digest
+from local_platform.native.environment import allowed_environment
 
 
 def _xml(path):
@@ -55,7 +56,7 @@ def _self_contained_glb(path):
 
 def panda_identity(python):
     probe = subprocess.run([python, '-c', "import importlib.metadata as m;print(m.distribution('mani-skill').locate_file('mani_skill/assets/robots/panda'))"],
-                           capture_output=True, text=True, timeout=15, check=True)
+                           capture_output=True, text=True, timeout=15, check=True, env=allowed_environment())
     root = Path(probe.stdout.strip()).resolve()
     if not root.is_dir():
         raise ValueError('Cannot resolve the installed capture Panda asset tree')

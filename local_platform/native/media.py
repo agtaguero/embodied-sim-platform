@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 
 from .cpu_resources import assigned_cpu_threads
+from local_platform.native.environment import allowed_environment
 
 
 class MediaRecorder:
@@ -81,7 +82,7 @@ class MediaRecorder:
                 "-movflags", "+faststart", "-f", "mp4", str(self._temporary)]
         # Inherit the worker process group so cancellation also kills the encoder.
         self._process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
-                                         stderr=self._stderr)
+                                         stderr=self._stderr, env=allowed_environment())
 
     def _encoder_error(self):
         if self._stderr is None:

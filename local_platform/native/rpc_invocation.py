@@ -1,11 +1,11 @@
 """Supervise a native evaluator and its independent continuous socket policy."""
 import json
-import os
 from pathlib import Path
 import tempfile
 import time
 
 from local_platform.native.processes import OwnedProcesses
+from local_platform.native.environment import allowed_environment
 
 
 class NativeProcessError(RuntimeError):
@@ -24,7 +24,7 @@ def execute(spec, *, prepare_workspace, collect, wall_seconds=3600, startup_seco
         output = Path(spec["cwd"])
         logs = {name: output / f"{name}.log" for name in ("policy", "native")}
         owner = OwnedProcesses(output / "processes.json", context=ownership)
-        environment = {**os.environ, **spec.get('environment', {}),
+        environment = {**allowed_environment(), **spec.get('environment', {}),
                        "PYTHONPATH": spec["project"], "PYTHONDONTWRITEBYTECODE": "1", "PYTHONNOUSERSITE": "1", **(runtime_environment or {})}
         environment.pop('PYTHONHOME', None)
         environment.pop('PYTHONUSERBASE', None)

@@ -22,6 +22,7 @@ from .registry import canonical, digest
 from .service import identifier, now
 from ..read_cache import ReadCache
 from ..worker_resources import cpu_lease, reap_process
+from local_platform.native.environment import allowed_environment
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -225,7 +226,7 @@ class RolloutAssets:
             fingerprints=self._files(directory,expected_files) if expected_files is not None else None
             source=Path(tmp)/'expected.json'; output=Path(tmp)/'result.json'
             atomic_json(source,expected)
-            env=lease.child_environment(dict(os.environ, PYTHONPATH=str(ROOT)))
+            env=lease.child_environment(allowed_environment(PYTHONPATH=str(ROOT)))
             command=[self.python,'-m','local_platform.data_assets.rollout_dataset',
                      '--directory',str(directory),'--expected',str(source),'--output',str(output)]
             with self.process_lock:
@@ -413,7 +414,7 @@ class RolloutAssets:
                 module='local_platform.data_assets.rollout_delivery'
                 report_path=tmp/'report.json';atomic_json(report_path,report)
                 arguments+=['--report',str(report_path),'--destination',str(destination)]
-            env=lease.child_environment(dict(os.environ, PYTHONPATH=str(ROOT)))
+            env=lease.child_environment(allowed_environment(PYTHONPATH=str(ROOT)))
             with self.process_lock:
                 if self.stop.is_set(): raise HTTPException(409,'旧数据读回服务正在停止')
                 process=subprocess.Popen([self.python,'-m',module,*arguments],cwd=ROOT,env=env,

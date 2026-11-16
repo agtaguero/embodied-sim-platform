@@ -12,6 +12,7 @@ import subprocess
 import time
 from local_platform.benchmarks.catalog import ACTIVE_BENCHMARKS, manifest, manifest_digest, protocol_presets
 from .runtime_paths import runtime_python, runtime_source
+from local_platform.native.environment import allowed_environment
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = ("numpy", "gymnasium", "mujoco", "robosuite", "robocasa", "libero", "bddl", "gym", "mani-skill", "mani-skill2", "mani-skill2-real2sim", "simpler-env", "sapien", "torch", "mplib", "nvidia-curobo", "toppra", "grpcio", "protobuf")
@@ -51,7 +52,7 @@ for name in %r:
 print(json.dumps(result))
 """ % (PACKAGES,)
     try:
-        result = subprocess.run([path, "-c", script], capture_output=True, text=True, timeout=10)
+        result = subprocess.run([path, "-c", script], capture_output=True, text=True, timeout=10, env=allowed_environment())
         if result.returncode:
             raise RuntimeError(result.stderr[-500:] or f"exit {result.returncode}")
         return json.loads(result.stdout.strip().splitlines()[-1])
@@ -70,7 +71,7 @@ def _gpu(freshness: int) -> dict:
     if not executable:
         return {"available": False, "devices": [], "reason": "未找到 nvidia-smi"}
     try:
-        result = subprocess.run([executable, "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=5)
+        result = subprocess.run([executable, "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=5, env=allowed_environment())
         if result.returncode:
             return {"available": False, "devices": [], "reason": result.stderr.strip() or result.stdout.strip()}
         devices = []
@@ -218,7 +219,7 @@ def _benchmark_status(key: str, python: str, source: str, freshness: int) -> dic
             return {"reason": f"LIBERO 固定源码或资产校验失败：{exc}"}
     module = {"maniskill": "maniskill", "robocasa": "robocasa", "robotwin": "robotwin", "simpler": "simpler"}[key]
     script = "from local_platform.runners import " + module + " as runner; import json,sys; print(json.dumps(runner.runtime_status(sys.executable, sys.argv[1])))"
-    env = os.environ.copy()
+    env = allowed_environment()
     env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
     env.setdefault("MUJOCO_GL", "egl")
     env.setdefault("MS_ASSET_DIR", str(ROOT / ".runtimes/assets/maniskill"))

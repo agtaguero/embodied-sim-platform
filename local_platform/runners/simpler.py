@@ -10,6 +10,7 @@ import subprocess
 import sys
 
 from .robocasa import catalog, require_nvidia_gpu, selected_task, verified_source, versions
+from local_platform.native.environment import allowed_environment
 
 
 def protocol_preset(preset_id, task):
@@ -58,7 +59,7 @@ def source_identity(source_path=None):
     identity = verified_source("simpler", source_path)
     source = Path(identity["source_path"])
     native = source / "ManiSkill2_real2sim"
-    revision = subprocess.check_output(["git", "-C", str(native), "rev-parse", "HEAD"], text=True, timeout=30).strip()
+    revision = subprocess.check_output(["git", "-C", str(native), "rev-parse", "HEAD"], text=True, timeout=30, env=allowed_environment()).strip()
     if revision != identity["native_revision"]:
         raise RuntimeError("SimplerEnv native ManiSkill2 submodule revision differs")
     required = ["data/hab2_bench_assets/stages/google_pick_coke_can_1_v4.glb",

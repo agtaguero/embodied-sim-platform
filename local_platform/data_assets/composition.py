@@ -22,6 +22,7 @@ from local_platform.data_assets.dataset import atomic_json, read_json, read_mani
 from local_platform.native.content import digest, safe_path
 from local_platform.execution_capacity.configuration import dispatch_workers
 from local_platform.worker_resources import DispatchPool, cpu_lease, reap_process
+from local_platform.native.environment import allowed_environment
 
 ROOT = Path(__file__).resolve().parents[2]
 ACTIVE = {'QUEUED', 'RUNNING', 'PUBLISHING'}
@@ -171,7 +172,7 @@ class DatasetCompositionService:
         request_file, response_file = directory / 'request.json', directory / 'response.json'
         atomic_json(request_file, request)
         response_file.unlink(missing_ok=True)
-        environment = execution_lease.child_environment(dict(os.environ, PYTHONPATH=str(ROOT),
+        environment = execution_lease.child_environment(allowed_environment(PYTHONPATH=str(ROOT),
                            SIM_PLATFORM_COMPOSITION_PARENT_PID=str(os.getpid())))
         with self.lock:
             if self.stop.is_set():

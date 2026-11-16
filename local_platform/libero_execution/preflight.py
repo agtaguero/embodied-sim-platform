@@ -1,7 +1,6 @@
 """Freeze current checkpoint admission and independent native sequence inputs."""
 from local_platform.native.source_identity import execution_sources
 import json
-import os
 from pathlib import Path
 import subprocess
 
@@ -14,6 +13,7 @@ from ..vla.catalog import MODELS
 from ..vla.source_identity import implementation_sources as policy_sources
 from .contract import PROTOCOL_ID
 from .native import validate_checkpoint_tasks
+from local_platform.native.environment import allowed_environment
 
 
 def implementation_sources(key):
@@ -51,7 +51,7 @@ def freeze(project, models, plan, model_id):
     argv = [str(runtime_python(project, 'libero')), '-m', 'local_platform.libero_execution.probe']
     for task_id in task_ids:
         argv.extend(('--task', task_id))
-    environment = {**os.environ, 'PYTHONPATH': str(project), 'PYTHONDONTWRITEBYTECODE': '1'}
+    environment = allowed_environment(PYTHONPATH=str(project), PYTHONDONTWRITEBYTECODE='1')
     environment.pop('PYTHONHOME', None)
     try:
         probe = subprocess.run(argv, cwd=project, env=environment, capture_output=True, text=True, timeout=120, check=True)

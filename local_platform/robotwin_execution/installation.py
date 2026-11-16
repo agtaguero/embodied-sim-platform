@@ -15,6 +15,7 @@ import subprocess
 import sys
 
 from . import io, policy
+from local_platform.native.environment import allowed_environment
 
 ROOT = Path(__file__).resolve().parents[2]
 ARCHIVE_REVISION = "a967b852afa21a9cbf19a198f7e653109042e87c"
@@ -173,7 +174,7 @@ def list_asset_ids(model_root):
 
 
 def _runtime_environment():
-    return {**os.environ, "JAX_PLATFORMS": "cpu", "CUDA_VISIBLE_DEVICES": "",
+    return {**allowed_environment(), "JAX_PLATFORMS": "cpu", "CUDA_VISIBLE_DEVICES": "",
             "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "PYTHONDONTWRITEBYTECODE": "1"}
 
 

@@ -15,6 +15,7 @@ import sys
 import urllib.parse
 
 import numpy as np
+from local_platform.native.environment import allowed_environment
 
 SOURCE_REVISION = "215abfb217dbac7d5f1273282331b9b1866c0479"
 ROOT = Path(__file__).resolve().parents[2]
@@ -65,7 +66,7 @@ class Adapter:
             raise ValueError("The local pi05_libero runtime requires the first visible CUDA device")
         checkpoint_dir, source_path = Path(checkpoint_dir).resolve(), Path(source_path).resolve()
         specification = json.loads((SPECIFICATION / "source.json").read_text())
-        revision = subprocess.check_output(["git", "-C", str(source_path), "rev-parse", "HEAD"], text=True).strip()
+        revision = subprocess.check_output(["git", "-C", str(source_path), "rev-parse", "HEAD"], text=True, env=allowed_environment()).strip()
         if revision != SOURCE_REVISION:
             raise ValueError("OpenPI source revision differs from the registered official release")
         for relative, expected in specification["files_sha256"].items():

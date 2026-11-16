@@ -65,7 +65,9 @@ def test_frozen_source_verifier_rejects_changed_or_dirty_source(tmp_path, monkey
 
     def git(command, **kwargs):
         assert command[:3] == ['git', '-C', str(source)]
-        assert kwargs == {'text': True, 'stderr': source_repositories.subprocess.PIPE, 'timeout': 15}
+        from local_platform.native.environment import allowed_environment
+        assert kwargs == {'text': True, 'stderr': source_repositories.subprocess.PIPE, 'timeout': 15,
+                          'env': allowed_environment()}
         calls.append(command[3:])
         return revision if command[3] == 'rev-parse' else status
 

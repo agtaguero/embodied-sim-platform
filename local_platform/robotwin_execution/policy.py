@@ -27,6 +27,7 @@ from PIL import Image
 
 from local_platform.native.processes import await_startup_gate, bind_parent_lifetime
 from . import io
+from local_platform.native.environment import allowed_environment
 
 PROTOCOL = "robotwin-policy-json.v2"
 MAX_PACKET = 24 * 1024**2
@@ -214,17 +215,17 @@ def validate_pi05_binding(binding):
         raise ValueError("Policy bridge code must be explicitly frozen in the model binding")
     if binding.get("io_sha256") != _file_sha(io.__file__):
         raise ValueError("Bilateral IO code must be explicitly frozen in the model binding")
-    revision = subprocess.check_output(["git", "-C", str(source), "rev-parse", "HEAD"], text=True).strip()
+    revision = subprocess.check_output(["git", "-C", str(source), "rev-parse", "HEAD"], text=True, env=allowed_environment()).strip()
     if revision != SOURCE_REVISION:
         raise ValueError("OpenPI source checkout revision mismatch")
     if subprocess.run(["git", "-C", str(source), "diff", "--quiet", "HEAD", "--",
-                       "src/openpi", "packages/openpi-client/src"], check=False).returncode:
+                       "src/openpi", "packages/openpi-client/src"], check=False, env=allowed_environment()).returncode:
         raise ValueError("Frozen upstream OpenPI source has tracked modifications")
     files = binding["source_files_sha256"]
     required = {str(p.relative_to(source)) for directory in (source / "src/openpi", source / "packages/openpi-client/src")
                 for p in directory.rglob("*.py")}
     tracked = set(subprocess.check_output(["git", "-C", str(source), "ls-tree", "-r", "--name-only", "HEAD", "--",
-                                         "src/openpi", "packages/openpi-client/src"], text=True).splitlines())
+                                         "src/openpi", "packages/openpi-client/src"], text=True, env=allowed_environment()).splitlines())
     if not required.issubset(tracked):
         raise ValueError("Frozen OpenPI import roots contain untracked Python source")
     if not required or not required.issubset(files) or files.get("src/openpi/policies/policy.py") != POLICY_SHA256:

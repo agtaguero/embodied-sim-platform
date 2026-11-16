@@ -1,6 +1,5 @@
 """Supervised registration for the three fixed public checkpoints, without ML imports."""
 import json
-import os
 import queue
 import subprocess
 import threading
@@ -16,6 +15,7 @@ from .artifacts import IncompleteInstallationError, validate_installation, verif
 from .catalog import MODELS, ROOT, paths, owns_model
 from .source_identity import implementation_sources
 from local_platform.integration.native_profile import IO_PROFILE, protocol
+from local_platform.native.environment import allowed_environment
 
 
 def runtime_identity(key):
@@ -23,7 +23,7 @@ def runtime_identity(key):
     result = subprocess.run([str(locations["python"]), "-I", "-c",
         "import importlib.metadata as m,json,sys; print(json.dumps({'python':sys.executable,"
         "'python_version':sys.version.split()[0],'versions':{d.metadata['Name'].lower():d.version for d in m.distributions()}}))"],
-        capture_output=True, text=True, timeout=20, check=True)
+        capture_output=True, text=True, timeout=20, check=True, env=allowed_environment())
     identity = json.loads(result.stdout)
     if not {"numpy", "grpcio", "protobuf"}.issubset(identity["versions"]):
         raise ValueError("策略环境尚未完成 numpy / grpcio / protobuf 安装")
@@ -206,7 +206,7 @@ class PretrainedControl:
                         "--config", str(folder / "validation-config.json"), "--output", str(folder / "validation.json")],
                         cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
                         pass_fds=_execution_pass_fds(self.compute_lock, lease),
-                        env=lease.child_environment({**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "XLA_PYTHON_CLIENT_PREALLOCATE": "false"}))
+                        env=lease.child_environment({**allowed_environment(), "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "XLA_PYTHON_CLIENT_PREALLOCATE": "false"}))
                     self.processes[identifier] = process
                     self._update(identifier, execution_lease=lease, validation_stage="checkpoint_forward")
                 deadline = time.monotonic() + 1800

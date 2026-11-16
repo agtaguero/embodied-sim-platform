@@ -16,15 +16,16 @@ import sys
 from types import ModuleType
 
 from local_platform.native.artifacts import safe_target, verify_file
+from local_platform.native.environment import allowed_environment
 
 
 def verify_source(source: Path, revision: str):
     source = source.resolve(strict=True)
     actual = subprocess.check_output(
-        ["git", "-C", str(source), "rev-parse", "HEAD"], text=True, timeout=30).strip()
+        ["git", "-C", str(source), "rev-parse", "HEAD"], text=True, timeout=30, env=allowed_environment()).strip()
     dirty = subprocess.check_output(
         ["git", "-C", str(source), "status", "--porcelain", "--untracked-files=normal"],
-        text=True, timeout=30).strip()
+        text=True, timeout=30, env=allowed_environment()).strip()
     if actual != revision or dirty:
         raise ValueError(f"Octo requires clean pinned source at {source}")
 

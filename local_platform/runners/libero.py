@@ -17,6 +17,7 @@ from pathlib import Path
 import random
 import subprocess
 import sys
+from local_platform.native.environment import allowed_environment
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE_REVISION = "8f1084e3132a39270c3a13ebe37270a43ece2a01"
@@ -130,7 +131,7 @@ def source_identity(source_path=None):
     """Read-only source/asset identity; no native simulator or pickle imports."""
     source = Path(source_path or ROOT / ".runtimes/sources/libero-source").resolve()
     def git(*args):
-        return subprocess.check_output(["git", "-C", str(source), *args], text=True, timeout=30).strip()
+        return subprocess.check_output(["git", "-C", str(source), *args], text=True, timeout=30, env=allowed_environment()).strip()
     revision = git("rev-parse", "HEAD")
     if revision != SOURCE_REVISION:
         raise RuntimeError(f"LIBERO source revision mismatch: expected {SOURCE_REVISION}, got {revision}")

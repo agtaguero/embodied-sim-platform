@@ -15,6 +15,7 @@ from ..resources.models import Reference
 from ..resources.service import reference
 from .leases import ResourceEvaluationLeases
 from .identity import implementation_identity as implementation_identity
+from local_platform.native.environment import allowed_environment
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = "resource-evaluation-binding.v1"
@@ -45,7 +46,7 @@ class ResourceEvaluationBindings:
         self.leases = ResourceEvaluationLeases(composed, data_dir, capacity=capacity, worker_active=worker_active)
 
     def runtime(self, *, lease=None):
-        env = dict(os.environ, PYTHONPATH=str(ROOT) + os.pathsep + os.environ.get("PYTHONPATH", ""))
+        env = allowed_environment(PYTHONPATH=str(ROOT) + os.pathsep + os.environ.get("PYTHONPATH", ""))
         command = "import json; from local_platform.resource_evaluation.worker import runtime_identity; print(json.dumps(runtime_identity(),sort_keys=True))"
         try:
             allocation = nullcontext(lease) if lease is not None else cpu_lease(
