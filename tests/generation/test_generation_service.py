@@ -208,10 +208,9 @@ def test_cancel_retry_waits_for_pending_candidate_and_publication(setup, monkeyp
 
 def test_restart_never_implicitly_repeats_job(setup):
     service, client, _ = setup
-    service.manager.compute_lock.acquire()
-    first = submit(client, plan(client)).json()
-    service.close()
-    service.manager.compute_lock.release()
+    with service.manager.compute_lock.claim("test", "restart-blocker", timeout=0):
+        first = submit(client, plan(client)).json()
+        service.close()
     assert service.job(first["id"])["status"] == "interrupted"
     service.start()
     time.sleep(.05)

@@ -106,7 +106,7 @@ def main():
             assert arrays["obs__rgb_overview"].shape == (121, 120, 160, 3)
             assert arrays["obs__rgb_overview"].std() > 1
             assert np.linalg.norm(arrays["state__cube_position_m"][-1] - arrays["state__cube_position_m"][0]) > .09
-            assert not manager.compute_lock.locked()
+            assert not manager.compute_lock.snapshot()["active_count"]
             renderer = metadata['provenance']['render_device']
             assert args.expected_renderer in renderer.lower(), renderer
             report['actual_renderer'] = renderer
@@ -119,7 +119,7 @@ def main():
             second = response.json()
             response = client.post("/api/capture-sessions/" + second["id"] + "/cancel", headers={"X-Capture-Token": second["token"]})
             assert response.json()["status"] == "cancelled"
-            assert not manager.compute_lock.locked()
+            assert not manager.compute_lock.snapshot()["active_count"]
             assert not (args.data_dir / 'capture' / second['id'] / 'output').exists()
             report.update(cancelled_capture_id=second['id'], cancellation_releases_compute=True,
                           cancellation_output_removed=True, passed=True, accepted_episodes=1)

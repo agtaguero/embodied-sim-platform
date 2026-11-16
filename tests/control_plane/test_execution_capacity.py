@@ -79,7 +79,7 @@ def test_two_shared_slots_overlap_and_third_waits(capacity):
         assert capacity.snapshot()["active_count"] == 2
         second.release()
         replacement.release()
-    assert not capacity.locked()
+    assert not capacity.snapshot()["active_count"]
 
 
 def test_fifo_exclusive_waiter_cannot_be_overtaken_by_shared_work(capacity):
@@ -236,21 +236,16 @@ def test_callback_failure_with_failed_reclamation_keeps_provisional_capacity(cap
             lease.release("failed")
 
 
-def test_compatibility_lock_uses_run_scope_and_refuses_cross_thread_release(capacity):
-    with capacity.scope("model_validation", "model-42"):
-        assert capacity.acquire(timeout=.1)
-        lease = capacity.current_lease
-        assert (lease.scope, lease.run_id, lease.mode) == ("model_validation", "model-42", "exclusive")
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            with pytest.raises(RuntimeError, match="This thread"):
-                pool.submit(capacity.release).result(2)
+def test_explicit_lease_retains_run_identity_across_supervisor_threads(capacity):
+    lease = capacity.claim("model_validation", "model-42", timeout=.1)
+    assert (lease.scope, lease.run_id, lease.mode) == ("model_validation", "model-42", "exclusive")
+    assert capacity.snapshot()["active"][0]["run_id"] == "model-42"
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        assert pool.submit(lease.assert_current).result(2) is lease
+        assert pool.submit(lease.release).result(2)
+    assert capacity.snapshot()["active_count"] == 0
+    with pytest.raises(LeaseLostError):
         lease.assert_current()
-        capacity.release()
-    with capacity:
-        assert capacity.current_lease.scope == "legacy"
-        with pytest.raises(RuntimeError, match="reentrant"):
-            capacity.acquire(False)
-    assert capacity.current_lease is None
 
 
 def test_duplicate_run_and_old_or_forged_tokens_cannot_release_new_attempt(capacity):
@@ -324,10 +319,6 @@ def test_begin_shutdown_wakes_waiters_and_preserves_owner_and_active_lease(capac
     capacity.assert_owner()
     assert active.pass_fds == descriptors
     assert capacity.claim("generation", "late", timeout=0) is None
-    assert capacity.acquire(blocking=False) is False
-    with pytest.raises(CapacityConflict, match="no longer accepting"):
-        with capacity:
-            pytest.fail("Shutdown must not enter an unleased lock context")
     replacement = ExecutionCapacity(capacity.directory)
     try:
         with pytest.raises(CapacityOwnershipError):

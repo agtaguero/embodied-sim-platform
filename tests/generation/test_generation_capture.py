@@ -301,13 +301,10 @@ def test_capture_requires_accepted_recipe_and_available_compute(setup):
     service, _, client, recipes = setup
     recipes[0]["available"] = False
     assert client.post("/api/capture-sessions", json={"recipe_id": recipe()["id"]}).status_code == 409
-    assert not service.manager.compute_lock.locked()
+    assert not service.manager.compute_lock.snapshot()["active_count"]
     recipes[0]["available"] = True
-    service.manager.compute_lock.acquire()
-    try:
+    with service.manager.compute_lock.claim("test", "capture-blocker", timeout=0):
         assert client.post("/api/capture-sessions", json={"recipe_id": recipe()["id"]}).status_code == 409
-    finally:
-        service.manager.compute_lock.release()
     assert client.post("/api/capture-sessions", json={"recipe_id": "other"}).status_code == 422
 
 
@@ -316,7 +313,7 @@ def test_process_capture_publishes_independent_native_teleoperation_dataset(setu
     capture, headers = create(client)
     route = "/api/capture-sessions/" + capture["id"]
     assert client.get(route).status_code == 403
-    assert service.manager.compute_lock.locked()
+    assert service.manager.compute_lock.snapshot()["active_count"]
     assert client.post(route + "/input", headers=headers, json=packet()).status_code == 200
     assert client.post(route + "/input", headers=headers, json=packet()).json()["steps"] == 1
     response = client.post(route + "/finish", headers=headers)
@@ -327,7 +324,7 @@ def test_process_capture_publishes_independent_native_teleoperation_dataset(setu
     assert manifest["quality_origin"] == "native_teleoperation"
     assert manifest["native_success_verified"]
     assert len(manifest["episodes"]) == 1
-    assert not service.manager.compute_lock.locked()
+    assert not service.manager.compute_lock.snapshot()["active_count"]
     assert not (service.root / capture["id"] / "output").exists()
 
 
@@ -340,7 +337,7 @@ def test_post_physics_failure_terminates_worker_and_never_reuses_sequence(setup,
     record = service.sessions[capture['id']]
     assert record['summary']['status'] == 'failed'
     assert record['process'].poll() is not None
-    assert not service.manager.compute_lock.locked()
+    assert not service.manager.compute_lock.snapshot()["active_count"]
     assert client.post(route + '/input', headers=headers, json=packet()).status_code == 409
     assert client.post(route + '/finish', headers=headers).status_code == 409
     assert (tmp_path / 'physical-steps.txt').read_text() == '12'
@@ -380,7 +377,7 @@ def test_finish_response_failure_is_terminal_and_preserves_written_episode(setup
     else:
         assert 'JSON' in record['summary']['reason']
     assert record['process'].poll() is not None
-    assert not service.manager.compute_lock.locked()
+    assert not service.manager.compute_lock.snapshot()["active_count"]
     assert client.post(route + '/input', headers=headers, json=packet()).status_code == 409
     assert client.post(route + '/finish', headers=headers).status_code == 409
     assert (tmp_path / 'physical-steps.txt').read_text() == '12'
@@ -397,7 +394,7 @@ def test_cancel_is_idempotent_and_lease_expiry_releases_compute(setup):
     route = "/api/capture-sessions/" + capture["id"]
     assert client.post(route + "/cancel", headers=headers).json()["status"] == "cancelled"
     assert client.post(route + "/cancel", headers=headers).json()["status"] == "cancelled"
-    assert not service.manager.compute_lock.locked()
+    assert not service.manager.compute_lock.snapshot()["active_count"]
     capture, headers = create(client)
     with service.lock:
         record = service.sessions[capture["id"]]
@@ -412,7 +409,7 @@ def test_cancel_is_idempotent_and_lease_expiry_releases_compute(setup):
     with service.lock:
         assert record["summary"]["status"] == "expired"
         assert record["process"].poll() is not None
-        assert not service.manager.compute_lock.locked()
+        assert not service.manager.compute_lock.snapshot()["active_count"]
 
 
 def test_recipe_changes_before_publication_fail_closed(setup):
@@ -424,7 +421,7 @@ def test_recipe_changes_before_publication_fail_closed(setup):
     assert client.post(route + "/finish", headers=headers).status_code == 409
     assert client.get(route, headers=headers).json()["status"] == "failed"
     assert generation.list_datasets()["items"] == []
-    assert not service.manager.compute_lock.locked()
+    assert not service.manager.compute_lock.snapshot()["active_count"]
     failed = client.get(route, headers=headers).json()
     assert failed["recovery_directory"].endswith("/output")
     metadata, _ = read_episode(failed["recovery_directory"], "episodes/capture-episode.json")

@@ -94,7 +94,7 @@ def main():
                 report.update(steps=session['steps'],physics_steps=session['physics_steps'],initial_state=initial,final_state=session['state'])
                 response=client.post(route+'/cancel',headers=headers)
                 assert response.json()['status']=='cancelled'
-                assert not manager.compute_lock.locked()
+                assert not manager.compute_lock.snapshot()["active_count"]
                 report.update(passed=True,cancellation_releases_compute=True)
             else:
                 def tcp():return np.asarray(session['state']['state__tcp_pose_world_wxyz'])[:3]

@@ -167,7 +167,7 @@ def test_manager_uses_same_compute_lock_and_policy_session_for_resource_case(set
     calls = []
     @contextmanager
     def policy(identifier):
-        assert manager.compute_lock.locked()
+        assert manager.compute_lock.snapshot()["active_count"]
         calls.append(("policy", identifier))
         yield "private-policy.json"
     monkeypatch.setattr(manager, "policy_session", policy)
@@ -175,7 +175,7 @@ def test_manager_uses_same_compute_lock_and_policy_session_for_resource_case(set
     monkeypatch.setattr(service, "execute_environment", lambda identifier, config: calls.append(("execute", identifier, config)))
     manager.execute(run_id)
     assert calls == [("prepare", run_id), ("policy", run_id), ("execute", run_id, "private-policy.json")]
-    assert not manager.compute_lock.locked()
+    assert not manager.compute_lock.snapshot()["active_count"]
 
 
 def evidence(service, manager, request, directory, *, failed=False):

@@ -118,9 +118,9 @@ class ExecutionCapacity:
     this root fails closed. ``close`` follows child termination and supervisor
     joins. An inherited owner descriptor deliberately survives an early close.
 
-    ``claim`` returns None on timeout/cancellation. The Lock-compatible API uses
-    thread-local leases; ``scope`` supplies its actual run identity. Explicit
-    leases may be checked/released by another supervisor thread.
+    ``claim`` requires an explicit scope/run identity and returns None on
+    timeout/cancellation. Its lease may be checked/released by another
+    supervisor thread; capacity state is observed through ``snapshot``.
     """
 
     def __init__(self, directory, *, cpu_slots=1, gpu_min_free_memory_mib=2048):
@@ -134,7 +134,6 @@ class ExecutionCapacity:
         self._initial_gpu_min_free_memory_mib = gpu_min_free_memory_mib
         self._admission_gate = AdmissionGate()
         self._condition = threading.Condition(threading.RLock())
-        self._local = threading.local()
         self._db = None
         self._owner_fd = None
         self._owner_stat = None
@@ -589,59 +588,6 @@ class ExecutionCapacity:
                     self._db.execute("UPDATE capacity_config SET cpu_slots=?,gpu_min_free_memory_mib=?,version=version+1 WHERE singleton=1",
                                      (cpu_slots, threshold))
             return self.snapshot()
-
-    @contextmanager
-    def scope(self, scope, run_id, mode="exclusive"):
-        _validate_request(scope, run_id, mode)
-        if getattr(self._local, "lease", None) is not None:
-            raise RuntimeError("Cannot replace execution scope while this thread holds a lease")
-        previous = getattr(self._local, "scope", None)
-        self._local.scope = (scope, run_id, mode)
-        try:
-            yield self
-        finally:
-            self._local.scope = previous
-
-    def acquire(self, blocking=True, timeout=-1):
-        if getattr(self._local, "lease", None) is not None:
-            raise RuntimeError("Execution capacity lock is not reentrant")
-        if not blocking and timeout != -1:
-            raise ValueError("Cannot specify a timeout for a non-blocking acquire")
-        if timeout < 0 and timeout != -1:
-            raise ValueError("Lock timeout must be nonnegative or -1")
-        request = getattr(self._local, "scope", None) or ("legacy", uuid.uuid4().hex, "exclusive")
-        lease = self.claim(*request, timeout=0 if not blocking else None if timeout == -1 else timeout)
-        if lease is None:
-            return False
-        self._local.lease = lease
-        return True
-
-    @property
-    def current_lease(self):
-        lease = getattr(self._local, "lease", None)
-        return lease.assert_current() if lease is not None else None
-
-    def release(self):
-        lease = getattr(self._local, "lease", None)
-        if lease is None:
-            raise RuntimeError("This thread does not hold the execution capacity lock")
-        lease.release()
-        self._local.lease = None
-
-    def locked(self):
-        return bool(self.snapshot()["active"])
-
-    def __enter__(self):
-        if not self.acquire():
-            raise CapacityConflict("Execution capacity is no longer accepting new work")
-        return self
-
-    def __exit__(self, exc_type, exc, traceback):
-        lease = getattr(self._local, "lease", None)
-        if lease is None:
-            raise RuntimeError("This thread does not hold the execution capacity lock")
-        lease.release("failed" if exc_type else "completed")
-        self._local.lease = None
 
     def close(self):
         with self._condition:
