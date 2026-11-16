@@ -196,19 +196,21 @@ def test_frozen_plan_rejects_new_deployment_runtime_or_validation(harness, mutat
 
 def test_consumer_identity_uses_logical_source_paths_and_changes_with_code(tmp_path, monkeypatch):
     roots = [tmp_path / "host-checkout", tmp_path / "container-mount"]
-    names = ["models/policy_client.py", "models/policy_runtime.py", "rpc/policy_pb2.py", "rpc/policy_pb2_grpc.py",
-             "rpc/policy_v2_pb2.py", "rpc/policy_v2_pb2_grpc.py"]
-    names += [name + "/synthetic.py" for name in ("integration", "external_policy", "model_entry", "model_registry")]
+    files = {name.removeprefix("local_platform/"): "# synthetic consumer entry\n" for name in controls.CONSUMER_ENTRIES}
+    files["models/policy_client.py"] = "from local_platform.rpc import policy_v2_pb2\n"
+    files.update({"__init__.py": "", "rpc/__init__.py": "", "rpc/policy_v2_pb2.py": "# generated fixture\n",
+                  "native/__init__.py": "", "native/source_identity.py": "# closure algorithm fixture\n"})
     for root in roots:
-        for name in names:
+        for name, text in files.items():
             path = root / "local_platform" / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("# synthetic source identity fixture\n")
+            path.write_text(text)
     monkeypatch.setattr(controls, "ROOT", roots[0])
     original = controls.consumer_identity()
     monkeypatch.setattr(controls, "ROOT", roots[1])
     assert controls.consumer_identity() == original
-    (roots[1] / "local_platform/models/policy_client.py").write_text("# changed fixture\n")
+    # Imported code is bound through the closure, not only the listed entries.
+    (roots[1] / "local_platform/rpc/policy_v2_pb2.py").write_text("# regenerated fixture\n")
     assert controls.consumer_identity() != original
 
 

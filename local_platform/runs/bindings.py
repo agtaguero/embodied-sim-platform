@@ -47,13 +47,24 @@ def freeze_execution_binding(spec: dict, backend: dict) -> dict:
     }
 
 
+def integration_runner_sources() -> list[str]:
+    """The run worker, every runner/adapter it selects by benchmark id, and their import closure.
+
+    ``benchmarks/rpc.py`` runs in the control plane but sets the worker's RPC overlay path.
+    """
+    from local_platform.native.source_identity import with_execution_dependencies
+    from local_platform.runners import NATIVE_RUNNERS
+    from local_platform.runners.model_evaluation import ADAPTER_CLASSES
+    names = ["local_platform/worker.py", "local_platform/benchmarks/rpc.py"]
+    names += ["local_platform/runners/" + name + ".py" for name in NATIVE_RUNNERS]
+    names += ["local_platform/benchmarks/" + name + ".py" for name in ADAPTER_CLASSES]
+    return with_execution_dependencies(ROOT, names)
+
+
 def integration_runner_identity() -> str:
     """Freeze the local observation/control bridge alongside the native runtime."""
-    paths = [ROOT / "local_platform" / name for name in ("worker.py", "runs/media.py", "evaluation/limits.py", "benchmarks/rpc.py")]
-    for folder in ("benchmarks", "runners", "integration"):
-        paths.extend(sorted((ROOT / "local_platform" / folder).rglob("*.py")))
-    return hashlib.sha256(encode({str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
-                                  for path in paths}).encode()).hexdigest()
+    return hashlib.sha256(encode({name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
+                                  for name in integration_runner_sources()}).encode()).hexdigest()
 
 
 def verify_execution_binding(binding: dict, expected_versions: dict, env: dict) -> None:

@@ -85,6 +85,7 @@ def main():
         from local_platform.runs.media import MediaRecorder
         media = MediaRecorder(args.output_dir, spec["capture_mode"])
         from local_platform.benchmarks.catalog import ACTIVE_BENCHMARKS, manifest_digest
+        from local_platform.runners import NATIVE_RUNNERS
         if spec["benchmark"] not in ACTIVE_BENCHMARKS:
             raise ValueError("Retired test benchmark cannot start a new run")
         if spec.get("task_manifest_sha256") and manifest_digest(spec["benchmark"]) != spec["task_manifest_sha256"]:
@@ -110,7 +111,7 @@ def main():
             from local_platform.runners.libero import run
             episodes, trajectory, versions, details = run(spec, emit, record, media=media, output_dir=args.output_dir,
                                                           source_path=spec.get("source_path"))
-        elif spec["benchmark"] in ("robocasa", "robotwin", "maniskill", "simpler"):
+        elif spec["benchmark"] in NATIVE_RUNNERS:
             expected_backend = "mujoco" if spec["benchmark"] == "robocasa" else "sapien"
             if spec["backend"] != expected_backend:
                 raise ValueError("Wrong backend for this native benchmark")

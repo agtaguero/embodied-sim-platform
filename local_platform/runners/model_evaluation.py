@@ -66,12 +66,15 @@ def _validate_protocol(spec, policy_config):
     return plan, protocol
 
 
+# Benchmark adapter modules selected by id at run time; the run identity seeds each one.
+ADAPTER_CLASSES = {"libero": "LiberoAdapter", "maniskill": "ManiSkillAdapter", "simpler": "SimplerAdapter",
+                   "robocasa": "RoboCasaAdapter", "robotwin": "RoboTwinAdapter"}
+
+
 def create_adapter(spec, plan, protocol, output_dir):
-    classes = {"libero": "LiberoAdapter", "maniskill": "ManiSkillAdapter", "simpler": "SimplerAdapter",
-               "robocasa": "RoboCasaAdapter", "robotwin": "RoboTwinAdapter"}
     name = spec["benchmark"]
     module = import_module("local_platform.benchmarks." + name)
-    return getattr(module, classes[name])(spec, plan, protocol, output_dir)
+    return getattr(module, ADAPTER_CLASSES[name])(spec, plan, protocol, output_dir)
 
 
 def run(spec, emit, record, policy_config, media=None, *, output_dir, source_path=None):

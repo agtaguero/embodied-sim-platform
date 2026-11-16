@@ -129,6 +129,70 @@ def test_resource_worker_inventory_covers_its_full_import_closure(module):
     assert not any(name.endswith(('/api.py', '/service.py')) for name in listed)
 
 
+def test_run_worker_identity_binds_its_dispatch_candidates_and_policy_client():
+    from local_platform.runners import NATIVE_RUNNERS
+    from local_platform.runners.model_evaluation import ADAPTER_CLASSES
+    from local_platform.runs.bindings import integration_runner_sources
+    listed = integration_runner_sources()
+    assert sorted(required(listed) - set(listed)) == []
+    assert {f'local_platform/runners/{name}.py' for name in NATIVE_RUNNERS} <= set(listed)
+    assert {f'local_platform/benchmarks/{name}.py' for name in ADAPTER_CLASSES} <= set(listed)
+    # The worker reaches the policy through this client; editing it must refreeze runs.
+    assert 'local_platform/models/policy_client.py' in listed
+    assert not any(name.endswith(('/api.py', '/service.py', '/manager.py')) for name in listed)
+
+
+def test_external_consumer_identity_binds_its_entries_without_control_plane_storage():
+    from local_platform.model_entry.control import CONSUMER_ENTRIES, consumer_sources
+    listed = consumer_sources()
+    assert sorted(required(listed) - set(listed)) == []
+    assert set(CONSUMER_ENTRIES) <= set(listed)
+    assert 'local_platform/vla/policy.py' in listed
+    assert not any(name.startswith('local_platform/model_registry/') or name.endswith('/api.py') for name in listed)
+
+
+# Repository modules imported under a computed name are invisible to the closure;
+# each site's candidates are seeded by the inventory named here.
+COMPUTED_REPOSITORY_IMPORTS = {
+    ('local_platform/worker.py', 'local_platform.runners.'): 'runs.bindings seeds runners.NATIVE_RUNNERS',
+    ('local_platform/runners/model_evaluation.py', 'local_platform.benchmarks.'): 'runs.bindings seeds ADAPTER_CLASSES',
+    ('local_platform/generation/provider_registry.py', 'local_platform.generation.'): 'provider registration module',
+    ('local_platform/generation/capture_identity.py', 'local_platform.generation.'): 'capture backend dependencies',
+    ('local_platform/vla/policy.py', 'local_platform.vla.'): 'vla.source_identity seeds the selected adapter',
+}
+# A plain variable module name loads pinned upstream packages, except the external
+# host's operator-configured factory, which the external model version binds.
+VARIABLE_IMPORT_SITES = {
+    'local_platform/external_policy/worker.py',
+    'local_platform/generation/maniskill_shared/replay_runtime.py',
+    'local_platform/generation/robocasa_mimicgen_drawers/runtime.py',
+    'local_platform/generation/robocasa_mimicgen_runtime.py',
+    'local_platform/generation/robocasa_mimicgen_tasks_runtime.py',
+    'local_platform/robocasa_execution/native.py',
+}
+
+
+def test_every_computed_repository_import_has_a_declared_seed():
+    prefixed, variable = set(), set()
+    for path in sorted((ROOT / 'local_platform').rglob('*.py')):
+        name = path.relative_to(ROOT).as_posix()
+        for node in ast.walk(ast.parse(path.read_bytes())):
+            if not (isinstance(node, ast.Call) and node.args):
+                continue
+            called = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, 'id', '')
+            argument = node.args[0]
+            if called not in {'import_module', '__import__'} or isinstance(argument, ast.Constant):
+                continue
+            head = (argument.left if isinstance(argument, ast.BinOp)
+                    else argument.values[0] if isinstance(argument, ast.JoinedStr) else None)
+            if head is None:
+                variable.add(name)
+            elif isinstance(head, ast.Constant) and str(head.value).startswith('local_platform.'):
+                prefixed.add((name, head.value))
+    assert prefixed == set(COMPUTED_REPOSITORY_IMPORTS)
+    assert variable == VARIABLE_IMPORT_SITES
+
+
 def test_generation_worker_identity_covers_its_whole_import_closure():
     # Providers are imported dynamically after their own identity check.
     from local_platform.generation.identity import worker_code_sources

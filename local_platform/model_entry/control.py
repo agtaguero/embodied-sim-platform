@@ -9,22 +9,32 @@ import sys
 
 from fastapi import HTTPException
 
+from local_platform.native.source_identity import with_execution_dependencies
+
 ROOT = Path(__file__).resolve().parents[2]
 EXTERNAL_KIND = 'external_policy_v2'
 MODEL_KINDS = {'vision_language_action', EXTERNAL_KIND}
 
 
+# The consumer check and clients, plus this repository's host/worker pair and its
+# opt-in reference factory. Operators may configure other host factories; those
+# are bound by the external model version, not by this consumer identity.
+CONSUMER_ENTRIES = tuple('local_platform/' + name for name in (
+    'model_entry/validation.py', 'model_entry/control.py', 'models/policy_client.py', 'external_policy/client.py',
+    'external_policy/host.py', 'external_policy/worker.py', 'external_policy/reference.py', 'models/policy_runtime.py'))
+
+
+def consumer_sources():
+    """Repository code of the external-policy consumer, closed over its imports."""
+    return with_execution_dependencies(ROOT, list(CONSUMER_ENTRIES))
+
+
 def consumer_identity():
     """Content identity, independent of checkout/mount paths; never imports ML."""
-    files = [ROOT / 'local_platform' / name for name in (
-        'models/policy_client.py', 'models/policy_runtime.py', 'rpc/policy_pb2.py',
-        'rpc/policy_pb2_grpc.py', 'rpc/policy_v2_pb2.py', 'rpc/policy_v2_pb2_grpc.py')]
-    for name in ('integration', 'external_policy', 'model_entry', 'model_registry'):
-        files.extend(sorted((ROOT / 'local_platform' / name).glob('*.py')))
     value = {'schema_version': 'external-policy-consumer.v1',
              'python': sys.version.split()[0],
              'packages': {name: importlib.metadata.version(name) for name in ('grpcio', 'numpy', 'pydantic')},
-             'sources': {str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest() for path in files}}
+             'sources': {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in consumer_sources()}}
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
 
