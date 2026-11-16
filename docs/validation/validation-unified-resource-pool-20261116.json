@@ -71,6 +71,16 @@
       "change": "Removed one trailing blank line from the new Mesa discovery helper; AST unchanged.",
       "software_egl_and_execution_identity_tests_passed": 29,
       "static_checks": "passed"
+    },
+    "post_merge": {
+      "code_commit": "4d589d07424050fdb5207c351041d6e2152dd365",
+      "source_tree_matches_tested_branch": true,
+      "pytest_passed": 82,
+      "pytest_seconds": 5.51,
+      "frontend_test_files_passed": 25,
+      "frontend_build": "passed",
+      "static_checks": "passed",
+      "main_worktree_clean": true
     }
   },
   "native_device_checks": {
@@ -240,5 +250,6 @@
       ".local-data": "100G: source-replay100G, runtime-home8.7M, platform2.2M, maintenance manifests and small bindings/logs; retained.",
       ".runtimes": "219G: envs132G, sources44G, assets42G, tools2.2G, python495M, overlays17M; retained."
     }
-  }
+  },
+  "code_commit": "4d589d07424050fdb5207c351041d6e2152dd365"
 }
