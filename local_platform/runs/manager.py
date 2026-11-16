@@ -29,7 +29,7 @@ NATIVE_SOURCES = frozenset({"robotwin_native", "robocasa_native_stream", "robodo
 
 
 class Manager:
-    def __init__(self, directory: Path):
+    def __init__(self, directory: Path, *, cluster_execution=None):
         # Native log/video/media readers compare canonical absolute paths. Make a
         # relative data root absolute lexically, without following symlinks.
         directory = Path(os.path.abspath(directory))
@@ -56,7 +56,8 @@ class Manager:
         self.dispatch_pool = None
         self._started = False
         from local_platform.execution_capacity import ExecutionCapacity
-        self.compute_lock = ExecutionCapacity(directory)
+        self.cluster_execution = cluster_execution
+        self.compute_lock = ExecutionCapacity(directory, cluster_execution=cluster_execution)
         self.execution_leases = {}
         self._pending_execution_cleanup = {}
         self.models = ModelControl(directory, self.terminate, self.compute_lock)

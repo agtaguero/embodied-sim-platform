@@ -151,10 +151,12 @@ class ExecutionCapacity:
     supervisor thread; capacity state is observed through ``snapshot``.
     """
 
-    def __init__(self, directory, *, cpu_slots="auto", gpu_min_free_memory_mib=2048):
+    def __init__(self, directory, *, cpu_slots="auto", gpu_min_free_memory_mib=2048, cluster_execution=None):
         if cpu_slots != "auto":
             _validate_slots(cpu_slots)
         _validate_gpu_memory(gpu_min_free_memory_mib)
+        # The Kubernetes backend, when configured, coordinates remote leases.
+        self.cluster_execution = cluster_execution
         self.directory = Path(directory).resolve()
         self.database_path = self.directory / "execution-capacity.sqlite3"
         self.owner_lock_path = self.directory / "execution-capacity.owner.lock"

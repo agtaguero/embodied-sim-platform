@@ -16,7 +16,12 @@ from .model_api import mount_model_api
 
 
 def create_app(data_dir: Path | None = None) -> FastAPI:
-    manager = Manager(data_dir or Path(os.environ.get("SIM_PLATFORM_DATA", str(ROOT / ".local-data" / "platform"))))
+    directory = Path(os.path.abspath(data_dir or Path(os.environ.get("SIM_PLATFORM_DATA", str(ROOT / ".local-data" / "platform")))))
+    # The execution backend depends only on the data root; services receive it at construction.
+    from local_platform.cluster_execution.service import ClusterService
+    from local_platform.cluster_execution.api import mount_cluster_execution_api
+    cluster_execution = ClusterService.from_environment(directory)
+    manager = Manager(directory, cluster_execution=cluster_execution)
 
     from local_platform.model_registry import Registry, mount_model_registry_api
     from local_platform.external_policy import ExternalSessions
@@ -101,15 +106,12 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     protocol_plans = ProtocolPlanService(manager.directory)
     dataset_compositions = DatasetCompositionService(data_assets, dataset_assets)
     protocol_execution = ProtocolExecutionService(manager, protocol_plans)
-    manager.protocol_execution = protocol_execution
     robotwin_models = RoboTwinModelRegistry(manager)
     manager.models.legacy.robotwin_registry = robotwin_models
     robotwin_execution = RoboTwinExecutionService(manager, protocol_plans, robotwin_models)
-    manager.robotwin_execution = robotwin_execution
     robocasa_models = RoboCasaModelRegistry(manager)
     manager.models.legacy.robocasa_registry = robocasa_models
     robocasa_execution = RoboCasaExecutionService(manager, protocol_plans, robocasa_models)
-    manager.robocasa_execution = robocasa_execution
     from local_platform.robodojo.service import RoboDojoExecutionService
     from local_platform.robodojo.api import mount_robodojo_execution_api
     robodojo_execution = RoboDojoExecutionService(manager, protocol_plans)
@@ -150,11 +152,6 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     evaluation_comparison = ComparisonReportStore(EvaluationComparisonService(manager.store, manager),
                                                  manager.directory / "comparison-reports")
 
-    from local_platform.cluster_execution.service import ClusterService
-    from local_platform.cluster_execution.api import mount_cluster_execution_api
-    cluster_execution = ClusterService.from_environment(manager.directory)
-    manager.cluster_execution = cluster_execution
-    manager.compute_lock.cluster_execution = cluster_execution
     if cluster_execution is not None:
         cluster_execution.external_models.attach_registry(model_registry)
     lifespan = application_lifespan(manager, resource_evaluation, dataset_assets, resources, data_assets,

@@ -53,7 +53,10 @@ CI 尚未启用；需要时配置工作流与权限。控制面可安装包在�
   读取 `generation.portable.task`）及 `native → worker_resources → execution_capacity → native`。
 - **历史服务**：`robotwin_execution` 与 `robocasa_execution` 的 v2 服务已无生产代码写入候选/尝试账本，
   现仅读取旧库（含评测对比、组合评测来源与案例媒体）。新实例不读旧库时可整体移除，涉及前端页面，需用户决定。
-- **服务装配**：`app/factory.py` 通过给 manager 挂属性互相注入，逐步改为显式构造参数。
+- **服务装配**：执行后端（`cluster_execution`）已在工厂中先于其他服务构造，并作为 `Manager`、
+  `ExecutionCapacity` 的构造参数传入。运行管理器仍以属性形式持有评测执行服务、`resource_evaluation`
+  及模型注册表（`manager.models.legacy.*_registry`），因为这些服务构造时需要管理器的存储与队列；
+  下一步把运行分派改为显式的处理器登记，再移除这些属性。
 - **测试与前端**：启用 CI（软件回归已不依赖宿主 CPU/GPU 与驱动，普通 runner 可用 `-m "not egl"` 运行）；前端测试加载器对未映射的相对导入应直接报错而非替换为空组件，评估
   Testing Library 或 Playwright 冒烟替代手工页面检查，加入 ESLint react-hooks；前端引入 Prettier
   （947 行超过 200 字符）、按路由懒加载（主包 815 KB）、由 OpenAPI 生成接口类型。
