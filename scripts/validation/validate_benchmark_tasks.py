@@ -94,7 +94,7 @@ def main():
                    TORCH_EXTENSIONS_DIR=str(ROOT / '.cache/robotwin/torch-extensions'))
         tick = time.monotonic()
         error = None
-        lease=capacity.claim('benchmark_validation',str(index),mode=run_mode(spec),cancel=stop)
+        lease=capacity.claim('benchmark_validation',str(index),mode=run_mode(spec),cancel=stop,workload='execution')
         if lease is None:
             raise InterruptedError('Diagnostic batch interrupted while waiting for resources')
         with lease:
@@ -145,7 +145,7 @@ def main():
     save()
     with diagnostic_pool(output/'capacity',gpu=args.gpu,cpu_threads=args.cpu_threads) as capacity:
         snapshot=capacity.snapshot()
-        workers=args.workers or dispatch_workers(snapshot)
+        workers=args.workers or dispatch_workers(snapshot,'execution')
         workers=min(len(tasks),workers,max(1,len(snapshot['gpu_devices'])))
         pool=ThreadPoolExecutor(max_workers=workers)
         futures=[]

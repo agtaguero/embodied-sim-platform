@@ -310,7 +310,7 @@ def apply_plan(plan, *, resume_interrupted=False):
         state['status'] = 'running'; atomic_json(state_path,state)
         pool = None
         try:
-            workers = limits['workers'] or dispatch_workers(capacity.snapshot())
+            workers = limits['workers'] or dispatch_workers(capacity.snapshot(), 'execution')
             pool = ThreadPoolExecutor(max_workers=min(len(plan['sources']),workers))
             futures = [pool.submit(run,row) for row in plan['sources']]
             for future in futures:

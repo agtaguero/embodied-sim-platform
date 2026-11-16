@@ -123,7 +123,7 @@ class PretrainedControl:
 
     def start(self):
         self.dispatch_pool = DispatchPool(self.queue, self.execute, self.compute_lock,
-                                          self.stop, "vla-validation", resource_mode="gpu").start()
+                                          self.stop, "vla-validation", resource_mode="gpu", workload="execution").start()
         self.thread = self.dispatch_pool.thread
 
     def _update(self, identifier, execution_lease=None, **changes):
@@ -171,7 +171,7 @@ class PretrainedControl:
             return
         cancelled = lambda: self.stop.is_set() or self._owned(identifier)["status"] != "VALIDATING"
         try:
-            lease = self.compute_lock.claim("model_validation", identifier, mode="gpu", cancel=cancelled)
+            lease = self.compute_lock.claim("model_validation", identifier, mode="gpu", cancel=cancelled, workload="execution")
         except Exception as exc:
             self._update(identifier, status="REJECTED", validation_stage="failed", error=str(exc))
             raise

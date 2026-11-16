@@ -27,6 +27,12 @@ from local_platform.native.cpu_resources import available_slots
 
 
 MODES = frozenset({"exclusive", "cpu_shared", "gpu"})
+# "execution": native evaluation, generation, model qualification and capture.
+# "service": data/resource workers. Each has its own default per-task CPU budget.
+WORKLOADS = frozenset({"service", "execution"})
+# Native execution ran with four threads before the unified pool; "auto" keeps
+# that default but never exceeds the effective pool.
+EXECUTION_DEFAULT_CPU_SLOTS = 4
 OUTCOMES = frozenset({"completed", "cancelled", "failed", "interrupted"})
 _SCOPE = re.compile(r"[a-z][a-z0-9_.:-]{0,63}\Z")
 _RUN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\Z")
@@ -291,10 +297,17 @@ class ExecutionCapacity:
             singleton INTEGER PRIMARY KEY CHECK(singleton=1),
             cpu_policy TEXT NOT NULL CHECK(cpu_policy IN ('auto','manual')),
             gpu_policy TEXT NOT NULL CHECK(gpu_policy IN ('auto','manual')),
-            task_cpu_slots INTEGER NOT NULL CHECK(typeof(task_cpu_slots)='integer' AND task_cpu_slots>0))""")
+            task_cpu_slots INTEGER NOT NULL CHECK(typeof(task_cpu_slots)='integer' AND task_cpu_slots>0),
+            execution_cpu_slots INTEGER CHECK(execution_cpu_slots IS NULL OR
+                (typeof(execution_cpu_slots)='integer' AND execution_cpu_slots>0)))""")
+        columns = {row[1] for row in self._db.execute("PRAGMA table_info(capacity_resource_config)")}
+        if "execution_cpu_slots" not in columns:
+            # NULL is the automatic native-execution budget.
+            self._db.execute("""ALTER TABLE capacity_resource_config ADD COLUMN execution_cpu_slots INTEGER
+                CHECK(execution_cpu_slots IS NULL OR (typeof(execution_cpu_slots)='integer' AND execution_cpu_slots>0))""")
         cpu_policy = "manual" if existing or self._initial_cpu_slots != "auto" else "auto"
-        self._db.execute("INSERT OR IGNORE INTO capacity_resource_config VALUES(1,?,?,1)",
-                         (cpu_policy, "manual" if existing else "auto"))
+        self._db.execute("INSERT OR IGNORE INTO capacity_resource_config(singleton,cpu_policy,gpu_policy,task_cpu_slots) "
+                         "VALUES(1,?,?,1)", (cpu_policy, "manual" if existing else "auto"))
         for table in ("capacity_leases", "capacity_waiters"):
             columns = {row[1] for row in self._db.execute(f"PRAGMA table_info({table})")}
             if "cpu_slots" not in columns:
@@ -302,6 +315,15 @@ class ExecutionCapacity:
 
     def _resource_config(self):
         return self._db.execute("SELECT * FROM capacity_resource_config WHERE singleton=1").fetchone()
+
+    def _workload_cpu_slots(self, workload, pool=None):
+        resource = self._resource_config()
+        if workload == "service":
+            return resource["task_cpu_slots"]
+        configured = resource["execution_cpu_slots"]
+        if configured is not None:
+            return configured
+        return min(EXECUTION_DEFAULT_CPU_SLOTS, self._cpu_slots() if pool is None else pool)
 
     def _cpu_slots(self):
         configured = self._db.execute("SELECT cpu_slots FROM capacity_config WHERE singleton=1").fetchone()[0]
@@ -450,8 +472,15 @@ class ExecutionCapacity:
                 raise LeaseLostError("Execution lease no longer owns its worker descriptor")
             return (self._owner_fd, descriptor)
 
-    def claim(self, scope, run_id, mode="exclusive", timeout=None, *, cancel=None, cpu_slots=None):
+    def claim(self, scope, run_id, mode="exclusive", timeout=None, *, cancel=None, cpu_slots=None, workload="service"):
+        """Reserve CPU (and a GPU for ``mode='gpu'``) for one attempt.
+
+        ``workload`` selects the default per-task CPU budget; an explicit
+        ``cpu_slots`` overrides it.
+        """
         _validate_request(scope, run_id, mode)
+        if workload not in WORKLOADS:
+            raise ValueError("Execution workload must be service or execution")
         if timeout is not None and (isinstance(timeout, bool) or not isinstance(timeout, (float, int))
                                     or not math.isfinite(timeout) or timeout < 0):
             raise ValueError("Claim timeout must be a finite nonnegative number or None")
@@ -466,7 +495,7 @@ class ExecutionCapacity:
             self._assert_owner()
             if not self._accepting or cancelled:
                 return None
-            requested_cpu = self._resource_config()["task_cpu_slots"] if cpu_slots is None else cpu_slots
+            requested_cpu = self._workload_cpu_slots(workload) if cpu_slots is None else cpu_slots
             _validate_slots(requested_cpu)
             if requested_cpu > self._cpu_slots():
                 raise CapacityUnavailable("Task CPU request exceeds the process resource pool")
@@ -631,7 +660,8 @@ class ExecutionCapacity:
                     "exclusive_mode": "blocks_all_other_execution",
                     "budget_kind": "local_cpu_and_whole_gpu_leases", "gpu_devices": [],
                     "cpu_slots": None, "configured_cpu_slots": None, "cpu_policy": None, "gpu_policy": None,
-                    "task_cpu_slots": None, "cpu_used": 0, "cpu_available": 0,
+                    "task_cpu_slots": None, "execution_cpu_slots": None, "configured_execution_cpu_slots": None,
+                    "cpu_used": 0, "cpu_available": 0,
                     "gpu_discovery_error": None,
                     "gpu_min_free_memory_mib": None, "configuration_version": None, "owner_id": None,
                     "owner": None, "active": [], "waiting": [], "active_count": 0, "waiting_count": 0}
@@ -654,7 +684,9 @@ class ExecutionCapacity:
                     "accepting": self._accepting and gate["allowed"], "execution_gate": gate, "owner_id": self._owner,
                     "cpu_slots": cpu_slots, "configured_cpu_slots": config["cpu_slots"] if resource["cpu_policy"] == "manual" else None,
                     "cpu_policy": resource["cpu_policy"], "gpu_policy": resource["gpu_policy"],
-                    "task_cpu_slots": resource["task_cpu_slots"], "cpu_used": used,
+                    "task_cpu_slots": resource["task_cpu_slots"],
+                    "execution_cpu_slots": self._workload_cpu_slots("execution", cpu_slots),
+                    "configured_execution_cpu_slots": resource["execution_cpu_slots"], "cpu_used": used,
                     "cpu_available": max(0, cpu_slots - used),
                     "configuration_version": config["version"],
                     "gpu_min_free_memory_mib": config["gpu_min_free_memory_mib"],
@@ -663,13 +695,16 @@ class ExecutionCapacity:
                     "owner": owner, "active": active, "waiting": waiting,
                     "active_count": len(active), "waiting_count": len(waiting)}
 
-    def configure(self, cpu_slots=None, gpu_devices=None, gpu_min_free_memory_mib=None, task_cpu_slots=None):
+    def configure(self, cpu_slots=None, gpu_devices=None, gpu_min_free_memory_mib=None, task_cpu_slots=None,
+                  execution_cpu_slots=None):
         if cpu_slots is not None and cpu_slots != "auto":
             _validate_slots(cpu_slots)
         if gpu_min_free_memory_mib is not None:
             _validate_gpu_memory(gpu_min_free_memory_mib)
         if task_cpu_slots is not None:
             _validate_slots(task_cpu_slots)
+        if execution_cpu_slots is not None and execution_cpu_slots != "auto":
+            _validate_slots(execution_cpu_slots)
         requested_devices = None
         if gpu_devices is not None and gpu_devices != "auto":
             from .gpu import select
@@ -690,6 +725,10 @@ class ExecutionCapacity:
                 effective_cpu = available_slots() if cpu_policy == "auto" else min(cpu_budget, available_slots())
                 if task_budget > effective_cpu:
                     raise ValueError("Per-task CPU slots exceed the process resource pool")
+                execution_budget = (resource["execution_cpu_slots"] if execution_cpu_slots is None
+                                    else None if execution_cpu_slots == "auto" else execution_cpu_slots)
+                if execution_budget is not None and execution_budget > effective_cpu:
+                    raise ValueError("Native execution CPU slots exceed the process resource pool")
                 threshold = config["gpu_min_free_memory_mib"] if gpu_min_free_memory_mib is None else gpu_min_free_memory_mib
                 gpu_policy = resource["gpu_policy"]
                 previous_devices = json.loads(self._db.execute("SELECT devices FROM capacity_gpu_config WHERE singleton=1").fetchone()[0])
@@ -701,12 +740,14 @@ class ExecutionCapacity:
                         gpu_policy, selected = "manual", requested_devices
                 changed = (cpu_budget != config["cpu_slots"] or threshold != config["gpu_min_free_memory_mib"]
                            or cpu_policy != resource["cpu_policy"] or gpu_policy != resource["gpu_policy"]
-                           or task_budget != resource["task_cpu_slots"] or selected != previous_devices)
+                           or task_budget != resource["task_cpu_slots"] or selected != previous_devices
+                           or execution_budget != resource["execution_cpu_slots"])
                 if changed:
                     self._db.execute("UPDATE capacity_config SET cpu_slots=?,gpu_min_free_memory_mib=?,version=version+1 WHERE singleton=1",
                                      (cpu_budget, threshold))
-                    self._db.execute("UPDATE capacity_resource_config SET cpu_policy=?,gpu_policy=?,task_cpu_slots=? WHERE singleton=1",
-                                     (cpu_policy, gpu_policy, task_budget))
+                    self._db.execute("UPDATE capacity_resource_config SET cpu_policy=?,gpu_policy=?,task_cpu_slots=?,"
+                                     "execution_cpu_slots=? WHERE singleton=1",
+                                     (cpu_policy, gpu_policy, task_budget, execution_budget))
                     self._db.execute("UPDATE capacity_gpu_config SET devices=? WHERE singleton=1", (json.dumps(selected),))
                     self._gpu_checked_at = 0.0
         return self.snapshot()

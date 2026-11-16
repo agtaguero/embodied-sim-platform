@@ -168,7 +168,8 @@ class Manager:
             from local_platform.native.resource_requirements import run_mode
             self.dispatch_pool = DispatchPool(self.queue, self._dispatch_run, self.compute_lock,
                                               self.stop, "local-scheduler",
-                                              resource_mode=lambda identifier: run_mode(self.store.get(identifier))).start()
+                                              resource_mode=lambda identifier: run_mode(self.store.get(identifier)),
+                                              workload="execution").start()
             self.thread = self.dispatch_pool.thread
             self.threads = [self.thread]
         except BaseException:
@@ -534,7 +535,7 @@ class Manager:
         from local_platform.native.resource_requirements import run_mode
         requested = self.store.get(run_id)
         mode = run_mode(requested)
-        lease = self.compute_lock.claim("run", run_id, mode=mode,
+        lease = self.compute_lock.claim("run", run_id, mode=mode, workload="execution",
             cancel=lambda: self.stop.is_set() or self.store.get(run_id)["status"] != "queued")
         if lease is None:
             return

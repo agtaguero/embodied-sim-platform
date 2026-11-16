@@ -162,7 +162,8 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             self.dispatch_pool = DispatchPool(self.queue, self._dispatch_one, self.manager.compute_lock,
                                               self.stop, "generation-dispatch",
                                               resource_mode=lambda identifier: provider_resource_mode(
-                                                  self.plan(self.job(identifier)["plan_id"])["recipe"]["provider"])).start()
+                                                  self.plan(self.job(identifier)["plan_id"])["recipe"]["provider"]),
+                                              workload="execution").start()
             self.thread = self.dispatch_pool.thread
             self.threads = [self.thread]
 
@@ -595,7 +596,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             self._verify_plan(plan)
             mode = provider_resource_mode(plan["recipe"]["provider"])
         capacity = self.manager.compute_lock
-        capacity_lease = capacity.claim("generation", job_id, mode=mode,
+        capacity_lease = capacity.claim("generation", job_id, mode=mode, workload="execution",
             cancel=lambda: self.stop.is_set() or self.job(job_id)["status"] != "queued")
         if capacity_lease is None:
             return

@@ -20,14 +20,19 @@ cgroup 只体现 CPU 上限（Kubernetes `limits.cpu`、`docker --cpus`），不
 `PUT /api/execution-capacity/config` 在队列空闲时更新配置，例如：
 
 ```json
-{"cpu_slots":"auto","gpu_devices":"auto","task_cpu_slots":2,"gpu_min_free_memory_mib":2048}
+{"cpu_slots":"auto","gpu_devices":"auto","execution_cpu_slots":"auto","task_cpu_slots":1,"gpu_min_free_memory_mib":2048}
 ```
 
 - `cpu_slots`：`"auto"` 或正整数。手动预算仍受当前进程实际 CPU 分配限制；响应的
   `configured_cpu_slots` 是手动值，`cpu_slots` 是有效值。
 - `gpu_devices`：`"auto"`、完整 GPU UUID/当前枚举索引列表，或关闭 GPU 池的空列表。
   显式选择按 UUID 保存；迁机需要重新选择或切回自动。
-- `task_cpu_slots`：每任务 CPU 预算，默认 1，可配置且不能超过有效总预算。
+- `execution_cpu_slots`：原生执行（评测运行、合成作业、模型资格验证及离线基准验证）的每任务
+  CPU 预算。`"auto"`（默认）取 4 与有效总预算的较小值，即统一资源池之前评测与合成使用的
+  4 线程；也可设为不超过有效总预算的正整数。响应的 `configured_execution_cpu_slots`
+  为手动值（自动时为 null），`execution_cpu_slots` 为有效值。
+- `task_cpu_slots`：服务任务（导出、数据导入、官方获取、数据组合、交互采集、资源检查）的
+  每任务 CPU 预算，默认 1，可配置且不能超过有效总预算。显式请求的 CPU 数量优先于两类默认值。
   GPU 任务同样消耗 CPU 预算。子进程的 OMP/MKL/OpenBLAS/NumExpr/Mesa/PyTorch 线程数
   由租约预算设置；这是合作式线程预算与并发记账，不是操作系统 CPU 隔离。
   增加线程不自动扩大内存预算；含独立内存限制的资源检查 worker 仍须按该预算配置线程。
@@ -51,7 +56,7 @@ ManiSkill、RoboTwin 等 CUDA/SAPIEN 路径领取 GPU；冻结软件 EGL 的 LIB
 
 调度选择最早可满足的等待请求；GPU 全忙不会阻挡后面的可执行 CPU 请求。
 显式维护排他请求仍是屏障。队列按需求创建工作线程，CPU、GPU 两类派发线程分别有界，
-默认每类上限来自有效 CPU 总预算与每任务预算；`SIM_PLATFORM_DISPATCH_WORKERS`
+默认每类上限来自有效 CPU 总预算与对应工作类型的每任务预算；`SIM_PLATFORM_DISPATCH_WORKERS`
 可显式设置每队列每类派发线程上限，启动时校验。GPU 类还受池内卡数限制（空池保留一个
 派发线程报告不可执行）。等待 GPU 显存或设备的线程不占 CPU 类派发名额。
 资源租约始终检查实际容量，增加线程不会增加设备或 CPU 额度。

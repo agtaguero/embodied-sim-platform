@@ -65,10 +65,11 @@ class DispatchPool:
     and a periodic recheck covers capacity changes.
     """
 
-    def __init__(self, queue, execute, capacity, stop, name, *, resource_mode="cpu_shared"):
+    def __init__(self, queue, execute, capacity, stop, name, *, resource_mode="cpu_shared", workload="service"):
         self.queue, self.execute, self.capacity, self.stop = queue, execute, capacity, stop
         self.name = name
         self.resource_mode = resource_mode
+        self.workload = workload  # Must match the workload its execute() claims with.
         self.condition = threading.Condition()
         self.workers = set()
         self.worker_modes = {}
@@ -77,7 +78,7 @@ class DispatchPool:
     def start(self):
         # Reject bad deployment settings before accepting work, not after a
         # coordinator has dequeued and stranded the first task.
-        dispatch_workers(self.capacity.snapshot())
+        dispatch_workers(self.capacity.snapshot(), self.workload)
         self.thread.start()
         return self
 
@@ -112,7 +113,7 @@ class DispatchPool:
                 snapshot = self.capacity.snapshot()
                 # An unavailable pool (closed or ownership lost) grants nothing; never
                 # hand work to claims that can only fail. Recheck on the next wake.
-                limit = dispatch_workers(snapshot) if snapshot.get("cpu_slots") is not None else 0
+                limit = dispatch_workers(snapshot, self.workload) if snapshot.get("cpu_slots") is not None else 0
             except Exception:
                 logging.getLogger(__name__).exception("%s could not read the resource pool", self.name)
                 continue

@@ -279,7 +279,8 @@ class RoboTwinModelRegistry(NativeModelRegistry):
             return model
         cancelled = lambda: self.stop.is_set() or self._owned(identifier)["status"] != "VALIDATING"
         try:
-            lease = self.compute_lock.claim("robotwin_model_validation", identifier, mode="gpu", cancel=cancelled)
+            lease = self.compute_lock.claim("robotwin_model_validation", identifier, mode="gpu", cancel=cancelled,
+                                            workload="execution")
         except Exception as exc:
             self._update(identifier, status="BLOCKED", validation_stage="failed", error=str(exc))
             raise

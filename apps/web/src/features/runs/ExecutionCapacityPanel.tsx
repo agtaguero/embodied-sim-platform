@@ -13,6 +13,8 @@ type CapacitySnapshot = {
   cpu_policy: 'auto' | 'manual'
   gpu_policy: 'auto' | 'manual'
   task_cpu_slots: number
+  execution_cpu_slots: number | null
+  configured_execution_cpu_slots: number | null
   cpu_used: number
   cpu_available: number
   gpu_min_free_memory_mib: number | null
@@ -90,7 +92,8 @@ export default function ExecutionCapacityPanel() {
     const saved = {cpuSlots: value.cpu_policy === 'auto' ? 'auto' : String(value.configured_cpu_slots ?? value.cpu_slots ?? ''),
       gpuMinFreeMemoryMiB: String(value.gpu_min_free_memory_mib ?? ''),
       gpuDevices: value.gpu_policy === 'auto' ? 'auto' : value.gpu_devices?.map(device => device.uuid).join(', ') ?? '',
-      taskCpuSlots: String(value.task_cpu_slots ?? '')}
+      taskCpuSlots: String(value.task_cpu_slots ?? ''),
+      executionCpuSlots: value.configured_execution_cpu_slots === null ? 'auto' : String(value.configured_execution_cpu_slots)}
     if (JSON.stringify(draftRef.current) === JSON.stringify(saved)) draftRef.current = null
     if (draftRef.current === null) setDraft(saved)
   }, [])
@@ -133,7 +136,8 @@ export default function ExecutionCapacityPanel() {
   const dirty = draft !== null && (draft.cpuSlots !== (snapshot?.cpu_policy === 'auto' ? 'auto' : String(snapshot?.configured_cpu_slots ?? snapshot?.cpu_slots ?? ''))
     || draft.gpuMinFreeMemoryMiB !== String(snapshot?.gpu_min_free_memory_mib ?? '')
     || draft.gpuDevices !== (snapshot?.gpu_policy === 'auto' ? 'auto' : snapshot?.gpu_devices?.map(device => device.uuid).join(', ') ?? '')
-    || draft.taskCpuSlots !== String(snapshot?.task_cpu_slots ?? ''))
+    || draft.taskCpuSlots !== String(snapshot?.task_cpu_slots ?? '')
+    || draft.executionCpuSlots !== (snapshot?.configured_execution_cpu_slots == null ? 'auto' : String(snapshot.configured_execution_cpu_slots)))
   const save = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!ready || busy || loading || savingRef.current || !dirty || configuration === null) return
@@ -150,7 +154,7 @@ export default function ExecutionCapacityPanel() {
       if (value.status !== 'ready' || !value.accepting) throw new CapacityRequestError(503)
       draftRef.current = null
       applySnapshot(value)
-      setSaveMessage({text: `已保存：CPU 总预算 ${value.cpu_slots}，每任务 ${value.task_cpu_slots} CPU，GPU 池 ${value.gpu_devices?.length ?? 0} 张。`})
+      setSaveMessage({text: `已保存：CPU 总预算 ${value.cpu_slots}，原生执行每任务 ${value.execution_cpu_slots} CPU，服务任务每任务 ${value.task_cpu_slots} CPU，GPU 池 ${value.gpu_devices?.length ?? 0} 张。`})
     } catch (error) {
       if (controller.signal.aborted) return
       setSaveMessage({text: error instanceof CapacityRequestError ? error.message : '保存结果尚未确认，请刷新状态后核对。', error: true})
@@ -201,7 +205,12 @@ export default function ExecutionCapacityPanel() {
               onChange={event => changeDraft('cpuSlots', event.target.checked ? 'auto' : String(snapshot?.configured_cpu_slots ?? snapshot?.cpu_slots ?? ''))}/></label>
             <label><span>CPU 总预算</span><input type="number" min="1" step="1" required disabled={draft?.cpuSlots === 'auto'}
               value={draft?.cpuSlots === 'auto' ? snapshot?.cpu_slots ?? '' : draft?.cpuSlots ?? ''} onChange={event => changeDraft('cpuSlots', event.target.value)}/></label>
-            <label><span>每任务 CPU 数量</span><input type="number" min="1" step="1" required
+            <label><span>原生执行每任务 CPU 自动</span><input type="checkbox" checked={draft?.executionCpuSlots === 'auto'}
+              onChange={event => changeDraft('executionCpuSlots', event.target.checked ? 'auto' : String(snapshot?.execution_cpu_slots ?? ''))}/></label>
+            <label><span>原生执行每任务 CPU（评测、合成、模型验证）</span><input type="number" min="1" step="1" required disabled={draft?.executionCpuSlots === 'auto'}
+              value={draft?.executionCpuSlots === 'auto' ? snapshot?.execution_cpu_slots ?? '' : draft?.executionCpuSlots ?? ''}
+              onChange={event => changeDraft('executionCpuSlots', event.target.value)}/></label>
+            <label><span>服务任务每任务 CPU（导入导出、采集、资源检查）</span><input type="number" min="1" step="1" required
               value={draft?.taskCpuSlots ?? ''} onChange={event => changeDraft('taskCpuSlots', event.target.value)}/></label>
             <label><span>GPU 空闲显存门槛（MiB）</span><input type="number" min="0" step="1" required
               value={draft?.gpuMinFreeMemoryMiB ?? ''} onChange={event => changeDraft('gpuMinFreeMemoryMiB', event.target.value)}/></label>
@@ -212,8 +221,8 @@ export default function ExecutionCapacityPanel() {
                 onChange={event => changeDraft('gpuDevices', event.target.value)}/></label>
           </div>
         </fieldset>
-        <p id="capacity-budget-help" className="capacity-help">任务按执行器需求申请 CPU 或 CPU + GPU，可同时运行。自动模式遵守容器 CPU 配额和 GPU 可见范围，换机器后重新发现。每任务 CPU 数量同时用于容量预留和子进程线程预算。显存门槛不等于显存预留；当前调度范围为单机或单个容器。</p>
-        {dirty && !configuration && <p className="capacity-message error" role="alert">CPU 数量须为正整数，每任务数量不能超过总预算；显存门槛须为非负整数，GPU 列表须使用不重复的 UUID 或非负设备索引。</p>}
+        <p id="capacity-budget-help" className="capacity-help">任务按执行器需求申请 CPU 或 CPU + GPU，可同时运行。自动模式遵守容器 CPU 配额和 GPU 可见范围，换机器后重新发现。原生执行（评测、合成、模型验证）与服务任务分别设置每任务 CPU，同时用于容量预留和子进程线程预算；原生执行自动时取 4 与 CPU 总预算的较小值。显存门槛不等于显存预留；当前调度范围为单机或单个容器。</p>
+        {dirty && !configuration && <p className="capacity-message error" role="alert">CPU 数量须为正整数，两类每任务数量都不能超过总预算；显存门槛须为非负整数，GPU 列表须使用不重复的 UUID 或非负设备索引。</p>}
         <div className="capacity-save-row">
           <p>{draining ? '正在停止接单，执行容量已锁定。' : busy ? '有活动或等待任务时无法修改，请等待队列空闲。' : !ready ? '容量状态可用后才能修改。' : dirty ? '刷新状态会保留尚未保存的选择。' : '队列空闲时可调整预算。'}</p>
           <button className="button primary" type="submit" disabled={!ready || busy || loading || saving || !dirty || !configuration}>{saving ? <LoaderCircle size={15} className="spin"/> : <Save size={15}/>} {saving ? '保存中…' : '保存容量'}</button>

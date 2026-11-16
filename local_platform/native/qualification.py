@@ -47,7 +47,8 @@ class NativeModelRegistry:
                 self._update(model["id"], status="BLOCKED", validation_stage="interrupted",
                              error="服务重启中断资格验证；需要显式重新验证", finished_at=now())
         self.dispatch_pool = DispatchPool(self.queue, self.execute, self.compute_lock, self.stop,
-                                          self.qualification_name.lower() + "-qualification", resource_mode="gpu").start()
+                                          self.qualification_name.lower() + "-qualification", resource_mode="gpu",
+                                          workload="execution").start()
         self.thread = self.dispatch_pool.thread
 
 
