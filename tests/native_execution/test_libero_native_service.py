@@ -34,8 +34,8 @@ def fixture(tmp_path, monkeypatch):
     frozen['sha256'] = digest(frozen)
     monkeypatch.setattr(module, 'freeze', lambda *args: deepcopy(frozen))
     raw = module.LiberoExecutionService(manager, plans, project=tmp_path)
-    bound = bind_evaluation_lifecycle(manager, plans, None, None, None, libero=raw)
-    lifecycle, service = bound[0], bound[-1]
+    lifecycle, _, wrapped = bind_evaluation_lifecycle(manager, plans, libero_execution=raw)
+    service = wrapped['libero_execution']
     manager.libero_execution = service
     app = FastAPI(); mount_libero_execution_api(app, service); mount_evaluation_lifecycle_api(app, lifecycle)
     manager.compute_lock.start()

@@ -51,7 +51,7 @@ def test_restart_recovery_is_owned_by_bilateral_registry(app):
         model = manager.models.model(identifier)
         assert model["status"] == "BLOCKED"
         assert model["validation_stage"] == "interrupted"
-        assert client.get(f"/api/robotwin-executions/models/{identifier}").status_code == 200
+        assert client.get(f"/api/models/{identifier}").status_code == 200
 
 
 def test_legacy_evaluation_rejects_bilateral_before_reading_single_arm_manifest(app):
@@ -85,7 +85,6 @@ def test_versioned_wrapper_exposes_bilateral_versions_and_preserves_current_read
         assert row["execution_profile"] == "robotwin-aloha-agilex-joint.v1"
         assert row["status"] == "BLOCKED" and row["qualified_status"] == "READY"
         assert client.get(f"/api/models/{identifier}").json() == row
-        assert client.get(f"/api/robotwin-executions/models/{identifier}").json() == row
         assert manager.models.legacy._get("models", identifier) == original
 
 
@@ -105,8 +104,6 @@ def test_public_cancel_dispatches_by_profile_without_rejecting_other_pi05_versio
         assert result.json()["status"] == "BLOCKED"
         assert result.json()["validation_stage"] == "cancelled"
         assert manager.models.model(records[1]["id"]) == records[1]
-        result = client.post(f"/api/robotwin-executions/models/{records[1]['id']}/cancel")
-        assert result.status_code == 409
         result = client.post(f"/api/models/{records[1]['id']}/cancel-validation")
         assert result.status_code == 200 and result.json()["status"] == "REJECTED"
 
@@ -126,7 +123,7 @@ def test_http_validation_rejects_commands_paths_and_invalid_budgets(app):
     with authenticated_client(app) as client:
         for body in ({"name": "x", "command": ["python"]}, {"binding_path": "/tmp/model.json"},
                      {"name": "x" * 121}):
-            assert client.post("/api/robotwin-executions/models/validate", json=body).status_code == 422
+            assert client.post("/api/native-models/robotwin/validate", json=body).status_code == 422
         for body in ({"candidate_budget": 0}, {"candidate_wall_seconds": 7201},
                      {"wall_seconds": True}, {"resume_seed": 100010}):
             response = client.post("/api/robotwin-serial-executions/x/streams/y/execute", json=body)
@@ -134,5 +131,7 @@ def test_http_validation_rejects_commands_paths_and_invalid_budgets(app):
         response = client.post("/api/robotwin-serial-executions/preview", json={
             "plan_id": "x", "model_id": "y", "native_source": "/tmp/fixture"})
         assert response.status_code == 422
-        assert client.post("/api/robotwin-executions/preview", json={}).status_code == 405
-        assert client.post("/api/robotwin-executions/x/streams/y/execute", json={}).status_code == 405
+        assert client.post("/api/native-models/robocasa-v2/validate", json={}).status_code == 422
+        # The retired v2 history service has no routes left.
+        assert client.get("/api/robotwin-executions").status_code == 404
+        assert client.post("/api/robotwin-executions/models/validate", json={}).status_code == 405

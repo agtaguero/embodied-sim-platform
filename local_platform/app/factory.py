@@ -68,11 +68,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from local_platform.protocol_execution.service import ProtocolExecutionService
     from local_platform.protocol_execution.api import mount_protocol_execution_api
     from local_platform.robotwin_execution.model_registry import RoboTwinModelRegistry
-    from local_platform.robotwin_execution.service import RoboTwinExecutionService
-    from local_platform.robotwin_execution.api import mount_robotwin_execution_api
     from local_platform.robocasa_execution.model_registry import RoboCasaModelRegistry
-    from local_platform.robocasa_execution.service import RoboCasaExecutionService
-    from local_platform.robocasa_execution.api import mount_robocasa_execution_api
     from local_platform.generation_control.api import mount_generation_api
     from local_platform.generation_control.workbench import GenerationWorkbench, mount_generation_workbench_api
     from local_platform.generation.catalog import get_catalog as generation_catalog
@@ -110,10 +106,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     protocol_execution = ProtocolExecutionService(manager, protocol_plans)
     robotwin_models = RoboTwinModelRegistry(manager)
     manager.models.legacy.robotwin_registry = robotwin_models
-    robotwin_execution = RoboTwinExecutionService(manager, protocol_plans, robotwin_models)
     robocasa_models = RoboCasaModelRegistry(manager)
     manager.models.legacy.robocasa_registry = robocasa_models
-    robocasa_execution = RoboCasaExecutionService(manager, protocol_plans, robocasa_models)
     from local_platform.robodojo.service import RoboDojoExecutionService
     from local_platform.robodojo.api import mount_robodojo_execution_api
     robodojo_execution = RoboDojoExecutionService(manager, protocol_plans)
@@ -133,11 +127,17 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from local_platform.libero_execution.api import mount_libero_execution_api
     libero_execution = LiberoExecutionService(manager, protocol_plans)
     from local_platform.evaluation.lifecycle import bind_evaluation_lifecycle, mount_evaluation_lifecycle_api
-    lifecycle, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution, robodojo_execution, maniskill_execution, simpler_execution, robotwin_serial_execution, robocasa_serial_execution, libero_execution = bind_evaluation_lifecycle(
-        manager, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution, robodojo_execution, maniskill_execution, simpler_execution, robotwin_serial_execution, robocasa_serial_execution, libero_execution)
+    lifecycle, protocol_plans, wrapped = bind_evaluation_lifecycle(
+        manager, protocol_plans, protocol_execution=protocol_execution, robodojo_execution=robodojo_execution,
+        maniskill_execution=maniskill_execution, simpler_execution=simpler_execution,
+        robotwin_serial_execution=robotwin_serial_execution, robocasa_serial_execution=robocasa_serial_execution,
+        libero_execution=libero_execution)
+    protocol_execution, robodojo_execution = wrapped["protocol_execution"], wrapped["robodojo_execution"]
+    maniskill_execution, simpler_execution = wrapped["maniskill_execution"], wrapped["simpler_execution"]
+    robotwin_serial_execution = wrapped["robotwin_serial_execution"]
+    robocasa_serial_execution = wrapped["robocasa_serial_execution"]
+    libero_execution = wrapped["libero_execution"]
     manager.protocol_execution = protocol_execution
-    manager.robotwin_execution = robotwin_execution
-    manager.robocasa_execution = robocasa_execution
     manager.robodojo_execution = robodojo_execution
     manager.maniskill_execution = maniskill_execution
     manager.simpler_execution = simpler_execution
@@ -146,7 +146,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     manager.libero_execution = libero_execution
     from local_platform.composed_evaluations.service import ComposedEvaluationService
     from local_platform.composed_evaluations.api import mount_composed_evaluations_api
-    composed_evaluations = ComposedEvaluationService(manager, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution)
+    composed_evaluations = ComposedEvaluationService(manager, protocol_plans, protocol_execution)
     composed_evaluations = lifecycle.bind_composed(composed_evaluations)
     from local_platform.evaluation.comparison.service import EvaluationComparisonService
     from local_platform.evaluation.comparison.reports import ComparisonReportStore
@@ -192,9 +192,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.protocol_plans = protocol_plans
     app.state.evaluation_lifecycle = lifecycle
     app.state.protocol_execution = protocol_execution
-    app.state.robotwin_execution = robotwin_execution
     app.state.robotwin_models = robotwin_models
-    app.state.robocasa_execution = robocasa_execution
     app.state.robodojo_execution = robodojo_execution
     app.state.maniskill_execution = maniskill_execution
     app.state.simpler_execution = simpler_execution
@@ -209,16 +207,12 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     mount_evaluation_lifecycle_api(app, lifecycle)
     app.state.dataset_compositions = dataset_compositions
     mount_protocol_execution_api(app, protocol_execution)
-    mount_robotwin_execution_api(app, robotwin_execution)
-    mount_robocasa_execution_api(app, robocasa_execution)
     mount_robodojo_execution_api(app, robodojo_execution)
     mount_maniskill_execution_api(app, maniskill_execution)
     mount_simpler_execution_api(app, simpler_execution)
     mount_robotwin_serial_api(app, robotwin_serial_execution)
     mount_robocasa_serial_api(app, robocasa_serial_execution)
     mount_libero_execution_api(app, libero_execution)
-    from local_platform.runs.evaluation_media import mount_evaluation_media_api
-    app.state.evaluation_media = mount_evaluation_media_api(app, manager)
     mount_composed_evaluations_api(app, composed_evaluations)
     mount_resource_api(app, resources)
     mount_resource_execution_api(app, resource_execution)

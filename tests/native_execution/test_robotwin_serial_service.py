@@ -37,8 +37,8 @@ def fixture(tmp_path, monkeypatch):
     monkeypatch.setattr(module.RoboTwinSerialService, "freeze", freeze)
     registry = SimpleNamespace(catalog=lambda: {"id": "current", "name": "Fixture", "status": "READY"})
     raw = module.RoboTwinSerialService(manager, plans, registry, project=tmp_path)
-    lifecycle, _, *services = bind_evaluation_lifecycle(manager, plans, None, None, None, None, None, None, raw)
-    service = services[-1]
+    lifecycle, _, wrapped = bind_evaluation_lifecycle(manager, plans, robotwin_serial_execution=raw)
+    service = wrapped['robotwin_serial_execution']
     manager.robotwin_serial_execution = service
     app = FastAPI()
     mount_robotwin_serial_api(app, service)

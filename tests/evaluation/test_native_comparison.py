@@ -57,8 +57,8 @@ def fixture(request, tmp_path, monkeypatch):
     frozen.update(schema=SCHEMAS[namespace], model_id='model-A', model={'vla_key': 'oft-libero10'},
                   environments={'libero': {'fixture': True}})
     monkeypatch.setattr(raw, 'freeze', lambda *args: seal(deepcopy(frozen)))
-    bound = bind_evaluation_lifecycle(manager, plans, None, None, None, **{namespace: raw})
-    service = next(item for item in bound[2:] if item is not None)
+    lifecycle, _, wrapped = bind_evaluation_lifecycle(manager, plans, **{namespace + '_execution': raw})
+    service = wrapped[namespace + '_execution']
     setattr(manager, namespace + '_execution', service)
     source = next(k for k, v in SOURCES.items() if v[0] == namespace)
     core = EvaluationComparisonService(manager.store, manager)
@@ -95,7 +95,7 @@ def fixture(request, tmp_path, monkeypatch):
     with TestClient(app) as client:
         yield SimpleNamespace(namespace=namespace, source=source, manager=manager, service=service, raw=raw,
                               core=core, reports=reports, create=create, attempt=attempt, frozen=frozen,
-                              lifecycle=bound[0], plan=plan, client=client)
+                              lifecycle=lifecycle, plan=plan, client=client)
     manager.compute_lock.close(); manager.store.db.close(); manager.models.db.close()
 
 

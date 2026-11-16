@@ -28,8 +28,8 @@ def model(identifier, *, status="VALIDATING", profile_field="execution_profile")
 
 
 def test_actual_app_mounts_metadata_routes_and_owns_registry_lifecycle(app, monkeypatch):
-    manager, service, registry = app.state.manager, app.state.robocasa_execution, app.state.robocasa_models
-    assert service is manager.robocasa_execution and service.registry is registry
+    manager, service, registry = app.state.manager, app.state.robocasa_serial_execution, app.state.robocasa_models
+    assert service is manager.robocasa_serial_execution and service.registry is registry
     assert registry.models is manager.models.legacy and manager.models.legacy.robocasa_registry is registry
     events = []
     original_start, original_close = registry.start, registry.close
@@ -52,18 +52,16 @@ def test_actual_app_mounts_metadata_routes_and_owns_registry_lifecycle(app, monk
     monkeypatch.setattr(registry, "submit", forbidden)
     monkeypatch.setattr(app.state.robocasa_serial_execution, "freeze", forbidden)
     with authenticated_client(app) as client:
-        response = client.get("/api/robocasa-executions/options")
+        response = client.get("/api/robocasa-serial-executions/options")
         assert response.status_code == 200, response.text
         options = response.json()
-        assert options["execution_profile"] == PROFILE
-        assert set(options["protocol_ids"]) == {"robocasa-target50-pretrain.v2", "robocasa-target50-target.v2"}
+        assert set(options["protocol_ids"]) == {"robocasa-target50-pretrain.v3", "robocasa-target50-target.v3"}
         assert options["plans"]["items"] == [] and options["capacity"]["status"] == "ready"
-        assert options["models"]["configured"] is False and not options["models"]["items"][0]["can_validate"]
         assert options["models"]["items"][0]["algorithm"] == "pi05-libero"
-        assert options["official_score_available"] is False
-        assert client.get("/api/robocasa-executions").json()["total"] == 0
-        assert client.get("/api/robocasa-executions/missing").status_code == 404
-        assert client.get("/api/robocasa-executions/options?limit=101").status_code == 422
+        assert client.get("/api/robocasa-serial-executions").json()["total"] == 0
+        assert client.get("/api/robocasa-serial-executions/missing").status_code == 404
+        # The retired v2 history service has no routes left.
+        assert client.get("/api/robocasa-executions").status_code == 404
         assert registry.thread.is_alive()
         assert manager.models.legacy.robotwin_registry is app.state.robotwin_models
     assert events == ["start", "close"] and not registry.thread.is_alive()
@@ -79,7 +77,7 @@ def test_restart_routes_robo_casa_validation_recovery_to_its_registry(app):
     for record in (native, generic):
         manager.models._save("models", record)
     with authenticated_client(app) as client:
-        result = client.get(f"/api/robocasa-executions/models/{native['id']}")
+        result = client.get(f"/api/models/{native['id']}")
         assert result.status_code == 200
         assert result.json()["status"] == "BLOCKED" and result.json()["validation_stage"] == "interrupted"
         assert manager.models.model(generic["id"])["status"] == "REJECTED"
@@ -96,7 +94,6 @@ def test_public_model_versions_use_robocasa_readiness_without_rewriting_historic
         assert record["algorithm"] == "pi05-libero" and record["execution_profile"] == PROFILE
         assert record["status"] == "BLOCKED" and record["qualified_status"] == "READY"
         assert client.get(f"/api/models/{original['id']}").json() == record
-        assert client.get(f"/api/robocasa-executions/models/{original['id']}").json() == record
         assert manager.models.legacy._get("models", original["id"]) == original
 
 
@@ -105,10 +102,10 @@ def test_qualification_routes_preserve_other_pi05_profiles_and_reject_command_in
     submitted = []
     monkeypatch.setattr(registry, "submit", lambda name=None: submitted.append(name) or {"status": "VALIDATING", "name": name})
     with authenticated_client(app) as client:
-        response = client.post("/api/robocasa-executions/models/validate", json={"name": "Explicit RoboCasa check"})
+        response = client.post("/api/native-models/robocasa/validate", json={"name": "Explicit RoboCasa check"})
         assert response.status_code == 202 and submitted == ["Explicit RoboCasa check"]
         for payload in ({"command": ["python"]}, {"binding_path": "/tmp/arbitrary"}, {"name": "x" * 121}):
-            assert client.post("/api/robocasa-executions/models/validate", json=payload).status_code == 422
+            assert client.post("/api/native-models/robocasa/validate", json=payload).status_code == 422
         native = model("d" * 16)
         other = {**model("e" * 16), "execution_profile": "robotwin-aloha-agilex-joint.v1"}
         generic = {**model("f" * 16), "execution_profile": "libero-raw-two-camera-v1"}
@@ -122,8 +119,6 @@ def test_qualification_routes_preserve_other_pi05_profiles_and_reject_command_in
         assert other_public["training_provenance"]["track"] == "cotrain_unspecified"
         assert manager.models.legacy._get("models", other["id"]) == other
         assert manager.models.model(generic["id"]) == generic
-        assert client.post(f"/api/robocasa-executions/models/{other['id']}/cancel").status_code == 409
-        assert client.post(f"/api/robocasa-executions/models/{generic['id']}/cancel").status_code == 409
         assert client.post(f"/api/models/{other['id']}/cancel-validation").json()["validation_stage"] == "cancelled"
         assert client.post(f"/api/models/{generic['id']}/cancel-validation").json()["status"] == "REJECTED"
 

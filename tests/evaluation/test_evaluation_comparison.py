@@ -169,8 +169,7 @@ def test_exact_source_finds_later_page_without_runtime_or_writes(saved, monkeypa
         monkeypatch.setattr(ProtocolExecutionService, name, forbidden)
     monkeypatch.setattr("local_platform.evaluation_protocols.get_protocol", forbidden)
     monkeypatch.setattr("subprocess.run", forbidden)
-    monkeypatch.setattr(saved.service, "native_choices", forbidden)
-    monkeypatch.setattr(saved.service, "robocasa_choices", forbidden)
+    monkeypatch.setattr(saved.service, "current_choices", forbidden)
     # No result document, including private camera data, is decoded in Python.
     original_loads = json.loads
     def compact_only(raw, *args, **kwargs):

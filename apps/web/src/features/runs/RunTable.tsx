@@ -51,7 +51,7 @@ export function RunTable({
                 <Status status={run.status} />
               </td>
               <td className="mono">
-                {run.source_kind === 'robocasa_native_stream' && run.result?.cursor == null ? '—' : completedCount(run)}
+                {completedCount(run)}
                 <span className="muted"> / {run.episodes}</span>
               </td>
               <td className="table-time">{formatTime(run.created_at)}</td>

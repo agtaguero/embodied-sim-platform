@@ -404,8 +404,7 @@ class EvaluationComparisonService:
     @staticmethod
     def _source_tables(db):
         from local_platform.evaluation.comparison.native import SOURCES
-        candidates = {'protocol_executions': 'protocol_cases', 'robotwin_executions': 'robotwin_native',
-                      'robocasa_executions': 'robocasa_native_stream',
+        candidates = {'protocol_executions': 'protocol_cases',
                       **{namespace + '_executions': source for source, (namespace, _) in SOURCES.items()}}
         existing = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         return {table: source for table, source in candidates.items() if table in existing}
@@ -455,75 +454,6 @@ class EvaluationComparisonService:
             yield db
         finally:
             db.close()
-
-    def native_choices(self, *, plan_id=None, offset=0, limit=10):
-        """Native historical choices without consulting current model readiness."""
-        if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 100:
-            raise HTTPException(422, "分页范围无效")
-        try:
-            with self._snapshot([]) as db:
-                if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='robotwin_executions'").fetchone():
-                    return {"items": [], "total": 0, "offset": offset, "limit": limit}
-                where, args = (" WHERE json_extract(document,'$.plan_id')=?", [plan_id]) if plan_id else ("", [])
-                where += (" AND " if where else " WHERE ") + self._visible(db, "robotwin_executions", "robotwin_execution")
-                total = db.execute("SELECT COUNT(*) FROM robotwin_executions" + where, args).fetchone()[0]
-                rows = db.execute("SELECT * FROM robotwin_executions" + where + " ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?", (*args, limit, offset))
-                items = []
-                for row in rows:
-                    items.append(self._native_choice(row, db))
-                return {"items": items, "total": total, "offset": offset, "limit": limit}
-        except (OSError, ValueError, KeyError, TypeError, sqlite3.Error) as exc:
-            raise HTTPException(409, "双臂历史来源完整性校验失败：" + str(exc)) from exc
-
-    def robocasa_choices(self, *, plan_id=None, offset=0, limit=10):
-        """Historical ordered-stream choices, independent of live qualification."""
-        if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 100:
-            raise HTTPException(422, "分页范围无效")
-        try:
-            with self._snapshot([]) as db:
-                if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='robocasa_executions'").fetchone():
-                    return {"items": [], "total": 0, "offset": offset, "limit": limit}
-                where, args = (" WHERE json_extract(document,'$.plan_id')=?", [plan_id]) if plan_id else ("", [])
-                where += (" AND " if where else " WHERE ") + self._visible(db, "robocasa_executions", "robocasa_execution")
-                total = db.execute("SELECT COUNT(*) FROM robocasa_executions" + where, args).fetchone()[0]
-                rows = db.execute("SELECT * FROM robocasa_executions" + where + " ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?", (*args, limit, offset))
-                items = []
-                for row in rows:
-                    items.append(self._robocasa_choice(row, db))
-                return {"items": items, "total": total, "offset": offset, "limit": limit}
-        except (OSError, ValueError, KeyError, TypeError, sqlite3.Error) as exc:
-            raise HTTPException(409, "RoboCasa 历史来源完整性校验失败：" + str(exc)) from exc
-
-    @staticmethod
-    def _native_choice(row, db):
-        from local_platform.evaluation.comparison.robotwin import frozen
-        value, plan, _, streams = frozen(row)
-        scored = success = 0
-        for stream in streams.values():
-            result = db.execute("SELECT COUNT(*),COALESCE(SUM(success),0) FROM robotwin_admission_slots WHERE stream_id=?", (stream["stream_id"],)).fetchone()
-            scored += result[0]
-            success += result[1]
-        size = plan["effective_case_denominator"]
-        return {**_pick(value, ("id", "plan_id", "plan_name", "model_id", "model_name", "created_at", "capture", "classification")),
-            "source_kind": "robotwin_native", "protocol": plan["protocol"], "status": "succeeded" if scored == size else "INCOMPLETE",
-            "denominators": {key: plan[key] for key in DENOMINATORS}, "counts": {}, "reference_seed": None,
-            "progress": {"completed_cases": scored, "finished_cases": scored, "successes": success,
-                         "denominator": size, "coverage": scored / size, "success_rate": success / size if scored == size else None}}
-
-    @staticmethod
-    def _robocasa_choice(row, db):
-        from local_platform.evaluation.comparison.robocasa import frozen, ledger_evidence
-        value, plan, contract, _, streams, _ = frozen(row, db)
-        histories, states, _ = ledger_evidence(value, contract, streams, db)
-        scored = sum(state["cursor"] for state in states.values())
-        success = sum(attempt["completed"] and attempt["success"] for history in histories.values()
-                      for attempts in history.values() for attempt in attempts)
-        size = plan["effective_case_denominator"]
-        return {**_pick(value, ("id", "plan_id", "plan_name", "model_id", "model_name", "created_at", "capture", "classification")),
-            "source_kind": "robocasa_native_stream", "protocol": plan["protocol"], "counts": {}, "reference_seed": None,
-            "denominators": {key: plan[key] for key in DENOMINATORS}, "status": "succeeded" if scored == size else "INCOMPLETE",
-            "progress": {"completed_cases": scored, "finished_cases": scored, "successes": success,
-                         "denominator": size, "coverage": scored / size, "success_rate": success / size if scored == size else None}}
 
     @staticmethod
     def _protocol_choice(row, db):
@@ -596,14 +526,12 @@ class EvaluationComparisonService:
     def execution_choice(self, identifier):
         """Resolve a frozen choice independently of pagination or live admission."""
         from local_platform.evaluation.comparison.native import SOURCES, choice
-        legacy = {'protocol_cases': self._protocol_choice, 'robotwin_native': self._native_choice,
-                  'robocasa_native_stream': self._robocasa_choice}
         try:
             with self._snapshot([identifier]) as db:
                 for table, source in self._source_tables(db).items():
                     row = db.execute(f"SELECT * FROM {table} WHERE id=?", (identifier,)).fetchone()
                     if row is not None:
-                        return choice(row, db, source, self._active_runs()) if source in SOURCES else legacy[source](row, db)
+                        return choice(row, db, source, self._active_runs()) if source in SOURCES else self._protocol_choice(row, db)
         except (OSError, ValueError, KeyError, TypeError, IndexError, sqlite3.Error) as exc:
             raise HTTPException(409, "历史执行来源完整性校验失败：" + str(exc)) from exc
 
@@ -755,14 +683,8 @@ class EvaluationComparisonService:
                             continue
                         if source in SOURCES:
                             execution, condition, axis_values = current_execution(row, db, source, case_sink, self._active_runs())
-                        elif source == 'protocol_cases':
-                            execution, condition, axis_values = self._execution(row, db, case_sink)
                         else:
-                            if source == 'robocasa_native_stream':
-                                from local_platform.evaluation.comparison.robocasa import execution as historical_execution
-                            else:
-                                from local_platform.evaluation.comparison.robotwin import execution as historical_execution
-                            execution, condition, axis_values = historical_execution(row, db, case_sink)
+                            execution, condition, axis_values = self._execution(row, db, case_sink)
                         break
                     executions.append(execution)
                     conditions.append({**condition, "source_kind": execution["source_kind"]})

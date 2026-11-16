@@ -37,7 +37,8 @@ def fixture(tmp_path, monkeypatch):
         return deepcopy(frozen)
     monkeypatch.setattr(module, "freeze", freeze)
     raw = module.ManiSkillExecutionService(manager, plans, project=tmp_path)
-    lifecycle, plans, _, _, _, _, service = bind_evaluation_lifecycle(manager, plans, None, None, None, None, raw)
+    lifecycle, plans, wrapped = bind_evaluation_lifecycle(manager, plans, maniskill_execution=raw)
+    service = wrapped['maniskill_execution']
     manager.maniskill_execution = service
     app = FastAPI()
     mount_maniskill_execution_api(app, service)

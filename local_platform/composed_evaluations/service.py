@@ -27,13 +27,9 @@ def error_text(exc):
 
 
 class ComposedEvaluationService:
-    def __init__(self, manager, plans, executions, robotwin=None, robocasa=None):
+    def __init__(self, manager, plans, executions):
         self.manager, self.plans, self.executions = manager, plans, executions
         self.lifecycle = None
-        from .robotwin_source import RoboTwinSource
-        self.robotwin = RoboTwinSource(robotwin) if robotwin is not None else None
-        from .robocasa_source import RoboCasaSource
-        self.robocasa = RoboCasaSource(robocasa) if robocasa is not None else None
         self.directory = Path(manager.directory) / "composed-evaluations"
         self.directory.mkdir(parents=True, exist_ok=True)
         self.path = self.directory / "compositions.sqlite3"
@@ -113,14 +109,8 @@ class ComposedEvaluationService:
         return value
 
     def _backend(self, selection):
-        if selection.get("source_kind") == "robotwin_native":
-            if self.robotwin is None:
-                raise HTTPException(409, "RoboTwin 原生来源未接入")
-            return self.robotwin
-        if selection.get("source_kind") == "robocasa_native_stream":
-            if self.robocasa is None:
-                raise HTTPException(409, "RoboCasa 原生来源未接入")
-            return self.robocasa
+        if selection.get("source_kind") not in {None, "protocol_cases"}:
+            raise HTTPException(409, "该组合评测来源类型已退役")
         return self.executions
 
     def get(self, identifier):

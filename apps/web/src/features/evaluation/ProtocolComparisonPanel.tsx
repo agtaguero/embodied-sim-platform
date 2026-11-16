@@ -1,9 +1,7 @@
-import { BenchmarkContext, type BenchmarkContextValue } from './BenchmarkContext'
 import { useEffect, useRef, useState } from 'react'
 import { api, readJsonResponse } from '../../shared/api'
 import {
   attemptReasons,
-  candidateHistories,
   comparisonLocation,
   comparisonSources,
   comparisonOutcomes,
@@ -67,7 +65,6 @@ type GroupSummary = {
   progress: Progress
   counts: Record<string, number>
   task_failures: number
-  counted_execution_errors?: number
 }
 type ComparisonCase = {
   case_id: string
@@ -86,7 +83,6 @@ type ComparisonCase = {
   condition_issues: string[]
 }
 type ComparedExecution = {
-  benchmark_context?: BenchmarkContextValue | null
   id: string
   plan_id: string
   plan_name: string
@@ -101,8 +97,6 @@ type ComparedExecution = {
   runtime_identity: unknown
   implementation_sha256: string
   task_failures: number
-  counted_execution_errors?: number
-  native_reference_denominator?: number
   results_complete: boolean
   progress: Progress
   counts: Record<string, number>
@@ -144,8 +138,6 @@ const classifications: Record<string, string> = {
 }
 const scopes: Record<string, string> = {
   native_frozen_invocations: '冻结原生调用（整段重试）',
-  native_ordered_seed_streams: 'RoboCasa 原生顺序种子流',
-  native_candidate_admitted_slots: 'RoboTwin 原生候选与计分槽位',
   reference_saved_protocol_cases: '保存的参考协议案例',
   custom_saved_protocol_cases: '保存的自定义协议案例',
 }
@@ -211,7 +203,7 @@ function DifferenceValue({ value }: { value: unknown }) {
   return <pre>{show(value)}</pre>
 }
 
-function GroupTable({ groups, native = false }: { groups: GroupSummary[]; native?: boolean }) {
+function GroupTable({ groups }: { groups: GroupSummary[] }) {
   return (
     <div className="pc-table-scroll">
       <table>
@@ -219,7 +211,7 @@ function GroupTable({ groups, native = false }: { groups: GroupSummary[]; native
           <tr>
             <th>套件／任务</th>
             <th>固定分母与覆盖</th>
-            <th>{native ? '原生计分结果' : '正常完成结果'}</th>
+            <th>正常完成结果</th>
             <th>其他案例状态</th>
           </tr>
         </thead>
@@ -230,14 +222,12 @@ function GroupTable({ groups, native = false }: { groups: GroupSummary[]; native
               <td>
                 固定分母 {count(group.progress.denominator)}
                 <small>
-                  {native ? '已计分' : '正常完成'} {count(group.progress.completed_cases)} · 覆盖{' '}
-                  {percent(group.progress.coverage)}
+                  正常完成 {count(group.progress.completed_cases)} · 覆盖 {percent(group.progress.coverage)}
                 </small>
               </td>
               <td>
                 任务成功 {count(group.progress.successes)}
                 <small>正常任务失败 {count(group.task_failures)}</small>
-                {native && <small>计分动作异常 {count(group.counted_execution_errors || 0)}</small>}
                 <small>
                   成功率{' '}
                   {group.progress.success_rate === null ? '结果未齐，暂不计算' : percent(group.progress.success_rate)}
@@ -260,21 +250,19 @@ function GroupTable({ groups, native = false }: { groups: GroupSummary[]; native
   )
 }
 
-function AttemptHistory({ attempts, native }: { attempts: Attempt[]; native: boolean }) {
-  const groups = native ? candidateHistories(attempts) : [{ key: 'case', seed: null, attempts }]
+function AttemptHistory({ attempts }: { attempts: Attempt[] }) {
+  const groups = [{ key: 'case', attempts }]
   const retries = groups.reduce((total, group) => total + Math.max(0, group.attempts.length - 1), 0)
   return (
     <>
       <strong>
-        {native ? `${groups.length} 个候选 · ` : ''}
         {attempts.length} 次尝试 · {retries} 次重试
       </strong>
       {!!attempts.length && (
         <details>
-          <summary>{native ? '候选种子与尝试历史' : '全部尝试记录'}</summary>
+          <summary>全部尝试记录</summary>
           {groups.map((group) => (
             <div key={group.key}>
-              {native && <strong>候选种子 {show(group.seed)}</strong>}
               <ol>
                 {group.attempts.map((attempt, index) => (
                   <li key={attempt.ordinal}>
@@ -463,7 +451,7 @@ function CaseTable({
                     {execution.comparison_scope === 'native_frozen_invocations' && (
                       <small>按整段原生调用重试；只统计最新尝试。</small>
                     )}
-                    <AttemptHistory attempts={item.attempts} native={execution.source_kind === 'robotwin_native'} />
+                    <AttemptHistory attempts={item.attempts} />
                     {item.run_deleted ? (
                       <small className="pc-error">关联运行已删除，媒体不可用；持久结果仍保留。</small>
                     ) : !item.run_record_available ? (
@@ -608,9 +596,6 @@ function Report({
             {item.primary_metric === 'success_once' && (
               <p>主指标：回合内曾成功（success_once）；结束时成功另见案例原生指标。</p>
             )}
-            {['robotwin_native', 'robocasa_native_stream'].includes(String(item.source_kind)) && (
-              <BenchmarkContext value={item.benchmark_context} />
-            )}
             <dl className="tw-metrics pc-metrics">
               <div>
                 <dt>任务成功 / 固定分母</dt>
@@ -625,8 +610,7 @@ function Report({
               </div>
               <div>
                 <dt>执行异常</dt>
-                <dd>{count((item.counts.failed || 0) + (item.counted_execution_errors || 0))}</dd>
-                <small>含计分动作异常 {count(item.counted_execution_errors || 0)}</small>
+                <dd>{count(item.counts.failed || 0)}</dd>
               </div>
               <div>
                 <dt>案例成功率</dt>
@@ -660,12 +644,6 @@ function Report({
                 <br />
                 <code>{item.protocol.id}</code>
               </p>
-              {item.source_kind === 'robocasa_native_stream' && (
-                <p>
-                  每任务每种子参考分母 50 · 所选种子流参考总量 {count(item.native_reference_denominator)}
-                  ；自定义种子不改变原协议分母。
-                </p>
-              )}
               <dl className="pc-stat-list">
                 {denominatorLabels.map(([key, label]) => (
                   <div key={key}>
@@ -694,11 +672,11 @@ function Report({
               <>
                 <details>
                   <summary>套件分组（{item.group_summaries.suites.length}）</summary>
-                  <GroupTable groups={item.group_summaries.suites} native={item.source_kind === 'robotwin_native'} />
+                  <GroupTable groups={item.group_summaries.suites} />
                 </details>
                 <details>
                   <summary>任务分组（{item.group_summaries.tasks.length}）</summary>
-                  <GroupTable groups={item.group_summaries.tasks} native={item.source_kind === 'robotwin_native'} />
+                  <GroupTable groups={item.group_summaries.tasks} />
                 </details>
               </>
             )}

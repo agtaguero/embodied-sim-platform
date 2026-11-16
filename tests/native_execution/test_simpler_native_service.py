@@ -38,7 +38,8 @@ def service_fixture(tmp_path, monkeypatch, data):
     frozen = {"fixture": True, "sha256": digest({"fixture": True})}
     monkeypatch.setattr(module, "freeze", lambda *a, **k: deepcopy(frozen))
     raw = module.SimplerExecutionService(manager, plans, project=tmp_path)
-    lifecycle, plans, _, _, _, _, _, service = bind_evaluation_lifecycle(manager, plans, None, None, None, None, None, raw)
+    lifecycle, plans, wrapped = bind_evaluation_lifecycle(manager, plans, simpler_execution=raw)
+    service = wrapped['simpler_execution']
     manager.simpler_execution = service
     app = FastAPI(); mount_simpler_execution_api(app, service); mount_evaluation_lifecycle_api(app, lifecycle)
     manager.compute_lock.start()

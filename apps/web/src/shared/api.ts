@@ -104,46 +104,6 @@ export interface RunMediaRecord {
   clips: MediaClip[]
   error?: string | null
 }
-export type EvaluationMediaAvailability = 'available' | 'pending' | 'not_recorded' | 'disabled' | 'error'
-export interface EvaluationMediaCase {
-  id: string
-  label: string
-  task_id: string
-  attempt: number | null
-  slot_index: number | null
-  status: string
-  success: boolean | null
-  steps: number | null
-  detail_url: string | null
-}
-export interface EvaluationMediaPage {
-  run_id: string
-  benchmark_id: string
-  availability: EvaluationMediaAvailability
-  reason: string | null
-  detail_url: string | null
-  items: EvaluationMediaCase[]
-  total: number
-  offset: number
-  limit: number
-}
-export interface EvaluationMediaVideo {
-  name: string
-  url: string
-  frames: number
-  fps: number
-  duration_seconds: number
-  width: number
-  height: number
-  status: 'complete' | 'interrupted'
-}
-export interface EvaluationMediaDetail extends EvaluationMediaCase {
-  images: { name: string; url: string }[]
-  videos: EvaluationMediaVideo[]
-  metadata: Record<string, unknown>
-  availability: EvaluationMediaAvailability
-  reason: string | null
-}
 export interface Run {
   id: string
   status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
@@ -159,10 +119,6 @@ export interface Run {
   purpose?: 'environment_smoke_test' | 'model_evaluation'
   model_id?: string
   source_kind?: string
-  robotwin_execution_id?: string
-  robotwin_stream_id?: string
-  robocasa_execution_id?: string
-  robocasa_stream_id?: string
   created_at: string
   started_at?: string
   finished_at?: string

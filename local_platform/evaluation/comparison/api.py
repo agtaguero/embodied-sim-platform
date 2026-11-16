@@ -50,18 +50,6 @@ def mount_evaluation_comparison_api(app, service):
     def compare(spec: ComparisonRequest):
         return JSONResponse(service.create(spec.execution_ids), headers={"Cache-Control": "no-store"})
 
-    @router.get("/api/protocol-comparison-sources/robotwin-native")
-    def native_sources(plan_id: str | None = None, offset: int = Query(default=0, ge=0),
-                       limit: int = Query(default=10, ge=1, le=100)):
-        return JSONResponse(service.core.native_choices(plan_id=plan_id, offset=offset, limit=limit),
-                            headers={"Cache-Control": "no-store"})
-
-    @router.get("/api/protocol-comparison-sources/robocasa-native")
-    def robocasa_sources(plan_id: str | None = None, offset: int = Query(default=0, ge=0),
-                         limit: int = Query(default=10, ge=1, le=100)):
-        return JSONResponse(service.core.robocasa_choices(plan_id=plan_id, offset=offset, limit=limit),
-                            headers={"Cache-Control": "no-store"})
-
     @router.get("/api/protocol-comparison-sources/native/{source}")
     def current_sources(source: str, plan_id: str | None = None, offset: int = Query(default=0, ge=0),
                         limit: int = Query(default=10, ge=1, le=100)):

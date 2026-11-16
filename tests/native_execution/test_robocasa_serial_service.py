@@ -34,8 +34,8 @@ def fixture(tmp_path, monkeypatch):
     monkeypatch.setattr(module.RoboCasaSerialService, 'freeze', freeze)
     registry = SimpleNamespace(catalog=lambda: {'id': 'current', 'name': 'Fixture', 'status': 'READY'})
     raw = module.RoboCasaSerialService(manager, plans, registry, project=tmp_path)
-    lifecycle, _, *services = bind_evaluation_lifecycle(manager, plans, None, None, None, robocasa_serial=raw)
-    service = services[-1]; manager.robocasa_serial_execution = service
+    lifecycle, _, wrapped = bind_evaluation_lifecycle(manager, plans, robocasa_serial_execution=raw)
+    service = wrapped['robocasa_serial_execution']; manager.robocasa_serial_execution = service
     app = FastAPI(); mount_robocasa_serial_api(app, service); mount_evaluation_lifecycle_api(app, lifecycle)
     manager.compute_lock.start()
     with TestClient(app) as client:

@@ -27,12 +27,7 @@ export const number = (value?: number, digits = 1) =>
 export const isModelEvaluation = (run: Run) =>
   run.purpose === 'model_evaluation' || run.result?.validation_kind === 'model_evaluation'
 
-export const completedCount = (run: Run) =>
-  run.source_kind === 'robotwin_native'
-    ? (run.result?.state?.next_slot ?? run.completed_episodes ?? 0)
-    : run.source_kind === 'robocasa_native_stream'
-      ? (run.result?.cursor ?? run.completed_episodes ?? 0)
-      : (run.completed_episodes ?? run.result?.episodes?.length ?? 0)
+export const completedCount = (run: Run) => run.completed_episodes ?? run.result?.episodes?.length ?? 0
 
 export const isActive = (run: Pick<Run, 'status'>) => run.status === 'running' || run.status === 'queued'
 

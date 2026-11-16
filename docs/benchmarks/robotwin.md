@@ -2,7 +2,7 @@
 
 双臂任务目录与 clean/randomized 配置见[固定规格](../../config/runtime-specs/robotwin/)。
 当前原生评测使用 `robotwin-serial-native.v3` 和 `/api/robotwin-serial-executions`。
-旧 v2 候选游标恢复不适用于当前原生调用。
+旧 v2 平台候选执行及其历史读取已移除；模型前向验证使用 `/api/native-models/robotwin/validate`。
 
 ## 评测语义
 

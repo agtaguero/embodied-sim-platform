@@ -51,8 +51,6 @@ CI 尚未启用；需要时配置工作流与权限。控制面可安装包在�
   `generation → data_assets → resource_evaluation → scene_composition → generation`
   （`data_assets/rollout_dataset.py` 校验 `resource_evaluation.contract`、`scene_composition/worker.py`
   读取 `generation.portable.task`）及 `native → worker_resources → execution_capacity → native`。
-- **历史服务**：`robotwin_execution` 与 `robocasa_execution` 的 v2 服务已无生产代码写入候选/尝试账本，
-  现仅读取旧库（含评测对比、组合评测来源与案例媒体）。新实例不读旧库时可整体移除，涉及前端页面，需用户决定。
 - **服务装配**：执行后端（`cluster_execution`）已在工厂中先于其他服务构造，并作为 `Manager`、
   `ExecutionCapacity` 的构造参数传入。运行管理器仍以属性形式持有评测执行服务、`resource_evaluation`
   及模型注册表（`manager.models.legacy.*_registry`），因为这些服务构造时需要管理器的存储与队列；

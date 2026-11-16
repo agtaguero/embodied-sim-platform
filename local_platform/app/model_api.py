@@ -1,13 +1,28 @@
 """Current pretrained model and report HTTP routes."""
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import HTTPException
 from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
 from local_platform.runs.media_api import artifact_path
 from local_platform.native.serde import bounded_json, digest
 
 
+class NativeModelValidation(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+
+
 def mount_model_api(app, manager, robotwin_models, robocasa_models):
+    native_registries = {"robotwin": robotwin_models, "robocasa": robocasa_models}
+
+    @app.post("/api/native-models/{benchmark}/validate", status_code=202)
+    def validate_native_model(benchmark: Literal["robotwin", "robocasa"], spec: NativeModelValidation):
+        """Real forward validation of the fixed RoboTwin/RoboCasa model family."""
+        return native_registries[benchmark].submit(name=spec.name)
+
     @app.get("/api/models")
     def models():
         from local_platform.vla.catalog import MODELS

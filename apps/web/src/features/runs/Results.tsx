@@ -1,104 +1,10 @@
 import { ArrowDownToLine, Database, ShieldCheck } from 'lucide-react'
 import type { Run } from '../../shared/api'
-import { number, isModelEvaluation, completedCount } from './run-presentation'
+import { number, isModelEvaluation } from './run-presentation'
 import { Empty } from '../../shared/EmptyState'
 
 export function Results({ run }: { run: Run }) {
   const result = run.result
-  if (run.source_kind === 'robocasa_native_stream') {
-    const completed = result?.cursor
-    return (
-      <div className="results-view" aria-label="RoboCasa 原生顺序评测结果">
-        <div className="evaluation-result-context">
-          <ShieldCheck size={19} />
-          <div>
-            <strong>RoboCasa 原生顺序评测结果</strong>
-            <p>逐回合结果、初末三相机画面和恢复状态请在「模型评测 → π0.5 → RoboCasa 工作台」查看。</p>
-            <code>
-              执行 {run.robocasa_execution_id || '见来源记录'} · 种子流 {run.robocasa_stream_id || '见来源记录'}
-            </code>
-          </div>
-        </div>
-        <div className="result-summary">
-          <div>
-            <span>请求案例</span>
-            <strong>{run.episodes}</strong>
-          </div>
-          <div>
-            <span>累计完成案例</span>
-            <strong>{completed ?? '—'}</strong>
-          </div>
-          <div>
-            <span>本批新增完成</span>
-            <strong>{result?.new_cases ?? '—'}</strong>
-          </div>
-          <div>
-            <span>请求内未执行</span>
-            <strong>{completed == null ? '—' : Math.max(0, run.episodes - completed)}</strong>
-          </div>
-        </div>
-        <p className="partial-evaluation-note">
-          完成案例同时包含任务成功和正常失败。中断案例保留到显式恢复；重放 {number(result?.replayed_actions, 0)}{' '}
-          个动作不增加计分次数。分批结果不代表完整协议成绩。尚未发布的数字显示为“—”，实际累计进度请查看工作台。
-        </p>
-        {result ? (
-          <details className="provenance">
-            <summary>查看本批运行结果与恢复摘要</summary>
-            <pre>{JSON.stringify(result, null, 2)}</pre>
-          </details>
-        ) : (
-          <p className="partial-evaluation-note">本批结果尚未落盘；实时案例状态见 RoboCasa 工作台。</p>
-        )}
-      </div>
-    )
-  }
-  if (run.source_kind === 'robotwin_native') {
-    const completed = completedCount(run),
-      requested = result?.requested_slots ?? run.episodes
-    return (
-      <div className="results-view" aria-label="RoboTwin 原生双臂配置结果">
-        <div className="evaluation-result-context">
-          <ShieldCheck size={19} />
-          <div>
-            <strong>RoboTwin 原生双臂配置结果</strong>
-            <p>双臂有效位置、候选账本与三相机首尾图请在「模型评测 → RoboTwin 原生双臂工作台」查看。</p>
-            <code>
-              执行 {run.robotwin_execution_id || '见来源记录'} · 配置流 {run.robotwin_stream_id || '见来源记录'}
-            </code>
-          </div>
-        </div>
-        <div className="result-summary">
-          <div>
-            <span>此配置完整分母</span>
-            <strong>{result?.official_denominator ?? 100}</strong>
-          </div>
-          <div>
-            <span>请求有效位置</span>
-            <strong>{requested}</strong>
-          </div>
-          <div>
-            <span>已计分位置</span>
-            <strong>{completed}</strong>
-          </div>
-          <div>
-            <span>请求内未执行</span>
-            <strong>{Math.max(0, requested - completed)}</strong>
-          </div>
-        </div>
-        <p className="partial-evaluation-note">
-          候选拒绝、计分成功与失败分别保留在双臂账本中；配置子集不代表完整协议成绩。
-        </p>
-        {result ? (
-          <details className="provenance">
-            <summary>查看原始配置结果与状态</summary>
-            <pre>{JSON.stringify(result, null, 2)}</pre>
-          </details>
-        ) : (
-          <p className="partial-evaluation-note">配置结果尚未落盘；当前候选与执行状态见双臂工作台。</p>
-        )}
-      </div>
-    )
-  }
   if (!result?.episodes?.length)
     return (
       <Empty

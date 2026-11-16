@@ -998,12 +998,7 @@ export default function NativeEvaluationsPanel({
                       className="button secondary"
                       disabled={!!busy}
                       onClick={() =>
-                        void action(
-                          '正在取消前向验证…',
-                          `/${benchmark}-executions/models/${encode(row.id!)}/cancel`,
-                          {},
-                          () => {},
-                        )
+                        void action('正在取消前向验证…', `/models/${encode(row.id!)}/cancel-validation`, {}, () => {})
                       }
                     >
                       取消模型验证
@@ -1015,7 +1010,7 @@ export default function NativeEvaluationsPanel({
                       onClick={() =>
                         void action<{ id: string }>(
                           '正在提交前向验证…',
-                          `/${benchmark}-executions/models/validate`,
+                          `/native-models/${benchmark}/validate`,
                           {},
                           (data) => setModelId(data.id),
                         )

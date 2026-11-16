@@ -5,7 +5,7 @@
 | 位置 | 职责 |
 |---|---|
 | `app/` | 应用工厂、服务装配、启动/关闭、平台、模型及共用原生执行 HTTP 路由、同源与静态页面边界 |
-| `runs/` | 运行请求/结果、SQLite 记录、队列、执行绑定、批次、历史展示、运行 API 及评测案例媒体读取（`evaluation_media.py`） |
+| `runs/` | 运行请求/结果、SQLite 记录、队列、执行绑定、批次、历史展示与运行 API |
 | `evaluation/comparison/` | 当前与历史评测的比较投影、API 和不可变导出 |
 | `evaluation/lifecycle.py`、`evaluation/results.py` | 评测删除/恢复边界及冻结成绩、动作记录核验 |
 | `data_assets/` | 数据格式、官方源完整性、导出字段映射及数据资产登记、获取、组合、读回 |
@@ -15,7 +15,7 @@
 | `generation/` | 原生生成、采集、公共执行合同及 provider；ManiSkill 共用重放与 PPO 流程，MimicGen 共用输入转换、执行绑定、动态门生成和来源检查，任务参数位于 `config/generation/` |
 | `generation_batches/` | 本地多来源生产批次的控制权、预算及收尾 |
 | `resources/`、`resource_files/` 等 | 资源登记、文件与原生场景/任务服务；按原职责保留 |
-| `*_execution/`、`*_serial/`、`robodojo/` | 原生执行及历史读回；包中共用模型代码仍被当前流程使用 |
+| `*_execution/`、`*_serial/`、`robodojo/` | 原生执行；`robotwin_execution/`、`robocasa_execution/` 只保留串行流程与集群共用的模型登记、策略、IO、原生检查和参考评测代码 |
 | `vla/`、`model_entry/`、`model_registry/`、`external_policy/` | 固定模型、外部推理与资格；公共 profile/检查点映射位于 `integration/` |
 | `rpc/`、`integration/`、`benchmarks/`、`runners/` | 协议、模型 profile 路由（`integration/execution_profiles.py`）、观测/动作适配与原生仿真封装 |
 | `model_evaluation/` | 运行 worker 子进程内的模型评测入口：组合基准适配、策略 RPC 与原生封装 |

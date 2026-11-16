@@ -25,8 +25,7 @@ from .repository import Store
 from .results import validate_worker_result
 from local_platform.native.environment import allowed_environment
 
-NATIVE_SOURCES = frozenset({"robotwin_native", "robocasa_native_stream", "robodojo_native", "maniskill_native",
-                            "simpler_native", "robotwin_serial_native", "robocasa_serial_native", "libero_native"})
+NATIVE_SOURCES = frozenset({"robodojo_native", "maniskill_native", "simpler_native", "robotwin_serial_native", "robocasa_serial_native", "libero_native"})
 
 
 class Manager:
@@ -64,8 +63,6 @@ class Manager:
         self.models = ModelControl(directory, self.terminate, self.compute_lock)
         self.resource_evaluation = None
         self.protocol_execution = None
-        self.robotwin_execution = None
-        self.robocasa_execution = None
         self.robodojo_execution = None
         self.maniskill_execution = None
         self.simpler_execution = None
@@ -619,9 +616,7 @@ class Manager:
                     self.policy_processes.pop(run_id, None)
 
     def _native_execution_service(self, source):
-        return {"robotwin_native": self.robotwin_execution,
-                "robocasa_native_stream": self.robocasa_execution,
-                "robodojo_native": self.robodojo_execution,
+        return {"robodojo_native": self.robodojo_execution,
                 "maniskill_native": self.maniskill_execution,
                 "simpler_native": self.simpler_execution,
                 "robotwin_serial_native": self.robotwin_serial_execution,
@@ -723,8 +718,6 @@ class Manager:
                 raise RuntimeError("通用模型采集合成已退役；旧任务仅保留审计与已发布产物")
             if source == "protocol_cases":
                 raise RuntimeError("旧 LIBERO 案例执行已退役，请使用原生 v2 新任务")
-            if source in {"robotwin_native", "robocasa_native_stream"}:
-                raise RuntimeError("旧 RoboTwin/RoboCasa v2 执行已退役，请使用对应原生 v3 新任务")
             if source in NATIVE_SOURCES:
                 native_service = self._native_execution_service(source)
                 if native_service is None:

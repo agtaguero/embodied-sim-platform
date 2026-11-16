@@ -286,14 +286,3 @@ def test_external_cleanup_retains_its_lease_without_entering_robotwin_cleanup(ma
         manager.close()
     assert not held and not manager._started
     assert manager.robotwin_serial_execution.calls == []
-
-
-def test_retired_native_queue_item_cannot_launch_old_evaluator(manager):
-    old = SyntheticService(manager)
-    manager.robotwin_execution = old
-    run, _ = manager.store.create({"source_kind": "robotwin_native", "purpose": "model_evaluation",
-                                  "benchmark_id": "robotwin", "task_id": "historical"}, {}, None)
-    with pytest.raises(RuntimeError, match="已退役"):
-        manager.execute(run["id"])
-    assert old.calls == [("cleanup", run["id"])]
-    assert not manager.execution_leases

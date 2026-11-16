@@ -110,17 +110,17 @@ test('new snapshot creation stores its ID and selected IDs in navigation', async
   assert.equal(h.changes[0].report, snapshotId); assert.equal(h.changes[0].executions, 'old-120,old-250'); assert.equal(h.navigationModes[0], false); h.unmount()
 })
 
-test('RoboTwin candidates are grouped by seed: two candidates, three attempts, one retry', () => {
+test('attempt history counts retries and shows each attempt reason', () => {
   const attempts = [
-    {ordinal: 1, stream_id: 's', candidate_seed: 100, attempt: 1, status: 'interrupted', outcome: 'timeout', metadata: {reason: '超时恢复'}, run_id: 'r1'},
-    {ordinal: 2, stream_id: 's', candidate_seed: 100, attempt: 2, status: 'rejected', outcome: 'expert_failed', events: [{metadata: {reason: '专家未通过'}}], run_id: 'r2'},
-    {ordinal: 3, stream_id: 's', candidate_seed: 101, attempt: 1, status: 'counted', outcome: 'rollout_success', run_id: 'r3'},
+    {ordinal: 1, attempt: 1, status: 'interrupted', outcome: 'timeout', metadata: {reason: '超时恢复'}, run_id: 'r1'},
+    {ordinal: 2, attempt: 2, status: 'failed', events: [{metadata: {reason: '执行异常'}}], run_id: 'r2'},
+    {ordinal: 3, attempt: 3, status: 'succeeded', run_id: 'r3'},
   ]
-  const h = harness('ProtocolComparisonPanel.tsx', {attempts, native: true}, undefined, 'AttemptHistory')
+  const h = harness('ProtocolComparisonPanel.tsx', {attempts}, undefined, 'AttemptHistory')
   const rendered = text(h.tree)
-  assert.match(rendered, /2 个候选 ·\s*3\s*次尝试 ·\s*1\s*次重试/)
-  for (const value of ['100', '101', '候选已拒绝', '已中断', '已计分', '专家未通过', '超时恢复', 'expert_failed']) assert.ok(rendered.includes(value), value)
-  assert.doesNotMatch(rendered, /2 次重试/); h.unmount()
+  assert.match(rendered, /3\s*次尝试 ·\s*2\s*次重试/)
+  for (const value of ['超时恢复', '执行异常', 'r1', 'r3']) assert.ok(rendered.includes(value), value)
+  assert.doesNotMatch(rendered, /候选/); h.unmount()
 })
 
 test('native internal differences follow frozen evidence without claiming official conformance', () => {

@@ -16,8 +16,7 @@ from local_platform.native.serde import now
 
 TABLE = "evaluation_deletions"
 DDL = f"CREATE TABLE IF NOT EXISTS {TABLE} (kind TEXT NOT NULL,id TEXT NOT NULL,deleted_at TEXT NOT NULL,PRIMARY KEY(kind,id))"
-KINDS = {"protocol_execution": "protocol_executions", "robotwin_execution": "robotwin_executions",
-         "robocasa_execution": "robocasa_executions", "robodojo_execution": "robodojo_executions",
+KINDS = {"protocol_execution": "protocol_executions", "robodojo_execution": "robodojo_executions",
          "maniskill_execution": "maniskill_executions", "simpler_execution": "simpler_executions",
          "robotwin_serial_execution": "robotwin_serial_executions",
          "robocasa_serial_execution": "robocasa_serial_executions",
@@ -375,30 +374,23 @@ class _ComposedFacade(_Facade):
             return self.service.archive(identifier, archived)
 
 
-def bind_evaluation_lifecycle(manager, plans, protocol, robotwin, robocasa, robodojo=None, maniskill=None, simpler=None,
-                              robotwin_serial=None, robocasa_serial=None, libero=None):
-    services = (protocol, robotwin, robocasa) if robodojo is None else (protocol, robotwin, robocasa, robodojo)
-    if maniskill is not None:
-        services = (protocol, robotwin, robocasa, robodojo, maniskill)
-    if simpler is not None:
-        services = (protocol, robotwin, robocasa, robodojo, maniskill, simpler)
-    if robotwin_serial is not None:
-        services = (protocol, robotwin, robocasa, robodojo, maniskill, simpler, robotwin_serial)
-    if robocasa_serial is not None:
-        services = (protocol, robotwin, robocasa, robodojo, maniskill, simpler, robotwin_serial, robocasa_serial)
-    if libero is not None:
-        services = (protocol, robotwin, robocasa, robodojo, maniskill, simpler, robotwin_serial, robocasa_serial, libero)
-    originals = dict(zip(KINDS, services))
-    lifecycle = EvaluationLifecycle(manager, plans, {kind: service for kind, service in originals.items() if service is not None})
+def bind_evaluation_lifecycle(manager, plans, **services):
+    """Wrap each given execution service (keyed by ``KINDS``) in the shared lifecycle.
+
+    Returns the lifecycle, the plan facade and the wrapped services by kind.
+    """
+    unknown = set(services) - set(KINDS)
+    if unknown:
+        raise ValueError("Unknown evaluation lifecycle kinds: " + ", ".join(sorted(unknown)))
+    present = {kind: service for kind, service in services.items() if service is not None}
+    lifecycle = EvaluationLifecycle(manager, plans, present)
     facade = PlanFacade(lifecycle, plans)
-    wrapped = []
-    for kind, service in originals.items():
-        if service is not None:
-            service.plans = facade
-            facade_type = ExecutionRecordsFacade if kind == "protocol_execution" else ExecutionFacade
-            service = facade_type(lifecycle, service, kind)
-        wrapped.append(service)
-    return lifecycle, facade, *wrapped
+    wrapped = {}
+    for kind, service in present.items():
+        service.plans = facade
+        facade_type = ExecutionRecordsFacade if kind == "protocol_execution" else ExecutionFacade
+        wrapped[kind] = facade_type(lifecycle, service, kind)
+    return lifecycle, facade, wrapped
 
 
 def mount_evaluation_lifecycle_api(app, lifecycle):
@@ -408,8 +400,7 @@ def mount_evaluation_lifecycle_api(app, lifecycle):
             return lifecycle.delete(kind, identifier)
         return delete
     for path, kind in (("protocol-plans", "plan"), ("protocol-task-sets", "task_set"),
-                       ("protocol-executions", "protocol_execution"), ("robotwin-executions", "robotwin_execution"),
-                       ("robocasa-executions", "robocasa_execution"), ("robodojo-executions", "robodojo_execution"),
+                       ("protocol-executions", "protocol_execution"), ("robodojo-executions", "robodojo_execution"),
                        ("maniskill-executions", "maniskill_execution"), ("simpler-executions", "simpler_execution"),
                        ("robotwin-serial-executions", "robotwin_serial_execution"),
                        ("robocasa-serial-executions", "robocasa_serial_execution"),

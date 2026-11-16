@@ -12,7 +12,6 @@ import {
   XCircle,
 } from 'lucide-react'
 import RunMedia from './RunMedia'
-import NativeRunMedia from './NativeRunMedia'
 import type { Benchmark, LogLine, Run } from '../../shared/api'
 import { formatTime, isModelEvaluation, completedCount, isActive, Status } from './run-presentation'
 import { Results } from './Results'
@@ -36,19 +35,11 @@ export function RunDetail({
   onClose: () => void
 }) {
   const [view, setView] = useState<'media' | 'logs' | 'results' | 'trajectory'>(
-    ['robotwin_native', 'robocasa_native_stream'].includes(run.source_kind || '') ||
-      (run.capture_mode && run.capture_mode !== 'none')
-      ? 'media'
-      : 'logs',
+    run.capture_mode && run.capture_mode !== 'none' ? 'media' : 'logs',
   )
   const [stopping, setStopping] = useState(false)
   useEffect(() => {
-    setView(
-      ['robotwin_native', 'robocasa_native_stream'].includes(run.source_kind || '') ||
-        (run.capture_mode && run.capture_mode !== 'none')
-        ? 'media'
-        : 'logs',
-    )
+    setView(run.capture_mode && run.capture_mode !== 'none' ? 'media' : 'logs')
     setStopping(false)
   }, [run.id])
   const completed = completedCount(run)
@@ -132,13 +123,12 @@ export function RunDetail({
         </span>
       </div>
       <div className="run-progress">
-        <span>{run.source_kind === 'robotwin_native' ? '有效位置进度' : '回合进度'}</span>
+        <span>回合进度</span>
         <div className="progress-track">
           <div style={{ width: `${progress}%` }} />
         </div>
         <span className="mono">
-          {run.source_kind === 'robocasa_native_stream' && run.result?.cursor == null ? '—' : completed} /{' '}
-          {run.episodes}
+          {completed} / {run.episodes}
         </span>
       </div>
       {run.error && (
@@ -211,15 +201,8 @@ export function RunDetail({
             )}
           </div>
         )}
-        {view === 'media' &&
-          (['robotwin_native', 'robocasa_native_stream'].includes(run.source_kind || '') ? (
-            <NativeRunMedia key={run.id} run={run} />
-          ) : (
-            <RunMedia key={run.id} run={run} />
-          ))}{' '}
-        {view === 'results' && <Results run={run} />}{' '}
-        {view === 'trajectory' &&
-          (run.source_kind === 'robocasa_native_stream' ? <Results run={run} /> : <Trajectory result={run.result} />)}
+        {view === 'media' && <RunMedia key={run.id} run={run} />} {view === 'results' && <Results run={run} />}{' '}
+        {view === 'trajectory' && <Trajectory result={run.result} />}
       </div>
     </>
   )

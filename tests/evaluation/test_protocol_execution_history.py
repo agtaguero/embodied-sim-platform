@@ -16,7 +16,8 @@ def history(evaluation_comparison_saved):
     manager = Manager(evaluation_comparison_saved.store.directory)
     plans = ProtocolPlanService(manager.directory)
     raw = ProtocolExecutionService(manager, plans)
-    lifecycle, _, service, _, _ = bind_evaluation_lifecycle(manager, plans, raw, None, None)
+    lifecycle, _, wrapped = bind_evaluation_lifecycle(manager, plans, protocol_execution=raw)
+    service = wrapped['protocol_execution']
     manager.protocol_execution = service
     value = evaluation_comparison_saved.create('pe-history')
 

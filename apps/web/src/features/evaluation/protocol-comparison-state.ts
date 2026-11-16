@@ -7,7 +7,7 @@ export const comparisonSources = {
   robocasa_serial_native: { label: 'RoboCasa 原生序列评测', view: 'robocasa' },
 } as const
 export type ComparisonSource = keyof typeof comparisonSources
-const historicalSources = ['protocol_cases', 'robotwin_native', 'robocasa_native_stream']
+const historicalSources = ['protocol_cases']
 export const isCurrentComparisonSource = (source: string): source is ComparisonSource =>
   Object.hasOwn(comparisonSources, source)
 export const comparisonSourceForView = (view: string) =>
@@ -107,20 +107,6 @@ export type CandidateAttempt = {
   events?: unknown
   outcome?: unknown
   [key: string]: unknown
-}
-
-export function candidateHistories(attempts: CandidateAttempt[]) {
-  const groups = new Map<string, { key: string; seed: unknown; attempts: CandidateAttempt[] }>()
-  for (const attempt of attempts) {
-    // A slot admits several candidate seeds. Only another attempt of the same
-    // candidate is a retry; missing identity must never imply shared identity.
-    const identity = attempt.candidate_id ?? attempt.candidate_seed
-    const key = identity == null ? `unknown:${attempt.ordinal}` : JSON.stringify([attempt.stream_id ?? '', identity])
-    const group = groups.get(key) || { key, seed: attempt.candidate_seed, attempts: [] }
-    group.attempts.push(attempt)
-    groups.set(key, group)
-  }
-  return [...groups.values()]
 }
 
 export function attemptReasons(attempt: CandidateAttempt): string[] {
