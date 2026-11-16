@@ -1,4 +1,4 @@
-from local_platform.native.execution_api import mount_native_execution_api
+from local_platform.app.execution_api import mount_native_execution_api
 from .models import ExecutionCreate, RunBudget
 
 

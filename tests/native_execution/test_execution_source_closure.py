@@ -105,6 +105,22 @@ def test_robocasa_one_shot_qualification_binds_protocol_without_streaming_client
     assert 'local_platform/native/policy_process.py' not in listed
 
 
+def test_shared_episode_media_has_no_run_control_or_http_dependencies():
+    listed = with_execution_dependencies(ROOT, ['local_platform/native/episode_media.py'])
+    assert 'local_platform/native/media.py' in listed
+    assert not any(name.startswith(('local_platform/runs/', 'local_platform/app/')) for name in listed)
+    assert not any(name.endswith('/api.py') for name in listed)
+
+
+@pytest.mark.parametrize('inventory', BENCHMARK_INVENTORIES)
+def test_benchmark_recording_binds_shared_media_without_execution_http(inventory):
+    listed = _benchmark_inventories()[inventory]()
+    if 'local_platform/native/episode_media.py' in listed:
+        assert 'local_platform/native/media.py' in listed
+    assert 'local_platform/app/execution_api.py' not in listed
+    assert 'local_platform/runs/media.py' not in listed
+
+
 @pytest.mark.parametrize('provider', PROVIDERS)
 def test_generation_provider_binds_its_complete_import_closure(provider):
     from local_platform.generation.provider_registry import code_sources

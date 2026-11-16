@@ -39,7 +39,7 @@ def platform_sources():
     """Repository code bound into each frozen RoboTwin native runtime identity."""
     names = ["local_platform/robotwin_execution/" + name for name in ("native.py", "io.py", "probe.py", "policy.py", "reference.py")]
     names += ["local_platform/runners/" + name for name in ("robotwin.py", "robocasa.py")]
-    names += ["local_platform/" + name for name in ("native/episode_media.py", "native/processes.py", "runs/media.py", "runtime_paths.py")]
+    names += ["local_platform/" + name for name in ("native/episode_media.py", "native/processes.py", "native/media.py", "runtime_paths.py")]
     names += sorted(path.relative_to(_ROOT).as_posix() for path in (_ROOT / "config/runtime-specs/robotwin").glob("*.json"))
     return execution_sources([*names, *IMPLEMENTATION_FILES])
 

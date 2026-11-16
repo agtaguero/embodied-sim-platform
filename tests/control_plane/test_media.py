@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from local_platform.runs.media import MediaRecorder
+from local_platform.native.media import MediaRecorder
 
 
 @pytest.fixture

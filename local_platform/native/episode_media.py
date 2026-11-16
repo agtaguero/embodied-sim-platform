@@ -12,7 +12,7 @@ import math
 import os
 from pathlib import Path
 
-from local_platform.runs.media import MediaRecorder
+from local_platform.native.media import MediaRecorder
 
 MAX_MEDIA_BYTES = 6 * 1024**2
 MAX_MEDIA_FRAMES = 12000

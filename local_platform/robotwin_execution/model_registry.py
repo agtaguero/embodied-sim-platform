@@ -71,7 +71,7 @@ def platform_sources():
     names = ["local_platform/robotwin_execution/" + name
              for name in ("model_registry.py", "policy.py", "io.py", "native.py", "probe.py", "reference.py")]
     names.append("local_platform/benchmarks/context.py")
-    names += ["local_platform/" + name for name in ("native/episode_media.py", "native/processes.py", "runs/media.py", "runtime_paths.py", "native/runtime_identity.py")]
+    names += ["local_platform/" + name for name in ("native/episode_media.py", "native/processes.py", "native/media.py", "runtime_paths.py", "native/runtime_identity.py")]
     names += ["local_platform/runners/" + name for name in ("robotwin.py", "robocasa.py")]
     return execution_sources([*names, *IMPLEMENTATION_FILES])
 

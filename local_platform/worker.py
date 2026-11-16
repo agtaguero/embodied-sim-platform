@@ -82,7 +82,7 @@ def main():
     media = None
     try:
         spec = settings(json.loads(args.spec.read_text()))
-        from local_platform.runs.media import MediaRecorder
+        from local_platform.native.media import MediaRecorder
         media = MediaRecorder(args.output_dir, spec["capture_mode"])
         from local_platform.benchmarks.catalog import ACTIVE_BENCHMARKS, manifest_digest
         from local_platform.runners import NATIVE_RUNNERS
