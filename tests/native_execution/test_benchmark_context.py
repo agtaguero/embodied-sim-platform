@@ -109,7 +109,7 @@ def test_qualification_rechecks_all_actions_despite_finite_claim(request, fixtur
     observation = module.bounded_json(folder / f"{benchmark}-observation.json")
     chunk = np.zeros((50, width), dtype="<f8" if benchmark == "robocasa" else "<f4")
     chunk[-1, 0] = np.nan
-    report["actions"] = module.policy._pack_action_chunk(chunk)
+    report["actions"] = chunk.tolist()  # The report's own format; NaN only as an in-memory claim.
     report["forward"]["actions_sha256"] = module.policy._digest(chunk.tobytes())
     assert report["finite"] is True
     with pytest.raises(ValueError, match="fully finite"):
