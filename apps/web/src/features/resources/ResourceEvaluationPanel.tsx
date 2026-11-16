@@ -170,13 +170,15 @@ export default function ResourceEvaluationPanel({ resource, busy, onBusy, showNo
       })
     return () => controller.abort()
   }, [resource.version_id, historyRevision])
+  const batchId = batch?.id,
+    polling = active(batch)
   useEffect(() => {
-    if (!active(batch)) return
+    if (!batchId || !polling) return
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
     const poll = async () => {
       try {
-        const value = await api<Batch>(`/resource-evaluation/batches/${encodeURIComponent(batch!.id)}`, {
+        const value = await api<Batch>(`/resource-evaluation/batches/${encodeURIComponent(batchId)}`, {
           signal: controller.signal,
         })
         if (controller.signal.aborted) return
@@ -192,7 +194,7 @@ export default function ResourceEvaluationPanel({ resource, busy, onBusy, showNo
       controller.abort()
       clearTimeout(timer)
     }
-  }, [batch?.id, revision])
+  }, [batchId, polling, revision])
   const post = async <T,>(path: string, body: unknown) => {
     const text = JSON.stringify(body),
       signature = path + text

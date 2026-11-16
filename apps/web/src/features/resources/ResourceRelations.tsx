@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { api } from '../../shared/api'
 import type { Reference, Resource } from './ResourceCenter'
 import { sameReference } from '../generation/generation-navigation'
@@ -72,11 +72,13 @@ export function ResourceReferenceLink({
 }) {
   const [resource, setResource] = useState<Resource | null>(null)
   const [error, setError] = useState('')
+  const { kind, resource_id: resourceId, version_id: versionId, content_sha256: contentSha256 } = reference
   useEffect(() => {
     const controller = new AbortController()
     setResource(null)
     setError('')
-    void resolve(reference, controller.signal)
+    const pinned = { kind, resource_id: resourceId, version_id: versionId, content_sha256: contentSha256 }
+    void resolve(pinned, controller.signal)
       .then((value) => {
         if (!controller.signal.aborted) setResource(value)
       })
@@ -84,7 +86,7 @@ export function ResourceReferenceLink({
         if (!controller.signal.aborted) setError(failure(cause))
       })
     return () => controller.abort()
-  }, [reference.kind, reference.resource_id, reference.version_id, reference.content_sha256])
+  }, [kind, resourceId, versionId, contentSha256])
   return (
     <div className="resource-relation-card">
       <span>{label || names[reference.kind]}</span>
@@ -112,7 +114,7 @@ export default function ResourceRelations({ resource, busy, onOpen, onTrial }: P
   const [page, setPage] = useState(1),
     [dependencyPage, setDependencyPage] = useState(1)
   const dependencies = resourceDependencies(resource)
-  useEffect(() => {
+  const loadRelations = useEffectEvent(() => {
     const controller = new AbortController()
     setLoading(true)
     setError('')
@@ -149,7 +151,8 @@ export default function ResourceRelations({ resource, busy, onOpen, onTrial }: P
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [resource.resource_id, resource.version_id, resource.content_sha256])
+  })
+  useEffect(() => loadRelations(), [resource.resource_id, resource.version_id, resource.content_sha256])
   const pages = Math.max(1, Math.ceil(incoming.length / 10)),
     dependencyPages = Math.max(1, Math.ceil(dependencies.length / 10))
   const externalNames: Record<string, string> = {

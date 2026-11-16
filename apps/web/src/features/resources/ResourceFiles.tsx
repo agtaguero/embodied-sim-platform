@@ -150,12 +150,13 @@ export function ResourceFiles({
   const [error, setError] = useState('')
   const [progress, setProgress] = useState('')
   const [revision, setRevision] = useState(0)
+  const base = fileBase(resource)
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true)
     void Promise.all([
-      api<FileStatus>(fileBase(resource), { signal: controller.signal }),
-      api<{ items: FileCheck[] }>(`${fileBase(resource)}/checks`, { signal: controller.signal }),
+      api<FileStatus>(base, { signal: controller.signal }),
+      api<{ items: FileCheck[] }>(`${base}/checks`, { signal: controller.signal }),
     ])
       .then(([files, history]) => {
         if (!controller.signal.aborted) {
@@ -170,7 +171,7 @@ export function ResourceFiles({
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [resource.resource_id, resource.version_id, revision])
+  }, [base, revision])
   const act = async (action: () => Promise<void>) => {
     onBusy(true)
     setError('')

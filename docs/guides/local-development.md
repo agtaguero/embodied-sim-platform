@@ -44,8 +44,8 @@ npm --prefix apps/web run format:check
 示例中的两个临时路径须为本次独占目录，不能指向正式数据。完成后按[清理规则](../project-layout.md)删除。
 静态检查覆盖 Python 错误、未用导入/变量、文档链接和验收 JSON 约定，不代替运行测试。
 跨模块导出须显式声明；仅为有注册副作用的导入逐处注明忽略理由，生成 protobuf 文件单独豁免未用导入。
-前端 lint 只检查 React hooks 规则：违反 rules-of-hooks 即失败，现有 34 处 exhaustive-deps 以
-`--max-warnings` 封顶，新增即失败；格式由 Prettier 统一（`npm --prefix apps/web run format` 写入）。
+前端 lint 只检查 React hooks 规则，不允许任何警告。以资源版本或 URL 键为身份的 effect 在键变化时
+运行，并经 `useEffectEvent` 读取最新值，不靠省略依赖；格式由 Prettier 统一（`npm --prefix apps/web run format` 写入）。
 前端组件测试的加载器只把列入 `SHALLOW` 的子组件替换为同名占位，未映射的导入直接失败。
 后端修改运行相关 pytest，跨模块/主线集成运行完整回归；前端修改执行完整测试及构建。
 纯文档修改检查差异、链接和命令适用性。不要为低影响改动添加只复述实现的测试。

@@ -88,11 +88,13 @@ export default function OfficialAcquisitionPanel({ version, onChanged }: { versi
       })
     return () => controller.abort()
   }, [version.id, official])
+  const operationId = operation?.id
+  const polling = active(operation)
   useEffect(() => {
-    if (!operation || !active(operation)) return
+    if (!operationId || !polling) return
     const controller = new AbortController()
     let timer = 0
-    const id = operation.id
+    const id = operationId
     const poll = async () => {
       let again = true
       try {
@@ -114,7 +116,7 @@ export default function OfficialAcquisitionPanel({ version, onChanged }: { versi
       controller.abort()
       window.clearTimeout(timer)
     }
-  }, [operation?.id, operation?.status])
+  }, [operationId, polling])
   if (!official) return null
   const command = async (action: 'acquire' | 'cancel' | 'retry' | 'check') => {
     setBusy(true)

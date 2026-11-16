@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useEffectEvent } from 'react'
 import { ArrowRight, LoaderCircle, RefreshCw, Search } from 'lucide-react'
 import Pagination from '../../shared/Pagination'
 import { usePolledResource } from '../../shared/usePolledResource'
@@ -161,10 +161,11 @@ export default function GenerationCapabilitiesPanel({
   })
   const status = index.data?.catalog_status
   const metadataErrors = index.data?.metadata_errors || []
+  const lastPage = index.data ? Math.max(1, Math.ceil(index.data.total / pageSize)) : 0
+  const clampPage = useEffectEvent(setPage)
   useEffect(() => {
-    if (index.data && page > Math.max(1, Math.ceil(index.data.total / pageSize)))
-      setPage(Math.max(1, Math.ceil(index.data.total / pageSize)))
-  }, [index.data, page, pageSize])
+    if (lastPage && page > lastPage) clampPage(lastPage)
+  }, [lastPage, page])
   const error = index.error || status?.error
   const isPending = index.loading || !!(index.data && pending(index.data))
   const supportedSchema = !index.data || index.data.schema_version === 'generation-route-index.v1'

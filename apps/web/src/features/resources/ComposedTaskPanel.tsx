@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Download, FlaskConical, LoaderCircle, Play, Plus, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
 import { api } from '../../shared/api'
 import type { Reference, Resource } from './ResourceCenter'
@@ -296,7 +296,9 @@ export default function ComposedTaskPanel({
     return () => controller.abort()
   }, [capabilityTick, mode])
 
-  useEffect(() => {
+  // A version's content is immutable: reload on a new version, reading the
+  // latest record and capability limits when it does.
+  const loadResource = useEffectEvent(() => {
     setTask(null)
     setTaskError('')
     setTaskLoading(false)
@@ -345,7 +347,8 @@ export default function ComposedTaskPanel({
         if (!controller.signal.aborted) setTaskLoading(false)
       })
     return () => controller.abort()
-  }, [resource?.version_id])
+  })
+  useEffect(() => loadResource(), [resource?.version_id])
 
   useEffect(() => {
     if (mode === 'actions' || (!relevant && mode !== 'history')) return

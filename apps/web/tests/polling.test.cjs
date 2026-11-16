@@ -55,6 +55,13 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
     Suspense: function Suspense() { return null },
     useSyncExternalStore(subscribe, snapshot) { React.useEffect(() => subscribe(() => {dirty = true}), [subscribe]); return snapshot() },
     useCallback(fn, deps) { return React.useMemo(() => fn, deps) },
+    // Stable identity that always calls the latest render's callback, as in React.
+    useEffectEvent(fn) {
+      const index = cursor++
+      if (!slots[index]) { const slot = {fn}; slot.value = (...args) => slot.fn(...args); slots[index] = slot }
+      slots[index].fn = fn
+      return slots[index].value
+    },
     useEffect(fn, deps) {
       const index = cursor++
       if (!slots[index] || !same(slots[index].deps, deps)) {

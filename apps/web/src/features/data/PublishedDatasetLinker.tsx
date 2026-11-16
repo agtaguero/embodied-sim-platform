@@ -50,7 +50,7 @@ export default function PublishedDatasetLinker({ busy, onBusy, onLinked, showNot
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [revision])
+  }, [revision, setSelected])
   return (
     <section className="registry-panel" aria-label="关联已发布数据集">
       <div className="registry-panel-header">

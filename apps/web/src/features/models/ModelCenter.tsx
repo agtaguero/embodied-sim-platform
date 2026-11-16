@@ -88,10 +88,11 @@ export default function ModelCenter({
   useEffect(() => {
     externalSelection.current?.abort()
     if (view !== 'models' && view !== 'libero') return
-    const algorithm = currentNavigation.get('algorithm')
+    const location = new URLSearchParams(locationKey)
+    const algorithm = location.get('algorithm')
     setAlgorithmId(isSupportedAlgorithm(algorithm || undefined) ? (algorithm as ModelAlgorithm) : 'pi05-libero')
-    setModelId(currentNavigation.get('model') || '')
-    if (view === 'models') setModelTab(readModelTab(currentNavigation))
+    setModelId(location.get('model') || '')
+    if (view === 'models') setModelTab(readModelTab(location))
   }, [view, locationKey])
 
   useEffect(() => {

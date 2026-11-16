@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Layers3, LoaderCircle, Play, Plus } from 'lucide-react'
 import { api } from '../../shared/api'
 import type {
@@ -94,13 +94,15 @@ export function CreateRunPanel({
     (capabilities?.cuda_available === false || rendererUnavailable)
       ? '此视觉观测需要 CUDA PyTorch 与可用的 SAPIEN GPU 渲染设备。'
       : ''
-  useEffect(() => {
+  // Overview polling replaces the benchmark object; only a different benchmark resets choices.
+  const resetChoices = useEffectEvent(() => {
     setSuite('')
     setTaskSearch('')
     setTask('')
     setBackend((benchmark?.backends.find((item) => item.available) || benchmark?.backends[0])?.id || '')
     setPolicy(benchmark?.policies[0]?.id || '')
-  }, [selected, benchmark?.id])
+  })
+  useEffect(() => resetChoices(), [selected, benchmark?.id])
   useEffect(() => {
     setRobot('')
     setControlMode('')

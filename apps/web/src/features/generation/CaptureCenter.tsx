@@ -78,6 +78,8 @@ export default function CaptureCenter() {
   const [gamepad, setGamepad] = useState('未连接')
   const token = useRef('')
   const latest = useRef<Capture | null>(null)
+  // Fixed with the session; the setup form is hidden while it runs.
+  const inputProtocol = useRef('local-capture-input.v1')
   const keys = useRef(new Set<string>())
   const pointer = useRef<number[] | null>(null)
   const operation = useRef<'finish' | 'cancel' | null>(null)
@@ -132,6 +134,7 @@ export default function CaptureCenter() {
   useEffect(() => {
     if (!session?.id || terminal.has(session.status)) return
     const id = session.id
+    const pressed = keys.current
     let disposed = false,
       flight = false,
       lastHeartbeat = 0,
@@ -197,8 +200,9 @@ export default function CaptureCenter() {
           operation.current = null
           updated = await request(action)
         } else if (deadman) {
+          const protocol = inputProtocol.current
           const extra =
-            choice?.controls.protocol === 'local-capture-input.v2'
+            protocol === 'local-capture-input.v2'
               ? {
                   arm: values.arm,
                   frame: 'world',
@@ -209,7 +213,7 @@ export default function CaptureCenter() {
                 }
               : {}
           updated = await request('input', {
-            protocol: choice?.controls.protocol || 'local-capture-input.v1',
+            protocol,
             sequence: (latest.current?.sequence || 0) + 1,
             deadman,
             velocity_m_s: velocity,
@@ -251,7 +255,7 @@ export default function CaptureCenter() {
     return () => {
       disposed = true
       window.clearInterval(timer)
-      keys.current.clear()
+      pressed.clear()
       pointer.current = null
       rotation.current = 0
       if (latest.current && !terminal.has(latest.current.status)) {
@@ -280,6 +284,7 @@ export default function CaptureCenter() {
         body: JSON.stringify({ recipe_id: recipe.id, device, seed, split, max_wall_seconds: seconds, max_steps: 1200 }),
       })
       token.current = result.token || ''
+      inputProtocol.current = recipe.controls.protocol || 'local-capture-input.v1'
       latest.current = result
       setSession(result)
     } catch (e) {

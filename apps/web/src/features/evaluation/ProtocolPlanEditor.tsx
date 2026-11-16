@@ -125,7 +125,7 @@ export default function ProtocolPlanEditor({
       controller.abort()
       setLoading(false)
     }
-  }, [active, protocolId, retry])
+  }, [active, protocolId, protocol?.id, retry])
 
   useEffect(() => {
     if (!active) {

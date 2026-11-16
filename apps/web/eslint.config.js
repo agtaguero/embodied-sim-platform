@@ -1,5 +1,6 @@
-// Hooks correctness only; formatting belongs to Prettier and types to tsc. The 34
-// existing exhaustive-deps findings await review; --max-warnings stops new ones.
+// Hooks correctness only; formatting belongs to Prettier and types to tsc.
+// `npm run lint` allows no warnings. Effects keyed by an identity (a resource
+// version or URL key) read the latest values through useEffectEvent.
 import tseslint from 'typescript-eslint'
 import reactHooks from 'eslint-plugin-react-hooks'
 

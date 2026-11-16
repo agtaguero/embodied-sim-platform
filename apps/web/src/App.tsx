@@ -46,6 +46,7 @@ const CaptureCenter = lazy(() => import('./features/generation/CaptureCenter'))
 const ResourceCenter = lazy(() => import('./features/resources/ResourceCenter'))
 const DataAssetCenter = lazy(() => import('./features/data/DataAssetCenter'))
 
+const NO_BENCHMARKS: Overview['benchmarks'] = []
 const moduleCards = [
   {
     section: 'resources' as const,
@@ -162,7 +163,7 @@ export default function App() {
   const [modelsRefreshToken, setModelsRefreshToken] = useState(0)
   const [batchesRefreshToken, setBatchesRefreshToken] = useState(0)
   const [runError, setRunError] = useState('')
-  const benchmarks = overview?.benchmarks || []
+  const benchmarks = overview?.benchmarks || NO_BENCHMARKS
   const runs = overview?.runs || []
   const system = overview?.system || {}
   const showNotice = useCallback((message: string, error = false) => setNotice({ message, error }), [])

@@ -270,7 +270,7 @@ function DatasetComposition({
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [revision, listRevision, listPage, listQuery])
+  }, [revision, listRevision, listPage, listQuery, setVersionId])
 
   useEffect(() => {
     setDataset(null)
@@ -295,8 +295,9 @@ function DatasetComposition({
   }, [datasetId, versionId, listRevision])
 
   const operationId = operation?.id
+  const pollComposition = compositionActive(operation) && !compositionNeedsRecovery(operation)
   useEffect(() => {
-    if (!operationId || !compositionActive(operation) || compositionNeedsRecovery(operation)) return
+    if (!operationId || !pollComposition) return
     const controller = new AbortController()
     let timer = 0
     const poll = async () => {
@@ -319,7 +320,7 @@ function DatasetComposition({
       controller.abort()
       window.clearTimeout(timer)
     }
-  }, [operationId, operation?.status, operation?.error])
+  }, [operationId, pollComposition, setOperation])
 
   useEffect(() => {
     if (operation?.status === 'FAILED') keys.current.clear()

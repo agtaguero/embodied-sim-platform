@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { api, readJsonResponse } from '../../shared/api'
 import {
   attemptReasons,
@@ -867,14 +867,16 @@ export default function ProtocolComparisonPanel({
       onNavigate(patch, replace)
     } else setLocalNavigation(next)
   }
+  const clearSelection = useEffectEvent(() =>
+    navigate(
+      { executions: undefined, report: undefined, area: undefined, evidence: undefined, offset: undefined },
+      true,
+    ),
+  )
   useEffect(() => {
     if (!active) return
     previous.current = { context, rawIds, rawReport }
-    if (staleSelection)
-      navigate(
-        { executions: undefined, report: undefined, area: undefined, evidence: undefined, offset: undefined },
-        true,
-      )
+    if (staleSelection) clearSelection()
   }, [active, context, rawIds, rawReport, staleSelection])
   const selectionKey = `${context}:${idsKey}`
   useEffect(() => {
@@ -907,7 +909,7 @@ export default function ProtocolComparisonPanel({
       setSelectionLoading(false)
     })
     return () => controller.abort()
-  }, [active, selectionKey, route.error, revision, refreshToken])
+  }, [active, selectionKey, idsKey, route.source, route.error, revision, refreshToken])
   const listKey = `${context}:${route.scope}:${route.offset}:${revision}:${refreshToken}`
   useEffect(() => {
     if (route.historical) {
@@ -936,7 +938,16 @@ export default function ProtocolComparisonPanel({
         if (!controller.signal.aborted) setListLoading(false)
       })
     return () => controller.abort()
-  }, [active, showPicker, listKey, route.error])
+  }, [active, showPicker, listKey, planId, route.historical, route.source, route.scope, route.offset, route.error])
+  const adoptSnapshotSelection = useEffectEvent((value: ComparisonSnapshot) =>
+    navigate(
+      {
+        executions: value.execution_ids.join(','),
+        ...(!params.has('source') ? { source: String(value.executions[0]?.source_kind || 'protocol_cases') } : {}),
+      },
+      true,
+    ),
+  )
   useEffect(() => {
     reportController.current?.abort()
     reportController.current = null
@@ -956,16 +967,7 @@ export default function ProtocolComparisonPanel({
           throw new Error('快照与链接中的执行选择不一致；不会替换报告。')
         if (!controller.signal.aborted && current.current.active && current.current.requestKey === requestKey) {
           setSnapshot({ key: requestKey, data: value })
-          if (!idsKey)
-            navigate(
-              {
-                executions: value.execution_ids.join(','),
-                ...(!params.has('source')
-                  ? { source: String(value.executions[0]?.source_kind || 'protocol_cases') }
-                  : {}),
-              },
-              true,
-            )
+          if (!idsKey) adoptSnapshotSelection(value)
         }
       })
       .catch((error) => {
@@ -981,7 +983,7 @@ export default function ProtocolComparisonPanel({
       controller.abort()
       if (reportController.current === controller) reportController.current = null
     }
-  }, [active, requestKey, route.error, refreshToken])
+  }, [active, requestKey, idsKey, reportId, route.error, refreshToken])
   useEffect(() => () => reportController.current?.abort(), [])
   const selectedIds = idsKey ? idsKey.split(',') : []
   const selected = resolved.key === selectionKey ? resolved.items : []

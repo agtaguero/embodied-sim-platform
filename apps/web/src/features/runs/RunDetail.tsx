@@ -41,7 +41,7 @@ export function RunDetail({
   useEffect(() => {
     setView(run.capture_mode && run.capture_mode !== 'none' ? 'media' : 'logs')
     setStopping(false)
-  }, [run.id])
+  }, [run.id, run.capture_mode])
   const completed = completedCount(run)
   const progress = Math.min(100, Math.max(0, run.episodes ? (completed / run.episodes) * 100 : 0))
   const download = () => {

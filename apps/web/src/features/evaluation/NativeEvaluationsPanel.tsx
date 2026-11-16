@@ -727,7 +727,8 @@ export default function NativeEvaluationsPanel({
   const maximumWall = sequence ? 2592000 : 86400
   const id = navigation.get('execution') || ''
   const creating = !id && (navigation.get('page') === 'new' || navigation.has('plan'))
-  const scope = `${active}:${navigation.toString()}`
+  const navigationKey = navigation.toString()
+  const scope = `${active}:${navigationKey}`
   const [revision, setRevision] = useState(0),
     [planId, setPlanId] = useState(navigation.get('plan') || '')
   const [name, setName] = useState(`${config.label} 原生评测`),
@@ -745,13 +746,14 @@ export default function NativeEvaluationsPanel({
     setBusy('')
     setError('')
     setPreview(null)
-    if (navigation.has('plan')) setPlanId(navigation.get('plan')!)
-    if (navigation.has('model')) setModelId(navigation.get('model')!)
+    const values = new URLSearchParams(navigationKey)
+    if (values.has('plan')) setPlanId(values.get('plan')!)
+    if (values.has('model')) setModelId(values.get('model')!)
     return () => {
       pending.current?.abort()
       pending.current = null
     }
-  }, [scope])
+  }, [scope, navigationKey])
   const [planOffset, setPlanOffset] = useState(0)
   const [listOffset, setListOffset] = useState(0)
   const [attemptOffset, setAttemptOffset] = useState(0)

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { api } from '../../shared/api'
 import { navigateWorkspace, useWorkspaceRoute, workspaceHref } from '../../shared/workspace-navigation'
 import { dataReturnParams, useDataDraft } from '../data/data-workspace-state'
@@ -326,10 +326,9 @@ export default function GenerationBatchWorkbench({
     [detailTab, setDetailTab] = useState('overview'),
     [memberIndex, setMemberIndex] = useState(0),
     [recordPage, setRecordPage] = useState(1)
+  // One stable object: unmount cleanup invalidates every in-flight sequence.
   const mounted = useRef(true),
-    selection = useRef(0),
-    draftSequence = useRef(0),
-    actionSequence = useRef(0)
+    sequences = useRef({ selection: 0, draft: 0, action: 0 })
   const detailAbort = useRef<AbortController | null>(null),
     draftAbort = useRef<AbortController | null>(null),
     keys = useRef(new Map<string, string>())
@@ -371,11 +370,12 @@ export default function GenerationBatchWorkbench({
   requestBody.current = body
   useEffect(() => {
     mounted.current = true
+    const counters = sequences.current
     return () => {
       mounted.current = false
-      selection.current++
-      draftSequence.current++
-      actionSequence.current++
+      counters.selection++
+      counters.draft++
+      counters.action++
       detailAbort.current?.abort()
       draftAbort.current?.abort()
     }
@@ -385,7 +385,7 @@ export default function GenerationBatchWorkbench({
     setHistoryRevision((value) => value + 1)
   }
   const selectBatch = (id: string, known?: Batch, updateRoute = true) => {
-    selection.current++
+    sequences.current.selection++
     detailAbort.current?.abort()
     if (updateRoute)
       navigateWorkspace('data', 'batches', {
@@ -403,9 +403,11 @@ export default function GenerationBatchWorkbench({
     setActionError('')
     setDetailRevision((value) => value + 1)
   }
-  useEffect(() => {
-    if (routeBatchId !== selectedId) selectBatch(routeBatchId, undefined, false)
-  }, [routeBatchId])
+  // Internal selection updates the route itself; only a route change re-selects.
+  const followRoute = useEffectEvent((id: string) => {
+    if (id !== selectedId) selectBatch(id, undefined, false)
+  })
+  useEffect(() => followRoute(routeBatchId), [routeBatchId])
   useEffect(() => {
     if (!creating) return
     const controller = new AbortController(),
@@ -465,13 +467,13 @@ export default function GenerationBatchWorkbench({
   useEffect(() => {
     if (!selectedId || actionBusy) return
     const controller = new AbortController(),
-      sequence = selection.current
+      sequence = sequences.current.selection
     detailAbort.current = controller
     let timer: ReturnType<typeof setTimeout> | undefined, observedStatus: string | undefined
     const poll = async () => {
       try {
         const value = await api<Batch>(`${prefix}/${encodeURIComponent(selectedId)}`, { signal: controller.signal })
-        if (controller.signal.aborted || selection.current !== sequence) return
+        if (controller.signal.aborted || sequences.current.selection !== sequence) return
         setDetail(value)
         setDetailError('')
         setDetailLoading(false)
@@ -481,7 +483,7 @@ export default function GenerationBatchWorkbench({
         if (['RUNNING', 'CANCELLING'].includes(value.status) || value.members.some((member) => !member.settled))
           timer = setTimeout(() => void poll(), 2000)
       } catch (error) {
-        if (controller.signal.aborted || selection.current !== sequence) return
+        if (controller.signal.aborted || sequences.current.selection !== sequence) return
         setDetailError(failure(error))
         setDetailLoading(false)
         timer = setTimeout(() => void poll(), 5000)
@@ -523,8 +525,8 @@ export default function GenerationBatchWorkbench({
   const draftAction = async (operation: 'preview' | 'create') => {
     if (!valid || draftBusy) return
     const sentBody = body,
-      sequence = ++draftSequence.current,
-      selectedSequence = selection.current
+      sequence = ++sequences.current.draft,
+      selectedSequence = sequences.current.selection
     const controller = new AbortController()
     draftAbort.current?.abort()
     draftAbort.current = controller
@@ -537,7 +539,7 @@ export default function GenerationBatchWorkbench({
           body: sentBody,
           signal: controller.signal,
         })
-        if (mounted.current && sequence === draftSequence.current && requestBody.current === sentBody)
+        if (mounted.current && sequence === sequences.current.draft && requestBody.current === sentBody)
           setPreview({ body: sentBody, value })
       } else {
         const value = await api<Batch>(prefix, {
@@ -546,22 +548,22 @@ export default function GenerationBatchWorkbench({
           headers: { 'Idempotency-Key': stableKey(`create:${sentBody}`) },
           signal: controller.signal,
         })
-        if (!mounted.current || sequence !== draftSequence.current) return
+        if (!mounted.current || sequence !== sequences.current.draft) return
         refreshLists()
         showNotice(`批次 ${value.name} 已冻结，尚未启动`)
-        if (selectedSequence === selection.current) selectBatch(value.id, value)
+        if (selectedSequence === sequences.current.selection) selectBatch(value.id, value)
       }
     } catch (error) {
-      if (mounted.current && sequence === draftSequence.current) setDraftError(failure(error))
+      if (mounted.current && sequence === sequences.current.draft) setDraftError(failure(error))
     } finally {
-      if (mounted.current && sequence === draftSequence.current) setDraftBusy('')
+      if (mounted.current && sequence === sequences.current.draft) setDraftBusy('')
     }
   }
   const operate = async (action: Action) => {
     if (!detail || actionBusy || !detail.available_actions.includes(action)) return
     const batch = detail,
-      sequence = selection.current,
-      operationSequence = ++actionSequence.current
+      sequence = sequences.current.selection,
+      operationSequence = ++sequences.current.action
     detailAbort.current?.abort()
     setActionBusy(`${batch.id}:${action}`)
     setActionError('')
@@ -570,17 +572,17 @@ export default function GenerationBatchWorkbench({
         method: 'POST',
         headers: { 'Idempotency-Key': stableKey(`${batch.id}:${batch.epoch}:${action}`) },
       })
-      if (!mounted.current || operationSequence !== actionSequence.current) return
+      if (!mounted.current || operationSequence !== sequences.current.action) return
       refreshLists()
       showNotice(action === 'cancel' ? '已请求取消批次；请等待子任务收尾' : `${actionLabels[action]}请求已处理`)
-      if (sequence === selection.current) {
+      if (sequence === sequences.current.selection) {
         setDetail(value)
         setDetailError('')
       }
     } catch (error) {
-      if (mounted.current && sequence === selection.current) setActionError(failure(error))
+      if (mounted.current && sequence === sequences.current.selection) setActionError(failure(error))
     } finally {
-      if (mounted.current && operationSequence === actionSequence.current) setActionBusy('')
+      if (mounted.current && operationSequence === sequences.current.action) setActionBusy('')
     }
   }
   return (
@@ -1059,7 +1061,7 @@ export default function GenerationBatchWorkbench({
                 className="text-button"
                 disabled={!!actionBusy}
                 onClick={() => {
-                  selection.current++
+                  sequences.current.selection++
                   detailAbort.current?.abort()
                   setDetailRevision((value) => value + 1)
                 }}
@@ -1073,7 +1075,7 @@ export default function GenerationBatchWorkbench({
                 label="批次详情读取"
                 error={detailError}
                 retry={() => {
-                  selection.current++
+                  sequences.current.selection++
                   detailAbort.current?.abort()
                   setDetailRevision((value) => value + 1)
                 }}

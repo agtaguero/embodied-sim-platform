@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Box, Copy, Download, GitCompareArrows, LoaderCircle, Plus, RefreshCw, Trash2, Upload, X } from 'lucide-react'
 import { api } from '../../shared/api'
@@ -198,15 +198,15 @@ function ResourceForm({
   const [loading, setLoading] = useState(kind !== 'asset')
   const [error, setError] = useState('')
   const requiredKind: Kind = kind === 'task' ? 'scene' : kind === 'instance' ? 'task' : 'asset'
+  const hasReference = !!(data.asset || data.scene || data.task)
   useEffect(() => {
     if (kind === 'asset') return
     const controller = new AbortController()
     setLoading(true)
     void allResources(requiredKind, controller.signal)
       .then((items) => {
-        const existing = (data.asset || data.scene || data.task) as Reference | undefined
         setOptions(items)
-        if (!existing && items.length) setReferenceId(items[0].version_id)
+        if (!hasReference && items.length) setReferenceId(items[0].version_id)
       })
       .catch((err) => {
         if (!controller.signal.aborted) setError(message(err))
@@ -215,7 +215,7 @@ function ResourceForm({
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [kind, requiredKind])
+  }, [kind, requiredKind, hasReference])
   const reference = (): Reference => {
     const selected = options.find((item) => item.version_id === referenceId)
     if (selected) return refOf(selected)
@@ -918,6 +918,8 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
     : null
   const selectedCapabilityKey =
     selected && (selected.kind === 'asset' || selected.kind === 'adaptation') ? capabilityKey(selected) : ''
+  const selectedResourceId = selected?.resource_id || '',
+    selectedVersionId = selected?.version_id || ''
   const selectedCapability =
     capabilityDetail && selectedCapabilityKey === capabilityKey(capabilityDetail.resource) ? capabilityDetail : null
   const visibleForm =
@@ -1101,13 +1103,13 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
     const controller = new AbortController()
     setCapabilityDetail(null)
     setCapabilityDetailError('')
-    if (!selected || !selectedCapabilityKey || panel !== 'overview') {
+    if (!selectedCapabilityKey || panel !== 'overview') {
       setCapabilityDetailLoading(false)
       return
     }
     setCapabilityDetailLoading(true)
     void api<AssetCapabilitySummary>(
-      `/asset-capabilities/${encodeURIComponent(selected.resource_id)}/versions/${encodeURIComponent(selected.version_id)}`,
+      `/asset-capabilities/${encodeURIComponent(selectedResourceId)}/versions/${encodeURIComponent(selectedVersionId)}`,
       { signal: controller.signal },
     )
       .then((result) => {
@@ -1122,7 +1124,15 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
         if (!controller.signal.aborted) setCapabilityDetailLoading(false)
       })
     return () => controller.abort()
-  }, [selectedCapabilityKey, panel, capabilityRevision, revision, refreshToken])
+  }, [selectedCapabilityKey, selectedResourceId, selectedVersionId, panel, capabilityRevision, revision, refreshToken])
+  const pinVersion = useEffectEvent((exact: Resource) =>
+    navigateWorkspace(
+      'resources',
+      view,
+      { resource: exact.resource_id, version: exact.version_id, digest: exact.content_sha256, panel },
+      true,
+    ),
+  )
   useEffect(() => {
     setVersions([])
     setDetailError('')
@@ -1151,13 +1161,7 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
           throw new Error('指定资源版本不存在或内容摘要不匹配；未替换为其他版本。')
         setVersions(value.items)
         setCopyName(`${exact.name} · 副本`)
-        if (!versionId)
-          navigateWorkspace(
-            'resources',
-            view,
-            { resource: exact.resource_id, version: exact.version_id, digest: exact.content_sha256, panel },
-            true,
-          )
+        if (!versionId) pinVersion(exact)
       })
       .catch((err) => {
         if (!controller.signal.aborted) setDetailError(message(err))

@@ -200,7 +200,7 @@ export default function GenerationCenter({
   const [revision, setRevision] = useState(0),
     [jobTab, setJobTab] = useState('overview')
   const [busy, setBusy] = useState(false)
-  const operationSequence = useRef(0)
+  const operations = useRef({ sequence: 0 })
   const refresh = () => setRevision((value) => value + 1)
   const closeJob = () =>
     navigateWorkspace('data', 'tasks', {
@@ -225,10 +225,11 @@ export default function GenerationCenter({
   const catalogError = catalog.error || catalog.data?.catalog_status.error || ''
   useEffect(() => {
     setJobTab('overview')
-    operationSequence.current++
+    const counter = operations.current
+    counter.sequence++
     setBusy(false)
     return () => {
-      operationSequence.current++
+      counter.sequence++
     }
   }, [jobId])
   useEffect(() => {
@@ -287,11 +288,11 @@ export default function GenerationCenter({
   }, [selected?.id, selected?.status, page, jobTab, refreshToken, revision])
   const operate = async (job: Job, operation: 'cancel' | 'retry') => {
     if (busy) return
-    const sequence = operationSequence.current
+    const sequence = operations.current.sequence
     setBusy(true)
     try {
       const result = await api<Job>(`/generations/${encodeURIComponent(job.id)}/${operation}`, { method: 'POST' })
-      if (sequence !== operationSequence.current) return
+      if (sequence !== operations.current.sequence) return
       showNotice(operation === 'cancel' ? '已请求停止生成，完整数据会保留' : '已提交候选重试')
       if (result.id !== job.id)
         navigateWorkspace('data', 'jobs', { ...Object.fromEntries(route.params), job_id: result.id })
@@ -300,25 +301,25 @@ export default function GenerationCenter({
         refresh()
       }
     } catch (err) {
-      if (sequence === operationSequence.current) showNotice(failure(err), true)
+      if (sequence === operations.current.sequence) showNotice(failure(err), true)
     } finally {
-      if (sequence === operationSequence.current) setBusy(false)
+      if (sequence === operations.current.sequence) setBusy(false)
     }
   }
   const finalizeValidation = async (job: Job) => {
     if (busy) return
-    const sequence = operationSequence.current
+    const sequence = operations.current.sequence
     setBusy(true)
     try {
       await api(`/generations/${encodeURIComponent(job.id)}/validation`, { method: 'POST' })
-      if (sequence !== operationSequence.current) return
+      if (sequence !== operations.current.sequence) return
       showNotice('官方 LeRobot 写入读回通过，已登记本次原生验收证据')
       refresh()
     } catch (error) {
-      if (sequence === operationSequence.current)
+      if (sequence === operations.current.sequence)
         showNotice(`验收结果待核对：${failure(error)}。请刷新当前任务后重试。`, true)
     } finally {
-      if (sequence === operationSequence.current) setBusy(false)
+      if (sequence === operations.current.sequence) setBusy(false)
     }
   }
   return (
@@ -687,7 +688,7 @@ function GenerationForm({
         ? `已定位 ${navigation.task_name} 的配方 ${id}。请核对预算与源示范；尚未预检或创建作业。`
         : `无法定位指定配方 ${id}，或其任务归属已变化。已清空选择，请刷新目录或手动选择；未替换为其他配方。`,
     )
-  }, [navigation, recipes, checking])
+  }, [navigation, recipes, checking, setRecipeId, setBenchmark, setMethod])
   useEffect(() => {
     if (!navigation) return
     const timer = window.setTimeout(
@@ -707,14 +708,14 @@ function GenerationForm({
   useEffect(() => {
     const parent = datasets.find((item) => item.id === source)
     if (requiresSource && parent && ['TRAIN', 'DEV'].includes(parent.split)) setSplit(parent.split as 'TRAIN' | 'DEV')
-  }, [source, requiresSource, datasets])
+  }, [source, requiresSource, datasets, setSplit])
   useEffect(() => {
     const count = sourceCount
     if (method === 'SOURCE_REPLAY' && count) {
       setCandidates((value) => Math.min(value, count))
       setTarget((value) => Math.min(value, count))
     }
-  }, [method, recipeId, sourceCount])
+  }, [method, recipeId, sourceCount, setCandidates, setTarget])
   const sources = datasets.filter(
     (dataset) => dataset.status === 'READY' && dataset.task_id === recipe?.task_id && dataset.split !== 'TEST',
   )

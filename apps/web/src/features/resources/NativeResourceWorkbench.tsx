@@ -109,29 +109,34 @@ export function NativeResourceWorkbench({
       })
     return () => controller.abort()
   }, [])
+  // An instance's task reference belongs to its immutable version.
+  const selectedVersion = selected?.version_id || '',
+    isInstance = selected?.kind === 'instance'
+  const instanceTask = isInstance ? (selected.data.task as Reference | undefined) : undefined
+  const taskResourceId = instanceTask?.resource_id || '',
+    taskVersionId = instanceTask?.version_id || ''
   useEffect(() => {
     setError('')
     setValidated(null)
     setStepLimit(null)
-    if (selected?.kind !== 'instance') return
-    const task = selected.data.task as Reference
+    if (!isInstance) return
     const controller = new AbortController()
     void api<Resource>(
-      `/resources/${encodeURIComponent(task.resource_id)}/versions/${encodeURIComponent(task.version_id)}`,
+      `/resources/${encodeURIComponent(taskResourceId)}/versions/${encodeURIComponent(taskVersionId)}`,
       { signal: controller.signal },
     )
       .then((value) => {
         const limit = Math.min(120, Number(value.data.max_steps))
         if (!Number.isInteger(limit) || limit < 1) throw new Error('所引用任务没有有效的最大步数')
         setStepLimit(limit)
-        if (lastInstanceVersion.current !== selected.version_id) setSteps(String(limit))
-        lastInstanceVersion.current = selected.version_id
+        if (lastInstanceVersion.current !== selectedVersion) setSteps(String(limit))
+        lastInstanceVersion.current = selectedVersion
       })
       .catch((err) => {
         if (!controller.signal.aborted) setError(message(err))
       })
     return () => controller.abort()
-  }, [selected?.version_id])
+  }, [selectedVersion, isInstance, taskResourceId, taskVersionId])
   const run = async (label: string, action: () => Promise<void>, template = false) => {
     setOperation(label)
     onBusy(true)
