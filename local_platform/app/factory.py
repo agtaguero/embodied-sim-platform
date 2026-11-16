@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 from fastapi import FastAPI
+from local_platform.version import VERSION
 from local_platform.runs.manager import Manager
 from local_platform.runs.constants import ROOT
 from local_platform.runs.api import mount_runs_api
@@ -162,7 +163,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
          robotwin_models, robocasa_models, rollout_assets, generation, dataset_compositions,
          official_acquisitions, capture, generation_batches))
 
-    app = FastAPI(title="Sim Platform · 本地仿真工作台", version="0.11.0-dev", lifespan=lifespan)
+    app = FastAPI(title="Sim Platform · 本地仿真工作台", version=VERSION, lifespan=lifespan)
     app.state.manager = manager
     app.state.model_registry = model_registry
     app.state.external_validations = external_validations

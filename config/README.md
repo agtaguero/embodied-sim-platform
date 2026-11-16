@@ -8,6 +8,7 @@
 |---|---|---|
 | `requirements/local.in`、`requirements/local.lock.txt` | 控制面 Python 依赖声明及安装时使用的固定版本 | `scripts/setup/setup_local.sh` |
 | `requirements/lerobot-export.lock.txt` | 独立 LeRobot 导出环境的固定版本 | [LeRobot 导出](../docs/lerobot-export.md) |
+| `version.json` | 平台发布版本的唯一来源 | `local_platform/version.py`、`apps/web/vite.config.ts` |
 | `runtime-specs/<名称>/` | 各基准与模型环境的源码 revision、依赖锁、任务清单（`tasks.json`）、协议元数据及少量安装辅助程序 | `scripts/setup/`、各执行包的 preflight 与身份核验 |
 | `runtime-specs/dependency-profiles.json` | 运行环境依赖分组 | `scripts/setup/apply_runtime_profile.py`、`check_runtime_dependencies.py` |
 | `evaluation-protocols/` | 版本化官方评测协议；`index.json` 记录每个协议文件的 SHA-256 | `local_platform/evaluation_protocols/` |
@@ -15,6 +16,22 @@
 | `generation-workbench/` | 数据合成工作台的基准范围决定与原生方法目录 | `local_platform/generation_control/workbench.py` |
 
 `runtime-specs/isaaclab` 和 `isaacsim62` 保留历史支持材料，不代表当前活动目录。
+
+## Python 依赖锁
+
+两份锁均为精确版本加全部发布文件的 SHA-256，安装使用 `--require-hashes`。保持版本只更新摘要时，
+以现有锁为输入重新生成（命令中的 `<输出>` 写到临时文件，核对版本无变化后替换）：
+
+```bash
+uv pip compile config/requirements/local.lock.txt --python-version 3.10 \
+  --generate-hashes --no-annotate --no-header -o <输出>
+```
+
+导出锁用 `--no-deps --python-version 3.11` 生成：torch/torchvision 只从 PyTorch CPU 索引
+（`--index-url https://download.pytorch.org/whl/cpu`）取摘要，其余包只从 PyPI 取，
+因为该索引转存的部分通用包不发布摘要。升级版本时修改 `local.in` 或导出锁后重新生成并完整回归。
+`local.in` 的 `gymnasium[classic-control]` 在 1.4.0 解析为 `pygame-ce`，而现行锁固定 `pygame==2.6.1`
+且不安装该扩展；从 `local.in` 重新解析前须先确认取舍。
 
 ## 身份约束
 

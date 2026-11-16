@@ -70,7 +70,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
     const module = {exports: {}}
     modules.set(name, module.exports)
     const context = {
-      module, exports: module.exports, AbortController, URLSearchParams, Error, console, window, Event: class {constructor(type) {this.type = type}},
+      module, exports: module.exports, AbortController, URLSearchParams, Error, console, window, __APP_VERSION__: 'test', Event: class {constructor(type) {this.type = type}},
       document: {getElementById() {return null}},
       require(dependency) {
         dependency = sourceSpecifier(name, dependency)

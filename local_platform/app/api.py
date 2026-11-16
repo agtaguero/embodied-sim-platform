@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 from fastapi import HTTPException
 from local_platform.benchmarks.catalog import ACTIVE_BENCHMARKS
+from local_platform.version import VERSION
 from local_platform.runs.codec import encode
 from .models import SettingsUpdate
 
@@ -12,7 +13,7 @@ from .models import SettingsUpdate
 def mount_platform_api(app, manager, generation):
     @app.get("/api/health")
     def health():
-        return {"status": "ok", "version": "0.11.0-dev", "mode": "local", "data_dir": str(manager.directory)}
+        return {"status": "ok", "version": VERSION, "mode": "local", "data_dir": str(manager.directory)}
 
 
     @app.get("/api/overview")
