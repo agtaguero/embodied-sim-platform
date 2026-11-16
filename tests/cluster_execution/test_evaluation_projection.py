@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from local_platform.cluster_execution.artifacts import canonical, digest
-from local_platform.cluster_execution import evaluation
+from local_platform.runs import cluster as evaluation
 from local_platform.runs.manager import Manager
 
 
@@ -80,7 +80,7 @@ def test_projection_never_constructs_sqlite_managers_and_checks_allocation(tmp_p
 
 
 def test_managed_external_host_surrounds_refreeze_policy_and_simulator(tmp_path, monkeypatch):
-    from local_platform.cluster_execution import external_models
+    from local_platform.model_entry import cluster as external_models
     ctx = context(tmp_path)
     binding = {"python": "/image/python", "versions": {}}
     path, _ = document(tmp_path, ctx, binding)

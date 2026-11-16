@@ -16,7 +16,7 @@ import threading
 from types import SimpleNamespace
 import uuid
 
-from .models import AttemptFenced
+from local_platform.cluster_execution.models import AttemptFenced
 
 
 SCHEMA = "cluster-model-qualification.v1"
@@ -118,12 +118,12 @@ class _PodLease:
 
     def child_environment(self, environment=None):
         from local_platform.execution_capacity.gpu import child_environment
-        from .handlers import child_environment as private_environment
+        from local_platform.cluster_execution.pod import child_environment as private_environment
         self.assert_current()
         return private_environment(child_environment(self.gpu_uuid, environment, cpu_slots=self.cpu_slots))
 
     def release(self, outcome="completed"):
-        from .worker import reap_descendants
+        from local_platform.cluster_execution.pod import reap_descendants
         reap_descendants()
         self.released = True
 
@@ -407,7 +407,7 @@ class ClusterModelQualifications:
 
     def execute(self, control, identifier, kind):
         from local_platform.native.serde import now
-        from .runner import RemoteWorkerRunner
+        from local_platform.cluster_execution.runner import RemoteWorkerRunner
         model = control._owned(identifier)
         if model["status"] != "VALIDATING":
             return model

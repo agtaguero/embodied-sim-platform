@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from local_platform.cluster_execution.capture import CaptureAllocation, CaptureTransport
+from local_platform.generation.cluster_capture import CaptureAllocation, CaptureTransport
 from local_platform.cluster_execution.models import AttemptFenced
 
 

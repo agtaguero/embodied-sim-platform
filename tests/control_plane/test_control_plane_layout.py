@@ -22,16 +22,20 @@ assert not any(name in sys.modules for name in ('torch', 'jax', 'mujoco', 'sapie
     assert not data.exists()
 
 
-def test_domain_packages_never_import_the_application_assembly():
-    # app/ wires every domain; a domain importing it back recreates package cycles.
+# Composition roots wire every domain: app/ for the controller process and
+# cluster_pod/ for a Kubernetes attempt. A domain importing one back recreates
+# package cycles; the controller never loads the Pod registry either.
+COMPOSITION_ROOTS = {"app": {"app", "server.py"}, "cluster_pod": {"cluster_pod"}}
+
+
+def test_domain_packages_never_import_a_composition_root():
     import ast
     from importlib.util import resolve_name
     root = Path(__file__).resolve().parents[2] / "local_platform"
     offenders = []
     for path in sorted(root.rglob("*.py")):
         relative = path.relative_to(root)
-        if relative.parts[0] in {"app", "server.py"}:
-            continue
+        roots = [name for name, owners in COMPOSITION_ROOTS.items() if relative.parts[0] not in owners]
         package = ".".join(("local_platform", *relative.parent.parts))
         for node in ast.walk(ast.parse(path.read_bytes())):
             if isinstance(node, ast.Import):
@@ -41,23 +45,26 @@ def test_domain_packages_never_import_the_application_assembly():
                 names = [base, *(base + "." + alias.name for alias in node.names)]
             else:
                 continue
-            if any(name == "local_platform.app" or name.startswith("local_platform.app.") for name in names):
-                offenders.append(str(relative))
+            for target in roots:
+                prefix = "local_platform." + target
+                if any(name == prefix or name.startswith(prefix + ".") for name in names):
+                    offenders.append((str(relative), target))
     assert offenders == []
 
 
 def _package_imports():
-    """Top-level package edges, including function-local and literal computed imports."""
+    """Top-level package/module edges, including function-local and literal computed imports."""
     import ast
     from importlib.util import resolve_name
     root = Path(__file__).resolve().parents[2] / "local_platform"
     packages = {path.name for path in root.iterdir() if path.is_dir() and (path / "__init__.py").exists()}
+    packages |= {path.stem for path in root.glob("*.py") if path.name != "__init__.py"}
     edges = {}
     for path in sorted(root.rglob("*.py")):
         relative = path.relative_to(root)
-        if len(relative.parts) == 1:
+        if relative.name == "__init__.py" and len(relative.parts) == 1:
             continue
-        source = relative.parts[0]
+        source = relative.parts[0].removesuffix(".py")
         package = ".".join(("local_platform", *relative.parent.parts))
         for node in ast.walk(ast.parse(path.read_bytes())):
             if isinstance(node, ast.Import):
@@ -78,18 +85,34 @@ def _package_imports():
     return edges
 
 
-# Two-way imports still to remove (see docs/design/roadmap.md). The list must
-# match exactly: a new pair fails, and a removed pair must be deleted here.
-KNOWN_TWO_WAY_IMPORTS = {
-    ("cluster_execution", "data_assets"), ("cluster_execution", "generation"),
-    ("cluster_execution", "generation_control"), ("cluster_execution", "resource_evaluation"),
-    ("cluster_execution", "runs"),
-}
+def _cycle(edges):
+    """One import cycle as [(package, importing file), ...], or [] for a DAG."""
+    state, stack = {}, []
+    def visit(node):
+        state[node] = "open"
+        stack.append(node)
+        for target in sorted(edges.get(node, {})):
+            if state.get(target) == "open":
+                path = stack[stack.index(target):] + [target]
+                return [(a, edges[a][b]) for a, b in zip(path, path[1:])]
+            if target not in state and (found := visit(target)):
+                return found
+        stack.pop()
+        state[node] = "done"
+        return []
+    for node in sorted(edges):
+        if node not in state and (found := visit(node)):
+            return found
+    return []
 
 
-def test_top_level_packages_never_import_each_other_both_ways():
-    edges = _package_imports()
-    pairs = {(a, b) for a in edges for b in edges[a] if a < b and a in edges.get(b, {})}
-    unexpected = sorted((a, b, edges[a][b], edges[b][a]) for a, b in pairs - KNOWN_TWO_WAY_IMPORTS)
-    assert unexpected == []
-    assert sorted(KNOWN_TWO_WAY_IMPORTS - pairs) == []
+def test_top_level_packages_form_an_acyclic_import_graph():
+    # Cross-domain wiring goes through composition roots or injected adapters.
+    assert _cycle(_package_imports()) == []
+
+
+def test_cycle_detection_reports_the_importing_files():
+    edges = {"a": {"b": "a/x.py"}, "b": {"c": "b/y.py"}, "c": {"a": "c/z.py"}, "d": {"a": "d.py"}}
+    assert _cycle(edges) == [("a", "a/x.py"), ("b", "b/y.py"), ("c", "c/z.py")]
+    del edges["c"]["a"]
+    assert _cycle(edges) == []

@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import threading
 
-from .artifacts import canonical, digest
+from local_platform.cluster_execution.artifacts import canonical, digest
 
 
 class MemoryRunStore:
@@ -40,7 +40,7 @@ class MemoryRunStore:
 def manager_projection(run, context, qualification_file=None, *, external_projection=None):
     from types import SimpleNamespace
     from local_platform.runs.manager import Manager
-    from .handlers import child_environment
+    from local_platform.cluster_execution.pod import child_environment
     manager = Manager.__new__(Manager)
     manager.directory, manager.store = context.output, MemoryRunStore(run, context)
     manager.proc_lock = threading.RLock()
@@ -58,7 +58,7 @@ def manager_projection(run, context, qualification_file=None, *, external_projec
             raise ValueError("A run cannot select two policy projections")
         manager.models = external_projection
     elif qualification_file is not None:
-        from .model_qualification import frozen_registry
+        from local_platform.models.cluster_qualification import frozen_registry
         proof = json.loads(Path(qualification_file).read_bytes())
         manager.models = frozen_registry(proof, context)
     else:
@@ -89,7 +89,7 @@ def _external_projection(invocation, context):
         return nullcontext(None)
     if "qualification_file" in invocation:
         raise ValueError("A run cannot select both external and installed model qualification")
-    from .external_models import evaluation_projection
+    from local_platform.model_entry.cluster import evaluation_projection
     return evaluation_projection(invocation["external_file"], context)
 
 
@@ -99,7 +99,7 @@ def freeze_evaluation(invocation, context):
 
 
 def _freeze_evaluation(invocation, context, projection):
-    from .handlers import read_frozen_document
+    from local_platform.cluster_execution.pod import read_frozen_document
     if set(invocation) not in ({"document"}, {"document", "qualification_file"},
                                {"document", "external_file", "external_settings"}):
         raise ValueError("Generic evaluation preflight requires a newly frozen image request")
@@ -120,7 +120,7 @@ def run_evaluation(invocation, context):
 
 def _run_evaluation(invocation, context, projection):
     from local_platform.runs.models import RunCreate
-    from .handlers import read_frozen_document
+    from local_platform.cluster_execution.pod import read_frozen_document
     if set(invocation) not in ({"document"}, {"document", "qualification_file"},
                                {"document", "external_file", "external_settings"}):
         raise ValueError("Generic execution requires its new image-bound document")

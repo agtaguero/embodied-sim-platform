@@ -27,7 +27,9 @@ def cloud(setup, monkeypatch):
     store = SimpleNamespace(get=lambda _: {'state': 'succeeded', 'cleanup_complete': True,
                                           'result_sha256': receipt['result_sha256']}, list=lambda: [])
     profile = SimpleNamespace(id=identity['profile_id'], sha256=identity['profile_sha256'], image=identity['image_digest'])
-    manager.cluster_execution = SimpleNamespace(executor=SimpleNamespace(store=store), profile_for=lambda *a, **kw: profile, profile_for_model=lambda *a: profile)
+    manager.cluster_execution = SimpleNamespace(executor=SimpleNamespace(store=store), profile_for=lambda *a, **kw: profile,
+                                                profile_for_model=lambda *a: profile,
+                                                model_qualifications=SimpleNamespace(binding=lambda *_: {}))
     monkeypatch.setattr(adapter, 'freeze_execution', lambda *_: (deepcopy(target), deepcopy(policy), receipt))
     monkeypatch.setattr(manager.models, 'evaluation_binding', lambda *_: pytest.fail('Cloud plans cannot use host model identity'))
     return target, policy
@@ -120,8 +122,6 @@ def test_existing_manager_routes_resource_case_to_sealed_remote_artifacts(setup,
                     staged.append(name)
             return handle
     monkeypatch.setattr('local_platform.cluster_execution.runner.RemoteWorkerRunner', Runner)
-    monkeypatch.setattr('local_platform.cluster_execution.model_qualification.ClusterModelQualifications.binding', lambda *_: {})
-    monkeypatch.setattr('local_platform.cluster_execution.model_qualification.ClusterModelQualifications.__init__', lambda *args: None)
     monkeypatch.setattr(manager.compute_lock, 'claim', lambda *a, **kw: pytest.fail('Cloud execution cannot claim host CPU/GPU'))
     monkeypatch.setattr(manager, 'policy_session', lambda *_: pytest.fail('Policy must start in the Pod'))
     monkeypatch.setattr('local_platform.resource_evaluation.service.subprocess.Popen', lambda *a, **kw: pytest.fail('No host worker'))
@@ -170,7 +170,7 @@ def test_pod_adapter_uses_shared_policy_manager_and_removes_private_tokens(setup
         calls.append(('policy', identifier))
         yield 'private-policy.json'
     pod.policy_session = policy_session
-    monkeypatch.setattr('local_platform.cluster_execution.evaluation.manager_projection', lambda *a: pod)
+    monkeypatch.setattr('local_platform.runs.cluster.manager_projection', lambda *a: pod)
     monkeypatch.setattr(adapter, '_target_execution', lambda _: target)
     def execute(projected_service, identifier, config):
         assert projected_service.manager is pod and config == 'private-policy.json'

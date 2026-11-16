@@ -305,7 +305,9 @@ def test_profile_command_cannot_bypass_worker_start_fencing(rig):
     from dataclasses import replace
     with pytest.raises(ValueError, match="fenced worker"):
         replace(rig.profile, command=("sh", "-c", "run-native-work"))
-    selected = replace(rig.profile, command=("/opt/runtime/bin/python", "-m", "local_platform.cluster_execution.worker"))
+    with pytest.raises(ValueError, match="fenced worker"):
+        replace(rig.profile, command=("python", "-m", "local_platform.cluster_execution.worker"))
+    selected = replace(rig.profile, command=("/opt/runtime/bin/python", "-m", "local_platform.cluster_pod"))
     assert selected.command[0] == "/opt/runtime/bin/python"
 
 
@@ -353,7 +355,7 @@ def guarded(name, *args, **kwargs):
         raise AssertionError('Pod worker imported controller-only httpx')
     return original(name, *args, **kwargs)
 builtins.__import__ = guarded
-from local_platform.cluster_execution.worker import main
+import local_platform.cluster_pod.__main__
 assert 'local_platform.cluster_execution.executor' not in sys.modules
 """
     subprocess.run([sys.executable, "-I", "-c", script, str(root)], check=True, timeout=15)

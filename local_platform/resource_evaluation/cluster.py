@@ -32,8 +32,8 @@ def _target_execution(context):
 
 
 def freeze_resource(invocation, context):
-    from local_platform.cluster_execution.evaluation import manager_projection
-    from local_platform.cluster_execution.handlers import read_frozen_document
+    from local_platform.runs.cluster import manager_projection
+    from local_platform.cluster_execution.pod import read_frozen_document
     if set(invocation) != {"document", "qualification_file"}:
         raise ValueError("Resource preflight requires target-image model qualification")
     document = read_frozen_document(invocation["document"], context, "cluster-resource-evaluation-preflight.v1")
@@ -49,13 +49,12 @@ def freeze_resource(invocation, context):
 
 def freeze_execution(service, model_id):
     """The controller receives new identities; it never edits a historical plan."""
-    from local_platform.cluster_execution.model_qualification import ClusterModelQualifications
     from local_platform.cluster_execution.runner import RemoteWorkerRunner
     cluster = service.manager.cluster_execution
     profile = cluster.profile_for_model(model_id, service.manager.models, HANDLER, ROUTE)
     from local_platform.vla.resources import require_model_vram
     require_model_vram(profile, service.manager.models.model(model_id))
-    proof = ClusterModelQualifications(cluster).binding(model_id, profile)
+    proof = cluster.model_qualifications.binding(model_id, profile)
     identity = {"image_digest": profile.image, "profile_sha256": profile.sha256}
     document = {"schema": "cluster-resource-evaluation-preflight.v1", "cluster": identity, "model_id": model_id}
     verified = RemoteWorkerRunner(cluster).run("resource_evaluation_preflight", "resource-preflight-" + uuid.uuid4().hex,
@@ -114,8 +113,8 @@ class ReadonlyInputs:
 
 
 def run_resource(invocation, context):
-    from local_platform.cluster_execution.evaluation import manager_projection
-    from local_platform.cluster_execution.handlers import read_frozen_document
+    from local_platform.runs.cluster import manager_projection
+    from local_platform.cluster_execution.pod import read_frozen_document
     from .service import ResourceEvaluationService, SOURCE
     if set(invocation) not in ({"document", "qualification_file"}, {"document", "qualification_file", "resource_inputs"}):
         raise ValueError("Resource execution requires its sealed plan, qualification and assets")
@@ -170,7 +169,6 @@ def run_resource(invocation, context):
 
 
 def execute_resource(service, run_id):
-    from local_platform.cluster_execution.model_qualification import ClusterModelQualifications
     from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner, stage_tree
     from local_platform.native.serde import now
     manager, cluster = service.manager, service.manager.cluster_execution
@@ -190,7 +188,7 @@ def execute_resource(service, run_id):
         handle = RemoteHandle(runner, attempt, Path(runner.configuration.controller_input_root) /
                               attempt["envelope"]["payload"]["input_subdirectory"])
     else:
-        proof = ClusterModelQualifications(cluster).binding(run["model_id"], profile)
+        proof = cluster.model_qualifications.binding(run["model_id"], profile)
         projected_run = {key: value for key, value in run.items()
                          if key not in {"_runtime_config", "_command_prefix", "_expected_versions"}}
         document = {"schema": "cluster-resource-evaluation-invocation.v1", "cluster": identity, "run": projected_run}

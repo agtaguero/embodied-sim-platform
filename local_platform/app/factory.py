@@ -22,6 +22,11 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from local_platform.cluster_execution.service import ClusterService
     from local_platform.cluster_execution.api import mount_cluster_execution_api
     cluster_execution = ClusterService.from_environment(directory)
+    if cluster_execution is not None:
+        from local_platform.models.cluster_qualification import ClusterModelQualifications
+        from local_platform.model_entry.cluster import ClusterExternalModels
+        cluster_execution.attach_model_adapters(model_qualifications=ClusterModelQualifications(cluster_execution),
+                                                external_models=ClusterExternalModels(cluster_execution))
     manager = Manager(directory, cluster_execution=cluster_execution)
     access_token = load_token(manager.directory)
 

@@ -9,7 +9,7 @@ import pytest
 
 from local_platform.cluster_execution import worker
 from local_platform.cluster_execution.artifacts import INPUT_SCHEMA, PAYLOAD_SCHEMA, digest
-from local_platform.cluster_execution.handlers import CLI_MODULES, NATIVE_SERVICES, run_handler
+from local_platform.cluster_pod.handlers import CLI_MODULES, HANDLERS, NATIVE_SERVICES, run_handler
 
 
 def envelope():
@@ -37,7 +37,8 @@ def setup_worker(tmp_path, monkeypatch, **options):
     inputs = tmp_path / "inputs"; inputs.mkdir()
     real = os.statvfs
     monkeypatch.setattr(os, "statvfs", lambda path: SimpleNamespace(f_flag=real(path).f_flag | os.ST_RDONLY))
-    return dict(token="test-worker-token-long", pod_uid="pod-a", input_root=inputs,
+    options.setdefault("handler_runner", run_handler)
+    return dict(handler_names=HANDLERS, token="test-worker-token-long", pod_uid="pod-a", input_root=inputs,
                 output_root=tmp_path / "outputs", runtime_root=tmp_path,
                 bootstrap_probe=lambda *_: {"gpu_devices": [], "cpu_slots": 1}, reaper=lambda: None, **options)
 

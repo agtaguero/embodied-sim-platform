@@ -13,8 +13,8 @@ from urllib.request import Request, urlopen
 
 from .artifacts import (PAYLOAD_SCHEMA, canonical, file_identity, identifier, localize_inputs, ordinary,
                         prepare_output, relative, resolve_references, seal_outputs)
-from .handlers import HANDLERS, run_handler
 from .models import MAX_DOCUMENT_BYTES, validate_envelope
+from .pod import child_environment as handler_environment, reap_descendants
 
 
 MIB = 1024**2
@@ -165,55 +165,12 @@ def _heartbeat(context, done, interval):
             return
 
 
-def _descendants():
-    parents = {}
-    for path in Path("/proc").iterdir():
-        if not path.name.isdigit():
-            continue
-        try:
-            raw = (path / "stat").read_text(); fields = raw[raw.rfind(")") + 2:].split()
-            if fields[0] != "Z":
-                parents[int(path.name)] = int(fields[1])
-        except (FileNotFoundError, ProcessLookupError, PermissionError):
-            continue
-    owned, frontier = set(), {os.getpid()}
-    while frontier:
-        frontier = {pid for pid, parent in parents.items() if parent in frontier} - owned
-        owned.update(frontier)
-    return owned
-
-
-def reap_descendants():
-    """Pod PID1/subreaper owns orphaned model sessions as well as direct children."""
-    for sig in (signal.SIGTERM, signal.SIGKILL):
-        deadline = time.monotonic() + (1 if sig == signal.SIGTERM else 5)
-        while True:
-            children = _descendants()
-            if not children:
-                while True:
-                    try:
-                        if os.waitpid(-1, os.WNOHANG)[0] == 0:
-                            break
-                    except ChildProcessError:
-                        break
-                return
-            for pid in children:
-                try:
-                    os.kill(pid, sig)
-                except ProcessLookupError:
-                    pass
-            if time.monotonic() >= deadline:
-                break
-            time.sleep(.02)
-    raise RuntimeError("Worker descendants remain alive; result publication is forbidden")
-
-
-def run(envelope, *, token, pod_uid, input_root, output_root, runtime_root,
-        control=None, bootstrap_probe=bootstrap, handler_runner=run_handler,
-        reaper=reap_descendants, stop=None, heartbeat_seconds=2):
+def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, output_root, runtime_root,
+        control=None, bootstrap_probe=bootstrap, reaper=reap_descendants, stop=None, heartbeat_seconds=2):
+    """Run one fenced attempt with the image's fixed handler registry."""
     validate_envelope(envelope)
     identifier(pod_uid)
-    if not isinstance(token, str) or len(token) < 16 or envelope["handler"] not in HANDLERS:
+    if not isinstance(token, str) or len(token) < 16 or envelope["handler"] not in handler_names:
         raise ValueError("Authenticated worker and fixed handler are required")
     payload = envelope["payload"]
     if (set(payload) - {"schema", "inputs", "input_subdirectory", "invocation"}
@@ -259,7 +216,6 @@ def run(envelope, *, token, pod_uid, input_root, output_root, runtime_root,
                                     "request_sha256": envelope["request_sha256"]}))
         # Fixed in-process handlers (native probes/qualification) also spawn
         # trusted children. They see the Pod allocation and no callback secret.
-        from .handlers import child_environment as handler_environment
         os.environ.clear()
         os.environ.update(handler_environment(environment))
         value = handler_runner(envelope["handler"], invocation, context)
@@ -304,7 +260,8 @@ def run(envelope, *, token, pod_uid, input_root, output_root, runtime_root,
     return result
 
 
-def main():
+def main(handler_names, handler_runner):
+    """Pod entry body; ``local_platform.cluster_pod`` supplies the handler registry."""
     import ctypes
     if ctypes.CDLL(None, use_errno=True).prctl(36, 1, 0, 0, 0) != 0:
         raise RuntimeError("Worker could not become the descendant subreaper")
@@ -316,12 +273,9 @@ def main():
     stop = threading.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
-    result = run(envelope, token=os.environ["SIM_PLATFORM_WORKER_TOKEN"], pod_uid=os.environ["SIM_PLATFORM_POD_UID"],
+    result = run(envelope, handler_names=handler_names, handler_runner=handler_runner,
+        token=os.environ["SIM_PLATFORM_WORKER_TOKEN"], pod_uid=os.environ["SIM_PLATFORM_POD_UID"],
         input_root=os.environ.get("SIM_PLATFORM_INPUT_ROOT", "/inputs"),
         output_root=os.environ.get("SIM_PLATFORM_OUTPUT_ROOT", "/outputs"),
         runtime_root=os.environ.get("SIM_PLATFORM_RUNTIME_ROOT", str(Path(__file__).resolve().parents[2])), stop=stop)
     return 0 if result.get("status") == "succeeded" else 1
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

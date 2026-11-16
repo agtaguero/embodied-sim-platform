@@ -13,8 +13,8 @@ import threading
 import time
 from types import SimpleNamespace
 
-from .artifacts import canonical, digest, file_identity, ordinary, relative
-from .models import AttemptFenced
+from local_platform.cluster_execution.artifacts import canonical, digest, file_identity, ordinary, relative
+from local_platform.cluster_execution.models import AttemptFenced
 
 HANDLER = 'service.external_validation'
 ADMISSION_SCHEMA = 'cluster-external-admission.v1'
@@ -36,8 +36,8 @@ def route_for(cluster, deployment_id):
 @contextmanager
 def managed_host(context, settings):
     """Start the image-owned host; model RPC remains loopback within this Pod."""
-    from .handlers import child_environment
-    from .session import reap
+    from local_platform.cluster_execution.pod import child_environment
+    from local_platform.cluster_execution.session import reap
     from local_platform.external_policy.protocol import write_private, read_private
     if not isinstance(settings, dict) or set(settings) - {'config_path', 'python'} or 'config_path' not in settings:
         raise ValueError('Managed external models require an administrator image configuration')
@@ -169,7 +169,7 @@ def run_validation(invocation, context):
 def execute_validation(service, identifier):
     from local_platform.model_entry.control import ROOT, consumer_identity as code_identity
     from local_platform.native.serde import now
-    from .runner import RemoteWorkerRunner
+    from local_platform.cluster_execution.runner import RemoteWorkerRunner
     cluster = service.capacity.cluster_execution
     value = service.get(identifier)
     cancelled = lambda: service.stop.is_set() or service.get(identifier)['status'] == 'CANCELLED'
@@ -256,11 +256,14 @@ class ClusterExternalModels:
     def consumer_identity(self):
         return consumer_identity(self.cluster)
 
+    def route_for(self, deployment_id):
+        return route_for(self.cluster, deployment_id)
+
     def execute_validation(self, service, identifier):
         return execute_validation(service, identifier)
 
     def _path(self, model_id, deployment_id):
-        from .models import identifier
+        from local_platform.cluster_execution.models import identifier
         identifier(model_id); identifier(deployment_id)
         return self.root / (model_id + '.' + deployment_id + '.json')
 

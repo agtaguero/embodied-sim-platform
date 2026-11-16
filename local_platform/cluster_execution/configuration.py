@@ -87,7 +87,7 @@ class ClusterProfile:
     handlers: tuple[str, ...]
     resources: Resources
     wall_seconds: int = 3600
-    command: tuple[str, ...] = ("python", "-m", "local_platform.cluster_execution.worker")
+    command: tuple[str, ...] = ("python", "-m", "local_platform.cluster_pod")
     gpu_class: GPUClass | None = None
     service_account: str = "default"
     run_as_user: int | None = None
@@ -110,7 +110,7 @@ class ClusterProfile:
             raise ValueError("Cluster profile wall_seconds is outside the execution budget")
         if not self.command or any(not isinstance(v, str) or not v or "\x00" in v for v in self.command):
             raise ValueError("Cluster worker command must be a trusted nonempty argument vector")
-        if tuple(self.command[1:]) != ("-m", "local_platform.cluster_execution.worker"):
+        if tuple(self.command[1:]) != ("-m", "local_platform.cluster_pod"):
             raise ValueError("Cluster command must launch the fenced worker with its image-owned Python interpreter")
         dns_label(self.service_account, "worker service account")
         for value in (self.run_as_user, self.run_as_group, self.fs_group):

@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from local_platform.cluster_execution.artifacts import digest
-from local_platform.cluster_execution.external_models import (
+from local_platform.model_entry.cluster import (
     ADMISSION_SCHEMA, _ExternalProjection, _verify_projection, managed_host,
 )
 from local_platform.cluster_execution.models import AttemptFenced

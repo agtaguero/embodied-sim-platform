@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from local_platform.cluster_execution import model_qualification as qualification
+from local_platform.models import cluster_qualification as qualification
 from local_platform.cluster_execution.models import AttemptFenced
 from local_platform.cluster_execution.store import AttemptStore
 

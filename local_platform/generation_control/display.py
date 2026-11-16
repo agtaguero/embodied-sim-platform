@@ -801,7 +801,7 @@ class DisplayGenerationService(GenerationService):
         with self._cloud_display_lock:
             if self._cloud_display:
                 return
-            from local_platform.cluster_execution.catalog import ClusterCatalogReader, catalog_context
+            from local_platform.generation_control.cluster_catalog import ClusterCatalogReader, catalog_context
             self.display.close()
             if self._strict_reads is not None:
                 self._strict_reads.close()

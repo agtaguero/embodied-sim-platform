@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 import pytest
 
-from local_platform.cluster_execution.preview import run_preview
+from local_platform.cluster_pod.preview import run_preview
 from local_platform.data_assets.dataset import publish_dataset, read_manifest, write_episode
 from local_platform.generation_control.preview import EpisodePreview
 

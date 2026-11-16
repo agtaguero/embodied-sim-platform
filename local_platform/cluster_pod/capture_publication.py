@@ -9,7 +9,7 @@ def run_publication(invocation, context):
     from local_platform.generation.capture import CaptureService, code_identity
     from local_platform.generation_control.service import GenerationService
     from local_platform.data_assets.dataset import read_json
-    from .handlers import read_frozen_document
+    from local_platform.cluster_execution.pod import read_frozen_document
     if set(invocation) != {'document', 'capture_directory'}:
         raise ValueError('Capture publication requires its sealed candidate and frozen metadata')
     value = read_frozen_document(invocation['document'], context, 'cluster-capture-publication.v1')

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from local_platform.cluster_execution.evaluation import MemoryRunStore
+from local_platform.runs.cluster import MemoryRunStore
 from local_platform.cluster_execution.models import ClusterExecutionError
 from local_platform.runs.manager import Manager
 

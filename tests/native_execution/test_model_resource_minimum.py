@@ -60,7 +60,7 @@ def test_local_model_validation_and_run_pass_known_minimum_to_atomic_claim(monke
 
 
 def test_cloud_qualification_rejects_undersized_profile_before_registration(tmp_path):
-    from local_platform.cluster_execution.model_qualification import ClusterModelQualifications, run_qualification
+    from local_platform.models.cluster_qualification import ClusterModelQualifications, run_qualification
     small = profile(requested=1024)
     small.qualification = {'vla': {'algorithms': ['groot17-libero10']}}
     facade = ClusterModelQualifications(SimpleNamespace(executor=SimpleNamespace(
@@ -91,7 +91,7 @@ def test_native_catalog_checkpoint_ids_do_not_query_registered_models(source, be
 
 
 def test_old_qualification_proof_cannot_bypass_consumer_profile_minimum(tmp_path):
-    from local_platform.cluster_execution import model_qualification as qualification
+    from local_platform.models import cluster_qualification as qualification
     from local_platform.cluster_execution.models import AttemptFenced
     from tests.cluster_execution.test_model_qualification import proof_for
     source = tmp_path / 'weights'

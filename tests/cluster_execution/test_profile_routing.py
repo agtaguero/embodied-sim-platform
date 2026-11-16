@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from local_platform.cluster_execution.configuration import ClusterProfile, GPUClass
-from local_platform.cluster_execution.model_qualification import ClusterModelQualifications
+from local_platform.models.cluster_qualification import ClusterModelQualifications
 from local_platform.cluster_execution.models import AttemptFenced
 from local_platform.cluster_execution.native_adapter import execution_profile
 from local_platform.cluster_execution.service import ClusterService
@@ -63,6 +63,7 @@ def test_managed_external_model_uses_its_deployment_validation_profile():
     service.executor.configuration.routes = {'external_model_validation.dep': profile.id}
     checked = []
     service.external_models = SimpleNamespace(consumer_identity=lambda: 'consumer',
+        route_for=lambda deployment: 'external_model_validation.' + deployment,
         registry=SimpleNamespace(model=lambda *_a, **_k: {'status': 'READY', 'deployment': {'id': 'dep'}}),
         projection=lambda identifier, selected: checked.append((identifier, selected.id)))
     assert service.profile_for_model('mv_model', None, 'service.evaluation', 'generic_run') == profile
@@ -94,3 +95,15 @@ def test_vla_algorithm_override_is_frozen_independently_of_later_default_route(t
               'cluster_image_digest': profile.image}
     assert qualification._profile('vla', model=frozen) == profile
     assert len(calls) == 1
+
+
+def test_model_adapters_are_attached_once_before_reconciliation():
+    service = ClusterService(SimpleNamespace())
+    with pytest.raises(RuntimeError, match='attached before'):
+        service.start()
+    adapters = dict(model_qualifications=object(), external_models=object())
+    service.attach_model_adapters(**adapters)
+    assert (service.model_qualifications, service.external_models) == tuple(adapters.values())
+    with pytest.raises(RuntimeError, match='already attached'):
+        service.attach_model_adapters(**adapters)
+    assert service.thread is None

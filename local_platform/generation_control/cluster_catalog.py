@@ -4,9 +4,9 @@ from pathlib import Path
 import threading
 import uuid
 
-from .artifacts import digest
-from .models import AttemptFenced
-from .runner import RemoteWorkerRunner
+from local_platform.cluster_execution.artifacts import digest
+from local_platform.cluster_execution.models import AttemptFenced
+from local_platform.cluster_execution.runner import RemoteWorkerRunner
 
 
 def catalog_context(service):

@@ -55,7 +55,7 @@ class CaptureService:
 
     def _catalog(self):
         if getattr(self.manager, 'cluster_execution', None) is not None:
-            from local_platform.cluster_execution.capture import catalog
+            from local_platform.generation.cluster_capture import catalog
             return catalog(self)
         return self._local_catalog()
 
@@ -145,7 +145,7 @@ class CaptureService:
     def create(self, request):
         request = CaptureRequest.model_validate(request).model_dump()
         if getattr(self.manager, 'cluster_execution', None) is not None:
-            from local_platform.cluster_execution.capture import create
+            from local_platform.generation.cluster_capture import create
             return create(self, request)
         with self.lock:
             self._recover()
@@ -338,7 +338,7 @@ class CaptureService:
         self._assert_current(record)
         spec = record["spec"]
         if record.get('remote_capture'):
-            from local_platform.cluster_execution.capture import publish
+            from local_platform.generation.cluster_capture import publish
             return publish(self, record, path)
         current = self._recipe(spec["recipe"]["id"])
         if current.get("identity_sha256") != spec["recipe"].get("identity_sha256") or current.get("execution") != spec["recipe"].get("execution"):

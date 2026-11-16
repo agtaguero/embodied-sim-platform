@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from local_platform.cluster_execution import external_models
+from local_platform.model_entry import cluster as external_models
 from local_platform.cluster_execution.models import ClusterExecutionError
 from local_platform.model_entry.validation import ExternalValidations
 from local_platform.model_registry import Registry

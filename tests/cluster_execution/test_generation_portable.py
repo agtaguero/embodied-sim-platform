@@ -5,7 +5,7 @@ import pytest
 from fastapi import HTTPException
 
 from local_platform.cluster_execution.artifacts import canonical
-from local_platform.cluster_execution.handlers import generation_publish
+from local_platform.cluster_pod.handlers import generation_publish
 from local_platform.generation_control.service import GenerationService
 
 

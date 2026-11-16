@@ -18,6 +18,8 @@
 | `*_execution/`、`*_serial/`、`robodojo/` | 原生执行；`robotwin_execution/`、`robocasa_execution/` 只保留串行流程与集群共用的模型登记、策略、IO、原生检查和参考评测代码 |
 | `vla/`、`model_entry/`、`model_registry/`、`external_policy/` | 固定模型、外部推理与资格；公共 profile/检查点映射位于 `integration/` |
 | `rpc/`、`integration/`、`benchmarks/`、`runners/` | 协议、模型 profile 路由（`integration/execution_profiles.py`）、观测/动作适配与原生仿真封装 |
+| `cluster_execution/` | 远程执行核心：Kubernetes Job、attempt 存储与对账、输入/结果封存、runner 及 Pod 运行时（`worker.py`、`pod.py`）；不导入任何领域包 |
+| `cluster_pod/` | Pod 入口（`python -m local_platform.cluster_pod`）：固定 handler 注册表及只在 Pod 内运行的发布、目录、预览和数据迁移 handler；其他模块不得导入 |
 | `portable/` | 便携 Panda 推方块任务模型与 MuJoCo 引擎，供采集、资源执行和场景组合共用 |
 | `model_evaluation/` | 运行 worker 子进程内的模型评测入口：组合基准适配、策略 RPC 与原生封装 |
 
@@ -27,9 +29,13 @@
 `register_run_handler` 登记负责的执行服务（启动前、每类一次），固定模型族登记表经 `attach_native_registry` 接入。
 媒体编码与 episode 录制共用 `native/media.py`，不依赖运行控制面；共用执行 HTTP 路由位于
 `protocol_plans/execution_api.py`，由各执行领域的 API 挂载，不属于执行源码清单。
-领域 API 不导入应用工厂 `app/`，避免装配入口与领域包形成双向依赖。顶层包之间不新增双向导入
-（含函数内导入和字面量动态导入），布局测试按待拆清单检查；`runners/` 只放原生封装，评测入口位于
+领域包不导入组合根：控制面的 `app/` 与 Pod 侧的 `cluster_pod/`。顶层包与顶层模块之间的导入图
+（含函数内导入和字面量动态导入）保持无环，由布局测试守护；`runners/` 只放原生封装，评测入口位于
 `model_evaluation/`，`benchmarks/` 适配器依赖 `runners/` 而不反向。
+集群执行分两层：`cluster_execution` 只提供远程执行核心，各领域的集群适配放在自身包内
+（`generation/cluster_capture.py`、`generation_control/cluster_catalog.py`、`runs/cluster.py`、
+`models/cluster_qualification.py`、`model_entry/cluster.py`）；模型资格与外部模型适配由应用工厂
+经 `attach_model_adapters` 注入 `ClusterService`。
 生成展示和协调放在 `generation_control`，与 `generation` 的 worker 身份分开。
 展示快照不可用于执行准入；现行严格核验仍由原实现负责。
 模型验证、生成与采集统一要求执行容量租约，测试使用同一合同；普通线程锁不能替代准入。

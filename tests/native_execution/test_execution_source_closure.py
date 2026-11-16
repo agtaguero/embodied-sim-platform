@@ -182,7 +182,7 @@ COMPUTED_REPOSITORY_IMPORTS = {
 # A plain variable module name loads pinned upstream packages, except the external
 # host's operator-configured factory, which the external model version binds.
 VARIABLE_IMPORT_SITES = {
-    'local_platform/cluster_execution/handlers.py',  # Fixed CLI/NATIVE registries, seeded by source_files().
+    'local_platform/cluster_pod/handlers.py',  # Fixed CLI/NATIVE registries, seeded by source_files().
     'local_platform/external_policy/worker.py',
     'local_platform/generation/maniskill_shared/replay_runtime.py',
     'local_platform/generation/robocasa_mimicgen_drawers/runtime.py',
@@ -221,7 +221,7 @@ def test_generation_worker_identity_covers_its_whole_import_closure():
 
 
 def test_cluster_worker_inventory_seeds_every_trusted_dynamic_handler():
-    from local_platform.cluster_execution.handlers import CLI_MODULES, NATIVE_SERVICES, source_files
+    from local_platform.cluster_pod.handlers import CLI_MODULES, NATIVE_SERVICES, source_files
     listed = source_files()
     modules = {*CLI_MODULES.values(), *(module for module, _name in NATIVE_SERVICES.values())}
     assert {name.replace('.', '/') + '.py' for name in modules} <= set(listed)

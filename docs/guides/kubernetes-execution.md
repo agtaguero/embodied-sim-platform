@@ -20,7 +20,8 @@
   [Dockerfile.worker](../../config/kubernetes/Dockerfile.worker) 只向已安装环境的基础镜像复制源码，
   不安装权重、不复制主机虚拟环境，也不把普通 Python 镜像视为可运行所有模拟器的镜像。
   profile 的 `command` 仅可指定镜像内 Python 路径，后续参数固定为
-  `-m local_platform.cluster_execution.worker`，所有原生任务经过 worker 启动 fencing。
+  `-m local_platform.cluster_pod`（Pod 入口包，持有固定 handler 注册表），所有原生任务经过
+  `cluster_execution/worker.py` 的启动 fencing。
 
 按部署实际修改 [RBAC](../../config/kubernetes/rbac.yaml)、
 [PVC](../../config/kubernetes/storage.example.yaml)、

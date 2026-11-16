@@ -11,10 +11,8 @@ class ClusterService:
     close_after_manager = True
     def __init__(self, executor, *, interval=1.0):
         self.executor = executor
-        from .model_qualification import ClusterModelQualifications
-        self.model_qualifications = ClusterModelQualifications(self)
-        from .external_models import ClusterExternalModels
-        self.external_models = ClusterExternalModels(self)
+        # Model families own their cluster adapters; the application attaches them.
+        self.model_qualifications = self.external_models = None
         self.interval = interval
         self.stop = threading.Event()
         self.thread = None
@@ -39,7 +37,14 @@ class ClusterService:
         client = KubernetesClient.from_configuration(configuration)
         return cls(ClusterExecutor(AttemptStore(directory), client, configuration))
 
+    def attach_model_adapters(self, *, model_qualifications, external_models):
+        if self.model_qualifications is not None or self.external_models is not None:
+            raise RuntimeError('Cluster model adapters are already attached')
+        self.model_qualifications, self.external_models = model_qualifications, external_models
+
     def start(self):
+        if self.model_qualifications is None or self.external_models is None:
+            raise RuntimeError('Cluster model adapters must be attached before reconciliation starts')
         if self.thread is not None:
             raise RuntimeError('Cluster reconciliation already started')
         self.thread = threading.Thread(target=self._reconcile, name='cluster-reconciliation', daemon=True)
@@ -79,7 +84,6 @@ class ClusterService:
         if not isinstance(model_id, str) or not model_id:
             raise ValueError('Model execution requires a registered model identity')
         if model_id.startswith('mv_'):
-            from .external_models import route_for
             registry = self.external_models.registry
             if registry is None:
                 raise AttemptFenced('Managed model registry is not attached')
@@ -87,7 +91,7 @@ class ClusterService:
             if model.get('status') != 'READY' or not isinstance(model.get('deployment'), dict):
                 raise AttemptFenced('Managed model has no current deployment admission')
             profile = self.profile_for('service.external_validation',
-                route=route_for(self, model['deployment']['id']))
+                route=self.external_models.route_for(model['deployment']['id']))
             self.external_models.projection(model_id, profile)
         else:
             model = models._get('models', model_id)

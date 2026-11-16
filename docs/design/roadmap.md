@@ -43,14 +43,6 @@ CI 尚未启用；需要时配置工作流与权限。控制面可安装包在�
 现行身份均待全面重测。以下为剩余整理范围；涉及执行代码的改动须在正式重测前完成，
 或在变更后重新验证相应身份。
 
-- **依赖方向**：原有五组双向导入已拆除，布局测试按清单守护。新增 `cluster_execution` 与
-  data_assets、generation、generation_control、resource_evaluation、runs 及顶层 `worker_resources.py`
-  互相导入：领域服务使用其 runner/artifacts/models，而 capture、handlers、catalog、evaluation、preview、
-  model_qualification 又导入各领域；需把远程执行核心与领域适配拆成上下两层。
-  `native/resource_requirements.py` 读取 `vla.catalog` 形成 native↔vla。另有更长的环
-  `generation → data_assets → resource_evaluation → scene_composition → generation`
-  （`data_assets/rollout_dataset.py` 校验 `resource_evaluation.contract`、`scene_composition/worker.py`
-  读取 `generation.portable.task`）及 `native → worker_resources → execution_capacity → native`。
 - **测试与前端**：启用 CI（软件回归已不依赖宿主 CPU/GPU 与驱动，普通 runner 可用 `-m "not egl"` 运行；
   前端加入 build、test、lint、format:check）。逐处复核 34 处 exhaustive-deps 警告，修正后下调
   `--max-warnings`。页面检查采用 Playwright 冒烟（构建产物 + 临时数据根 + 令牌登录 → 各工作区加载），

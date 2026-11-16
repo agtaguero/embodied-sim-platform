@@ -3,7 +3,7 @@ import threading
 
 import pytest
 
-from local_platform.cluster_execution import catalog
+from local_platform.generation_control import cluster_catalog as catalog
 from local_platform.cluster_execution.models import AttemptFenced
 
 

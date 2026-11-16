@@ -384,8 +384,7 @@ class Manager:
                 inputs["external.json"] = canonical(cluster.external_models.projection(spec.model_id, profile))
                 invocation["external_file"] = {"$input": "external.json"}
             else:
-                from local_platform.cluster_execution.model_qualification import ClusterModelQualifications
-                proof = ClusterModelQualifications(cluster).binding(spec.model_id, profile)
+                proof = cluster.model_qualifications.binding(spec.model_id, profile)
                 inputs["qualification.json"] = canonical(proof)
                 invocation["qualification_file"] = {"$input": "qualification.json"}
         verified = RemoteWorkerRunner(cluster).run("evaluation_preflight", "epreflight-" + uuid.uuid4().hex,
@@ -434,8 +433,7 @@ class Manager:
                     inputs["external.json"] = canonical(cluster.external_models.projection(run["model_id"], profile))
                     invocation["external_file"] = {"$input": "external.json"}
                 else:
-                    from local_platform.cluster_execution.model_qualification import ClusterModelQualifications
-                    proof = ClusterModelQualifications(cluster).binding(run["model_id"], profile)
+                    proof = cluster.model_qualifications.binding(run["model_id"], profile)
                     inputs["qualification.json"] = canonical(proof)
                     invocation["qualification_file"] = {"$input": "qualification.json"}
             handle = runner.begin("generic_run", run_id, "service.evaluation", invocation, inputs=inputs, route="generic_run", profile=profile)

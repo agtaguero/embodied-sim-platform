@@ -8,8 +8,9 @@ import threading
 import time
 from types import MappingProxyType, SimpleNamespace
 
-from .artifacts import canonical, digest, ordinary
-from .session import CaptureHTTPServer, CaptureSession, reap
+from local_platform.cluster_execution.artifacts import canonical, digest, ordinary
+from local_platform.cluster_execution.pod import child_environment, image_python, read_frozen_document, validate_cluster_identity
+from local_platform.cluster_execution.session import CaptureHTTPServer, CaptureSession, reap
 
 
 # Every module is repository-owned. Arguments are passed after ``-m MODULE``;
@@ -20,7 +21,7 @@ CLI_MODULES = MappingProxyType({
     "cli.dataset_import": "local_platform.generation.worker",
     "cli.dataset_export": "local_platform.generation.export_worker",
     "dataset.inspect": "local_platform.data_assets.dataset_inspection",
-    "cli.dataset_transfer": "local_platform.cluster_execution.dataset_transfer",
+    "cli.dataset_transfer": "local_platform.cluster_pod.dataset_transfer",
     "cli.resource_inspection": "local_platform.asset_inspection.worker",
     "cli.resource_execution": "local_platform.resource_execution.worker",
     "cli.resource_evaluation": "local_platform.resource_evaluation.worker",
@@ -58,20 +59,10 @@ def source_files(root=None):
     """Declare every image-owned target of this fixed dynamic registry."""
     from local_platform.native.source_identity import with_execution_dependencies
     root = Path(root or Path(__file__).resolve().parents[2])
-    entries = {"local_platform/cluster_execution/worker.py", "local_platform/cluster_execution/handlers.py"}
+    entries = {"local_platform/cluster_pod/__main__.py", "local_platform/cluster_pod/handlers.py"}
     entries.update(module.replace(".", "/") + ".py" for module in CLI_MODULES.values())
     entries.update(module.replace(".", "/") + ".py" for module, _name in NATIVE_SERVICES.values())
     return with_execution_dependencies(root, sorted(entries))
-
-
-def child_environment(environment):
-    result = dict(environment)
-    # Native subprocesses need their allocation, never callback credentials.
-    for name in ("SIM_PLATFORM_WORKER_TOKEN", "SIM_PLATFORM_JOB_ENVELOPE", "KUBERNETES_TOKEN"):
-        result.pop(name, None)
-    result.update(PYTHONDONTWRITEBYTECODE="1", PYTHONNOUSERSITE="1", PYTHONUNBUFFERED="1")
-    result["SIM_PLATFORM_ACQUISITION_PARENT_PID"] = str(os.getpid())
-    return result
 
 
 def _json(path, value):
@@ -199,7 +190,7 @@ def run_native(invocation, context):
     service = getattr(importlib.import_module(module), name)
     instance = SimpleNamespace(project=project, manager=SimpleNamespace(directory=data_root))
     if qualification_file:
-        from .model_qualification import frozen_registry
+        from local_platform.models.cluster_qualification import frozen_registry
         proof = json.loads(Path(qualification_file).read_bytes())
         registry = frozen_registry(proof, context)
         instance.manager.models = registry
@@ -274,7 +265,7 @@ def run_handler(handler, invocation, context):
     if handler == "service.native_preflight":
         return native_preflight(invocation, context)
     if handler in {"service.evaluation", "service.evaluation_preflight"}:
-        from .evaluation import run_evaluation, freeze_evaluation
+        from local_platform.runs.cluster import run_evaluation, freeze_evaluation
         return (run_evaluation if handler == "service.evaluation" else freeze_evaluation)(invocation, context)
     if handler in {"service.resource_evaluation", "service.resource_evaluation_preflight"}:
         from local_platform.resource_evaluation.cluster import run_resource, freeze_resource
@@ -297,10 +288,10 @@ def run_handler(handler, invocation, context):
         from .capture_publication import run_publication
         return run_publication(invocation, context)
     if handler == "service.model_qualification":
-        from .model_qualification import run_qualification
+        from local_platform.models.cluster_qualification import run_qualification
         return run_qualification(invocation, context)
     if handler == "service.external_validation":
-        from .external_models import run_validation
+        from local_platform.model_entry.cluster import run_validation
         return run_validation(invocation, context)
     if handler == "capture":
         return run_capture(invocation, context)
@@ -318,32 +309,6 @@ def run_handler(handler, invocation, context):
     context.check()
     return {"status": "succeeded", "cleanup_complete": True,
             "system": probe_system(invocation["config"]), "catalog": get_catalog(invocation["config"])}
-
-
-def validate_cluster_identity(value, context):
-    if (not isinstance(value, dict) or value.get("image_digest") != context.envelope["image_digest"]
-            or value.get("profile_sha256") != context.envelope["profile_sha256"]):
-        raise ValueError("Frozen image/profile differs; a new portable plan is required")
-
-
-def image_python(value, context):
-    path = Path(value)
-    if (not path.is_absolute() or not path.is_file()
-            or (str(path) != sys.executable and not path.is_relative_to(context.runtime_root))
-            or not path.name.startswith("python") or not os.access(path, os.X_OK)):
-        raise ValueError("A frozen Python interpreter must belong to the immutable runtime image")
-    return str(path)
-
-
-def read_frozen_document(path, context, schema):
-    path = Path(path)
-    if not path.is_file() or path.stat().st_size > 64 * 1024**2:
-        raise ValueError("Frozen document is missing or oversized")
-    value = json.loads(path.read_bytes())
-    if value.get("schema") != schema:
-        raise ValueError("Historical host documents cannot become portable plans")
-    validate_cluster_identity(value.get("cluster"), context)
-    return value
 
 
 def portable_native_preflight(source, value):
@@ -374,7 +339,7 @@ def native_preflight(invocation, context):
     service = getattr(importlib.import_module(module), name)
     instance = SimpleNamespace(project=context.runtime_root)
     if needs_qualification:
-        from .model_qualification import frozen_registry
+        from local_platform.models.cluster_qualification import frozen_registry
         proof = json.loads(Path(invocation["qualification_file"]).read_bytes())
         registry = frozen_registry(proof, context)
         instance.manager = SimpleNamespace(models=registry, directory=context.output)

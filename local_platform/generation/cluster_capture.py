@@ -16,8 +16,8 @@ from fastapi import HTTPException
 from local_platform.data_assets.dataset import atomic_json
 from local_platform.native.content import canonical
 from local_platform.native.serde import now
-from .models import AttemptFenced, ClusterExecutionError
-from .runner import RemoteWorkerRunner
+from local_platform.cluster_execution.models import AttemptFenced, ClusterExecutionError
+from local_platform.cluster_execution.runner import RemoteWorkerRunner
 
 
 class CaptureAllocation:
@@ -244,7 +244,7 @@ def create(service, request):
 
 def publish(service, record, episode_path):
     """Remote array validation/normalization, followed by fenced metadata promotion."""
-    from .runner import stage_tree
+    from local_platform.cluster_execution.runner import stage_tree
     from local_platform.data_assets.dataset import read_manifest
     cluster, spec = service.manager.cluster_execution, record['spec']
     identity = spec.get('cluster', {})
