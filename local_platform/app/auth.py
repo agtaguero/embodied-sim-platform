@@ -41,21 +41,30 @@ def load_token(directory):
             raise ValueError(f"{ENVIRONMENT} must be at least {MINIMUM_LENGTH} non-space characters")
         return value
     path = Path(directory) / TOKEN_FILE
-    try:
-        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-    except FileExistsError:
-        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
-        with os.fdopen(descriptor, "r") as stream:
-            info = os.fstat(stream.fileno())
-            if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077 or info.st_uid != os.getuid():
-                raise ValueError(f"{path} must be a regular file readable only by its owner")
-            value = stream.read(4096).strip()
-        if len(value) < MINIMUM_LENGTH:
-            raise ValueError(f"{path} does not contain a valid access token")
-        return value
-    value = secrets.token_urlsafe(32)
-    with os.fdopen(descriptor, "w") as stream:
-        stream.write(value + "\n")
+    if not path.exists():
+        # Publish a complete token atomically: link() never replaces an existing file,
+        # so a crash or a concurrent first start cannot leave an empty or partial token.
+        temporary = path.with_name(f".{TOKEN_FILE}.{secrets.token_hex(8)}.tmp")
+        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        try:
+            with os.fdopen(descriptor, "w") as stream:
+                stream.write(secrets.token_urlsafe(32) + "\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            try:
+                os.link(temporary, path)
+            except FileExistsError:
+                pass
+        finally:
+            temporary.unlink(missing_ok=True)
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(descriptor, "r") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077 or info.st_uid != os.getuid():
+            raise ValueError(f"{path} must be a regular file readable only by its owner")
+        value = stream.read(4096).strip()
+    if len(value) < MINIMUM_LENGTH:
+        raise ValueError(f"{path} does not contain a valid access token")
     return value
 
 

@@ -113,6 +113,15 @@ def test_private_token_file_is_created_once_and_must_stay_private(tmp_path, monk
         auth.load_token(tmp_path)
 
 
+def test_concurrent_first_starts_share_one_complete_token(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    monkeypatch.delenv(auth.ENVIRONMENT)
+    with ThreadPoolExecutor(16) as pool:
+        tokens = set(pool.map(lambda _: auth.load_token(tmp_path), range(64)))
+    assert len(tokens) == 1 and len(next(iter(tokens))) >= auth.MINIMUM_LENGTH
+    assert [path.name for path in tmp_path.iterdir()] == [auth.TOKEN_FILE]
+
+
 @pytest.mark.parametrize("value", ["short", "x" * 31, "spaced token " + "x" * 32])
 def test_deployment_token_must_be_long_and_unspaced(tmp_path, monkeypatch, value):
     monkeypatch.setenv(auth.ENVIRONMENT, value)
