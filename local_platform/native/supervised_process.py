@@ -64,10 +64,15 @@ class SupervisedProcess(subprocess.Popen):
                 started(self)
             register_supervision(pass_fds, self.supervision, self.pid, self._obligations)
             os.write(self._lifetime_fd, b'1')
-        except BaseException:
+        except BaseException as failure:
             self.request_stop()
             if spawned:
-                self.wait(timeout=10)
+                try:
+                    self.wait(timeout=10)
+                except BaseException:
+                    # Report the startup cause; the unconfirmed cleanup stays
+                    # attached as its context and the lease still needs a receipt.
+                    raise failure
             raise
         finally:
             os.close(read_fd)

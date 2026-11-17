@@ -361,3 +361,25 @@ def test_discarded_receipts_still_let_the_lease_release_from_its_journal(tmp_pat
     finally:
         lease.release()
         capacity.close()
+
+
+def test_startup_failure_is_reported_even_when_its_cleanup_is_unconfirmed(tmp_path, monkeypatch):
+    from local_platform.native import supervised_process as module
+
+    def refuse(*_):
+        raise RuntimeError('Execution lease is already releasing; native startup refused')
+
+    original_wait, created = module.SupervisedProcess.wait, []
+
+    def unconfirmed(self, timeout=None):
+        created.append(self)
+        raise subprocess.TimeoutExpired('supervisor', timeout)
+
+    monkeypatch.setattr(module, 'register_supervision', refuse)
+    monkeypatch.setattr(module.SupervisedProcess, 'wait', unconfirmed)
+    with pytest.raises(RuntimeError, match='already releasing') as error:
+        SupervisedProcess([sys.executable, '-c', 'pass'], receipt_path=tmp_path / 'cleanup.json',
+            cwd=ROOT, env=ENV, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    assert isinstance(error.value.__context__, subprocess.TimeoutExpired)
+    [process] = created
+    assert original_wait(process, timeout=10) is not None
