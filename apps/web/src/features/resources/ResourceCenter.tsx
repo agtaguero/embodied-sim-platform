@@ -17,6 +17,8 @@ import type { FileDeclaration, PendingFile } from './ResourceFiles'
 import AssetCapabilityCard, { AssetCapabilityDetails } from './AssetCapabilityCard'
 import { assetTypes, capabilityKey } from './asset-capabilities'
 import type { AssetCapabilityPage, AssetCapabilitySummary, AssetType } from './asset-capabilities'
+import { loadAllResourcePages } from './resource-pages'
+import type { ResourcePageResult } from './resource-pages'
 
 const AssetPreview = lazy(() => import('./AssetPreview'))
 const SceneEditor = lazy(() => import('./SceneEditor'))
@@ -49,7 +51,7 @@ export type Resource = Content & {
   official_identity: string
   validation: { status: string; reason: string }
 }
-type ResourcePage = { items: Resource[]; total: number; page: number; total_pages: number }
+type ResourcePage = ResourcePageResult<Resource>
 type Usage = { source: Reference; path: string }
 type ExternalUsage = { owner_kind: string; owner_id: string; version_id: string }
 type Change = { path: string; before: unknown; after: unknown }
@@ -80,12 +82,10 @@ const splitTags = (value: string) => [
   ),
 ]
 
-async function allResources(kind: Kind, signal: AbortSignal): Promise<Resource[]> {
-  const first = await api<ResourcePage>(`/resources?kind=${kind}&page_size=100`, { signal })
-  const items = [...first.items]
-  for (let page = 2; page <= first.total_pages; page++)
-    items.push(...(await api<ResourcePage>(`/resources?kind=${kind}&page_size=100&page=${page}`, { signal })).items)
-  return items
+function allResources(kind: Kind, signal: AbortSignal): Promise<Resource[]> {
+  return loadAllResourcePages((page) =>
+    api<ResourcePage>(`/resources?kind=${kind}&page_size=100&page=${page}`, { signal }),
+  )
 }
 
 function ResourceForm({
