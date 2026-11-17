@@ -71,7 +71,3 @@ CI 尚未启用；需要时配置工作流与权限。控制面可安装包在�
 
 - **外部推理 host 子进程环境**：`external_policy/host.py` 按现行设计向 worker 传递 host 自身环境，
   仅去掉访问密钥；第三方适配器因此可读取 host 的其他凭据。是否改为白名单加显式透传需部署方决定。
-- **资源全量分页**：`ResourceCenter.tsx` 的 `allResources` 逐页拉取时不检查总数漂移与重复 ID，
-  可复用 `GenerationTasksPanel` 的整页一致性校验。
-- **批次运行记录**：`runs/batches.py` 复制了 `RunRepository.create` 的运行记录构造；
-  修改运行记录字段时须同步两处，后续应抽出不提交事务的共享构造。
