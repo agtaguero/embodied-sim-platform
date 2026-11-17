@@ -26,6 +26,7 @@ from local_platform.native.environment import allowed_environment
 
 from .protocol import (MAX_JSON_BYTES, TERMINAL, auth_token, canonical, checked_request,
                        clone, digest, private_directory, read_private, session_id, write_private)
+from .processes import reap_worker_group, unreaped_exit
 
 
 class ControlFailure(Exception):
@@ -218,16 +219,8 @@ class SessionHost:
         process = self.processes.get(identifier)
         if process is not None:
             try:
-                if process.poll() is None:
-                    process.terminate()
-                    try:
-                        process.wait(timeout=2)
-                    except subprocess.TimeoutExpired:
-                        process.kill()
-                        process.wait(timeout=2)
-                if process.poll() is None:
-                    return False
-            except (OSError, subprocess.SubprocessError):
+                reap_worker_group(process)
+            except (OSError, RuntimeError, subprocess.SubprocessError):
                 return False
             self.processes.pop(identifier, None)
         terminal = {**record, 'state': record['terminal_intent']}
@@ -260,7 +253,8 @@ class SessionHost:
                 command = [self.config.get('worker_python', sys.executable), '-u', '-m',
                            'local_platform.external_policy.worker', '--config', str(config_path),
                            '--ready-file', str(ready_path)]
-                env = allowed_environment(**self.worker_environment)
+                env = allowed_environment()
+                env.update(self.worker_environment)
                 env.pop(self.config['auth_env'], None)
                 process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL, env=env, cwd=self.config.get('working_directory', str(Path(__file__).resolve().parents[2])),
@@ -277,7 +271,7 @@ class SessionHost:
                     # Keep this loader alive for the full child lifetime.
                     if record['state'] == 'READY':
                         continue
-                    if process.poll() is not None:
+                    if unreaped_exit(process) is not None:
                         self._terminal(identifier, 'FAILED', 'worker_failed')
                         return
                     if time.monotonic() - started > request['budgets']['startup_timeout_seconds']:
@@ -313,17 +307,24 @@ class SessionHost:
                     process = self.processes.get(identifier)
                     if time.monotonic() >= self.deadlines[identifier]:
                         self._terminal(identifier, 'EXPIRED')
-                    elif process is not None and process.poll() is not None:
-                        self._terminal(identifier, 'FAILED', 'worker_exited')
+                    elif process is not None:
+                        try:
+                            exited = unreaped_exit(process) is not None
+                        except (OSError, RuntimeError):
+                            self._terminal(identifier, 'FAILED', 'worker_ownership_lost')
+                        else:
+                            if exited:
+                                self._terminal(identifier, 'FAILED', 'worker_exited')
 
     def close(self):
         self.stopped.set()
+        pending = False
         with self.lock:
             for identifier, record in list(self.records.items()):
                 if record['state'] not in TERMINAL:
-                    self._terminal(identifier, 'CLOSED')
-        if self.processes:
-            raise RuntimeError('External policy workers have not confirmed termination')
+                    pending |= not self._terminal(identifier, 'CLOSED')
+        if self.processes or pending:
+            raise RuntimeError('External policy session cleanup has not been confirmed')
         self.sweeper.join(timeout=3)
         for thread in self.threads:
             thread.join(timeout=3)

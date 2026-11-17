@@ -1,8 +1,10 @@
 """Real HTTP/process/gRPC protocol tests; synthetic adapter is explicitly test-only."""
 import copy
+import ctypes
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import threading
@@ -33,6 +35,19 @@ class ExplicitProtocolAdapter:
     def __init__(self, config, request):
         if config.get('environment_report'):
             Path(config['environment_report']).write_text(json.dumps(dict(os.environ)))
+        if config.get('helper_pid_file'):
+            helper_code = """import os,signal,sys,time
+from pathlib import Path
+signal.signal(signal.SIGTERM, signal.SIG_IGN)
+Path(sys.argv[1]).write_text(str(os.getpid()))
+time.sleep(60)
+"""
+            subprocess.Popen([sys.executable, '-c', helper_code, config['helper_pid_file']],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                env=dict(os.environ))
+            until(lambda: Path(config['helper_pid_file']).exists())
+            if config.get('exit_after_helper'):
+                os._exit(17)
         time.sleep(config.get('load_delay', 0))
         if config.get('fail'):
             raise ValueError('deliberate test adapter failure')
@@ -514,27 +529,23 @@ def test_unreachable_http_control_preserves_cleanup_ownership(serve, tmp_path, m
     assert not host.processes
 
 
-def test_failed_child_stop_never_becomes_a_terminal_receipt(serve, tmp_path):
+def test_failed_child_stop_never_becomes_a_terminal_receipt(serve, tmp_path, monkeypatch):
+    from local_platform.external_policy import processes as worker_processes
     host, control, config = serve()
     sessions = ExternalSessions(tmp_path / 'platform')
+    signal_group = worker_processes.os.killpg
 
-    class CannotStopYet:
-        def __init__(self, child):
-            self.child = child
-
-        def poll(self):
-            return self.child.poll()
-
-        def terminate(self):
+    def cannot_stop(pgid, sig):
+        if pgid == child.pid:
             raise PermissionError('injected stop failure')
+        return signal_group(pgid, sig)
 
     try:
         with pytest.raises(ExternalCleanupPending):
             with sessions.session(config) as ready:
                 identifier = ready['session_id']
                 child = host.processes[identifier]
-                with host.lock:
-                    host.processes[identifier] = CannotStopYet(child)
+                monkeypatch.setattr(worker_processes.os, 'killpg', cannot_stop)
         assert child.poll() is None
         response = control.query(identifier)
         assert response['state'] == 'STARTING' and response['closing'] is True
@@ -545,8 +556,7 @@ def test_failed_child_stop_never_becomes_a_terminal_receipt(serve, tmp_path):
                 pytest.fail('failed child stop must block fresh allocations')
         assert child.poll() is None and len(host.records) == 1
     finally:
-        with host.lock:
-            host.processes[identifier] = child
+        monkeypatch.setattr(worker_processes.os, 'killpg', signal_group)
         assert sessions.recover() == {'closed': 1, 'pending': 0}
     assert child.poll() is not None
     assert control.query(identifier)['state'] == 'CLOSED'
@@ -627,6 +637,17 @@ def test_workers_receive_the_allowlist_plus_declared_variables_only(serve, tmp_p
         assert name not in environment
 
 
+def test_worker_accepts_a_declared_environment_variable_named_base(serve, tmp_path, monkeypatch):
+    monkeypatch.setenv('base', 'adapter-specific-base-value')
+    report = tmp_path / 'worker-environment.json'
+    host, _, config = serve(pass_env=['base'], environment_report=str(report))
+    sessions = ExternalSessions(tmp_path / 'platform')
+    with sessions.session(config):
+        assert json.loads(report.read_text())['base'] == 'adapter-specific-base-value'
+    sessions.close()
+    assert not host.processes
+
+
 @pytest.mark.parametrize('pass_env,message', [
     (['MISSING_ADAPTER_SETTING'], 'not set: MISSING_ADAPTER_SETTING'),
     ([AUTH_ENV], 'other than auth_env'), (['HF_TOKEN', 'HF_TOKEN'], 'distinct'), ('HF_TOKEN', 'distinct'),
@@ -637,3 +658,157 @@ def test_host_rejects_invalid_or_unset_pass_env_at_start(tmp_path, monkeypatch, 
     monkeypatch.delenv('MISSING_ADAPTER_SETTING', raising=False)
     with pytest.raises(ValueError, match=message):
         SessionHost({**host_config(tmp_path / 'host'), 'pass_env': pass_env})
+
+
+@pytest.fixture
+def helper_reaper():
+    """Reap only this test's helper zombies, including assertion-failure cleanup."""
+    from local_platform.native.processes import process_identity
+    libc, previous, identities = ctypes.CDLL(None, use_errno=True), ctypes.c_int(), []
+    assert libc.prctl(37, ctypes.byref(previous), 0, 0, 0) == 0
+    assert libc.prctl(36, 1, 0, 0, 0) == 0
+
+    def track(pid):
+        identities.append(process_identity(pid))
+        return pid
+
+    yield track
+    try:
+        for identity in identities:
+            try:
+                if process_identity(identity['pid']) == identity:
+                    os.kill(identity['pid'], signal.SIGKILL)
+                    os.waitpid(identity['pid'], 0)
+            except (FileNotFoundError, ProcessLookupError, ChildProcessError):
+                pass
+    finally:
+        assert libc.prctl(36, previous.value, 0, 0, 0) == 0
+
+
+@pytest.mark.parametrize('ending', ['delete', 'host_close', 'expiry', 'startup_failure', 'leader_exit'])
+def test_session_terminal_receipt_requires_helper_group_exit(helper_reaper, serve, tmp_path, ending):
+    marker = tmp_path / 'helper.pid'
+    host, control, config = serve(helper_pid_file=str(marker),
+        fail=ending == 'startup_failure', exit_after_helper=ending == 'leader_exit')
+    config['lease_seconds'] = 1 if ending == 'expiry' else 8
+    identifier = uuid.uuid4().hex
+    control.create(identifier, session_request(config))
+    until(marker.exists)
+    helper = helper_reaper(int(marker.read_text()))
+    if ending in {'delete', 'host_close'}:
+        until(lambda: control.query(identifier)['state'] == 'READY')
+        assert process_running(helper)
+        if ending == 'delete':
+            assert control.close(identifier)['state'] == 'CLOSED'
+        else:
+            host.close()
+            assert host.query(identifier)['state'] == 'CLOSED'
+    else:
+        state = 'EXPIRED' if ending == 'expiry' else 'FAILED'
+        until(lambda: control.query(identifier)['state'] == state)
+    assert not process_running(helper)
+    assert not host.processes
+
+
+@pytest.mark.parametrize('failure', ['signal', 'readback', 'timeout'])
+def test_failed_group_reclamation_pins_exited_leader_until_retry(helper_reaper, serve, tmp_path, monkeypatch, failure):
+    from local_platform.external_policy import processes as worker_processes
+    from local_platform.external_policy.host import ControlFailure
+    marker = tmp_path / 'helper.pid'
+    host, control, config = serve(helper_pid_file=str(marker))
+    config['lease_seconds'] = 30
+    identifier = uuid.uuid4().hex
+    control.create(identifier, session_request(config))
+    until(lambda: control.query(identifier)['state'] == 'READY')
+    helper = helper_reaper(int(marker.read_text()))
+
+    def denied(*args):
+        raise PermissionError('injected process cleanup failure')
+
+    with host.lock:
+        child = host.processes[identifier]
+        os.kill(child.pid, signal.SIGKILL)
+        until(lambda: worker_processes.unreaped_exit(child) is not None)
+        with monkeypatch.context() as fault:
+            if failure == 'signal':
+                fault.setattr(worker_processes.os, 'killpg', denied)
+            else:
+                fault.setattr(worker_processes, '_live_group', denied if failure == 'readback' else lambda _: [helper])
+            with pytest.raises(ControlFailure) as error:
+                host.delete(identifier)
+            assert error.value.status == 503
+            assert child.returncode is None  # The exited leader still pins its PID/PGID.
+            assert worker_processes.unreaped_exit(child) is not None
+            assert host.processes[identifier] is child
+            assert host.query(identifier)['closing'] is True
+            if failure != 'timeout':
+                assert process_running(helper)
+        assert host.delete(identifier)['state'] == 'CLOSED'
+        assert child.returncode is not None
+    assert not process_running(helper) and not host.processes
+
+
+def test_close_keeps_state_ownership_until_terminal_journal_write_can_retry(serve, monkeypatch):
+    host, control, config = serve()
+    identifier = uuid.uuid4().hex
+    control.create(identifier, session_request(config))
+    until(lambda: control.query(identifier)['state'] == 'READY')
+    saved = host._save
+
+    def failed_write(record):
+        raise OSError('injected journal write failure')
+
+    monkeypatch.setattr(host, '_save', failed_write)
+    with pytest.raises(RuntimeError, match='cleanup has not been confirmed'):
+        host.close()
+    assert not host.guard.closed and not host.processes
+    assert host.query(identifier)['closing'] is True
+    with pytest.raises(RuntimeError, match='already owned'):
+        SessionHost(host.config)
+    monkeypatch.setattr(host, '_save', saved)
+    host.close()
+    assert host.guard.closed and host.query(identifier)['state'] == 'CLOSED'
+
+
+def test_empty_term_readback_still_kills_the_pinned_worker_group(helper_reaper, serve, tmp_path, monkeypatch):
+    from local_platform.external_policy import processes as worker_processes
+    marker = tmp_path / 'helper.pid'
+    host, control, config = serve(helper_pid_file=str(marker))
+    config['lease_seconds'] = 30
+    identifier = uuid.uuid4().hex
+    control.create(identifier, session_request(config))
+    until(lambda: control.query(identifier)['state'] == 'READY')
+    helper = helper_reaper(int(marker.read_text()))
+    readback, signal_group = worker_processes._live_group, worker_processes.os.killpg
+    signals = []
+
+    def empty_during_term(identity):
+        if signal.SIGKILL not in signals:
+            assert process_running(helper)
+            return []  # A helper born after the /proc listing was captured.
+        return readback(identity)
+
+    def observed_signal(pgid, sig):
+        assert host.processes[identifier].returncode is None
+        signals.append(sig)
+        return signal_group(pgid, sig)
+
+    with host.lock, monkeypatch.context() as fault:
+        fault.setattr(worker_processes, '_live_group', empty_during_term)
+        fault.setattr(worker_processes.os, 'killpg', observed_signal)
+        assert host.delete(identifier)['state'] == 'CLOSED'
+    assert signals == [signal.SIGTERM, signal.SIGKILL]
+    assert not process_running(helper) and not host.processes
+
+
+def test_reaped_worker_pid_is_never_used_to_signal_a_process_group(monkeypatch):
+    from local_platform.external_policy import processes as worker_processes
+    process = subprocess.Popen([sys.executable, '-c', 'pass'], start_new_session=True,
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        env=dict(os.environ))
+    process.wait(timeout=3)
+    signals = []
+    monkeypatch.setattr(worker_processes.os, 'killpg', lambda *args: signals.append(args))
+    with pytest.raises(RuntimeError, match='reaped before'):
+        worker_processes.reap_worker_group(process)
+    assert not signals
