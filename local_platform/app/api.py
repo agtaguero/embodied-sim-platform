@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import os
+import threading
+import uuid
 from pathlib import Path
 from fastapi import HTTPException
 from local_platform.benchmarks.catalog import ACTIVE_BENCHMARKS
@@ -11,6 +13,9 @@ from .models import SettingsUpdate
 
 
 def mount_platform_api(app, manager, generation):
+    # Serializes the settings read-modify-write so concurrent saves cannot interleave.
+    settings_lock = threading.Lock()
+
     @app.get("/api/health")
     def health():
         return {"status": "ok", "version": VERSION, "mode": "local", "data_dir": str(manager.directory)}
@@ -58,17 +63,21 @@ def mount_platform_api(app, manager, generation):
                     raise HTTPException(422, f"{name} 源码目录不存在")
                 setting.source_path = str(source.absolute())
         path = manager.directory / "settings.json"
-        temp = path.with_suffix(".tmp")
-        existing = manager.config()
-        # Only runtimes are client-writable; retain other server-owned settings.
-        updated = {**existing, **settings.model_dump()}
-        # Older clients only edit benchmark runtimes; preserve generation paths
-        # they cannot display. Sending an explicit empty setting restores defaults.
-        for name, setting in existing.get("runtimes", {}).items():
-            if name in generation_runtimes and name not in updated["runtimes"]:
-                updated["runtimes"][name] = setting
-        temp.write_text(encode(updated), encoding="utf-8")
-        temp.replace(path)
+        with settings_lock:
+            existing = manager.config()
+            # Only runtimes are client-writable; retain other server-owned settings.
+            updated = {**existing, **settings.model_dump()}
+            # Older clients only edit benchmark runtimes; preserve generation paths
+            # they cannot display. Sending an explicit empty setting restores defaults.
+            for name, setting in existing.get("runtimes", {}).items():
+                if name in generation_runtimes and name not in updated["runtimes"]:
+                    updated["runtimes"][name] = setting
+            temp = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
+            try:
+                temp.write_text(encode(updated), encoding="utf-8")
+                temp.replace(path)
+            finally:
+                temp.unlink(missing_ok=True)
         from local_platform.generation.catalog import probe as generation_probe
         generation_probe.cache_clear()
         generation.display.invalidate()

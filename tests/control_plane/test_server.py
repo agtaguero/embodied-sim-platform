@@ -148,6 +148,17 @@ def test_generation_runtime_settings_survive_benchmark_only_clients(client):
     assert client.put("/api/settings", json={"runtimes": {"generation-arbitrary": {"python": sys.executable}}}).status_code == 422
 
 
+def test_concurrent_settings_saves_keep_a_valid_file(client):
+    from concurrent.futures import ThreadPoolExecutor
+    names = ("generation-maniskill", "generation-mujoco", "generation-isaacsim", "maniskill") * 5
+    with ThreadPoolExecutor(8) as pool:
+        codes = list(pool.map(lambda name: client.put("/api/settings", json={"runtimes": {name: {"python": sys.executable}}}).status_code, names))
+    assert codes == [200] * len(names)
+    directory = client.app.state.manager.directory
+    json.loads((directory / "settings.json").read_text())
+    assert not list(directory.glob("settings*.tmp"))
+
+
 def test_settings_preserve_server_owned_sections_without_accepting_client_extras(client):
     manager = client.app.state.manager
     path = manager.directory / "settings.json"
