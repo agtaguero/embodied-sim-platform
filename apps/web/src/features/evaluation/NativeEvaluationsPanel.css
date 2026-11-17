@@ -49,10 +49,96 @@
 .native-eval-card {
   min-width: 0;
   padding: 20px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
 }
+.native-eval-split {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 20px;
+}
+.native-eval-config > .native-eval-actions {
+  margin-top: 18px;
+}
+.native-eval-tasks {
+  position: sticky;
+  top: 16px;
+}
+.native-eval-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: -4px 0 4px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--divider);
+}
+.native-eval-card-head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.native-eval-step-hint,
+.native-eval-count {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.native-eval-task-list {
+  list-style: none;
+  margin: 8px -8px;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.native-eval-task {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.native-eval-task:hover {
+  background: var(--surface-subtle);
+}
+.native-eval-task:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.native-eval-task-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.native-eval-task-main strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.native-eval-task-main small {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.native-eval-task .badge {
+  flex: none;
+}
+.native-eval-tasks .native-eval-empty {
+  padding: 28px 16px;
+}
+.native-eval-tasks > .native-eval-progress-note {
+  margin-bottom: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 .native-eval-workspace p,
 .native-eval-workspace button,
 .native-eval-workspace label {
@@ -178,6 +264,14 @@
   font: 12px/1.6 monospace;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+@media (max-width: 1100px) {
+  .native-eval-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .native-eval-tasks {
+    position: static;
+  }
 }
 @media (max-width: 600px) {
   .native-eval-card {

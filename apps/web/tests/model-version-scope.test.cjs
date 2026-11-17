@@ -69,7 +69,7 @@ test('LIBERO checkpoints retain their fixed version and reject unrelated benchma
       assert.equal(destination.pathname, '#/evaluation/libero')
       assert.equal(destination.params.get('algorithm'), id)
       assert.equal(destination.params.get('model'), item.id)
-      assert.equal(destination.params.get('page'), 'new')
+      assert.equal(destination.params.has('page'), false)
       assert.equal(destination.params.has('benchmark'), false)
       assert.equal(destination.params.has('quick'), false)
     }
@@ -110,7 +110,7 @@ test('external service declarations cannot expand the implemented physical targe
     assert.equal(destination.pathname, '#/evaluation/libero')
     assert.equal(destination.params.get('algorithm'), id)
     assert.equal(destination.params.get('model'), item.id)
-    assert.equal(destination.params.get('page'), 'new')
+    assert.equal(destination.params.has('page'), false)
     assert.equal(destination.params.has('benchmark'), false)
     assert.throws(() => modelExecutionHref(item, 'robotwin'), /没有该 Benchmark/)
   }

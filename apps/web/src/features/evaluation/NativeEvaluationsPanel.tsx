@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft } from 'lucide-react'
 import { api } from '../../shared/api'
 import { workspaceHref } from '../../shared/workspace-navigation'
 import { comparisonSourceForView } from './protocol-comparison-state'
@@ -551,6 +552,12 @@ export function NativeEvidence({ result, path }: { result: Result; path: string 
 
 const hasActiveStreams = (execution: Execution) =>
   execution.streams.some((row) => row.can_cancel || row.status === 'cleaning_up')
+const taskState = (row: Pick<Execution, 'active_streams' | 'results_complete'>) =>
+  row.active_streams > 0
+    ? { label: '执行中', tone: 'status-running' }
+    : row.results_complete
+      ? { label: '执行完成', tone: 'status-succeeded' }
+      : { label: '未完成', tone: 'status-queued' }
 const hasActiveExecutions = (page: Page<Omit<Execution, 'streams'>>) => page.items.some((row) => row.active_streams > 0)
 
 type LogTail = {
@@ -726,7 +733,6 @@ export default function NativeEvaluationsPanel({
   const base = serialModel ? `/${benchmark}-serial-executions` : `/${benchmark}-executions`
   const maximumWall = sequence ? 2592000 : 86400
   const id = navigation.get('execution') || ''
-  const creating = !id && (navigation.get('page') === 'new' || navigation.has('plan'))
   const navigationKey = navigation.toString()
   const scope = `${active}:${navigationKey}`
   const [revision, setRevision] = useState(0),
@@ -761,13 +767,13 @@ export default function NativeEvaluationsPanel({
   const stamp = `${refreshToken}:${revision}`
   const options = useResource<Options>(
     `${base}/options?offset=${planOffset}&limit=${pageSize}`,
-    active && creating,
+    active && !id,
     stamp,
     hasValidatingModels,
   )
   const records = useResource<Page<Omit<Execution, 'streams'>>>(
     `${base}?offset=${listOffset}&limit=${pageSize}`,
-    active && !creating && !id,
+    active && !id,
     stamp,
     hasActiveExecutions,
   )
@@ -850,8 +856,7 @@ export default function NativeEvaluationsPanel({
       '正在冻结任务…',
       base,
       JSON.parse(body),
-      (data) =>
-        onNavigate({ execution: data.id, page: undefined, plan: undefined, stream: undefined, attempt: undefined }),
+      (data) => onNavigate({ execution: data.id, plan: undefined, stream: undefined, attempt: undefined }),
       key.current.value,
     )
   }
@@ -883,24 +888,15 @@ export default function NativeEvaluationsPanel({
           <p className="native-eval-eyebrow">原生评测 · {config.eyebrow}</p>
           <h2 className="sr-only">{config.label} 任务</h2>
         </div>
-        <div className="native-eval-actions">
+        {id && (
           <button
             className="button secondary"
-            onClick={() =>
-              onNavigate({ page: 'list', execution: undefined, plan: undefined, stream: undefined, attempt: undefined })
-            }
+            onClick={() => onNavigate({ execution: undefined, stream: undefined, attempt: undefined })}
           >
-            任务列表
+            <ArrowLeft size={15} aria-hidden="true" />
+            返回任务总览
           </button>
-          <button
-            className="button primary"
-            onClick={() =>
-              onNavigate({ page: 'new', execution: undefined, plan: undefined, stream: undefined, attempt: undefined })
-            }
-          >
-            新建任务
-          </button>
-        </div>
+        )}
       </header>
       <p className="native-eval-note">{config.disclosure}</p>
       {issues.map((issue, i) => (
@@ -909,196 +905,211 @@ export default function NativeEvaluationsPanel({
         </p>
       ))}
       {busy && <p role="status">{busy}</p>}
-      {creating ? (
-        <article className="native-eval-card">
-          <h3>绑定固定方案</h3>
-          <p>
-            先在<a href={workspaceHref('evaluation', 'protocols', { page: 'new' })}>评测方案</a>中{config.instructions}
-          </p>
-          {options.loading && !options.data && <p role="status">正在读取方案和模型资格…</p>}
-          <div className="native-eval-form">
-            <label>
-              任务名称
-              <input disabled={!!busy} value={name} maxLength={160} onChange={(e) => setName(e.target.value)} />
-            </label>
-            <label>
-              固定方案
-              <select disabled={!!busy} value={planId} onChange={(e) => setPlanId(e.target.value)}>
-                <option value="">请选择</option>
-                {planId && !options.data?.plans.items.some((row) => row.id === planId) && (
-                  <option value={planId}>{planId}</option>
-                )}
-                {options.data?.plans.items
-                  .filter((row) => config.protocols.includes(row.protocol_id) && !row.archived)
-                  .map((row) => (
-                    <option key={row.id} value={row.id}>
-                      {row.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            {qualifiedModel && (
+      {!id ? (
+        <div className="native-eval-split">
+          <article className="native-eval-card native-eval-config" aria-label="新建评测任务">
+            <header className="native-eval-card-head">
+              <h3>新建评测任务</h3>
+              <span className="native-eval-step-hint">选择方案 → 核验 → 冻结</span>
+            </header>
+            <p>
+              先在<a href={workspaceHref('evaluation', 'protocols', { page: 'new' })}>评测方案</a>中
+              {config.instructions}
+            </p>
+            {options.loading && !options.data && <p role="status">正在读取方案和模型资格…</p>}
+            <div className="native-eval-form">
               <label>
-                {benchmark === 'libero' ? '模型版本' : '已验证模型'}
-                <select disabled={!!busy} value={modelId} onChange={(e) => setModelId(e.target.value)}>
-                  <option value="">{benchmark === 'libero' ? '选择已有前向记录' : '选择当前前向资格'}</option>
-                  {options.data?.models?.items.map((row) => (
-                    <option key={row.id || 'uninstalled'} value={row.id || ''} disabled={row.status !== 'READY'}>
-                      {row.name}
-                      {row.id ? ` · ${row.id.slice(0, 8)}` : ''} ·{' '}
-                      {row.status === 'READY'
-                        ? benchmark === 'libero'
-                          ? '待当前身份核验'
-                          : '前向通过'
-                        : row.status === 'VALIDATING'
-                          ? '验证中'
-                          : '需要验证'}
-                    </option>
-                  ))}
-                </select>
+                任务名称
+                <input disabled={!!busy} value={name} maxLength={160} onChange={(e) => setName(e.target.value)} />
               </label>
-            )}
-            {benchmark === 'robodojo' && (
               <label>
-                已安装资产范围
-                <select disabled={!!busy} value={asset} onChange={(e) => setAsset(e.target.value)}>
-                  <option value="assets">完整官方资产</option>
-                  <option value="assets-stack-bowls-seed0">stack_bowls · seed 0 最小组件</option>
-                </select>
-              </label>
-            )}
-          </div>
-          {options.data && (
-            <Pagination
-              offset={planOffset}
-              total={options.data.plans.total}
-              loading={!!busy || options.loading}
-              onChange={setPlanOffset}
-            />
-          )}
-          {serialModel && (
-            <div className="native-eval-note">
-              <p>前向资格只确认三相机输入与模型推理；原生闭环及完整方案另行验证。</p>
-              {options.data?.models?.items.map((row) => (
-                <div key={row.id || 'uninstalled'}>
-                  <p>
-                    {row.name}
-                    {row.id && <> · {row.id.slice(0, 8)}</>}
-                  </p>
-                  <p role="status">
-                    {row.status === 'READY' ? '前向验证通过' : row.status === 'VALIDATING' ? '验证中' : '需要验证'}
-                    {row.status === 'VALIDATING' && row.validation_stage && (
-                      <> · {validationStages[row.validation_stage] || row.validation_stage}</>
-                    )}
-                  </p>
-                  {row.error && <p role="alert">{row.error}</p>}
-                  {row.status === 'VALIDATING' ? (
-                    <button
-                      className="button secondary"
-                      disabled={!!busy}
-                      onClick={() =>
-                        void action('正在取消前向验证…', `/models/${encode(row.id!)}/cancel-validation`, {}, () => {})
-                      }
-                    >
-                      取消模型验证
-                    </button>
-                  ) : (
-                    <button
-                      className="button secondary"
-                      disabled={!!busy}
-                      onClick={() =>
-                        void action<{ id: string }>(
-                          '正在提交前向验证…',
-                          `/native-models/${benchmark}/validate`,
-                          {},
-                          (data) => setModelId(data.id),
-                        )
-                      }
-                    >
-                      验证当前模型
-                    </button>
+                固定方案
+                <select disabled={!!busy} value={planId} onChange={(e) => setPlanId(e.target.value)}>
+                  <option value="">请选择</option>
+                  {planId && !options.data?.plans.items.some((row) => row.id === planId) && (
+                    <option value={planId}>{planId}</option>
                   )}
-                </div>
-              ))}
-            </div>
-          )}
-          {benchmark === 'libero' && (
-            <div className="native-eval-note">
-              <p>
-                前向资格不代表原生闭环通过；预检将重新核对当前权重、代码和独立环境身份。仅接收兼容的Panda七维动作、两路真实相机和本体状态。
-              </p>
-              <p>
-                <a
-                  href={workspaceHref('evaluation', 'models', {
-                    tab: 'install',
-                    model: modelId || undefined,
-                    algorithm: selectedModel?.algorithm,
-                  })}
-                >
-                  前往模型页验证当前版本
-                </a>
-              </p>
-              {selectedModel?.supported_suites && (
-                <p>该checkpoint的任务套件：{selectedModel.supported_suites.join('、')}</p>
+                  {options.data?.plans.items
+                    .filter((row) => config.protocols.includes(row.protocol_id) && !row.archived)
+                    .map((row) => (
+                      <option key={row.id} value={row.id}>
+                        {row.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              {qualifiedModel && (
+                <label>
+                  {benchmark === 'libero' ? '模型版本' : '已验证模型'}
+                  <select disabled={!!busy} value={modelId} onChange={(e) => setModelId(e.target.value)}>
+                    <option value="">{benchmark === 'libero' ? '选择已有前向记录' : '选择当前前向资格'}</option>
+                    {options.data?.models?.items.map((row) => (
+                      <option key={row.id || 'uninstalled'} value={row.id || ''} disabled={row.status !== 'READY'}>
+                        {row.name}
+                        {row.id ? ` · ${row.id.slice(0, 8)}` : ''} ·{' '}
+                        {row.status === 'READY'
+                          ? benchmark === 'libero'
+                            ? '待当前身份核验'
+                            : '前向通过'
+                          : row.status === 'VALIDATING'
+                            ? '验证中'
+                            : '需要验证'}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {benchmark === 'robodojo' && (
+                <label>
+                  已安装资产范围
+                  <select disabled={!!busy} value={asset} onChange={(e) => setAsset(e.target.value)}>
+                    <option value="assets">完整官方资产</option>
+                    <option value="assets-stack-bowls-seed0">stack_bowls · seed 0 最小组件</option>
+                  </select>
+                </label>
               )}
             </div>
-          )}
-          <div className="native-eval-actions">
-            <button
-              className="button secondary"
-              disabled={!!busy || !planId || !name.trim() || !modelReady}
-              onClick={check}
-            >
-              核验安装与方案
-            </button>
-            <button className="button primary" disabled={!!busy || !validPreview} onClick={create}>
-              冻结并创建任务
-            </button>
-          </div>
-          {validPreview && (
-            <p role="status">
-              当前输入核验通过：{validPreview.count}例 ·{' '}
-              {validPreview.classification === 'custom' ? '自定义方案' : '官方参考方案'}。原生验收仍待执行。
-            </p>
-          )}
-        </article>
-      ) : !id ? (
-        <>
-          <div className="native-eval-grid">
-            {records.loading && !records.data && <p role="status">正在读取任务…</p>}
-            {records.data?.items.map((row) => (
-              <article className="native-eval-card" key={row.id}>
-                <h3>{row.name}</h3>
+            {options.data && (
+              <Pagination
+                offset={planOffset}
+                total={options.data.plans.total}
+                loading={!!busy || options.loading}
+                onChange={setPlanOffset}
+              />
+            )}
+            {serialModel && (
+              <div className="native-eval-note">
+                <p>前向资格只确认三相机输入与模型推理；原生闭环及完整方案另行验证。</p>
+                {options.data?.models?.items.map((row) => (
+                  <div key={row.id || 'uninstalled'}>
+                    <p>
+                      {row.name}
+                      {row.id && <> · {row.id.slice(0, 8)}</>}
+                    </p>
+                    <p role="status">
+                      {row.status === 'READY' ? '前向验证通过' : row.status === 'VALIDATING' ? '验证中' : '需要验证'}
+                      {row.status === 'VALIDATING' && row.validation_stage && (
+                        <> · {validationStages[row.validation_stage] || row.validation_stage}</>
+                      )}
+                    </p>
+                    {row.error && <p role="alert">{row.error}</p>}
+                    {row.status === 'VALIDATING' ? (
+                      <button
+                        className="button secondary"
+                        disabled={!!busy}
+                        onClick={() =>
+                          void action('正在取消前向验证…', `/models/${encode(row.id!)}/cancel-validation`, {}, () => {})
+                        }
+                      >
+                        取消模型验证
+                      </button>
+                    ) : (
+                      <button
+                        className="button secondary"
+                        disabled={!!busy}
+                        onClick={() =>
+                          void action<{ id: string }>(
+                            '正在提交前向验证…',
+                            `/native-models/${benchmark}/validate`,
+                            {},
+                            (data) => setModelId(data.id),
+                          )
+                        }
+                      >
+                        验证当前模型
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            {benchmark === 'libero' && (
+              <div className="native-eval-note">
                 <p>
-                  {row.requested_cases}例 · {row.results_complete ? '执行完成' : '未完成'}
+                  前向资格不代表原生闭环通过；预检将重新核对当前权重、代码和独立环境身份。仅接收兼容的Panda七维动作、两路真实相机和本体状态。
                 </p>
-                <button
-                  className="button secondary"
-                  onClick={() =>
-                    onNavigate({
-                      execution: row.id,
-                      page: undefined,
-                      plan: undefined,
-                      stream: undefined,
-                      attempt: undefined,
-                    })
-                  }
-                >
-                  查看进度与证据
-                </button>
-              </article>
-            ))}
-            {records.data?.total === 0 && <p className="native-eval-empty">尚无新任务。创建固定方案后开始原生验证。</p>}
-          </div>
-          {records.data && (
-            <Pagination
-              offset={listOffset}
-              total={records.data.total}
-              loading={records.loading}
-              onChange={setListOffset}
-            />
-          )}
-        </>
+                <p>
+                  <a
+                    href={workspaceHref('evaluation', 'models', {
+                      tab: 'install',
+                      model: modelId || undefined,
+                      algorithm: selectedModel?.algorithm,
+                    })}
+                  >
+                    前往模型页验证当前版本
+                  </a>
+                </p>
+                {selectedModel?.supported_suites && (
+                  <p>该checkpoint的任务套件：{selectedModel.supported_suites.join('、')}</p>
+                )}
+              </div>
+            )}
+            <div className="native-eval-actions">
+              <button
+                className="button secondary"
+                disabled={!!busy || !planId || !name.trim() || !modelReady}
+                onClick={check}
+              >
+                核验安装与方案
+              </button>
+              <button className="button primary" disabled={!!busy || !validPreview} onClick={create}>
+                冻结并创建任务
+              </button>
+            </div>
+            {validPreview && (
+              <p role="status">
+                当前输入核验通过：{validPreview.count}例 ·{' '}
+                {validPreview.classification === 'custom' ? '自定义方案' : '官方参考方案'}。原生验收仍待执行。
+              </p>
+            )}
+          </article>
+
+          <section className="native-eval-card native-eval-tasks" aria-label="任务与进度">
+            <header className="native-eval-card-head">
+              <h3>任务与进度</h3>
+              {records.data && <span className="native-eval-count">共 {records.data.total} 项</span>}
+            </header>
+            {records.loading && !records.data && <p role="status">正在读取任务…</p>}
+            {records.data && records.data.total > 0 && (
+              <ul className="native-eval-task-list">
+                {records.data.items.map((row) => {
+                  const state = taskState(row)
+                  return (
+                    <li key={row.id}>
+                      <button
+                        className="native-eval-task"
+                        onClick={() =>
+                          onNavigate({ execution: row.id, plan: undefined, stream: undefined, attempt: undefined })
+                        }
+                      >
+                        <span className="native-eval-task-main">
+                          <strong>{row.name}</strong>
+                          <small>
+                            {row.requested_cases}例 · {row.classification === 'custom' ? '自定义方案' : '官方参考方案'}
+                            {row.created_at && <> · {new Date(row.created_at).toLocaleString()}</>}
+                          </small>
+                        </span>
+                        <span className={`badge ${state.tone}`}>{state.label}</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            {records.data?.total === 0 && (
+              <p className="native-eval-empty">尚无新任务。在左侧绑定固定方案后开始原生验证。</p>
+            )}
+            {records.data && (
+              <Pagination
+                offset={listOffset}
+                total={records.data.total}
+                loading={records.loading}
+                onChange={setListOffset}
+              />
+            )}
+            <p className="native-eval-progress-note">点击任务查看各配置进度、尝试与案例证据。</p>
+          </section>
+        </div>
       ) : (
         <>
           {detail.loading && !detail.data && <p role="status">正在读取冻结任务…</p>}

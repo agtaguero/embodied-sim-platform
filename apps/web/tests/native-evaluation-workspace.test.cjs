@@ -9,7 +9,7 @@ const prefix = source.slice(0, source.indexOf("test('"))
 vm.runInNewContext(prefix + '\nmodule.exports={harness,nodes,text,find};', {require, module: moduleHarness, __dirname, setImmediate, Error, AbortController, URLSearchParams, Event, console})
 const {harness,nodes,text,find} = moduleHarness.exports
 const button = (h,label) => nodes(h.tree).find(n=>n?.type==='button' && text(n).trim()===label)
-function start(benchmark='maniskill', values={page:'new',plan:'p'}) {
+function start(benchmark='maniskill', values={plan:'p'}) {
   const moves=[]
   const h=harness('NativeEvaluationsPanel.tsx',{benchmark,active:true,refreshToken:0,navigation:new URLSearchParams(values),onNavigate:patch=>moves.push(patch)})
   return Object.assign(h,{moves})
@@ -52,7 +52,7 @@ test('execution progress separates configuration completion, task results, and c
 })
 
 test('RoboTwin uses native serial v3 and freezes the selected current model', async () => {
-  const h = start('robotwin', {page:'new', plan:'p', model:'m'})
+  const h = start('robotwin', {plan:'p', model:'m'})
   h.requests[0].resolve({plans:{items:[{id:'p',name:'Native serial',protocol_id:'robotwin-serial-native.v3',archived:false}],total:1},
     models:{items:[{id:'m',name:'Official Pi05',status:'READY'}]}})
   await h.flush()
@@ -67,7 +67,7 @@ test('RoboTwin uses native serial v3 and freezes the selected current model', as
 })
 
 test('RoboTwin does not preflight a loading or validating model ID from navigation', async () => {
-  const h = start('robotwin', {page:'new', plan:'p', model:'m'})
+  const h = start('robotwin', {plan:'p', model:'m'})
   assert.match(text(h.tree), /正在读取方案和模型资格/)
   assert.equal(button(h,'核验安装与方案').props.disabled,true)
   h.requests[0].resolve({plans:{items:[],total:0},models:{items:[{id:'m',name:'Pi05',status:'VALIDATING'}]}})
@@ -146,11 +146,23 @@ test('ManiSkill evidence keeps distinct success meanings and a case-bound video'
   h.unmount()
 })
 
+const listPath='/maniskill-executions?offset=0&limit=25', optionsPath='/maniskill-executions/options?offset=0&limit=25'
+test('overview loads configuration options and the task list side by side',async()=>{
+  const h=start('maniskill',{})
+  assert.equal(h.requests.map(r=>r.url).join(' '),optionsPath+' '+listPath)
+  find(h,optionsPath)[0].resolve(options);find(h,listPath)[0].resolve({items:[],total:0});await h.flush()
+  assert.ok(nodes(h.tree).find(n=>n?.props?.['aria-label']==='新建评测任务'))
+  assert.ok(nodes(h.tree).find(n=>n?.props?.['aria-label']==='任务与进度'))
+  assert.ok(button(h,'核验安装与方案'));assert.match(text(h.tree),/尚无新任务/)
+  assert.equal(button(h,'返回任务总览'),undefined)
+  h.unmount()
+})
 test('failed resource loading remains explicit and global refresh retries',async()=>{
-  const h=start('maniskill',{});h.requests[0].reject(new Error('fixture offline'));await h.flush()
+  const h=start('maniskill',{});find(h,optionsPath)[0].resolve(options)
+  find(h,listPath)[0].reject(new Error('fixture offline'));await h.flush()
   assert.match(text(h.tree),/fixture offline/);assert.doesNotMatch(text(h.tree),/尚无新任务/)
-  h.update({refreshToken:1});await h.flush();assert.equal(h.requests.length,2)
-  h.requests[1].resolve({items:[],total:0});await h.flush();assert.match(text(h.tree),/尚无新任务/)
+  h.update({refreshToken:1});await h.flush();assert.equal(find(h,listPath).length,2)
+  find(h,listPath)[1].resolve({items:[],total:0});await h.flush();assert.match(text(h.tree),/尚无新任务/)
   h.unmount()
 })
 
@@ -219,7 +231,9 @@ const pendingDetail={id:'e',name:'Full native plan',plan_id:'p',classification:'
 ]}
 test('batch queue uses one bounded request and stop aborts a slow dispatch response',async()=>{
   const h=start('maniskill',{execution:'e'})
+  assert.equal(find(h,optionsPath).length+find(h,listPath).length,0)
   find(h,'/maniskill-executions/e')[0].resolve(pendingDetail);await h.flush()
+  button(h,'返回任务总览').props.onClick();assert.deepEqual(Object.entries(h.moves.pop()),[['execution',undefined],['stream',undefined],['attempt',undefined]])
   assert.equal(button(h,'执行全部未开始配置').props.disabled,false)
   assert.equal(button(h,'停止全部').props.disabled,true)
   assert.match(text(h.tree),/已有成功、失败或取消记录的配置不会自动重跑/)
@@ -265,18 +279,22 @@ test('explicit batch retry shares one request and excludes other configuration s
 test('list summaries poll active work without requiring omitted stream details',async()=>{
   const h=start('maniskill',{})
   const {streams,...summary}=pendingDetail
-  h.requests[0].resolve({items:[{...summary,active_streams:1}],total:1});await h.flush()
-  assert.match(text(h.tree),/Full native plan/)
+  find(h,optionsPath)[0].resolve(options)
+  find(h,listPath)[0].resolve({items:[{...summary,active_streams:1}],total:1});await h.flush()
+  assert.match(text(h.tree),/Full native plan.*执行中/)
   assert.doesNotMatch(text(h.tree),/Cannot read properties/)
   await h.advance(2500)
-  assert.equal(h.requests.length,2)
-  h.requests[1].resolve({items:[{...summary,active_streams:0,results_complete:true}],total:1});await h.flush()
-  await h.advance(2500);assert.equal(h.requests.length,2)
+  assert.equal(find(h,listPath).length,2)
+  find(h,listPath)[1].resolve({items:[{...summary,active_streams:0,results_complete:true}],total:1});await h.flush()
+  assert.match(text(h.tree),/Full native plan.*执行完成/)
+  await h.advance(2500);assert.equal(find(h,listPath).length,2)
+  nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('Full native plan')).props.onClick()
+  assert.equal(h.moves.at(-1).execution,'e')
   h.unmount()
 })
 
 test('RoboCasa uses native v3 sequence and current model qualification', async () => {
-  const h=start('robocasa',{page:'new',plan:'p',model:'m'})
+  const h=start('robocasa',{plan:'p',model:'m'})
   h.requests[0].resolve({plans:{items:[{id:'p',name:'Native RoboCasa',protocol_id:'robocasa-target50-pretrain.v3',archived:false}],total:1},
     models:{items:[{id:'m',name:'Pi05 pretrain',status:'READY'}]}})
   await h.flush()
@@ -306,7 +324,7 @@ test('RoboCasa evidence pages tasks and binds the exact native video', async () 
 })
 
 test('LIBERO binds current checkpoint and shows suite compatibility without using serial model APIs', async () => {
-  const h=start('libero',{page:'new',plan:'p',model:'oft'})
+  const h=start('libero',{plan:'p',model:'oft'})
   assert.equal(h.requests[0].url,'/libero-executions/options?offset=0&limit=25')
   assert.equal(button(h,'核验安装与方案').props.disabled,true)
   h.requests[0].resolve({plans:{items:[{id:'p',name:'LIBERO native',protocol_id:'libero-benchmark-default.v2',archived:false}],total:1},
@@ -322,7 +340,7 @@ test('LIBERO binds current checkpoint and shows suite compatibility without usin
   assert.deepEqual(JSON.parse(request.init.body),{plan_id:'p',name:'LIBERO 原生评测',model_id:'oft'})
   request.resolve(preview);await h.flush()
   assert.equal(button(h,'冻结并创建任务').props.disabled,false)
-  h.update({navigation:new URLSearchParams({page:'new',plan:'p',model:'unqualified'})});await h.flush()
+  h.update({navigation:new URLSearchParams({plan:'p',model:'unqualified'})});await h.flush()
   assert.equal(button(h,'冻结并创建任务').props.disabled,true)
   assert.equal(button(h,'核验安装与方案').props.disabled,true)
   h.unmount()
@@ -348,7 +366,7 @@ test('LIBERO evidence keeps saved states, native steps, selected-suite scores an
 })
 
 test('LIBERO model deep links mount only the native workspace and preserve selected model', () => {
-  const h=harness('ModelCenter.tsx',{routeHash:'#/evaluation/libero?page=new&model=oft',refreshToken:0,benchmarks:[],showNotice(){},onCreated(){}})
+  const h=harness('ModelCenter.tsx',{routeHash:'#/evaluation/libero?model=oft',refreshToken:0,benchmarks:[],showNotice(){},onCreated(){}})
   const workspace=nodes(h.tree).find(n=>n?.type?.name==='NativeEvaluationsPanel')
   assert.equal(workspace.props.benchmark,'libero')
   assert.equal(workspace.props.navigation.get('model'),'oft')

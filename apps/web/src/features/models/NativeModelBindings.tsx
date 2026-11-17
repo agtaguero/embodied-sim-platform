@@ -128,7 +128,7 @@ export default function NativeModelBindings({
         <a className="button secondary" href={workspaceHref('evaluation', 'protocols', { page: 'new' })}>
           创建固定评测方案
         </a>
-        <a className="button primary" href={workspaceHref('evaluation', benchmark.id, { page: 'new' })}>
+        <a className="button primary" href={workspaceHref('evaluation', benchmark.id)}>
           进入 {benchmark.name} 原生评测
         </a>
         <p>在方案中查看版本、任务范围、观测与动作约束；完整验收状态以对应新执行的证据为准。</p>

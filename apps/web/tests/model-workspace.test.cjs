@@ -72,7 +72,7 @@ test('LIBERO checkpoint ignores an incompatible old target and links to a new fi
   const link = nodes(h.tree).find(node => node?.type === 'a' && node.props.className === 'button primary')
   const params = new URLSearchParams(link.props.href.split('?')[1])
   assert.equal(params.get('model'), 'single'); assert.equal(params.get('benchmark'), null)
-  assert.equal(params.get('page'), 'new'); assert.match(link.props.href, /evaluation\/libero/)
+  assert.equal(params.has('page'), false); assert.match(link.props.href, /evaluation\/libero/)
   assert.doesNotMatch(text(h.tree), /单臂策略控制一侧/)
   const evidence = nodes(h.tree).find(node => node?.type === 'details' && node.props.className === 'model-version-evidence')
   assert.equal(evidence.props.open, undefined)

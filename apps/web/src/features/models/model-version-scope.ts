@@ -57,11 +57,7 @@ export function modelExecutionHref(model: ScopedModel & Pick<Model, 'id'>, bench
   const scope = modelVersionScope(model)
   const benchmark = benchmarkId || scope.benchmarkIds[0]
   if (!scope.benchmarkIds.includes(benchmark)) throw new Error('此模型版本没有该 Benchmark 的执行入口')
-  return workspaceHref('evaluation', scope.view, {
-    algorithm: model.algorithm,
-    model: model.id,
-    ...(scope.view === 'libero' ? { page: 'new' } : {}),
-  })
+  return workspaceHref('evaluation', scope.view, { algorithm: model.algorithm, model: model.id })
 }
 
 export function modelAdmissionLabel(model: Pick<Model, 'model_kind' | 'status'>): string {
