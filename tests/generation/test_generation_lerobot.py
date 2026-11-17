@@ -169,3 +169,39 @@ def test_official_export_keeps_successful_partial_dataset_and_quantity_shortfall
     assert preserved['status'] == 'PARTIAL'
     assert preserved['accepted_episodes'] == 1 and preserved['target_episodes'] == 10
     assert service.dataset('partial')['sha256'] == original['sha256']
+
+
+def test_unconfirmed_writer_cleanup_is_reported_instead_of_masked(execution_capacity, tmp_path, monkeypatch):
+    import subprocess
+    from local_platform.generation.exports import ExportCleanupPending
+    from local_platform.native import processes
+    original = processes.OwnedProcesses.close
+
+    def close_then_time_out(self):
+        original(self)
+        raise subprocess.TimeoutExpired("writer", 10)
+
+    monkeypatch.setattr(processes.OwnedProcesses, "close", close_then_time_out)
+    lease = execution_capacity.claim("dataset_export", "pending-export", mode="cpu_shared")
+    with (tmp_path / "log.txt").open("w") as log:
+        with pytest.raises(ExportCleanupPending):
+            with lease:
+                _run_lerobot([sys.executable, "-c", "pass"], tmp_path, lease.child_environment(), lease, log,
+                             cancelled=lambda: False, max_wall_seconds=30)
+
+
+def test_export_workspace_is_kept_while_writer_cleanup_is_unconfirmed(generation_dataops_store, monkeypatch):
+    from local_platform.generation.exports import ExportCleanupPending
+    service, client = generation_dataops_store
+    dataset(service)
+    monkeypatch.setattr("local_platform.generation.exports.lerobot_python", lambda: service.dataset_directory("example") / "manifest.json")
+
+    def pending(command, work, environment, lease, log, **kwargs):
+        (work / "processes.json.receipt-pending").write_text("supervisor still running")
+        raise ExportCleanupPending()
+
+    monkeypatch.setattr("local_platform.generation.exports._run_lerobot", pending)
+    result = client.post("/api/datasets/example/exports", json={"format": "lerobot_v3"})
+    assert result.status_code == 503 and "尚未确认退出" in result.text
+    [work] = (service.root / "exports").glob("lerobot-*")
+    assert (work / "processes.json.receipt-pending").is_file()

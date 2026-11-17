@@ -9,6 +9,7 @@ import importlib.util
 import json
 import os
 from contextlib import contextmanager
+import shutil
 from pathlib import Path
 from typing import Literal
 import tempfile
@@ -32,10 +33,36 @@ def lerobot_python():
         Path(__file__).resolve().parents[2] / ".runtimes/envs/lerobot-export/bin/python")))
 
 
+class ExportCleanupPending(HTTPException):
+    """The writer's process tree is not confirmed gone, so its workspace must stay."""
+
+    def __init__(self):
+        super().__init__(503, "LeRobot 导出进程尚未确认退出；已保留其工作目录，回收完成前不释放容量")
+
+
+@contextmanager
+def _export_workspace(parent):
+    """A private workspace, kept only while its writer's cleanup is unconfirmed.
+
+    The supervisor writes its cleanup receipt next to the process registry here;
+    deleting the directory first would leave it retrying forever with the lease.
+    """
+    work = Path(tempfile.mkdtemp(prefix="lerobot-", dir=parent))
+    try:
+        yield work
+    except ExportCleanupPending:
+        raise
+    except BaseException:
+        shutil.rmtree(work, ignore_errors=True)
+        raise
+    shutil.rmtree(work)
+
+
 def _run_lerobot(command, work, environment, lease, log, *, cancelled, max_wall_seconds):
     """Retain CPU ownership until the writer and its process group are reaped."""
     deadline = time.monotonic() + max_wall_seconds
-    with OwnedProcesses(work / "processes.json", context={"lease_id": lease.id}) as owner:
+    owner = OwnedProcesses(work / "processes.json", context={"lease_id": lease.id})
+    try:
         process = owner.start(command, cwd=Path(__file__).resolve().parents[2], env=environment,
                               stdout=log, pass_fds=lease.pass_fds)
         while process.poll() is None:
@@ -46,6 +73,11 @@ def _run_lerobot(command, work, environment, lease, log, *, cancelled, max_wall_
                 raise HTTPException(504, "LeRobot CPU 导出超时，未发布文件，可重试")
             time.sleep(.05)
         return process.returncode
+    finally:
+        try:
+            owner.close()
+        except BaseException as exc:
+            raise ExportCleanupPending() from exc
 
 
 def write_lerobot(directory, destination, *, lease, cancelled=lambda: False, max_wall_seconds=1800):
@@ -55,8 +87,7 @@ def write_lerobot(directory, destination, *, lease, cancelled=lambda: False, max
         raise HTTPException(503, "请安装独立 LeRobot v3 导出环境，见 docs/lerobot-export.md")
     destination = Path(destination)
     # Each export owns an isolated workspace and a CPU resource-pool lease.
-    with tempfile.TemporaryDirectory(prefix="lerobot-", dir=destination.parent) as work:
-        work = Path(work)
+    with _export_workspace(destination.parent) as work:
         code_sha256 = export_code_identity()
         env = allowed_environment(HF_HUB_OFFLINE="1", HF_DATASETS_OFFLINE="1",
                    HF_HOME=str(work / "cache"), HF_LEROBOT_HOME=str(work / "cache"),
