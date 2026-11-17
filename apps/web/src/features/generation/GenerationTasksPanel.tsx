@@ -176,13 +176,10 @@ export default function GenerationTasksPanel({ refreshToken = 0 }: { refreshToke
     <section className="section-panel generation-section" aria-label="统一生成任务">
       <div className="section-heading">
         <div>
-          <h2>生成任务</h2>
+          <h2 className="sr-only">生成任务</h2>
           <p>按类型查看原生生成和批次记录。批次与其成员分别保留，不合并计量单位。</p>
         </div>
         <div className="generation-actions">
-          <button className="text-button" onClick={() => setRevision((value) => value + 1)}>
-            刷新任务
-          </button>
           <a className="button secondary" href={workspaceHref('data', 'create')}>
             新建生成
           </a>

@@ -1563,17 +1563,13 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
       <DataReturnLink />
       <div className="registry-heading">
         <div>
-          <h2>{title}</h2>
+          <h2 className="sr-only">{title}</h2>
           <p>
             {isDatasets
               ? '统一查看已生成、已导入和历史模型回合数据；每个固定版本保留自己的来源与验证结果。'
               : '登记官方与用户来源，获取原始文件或导入已有数据。来源登记与已产出的轨迹分开管理。'}
           </p>
         </div>
-        <button className="button secondary" disabled={busy || loading || detailLoading} onClick={reload}>
-          <RefreshCw size={15} />
-          刷新
-        </button>
       </div>
       {detail || datasetId || action ? (
         <div className="registry-actions">

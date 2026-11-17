@@ -881,12 +881,9 @@ export default function NativeEvaluationsPanel({
       <header className="native-eval-heading">
         <div>
           <p className="native-eval-eyebrow">原生评测 · {config.eyebrow}</p>
-          <h2>{config.label} 任务</h2>
+          <h2 className="sr-only">{config.label} 任务</h2>
         </div>
         <div className="native-eval-actions">
-          <button className="button secondary" onClick={() => setRevision((v) => v + 1)}>
-            刷新
-          </button>
           <button
             className="button secondary"
             onClick={() =>
@@ -1091,7 +1088,7 @@ export default function NativeEvaluationsPanel({
                 </button>
               </article>
             ))}
-            {records.data?.total === 0 && <p>尚无新任务。创建固定方案后开始原生验证。</p>}
+            {records.data?.total === 0 && <p className="native-eval-empty">尚无新任务。创建固定方案后开始原生验证。</p>}
           </div>
           {records.data && (
             <Pagination

@@ -1041,7 +1041,7 @@ export default function ProtocolComparisonPanel({
     <section className="protocol-comparison task-workspace" aria-label="协议执行结果比较">
       <div className="tw-toolbar">
         <div>
-          <h2>结果对比</h2>
+          <h2 className="sr-only">结果对比</h2>
           <p>选择执行记录 → 比较汇总 → 按需查看案例证据</p>
         </div>
         <span className="badge status-queued">历史快照 · 非官方成绩</span>

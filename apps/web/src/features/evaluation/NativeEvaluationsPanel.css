@@ -22,16 +22,29 @@
   overflow-wrap: anywhere;
 }
 .native-eval-eyebrow {
-  margin: 0 0 4px;
-  color: var(--muted, #667085);
-  font-size: 13px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
 }
 .native-eval-note {
   margin: 0;
   padding: 12px 16px;
-  background: #f3f6fb;
-  border-radius: 10px;
-  color: #475467;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid #b9addf;
+  border-radius: var(--radius);
+  color: var(--text-secondary);
+  line-height: 1.7;
+}
+.native-eval-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
 }
 .native-eval-card {
   min-width: 0;

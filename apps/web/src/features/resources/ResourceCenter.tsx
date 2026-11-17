@@ -1385,7 +1385,7 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
       {listing && (
         <>
           <div className="resource-library-heading">
-            <h3>{kindName(kind)}库</h3>
+            <h3 className="sr-only">{kindName(kind)}库</h3>
             <div className="registry-actions">
               {kind === 'task' && (
                 <button className="button secondary" disabled={busy} onClick={() => go('tasks', { start: 'template' })}>
