@@ -224,3 +224,16 @@ def test_batch_reads_project_large_results_and_never_expose_private_fields(clien
         assert all(not key.startswith("_") and key not in {"result", "execution_binding"}
                    for run in value["runs"] for key in run)
     assert parsed_sizes
+
+
+def test_batch_runs_store_the_same_record_shape_as_single_runs(client):
+    store = client.app.state.manager.store
+    batch = client.post("/api/batches", json={"benchmark_id": "libero", "suite": "first", "episodes": 1}).json()
+    single = client.post("/api/runs", json={"benchmark_id": "libero", "task_id": "alpha", "backend_id": "mujoco",
+                                           "policy_id": "random", "episodes": 1, "max_steps": 10})
+    assert single.status_code in (200, 201, 202), single.text
+    member = store.get(batch["run_ids"][0], private=True)
+    alone = store.get(single.json()["id"], private=True)
+    assert set(member) - set(alone) == {"batch_id"}
+    assert set(alone) <= set(member)
+    assert member["created_at"] == batch["created_at"] and member["status"] == "queued"

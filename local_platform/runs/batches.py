@@ -8,7 +8,6 @@ from fastapi import Header, HTTPException
 
 def install_routes(app, manager):
     from .models import BatchCreate, RunCreate
-    from .constants import WORKER_SCRIPT
     from .codec import encode, now
     store = manager.store
     with store.lock, store.db:
@@ -106,12 +105,8 @@ def install_routes(app, manager):
             prepared.append((run_spec.model_dump(), manager.prepare(run_spec)))
         identifier, timestamp = uuid.uuid4().hex[:16], now()
         config = manager.config()
-        new_runs = []
-        for run_spec, binding in prepared:
-            new_runs.append(dict(run_spec, id=uuid.uuid4().hex[:16], batch_id=identifier, status="queued", created_at=timestamp,
-                                 started_at=None, finished_at=None, completed_episodes=0, progress=0,
-                                 error=None, result=None, _runtime_config=config, execution_binding=binding,
-                                 _command_prefix=[binding["python"], "-u", str(WORKER_SCRIPT)], _expected_versions=dict(binding["versions"])))
+        new_runs = [store.new_run(run_spec, config, binding, created_at=timestamp, batch_id=identifier)
+                    for run_spec, binding in prepared]
         value = dict(id=identifier, created_at=timestamp, benchmark_id=spec.benchmark_id, suite=spec.suite,
                      planned_tasks=len(new_runs), planned_episodes=len(new_runs) * spec.episodes,
                      run_ids=[run["id"] for run in new_runs], request=spec.model_dump())

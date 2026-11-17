@@ -119,6 +119,19 @@ class Store:
         return {"total_runs": sum(counts.values()), "completed_runs": counts.get("succeeded", 0),
                 "active_runs": counts.get("queued", 0) + counts.get("running", 0)}
 
+    @staticmethod
+    def new_run(spec: dict, config: dict, binding: dict | None, *, created_at: str | None = None, **fields) -> dict:
+        """The frozen record of a queued run; every creation path stores this shape."""
+        run = dict(spec, **fields, id=uuid.uuid4().hex[:16], status="queued", created_at=created_at or now(),
+                   started_at=None, finished_at=None, completed_episodes=0,
+                   progress=0, error=None, result=None, _runtime_config=config,
+                   execution_binding=binding,
+                   _command_prefix=[binding["python"], "-u", str(WORKER_SCRIPT)] if binding else None,
+                   _expected_versions=dict(binding["versions"]) if binding else None)
+        if spec.get("purpose") == "model_evaluation":
+            run["_policy_epoch"] = uuid.uuid4().hex
+        return run
+
     def create(self, spec: dict, config: dict, key: str | None, binding: dict | None = None) -> tuple[dict, bool]:
         digest = hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()
         with self.lock:
@@ -128,14 +141,7 @@ class Store:
                     if row["digest"] != digest:
                         raise HTTPException(409, "同一幂等键不能用于不同运行配置")
                     return self.get(row["run_id"]), False
-            run = dict(spec, id=uuid.uuid4().hex[:16], status="queued", created_at=now(),
-                       started_at=None, finished_at=None, completed_episodes=0,
-                       progress=0, error=None, result=None, _runtime_config=config,
-                       execution_binding=binding,
-                       _command_prefix=[binding["python"], "-u", str(WORKER_SCRIPT)] if binding else None,
-                       _expected_versions=dict(binding["versions"]) if binding else None)
-            if spec.get("purpose") == "model_evaluation":
-                run["_policy_epoch"] = uuid.uuid4().hex
+            run = self.new_run(spec, config, binding)
             with self.db:
                 self.db.execute("INSERT INTO runs VALUES(?,?,?,?)", (run["id"], run["status"], run["created_at"], encode(run)))
                 if key:
