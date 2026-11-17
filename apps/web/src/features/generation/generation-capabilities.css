@@ -231,18 +231,21 @@
     border-right: 0;
   }
 }
-@media (max-width: 700px) {
-  .capability-content {
-    padding: 0 14px 16px;
-  }
+/* The fixed sidebar still occupies space above 760px; wrap filters earlier. */
+@media (max-width: 900px) {
   .capability-filters {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .capability-filters label:first-child {
     grid-column: 1/-1;
   }
   .capability-filters > .button {
     grid-column: 1/-1;
+  }
+}
+@media (max-width: 700px) {
+  .capability-content {
+    padding: 0 14px 16px;
   }
   .capability-routes {
     grid-template-columns: 1fr;
