@@ -163,8 +163,19 @@ def test_external_consumer_identity_binds_its_entries_without_control_plane_stor
     listed = consumer_sources()
     assert sorted(required(listed) - set(listed)) == []
     assert set(CONSUMER_ENTRIES) <= set(listed)
+    assert 'local_platform/external_policy/supervisor.py' in listed
     assert 'local_platform/vla/policy.py' in listed
     assert not any(name.startswith('local_platform/model_registry/') or name.endswith('/api.py') for name in listed)
+
+
+def test_external_supervisor_change_invalidates_consumer_identity(monkeypatch):
+    from local_platform.model_entry.control import consumer_identity
+    before = consumer_identity()
+    original = Path.read_bytes
+    supervisor = ROOT / 'local_platform/external_policy/supervisor.py'
+    monkeypatch.setattr(Path, 'read_bytes',
+        lambda path: original(path) + (b'\n# changed supervisor\n' if path == supervisor else b''))
+    assert consumer_identity() != before
 
 
 # Repository modules imported under a computed name are invisible to the closure;

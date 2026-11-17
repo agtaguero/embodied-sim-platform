@@ -1,9 +1,23 @@
-"""Keep a leased worker's PID reserved until its complete session group exits."""
+"""Single-session Linux child ownership and durable supervisor receipts."""
 import os
+from pathlib import Path
 import signal
 import time
 
-from local_platform.native.processes import _live_group, process_identity
+from local_platform.native.processes import process_identity
+
+SUPERVISION_SCHEMA = 'external-policy-supervision.v1'
+RECEIPT_SCHEMA = 'external-policy-cleanup.v1'
+
+
+def cleanup_binding(record):
+    supervision = record.get('supervision', {})
+    if (supervision.get('schema') != SUPERVISION_SCHEMA
+            or supervision.get('phase') not in {'prepared', 'start_authorized'}
+            or not isinstance(supervision.get('nonce'), str) or len(supervision['nonce']) != 32):
+        raise ValueError('Session has no supported durable supervisor identity')
+    return {'session_id': record['id'], 'host_epoch': record['host_epoch'],
+            'request_sha256': record['request_sha256'], 'nonce': supervision['nonce']}
 
 
 def unreaped_exit(process):
@@ -16,34 +30,55 @@ def unreaped_exit(process):
     return result.si_status if result.si_code == os.CLD_EXITED else -result.si_status
 
 
-def reap_worker_group(process):
-    """Caller serializes observation and cleanup; failures retain the child PID.
+class WorkerTree:
+    """One single-threaded subreaper owns only this worker and its descendants.
 
-    The unreaped direct child pins its PID/PGID even if the leader has exited.
-    The shared native group-state readback must report no live members before
-    wait() reaps the leader and a release receipt can be returned.
+    After the final group kill, only still-owned child PIDs may be signalled.
+    ECHILD, not /proc process state, proves all threads and descendants exited.
     """
-    unreaped_exit(process)  # Refuse an externally reaped/reused PID before signalling.
-    identity = process_identity(process.pid)
-    if identity['pid'] != identity['pgrp'] or identity['pid'] != identity['session']:
-        raise RuntimeError('External worker does not own its process session')
-    def signal_group(sig):
-        try:
-            os.killpg(process.pid, sig)
-        except ProcessLookupError:
-            pass  # Readback still has to prove the group stopped.
+    def __init__(self, process=None):
+        self.process = process
+        self.group_killed = process is None
 
-    signal_group(signal.SIGTERM)
-    deadline = time.monotonic() + 1
-    while _live_group(identity) and time.monotonic() < deadline:
-        time.sleep(.02)
-    # A /proc traversal can miss a helper forked while an earlier member exits.
-    # TERM readback is only a grace period. Always kill the still-pinned group
-    # before the final readback and before releasing its leader's PID.
-    signal_group(signal.SIGKILL)
-    deadline = time.monotonic() + 2
-    while _live_group(identity):
-        if time.monotonic() >= deadline:
-            raise RuntimeError('External worker group is still active; session cleanup is pending')
-        time.sleep(.02)
-    process.wait(timeout=2)
+    def close(self, *, timeout=2):
+        if not self.group_killed:
+            process = self.process
+            unreaped_exit(process)
+            identity = process_identity(process.pid)
+            if identity['pid'] != identity['pgrp'] or identity['pid'] != identity['session']:
+                raise RuntimeError('External worker does not own its process session')
+            for sig in (signal.SIGTERM, signal.SIGKILL):
+                try:
+                    os.killpg(process.pid, sig)
+                except ProcessLookupError:
+                    pass
+                if sig == signal.SIGTERM:
+                    deadline = time.monotonic() + 1
+                    while unreaped_exit(process) is None and time.monotonic() < deadline:
+                        time.sleep(.02)
+            self.group_killed = True
+        deadline = time.monotonic() + timeout
+        while True:
+            # This supervisor has one thread and no unrelated children. Until
+            # this thread calls waitpid, each child PID is pinned by parenthood.
+            path = Path(f'/proc/self/task/{os.getpid()}/children')
+            for value in path.read_text().split():
+                pid = int(value)
+                exited = os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+                if exited is None:
+                    try:
+                        os.kill(pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+            while True:
+                try:
+                    pid, status = os.waitpid(-1, os.WNOHANG)
+                except ChildProcessError:
+                    return
+                if not pid:
+                    break
+                if self.process is not None and pid == self.process.pid:
+                    self.process.returncode = os.waitstatus_to_exitcode(status)
+            if time.monotonic() >= deadline:
+                raise TimeoutError('External worker descendants have not confirmed exit')
+            time.sleep(.02)

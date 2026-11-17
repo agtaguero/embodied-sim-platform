@@ -1,4 +1,4 @@
-"""One private process per external session; its host owns its entire lifetime."""
+"""One private policy process per session, owned by its independent supervisor."""
 from __future__ import annotations
 
 import argparse
@@ -21,14 +21,14 @@ def main():
     if sys.platform != 'linux' or ctypes.CDLL(None, use_errno=True).prctl(1, signal.SIGKILL, 0, 0, 0) != 0:
         raise RuntimeError('External worker requires Linux parent-death ownership')
     if os.getppid() != parent:
-        raise RuntimeError('External host exited during worker creation')
+        raise RuntimeError('External supervisor exited during worker creation')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', required=True, type=Path)
     parser.add_argument('--ready-file', required=True, type=Path)
     args = parser.parse_args()
     config = read_private(args.config)
     if config['parent_pid'] != parent or os.getppid() != parent:
-        raise RuntimeError('External worker parent identity differs from its host')
+        raise RuntimeError('External worker parent identity differs from its supervisor')
     from concurrent.futures import ThreadPoolExecutor
     import grpc
     from local_platform.models.policy_runtime import PolicyCore, PolicyServiceV2, MAX_MESSAGE_BYTES

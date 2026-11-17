@@ -26,7 +26,7 @@ from local_platform.native.environment import allowed_environment
 
 from .protocol import (MAX_JSON_BYTES, TERMINAL, auth_token, canonical, checked_request,
                        clone, digest, private_directory, read_private, session_id, write_private)
-from .processes import reap_worker_group, unreaped_exit
+from .processes import RECEIPT_SCHEMA, SUPERVISION_SCHEMA, cleanup_binding
 
 
 class ControlFailure(Exception):
@@ -40,7 +40,7 @@ class SessionHost:
         from local_platform.integration.external_bindings import validate_descriptor
         self.descriptor = validate_descriptor(config['descriptor'])
         self.token = auth_token(config['auth_env'])
-        self.directory = private_directory(config['state_directory'])
+        self.directory = private_directory(config['state_directory']).resolve()
         self.guard = (self.directory / 'host.lock').open('a+')
         os.chmod(self.directory / 'host.lock', 0o600)
         try:
@@ -53,6 +53,7 @@ class SessionHost:
         self.lock = threading.RLock()
         self.stopped = threading.Event()
         self.records, self.processes, self.deadlines = {}, {}, {}
+        self.lifetimes = {}
         self.threads = []
         self.max_sessions = config.get('max_active_sessions', 8)
         self.max_records = config.get('max_session_records', 10000)
@@ -86,16 +87,20 @@ class SessionHost:
                 identifier = session_id(record['id'])
                 if path.name != 'session-' + identifier + '.json':
                     raise ValueError('Session journal identity mismatch')
-                if record['state'] not in TERMINAL:
-                    # Never signal/reuse a recorded PID. The previous host's
-                    # workers have kernel parent-death kill and stale epochs
-                    # remain terminal even when clients replay their old PUT.
-                    record.update(state='FAILED', error='host_restarted', ready=None)
-                    record.pop('token', None)
-                    record.pop('terminal_intent', None)
-                    self._save(record)
                 self.records[identifier] = record
-                self._remove_private_worker_files(identifier)
+                legacy_uncertain = (not record.get('supervision') and record['state'] == 'FAILED'
+                                    and record.get('error') == 'host_restarted' and record.get('request') is not None)
+                if (record['state'] not in TERMINAL or record.get('terminal_intent') or legacy_uncertain
+                        or record.get('supervision') and not self._cleanup_confirmed(record)):
+                    # A new host never signals historical PIDs or treats an
+                    # absent Popen handle as proof that its worker tree exited.
+                    record.update(state='STARTING', terminal_intent=record.get('terminal_intent', 'FAILED'),
+                                  error='host_restarted', ready=None)
+                    record.pop('token', None)
+                    self._save(record)
+                    self._terminal(identifier, record['terminal_intent'], wait=False)
+                else:
+                    self._remove_private_worker_files(identifier)
         except BaseException:
             self.guard.close()
             raise
@@ -109,8 +114,25 @@ class SessionHost:
         write_private(self._path(record['id']), record)
 
     def _remove_private_worker_files(self, identifier):
-        for suffix in ('config', 'ready'):
+        for suffix in ('config', 'ready', 'worker-config', 'worker-ready'):
             (self.directory / (identifier + '.' + suffix + '.json')).unlink(missing_ok=True)
+
+    def _cleanup_confirmed(self, record):
+        try:
+            binding = cleanup_binding(record)
+            path = self.directory / (record['id'] + '.supervisor.lock')
+            with path.open('a+') as guard:
+                path.chmod(0o600)
+                fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                receipt_path = self.directory / (record['id'] + '.cleanup.json')
+                if receipt_path.exists():
+                    receipt = read_private(receipt_path)
+                    return receipt == {'schema': RECEIPT_SCHEMA, 'identity': binding, 'cleanup_complete': True}
+                # Before authorization, a free inherited lock proves that no
+                # delayed supervisor can still receive permission to start.
+                return record['supervision']['phase'] == 'prepared'
+        except (OSError, ValueError, KeyError, TypeError):
+            return False
 
     def _view(self, record):
         request = record.get('request')
@@ -138,6 +160,8 @@ class SessionHost:
                 record = self.records[identifier]
                 if record.get('request_sha256') not in {None, request_hash}:
                     raise ControlFailure(409, 'conflict')
+                if record.get('terminal_intent'):
+                    self._terminal(identifier, record['terminal_intent'], wait=False)
                 # DELETE-before-PUT tombstones intentionally have no payload.
                 return self._view(record)
             if self.stopped.is_set():
@@ -150,7 +174,8 @@ class SessionHost:
             record = {'id': identifier, 'state': 'STARTING', 'request': request,
                       'request_sha256': request_hash, 'host_epoch': self.epoch,
                       'expires_at': time.time() + request['lease_seconds'],
-                      'token': secrets.token_urlsafe(32), 'ready': None}
+                      'token': secrets.token_urlsafe(32), 'ready': None,
+                      'supervision': {'schema': SUPERVISION_SCHEMA, 'nonce': uuid.uuid4().hex, 'phase': 'prepared'}}
             self._save(record)
             self.records[identifier] = record
             self.deadlines[identifier] = time.monotonic() + request['lease_seconds']
@@ -164,7 +189,10 @@ class SessionHost:
         with self.lock:
             if identifier not in self.records:
                 raise ControlFailure(404, 'not_found')
-            return self._view(self.records[identifier])
+            record = self.records[identifier]
+            if record.get('terminal_intent'):
+                self._terminal(identifier, record['terminal_intent'], wait=False)
+            return self._view(record)
 
     def renew(self, identifier):
         session_id(identifier)
@@ -200,27 +228,34 @@ class SessionHost:
                     raise ControlFailure(503, 'closed')
             return self._view(self.records[identifier])
 
-    def _terminal(self, identifier, state, error=None):
+    def _terminal(self, identifier, state, error=None, *, wait=True):
         record = self.records[identifier]
         record['terminal_intent'] = record.get('terminal_intent', state)
         record['ready'] = None
         record.pop('token', None)
         if error:
             record['error'] = error
-        # Save stop intent before signalling, but do not expose terminal state
-        # until the exact owned child has exited. A failed kill/wait must never
-        # become a successful release receipt on the next DELETE.
+        # EOF asks the independent supervisor to reclaim its entire child tree.
+        # Only its bound durable receipt (or never-authorized proof) can release.
         try:
             self._save(record)
         except OSError:
             # A journal/storage failure cannot exempt a worker from its TTL.
             # A terminal receipt still requires the final durable write below.
             pass
+        fd = self.lifetimes.pop(identifier, None)
+        if fd is not None:
+            os.close(fd)
+        deadline = time.monotonic() + (1.5 if wait and identifier in self.processes else 0)
+        while not self._cleanup_confirmed(record):
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(.02)
         process = self.processes.get(identifier)
         if process is not None:
             try:
-                reap_worker_group(process)
-            except (OSError, RuntimeError, subprocess.SubprocessError):
+                process.wait(timeout=.2)
+            except subprocess.TimeoutExpired:
                 return False
             self.processes.pop(identifier, None)
         terminal = {**record, 'state': record['terminal_intent']}
@@ -240,26 +275,44 @@ class SessionHost:
         try:
             with self.lock:
                 record = self.records[identifier]
-                if record['state'] != 'STARTING':
+                if record['state'] != 'STARTING' or record.get('terminal_intent'):
                     return
                 request = record['request']
                 worker = {'adapter_factory': self.config['adapter_factory'],
                           'adapter_config': self.config.get('adapter_config', {}),
                           'request': request, 'token': record['token'], 'host_epoch': self.epoch,
-                          'session_id': identifier, 'parent_pid': os.getpid()}
+                          'session_id': identifier}
                 config_path = self.directory / (identifier + '.config.json')
                 ready_path = self.directory / (identifier + '.ready.json')
-                write_private(config_path, worker)
-                command = [self.config.get('worker_python', sys.executable), '-u', '-m',
-                           'local_platform.external_policy.worker', '--config', str(config_path),
-                           '--ready-file', str(ready_path)]
+                write_private(config_path, {'identity': cleanup_binding(record), 'worker': worker,
+                    'worker_python': self.config.get('worker_python', sys.executable),
+                    'working_directory': self.config.get('working_directory', str(Path(__file__).resolve().parents[2])),
+                    'pass_env': list(self.worker_environment), 'auth_env': self.config['auth_env']})
                 env = allowed_environment()
                 env.update(self.worker_environment)
                 env.pop(self.config['auth_env'], None)
-                process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL, env=env, cwd=self.config.get('working_directory', str(Path(__file__).resolve().parents[2])),
-                    start_new_session=True, close_fds=True)
-                self.processes[identifier] = process
+                lock_path = self.directory / (identifier + '.supervisor.lock')
+                with lock_path.open('a+') as launch_lock:
+                    lock_path.chmod(0o600)
+                    fcntl.flock(launch_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    read_fd, write_fd = os.pipe()
+                    try:
+                        command = [sys.executable, '-u', '-m', 'local_platform.external_policy.supervisor',
+                            '--config', str(config_path), '--lifetime-fd', str(read_fd),
+                            '--lock-fd', str(launch_lock.fileno())]
+                        process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL, env=env, cwd=Path(__file__).resolve().parents[2],
+                            start_new_session=True, close_fds=True, pass_fds=(read_fd, launch_lock.fileno()))
+                        self.processes[identifier] = process
+                        self.lifetimes[identifier] = write_fd
+                        authorized = {**record, 'supervision': {**record['supervision'], 'phase': 'start_authorized'}}
+                        self._save(authorized)
+                        record.update(authorized)
+                        os.write(write_fd, b'1')
+                    finally:
+                        os.close(read_fd)
+                        if identifier not in self.lifetimes:
+                            os.close(write_fd)
             while not self.stopped.wait(.05):
                 with self.lock:
                     record = self.records[identifier]
@@ -267,11 +320,9 @@ class SessionHost:
                         return
                     if record.get('terminal_intent'):
                         continue
-                    # Linux parent-death ownership follows the spawning thread.
-                    # Keep this loader alive for the full child lifetime.
                     if record['state'] == 'READY':
-                        continue
-                    if unreaped_exit(process) is not None:
+                        return
+                    if process.poll() is not None:
                         self._terminal(identifier, 'FAILED', 'worker_failed')
                         return
                     if time.monotonic() - started > request['budgets']['startup_timeout_seconds']:
@@ -281,14 +332,14 @@ class SessionHost:
                         ready = read_private(ready_path)
                         version = request['model_version']
                         if (ready.get('host_epoch') != self.epoch or ready.get('session_id') != identifier
-                                or ready.get('pid') != process.pid or ready.get('manifest_sha256') != version['content_sha256']
+                                or ready.get('supervisor_pid') != process.pid or ready.get('supervision') != cleanup_binding(record)
+                                or ready.get('manifest_sha256') != version['content_sha256']
                                 or ready.get('weights_sha256') != self.descriptor['weights_sha256']
                                 or ready.get('integration_plan_sha256') != request['integration_plan']['sha256']
                                 or ready.get('protocol_version') != '2.0.0'):
                             raise ValueError('Worker identity mismatch')
                         record.update(state='READY', ready=ready)
                         self._save(record)
-                        config_path.unlink(missing_ok=True)
                         ready_path.unlink(missing_ok=True)
         except Exception:
             with self.lock:
@@ -302,19 +353,13 @@ class SessionHost:
                     if record['state'] in TERMINAL:
                         continue
                     if record.get('terminal_intent'):
-                        self._terminal(identifier, record['terminal_intent'])
+                        self._terminal(identifier, record['terminal_intent'], wait=False)
                         continue
                     process = self.processes.get(identifier)
                     if time.monotonic() >= self.deadlines[identifier]:
-                        self._terminal(identifier, 'EXPIRED')
-                    elif process is not None:
-                        try:
-                            exited = unreaped_exit(process) is not None
-                        except (OSError, RuntimeError):
-                            self._terminal(identifier, 'FAILED', 'worker_ownership_lost')
-                        else:
-                            if exited:
-                                self._terminal(identifier, 'FAILED', 'worker_exited')
+                        self._terminal(identifier, 'EXPIRED', wait=False)
+                    elif process is not None and process.poll() is not None:
+                        self._terminal(identifier, 'FAILED', 'supervisor_exited', wait=False)
 
     def close(self):
         self.stopped.set()

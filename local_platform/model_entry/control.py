@@ -21,7 +21,8 @@ MODEL_KINDS = {'vision_language_action', EXTERNAL_KIND}
 # are bound by the external model version, not by this consumer identity.
 CONSUMER_ENTRIES = tuple('local_platform/' + name for name in (
     'model_entry/validation.py', 'model_entry/control.py', 'models/policy_client.py', 'external_policy/client.py',
-    'external_policy/host.py', 'external_policy/worker.py', 'external_policy/reference.py', 'models/policy_runtime.py'))
+    'external_policy/host.py', 'external_policy/supervisor.py', 'external_policy/worker.py',
+    'external_policy/reference.py', 'models/policy_runtime.py'))
 
 
 def consumer_sources():
