@@ -22,6 +22,8 @@ import threading
 import time
 import uuid
 
+from local_platform.native.environment import allowed_environment
+
 from .protocol import (MAX_JSON_BYTES, TERMINAL, auth_token, canonical, checked_request,
                        clone, digest, private_directory, read_private, session_id, write_private)
 
@@ -64,6 +66,19 @@ class SessionHost:
         if not isinstance(config.get('adapter_config', {}), dict):
             self.guard.close()
             raise ValueError('Host adapter_config must be an object')
+        # Workers get the platform allowlist; any other variable an adapter needs
+        # (for example a model hub credential) is named here and checked at start.
+        passed = config.get('pass_env', [])
+        if (not isinstance(passed, list) or len(set(passed)) != len(passed)
+                or not all(isinstance(name, str) and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,127}', name) for name in passed)
+                or config['auth_env'] in passed):
+            self.guard.close()
+            raise ValueError('Host pass_env must list distinct variable names other than auth_env')
+        missing = [name for name in passed if name not in os.environ]
+        if missing:
+            self.guard.close()
+            raise ValueError('Host pass_env variables are not set: ' + ', '.join(missing))
+        self.worker_environment = {name: os.environ[name] for name in passed}
         try:
             for path in sorted(self.directory.glob('session-*.json')):
                 record = read_private(path)
@@ -245,7 +260,7 @@ class SessionHost:
                 command = [self.config.get('worker_python', sys.executable), '-u', '-m',
                            'local_platform.external_policy.worker', '--config', str(config_path),
                            '--ready-file', str(ready_path)]
-                env = os.environ.copy()
+                env = allowed_environment(**self.worker_environment)
                 env.pop(self.config['auth_env'], None)
                 process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL, env=env, cwd=self.config.get('working_directory', str(Path(__file__).resolve().parents[2])),

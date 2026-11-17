@@ -1,5 +1,6 @@
 """Real HTTP/process/gRPC protocol tests; synthetic adapter is explicitly test-only."""
 import copy
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -30,6 +31,8 @@ class ExplicitProtocolAdapter:
     observation_specs = None
 
     def __init__(self, config, request):
+        if config.get('environment_report'):
+            Path(config['environment_report']).write_text(json.dumps(dict(os.environ)))
         time.sleep(config.get('load_delay', 0))
         if config.get('fail'):
             raise ValueError('deliberate test adapter failure')
@@ -91,9 +94,12 @@ def serve(tmp_path, monkeypatch):
     monkeypatch.setenv('PYTHONPATH', str(ROOT))
     opened = []
 
-    def start(**adapter_config):
+    def start(pass_env=None, **adapter_config):
         folder = tmp_path / ('host-' + uuid.uuid4().hex)
-        host = SessionHost(host_config(folder, **adapter_config))
+        config = host_config(folder, **adapter_config)
+        if pass_env is not None:
+            config['pass_env'] = pass_env
+        host = SessionHost(config)
         server = ControlHTTPServer(('127.0.0.1', 0), host)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -602,3 +608,32 @@ def test_terminal_state_seen_by_renewal_is_reported_instead_of_a_lost_lease(tmp_
     with pytest.raises(RuntimeError, match='became FAILED'):
         with ExternalSessions(tmp_path / 'platform').session(config):
             pytest.fail('a failed session cannot yield')
+
+
+def test_workers_receive_the_allowlist_plus_declared_variables_only(serve, tmp_path, monkeypatch):
+    monkeypatch.setenv('HF_TOKEN', 'declared-hub-token')
+    monkeypatch.setenv('AWS_SECRET_ACCESS_KEY', 'undeclared-secret')
+    monkeypatch.setenv('SIM_PLATFORM_AUTH_TOKEN', 'platform-access-token')
+    monkeypatch.setenv('UNRELATED_SETTING', 'not-allowlisted')
+    report = tmp_path / 'worker-environment.json'
+    host, control, config = serve(pass_env=['HF_TOKEN'], environment_report=str(report))
+    sessions = ExternalSessions(tmp_path / 'platform')
+    with sessions.session(config):
+        environment = json.loads(report.read_text())
+    sessions.close()
+    assert environment['HF_TOKEN'] == 'declared-hub-token'
+    assert environment['PATH'] == os.environ['PATH']
+    for name in ('AWS_SECRET_ACCESS_KEY', 'SIM_PLATFORM_AUTH_TOKEN', 'UNRELATED_SETTING', AUTH_ENV):
+        assert name not in environment
+
+
+@pytest.mark.parametrize('pass_env,message', [
+    (['MISSING_ADAPTER_SETTING'], 'not set: MISSING_ADAPTER_SETTING'),
+    ([AUTH_ENV], 'other than auth_env'), (['HF_TOKEN', 'HF_TOKEN'], 'distinct'), ('HF_TOKEN', 'distinct'),
+    (['bad-name'], 'distinct')])
+def test_host_rejects_invalid_or_unset_pass_env_at_start(tmp_path, monkeypatch, pass_env, message):
+    monkeypatch.setenv(AUTH_ENV, 'private-external-control-test-token')
+    monkeypatch.setenv('HF_TOKEN', 'declared-hub-token')
+    monkeypatch.delenv('MISSING_ADAPTER_SETTING', raising=False)
+    with pytest.raises(ValueError, match=message):
+        SessionHost({**host_config(tmp_path / 'host'), 'pass_env': pass_env})

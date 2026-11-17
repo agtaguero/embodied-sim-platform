@@ -31,7 +31,8 @@ JSON、媒体下载和 Range 请求使用同一认证入口；验收客户端不
 模型缓存目录、`SIM_PLATFORM_*` 及 `LC_`/`XDG_`/`CUDA_`/`NVIDIA_`/`MESA_` 等前缀。名称含 TOKEN、SECRET、
 PASSW、CREDENTIAL、PRIVATE、API_KEY、ACCESS_KEY、AUTH、COOKIE 的变量即使匹配前缀也不传递；
 其他设置由调用处显式写入。清单见 [environment.py](../../local_platform/native/environment.py)。
-运维方运行的外部推理 host 按自身配置传递环境，仅去掉其访问密钥；Kubernetes Pod 的环境由部署注入。
+外部推理 host 的会话 worker 同样只得到白名单环境；适配器另需的变量（如模型仓库凭据）在 host 配置的
+`pass_env` 中逐个声明，host 启动时缺失即报错，访问密钥本身不会传递。Kubernetes Pod 的环境由部署注入。
 
 ## 软件检查
 

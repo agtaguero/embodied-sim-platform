@@ -5,9 +5,8 @@ from pathlib import Path
 from local_platform.native.environment import allowed_environment, inherited
 
 ROOT = Path(__file__).resolve().parents[2]
-# The operator-run external host passes its own adapter environment minus its
-# key; a Pod worker snapshots the environment Kubernetes injected to restore it.
-EXEMPT = {"local_platform/external_policy/host.py", "local_platform/cluster_execution/worker.py"}
+# A Pod worker snapshots the environment Kubernetes injected to restore it.
+EXEMPT = {"local_platform/cluster_execution/worker.py"}
 CALLS = {"subprocess.run", "subprocess.Popen", "subprocess.check_output", "subprocess.check_call"}
 
 

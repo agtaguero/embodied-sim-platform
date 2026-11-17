@@ -25,7 +25,8 @@ RoboDojo 专用 π0.5 由各基准入口绑定。不能仅凭同名模型把权�
 通过 HTTP 会话管理和 V2 gRPC 检查真实观测/动作，只有当前部署与客户端身份匹配才授予准入。
 服务声明的权重摘要标为 `provider_declared`，平台不声称校验过外部权重字节。
 启动入口为 `python -m local_platform.external_policy.host --config <私有配置> --ready-file <私有文件>`；
-凭据通过环境变量引用，不写入公开声明。当前外部物理绑定为 LIBERO Panda OSC_POSE。
+凭据通过环境变量引用，不写入公开声明。会话 worker 只继承平台环境白名单，适配器需要的其他变量
+（如 `HF_TOKEN`）须在 host 私有配置的 `pass_env` 列表中声明，未设置时 host 拒绝启动。当前外部物理绑定为 LIBERO Panda OSC_POSE。
 选择 Kubernetes 后端后，管理员在执行 profile 中配置固定镜像及 `external_host`；模型 host、
 会话 worker 和评测消费者在同一 Pod 内使用 loopback HTTP/gRPC，不连接登记时保存的工作站
 endpoint。host 启动命令由平台固定，客户端不能通过任务替换程序或降低整任务资源预算。
