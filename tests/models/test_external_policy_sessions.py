@@ -740,3 +740,41 @@ def test_reaped_worker_pid_is_never_used_to_signal_a_process_group(monkeypatch):
     with pytest.raises(RuntimeError, match='reaped before'):
         worker_processes.WorkerTree(process).close()
     assert not signals
+
+
+def test_slow_cleanup_of_one_session_does_not_block_other_sessions(serve):
+    host, control, config = serve(load_delay=30)
+    slow, other = uuid.uuid4().hex, uuid.uuid4().hex
+    for identifier in (slow, other):
+        control.create(identifier, session_request(config))
+    supervisor = until(lambda: host.processes.get(slow))
+    until(lambda: other in host.processes)
+    os.kill(supervisor.pid, signal.SIGSTOP)
+    outcome = {}
+
+    def close_slow():
+        try:
+            control.close(slow)
+        except ExternalControlError as exc:
+            outcome['status'] = exc.status
+
+    closer = threading.Thread(target=close_slow)
+    try:
+        closer.start()
+        time.sleep(.2)
+        started = time.monotonic()
+        assert control.renew(other)['state'] == 'STARTING'
+        assert time.monotonic() - started < .5
+        closer.join(timeout=5)
+        assert outcome == {'status': 503}
+    finally:
+        os.kill(supervisor.pid, signal.SIGCONT)
+        closer.join(timeout=5)
+
+    def closed(identifier):
+        try:
+            return control.close(identifier)['state'] == 'CLOSED'
+        except ExternalControlError:
+            return False
+    until(lambda: closed(slow))
+    until(lambda: closed(other))

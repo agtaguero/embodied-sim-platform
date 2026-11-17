@@ -29,6 +29,10 @@ from .protocol import (MAX_JSON_BYTES, TERMINAL, auth_token, canonical, checked_
 from .processes import RECEIPT_SCHEMA, SUPERVISION_SCHEMA, cleanup_binding
 
 
+# Time a control request waits for a stopped session's cleanup receipt.
+CLEANUP_WAIT_SECONDS = 1.7
+
+
 class ControlFailure(Exception):
     def __init__(self, status, code):
         self.status, self.code = status, code
@@ -98,7 +102,7 @@ class SessionHost:
                                   error='host_restarted', ready=None)
                     record.pop('token', None)
                     self._save(record)
-                    self._terminal(identifier, record['terminal_intent'], wait=False)
+                    self._terminal(identifier, record['terminal_intent'])
                 else:
                     self._remove_private_worker_files(identifier)
         except BaseException:
@@ -134,6 +138,17 @@ class SessionHost:
         except (OSError, ValueError, KeyError, TypeError):
             return False
 
+    def _await_terminal(self, identifiers):
+        """Wait for requested stops, taking the host lock only for each attempt."""
+        deadline = time.monotonic() + CLEANUP_WAIT_SECONDS
+        remaining = set(identifiers)
+        while True:
+            with self.lock:
+                remaining = {identifier for identifier in remaining if not self._finish(identifier)}
+            if not remaining or time.monotonic() >= deadline:
+                return remaining
+            time.sleep(.02)
+
     def _view(self, record):
         request = record.get('request')
         result = {'id': record['id'], 'state': record['state'], 'host_epoch': record['host_epoch'],
@@ -161,7 +176,7 @@ class SessionHost:
                 if record.get('request_sha256') not in {None, request_hash}:
                     raise ControlFailure(409, 'conflict')
                 if record.get('terminal_intent'):
-                    self._terminal(identifier, record['terminal_intent'], wait=False)
+                    self._terminal(identifier, record['terminal_intent'])
                 # DELETE-before-PUT tombstones intentionally have no payload.
                 return self._view(record)
             if self.stopped.is_set():
@@ -191,7 +206,7 @@ class SessionHost:
                 raise ControlFailure(404, 'not_found')
             record = self.records[identifier]
             if record.get('terminal_intent'):
-                self._terminal(identifier, record['terminal_intent'], wait=False)
+                self._terminal(identifier, record['terminal_intent'])
             return self._view(record)
 
     def renew(self, identifier):
@@ -201,17 +216,24 @@ class SessionHost:
                 raise ControlFailure(404, 'not_found')
             record = self.records[identifier]
             if record.get('terminal_intent'):
-                if not self._terminal(identifier, record['terminal_intent']):
-                    raise ControlFailure(503, 'closed')
-            elif record['state'] not in TERMINAL:
-                if time.monotonic() >= self.deadlines[identifier]:
-                    self._terminal(identifier, 'EXPIRED')
-                else:
+                closing, required = record['terminal_intent'], True
+            elif record['state'] not in TERMINAL and time.monotonic() >= self.deadlines[identifier]:
+                closing, required = 'EXPIRED', False
+            else:
+                if record['state'] not in TERMINAL:
                     lease = record['request']['lease_seconds']
                     self.deadlines[identifier] = time.monotonic() + lease
                     record['expires_at'] = time.time() + lease
                     self._save(record)
-            return self._view(record)
+                return self._view(record)
+            done = self._terminal(identifier, closing)
+            waiting = not done and identifier in self.processes
+        if waiting:
+            done = not self._await_terminal([identifier])
+        with self.lock:
+            if required and not done:
+                raise ControlFailure(503, 'closed')
+            return self._view(self.records[identifier])
 
     def delete(self, identifier):
         session_id(identifier)
@@ -223,12 +245,25 @@ class SessionHost:
                           'request_sha256': None, 'host_epoch': self.epoch}
                 self._save(record)
                 self.records[identifier] = record
-            elif self.records[identifier]['state'] not in TERMINAL or identifier in self.processes:
-                if not self._terminal(identifier, 'CLOSED'):
-                    raise ControlFailure(503, 'closed')
+                return self._view(record)
+            if self.records[identifier]['state'] in TERMINAL and identifier not in self.processes:
+                return self._view(self.records[identifier])
+            done = self._terminal(identifier, 'CLOSED')
+            waiting = not done and identifier in self.processes
+        if waiting:
+            done = not self._await_terminal([identifier])
+        with self.lock:
+            if not done:
+                raise ControlFailure(503, 'closed')
             return self._view(self.records[identifier])
 
-    def _terminal(self, identifier, state, error=None, *, wait=True):
+    def _terminal(self, identifier, state, error=None):
+        """Record stop intent, then make one non-blocking attempt to confirm cleanup.
+
+        Callers hold the host lock. Waiting for a supervisor happens outside it
+        (_await_terminal) or in the sweeper, so one slow cleanup never stalls the
+        control requests of other sessions.
+        """
         record = self.records[identifier]
         record['terminal_intent'] = record.get('terminal_intent', state)
         record['ready'] = None
@@ -246,16 +281,18 @@ class SessionHost:
         fd = self.lifetimes.pop(identifier, None)
         if fd is not None:
             os.close(fd)
-        deadline = time.monotonic() + (1.5 if wait and identifier in self.processes else 0)
-        while not self._cleanup_confirmed(record):
-            if time.monotonic() >= deadline:
-                return False
-            time.sleep(.02)
+        return self._finish(identifier)
+
+    def _finish(self, identifier):
+        """Turn a stop intent into a terminal record once its receipt is confirmed."""
+        record = self.records[identifier]
+        if not record.get('terminal_intent'):
+            return record['state'] in TERMINAL and identifier not in self.processes
+        if not self._cleanup_confirmed(record):
+            return False
         process = self.processes.get(identifier)
         if process is not None:
-            try:
-                process.wait(timeout=.2)
-            except subprocess.TimeoutExpired:
+            if process.poll() is None:
                 return False
             self.processes.pop(identifier, None)
         terminal = {**record, 'state': record['terminal_intent']}
@@ -353,21 +390,21 @@ class SessionHost:
                     if record['state'] in TERMINAL:
                         continue
                     if record.get('terminal_intent'):
-                        self._terminal(identifier, record['terminal_intent'], wait=False)
+                        self._terminal(identifier, record['terminal_intent'])
                         continue
                     process = self.processes.get(identifier)
                     if time.monotonic() >= self.deadlines[identifier]:
-                        self._terminal(identifier, 'EXPIRED', wait=False)
+                        self._terminal(identifier, 'EXPIRED')
                     elif process is not None and process.poll() is not None:
-                        self._terminal(identifier, 'FAILED', 'supervisor_exited', wait=False)
+                        self._terminal(identifier, 'FAILED', 'supervisor_exited')
 
     def close(self):
         self.stopped.set()
-        pending = False
         with self.lock:
-            for identifier, record in list(self.records.items()):
-                if record['state'] not in TERMINAL:
-                    pending |= not self._terminal(identifier, 'CLOSED')
+            # Ask every supervisor to stop first, then wait for all of them together.
+            waiting = [identifier for identifier, record in list(self.records.items())
+                       if record['state'] not in TERMINAL and not self._terminal(identifier, 'CLOSED')]
+        pending = self._await_terminal(waiting) if waiting else set()
         if self.processes or pending:
             raise RuntimeError('External policy session cleanup has not been confirmed')
         self.sweeper.join(timeout=3)
