@@ -1,0 +1,261 @@
+{
+  "schema_version": "software-review-fixes-validation.v1",
+  "date": "2026-11-17",
+  "base_commit": "7049a7ac",
+  "scope": [
+    {
+      "id": "R1",
+      "fix": "Restrict GLB texture decoders to PNG/JPEG/WebP before Pillow sniffs input; supported and rejected formats covered for URI and bufferView sources."
+    },
+    {
+      "id": "R2",
+      "fix": "Refresh CPU/memory/storage/GPU availability on every admission, including the first attempt; recompute only automatic budgets."
+    },
+    {
+      "id": "R3",
+      "fix": "Cancel never-submitted attempts locally and recover historical cancelling rows, retaining conservative fencing after any possible remote CREATE."
+    },
+    {
+      "id": "R4",
+      "fix": "Authenticate all four platform HTTP validation tools, including binary/Range requests and idle checks; refuse redirects and exclude bearer credentials from worker environments."
+    },
+    {
+      "id": "R5",
+      "fix": "Keep the workbench and report failure when logout fails; return to login only after success or an actual 401."
+    },
+    {
+      "id": "R6",
+      "fix": "Use a shared frontend transport to process 401 before parsing JSON or consuming binary/upload responses."
+    },
+    {
+      "id": "R7",
+      "fix": "Reject malformed, non-ASCII or oversized browser session formats before integer/signature comparison."
+    },
+    {
+      "id": "R8",
+      "fix": "Wait for authenticated navigation, committed SPA route, lazy loading and per-visit request settlement in browser smoke."
+    }
+  ],
+  "dependencies": {
+    "control_plane": {
+      "python": "3.10.12",
+      "pillow": "12.3.0",
+      "opentelemetry-api": "1.45.2",
+      "installation": "50 locked packages resolved with --require-hashes; one package updated",
+      "compatibility_check": "uv pip check: all 50 installed packages compatible"
+    },
+    "export_lock": {
+      "python_target": "3.11",
+      "pillow": "13.0.0",
+      "installation": "Independent export environment absent; lock metadata and official hashes checked, not a successful official writer/reader run"
+    },
+    "frontend": {
+      "node": "26.13.0",
+      "eslint": "10.15.0",
+      "typescript-eslint": "8.73.0",
+      "minimatch": "11.0.9",
+      "npm_audit": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0
+      }
+    },
+    "official_metadata": [
+      "https://pypi.org/pypi/pillow/13.0.0/json",
+      "https://pypi.org/pypi/opentelemetry-api/1.45.2/json"
+    ]
+  },
+  "verification": {
+    "full_pytest": {
+      "status": "passed",
+      "passed": 8903,
+      "failed": 0,
+      "skipped": 8,
+      "warnings": [
+        "Starlette httpx TestClient deprecation",
+        "pytest zip parameter iterable deprecation",
+        "Upstream RoboCasa source invalid escape sequence"
+      ],
+      "seconds": 412.13,
+      "command": "PYTHONDONTWRITEBYTECODE=1 SIM_PLATFORM_DATA=/tmp/sim-fixes-final-data XDG_CACHE_HOME=/tmp/sim-fixes-final-cache .venv/bin/python -m pytest -q -rs -p no:cacheprovider tests --basetemp=/tmp/sim-fixes-final-pytest",
+      "skip_reasons": {
+        "independent_LeRobot_export_environment": 6,
+        "LIBERO_metric_native_dependencies": 1,
+        "optional_frozen_LIBERO_fixture": 1
+      }
+    },
+    "frontend": {
+      "test_files_passed": 27,
+      "failed": 0,
+      "build": "passed",
+      "lint": "passed",
+      "format": "passed",
+      "warning": "Existing AssetPreview chunk exceeds 500 kB"
+    },
+    "browser_smoke": {
+      "status": "passed",
+      "views": 29,
+      "exit_code": 0,
+      "location": "Main worktree with installed runtimes and isolated temporary instance data",
+      "remaining_catalog_workers": 0
+    },
+    "browser_boundaries": {
+      "login_delay_500ms": {
+        "passed": true,
+        "workbench_links": 14
+      },
+      "route_lazy_chunk_and_api_each_delayed_500ms": {
+        "passed": true,
+        "route": "#/capture/live",
+        "chunk_ready": true,
+        "api_ready": true
+      },
+      "failed_logout": {
+        "passed": true,
+        "workbench_retained": true,
+        "error_visible": true,
+        "cookie_retained": true,
+        "button_reenabled": true
+      },
+      "successful_logout_retry": {
+        "passed": true,
+        "cookie_deleted": true,
+        "login_form_visible": true
+      },
+      "upload_401": {
+        "passed": true,
+        "login_form_visible": true,
+        "upload_panel_unmounted": true
+      },
+      "capture_preflight": {
+        "passed": true,
+        "scenarios": 5,
+        "checks": "Declaration action, strict 409 rejection, unchanged qualified cloud display, invalid parameters and v1/v2 protocols"
+      }
+    },
+    "independent_review": "Two read-only reviews found no remaining blocking regressions in the scoped fixes; additional capture declaration/cloud/preflight and smoke shutdown changes were independently reviewed. The pre-existing capture POST shutdown ordering is explicitly deferred in roadmap.",
+    "static_checks": {
+      "ruff": "passed",
+      "markdown_files": 49,
+      "broken_links": 0,
+      "validation_metadata_errors": 0,
+      "diff_check": "passed"
+    },
+    "initial_full_pytest": {
+      "passed": 8901,
+      "skipped": 8,
+      "warnings": 3,
+      "seconds": 651.28,
+      "scope": "Original eight fixes and dependency patches; final regression rerun after capture browsing fix"
+    },
+    "smoke_shutdown": {
+      "passed": true,
+      "isolation": "temporary data root; real app lifecycle and CatalogProcessLoader with a sleeping synthetic worker; no model/runtime scan",
+      "graceful_shutdown_seconds": 2,
+      "outer_kill_seconds": 10,
+      "shutdown_ms": 2323,
+      "server_signal": "SIGTERM",
+      "worker_alive_after_shutdown": false
+    },
+    "capture_admission_and_lifecycle": {
+      "passed": 68,
+      "scope": "Admission HTTP routes, local capture, native capture contracts and cluster controller; no formal native qualification"
+    }
+  },
+  "not_covered": [
+    "No new model/provider qualification, real GPU Kubernetes deployment or formal native benchmark acceptance; current execution identities remain pending requalification.",
+    "Independent LeRobot export environment is absent; official writer/reader checks remain pending.",
+    "The GLB format gate closes the reviewed parser path but does not declare all Pillow 12.3 advisories resolved. Python 3.11+/Pillow 13 control-plane migration and other fixed-runtime dependency triage remain in roadmap.",
+    "Production instance data, model weights and official source datasets were not modified.",
+    "Smoke shutdown validation covers read-only page requests. Existing capture POST preflight holds the capture lock and can delay service shutdown until strict catalog completion; separate lifecycle work is recorded in roadmap."
+  ],
+  "code_commits": [
+    "6acb46e8e1e3abce2057ebe1f49cbc584d389a3e",
+    "fb29b9d6b54d18aec9f3c4fc9029561ee0592721",
+    "0957319d18990e37590ee0cb88a02f62d04a9d81",
+    "ee0b105f9f1cacf6676d6686b1a1c96b40c8ea0b",
+    "53a39ff20f71adf2eb0b4261f4e04011ed18859f",
+    "1129134cea22f257ec045c25775fcebef5dc4678",
+    "bb5023c9819810d4b7d934755657d5289d6531ea",
+    "088a2b006b28cb53b945471a7e68e56b1345c55f",
+    "ffebecdcd7fa72c3454e8339a6fa864ed09e3bf3",
+    "7a8112a94bd92d56235a0cfd08d7ea48a277756d",
+    "738b2e0571c7311d21a1c406f01aa6745f7bceaa"
+  ],
+  "cleanup": {
+    "status": "completed",
+    "inventory": ".local-data/maintenance/review-fixes-20261117.json.gz",
+    "root_task_removed_entries": 140178,
+    "root_task_removed_logical_bytes": 1931011856,
+    "child_manifests_consolidated": 4,
+    "scope": "Task-owned pytest outputs, temporary npm cache, failed diagnostic fixtures and snapshots, and unused worktree build/bytecode artifacts. No running test process retained; obsolete child manifests consolidated into the single inventory.",
+    "preserved": "Current main frontend dist, installed environments, official source/assets, models, audit metadata and useful compact reproduction evidence. New Python installation cache retained at .cache/uv-review-fixes-20261117 (22M).",
+    "storage_summary": {
+      ".cache": {
+        "total": "154G",
+        "children": {
+          "conda": "840M",
+          "mesa_shader_cache": "2.0M",
+          "pip": "39M",
+          "uv-groot17-offline": "4.4G",
+          "uv-protobuf": "33M",
+          "warp": "7.9M",
+          "nvidia": "46M",
+          "jax": "584K",
+          "uv-robotwin": "8.1G",
+          "uv-robodojo-pi05": "15G",
+          "robocasa": "2.7M",
+          "wheels": "29G",
+          "retired-native-synthesis-20261113": "566M",
+          "robodojo-pi05": "4.0K",
+          "uv-review-fixes-20261117": "22M",
+          "huggingface": "201M",
+          "npm": "40K",
+          "ov": "9.4G",
+          "matplotlib": "932K",
+          "torch": "156K",
+          "downloads": "1.6G",
+          "robotwin": "1.3M",
+          "uv": "83G",
+          "uv-simpler": "726M",
+          "isaacsim-6.2": "2.0G"
+        }
+      },
+      ".local-data": {
+        "total": "100G",
+        "children": {
+          "platform": "2.2M",
+          "runtime-home": "8.7M",
+          "source-replay": "100G",
+          "maintenance": "17M",
+          "logs": "16K",
+          "model-bindings": "72K"
+        }
+      },
+      ".runtimes": {
+        "total": "219G",
+        "children": {
+          "tools": "2.2G",
+          "assets": "42G",
+          "envs": "132G",
+          "python": "495M",
+          "sources": "44G",
+          "overlays": "17M"
+        }
+      }
+    },
+    "assessment": "Storage organization matches the documented roles. Large retained areas are installation caches, official source replay, fixed runtimes and assets. Cache redundancy was not exhaustively audited. Models were not enumerated."
+  },
+  "integration_findings": [
+    {
+      "problem": "Real main-worktree smoke exposed capture-options synchronously hashing installed native assets for over 30 seconds.",
+      "fix": "Local options return unverified control declarations without native asset reads. Explicit start performs unchanged strict admission; cloud image/profile qualifications remain enforced."
+    },
+    {
+      "problem": "Killing uvicorn before its graceful request wait completed left independent catalog worker process groups alive.",
+      "fix": "Smoke gives uvicorn a bounded graceful request shutdown before its outer kill deadline, allowing lifespan cleanup; diagnostics report pending requests and preserve cleanup even if evidence writing fails."
+    }
+  ]
+}

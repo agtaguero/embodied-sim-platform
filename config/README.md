@@ -32,6 +32,8 @@ uv pip compile config/requirements/local.lock.txt --python-version 3.10 \
 因为该索引转存的部分通用包不发布摘要。升级版本时修改 `local.in` 或导出锁后重新生成并完整回归。
 `local.in` 的 `gymnasium[classic-control]` 在 1.4.0 解析为 `pygame-ce`，而现行锁固定 `pygame==2.6.1`
 且不安装该扩展；从 `local.in` 重新解析前须先确认取舍。
+控制面 Python 3.10 对应 Pillow 12.3.0；导出环境 Python 3.11 对应 Pillow 13.0.0，
+不能将导出锁的 Pillow 直接用于控制面。安全迁移及独立导出验收待办见[后续工作](../docs/design/roadmap.md)。
 
 ## 身份约束
 
