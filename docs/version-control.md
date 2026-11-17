@@ -35,10 +35,10 @@ fetch 失败须先定位网络、认证或引用问题并验证修复；不使�
 git add -- <已核对文件>
 git diff --cached
 git diff --cached --check
-git commit -m 'type(scope): 简洁说明'
+git commit -m 'type(scope): concise summary'
 ```
 
-采用 Conventional Commits，标题不超过 72 字符。完成独立、可验证改动后创建本地提交。
+采用 Conventional Commits，标题及正文使用英文，标题不超过 72 字符。完成独立、可验证改动后创建本地提交。
 共享目录的小型无交叉文档例外使用 `git commit --only -- <本次文件>`，并串行执行 Git 写操作。
 不提交他人在途修改，不用无差别 add、整树恢复、强制 clean 或 reset 处理共享工作区。
 验证失败先修复；需保留中断进度时用 `chore(wip)` 并记录缺项，不将其合入主线。
