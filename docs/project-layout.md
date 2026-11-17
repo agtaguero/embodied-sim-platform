@@ -17,6 +17,8 @@
 ## 数据根
 
 当前默认实例为 `.local-data/platform/`，可通过 `SIM_PLATFORM_DATA` 指定独立目录。
+数据根及其上级路径不能经过符号链接（资源字节存储绑定目录身份，服务会拒绝启动）；需要放到其他磁盘时
+直接指定真实路径或使用挂载点。
 SQLite、设置、运行、资源、生成数据和当前验收索引归该实例所有；不要把正式实例用于软件测试。
 共享官方源位于 `.local-data/source-replay/`，运行 HOME 位于 `.local-data/runtime-home/`，
 重建输入位于 `.local-data/model-bindings/`。后者即使文件名含 `before-retest`，仍可能被设置引用。
