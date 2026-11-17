@@ -12,11 +12,11 @@ spec.loader.exec_module(matrix)
 
 
 def test_matrix_blocks_active_and_unknown_live_work_before_start(monkeypatch):
-    monkeypatch.setattr(matrix.urllib.request, 'urlopen', lambda *a, **k: io.StringIO(json.dumps([
+    monkeypatch.setattr(matrix.PlatformHTTP, 'open', lambda *a, **k: io.StringIO(json.dumps([
         {'id': 'existing-user-job', 'status': 'running'}])))
     with pytest.raises(RuntimeError, match='existing-user-job'):
         matrix.live_idle('http://localhost:8080')
-    monkeypatch.setattr(matrix.urllib.request, 'urlopen', lambda *a, **k: io.StringIO(json.dumps([
+    monkeypatch.setattr(matrix.PlatformHTTP, 'open', lambda *a, **k: io.StringIO(json.dumps([
         {'id': 'unknown-user-job', 'status': 'new-status'}])))
     with pytest.raises(RuntimeError, match='unknown-user-job'):
         matrix.live_idle('http://localhost:8080')
@@ -25,14 +25,14 @@ def test_matrix_blocks_active_and_unknown_live_work_before_start(monkeypatch):
 def test_matrix_accepts_partial_terminal_jobs_and_checks_both_endpoints(monkeypatch):
     visited = []
 
-    def response(url, **kwargs):
-        visited.append(url)
+    def response(client, path, **kwargs):
+        visited.append(client.base_url + path)
         jobs = [{'id': 'partial-job', 'status': 'partial'},
                 {'id': 'finished-job', 'status': 'succeeded'},
                 {'id': 'failed-job', 'status': 'failed'}]
-        return io.StringIO(json.dumps({'items': jobs} if url.endswith('generations') else jobs))
+        return io.StringIO(json.dumps({'items': jobs} if path.endswith('generations') else jobs))
 
-    monkeypatch.setattr(matrix.urllib.request, 'urlopen', response)
+    monkeypatch.setattr(matrix.PlatformHTTP, 'open', response)
     matrix.live_idle('http://localhost:8080/')
     assert visited == ['http://localhost:8080/api/generations', 'http://localhost:8080/api/runs']
 
@@ -69,7 +69,7 @@ def test_resume_reports_existing_failures_without_reexecuting_workers(tmp_path, 
     monkeypatch.setenv('SIM_PLATFORM_RUNTIME_ROOT', str(tmp_path))
     monkeypatch.setattr(catalog, 'get_catalog', lambda *a, **k: {'items': [
         {'id': 'native.task', 'benchmark_id': 'maniskill', 'reason': '', 'identity_sha256': 'unchanged'}]})
-    monkeypatch.setattr(matrix, 'live_idle', lambda url: None)
+    monkeypatch.setattr(matrix, 'live_idle', lambda url, **kwargs: None)
     invoked = []
 
     def worker(command, **kwargs):
@@ -100,7 +100,7 @@ def test_paused_resume_retains_completed_recipe_summary(tmp_path, monkeypatch):
     monkeypatch.setattr(catalog, 'get_catalog', lambda *a, **k: {'items': [
         {'id': name, 'benchmark_id': 'maniskill', 'reason': '', 'identity_sha256': name}
         for name in ('finished', 'pending')]})
-    monkeypatch.setattr(matrix, 'live_idle', lambda url: None)
+    monkeypatch.setattr(matrix, 'live_idle', lambda url, **kwargs: None)
     stop = tmp_path / 'STOP'
     invoked = []
 

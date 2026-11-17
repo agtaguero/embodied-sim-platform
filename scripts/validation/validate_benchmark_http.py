@@ -4,9 +4,12 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import sys
 import time
-import urllib.request
 import uuid
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts.validation.http_client import PlatformHTTP
 
 
 def main():
@@ -14,17 +17,16 @@ def main():
     parser.add_argument('--url', default='http://127.0.0.1:8081')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--benchmark', action='append')
+    parser.add_argument('--auth-token-file', type=Path, help='Access token file for the target platform instance')
     args = parser.parse_args()
     if args.url.rstrip('/') != 'http://127.0.0.1:8081':
         parser.error('Use the isolated local acceptance service on port 8081')
+    client = PlatformHTTP(args.url, args.auth_token_file)
     args.output.mkdir(parents=True, exist_ok=False)
-    base = args.url.rstrip('/') + '/api'
 
     def request(path, data=None, method=None):
-        req = urllib.request.Request(base + path, data=None if data is None else json.dumps(data).encode(),
-                                     headers={'Content-Type': 'application/json', 'Idempotency-Key': str(uuid.uuid4())},
-                                     method=method or ('GET' if data is None else 'POST'))
-        with urllib.request.urlopen(req, timeout=60) as response:
+        with client.open('/api' + path, body=data, headers={'Idempotency-Key': str(uuid.uuid4())},
+                         method=method, timeout=60) as response:
             return json.load(response)
 
     report = {'scope': 'HTTP native execution, frozen provenance and actual JPEG previews; not policy evaluation',
@@ -60,7 +62,7 @@ def main():
             assert result['provenance']['task_manifest_sha256'] == benchmark['manifest_sha256']
             assert result['provenance']['task'] == payload['task_id']
             media = request('/runs/' + run['id'] + '/media')
-            with urllib.request.urlopen(base + '/runs/' + run['id'] + '/artifacts/preview.jpg') as response:
+            with client.open('/api/runs/' + run['id'] + '/artifacts/preview.jpg') as response:
                 frame = response.read()
             assert frame.startswith(b'\xff\xd8') and len(frame) > 1000
             (args.output / (benchmark['id'] + '.jpg')).write_bytes(frame)

@@ -20,6 +20,10 @@
 浏览器登录页用令牌换取 12 小时的 HttpOnly、SameSite=Strict 会话 Cookie，页面不保存令牌；
 脚本可直接发送 `Authorization: Bearer <令牌>`。更换令牌即作废全部会话。
 Kubernetes worker 回调使用各自 attempt 的 token，不经过此登录。
+HTTP 验收脚本统一支持 `--auth-token-file <目标实例的令牌文件>`；未指定时先读取
+`SIM_PLATFORM_AUTH_TOKEN`，再读取 `SIM_PLATFORM_DATA`（默认 `.local-data/platform/`）下的
+`auth-token`。隔离实例或远端验收须选择对应实例的凭据；令牌不作为命令行明文参数或报告字段。
+JSON、媒体下载和 Range 请求使用同一认证入口；验收客户端不跟随 HTTP 重定向。
 原生环境、源码与模型安装见[运行环境](runtime-layout.md)和[基准目录](../benchmarks/benchmarks.md)。
 使用固定规格，安装结果不等于任务验收通过；任务请求只选择已登记的入口。
 

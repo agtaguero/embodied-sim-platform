@@ -20,10 +20,10 @@ import subprocess
 import sys
 import time
 import traceback
-import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from scripts.validation.http_client import PlatformHTTP
 CAMERAS = ["robot0_agentview_left", "robot0_eye_in_hand"]
 TERMINAL = {"succeeded", "partial", "failed", "cancelled", "canceled", "interrupted", "completed", "complete"}
 
@@ -70,10 +70,11 @@ def official_pretrain_binding(runtime_root):
             "reason": "The original MimicGen train value was rejected by current RoboCasa object sampling; use its official pretrain value"}
 
 
-def idle(url):
+def idle(url, *, token_file=None):
     result = {"checked_at": now(), "coordination": "observed idle, not a global compute lease"}
+    client = PlatformHTTP(url, token_file)
     for endpoint in ("/api/runs?status=running", "/api/runs?status=queued", "/api/generations"):
-        with urllib.request.urlopen(url.rstrip("/") + endpoint, timeout=15) as response:
+        with client.open(endpoint, timeout=15) as response:
             data = json.load(response)
         items = data.get("items")
         if not isinstance(items, list):
@@ -270,6 +271,7 @@ def main():
     parser.add_argument("--runtime-root", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--live-url", default="http://127.0.0.1:8080")
+    parser.add_argument("--auth-token-file", type=Path, help="Access token file for the target platform instance")
     parser.add_argument("--phase", choices=("prepare", "generate"))
     parser.add_argument("--official-pretrain-compat", action="store_true",
                         help="Use the current official pretrain split label in one new, bounded generation attempt")
@@ -331,6 +333,7 @@ def main():
         report.update(prepared_source_reuse=reuse, official_pretrain_compat=True)
     save(report_path, report)
     environment = os.environ.copy()
+    environment.pop("SIM_PLATFORM_AUTH_TOKEN", None)
     environment.pop("PYTHONOPTIMIZE", None)
     environment.update(PYTHONDONTWRITEBYTECODE="1", PYTHONUNBUFFERED="1", MUJOCO_GL="egl",
         PYTHONPATH=os.pathsep.join((str(ROOT), str(args.runtime_root / ".runtimes/sources/robocasa-source"),
@@ -338,7 +341,7 @@ def main():
     try:
         phases = (("generate", 300),) if reuse else (("prepare", 600), ("generate", 300))
         for phase, seconds in phases:
-            preflight = idle(args.live_url)
+            preflight = idle(args.live_url, token_file=args.auth_token_file)
             save(args.output_dir / (phase + "-preflight.json"), preflight)
             marker = args.output_dir / (phase + "-attempt.json")
             with marker.open("x") as stream:

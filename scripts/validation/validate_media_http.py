@@ -7,8 +7,8 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
+import sys
 import time
-import urllib.request
 
 import imageio_ffmpeg
 import numpy as np
@@ -20,6 +20,8 @@ ROOT = next(
     if (parent / ".sim-platform-root").is_file()
     or ((parent / "local_platform").is_dir() and (parent / "scripts").is_dir())
 )
+sys.path.insert(0, str(ROOT))
+from scripts.validation.http_client import PlatformHTTP
 
 
 CASES = [
@@ -40,17 +42,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="http://127.0.0.1:8080")
     parser.add_argument("--output", type=Path, default=ROOT / "validation-local/media-http")
+    parser.add_argument("--auth-token-file", type=Path, help="Access token file for the target platform instance")
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--cpu-only", action="store_true")
     selection.add_argument("--benchmark", action="append", choices=sorted({case[0] for case in CASES}))
     args = parser.parse_args()
+    client = PlatformHTTP(args.url, args.auth_token_file)
     args.output.mkdir(parents=True, exist_ok=True)
 
     def request(path, body=None, headers=None):
-        content = None if body is None else json.dumps(body).encode()
-        req = urllib.request.Request(args.url + "/api" + path, data=content,
-                                     headers={"Content-Type": "application/json", **(headers or {})})
-        return urllib.request.urlopen(req, timeout=30)
+        return client.open('/api' + path, body=body, headers=headers)
 
     def get(path):
         with request(path) as response:

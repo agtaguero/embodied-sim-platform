@@ -17,18 +17,19 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from scripts.validation.http_client import PlatformHTTP
 TERMINAL = {"succeeded", "partial", "failed", "cancelled", "canceled", "interrupted", "completed"}
 EVIDENCE_PENDING = "该任务／方法／后端尚未完成当前版本的完整轨迹生成验收"
 
 
-def live_idle(base_url):
+def live_idle(base_url, *, token_file=None):
     """Reject observed generation/run activity; this is not a global GPU lock."""
+    client = PlatformHTTP(base_url, token_file)
     for endpoint in ("/api/generations", "/api/runs"):
-        with urllib.request.urlopen(base_url.rstrip("/") + endpoint, timeout=15) as response:
+        with client.open(endpoint, timeout=15) as response:
             result = json.load(response)
         items = result.get("items") if isinstance(result, dict) else result
         if not isinstance(items, list):
@@ -90,6 +91,7 @@ def main(argv=None):
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--prerequisite", type=Path, help="Prior two-episode reports, required for larger batches")
     parser.add_argument("--live-url", default="http://127.0.0.1:8080")
+    parser.add_argument("--auth-token-file", type=Path, help="Access token file for the target platform instance")
     parser.add_argument("--stop-file", type=Path)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--execute", action="store_true", help="Execute native workers; default only prepares preflight")
@@ -135,7 +137,7 @@ def main(argv=None):
                 raise ValueError("Recipe identity changed during matrix execution: " + recipe_id)
             if current.get("reason") not in {"", EVIDENCE_PENDING}:
                 raise ValueError("Recipe dependency changed during matrix execution: " + recipe_id)
-            live_idle(args.live_url)
+            live_idle(args.live_url, token_file=args.auth_token_file)
             command = [sys.executable, str(ROOT / "scripts/validation/validate_generation_capability.py"),
                        "--recipe-id", recipe_id, "--data-dir", str(args.output / "data"),
                        "--runtime-root", str(args.runtime_root), "--report", str(result_path),
@@ -144,6 +146,7 @@ def main(argv=None):
                 command.extend(["--" + name.replace("_", "-"), str(getattr(args, name))])
             print(json.dumps({"recipe_id": recipe_id, "status": "running"}), flush=True)
             environment = os.environ.copy()
+            environment.pop("SIM_PLATFORM_AUTH_TOKEN", None)
             environment["PYTHONPATH"] = str(ROOT) + os.pathsep + environment.get("PYTHONPATH", "")
             with (args.output / (recipe_id + ".log")).open("x") as log:
                 process = subprocess.run(command, cwd=ROOT, env=environment, stdout=log, stderr=subprocess.STDOUT)
