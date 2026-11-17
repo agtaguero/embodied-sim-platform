@@ -87,7 +87,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  border-top: 1px solid #e6eaf1;
+  border-top: 1px solid var(--border);
   padding: 10px 0;
 }
 .pc-selected li > span {
@@ -157,7 +157,7 @@
 }
 .pc-evidence {
   margin-top: 24px;
-  border-top: 1px solid #e3e8ef;
+  border-top: 1px solid var(--border);
   padding-top: 22px;
 }
 .pc-case-section {
@@ -181,7 +181,7 @@
 .protocol-comparison td {
   padding: 12px;
   vertical-align: top;
-  border-bottom: 1px solid #e3e8ef;
+  border-bottom: 1px solid var(--border);
   line-height: 1.65;
 }
 .protocol-comparison th {
@@ -213,10 +213,10 @@
   max-height: 260px;
   overflow: auto;
   background: #f8fafd;
-  border: 1px solid #e2e7ef;
+  border: 1px solid var(--border);
   border-radius: 5px;
   padding: 10px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
   margin: 9px 0;
 }

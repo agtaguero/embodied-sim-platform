@@ -23,7 +23,7 @@
 }
 .scene-library {
   padding: 14px;
-  border: 1px solid #e2e7ef;
+  border: 1px solid var(--border);
   border-radius: 8px;
   background: #f8f9fc;
 }
@@ -40,7 +40,7 @@
   display: block;
   width: 100%;
   border: 0;
-  border-bottom: 1px solid #e4e8f0;
+  border-bottom: 1px solid var(--border);
   background: white;
   padding: 10px 12px;
   text-align: left;
@@ -137,7 +137,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  border-bottom: 1px solid #e4e8f0;
+  border-bottom: 1px solid var(--border);
   padding-bottom: 14px;
 }
 .scene-settings .scene-vector {
@@ -157,7 +157,7 @@
   align-items: end;
   flex-wrap: wrap;
   gap: 10px;
-  border-top: 1px solid #e4e8f0;
+  border-top: 1px solid var(--border);
   padding-top: 16px;
 }
 .scene-save-bar label {

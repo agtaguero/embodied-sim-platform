@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { KeyRound, LogOut } from 'lucide-react'
+import { Box, KeyRound, LogOut } from 'lucide-react'
 import { api, AUTH_REQUIRED_EVENT } from '../../shared/api'
 import './AccessGate.css'
 
@@ -55,6 +55,17 @@ export default function AccessGate({ children }: { children: ReactNode }) {
   return (
     <main className="access-gate">
       <form className="access-card" onSubmit={(event) => void submit(event)} aria-label="平台登录">
+        <div className="access-brand" aria-hidden="true">
+          <span className="brand-mark">
+            <Box size={21} strokeWidth={1.65} />
+          </span>
+          <span>
+            <strong>
+              SIM<span>LAB</span>
+            </strong>
+            <small>具身仿真工作台</small>
+          </span>
+        </div>
         <h1>
           <KeyRound size={20} />
           本地仿真工作台
@@ -98,7 +109,7 @@ export default function AccessGate({ children }: { children: ReactNode }) {
                 {error}
               </p>
             )}
-            <button className="button" type="submit" disabled={busy || !token}>
+            <button className="button primary" type="submit" disabled={busy || !token}>
               {busy ? '正在登录…' : '登录'}
             </button>
           </>

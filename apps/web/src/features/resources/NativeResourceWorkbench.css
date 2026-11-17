@@ -51,11 +51,11 @@
 }
 .native-selection code {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 4px;
 }
 .native-feedback {
-  border: 1px solid #cedfd5;
+  border: 1px solid var(--border);
   background: #f4faf6;
   color: #39694c;
   border-radius: 6px;
@@ -93,20 +93,20 @@
   min-width: 0;
 }
 .native-trial-list {
-  border: 1px solid #e4e8ef;
+  border: 1px solid var(--border);
   border-radius: 6px;
   overflow: hidden;
 }
 .native-trial-list code {
   display: block;
   overflow-wrap: anywhere;
-  font-size: 11px;
+  font-size: 12px;
 }
 .native-history .registry-pagination {
   padding: 13px 0;
 }
 .native-history .registry-pagination label {
-  font-size: 11px;
+  font-size: 12px;
   flex-direction: row;
   align-items: center;
   gap: 6px;
@@ -153,12 +153,12 @@
 .native-images img {
   display: block;
   width: 100%;
-  border: 1px solid #e5e8ef;
+  border: 1px solid var(--border);
   border-radius: 6px;
 }
 .native-images figcaption {
   font-size: 12px;
-  color: #6d7a90;
+  color: var(--text-muted);
   margin-top: 5px;
 }
 .native-identity {
@@ -171,7 +171,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
-  border-top: 1px solid #e7eaf0;
+  border-top: 1px solid var(--border);
   padding-top: 16px;
 }
 .native-trial-delete p {
@@ -200,7 +200,7 @@
     grid-template-columns: 1fr;
   }
   .native-workbench-step + .native-workbench-step {
-    border-top: 1px solid #e8ebf2;
+    border-top: 1px solid var(--border);
     padding-top: 18px;
   }
   .native-trial-list {

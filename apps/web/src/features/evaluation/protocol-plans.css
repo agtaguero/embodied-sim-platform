@@ -57,7 +57,7 @@
 .pp-detail-tabs button {
   font: inherit;
   padding: 8px 13px;
-  border: 1px solid #dce2eb;
+  border: 1px solid var(--border);
   border-radius: 7px;
   background: white;
   color: #526175;
@@ -117,7 +117,7 @@
 }
 .protocol-workspace td small {
   display: block;
-  color: #69788d;
+  color: var(--text-muted);
   margin-top: 5px;
   font-size: 12px;
 }
@@ -130,7 +130,7 @@
 .pp-status {
   display: inline-block;
   padding: 4px 8px;
-  border: 1px solid #dbe1ea;
+  border: 1px solid var(--border);
   border-radius: 5px;
   color: #667389;
   font-size: 12px;
@@ -157,7 +157,7 @@
 }
 .pp-empty {
   background: white;
-  border: 1px solid #e0e5ee;
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 60px 24px;
   text-align: center;
@@ -230,7 +230,7 @@
 }
 .pp-detail-tabs {
   padding: 16px 0;
-  border-bottom: 1px solid #e3e8ef;
+  border-bottom: 1px solid var(--border);
   margin-bottom: 20px;
 }
 .pp-metrics,
@@ -278,7 +278,7 @@
   font-size: 13px;
 }
 .pp-identities code {
-  font-size: 11px;
+  font-size: 12px;
 }
 .protocol-workspace details {
   margin: 16px 0;
@@ -311,7 +311,7 @@
 .protocol-steps button {
   width: 100%;
   text-align: left;
-  border: 1px solid #dce3ec;
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 12px;
   font: inherit;
@@ -326,7 +326,7 @@
   background: #f5f0fc;
 }
 .protocol-step-panel {
-  border-top: 1px solid #e5e9f1;
+  border-top: 1px solid var(--border);
   padding-top: 18px;
 }
 .protocol-form {
@@ -343,7 +343,7 @@
 }
 .protocol-editor label small {
   font-size: 12px;
-  color: #69788d;
+  color: var(--text-muted);
   overflow-wrap: anywhere;
 }
 .protocol-editor fieldset {
@@ -376,7 +376,7 @@
 }
 .protocol-choices small {
   display: block;
-  color: #69788d;
+  color: var(--text-muted);
   font-size: 12px;
 }
 .protocol-scope-options {
@@ -420,7 +420,7 @@
   border-radius: 8px;
 }
 .protocol-preview {
-  border-top: 1px solid #e5e9f1;
+  border-top: 1px solid var(--border);
   margin-top: 20px;
   padding-top: 18px;
 }

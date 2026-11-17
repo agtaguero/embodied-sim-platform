@@ -48,7 +48,7 @@
   border: 1px solid #e4e9f1;
   border-radius: 6px;
   color: #69758a;
-  font-size: 11px;
+  font-size: 12px;
   padding: 7px;
   text-align: center;
 }
@@ -101,7 +101,7 @@
   display: flex;
   gap: 5px;
   flex-wrap: wrap;
-  color: #748096;
+  color: var(--text-muted);
 }
 .asset-capability-engine {
   display: inline-block;
@@ -110,7 +110,7 @@
   border-radius: 4px;
   padding: 2px 6px;
   color: #53617b;
-  font-size: 11px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 .asset-capability-stages {
@@ -129,8 +129,8 @@
   min-width: 0;
 }
 .asset-capability-stages dt {
-  color: #728097;
-  font-size: 11px;
+  color: var(--text-muted);
+  font-size: 12px;
 }
 .asset-capability-stages dd {
   margin: 0;
@@ -140,7 +140,7 @@
 .asset-capability-status {
   display: inline-block;
   font-weight: 600;
-  color: #738096;
+  color: var(--text-muted);
   overflow-wrap: anywhere;
 }
 .asset-capability-status.passed {
@@ -158,18 +158,18 @@
 }
 .asset-capability-history-note {
   color: #7b6c52;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.65;
 }
 .asset-capability-dependency-line {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  font-size: 11px;
-  color: #6e7c93;
+  font-size: 12px;
+  color: var(--text-muted);
 }
 .asset-capability-expand {
-  border-top: 1px solid #e8ecf4;
+  border-top: 1px solid var(--border);
   padding-top: 8px;
 }
 .asset-capability-expand > summary {
@@ -216,8 +216,8 @@
   align-self: flex-start;
 }
 .asset-capability-evidence code {
-  font-size: 10px;
-  color: #7d8799;
+  font-size: 12px;
+  color: var(--text-muted);
   overflow-wrap: anywhere;
 }
 .asset-capability-dependencies,
@@ -246,12 +246,12 @@
   align-items: center;
   gap: 7px;
   flex-wrap: wrap;
-  color: #758198;
+  color: var(--text-muted);
   min-width: 0;
 }
 .asset-capability-source code {
   overflow-wrap: anywhere;
-  font-size: 11px;
+  font-size: 12px;
 }
 .asset-capability-source button {
   font-size: 12px !important;
@@ -270,9 +270,9 @@
 }
 .asset-capability-adaptations > details > summary > span:last-child {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 4px;
-  color: #738098;
+  color: var(--text-muted);
 }
 .asset-capability-adaptation-body {
   display: flex;
@@ -287,7 +287,7 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  color: #76829a;
+  color: var(--text-muted);
 }
 .asset-capability-load-error .text-button {
   display: inline-flex;

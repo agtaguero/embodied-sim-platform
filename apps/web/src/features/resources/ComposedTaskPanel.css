@@ -15,7 +15,7 @@
 }
 .composed-selection code {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 4px;
 }
 .composed-task-form {
@@ -44,7 +44,7 @@
 .composed-feedback {
   width: 100%;
   padding: 12px;
-  border: 1px solid #cedfd5;
+  border: 1px solid var(--border);
   border-radius: 7px;
   background: #f4faf6;
   color: #39694c;
@@ -89,13 +89,13 @@
   min-width: 0;
 }
 .composed-trial-list {
-  border: 1px solid #e4e8ef;
+  border: 1px solid var(--border);
   border-radius: 7px;
   overflow: hidden;
 }
 .composed-trial-list code {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   overflow-wrap: anywhere;
   margin-top: 5px;
 }
@@ -145,7 +145,7 @@
 .composed-images figcaption {
   margin-top: 6px;
   font-size: 12px;
-  color: #6d7a90;
+  color: var(--text-muted);
 }
 .composed-task-panel a.button {
   text-decoration: none;
@@ -154,7 +154,7 @@
 }
 .composed-delete {
   margin-top: 20px;
-  border-top: 1px solid #e7eaf0;
+  border-top: 1px solid var(--border);
   padding-top: 14px;
 }
 .composed-delete .button {

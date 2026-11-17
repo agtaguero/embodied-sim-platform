@@ -48,7 +48,7 @@
 }
 .native-model-grid article {
   min-width: 0;
-  border: 1px solid #e3e8ef;
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 18px;
   background: white;

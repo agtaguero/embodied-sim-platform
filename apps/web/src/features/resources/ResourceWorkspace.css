@@ -8,7 +8,7 @@
   padding: 8px 0;
 }
 .resource-detail-tabs button {
-  border: 1px solid var(--border, #dbe2ea);
+  border: 1px solid var(--border, var(--border));
   border-radius: 8px;
   padding: 9px 13px;
   background: var(--surface, #fff);
@@ -39,7 +39,7 @@
 .resource-flow button {
   min-width: 0;
   text-align: left;
-  border: 1px solid #dbe2ea;
+  border: 1px solid var(--border);
   border-radius: 12px;
   background: #f8fafc;
   padding: 18px;

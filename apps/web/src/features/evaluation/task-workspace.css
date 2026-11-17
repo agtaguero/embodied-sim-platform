@@ -98,13 +98,13 @@
   flex-wrap: wrap;
   gap: 7px;
   padding: 16px 0;
-  border-bottom: 1px solid #e3e8ef;
+  border-bottom: 1px solid var(--border);
   margin-bottom: 20px;
 }
 .tw-tabs button {
   font: inherit;
   padding: 8px 13px;
-  border: 1px solid #dce2eb;
+  border: 1px solid var(--border);
   border-radius: 7px;
   background: white;
   color: #526175;
@@ -129,7 +129,7 @@
 .tw-steps button {
   width: 100%;
   text-align: left;
-  border: 1px solid #dce3ec;
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 12px;
   font: inherit;
@@ -176,7 +176,7 @@
 }
 .task-workspace .tw-record-table small {
   display: block;
-  color: #69788d;
+  color: var(--text-muted);
   margin-top: 5px;
   font-size: 12px;
 }
@@ -246,7 +246,7 @@
 }
 .tw-empty {
   background: white;
-  border: 1px solid #e0e5ee;
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 45px 24px;
   text-align: center;
@@ -278,7 +278,7 @@
   margin-bottom: 12px;
 }
 .task-workspace code {
-  font-size: 11px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 .task-workspace .registry-error {

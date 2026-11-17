@@ -342,13 +342,6 @@ export default function App() {
             <small>具身仿真工作台</small>
           </span>
         </a>
-        <div className="workspace">
-          <span className="workspace-icon">L</span>
-          <div>
-            本地工作空间<small>Local workspace</small>
-          </div>
-          <span className="workspace-status" title="本地模式" />
-        </div>
         <div className="workspace-navigation-scroll">
           <a
             className={`nav-item ${section === 'overview' ? 'active' : ''}`}
@@ -426,7 +419,9 @@ export default function App() {
             <span className="local-badge">
               <span /> 本机运行
             </span>
-            <span className="user-avatar">L</span>
+            <span className="user-avatar" aria-hidden="true">
+              L
+            </span>
           </div>
         </header>
         <main>
@@ -513,8 +508,10 @@ export default function App() {
                           href={workspaceHref(item.section, item.view)}
                         >
                           <div className="workspace-module-top">
+                            <span className="workspace-module-icon">
+                              <item.icon size={22} strokeWidth={1.7} />
+                            </span>
                             <span>{item.step}</span>
-                            <item.icon size={25} />
                           </div>
                           <h2>{item.name}</h2>
                           <p>{item.summary}</p>

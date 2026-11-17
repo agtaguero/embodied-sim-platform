@@ -15,7 +15,7 @@
 .capture-setup select {
   width: 100%;
   padding: 9px 11px;
-  border: 1px solid var(--border, #dce2ea);
+  border: 1px solid var(--border, var(--border));
   border-radius: 7px;
   background: white;
 }
@@ -87,7 +87,7 @@
   overflow-wrap: anywhere;
 }
 .capture-protocol {
-  border-top: 1px solid #e5e9ef;
+  border-top: 1px solid var(--border);
   padding-top: 18px;
   font-size: 13px;
   line-height: 1.7;

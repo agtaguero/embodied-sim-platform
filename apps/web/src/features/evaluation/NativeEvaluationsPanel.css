@@ -37,7 +37,7 @@
   min-width: 0;
   padding: 20px;
   background: white;
-  border: 1px solid #e3e8ef;
+  border: 1px solid var(--border);
   border-radius: 14px;
 }
 .native-eval-workspace p,
@@ -81,7 +81,7 @@
 .native-eval-progress {
   margin: 16px 0;
   padding: 16px;
-  border: 1px solid #e0e5ee;
+  border: 1px solid var(--border);
   border-radius: 10px;
   background: #f8faff;
   overflow-wrap: anywhere;
@@ -111,7 +111,7 @@
 }
 .native-eval-stream {
   min-width: 0;
-  border-top: 1px solid #e3e8ef;
+  border-top: 1px solid var(--border);
   padding-top: 16px;
 }
 .native-eval-case code {
@@ -119,7 +119,7 @@
 }
 .native-eval-case {
   margin-top: 20px;
-  border-top: 1px solid #e3e8ef;
+  border-top: 1px solid var(--border);
   padding-top: 16px;
 }
 .native-eval-videos {

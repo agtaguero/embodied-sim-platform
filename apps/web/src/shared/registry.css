@@ -78,7 +78,7 @@
 .registry-toolbar {
   background: #fff;
   padding: 15px;
-  border: 1px solid #e4e8f0;
+  border: 1px solid var(--border);
   border-radius: 10px;
   align-items: end;
 }
@@ -131,11 +131,11 @@
 .registry-center select:disabled,
 .registry-center textarea:disabled {
   background: #f1f3f7;
-  color: #7d8798;
+  color: var(--text-muted);
 }
 .registry-center small {
   font-size: 12px;
-  color: #727d90;
+  color: var(--text-muted);
   line-height: 1.65;
 }
 .registry-tabs {
@@ -172,7 +172,7 @@
 }
 .registry-panel-header {
   padding: 17px 19px;
-  border-bottom: 1px solid #e9edf3;
+  border-bottom: 1px solid var(--border);
   display: flex;
   justify-content: space-between;
   gap: 12px;
@@ -189,7 +189,7 @@
   width: 100%;
   padding: 15px 18px;
   border: 0;
-  border-bottom: 1px solid #edf0f5;
+  border-bottom: 1px solid var(--border);
   background: #fff;
   text-align: left;
   font: inherit;
@@ -239,7 +239,7 @@
   padding: 3px 7px;
   background: #edf1f7;
   color: #536580;
-  font-size: 11px;
+  font-size: 12px;
   border: 1px solid #dfe5ef;
 }
 .registry-chip.official {
@@ -260,7 +260,7 @@
   font-size: 13px;
 }
 .registry-metadata dt {
-  color: #7a8496;
+  color: var(--text-muted);
 }
 .registry-metadata dd {
   margin: 0;
@@ -276,7 +276,7 @@
   word-break: break-word;
   max-height: 300px;
   overflow: auto;
-  border: 1px solid #e2e7ef;
+  border: 1px solid var(--border);
   border-radius: 6px;
   background: #f7f9fc;
   padding: 12px;
@@ -330,11 +330,11 @@
 .registry-empty {
   padding: 35px 22px;
   text-align: center;
-  color: #788397;
+  color: var(--text-muted);
 }
 .registry-empty svg {
   margin-bottom: 9px;
-  color: #a3adbd;
+  color: var(--info-text);
 }
 .registry-empty strong {
   display: block;
@@ -351,7 +351,7 @@
   display: flex;
   justify-content: center;
   gap: 9px;
-  color: #77859e;
+  color: var(--info-text);
 }
 .registry-pagination {
   display: flex;
@@ -359,7 +359,7 @@
   justify-content: space-between;
   gap: 10px;
   padding: 14px 18px;
-  border-top: 1px solid #e9edf4;
+  border-top: 1px solid var(--border);
   font-size: 12px;
   flex-wrap: wrap;
 }
@@ -370,7 +370,7 @@
 }
 .registry-divider {
   border: 0;
-  border-top: 1px solid #e6eaf1;
+  border-top: 1px solid var(--border);
   width: 100%;
   margin: 1px 0;
 }
@@ -386,7 +386,7 @@
 .registry-table th,
 .registry-table td {
   padding: 9px 10px;
-  border: 1px solid #e5eaf1;
+  border: 1px solid var(--border);
   text-align: left;
   vertical-align: top;
   overflow-wrap: anywhere;
@@ -427,7 +427,7 @@
 }
 .registry-count {
   font-size: 12px;
-  color: #7b879a;
+  color: var(--text-muted);
   white-space: nowrap;
 }
 .registry-ref-list {
@@ -570,11 +570,11 @@
 }
 .registry-chip.verified {
   background: #edf8f1;
-  border-color: #cfe5d7;
+  border-color: var(--border);
   color: #3c7655;
 }
 .registry-composition-preview {
-  border: 1px solid #d4e6da;
+  border: 1px solid var(--border);
   border-radius: 8px;
   background: #f6fbf8;
   padding: 17px;
@@ -596,7 +596,7 @@
 }
 .registry-composition-counts > div {
   background: #fff;
-  border: 1px solid #e0ebe4;
+  border: 1px solid var(--border);
   padding: 12px;
   border-radius: 6px;
 }
@@ -679,7 +679,7 @@
   gap: 6px 12px;
 }
 .registry-dataset-card dt {
-  color: #788297;
+  color: var(--text-muted);
 }
 .registry-dataset-card dd {
   margin: 0;
@@ -691,7 +691,7 @@
 }
 .registry-card-id {
   overflow-wrap: anywhere;
-  border-top: 1px solid #edf0f5;
+  border-top: 1px solid var(--border);
   padding-top: 9px;
   margin-top: auto;
 }
@@ -717,10 +717,10 @@
   gap: 12px;
 }
 .registry-lineage p {
-  color: #747e8e;
+  color: var(--text-muted);
   font-size: 12px;
 }
 .registry-panel-body > .registry-tabs {
   padding-bottom: 12px;
-  border-bottom: 1px solid #edf0f5;
+  border-bottom: 1px solid var(--border);
 }

@@ -3,7 +3,7 @@
   flex-direction: column;
   align-items: stretch;
   gap: 13px;
-  border-top: 1px solid #e2e7ef;
+  border-top: 1px solid var(--border);
   padding-top: 18px;
   min-width: 0;
 }
@@ -32,7 +32,7 @@
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 11px;
+  font-size: 12px;
 }
 .asset-preview label {
   min-width: 0;
@@ -56,8 +56,8 @@
 }
 .asset-inspection-stages span,
 .asset-inspection-stages small {
-  color: #6d798e;
-  font-size: 11px;
+  color: var(--text-muted);
+  font-size: 12px;
 }
 .asset-inspection-stages strong {
   font-size: 13px;
@@ -77,7 +77,7 @@
   margin: 0;
 }
 .asset-model-facts dt {
-  color: #748097;
+  color: var(--text-muted);
 }
 .asset-model-facts dd {
   margin: 0;
@@ -95,7 +95,7 @@
 .asset-preview-limits {
   padding-left: 20px;
   margin: 0;
-  color: #707d90;
+  color: var(--text-muted);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -116,14 +116,14 @@
 .asset-viewer-toolbar .button {
   padding: 6px 9px;
   min-height: 31px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .asset-viewer-toolbar label {
   display: flex;
   flex-direction: row;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 .asset-viewer-toolbar input[type='checkbox'] {
@@ -135,7 +135,7 @@
   width: 66px;
   padding: 4px;
   min-height: 29px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .asset-viewer-stage {
   position: relative;
@@ -169,17 +169,17 @@
   overflow-wrap: anywhere;
 }
 .asset-viewer .asset-viewer-help {
-  font-size: 11px;
-  color: #6c7b91;
+  font-size: 12px;
+  color: var(--text-muted);
   line-height: 1.7;
   padding: 10px 12px;
-  border-top: 1px solid #e2e7ef;
+  border-top: 1px solid var(--border);
 }
 .asset-preview details {
   min-width: 0;
 }
 .asset-preview details p {
-  font-size: 11px;
+  font-size: 12px;
   overflow-wrap: anywhere;
   margin-top: 8px;
 }

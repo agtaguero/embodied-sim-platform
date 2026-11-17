@@ -3,39 +3,86 @@
   display: grid;
   place-items: center;
   padding: 16px;
-  background: var(--bg, #f6f7f9);
+  background:
+    radial-gradient(1100px 520px at 12% -10%, #e4ddff 0%, transparent 60%),
+    radial-gradient(900px 480px at 110% 110%, #dde9ff 0%, transparent 55%), var(--bg);
 }
 .access-card {
   width: min(420px, 100%);
   display: grid;
-  gap: 14px;
-  padding: 24px;
-  border-radius: 10px;
-  background: var(--panel, #fff);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+  gap: 16px;
+  padding: 32px 30px 28px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 24px 48px rgba(16, 24, 40, 0.1);
+}
+.access-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.access-brand .brand-mark {
+  color: #fff;
+}
+.access-brand strong {
+  display: block;
+  font-size: 18px;
+  letter-spacing: 1.2px;
+  font-weight: 750;
+}
+.access-brand strong span {
+  font-weight: 400;
+}
+.access-brand small {
+  display: block;
+  font-size: 12px;
+  color: var(--text-muted);
+  letter-spacing: 1px;
 }
 .access-card h1 {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 18px;
+  font-size: 20px;
+}
+.access-card h1 svg {
+  color: var(--accent-text);
 }
 .access-card p {
   margin: 0;
-  line-height: 1.6;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.access-card code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-size: 12px;
 }
 .access-card label {
   display: grid;
   gap: 6px;
+  font-size: 13px;
   font-weight: 600;
+  color: var(--text-secondary);
 }
 .access-card input {
-  padding: 8px 10px;
-  border: 1px solid var(--border, #d0d5dd);
-  border-radius: 6px;
-  font: inherit;
+  height: 40px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+}
+.access-card .button {
+  min-height: 40px;
+  margin-top: 4px;
 }
 .access-error {
-  color: var(--danger, #b42318);
+  color: var(--danger-text) !important;
+}
+.access-error .text-button {
+  margin-left: 8px;
 }
