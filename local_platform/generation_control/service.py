@@ -265,8 +265,14 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             self.dispatch_pool.close()
         # Failed termination/receipt verification retains the attempt even if
         # its dispatcher already returned. Retry only cleanup, never execution.
+        # One lease still held by a helper must not skip the others or leave
+        # jobs looking active; it stays recorded and the first error is raised.
+        errors = []
         for job_id, lease in tuple(self.capacity_leases.items()):
-            self._reap_capacity(job_id, self.processes.get(job_id), lease, 'interrupted')
+            try:
+                self._reap_capacity(job_id, self.processes.get(job_id), lease, 'interrupted')
+            except BaseException as exc:
+                errors.append(exc)
         with self.lock:
             for job in self.list_jobs()["items"]:
                 if job["status"] not in TERMINAL:
@@ -274,6 +280,8 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             self.thread = None
             self.threads = []
             self.dispatch_pool = None
+        if errors:
+            raise errors[0]
 
     def _resource(self, kind, resource_id):
         if not isinstance(resource_id, str) or not resource_id or Path(resource_id).name != resource_id or resource_id in {".", ".."}:

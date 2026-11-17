@@ -594,3 +594,29 @@ def test_streamed_import_writes_every_chunk_in_order(setup, monkeypatch):
     assert response.status_code == 201, response.text
     assert received == [b"".join(chunks)]
     assert not list((service.root / "uploads").iterdir())
+
+
+def test_close_releases_every_lease_even_when_one_helper_still_holds_its_own(setup):
+    from local_platform.execution_capacity import InheritedLeaseBusy
+    service, _, _ = setup
+    released = []
+
+    class Lease:
+        def __init__(self, name, busy):
+            self.name, self.busy = name, busy
+
+        def release(self, *, outcome):
+            if self.busy:
+                self.busy = False
+                raise InheritedLeaseBusy('helper still alive')
+            released.append((self.name, outcome))
+
+    for name in ('held', 'free'):
+        service._job_dir(name).mkdir(parents=True)
+    service.capacity_leases.update({'held': Lease('held', True), 'free': Lease('free', False)})
+    with pytest.raises(InheritedLeaseBusy):
+        service.close()
+    assert released == [('free', 'interrupted')]
+    assert set(service.capacity_leases) == {'held'} and service.threads == []
+    service.close()
+    assert released == [('free', 'interrupted'), ('held', 'interrupted')] and not service.capacity_leases
