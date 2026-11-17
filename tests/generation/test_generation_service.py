@@ -158,9 +158,9 @@ def test_cancel_preserves_candidate_boundary_and_releases_compute(setup):
     wait(service, first["id"], lambda job: job["accepted_episodes"] == 1)
     assert client.post("/api/generations/" + first["id"] + "/cancel").json()["status"] == "cancelled"
     deadline = time.monotonic() + 10
-    while service.processes and time.monotonic() < deadline:
+    while (service.processes or service.executing) and time.monotonic() < deadline:
         time.sleep(.025)
-    assert not service.processes
+    assert not service.processes and not service.executing
     assert service.job(first["id"])["stopped_reason"] == "user_cancelled"
     retried = client.post("/api/generations/" + first["id"] + "/retry").json()
     assert wait(service, retried["id"])["status"] == "succeeded"

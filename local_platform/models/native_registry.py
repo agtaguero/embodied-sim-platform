@@ -3,10 +3,12 @@ from pathlib import Path
 import queue
 import subprocess
 import threading
+import uuid
 from local_platform.worker_resources import DispatchPool
 import time
 from local_platform.native.environment import process_environment
 from local_platform.native.serde import now
+from local_platform.native.supervised_process import SupervisedProcess
 ROOT = Path(__file__).resolve().parents[2]
 PATH_FIELDS = ("binding_path", "model_python", "native_python", "native_source")
 
@@ -68,7 +70,9 @@ class NativeModelRegistry:
             lease.assert_current()
             if cancelled():
                 raise RuntimeError("Qualification cancelled")
-            process = subprocess.Popen(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
+            process = SupervisedProcess(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
+                receipt_path=self.models.directory / "models" / identifier / ("cleanup-" + uuid.uuid4().hex + ".json"),
+                started=lambda child: self.processes.__setitem__(identifier, child),
                 start_new_session=True, pass_fds=_execution_pass_fds(self.compute_lock, lease),
                 env=lease.child_environment(process_environment({}) if environment is None else environment))
             self.processes[identifier] = process

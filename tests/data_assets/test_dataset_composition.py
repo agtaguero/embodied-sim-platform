@@ -221,7 +221,7 @@ def test_composition_keeps_cpu_lease_through_worker_and_publication(services, mo
     _, _, bridge, composition = services
     one, _ = parent(services)
     composition.capacity.configure(task_cpu_slots=2)
-    popen, ensure_published = module.subprocess.Popen, bridge.ensure_published
+    popen, ensure_published = module.SupervisedProcess, bridge.ensure_published
     launches, publications = [], []
     def inspect(*args, **kwargs):
         active = composition.capacity.snapshot()['active']
@@ -236,12 +236,57 @@ def test_composition_keeps_cpu_lease_through_worker_and_publication(services, mo
         assert len(active) == 1 and active[0]['scope'] == 'dataset_composition'
         publications.append(active[0]['id'])
         return ensure_published(*args, **kwargs)
-    monkeypatch.setattr(module.subprocess, 'Popen', inspect)
+    monkeypatch.setattr(module, 'SupervisedProcess', inspect)
     monkeypatch.setattr(bridge, 'ensure_published', publish_with_lease)
     operation = publish(services, spec(one))
     assert operation['status'] == 'READY' and publications
     assert set(launches) == {'composition_preview', 'dataset_composition'}
     assert not composition.capacity.snapshot()['active']
+
+
+def test_preview_cleanup_failure_retains_inputs_and_parent_pins_until_close(services, monkeypatch):
+    from local_platform.data_assets import composition as module
+    _, assets, _, composition = services
+    one, _ = parent(services)
+    original = module.reap_process
+
+    def failed_reap(process):
+        raise RuntimeError('controlled preview cleanup failure')
+
+    monkeypatch.setattr(module, 'reap_process', failed_reap)
+    with pytest.raises(RuntimeError, match='preview cleanup failure'):
+        composition.preview(spec(one))
+    assert composition.processes and composition.pending_scratch and composition.pending_previews
+    assert all(path.exists() for path in composition.pending_scratch.values())
+    assert assets.references(one['version_id'])['items']
+    with pytest.raises(RuntimeError, match='preview cleanup failure'):
+        composition.close()
+    monkeypatch.setattr(module, 'reap_process', original)
+    composition.close()
+    assert not composition.processes and not composition.pending_leases
+    assert not composition.pending_scratch and not composition.pending_previews
+    assert not list(composition.root.glob('preview-*'))
+    assert not assets.references(one['version_id'])['items']
+
+
+def test_preview_post_spawn_failure_retains_process_and_inputs_for_close(services, monkeypatch):
+    from local_platform.data_assets import composition as module
+    _, assets, _, composition = services
+    one, _ = parent(services)
+    original = module.SupervisedProcess
+
+    def fail_after_start(*args, **kwargs):
+        original(*args, **kwargs)
+        raise RuntimeError('controlled post-spawn failure')
+
+    monkeypatch.setattr(module, 'SupervisedProcess', fail_after_start)
+    with pytest.raises(RuntimeError):
+        composition.preview(spec(one))
+    assert composition.processes and composition.pending_scratch and composition.pending_leases
+    assert assets.references(one['version_id'])['items']
+    composition.close()
+    assert not composition.processes and not composition.pending_scratch and not composition.pending_leases
+    assert not assets.references(one['version_id'])['items']
 
 
 def test_http_strict_inputs_preview_and_publish(services):

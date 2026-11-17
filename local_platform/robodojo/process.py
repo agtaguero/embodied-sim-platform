@@ -84,7 +84,11 @@ def execute(spec, policy_command, inventory, *, policy_port, wall_seconds,
                 ready_deadline = min(deadline, time.monotonic() + startup_seconds)
                 while True:
                     check()
-                    if listening(policy.pid, policy_port):
+                    try:
+                        worker_pid = policy.worker_pid
+                    except FileNotFoundError:
+                        worker_pid = None
+                    if worker_pid is not None and listening(worker_pid, policy_port):
                         break
                     if time.monotonic() >= ready_deadline:
                         raise TimeoutError("Native policy startup budget exhausted")

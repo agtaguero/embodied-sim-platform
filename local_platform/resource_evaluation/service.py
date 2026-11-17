@@ -21,6 +21,7 @@ from ..vla.catalog import MODELS as VLA_MODELS
 from .bindings import ResourceEvaluationBindings, ROOT, implementation_identity
 from .models import ResourceEvaluationRequest
 from local_platform.native.environment import allowed_environment
+from local_platform.native.supervised_process import SupervisedProcess
 
 SOURCE = "qualified_composed_instances"
 TERMINAL = {"succeeded", "failed", "cancelled"}
@@ -410,8 +411,10 @@ class ResourceEvaluationService:
                         return
                     self.store.update(run_id, status="running", started_at=now())
                     env = self.manager.execution_environment(run_id, env)
-                    process = subprocess.Popen([binding["python"], "-u", "-m", "local_platform.resource_evaluation.worker",
+                    process = SupervisedProcess([binding["python"], "-u", "-m", "local_platform.resource_evaluation.worker",
                         "--request", str(path), "--output-dir", str(directory)], cwd=ROOT, env=env, stdout=log,
+                        receipt_path=directory / "resource-worker-cleanup.json",
+                        started=lambda child: self.manager.processes.__setitem__(run_id, child),
                         stderr=subprocess.STDOUT, start_new_session=True,
                         pass_fds=tuple(dict.fromkeys((*lease["pass_fds"],
                             *getattr(self.manager, "execution_fds", lambda _id: ())(run_id)))))
@@ -424,6 +427,7 @@ class ResourceEvaluationService:
                         if time.monotonic() > deadline:
                             raise RuntimeError("固定实例评估超过墙钟预算")
                         time.sleep(.1)
+                    process.wait(timeout=10)
                     if self.store.get(run_id)["status"] in TERMINAL:
                         return
                     result = bounded_json(directory / "result.json", 2 * 1024**2)

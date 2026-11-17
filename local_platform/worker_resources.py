@@ -21,6 +21,10 @@ _RECHECK_SECONDS = 1.0
 
 def reap_process(process):
     """Reap a service-created process session before returning its allocation."""
+    from local_platform.native.supervised_process import SupervisedProcess
+    if isinstance(process, SupervisedProcess):
+        process.stop_and_reap()
+        return
     for sig, seconds in ((signal.SIGTERM, 3), (signal.SIGKILL, 5)):
         try:
             os.killpg(process.pid, sig)

@@ -19,6 +19,7 @@ from .service import identifier, now
 from local_platform.data_assets.dataset import atomic_json, read_json
 from local_platform.worker_resources import DispatchPool, cpu_lease, reap_process
 from local_platform.native.environment import allowed_environment
+from local_platform.native.supervised_process import SupervisedProcess
 
 ROOT = Path(__file__).resolve().parents[2]
 ACTIVE = {'QUEUED','RUNNING','CANCELLING'}
@@ -168,7 +169,7 @@ class OfficialAcquisitionService:
                 db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?',('OFFICIAL_ACQUISITION',operation_id))
             process = self.processes.get(operation_id)
             if process is not None:
-                try: process.terminate()
+                try: process.request_stop()
                 except ProcessLookupError: pass
             return self._public(record)
 
@@ -289,21 +290,21 @@ class OfficialAcquisitionService:
                 atomic_json(directory/'request.json',request)
                 response_file.unlink(missing_ok=True)
                 if remaining<=0: raise ValueError('累计时间预算已耗尽')
-                environment = execution_lease.child_environment(allowed_environment(PYTHONPATH=str(ROOT), HDF5_PLUGIN_PATH='', SIM_PLATFORM_ACQUISITION_PARENT_PID=str(os.getpid())))
+                environment = execution_lease.child_environment(allowed_environment(PYTHONPATH=str(ROOT), HDF5_PLUGIN_PATH=''))
                 with self.assets.repository.lock:
                     current = self._get(self.assets.repository.db,operation_id)
                     if current['status']=='CANCELLING' or self.stop.is_set(): raise ValueError('获取已取消')
                     execution_lease.assert_current()
-                    process = subprocess.Popen([sys.executable,'-m','local_platform.data_assets.acquisition_worker',
+                    process = SupervisedProcess([sys.executable,'-m','local_platform.data_assets.acquisition_worker',
                         str(directory/'request.json'),str(response_file)],cwd=ROOT,env=environment,
                         stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True,
+                        receipt_path=directory/(identifier('cleanup')+'.json'),
+                        started=lambda child: self.processes.__setitem__(operation_id, child),
                         pass_fds=execution_lease.pass_fds)
                     self.processes[operation_id] = process
                 try: process.wait(timeout=max(.01,remaining))
                 except subprocess.TimeoutExpired:
-                    process.terminate()
-                    try: process.wait(timeout=3)
-                    except subprocess.TimeoutExpired: process.kill(); process.wait()
+                    reap_process(process)
                     raise ValueError('累计时间预算已耗尽；传输检查点保留')
                 reap_process(process)
                 response = read_json(response_file)
@@ -333,6 +334,9 @@ class OfficialAcquisitionService:
                     elapsed_seconds=current['elapsed_seconds']+time.monotonic()-started,started_at_epoch=None)
                 db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?',('OFFICIAL_ACQUISITION',operation_id))
         except Exception as exc:
+            process = process or self.processes.get(operation_id)
+            if process is not None:
+                reap_process(process)
             with self.assets._transaction() as db:
                 current = self._get(db,operation_id)
                 status = 'CANCELLED' if current['status']=='CANCELLING' else ('QUEUED' if self.stop.is_set() else 'FAILED')
@@ -341,6 +345,7 @@ class OfficialAcquisitionService:
                 if status!='QUEUED':
                     db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?',('OFFICIAL_ACQUISITION',operation_id))
         finally:
+            process = process or self.processes.get(operation_id)
             if process is not None:
                 reap_process(process)
             with self.assets.repository.lock:
@@ -429,9 +434,13 @@ class OfficialAcquisitionService:
     def close(self):
         self.stop.set()
         with self.assets.repository.lock:
-            processes = tuple(self.processes.values())
-        for process in processes:
+            processes = tuple(self.processes.items())
+        for operation_id, process in processes:
             reap_process(process)
+            with self.assets.repository.lock:
+                if (self.processes.get(operation_id) is process and
+                        any(lease.run_id == operation_id for lease in self.pending_leases.values())):
+                    self.processes.pop(operation_id)
         if self.dispatch_pool is not None:
             self.dispatch_pool.close()
             self.dispatch_pool = self.thread = None

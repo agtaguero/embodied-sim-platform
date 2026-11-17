@@ -148,12 +148,13 @@ def main():
     parser.add_argument('request')
     parser.add_argument('response')
     args = parser.parse_args()
-    # Bind the child to its dispatcher even if the service is killed mid-publication.
+    # The supervised startup gate has already bound the execution identity.
+    # Preserve the worker's graceful death signal against that actual parent.
     import ctypes
     import signal
-    parent = int(os.environ.get('SIM_PLATFORM_COMPOSITION_PARENT_PID', os.getppid()))
-    if ctypes.CDLL(None).prctl(1, signal.SIGTERM, 0, 0, 0) != 0 or parent != os.getppid():
-        raise RuntimeError('Composition dispatcher has exited')
+    parent = os.getppid()
+    if parent <= 1 or ctypes.CDLL(None).prctl(1, signal.SIGTERM, 0, 0, 0) != 0 or parent != os.getppid():
+        raise RuntimeError('Composition supervisor has exited')
     resource.setrlimit(resource.RLIMIT_CPU, (90, 90))
     resource.setrlimit(resource.RLIMIT_AS, (2 * 1024**3, 2 * 1024**3))
     resource.setrlimit(resource.RLIMIT_FSIZE, (1024**3, 1024**3))

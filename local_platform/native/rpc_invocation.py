@@ -55,7 +55,7 @@ def execute(spec, *, prepare_workspace, collect, wall_seconds=3600, startup_seco
                             raise NativeProcessError(f"Policy exited before readiness (exit {policy.returncode})")
                         if ready_path.exists():
                             ready = json.loads(ready_path.read_text())
-                            if (ready.get("schema") != "native-policy-ready.v1" or ready.get("pid") != policy.pid
+                            if (ready.get("schema") != "native-policy-ready.v1" or ready.get("pid") != policy.worker_pid
                                     or ready.get("identity") != spec["policy_identity"]
                                     or ready.get("socket") != str(socket_path) or not socket_path.is_socket()):
                                 raise NativeProcessError("Policy readiness differs from the owned invocation")

@@ -4,7 +4,6 @@ import importlib
 import json
 from pathlib import Path
 import shutil
-import subprocess
 from types import SimpleNamespace
 from contextlib import contextmanager
 
@@ -95,23 +94,22 @@ def service_worker(tmp_path, monkeypatch, family):
     inputs = resources if family == 'resource_execution' else ResourceFileService(resources, tmp_path)
     instance = getattr(module, names[family])(inputs, tmp_path, capacity=capacity)
     observed = []
-    original_popen = subprocess.Popen
-
     def popen(command, **kwargs):
-        if '-m' not in command:
-            return original_popen(command, **kwargs)
+        assert '-m' in command
         observed.append(json.loads(Path(command[-2]).read_text()))
         assert kwargs['env']['SIM_PLATFORM_CPU_SLOTS'] == '1'
         assert kwargs['env']['CUDA_VISIBLE_DEVICES'] == ''
         assert len(kwargs['pass_fds']) == 3
         Path(command[-1]).write_text('{"ok":true}')
-        return SimpleNamespace(returncode=0, wait=lambda **_: 0)
+        process = SimpleNamespace(returncode=0, wait=lambda **_: 0)
+        kwargs['started'](process)
+        return process
 
     # This test verifies controller-side identity freezing and allocation.
     # Native process lifetime is exercised by the service integration tests.
     implementation = importlib.import_module('local_platform.' +
         ('resource_execution' if family == 'resource_execution' else 'asset_inspection') + '.service')
-    monkeypatch.setattr(implementation.subprocess, 'Popen', popen)
+    monkeypatch.setattr(implementation, 'SupervisedProcess', popen)
     monkeypatch.setattr(implementation, 'reap_process', lambda _: None)
     try:
         with instance._execution('identity-check'):

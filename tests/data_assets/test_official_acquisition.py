@@ -86,7 +86,7 @@ def test_acquisition_worker_uses_shared_cpu_budget_and_inherited_lease(bundle, m
     from local_platform.data_assets import acquisition as module
     _, service, *_ = bundle
     service.capacity.configure(task_cpu_slots=2)
-    original, launches = module.subprocess.Popen, []
+    original, launches = module.SupervisedProcess, []
     def inspect(*args, **kwargs):
         active = service.capacity.snapshot()['active']
         assert len(active) == 1 and active[0]['scope'] == 'official_acquisition'
@@ -96,7 +96,7 @@ def test_acquisition_worker_uses_shared_cpu_budget_and_inherited_lease(bundle, m
         assert len(kwargs['pass_fds']) == 2
         launches.append(args)
         return original(*args, **kwargs)
-    monkeypatch.setattr(module.subprocess, 'Popen', inspect)
+    monkeypatch.setattr(module, 'SupervisedProcess', inspect)
     operation = acquire(bundle)
     service._execute(operation['id'])
     assert service.operation(operation['id'])['status'] == 'READY'
@@ -108,7 +108,7 @@ def test_cancel_waiting_acquisition_releases_queue_without_launch(bundle, monkey
     _, service, *_ = bundle
     blocker = service.capacity.claim('test', 'busy', mode='cpu_shared',
                                      cpu_slots=service.capacity.snapshot()['cpu_slots'])
-    monkeypatch.setattr(module.subprocess, 'Popen', lambda *a, **k: pytest.fail('Cancelled waiter launched'))
+    monkeypatch.setattr(module, 'SupervisedProcess', lambda *a, **k: pytest.fail('Cancelled waiter launched'))
     operation = acquire(bundle)
     thread = threading.Thread(target=service._execute, args=(operation['id'],))
     thread.start()
@@ -374,21 +374,32 @@ def test_tar_remains_archive_only_and_rejects_links_and_traversal(tmp_path):
 
 def test_cancel_running_worker_releases_pin_and_preserves_elapsed_budget(bundle,monkeypatch):
     from local_platform.data_assets import acquisition as module
-    import subprocess,sys
+    import sys
+    from pathlib import Path
     assets,service,version,*_=bundle
-    original=subprocess.Popen
+    original=module.SupervisedProcess
+    marker=service.root/'detached.pid'
+    child=("import os,signal,time;from pathlib import Path;"
+           "signal.signal(signal.SIGTERM,signal.SIG_IGN);"
+           f"Path({str(marker)!r}).write_text(str(os.getpid()));time.sleep(60)")
+    worker=(f"import subprocess,sys,time;subprocess.Popen([sys.executable,'-c',{child!r}],"
+            "close_fds=True,start_new_session=True);time.sleep(60)")
     def slow_worker(*args,**kwargs):
-        return original([sys.executable,'-c','import time;time.sleep(20)'],**kwargs)
-    monkeypatch.setattr(module.subprocess,'Popen',slow_worker)
+        return original([sys.executable,'-c',worker],**kwargs)
+    monkeypatch.setattr(module,'SupervisedProcess',slow_worker)
     operation=acquire(bundle);thread=threading.Thread(target=service._execute,args=(operation['id'],));thread.start()
     deadline=time.time()+5
-    while not service.processes and time.time()<deadline:time.sleep(.01)
-    assert service.processes
+    while not marker.exists() and time.time()<deadline:time.sleep(.01)
+    assert service.processes and marker.exists()
+    descendant=int(marker.read_text())
     assert service.cancel(operation['id'])['status']=='CANCELLING'
     thread.join(5)
     assert not thread.is_alive()
     result=service.operation(operation['id'])
     assert result['status']=='CANCELLED' and result['elapsed_seconds']>0
+    assert not Path(f'/proc/{descendant}').exists()
+    assert not service.capacity.snapshot()['active']
+    assert any(path.name.startswith('cleanup-') for path in (service.root/operation['id']).glob('*.json'))
     assert not assets.references(version['id'])['items']
     retried=service.retry(operation['id'])
     assert retried['elapsed_seconds']==result['elapsed_seconds']

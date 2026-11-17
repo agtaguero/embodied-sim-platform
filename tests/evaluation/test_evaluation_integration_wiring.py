@@ -55,14 +55,15 @@ def policy_handoff(tmp_path, monkeypatch, benchmark, *, ready_version="2.0.0", r
                  "integration_plan_sha256": ready_sha if ready_sha is not None else plan["sha256"],
                  "validation": {"source": "test fixture; no model execution"}}
         Path(argv[argv.index("--ready-file") + 1]).write_text(json.dumps(ready))
+        kwargs['started'](process)
         return process
 
-    # Popen is shared by Python's subprocess module. Restore it before invoking
-    # the separate worker below, so the dispatch test uses an actual process.
+    # Substitute only this service's supervisor creation; the separate worker
+    # below still exercises the actual dispatch process.
     try:
         with monkeypatch.context() as patch:
             patch.setattr(control, "runtime_identity", lambda key: runtime)
-            patch.setattr(run_manager.subprocess, "Popen", launch)
+            patch.setattr(run_manager, "SupervisedProcess", launch)
             patch.setattr(manager, "terminate", terminated.append)
             with manager.policy_session(run["id"]) as client_path:
                 assert client_path.stat().st_mode & 0o777 == 0o600, "client config holds the bearer token"

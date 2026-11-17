@@ -13,6 +13,7 @@ from local_platform.generation import capture as module
 from local_platform.generation.capture import CaptureService
 from local_platform.data_assets.dataset import atomic_json, read_json
 from local_platform.runs.manager import Manager
+from local_platform.native.supervised_process import SupervisedProcess
 
 
 REAL_POPEN = subprocess.Popen
@@ -72,9 +73,9 @@ def capture(tmp_path, monkeypatch):
         assert "local_platform.generation.capture_worker" in argv
         calls.append(kwargs)
         environment = dict(kwargs["env"], CAPTURE_TEST_FDS=json.dumps(kwargs["pass_fds"]))
-        return REAL_POPEN([sys.executable, "-u", "-c", TRANSPORT], **{**kwargs, "env": environment})
+        return SupervisedProcess([sys.executable, "-u", "-c", TRANSPORT], **{**kwargs, "env": environment})
 
-    monkeypatch.setattr(module.subprocess, "Popen", popen)
+    monkeypatch.setattr(module, "SupervisedProcess", popen)
     try:
         yield service, capacity, calls
     finally:
@@ -205,6 +206,42 @@ def test_cleanup_failure_preserves_tracking_and_close_retries(capture):
     assert not capacity.snapshot()["active"]
 
 
+def test_cancel_reaps_detached_helper_that_closed_all_lease_fds(capture, monkeypatch):
+    from pathlib import Path
+    service, capacity, _ = capture
+    marker = service.root / 'detached.pid'
+    child = ("import os,signal,time;from pathlib import Path;"
+             "signal.signal(signal.SIGTERM,signal.SIG_IGN);"
+             f"Path({str(marker)!r}).write_text(str(os.getpid()));time.sleep(60)")
+    prefix = (f"import subprocess,sys;subprocess.Popen([sys.executable,'-c',{child!r}],"
+              "close_fds=True,start_new_session=True,stdout=subprocess.DEVNULL)\n")
+    monkeypatch.setattr(sys.modules[__name__], 'TRANSPORT', prefix + TRANSPORT)
+    session = create(service)
+    wait_until(marker.exists)
+    record = service.sessions[session['id']]
+    assert service.command(session['id'], session['token'], 'cancel')['status'] == 'cancelled'
+    assert not Path('/proc/' + marker.read_text()).exists()
+    assert not record['owned'] and not capacity.snapshot()['active']
+    assert read_json(Path(record['process'].supervision['receipt']))['cleanup_complete'] is True
+
+
+def test_spawn_error_after_start_still_reaps_recorded_process(capture, monkeypatch):
+    service, capacity, _ = capture
+    spawn = module.SupervisedProcess
+
+    def fail_after_start(*args, **kwargs):
+        spawn(*args, **kwargs)
+        raise RuntimeError('controlled post-spawn failure')
+
+    monkeypatch.setattr(module, 'SupervisedProcess', fail_after_start)
+    with pytest.raises(RuntimeError, match='post-spawn failure'):
+        create(service)
+    record, = service.sessions.values()
+    assert record['process'] is not None and record['process'].poll() is not None
+    assert not record['owned'] and record['summary']['status'] == 'failed'
+    assert not capacity.snapshot()['active']
+
+
 def test_watchdog_survives_reaping_failure_and_retries(capture):
     service, capacity, _ = capture
     session = in_thread(lambda: create(service))
@@ -282,7 +319,7 @@ def test_spawn_failure_releases_capture_capacity(capture, monkeypatch):
     def fail(*args, **kwargs):
         raise OSError("fixture launch failed")
 
-    monkeypatch.setattr(module.subprocess, "Popen", fail)
+    monkeypatch.setattr(module, "SupervisedProcess", fail)
     with pytest.raises(OSError, match="fixture launch failed"):
         in_thread(lambda: create(service))
     record = next(iter(service.sessions.values()))

@@ -123,3 +123,39 @@ def test_interpreter_rejects_another_environments_import_path(tmp_path, monkeypa
         subprocess.CompletedProcess(a[0], 0, json.dumps(paths), ""))
     with pytest.raises(ValueError, match="outside its independent environment"):
         preflight.inspect_interpreter(tmp_path, {"python_version": "3.12.14", "packages": {}})
+
+
+def test_preflight_binds_separate_code_and_runtime_roots(native_project, tmp_path, monkeypatch):
+    installation = tmp_path / "installation"
+    installation.mkdir()
+    for name in (".runtimes", ".models"):
+        (native_project / name).rename(installation / name)
+    monkeypatch.setenv("SIM_PLATFORM_RUNTIME_ROOT", str(installation))
+    inspected = []
+    monkeypatch.setattr(preflight, "inspect_interpreter", lambda root, _: inspected.append(root) or {})
+    roots = []
+    monkeypatch.setattr(preflight, "inspect_sources", lambda _, value, **kw:
+                        roots.append(value) or {"all_listed_files_match": True, "files": []})
+    first = freeze(native_project)
+    assert first["code_root"] == str(native_project)
+    assert first["runtime_root"] == str(installation)
+    assert inspected == [installation]
+    assert roots[0]["platform"] == native_project
+    assert roots[0]["maniskill_ppo"].is_relative_to(installation)
+    code = native_project / "local_platform/maniskill_execution/process.py"
+    code.write_bytes(code.read_bytes() + b"\n# Changed execution code\n")
+    second = freeze(native_project)
+    assert second["sha256"] != first["sha256"]
+    asset = installation / ".runtimes/assets/maniskill/data/robots/native-robot/mesh.obj"
+    asset.write_bytes(b"Changed robot asset")
+    third = freeze(native_project)
+    assert third["sha256"] != second["sha256"]
+    (installation / ".models/native/weights.pt").write_bytes(b"Changed fixed weights")
+    with pytest.raises(ValueError, match="identity"):
+        freeze(native_project)
+
+
+def test_empty_runtime_root_is_not_an_implicit_working_directory(native_project, monkeypatch):
+    monkeypatch.setenv("SIM_PLATFORM_RUNTIME_ROOT", "")
+    with pytest.raises(ValueError, match="installation directory"):
+        freeze(native_project)

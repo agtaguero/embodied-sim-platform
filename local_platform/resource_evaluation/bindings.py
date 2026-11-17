@@ -16,6 +16,7 @@ from ..resources.service import reference
 from .leases import ResourceEvaluationLeases
 from .identity import implementation_identity as implementation_identity
 from local_platform.native.environment import allowed_environment
+from local_platform.native.supervised_process import SupervisedProcess
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = "resource-evaluation-binding.v1"
@@ -60,7 +61,9 @@ class ResourceEvaluationBindings:
                     with self.leases.owner_gate.lock:
                         if self.leases.stop.is_set():
                             raise RuntimeError('Resource runtime inspection is stopping')
-                        process = subprocess.Popen([self.composed.python, "-c", command], cwd=ROOT,
+                        process = SupervisedProcess([self.composed.python, "-c", command], cwd=ROOT,
+                            receipt_path=self.leases.directory / ("runtime-cleanup-" + uuid.uuid4().hex + ".json"),
+                            started=lambda child: self.leases.processes.__setitem__(allocated.id, child),
                             env=allocated.child_environment(env), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             start_new_session=True, pass_fds=(*allocated.pass_fds, self.leases._gate_fd))
                         self.leases.processes[allocated.id] = process

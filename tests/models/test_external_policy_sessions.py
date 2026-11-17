@@ -730,7 +730,7 @@ def test_close_keeps_state_ownership_until_terminal_journal_write_can_retry(serv
 
 
 def test_reaped_worker_pid_is_never_used_to_signal_a_process_group(monkeypatch):
-    from local_platform.external_policy import processes as worker_processes
+    from local_platform.native import process_tree as worker_processes
     process = subprocess.Popen([sys.executable, '-c', 'pass'], start_new_session=True,
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         env=dict(os.environ))

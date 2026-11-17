@@ -16,6 +16,7 @@ from .catalog import MODELS, ROOT, paths, owns_model
 from .source_identity import implementation_sources
 from local_platform.integration.native_profile import IO_PROFILE, protocol
 from local_platform.native.environment import allowed_environment
+from local_platform.native.supervised_process import SupervisedProcess
 
 
 def runtime_identity(key):
@@ -202,8 +203,10 @@ class PretrainedControl:
                         outcome = "cancelled"
                         return
                     lease.assert_current()
-                    process = subprocess.Popen([model["runtime"]["python"], "-u", "-m", "local_platform.vla.validate",
+                    process = SupervisedProcess([model["runtime"]["python"], "-u", "-m", "local_platform.vla.validate",
                         "--config", str(folder / "validation-config.json"), "--output", str(folder / "validation.json")],
+                        receipt_path=folder / ("cleanup-" + uuid.uuid4().hex + ".json"),
+                        started=lambda child: self.processes.__setitem__(identifier, child),
                         cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
                         pass_fds=_execution_pass_fds(self.compute_lock, lease),
                         env=lease.child_environment({**allowed_environment(), "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "XLA_PYTHON_CLIENT_PREALLOCATE": "false"}))
@@ -217,6 +220,7 @@ class PretrainedControl:
                     if time.monotonic() > deadline:
                         raise RuntimeError("模型验证超过 30 分钟墙钟预算")
                     time.sleep(.2)
+                process.wait(timeout=10)
                 if process.returncode:
                     raise RuntimeError("真实模型加载或前向验证失败：" + (folder / "validation.log").read_text(errors="replace")[-2000:])
                 report = bounded_json(folder / "validation.json")
@@ -232,6 +236,9 @@ class PretrainedControl:
             self._update(identifier, execution_lease=lease, status="REJECTED", error=str(exc)[-3000:], validation_stage="failed")
             raise
         finally:
+            if process is None:
+                with self.models.lock:
+                    process = self.processes.get(identifier)
             _reap_execution(self.models, self.processes, self._pending_execution_cleanup,
                             identifier, process, lease, outcome)
 

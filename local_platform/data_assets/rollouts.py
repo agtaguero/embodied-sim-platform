@@ -23,6 +23,7 @@ from .service import identifier, now
 from ..read_cache import ReadCache
 from ..worker_resources import cpu_lease, reap_process
 from local_platform.native.environment import allowed_environment
+from local_platform.native.supervised_process import SupervisedProcess
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -94,6 +95,8 @@ class RolloutAssets:
         self.root = manager.directory/'model-generation'
         self.root.mkdir(parents=True,exist_ok=True)
         (self.root/'datasets').mkdir(exist_ok=True)
+        self.supervision = self.root/'supervision'
+        self.supervision.mkdir(exist_ok=True)
         self.active={}
         self.process_lock=threading.RLock()
         self.processes={}; self.scratch=set(); self.pending_leases={}; self.requests=0
@@ -231,7 +234,10 @@ class RolloutAssets:
                      '--directory',str(directory),'--expected',str(source),'--output',str(output)]
             with self.process_lock:
                 if self.stop.is_set(): raise RuntimeError('旧数据读回服务正在停止')
-                process=subprocess.Popen(command,cwd=ROOT,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True,pass_fds=(*lease.pass_fds,self.ownership.fileno()))
+                process=SupervisedProcess(command,cwd=ROOT,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                    start_new_session=True,receipt_path=self.supervision/(identifier('cleanup')+'.json'),
+                    started=lambda child: self.processes.__setitem__(child, (tmp,)),
+                    pass_fds=(*lease.pass_fds,self.ownership.fileno()))
                 self.processes[process]=(tmp,)
             try:
                 try: process.wait(timeout=max(.01,deadline-time.monotonic()))
@@ -417,8 +423,12 @@ class RolloutAssets:
             env=lease.child_environment(allowed_environment(PYTHONPATH=str(ROOT)))
             with self.process_lock:
                 if self.stop.is_set(): raise HTTPException(409,'旧数据读回服务正在停止')
-                process=subprocess.Popen([self.python,'-m',module,*arguments],cwd=ROOT,env=env,
-                    stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True,pass_fds=(*lease.pass_fds,self.ownership.fileno()))
+                process=SupervisedProcess([self.python,'-m',module,*arguments],cwd=ROOT,env=env,
+                    stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True,
+                    receipt_path=self.supervision/(identifier('cleanup')+'.json'),
+                    started=lambda child: self.processes.__setitem__(child,
+                        (tmp,) if destination is None else (tmp, Path(destination).parent)),
+                    pass_fds=(*lease.pass_fds,self.ownership.fileno()))
                 self.processes[process]=(tmp,) if destination is None else (tmp,Path(destination).parent)
             try:
                 process.wait(timeout=135)

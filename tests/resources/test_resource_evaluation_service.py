@@ -327,7 +327,8 @@ def test_cancellation_during_result_validation_cannot_publish_success(setup, tmp
     class DoneProcess:
         returncode = 0
         def poll(self): return 0
-    monkeypatch.setattr("local_platform.resource_evaluation.service.subprocess.Popen", lambda *args, **kwargs: DoneProcess())
+        def wait(self, **kwargs): return 0
+    monkeypatch.setattr("local_platform.resource_evaluation.service.SupervisedProcess", lambda *args, **kwargs: DoneProcess())
     monkeypatch.setattr(manager, "terminate", lambda process: None)
     validate = service.validate_result
     def cancelling_result(result, selected, output):

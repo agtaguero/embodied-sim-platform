@@ -124,7 +124,7 @@ def test_existing_manager_routes_resource_case_to_sealed_remote_artifacts(setup,
     monkeypatch.setattr('local_platform.cluster_execution.runner.RemoteWorkerRunner', Runner)
     monkeypatch.setattr(manager.compute_lock, 'claim', lambda *a, **kw: pytest.fail('Cloud execution cannot claim host CPU/GPU'))
     monkeypatch.setattr(manager, 'policy_session', lambda *_: pytest.fail('Policy must start in the Pod'))
-    monkeypatch.setattr('local_platform.resource_evaluation.service.subprocess.Popen', lambda *a, **kw: pytest.fail('No host worker'))
+    monkeypatch.setattr('local_platform.resource_evaluation.service.SupervisedProcess', lambda *a, **kw: pytest.fail('No host worker'))
     if cancel_before_publication:
         validate = service.validate_result
         def cancelled(value, selected, directory):

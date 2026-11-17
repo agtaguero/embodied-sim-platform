@@ -54,7 +54,8 @@ def test_command_observes_its_durable_identity_before_starting(tmp_path):
 from pathlib import Path
 value=json.loads(Path(sys.argv[1]).read_text())
 assert not value['pending_gates']
-assert os.getpid() in [row['pid'] for row in value['processes']]
+assert os.getppid() in [row['pid'] for row in value['processes']]
+assert str(os.getppid()) in value['supervised_processes']
 Path(sys.argv[2]).write_text('registered')
 """
     with (tmp_path / "log").open("wb") as log, OwnedProcesses(registry) as owner:
@@ -106,11 +107,13 @@ with Path(sys.argv[2]).open('wb') as log:
         wait_for(marker.exists)
         identity = json.loads(registry.read_text())["processes"][0]
         grandchild = int(marker.read_text())
-        assert grandchild in _live_group(identity)
+        assert grandchild not in _live_group(identity)
+        os.kill(grandchild, 0)
         os.killpg(process.pid, signal.SIGKILL)
         process.wait(timeout=5)
         assert reap_owned_processes(registry)["reaped"]
         assert not _live_group(identity)
+        assert not Path(f'/proc/{grandchild}').exists()
     finally:
         if process.poll() is None:
             os.killpg(process.pid, signal.SIGKILL)

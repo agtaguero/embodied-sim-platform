@@ -4,7 +4,6 @@ from __future__ import annotations
 from contextlib import contextmanager
 import fcntl
 import json
-import os
 from pathlib import Path
 import queue
 import shutil
@@ -23,6 +22,7 @@ from local_platform.native.content import digest, safe_path
 from local_platform.execution_capacity.configuration import dispatch_workers
 from local_platform.worker_resources import DispatchPool, cpu_lease, reap_process
 from local_platform.native.environment import allowed_environment
+from local_platform.native.supervised_process import SupervisedProcess
 
 ROOT = Path(__file__).resolve().parents[2]
 ACTIVE = {'QUEUED', 'RUNNING', 'PUBLISHING'}
@@ -39,6 +39,10 @@ class DatasetCompositionService:
         self.capacity = self.generation.manager.compute_lock
         self.processes = {}
         self.pending_leases = {}
+        self.pending_scratch = {}
+        self.pending_previews = {}
+        self.supervision = self.root / 'supervision'
+        self.supervision.mkdir(exist_ok=True)
         with assets.repository.transaction() as db:
             db.execute('''CREATE TABLE IF NOT EXISTS composition_operations (
                 id TEXT PRIMARY KEY, idempotency_key TEXT NOT NULL UNIQUE,
@@ -124,7 +128,7 @@ class DatasetCompositionService:
                 'native_evidence': self._native_proof(db, manifest, visited)}
 
     @contextmanager
-    def _inputs(self, spec):
+    def _inputs(self, spec, execution_lease):
         owner = identifier('preview')
         with self.lock, self.assets.repository.transaction() as db:
             try:
@@ -140,8 +144,12 @@ class DatasetCompositionService:
                 if any(self._parent(self.assets.repository.db, parent['version_id']) != parent for parent in parents):
                     raise HTTPException(409, '组合读取期间父版本发生变化')
         finally:
-            with self.lock, self.assets.repository.transaction() as db:
-                db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?', ('DATASET_COMPOSITION_PREVIEW', owner))
+            with self.lock:
+                if execution_lease.id in self.processes:
+                    self.pending_previews[execution_lease.id] = owner
+                else:
+                    with self.assets.repository.transaction() as db:
+                        db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?', ('DATASET_COMPOSITION_PREVIEW', owner))
 
     def _worker(self, request, directory, execution_lease):
         if getattr(execution_lease, 'remote', False):
@@ -172,21 +180,21 @@ class DatasetCompositionService:
         request_file, response_file = directory / 'request.json', directory / 'response.json'
         atomic_json(request_file, request)
         response_file.unlink(missing_ok=True)
-        environment = execution_lease.child_environment(allowed_environment(PYTHONPATH=str(ROOT),
-                           SIM_PLATFORM_COMPOSITION_PARENT_PID=str(os.getpid())))
+        environment = execution_lease.child_environment(allowed_environment(PYTHONPATH=str(ROOT)))
         with self.lock:
             if self.stop.is_set():
                 raise HTTPException(409, '组合服务正在停止')
             execution_lease.assert_current()
-            process = subprocess.Popen([sys.executable, '-m', 'local_platform.data_assets.composition_worker',
+            process = SupervisedProcess([sys.executable, '-m', 'local_platform.data_assets.composition_worker',
                                         str(request_file), str(response_file)], cwd=ROOT, env=environment,
                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+                                       receipt_path=self.supervision / (identifier('cleanup') + '.json'),
+                                       started=lambda child: self.processes.__setitem__(execution_lease.id, child),
                                        pass_fds=execution_lease.pass_fds)
             self.processes[execution_lease.id] = process
         try:
             process.wait(timeout=120)
         except subprocess.TimeoutExpired as exc:
-            process.kill(); process.wait()
             raise HTTPException(409, '组合CPU执行超过120秒预算') from exc
         finally:
             reap_process(process)
@@ -206,10 +214,18 @@ class DatasetCompositionService:
     def preview(self, request):
         spec = CompositionPreview.model_validate(request).model_dump()
         with cpu_lease(self.capacity, 'composition_preview', identifier('preview'), cancel=self.stop, pending=self.pending_leases) as execution_lease:
-            with self._inputs(spec) as inputs, tempfile.TemporaryDirectory(prefix='preview-', dir=self.root) as temporary:
-                result = self._worker(inputs, Path(temporary), execution_lease)
-                execution_lease.assert_current()
-                return result
+            with self._inputs(spec, execution_lease) as inputs:
+                temporary = Path(tempfile.mkdtemp(prefix='preview-', dir=self.root))
+                try:
+                    result = self._worker(inputs, temporary, execution_lease)
+                    execution_lease.assert_current()
+                    return result
+                finally:
+                    with self.lock:
+                        if execution_lease.id in self.processes:
+                            self.pending_scratch[execution_lease.id] = temporary
+                        else:
+                            shutil.rmtree(temporary)
 
     def publish(self, request, key):
         spec = CompositionPublish.model_validate(request).model_dump()
@@ -321,6 +337,9 @@ class DatasetCompositionService:
                            asset_id=binding['asset_id'], version_id=binding['version_id'], error=None)
                 db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?', ('DATASET_COMPOSITION', operation_id))
         except Exception as exc:
+            with self.lock:
+                if execution_lease.id in self.processes:
+                    raise
             # A completed directory survives metadata failures; restart retries association.
             published = (self.generation.datasets / operation['dataset_id'] / 'manifest.json').is_file()
             with self.lock, self.assets.repository.transaction() as db:
@@ -364,9 +383,12 @@ class DatasetCompositionService:
     def close(self):
         self.stop.set()
         with self.lock:
-            processes = tuple(self.processes.values())
-        for process in processes:
+            processes = tuple(self.processes.items())
+        for lease_id, process in processes:
             reap_process(process)
+            with self.lock:
+                if self.processes.get(lease_id) is process and lease_id in self.pending_leases:
+                    self.processes.pop(lease_id)
         if self.dispatch_pool is not None:
             self.dispatch_pool.close()
             self.dispatch_pool = self.thread = None
@@ -376,6 +398,15 @@ class DatasetCompositionService:
         for lease_id, lease in tuple(self.pending_leases.items()):
             lease.release('failed')
             self.pending_leases.pop(lease_id)
+        with self.lock:
+            if self.pending_previews:
+                with self.assets.repository.transaction() as db:
+                    for lease_id, owner in tuple(self.pending_previews.items()):
+                        db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?', ('DATASET_COMPOSITION_PREVIEW', owner))
+                        self.pending_previews.pop(lease_id)
+            for lease_id, path in tuple(self.pending_scratch.items()):
+                shutil.rmtree(path)
+                self.pending_scratch.pop(lease_id)
         if self.lease is not None:
             self.lease.close()
             self.lease = None

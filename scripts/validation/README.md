@@ -8,6 +8,20 @@
 使用 `scripts/validation/` 下的真实脚本。显式提供的相对输出路径仍相对于调用目录；
 `validate_media_http.py` 的默认输出位于项目的 `validation-local/media-http/`。
 
+`validate_local_gpu_workflows.py` 在同一独立实例内调用正式合成、原生评测和 CPU 导出服务，
+使用已安装的 ManiSkill PPO 权重与 LeRobot 0.4.4。当前验收场景需要两张空闲可见 GPU；
+不指定物理卡号，由资源池自动分配。输出目录必须尚不存在，安装根由参数提供：
+
+```bash
+.venv/bin/python scripts/validation/validate_local_gpu_workflows.py \
+  --runtime-root "$PWD" --output .local-data/validation/local-gpu-workflows-new
+```
+
+脚本保存资源与进程采样、完整视频读回和官方导出证据，并验证运行中/排队取消、内存不足等待及
+回收后复用。`--timeout` 控制原生任务、轮询和并发导出预算；首次验收登记沿用正式服务的
+1800 秒官方导出上限。合成成功样本和当前资格引用的导出须保留，不能把测试目录整体删除后
+仍声称产物可读回。该检查证明所选工作流的资源合同，不发布完整 Benchmark 成绩。
+
 `validate_robodojo_policy_transport.py` 用已有固定 Pi05 权重比较原生直接调用与
 原生 WebSocket 调用。先检查 GPU 空闲，再从工程根目录加载
 `scripts/lib/runtime_paths.sh` 的 `sim_platform_runtime_environment "$PWD"`，运行：

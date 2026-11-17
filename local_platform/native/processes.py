@@ -117,6 +117,7 @@ def reap_owned_processes(path, *, timeout=5):
     if registry.get("schema") not in {"robotwin-owned-processes.v1", "native-owned-processes.v1"}:
         raise ValueError("Invalid owned process registry")
     groups = registry["processes"]
+    supervised = registry.get('supervised_processes', {})
     gates = {(item["device"], item["inode"]) for item in registry.get("pending_gates", [])}
     if gates:
         for process in Path("/proc").iterdir():
@@ -134,6 +135,10 @@ def reap_owned_processes(path, *, timeout=5):
                     if (stat.st_dev, stat.st_ino) in gates:
                         if identity["pid"] == identity["pgrp"] == identity["session"]:
                             groups.append(identity)
+                            pending = next(item for item in registry.get('pending_gates', [])
+                                           if (item['device'], item['inode']) == (stat.st_dev, stat.st_ino))
+                            if pending.get('supervision'):
+                                supervised[str(identity['pid'])] = pending['supervision']
                         else:
                             # A fork caught before setsid still belongs to the
                             # already-owned outer group and will be reaped there.
@@ -144,6 +149,34 @@ def reap_owned_processes(path, *, timeout=5):
                 continue
     if any(item["pid"] != item["pgrp"] or item["pgrp"] != item["session"] for item in groups):
         raise ValueError("Every registered worker must own a separate process session")
+    # New supervisors retain parenthood across setsid/close_fds and attest ECHILD.
+    # Never kill them: an absent PID or process group alone cannot release a lease.
+    from .supervised_process import cleanup_receipt
+    for identity in tuple(groups):
+        binding = supervised.get(str(identity['pid']))
+        if binding is None:
+            continue  # Historical native/policy transport groups retain their old contract.
+        try:
+            cleanup_receipt(binding, identity['pid'])
+        except FileNotFoundError:
+            if _live_group(identity):
+                with contextlib.suppress(ProcessLookupError):
+                    os.kill(identity['pid'], signal.SIGTERM)
+            deadline = time.monotonic() + timeout
+            while True:
+                try:
+                    cleanup_receipt(binding, identity['pid'])
+                    break
+                except FileNotFoundError:
+                    if time.monotonic() >= deadline:
+                        raise RuntimeError('Native supervisor has no cleanup receipt; capacity remains reserved')
+                    time.sleep(.02)
+        deadline = time.monotonic() + timeout
+        while _live_group(identity):
+            if time.monotonic() >= deadline:
+                raise RuntimeError('Native supervisor still retains its allocation')
+            time.sleep(.02)
+        groups.remove(identity)
     for sig in (signal.SIGTERM, signal.SIGKILL):
         for identity in groups:
             if _live_group(identity):
@@ -167,7 +200,7 @@ class OwnedProcesses:
         if self.path.exists():
             raise FileExistsError("Use a fresh process registry for each invocation")
         self.registry = {"schema": "native-owned-processes.v1", "worker_identity": process_identity(os.getpid()),
-                         "processes": [], "pending_gates": [], "context": context or {}}
+                         "processes": [], "pending_gates": [], "supervised_processes": {}, "context": context or {}}
         self.handles = []
         self.closed = False
         self._persist()
@@ -196,41 +229,32 @@ class OwnedProcesses:
             raise RuntimeError("Native process owner is closed")
         if not command or any(not isinstance(arg, str) or not arg for arg in command):
             raise ValueError("Native command must be a nonempty argument vector")
-        read_fd, write_fd = os.pipe()
-        info = os.fstat(read_fd)
-        gate = {"device": info.st_dev, "inode": info.st_ino}
-        try:
-            self.registry["pending_gates"].append(gate)
-            self._persist()
-            argv = [sys.executable, "-u", "-m", "local_platform.native.processes",
-                    "--parent-pid", str(os.getpid()), "--startup-gate-fd", str(read_fd), "--", *command]
-            process = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-                                       stdout=stdout, stderr=subprocess.STDOUT, start_new_session=True,
-                                       pass_fds=tuple(dict.fromkeys((*pass_fds, read_fd))))
+        from .supervised_process import SupervisedProcess
+        import uuid
+
+        def registered(process):
             self.handles.append(process)
             identity = process_identity(process.pid)
-            if identity["pid"] != identity["pgrp"] or identity["pid"] != identity["session"]:
-                raise RuntimeError("Native child did not establish its own session")
-            self.registry["processes"].append(identity)
-            self.registry["pending_gates"].remove(gate)
+            if identity['pid'] != identity['pgrp'] or identity['pid'] != identity['session']:
+                raise RuntimeError('Native supervisor did not establish its own session')
+            self.registry['processes'].append(identity)
+            self.registry['supervised_processes'][str(process.pid)] = process.supervision
+            self.registry['pending_gates'].pop()
             self._persist()
-            os.write(write_fd, b"1")
-            return process
+
+        try:
+            return SupervisedProcess(command, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                stdout=stdout, stderr=subprocess.STDOUT, pass_fds=pass_fds,
+                receipt_path=self.path.with_name(self.path.name + '.' + uuid.uuid4().hex + '.cleanup.json'),
+                starting=self.starting, started=registered)
         except BaseException:
-            # A live supervisor must release its own copies of the gate before
-            # recovery scans pipe holders for an unregistered child.
-            os.close(read_fd)
-            os.close(write_fd)
-            read_fd = write_fd = None
             self.close()
             raise
-        finally:
-            for fd in (read_fd, write_fd):
-                if fd is not None:
-                    os.close(fd)
 
     def close(self):
         self.closed = True
+        for process in self.handles:
+            process.stop_and_reap()
         result = reap_owned_processes(self.path)
         for process in self.handles:
             process.wait(timeout=2)

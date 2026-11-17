@@ -24,6 +24,7 @@ from .models import RunCreate
 from .repository import Store
 from .results import validate_worker_result
 from local_platform.native.environment import allowed_environment
+from local_platform.native.supervised_process import SupervisedProcess
 
 RESOURCE_SOURCE = "qualified_composed_instances"
 PROTOCOL_SOURCE = "protocol_cases"
@@ -581,10 +582,11 @@ class Manager:
                 if self.store.get(run_id)["status"] != "queued" or self.stop.is_set():
                     yield None
                     return
-                process = subprocess.Popen([run["execution_binding"]["policy"]["runtime"]["python"], "-u", "-m",
+                process = SupervisedProcess([run["execution_binding"]["policy"]["runtime"]["python"], "-u", "-m",
                     "local_platform.models.policy_runtime", "--config", str(output / "policy-private.json"), "--ready-file", str(ready)],
                     cwd=ROOT, env=self.execution_environment(run_id), stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
-                    pass_fds=self.execution_fds(run_id))
+                    pass_fds=self.execution_fds(run_id), receipt_path=output / 'policy-cleanup.json',
+                    started=lambda child: self.policy_processes.__setitem__(run_id, child))
                 self.policy_processes[run_id] = process
             try:
                 self.store.log(run_id, "加载已冻结的真实检查点，等待独立策略进程就绪。")
@@ -788,9 +790,11 @@ class Manager:
             if self.store.get(run_id)["status"] != "queued" or self.stop.is_set():
                 return
             self.store.update(run_id, status="running", started_at=now())
-            process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            process = SupervisedProcess(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                        cwd=ROOT, env=env, text=True, encoding="utf-8", errors="replace",
-                                       start_new_session=True, bufsize=1, pass_fds=self.execution_fds(run_id))
+                                       start_new_session=True, bufsize=1, pass_fds=self.execution_fds(run_id),
+                                       receipt_path=self.directory / 'runs' / run_id / 'worker-cleanup.json',
+                                       started=lambda child: self.processes.__setitem__(run_id, child))
             self.processes[run_id] = process
         lines: queue.Queue[str | None] = queue.Queue()
 

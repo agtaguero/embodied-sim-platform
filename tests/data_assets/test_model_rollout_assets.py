@@ -257,6 +257,29 @@ def test_failed_process_reap_defers_publication_and_scratch_cleanup(published,mo
     storage.start()
 
 
+def test_rollout_check_reaps_detached_helper_without_inherited_fds(published, monkeypatch):
+    import sys
+    from pathlib import Path
+    from local_platform.data_assets import rollouts
+    storage, _, _, expected, source = published
+    marker = storage.root/'detached.pid'
+    child = ("import os,signal,time;from pathlib import Path;"
+             "signal.signal(signal.SIGTERM,signal.SIG_IGN);"
+             f"Path({str(marker)!r}).write_text(str(os.getpid()));time.sleep(60)")
+    worker = (f"import subprocess,sys,time;from pathlib import Path;"
+              f"subprocess.Popen([sys.executable,'-c',{child!r}],close_fds=True,start_new_session=True);"
+              f"p=Path({str(marker)!r});"
+              "\nwhile not p.exists():time.sleep(.01)\n")
+    original = rollouts.SupervisedProcess
+    monkeypatch.setattr(rollouts, 'SupervisedProcess',
+                        lambda *args, **kwargs: original([sys.executable, '-c', worker], **kwargs))
+    with pytest.raises(OSError):
+        storage.validate(source, expected)
+    assert marker.exists() and not Path('/proc/'+marker.read_text()).exists()
+    assert not storage.manager.compute_lock.snapshot()['active']
+    assert not storage.processes and not storage.scratch
+
+
 @pytest.mark.parametrize('archive',[False,True])
 def test_close_retains_owner_until_reader_is_closed(published,archive):
     storage,assets,bound,*_=published

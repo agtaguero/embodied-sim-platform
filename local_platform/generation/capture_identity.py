@@ -25,6 +25,7 @@ def code_sources(backend='portable', *, root=None):
     module, _ = _backend(backend)
     names = ['local_platform/generation/capture_worker.py',
              'local_platform/generation/capture_identity.py',
+             'local_platform/native/supervised_process.py',
              f'local_platform/generation/{module}.py']
     if backend != 'portable':
         names.append(f'config/runtime-specs/{backend}/tasks.json')

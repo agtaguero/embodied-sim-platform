@@ -278,7 +278,8 @@ def test_inherited_worker_gate_prevents_recovery_until_child_exits(api, tmp_path
 def test_real_worker_launch_inherits_the_exclusive_gate(api, monkeypatch):
     client, _, _, service = api
     record = create(client)
-    original = subprocess.Popen
+    from local_platform.asset_inspection.service import SupervisedProcess
+    original = SupervisedProcess
     inherited = []
     def run(*args, **kwargs):
         inherited.extend(kwargs['pass_fds'])
@@ -287,10 +288,40 @@ def test_real_worker_launch_inherits_the_exclusive_gate(api, monkeypatch):
         assert kwargs['env']['CUDA_VISIBLE_DEVICES'] == ''
         os.fstat(kwargs['pass_fds'][0])
         return original(*args, **kwargs)
-    monkeypatch.setattr(subprocess, 'Popen', run)
+    monkeypatch.setattr('local_platform.asset_inspection.service.SupervisedProcess', run)
     report = client.post(route(record), json={}).json()
     assert report['physics']['status'] == 'passed' and len(inherited) == 3
     assert report['staging_cleanup']['status'] == 'completed'
+    receipts = [path for path in service.directory.glob('cleanup-*.json')
+                if not path.name.endswith('.worker.json')]
+    assert len(receipts) == 1
+    receipt = json.loads(receipts[0].read_text())
+    assert receipt['cleanup_complete'] and receipt['returncode'] == 0
+    assert not service.capacity.snapshot()['active']
+
+
+def test_constructor_error_reaps_registered_child_before_deleting_inputs(api, monkeypatch):
+    from local_platform.asset_inspection.service import SupervisedProcess
+    client, _, _, service = api
+    record = create(client)
+    children = []
+
+    def fail_after_registration(command, **kwargs):
+        child = SupervisedProcess([sys.executable, '-c', 'import time; time.sleep(60)'], **kwargs)
+        children.append(child)
+        raise RuntimeError('fixture error after supervisor registration')
+
+    monkeypatch.setattr('local_platform.asset_inspection.service.SupervisedProcess', fail_after_registration)
+    try:
+        report = client.post(route(record), json={}).json()
+        assert report['status'] == 'failed'
+        assert 'after supervisor registration' in report['error']
+        assert report['staging_cleanup']['status'] == 'completed'
+        assert len(children) == 1 and children[0].returncode is not None
+        assert not service.processes and not service.capacity.snapshot()['active']
+    finally:
+        for child in children:
+            child.stop_and_reap()
 
 
 def test_same_service_inspections_overlap_without_recovering_active_siblings(api, tmp_path, monkeypatch):

@@ -30,6 +30,7 @@ from local_platform.generation.catalog_snapshot import CatalogSnapshot
 from local_platform.generation.native_validation import NativeValidationMixin
 from local_platform.generation.worker import ROOT, code_identity
 from local_platform.native.environment import allowed_environment
+from local_platform.native.supervised_process import SupervisedProcess
 
 TERMINAL = {"succeeded", "partial", "failed", "cancelled", "interrupted"}
 WORKER_SCRIPT = ROOT / "local_platform/generation/worker.py"
@@ -262,6 +263,10 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             self.manager.terminate(process)
         if self.dispatch_pool is not None:
             self.dispatch_pool.close()
+        # Failed termination/receipt verification retains the attempt even if
+        # its dispatcher already returned. Retry only cleanup, never execution.
+        for job_id, lease in tuple(self.capacity_leases.items()):
+            self._reap_capacity(job_id, self.processes.get(job_id), lease, 'interrupted')
         with self.lock:
             for job in self.list_jobs()["items"]:
                 if job["status"] not in TERMINAL:
@@ -732,10 +737,11 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
                 env = capacity_lease.child_environment(env)
                 pass_fds = capacity_lease.pass_fds
-                process = subprocess.Popen([plan["execution"]["python"], "-u", str(WORKER_SCRIPT), "--spec", str(directory / "spec.json"), "--output-dir", str(directory)],
+                process = SupervisedProcess([plan["execution"]["python"], "-u", str(WORKER_SCRIPT), "--spec", str(directory / "spec.json"), "--output-dir", str(directory)],
                                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=ROOT, env=env,
                                            text=True, encoding="utf-8", errors="replace", start_new_session=True,
-                                           pass_fds=pass_fds)
+                                           pass_fds=pass_fds, receipt_path=directory / 'worker-cleanup.json',
+                                           started=lambda child: self.processes.__setitem__(job_id, child))
                 self.processes[job_id] = process
                 self._update(job_id, status="running", started_at=now(), execution_capacity={
                     "mode": capacity_lease.mode,
@@ -816,18 +822,22 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 if process.stdout:
                     process.stdout.close()
                 thread.join(timeout=2)
-                with self.lock:
-                    self.processes.pop(job_id, None)
         finally:
-            try:
-                if process is not None:
-                    self.manager.terminate(process)
-                    process.wait(timeout=10)
-                    if process.stdout:
-                        process.stdout.close()
-            finally:
-                self._release_capacity(job_id, capacity_lease, outcome)
-                self.capacity_leases.pop(job_id, None)
+            self._reap_capacity(job_id, process, capacity_lease, outcome)
+
+    def _reap_capacity(self, job_id, process, lease, outcome):
+        # A supervisor can die after its target closed inherited FDs. The
+        # receipt, not FD availability alone, proves its descendants exited.
+        process = process if process is not None else self.processes.get(job_id)
+        if process is not None:
+            self.manager.terminate(process)
+            process.wait(timeout=10)
+            if process.stdout:
+                process.stdout.close()
+        self._release_capacity(job_id, lease, outcome)
+        with self.lock:
+            self.capacity_leases.pop(job_id, None)
+            self.processes.pop(job_id, None)
 
     def _execute_cluster(self, job_id):
         from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner

@@ -2,6 +2,8 @@
 import hashlib
 import json
 from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 
@@ -105,3 +107,56 @@ def test_native_output_uses_configured_external_data_root_and_rejects_escape(tmp
     for invalid in (data, tmp_path / 'outside', data / 'escape' / 'attempt'):
         with pytest.raises(ValueError, match='private data root'):
             invocation(ROOT, invalid, checkpoint_id=PUSH, data_root=data)
+
+
+def test_external_runtime_root_keeps_code_and_writable_workspace_separate(private_inputs, tmp_path, monkeypatch):
+    project = Path(private_inputs["project"])
+    installation = tmp_path / "installation"
+    installation.mkdir()
+    for name in (".runtimes", ".models"):
+        (project / name).rename(installation / name)
+    monkeypatch.setenv("SIM_PLATFORM_RUNTIME_ROOT", str(installation))
+    spec = invocation(project, project / ".local-data/attempt", checkpoint_id=PUSH)
+    assert spec["project"] == str(project)
+    assert spec["runtime_root"] == str(installation)
+    argv = spec["argv"]
+    assert argv[4:9] == [str(project / "scripts/lib/runtime_paths.sh"), str(installation),
+                         spec["cwd"], str(installation / ".runtimes/envs/maniskill"), str(project)]
+    assert str(installation / spec["source"]["path"]) in argv
+    prepare_workspace(spec)
+    assert (Path(spec["cwd"]) / "checkpoint.pt").read_bytes() == (
+        installation / spec["binding"]["checkpoint"]["path"]).read_bytes()
+    assert (Path(spec["cwd"]) / "home/.sapien/physx").resolve() == (
+        installation / ".runtimes/assets/maniskill/physx")
+    script = project / "scripts/lib/runtime_paths.sh"
+    script.parent.mkdir(parents=True)
+    script.write_bytes((ROOT / "scripts/lib/runtime_paths.sh").read_bytes())
+    (project / "frozen_project_identity.py").write_text("ROOT_KIND = 'code'\n")
+    (installation / "frozen_project_identity.py").write_text("ROOT_KIND = 'installation'\n")
+    probe = subprocess.run([*argv[:9], sys.executable, "-c",
+        "import os,json,frozen_project_identity as p; "
+        "print(json.dumps([p.ROOT_KIND,p.__file__,os.environ['MS_ASSET_DIR']]))"],
+        cwd=spec["cwd"], text=True, capture_output=True, check=True)
+    assert json.loads(probe.stdout) == ["code", str(project / "frozen_project_identity.py"),
+                                        str(installation / ".runtimes/assets/maniskill")]
+
+
+def test_runtime_root_change_after_invocation_blocks_before_workspace(private_inputs, tmp_path, monkeypatch):
+    replacement = tmp_path / "replacement"
+    replacement.mkdir()
+    monkeypatch.setenv("SIM_PLATFORM_RUNTIME_ROOT", str(replacement))
+    with pytest.raises(ValueError, match="installation changed"):
+        prepare_workspace(private_inputs)
+    assert not Path(private_inputs["cwd"]).exists()
+
+
+def test_external_runtime_root_does_not_allow_linked_model_escape(private_inputs, tmp_path, monkeypatch):
+    installation = Path(private_inputs["project"])
+    checkpoint = installation / private_inputs["binding"]["checkpoint"]["path"]
+    outside = tmp_path / "outside-checkpoint.pt"
+    checkpoint.rename(outside)
+    checkpoint.symlink_to(outside)
+    monkeypatch.setenv("SIM_PLATFORM_RUNTIME_ROOT", str(installation))
+    with pytest.raises(ValueError, match="regular project file"):
+        prepare_workspace(private_inputs)
+    assert not Path(private_inputs["cwd"]).exists()

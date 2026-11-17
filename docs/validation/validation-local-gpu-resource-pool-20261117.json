@@ -1,0 +1,224 @@
+{
+  "schema_version": "local-gpu-resource-pool-validation.v1",
+  "date": "2026-11-17",
+  "base_commit": "40fef082a95344d740a929845e9ef4226755dd72",
+  "checkpoint": "checkpoint/2026-11-17-before-local-gpu-pool-validation",
+  "scope": [
+    "One shared local pool; real installed ManiSkill official PPO checkpoints, simulator physics/rendering, original evaluation and current synthesis services.",
+    "Automatic GPU UUID assignment, CPU/RAM/whole-device VRAM/scratch accounting, CPU export overlap, pending/running cancellation, RAM pressure admission and reuse.",
+    "Dedicated subreaper cleanup and durable lease obligations across all control-plane task launchers; CPU fault injection is recorded separately from GPU workflow acceptance.",
+    "No full benchmark score, all-model qualification, OS-enforced local memory limit or production cloud GPU acceptance is claimed."
+  ],
+  "fixes": [
+    "Reap descendants that create sessions and close inherited lease descriptors before releasing allocation.",
+    "Persist supervisor obligations before startup authorization and confirm cleanup before release/restart recovery; retain capacity on missing or corrupt proof.",
+    "Persist confirmed cleanup before temporary workspaces are removed; retain failed cleanup inputs and process ownership for reconciliation.",
+    "Preserve gated actual-worker PID checks behind supervision; fail closed after constructor/launch errors.",
+    "Separate ManiSkill code checkout from deployment runtime/model installation via SIM_PLATFORM_RUNTIME_ROOT; freeze both identities and execute current checkout code."
+  ],
+  "feature_gpu_acceptance": {
+    "status": "passed",
+    "recipe": "maniskill.PickCube-v1.panda.ppo.pd_ee_delta_pose.v1",
+    "protocol": "maniskill-ppo-readme-example.v1",
+    "hardware": {
+      "gpu_count": 2,
+      "gpu_names": [
+        "NVIDIA GeForce RTX 4090",
+        "NVIDIA GeForce RTX 4090"
+      ],
+      "vram_mib": [
+        24564,
+        24564
+      ],
+      "cpu_slots": 32
+    },
+    "automatic_configuration": {
+      "cpu_policy": "auto",
+      "gpu_policy": "auto",
+      "memory_policy": "auto",
+      "execution_cpu_slots": 16,
+      "task_gpu_memory_mib": "whole_device"
+    },
+    "completed_generation": {
+      "accepted": 10,
+      "candidates": 11,
+      "target": 10
+    },
+    "completed_evaluation": {
+      "episodes": 10,
+      "metrics": {
+        "episode_len": 50.0,
+        "return": 20.660911560058594,
+        "reward": 0.413218230009079,
+        "success_at_end": 0.0,
+        "success_once": 1.0
+      },
+      "custom_budget": true,
+      "official_score_comparable": false,
+      "full_video_decode_count": 10,
+      "decoded_frames": 510
+    },
+    "official_export_readback": {
+      "lerobot_version": "0.4.4",
+      "episodes": 10,
+      "frames": 131,
+      "verified": true,
+      "camera_keys": [
+        "observation.images.rgb_base_camera",
+        "next.observation.images.rgb_base_camera"
+      ],
+      "export_code_sha256": "056ebc1bb8273b62969168017ffe9e484b47ef4ee2115207d56d7384321b11d3"
+    },
+    "cancellation": {
+      "queued": "cancelled_without_worker",
+      "running_generation": "cancelled",
+      "running_evaluation": "cancelled",
+      "cpu_export_overlapped_two_gpu_tasks": true,
+      "cancel_to_idle_seconds": 0.8559295309969457,
+      "active_after": 0,
+      "waiting_after": 0
+    },
+    "memory_admission": {
+      "pool_mib": 26973,
+      "task_mib": 17982,
+      "available_while_waiting_mib": 8991,
+      "cpu_and_gpu_available_while_ram_blocked": true,
+      "cancelled_first_cleanup_complete": true,
+      "replacement_completed": true
+    },
+    "sampled_peak_descendant_rss_mib": 8330.94140625,
+    "sampled_peak_gpu_mib": [
+      4035,
+      2907
+    ],
+    "measurement_limit": "Sampled aggregate descendant RSS can double-count shared pages; sampling is not a validated minimum or peak/OOM guarantee.",
+    "final_active": 0,
+    "final_waiting": 0,
+    "cleanup_errors": [],
+    "report_sha256": "a8a36d5e016c91294024be937efaefd744cc983485d5f38874b1e267b25cd2aa",
+    "telemetry_sha256": "cedd85d6ab4f682ab1eb7336aead28eff32fd3830f0990b7f468ba9b388bd2e5",
+    "command": "PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -u scripts/validation/validate_local_gpu_workflows.py --runtime-root /home/byd/Projects/sim-platform --output /tmp/sim-platform-real-gpu-validation/workflows-02"
+  },
+  "export_environment": {
+    "python": "3.11.16",
+    "lerobot": "0.4.4",
+    "torch": "2.7.1+cpu",
+    "torchvision": "0.22.1+cpu",
+    "datasets": "4.8.5",
+    "codebase_version": "v3.0",
+    "dataset_class": "LeRobotDataset",
+    "cuda_available": false,
+    "installation": "Independent environment; existing environments unchanged; 47 pinned packages verified by hashes.",
+    "lock_sha256": "5a2c7272e07c8687954a2030dd147471e4d5a84bd1378cfa64e352fe5734966b"
+  },
+  "verification": {
+    "targeted_cpu_lifecycle": {
+      "core_integration_passed": 243,
+      "final_supervision_passed": 16,
+      "data_capture_passed": 142,
+      "model_resource_passed": 272,
+      "overlap_note": "These suites overlap; counts must not be added.",
+      "integration_fix_passed": 249
+    },
+    "full_pytest": {
+      "status": "passed",
+      "passed": 8986,
+      "skipped": 2,
+      "failed": 0,
+      "seconds": 468.34,
+      "skip_reasons": [
+        "Dedicated LIBERO metric native environment",
+        "Optional LIBERO bridge fixture"
+      ],
+      "warnings": [
+        "Starlette httpx TestClient deprecation",
+        "pytest zip parametrization deprecation",
+        "Upstream RoboCasa invalid escape sequence"
+      ],
+      "command": "PYTHONDONTWRITEBYTECODE=1 SIM_PLATFORM_DATA=/tmp/sim-platform-real-gpu-validation/regression-final-data XDG_CACHE_HOME=/tmp/sim-platform-real-gpu-validation/regression-final-cache SIM_PLATFORM_TEST_PANDA_ASSETS=/home/byd/Projects/sim-platform/.cache/downloads/mujoco-menagerie-b0655057a9df/franka_emika_panda .venv/bin/python -m pytest -q -rs -p no:cacheprovider tests --basetemp=/tmp/sim-platform-real-gpu-validation/regression-final-pytest"
+    },
+    "independent_review": "Final durable receipt, startup gate, temporary-directory and double-SIGKILL recovery review passed.",
+    "frontend": "No frontend source/dependency changes.",
+    "initial_full_pytest": {
+      "passed": 8974,
+      "failed": 10,
+      "skipped": 2,
+      "seconds": 480.15,
+      "failures": [
+        "Whitelist enforcement and cross-package dependency cycle in the new supervisor.",
+        "Eight existing policy/resource fixtures still patched the replaced subprocess.Popen call rather than the new SupervisedProcess entry; their identity/CPU/GPU/FD/protocol assertions are retained when moving the injection point."
+      ],
+      "resolution": "Both architecture issues fixed; eight fixture injection points updated without relaxing assertions. Targeted 249 checks passed; final source independently reran all real GPU workflow phases successfully.",
+      "additional_correction": "Supervisor bootstrap preserves the explicitly provided target PYTHONPATH; this is separately checked with a real overlay process."
+    },
+    "static_checks": {
+      "ruff": "passed",
+      "markdown_files": 49,
+      "broken_links": 0,
+      "validation_metadata_errors": 0,
+      "diff_check": "passed"
+    }
+  },
+  "not_covered": [
+    "Other synthesis recipes and models (including general VLA and externally hosted model deployments).",
+    "Full benchmark budgets and native reference-policy parity.",
+    "Production Kubernetes GPU images, multi-machine hardware and production shared storage.",
+    "Local hard cgroup/cpuset/RAM/VRAM/PVC quotas; local memory and scratch remain cooperative reservations."
+  ],
+  "postmerge": {
+    "status": "pending"
+  },
+  "cleanup": {
+    "status": "pending"
+  },
+  "validated_source_sha256": {
+    "local_platform/asset_inspection/service.py": "06055c63b0117c7789e25cb50c0dd9cd2d93a543fb872e46a6536af24fd85c28",
+    "local_platform/data_assets/acquisition.py": "5565ad3d096d63b739229106f4116326a2597f165c38cfa64a5dfeff5b667f6f",
+    "local_platform/data_assets/acquisition_worker.py": "368e6ed69fe47515f6f0eba411a237176696946f42ea5f6697d107fc34853697",
+    "local_platform/data_assets/composition.py": "ac1fb90f44880df994433e129e38c912a45a1c50f52aa1a0264cb2cfae1cef9d",
+    "local_platform/data_assets/composition_worker.py": "fd460e75a09c21460c4833f607b4a50269f30f3f3dfd91cac2ce47f869676561",
+    "local_platform/data_assets/rollouts.py": "d1c024066f4daef90106bb422b5ef39eeec80a5a0934435195cabab019600cb0",
+    "local_platform/execution_capacity/service.py": "2570b9750c12028b661d7e7ffc540e1a9a840795bc9c928710d7d2c20b587690",
+    "local_platform/external_policy/processes.py": "74be2619aff62c7803f1190ddc5064e6edd00607a66084f20e0324f31e5ee611",
+    "local_platform/generation/capture.py": "043666ee15c89cd41f5fcd6ff9664eb772cc99d4a543590098935a47a9e8d751",
+    "local_platform/generation/capture_identity.py": "4c21ca29a2748e1a9c61e45f11922318dd08a35a3563a227dc6297d54fef9334",
+    "local_platform/generation/identity.py": "cf72d0fd764976b0bd3b8f83b362a35bde9f79250fe43a17c9bfc6edbc80d7be",
+    "local_platform/generation_control/service.py": "50a11ff3d993fd974f51f00bc44695a0d83ac76263d6e4f37ac72e83c9f928af",
+    "local_platform/maniskill_execution/native.py": "6ddda01c2125531d859221982d9fd7a9d7f526a505873a70b4a318d3853d1fd4",
+    "local_platform/maniskill_execution/preflight.py": "e7fe0652b7aec9ecb3f2ae63de3e1d19ff92e60407780b3ec225bfca9d59ed34",
+    "local_platform/models/native_registry.py": "64bc0ca4e9a19cc2765c01b0c73cc40e157b53765d435343abf83dd91aacd9ec",
+    "local_platform/native/cleanup_obligations.py": "16f66eed18cbf31617848f80321a148fbb2466a748190200b9494b76ef036272",
+    "local_platform/native/process_tree.py": "a26c4a47843614c365657153c1eaf966646d038c23aebc33be06586ce6006a9b",
+    "local_platform/native/processes.py": "e2c712c706148a1967c115dc48adc527bbd4c8c1c87b04afe7681dcffb2292ab",
+    "local_platform/native/rpc_invocation.py": "659209c4ac00971373570a04f2accfdd02187efdff12bc750071745b32773958",
+    "local_platform/native/supervised_process.py": "c7bc6016bf7b5968f5055c368c83fdf656330345becf483d3135fc0234117c33",
+    "local_platform/native/supervised_worker.py": "9fd5224b54528df6493985fb886cbeaafa2192650f420ee9121f9d79a09a3581",
+    "local_platform/resource_evaluation/bindings.py": "8e139bb9a85206b43b90896e3fbc96ba444c58f3727267fcbdb1fd29d60bcc86",
+    "local_platform/resource_evaluation/service.py": "2337a7927f39cf0307030344a07ccefa30f2b17e3a51d57c0dd999d5aabef5a5",
+    "local_platform/resource_execution/service.py": "05062bcae798596aef90fcfcd42f662bb693732dc2f4ff4330d7a4916404853e",
+    "local_platform/robodojo/process.py": "66d484dd28734bcf19413f2e4767dbc040370a4011565427382c14f4c3a4df0d",
+    "local_platform/runs/bindings.py": "9d802ef19a4a58d77db9e9381c1105733d14d8ac91cba67e4e5bd066ef13711f",
+    "local_platform/runs/manager.py": "ebc85cab643f1513dbe402b414a1a0431de0f2e9f3190f075df1f5a86ab89f81",
+    "local_platform/vla/control.py": "3406528dcc6048d4ce7f80aad422669e356e06c06e8aaaac159a35f7cf403068",
+    "local_platform/worker_resources.py": "092c3c2537932c0334cfe544199f67ad749864680047e92fd525b8f43c072222",
+    "scripts/validation/validate_local_gpu_workflows.py": "a6947fde3945b9ea7fa808dacd7d3620bfa1ef71c4b182545a62041b52ab1b9a",
+    "tests/control_plane/test_legacy_execution_capacity.py": "ca73fe0bcbf5c1e369641445a318a79792bf73002bd3488b11ef4b0a2f22f191",
+    "tests/control_plane/test_native_processes.py": "6548a9fe577758fa8afc56ad633f84809907fa4a2a2d226b96be0e7542aa9fd1",
+    "tests/control_plane/test_supervised_process.py": "a5206eeb996a8af64f76a56c2d7adc24fa17f118ebd3e7efee14f36420b96b3c",
+    "tests/data_assets/test_dataset_composition.py": "49b63979ed043b71748fbbbb573c30e8d29b1218918719037c7995f94dbd3d57",
+    "tests/data_assets/test_model_rollout_assets.py": "4fd57c605237e1affc5ff8b0d9c9ed6dfe79cb1325ebebfa9826c99c17526e43",
+    "tests/data_assets/test_official_acquisition.py": "40cf378d683a52f6815a1a843a6b32ba353ff16f32bc5af8bc052bb261f3d852",
+    "tests/evaluation/test_evaluation_integration_wiring.py": "dde7cba7d98e8cc1af587ac9ffbd3d204bc0940b6a3d518d26eee817dd2985a8",
+    "tests/generation/test_capture_execution_capacity.py": "7b0aa13a4eeb242fc34fd12a5b839218b42a3161943feb42869e4e838b2fa0cc",
+    "tests/generation/test_generation_service.py": "424bc2efa583c0ff9ea8829dbdb8b7d95718619fb20a7f915918bcde06ad8567",
+    "tests/models/test_external_policy_sessions.py": "0a2026f61813459f9ec4dfdd84917f1476ad06dc538523ee2ee57980ec52402e",
+    "tests/native_execution/test_maniskill_native_invocation.py": "b20d4ef8a0226ce6e3b90e54ee917f185c297dbd0331d1b3edbf06134d5eeb2f",
+    "tests/native_execution/test_maniskill_native_preflight.py": "8825196d6c380f48e59dec21fcaa72700fbf14faf20d3a76bdba297a44337df4",
+    "tests/native_execution/test_robotwin_model_registry.py": "8da2440271f41ed72d369300d61def78a71b2acbc17d2d93032318c393c36ed7",
+    "tests/resources/test_asset_inspection_api.py": "c4601e702cd8458a0e9f28cb0c182abc033b61921321e6444070efd65d9d412b",
+    "tests/resources/test_resource_evaluation_cluster.py": "36a53f2786d0aeaeab83b655c3694abaf5364edf0f740d33c28c95af88717651",
+    "tests/resources/test_resource_evaluation_service.py": "1a3042dc7dace4b3b67ca97ec66c5a832011cc46a19357ca4d55ed25b9458dd5",
+    "tests/resources/test_resource_runtime_capacity.py": "be472a0cff23971e2d2d728c42e2dc246595eaf91b28711708f70f58f9eaede6",
+    "tests/resources/test_worker_source_identity.py": "bfb895f3ae4b6d3ae18d10a12349e42acc59d54fd82ab5cd1cf359f7e1931c64"
+  }
+}

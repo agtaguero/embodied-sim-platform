@@ -143,7 +143,7 @@ def ready(service):
 
 def test_missing_configuration_stays_blocked_without_process(service, monkeypatch):
     service.manager.config = lambda: {}
-    monkeypatch.setattr(qualification.subprocess, "Popen", lambda *a, **k: pytest.fail("GET spawned process"))
+    monkeypatch.setattr(qualification, "SupervisedProcess", lambda *a, **k: pytest.fail("GET spawned process"))
     assert service.catalog()["status"] == "BLOCKED"
     model = service.submit()
     assert model["status"] == "BLOCKED"
@@ -200,7 +200,7 @@ def test_ready_read_blocks_drift_without_subprocess_or_full_weight_hash(service,
         service.test.weights.unlink()
     monkeypatch.setattr(registry, "_runtime_identity", lambda *_: pytest.fail("GET probed runtime"))
     monkeypatch.setattr(policy, "validate_pi05_binding", lambda *_: pytest.fail("GET fully hashed weights"))
-    monkeypatch.setattr(qualification.subprocess, "Popen", lambda *a, **k: pytest.fail("GET spawned subprocess"))
+    monkeypatch.setattr(qualification, "SupervisedProcess", lambda *a, **k: pytest.fail("GET spawned subprocess"))
     current = service.model(model["id"])
     assert current["status"] == "BLOCKED"
     assert current["qualified_status"] == "READY"
@@ -371,7 +371,7 @@ def test_controlled_process_inherits_capacity_descriptors_and_is_reaped(service,
     def popen(command, **kwargs):
         captured.update(command=command, **kwargs)
         return Process()
-    monkeypatch.setattr(qualification.subprocess, "Popen", popen)
+    monkeypatch.setattr(qualification, "SupervisedProcess", popen)
     service.compute_lock.owner_pass_fds = (17,)
     service.test.capacity.lease.pass_fds = (19,)
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "1,2")
@@ -389,13 +389,40 @@ def test_controlled_process_inherits_capacity_descriptors_and_is_reaped(service,
     assert not service.processes
 
 
+def test_qualification_stage_reaps_detached_helper_before_returning(tmp_path, execution_capacity):
+    import threading
+    import time
+    from local_platform.worker_resources import reap_process
+
+    directory = tmp_path / 'qualification-models'
+    identifier = 'a' * 16
+    folder = directory / 'models' / identifier
+    folder.mkdir(parents=True)
+    models = SimpleNamespace(directory=directory, lock=threading.RLock(), terminate=reap_process)
+    manager = SimpleNamespace(models=models, compute_lock=execution_capacity)
+    controller = qualification.NativeModelRegistry(manager)
+    marker = folder / 'helper.pid'
+    command = [sys.executable, '-c',
+        "import subprocess,sys; from pathlib import Path; "
+        "p=subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)'], "
+        "start_new_session=True,close_fds=True); Path(sys.argv[1]).write_text(str(p.pid))", str(marker)]
+    with execution_capacity.claim('qualification-test', identifier, mode='cpu_shared') as lease:
+        with (folder / 'worker.log').open('w') as log:
+            controller._run(identifier, command, lease, time.monotonic() + 10, lambda: False, log)
+        assert marker.is_file()
+        assert not Path('/proc/' + marker.read_text()).exists()
+        assert not controller.processes
+        assert execution_capacity.snapshot()['active_count'] == 1
+    assert execution_capacity.snapshot()['active_count'] == 0
+
+
 def test_timed_out_process_remains_owned_until_finally_reaps(service, tmp_path, monkeypatch):
     class Process:
         returncode = None
         stdout = None
         def poll(self): return None
     process = Process()
-    monkeypatch.setattr(qualification.subprocess, "Popen", lambda *a, **k: process)
+    monkeypatch.setattr(qualification, "SupervisedProcess", lambda *a, **k: process)
     with (tmp_path / "process.log").open("w") as log:
         with pytest.raises(RuntimeError, match="wall-clock"):
             registry.RoboTwinModelRegistry._run(service, "a" * 16, [sys.executable, "fixed-cli"],

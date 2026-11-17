@@ -20,6 +20,7 @@ from ..worker_resources import cpu_lease, reap_process
 
 from ..resources.service import reference
 from local_platform.native.environment import allowed_environment
+from local_platform.native.supervised_process import SupervisedProcess
 
 ROOT = Path(__file__).resolve().parents[2]
 MAX_RESULT = 18 * 1024**2
@@ -349,7 +350,10 @@ class AssetInspectionService:
                     if self.stop.is_set():
                         raise RuntimeError('Native inspection service is stopping')
                     lease.assert_current()
-                    process = subprocess.Popen([self.python, '-m', self.worker_module, str(input_path), str(result_path)],
+                    process = SupervisedProcess([self.python, '-m', self.worker_module, str(input_path), str(result_path)],
+                                               receipt_path=self.directory / ('cleanup-' + uuid.uuid4().hex + '.json'),
+                                               started=lambda child: self.processes.__setitem__(lease.id, child),
+                                               parent_pid_env='SIM_PLATFORM_ASSET_PARENT_PID',
                                                cwd=scratch, env=env, stdout=subprocess.DEVNULL, stderr=stderr,
                                                start_new_session=True, pass_fds=(*lease.pass_fds, self._gate_fd))
                     self.processes[lease.id] = process
@@ -357,6 +361,9 @@ class AssetInspectionService:
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise HTTPException(503, '资产原生worker不可用或超时：' + type(exc).__name__) from exc
         finally:
+            if process is None:
+                with self.owner_gate.lock:
+                    process = self.processes.get(lease.id)
             if process is not None:
                 reap_process(process)
                 with self.owner_gate.lock:

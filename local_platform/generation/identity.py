@@ -21,6 +21,7 @@ WORKER_SOURCES = (
     "local_platform/data_assets/lerobot_schema.py",
     "local_platform/native/__init__.py",
     "local_platform/native/source_identity.py",
+    "local_platform/native/supervised_process.py",
 )
 
 

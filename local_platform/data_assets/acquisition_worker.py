@@ -182,11 +182,13 @@ def _run(request, *, opener=None):
 
 def main():
     import ctypes
-    parent_pid = int(os.environ['SIM_PLATFORM_ACQUISITION_PARENT_PID'])
-    # A server crash must not leave a second unowned downloader running after restart.
-    ctypes.CDLL(None).prctl(1, signal.SIGTERM)
-    if os.getppid() != parent_pid:
-        raise RuntimeError('Acquisition parent exited before worker startup')
+    # The startup gate already bound this worker to its dedicated supervisor.
+    # Request a checkpoint on supervisor loss; its lifetime pipe separately
+    # handles a controller crash without abandoning the worker's descendants.
+    parent_pid = os.getppid()
+    if (parent_pid <= 1 or ctypes.CDLL(None).prctl(1, signal.SIGTERM, 0, 0, 0) != 0
+            or os.getppid() != parent_pid):
+        raise RuntimeError('Acquisition supervisor exited before worker startup')
     request_file, response_file = map(Path, sys.argv[1:])
     request = read_json(request_file)
     def cancelled(*_): raise KeyboardInterrupt('Acquisition interrupted; transfer checkpoint retained')

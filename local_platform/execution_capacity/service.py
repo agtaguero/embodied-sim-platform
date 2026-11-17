@@ -1,8 +1,9 @@
 """A local slot budget, durable run leases, and one control-plane owner.
 
-The file lock is the authority for recovery; elapsed time is never evidence that
-an old worker stopped. Children inherit its open description, so closing the
-supervisor's descriptor cannot unlock a still-running child. This is a local
+The file lock and durable supervisor receipts authorize recovery; elapsed time
+is never evidence that an old worker stopped. Children inherit its open
+description; new supervisors also attest all descendants exited, including
+helpers that closed inherited descriptors or created new sessions. This is a local
 CPU/RAM/whole-GPU/scratch budget, not a multi-host scheduler. Memory and
 storage reservations are cooperative accounting, not enforced process limits.
 """
@@ -27,6 +28,7 @@ from .admission_gate import AdmissionGate
 from .memory import memory_capacity, storage_capacity
 from .resources import Resources, ResourceRequest, digest, quantity
 from local_platform.native.cpu_resources import available_slots
+from local_platform.native.cleanup_obligations import HEADER, assert_cleanup_complete, guard_path, seal_supervision
 
 
 MODES = frozenset({"exclusive", "cpu_shared", "gpu"})
@@ -263,11 +265,13 @@ class ExecutionCapacity:
                                    (initial_cpu, self._initial_gpu_min_free_memory_mib))
                         self._migrate_resource_schema(existing=bool(existing))
                         db.execute("UPDATE capacity_leases SET state='interrupted',finished_at=? WHERE state IN ('active','releasing')", (stamp,))
+                        db.execute('UPDATE capacity_leases SET cleanup_verified=1 WHERE supervision_version=1')
                         db.execute("DELETE FROM capacity_waiters")
                         db.execute("UPDATE capacity_owners SET state='interrupted',finished_at=? WHERE state='active'", (stamp,))
                         db.execute("INSERT INTO capacity_owners VALUES(?,?,?,NULL,'active')", (owner, os.getpid(), stamp))
                     for path, _ in recovered:
                         path.unlink()
+                        guard_path(path).unlink(missing_ok=True)
                 self._owner_fd, self._owner = descriptor, owner
                 self._owner_stat = os.fstat(descriptor)
                 self._pid, self._started, self._accepting = os.getpid(), True, True
@@ -297,6 +301,10 @@ class ExecutionCapacity:
             self._db.execute(f"ALTER TABLE {table}_gpu_migration RENAME TO {table}")
         self._db.execute("CREATE UNIQUE INDEX IF NOT EXISTS capacity_one_run ON capacity_leases(scope,run_id) WHERE state='active'")
         self._db.execute("CREATE UNIQUE INDEX IF NOT EXISTS capacity_one_live_run ON capacity_leases(scope,run_id) WHERE state IN ('active','releasing')")
+        columns = {row[1] for row in self._db.execute('PRAGMA table_info(capacity_leases)')}
+        for name in ('supervision_version', 'cleanup_verified'):
+            if name not in columns:
+                self._db.execute(f'ALTER TABLE capacity_leases ADD COLUMN {name} INTEGER NOT NULL DEFAULT 0')
 
     def _migrate_capacity_config(self):
         # The old 1/2 CHECK cannot be removed with ALTER COLUMN. Rebuild this
@@ -483,6 +491,13 @@ class ExecutionCapacity:
     def _recoverable_lease_gates(self):
         acquired = []
         try:
+            columns = {row[1] for row in self._db.execute('PRAGMA table_info(capacity_leases)')}
+            current = ({row['id']: row['cleanup_verified'] for row in self._db.execute(
+                'SELECT id,cleanup_verified FROM capacity_leases WHERE supervision_version=1')}
+                if {'supervision_version', 'cleanup_verified'} <= columns else {})
+            for identifier, verified in current.items():
+                if not verified and not (self._lease_directory / (identifier + '.lock')).exists():
+                    raise CapacityOwnershipError('Previous execution supervision journal is missing; ownership remains blocked')
             for path in sorted(self._lease_directory.glob("*.lock")):
                 if not re.fullmatch(r"[a-f0-9]{32}\.lock", path.name):
                     raise CapacityOwnershipError("Unrecognized execution lease lock file")
@@ -495,6 +510,11 @@ class ExecutionCapacity:
                         raise CapacityOwnershipError("An inherited worker still owns a previous execution lease") from exc
                     raise
                 acquired.append((path, descriptor))
+                try:
+                    if not current.get(path.stem, False):
+                        assert_cleanup_complete(path, required=path.stem in current)
+                except (OSError, ValueError, RuntimeError) as exc:
+                    raise CapacityOwnershipError('Previous execution cleanup is unconfirmed; resource ownership remains blocked') from exc
             yield acquired
         finally:
             for _, descriptor in acquired:
@@ -660,9 +680,11 @@ class ExecutionCapacity:
                             descriptor = os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_CLOEXEC | os.O_NOFOLLOW, 0o600)
                             try:
                                 fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                                os.write(descriptor, HEADER)
+                                os.fsync(descriptor)
                                 cursor = self._db.execute("INSERT INTO capacity_leases(id,owner,scope,run_id,mode,state,created_at,gpu_uuid,cpu_slots,"
-                                                          "memory_mib,gpu_memory_mib,ephemeral_storage_mib,profile_id,profile_sha256,gpu_memory_policy) "
-                                                          "VALUES(?,?,?,?,?,'active',?,?,?,?,?,?,?,?,?)",
+                                                          "memory_mib,gpu_memory_mib,ephemeral_storage_mib,profile_id,profile_sha256,gpu_memory_policy,supervision_version) "
+                                                          "VALUES(?,?,?,?,?,'active',?,?,?,?,?,?,?,?,?,1)",
                                                           (lease_id, self._owner, scope, run_id, mode, _now(), gpu_uuid, requested_cpu,
                                                            resources.memory_mib, reserved_gpu_memory, resources.ephemeral_storage_mib,
                                                            request.profile_id, request.profile_sha256, request.gpu_memory_policy))
@@ -749,10 +771,14 @@ class ExecutionCapacity:
                     return False
                 self._db.execute("UPDATE capacity_leases SET state='releasing' WHERE id=? AND fencing_token=? AND owner=? AND state='active'",
                                  (lease.id, lease.fencing_token, lease.owner))
+            path = self._lease_directory / (lease.id + ".lock")
+            try:
+                seal_supervision(path, required=bool(row['supervision_version']))
+            except (OSError, ValueError, RuntimeError) as exc:
+                raise CapacityConflict('Execution cleanup proof is unconfirmed; capacity remains reserved') from exc
             descriptor = self._lease_fds.pop(lease.id, None)
             if descriptor is not None:
                 os.close(descriptor)
-            path = self._lease_directory / (lease.id + ".lock")
             probe = None
             try:
                 probe = os.open(path, os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW)
@@ -763,14 +789,19 @@ class ExecutionCapacity:
                     fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 except BlockingIOError as exc:
                     raise InheritedLeaseBusy("An inherited worker still holds the lease; capacity remains reserved until release is retried") from exc
+                try:
+                    assert_cleanup_complete(path, required=bool(row['supervision_version']))
+                except (OSError, ValueError, RuntimeError) as exc:
+                    raise CapacityConflict('Execution cleanup proof is unconfirmed; capacity remains reserved') from exc
                 with self._transaction():
                     row = self._lease_row(lease)
                     if row["state"] != "releasing":
                         raise LeaseLostError("Execution lease changed during worker reclamation")
-                    self._db.execute("UPDATE capacity_leases SET state=?,finished_at=? WHERE id=? AND fencing_token=? AND owner=? AND state='releasing'",
+                    self._db.execute("UPDATE capacity_leases SET state=?,finished_at=?,cleanup_verified=1 WHERE id=? AND fencing_token=? AND owner=? AND state='releasing'",
                                      (outcome, _now(), lease.id, lease.fencing_token, lease.owner))
                 try:
                     path.unlink()
+                    guard_path(path).unlink(missing_ok=True)
                 except OSError:
                     # The terminal lease is durable and the worker gate was
                     # acquired. An unused lock file can be retired on restart.

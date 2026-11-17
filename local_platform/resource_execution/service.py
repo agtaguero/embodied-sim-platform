@@ -24,6 +24,7 @@ from ..execution_capacity.configuration import dispatch_workers
 from ..resources.service import digest, reference
 from .template import TASK_ID, LIMITATIONS, compile_task, create_template, resolve, sample_settings, check_native_constraints
 from local_platform.native.environment import allowed_environment
+from local_platform.native.supervised_process import SupervisedProcess
 
 ROOT = Path(__file__).resolve().parents[2]
 MAX_BUNDLE_BYTES = 8 * 1024**2
@@ -142,8 +143,11 @@ class ResourceExecutionService:
                         if self.stop.is_set():
                             raise RuntimeError('Resource execution service is stopping')
                         lease.assert_current()
-                        process = subprocess.Popen([self.python, "-m", "local_platform.resource_execution.worker",
+                        process = SupervisedProcess([self.python, "-m", "local_platform.resource_execution.worker",
                                                    str(request_path), str(result_path)], cwd=ROOT, env=env,
+                                                   receipt_path=self.directory / ("cleanup-" + uuid4().hex + ".json"),
+                                                   started=lambda child: self.processes.__setitem__(lease.id, child),
+                                                   parent_pid_env="SIM_PLATFORM_RESOURCE_PARENT_PID",
                                                    stdout=subprocess.DEVNULL, stderr=stderr, start_new_session=True,
                                                    pass_fds=(*lease.pass_fds, self.owner_gate.descriptor))
                         self.processes[lease.id] = process
@@ -151,6 +155,9 @@ class ResourceExecutionService:
             except (OSError, subprocess.TimeoutExpired) as exc:
                 raise HTTPException(503, "原生worker不可用或超过90秒限制：" + type(exc).__name__) from exc
             finally:
+                if process is None:
+                    with self.owner_gate.lock:
+                        process = self.processes.get(lease.id)
                 if process is not None:
                     reap_process(process)
                     with self.owner_gate.lock:

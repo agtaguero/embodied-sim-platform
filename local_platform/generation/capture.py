@@ -27,6 +27,7 @@ from local_platform.native.serde import now
 from .worker import code_identity as worker_code_identity
 from local_platform.execution_capacity import CapacityUnavailable
 from local_platform.native.environment import allowed_environment
+from local_platform.native.supervised_process import SupervisedProcess
 
 ROOT = Path(__file__).resolve().parents[2]
 LEASE_SECONDS = 8
@@ -203,10 +204,12 @@ class CaptureService:
                    PYTHONPATH=str(ROOT) + os.pathsep + env.get("PYTHONPATH", ""))
         env = lease.child_environment(env)
         # Native libraries may write diagnostics; stderr is never an RPC channel.
-        return subprocess.Popen([recipe["execution"]["python"], "-u", "-m", "local_platform.generation.capture_worker",
+        return SupervisedProcess([recipe["execution"]["python"], "-u", "-m", "local_platform.generation.capture_worker",
                                  "--spec", str(directory / "spec.json"), "--output-dir", str(directory / "output")],
                                 cwd=ROOT, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=subprocess.DEVNULL, text=True, bufsize=1, start_new_session=True,
+                                receipt_path=directory / 'process-cleanup.json',
+                                started=lambda child: record.__setitem__('process', child),
                                 pass_fds=pass_fds)
 
     def _read_responses(self, record):

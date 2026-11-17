@@ -9,7 +9,7 @@ from local_platform.native.input_identity import file_identity, tree_identity, d
 from local_platform.native.runtime_identity import runtime_identity
 from ..runtime_paths import runtime_python, runtime_source
 from .contract import PROTOCOL_IDS
-from .native import CATALOG, verified_bytes
+from .native import CATALOG, runtime_root, verified_bytes
 from local_platform.native.environment import allowed_environment
 
 
@@ -52,6 +52,7 @@ def inspect_interpreter(project, specification):
 
 def freeze(project, *, protocol_id, configurations):
     project = Path(project).resolve(strict=True)
+    installation = runtime_root(project)
     if protocol_id not in PROTOCOL_IDS:
         raise ValueError("Unsupported native ManiSkill protocol")
     if (not isinstance(configurations, list) or not configurations or len(configurations) > 26
@@ -64,29 +65,29 @@ def freeze(project, *, protocol_id, configurations):
     catalog = json.loads((project / CATALOG).read_text())
     specification_path = project / "config/runtime-specs/maniskill/native-evaluation.json"
     specification = json.loads(specification_path.read_text())
-    runtime = inspect_interpreter(project, specification)
-    site = runtime_python(project, "maniskill").parent.parent / "lib/python3.12/site-packages"
+    runtime = inspect_interpreter(installation, specification)
+    site = runtime_python(installation, "maniskill").parent.parent / "lib/python3.12/site-packages"
     sources = inspect_sources(protocol_id, {"platform": project, "maniskill": site,
-        "maniskill_ppo": runtime_source(project, "maniskill-ppo-source") / "v3.0.1"}, include_task_files=True)
+        "maniskill_ppo": runtime_source(installation, "maniskill-ppo-source") / "v3.0.1"}, include_task_files=True)
     if not sources["all_listed_files_match"]:
         mismatches = [row["path"] for row in sources["files"] if row["status"] != "matched"]
         raise ValueError("Fixed native protocol source differs: " + ", ".join(mismatches[:5]))
     native_packages = {name: tree_identity(site / name) for name in specification["native_package_trees"]}
-    verified_bytes(project, catalog["physx_library"])
+    verified_bytes(installation, catalog["physx_library"])
     tasks = {row["id"]: row for row in json.loads((project / "config/runtime-specs/maniskill/tasks.json").read_text())["tasks"]}
     bindings = {row["id"]: row for row in catalog["checkpoints"]}
     assets, selected = {}, {}
     for identifier in configurations:
         binding = bindings[identifier]
-        verified_bytes(project, binding["checkpoint"])
-        verified_bytes(project, binding["metadata"])
+        verified_bytes(installation, binding["checkpoint"])
+        verified_bytes(installation, binding["metadata"])
         task = tasks[binding["task_id"]]
         required = list(task["task_assets"])
         for robot in binding["robot_ids"]:
             required.extend(task["robot_assets"][robot])
         for item in required:
-            path = project / ".runtimes/assets/maniskill" / item["path"]
-            if not path.resolve(strict=True).is_relative_to(project / ".runtimes/assets/maniskill"):
+            path = installation / ".runtimes/assets/maniskill" / item["path"]
+            if not path.resolve(strict=True).is_relative_to(installation / ".runtimes/assets/maniskill"):
                 raise ValueError("Robot asset leaves the canonical asset installation")
             if path.with_name(path.name + ".sim-platform-incomplete").exists() or (path / ".sim-platform-incomplete").exists():
                 raise ValueError(f"Native asset installation is incomplete: {path}")
@@ -95,6 +96,7 @@ def freeze(project, *, protocol_id, configurations):
         selected[identifier] = binding
     implementation_names = implementation_sources()
     value = {"schema_version": "maniskill-native-preflight.v1", "protocol_id": protocol_id,
+             "code_root": str(project), "runtime_root": str(installation),
              "protocol_sha256": protocol["sha256"], "runtime": runtime, "sources": sources,
              "driver": driver_identity(),
              "native_packages": native_packages, "external_assets": assets, "bindings": selected,

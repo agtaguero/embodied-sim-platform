@@ -72,8 +72,23 @@ def install_finished_workers(models, monkeypatch):
         report.update(valid=True, model_kind='vision_language_action', execution_horizon=1, prediction_horizon=1)
         atomic_json(folder / 'validation.json', report)
         return process
-    monkeypatch.setattr(model_module.subprocess, 'Popen', popen)
+    monkeypatch.setattr(vla_module, 'SupervisedProcess', popen)
     return launches
+
+
+def test_vla_ready_requires_cleanup_receipt_before_publishing(registry, monkeypatch):
+    models, capacity, _ = registry
+    identifier, execute, _ = queue_fixture(models, 'pi05-libero', monkeypatch)
+    install_finished_workers(models, monkeypatch)
+
+    def missing_receipt(self, timeout=None):
+        raise RuntimeError('Cleanup receipt missing')
+
+    monkeypatch.setattr(FinishedProcess, 'wait', missing_receipt)
+    with pytest.raises(RuntimeError, match='Cleanup receipt missing'):
+        execute(identifier)
+    assert models.model(identifier)['status'] == 'REJECTED'
+    assert not capacity.snapshot()['active']
 
 @pytest.mark.parametrize('algorithm', ['pi05-libero', 'groot17-libero10', 'oft-libero10'])
 def test_waiting_cancellation_never_starts_worker(registry, monkeypatch, algorithm):
@@ -189,7 +204,7 @@ def test_launch_failure_releases_capacity_and_records_failure(registry, monkeypa
 
     def fail(*args, **kwargs):
         raise OSError('fixture launch failed')
-    monkeypatch.setattr(model_module.subprocess, 'Popen', fail)
+    monkeypatch.setattr(vla_module, 'SupervisedProcess', fail)
     with pytest.raises(OSError, match='fixture launch failed'):
         execute(identifier)
     assert not capacity.snapshot()['active']

@@ -55,7 +55,8 @@ def integration_runner_sources() -> list[str]:
     from local_platform.native.source_identity import with_execution_dependencies
     from local_platform.runners import NATIVE_RUNNERS
     from local_platform.model_evaluation.runner import ADAPTER_CLASSES
-    names = ["local_platform/worker.py", "local_platform/benchmarks/rpc.py"]
+    names = ["local_platform/worker.py", "local_platform/benchmarks/rpc.py",
+             "local_platform/native/supervised_process.py"]
     names += ["local_platform/runners/" + name + ".py" for name in NATIVE_RUNNERS]
     names += ["local_platform/benchmarks/" + name + ".py" for name in ADAPTER_CLASSES]
     return with_execution_dependencies(ROOT, names)

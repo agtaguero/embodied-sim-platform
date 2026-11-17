@@ -28,7 +28,7 @@ def test_runtime_probe_budgets_threads_and_reuses_running_lease(setup, monkeypat
         return SimpleNamespace(returncode=0, args=command,
             communicate=lambda **_: (json.dumps(identity).encode(), b''))
 
-    monkeypatch.setattr('local_platform.resource_evaluation.bindings.subprocess.Popen', popen)
+    monkeypatch.setattr('local_platform.resource_evaluation.bindings.SupervisedProcess', popen)
     monkeypatch.setattr('local_platform.resource_evaluation.bindings.reap_process', lambda _: None)
     allocation = capacity.claim('run', 'probe-owner', mode='gpu') if borrowed else nullcontext(None)
     with allocation as lease:
