@@ -778,3 +778,24 @@ def test_slow_cleanup_of_one_session_does_not_block_other_sessions(serve):
             return False
     until(lambda: closed(slow))
     until(lambda: closed(other))
+
+
+def test_supervisor_that_fails_before_starting_a_worker_releases_its_session(serve, monkeypatch):
+    from local_platform.external_policy import host as host_module
+    original = host_module.write_private
+
+    def unreadable_supervisor_config(path, value):
+        if Path(path).name.endswith('.config.json'):
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, 'w') as stream:
+                stream.write('{not json')
+            return
+        original(path, value)
+
+    monkeypatch.setattr(host_module, 'write_private', unreadable_supervisor_config)
+    host, control, config = serve()
+    identifier = uuid.uuid4().hex
+    control.create(identifier, session_request(config))
+    until(lambda: control.query(identifier)['state'] == 'FAILED')
+    assert identifier not in host.processes
+    assert control.close(identifier)['state'] == 'FAILED'

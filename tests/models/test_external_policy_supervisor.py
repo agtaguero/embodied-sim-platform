@@ -33,6 +33,9 @@ def test_authorized_recovery_requires_exact_receipt_across_repeated_restarts(tmp
     write_private(directory / ('session-' + record['id'] + '.json'), record)
     receipt_path = directory / (record['id'] + '.cleanup.json')
     receipt = {'schema': RECEIPT_SCHEMA, 'identity': cleanup_binding(record), 'cleanup_complete': True}
+    # The supervisor got as far as its worker config, so a worker may exist:
+    # only its exact receipt can confirm cleanup.
+    write_private(directory / (record['id'] + '.worker-config.json'), {'session_id': record['id']})
     if fault not in {'missing', 'corrupt'}:
         wrong = copy.deepcopy(receipt)
         wrong['identity'][fault] = 'wrong-binding'

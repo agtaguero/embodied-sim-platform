@@ -134,7 +134,12 @@ class SessionHost:
                     return receipt == {'schema': RECEIPT_SCHEMA, 'identity': binding, 'cleanup_complete': True}
                 # Before authorization, a free inherited lock proves that no
                 # delayed supervisor can still receive permission to start.
-                return record['supervision']['phase'] == 'prepared'
+                if record['supervision']['phase'] == 'prepared':
+                    return True
+                # The supervisor durably writes its worker config before it can
+                # spawn a worker. With its lock released and no config, it exited
+                # (for example during its own startup) without starting anything.
+                return not (self.directory / (record['id'] + '.worker-config.json')).exists()
         except (OSError, ValueError, KeyError, TypeError):
             return False
 
