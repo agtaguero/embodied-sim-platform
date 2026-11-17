@@ -1,11 +1,12 @@
 """Stream bytes against an immutable resource version, without archive extraction."""
 from contextlib import ExitStack
 import hashlib
-from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
+
+from local_platform.downloads import attachment
 
 from .service import CHUNK_BYTES
 
@@ -62,7 +63,7 @@ def mount_resource_files_api(app, service):
             raise
         return VerifiedFileResponse(handle, stream, media_type='application/octet-stream', headers={
             'Content-Length': str(file['size_bytes']), 'X-Content-Type-Options': 'nosniff',
-            'Content-Disposition': "attachment; filename*=UTF-8''" + quote(path.rsplit('/', 1)[-1], safe=''),
+            'Content-Disposition': attachment(path),
             'ETag': '"' + file['sha256'] + '"', 'Cache-Control': 'no-store'})
 
     @router.post('/checks', status_code=201)

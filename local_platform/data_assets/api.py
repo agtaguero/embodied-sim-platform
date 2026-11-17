@@ -3,6 +3,8 @@ from fastapi import Header, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 
+from local_platform.downloads import attachment
+
 from .models import ArchiveVersion, DeriveVersion, PublishedDataset, Reference, RegisterAsset
 
 
@@ -49,7 +51,7 @@ def mount_data_assets_api(app, service):
                 stream.close()
         return StreamingResponse(chunks(), media_type="application/octet-stream", headers={
             "Content-Length":str(size), "ETag":'"'+checksum+'"',
-            "Content-Disposition":'attachment; filename="'+name+'"'}, background=BackgroundTask(stream.close))
+            "Content-Disposition":attachment(name)}, background=BackgroundTask(stream.close))
 
     def compositions():
         value = getattr(service, "compositions", None)

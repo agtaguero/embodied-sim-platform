@@ -1,10 +1,11 @@
 """Full dependency packages with bounded streaming and request-scoped temporary files."""
 import os
-from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
+
+from local_platform.downloads import attachment
 
 from .packages import MAX_ARCHIVE_BYTES
 from .service import CHUNK_BYTES
@@ -16,7 +17,7 @@ class ResourcePackageResponse(StreamingResponse):
         try:
             super().__init__(iter(lambda: archive.read(CHUNK_BYTES), b''), media_type='application/zip', headers={
                 'Content-Length': str(os.fstat(archive.fileno()).st_size),
-                'Content-Disposition': "attachment; filename*=UTF-8''" + quote(filename, safe=''),
+                'Content-Disposition': attachment(filename),
                 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store'})
         except BaseException:
             archive.close()
