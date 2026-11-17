@@ -1,0 +1,188 @@
+{
+  "schema_version": "external-host-crash-recovery-validation.v1",
+  "date": "2026-11-17",
+  "base_commit": "64abddd63a340ef342ca7172f91a25f43a38f500",
+  "original_base_commit": "259991d846341174e978cf80cbf841e05aed7da0",
+  "scope": [
+    "Each external session has an independent Linux supervisor; host death closes its sole lifetime writer and initiates cleanup.",
+    "A durable prepared/start_authorized transition precedes the start gate; a free inherited session lock proves never-authorized work cannot start later.",
+    "The supervisor retains worker ownership, kills its group and reaps adopted descendants until ECHILD, including descendants in separate sessions and multithreaded processes.",
+    "Only an exact durable receipt bound to session, nonce, original host epoch and request hash permits cleanup confirmation; missing handles, historical PIDs and unlocked files alone are insufficient after authorization.",
+    "Client closing responses preserve pending ledgers and capacity; recognizable legacy FAILED/host_restarted records remain fenced.",
+    "The new supervisor entry is explicitly included in consumer execution identity; current deployments require new qualification."
+  ],
+  "code_commits": [
+    "79f62bfde1e97aed01d1e28e0072969f1bef434b",
+    "0b1029b17e77ce7dde428846528667af458136a3"
+  ],
+  "verification": {
+    "full_pytest": {
+      "status": "passed",
+      "passed": 8948,
+      "skipped": 8,
+      "failed": 0,
+      "seconds": 430.04,
+      "command": "PYTHONDONTWRITEBYTECODE=1 SIM_PLATFORM_DATA=/tmp/sim-host-crash-full-data XDG_CACHE_HOME=/tmp/sim-host-crash-full-cache .venv/bin/python -m pytest -q -rs -p no:cacheprovider tests --basetemp=/tmp/sim-host-crash-full-pytest",
+      "skip_reasons": {
+        "independent_LeRobot_export_environment": 6,
+        "LIBERO_metric_native_dependencies": 1,
+        "optional_LIBERO_fixture": 1
+      },
+      "warnings": [
+        "Starlette httpx TestClient deprecation",
+        "pytest zip parameter iterable deprecation",
+        "Upstream RoboCasa invalid escape sequence"
+      ]
+    },
+    "targeted_runs": [
+      {
+        "passed": 52,
+        "seconds": 38.61,
+        "scope": "Session and supervisor contracts before adding the final lost-supervisor test"
+      },
+      {
+        "passed": 232,
+        "seconds": 8.34,
+        "scope": "Related supervisor, identity, Pod and source-closure checks, including lost-supervisor recovery; overlaps the preceding run"
+      }
+    ],
+    "real_capacity_cases": {
+      "passed_before_integration": 3,
+      "scope": "Real HTTP host SIGKILL while supervisor is stopped, live helper, restarted host and retained lease; fresh capacity/session/cleanup instances reconstruct the durable exclusive fence; legacy false terminal remains pending",
+      "release_path": "Actual session exit raises ExternalCleanupPending; the fixture holds the real lease, then actual ExternalCleanup/ExecutionCapacity reconcile it. Existing model-entry regression separately verifies automatic hold in ExternalValidations._execute. This does not claim an OS-level control-plane restart or real model forward.",
+      "final_integrated_status": "All six capacity/client cases passed in the full regression."
+    },
+    "client_closing_defense": {
+      "cases": 3,
+      "status": "passed",
+      "scope": "CLOSED, EXPIRED and FAILED with closing=true cannot release a held real capacity lease"
+    },
+    "failure_coverage": [
+      "Missing, malformed and mismatched receipts across repeated host restarts",
+      "Prepared launch lock held versus free; authorization write failure before or after persistence never opens the adapter gate",
+      "Supervisor SIGKILL with a live helper followed by two host restarts remains pending and returns DELETE 503",
+      "Normal close, host close, lease expiry, startup failure and worker exit with helpers in the same or a separate session",
+      "Failed signal and withheld signals while a native main thread is zombie but another thread remains alive; ECHILD is required",
+      "Final journal write failure retains state ownership; a changed supervisor source invalidates consumer identity"
+    ],
+    "independent_review": "Read-only reviews of supervisor ownership, launch authorization, recovery receipts and the client/capacity path found no blocking issue. Legacy matching was tightened before final verification.",
+    "static_checks": {
+      "ruff": "passed",
+      "markdown_files": 49,
+      "broken_links": 0,
+      "validation_metadata_errors": 0,
+      "diff_check": "passed"
+    },
+    "frontend": "No frontend source or dependency changes in this task."
+  },
+  "commit_message_correction": {
+    "authorization": "User explicitly requested English commit messages and correction of the preceding messages.",
+    "scope": "Only the four immediately preceding Chinese messages are translated. Descendant parent hashes necessarily change; all commit trees and author/committer metadata are preserved.",
+    "checkpoint": "checkpoint/2026-11-17-before-external-host-crash-recovery",
+    "translations": [
+      {
+        "old": "ca89e54bb2ddbd60e6415deb4cd80ab5a5e55b67",
+        "new": "8e27834cfad1f6610526270f9a2109bc12c870cc",
+        "old_subject": "fix(web): 保证平板宽度下能力查询按钮完整可用",
+        "new_subject": "fix(web): keep capability query buttons visible on tablets",
+        "message_changed": true,
+        "tree": "1692a70fa15cfd0997f85487ea97dee331aea33d"
+      },
+      {
+        "old": "b7242cbe95753fdaeda874e14c866cb0a5c20850",
+        "new": "410228ab2a8741c05434b135e2cafb73841b033e",
+        "old_subject": "fix(resources): 保留草稿并支持引用选项加载重试",
+        "new_subject": "fix(resources): retry reference loading without losing drafts",
+        "message_changed": true,
+        "tree": "96e9ebd2700dc2cd9971ea55f2cd5271a7ecd307"
+      },
+      {
+        "old": "3f14573aa9555abf0fb2fb565e5b4fb73c8d61fd",
+        "new": "1af2cad22557f9f1453b1a35fbcfbe4c2e4d19a8",
+        "old_subject": "fix(external-policy): 回收会话进程组并修正环境变量传递",
+        "new_subject": "fix(external-policy): reap session groups and pass worker env",
+        "message_changed": true,
+        "tree": "765db0d4e9a37f648ee86b4adea45819d43f28e6"
+      },
+      {
+        "old": "259991d846341174e978cf80cbf841e05aed7da0",
+        "new": "64abddd63a340ef342ca7172f91a25f43a38f500",
+        "old_subject": "docs: 记录后续复审修复验证与回收边界",
+        "new_subject": "docs(review): record follow-up checks and cleanup limits",
+        "message_changed": true,
+        "tree": "d2b94724cbe81eb3ec4dd7e67ff7d420ece67844"
+      }
+    ],
+    "remote_update_constraint": "Exact expected remote main SHA with --force-with-lease; do not overwrite concurrent remote commits."
+  },
+  "not_covered": [
+    "No new model/GPU/native benchmark or real Kubernetes GPU image qualification; software and CPU fault tests do not grant those capabilities.",
+    "Independent LeRobot export and native LIBERO fixtures remain separate environment-dependent checks.",
+    "If the supervisor is also lost or a valid receipt cannot be recovered, capacity stays fenced; no fallback signals historical PID/PGID values or fabricates cleanup proof.",
+    "Normal historical terminal host records and already-CLOSED client ledgers are retained without retroactive proof. Previously released historical leases are not reconstructed automatically.",
+    "Production instance data, model weights, official source data and installed native runtimes were not modified."
+  ],
+  "cleanup": {
+    "status": "completed",
+    "inventory": ".local-data/maintenance/external-host-crash-recovery-20261117.json.gz",
+    "removed_files": 70042,
+    "removed_logical_bytes": 873589880,
+    "child_manifests_consolidated": 2,
+    "storage_summary": {
+      ".cache": {
+        "children": {
+          "conda": "840M",
+          "mesa_shader_cache": "2.0M",
+          "pip": "39M",
+          "uv-groot17-offline": "4.4G",
+          "uv-protobuf": "33M",
+          "warp": "7.9M",
+          "nvidia": "46M",
+          "jax": "584K",
+          "uv-robotwin": "8.1G",
+          "uv-robodojo-pi05": "15G",
+          "robocasa": "2.7M",
+          "wheels": "29G",
+          "retired-native-synthesis-20261113": "566M",
+          "robodojo-pi05": "4.0K",
+          "uv-review-fixes-20261117": "22M",
+          "huggingface": "201M",
+          "npm": "40K",
+          "ov": "9.4G",
+          "matplotlib": "932K",
+          "torch": "156K",
+          "downloads": "1.6G",
+          "robotwin": "1.3M",
+          "uv": "83G",
+          "uv-simpler": "726M",
+          "isaacsim-6.2": "2.0G"
+        },
+        "total": "154G"
+      },
+      ".local-data": {
+        "children": {
+          "platform": "2.2M",
+          "runtime-home": "8.7M",
+          "source-replay": "100G",
+          "maintenance": "18M",
+          "logs": "16K",
+          "model-bindings": "72K"
+        },
+        "total": "100G"
+      },
+      ".runtimes": {
+        "children": {
+          "tools": "2.2G",
+          "assets": "42G",
+          "envs": "132G",
+          "python": "495M",
+          "sources": "44G",
+          "overlays": "17M"
+        },
+        "total": "219G"
+      }
+    },
+    "assessment": "Organization matches documented roles. Retained large areas are installation caches, official source replay, fixed native environments and assets. Cache redundancy was not audited; models were not enumerated.",
+    "preserved": "Compact verification and commit-message mapping; official inputs, native environments, Python installation caches and models untouched."
+  }
+}
