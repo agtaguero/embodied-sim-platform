@@ -205,7 +205,7 @@ class PretrainedControl:
                     lease.assert_current()
                     process = SupervisedProcess([model["runtime"]["python"], "-u", "-m", "local_platform.vla.validate",
                         "--config", str(folder / "validation-config.json"), "--output", str(folder / "validation.json")],
-                        receipt_path=folder / ("cleanup-" + uuid.uuid4().hex + ".json"),
+                        receipt_path=folder / ("cleanup-" + uuid.uuid4().hex + ".json"), discard_receipt=True,
                         started=lambda child: self.processes.__setitem__(identifier, child),
                         cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
                         pass_fds=_execution_pass_fds(self.compute_lock, lease),

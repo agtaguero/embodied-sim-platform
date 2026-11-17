@@ -62,7 +62,7 @@ class ResourceEvaluationBindings:
                         if self.leases.stop.is_set():
                             raise RuntimeError('Resource runtime inspection is stopping')
                         process = SupervisedProcess([self.composed.python, "-c", command], cwd=ROOT,
-                            receipt_path=self.leases.directory / ("runtime-cleanup-" + uuid.uuid4().hex + ".json"),
+                            receipt_path=self.leases.directory / ("runtime-cleanup-" + uuid.uuid4().hex + ".json"), discard_receipt=True,
                             started=lambda child: self.leases.processes.__setitem__(allocated.id, child),
                             env=allocated.child_environment(env), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             start_new_session=True, pass_fds=(*allocated.pass_fds, self.leases._gate_fd))

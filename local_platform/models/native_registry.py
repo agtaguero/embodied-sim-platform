@@ -71,7 +71,7 @@ class NativeModelRegistry:
             if cancelled():
                 raise RuntimeError("Qualification cancelled")
             process = SupervisedProcess(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
-                receipt_path=self.models.directory / "models" / identifier / ("cleanup-" + uuid.uuid4().hex + ".json"),
+                receipt_path=self.models.directory / "models" / identifier / ("cleanup-" + uuid.uuid4().hex + ".json"), discard_receipt=True,
                 started=lambda child: self.processes.__setitem__(identifier, child),
                 start_new_session=True, pass_fds=_execution_pass_fds(self.compute_lock, lease),
                 env=lease.child_environment(process_environment({}) if environment is None else environment))

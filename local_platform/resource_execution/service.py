@@ -145,7 +145,7 @@ class ResourceExecutionService:
                         lease.assert_current()
                         process = SupervisedProcess([self.python, "-m", "local_platform.resource_execution.worker",
                                                    str(request_path), str(result_path)], cwd=ROOT, env=env,
-                                                   receipt_path=self.directory / ("cleanup-" + uuid4().hex + ".json"),
+                                                   receipt_path=self.directory / ("cleanup-" + uuid4().hex + ".json"), discard_receipt=True,
                                                    started=lambda child: self.processes.__setitem__(lease.id, child),
                                                    parent_pid_env="SIM_PLATFORM_RESOURCE_PARENT_PID",
                                                    stdout=subprocess.DEVNULL, stderr=stderr, start_new_session=True,

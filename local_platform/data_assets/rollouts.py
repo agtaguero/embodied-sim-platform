@@ -235,7 +235,7 @@ class RolloutAssets:
             with self.process_lock:
                 if self.stop.is_set(): raise RuntimeError('旧数据读回服务正在停止')
                 process=SupervisedProcess(command,cwd=ROOT,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
-                    start_new_session=True,receipt_path=self.supervision/(identifier('cleanup')+'.json'),
+                    start_new_session=True,receipt_path=self.supervision/(identifier('cleanup')+'.json'),discard_receipt=True,
                     started=lambda child: self.processes.__setitem__(child, (tmp,)),
                     pass_fds=(*lease.pass_fds,self.ownership.fileno()))
                 self.processes[process]=(tmp,)
@@ -425,7 +425,7 @@ class RolloutAssets:
                 if self.stop.is_set(): raise HTTPException(409,'旧数据读回服务正在停止')
                 process=SupervisedProcess([self.python,'-m',module,*arguments],cwd=ROOT,env=env,
                     stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True,
-                    receipt_path=self.supervision/(identifier('cleanup')+'.json'),
+                    receipt_path=self.supervision/(identifier('cleanup')+'.json'),discard_receipt=True,
                     started=lambda child: self.processes.__setitem__(child,
                         (tmp,) if destination is None else (tmp, Path(destination).parent)),
                     pass_fds=(*lease.pass_fds,self.ownership.fileno()))

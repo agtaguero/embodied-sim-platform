@@ -20,7 +20,8 @@ class SupervisedProcess(subprocess.Popen):
     after caller SIGKILL. Never SIGKILL this owner to implement a timeout: it
     retains the allocation until every worker descendant has been waited for.
     """
-    def __init__(self, command, *, receipt_path, starting=None, started=None, pass_fds=(), parent_pid_env=None, **options):
+    def __init__(self, command, *, receipt_path, starting=None, started=None, pass_fds=(), parent_pid_env=None,
+                 discard_receipt=False, **options):
         if not command or any(not isinstance(value, str) or not value for value in command):
             raise ValueError('Supervised execution requires an explicit argument vector')
         path = Path(receipt_path)
@@ -37,6 +38,8 @@ class SupervisedProcess(subprocess.Popen):
         environment = options.get('env')
         options['env'] = allowed_environment() if environment is None else dict(environment)
         self.supervision = {'receipt': str(path), 'nonce': uuid.uuid4().hex}
+        # Callers that write receipts into a shared, long-lived directory opt in.
+        self._discard_receipt = discard_receipt
         self._obligations, self._cleanup_confirmed = [], False
         self._confirmation_lock = threading.Lock()
         self._lifetime_lock = threading.Lock()
@@ -91,6 +94,11 @@ class SupervisedProcess(subprocess.Popen):
                     raise RuntimeError('Native supervisor exit differs from its cleanup receipt')
                 confirm_supervision(self._obligations, receipt)
                 self._cleanup_confirmed = True
+                if self._discard_receipt:
+                    # Every lease journal now stores this receipt as its evidence,
+                    # so release and recovery never read these files again.
+                    for name in (self.supervision['receipt'], self.supervision['receipt'] + '.worker.json'):
+                        Path(name).unlink(missing_ok=True)
         return result
 
     def stop_and_reap(self, timeout=10):

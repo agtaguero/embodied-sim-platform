@@ -343,3 +343,21 @@ Path(sys.argv[1]).write_text(json.dumps(data))
             assert result['overlay'] == 'declared-overlay'
     finally:
         process.stop_and_reap()
+
+
+@pytest.mark.parametrize('discard', [True, False])
+def test_discarded_receipts_still_let_the_lease_release_from_its_journal(tmp_path, discard):
+    capacity = ExecutionCapacity(tmp_path / 'capacity', cpu_slots=1).start()
+    lease = capacity.claim('test', 'receipt', mode='cpu_shared')
+    receipt = tmp_path / 'cleanup.json'
+    try:
+        process = SupervisedProcess([sys.executable, '-c', 'pass'], receipt_path=receipt, cwd=ROOT, env=ENV,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, pass_fds=lease.pass_fds, discard_receipt=discard)
+        assert process.wait(timeout=8) == 0
+        assert receipt.exists() is not discard
+        assert Path(str(receipt) + '.worker.json').exists() is not discard
+        lease.release()
+        assert capacity.snapshot()['active_count'] == 0
+    finally:
+        lease.release()
+        capacity.close()

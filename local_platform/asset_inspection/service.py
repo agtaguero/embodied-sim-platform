@@ -351,7 +351,7 @@ class AssetInspectionService:
                         raise RuntimeError('Native inspection service is stopping')
                     lease.assert_current()
                     process = SupervisedProcess([self.python, '-m', self.worker_module, str(input_path), str(result_path)],
-                                               receipt_path=self.directory / ('cleanup-' + uuid.uuid4().hex + '.json'),
+                                               receipt_path=self.directory / ('cleanup-' + uuid.uuid4().hex + '.json'), discard_receipt=True,
                                                started=lambda child: self.processes.__setitem__(lease.id, child),
                                                parent_pid_env='SIM_PLATFORM_ASSET_PARENT_PID',
                                                cwd=scratch, env=env, stdout=subprocess.DEVNULL, stderr=stderr,

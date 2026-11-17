@@ -280,23 +280,24 @@ def test_real_worker_launch_inherits_the_exclusive_gate(api, monkeypatch):
     record = create(client)
     from local_platform.asset_inspection.service import SupervisedProcess
     original = SupervisedProcess
-    inherited = []
+    inherited, launched = [], []
     def run(*args, **kwargs):
         inherited.extend(kwargs['pass_fds'])
         assert len(kwargs['pass_fds']) == 3 and service._gate_fd in kwargs['pass_fds']
         assert kwargs['env']['SIM_PLATFORM_CPU_SLOTS'] == kwargs['env']['OMP_NUM_THREADS']
         assert kwargs['env']['CUDA_VISIBLE_DEVICES'] == ''
         os.fstat(kwargs['pass_fds'][0])
-        return original(*args, **kwargs)
+        launched.append(original(*args, **kwargs))
+        return launched[-1]
     monkeypatch.setattr('local_platform.asset_inspection.service.SupervisedProcess', run)
     report = client.post(route(record), json={}).json()
     assert report['physics']['status'] == 'passed' and len(inherited) == 3
     assert report['staging_cleanup']['status'] == 'completed'
-    receipts = [path for path in service.directory.glob('cleanup-*.json')
-                if not path.name.endswith('.worker.json')]
-    assert len(receipts) == 1
-    receipt = json.loads(receipts[0].read_text())
-    assert receipt['cleanup_complete'] and receipt['returncode'] == 0
+    # The verified receipt is kept as lease-journal evidence, not as a file
+    # in the shared service directory.
+    [process] = launched
+    assert process._cleanup_confirmed and process.returncode == 0
+    assert not list(service.directory.glob('cleanup-*'))
     assert not service.capacity.snapshot()['active']
 
 

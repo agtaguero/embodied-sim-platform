@@ -188,7 +188,7 @@ class DatasetCompositionService:
             process = SupervisedProcess([sys.executable, '-m', 'local_platform.data_assets.composition_worker',
                                         str(request_file), str(response_file)], cwd=ROOT, env=environment,
                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
-                                       receipt_path=self.supervision / (identifier('cleanup') + '.json'),
+                                       receipt_path=self.supervision / (identifier('cleanup') + '.json'), discard_receipt=True,
                                        started=lambda child: self.processes.__setitem__(execution_lease.id, child),
                                        pass_fds=execution_lease.pass_fds)
             self.processes[execution_lease.id] = process
