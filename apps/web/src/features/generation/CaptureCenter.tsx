@@ -15,6 +15,7 @@ type Choice = {
   task_id: string
   capture_backend: string
   available: boolean
+  preflight_required?: boolean
   reason?: string
   controls: Controls
   validation_status?: string
@@ -269,8 +270,8 @@ export default function CaptureCenter() {
   }, [session?.id, session?.status, device])
 
   const create = async () => {
-    const recipe = choice?.available ? choice : null
-    if (!recipe) return
+    const recipe = choice && (choice.available || choice.preflight_required === true) ? choice : null
+    if (!recipe || busy || !valid) return
     setBusy(true)
     setError('')
     keys.current.clear()
@@ -301,6 +302,8 @@ export default function CaptureCenter() {
     setBusy(true)
   }
   const available = choice?.available
+  const preflightRequired = !available && choice?.preflight_required === true
+  const canStart = available || preflightRequired
   const valid =
     Number.isInteger(seed) &&
     seed >= 0 &&
@@ -316,7 +319,7 @@ export default function CaptureCenter() {
             <Keyboard size={19} />
             人工示范采集
           </h2>
-          <p>操作已验收的原生任务，记录真实相机、状态和控制命令；完成原生成功校验后保存。</p>
+          <p>开始前核验原生任务，记录真实相机、状态和控制命令；完成原生成功校验后保存。</p>
         </div>
         {session && <span className="capture-status">{labels[session.status] || session.status}</span>}
       </div>
@@ -341,7 +344,7 @@ export default function CaptureCenter() {
               {options?.items.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.task_id} · {item.capture_backend}
-                  {item.available ? '' : '（待验收）'}
+                  {item.available ? '' : item.preflight_required ? '（待预检）' : '（待验收）'}
                 </option>
               ))}
             </select>
@@ -380,12 +383,19 @@ export default function CaptureCenter() {
               onChange={(e) => setSeconds(Number(e.target.value))}
             />
           </label>
-          <button className="button primary" disabled={busy || !available || !valid} onClick={() => void create()}>
-            {busy ? <LoaderCircle size={16} className="spin" /> : <Play size={16} />}开始采集
+          <button className="button primary" disabled={busy || !canStart || !valid} onClick={() => void create()}>
+            {busy ? <LoaderCircle size={16} className="spin" /> : <Play size={16} />}
+            {preflightRequired ? (busy ? '正在预检并开始…' : '预检并开始采集') : '开始采集'}
           </button>
         </div>
       )}
-      {!available && options && <p className="capture-note">{choice?.reason || '当前任务尚未通过独立采集验收。'}</p>}
+      {!available && options && (
+        <p className="capture-note">
+          {preflightRequired && <strong>待预检 · </strong>}
+          {choice?.reason ||
+            (preflightRequired ? '当前依赖与采集验收尚未检查；开始时将重新核验。' : '当前任务尚未通过独立采集验收。')}
+        </p>
+      )}
       {available && (choice?.validation_status === 'validated_partial' || choice?.validation_quantity_shortfall) && (
         <p className="capture-note">
           <strong>部分成功准入（数量未达标）</strong> ·{' '}

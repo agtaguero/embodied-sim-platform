@@ -54,7 +54,7 @@ def test_capture_unmarked_historical_evidence_keeps_its_existing_gate(monkeypatc
 
 
 @pytest.mark.parametrize('dependencies', [True, False])
-def test_capture_options_api_projects_partial_quantity_once_without_execution(tmp_path, monkeypatch, dependencies):
+def test_cloud_capture_options_api_preserves_qualified_quantity_without_execution(tmp_path, monkeypatch, dependencies):
     from types import SimpleNamespace
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
@@ -66,7 +66,9 @@ def test_capture_options_api_projects_partial_quantity_once_without_execution(tm
     def catalog():
         calls.append(True)
         return admission.get_catalog({})
-    service = admission.AdmissionCaptureService(SimpleNamespace(directory=tmp_path), None, catalog=catalog)
+    service = admission.AdmissionCaptureService(
+        SimpleNamespace(directory=tmp_path, cluster_execution=object()), None, catalog=catalog)
+    service.catalog = catalog  # The target image/profile reader has returned this qualification.
     app = FastAPI()
     mount_capture_api(app, service)
     with TestClient(app) as client:
@@ -86,6 +88,51 @@ def test_capture_options_api_projects_partial_quantity_once_without_execution(tm
         'validation_quantity_shortfall', 'validation_note'}
     assert 'execution' not in item and 'validation_evidence' not in item and 'identity_sha256' not in item
     assert value['external_device_status'] == 'protocol_available_hardware_not_validated'
+
+
+@pytest.mark.parametrize('reason', ['missing runtime assets', 'capture identity no longer matches evidence'])
+def test_local_capture_options_are_declarations_and_creation_still_checks_admission(tmp_path, monkeypatch, reason):
+    from types import SimpleNamespace
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from local_platform.generation.capture import mount_capture_api
+
+    def unexpected_probe(*args, **kwargs):
+        pytest.fail('Browsing capture controls must not inspect runtimes or asset identities')
+
+    monkeypatch.setattr(admission.capture_catalog, 'get_catalog', unexpected_probe)
+    monkeypatch.setattr(admission.capture_catalog, 'portable_recipe', unexpected_probe)
+    monkeypatch.setattr(admission, 'read_json', unexpected_probe)
+    generation = SimpleNamespace(catalog=unexpected_probe, catalog_snapshot=unexpected_probe)
+    manager = SimpleNamespace(directory=tmp_path, compute_lock=SimpleNamespace(assert_owner=lambda: None))
+    calls = []
+
+    def strict_catalog():
+        calls.append(True)
+        return {'items': [{'id': 'maniskill.PushCube-v1.capture.v1', 'available': False, 'reason': reason}]}
+
+    service = admission.AdmissionCaptureService(manager, generation, catalog=strict_catalog)
+    app = FastAPI()
+    mount_capture_api(app, service)
+    with TestClient(app) as client:
+        response = client.get('/api/capture-options')
+        assert response.status_code == 200 and not calls
+        options = response.json()
+        items = {item['id']: item for item in options['items']}
+        assert set(items) == {
+            'maniskill.PushCube-v1.capture.v1', 'maniskill.PickCube-v1.capture.v1',
+            'robotwin.stack_blocks_two.clean.capture.v1', 'portable.panda_push_cube.mujoco.capture.v1'}
+        for item in items.values():
+            assert not item['available'] and item['validation_status'] == 'unverified'
+            assert item['preflight_required'] is True
+            assert set(item) == {'id', 'task_id', 'backend_id', 'capture_backend', 'controls',
+                                 'available', 'reason', 'validation_status', 'preflight_required'}
+            assert item['controls'] == admission.capture_catalog.controls(item['capture_backend'])
+        rejected = client.post('/api/capture-sessions', json={'recipe_id': 'maniskill.PushCube-v1.capture.v1'})
+        assert rejected.status_code == 409 and rejected.json()['detail'] == reason
+        assert calls == [True]
+    service.close()
+    assert not service.sessions and not list(service.root.iterdir())
 
 
 def test_independent_capture_admission_audits_success_without_rewriting_failed_batch(tmp_path, monkeypatch):

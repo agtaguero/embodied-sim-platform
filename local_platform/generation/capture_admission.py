@@ -12,9 +12,14 @@ class AdmissionCaptureService(CaptureService):
     """Project admission facts without changing the frozen native capture class."""
 
     def options(self):
-        items = self.catalog()['items']
+        # Browsing local controls must not run the strict generation catalog's
+        # whole-runtime asset hashes. Declarations authorize only a preflight;
+        # CaptureService.create/_recipe still read the fresh admission catalog.
+        # Cloud options retain their target image/profile qualification.
+        cloud = getattr(self.manager, 'cluster_execution', None) is not None
+        items = self.catalog()['items'] if cloud else _local_declarations()
         fields = ('validation_status', 'validation_accepted_episodes', 'validation_target_episodes',
-                  'validation_quantity_shortfall', 'validation_note')
+                  'validation_quantity_shortfall', 'validation_note', 'preflight_required')
         return {'items': [{'id': item['id'], 'task_id': item['task_id'],
                           'available': item.get('available', False), 'reason': item.get('reason'),
                           'backend_id': item['backend_id'], 'capture_backend': item.get('capture_backend', 'portable'),
@@ -23,6 +28,34 @@ class AdmissionCaptureService(CaptureService):
                 'protocol': PROTOCOL, 'lease_seconds': LEASE_SECONDS,
                 'devices': ['keyboard_mouse', 'gamepad', 'external'],
                 'external_device_status': 'protocol_available_hardware_not_validated'}
+
+
+def _local_declarations():
+    """Public control metadata, with no runtime probes or execution identities."""
+    from .catalog import recipe_definitions
+    from local_platform.portable.task import TASK_ID
+
+    items = []
+    for source, _runtime in recipe_definitions():
+        if source.get('method') != 'SCRIPT_PLANNER':
+            continue
+        if (source.get('provider') == 'maniskill_motionplanning'
+                and source.get('task_id') in {'PushCube-v1', 'PickCube-v1'}
+                and source.get('robot_id') == 'panda'):
+            backend = 'maniskill'
+        elif (source.get('provider') == 'robotwin_expert' and source.get('task_id') == 'stack_blocks_two'
+                and source.get('robotwin_task_config') == 'clean' and source.get('robot_id') == 'aloha-agilex'):
+            backend = 'robotwin'
+        else:
+            continue
+        items.append({'id': source['id'].replace('.script.', '.capture.'),
+                      'task_id': source['task_id'], 'backend_id': source['backend_id'],
+                      'capture_backend': backend})
+    items.append({'id': 'portable.panda_push_cube.mujoco.capture.v1', 'task_id': TASK_ID,
+                  'backend_id': 'mujoco', 'capture_backend': 'portable'})
+    return [dict(item, available=False, validation_status='unverified', preflight_required=True,
+                 reason='当前采集依赖与验收尚未实时检查；开始时将重新核验',
+                 controls=capture_catalog.controls(item['capture_backend'])) for item in items]
 
 
 def get_catalog(generation, config=None):

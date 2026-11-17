@@ -1,10 +1,15 @@
 # 仿真示范采集
 
 工作台“示范采集”支持键鼠、浏览器 Gamepad 与外部输入协议。
-任务和当前准入以 `/api/capture-options` 为准；已登记 Portable Panda/MuJoCo、
+任务清单以 `/api/capture-options` 为准；已登记 Portable Panda/MuJoCo、
 ManiSkill PushCube/PickCube 和 RoboTwin stack_blocks_two.clean 的专用绑定。
 采集使用独立门禁，目录登记与生成能力通过均不等于当前采集已验收。
 Portable 使用 `portable.panda_push_cube.mujoco.capture.v1`，旧自动合成入口已退役。
+
+本地选项仅展示任务和控制方式，标记 `preflight_required=true`、`available=false`，
+浏览页面不扫描运行资产，也不授予执行资格。点击“预检并开始采集”后实时核验依赖、身份与
+独立采集证据；不满足准入时拒绝创建并显示原因。首次严格预检可能需要较长时间。
+云端选项保留目标镜像/profile 的资格状态；创建时仍重新核验。
 
 ## 网页操作
 
