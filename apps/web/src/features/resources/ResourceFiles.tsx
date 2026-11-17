@@ -154,6 +154,7 @@ export function ResourceFiles({
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true)
+    setError('')
     void Promise.all([
       api<FileStatus>(base, { signal: controller.signal }),
       api<{ items: FileCheck[] }>(`${base}/checks`, { signal: controller.signal }),
@@ -216,18 +217,21 @@ export function ResourceFiles({
     showNotice(`已上传 ${result.uploaded} 个文件到 v${resource.revision}，服务端已核对字节数与 SHA-256`)
   }
   const download = async (file: StoredFile) => {
-    const response = await fetchApi(`/api${contentPath(resource, file.path)}`)
+    const url = `/api${contentPath(resource, file.path)}`
+    // Check access and availability from the headers only; the browser then streams
+    // the file to disk instead of holding up to 256 MiB in page memory.
+    const controller = new AbortController()
+    const response = await fetchApi(url, { signal: controller.signal })
     if (!response.ok) {
       const detail = (await response.json().catch(() => null)) as { detail?: unknown } | null
       throw new Error(typeof detail?.detail === 'string' ? detail.detail : `文件读回失败（HTTP ${response.status}）`)
     }
-    const url = URL.createObjectURL(await response.blob())
+    controller.abort()
     const link = document.createElement('a')
     link.href = url
     link.download = file.path.split('/').at(-1) || 'resource-file'
     link.click()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-    showNotice(`已读回 ${file.path}`)
+    showNotice(`已开始下载 ${file.path}`)
   }
   return (
     <section className="resource-files" aria-label="资源文件与静态检查">
