@@ -7,7 +7,7 @@ from local_platform.native.rpc_invocation import execute as supervise
 from local_platform.native.input_identity import file_identity
 from ..runtime_paths import runtime_python
 from ..vla.catalog import MODELS
-from ..vla.libero_metric import BOUNDARY
+from ..vla.libero_suite import BOUNDARY
 from .native import validate_configuration, validate_checkpoint_tasks
 from .results import collect
 
@@ -26,7 +26,7 @@ def prepare_workspace(spec, socket_path):
             raise ValueError('Native video tool differs from its frozen identity')
         environment['SIM_PLATFORM_FFMPEG'] = str(path)
     output.mkdir(parents=True, exist_ok=False)
-    policy_config = {'schema': 'libero-metric-policy.v2', 'vla_key': model['vla_key'],
+    policy_config = {'schema': 'libero-suite-policy.v1', 'vla_key': model['vla_key'],
         'manifest_path': model['manifest_path'], 'model_manifest_sha256': model['model_manifest_sha256'],
         'instructions': {row['task_id']: row['language'] for row in config['inputs']['tasks']},
         'seed': config['seed'], 'boundary': BOUNDARY}

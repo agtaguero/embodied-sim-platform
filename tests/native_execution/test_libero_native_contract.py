@@ -1,4 +1,4 @@
-"""Native defaults, explicit custom deviations and whole-sequence retries."""
+"""40x50 coverage, independent suite streams and explicit custom budgets."""
 from pathlib import Path
 
 import pytest
@@ -11,65 +11,60 @@ def plan(**kwargs):
     return expand_plan(PROTOCOL_ID, groups={'suite': ['libero_10']}, **kwargs)
 
 
-def test_original_parallel_defaults_are_frozen_with_separate_suite_reporting():
+def test_four_suite_defaults_bind_all_2000_official_initial_states():
     protocol = get_protocol(PROTOCOL_ID)
-    assert protocol['defaults']['episodes'] == protocol['defaults']['num_procs'] == 20
-    assert protocol['defaults']['use_mp'] is True and protocol['execution']['start_method'] == 'spawn'
-    assert protocol['defaults']['max_steps'] == 600 and protocol['defaults']['warmup_steps'] == 5
-    assert protocol['expected_cases'] == 2600
-    selected = plan()
-    assert selected['classification'] == 'official_subset' and selected['requested_cases'] == 200
+    selected = expand_plan(PROTOCOL_ID)
+    assert selected['classification'] == 'complete' and selected['requested_cases'] == 2000
+    assert protocol['defaults']['episodes'] == 50
+    assert protocol['defaults']['warmup_action'] == [0, 0, 0, 0, 0, 0, -1]
+    assert protocol['defaults']['warmup_steps'] == 10
+    assert protocol['defaults']['camera_height'] == protocol['defaults']['camera_width'] == 256
     result = execution_contract(selected)
-    assert len(result['streams']) == 1 and not result['official_score_available']
-    stream = result['streams'][0]
-    assert stream['task_ids'] == [row['task_id'] for row in selected['configurations']]
-    assert stream['case_ids'] == [row['case_id'] for row in selected['cases']]
-    assert stream['episodes_per_task'] == 20 and stream['use_mp'] and stream['num_procs'] == 20
-    assert {row['policy_seed'] for row in selected['cases']} == {10000}
-    assert result['retry_rule'] == 'restart_all_selected_tasks_from_original_seed_with_fresh_policy'
-    assert 'each suite separately' in selected['statistics']['aggregation']
+    assert [s['suite'] for s in result['streams']] == ['libero_spatial', 'libero_object', 'libero_goal', 'libero_10']
+    assert [s['max_steps'] for s in result['streams']] == [220, 280, 300, 520]
+    assert all(s['eval_seed'] == 7 and s['environment_seed'] == 0 and s['requested_cases'] == 500
+               and s['episodes_per_task'] == 50 and len(s['task_ids']) == 10 for s in result['streams'])
+    assert len({c for s in result['streams'] for c in s['case_ids']}) == 2000
+    assert {c['policy_seed'] for c in selected['cases']} == {7}
+    assert {c['scenario']['init_state_index'] for c in selected['cases']} == set(range(50))
+    assert not result['official_score_available']
+    assert result['retry_rule'] == 'restart_selected_suite_from_first_task_with_fresh_policy'
 
 
-def test_custom_parallelism_and_seed_streams_never_split_policy_by_task():
-    selected = plan(overrides={'episodes': 3, 'max_steps': 7, 'num_procs': 2, 'eval_seeds': [17, 4]})
+def test_subset_and_custom_seed_streams_preserve_task_order():
+    subset = plan()
+    assert subset['classification'] == 'official_subset' and subset['requested_cases'] == 500
+    selected = plan(overrides={'episodes': 3, 'max_steps': 7, 'eval_seeds': [17, 4]})
     result = execution_contract(selected)
     assert selected['classification'] == 'custom'
-    assert {'episodes', 'max_steps', 'num_procs', 'eval_seeds'} <= {row['field'] for row in selected['deviations']}
     assert [row['eval_seed'] for row in result['streams']] == [4, 17]
     assert all(len(row['task_ids']) == 10 and row['requested_cases'] == 30 for row in result['streams'])
+    assert result['streams'][0]['task_ids'] == [c['task_id'] for c in selected['configurations']]
     assert len({case for row in result['streams'] for case in row['case_ids']}) == 60
-    serial = plan(overrides={'use_mp': False})
-    assert serial['classification'] == 'custom'
-    assert execution_contract(serial)['streams'][0]['use_mp'] is False
 
 
-@pytest.mark.parametrize('overrides', [{'num_procs': 0}, {'num_procs': 21}, {'num_procs': True},
-    {'use_mp': 0}, {'initial_state_indices': [2, 4]}, {'warmup_steps': 10}])
-def test_unsupported_native_rule_changes_fail_during_planning(overrides):
+@pytest.mark.parametrize('overrides', [{'num_procs': 2}, {'use_mp': True}, {'episodes': 51},
+    {'initial_state_indices': [2, 4]}, {'warmup_steps': 5}, {'environment_seed': 7}])
+def test_unsupported_rule_changes_fail_during_planning(overrides):
     with pytest.raises(ProtocolError): plan(overrides=overrides)
-
-
-@pytest.mark.parametrize('identifier', ['libero-benchmark-default.v1', 'simpler-octo-bridge.v1'])
-def test_parallel_override_does_not_leak_into_other_protocols(identifier):
-    with pytest.raises(ProtocolError, match='Unknown protocol override'):
-        expand_plan(identifier, overrides={'use_mp': False})
 
 
 def test_missing_dependencies_block_execution_without_erasing_cases():
     selected = plan(dependency_blockers={'*': ['missing required asset']})
-    assert selected['requested_cases'] == 200
+    assert selected['requested_cases'] == 500
     with pytest.raises(ValueError, match='dependency blockers'): execution_contract(selected)
 
 
-def test_old_serial_plan_cannot_enter_original_sequence():
-    old = expand_plan('libero-benchmark-default.v1', groups={'suite': ['libero_10']})
-    with pytest.raises(ValueError, match='new v2 benchmark plan'): execution_contract(old)
+@pytest.mark.parametrize('old', ['libero-benchmark-default.v1', 'libero-benchmark-default.v2'])
+def test_historical_plan_cannot_enter_new_suite(old):
+    with pytest.raises(ValueError, match='new 40x50'):
+        execution_contract(expand_plan(old, groups={'suite': ['libero_10']}))
 
 
 @pytest.mark.native
-def test_new_descriptor_matches_locked_installed_reference_files():
+def test_descriptor_matches_locked_environment_and_all_task_files():
     source = Path(__file__).resolve().parents[2] / '.runtimes/sources/libero-source'
     if not source.is_dir(): pytest.skip('Locked native source is not installed')
-    result = inspect_sources(PROTOCOL_ID, {'libero': source})
+    result = inspect_sources(PROTOCOL_ID, {'libero': source}, include_task_files=True)
     assert result['all_listed_files_match'], result
-    assert any(row['path'].endswith('venv.py') for row in result['files'])
+    assert len(result['files']) == 83

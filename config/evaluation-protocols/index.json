@@ -2,9 +2,15 @@
   "schema_version": 1,
   "protocols": [
     {
+      "id": "libero-vla-default.v1",
+      "file": "libero-vla-default.v1.json",
+      "sha256": "205c079b7873fcd01f332f0db8ab429b8c8be63cdf9aea0570803496326fd273"
+    },
+    {
       "id": "libero-benchmark-default.v2",
       "file": "libero-benchmark-default.v2.json",
-      "sha256": "747c35caba4546f423e45f4539a869e6bd53a978c7ba75ac1559fa94464f7dc2"
+      "sha256": "747c35caba4546f423e45f4539a869e6bd53a978c7ba75ac1559fa94464f7dc2",
+      "retired": true
     },
     {
       "id": "libero-benchmark-default.v1",

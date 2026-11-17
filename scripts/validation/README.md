@@ -8,6 +8,26 @@
 使用 `scripts/validation/` 下的真实脚本。显式提供的相对输出路径仍相对于调用目录；
 `validate_media_http.py` 的默认输出位于项目的 `validation-local/media-http/`。
 
+`validate_libero_vla_default.py` 通过资源池运行四套件各两任务、两初态、三个评分动作的原生
+固定动作对照，逐值比较独立参考循环的两路原始图像/本体状态、reset 顺序和结果，完整解码录像。
+它不使用训练模型，也不提供模型成绩。`run_libero_vla_acceptance.py` 在独立实例重新验证安装好的
+模型，通过正式计划/执行服务提交套件并检查结果及全部录像。默认 π0.5 四套件 40×50；
+显式 `--episodes` 缩小预算会标为 custom，OFT/GR00T 仅支持其 LIBERO-10 子集。
+运行前确认没有其他独立实例占用 GPU，输出目录必须尚不存在：
+
+```bash
+.venv/bin/python scripts/validation/validate_libero_vla_default.py \
+  --output .local-data/validation/libero-vla-reference-new
+.venv/bin/python scripts/validation/run_libero_vla_acceptance.py \
+  --output .local-data/validation/libero-vla-pi05-full-new
+```
+
+套件内串行、套件间按资源池准入并行；每个套件尝试有 8 小时墙钟和 900 秒模型启动上限。
+完整验收保留独立实例、原始结果、录像和读回摘要。模型前向 fixture 若缺失，会从原生环境重新生成；
+该 fixture 的种子只用于前向准入，不替代 40×50 评测的全局/策略 7、环境 0。
+如四套件已完整结束但媒体审计中断，可对同一输出目录显式添加 `--readback-only`。
+它重新核对冻结执行身份与全部录像，不重跑回合，也不接受未完成的评测；运行时须确保原验收进程已退出。
+
 `validate_local_gpu_workflows.py` 在同一独立实例内调用正式合成、原生评测和 CPU 导出服务，
 使用已安装的 ManiSkill PPO 权重与 LeRobot 0.4.4。当前验收场景需要两张空闲可见 GPU；
 不指定物理卡号，由资源池自动分配。输出目录必须尚不存在，安装根由参数提供：

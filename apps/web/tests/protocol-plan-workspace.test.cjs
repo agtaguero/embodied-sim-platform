@@ -8,7 +8,7 @@ const {harness,nodes,text,find} = moduleHarness.exports
 const navigation = values => new URLSearchParams(values)
 const component = (h,name) => nodes(h.tree).find(n=>n?.type?.name===name)
 const button = (h,label) => nodes(h.tree).find(n=>n?.type==='button' && text(n).replace(/\s/g,'')===label.replace(/\s/g,''))
-const plan = (values={}) => ({id:'saved',name:'Frozen name',created_at:'2026-11-03T00:00:00Z',archived:false,binding:{catalog_status:'current',planner_status:'current'},selection:{protocol_id:'libero-benchmark-default.v2',expected_sha256:'hash'},plan:{protocol:{id:'libero-benchmark-default.v2',sha256:'hash'},protocol_expected_cases:6500,reference_selected_cases:50,requested_cases:50,requested_base_tasks:1,selected_configurations:1,deviations:[],incomplete_aggregation_groups:[],blockers:[],configurations:[]},...values})
+const plan = (values={}) => ({id:'saved',name:'Frozen name',created_at:'2026-11-03T00:00:00Z',archived:false,binding:{catalog_status:'current',planner_status:'current'},selection:{protocol_id:'libero-vla-default.v1',expected_sha256:'hash'},plan:{protocol:{id:'libero-vla-default.v1',sha256:'hash'},protocol_expected_cases:6500,reference_selected_cases:50,requested_cases:50,requested_base_tasks:1,selected_configurations:1,deviations:[],incomplete_aggregation_groups:[],blockers:[],configurations:[]},...values})
 const start = values => harness('ProtocolPlansPanel.tsx',{active:true,navigation:navigation(values),routeHash:'#/evaluation/protocols'+(Object.keys(values).length?'?'+navigation(values):'')})
 
 test('default page loads paged saved records, not a protocol editor or full case list', async()=>{

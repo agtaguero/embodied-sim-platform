@@ -9,11 +9,11 @@ type Benchmark = 'libero' | 'robodojo' | 'maniskill' | 'simpler' | 'robotwin' | 
 const benchmarks = {
   libero: {
     label: 'LIBERO',
-    eyebrow: 'Panda · 双相机与本体状态 · 原始 metric',
-    protocols: ['libero-benchmark-default.v2'],
-    instructions: '选择 LIBERO 原生 v2 方案，并按 checkpoint 已训练的套件选择任务范围。',
+    eyebrow: 'Panda · 双相机与本体状态 · 四套件 40×50',
+    protocols: ['libero-vla-default.v1'],
+    instructions: '选择 LIBERO 四套件 40×50 方案，并按 checkpoint 支持的套件选择任务范围。',
     disclosure:
-      '锁定基准默认为每任务20次、20并行环境、保存初态0–19、5步零动作等待和600评分步。五套件130任务共2,600例，按套件分别统计，不作为官方混合成绩。同一策略RNG跨任务连续；中断重试从整个选定任务序列首例开始。OFT和GR00T仅匹配LIBERO-10；π0.5支持已登记的五套件。执行进度与案例证据见具体任务；完成运行不代表官方成绩可比。',
+      '默认四套件40任务，每任务50回合，共2,000例；保存初态0–49、两路256×256相机、10步零位移/夹爪−1预热。步数上限依次为220/280/300/520，成功即停止。全局/策略seed=7、环境seed=0，每套件独立重置；套件间可并行，内部串行。重试从所选套件首例开始。OFT和GR00T仅匹配LIBERO-10；π0.5支持默认四套件。完整成绩按四套件等权平均。',
   },
   robocasa: {
     label: 'RoboCasa',
@@ -110,6 +110,7 @@ type Stream = {
 }
 type Execution = {
   id: string
+  protocol_id: string
   name: string
   plan_id: string
   created_at: string
@@ -119,6 +120,8 @@ type Execution = {
   streams: Stream[]
   active_streams: number
   results_complete: boolean
+  default_score_complete?: boolean
+  metrics?: Record<string, number>
   deleted?: boolean
   deviations: unknown[]
 }
@@ -234,6 +237,7 @@ type LiberoResult = {
   execution_errors: number
   metrics: Record<string, number>
   video_decode_verified: boolean
+  metric_scope?: string
   suites: { suite: string; task_ids: string[]; success_rates: number[] }[]
   cases: {
     case_id: string
@@ -325,8 +329,10 @@ export function NativeEvidence({ result, path }: { result: Result; path: string 
         </p>
         <p>选定案例成功率：{metric(result.metrics.success)}</p>
         <p className="native-eval-note">
-          成功与步数来自原始
-          metric；成功后的并行环境可能继续运行，尾批额外环境不参与计分。以下套件均仅统计本次选定任务，不代表完整套件或可比官方成绩；执行异常不计入任务失败。
+          {result.metric_scope === 'selected_suite_tasks'
+            ? '按已确认 VLA 协议串行执行，成功立即停止，预热不计评分步。'
+            : '此历史记录沿用原始 metric：成功后的并行环境可能继续运行，尾批额外环境不参与计分。'}
+          以下套件均仅统计本次选定任务，不代表完整套件或可比官方成绩；执行异常不计入任务失败。
         </p>
         {result.suites.map((row) => (
           <p key={row.suite}>
@@ -355,7 +361,10 @@ export function NativeEvidence({ result, path }: { result: Result; path: string 
               <div className="native-eval-videos">
                 <figure>
                   <video controls preload="none" src={`/api${path}/cases/${encode(row.case_id)}/videos/agentview`} />
-                  <figcaption>原生 agentview · 128×128 · 20 fps{row.media?.partial ? ' · 不完整录像' : ''}</figcaption>
+                  <figcaption>
+                    原生 agentview · {result.metric_scope === 'selected_suite_tasks' ? '256×256' : '128×128'} · 20 fps
+                    {row.media?.partial ? ' · 不完整录像' : ''}
+                  </figcaption>
                 </figure>
               </div>
             ) : (
@@ -1118,9 +1127,20 @@ export default function NativeEvaluationsPanel({
               <article className="native-eval-card">
                 <h3>{detail.data.name}</h3>
                 <p>
-                  {detail.data.classification === 'custom' ? '自定义方案' : '官方参考方案'} ·{' '}
-                  {detail.data.requested_cases}例
+                  {detail.data.classification === 'custom'
+                    ? '自定义方案'
+                    : detail.data.protocol_id === 'libero-vla-default.v1'
+                      ? '已确认 VLA 方案'
+                      : '官方参考方案'}{' '}
+                  · {detail.data.requested_cases}例
                 </p>
+                {detail.data.protocol_id === 'libero-vla-default.v1' && (
+                  <p>
+                    {detail.data.default_score_complete
+                      ? `四套件默认成功率：${metric(detail.data.metrics?.success)}`
+                      : '尚无完整四套件默认总分；子集、自定义预算和未完成任务分别报告。'}
+                  </p>
+                )}
                 <NativeExecutionProgress
                   execution={detail.data}
                   seedLabel={benchmark === 'simpler' ? '策略 RNG' : 'seed'}
@@ -1141,7 +1161,12 @@ export default function NativeEvaluationsPanel({
                   </a>
                 </p>
                 <p className="native-eval-note">
-                  重试将从{sequence ? '整个选定任务序列' : '所选配置'}
+                  重试将从
+                  {detail.data.protocol_id === 'libero-vla-default.v1'
+                    ? '所选套件任务序列'
+                    : sequence
+                      ? '整个选定任务序列'
+                      : '所选配置'}
                   首例重新执行，重新加载策略。旧尝试保留供诊断，不计入新尝试的汇总。
                 </p>
                 <label className="native-eval-budget">
@@ -1190,7 +1215,13 @@ export default function NativeEvaluationsPanel({
                 <div className="native-eval-grid">
                   {detail.data.streams.map((row) => (
                     <article className="native-eval-stream" key={row.stream_id}>
-                      <h4>{sequence ? '完整选定任务序列' : row.configuration_id}</h4>
+                      <h4>
+                        {detail.data?.protocol_id === 'libero-vla-default.v1'
+                          ? row.configuration_id
+                          : sequence
+                            ? '完整选定任务序列'
+                            : row.configuration_id}
+                      </h4>
                       <p>
                         {benchmark === 'simpler' ? '策略 RNG' : 'seed'} {row.eval_seed} · {row.requested_cases}例
                         {benchmark === 'robodojo' && ` / 原生 ${row.native_cases}例`} ·{' '}

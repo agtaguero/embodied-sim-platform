@@ -10,7 +10,7 @@
 | 开发约定 | [Git 工作流](version-control.md)、[工程目录与清理](project-layout.md)、[本地开发](guides/local-development.md) |
 | 安装与资源 | [运行环境](guides/runtime-layout.md)、[执行容量](guides/local-execution-capacity.md)、[Kubernetes 执行](guides/kubernetes-execution.md)、[部署差距](design/scheduling-deployment-audit.md) |
 | 资产与任务 | [资源管理](guides/resources.md) |
-| 模型与评测 | [模型评测](guides/model-evaluation.md)、[已确认默认协议（待实施）](benchmarks/default-evaluation-protocols.md)、[原生策略 I/O](guides/generic-policy-io.md)、[结果对比](guides/protocol-result-comparison.md) |
+| 模型与评测 | [模型评测](guides/model-evaluation.md)、[已确认默认协议](benchmarks/default-evaluation-protocols.md)、[原生策略 I/O](guides/generic-policy-io.md)、[结果对比](guides/protocol-result-comparison.md) |
 | 基准差异 | [目录](benchmarks/benchmarks.md)、[LIBERO](benchmarks/libero.md)、[RoboTwin](benchmarks/robotwin.md)、[RoboCasa](benchmarks/robocasa.md)、[ManiSkill](benchmarks/maniskill.md)、[SimplerEnv](benchmarks/simpler.md)、[RoboDojo](benchmarks/robodojo.md) |
 | 数据 | [合成](guides/data-generation.md)、[合成验收](guides/native-synthesis-validation.md)、[Provider 接入](guides/generation-providers.md)、[数据资产](guides/data-assets.md)、[LeRobot 导出](lerobot-export.md)、[示范采集](guides/data-capture.md) |
 | 机器读取的历史证据 | [保留范围与用途](validation/README.md) |

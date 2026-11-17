@@ -266,3 +266,35 @@ def test_media_readback_cli_borrows_one_lease_for_audit_and_publication(name,tmp
                  '--ffmpeg','ffmpeg','--output',str(output),'--cpu-threads','2'])
     assert json.loads(output.read_text())['status']=='fixture'
     assert shared._READBACK_RESOURCES.get() is None
+
+
+@pytest.mark.parametrize('failed',[False,True])
+def test_libero_acceptance_binds_decoder_context_and_releases_on_error(tmp_path,detected,monkeypatch,failed):
+    from scripts.validation import run_libero_vla_acceptance as script
+    from scripts.validation import readback_native_sequence as reader
+    from scripts.validation import readback_robodojo_invocation as shared
+    final={'results_complete':True,'default_score_complete':True,'streams':[
+        {'run_id':'fixture','suite':'libero_goal','requested_cases':500}]}
+    manager=SimpleNamespace(directory=tmp_path,execution_leases={},
+                            compute_lock=SimpleNamespace(snapshot=lambda:{'active_count':0}))
+    service=SimpleNamespace(get=lambda _:final)
+    report={'passed':False,'full_default_budget':True,'execution_id':'fixture'}
+    def audit(*args,**kwargs):
+        lease,_=shared._READBACK_RESOURCES.get()
+        lease.assert_current()
+        assert lease.gpu_uuid is None and kwargs['expected_cases']==500
+        if failed:
+            raise ValueError('incomplete recording')
+        return {'cases':500,'decoded_frames':1000}
+    monkeypatch.setattr(reader,'audit',audit)
+    if failed:
+        with pytest.raises(ValueError,match='incomplete recording'):
+            script.complete_readback(manager,service,report,tmp_path)
+        assert not report['passed']
+    else:
+        script.complete_readback(manager,service,report,tmp_path)
+        assert report['passed'] and report['cleanup_confirmed']
+        assert json.loads((tmp_path/'readback-libero_goal.json').read_text())['cases']==500
+    assert shared._READBACK_RESOURCES.get() is None
+    with diagnostic_pool(tmp_path/'readback-resources-libero_goal/capacity') as capacity:
+        assert capacity.snapshot()['active_count']==0

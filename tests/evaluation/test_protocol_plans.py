@@ -11,7 +11,7 @@ from local_platform.protocol_plans.service import encoded
 from local_platform.protocol_plans.service import MAX_OFFSET
 
 ROBOTWIN = "robotwin-serial-native.v3"
-LIBERO = "libero-benchmark-default.v2"
+LIBERO = "libero-vla-default.v1"
 ROBODOJO = "robodojo-simulation42.v1"
 
 
@@ -50,7 +50,7 @@ def test_catalog_resolves_configuration_defaults_without_execution(api):
     assert client.get("/api/evaluation-protocols/robotwin-easy-hard.v1").status_code == 404
     protocol = client.get("/api/evaluation-protocols/" + LIBERO).json()
     config = protocol["configurations"][0]
-    assert config["episodes"] == 20 and config["robot_id"] and config["groups"]
+    assert config["episodes"] == 50 and config["robot_id"] and config["groups"]
     assert client.get("/api/evaluation-protocols/unknown").status_code == 404
     assert client.post("/api/evaluation-protocols/inspect-sources", json={"source_roots": {"libero": "/tmp"}}).status_code == 405
 
@@ -81,11 +81,11 @@ def test_complete_robotwin_persists_all_10000_blocked_cases_and_export(api, tmp_
 def test_preview_subset_custom_and_paired_aggregation(api):
     client, _ = api
     subset = client.post("/api/protocol-plans/preview", json=selection()).json()
-    assert subset["classification"] == "official_subset" and subset["requested_cases"] == 20
-    assert subset["denominators"]["reference_selected_cases"] == 20 and "cases" not in subset
+    assert subset["classification"] == "official_subset" and subset["requested_cases"] == 50
+    assert subset["denominators"]["reference_selected_cases"] == 50 and "cases" not in subset
     custom = client.post("/api/protocol-plans/preview", json=selection(episodes=2)).json()
     assert custom["classification"] == "custom" and custom["requested_cases"] == 2
-    assert custom["reference_selected_cases"] == 20 and custom["deviations"]
+    assert custom["reference_selected_cases"] == 50 and custom["deviations"]
     configs = get_protocol(ROBODOJO)["configurations"]
     paired_config = next(c for c in configs if sum(x["task_id"] == c["task_id"] for x in configs) > 1)
     chosen = {**selection(ROBODOJO), "configuration_ids": [paired_config["id"]]}
@@ -264,12 +264,12 @@ def test_cases_and_history_have_bounded_stable_pagination(api):
     url = "/api/protocol-plans/" + saved["id"] + "/cases"
     first = client.get(url + "?offset=0&limit=17").json()
     second = client.get(url + "?offset=7&limit=7").json()
-    final = client.get(url + "?offset=14&limit=7").json()
-    assert first["total"] == second["total"] == final["total"] == 20
+    final = client.get(url + "?offset=14&limit=50").json()
+    assert first["total"] == second["total"] == final["total"] == 50
     cases = first["items"] + second["items"] + final["items"]
-    assert len({c["case_id"] for c in cases}) == 20
-    assert first["denominators"]["blocked_cases"] == 20
-    assert client.get(url + "?offset=20").json()["items"] == []
+    assert len({c["case_id"] for c in cases}) == 50
+    assert first["denominators"]["blocked_cases"] == 50
+    assert client.get(url + "?offset=50").json()["items"] == []
     assert client.get(url + "?limit=201").status_code == 422
     assert client.get(url + "?offset=-1").status_code == 422
     page = client.get("/api/protocol-plans?offset=1&limit=1").json()
@@ -326,7 +326,7 @@ def test_persisted_identity_or_case_tampering_cannot_be_read(api, mutation):
 
 
 @pytest.mark.parametrize("protocol_id", ["robotwin-easy-hard.v2", "robocasa-target50-pretrain.v2",
-    "robocasa-target50-target.v2", "libero-benchmark-default.v1", "libero-full130-reference.v1",
+    "robocasa-target50-target.v2", "libero-benchmark-default.v2", "libero-benchmark-default.v1", "libero-full130-reference.v1",
     "libero-full130-platform-adapter.v2"])
 def test_retired_protocol_cannot_be_previewed_created_or_copied_over_http(api, protocol_id):
     client, service = api

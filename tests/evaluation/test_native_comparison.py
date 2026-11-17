@@ -18,7 +18,7 @@ from local_platform.protocol_plans.service import ProtocolPlanService
 from local_platform.runs.manager import Manager
 
 SERVICES = {
-    'libero': ('libero_execution', 'LiberoExecutionService', 'libero-benchmark-default.v2'),
+    'libero': ('libero_execution', 'LiberoExecutionService', 'libero-vla-default.v1'),
     'robodojo': ('robodojo', 'RoboDojoExecutionService', 'robodojo-simulation42.v1'),
     'maniskill': ('maniskill_execution', 'ManiSkillExecutionService', 'maniskill-ppo-checkpoints.v1'),
     'simpler': ('simpler_execution', 'SimplerExecutionService', 'simpler-octo-bridge.v1'),
@@ -39,7 +39,6 @@ def fixture(request, tmp_path, monkeypatch):
     plans = ProtocolPlanService(manager.directory)
     protocol = get_protocol(protocol_id)
     overrides = {'episodes': 2, 'eval_seeds': [0]}
-    if namespace == 'libero': overrides['num_procs'] = 2
     plan = plans.create({'name': 'Synthetic comparison source', 'selection': {'protocol_id': protocol_id,
         'expected_sha256': protocol['sha256'], 'configuration_ids': [protocol['configurations'][0]['id']], 'overrides': overrides}})
     module = importlib.import_module('local_platform.' + module_name + '.service')

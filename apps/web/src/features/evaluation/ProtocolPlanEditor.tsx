@@ -74,7 +74,7 @@ export default function ProtocolPlanEditor({
   }, [dirty, onDirtyChange])
   useEffect(() => {
     if (protocolId || !active) return
-    const preferred = catalog.find((item) => item.id === 'libero-benchmark-default.v2')
+    const preferred = catalog.find((item) => item.id === 'libero-vla-default.v1')
     const first = preferred || catalog.find((item) => protocolInfo(item.id).canCreatePlan)
     if (first) setProtocolId(first.id)
   }, [active, catalog, protocolId])

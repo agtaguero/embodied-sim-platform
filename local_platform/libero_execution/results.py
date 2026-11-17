@@ -1,6 +1,5 @@
 """Bind native task/lane outcomes and optional recordings to their invocation."""
 import json
-import math
 from pathlib import Path
 import re
 
@@ -49,7 +48,7 @@ def collect(spec, *, exit_code):
     if ref['size_bytes'] > 64 * 1024**2:
         raise ValueError('Native LIBERO result exceeds its byte budget')
     result = json.loads(path.read_text())
-    if (result.get('schema') != 'libero-native-result.v1' or result.get('configuration') != config
+    if (result.get('schema') != 'libero-vla-result.v1' or result.get('configuration') != config
             or result.get('policy_identity') != spec['policy_identity'] or result.get('status') != 'completed'
             or result.get('execution_errors') != 0 or result.get('requested_cases') != config['episodes']
             or result.get('completed_cases') != config['episodes']):
@@ -58,23 +57,22 @@ def collect(spec, *, exit_code):
     if [row['task_id'] for row in tasks] != [row['task_id'] for row in config['inputs']['tasks']]:
         raise ValueError('Native LIBERO result changed task order or scope')
     count = config['episodes_per_task']
-    lanes = min(config['num_procs'], count) if config['use_mp'] else 1
-    total_lanes = math.ceil(count / lanes) * lanes
     cases, suites = [], []
     for task_index, task in enumerate(tasks):
         entry = resolve_task(task['task_id'])
         if (task['suite'] != entry['suite'] or task['native_task_id'] != entry['native_index']
                 or task['status'] != 'completed' or task['execution_errors'] != 0
                 or task['requested_cases'] != count or task['completed_cases'] != count
-                or task['use_mp'] != config['use_mp'] or task['num_procs'] != config['num_procs']
-                or [row['episode_index'] for row in task['cases']] != list(range(count))
-                or [row['episode_index'] for row in task['excluded_lanes']] != list(range(count, total_lanes))):
+                or [row['episode_index'] for row in task['cases']] != list(range(count))):
             raise ValueError('Native LIBERO task or vector lane coverage differs')
-        for row in task['cases'] + task['excluded_lanes']:
+        for row in task['cases']:
             first = row['first_success_step']
             if (type(row['success']) is not bool or type(row['steps']) is not int
                     or not 1 <= row['steps'] <= config['max_steps']
-                    or (row['success'] and (type(first) is not int or not 1 <= first <= row['steps']))
+                    or (row['success'] and (type(first) is not int or first != row['steps']))
+                    or (not row['success'] and row['steps'] != config['max_steps'])
+                    or row.get('warmup_steps') != 10 or row.get('init_state_index') != row['episode_index']
+                    or row.get('termination') != ('success' if row['success'] else 'horizon')
                     or (not row['success'] and first is not None)
                     or not re.fullmatch('[a-f0-9]{64}', row['initial_state_sha256'])):
                 raise ValueError('Malformed native LIBERO case outcome')
@@ -95,7 +93,9 @@ def collect(spec, *, exit_code):
         raise ValueError('Native LIBERO suite scores differ from the task sequence')
     return {'benchmark_id': 'libero', 'status': 'completed', 'cases': cases, 'suites': suites,
             'metrics': {'success': sum(row['success'] for row in cases) / len(cases)},
-            'metric_scope': 'selected_cases_only_not_an_official_combined_suite_score',
+            'metric_scope': 'selected_suite_tasks',
             'requested_cases': config['episodes'], 'completed_cases': len(cases), 'execution_errors': 0,
+            'task_metrics': [{'task_id': row['task_id'], 'success': row['metrics']['success'],
+                              'completed_cases': count, 'requested_cases': count} for row in tasks],
             'artifacts': {'native_result': ref}, 'policy_summary': result['policy_summary'],
             'video_decode_verified': False, 'official_score_comparable': False}

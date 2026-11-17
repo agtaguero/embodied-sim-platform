@@ -35,16 +35,36 @@ class LiberoExecutionService(NativeExecutionService):
 
     def progress(self, result):
         return {'evaluated_cases': result.get('completed_cases', 0), 'metrics': result.get('metrics', {}),
+                'task_metrics': result.get('task_metrics', []),
                 'execution_errors': result.get('execution_errors', 0)}
+
+    def get(self, identifier):
+        value = super().get(identifier)
+        # Full default scores require all four suites, including successful
+        # publication and resource cleanup. A completed subset is still a subset.
+        complete = value['results_complete']
+        full = complete and value['protocol_id'] == PROTOCOL_ID and value['classification'] == 'complete'
+        streams = value['streams']
+        value['suite_metrics'] = [{'suite': row.get('suite', row['configuration_id']),
+            'eval_seed': row['eval_seed'], 'requested_cases': row['requested_cases'],
+            'completed_cases': row['evaluated_cases'],
+            'success': row['metrics'].get('success') if row['results_complete'] else None,
+            'tasks': row['task_metrics']} for row in streams]
+        value['default_score_complete'] = full
+        value['metrics'] = ({'success': sum(row['metrics']['success'] for row in streams) / 4}
+                            if full else {})
+        value['metric_scope'] = 'four_suite_mean' if full else 'incomplete_or_selected_cases_only'
+        return value
 
     def video_artifact(self, case, camera):
         return case.get('video') if camera == 'agentview' else None
 
     def execute_native(self, run, value, stream, output, **supervision):
         preflight = value['preflight']
-        config = {'schema': SCHEMA, 'inputs': preflight['inputs'], 'seed': stream['eval_seed'],
+        config = {'schema': SCHEMA, 'inputs': {'source': preflight['inputs']['source'],
+                    'tasks': [row for row in preflight['inputs']['tasks'] if row['task_id'] in stream['task_ids']]}, 'seed': stream['eval_seed'],
                   'episodes_per_task': stream['episodes_per_task'], 'episodes': stream['requested_cases'],
-                  'max_steps': stream['max_steps'], 'use_mp': stream['use_mp'], 'num_procs': stream['num_procs'],
+                  'max_steps': stream['max_steps'], 'environment_seed': stream['environment_seed'],
                   'capture_video': True, 'run_id': run['id']}
         spec = {'project': str(self.project), 'cwd': str(output), 'configuration': config,
                 'model': preflight['model'], 'ffmpeg': preflight['ffmpeg']}

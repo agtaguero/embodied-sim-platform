@@ -327,10 +327,10 @@ test('LIBERO binds current checkpoint and shows suite compatibility without usin
   const h=start('libero',{plan:'p',model:'oft'})
   assert.equal(h.requests[0].url,'/libero-executions/options?offset=0&limit=25')
   assert.equal(button(h,'核验安装与方案').props.disabled,true)
-  h.requests[0].resolve({plans:{items:[{id:'p',name:'LIBERO native',protocol_id:'libero-benchmark-default.v2',archived:false}],total:1},
+  h.requests[0].resolve({plans:{items:[{id:'p',name:'LIBERO native',protocol_id:'libero-vla-default.v1',archived:false}],total:1},
     models:{items:[{id:'oft',name:'OFT',status:'READY',algorithm:'openvla-oft',supported_suites:['libero_10']}]}})
   await h.flush()
-  assert.match(text(h.tree),/每任务20次、20并行环境/)
+  assert.match(text(h.tree),/每任务50回合.*2,000例/)
   assert.match(text(h.tree),/libero_10/)
   assert.equal(button(h,'验证当前模型'),undefined)
   const link=nodes(h.tree).find(n=>n?.type==='a'&&text(n).includes('验证当前版本'))
@@ -348,13 +348,15 @@ test('LIBERO binds current checkpoint and shows suite compatibility without usin
 
 test('LIBERO evidence keeps saved states, native steps, selected-suite scores and recording failures explicit', async () => {
   const cases=Array.from({length:26},(_,i)=>({case_id:`case/${i}`,task_id:'libero_10/task',suite:'libero_10',episode_index:i,
-    success:i===0,steps:3,first_success_step:i===0?2:null,initial_state_sha256:'a'.repeat(64),
+    success:i===0,steps:i===0?2:3,first_success_step:i===0?2:null,initial_state_sha256:'a'.repeat(64),
     video:i===25?null:{size_bytes:99},media:i===25?{status:'error',error:'encoder unavailable'}:{status:'complete'}}))
   const result={benchmark_id:'libero',status:'completed',completed_cases:26,execution_errors:0,metrics:{success:1/26},
-    video_decode_verified:false,suites:[{suite:'libero_10',task_ids:['libero_10/task'],success_rates:[1/26]}],cases}
+    video_decode_verified:false,metric_scope:'selected_suite_tasks',suites:[{suite:'libero_10',task_ids:['libero_10/task'],success_rates:[1/26]}],cases}
   const h=harness('NativeEvaluationsPanel.tsx',{result,path:'/libero-executions/e/streams/s/attempts/r'},undefined,'NativeEvidence')
   assert.match(text(h.tree),/不代表完整套件或可比官方成绩/)
   assert.match(text(h.tree),/首次成功步\s+2/)
+  assert.match(text(h.tree),/成功立即停止.*预热不计评分步/)
+  assert.doesNotMatch(text(h.tree),/成功后的并行环境可能继续运行/)
   assert.doesNotMatch(text(h.tree),/最后一步的 done|success_once/)
   assert.equal(nodes(h.tree).filter(n=>n?.type==='video').length,25)
   assert.equal(nodes(h.tree).find(n=>n?.type==='video').props.src,'/api/libero-executions/e/streams/s/attempts/r/cases/case%2F0/videos/agentview')
@@ -372,5 +374,30 @@ test('LIBERO model deep links mount only the native workspace and preserve selec
   assert.equal(workspace.props.navigation.get('model'),'oft')
   assert.equal(nodes(h.tree).some(n=>n?.type?.name==='LiberoTasksWorkspace'),false)
   assert.equal(h.requests.length,0)
+  h.unmount()
+})
+
+test('LIBERO default aggregate is visible only for a complete four-suite result', async () => {
+  for (const complete of [false, true]) {
+    const h = start('libero', {execution:'e'})
+    find(h, '/libero-executions/e')[0].resolve({...pendingDetail,protocol_id:'libero-vla-default.v1',classification:complete?'complete':'official_subset',
+      default_score_complete:complete,metrics:complete?{success:.875}:{},results_complete:complete})
+    await h.flush()
+    if (complete) assert.match(text(h.tree), /四套件默认成功率：87\.5%/)
+    else {
+      assert.match(text(h.tree), /尚无完整四套件默认总分/)
+      assert.doesNotMatch(text(h.tree), /四套件默认成功率：/)
+    }
+    assert.match(text(h.tree), /所选套件任务序列/)
+    h.unmount()
+  }
+})
+
+test('historical LIBERO execution retains its full-sequence semantics', async () => {
+  const h = start('libero', {execution:'e'})
+  find(h, '/libero-executions/e')[0].resolve({...pendingDetail,protocol_id:'libero-benchmark-default.v2',classification:'complete'})
+  await h.flush()
+  assert.match(text(h.tree), /重试将从\s+整个选定任务序列/)
+  assert.doesNotMatch(text(h.tree), /尚无完整四套件默认总分|已确认 VLA 方案|重试将从\s+所选套件任务序列/)
   h.unmount()
 })

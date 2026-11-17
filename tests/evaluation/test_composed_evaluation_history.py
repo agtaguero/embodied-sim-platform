@@ -17,7 +17,7 @@ from local_platform.runs.manager import Manager
 def history(tmp_path, monkeypatch):
     manager = Manager(tmp_path)
     plans = ProtocolPlanService(tmp_path)
-    protocol = get_protocol('libero-benchmark-default.v2')
+    protocol = get_protocol('libero-vla-default.v1')
     source = plans.create({'name': 'Fixture source', 'selection': {'protocol_id': protocol['id'],
         'expected_sha256': protocol['sha256'], 'configuration_ids': [protocol['configurations'][0]['id']],
         'overrides': {'episodes': 1}}})

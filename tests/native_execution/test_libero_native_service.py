@@ -24,7 +24,7 @@ def fixture(tmp_path, monkeypatch):
     configs = protocol['configurations'][:2]
     plan = plans.create({'name': 'Fixture native LIBERO', 'selection': {'protocol_id': module.PROTOCOL_ID,
         'expected_sha256': protocol['sha256'], 'configuration_ids': [row['id'] for row in configs],
-        'overrides': {'episodes': 2, 'num_procs': 2, 'max_steps': 3, 'eval_seeds': [17]}}})
+        'overrides': {'episodes': 2, 'max_steps': 3, 'eval_seeds': [17]}}})
     manager.models._save('models', {'id': 'model-A', 'name': 'Fixture OFT', 'algorithm': 'oft-libero10',
                                   'model_kind': 'vision_language_action', 'status': 'READY'})
     frozen = {'fixture': True, 'model_id': 'model-A',
@@ -51,7 +51,7 @@ def fake_execution(fixture, monkeypatch, *, cancel=False):
         assert run_id in manager.execution_leases and supervision['lease_fds']
         config = spec['configuration']
         assert config['seed'] == 17 and config['episodes_per_task'] == 2 and config['episodes'] == 4
-        assert config['num_procs'] == 2 and config['use_mp'] is True and config['run_id'] == run_id
+        assert config['environment_seed'] == 0 and config['run_id'] == run_id
         assert spec['model'] == frozen['model'] and spec['ffmpeg'] == frozen['ffmpeg']
         output = Path(spec['cwd']); output.mkdir(parents=True)
         cases = []
@@ -134,3 +134,41 @@ def test_full_application_mounts_native_libero_and_closes_cleanly(tmp_path):
         assert options.json()['protocol_ids'] == [module.PROTOCOL_ID]
         assert client.get('/api/libero-executions').json()['total'] == 0
         assert app.state.manager.run_handlers["libero_native"] is app.state.libero_execution
+
+
+def test_default_score_requires_all_four_suites_and_no_custom_budget(monkeypatch):
+    from local_platform.native.execution_service import NativeExecutionService
+    streams = [{'suite': suite, 'configuration_id': suite, 'eval_seed': 7, 'requested_cases': 500,
+                'evaluated_cases': 500, 'results_complete': True, 'metrics': {'success': rate}, 'task_metrics': []}
+               for suite, rate in zip(('libero_spatial','libero_object','libero_goal','libero_10'), (.2,.4,.6,.8))]
+    base = {'results_complete': True, 'protocol_id': module.PROTOCOL_ID, 'classification': 'complete', 'streams': streams}
+    monkeypatch.setattr(NativeExecutionService, 'get', lambda *args: deepcopy(base))
+    service = module.LiberoExecutionService.__new__(module.LiberoExecutionService)
+    full = service.get('fixture')
+    assert full['metrics'] == {'success': .5} and full['default_score_complete']
+    base['results_complete'] = False; streams[0]['results_complete'] = False
+    partial = service.get('fixture')
+    assert partial['metrics'] == {} and partial['suite_metrics'][0]['success'] is None
+    base['results_complete'] = True; streams[0]['results_complete'] = True
+    for classification in ('custom', 'official_subset'):
+        base['classification'] = classification
+        assert service.get('fixture')['metrics'] == {}
+
+
+def test_four_suites_queue_as_independent_units_without_task_parallelism(fixture):
+    manager, service, _, _, client = fixture
+    protocol = get_protocol(module.PROTOCOL_ID)
+    plans = service.plans
+    plan = plans.create({'name': 'Four suite fixture', 'selection': {'protocol_id': module.PROTOCOL_ID,
+        'expected_sha256': protocol['sha256']}})
+    response = client.post('/api/libero-executions', json={'plan_id': plan['id'], 'model_id': 'model-A'})
+    assert response.status_code == 201, response.text
+    created = response.json()
+    service.enqueue_pending(created['id'], {})
+    runs = [manager.store.get(manager.queue.get_nowait()) for _ in range(4)]
+    assert manager.queue.empty()
+    assert len({r['libero_stream_id'] for r in runs}) == 4
+    assert all(r['episodes'] == 500 and r['seed'] == 7 for r in runs)
+    assert sorted(r['max_steps'] for r in runs) == [220, 280, 300, 520]
+    service.cancel(created['id'])
+    assert not service.get(created['id'])['default_score_complete']

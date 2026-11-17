@@ -1,0 +1,254 @@
+{
+  "schema_version": "libero-vla-default-validation.v1",
+  "date": "2026-11-18",
+  "observed_at": "2026-11-17T19:14:22.718694+00:00",
+  "status": "passed",
+  "base_commit": "1cc01566e268d0f872a14d38bf5fc02c5078edfe",
+  "checkpoint": "checkpoint/2026-11-18-before-libero-default-protocol",
+  "scope": "LIBERO agreed trained-model default only; other five benchmark protocols are unchanged.",
+  "protocol": {
+    "id": "libero-vla-default.v1",
+    "sha256": "fe9219b19c21d12f6ccf715cf0164ac4111a575ea1266da638696b81eda54abf",
+    "tasks": 40,
+    "episodes_per_task": 50,
+    "cases": 2000,
+    "global_and_policy_seed": 7,
+    "environment_seed": 0,
+    "rng_reset_boundary": "suite",
+    "warmup_steps": 10,
+    "camera": [
+      256,
+      256
+    ],
+    "parallel_unit": "suite",
+    "inside_suite": "serial task and episode order"
+  },
+  "implementation": {
+    "preflight_sha256": "f50a579d6b3202a493f8c9b0bd319542f726f43341a482fbe630b2d7fb381e3e",
+    "contract_sha256": "e6c9b42d0bb455f27fde0b199542dcc3c15a28a36c247e315c2545f86367b46f",
+    "file_count": 73,
+    "files_sha256": "3a9b9ccacf729b6744305053d1c7f5f28c396bc3a408c483a7942bde8c9ecf75",
+    "current_checkout_matches_frozen_bytes": true
+  },
+  "software_checks": {
+    "backend": {
+      "passed": 9008,
+      "skipped": 1,
+      "skip_reason": "Legacy metric reference requires dedicated native environment",
+      "seconds": 520.51
+    },
+    "frontend": {
+      "test_files": 29,
+      "passed": true
+    },
+    "build": true,
+    "lint": true,
+    "format": true,
+    "static": true,
+    "readback_context_regression": {
+      "passed": 15,
+      "includes": "Decoder CPU lease context, successful publication and failed-audit cleanup"
+    }
+  },
+  "native_reference": {
+    "passed": true,
+    "cases": 16,
+    "matched_observations": 48,
+    "comparison": "Independent direct native loop; exact raw camera and float32 state hashes, reset/action order and termination.",
+    "scope": "Two tasks x two states x up to three scored actions in each of four suites; fixed actions, not model scores.",
+    "videos_decoded": 16,
+    "cleanup_confirmed": true
+  },
+  "trained_model_acceptance": {
+    "model_key": "pi05-libero",
+    "model_id": "1cbaa6017e6d4c07",
+    "model_manifest_sha256": "35b95db05ad0375d5f556d153185a7c2da0ceddbd9e3471353187936a5247328",
+    "weights_sha256": "0b08a9084a08e7ca9f77a4d21e9816cce3c3e015e6788f11dc7a224f12ab7d79",
+    "actual_forward_qualification": true,
+    "execution_id": "lbr-f1cf7604e59e4be4b9dd387a820f9e29",
+    "requested_cases": 2000,
+    "completed_cases": 2000,
+    "successes": 1927,
+    "success_rate": 0.9635,
+    "suites": [
+      {
+        "suite": "libero_spatial",
+        "run_id": "a7af5fc4dce44224",
+        "cases": 500,
+        "successes": 490,
+        "success_rate": 0.98,
+        "scored_step_limit": 220,
+        "policy_summary": {
+          "action_batches": 53103,
+          "algorithm_resets": 500,
+          "boundary": "libero-raw256-suite.v1",
+          "inference_order": "serial_task_episode_action",
+          "model_forwards": 10824,
+          "policy_seed": 7,
+          "policy_seeded_once": true
+        },
+        "result_sha256": "26b29fd99b00823bf035e29669cd154f67fbf732f39cceb6120dba33fa7e676d",
+        "decoded_videos": 500,
+        "decoded_frames": 53603,
+        "readback_sha256": "fdcceb75a4cb8b6389d2187f20cc5feecfc54945b8534392395138e7cc37b4ee",
+        "execution_errors": 0,
+        "cleanup_complete": true
+      },
+      {
+        "suite": "libero_object",
+        "run_id": "c786da57793c4447",
+        "cases": 500,
+        "successes": 492,
+        "success_rate": 0.984,
+        "scored_step_limit": 280,
+        "policy_summary": {
+          "action_batches": 70754,
+          "algorithm_resets": 500,
+          "boundary": "libero-raw256-suite.v1",
+          "inference_order": "serial_task_episode_action",
+          "model_forwards": 14347,
+          "policy_seed": 7,
+          "policy_seeded_once": true
+        },
+        "result_sha256": "d93c8bab7539c0bd861a6144030b3dcae209638828cea2e410b94299ddab38b9",
+        "decoded_videos": 500,
+        "decoded_frames": 71254,
+        "readback_sha256": "62d0d9fc39d1bd8a7edda271bde52add5ca597d88ebc593c3b2e9889c97848dc",
+        "execution_errors": 0,
+        "cleanup_complete": true
+      },
+      {
+        "suite": "libero_goal",
+        "run_id": "78c4a3c897b74b34",
+        "cases": 500,
+        "successes": 484,
+        "success_rate": 0.968,
+        "scored_step_limit": 300,
+        "policy_summary": {
+          "action_batches": 58073,
+          "algorithm_resets": 500,
+          "boundary": "libero-raw256-suite.v1",
+          "inference_order": "serial_task_episode_action",
+          "model_forwards": 11800,
+          "policy_seed": 7,
+          "policy_seeded_once": true
+        },
+        "result_sha256": "5cf171ce2c82c0d221e27f8b20297405a7f3448b770893309a63d46af24e36b4",
+        "decoded_videos": 500,
+        "decoded_frames": 58573,
+        "readback_sha256": "c40ae1cb6d9b992d714578c451c62796b406891fbdcbee2bf78a0edaa0d3363e",
+        "execution_errors": 0,
+        "cleanup_complete": true
+      },
+      {
+        "suite": "libero_10",
+        "run_id": "3dfdb0d590b44a5e",
+        "cases": 500,
+        "successes": 461,
+        "success_rate": 0.922,
+        "scored_step_limit": 520,
+        "policy_summary": {
+          "action_batches": 137837,
+          "algorithm_resets": 500,
+          "boundary": "libero-raw256-suite.v1",
+          "inference_order": "serial_task_episode_action",
+          "model_forwards": 27747,
+          "policy_seed": 7,
+          "policy_seeded_once": true
+        },
+        "result_sha256": "73a787288742c78ac568d3835387b654f588637acbc6f72db83d02ec75286a69",
+        "decoded_videos": 500,
+        "decoded_frames": 138337,
+        "readback_sha256": "4de7cfc69571fc70ac88dcea2c0f14e1a8fe76b101b33bc1aeb4ffacd0efbb9d",
+        "execution_errors": 0,
+        "cleanup_complete": true
+      }
+    ],
+    "all_videos_decoded": true,
+    "decoded_videos": 2000,
+    "cleanup_confirmed": true,
+    "execution_errors": 0,
+    "suite_parallelism": "Two suites actually overlapped through the local resource pool; pending suites automatically reused released GPUs.",
+    "policy_counts_checked": "Per suite: 500 resets, action count equals sum of scored steps, forward count equals sum of ceil(steps/5), effective policy seed 7 once."
+  },
+  "retained_data": ".local-data/validation/libero-vla-default-20261118",
+  "cleanup": {
+    "roots": [
+      "/tmp/libero-vla-pytest-1",
+      "/tmp/libero-vla-pytest-2",
+      "/tmp/libero-vla-pytest-3",
+      "/tmp/libero-vla-pytest-comparison",
+      "/tmp/libero-vla-pytest-evaluation",
+      "/tmp/libero-vla-pytest-final",
+      "/tmp/libero-vla-pytest-full",
+      "/tmp/libero-vla-pytest-readback",
+      "/tmp/libero-vla-pytest-readback-full"
+    ],
+    "files": 207382,
+    "bytes": 2723515808,
+    "manifest": ".local-data/validation/libero-vla-default-20261118/software/removed-test-files.jsonl.gz",
+    "native_cache": {
+      "roots": [
+        ".local-data/validation/libero-vla-default-20261118/pi05-full/data/runs/a7af5fc4dce44224/native/numba-cache",
+        ".local-data/validation/libero-vla-default-20261118/pi05-full/data/runs/c786da57793c4447/native/numba-cache",
+        ".local-data/validation/libero-vla-default-20261118/pi05-full/data/runs/78c4a3c897b74b34/native/numba-cache",
+        ".local-data/validation/libero-vla-default-20261118/pi05-full/data/runs/3dfdb0d590b44a5e/native/numba-cache"
+      ],
+      "files": 44,
+      "bytes": 3041648,
+      "manifest": ".local-data/validation/libero-vla-default-20261118/software/removed-native-cache-files.jsonl.gz"
+    },
+    "storage_snapshot": [
+      "840M\t.cache/conda",
+      "2.0M\t.cache/mesa_shader_cache",
+      "39M\t.cache/pip",
+      "4.4G\t.cache/uv-groot17-offline",
+      "33M\t.cache/uv-protobuf",
+      "7.9M\t.cache/warp",
+      "46M\t.cache/nvidia",
+      "584K\t.cache/jax",
+      "8.1G\t.cache/uv-robotwin",
+      "15G\t.cache/uv-robodojo-pi05",
+      "2.7M\t.cache/robocasa",
+      "29G\t.cache/wheels",
+      "566M\t.cache/retired-native-synthesis-20261113",
+      "4.0K\t.cache/robodojo-pi05",
+      "22M\t.cache/uv-review-fixes-20261117",
+      "201M\t.cache/huggingface",
+      "40K\t.cache/npm",
+      "9.4G\t.cache/ov",
+      "932K\t.cache/matplotlib",
+      "156K\t.cache/torch",
+      "1.6G\t.cache/downloads",
+      "1.3M\t.cache/robotwin",
+      "85G\t.cache/uv",
+      "726M\t.cache/uv-simpler",
+      "2.0G\t.cache/isaacsim-6.2",
+      "155G\t.cache",
+      "2.3M\t.local-data/platform",
+      "8.7M\t.local-data/runtime-home",
+      "100G\t.local-data/source-replay",
+      "980K\t.local-data/vla-fixtures",
+      "292M\t.local-data/validation",
+      "22M\t.local-data/maintenance",
+      "28K\t.local-data/logs",
+      "72K\t.local-data/model-bindings",
+      "100G\t.local-data",
+      "2.2G\t.runtimes/tools",
+      "42G\t.runtimes/assets",
+      "132G\t.runtimes/envs",
+      "495M\t.runtimes/python",
+      "44G\t.runtimes/sources",
+      "17M\t.runtimes/overlays",
+      "219G\t.runtimes"
+    ],
+    "retention": "Official replay sources, installed runtimes/assets/sources, model weights and Python installation material retained. Only task-owned temporary pytest outputs removed."
+  },
+  "limits": [
+    "Only pi05-libero received full 40x50 current-identity acceptance. OFT and GR00T still require separate current-identity validation within their registered LIBERO-10 scope.",
+    "This verifies the user-agreed platform default, not reproduction of an upstream official leaderboard score.",
+    "No target Kubernetes/GPU image qualification or full-budget sequential-versus-parallel numerical equivalence is claimed.",
+    "The skipped software test belongs to the legacy lifelong metric reference; the new serial protocol has separate real-native parity and full-budget evidence."
+  ],
+  "validation_recovery": "The initial acceptance wrapper omitted the media decoder lease context. The wrapper was corrected, its success/failure cleanup tests passed, and all 2000 sealed cases were audited with --readback-only. The 73 frozen execution source files were unchanged."
+}

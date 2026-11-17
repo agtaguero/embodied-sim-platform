@@ -1,13 +1,27 @@
-"""Run the original LIBERO task sequence through a private policy socket."""
+"""Run the serial LIBERO suite through a private policy socket."""
 import argparse
 import hashlib
 import json
 from pathlib import Path
 
 from local_platform.native.policy_rpc import Client
-from .metric_evidence import evaluate_sequence
-from .reference import MetricAlgorithm
+from .suite import evaluate_suite
+
 from .native import prepare
+
+
+class RemotePolicy:
+    def __init__(self, client):
+        self.client = client
+
+    def select_task(self, task_id):
+        self.client.call('select_task', task_id)
+
+    def reset(self):
+        self.client.call('reset')
+
+    def get_action(self, observation):
+        return self.client.call('get_action', observation)
 
 
 def run(config, socket_path, policy_identity, output):
@@ -17,16 +31,14 @@ def run(config, socket_path, policy_identity, output):
     path = output / 'native-result.json'
     if path.exists() or any(output.glob('task-*')):
         raise FileExistsError('Use a fresh LIBERO invocation output directory')
-    cfg, selections = prepare(config, output)
+    tasks = prepare(config, output)
     client = Client(socket_path, policy_identity)
     try:
-        result = evaluate_sequence(config['inputs']['source']['source_path'], cfg, MetricAlgorithm(client),
-                                   selections, output, seed=config['seed'], run_id=config['run_id'],
-                                   capture=config['capture_video'])
+        result = evaluate_suite(config, tasks, RemotePolicy(client), output)
         policy_summary = client.call('summary')
     finally:
         client.close()
-    result.update(schema='libero-native-result.v1', configuration=config, policy_identity=policy_identity,
+    result.update(schema='libero-vla-result.v1', configuration=config, policy_identity=policy_identity,
                   policy_summary=policy_summary, validation_status='NATIVE_RESULT_NOT_QUALIFIED')
     with path.open('x') as stream:
         json.dump(result, stream, indent=2, allow_nan=False)

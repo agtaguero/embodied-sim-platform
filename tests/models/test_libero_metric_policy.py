@@ -76,25 +76,31 @@ def test_lane_count_may_change_only_at_native_reset():
 
 
 def test_worker_binds_model_without_loading_physical_action_bridge(monkeypatch):
+    import sys
+    monkeypatch.setitem(sys.modules, 'torch', SimpleNamespace(manual_seed=lambda seed: None))
     from local_platform.vla import libero_metric_worker as worker
     from local_platform.vla import policy as models
     checkpoint = Checkpoint(); checkpoint.manifest_sha256 = 'a' * 64
     seen = []
     monkeypatch.setattr(models, 'VLAPolicy', lambda config: (seen.append(config), checkpoint)[1])
-    config = {'schema': 'libero-metric-policy.v2', 'vla_key': 'oft-libero10',
+    config = {'schema': 'libero-suite-policy.v1', 'vla_key': 'oft-libero10',
               'manifest_path': '/fixture/model.json', 'model_manifest_sha256': 'a' * 64,
               'instructions': {'task-a': 'native prompt', 'task-b': 'second prompt'},
               'seed': 19, 'boundary': worker.BOUNDARY}
     result = worker.create_policy(config)
     assert result.policy is checkpoint and checkpoint.seeds == [19]
     assert seen == [{'vla_key': 'oft-libero10', 'manifest_path': '/fixture/model.json'}]
-    result.select_task('task-a'); result.reset(); result.get_action(observations(1))
+    raw = native_observations(observations(1))[0]
+    raw.update({name: np.repeat(np.repeat(raw[name], 2, axis=0), 2, axis=1)
+                for name in ('agentview_image', 'robot0_eye_in_hand_image')})
+    result.select_task('task-a'); result.reset(); result.get_action(raw)
     result.select_task('task-b')
     assert checkpoint.seeds == [19] and checkpoint.resets == 1
-    # Language selection neither flushes queued actions nor resets the model.
-    result.get_action(observations(1))
+    # A new task cannot consume an old task's queued actions.
+    with pytest.raises(ValueError, match='reset'):
+        result.get_action(raw)
     assert len(checkpoint.calls) == 1
-    result.reset(); result.get_action(observations(1))
+    result.reset(); result.get_action(raw)
     assert [text for _, text in checkpoint.calls] == ['native prompt', 'second prompt']
     with pytest.raises(KeyError): result.select_task('not-frozen')
     with pytest.raises(ValueError, match='manifest differs'):
