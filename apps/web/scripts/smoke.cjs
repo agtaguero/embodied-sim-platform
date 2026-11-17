@@ -30,7 +30,13 @@ function startServer(data, token) {
   const python = process.env.PYTHON || path.join(root, '.venv/bin/python')
   const server = spawn(python, ['-m', 'uvicorn', 'local_platform.server:app', '--host', '127.0.0.1', '--port', '0'], {
     cwd: root,
-    env: { ...process.env, SIM_PLATFORM_DATA: data, SIM_PLATFORM_AUTH_TOKEN: token, PYTHONDONTWRITEBYTECODE: '1' },
+    env: {
+      ...process.env,
+      SIM_PLATFORM_DATA: data,
+      SIM_PLATFORM_AUTH_TOKEN: token,
+      PYTHONPATH: root,
+      PYTHONDONTWRITEBYTECODE: '1',
+    },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let log = ''
@@ -66,6 +72,60 @@ function stopServer(server) {
   })
 }
 
+function trackRequests(page) {
+  const pending = new Set(),
+    observers = new Set()
+  const changed = () => observers.forEach((notify) => notify())
+  page.on('request', (request) => {
+    pending.add(request)
+    changed()
+  })
+  const finished = (request) => {
+    pending.delete(request)
+    changed()
+  }
+  page.on('requestfinished', finished)
+  page.on('requestfailed', finished)
+  return () =>
+    new Promise((resolve, reject) => {
+      let quiet
+      const finish = (error) => {
+        clearTimeout(quiet)
+        clearTimeout(deadline)
+        observers.delete(check)
+        if (error) reject(error)
+        else resolve()
+      }
+      const check = () => {
+        clearTimeout(quiet)
+        if (!pending.size) quiet = setTimeout(() => finish(), 500)
+      }
+      const deadline = setTimeout(() => finish(new Error('workspace requests did not settle')), timeoutMs)
+      observers.add(check)
+      check()
+    })
+}
+
+async function waitForWorkspace(page, href, waitForIdle) {
+  // A hash assignment is not a document navigation. Wait for React to commit
+  // the matching active view before sampling its navigation or heading.
+  await page.waitForFunction(
+    (expected) => {
+      if (window.location.hash !== expected) return false
+      const navigation = document.querySelector('nav.workspace-subnav') || document
+      return [...navigation.querySelectorAll('a[aria-current="page"]')].some(
+        (link) => link.getAttribute('href')?.split('?')[0] === expected,
+      )
+    },
+    href,
+    { timeout: timeoutMs },
+  )
+  // The shell and its heading can render before the requested lazy section.
+  await page.locator('main .loading-surface:visible').waitFor({ state: 'hidden', timeout: timeoutMs })
+  // Track each SPA visit rather than reuse the document's earlier networkidle event.
+  await waitForIdle()
+}
+
 async function main() {
   if (!fs.existsSync(path.join(root, 'apps/web/dist/index.html'))) {
     console.error('smoke: build the frontend first (npm --prefix apps/web run build).')
@@ -83,6 +143,7 @@ async function main() {
       process.env.PLAYWRIGHT_CHROMIUM ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM } : {},
     )
     const page = await browser.newPage()
+    const waitForIdle = trackRequests(page)
     let location = 'login'
     page.on('pageerror', (error) => failures.push(`${location}: page error: ${error.message}`))
     page.on('console', (message) => {
@@ -96,15 +157,16 @@ async function main() {
     await page.goto(base + '/', { waitUntil: 'networkidle' })
     await page.getByLabel('访问令牌').fill(token)
     await page.getByRole('button', { name: /登录/ }).click()
-    await page.locator('main h1').waitFor({ timeout: timeoutMs })
+    await page.getByRole('navigation', { name: '主导航', exact: true }).waitFor({ timeout: timeoutMs })
 
     const views = []
     const sections = await page.$$eval('a[href^="#/"]', (links) => [
       ...new Set(links.map((link) => link.getAttribute('href')).filter((href) => /^#\/[a-z]+\/[a-z]+$/.test(href))),
     ])
     for (const href of sections) {
+      location = href
       await page.evaluate((value) => (window.location.hash = value), href)
-      await page.locator('main h1').waitFor({ timeout: timeoutMs })
+      await waitForWorkspace(page, href, waitForIdle)
       const items = await page.$$eval('nav.workspace-subnav a', (links) =>
         links.map((link) => ({ href: link.getAttribute('href'), label: link.textContent.trim() })),
       )
@@ -118,7 +180,7 @@ async function main() {
     for (const view of views) {
       location = view.href
       await page.evaluate((value) => (window.location.hash = value), view.href)
-      await page.waitForLoadState('networkidle')
+      await waitForWorkspace(page, view.href, waitForIdle)
       const heading = (await page.locator('main h1').first().textContent({ timeout: timeoutMs })).trim()
       if (view.label && heading !== view.label) failures.push(`${view.href}: heading "${heading}" != "${view.label}"`)
       console.log(`ok ${view.href} ${heading}`)
@@ -138,4 +200,5 @@ async function main() {
   }
 }
 
-void main()
+module.exports = { trackRequests, waitForWorkspace }
+if (require.main === module) void main()
