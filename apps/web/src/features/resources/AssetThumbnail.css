@@ -48,9 +48,9 @@
   max-width: calc(100% - 8px);
   box-sizing: border-box;
   padding: 2px 4px;
-  border: 1px solid #dfe5ee;
+  border: 1px solid var(--border);
   border-radius: 4px;
-  color: #526078;
+  color: var(--text-secondary);
   background: #ffffffeb;
   font-size: 11px;
   line-height: 1.4;

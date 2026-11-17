@@ -19,7 +19,7 @@
   align-items: center;
   gap: 7px;
   font-size: 14px;
-  color: #3e4c65;
+  color: var(--text-strong);
 }
 .asset-preview > .button {
   align-self: flex-start;
@@ -87,7 +87,7 @@
   padding: 10px 12px;
   border: 1px solid #ead8b4;
   border-radius: 6px;
-  background: #fff9ed;
+  background: var(--surface-subtle);
   color: #825f2f;
   font-size: 12px;
   overflow-wrap: anywhere;
@@ -100,11 +100,11 @@
   line-height: 1.6;
 }
 .asset-viewer {
-  border: 1px solid #dfe5ee;
+  border: 1px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
   min-width: 0;
-  background: #f9fafc;
+  background: var(--surface-subtle);
 }
 .asset-viewer-toolbar {
   display: flex;

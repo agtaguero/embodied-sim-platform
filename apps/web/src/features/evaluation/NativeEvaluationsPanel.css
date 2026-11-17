@@ -83,7 +83,7 @@
   width: 100%;
   min-width: 0;
   padding: 9px 10px;
-  border: 1px solid #ccd4df;
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   box-sizing: border-box;
 }
@@ -96,7 +96,7 @@
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: #f8faff;
+  background: var(--surface-subtle);
   overflow-wrap: anywhere;
 }
 .native-eval-progress progress {

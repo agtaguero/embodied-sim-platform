@@ -21,7 +21,7 @@
   gap: 7px;
   font-size: 12px;
   font-weight: 550;
-  color: #465466;
+  color: var(--text-secondary);
 }
 .external-body input:not([type='checkbox']):not([type='radio']) {
   min-width: 0;
@@ -54,7 +54,7 @@
   max-height: 440px;
   overflow: auto;
   font-size: 12px;
-  background: #f5f7fa;
+  background: var(--surface-subtle);
   padding: 14px;
   border-radius: 7px;
 }
@@ -82,8 +82,8 @@
 }
 .external-card {
   padding: 18px;
-  border: 1px solid #dce5ef;
-  background: #fafcfe;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
   border-radius: 9px;
   margin: 16px 0;
 }
@@ -151,7 +151,7 @@
 }
 .external-body button.selected,
 .external-deployments > label.selected {
-  background: #eff5ff;
+  background: var(--surface-subtle);
   border-color: #7ca5e4;
 }
 .external-body button > span:first-child {
@@ -183,7 +183,7 @@
 }
 .external-version-detail {
   padding: 18px;
-  border: 1px solid #dce5ee;
+  border: 1px solid var(--border);
   border-radius: 9px;
 }
 .external-descriptor dl {
@@ -234,7 +234,7 @@
 }
 .external-error {
   color: #b13b41;
-  background: #fff2f2;
+  background: var(--surface-subtle);
   border: 1px solid #f3d8da;
   padding: 12px;
   border-radius: 7px;
@@ -254,7 +254,7 @@
   cursor: pointer;
   font-size: 12px;
   margin-top: 12px;
-  color: #50627a;
+  color: var(--text-secondary);
 }
 .external-body .pagination {
   margin: 14px 0;

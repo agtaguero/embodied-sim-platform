@@ -41,18 +41,18 @@
 .pc-empty {
   padding: 12px 14px;
   border-radius: 7px;
-  background: #fff9ef;
+  background: var(--surface-subtle);
   border: 1px solid #e7d8bd;
   color: #87632b;
 }
 .pc-notice {
-  background: #eff6fc;
+  background: var(--surface-subtle);
   border-color: #caddeb;
   color: #315c7e;
 }
 .pc-empty {
-  background: #f7f9fc;
-  border-color: #e1e7ef;
+  background: var(--surface-subtle);
+  border-color: var(--border);
   color: #67758a;
 }
 .pc-picker-controls {
@@ -71,10 +71,10 @@
   min-width: 170px;
 }
 .pc-selected {
-  border: 1px solid #dfe5ee;
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 16px;
-  background: #f8fafc;
+  background: var(--surface-subtle);
   margin-top: 16px;
 }
 .pc-selected ol {
@@ -115,7 +115,7 @@
   margin-top: 18px;
 }
 .pc-summary {
-  border: 1px solid #dfe5ee;
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 18px;
   min-width: 0;
@@ -146,7 +146,7 @@
 }
 .pc-pairwise {
   border: 1px solid #dae4f1;
-  background: #f7faff;
+  background: var(--surface-subtle);
   border-radius: 8px;
   padding: 15px;
   margin-top: 18px;
@@ -185,7 +185,7 @@
   line-height: 1.65;
 }
 .protocol-comparison th {
-  background: #f8fafc;
+  background: var(--surface-subtle);
   font-weight: 600;
 }
 .protocol-comparison td small {
@@ -212,7 +212,7 @@
   word-break: break-word;
   max-height: 260px;
   overflow: auto;
-  background: #f8fafd;
+  background: var(--surface-subtle);
   border: 1px solid var(--border);
   border-radius: 5px;
   padding: 10px;

@@ -7,7 +7,7 @@
 .native-history h4 {
   margin: 0;
   font-size: 14px;
-  color: #414e67;
+  color: var(--text-strong);
 }
 .native-workbench-grid {
   display: grid;
@@ -56,7 +56,7 @@
 }
 .native-feedback {
   border: 1px solid var(--border);
-  background: #f4faf6;
+  background: var(--surface-subtle);
   color: #39694c;
   border-radius: 6px;
   padding: 10px;
@@ -127,8 +127,8 @@
   gap: 12px;
 }
 .native-outcomes > div {
-  background: #f5f7fb;
-  border: 1px solid #e0e6ef;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
   border-radius: 7px;
   padding: 12px;
   display: flex;
@@ -176,13 +176,13 @@
 }
 .native-trial-delete p {
   font-size: 13px;
-  color: #805c50;
+  color: var(--text-secondary);
 }
 .native-external-ref {
   padding: 10px;
   border: 1px solid #e9dec4;
   border-radius: 6px;
-  background: #fffaf1;
+  background: var(--surface-subtle);
   overflow-wrap: anywhere;
 }
 .native-external-ref code {

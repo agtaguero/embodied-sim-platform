@@ -7,7 +7,7 @@
 .generation-view-tabs a,
 .generation-view-tabs button {
   color: #697389;
-  background: #f7f8fb;
+  background: var(--surface-subtle);
   border: 1px solid var(--border);
   padding: 8px 13px;
   border-radius: 6px;
@@ -95,7 +95,7 @@
 }
 .generation-body > h3 {
   font-size: 13px;
-  color: #4b556d;
+  color: var(--text-secondary);
   margin: 22px 0 12px;
 }
 .generation-body progress {
@@ -106,28 +106,38 @@
 
 .generation-methods {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 12px;
 }
 .generation-methods > a {
-  display: grid;
-  gap: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
   border: 1px solid var(--border);
-  border-radius: 7px;
-  padding: 14px;
-  color: #4e5871;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
   text-decoration: none;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 .generation-methods > a:hover {
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
 }
 .generation-methods span {
-  font-size: 12px;
-  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
 }
 @media (max-width: 700px) {
   .generation-methods {
     grid-template-columns: 1fr;
   }
+}
+.generation-methods strong {
+  font-size: 15px;
+  font-weight: 700;
 }

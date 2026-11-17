@@ -1,5 +1,5 @@
 .capture-panel {
-  padding: 24px;
+  padding: 0 24px 24px;
 }
 .capture-setup {
   display: flex;
@@ -14,10 +14,12 @@
 .capture-setup input,
 .capture-setup select {
   width: 100%;
-  padding: 9px 11px;
-  border: 1px solid var(--border, var(--border));
-  border-radius: 7px;
-  background: white;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
 }
 .capture-layout {
   display: grid;
@@ -26,23 +28,29 @@
   margin: 24px 0;
 }
 .capture-view {
-  background: #f4f6f8;
-  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
 }
 .capture-view img {
   display: block;
   width: 100%;
   aspect-ratio: 4 / 3;
   object-fit: contain;
+  background: var(--console);
 }
 .capture-metrics {
-  padding: 14px;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--divider);
   font-size: 13px;
+  color: var(--text-secondary);
 }
 .capture-controls h3 {
   margin: 0 0 12px;
@@ -71,19 +79,24 @@
   margin-top: 20px;
 }
 .capture-note {
-  color: #657286;
+  color: var(--text-muted);
   font-size: 13px;
   line-height: 1.7;
 }
 .capture-status {
-  color: #49617a;
-  font-size: 13px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 600;
 }
 .capture-result {
-  padding: 14px;
-  background: #eaf8f1;
-  color: #246b49;
-  border-radius: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--success-border);
+  border-radius: var(--radius);
+  background: var(--success-soft);
+  color: var(--success-text);
   overflow-wrap: anywhere;
 }
 .capture-protocol {
@@ -98,12 +111,35 @@
 }
 .capture-protocol pre {
   padding: 14px;
-  background: #f5f7fa;
   overflow: auto;
-  border-radius: 8px;
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  font-family: var(--font-mono);
 }
 @media (max-width: 850px) {
   .capture-layout {
     grid-template-columns: 1fr;
   }
+}
+.capture-panel > .section-heading {
+  padding: 20px 0 0;
+}
+/* Before the first frame the camera stage is the same dark surface as the video. */
+.capture-view > .empty-state {
+  aspect-ratio: 4 / 3;
+  min-height: 0;
+  margin: 0;
+  background: var(--console);
+  color: #94969c;
+}
+.capture-view > .empty-state strong {
+  color: #f5f5f6;
+}
+.capture-view > .empty-state p {
+  color: #94969c;
+}
+.capture-metrics b {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--text);
 }

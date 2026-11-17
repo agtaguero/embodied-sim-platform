@@ -50,7 +50,7 @@
 }
 .tw-card {
   background: white;
-  border: 1px solid #dfe5ee;
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 24px;
   min-width: 0;
@@ -107,7 +107,7 @@
   border: 1px solid var(--border);
   border-radius: 7px;
   background: white;
-  color: #526175;
+  color: var(--text-secondary);
   cursor: pointer;
 }
 .tw-tabs button[aria-pressed='true'] {
@@ -133,7 +133,7 @@
   border-radius: 8px;
   padding: 12px;
   font: inherit;
-  background: #f8fafc;
+  background: var(--surface-subtle);
   color: #637087;
   cursor: pointer;
 }
@@ -146,7 +146,7 @@
 .tw-table-scroll {
   overflow: auto;
   max-height: 540px;
-  border: 1px solid #e1e6ef;
+  border: 1px solid var(--border);
   border-radius: 8px;
   background: white;
 }
@@ -157,7 +157,7 @@
   font-size: 12px;
 }
 .task-workspace .tw-record-table th {
-  background: #f6f8fc;
+  background: var(--surface-subtle);
   color: #647189;
   font-weight: 600;
   position: sticky;
@@ -167,7 +167,7 @@
 .task-workspace .tw-record-table td {
   padding: 13px 15px;
   border: 0;
-  border-bottom: 1px solid #e6ebf2;
+  border-bottom: 1px solid var(--border);
   vertical-align: top;
 }
 .task-workspace .tw-record-table td {
@@ -210,7 +210,7 @@
 .tw-metrics > div {
   padding: 14px;
   border-radius: 8px;
-  background: #f6f8fc;
+  background: var(--surface-subtle);
   min-width: 0;
 }
 .tw-metrics dt,
@@ -232,13 +232,13 @@
 .tw-warning {
   padding: 11px 14px;
   border: 1px solid #e7d8bd;
-  background: #fff9ef;
+  background: var(--surface-subtle);
   color: #87632b;
   border-radius: 7px;
 }
 .tw-error {
   padding: 11px 14px;
-  background: #fff1ee;
+  background: var(--surface-subtle);
   color: #a2483a;
   border: 1px solid #f0d0c9;
   border-radius: 7px;
@@ -272,7 +272,7 @@
 }
 .task-workspace summary {
   cursor: pointer;
-  color: #586780;
+  color: var(--text-secondary);
 }
 .task-workspace details[open] > summary {
   margin-bottom: 12px;
@@ -290,7 +290,7 @@
 }
 .task-workspace .tw-card {
   padding: 24px;
-  border: 1px solid #dfe5ee;
+  border: 1px solid var(--border);
 }
 @media (max-width: 800px) {
   .tw-metrics {

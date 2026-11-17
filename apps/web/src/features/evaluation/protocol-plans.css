@@ -40,7 +40,7 @@
 .pp-list-controls {
   justify-content: flex-start;
   background: white;
-  border: 1px solid #dfe5ee;
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 14px;
 }
@@ -60,7 +60,7 @@
   border: 1px solid var(--border);
   border-radius: 7px;
   background: white;
-  color: #526175;
+  color: var(--text-secondary);
   cursor: pointer;
 }
 .pp-list-controls nav button[aria-pressed='true'],
@@ -88,7 +88,7 @@
 .pp-table-scroll {
   overflow: auto;
   max-height: 440px;
-  border: 1px solid #e1e6ef;
+  border: 1px solid var(--border);
   border-radius: 8px;
   background: white;
 }
@@ -99,7 +99,7 @@
   font-size: 12px;
 }
 .protocol-workspace th {
-  background: #f6f8fc;
+  background: var(--surface-subtle);
   color: #647189;
   font-weight: 600;
   position: sticky;
@@ -108,7 +108,7 @@
 .protocol-workspace th,
 .protocol-workspace td {
   padding: 13px 15px;
-  border-bottom: 1px solid #e6ebf2;
+  border-bottom: 1px solid var(--border);
   vertical-align: top;
 }
 .protocol-workspace td {
@@ -137,12 +137,12 @@
   white-space: nowrap;
 }
 .pp-status.current {
-  background: #eef6f0;
+  background: var(--surface-muted);
   color: #3b7353;
-  border-color: #d4e8db;
+  border-color: var(--border);
 }
 .pp-status.restricted {
-  background: #fff8ec;
+  background: var(--surface-subtle);
   color: #8e692c;
   border-color: #efdfc0;
 }
@@ -180,7 +180,7 @@
 .pp-notice {
   padding: 10px 14px;
   border-radius: 7px;
-  background: #f0f6f2;
+  background: var(--surface-muted);
   color: #3d7656;
   margin-bottom: 15px !important;
 }
@@ -188,14 +188,14 @@
 .protocol-editor .registry-warning {
   padding: 11px 14px;
   border: 1px solid #e7d8bd;
-  background: #fff9ef;
+  background: var(--surface-subtle);
   color: #87632b;
   border-radius: 7px;
 }
 .pp-error,
 .protocol-editor .registry-error {
   padding: 11px 14px;
-  background: #fff1ee;
+  background: var(--surface-subtle);
   color: #a2483a;
   border: 1px solid #f0d0c9;
   border-radius: 7px;
@@ -204,7 +204,7 @@
 .pp-detail,
 .protocol-editor {
   background: white;
-  border: 1px solid #dfe5ee;
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 24px;
   min-width: 0;
@@ -244,7 +244,7 @@
 .protocol-metrics > div {
   padding: 14px;
   border-radius: 8px;
-  background: #f6f8fc;
+  background: var(--surface-subtle);
 }
 .pp-metrics span,
 .protocol-metrics span {
@@ -285,7 +285,7 @@
 }
 .protocol-workspace summary {
   cursor: pointer;
-  color: #586780;
+  color: var(--text-secondary);
 }
 .protocol-workspace details[open] > summary {
   margin-bottom: 12px;
@@ -315,7 +315,7 @@
   border-radius: 8px;
   padding: 12px;
   font: inherit;
-  background: #f8fafc;
+  background: var(--surface-subtle);
   color: #637087;
   cursor: pointer;
 }
@@ -359,7 +359,7 @@
 .protocol-choices {
   max-height: 300px;
   overflow: auto;
-  border: 1px solid #dfe5ee;
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 6px 12px;
 }
@@ -410,12 +410,12 @@
   margin: 18px 0;
 }
 .protocol-editor .protocol-defaults {
-  background: #f7f9fc;
+  background: var(--surface-subtle);
   padding: 14px;
   border-radius: 8px;
 }
 .protocol-editor .protocol-overrides {
-  background: #f7f9fc;
+  background: var(--surface-subtle);
   padding: 14px;
   border-radius: 8px;
 }

@@ -4,7 +4,7 @@
 .capability-content {
   padding: 0 22px 22px;
   font-size: 12px;
-  color: #626c81;
+  color: var(--text-secondary);
   line-height: 1.7;
 }
 .capability-notice {
@@ -34,7 +34,7 @@
   border: 1px solid var(--border);
   border-radius: 6px;
   background: white;
-  color: #444e65;
+  color: var(--text-secondary);
   font: inherit;
 }
 .capability-catalog-status {
@@ -58,7 +58,7 @@
 }
 .capability-task > header {
   padding: 15px 16px;
-  background: #f8f9fc;
+  background: var(--surface-subtle);
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -66,7 +66,7 @@
 }
 .capability-task h3 {
   font-size: 14px;
-  color: #394358;
+  color: var(--text-strong);
   margin: 0;
 }
 .capability-task header p {
@@ -110,7 +110,7 @@
 .capability-route h4 {
   margin: 0;
   font-size: 12px;
-  color: #4f5870;
+  color: var(--text-secondary);
 }
 .capability-route-description {
   font-size: 12px;
@@ -128,20 +128,20 @@
 }
 .capability-operation > strong {
   font-size: 12px;
-  color: #4c5670;
+  color: var(--text-secondary);
   overflow-wrap: anywhere;
 }
 .capability-status {
   font-size: 12px;
   padding: 3px 7px;
   border-radius: 5px;
-  background: #eff1f5;
+  background: var(--surface-muted);
   color: var(--text-muted);
   max-width: 100%;
   white-space: normal;
 }
 .capability-status.available {
-  background: #eaf5ef;
+  background: var(--surface-muted);
   color: #3e775a;
 }
 .capability-status.blocked {
@@ -288,7 +288,7 @@
   margin: 20px 0;
 }
 .native-method-matrix h3 {
-  color: #394358;
+  color: var(--text-strong);
   font-size: 14px;
   margin: 0 0 6px;
 }
@@ -305,7 +305,7 @@
 }
 .native-benchmark-grid h4 {
   margin: 0;
-  color: #394358;
+  color: var(--text-strong);
   font-size: 13px;
 }
 .native-version {
@@ -319,7 +319,7 @@
   min-width: 0;
 }
 .native-method-summary > strong {
-  color: #4f5870;
+  color: var(--text-secondary);
 }
 .native-method-summary dl {
   display: grid;

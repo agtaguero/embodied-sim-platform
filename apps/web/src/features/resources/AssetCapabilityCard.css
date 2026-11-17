@@ -46,8 +46,8 @@
   align-items: center;
   justify-content: center;
   aspect-ratio: 1;
-  background: #f1f4f9;
-  border: 1px solid #e4e9f1;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
   border-radius: 6px;
   color: #69758a;
   font-size: 12px;
@@ -189,7 +189,7 @@
 .asset-capability-details .asset-capability-history-note {
   padding: 9px 10px;
   border: 1px solid #e8dfc8;
-  background: #fffaf0;
+  background: var(--surface-subtle);
   border-radius: 5px;
 }
 .asset-capability-stages.detailed {
@@ -233,7 +233,7 @@
 .asset-capability-dependencies strong,
 .asset-capability-limitations strong,
 .asset-capability-adaptations > strong {
-  color: #4b5970;
+  color: var(--text-secondary);
   font-size: 12px;
 }
 .asset-capability-limitations ul {
@@ -265,7 +265,7 @@
   min-width: 0;
 }
 .asset-capability-adaptations > details {
-  border: 1px solid #e2e7f0;
+  border: 1px solid var(--border);
   border-radius: 6px;
   padding: 9px;
   min-width: 0;
@@ -305,7 +305,7 @@
   border-bottom: 1px solid #efdcd4;
   font-size: 12px;
   color: #995847;
-  background: #fff8f4;
+  background: var(--surface-subtle);
   overflow-wrap: anywhere;
 }
 .asset-capability-batch-error button {
@@ -321,7 +321,7 @@
 .asset-capability-detail-header h4 {
   margin: 0;
   font-size: 14px;
-  color: #475570;
+  color: var(--text-secondary);
 }
 .asset-capability-detail-header button {
   display: inline-flex;

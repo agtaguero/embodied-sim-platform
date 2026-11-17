@@ -20,7 +20,7 @@
   gap: 8px;
 }
 .native-model-benchmarks button {
-  border: 1px solid #ccd4df;
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   padding: 9px 16px;
   background: white;
@@ -29,7 +29,7 @@
 .native-model-benchmarks button[aria-pressed='true'] {
   color: #173e8f;
   border-color: #8aaaf0;
-  background: #eef4ff;
+  background: var(--surface-subtle);
   font-weight: 600;
 }
 .native-model-description {
@@ -37,9 +37,9 @@
 }
 .native-model-disclosure {
   padding: 12px 16px;
-  background: #f3f6fb;
+  background: var(--surface-subtle);
   border-radius: 10px;
-  color: #475467;
+  color: var(--text-secondary);
 }
 .native-model-grid {
   display: grid;

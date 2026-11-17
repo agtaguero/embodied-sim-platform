@@ -10,13 +10,13 @@
 }
 .generation-batch-workbench h3 {
   font-size: 14px;
-  color: #414b62;
+  color: var(--text-strong);
   margin: 0 0 12px;
 }
 .generation-batch-workbench h4 {
   font-size: 13px;
   margin: 0 0 8px;
-  color: #4a556b;
+  color: var(--text-secondary);
 }
 .generation-batch-workbench h5 {
   font-size: 12px;
@@ -57,7 +57,7 @@
   border: 1px solid var(--border);
   background: var(--accent-soft);
   border-radius: 7px;
-  color: #626b80;
+  color: var(--text-secondary);
 }
 .gb-note a {
   margin: 0 4px;
@@ -79,7 +79,7 @@
   flex-direction: column;
   gap: 7px;
   font-size: 12px;
-  color: #606c83;
+  color: var(--text-secondary);
 }
 .generation-batch-workbench input:not([type='checkbox']),
 .generation-batch-workbench select {
@@ -87,7 +87,7 @@
   padding: 9px 10px;
   border: 1px solid var(--border);
   background: #fff;
-  color: #43506a;
+  color: var(--text-secondary);
   border-radius: 6px;
   font: inherit;
   min-height: 38px;
@@ -138,7 +138,7 @@
 .gb-plan-identity strong {
   display: block;
   overflow-wrap: anywhere;
-  color: #4c566c;
+  color: var(--text-secondary);
 }
 .gb-plan-identity ul {
   padding-left: 20px;
@@ -158,7 +158,7 @@
   padding: 1px 7px;
   border: 1px solid var(--border);
   border-radius: 4px;
-  background: #f6f7fa;
+  background: var(--surface-subtle);
 }
 .gb-reasons {
   color: #9a563d;
@@ -182,7 +182,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px;
-  background: #fafbfe;
+  background: var(--surface-subtle);
   border: 1px solid var(--border);
   border-radius: 6px;
   min-width: 0;
@@ -224,11 +224,11 @@
   padding: 14px;
   border: 1px solid #ecd9c7;
   border-radius: 7px;
-  background: #fff9f0;
+  background: var(--surface-subtle);
 }
 .gb-preview.is-ready {
   border-color: var(--border);
-  background: #f3faf6;
+  background: var(--surface-subtle);
 }
 .gb-preview ul {
   padding-left: 19px;
@@ -247,7 +247,7 @@
   border: 1px solid var(--border);
   border-radius: 7px;
   background: #fff;
-  color: #59657a;
+  color: var(--text-secondary);
   cursor: pointer;
   font: inherit;
 }
@@ -257,7 +257,7 @@
 }
 .gb-history-item strong {
   font-size: 12px;
-  color: #46516a;
+  color: var(--text-secondary);
 }
 .gb-history-item small {
   color: var(--text-muted);
@@ -275,7 +275,7 @@
 .gb-metrics > div {
   padding: 11px 13px;
   border-radius: 6px;
-  background: #f7f8fc;
+  background: var(--surface-subtle);
   min-width: 0;
 }
 .gb-metrics span,
@@ -285,7 +285,7 @@
 .gb-metrics strong {
   font-size: 12px;
   overflow-wrap: anywhere;
-  color: #4e5971;
+  color: var(--text-secondary);
 }
 .gb-production {
   border-left: 3px solid var(--accent-border);

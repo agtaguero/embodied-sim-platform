@@ -1,6 +1,6 @@
 .scene-editor h4 {
   margin: 0;
-  color: #46536c;
+  color: var(--text-secondary);
   font-size: 14px;
 }
 .scene-editor .registry-panel-header h3 {
@@ -25,7 +25,7 @@
   padding: 14px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #f8f9fc;
+  background: var(--surface-subtle);
 }
 .scene-library .button {
   justify-content: center;
@@ -33,7 +33,7 @@
 .scene-node-list {
   max-height: 310px;
   overflow: auto;
-  border: 1px solid #dfe5ef;
+  border: 1px solid var(--border);
   border-radius: 7px;
 }
 .scene-node-list button {
@@ -44,7 +44,7 @@
   background: white;
   padding: 10px 12px;
   text-align: left;
-  color: #45536c;
+  color: var(--text-secondary);
   font: inherit;
   overflow-wrap: anywhere;
 }
@@ -61,8 +61,8 @@
   justify-content: space-between;
   gap: 10px;
   padding: 9px 12px;
-  background: #f8f9fc;
-  border: 1px solid #e1e6ef;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
   border-radius: 8px 8px 0 0;
 }
 .scene-editor .scene-check {
@@ -74,9 +74,9 @@
 .scene-canvas-wrap {
   position: relative;
   height: 430px;
-  border: 1px solid #dce3ee;
+  border: 1px solid var(--border);
   border-top: 0;
-  background: #f0f3f8;
+  background: var(--surface-subtle);
   border-radius: 0 0 8px 8px;
   overflow: hidden;
 }
@@ -102,7 +102,7 @@
 .scene-editor fieldset {
   min-width: 0;
   margin: 0;
-  border: 1px solid #dce3ee;
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 14px;
   display: flex;
@@ -111,7 +111,7 @@
 }
 .scene-editor legend {
   font-size: 13px;
-  color: #5b6780;
+  color: var(--text-secondary);
   padding: 0 6px;
 }
 .scene-vector {
@@ -170,9 +170,9 @@
   flex-direction: column;
   gap: 12px;
   padding: 15px;
-  border: 1px solid #dfe6f1;
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: #f9fbfe;
+  background: var(--surface-subtle);
 }
 .scene-evidence code {
   word-break: break-all;
