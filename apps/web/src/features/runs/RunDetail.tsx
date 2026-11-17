@@ -1,20 +1,9 @@
 import { useEffect, useState } from 'react'
-import {
-  Activity,
-  ArrowDownToLine,
-  ChevronRight,
-  Database,
-  Square,
-  Terminal,
-  Trash2,
-  Video,
-  X,
-  XCircle,
-} from 'lucide-react'
+import { Activity, ArrowDownToLine, ChevronRight, Database, Square, Terminal, Trash2, X, XCircle } from 'lucide-react'
 import RunMedia from './RunMedia'
 import type { Benchmark, LogLine, Run } from '../../shared/api'
 import { formatTime, isModelEvaluation, completedCount, isActive, Status } from './run-presentation'
-import { Results } from './Results'
+import { EpisodeOverview, Results } from './Results'
 import { Trajectory } from './Trajectory'
 
 export function RunDetail({
@@ -34,14 +23,13 @@ export function RunDetail({
   onDelete: () => void
   onClose: () => void
 }) {
-  const [view, setView] = useState<'media' | 'logs' | 'results' | 'trajectory'>(
-    run.capture_mode && run.capture_mode !== 'none' ? 'media' : 'logs',
-  )
+  const [view, setView] = useState<'logs' | 'results' | 'trajectory'>('logs')
   const [stopping, setStopping] = useState(false)
   useEffect(() => {
-    setView(run.capture_mode && run.capture_mode !== 'none' ? 'media' : 'logs')
+    setView('logs')
     setStopping(false)
-  }, [run.id, run.capture_mode])
+  }, [run.id])
+  const hasMedia = !!run.capture_mode && run.capture_mode !== 'none'
   const completed = completedCount(run)
   const progress = Math.min(100, Math.max(0, run.episodes ? (completed / run.episodes) * 100 : 0))
   const download = () => {
@@ -145,11 +133,20 @@ export function RunDetail({
           <span>{run.error}</span>
         </div>
       )}
+      <div className={`run-detail-overview ${hasMedia ? 'has-media' : ''}`}>
+        {hasMedia && (
+          <section className="run-pane run-pane-media" aria-label="画面与回放">
+            <RunMedia key={run.id} run={run} />
+          </section>
+        )}
+        <section className="run-pane run-pane-results" aria-label="回合结果概览">
+          <EpisodeOverview run={run} onDetails={() => setView('results')} />
+        </section>
+      </div>
       <div className="detail-tabs" role="tablist" aria-label="运行详情视图">
         {[
-          { id: 'media', name: '画面与回放', icon: Video },
           { id: 'logs', name: '运行日志', icon: Terminal },
-          { id: 'results', name: '回合结果', icon: Database },
+          { id: 'results', name: '回合明细', icon: Database },
           { id: 'trajectory', name: '观测轨迹', icon: Activity },
         ].map((item) => (
           <button
@@ -209,7 +206,7 @@ export function RunDetail({
             )}
           </div>
         )}
-        {view === 'media' && <RunMedia key={run.id} run={run} />} {view === 'results' && <Results run={run} />}{' '}
+        {view === 'results' && <Results run={run} />}
         {view === 'trajectory' && <Trajectory result={run.result} />}
       </div>
     </>

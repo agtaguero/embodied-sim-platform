@@ -9,13 +9,14 @@ const control = (h, label) => nodes(h.tree).find(n=>n?.props?.['aria-label']===l
 const child = (h, name) => nodes(h.tree).find(n=>n?.type?.name===name)
 const run = (id='r', source_kind='protocol_cases', status='succeeded') => ({id,source_kind,status,capture_mode:'preview',benchmark_id:source_kind==='robotwin_native'?'robotwin':'robocasa',episodes:2,created_at:'2026-11-04',task_id:'task'})
 
-test('run detail opens recorded media for every evaluation source and resets on run switch',async()=>{
+test('run detail keeps recorded media beside episode results for every source and resets tabs on run switch',async()=>{
  for(const source of ['protocol_cases','robotwin_serial_native','robocasa_serial_native']){
   const value={...run('r',source),capture_mode:'video',benchmark_id:source==='protocol_cases'?'libero':'robotwin'}
   const h=harness('App.tsx',{run:value,logs:[],logError:'',benchmarks:[],onCancel(){},onDelete(){},onClose(){}},undefined,'RunDetail')
-  assert.ok(child(h,'RunMedia'))
-  button(h,'运行日志').props.onClick();await h.flush();assert.equal(child(h,'RunMedia'),undefined)
-  h.update({run:{...value,id:'other'}});assert.ok(child(h,'RunMedia'));h.unmount()
+  assert.ok(child(h,'RunMedia'));assert.ok(child(h,'EpisodeOverview'));assert.equal(child(h,'Results'),undefined)
+  button(h,'回合明细').props.onClick();await h.flush()
+  assert.ok(child(h,'RunMedia'));assert.ok(child(h,'Results'))
+  h.update({run:{...value,id:'other'}});assert.ok(child(h,'RunMedia'));assert.equal(child(h,'Results'),undefined);h.unmount()
  }
 })
 
@@ -31,4 +32,21 @@ test('LIBERO media switching hides old clips, cancels late reads and restores de
  stale.resolve({mode:'video',status:'complete',clips:[clip],frame_count:99});await h.flush();assert.doesNotMatch(text(h.tree),/99 帧/)
  h.requests.at(-1).resolve({mode:'video',status:'complete',clips:[clip],frame_count:41});await h.flush()
  assert.ok(nodes(h.tree).find(n=>n?.type==='video').props.src.includes('/new/'));h.unmount()
+})
+
+test('episode overview summarises outcomes beside media and links to full details',()=>{
+ const episodes=[{episode:0,reward:1.5,steps:40,success:true},{episode:1,reward:0,steps:50,success:false},{episode:2,reward:0,steps:3,success:false,outcome:'POLICY_ERROR',policy_error:'bad action'}]
+ const value={...run('r','protocol_cases'),episodes:3,completed_episodes:3,result:{episodes}}
+ const detail=harness('App.tsx',{run:value,logs:[],logError:'',benchmarks:[],onCancel(){},onDelete(){},onClose(){}},undefined,'RunDetail')
+ child(detail,'EpisodeOverview').props.onDetails();assert.ok(child(detail,'Results'));detail.unmount()
+ let opened=0
+ const h=harness('Results.tsx',{run:value,onDetails:()=>opened++},undefined,'EpisodeOverview')
+ assert.match(text(h.tree),/3\s+\/\s+3\s+回合/)
+ assert.match(text(h.tree),/成功\s+1\s+未成功\s+2/)
+ assert.match(text(h.tree),/#\s*2.*策略错误/)
+ button(h,'查看完整判定与执行来源').props.onClick();assert.equal(opened,1);h.unmount()
+ const pending=harness('Results.tsx',{run:{...value,status:'running',result:null},onDetails(){}},undefined,'EpisodeOverview')
+ assert.match(text(pending.tree),/回合完成后在此逐条显示/);assert.equal(button(pending,'查看完整判定与执行来源'),undefined);pending.unmount()
+ const plain=harness('App.tsx',{run:{...value,capture_mode:'none'},logs:[],logError:'',benchmarks:[],onCancel(){},onDelete(){},onClose(){}},undefined,'RunDetail')
+ assert.equal(child(plain,'RunMedia'),undefined);assert.ok(child(plain,'EpisodeOverview'));plain.unmount()
 })

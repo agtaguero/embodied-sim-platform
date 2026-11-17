@@ -1,7 +1,92 @@
-import { ArrowDownToLine, Database, ShieldCheck } from 'lucide-react'
+import { ArrowDownToLine, ChevronRight, Database, ShieldCheck } from 'lucide-react'
 import type { Run } from '../../shared/api'
-import { number, isModelEvaluation } from './run-presentation'
+import { number, isModelEvaluation, completedCount, isActive } from './run-presentation'
 import { Empty } from '../../shared/EmptyState'
+
+type Episode = NonNullable<NonNullable<Run['result']>['episodes']>[number]
+
+const episodeOutcome = (episode: Episode) =>
+  episode.outcome === 'POLICY_ERROR'
+    ? { label: '策略错误', tone: 'status-failed' }
+    : episode.success === true
+      ? { label: '成功', tone: 'status-succeeded' }
+      : episode.success === false
+        ? { label: '未成功', tone: 'status-failed' }
+        : { label: '未定义', tone: 'status-cancelled' }
+
+/** Compact per-episode view shown next to the run media. */
+export function EpisodeOverview({ run, onDetails }: { run: Run; onDetails: () => void }) {
+  const episodes = run.result?.episodes || []
+  const completed = completedCount(run)
+  const successes = episodes.filter((episode) => episode.success === true).length
+  const failures = episodes.filter((episode) => episode.success === false).length
+  const meanReward = episodes.length
+    ? episodes.reduce((sum, episode) => sum + episode.reward, 0) / episodes.length
+    : undefined
+  return (
+    <div className="episode-overview">
+      <div className="episode-overview-head">
+        <h3>回合结果</h3>
+        <span className="mono">
+          {completed} / {run.episodes} 回合
+        </span>
+      </div>
+      <dl className="episode-stats">
+        <div>
+          <dt>成功</dt>
+          <dd className="success">{episodes.length ? successes : '—'}</dd>
+        </div>
+        <div>
+          <dt>未成功</dt>
+          <dd className={failures ? 'failure' : ''}>{episodes.length ? failures : '—'}</dd>
+        </div>
+        <div>
+          <dt>平均奖励</dt>
+          <dd>{number(meanReward, 3)}</dd>
+        </div>
+      </dl>
+      {episodes.length ? (
+        <div className="episode-list" tabIndex={0} aria-label="回合结果列表">
+          <table>
+            <thead>
+              <tr>
+                <th>回合</th>
+                <th>步数</th>
+                <th>奖励</th>
+                <th>结果</th>
+              </tr>
+            </thead>
+            <tbody>
+              {episodes.map((episode, index) => {
+                const outcome = episodeOutcome(episode)
+                return (
+                  <tr key={`${episode.episode}-${index}`}>
+                    <td className="mono">#{episode.episode}</td>
+                    <td className="mono">{episode.steps}</td>
+                    <td className="mono">{number(episode.reward, 3)}</td>
+                    <td title={episode.policy_error || undefined}>
+                      <span className={`badge ${outcome.tone}`}>{outcome.label}</span>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="episode-empty">
+          {isActive(run) ? '回合完成后在此逐条显示步数、奖励与判定。' : '本次运行没有生成回合结果。'}
+        </p>
+      )}
+      {episodes.length > 0 && (
+        <button className="text-button episode-details" onClick={onDetails}>
+          查看完整判定与执行来源
+          <ChevronRight size={14} />
+        </button>
+      )}
+    </div>
+  )
+}
 
 export function Results({ run }: { run: Run }) {
   const result = run.result
