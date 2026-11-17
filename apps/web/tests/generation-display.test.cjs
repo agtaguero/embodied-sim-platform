@@ -12,6 +12,15 @@ vm.runInNewContext(source.slice(0, source.indexOf("test('")).replace("if (depend
 const {harness,nodes,text,form,find} = moduleHarness.exports
 const recipe = {id:'recipe',name:'recipe',benchmark_id:'maniskill',task_id:'PickCube-v1',backend_id:'sapien',method:'SCRIPT_PLANNER',robot_id:'panda',control_mode:'joint',sampling_preset:'native',description:'description',available:true}
 const props = {recipes:[recipe],datasets:[],checking:true,catalogError:'',historical:true,checkedAt:'2026-10-26T00:00:00Z',refreshing:true,onRefresh(){},onCreated(){},showNotice(){}}
+const actionButton = (h, label) => nodes(h.tree).find(n => n?.type === 'button' && text(n).includes(label))
+const methodNames = {SCRIPT_PLANNER:'脚本／运动规划',POLICY_ROLLOUT:'专家策略',DEMO_AUGMENT:'示范扩增',SOURCE_REPLAY:'示范重放'}
+const next = h => actionButton(h, '下一步').props.onClick()
+// Wizard steps 1-2: task first, then method card and explicit backend recipe.
+function toParameters(h, selected=recipe) {
+  choose(h,'任务目录',selected.benchmark_id);choose(h,'目标任务',selected.task_id);next(h)
+  nodes(h.tree).find(n=>n?.type==='button'&&text(n).startsWith(methodNames[selected.method])).props.onClick()
+  choose(h,'后端配方',selected.id)
+}
 
 test('persisted recipes render immediately while their source list loads independently', async () => {
   const h = harness('GenerationCenter.tsx', {view:'generations',refreshToken:0,showNotice(){}})
@@ -29,7 +38,7 @@ test('persisted recipes render immediately while their source list loads indepen
 
 test('historical recipe status explains background checks without claiming current admission', () => {
   const h = harness('GenerationCenter.tsx',props,undefined,'GenerationForm')
-  choose(h,'任务与后端配方',recipe.id)
+  toParameters(h)
   assert.match(text(h.tree),/正在后台更新配方，当前展示上次检查结果/)
   assert.match(text(h.tree),/上次检查此组合已通过生成验收/)
   assert.match(text(h.tree),/冻结计划和执行前会再次核验/)
@@ -46,8 +55,11 @@ test('historical recipe status explains background checks without claiming curre
 
 test('historical blocked recipes still cannot freeze or submit', () => {
   const h = harness('GenerationCenter.tsx',{...props,recipes:[{...recipe,available:false,reason:'not verified'}]},undefined,'GenerationForm')
-  const button=nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('检查并冻结计划'))
-  assert.equal(button.props.disabled,true)
+  assert.equal(actionButton(h,'下一步').props.disabled,true)
+  toParameters(h,{...recipe,available:false})
+  assert.match(text(h.tree),/not verified/)
+  assert.equal(actionButton(h,'下一步').props.disabled,true)
+  assert.equal(actionButton(h,'检查并冻结计划'),undefined)
   assert.doesNotMatch(text(h.tree),/开始生成/)
   assert.equal(h.requests.length,0)
   h.unmount()
@@ -60,7 +72,7 @@ function choose(h, label, value) {
 }
 function mimicgenForm(selected=officialMimicgen) {
   const h=harness('GenerationCenter.tsx',{...props,recipes:[selected],checking:false,historical:false,refreshing:false},undefined,'GenerationForm')
-  choose(h,'任务目录','robocasa');choose(h,'生成方法','DEMO_AUGMENT');choose(h,'任务与后端配方',selected.id)
+  toParameters(h,selected)
   return h
 }
 for (const task of ['PickPlaceCounterToSink', 'OpenDrawer', 'CloseDrawer', 'CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'AdjustWaterTemperature', 'TurnSinkSpout', 'TurnOnToaster', 'AdjustToasterOvenTemperature', 'TurnOnToasterOven', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnStove', 'TurnOffStove', 'PreheatOven', 'OpenBlenderLid', 'CloseBlenderLid', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine', 'CloseCabinet', 'CloseFridge', 'OpenCabinet', 'OpenFridge']) test(`public official MimicGen ${task} freezes using its fixed source pool`, async () => {
@@ -69,6 +81,7 @@ for (const task of ['PickPlaceCounterToSink', 'OpenDrawer', 'CloseDrawer', 'Clos
   assert.equal(officialMimicgen.provider,undefined)
   assert.match(text(h.tree),/固定的\s+10\s+条官方源示范/)
   assert.doesNotMatch(text(h.tree),/源示范数据集/)
+  next(h)
   const button=nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('检查并冻结计划'))
   assert.equal(button.props.disabled,false)
   const pending=button.props.onClick()
@@ -84,8 +97,7 @@ test('other augmentation recipes still require a published source dataset', () =
   for (const selected of [{...officialMimicgen,id:'other.official.augmentation'}, {...officialMimicgen,source_kind:'dataset'}]) {
     const h=mimicgenForm(selected)
     assert.match(text(h.tree),/源示范数据集/)
-    const button=nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('检查并冻结计划'))
-    assert.equal(button.props.disabled,true)
+    assert.equal(actionButton(h,'下一步').props.disabled,true)
     assert.equal(h.requests.length,0)
     h.unmount()
   }
@@ -99,6 +111,7 @@ for (const task of ['OpenDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenSt
   assert.match(text(h.tree),/6 \/ 10 条成功轨迹/)
   assert.doesNotMatch(text(h.tree),/此组合已通过生成验收|源示范数据集/)
   if (historical) assert.match(text(h.tree),/上次检查此组合/)
+  next(h)
   const button=nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('检查并冻结计划'))
   assert.equal(button.props.disabled,false)
   const pending=button.props.onClick();const request=find(h,'/generation-plans')[0]
@@ -110,14 +123,16 @@ for (const task of ['OpenDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenSt
 test('partial admission applies to other benchmarks and cannot override unavailable runtime', () => {
   const selected={...recipe,validation_status:'validated_partial',validation_quantity_shortfall:true,validation_accepted_episodes:1,validation_target_episodes:10,validation_note:'已验证1条成功轨迹，未达到10条目标。'}
   const h=harness('GenerationCenter.tsx',{...props,recipes:[selected],checking:false,historical:false,refreshing:false},undefined,'GenerationForm')
-  choose(h,'任务与后端配方',selected.id)
+  toParameters(h,selected)
   assert.match(text(h.tree),/已验证1条成功轨迹，未达到10条目标/)
   assert.doesNotMatch(text(h.tree),/此组合已通过生成验收/)
-  assert.equal(nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('检查并冻结计划')).props.disabled,false)
+  assert.equal(actionButton(h,'下一步').props.disabled,false)
+  next(h);assert.equal(nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('检查并冻结计划')).props.disabled,false)
   h.update({recipes:[{...selected,available:false,reason:'runtime unavailable'}]})
+  assert.equal(nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('检查并冻结计划')),undefined)
   assert.match(text(h.tree),/此组合暂不可提交/)
   assert.doesNotMatch(text(h.tree),/按部分成功准入/)
-  assert.equal(nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('检查并冻结计划')).props.disabled,true)
+  assert.equal(actionButton(h,'下一步').props.disabled,true)
   h.unmount()
 })
 
@@ -203,10 +218,9 @@ test('dataset directory paginates twenty entries and returns to its filtered pag
   h.unmount()
 })
 
-const actionButton = (h, label) => nodes(h.tree).find(n => n?.type === 'button' && text(n).includes(label))
 function activeRecipeForm(extra = {}) {
   const h = harness('GenerationCenter.tsx', {...props, checking:false, refreshing:false, ...extra}, undefined, 'GenerationForm')
-  choose(h, '任务与后端配方', recipe.id)
+  toParameters(h); next(h)
   return h
 }
 
@@ -214,17 +228,22 @@ test('a changed configuration aborts preflight and discards its late plan', asyn
   const h = activeRecipeForm()
   actionButton(h, '检查并冻结计划').props.onClick()
   const pending = find(h, '/generation-plans')[0]
+  actionButton(h, '上一步').props.onClick()
   const field = nodes(h.tree).find(n => n?.type === 'label' && text(n).startsWith('目标合格轨迹'))
   assert.ok(field)
   nodes(field).find(n => n?.type === 'input').props.onChange({target:{value:'2'}})
   await h.flush()
   assert.equal(pending.init.signal.aborted, true)
   pending.resolve({id:'stale', status:'READY'}); await h.flush()
+  next(h); assert.equal(actionButton(h, '下一步').props.disabled, true)
   assert.equal(actionButton(h, '开始生成'), undefined)
   actionButton(h, '检查并冻结计划').props.onClick()
   const current = find(h, '/generation-plans')[1]
   assert.equal(JSON.parse(current.init.body).target_episodes, 2)
   current.resolve({id:'current', status:'READY'}); await h.flush()
+  assert.match(text(h.tree), /计划就绪，执行版本已固定/)
+  next(h); assert.match(text(h.tree), /计划\s*current\s*已冻结/)
+  assert.match(text(h.tree), /目标\s+2\s+条/)
   assert.equal(actionButton(h, '开始生成').props.disabled, false)
   h.unmount()
 })
@@ -234,7 +253,7 @@ test('leaving submission ignores a late success without navigation or notice', a
   const h = activeRecipeForm({onCreated:job=>created.push(job), showNotice:message=>notices.push(message)})
   actionButton(h, '检查并冻结计划').props.onClick()
   find(h, '/generation-plans')[0].resolve({id:'fixed-plan', status:'READY'}); await h.flush()
-  actionButton(h, '开始生成').props.onClick()
+  next(h); actionButton(h, '开始生成').props.onClick()
   const pending = find(h, '/generations')[0]
   assert.equal(pending.init.headers['Idempotency-Key'], 'fixed-plan')
   h.unmount()
@@ -248,7 +267,7 @@ test('uncertain submission keeps the frozen plan and reuses its idempotency key'
   const h = activeRecipeForm({showNotice:message=>notices.push(message)})
   actionButton(h, '检查并冻结计划').props.onClick()
   find(h, '/generation-plans')[0].resolve({id:'fixed-plan', status:'READY'}); await h.flush()
-  actionButton(h, '开始生成').props.onClick()
+  next(h); actionButton(h, '开始生成').props.onClick()
   find(h, '/generations')[0].reject(new Error('connection lost')); await h.flush()
   assert.match(notices[0], /提交结果待核对/)
   actionButton(h, '开始生成').props.onClick()
@@ -289,21 +308,23 @@ test('failed index refresh retains official metadata but withdraws current verif
 test('native validation freezes explicit purpose without claiming production admission', async () => {
   const selected={...recipe,available:false,reason:'no evidence',dependencies_ready:true,dependency_reason:''}
   const h=harness('GenerationCenter.tsx',{...props,recipes:[selected],checking:false,historical:false,refreshing:false},undefined,'GenerationForm')
-  choose(h,'任务与后端配方',recipe.id)
+  toParameters(h,selected)
   const freeze=()=>nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('检查并冻结计划'))
-  assert.equal(freeze().props.disabled,true)
+  assert.equal(actionButton(h,'下一步').props.disabled,true)
   choose(h,'执行用途','NATIVE_VALIDATION')
-  assert.equal(freeze().props.disabled,false)
+  assert.equal(actionButton(h,'下一步').props.disabled,false)
   assert.match(text(h.tree),/不代表能力已验证/)
   assert.doesNotMatch(text(h.tree),/此组合已通过生成验收/)
-  freeze().props.onClick()
+  next(h);freeze().props.onClick()
   const request=find(h,'/generation-plans')[0]
   assert.equal(JSON.parse(request.init.body).purpose,'NATIVE_VALIDATION')
   request.resolve({id:'validation-plan',status:'READY',reasons:[]});await h.flush()
-  assert.match(text(h.tree),/开始原生验收/)
+  next(h);assert.match(text(h.tree),/开始原生验收/);assert.match(text(h.tree),/执行用途\s*原生验收/)
+  actionButton(h,'生成方式与参数').props.onClick()
   choose(h,'执行用途','DATASET')
   assert.doesNotMatch(text(h.tree),/开始原生验收|开始生成/)
-  assert.equal(freeze().props.disabled,true)
+  assert.equal(actionButton(h,'下一步').props.disabled,true)
+  assert.equal(actionButton(h,'预检与冻结').props.disabled,true)
   h.unmount()
 })
 
@@ -311,8 +332,8 @@ test('validation form cannot infer readiness from an old status or available fla
   for (const dependencies_ready of [false,undefined]) {
     const selected={...recipe,dependencies_ready,validation_status:'dependencies_checked',dependency_reason:'源示范缺失'}
     const h=harness('GenerationCenter.tsx',{...props,recipes:[selected]},undefined,'GenerationForm')
-    choose(h,'任务与后端配方',recipe.id);choose(h,'执行用途','NATIVE_VALIDATION')
-    assert.equal(nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('检查并冻结计划')).props.disabled,true)
+    toParameters(h,selected);choose(h,'执行用途','NATIVE_VALIDATION')
+    assert.equal(actionButton(h,'下一步').props.disabled,true)
     assert.match(text(h.tree),/源示范缺失/)
     h.unmount()
   }

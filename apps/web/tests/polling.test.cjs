@@ -270,13 +270,20 @@ test('created jobs navigate to an exact record without rescanning recipe catalog
   h.unmount()
 })
 
-test('routes and import do not mount polling forms or lists', () => {
-  for (const view of ['routes', 'import', 'model', 'batches']) {
+test('import, model and batch routes do not mount polling forms or lists', () => {
+  for (const view of ['import', 'model', 'batches']) {
     const h = harness('GenerationCenter.tsx', {view: 'generations', routeHash: `#/data/${view}`, refreshToken: 0, showNotice(){}})
     assert.equal(h.requests.length, 0, view)
     assert.equal(form(h), undefined)
     h.unmount()
   }
+})
+
+test('the old routes link opens the generation wizard with its catalog', () => {
+  const h = harness('GenerationCenter.tsx', {view: 'generations', routeHash: '#/data/routes', refreshToken: 0, showNotice(){}})
+  assert.ok(form(h))
+  assert.equal(find(h, catalogUrl).length, 1)
+  h.unmount()
 })
 
 test('an exact dataset route keeps its fixed id when delegated to the asset browser', () => {

@@ -1,5 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
   CheckCircle2,
   Download,
   FlaskConical,
@@ -183,9 +186,7 @@ export default function GenerationCenter({
   const jobId = route.params.get('job_id') || ''
   const page =
     route.view === 'create'
-      ? { recipe: 'recipes', model: 'retired', batch: 'batches', validation: 'validation' }[
-          route.params.get('method') || ''
-        ] || 'routes'
+      ? { model: 'retired', batch: 'batches', validation: 'validation' }[route.params.get('method') || ''] || 'recipes'
       : route.params.has('batch_id')
         ? 'batches'
         : route.params.has('plan_id')
@@ -325,39 +326,6 @@ export default function GenerationCenter({
   return (
     <div className="generation-center data-workspace">
       <DataReturnLink />
-      {page === 'routes' && (
-        <>
-          <section className="section-panel generation-section">
-            <div className="section-heading">
-              <div>
-                <h2>选择任务与生成方式</h2>
-                <p>从下方目录核对任务支持的方式；已有明确配置时可直接进入表单。</p>
-              </div>
-            </div>
-            <div className="generation-body generation-methods">
-              {[
-                { id: 'expert', name: '原生专家', text: 'benchmark 官方专家脚本或专家策略' },
-                { id: 'replay', name: '示范回放', text: '回放已有源示范，不计为新增独立示范' },
-                { id: 'augmentation', name: '原生示范扩增', text: '使用 benchmark 官方扩增方法' },
-              ].map((item) => (
-                <a key={item.id} href={workspaceHref('data', 'create', { method: 'recipe', native_method: item.id })}>
-                  <strong>{item.name}</strong>
-                  <span>{item.text}</span>
-                </a>
-              ))}
-              <a href={workspaceHref('data', 'create', { method: 'batch' })}>
-                <strong>组合生成批次</strong>
-                <span>组合已冻结计划，核对整体预算</span>
-              </a>
-              <a href={workspaceHref('data', 'create', { method: 'validation' })}>
-                <strong>批量原生验收</strong>
-                <span>选择配方，预检冻结并保存验收批次</span>
-              </a>
-            </div>
-          </section>
-          <GenerationCapabilitiesPanel refreshToken={refreshToken} onOpen={onOpenDestination} />
-        </>
-      )}
       {page === 'validation' && <NativeValidationWorkbench refreshToken={refreshToken} />}
       {page === 'tasks' && <GenerationTasksPanel refreshToken={refreshToken} />}
       {page === 'batches' && (
@@ -370,15 +338,18 @@ export default function GenerationCenter({
       )}
       {page === 'recipes' && (
         <>
-          <div className="generation-actions">
-            <a className="text-button" href={workspaceHref('data', 'create')}>
-              重新选择生成方式
+          <nav className="generation-actions generation-entry-links" aria-label="其他创建方式">
+            <span>其他方式：</span>
+            <a className="text-button" href={workspaceHref('data', 'create', { method: 'batch' })}>
+              组合生成批次
+            </a>
+            <a className="text-button" href={workspaceHref('data', 'create', { method: 'validation' })}>
+              批量原生验收
             </a>
             <a className="text-button" href={workspaceHref('data', 'tasks', { kind: 'generation' })}>
               查看生成任务
             </a>
-          </div>
-          <p className="data-draft-note">配置草稿在本次页面会话内保留。</p>
+          </nav>
           {datasetResource.error && (
             <ResourceError
               text={`源数据集读取失败：${datasetResource.error}`}
@@ -386,12 +357,8 @@ export default function GenerationCenter({
             />
           )}
           <GenerationForm
-            initialMethod={route.params.get('native_method') || ''}
-            key={
-              navigation?.entrypoint.kind === 'recipe'
-                ? navigation.requestId
-                : `recipe:${route.params.get('native_method') || ''}`
-            }
+            key={navigation?.entrypoint.kind === 'recipe' ? navigation.requestId : 'manual'}
+            taskIndex={<GenerationCapabilitiesPanel refreshToken={refreshToken} onOpen={onOpenDestination} />}
             navigation={navigation?.entrypoint.kind === 'recipe' ? navigation : null}
             recipes={catalog.data?.items || []}
             datasets={datasetResource.data?.items || []}
@@ -554,8 +521,17 @@ function ResourceError({ text, onRetry }: { text: string; onRetry: () => void })
   )
 }
 
+const benchmarkIds = ['maniskill', 'robotwin', 'robocasa', 'libero', 'simpler', 'robodojo']
+const generationMethods = [
+  { id: 'SCRIPT_PLANNER', name: '脚本／运动规划', text: '官方专家脚本或运动规划生成新轨迹' },
+  { id: 'POLICY_ROLLOUT', name: '专家策略（含 PPO）', text: '固定专家策略在原生环境中执行' },
+  { id: 'DEMO_AUGMENT', name: '示范扩增', text: 'benchmark 官方扩增方法生成新场景轨迹' },
+  { id: 'SOURCE_REPLAY', name: '示范重放', text: '回放已有源示范，不计为新增独立示范' },
+]
+const wizardSteps = ['选择任务', '生成方式与参数', '预检与冻结', '提交生成']
+
 function GenerationForm({
-  initialMethod,
+  taskIndex,
   recipes,
   datasets,
   checking,
@@ -568,7 +544,7 @@ function GenerationForm({
   showNotice,
   navigation,
 }: {
-  initialMethod: string
+  taskIndex: ReactNode
   navigation: GenerationNavigation | null
   recipes: Recipe[]
   datasets: Dataset[]
@@ -581,14 +557,13 @@ function GenerationForm({
   onCreated: (job: Job) => void
   showNotice: (text: string, error?: boolean) => void
 }) {
-  const draftKey = `recipe:${navigation?.entrypoint.kind === 'recipe' ? navigation.entrypoint.recipe_id : `manual:${initialMethod}`}:`
+  const draftKey = `recipe:${navigation?.entrypoint.kind === 'recipe' ? navigation.entrypoint.recipe_id : 'manual'}:`
   const [benchmark, setBenchmark] = useDataDraft(draftKey + 'benchmark', navigation?.benchmark_id || 'maniskill')
   const [entryNotice, setEntryNotice] = useState(navigation ? '正在核对指定配方…' : '')
   const entryApplied = useRef(false)
-  const [method, setMethod] = useDataDraft(
-    draftKey + 'method',
-    initialMethod === 'replay' ? 'SOURCE_REPLAY' : initialMethod === 'augmentation' ? 'DEMO_AUGMENT' : 'SCRIPT_PLANNER',
-  )
+  const [task, setTask] = useDataDraft(draftKey + 'task', '')
+  const [method, setMethod] = useDataDraft(draftKey + 'method', '')
+  const [step, setStep] = useState(1)
   const [recipeId, setRecipeId] = useDataDraft(draftKey + 'recipeId', '')
   const [source, setSource] = useDataDraft(draftKey + 'source', '')
   const [purpose, setPurpose] = useDataDraft<GenerationPurpose>(draftKey + 'purpose', 'DATASET')
@@ -602,10 +577,15 @@ function GenerationForm({
   const [plan, setPlan] = useState<Plan | null>(null)
   const [busy, setBusy] = useState(false)
   const pending = useRef<AbortController | null>(null)
-  const choices = useMemo(
-    () => recipes.filter((recipe) => recipe.benchmark_id === benchmark && recipe.method === method),
-    [recipes, benchmark, method],
+  const tasks = useMemo(
+    () => [...new Set(recipes.filter((item) => item.benchmark_id === benchmark).map((item) => item.task_id))].sort(),
+    [recipes, benchmark],
   )
+  const taskRecipes = useMemo(
+    () => recipes.filter((item) => item.benchmark_id === benchmark && item.task_id === task),
+    [recipes, benchmark, task],
+  )
+  const choices = useMemo(() => taskRecipes.filter((item) => item.method === method), [taskRecipes, method])
   const recipe = choices.find((item) => item.id === recipeId)
   const validation = purpose === 'NATIVE_VALIDATION'
   const eligible = validation ? recipe?.dependencies_ready === true : recipe?.available
@@ -682,13 +662,15 @@ function GenerationForm({
     setPlan(null)
     setRecipeId(targetRecipe?.id || '')
     setBenchmark(targetRecipe?.benchmark_id || navigation.benchmark_id)
+    setTask(targetRecipe?.task_id || '')
     setMethod(targetRecipe?.method || '')
+    setStep(targetRecipe ? 2 : 1)
     setEntryNotice(
       targetRecipe
         ? `已定位 ${navigation.task_name} 的配方 ${id}。请核对预算与源示范；尚未预检或创建作业。`
         : `无法定位指定配方 ${id}，或其任务归属已变化。已清空选择，请刷新目录或手动选择；未替换为其他配方。`,
     )
-  }, [navigation, recipes, checking, setRecipeId, setBenchmark, setMethod])
+  }, [navigation, recipes, checking, setRecipeId, setBenchmark, setTask, setMethod])
   useEffect(() => {
     if (!navigation) return
     const timer = window.setTimeout(
@@ -704,7 +686,7 @@ function GenerationForm({
       pending.current?.abort()
       pending.current = null
     }
-  }, [benchmark, method, recipeId, source, target, candidates, seconds, steps, seed, capacity, split, purpose])
+  }, [benchmark, task, method, recipeId, source, target, candidates, seconds, steps, seed, capacity, split, purpose])
   useEffect(() => {
     const parent = datasets.find((item) => item.id === source)
     if (requiresSource && parent && ['TRAIN', 'DEV'].includes(parent.split)) setSplit(parent.split as 'TRAIN' | 'DEV')
@@ -795,299 +777,464 @@ function GenerationForm({
       if (pending.current === controller) pending.current = null
     }
   }
-  return (
-    <section id="generation-recipe-entry" className="section-panel generation-entry-target">
-      <div className="section-heading">
-        <div>
-          <h2>
-            <FlaskConical size={18} />
-            创建数据合成
-          </h2>
-          <p>选择原生方法、执行用途与预算；冻结计划和启动时重新核验依赖。</p>
-        </div>
-        <button className="text-button" disabled={refreshing} onClick={refreshRecipes}>
-          <RefreshCw size={14} className={refreshing ? 'spin' : ''} />
-          刷新配方
-        </button>
+  const taskReady = tasks.includes(task)
+  const reachable = !taskReady ? 1 : !valid ? 2 : plan?.status === 'READY' ? 4 : 3
+  const current = Math.min(step, reachable)
+  const methodName = generationMethods.find((item) => item.id === method)?.name || method
+  const recipeNote = recipe && (
+    <div className={`generation-recipe-note ${eligible ? (quantityShortfall ? 'partial' : '') : 'unavailable'}`}>
+      <strong>
+        {validation
+          ? eligible
+            ? historical
+              ? '上次检查依赖就绪，提交前将重新核验'
+              : '依赖已检查，可提交原生验收'
+            : '原生验收依赖尚未就绪'
+          : !recipe.available
+            ? '此组合暂不可提交'
+            : quantityShortfall
+              ? historical
+                ? '上次检查此组合按部分成功准入（数量未达标）'
+                : '此组合按部分成功准入（数量未达标）'
+              : historical
+                ? '上次检查此组合已通过生成验收'
+                : '此组合已通过生成验收'}
+      </strong>
+      {!validation && recipe.available && quantityShortfall && <p>{quantityNote}</p>}
+      <p>
+        {validation
+          ? eligible
+            ? recipe.description
+            : recipe.dependency_reason || '请刷新配方完成依赖检查'
+          : recipe.available
+            ? recipe.description
+            : recipe.reason}
+      </p>
+      <small>
+        {Array.isArray(recipe.robot_id) ? recipe.robot_id.join(' + ') : recipe.robot_id} · {recipe.control_mode} ·{' '}
+        {recipe.sampling_preset}
+      </small>
+    </div>
+  )
+  const summary = recipe && (
+    <dl className="generation-summary">
+      <div>
+        <dt>任务</dt>
+        <dd>
+          {benchmark} · {task}
+        </dd>
       </div>
-      <div className="generation-body">
-        {entryNotice && (
-          <p className="generation-entry-notice" role="status">
-            {entryNotice}
-          </p>
-        )}
-        <p role="status">
-          {checking
-            ? checkedAt
-              ? '正在后台更新配方，当前展示上次检查结果。'
-              : '正在检查本机配方，作业和数据集可先查看。'
-            : checkedAt
-              ? `${historical ? '历史展示快照，上次检查' : '配方检查时间'}：${date(checkedAt)}。`
-              : '配方尚未完成检查。'}
-          {checkedAt && checking && ` 上次检查：${date(checkedAt)}。`} 冻结计划和执行前会再次核验。
-        </p>
-        {catalogError && <ResourceError text={`配方检查失败：${catalogError}`} onRetry={refreshRecipes} />}
-        <div className="generation-form-grid">
-          <label>
-            执行用途
-            <select
-              value={purpose}
-              disabled={busy}
-              onChange={(event) => setPurpose(event.target.value as GenerationPurpose)}
-            >
-              <option value="DATASET">数据生成 · 使用已验收能力</option>
-              <option value="NATIVE_VALIDATION">原生验收 · 验证当前运行身份</option>
-            </select>
-          </label>
+      <div>
+        <dt>执行用途</dt>
+        <dd>{validation ? '原生验收' : '数据生成'}</dd>
+      </div>
+      <div>
+        <dt>生成方式</dt>
+        <dd>
+          {methodName} · {recipe.name} · {recipe.backend_id}
+        </dd>
+      </div>
+      {requiresSource && (
+        <div>
+          <dt>源示范</dt>
+          <dd className="mono">{source}</dd>
         </div>
-        {validation && (
-          <p role="status">
-            验收使用真实原生执行与同样的轨迹质检。依赖就绪只允许提交验收，不代表能力已验证；作业完成后，在任务详情执行官方
-            LeRobot v3 写入、读回与验收登记。目标数量和实际成功数量分别保留。
-          </p>
-        )}
-        <h3>1. 选择任务、方法与来源</h3>
-        <div className="generation-form-grid">
-          <label>
-            任务目录
-            <select
-              value={benchmark}
-              disabled={busy}
-              onChange={(event) => {
-                setBenchmark(event.target.value)
-                setRecipeId('')
-                setEntryNotice('')
-              }}
-            >
-              {navigation && <option value="">选择任务目录</option>}
-              {navigation &&
-                !['maniskill', 'robotwin', 'robocasa', 'libero', 'simpler', 'robodojo'].includes(
-                  navigation.benchmark_id,
-                ) && <option value={navigation.benchmark_id}>{navigation.benchmark_id}</option>}
-              {['maniskill', 'robotwin', 'robocasa', 'libero', 'simpler', 'robodojo'].map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            生成方法
-            <select
-              value={method}
-              disabled={busy}
-              onChange={(event) => {
-                setMethod(event.target.value)
-                setRecipeId('')
-                setEntryNotice('')
-              }}
-            >
-              {navigation && <option value="">选择生成方法</option>}
-              <option value="SCRIPT_PLANNER">脚本／运动规划</option>
-              <option value="POLICY_ROLLOUT">专家策略（含 PPO）</option>
-              <option value="DEMO_AUGMENT">示范扩增</option>
-              <option value="SOURCE_REPLAY">示范重放</option>
-            </select>
-          </label>
-          <label className="generation-wide">
-            任务与后端配方
-            <select
-              value={recipeId}
-              disabled={busy || !choices.length}
-              onChange={(event) => {
-                setRecipeId(event.target.value)
-                setEntryNotice('')
-              }}
-            >
-              {choices.length > 0 && <option value="">明确选择此目录的配方</option>}
-              {!choices.length && (
-                <option value="">
-                  {checking ? '正在检查配方…' : catalogError ? '配方检查暂不可用' : '该目录尚无此方法的生成配方'}
-                </option>
-              )}
-              {choices.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name} · {item.backend_id}
-                  {!item.available ? '（待就绪）' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-          {requiresSource && (
-            <label className="generation-wide">
-              源示范数据集
-              <select value={source} disabled={busy} onChange={(event) => setSource(event.target.value)}>
-                <option value="">选择同任务的合格源示范…</option>
-                {sources.map((dataset) => (
-                  <option key={dataset.id} value={dataset.id}>
-                    {dataset.id} · {dataset.accepted_episodes} 条 · {dataset.split}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {officialMimicGen && (
-            <p className="generation-wide">
-              使用配方固定的 {sourceCount} 条官方源示范，通过官方 MimicGen
-              生成新场景轨迹。整个源池及其原示范始终保持同一 TRAIN/DEV 划分。
-            </p>
-          )}
-          {method === 'SOURCE_REPLAY' && (
-            <p className="generation-wide">
-              {recipe?.source_kind === 'dataset' ? '所选数据集' : '官方源'}包含 {sourceCount}{' '}
-              条示范。种子决定源轨迹的选择起点；候选不重复，场景不扩增。同一源轨迹始终保持同一数据划分。
-            </p>
-          )}
-        </div>
-        <h3>2. 设置产量与预算</h3>
-        <div className="generation-form-grid">
-          <label>
-            目标合格轨迹
-            <input
-              type="number"
-              min={1}
-              max={1000}
-              value={target}
-              disabled={busy}
-              onChange={(event) => setTarget(Number(event.target.value))}
-            />
-          </label>
-          <label>
-            最多尝试候选
-            <input
-              type="number"
-              min={target}
-              max={method === 'SOURCE_REPLAY' ? sourceCount : 10000}
-              value={candidates}
-              disabled={busy}
-              onChange={(event) => setCandidates(Number(event.target.value))}
-            />
-          </label>
-          <label>
-            时间预算（秒）
-            <input
-              type="number"
-              min={10}
-              max={86400}
-              value={seconds}
-              disabled={busy}
-              onChange={(event) => setSeconds(Number(event.target.value))}
-            />
-          </label>
-          <label>
-            数据划分
-            <select
-              value={split}
-              disabled={busy || requiresSource}
-              onChange={(event) => setSplit(event.target.value as 'TRAIN' | 'DEV')}
-            >
-              <option value="TRAIN">TRAIN · 训练</option>
-              <option value="DEV">DEV · 开发验证</option>
-            </select>
-            <small>{requiresSource ? '派生数据继承源示范的划分。' : '同源派生数据保持同一划分。'}</small>
-          </label>
-        </div>
-        <details className="generation-advanced">
-          <summary>
-            高级预算与随机种子 · 每条 {steps} 步 / {capacity} MiB / seed {seed}
-          </summary>
-          <div className="generation-form-grid">
-            <label>
-              每条轨迹最多控制步
-              <input
-                type="number"
-                min={1}
-                max={200000}
-                value={steps}
-                disabled={busy}
-                onChange={(event) => setSteps(Number(event.target.value))}
-              />
-            </label>
-            <label>
-              随机种子
-              <input
-                type="number"
-                min={0}
-                max={2147483647}
-                value={seed}
-                disabled={busy}
-                onChange={(event) => setSeed(Number(event.target.value))}
-              />
-            </label>
-            <label>
-              数据容量预算（MiB）
-              <input
-                type="number"
-                min={1}
-                max={8192}
-                value={capacity}
-                disabled={busy}
-                onChange={(event) => setCapacity(Number(event.target.value))}
-              />
-            </label>
+      )}
+      <div>
+        <dt>产量与预算</dt>
+        <dd>
+          目标 {target} 条 · 最多 {candidates} 个候选 · {seconds} 秒
+        </dd>
+      </div>
+      <div>
+        <dt>数据划分</dt>
+        <dd>{split}</dd>
+      </div>
+      <div>
+        <dt>高级设置</dt>
+        <dd>
+          每条 {steps} 步 · {capacity} MiB · seed {seed}
+        </dd>
+      </div>
+    </dl>
+  )
+  return (
+    <>
+      <section id="generation-recipe-entry" className="section-panel generation-entry-target generation-wizard">
+        <div className="section-heading">
+          <div>
+            <h2>
+              <FlaskConical size={18} />
+              新建数据合成
+            </h2>
+            <p>从任务出发选择原生生成方式；预检冻结计划后提交，执行前重新核验依赖。配置草稿在本次页面会话内保留。</p>
           </div>
-        </details>
-        {recipe && (
-          <div className={`generation-recipe-note ${eligible ? (quantityShortfall ? 'partial' : '') : 'unavailable'}`}>
-            <strong>
-              {validation
-                ? eligible
-                  ? historical
-                    ? '上次检查依赖就绪，提交前将重新核验'
-                    : '依赖已检查，可提交原生验收'
-                  : '原生验收依赖尚未就绪'
-                : !recipe.available
-                  ? '此组合暂不可提交'
-                  : quantityShortfall
-                    ? historical
-                      ? '上次检查此组合按部分成功准入（数量未达标）'
-                      : '此组合按部分成功准入（数量未达标）'
-                    : historical
-                      ? '上次检查此组合已通过生成验收'
-                      : '此组合已通过生成验收'}
-            </strong>
-            {!validation && recipe.available && quantityShortfall && <p>{quantityNote}</p>}
-            <p>
-              {validation
-                ? eligible
-                  ? recipe.description
-                  : recipe.dependency_reason || '请刷新配方完成依赖检查'
-                : recipe.available
-                  ? recipe.description
-                  : recipe.reason}
-            </p>
-            <small>
-              {Array.isArray(recipe.robot_id) ? recipe.robot_id.join(' + ') : recipe.robot_id} · {recipe.control_mode} ·{' '}
-              {recipe.sampling_preset}
-            </small>
-          </div>
-        )}
-        {!choices.length && !checking && !catalogError && (
-          <p className="generation-empty">该任务目录的生成方法尚未接入。已有任务评测能力与数据合成能力分别验收。</p>
-        )}
-        <h3>3. 核验并提交</h3>
-        <div className="generation-actions">
-          <button className="button secondary" disabled={!valid || busy} onClick={() => void check()}>
-            {busy ? <LoaderCircle size={15} className="spin" /> : <CheckCircle2 size={15} />}检查并冻结计划
+          <button className="text-button" disabled={refreshing} onClick={refreshRecipes}>
+            <RefreshCw size={14} className={refreshing ? 'spin' : ''} />
+            刷新配方
           </button>
-          {plan && (
+        </div>
+        <ol className="wizard-steps" aria-label="创建步骤">
+          {wizardSteps.map((label, index) => {
+            const number = index + 1
+            const state = number < current ? 'done' : number === current ? 'current' : ''
+            return (
+              <li key={label} className={state}>
+                <button
+                  type="button"
+                  disabled={busy || number > reachable}
+                  aria-current={number === current ? 'step' : undefined}
+                  onClick={() => setStep(number)}
+                >
+                  <span className="wizard-step-index">{state === 'done' ? <Check size={14} /> : number}</span>
+                  <span className="wizard-step-label">
+                    <small>步骤 {number}</small>
+                    {label}
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+        <div className="generation-body">
+          {entryNotice && (
+            <p className="generation-entry-notice" role="status">
+              {entryNotice}
+            </p>
+          )}
+          <p className="generation-catalog-status" role="status">
+            {checking
+              ? checkedAt
+                ? '正在后台更新配方，当前展示上次检查结果。'
+                : '正在检查本机配方，作业和数据集可先查看。'
+              : checkedAt
+                ? `${historical ? '历史展示快照，上次检查' : '配方检查时间'}：${date(checkedAt)}。`
+                : '配方尚未完成检查。'}
+            {checkedAt && checking && ` 上次检查：${date(checkedAt)}。`} 冻结计划和执行前会再次核验。
+          </p>
+          {catalogError && <ResourceError text={`配方检查失败：${catalogError}`} onRetry={refreshRecipes} />}
+          {current === 1 && (
             <>
-              <span className="generation-plan-status">
-                {plan.status === 'READY' ? '计划就绪，执行版本已固定' : plan.reasons.join('；')}
-              </span>
-              <button
-                className="button primary"
-                disabled={plan.status !== 'READY' || busy}
-                onClick={() => void start()}
-              >
-                <Play size={14} />
-                {validation ? '开始原生验收' : '开始生成'}
-              </button>
+              <div className="generation-form-grid">
+                <label>
+                  任务目录
+                  <select
+                    value={benchmark}
+                    disabled={busy}
+                    onChange={(event) => {
+                      setBenchmark(event.target.value)
+                      setTask('')
+                      setRecipeId('')
+                      setEntryNotice('')
+                    }}
+                  >
+                    {navigation && <option value="">选择任务目录</option>}
+                    {navigation && !benchmarkIds.includes(navigation.benchmark_id) && (
+                      <option value={navigation.benchmark_id}>{navigation.benchmark_id}</option>
+                    )}
+                    {benchmarkIds.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  目标任务
+                  <select
+                    value={task}
+                    disabled={busy || !tasks.length}
+                    onChange={(event) => {
+                      setTask(event.target.value)
+                      setRecipeId('')
+                      setEntryNotice('')
+                    }}
+                  >
+                    <option value="">
+                      {tasks.length
+                        ? '选择此目录的任务'
+                        : checking
+                          ? '正在检查配方…'
+                          : catalogError
+                            ? '配方检查暂不可用'
+                            : '该目录尚无可生成任务'}
+                    </option>
+                    {tasks.map((id) => (
+                      <option key={id} value={id}>
+                        {id}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              {taskReady && (
+                <p className="generation-task-methods">
+                  已接入：
+                  {generationMethods
+                    .map((item) => ({ ...item, count: taskRecipes.filter((row) => row.method === item.id).length }))
+                    .filter((item) => item.count)
+                    .map((item) => `${item.name} ${item.count} 项`)
+                    .join(' · ')}
+                </p>
+              )}
+              {!tasks.length && !checking && !catalogError && (
+                <p className="generation-empty">
+                  该任务目录的生成方法尚未接入。已有任务评测能力与数据合成能力分别验收。
+                </p>
+              )}
             </>
           )}
+          {current === 2 && (
+            <>
+              <p className="generation-wizard-context">
+                <strong>{task}</strong>
+                <span>{benchmark}</span>
+                <button type="button" className="text-button" disabled={busy} onClick={() => setStep(1)}>
+                  更换任务
+                </button>
+              </p>
+              <div className="generation-form-grid">
+                <label>
+                  执行用途
+                  <select
+                    value={purpose}
+                    disabled={busy}
+                    onChange={(event) => setPurpose(event.target.value as GenerationPurpose)}
+                  >
+                    <option value="DATASET">数据生成 · 使用已验收能力</option>
+                    <option value="NATIVE_VALIDATION">原生验收 · 验证当前运行身份</option>
+                  </select>
+                </label>
+              </div>
+              {validation && (
+                <p role="status">
+                  验收使用真实原生执行与同样的轨迹质检。依赖就绪只允许提交验收，不代表能力已验证；作业完成后，在任务详情执行官方
+                  LeRobot v3 写入、读回与验收登记。目标数量和实际成功数量分别保留。
+                </p>
+              )}
+              <div className="generation-method-cards" role="group" aria-label="生成方式">
+                {generationMethods.map((item) => {
+                  const count = taskRecipes.filter((row) => row.method === item.id).length
+                  return (
+                    <button
+                      type="button"
+                      key={item.id}
+                      aria-pressed={method === item.id}
+                      disabled={busy || !count}
+                      onClick={() => {
+                        setMethod(item.id)
+                        setRecipeId('')
+                        setEntryNotice('')
+                      }}
+                    >
+                      <strong>{item.name}</strong>
+                      <span>{item.text}</span>
+                      <small>{count ? `${count} 项配方` : '该任务未接入'}</small>
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="generation-form-grid">
+                <label className="generation-wide">
+                  后端配方
+                  <select
+                    value={recipeId}
+                    disabled={busy || !choices.length}
+                    onChange={(event) => {
+                      setRecipeId(event.target.value)
+                      setEntryNotice('')
+                    }}
+                  >
+                    {choices.length > 0 && <option value="">明确选择此任务的配方</option>}
+                    {!choices.length && (
+                      <option value="">{method ? '该任务尚无此方法的配方' : '先选择生成方式'}</option>
+                    )}
+                    {choices.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name} · {item.backend_id}
+                        {!item.available ? '（待就绪）' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {requiresSource && (
+                  <label className="generation-wide">
+                    源示范数据集
+                    <select value={source} disabled={busy} onChange={(event) => setSource(event.target.value)}>
+                      <option value="">选择同任务的合格源示范…</option>
+                      {sources.map((dataset) => (
+                        <option key={dataset.id} value={dataset.id}>
+                          {dataset.id} · {dataset.accepted_episodes} 条 · {dataset.split}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {officialMimicGen && (
+                  <p className="generation-wide">
+                    使用配方固定的 {sourceCount} 条官方源示范，通过官方 MimicGen
+                    生成新场景轨迹。整个源池及其原示范始终保持同一 TRAIN/DEV 划分。
+                  </p>
+                )}
+                {method === 'SOURCE_REPLAY' && (
+                  <p className="generation-wide">
+                    {recipe?.source_kind === 'dataset' ? '所选数据集' : '官方源'}包含 {sourceCount}{' '}
+                    条示范。种子决定源轨迹的选择起点；候选不重复，场景不扩增。同一源轨迹始终保持同一数据划分。
+                  </p>
+                )}
+              </div>
+              {recipeNote}
+              <h3>产量与预算</h3>
+              <div className="generation-form-grid">
+                <label>
+                  目标合格轨迹
+                  <input
+                    type="number"
+                    min={1}
+                    max={1000}
+                    value={target}
+                    disabled={busy}
+                    onChange={(event) => setTarget(Number(event.target.value))}
+                  />
+                </label>
+                <label>
+                  最多尝试候选
+                  <input
+                    type="number"
+                    min={target}
+                    max={method === 'SOURCE_REPLAY' ? sourceCount : 10000}
+                    value={candidates}
+                    disabled={busy}
+                    onChange={(event) => setCandidates(Number(event.target.value))}
+                  />
+                </label>
+                <label>
+                  时间预算（秒）
+                  <input
+                    type="number"
+                    min={10}
+                    max={86400}
+                    value={seconds}
+                    disabled={busy}
+                    onChange={(event) => setSeconds(Number(event.target.value))}
+                  />
+                </label>
+                <label>
+                  数据划分
+                  <select
+                    value={split}
+                    disabled={busy || requiresSource}
+                    onChange={(event) => setSplit(event.target.value as 'TRAIN' | 'DEV')}
+                  >
+                    <option value="TRAIN">TRAIN · 训练</option>
+                    <option value="DEV">DEV · 开发验证</option>
+                  </select>
+                  <small>{requiresSource ? '派生数据继承源示范的划分。' : '同源派生数据保持同一划分。'}</small>
+                </label>
+              </div>
+              <details className="generation-advanced">
+                <summary>
+                  高级预算与随机种子 · 每条 {steps} 步 / {capacity} MiB / seed {seed}
+                </summary>
+                <div className="generation-form-grid">
+                  <label>
+                    每条轨迹最多控制步
+                    <input
+                      type="number"
+                      min={1}
+                      max={200000}
+                      value={steps}
+                      disabled={busy}
+                      onChange={(event) => setSteps(Number(event.target.value))}
+                    />
+                  </label>
+                  <label>
+                    随机种子
+                    <input
+                      type="number"
+                      min={0}
+                      max={2147483647}
+                      value={seed}
+                      disabled={busy}
+                      onChange={(event) => setSeed(Number(event.target.value))}
+                    />
+                  </label>
+                  <label>
+                    数据容量预算（MiB）
+                    <input
+                      type="number"
+                      min={1}
+                      max={8192}
+                      value={capacity}
+                      disabled={busy}
+                      onChange={(event) => setCapacity(Number(event.target.value))}
+                    />
+                  </label>
+                </div>
+              </details>
+            </>
+          )}
+          {current === 3 && (
+            <>
+              <p>核对下方配置后预检并冻结计划；冻结后执行版本固定，修改任何参数都需要重新预检。</p>
+              {summary}
+              {recipeNote}
+              <div className="generation-actions">
+                <button className="button secondary" disabled={!valid || busy} onClick={() => void check()}>
+                  {busy ? <LoaderCircle size={15} className="spin" /> : <CheckCircle2 size={15} />}检查并冻结计划
+                </button>
+                {plan && (
+                  <span className={`generation-plan-status ${plan.status === 'READY' ? 'ready' : 'blocked'}`}>
+                    {plan.status === 'READY' ? '计划就绪，执行版本已固定' : plan.reasons.join('；')}
+                  </span>
+                )}
+              </div>
+            </>
+          )}
+          {current === 4 && plan && (
+            <>
+              <p>
+                计划 <code>{plan.id}</code>{' '}
+                已冻结。提交后在生成任务中查看进度；启动时会再次核验依赖，结果不等于验收通过。
+              </p>
+              {summary}
+            </>
+          )}
+          <div className="wizard-footer">
+            {current > 1 && (
+              <button className="button secondary" disabled={busy} onClick={() => setStep(current - 1)}>
+                <ArrowLeft size={15} />
+                上一步
+              </button>
+            )}
+            {current < 4 ? (
+              <button
+                className="button primary"
+                disabled={busy || current >= reachable}
+                onClick={() => setStep(current + 1)}
+              >
+                下一步
+                <ArrowRight size={15} />
+              </button>
+            ) : (
+              plan && (
+                <button
+                  className="button primary"
+                  disabled={plan.status !== 'READY' || busy}
+                  onClick={() => void start()}
+                >
+                  {busy ? <LoaderCircle size={14} className="spin" /> : <Play size={14} />}
+                  {validation ? '开始原生验收' : '开始生成'}
+                </button>
+              )
+            )}
+          </div>
         </div>
+      </section>
+      <div className="generation-task-index" hidden={current !== 1}>
+        {taskIndex}
       </div>
-    </section>
+    </>
   )
 }
 

@@ -124,13 +124,16 @@ test('legacy rollout preview and recheck discard responses after version changes
  assert.equal(changed,0)
 })
 
-test('native method picker excludes retired model collection and keeps explicit native defaults',()=>{
+test('new generation opens the task-first wizard and keeps batch, validation and retired entries distinct',()=>{
  const h=harness('GenerationCenter.tsx',{routeHash:'#/data/create',refreshToken:0,showNotice(){}})
- assert.match(text(h.tree),/原生专家/);assert.match(text(h.tree),/示范回放/);assert.match(text(h.tree),/原生示范扩增/)
- assert.doesNotMatch(text(h.tree),/模型采集/);assert.equal(h.requests.length,0)
- h.route('#/data/create?method=recipe&native_method=replay')
- assert.equal(nodes(h.tree).find(n=>n?.type?.name==='GenerationForm').props.initialMethod,'replay')
- h.route('#/data/create?method=model');assert.match(text(h.tree),/模型采集已退役/)
+ const form=()=>nodes(h.tree).find(n=>n?.type?.name==='GenerationForm')
+ assert.ok(form());assert.equal(form().props.taskIndex.type.name,'GenerationCapabilitiesPanel')
+ const links=nodes(h.tree).filter(n=>n?.type==='a').map(n=>n.props.href)
+ assert.ok(links.includes('#/data/create?method=batch'));assert.ok(links.includes('#/data/create?method=validation'))
+ assert.doesNotMatch(text(h.tree),/模型采集/)
+ h.route('#/data/create?method=choose');assert.ok(form())
+ h.route('#/data/create?method=recipe');assert.ok(form())
+ h.route('#/data/create?method=model');assert.match(text(h.tree),/模型采集已退役/);assert.equal(form(),undefined)
  assert.equal(h.requests.some(r=>r.url.includes('/model-generation')),false);h.unmount()
 })
 
