@@ -717,7 +717,7 @@ export default function App() {
                     {view === 'environment' && (
                       <SystemPanel system={system} benchmarks={benchmarks} refresh={refresh} showNotice={showNotice} />
                     )}
-                    {view === 'capacity' && <ExecutionCapacityPanel />}
+                    {view === 'capacity' && <ExecutionCapacityPanel refreshToken={runsRefreshToken} />}
                     {view === 'checks' && (
                       <div className="workspace-environment-check">
                         <CreateRunPanel

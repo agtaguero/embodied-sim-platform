@@ -4339,3 +4339,7 @@ h1 {
 .badge > svg {
   flex: none;
 }
+.badge.tone-warning {
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}

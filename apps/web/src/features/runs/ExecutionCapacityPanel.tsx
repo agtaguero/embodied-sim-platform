@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { fetchApi } from '../../shared/api'
-import { Activity, Clock3, Cpu, LoaderCircle, RefreshCw, Save } from 'lucide-react'
+import { LoaderCircle, Microchip, Save } from 'lucide-react'
 import './ExecutionCapacityPanel.css'
 import { parseCapacityDraft, type CapacityConfiguration, type CapacityDraft } from './executionCapacityConfig'
 
@@ -113,49 +113,109 @@ const scopeLabels: Record<string, string> = {
   run: '运行任务',
 }
 
-function CapacityTasks({ title, tasks, waiting }: { title: string; tasks: CapacityTask[]; waiting?: boolean }) {
+const percent = (used: number | null | undefined, total: number | null | undefined) =>
+  used == null || !total ? 0 : Math.min(100, Math.round((used / total) * 100))
+
+const leaseMode = (task: CapacityTask) =>
+  task.mode === 'cpu_shared' ? 'CPU 共享' : task.mode === 'gpu' ? `GPU ${task.gpu_index ?? '待分配'}` : '排他'
+
+function CapacityStat({
+  label,
+  value,
+  total,
+  pct,
+  note,
+  warn,
+}: {
+  label: string
+  value: string | number
+  total: string
+  pct: number
+  note: string
+  warn?: boolean
+}) {
   return (
-    <div className="capacity-task-group">
-      <h3>
-        {waiting ? <Clock3 size={15} /> : <Activity size={15} />} {title}
-        <span>{tasks.length}</span>
-      </h3>
-      {tasks.length ? (
-        <ul>
-          {tasks.map((task) => (
-            <li key={task.id}>
-              <div className="capacity-task-heading">
-                <strong>{scopeLabels[task.scope] || task.scope}</strong>
-                <span className={`capacity-mode ${task.mode === 'exclusive' ? 'exclusive' : ''}`}>
-                  {task.mode === 'cpu_shared'
-                    ? 'CPU 共享'
-                    : task.mode === 'gpu'
-                      ? `GPU ${task.gpu_index ?? '待分配'}`
-                      : '排他'}
-                </span>
-              </div>
-              <div className="capacity-task-id">
-                <span>任务 ID</span>
-                <code>{task.run_id}</code>
-              </div>
-              <small>
-                {task.scope} · {task.cpu_slots} CPU · RAM {formatMemory(task.memory_mib)} · 临时存储{' '}
-                {formatMemory(task.ephemeral_storage_mib)}
-                {task.mode === 'gpu' &&
-                  ` · 显存 ${waiting && task.gpu_memory_policy === 'whole_device' ? '整卡' : formatMemory(task.gpu_memory_mib)}`}{' '}
-                · {waiting ? '等待执行' : task.state === 'releasing' ? '正在回收，仍占用容量' : '执行中'}
-              </small>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="capacity-empty">{waiting ? '暂无等待任务' : '暂无活动任务'}</p>
-      )}
+    <div className="stat-tile">
+      <span className="stat-label">{label}</span>
+      <strong className="stat-value">
+        {value}
+        <small> / {total}</small>
+      </strong>
+      <span className="capacity-bar" aria-hidden="true">
+        <span className={warn ? 'warn' : ''} style={{ width: `${pct}%` }} />
+      </span>
+      <span className="stat-note">{note}</span>
     </div>
   )
 }
 
-export default function ExecutionCapacityPanel() {
+function CapacityLeases({ active, waiting }: { active: CapacityTask[]; waiting: CapacityTask[] }) {
+  const rows = [
+    ...active.map((task) => ({ task, waiting: false })),
+    ...waiting.map((task) => ({ task, waiting: true })),
+  ]
+  return (
+    <section className="section-panel capacity-leases" aria-labelledby="capacity-leases-title">
+      <div className="section-heading">
+        <div>
+          <h2 id="capacity-leases-title">资源租约</h2>
+          <p>
+            活动 {active.length} · 等待 {waiting.length}
+          </p>
+        </div>
+      </div>
+      {rows.length ? (
+        <div className="table-scroll">
+          <table className="run-table">
+            <thead>
+              <tr>
+                <th>任务</th>
+                <th>方式</th>
+                <th>预留</th>
+                <th>状态</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ task, waiting: queued }) => (
+                <tr key={task.id}>
+                  <td>
+                    <strong className="lease-scope">{scopeLabels[task.scope] || task.scope}</strong>
+                    <code className="lease-id">{task.run_id}</code>
+                  </td>
+                  <td>{leaseMode(task)}</td>
+                  <td className="mono">
+                    {task.cpu_slots} CPU · RAM {formatMemory(task.memory_mib)} · 存储{' '}
+                    {formatMemory(task.ephemeral_storage_mib)}
+                    {task.mode === 'gpu' &&
+                      ` · 显存 ${queued && task.gpu_memory_policy === 'whole_device' ? '整卡' : formatMemory(task.gpu_memory_mib)}`}
+                  </td>
+                  <td>
+                    {queued ? (
+                      <span className="badge status-queued">等待执行</span>
+                    ) : task.state === 'releasing' ? (
+                      <span className="badge tone-warning" title="正在回收，仍占用容量">
+                        回收中
+                      </span>
+                    ) : (
+                      <span className="badge status-running">
+                        <span className="status-dot" />
+                        执行中
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="capacity-empty">暂无活动或等待中的任务</p>
+      )}
+    </section>
+  )
+}
+
+export default function ExecutionCapacityPanel({ refreshToken = 0 }: { refreshToken?: number }) {
   const [snapshot, setSnapshot] = useState<CapacitySnapshot | null>(null)
   const [draft, setDraft] = useState<CapacityDraft | null>(null)
   const [loading, setLoading] = useState(true)
@@ -216,6 +276,18 @@ export default function ExecutionCapacityPanel() {
       saveController.current?.abort()
     }
   }, [refresh])
+
+  // The page-level refresh reloads capacity; mounting already loads it once.
+  const loadedToken = useRef(refreshToken)
+  const refreshFromPage = useEffectEvent(() => {
+    setSaveMessage(null)
+    void refresh()
+  })
+  useEffect(() => {
+    if (refreshToken === loadedToken.current) return
+    loadedToken.current = refreshToken
+    refreshFromPage()
+  }, [refreshToken])
 
   const busy = !!snapshot && (snapshot.active.length > 0 || snapshot.waiting.length > 0)
   const paused = snapshot?.status === 'paused'
@@ -298,29 +370,20 @@ export default function ExecutionCapacityPanel() {
     setSaveMessage(null)
   }
   const exclusiveActive = snapshot?.active.some((task) => task.mode === 'exclusive')
+  const gpuDevices = snapshot?.gpu_devices ?? []
+  const gpuBusy = snapshot?.active.filter((task) => task.mode === 'gpu').length ?? 0
 
   return (
-    <section className="section-panel execution-capacity-panel" aria-labelledby="execution-capacity-title">
-      <div className="section-heading">
-        <div>
-          <h2 id="execution-capacity-title">
-            <Cpu size={18} />
-            本机执行容量
-          </h2>
-          <p>自动发现当前机器或容器的资源，按任务预留 CPU、RAM、显存和临时存储</p>
-        </div>
-        <button
-          type="button"
-          className="button secondary"
-          disabled={loading || saving}
-          onClick={() => {
-            setSaveMessage(null)
-            void refresh()
-          }}
-        >
-          <RefreshCw size={14} className={loading ? 'spin' : ''} />
-          刷新容量
-        </button>
+    <section className="execution-capacity-panel" aria-labelledby="execution-capacity-title">
+      <div className="capacity-toolbar">
+        <h2 id="execution-capacity-title" className="sr-only">
+          本机执行容量
+        </h2>
+        <p className="capacity-updated">
+          {updatedAt ? `最近读取 ${updatedAt.toLocaleTimeString('zh-CN', { hour12: false })}` : '尚未取得容量状态'}
+          {busy || paused ? ' · 活动、等待或资源暂停期间每 5 秒刷新' : ' · 可手动刷新查看新任务'}
+        </p>
+        {loading && <LoaderCircle size={14} className="spin" aria-label="正在刷新容量" />}
       </div>
       <div className="capacity-content">
         {snapshot?.execution_backend === 'kubernetes' && (
@@ -357,257 +420,292 @@ export default function ExecutionCapacityPanel() {
             {snapshot?.execution_gate?.reason && <>原因：{snapshot.execution_gate.reason}</>}
           </p>
         )}
-        <div className="capacity-summary">
-          <div>
-            <span>CPU 总预算</span>
-            <strong>
-              {snapshot?.cpu_slots ?? '—'}
-              <small>逻辑 CPU · 已用 {snapshot?.cpu_used ?? '—'}</small>
-            </strong>
-          </div>
-          <div>
-            <span>RAM 总预算</span>
-            <strong>
-              {formatMemory(snapshot?.memory_mib)}
-              <small>已预留 {formatMemory(snapshot?.memory_used_mib)}</small>
-            </strong>
-          </div>
-          <div>
-            <span>临时存储总预算</span>
-            <strong>
-              {formatMemory(snapshot?.ephemeral_storage_mib)}
-              <small>已预留 {formatMemory(snapshot?.ephemeral_storage_used_mib)}</small>
-            </strong>
-          </div>
-          <div>
-            <span>活动任务</span>
-            <strong>
-              {hasTaskStatus && snapshot ? snapshot.active.length : '—'}
-              <small>{exclusiveActive ? '排他占用中' : '个任务'}</small>
-            </strong>
-          </div>
-          <div>
-            <span>等待任务</span>
-            <strong>
-              {hasTaskStatus && snapshot ? snapshot.waiting.length : '—'}
-              <small>个任务</small>
-            </strong>
-          </div>
+        <div className="stat-grid capacity-stats">
+          <CapacityStat
+            label="CPU 槽位"
+            value={snapshot?.cpu_used ?? '—'}
+            total={String(snapshot?.cpu_slots ?? '—')}
+            pct={percent(snapshot?.cpu_used, snapshot?.cpu_slots)}
+            note={snapshot ? `剩余 ${snapshot.cpu_available} 个${exclusiveActive ? ' · 排他占用中' : ''}` : '—'}
+          />
+          <CapacityStat
+            label="内存预留"
+            value={formatMemory(snapshot?.memory_used_mib)}
+            total={formatMemory(snapshot?.memory_mib)}
+            pct={percent(snapshot?.memory_used_mib, snapshot?.memory_mib)}
+            note="按任务预留，不含系统保留"
+          />
+          <CapacityStat
+            label="临时存储"
+            value={formatMemory(snapshot?.ephemeral_storage_used_mib)}
+            total={formatMemory(snapshot?.ephemeral_storage_mib)}
+            pct={percent(snapshot?.ephemeral_storage_used_mib, snapshot?.ephemeral_storage_mib)}
+            note="数据导出与视频分段"
+          />
+          <CapacityStat
+            label="GPU"
+            value={gpuBusy}
+            total={String(gpuDevices.length)}
+            pct={percent(gpuBusy, gpuDevices.length)}
+            warn={gpuDevices.length > 0 && gpuBusy >= gpuDevices.length}
+            note={
+              gpuDevices.length
+                ? hasTaskStatus && snapshot?.waiting.some((task) => task.mode === 'gpu')
+                  ? '有任务在等待 GPU 释放'
+                  : '每张卡同时分配一个任务'
+                : '资源池没有可用 GPU，CPU 任务仍可执行'
+            }
+          />
         </div>
-        <p className="capacity-help">
-          {snapshot?.gpu_devices?.length
-            ? `GPU 设备池：${snapshot.gpu_devices.map((device) => `GPU ${device.index} (${device.name}，显存 ${formatMemory(device.memory_total_mib)}，已预留 ${formatMemory(device.memory_reserved_mib)})`).join('、')}。每张卡同时分配一个任务。`
-            : '当前资源池没有可用 GPU，CPU 任务仍可执行；GPU 任务需要可用设备。'}
-        </p>
+        {gpuDevices.length > 0 && (
+          <div className="capacity-gpus">
+            {gpuDevices.map((device) => {
+              const task = snapshot?.active.find((item) => item.mode === 'gpu' && item.gpu_index === device.index)
+              return (
+                <div className="capacity-gpu" key={device.uuid}>
+                  <div className="capacity-gpu-head">
+                    <span className="capacity-gpu-icon">
+                      <Microchip size={20} />
+                    </span>
+                    <span className="capacity-gpu-name">
+                      <strong>GPU {device.index}</strong>
+                      <small>{device.name}</small>
+                    </span>
+                    <span className={`badge ${task ? 'status-running' : 'status-queued'}`}>
+                      {task ? '已分配' : '空闲'}
+                    </span>
+                  </div>
+                  <div className="capacity-bar-label">
+                    <span>显存预留</span>
+                    <span className="mono">
+                      {formatMemory(device.memory_reserved_mib)} / {formatMemory(device.memory_total_mib)}
+                    </span>
+                  </div>
+                  <span className="capacity-bar" aria-hidden="true">
+                    <span style={{ width: `${percent(device.memory_reserved_mib, device.memory_total_mib)}%` }} />
+                  </span>
+                  <div className="capacity-gpu-task">
+                    {task ? (
+                      <>
+                        当前任务 <strong>{scopeLabels[task.scope] || task.scope}</strong> <code>{task.run_id}</code>
+                      </>
+                    ) : (
+                      '没有分配任务'
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
         {snapshot?.gpu_discovery_error && (
           <p className="capacity-message" role="status">
             GPU 探测结果：{snapshot.gpu_discovery_error}
           </p>
         )}
-        <form onSubmit={(event) => void save(event)}>
-          <fieldset
-            className="capacity-budget"
-            disabled={!ready || busy || saving || loading}
-            aria-describedby="capacity-budget-help"
-          >
-            <legend>本机执行预算{dirty && <span className="unsaved-label">有未保存更改</span>}</legend>
-            <div className="capacity-options">
-              <label>
-                <span>自动发现 CPU</span>
-                <input
-                  type="checkbox"
-                  checked={draft?.cpuSlots === 'auto'}
-                  onChange={(event) =>
-                    changeDraft(
-                      'cpuSlots',
-                      event.target.checked
-                        ? 'auto'
-                        : String(snapshot?.configured_cpu_slots ?? snapshot?.cpu_slots ?? ''),
-                    )
-                  }
-                />
-              </label>
-              <label>
-                <span>CPU 总预算</span>
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  required
-                  disabled={draft?.cpuSlots === 'auto'}
-                  value={draft?.cpuSlots === 'auto' ? (snapshot?.cpu_slots ?? '') : (draft?.cpuSlots ?? '')}
-                  onChange={(event) => changeDraft('cpuSlots', event.target.value)}
-                />
-              </label>
-              <label>
-                <span>原生执行每任务 CPU 自动</span>
-                <input
-                  type="checkbox"
-                  checked={draft?.executionCpuSlots === 'auto'}
-                  onChange={(event) =>
-                    changeDraft(
-                      'executionCpuSlots',
-                      event.target.checked ? 'auto' : String(snapshot?.execution_cpu_slots ?? ''),
-                    )
-                  }
-                />
-              </label>
-              <label>
-                <span>原生执行每任务 CPU（评测、合成、模型验证、采集）</span>
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  required
-                  disabled={draft?.executionCpuSlots === 'auto'}
-                  value={
-                    draft?.executionCpuSlots === 'auto'
-                      ? (snapshot?.execution_cpu_slots ?? '')
-                      : (draft?.executionCpuSlots ?? '')
-                  }
-                  onChange={(event) => changeDraft('executionCpuSlots', event.target.value)}
-                />
-              </label>
-              <label>
-                <span>服务任务每任务 CPU（导入导出、资源检查）</span>
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  required
-                  value={draft?.taskCpuSlots ?? ''}
-                  onChange={(event) => changeDraft('taskCpuSlots', event.target.value)}
-                />
-              </label>
-              {(
-                [
-                  ['memoryMiB', 'RAM 总预算（MiB）', 'auto', snapshot?.memory_mib],
-                  ['ephemeralStorageMiB', '临时存储总预算（MiB）', 'auto', snapshot?.ephemeral_storage_mib],
-                  ['taskMemoryMiB', '每任务 RAM（MiB）', 'auto', null],
-                  ['taskEphemeralStorageMiB', '每任务临时存储（MiB）', 'auto', null],
-                  ['taskGpuMemoryMiB', '每 GPU 任务最低显存（MiB）', 'whole_device', null],
-                ] as const
-              ).map(([field, label, automatic, effective]) => (
-                <label key={field}>
-                  <span>{label}</span>
-                  <select
-                    aria-label={`${label}模式`}
-                    value={draft?.[field] === automatic ? automatic : 'manual'}
+        {hasTaskStatus && snapshot && <CapacityLeases active={snapshot.active} waiting={snapshot.waiting} />}
+        <section className="section-panel capacity-budget-panel" aria-labelledby="capacity-budget-title">
+          <div className="section-heading">
+            <div>
+              <h2 id="capacity-budget-title">执行预算</h2>
+              <p>自动发现当前机器或容器的资源，按任务预留 CPU、RAM、显存和临时存储</p>
+            </div>
+          </div>
+          <form onSubmit={(event) => void save(event)}>
+            <fieldset
+              className="capacity-budget"
+              disabled={!ready || busy || saving || loading}
+              aria-describedby="capacity-budget-help"
+            >
+              <legend>本机执行预算{dirty && <span className="unsaved-label">有未保存更改</span>}</legend>
+              <div className="capacity-options">
+                <label>
+                  <span>自动发现 CPU</span>
+                  <input
+                    type="checkbox"
+                    checked={draft?.cpuSlots === 'auto'}
                     onChange={(event) =>
-                      changeDraft(field, event.target.value === automatic ? automatic : String(effective ?? ''))
+                      changeDraft(
+                        'cpuSlots',
+                        event.target.checked
+                          ? 'auto'
+                          : String(snapshot?.configured_cpu_slots ?? snapshot?.cpu_slots ?? ''),
+                      )
                     }
-                  >
-                    <option value={automatic}>
-                      {automatic === 'whole_device'
-                        ? '预留整卡显存'
-                        : effective == null
-                          ? '按 CPU 比例自动分配'
-                          : '自动发现'}
-                    </option>
-                    <option value="manual">手动预算</option>
-                  </select>
+                  />
+                </label>
+                <label>
+                  <span>CPU 总预算</span>
                   <input
                     type="number"
                     min="1"
                     step="1"
                     required
-                    disabled={draft?.[field] === automatic}
-                    aria-label={label}
-                    value={draft?.[field] === automatic ? (effective ?? '') : (draft?.[field] ?? '')}
-                    onChange={(event) => changeDraft(field, event.target.value)}
+                    disabled={draft?.cpuSlots === 'auto'}
+                    value={draft?.cpuSlots === 'auto' ? (snapshot?.cpu_slots ?? '') : (draft?.cpuSlots ?? '')}
+                    onChange={(event) => changeDraft('cpuSlots', event.target.value)}
                   />
                 </label>
-              ))}
-              <label>
-                <span>GPU 空闲显存门槛（MiB）</span>
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  required
-                  value={draft?.gpuMinFreeMemoryMiB ?? ''}
-                  onChange={(event) => changeDraft('gpuMinFreeMemoryMiB', event.target.value)}
-                />
-              </label>
-              <label>
-                <span>自动发现 GPU</span>
-                <input
-                  type="checkbox"
-                  checked={draft?.gpuDevices === 'auto'}
-                  onChange={(event) =>
-                    changeDraft(
-                      'gpuDevices',
-                      event.target.checked
-                        ? 'auto'
-                        : (snapshot?.gpu_devices?.map((device) => device.uuid).join(', ') ?? ''),
-                    )
-                  }
-                />
-              </label>
-              <label className="capacity-gpu-input">
-                <span>手动 GPU 池（逗号分隔 UUID 或设备索引；留空关闭）</span>
-                <input
-                  type="text"
-                  disabled={draft?.gpuDevices === 'auto'}
-                  value={draft?.gpuDevices === 'auto' ? '' : (draft?.gpuDevices ?? '')}
-                  placeholder={draft?.gpuDevices === 'auto' ? '使用当前获分配的全部可见设备' : 'GPU-… 或 0, 1, 2'}
-                  onChange={(event) => changeDraft('gpuDevices', event.target.value)}
-                />
-              </label>
+                <label>
+                  <span>原生执行每任务 CPU 自动</span>
+                  <input
+                    type="checkbox"
+                    checked={draft?.executionCpuSlots === 'auto'}
+                    onChange={(event) =>
+                      changeDraft(
+                        'executionCpuSlots',
+                        event.target.checked ? 'auto' : String(snapshot?.execution_cpu_slots ?? ''),
+                      )
+                    }
+                  />
+                </label>
+                <label>
+                  <span>原生执行每任务 CPU（评测、合成、模型验证、采集）</span>
+                  <input
+                    type="number"
+                    min="1"
+                    step="1"
+                    required
+                    disabled={draft?.executionCpuSlots === 'auto'}
+                    value={
+                      draft?.executionCpuSlots === 'auto'
+                        ? (snapshot?.execution_cpu_slots ?? '')
+                        : (draft?.executionCpuSlots ?? '')
+                    }
+                    onChange={(event) => changeDraft('executionCpuSlots', event.target.value)}
+                  />
+                </label>
+                <label>
+                  <span>服务任务每任务 CPU（导入导出、资源检查）</span>
+                  <input
+                    type="number"
+                    min="1"
+                    step="1"
+                    required
+                    value={draft?.taskCpuSlots ?? ''}
+                    onChange={(event) => changeDraft('taskCpuSlots', event.target.value)}
+                  />
+                </label>
+                {(
+                  [
+                    ['memoryMiB', 'RAM 总预算（MiB）', 'auto', snapshot?.memory_mib],
+                    ['ephemeralStorageMiB', '临时存储总预算（MiB）', 'auto', snapshot?.ephemeral_storage_mib],
+                    ['taskMemoryMiB', '每任务 RAM（MiB）', 'auto', null],
+                    ['taskEphemeralStorageMiB', '每任务临时存储（MiB）', 'auto', null],
+                    ['taskGpuMemoryMiB', '每 GPU 任务最低显存（MiB）', 'whole_device', null],
+                  ] as const
+                ).map(([field, label, automatic, effective]) => (
+                  <label key={field}>
+                    <span>{label}</span>
+                    <select
+                      aria-label={`${label}模式`}
+                      value={draft?.[field] === automatic ? automatic : 'manual'}
+                      onChange={(event) =>
+                        changeDraft(field, event.target.value === automatic ? automatic : String(effective ?? ''))
+                      }
+                    >
+                      <option value={automatic}>
+                        {automatic === 'whole_device'
+                          ? '预留整卡显存'
+                          : effective == null
+                            ? '按 CPU 比例自动分配'
+                            : '自动发现'}
+                      </option>
+                      <option value="manual">手动预算</option>
+                    </select>
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      required
+                      disabled={draft?.[field] === automatic}
+                      aria-label={label}
+                      value={draft?.[field] === automatic ? (effective ?? '') : (draft?.[field] ?? '')}
+                      onChange={(event) => changeDraft(field, event.target.value)}
+                    />
+                  </label>
+                ))}
+                <label>
+                  <span>GPU 空闲显存门槛（MiB）</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    required
+                    value={draft?.gpuMinFreeMemoryMiB ?? ''}
+                    onChange={(event) => changeDraft('gpuMinFreeMemoryMiB', event.target.value)}
+                  />
+                </label>
+                <label>
+                  <span>自动发现 GPU</span>
+                  <input
+                    type="checkbox"
+                    checked={draft?.gpuDevices === 'auto'}
+                    onChange={(event) =>
+                      changeDraft(
+                        'gpuDevices',
+                        event.target.checked
+                          ? 'auto'
+                          : (snapshot?.gpu_devices?.map((device) => device.uuid).join(', ') ?? ''),
+                      )
+                    }
+                  />
+                </label>
+                <label className="capacity-gpu-input">
+                  <span>手动 GPU 池（逗号分隔 UUID 或设备索引；留空关闭）</span>
+                  <input
+                    type="text"
+                    disabled={draft?.gpuDevices === 'auto'}
+                    value={draft?.gpuDevices === 'auto' ? '' : (draft?.gpuDevices ?? '')}
+                    placeholder={draft?.gpuDevices === 'auto' ? '使用当前获分配的全部可见设备' : 'GPU-… 或 0, 1, 2'}
+                    onChange={(event) => changeDraft('gpuDevices', event.target.value)}
+                  />
+                </label>
+              </div>
+            </fieldset>
+            <p id="capacity-budget-help" className="capacity-help">
+              每个任务同时预留 CPU、RAM、临时存储和所需整卡 GPU。原生 CPU 自动预算按 GPU 池数量均分；无 GPU 时每任务一个
+              CPU。自动内存预算按任务 CPU 占比划分，属于调度预算，并非模型实测峰值；可信执行 profile
+              和模型最低需求不能被这里的较小配置覆盖。GPU 空闲显存门槛仅检查启动条件。RAM
+              与临时存储在本机采用合作式记账，不强制限制进程使用量，也不保证不会 OOM；当前面板显示单机或单个容器的资源。
+            </p>
+            {dirty && !configuration && (
+              <p className="capacity-message error" role="alert">
+                CPU、RAM、临时存储和最低显存预算须为正整数，每任务预算不能超过手动总预算；显存门槛可为 0，GPU
+                列表须使用不重复的 UUID 或非负设备索引。
+              </p>
+            )}
+            <div className="capacity-save-row">
+              <p>
+                {draining
+                  ? '正在停止接单，执行容量已锁定。'
+                  : busy
+                    ? '有活动或等待任务时无法修改，请等待队列空闲。'
+                    : !ready
+                      ? '容量状态可用后才能修改。'
+                      : dirty
+                        ? '刷新状态会保留尚未保存的选择。'
+                        : '队列空闲时可调整预算。'}
+              </p>
+              <button
+                className="button primary"
+                type="submit"
+                disabled={!ready || busy || loading || saving || !dirty || !configuration}
+              >
+                {saving ? <LoaderCircle size={15} className="spin" /> : <Save size={15} />}{' '}
+                {saving ? '保存中…' : '保存容量'}
+              </button>
             </div>
-          </fieldset>
-          <p id="capacity-budget-help" className="capacity-help">
-            每个任务同时预留 CPU、RAM、临时存储和所需整卡 GPU。原生 CPU 自动预算按 GPU 池数量均分；无 GPU 时每任务一个
-            CPU。自动内存预算按任务 CPU 占比划分，属于调度预算，并非模型实测峰值；可信执行 profile
-            和模型最低需求不能被这里的较小配置覆盖。GPU 空闲显存门槛仅检查启动条件。RAM
-            与临时存储在本机采用合作式记账，不强制限制进程使用量，也不保证不会 OOM；当前面板显示单机或单个容器的资源。
-          </p>
-          {dirty && !configuration && (
-            <p className="capacity-message error" role="alert">
-              CPU、RAM、临时存储和最低显存预算须为正整数，每任务预算不能超过手动总预算；显存门槛可为 0，GPU
-              列表须使用不重复的 UUID 或非负设备索引。
-            </p>
-          )}
-          <div className="capacity-save-row">
-            <p>
-              {draining
-                ? '正在停止接单，执行容量已锁定。'
-                : busy
-                  ? '有活动或等待任务时无法修改，请等待队列空闲。'
-                  : !ready
-                    ? '容量状态可用后才能修改。'
-                    : dirty
-                      ? '刷新状态会保留尚未保存的选择。'
-                      : '队列空闲时可调整预算。'}
-            </p>
-            <button
-              className="button primary"
-              type="submit"
-              disabled={!ready || busy || loading || saving || !dirty || !configuration}
-            >
-              {saving ? <LoaderCircle size={15} className="spin" /> : <Save size={15} />}{' '}
-              {saving ? '保存中…' : '保存容量'}
-            </button>
-          </div>
-          {saveMessage && (
-            <p
-              className={`capacity-message ${saveMessage.error ? 'error' : 'success'}`}
-              role={saveMessage.error ? 'alert' : 'status'}
-            >
-              {saveMessage.text}
-            </p>
-          )}
-        </form>
-        {hasTaskStatus && snapshot && (
-          <div className="capacity-tasks">
-            <CapacityTasks title="活动任务" tasks={snapshot.active} />
-            <CapacityTasks title="等待任务" tasks={snapshot.waiting} waiting />
-          </div>
-        )}
-        <p className="capacity-updated">
-          {updatedAt ? `最近读取 ${updatedAt.toLocaleTimeString('zh-CN', { hour12: false })}` : '尚未取得容量状态'}
-          {busy || paused ? ' · 活动、等待或资源暂停期间每 5 秒刷新' : ' · 可手动刷新查看新任务'}
-        </p>
+            {saveMessage && (
+              <p
+                className={`capacity-message ${saveMessage.error ? 'error' : 'success'}`}
+                role={saveMessage.error ? 'alert' : 'status'}
+              >
+                {saveMessage.text}
+              </p>
+            )}
+          </form>
+        </section>
       </div>
     </section>
   )
