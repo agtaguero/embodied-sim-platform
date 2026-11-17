@@ -370,8 +370,8 @@ class ExecutionCapacity:
     def _automatic_request(self, mode, cpu_slots, pool_cpu, pool, minimum_gpu_memory_mib):
         config = self._memory_config()
         # This is an allocation policy, not a measured peak or model minimum.
-        # Use current available headroom when creating a new immutable request;
-        # existing requests/leases never silently shrink after external pressure.
+        # Use current headroom for automatic waiters; granted leases and
+        # explicit resource profiles never shrink after external pressure.
         memory = config['task_memory_mib'] or max(1, min(pool['memory_mib'], pool['memory_free_mib']) * cpu_slots // pool_cpu)
         storage = config['task_ephemeral_storage_mib'] or max(1, min(pool['ephemeral_storage_mib'],
                     pool['ephemeral_storage_free_mib']) * cpu_slots // pool_cpu)
@@ -631,10 +631,12 @@ class ExecutionCapacity:
                     with self._transaction():
                         active = self._db.execute("SELECT * FROM capacity_leases WHERE state IN ('active','releasing')").fetchall()
                         slots = self._cpu_slots()
-                        pool = self._memory_pool() if attempted else initial_pool
+                        # Enqueueing releases the condition before this first
+                        # admission too, so its initial observation can be stale.
+                        pool = self._memory_pool()
                         if requested_cpu > slots:
                             raise CapacityUnavailable("CPU allocation shrank below the task request")
-                        if automatic and attempted:
+                        if automatic:
                             # An automatic budget is a share of the pool when it is granted.
                             # Frozen at queue entry, a whole-pool share would wait for the
                             # host to free that exact amount again: any write to the data

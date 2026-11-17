@@ -4,6 +4,7 @@ from dataclasses import replace
 import json
 import subprocess
 import sys
+import threading
 import time
 
 from fastapi import FastAPI
@@ -81,27 +82,56 @@ def test_external_memory_pressure_waits_without_allocating_other_resources(pool)
         lease.release()
 
 
-def test_automatic_whole_pool_waiter_is_budgeted_when_granted(pool):
+@pytest.mark.parametrize('admission_attempt', [1, 2])
+def test_automatic_whole_pool_waiter_is_budgeted_when_granted(pool, admission_attempt):
     # Single-GPU default: one execution takes every CPU slot and so the whole
     # free RAM/scratch share. Writes and allocations while it waits must not
     # leave it waiting for that exact amount to become free again.
     capacity, availability = pool
     slots = capacity.snapshot()['cpu_slots']
     blocker = capacity.claim('test', 'blocker', mode='gpu', request=request(vram=3000))
+    ready, resume = threading.Event(), threading.Event()
+    cancellation_checks = 0
+    def cancelled():
+        nonlocal cancellation_checks
+        cancellation_checks += 1
+        # The first callback precedes enqueueing; subsequent callbacks run
+        # unlocked before admission. Control the race without scheduler sleeps.
+        if cancellation_checks == admission_attempt + 1:
+            ready.set()
+            assert resume.wait(3)
+        return False
     with ThreadPoolExecutor(max_workers=1) as executor:
         pending = executor.submit(capacity.claim, 'test', 'auto', mode='gpu', workload='execution',
-                                  cpu_slots=slots, timeout=3)
-        deadline = time.monotonic() + 2
-        while not capacity.snapshot()['waiting'] and time.monotonic() < deadline:
-            time.sleep(.005)
-        queued = capacity.snapshot()['waiting'][0]
-        assert (queued['memory_mib'], queued['ephemeral_storage_mib']) == (8000, 16000)
-        availability.update(ram=7999, storage=15999)
-        blocker.release()
+                                  cpu_slots=slots, timeout=3, cancel=cancelled)
+        try:
+            assert ready.wait(2)
+            queued = capacity.snapshot()['waiting'][0]
+            assert (queued['memory_mib'], queued['ephemeral_storage_mib']) == (8000, 16000)
+            availability.update(ram=7999, storage=15999)
+            blocker.release()
+        finally:
+            resume.set()
         lease = pending.result(2)
     assert (lease.memory_mib, lease.ephemeral_storage_mib) == (7999, 15999)
     assert lease.profile_id == 'automatic-cpu-share.v1'
     lease.release()
+
+
+@pytest.mark.parametrize('mode', ['cpu_shared', 'gpu'])
+def test_first_admission_checks_current_headroom_for_explicit_profiles(pool, mode):
+    capacity, availability = pool
+    cancellation_checks = 0
+    def cancelled():
+        nonlocal cancellation_checks
+        cancellation_checks += 1
+        if cancellation_checks == 2:
+            availability.update(ram=500, storage=500)
+        return False
+    lease = capacity.claim('test', 'explicit', mode=mode, cancel=cancelled, timeout=0,
+                           request=request(vram=3000 if mode == 'gpu' else 0))
+    assert lease is None
+    assert capacity.snapshot()['active'] == []
 
 
 def test_unsatisfiable_memory_waiter_does_not_hide_smaller_request(pool):
