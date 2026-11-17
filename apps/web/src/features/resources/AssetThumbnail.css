@@ -4,9 +4,9 @@
   width: 100%;
   aspect-ratio: 1;
   overflow: hidden;
-  background: #f1f4f9;
-  border: 1px solid #e4e9f1;
-  border-radius: 6px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 }
 .asset-thumbnail > img {
   display: block;
@@ -23,13 +23,13 @@
   height: 100%;
   padding: 7px;
   box-sizing: border-box;
-  color: #69758a;
+  color: var(--text-muted);
   text-align: center;
 }
 .asset-thumbnail-placeholder strong {
   font-size: 12px;
   font-weight: 600;
-  color: #536179;
+  color: var(--text-secondary);
 }
 .asset-thumbnail-placeholder span {
   max-width: 100%;
