@@ -16,9 +16,9 @@
 }
 .generation-view-tabs .is-active,
 .generation-view-tabs [aria-pressed='true'] {
-  color: #6854bb;
-  border-color: #cfc5ec;
-  background: #f3efff;
+  color: var(--accent);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
 }
 .generation-task-search {
   display: flex;
@@ -64,9 +64,9 @@
   color: #677187;
 }
 .generation-stepper button[aria-current='step'] {
-  background: #f3efff;
-  color: #6854bb;
-  border-color: #cfc5ec;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent-border);
 }
 .generation-detail-select {
   display: flex;
@@ -119,8 +119,8 @@
   text-decoration: none;
 }
 .generation-methods > a:hover {
-  border-color: #bdb0e3;
-  background: #faf8ff;
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
 }
 .generation-methods span {
   font-size: 12px;

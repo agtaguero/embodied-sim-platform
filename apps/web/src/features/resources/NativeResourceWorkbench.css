@@ -45,7 +45,7 @@
 }
 .native-selection {
   width: 100%;
-  border-left: 3px solid #aa95ca;
+  border-left: 3px solid var(--accent-border);
   padding-left: 10px;
   overflow-wrap: anywhere;
 }
@@ -72,8 +72,8 @@
   align-items: center;
   padding: 12px;
   border-radius: 6px;
-  background: #f4f0fa;
-  color: #695384;
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 .native-pending svg {
   flex-shrink: 0;

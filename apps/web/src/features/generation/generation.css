@@ -105,7 +105,7 @@
   color: #697389;
 }
 .generation-table tr.selected td {
-  background: #f6f3ff;
+  background: var(--accent-soft);
 }
 .generation-task {
   display: block;
@@ -165,7 +165,7 @@
   opacity: 0;
 }
 .generation-upload:focus-within {
-  outline: 2px solid #9b83ef;
+  outline: 2px solid var(--accent-border);
   outline-offset: 3px;
 }
 .generation-dataset-summary {

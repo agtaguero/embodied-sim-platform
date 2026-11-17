@@ -17,7 +17,7 @@
   font: inherit;
 }
 .evaluation-local-tabs button[aria-pressed='true'] {
-  color: #4338ca;
+  color: var(--accent);
   background: #eef2ff;
   border-color: #a5b4fc;
 }
@@ -88,9 +88,9 @@
   cursor: pointer;
 }
 .model-algorithm-picker button[aria-pressed='true'] {
-  border-color: #9b8bc9;
-  background: #f5f1fc;
-  box-shadow: inset 0 0 0 1px #9b8bc9;
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .model-algorithm-picker strong {
   font-size: 16px;
@@ -160,9 +160,9 @@
   overflow-wrap: anywhere;
 }
 .model-version-option[aria-pressed='true'] {
-  border-color: #9b8bc9;
-  box-shadow: inset 3px 0 #8c72bc;
-  background: #f8f5fd;
+  border-color: var(--accent-border);
+  box-shadow: inset 3px 0 var(--accent);
+  background: var(--accent-soft);
 }
 .model-version-option strong {
   font-size: 14px;
@@ -174,7 +174,7 @@
   color: #637087;
 }
 .model-version-option .model-version-profile {
-  color: #705893;
+  color: var(--accent);
   font-weight: 600;
 }
 .model-version-option small {

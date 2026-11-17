@@ -34,8 +34,8 @@
 .model-install-scope {
   padding: 6px 12px;
   border-radius: 6px;
-  background: #f1edfb;
-  color: #634ca7;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .model-install-steps {
   display: grid;
@@ -58,7 +58,7 @@
 }
 .model-install-panel summary {
   cursor: pointer;
-  color: #625096;
+  color: var(--accent);
 }
 .model-install-panel pre {
   white-space: pre-wrap;

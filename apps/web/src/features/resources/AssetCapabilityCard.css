@@ -16,8 +16,8 @@
   overflow: hidden;
 }
 .asset-capability-card.selected {
-  border-color: #a78cc9;
-  box-shadow: 0 0 0 1px #a78cc9;
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 .asset-capability-select {
   display: grid;
@@ -37,7 +37,7 @@
   background: #f2f4fb;
 }
 .asset-capability-select[aria-pressed='true'] {
-  background: #f3eff9;
+  background: var(--accent-soft);
 }
 .asset-capability-thumbnail-loading {
   display: flex;
@@ -154,7 +154,7 @@
   color: #966c30;
 }
 .asset-capability-status.unsupported {
-  color: #735a89;
+  color: var(--accent-text);
 }
 .asset-capability-history-note {
   color: #7b6c52;

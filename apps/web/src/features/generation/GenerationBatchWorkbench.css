@@ -31,7 +31,7 @@
   font-size: 12px;
 }
 .generation-batch-workbench a {
-  color: #6652af;
+  color: var(--accent);
 }
 .generation-batch-workbench button {
   white-space: normal;
@@ -55,7 +55,7 @@
 .gb-note {
   padding: 12px 14px;
   border: 1px solid var(--border);
-  background: #f7f6fb;
+  background: var(--accent-soft);
   border-radius: 7px;
   color: #626b80;
 }
@@ -97,7 +97,7 @@
 .generation-batch-workbench button:focus-visible,
 .generation-batch-workbench a:focus-visible,
 .generation-batch-workbench summary:focus-visible {
-  outline: 2px solid #7e65cb;
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 .gb-options {
@@ -114,15 +114,15 @@
   background: #fff;
 }
 .gb-option.is-selected {
-  border-color: #a899d1;
-  background: #fcfaff;
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
 }
 .gb-select {
   display: flex;
   align-items: flex-start;
   gap: 9px;
   font-weight: 600;
-  color: #5f4c9c;
+  color: var(--accent);
   margin-bottom: 12px;
   overflow-wrap: anywhere;
 }
@@ -252,8 +252,8 @@
   font: inherit;
 }
 .gb-history-item.is-selected {
-  background: #f8f5ff;
-  border-color: #ad9bd6;
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
 }
 .gb-history-item strong {
   font-size: 12px;
@@ -288,7 +288,7 @@
   color: #4e5971;
 }
 .gb-production {
-  border-left: 3px solid #b4a5db;
+  border-left: 3px solid var(--accent-border);
   padding-left: 13px;
   margin: 15px 0;
 }
@@ -299,7 +299,7 @@
 }
 .generation-batch-workbench details > summary {
   cursor: pointer;
-  color: #6c5b98;
+  color: var(--accent);
   margin: 8px 0;
   overflow-wrap: anywhere;
 }

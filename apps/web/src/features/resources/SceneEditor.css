@@ -52,8 +52,8 @@
   display: block;
 }
 .scene-node-list button[aria-pressed='true'] {
-  background: #eee8f8;
-  box-shadow: inset 3px 0 #8c6ebe;
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
 }
 .scene-view-tools {
   display: flex;
@@ -178,9 +178,9 @@
   word-break: break-all;
 }
 .scene-editor .button[aria-pressed='true'] {
-  background: #eee8f8;
-  color: #684c9a;
-  border-color: #b9a6d8;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent-border);
 }
 @media (max-width: 1250px) {
   .scene-settings {

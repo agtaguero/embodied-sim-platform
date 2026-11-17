@@ -65,7 +65,7 @@
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: #66538b;
+  color: var(--accent-text);
   overflow-wrap: anywhere;
 }
 .resource-files-progress svg {

@@ -154,7 +154,7 @@
   touch-action: none;
 }
 .asset-viewer-canvas canvas:focus-visible {
-  outline: 2px solid #8e75b9;
+  outline: 2px solid var(--accent);
   outline-offset: -3px;
 }
 .asset-viewer-overlay {

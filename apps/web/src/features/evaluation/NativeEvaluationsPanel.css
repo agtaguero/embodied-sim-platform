@@ -31,7 +31,7 @@
   padding: 12px 16px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-left: 3px solid #b9addf;
+  border-left: 3px solid var(--accent-border);
   border-radius: var(--radius);
   color: var(--text-secondary);
   line-height: 1.7;
@@ -104,7 +104,7 @@
   width: 100%;
   height: 8px;
   margin: 12px 0;
-  accent-color: #7763d5;
+  accent-color: var(--accent);
 }
 .native-eval-progress ul {
   display: flex;

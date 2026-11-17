@@ -20,7 +20,7 @@ export function Trajectory({ result }: { result?: RunResult | null }) {
       />
     )
   const channels = Math.min(6, Math.max(...points.map((p) => p.values.length)))
-  const colors = ['#7360dd', '#2384cb', '#28a182', '#e9a13d', '#cb5e9d', '#64748b']
+  const colors = ['#2b50e0', '#f79009', '#12b76a', '#7a5af8', '#e31b54', '#667085']
   const width = 900,
     height = 230,
     pad = 28

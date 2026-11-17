@@ -2,18 +2,19 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import {
   Activity,
   ArrowRight,
-  ArrowUpRight,
   Box,
   BrainCircuit,
+  Check,
   CheckCircle2,
   ChevronRight,
+  CircleAlert,
   Clock3,
   Cpu,
   FlaskConical,
-  Layers3,
   LayoutDashboard,
   LoaderCircle,
   Menu,
+  Plus,
   RefreshCw,
   Video,
   Workflow,
@@ -28,8 +29,8 @@ import ExecutionCapacityPanel from './features/runs/ExecutionCapacityPanel'
 import { LogoutButton } from './features/auth/AccessGate'
 import { navigateWorkspace, useWorkspaceRoute, workspaceHref, workspaceSections } from './shared/workspace-navigation'
 import type { WorkspaceSection } from './shared/workspace-navigation'
-import type { Batch, LogLine, Overview, Run, SystemInfo } from './shared/api'
-import { isModelEvaluation, isActive } from './features/runs/run-presentation'
+import type { Batch, Benchmark, LogLine, Overview, Run, SystemInfo } from './shared/api'
+import { formatTime, isModelEvaluation, isActive } from './features/runs/run-presentation'
 import { Empty } from './shared/EmptyState'
 import { RunHistory } from './features/runs/RunHistory'
 import { DeleteRunDialog } from './features/runs/DeleteRunDialog'
@@ -53,27 +54,24 @@ const moduleCards = [
     view: 'overview',
     name: '资产与场景',
     icon: Box,
-    step: '01',
-    summary: '组织可复用的资产、场景和任务',
-    flow: '资产 → 场景模板 → 任务定义 → 任务实例',
+    summary: '组织可复用的机器人、物体、场景模板与任务实例。',
+    flow: ['资产', '场景模板', '任务定义', '任务实例'],
   },
   {
     section: 'evaluation' as const,
     view: 'models',
     name: '模型评测',
     icon: BrainCircuit,
-    step: '02',
-    summary: '按固定方案评测三个算法',
-    flow: '选择算法 → 评测方案 → 执行 → 对比结果',
+    summary: 'π0.5、GR00T N1.7、OpenVLA-OFT 按固定方案评测并对比结果。',
+    flow: ['选择算法', '评测方案', '执行', '对比结果'],
   },
   {
     section: 'data' as const,
     view: 'create',
     name: '数据合成',
     icon: FlaskConical,
-    step: '03',
-    summary: '生成、检查并管理可追溯的数据',
-    flow: '新建生成 → 生成任务 → 检查数据 → 版本交付',
+    summary: '专家脚本、示范回放与扩增，生成可追溯、可导出的数据集。',
+    flow: ['新建生成', '生成任务', '数据集', '版本交付'],
   },
 ]
 
@@ -84,7 +82,7 @@ const auxiliaryNav = [
 ]
 
 const sectionDescriptions: Record<WorkspaceSection, string> = {
-  overview: '从三个业务入口开始，逐步完成场景准备、模型评测和数据生产。',
+  overview: '管理资产与场景、评测模型、合成数据，所有运行都可追溯到固定版本。',
   resources: '用固定版本连接资产、场景、任务与实例，让每个任务的组成和来源可见。',
   evaluation: '选择算法和评测方案，在独立页面执行、查看进度和比较结果。',
   data: '从任务出发生产数据，统一查看进度、数据集及来源版本关系。',
@@ -296,6 +294,20 @@ export default function App() {
   const active = overview?.summary?.active_runs ?? runs.filter(isActive).length
   const completed = overview?.summary?.completed_runs ?? runs.filter((r) => r.status === 'succeeded').length
   const totalRuns = overview?.summary?.total_runs ?? runs.length
+  const gpuCount = system.gpus?.length ?? 0
+  const inspectionPending = !!system.runtime_inspection && !system.runtime_inspection.checked_at
+  const readiness = (benchmark: Benchmark) => {
+    if (inspectionPending) return { state: 'pending', label: '待检查', detail: benchmark.description }
+    const backend = benchmark.backends.find((item) => item.available)
+    if (backend && benchmark.tasks.some((task) => task.available !== false))
+      return { state: 'ready', label: '就绪', detail: [backend.name, benchmark.version].filter(Boolean).join(' · ') }
+    return {
+      state: 'blocked',
+      label: '需配置',
+      detail: benchmark.backends.find((item) => item.reason)?.reason || '没有可用的运行时或任务',
+    }
+  }
+  const blockedBenchmarks = inspectionPending ? [] : benchmarks.filter((b) => readiness(b).state === 'blocked')
   const deleteRun = async (run: Run) => {
     await api(`/runs/${encodeURIComponent(run.id)}`, { method: 'DELETE' })
     deletedRunIds.current.add(run.id)
@@ -337,23 +349,23 @@ export default function App() {
       <aside className={`sidebar ${mobileNav ? 'is-open' : ''}`}>
         <a className="brand" href={workspaceHref('overview', 'home')}>
           <span className="brand-mark">
-            <Box size={23} strokeWidth={1.65} />
+            <Box size={18} strokeWidth={1.8} />
           </span>
-          <span>
-            SIM<span className="brand-light">LAB</span>
+          <span className="brand-name">
+            <strong>SimLab</strong>
             <small>具身仿真工作台</small>
           </span>
         </a>
         <div className="workspace-navigation-scroll">
           <a
-            className={`nav-item ${section === 'overview' ? 'active' : ''}`}
+            className={`nav-item ${section === 'overview' ? 'active selected' : ''}`}
             href={workspaceHref('overview', 'home')}
             aria-current={section === 'overview' ? 'page' : undefined}
           >
-            <LayoutDashboard size={19} />
+            <LayoutDashboard size={18} />
             <span>工作台</span>
           </a>
-          <div className="nav-caption">核心功能</div>
+          <div className="nav-caption">核心业务</div>
           <nav aria-label="主导航">
             {moduleCards.map((item) => (
               <div key={item.section}>
@@ -366,9 +378,8 @@ export default function App() {
                     navigate(item.section, item.view)
                   }}
                 >
-                  <item.icon size={19} />
+                  <item.icon size={18} />
                   <span>{item.name}</span>
-                  <small className="nav-step">{item.step}</small>
                 </a>
                 {section === item.section && secondaryNav(item.section)}
               </div>
@@ -379,7 +390,11 @@ export default function App() {
             {auxiliaryNav.map((item) => (
               <div key={item.section}>
                 <a
-                  className={`nav-item ${section === item.section ? 'active' : ''}`}
+                  className={`nav-item ${section === item.section ? 'active' : ''} ${
+                    section === item.section && Object.keys(workspaceSections[item.section].views).length === 1
+                      ? 'selected'
+                      : ''
+                  }`}
                   href={workspaceHref(item.section, item.view)}
                   aria-current={section === item.section ? 'page' : undefined}
                   onClick={(event) => {
@@ -387,7 +402,7 @@ export default function App() {
                     navigate(item.section, item.view)
                   }}
                 >
-                  <item.icon size={19} />
+                  <item.icon size={18} />
                   <span>{item.name}</span>
                   {item.section === 'runs' && active > 0 && <span className="nav-count">{active}</span>}
                 </a>
@@ -399,9 +414,16 @@ export default function App() {
           </nav>
         </div>
         <div className="sidebar-footer">
-          {overviewEnabled && <span className={`connection-dot ${connectionError ? 'offline' : ''}`} />}
-          <span>{overviewEnabled && connectionError ? '本地服务连接异常' : '本地工作空间'}</span>
-          <small>v{__APP_VERSION__}</small>
+          <span className="sidebar-avatar" aria-hidden="true">
+            L
+          </span>
+          <span className="sidebar-identity">
+            <span>
+              {overviewEnabled && connectionError ? '本地服务连接异常' : '本地工作空间'}
+              {overviewEnabled && <span className={`connection-dot ${connectionError ? 'offline' : ''}`} />}
+            </span>
+            <small>v{__APP_VERSION__}</small>
+          </span>
           <LogoutButton onError={(message) => showNotice(message, true)} />
         </div>
       </aside>
@@ -411,36 +433,51 @@ export default function App() {
             <button className="icon-button mobile-menu" aria-label="打开导航" onClick={() => setMobileNav(true)}>
               <Menu size={21} />
             </button>
-            <a href={workspaceHref('overview', 'home')}>工作空间</a>
-            <ChevronRight size={14} />
-            <span>{workspaceSections[section].name}</span>
-            <ChevronRight size={14} />
-            <strong>{title}</strong>
+            <a href={workspaceHref('overview', 'home')}>工作台</a>
+            {section !== 'overview' && (
+              <>
+                <ChevronRight size={14} />
+                <span>{workspaceSections[section].name}</span>
+                <ChevronRight size={14} />
+                <strong>{title}</strong>
+              </>
+            )}
           </div>
           <div className="topbar-right">
-            <span className="local-badge">
-              <span /> 本机运行
-            </span>
-            <span className="user-avatar" aria-hidden="true">
-              L
+            <span className={`local-badge ${overviewEnabled && connectionError ? 'offline' : ''}`}>
+              <span />
+              {overviewEnabled && connectionError ? '连接异常' : gpuCount ? `本机运行 · ${gpuCount} GPU` : '本机运行'}
             </span>
           </div>
         </header>
         <main>
           <div className="page-heading">
             <div>
-              <div className="eyebrow">{workspaceSections[section].name}</div>
-              <h1>{section === 'overview' ? '开始今天的工作' : title}</h1>
+              <h1>{section === 'overview' ? '工作台' : title}</h1>
               <p>{sectionDescriptions[section]}</p>
             </div>
-            <button
-              className="button secondary refresh-button"
-              disabled={refreshing}
-              onClick={() => void manualRefresh()}
-            >
-              <RefreshCw size={15} className={refreshing ? 'spin' : ''} />
-              刷新状态
-            </button>
+            <div className="page-actions">
+              <button
+                className="button secondary refresh-button"
+                disabled={refreshing}
+                onClick={() => void manualRefresh()}
+              >
+                <RefreshCw size={15} className={refreshing ? 'spin' : ''} />
+                刷新状态
+              </button>
+              {section === 'overview' && (
+                <>
+                  <a className="button secondary" href={workspaceHref('data', 'create')}>
+                    <FlaskConical size={16} />
+                    新建生成
+                  </a>
+                  <a className="button primary" href={workspaceHref('evaluation', 'protocols')}>
+                    <Plus size={16} />
+                    新建评测
+                  </a>
+                </>
+              )}
+            </div>
           </div>
           {invalidGenerationContext && (
             <div className="alert error" role="alert">
@@ -502,70 +539,125 @@ export default function App() {
               <>
                 {section === 'overview' && (
                   <>
-                    <div className="workspace-module-cards">
+                    <section className="stat-grid" aria-label="运行概况">
+                      <div className="stat-tile">
+                        <span className="stat-label">正在运行</span>
+                        <strong className="stat-value">{active}</strong>
+                        <span className="stat-note">排队或执行中的运行</span>
+                      </div>
+                      <div className="stat-tile">
+                        <span className="stat-label">已完成</span>
+                        <strong className="stat-value">{completed}</strong>
+                        <span className="stat-note">共 {totalRuns} 次运行</span>
+                      </div>
+                      <div className="stat-tile">
+                        <span className="stat-label">可运行基准</span>
+                        <strong className="stat-value">
+                          {inspectionPending ? '—' : available}
+                          <small> / {benchmarks.length}</small>
+                        </strong>
+                        <span className={`stat-note ${blockedBenchmarks.length ? 'warning' : ''}`}>
+                          {inspectionPending
+                            ? '运行环境尚未检查'
+                            : blockedBenchmarks.length
+                              ? `${blockedBenchmarks[0].name}${blockedBenchmarks.length > 1 ? ` 等 ${blockedBenchmarks.length} 个` : ''} 需配置`
+                              : '全部就绪'}
+                        </span>
+                      </div>
+                      <div className="stat-tile">
+                        <span className="stat-label">GPU</span>
+                        <strong className="stat-value">{inspectionPending || !system.gpus ? '—' : gpuCount}</strong>
+                        <span className="stat-note">
+                          {inspectionPending || !system.gpus
+                            ? '尚未检查'
+                            : system.gpus.length
+                              ? `${system.gpus[0].name}${system.gpus.length > 1 ? ` 等 ${system.gpus.length} 张` : ''}`
+                              : '未检测到 GPU'}
+                        </span>
+                      </div>
+                    </section>
+                    <section className="module-grid" aria-label="业务入口">
                       {moduleCards.map((item) => (
-                        <a
-                          key={item.section}
-                          className="workspace-module-card"
-                          href={workspaceHref(item.section, item.view)}
-                        >
-                          <div className="workspace-module-top">
-                            <span className="workspace-module-icon">
-                              <item.icon size={22} strokeWidth={1.7} />
+                        <a key={item.section} className="module-card" href={workspaceHref(item.section, item.view)}>
+                          <span className="module-card-top">
+                            <span className="module-icon">
+                              <item.icon size={20} />
                             </span>
-                            <span>{item.step}</span>
-                          </div>
-                          <h2>{item.name}</h2>
-                          <p>{item.summary}</p>
-                          <small>{item.flow}</small>
-                          <strong>
-                            进入工作区 <ArrowRight size={16} />
-                          </strong>
+                            <ArrowRight size={18} />
+                          </span>
+                          <span className="module-card-title">{item.name}</span>
+                          <span className="module-card-summary">{item.summary}</span>
+                          <span className="module-card-tags">
+                            {item.flow.map((step) => (
+                              <span key={step}>{step}</span>
+                            ))}
+                          </span>
                         </a>
                       ))}
-                    </div>
-                    <div className="workspace-status-strip">
-                      <span>
-                        <Activity size={16} />
-                        正在执行 <b>{active}</b>
-                      </span>
-                      <span>
-                        <CheckCircle2 size={16} />
-                        已完成 <b>{completed}</b>
-                      </span>
-                      <span>
-                        <Layers3 size={16} />
-                        可运行基准{' '}
-                        <b>
-                          {system.runtime_inspection && !system.runtime_inspection.checked_at
-                            ? '待检查'
-                            : `${available} / ${benchmarks.length}`}
-                        </b>
-                      </span>
-                      <a href={workspaceHref('system', 'environment')}>
-                        环境配置 <ArrowUpRight size={14} />
-                      </a>
-                    </div>
-                    <section className="section-panel recent-panel">
-                      <div className="section-heading">
-                        <div>
-                          <h2>
-                            <Clock3 size={18} />
-                            最近运行
-                          </h2>
-                          <p>共 {totalRuns} 次运行，点击一条记录查看详情</p>
-                        </div>
-                        <a className="text-button" href={workspaceHref('runs', 'history')}>
-                          全部记录 <ArrowRight size={14} />
-                        </a>
-                      </div>
-                      <RunTable
-                        runs={runs.slice(0, 5)}
-                        benchmarks={benchmarks}
-                        selectedId={selectedId}
-                        onSelect={selectRun}
-                      />
                     </section>
+                    <div className="home-columns">
+                      <section className="section-panel recent-panel">
+                        <div className="section-heading">
+                          <div>
+                            <h2>最近运行</h2>
+                            <p>共 {totalRuns} 次运行，点击一条记录查看画面、日志与结果</p>
+                          </div>
+                          <a className="text-button" href={workspaceHref('runs', 'history')}>
+                            全部记录 <ArrowRight size={14} />
+                          </a>
+                        </div>
+                        <RunTable
+                          runs={runs.slice(0, 5)}
+                          benchmarks={benchmarks}
+                          selectedId={selectedId}
+                          onSelect={selectRun}
+                        />
+                      </section>
+                      <section className="section-panel readiness-panel" aria-label="环境就绪">
+                        <div className="section-heading">
+                          <div>
+                            <h2>环境就绪</h2>
+                            <p>
+                              {inspectionPending
+                                ? '运行环境尚未检查'
+                                : system.runtime_inspection?.checked_at
+                                  ? `上次检查 ${formatTime(system.runtime_inspection.checked_at)}`
+                                  : '当前登记的运行时'}
+                            </p>
+                          </div>
+                          <button
+                            className="button secondary compact"
+                            disabled={checkingEnvironment}
+                            onClick={() => void checkEnvironment()}
+                          >
+                            {checkingEnvironment ? '检查中…' : '重新检查'}
+                          </button>
+                        </div>
+                        <ul className="readiness-list">
+                          {benchmarks.map((benchmark) => {
+                            const item = readiness(benchmark)
+                            return (
+                              <li key={benchmark.id}>
+                                <span className={`readiness-icon ${item.state}`} aria-hidden="true">
+                                  {item.state === 'ready' ? (
+                                    <Check size={14} strokeWidth={3} />
+                                  ) : item.state === 'blocked' ? (
+                                    <CircleAlert size={14} strokeWidth={2.4} />
+                                  ) : (
+                                    <Clock3 size={14} strokeWidth={2.4} />
+                                  )}
+                                </span>
+                                <span className="readiness-text">
+                                  <strong>{benchmark.name}</strong>
+                                  <small>{item.detail}</small>
+                                </span>
+                                <span className={`readiness-label ${item.state}`}>{item.label}</span>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </section>
+                    </div>
                   </>
                 )}
                 {section === 'runs' &&

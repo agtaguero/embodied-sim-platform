@@ -125,7 +125,7 @@
   width: 17px;
   height: 17px;
   min-height: 17px;
-  accent-color: #8063b3;
+  accent-color: var(--accent);
 }
 .registry-center input:disabled,
 .registry-center select:disabled,
@@ -153,9 +153,9 @@
   color: #526079;
 }
 .registry-tabs button[aria-pressed='true'] {
-  background: #eee9f8;
-  color: #644b91;
-  border-color: #baa6d9;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-color: var(--accent-border);
 }
 .registry-layout {
   display: grid;
@@ -202,8 +202,8 @@
   background: #f8f9fd;
 }
 .registry-item[aria-pressed='true'] {
-  background: #f1edf9;
-  box-shadow: inset 3px 0 #8c6ebe;
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
 }
 .registry-item-title {
   display: flex;
@@ -665,8 +665,8 @@
   cursor: pointer;
 }
 .registry-dataset-card:hover {
-  border-color: #b5a3d4;
-  background: #fcfbff;
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
 }
 .registry-dataset-card strong {
   color: #334058;

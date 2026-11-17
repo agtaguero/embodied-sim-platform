@@ -1,3 +1,4 @@
+import { Ban, Check, Clock3, X } from 'lucide-react'
 import type { Run } from '../../shared/api'
 
 export const statusLabels: Record<Run['status'], string> = {
@@ -31,10 +32,19 @@ export const completedCount = (run: Run) => run.completed_episodes ?? run.result
 
 export const isActive = (run: Pick<Run, 'status'>) => run.status === 'running' || run.status === 'queued'
 
+// Each state carries its own shape as well as colour, so it reads without hue.
+const statusIcons: Partial<Record<Run['status'], typeof Check>> = {
+  queued: Clock3,
+  succeeded: Check,
+  failed: X,
+  cancelled: Ban,
+}
+
 export function Status({ status }: { status: Run['status'] }) {
+  const Icon = statusIcons[status]
   return (
     <span className={`badge status-${status}`}>
-      <span className="status-dot" />
+      {Icon ? <Icon size={12} strokeWidth={3} aria-hidden="true" /> : <span className="status-dot" />}
       {statusLabels[status] || status}
     </span>
   )

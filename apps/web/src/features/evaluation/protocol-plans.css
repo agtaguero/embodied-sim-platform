@@ -65,9 +65,9 @@
 }
 .pp-list-controls nav button[aria-pressed='true'],
 .pp-detail-tabs button[aria-pressed='true'] {
-  background: #f2edfc;
-  color: #6248a4;
-  border-color: #b4a1df;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent-border);
 }
 .pp-list-controls label {
   display: flex;
@@ -125,7 +125,7 @@
   font-weight: 600;
   font-size: 14px;
   text-align: left;
-  color: #59468b;
+  color: var(--accent-text);
 }
 .pp-status {
   display: inline-block;
@@ -218,7 +218,7 @@
 }
 .pp-kicker {
   font-size: 12px;
-  color: #79639d;
+  color: var(--accent);
 }
 .pp-actions,
 .protocol-actions {
@@ -321,9 +321,9 @@
 }
 .protocol-steps button.active,
 .protocol-steps button[aria-current='step'] {
-  border-color: #a48bcf;
-  color: #644a97;
-  background: #f5f0fc;
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+  background: var(--accent-soft);
 }
 .protocol-step-panel {
   border-top: 1px solid var(--border);
@@ -402,7 +402,7 @@
   margin: 0;
   padding: 0;
   box-shadow: none;
-  accent-color: #7860d4;
+  accent-color: var(--accent);
 }
 .protocol-editor .protocol-adjust-toggle {
   flex-direction: row;

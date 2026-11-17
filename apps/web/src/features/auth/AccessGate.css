@@ -1,88 +1,187 @@
 .access-gate {
   min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  background:
-    radial-gradient(1100px 520px at 12% -10%, #e4ddff 0%, transparent 60%),
-    radial-gradient(900px 480px at 110% 110%, #dde9ff 0%, transparent 55%), var(--bg);
-}
-.access-card {
-  width: min(420px, 100%);
-  display: grid;
-  gap: 16px;
-  padding: 32px 30px 28px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
   background: var(--surface);
-  box-shadow: 0 24px 48px rgba(16, 24, 40, 0.1);
+}
+.access-intro {
+  flex: 1 1 520px;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  padding: 56px 64px;
+  background: var(--bg);
+  border-right: 1px solid var(--border);
 }
 .access-brand {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 6px;
 }
 .access-brand .brand-mark {
-  color: #fff;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
 }
 .access-brand strong {
-  display: block;
-  font-size: 18px;
-  letter-spacing: 1.2px;
-  font-weight: 750;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
-.access-brand strong span {
-  font-weight: 400;
+.access-headline {
+  max-width: 520px;
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
-.access-brand small {
-  display: block;
-  font-size: 12px;
-  color: var(--text-muted);
-  letter-spacing: 1px;
+.access-headline h1 {
+  font-size: 40px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
-.access-card h1 {
+.access-headline p {
+  font-size: 17px;
+  color: var(--text-secondary);
+}
+.access-features {
+  max-width: 520px;
+  margin: 0 0 auto;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.access-features li {
+  display: flex;
+  gap: 14px;
+}
+.access-features li > span:last-child {
+  display: flex;
+  flex-direction: column;
+  color: var(--text-secondary);
+}
+.access-features strong {
+  font-weight: 600;
+  color: var(--text);
+}
+.access-feature-icon {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--accent);
+}
+.access-panel {
+  flex: 1 1 440px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 20px;
+  justify-content: center;
+  padding: 56px 32px;
 }
-.access-card h1 svg {
-  color: var(--accent-text);
+.access-card {
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.access-card h2 {
+  font-size: 26px;
+  font-weight: 700;
 }
 .access-card p {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 13px;
+  margin: 6px 0 0;
   line-height: 1.7;
+  color: var(--text-secondary);
 }
 .access-card code {
   padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--surface-subtle);
   border: 1px solid var(--border);
-  font-size: 12px;
+  border-radius: 4px;
+  background: var(--surface-muted);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
 }
-.access-card label {
-  display: grid;
+.access-field {
+  display: flex;
+  flex-direction: column;
   gap: 6px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--text-strong);
 }
-.access-card input {
-  height: 40px;
-  padding: 8px 12px;
+.access-input {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
+  background: var(--surface);
 }
-.access-card .button {
-  min-height: 40px;
-  margin-top: 4px;
+.access-input:focus-within {
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+.access-input input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 400;
+}
+.access-input input:focus {
+  border: 0 !important;
+  box-shadow: none;
+}
+.access-card > .button {
+  min-height: 44px;
+}
+.access-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted) !important;
+}
+.access-note svg {
+  flex: none;
+  margin-top: 3px;
 }
 .access-error {
   color: var(--danger-text) !important;
 }
 .access-error .text-button {
   margin-left: 8px;
+}
+@media (max-width: 760px) {
+  .access-intro {
+    padding: 32px 20px;
+    gap: 24px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .access-headline h1 {
+    font-size: 30px;
+  }
+  .access-features {
+    display: none;
+  }
+  .access-panel {
+    padding: 32px 20px;
+  }
 }

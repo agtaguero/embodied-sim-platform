@@ -111,9 +111,9 @@
   cursor: pointer;
 }
 .tw-tabs button[aria-pressed='true'] {
-  background: #f2edfc;
-  color: #6248a4;
-  border-color: #b4a1df;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent-border);
 }
 .tw-steps {
   display: flex;
@@ -139,9 +139,9 @@
 }
 .tw-steps button[aria-current='step'],
 .tw-steps button.active {
-  border-color: #a48bcf;
-  color: #644a97;
-  background: #f5f0fc;
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+  background: var(--accent-soft);
 }
 .tw-table-scroll {
   overflow: auto;
@@ -183,7 +183,7 @@
 .task-workspace .tw-record-table .text-button {
   text-align: left;
   font-size: 13px;
-  color: #6248a4;
+  color: var(--accent);
 }
 .tw-facts {
   display: grid;

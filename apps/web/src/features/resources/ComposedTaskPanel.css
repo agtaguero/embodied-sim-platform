@@ -9,7 +9,7 @@
   font-size: 14px;
 }
 .composed-task-panel .composed-selection {
-  border-left: 3px solid #8c6ebe;
+  border-left: 3px solid var(--accent);
   padding-left: 12px;
   overflow-wrap: anywhere;
 }
@@ -59,8 +59,8 @@
   align-items: center;
   gap: 8px;
   padding: 12px;
-  background: #f4f0fa;
-  color: #695384;
+  background: var(--accent-soft);
+  color: var(--accent-text);
   border-radius: 6px;
 }
 .composed-pending svg {
