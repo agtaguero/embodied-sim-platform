@@ -1,7 +1,10 @@
 """HTTP entry points for metadata registration, never native execution."""
+import json
+
 from fastapi import APIRouter, HTTPException, Query, Request
 from typing import Literal
 from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
 
 from .models import CopyRequest, Kind, ResourceContent, VersionRequest
 
@@ -27,12 +30,13 @@ def mount_resource_api(app, service):
             if len(payload) + len(chunk) > 8 * 1024**2:
                 raise HTTPException(413, "元数据包超过8 MiB")
             payload.extend(chunk)
-        import json
-        try:
-            value = json.loads(payload)
-            return service.import_bundle(value)
-        except (ValueError, ValidationError) as exc:
-            raise HTTPException(422, "元数据包格式无效：" + str(exc)[:500]) from exc
+        def load():
+            try:
+                return service.import_bundle(json.loads(payload))
+            except (ValueError, ValidationError, RecursionError) as exc:
+                raise HTTPException(422, "元数据包格式无效：" + str(exc)[:500]) from exc
+        # Validation, digests and the repository transaction block; keep them off the event loop.
+        return await run_in_threadpool(load)
 
     @router.get("/{resource_id}")
     def get(resource_id: str):

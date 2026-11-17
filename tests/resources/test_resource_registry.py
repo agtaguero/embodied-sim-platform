@@ -224,3 +224,24 @@ def test_import_cannot_bypass_official_derivation(api, origin):
     bundle["sha256"] = digest({key: value for key, value in bundle.items() if key != "sha256"})
     assert client.post("/api/resources/import", json=bundle).status_code == 409
     assert service.get(original["resource_id"])["version_id"] == original["version_id"]
+
+
+def test_import_runs_off_the_event_loop_and_rejects_deep_nesting(api, monkeypatch):
+    import asyncio
+    client, service = api
+    on_loop = []
+    original = service.import_bundle
+
+    def observed(bundle, **options):
+        try:
+            asyncio.get_running_loop()
+            on_loop.append(True)
+        except RuntimeError:
+            on_loop.append(False)
+        return original(bundle, **options)
+
+    monkeypatch.setattr(service, "import_bundle", observed)
+    assert client.post("/api/resources/import", content=b"[" * 100_000 + b"]" * 100_000).status_code == 422
+    bundle = service.export(post(client, asset())["resource_id"])
+    client.post("/api/resources/import", json=bundle)
+    assert on_loop == [False]
