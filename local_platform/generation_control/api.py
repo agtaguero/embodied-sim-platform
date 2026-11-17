@@ -13,6 +13,8 @@ from local_platform.generation.contracts import GenerationRequest, GenerationSub
 from local_platform.generation.exports import ExportRequest
 from local_platform.generation_control.dataset_lifecycle import DatasetDeleteRequest, DatasetPinRequest, RetentionRequest
 
+UPLOAD_WRITE_BYTES = 4 * 1024**2
+
 
 def mount_generation_api(app, service):
     @app.get("/api/generation-recipes")
@@ -83,12 +85,17 @@ def mount_generation_api(app, service):
         with tempfile.NamedTemporaryFile(dir=uploads, suffix=".zip", delete=False) as stream:
             path, total = Path(stream.name), 0
             try:
+                # Disk writes happen in a worker thread, batched so the event loop never blocks on I/O.
+                pending = bytearray()
                 async for chunk in request.stream():
                     total += len(chunk)
                     if total > MAX_BYTES:
                         raise HTTPException(413, "导入文件上限为 512 MiB")
-                    stream.write(chunk)
-                stream.flush()
+                    pending.extend(chunk)
+                    if len(pending) >= UPLOAD_WRITE_BYTES:
+                        await asyncio.to_thread(stream.write, bytes(pending))
+                        pending.clear()
+                await asyncio.to_thread(lambda: (stream.write(pending), stream.flush()))
                 try:
                     return await asyncio.to_thread(service.import_archive, path)
                 except (ValueError, KeyError, OSError) as exc:

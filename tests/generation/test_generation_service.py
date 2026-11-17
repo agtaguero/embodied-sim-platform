@@ -581,3 +581,16 @@ def test_inherited_lease_release_retries_without_blocking_control_lock(setup):
     finally:
         release.set(); thread.join(3)
     assert not thread.is_alive() and len(calls) >= 2 and set(calls) == {'completed'}
+
+
+def test_streamed_import_writes_every_chunk_in_order(setup, monkeypatch):
+    from local_platform.generation_control import api as generation_api
+    service, client, _ = setup
+    monkeypatch.setattr(generation_api, "UPLOAD_WRITE_BYTES", 7)
+    received = []
+    monkeypatch.setattr(service, "import_archive", lambda path: received.append(path.read_bytes()) or {"id": "captured"})
+    chunks = [bytes([index]) * (index + 1) for index in range(40)]
+    response = client.post("/api/datasets/import", content=iter(chunks), headers={"Content-Type": "application/zip"})
+    assert response.status_code == 201, response.text
+    assert received == [b"".join(chunks)]
+    assert not list((service.root / "uploads").iterdir())
