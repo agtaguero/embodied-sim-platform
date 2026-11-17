@@ -114,7 +114,8 @@ class ExternalSessions:
         self._save(record)
         try:
             response = self._client(record).close(record['id'])
-            if response.get('id') != record['id'] or response.get('state') not in TERMINAL:
+            if (response.get('id') != record['id'] or response.get('state') not in TERMINAL
+                    or response.get('closing')):
                 raise RuntimeError('External close did not confirm terminal session ownership')
             record['state'] = 'CLOSED'
             self._save(record)
