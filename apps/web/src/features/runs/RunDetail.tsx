@@ -58,7 +58,8 @@ export function RunDetail({
       <div className="section-heading detail-heading">
         <div>
           <div className="detail-kicker">
-            {isModelEvaluation(run) ? 'MODEL EVALUATION' : 'ENVIRONMENT CHECK'} <span className="mono">{run.id}</span>
+            <span className="detail-type">{isModelEvaluation(run) ? '模型评测' : '环境检查'}</span>
+            <span className="mono">{run.id}</span>
           </div>
           <h2>
             {benchmarks.find((b) => b.id === run.benchmark_id)?.name || run.benchmark_id}
@@ -97,31 +98,38 @@ export function RunDetail({
           </button>
         </div>
       </div>
-      <div className="run-config-strip">
-        <span>
-          后端 <b>{run.backend_id}</b>
-        </span>
-        <span>
-          {isModelEvaluation(run) ? '模型' : '策略'} <b>{run.model_id || run.policy_id}</b>
-        </span>
-        <span>
-          Seed <b>{run.seed}</b>
-        </span>
+      <dl className="run-meta">
+        <div>
+          <dt>后端</dt>
+          <dd>{run.backend_id}</dd>
+        </div>
+        <div>
+          <dt>{isModelEvaluation(run) ? '模型' : '策略'}</dt>
+          <dd>{run.model_id || run.policy_id}</dd>
+        </div>
+        <div>
+          <dt>Seed</dt>
+          <dd className="mono">{run.seed}</dd>
+        </div>
         {run.benchmark_id === 'libero' && (
-          <span>
-            官方初始状态 <b>{run.init_state_index ?? 0}</b>
-          </span>
+          <div>
+            <dt>官方初始状态</dt>
+            <dd className="mono">{run.init_state_index ?? 0}</dd>
+          </div>
         )}
-        <span>
-          步数上限 <b>{run.max_steps}</b>
-        </span>
-        <span>
-          开始 <b>{formatTime(run.started_at)}</b>
-        </span>
-        <span>
-          结束 <b>{formatTime(run.finished_at)}</b>
-        </span>
-      </div>
+        <div>
+          <dt>步数上限</dt>
+          <dd className="mono">{run.max_steps}</dd>
+        </div>
+        <div>
+          <dt>开始</dt>
+          <dd>{formatTime(run.started_at)}</dd>
+        </div>
+        <div>
+          <dt>结束</dt>
+          <dd>{formatTime(run.finished_at)}</dd>
+        </div>
+      </dl>
       <div className="run-progress">
         <span>回合进度</span>
         <div className="progress-track">
