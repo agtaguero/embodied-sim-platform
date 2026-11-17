@@ -86,6 +86,8 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
     setInterval() { throw new Error('Unexpected interval in tested lifecycle') },
     clearInterval() {},
   }
+  // Intervals never fire here; a test that mounts one (run detail polling) opts in explicitly.
+  if (initialProps.inertIntervals) window.setInterval = () => ++timerId
   const stub = name => ({default: {[name]: () => null}[name]})
   // Default and named exports of a shallow module are placeholders named after the export.
   const shallow = name => new Proxy({}, {get: (_, key) => stub(key === 'default' ? name : String(key)).default})
@@ -573,5 +575,32 @@ test('unchecked ManiSkill capabilities remain blocked without claiming detected 
   assert.match(text(h.tree).replace(/\s+/g, ' '), /此视觉观测需要/)
   assert.ok(nodes(h.tree).filter(node => node?.type === 'button' && node.props.type === 'submit').every(button => button.props.disabled))
   assert.equal(h.requests.length, 0)
+  h.unmount()
+})
+
+test('a late cancel response cannot replace the run opened meanwhile', async () => {
+  const run = id => ({id, status: 'running', benchmark_id: 'libero', task_id: 't', backend_id: 'cpu', created_at: '2026-11-17T00:00:00Z', episodes: 1, completed_episodes: 0, progress: 0})
+  const settle = (url, value) => find(h, url).filter(r => !r.settled).forEach(r => { r.settled = true; r.resolve(value) })
+  const h = harness('App.tsx', {routeHash: '#/runs/history?run=a%2Fb', inertIntervals: true})
+  settle('/overview', {benchmarks: [], runs: [], system: {}, summary: {}})
+  await h.flush()
+  settle('/runs/a%2Fb', run('a/b')); settle('/runs/a%2Fb/logs?cursor=0', {lines: [], cursor: 0})
+  await h.flush()
+  const detail = () => nodes(h.tree).find(node => node?.type?.name === 'RunDetail')
+  assert.equal(detail().props.run.id, 'a/b')
+  detail().props.onCancel()
+  await h.flush()
+  const cancel = find(h, '/runs/a%2Fb/cancel')
+  assert.equal(cancel.length, 1, 'cancel encodes the run id')
+  cancel[0].settled = true; cancel[0].resolve({}); await h.flush()
+  settle('/overview', {benchmarks: [], runs: [], system: {}, summary: {}}); await h.flush()
+  const late = find(h, '/runs/a%2Fb').filter(r => !r.settled)
+  assert.equal(late.length, 1)
+  h.route('#/runs/history?run=other'); await h.flush()
+  settle('/runs/other', run('other')); settle('/runs/other/logs?cursor=0', {lines: [], cursor: 0})
+  await h.flush()
+  assert.equal(detail().props.run.id, 'other')
+  late[0].settled = true; late[0].resolve(run('a/b')); await h.flush()
+  assert.equal(detail().props.run.id, 'other')
   h.unmount()
 })

@@ -277,12 +277,14 @@ export default function App() {
     showNotice(isModelEvaluation(run) ? '固定协议模型评测已提交，可查看真实画面与结果' : '运行已提交，可查看实时日志')
   }
   const cancel = async (run: Run) => {
+    const path = `/runs/${encodeURIComponent(run.id)}`
     try {
-      await api(`/runs/${run.id}/cancel`, { method: 'POST' })
+      await api(`${path}/cancel`, { method: 'POST' })
       setRunsRefreshToken((value) => value + 1)
       await refresh()
-      const updated = await api<Run>(`/runs/${run.id}`)
-      setSelectedRun(updated)
+      const updated = await api<Run>(path)
+      // Another run may have been opened while this one was being cancelled.
+      setSelectedRun((current) => (current?.id === updated.id ? updated : current))
       showNotice('已请求停止运行')
     } catch (error) {
       showNotice(error instanceof Error ? error.message : '停止失败', true)
