@@ -166,10 +166,175 @@
     "Local hard cgroup/cpuset/RAM/VRAM/PVC quotas; local memory and scratch remain cooperative reservations."
   ],
   "postmerge": {
-    "status": "pending"
+    "status": "passed",
+    "code_commit": "9c0d30373d9aa8357a9a8a8e20cc1d82520b19f8",
+    "real_gpu_acceptance": {
+      "status": "passed",
+      "recipe": "maniskill.PickCube-v1.panda.ppo.pd_ee_delta_pose.v1",
+      "protocol": "maniskill-ppo-readme-example.v1",
+      "hardware": {
+        "gpu_count": 2,
+        "gpu_names": [
+          "NVIDIA GeForce RTX 4090",
+          "NVIDIA GeForce RTX 4090"
+        ],
+        "vram_mib": [
+          24564,
+          24564
+        ],
+        "cpu_slots": 32
+      },
+      "automatic_configuration": {
+        "cpu_policy": "auto",
+        "gpu_policy": "auto",
+        "memory_policy": "auto",
+        "execution_cpu_slots": 16,
+        "task_gpu_memory_mib": "whole_device"
+      },
+      "completed_generation": {
+        "accepted": 10,
+        "candidates": 11,
+        "target": 10
+      },
+      "completed_evaluation": {
+        "episodes": 10,
+        "metrics": {
+          "episode_len": 50.0,
+          "return": 20.660911560058594,
+          "reward": 0.413218230009079,
+          "success_at_end": 0.0,
+          "success_once": 1.0
+        },
+        "custom_budget": true,
+        "official_score_comparable": false,
+        "full_video_decode_count": 10,
+        "decoded_frames": 510
+      },
+      "official_export_readback": {
+        "lerobot_version": "0.4.4",
+        "episodes": 10,
+        "frames": 131,
+        "verified": true,
+        "camera_keys": [
+          "observation.images.rgb_base_camera",
+          "next.observation.images.rgb_base_camera"
+        ],
+        "export_code_sha256": "056ebc1bb8273b62969168017ffe9e484b47ef4ee2115207d56d7384321b11d3"
+      },
+      "cancellation": {
+        "queued": "cancelled_without_worker",
+        "running_generation": "cancelled",
+        "running_evaluation": "cancelled",
+        "cpu_export_overlapped_two_gpu_tasks": true,
+        "cancel_to_idle_seconds": 0.8142555560043547,
+        "active_after": 0,
+        "waiting_after": 0
+      },
+      "memory_admission": {
+        "pool_mib": 27158,
+        "task_mib": 18105,
+        "available_while_waiting_mib": 9053,
+        "cpu_and_gpu_available_while_ram_blocked": true,
+        "cancelled_first_cleanup_complete": true,
+        "replacement_completed": true
+      },
+      "sampled_peak_descendant_rss_mib": 8347.4921875,
+      "sampled_peak_gpu_mib": [
+        4035,
+        2907
+      ],
+      "measurement_limit": "Sampled aggregate descendant RSS can double-count shared pages; sampling is not a validated minimum or peak/OOM guarantee.",
+      "final_active": 0,
+      "final_waiting": 0,
+      "cleanup_errors": [],
+      "report_sha256": "2ad3a14fd36e86045bc8534d9a40633c84b8b476ed198761de9809efd53c8e5d",
+      "telemetry_sha256": "d91241d69f36c3820ca082063c9d899f06739706b5c3a1908e2144e10b378dda",
+      "command": "PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -u scripts/validation/validate_local_gpu_workflows.py --runtime-root /home/byd/Projects/sim-platform --output /home/byd/Projects/sim-platform/.local-data/validation/local-gpu-resource-pool-20261117"
+    },
+    "retained_artifacts_root": "/home/byd/Projects/sim-platform/.local-data/validation/local-gpu-resource-pool-20261117",
+    "controller_restart": {
+      "status": "passed",
+      "old_pid": 1355220,
+      "new_pid": 1457522,
+      "old_pool_idle": true,
+      "new_pool_idle": true,
+      "same_auth_token_file": true,
+      "data_root": "/home/byd/Projects/sim-platform/.local-data/platform",
+      "log": "/home/byd/Projects/sim-platform/.local-data/logs/controller-20261117-resource-pool.log"
+    },
+    "validated_source_bytes_match_feature": true,
+    "targeted_pytest": {
+      "passed": 298,
+      "failed": 0,
+      "skipped": 0,
+      "warnings": 1,
+      "seconds": 26.2,
+      "scope": "Supervisor, capacity, memory discovery, ManiSkill bindings, source closure, generation/official export, evaluation wiring and resource identity."
+    }
   },
   "cleanup": {
-    "status": "pending"
+    "status": "completed",
+    "inventory_path": "/home/byd/Projects/sim-platform/.local-data/maintenance/local-gpu-resource-pool-20261117.json.gz",
+    "inventory_sha256": "c29565426bdf9b313ef77ff28c0ff3084630f38a9c789aea17e5ce80f69c32fa",
+    "inventory_entries": 300542,
+    "removed_allocated_bytes_unique": 3246133248,
+    "removed_temporary_roots": 18,
+    "worktree_removed": true,
+    "branch_removed": "codex/local-gpu-pool-validation",
+    "environment_symlinks_removed_only": true,
+    "feature_raw_artifacts_retired": true,
+    "retained_current_main_artifacts": "/home/byd/Projects/sim-platform/.local-data/validation/local-gpu-resource-pool-20261117",
+    "retained": [
+      "Official source replay data",
+      "Installed runtimes and newly pinned LeRobot exporter",
+      "Weights (not expanded)",
+      "Installation/download caches",
+      "Current main acceptance datasets, exports, media and receipts"
+    ],
+    "storage_bytes": {
+      ".cache/conda": 879984640,
+      ".cache/mesa_shader_cache": 2019328,
+      ".cache/pip": 40001536,
+      ".cache/uv-groot17-offline": 4717817856,
+      ".cache/uv-protobuf": 34586624,
+      ".cache/warp": 8183808,
+      ".cache/nvidia": 48095232,
+      ".cache/jax": 598016,
+      ".cache/uv-robotwin": 8628211712,
+      ".cache/uv-robodojo-pi05": 15989219328,
+      ".cache/robocasa": 2830336,
+      ".cache/wheels": 30290063360,
+      ".cache/retired-native-synthesis-20261113": 592719872,
+      ".cache/robodojo-pi05": 4096,
+      ".cache/uv-review-fixes-20261117": 22794240,
+      ".cache/huggingface": 210157568,
+      ".cache/npm": 40960,
+      ".cache/ov": 10084007936,
+      ".cache/matplotlib": 954368,
+      ".cache/torch": 159744,
+      ".cache/downloads": 1640763392,
+      ".cache/robotwin": 1286144,
+      ".cache/uv": 90291613696,
+      ".cache/uv-simpler": 761143296,
+      ".cache/isaacsim-6.2": 2097233920,
+      ".cache": 166344495104,
+      ".local-data/platform": 2375680,
+      ".local-data/runtime-home": 9093120,
+      ".local-data/source-replay": 106963800064,
+      ".local-data/validation": 55975936,
+      ".local-data/maintenance": 22233088,
+      ".local-data/logs": 20480,
+      ".local-data/model-bindings": 73728,
+      ".local-data": 107053576192,
+      ".runtimes/tools": 2287263744,
+      ".runtimes/assets": 44527550464,
+      ".runtimes/envs": 141096366080,
+      ".runtimes/python": 518152192,
+      ".runtimes/sources": 46225334272,
+      ".runtimes/overlays": 17534976,
+      ".runtimes": 234672205824
+    },
+    "assessment": "Large retained storage consists primarily of reusable installation caches, official inputs and native environments/assets; current acceptance evidence is retained. No user/other-task caches were broadly pruned."
   },
   "validated_source_sha256": {
     "local_platform/asset_inspection/service.py": "06055c63b0117c7789e25cb50c0dd9cd2d93a543fb872e46a6536af24fd85c28",
@@ -220,5 +385,6 @@
     "tests/resources/test_resource_evaluation_service.py": "1a3042dc7dace4b3b67ca97ec66c5a832011cc46a19357ca4d55ed25b9458dd5",
     "tests/resources/test_resource_runtime_capacity.py": "be472a0cff23971e2d2d728c42e2dc246595eaf91b28711708f70f58f9eaede6",
     "tests/resources/test_worker_source_identity.py": "bfb895f3ae4b6d3ae18d10a12349e42acc59d54fd82ab5cd1cf359f7e1931c64"
-  }
+  },
+  "code_commit": "9c0d30373d9aa8357a9a8a8e20cc1d82520b19f8"
 }
