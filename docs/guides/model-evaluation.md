@@ -4,6 +4,10 @@
 [协议配置](../../config/evaluation-protocols/)及[基准规格](../../config/runtime-specs/)冻结。
 当前验收状态见[工程状态](../status.md)，不从历史 READY 或旧成绩推断当前可用性。
 
+2026-11-18 已确认面向已训练模型的[六基准新默认协议](../benchmarks/default-evaluation-protocols.md)。
+该协议尚未落到代码和配置，本文操作流程描述当前实现；调整范围统一见
+[默认评测协议迁移](../design/roadmap.md#默认评测协议迁移)。
+
 ## 操作流程
 
 1. 在模型页安装或登记固定版本，检查其运行环境、权重和本体兼容性，再执行真实前向验证。

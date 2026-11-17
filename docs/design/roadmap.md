@@ -3,6 +3,34 @@
 本页仅记录未完成范围。当前实现和验收边界见[工程状态](../status.md)。
 已完成的设计与修复从待办删除，通过 Git 查询，不继续追加阶段流水账。
 
+## 默认评测协议迁移
+
+2026-11-18 用户已确认[六基准默认评测协议](../benchmarks/default-evaluation-protocols.md)。
+本次仅落文档，以下全部待实施；未修改代码、协议 JSON、运行配置或模型绑定。
+协议正文是目标行为的唯一汇总，本节集中维护当前差异和实施待办。
+
+| 基准 | 当前实现 | 待调整项 |
+| --- | --- | --- |
+| LIBERO | [`libero-benchmark-default.v2`](../../config/evaluation-protocols/libero-benchmark-default.v2.json)：130 任务×20，seed=10000，128×128 图像、5 步零动作预热、统一 600 评分步，任务内最多 20 个并行环境 | 改为四套件 40×50；初态 0–49；全局/策略 7、环境 0，并以套件为随机流初始化边界；256×256 图像、10 步夹爪为 -1 的预热；四套件各自步数及成功立即结束；套件间并行、套件内串行；四套件等权总分 |
+| RoboTwin | [`robotwin-serial-native.v3`](../../config/evaluation-protocols/robotwin-serial-native.v3.json) 已具备 50×2×100、eval seed=0、两档配置、原生筛选与步数规则 | 保留核心单回合规则及原生异常计数；按任务×档位落实独立并行与隔离验证；默认结果明确 Easy/Hard 分项及均值；模型适配参数与 benchmark 参数分开 |
+| RoboCasa | [协议索引](../../config/evaluation-protocols/index.json) 同时登记 pretrain/target v3；pretrain 已有 50×50、seed=7、原生初始化和时限 | 默认仅呈现 pretrain，target 不列默认要求；保留完整任务序列及连续随机流，不按任务拆并行；落实独立完整评测的并行边界；明确 18/16/16 三组对应的任务加权关系；π0.5 图像预处理和动作 chunk 留在模型适配层 |
+| ManiSkill | [`maniskill-ppo-checkpoints.v1`](../../config/evaluation-protocols/maniskill-ppo-checkpoints.v1.json) 为 26 固定权重配置×20，eval seed=1、state 输入；另有单任务 PPO 示例 | 默认改为七任务×100，解除 PPO 权重绑定；使用原生视觉输入及各任务允许的本体/目标信息；全局/策略 7、环境 0；冻结各任务机器人、控制器及步数，接入兼容已训练模型；任务间并行；保留 success_once / success_at_end 区分并增加完整覆盖的七任务等权均值 |
+| SimplerEnv | [`simpler-octo-bridge.v1`](../../config/evaluation-protocols/simpler-octo-bridge.v1.json) 绑定两个 Octo 权重及 WidowX 四任务，三策略 seeds=0/2/4，两模型合计 576 回合 | 解除 Octo 权重绑定；补齐 Google Robot 官方 Visual Matching 矩阵及执行链路，默认每模型 2,880 回合；保留原生初始化、控制及子任务终止规则；按机器人分别汇总；落实任务/配置/seed 间并行 |
+| RoboDojo | [`robodojo-simulation42.v1`](../../config/evaluation-protocols/robodojo-simulation42.v1.json) 已有 42 任务、54 配置、6,300 预算；[执行合同](../../local_platform/robodojo/contract.py) 将 eval seed 绑定到三个 π0.5 检查点；[策略运行配置](../../config/runtime-specs/policy-robodojo-pi05/runtime.py) 初始 RNG 固定为 0；协议仍有未解析字段及过期阻塞描述 | 解除 seed→固定检查点绑定，同一检查点评三轮；策略采样 seed 改为 0/1/2；按现有原生实现补全布局、步数、初始化和终止字段，纠正过期阻塞描述；完善五维等权及跨 seed 均值/标准差；落实配置/seed 间并行 |
+
+实施及验收要求：
+
+- 更新默认协议、入口选择、计划预算、模型绑定和报告语义；版本化新协议，明确旧协议的历史身份，
+  不把旧记录改写为新默认结果。当前目录内存在的其他协议不自动成为新的默认入口。
+- 按各自粒度隔离环境、模型状态及 RNG，验证串行/并行下的输入顺序、随机流和计分语义；
+  资源需求通过统一调度与取消回收合同声明，并行能力不以当前物理 GPU 数量为上限。
+- 明确完整覆盖、正常策略失败、原生允许的排除、执行异常和取消；缺失不能生成完整默认总分。
+  RoboTwin 保留其原生异常计数规则，RoboDojo 保留原生不稳定初始化的记录与补足规则。
+- 核对边界动作、预热不计预算、动作块截断、各基准不同的成功/终止条件和汇总权重。
+  SimplerEnv 不改成 success_once，ManiSkill 不改成成功即停止。
+- 按新协议及执行身份完成适用软件检查、原生流程对照、模型准入、完整预算和结果/媒体读回。
+  旧通过记录和当前实现的部分能力不能替代新默认验收；不在本轮文档任务中运行上述评测。
+
 ## 近期：新身份下全面重测
 
 1. 核对保留的固定环境、官方源、模型及绑定输入，在新实例登记模型并重新验证前向。
