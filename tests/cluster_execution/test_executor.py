@@ -185,6 +185,57 @@ def test_duplicate_pod_never_starts_and_cancel_fences_late_result(rig):
     assert not rig.store.get(attempt["attempt_id"])["cleanup_complete"]
 
 
+@pytest.mark.parametrize("previously_cancelling", [False, True])
+def test_cancel_before_submission_finishes_without_remote_cleanup(rig, previously_cancelling):
+    gpu = GPUClass("a100", "NVIDIA-A100", 40960, {"nvidia.com/gpu.product": "NVIDIA-A100",
+        "execution.sim-platform.io/gpu-sharing": "exclusive"})
+    profile = ClusterProfile("gpu-test", rig.profile.image, ("cpu.probe",), Resources(1, 512, 32768, 1024), gpu_class=gpu)
+    rig.config.profiles[profile.id] = profile
+    with pytest.raises(ClusterUnavailable, match="No nodes"):
+        submit(rig, profile_id=profile.id)
+    attempt = rig.store.list()[0]
+    assert attempt["state"] == "prepared" and attempt["submitted_at"] is None
+    assert not any(rig.kube.objects[kind] for kind in ("jobs", "pods", "secrets", "configmaps"))
+    calls = len(rig.kube.calls)
+    if previously_cancelling:
+        # Existing ledgers may already contain the old cancellation dead end.
+        with rig.store.transaction():
+            rig.store.db.execute("UPDATE remote_attempts SET state='cancelling',cancelled_at=created_at WHERE attempt_id=?",
+                                 (attempt["attempt_id"],))
+        cancelled = rig.executor.reconcile(attempt["attempt_id"])
+    else:
+        cancelled = rig.executor.cancel(attempt["attempt_id"])
+    assert cancelled["state"] == "cancelled" and cancelled["cleanup_complete"] and cancelled["objects_cleaned"]
+    assert cancelled["cancelled_at"] and cancelled["finished_at"] and cancelled["cleanup_at"]
+    assert not rig.store.list(unreclaimed_only=True)
+    assert len(rig.kube.calls) == calls  # No remote writes ever started; API availability is irrelevant.
+    assert rig.executor.cancel(attempt["attempt_id"]) == cancelled
+    with pytest.raises(AttemptFenced, match="cannot be submitted"):
+        rig.store.submission_started(attempt["attempt_id"])
+    rig.kube.save("nodes", {"metadata": {"name": "gpu-node", "labels": {
+        **gpu.node_selector, "nvidia.com/gpu.memory": "40960", "nvidia.com/gpu.count": "1"}},
+        "status": {"capacity": {"nvidia.com/gpu": "1"}}})
+    retried = submit(rig, profile_id=profile.id, retry=True)
+    assert retried["fencing_token"] > attempt["fencing_token"] and retried["state"] == "submitted"
+
+
+def test_cancel_after_uncertain_create_still_requires_remote_termination(rig, monkeypatch):
+    def uncertain_create(_manifest):
+        raise ClusterUnavailable("CREATE response lost")
+    monkeypatch.setattr(rig.client, "create_job", uncertain_create)
+    with pytest.raises(ClusterUnavailable, match="response lost"):
+        submit(rig)
+    attempt = rig.store.list()[0]
+    assert attempt["state"] == "submitting" and attempt["submitted_at"] is not None
+    assert attempt["job_uid"] is None and attempt["pod_uid"] is None
+    assert rig.executor.cancel(attempt["attempt_id"])["state"] == "cancelling"
+    reconciled = rig.executor.reconcile(attempt["attempt_id"])
+    assert not reconciled["cleanup_complete"] and not reconciled["objects_cleaned"]
+    assert "termination is unproven" in reconciled["pending_reason"]
+    with pytest.raises(AttemptConflict, match="no confirmed remote cleanup"):
+        submit(rig, retry=True)
+
+
 def test_result_is_fenced_immutable_and_cleanup_waits_for_terminal_pod(rig):
     attempt = submit(rig)
     running, auth, pod = start(rig, attempt)

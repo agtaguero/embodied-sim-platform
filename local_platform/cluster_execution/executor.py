@@ -509,6 +509,12 @@ class ClusterExecutor:
     def reconcile(self, attempt_id):
         with self.lock:
             attempt = self.store.get(attempt_id)
+            if attempt["state"] == "cancelling" and attempt["submitted_at"] is None:
+                # Finish cancellations persisted before this never-submitted
+                # case was distinguished from uncertain remote termination.
+                attempt = self.store.cancel(attempt_id)
+                if attempt["cleanup_complete"]:
+                    return attempt
             job = self.client.get_job(attempt["job_name"])
             if job is None:
                 if attempt["cleanup_complete"]:

@@ -300,7 +300,18 @@ class AttemptStore:
     def cancel(self, attempt_id):
         with self.transaction():
             row = self._row(attempt_id)
-            if row["state"] not in {"succeeded", "failed", "cancelled", "interrupted"}:
+            # submission_started is durable before any Kubernetes object can
+            # be created. Only that never-submitted state proves local cleanup;
+            # an absent Job/UID after a possibly accepted CREATE proves nothing.
+            if (row["state"] in {"prepared", "cancelling"} and row["submitted_at"] is None
+                    and row["job_uid"] is None and row["pod_uid"] is None
+                    and not self.db.execute("SELECT 1 FROM remote_pods WHERE attempt_id=?", (attempt_id,)).fetchone()):
+                timestamp = _now()
+                self.db.execute("""UPDATE remote_attempts SET state='cancelled',
+                    cancelled_at=COALESCE(cancelled_at,?), finished_at=COALESCE(finished_at,?),
+                    cleanup_complete=1, objects_cleaned=1, cleanup_at=?, pending_reason=NULL
+                    WHERE attempt_id=?""", (timestamp, timestamp, timestamp, attempt_id))
+            elif row["state"] not in {"succeeded", "failed", "cancelled", "interrupted"}:
                 self.db.execute("""UPDATE remote_attempts SET state='cancelling',cancelled_at=COALESCE(cancelled_at,?)
                     WHERE attempt_id=?""", (_now(), attempt_id))
             return self._public(self._row(attempt_id))
