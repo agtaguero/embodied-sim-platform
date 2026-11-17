@@ -75,6 +75,23 @@ def test_only_worker_callbacks_bypass_user_authentication(app):
         assert client.get("/api/cluster-execution").status_code == 401
 
 
+@pytest.mark.parametrize("cookie", [
+    r'"9999999999.nonce.\351"',
+    r'"\262.nonce.signature"',
+    '9999999999.' + 'a' * 22 + '.' + 'b' * 42,
+    '9' * 300 + '.' + 'a' * 22 + '.' + 'b' * 43,
+])
+def test_malformed_http_cookies_are_rejected_and_login_can_recover(app, cookie):
+    # Exercise Starlette's quoted/octal cookie decoding, not just the validator.
+    with TestClient(app) as client:
+        headers = {"Cookie": auth.COOKIE + "=" + cookie}
+        assert client.get("/api/health", headers=headers).status_code == 401
+        session = client.get("/api/auth/session", headers=headers)
+        assert session.status_code == 200 and session.json() == {"authenticated": False}
+        assert client.post("/api/auth/login", headers=headers, json={"token": TEST_TOKEN}).status_code == 200
+        assert client.get("/api/health").status_code == 200
+
+
 def test_cross_site_writes_stay_rejected_for_authenticated_clients(app):
     with authenticated_client(app) as client:
         assert client.post("/api/auth/logout", headers={"Origin": "https://evil.example"}).status_code == 403

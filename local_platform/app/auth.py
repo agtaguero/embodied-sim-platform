@@ -30,6 +30,7 @@ MINIMUM_LENGTH = 32
 PUBLIC = frozenset({("POST", "/api/auth/login"), ("GET", "/api/auth/session"), ("POST", "/api/auth/logout")})
 DOCUMENTATION = frozenset({"/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"})
 WORKER_CALLBACK = re.compile(r"/api/cluster-execution/attempts/[^/]+/(start|heartbeat|result)\Z")
+SESSION_FORMAT = re.compile(r"[0-9]{1,20}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\Z")
 
 
 def load_token(directory):
@@ -77,10 +78,10 @@ class Sessions:
         return payload + "." + self._signature(payload), expires
 
     def valid_session(self, value, now=None):
-        if not value or value.count(".") != 2 or len(value) > 256:
+        if not isinstance(value, str) or not SESSION_FORMAT.fullmatch(value):
             return False
         expires, nonce, signature = value.split(".")
-        if not expires.isdigit() or int(expires) <= (time.time() if now is None else now):
+        if int(expires) <= (time.time() if now is None else now):
             return False
         return hmac.compare_digest(signature, self._signature(expires + "." + nonce))
 
