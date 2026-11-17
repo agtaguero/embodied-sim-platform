@@ -83,9 +83,12 @@ const splitTags = (value: string) => [
 ]
 
 function allResources(kind: Kind, signal: AbortSignal): Promise<Resource[]> {
-  return loadAllResourcePages((page) =>
-    api<ResourcePage>(`/resources?kind=${kind}&page_size=100&page=${page}`, { signal }),
-  )
+  return loadAllResourcePages(async (page) => {
+    signal.throwIfAborted()
+    const result = await api<ResourcePage>(`/resources?kind=${kind}&page_size=100&page=${page}`, { signal })
+    signal.throwIfAborted()
+    return result
+  })
 }
 
 function ResourceForm({
@@ -95,6 +98,7 @@ function ResourceForm({
   onSave,
   onClose,
   busy: saving,
+  refreshToken,
 }: {
   kind: Kind
   base: Resource | null
@@ -102,6 +106,7 @@ function ResourceForm({
   onSave: (content: Content, uploads: PendingFile[]) => Promise<void>
   onClose: () => void
   busy: boolean
+  refreshToken: number
 }) {
   const data: Record<string, unknown> =
     base?.data ||
@@ -196,26 +201,37 @@ function ResourceForm({
     }),
   )
   const [loading, setLoading] = useState(kind !== 'asset')
+  const [optionsError, setOptionsError] = useState('')
+  const [optionsRevision, setOptionsRevision] = useState(0)
   const [error, setError] = useState('')
   const requiredKind: Kind = kind === 'task' ? 'scene' : kind === 'instance' ? 'task' : 'asset'
   const hasReference = !!(data.asset || data.scene || data.task)
+  const receiveOptions = useEffectEvent((items: Resource[]) => {
+    setOptions((previous) => {
+      // Listings contain only latest versions. Keep the chosen immutable version;
+      // saving still validates its exact identity and existence on the server.
+      const selected = previous.find((item) => item.version_id === referenceId)
+      return selected && !items.some((item) => item.version_id === selected.version_id) ? [...items, selected] : items
+    })
+    setReferenceId((current) => current || (!hasReference && items.length ? items[0].version_id : ''))
+  })
   useEffect(() => {
     if (kind === 'asset') return
     const controller = new AbortController()
     setLoading(true)
+    setOptionsError('')
     void allResources(requiredKind, controller.signal)
       .then((items) => {
-        setOptions(items)
-        if (!hasReference && items.length) setReferenceId(items[0].version_id)
+        if (!controller.signal.aborted) receiveOptions(items)
       })
       .catch((err) => {
-        if (!controller.signal.aborted) setError(message(err))
+        if (!controller.signal.aborted) setOptionsError(message(err))
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [kind, requiredKind, hasReference])
+  }, [kind, requiredKind, optionsRevision, refreshToken])
   const reference = (): Reference => {
     const selected = options.find((item) => item.version_id === referenceId)
     if (selected) return refOf(selected)
@@ -434,6 +450,20 @@ function ResourceForm({
             {error}
           </p>
         )}
+        {optionsError && (
+          <div className="registry-error" role="alert">
+            <p>引用选项加载失败：{optionsError}</p>
+            <button
+              type="button"
+              className="text-button"
+              disabled={busy || loading}
+              onClick={() => setOptionsRevision((value) => value + 1)}
+            >
+              重试加载引用选项
+            </button>
+          </div>
+        )}
+        {kind !== 'asset' && loading && <p role="status">正在读取引用选项…</p>}
         <form onSubmit={(event) => void submit(event)} className="registry-form">
           <label>
             名称
@@ -1339,6 +1369,7 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
             base={form.base}
             prefill={form.prefill}
             busy={busy}
+            refreshToken={refreshToken}
             onClose={() => setForm(null)}
             onSave={save}
           />
