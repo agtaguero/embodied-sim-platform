@@ -127,3 +127,23 @@ def test_existing_invocation_registry_cannot_be_replaced(tmp_path):
     with OwnedProcesses(path):
         with pytest.raises(FileExistsError):
             OwnedProcesses(path)
+
+
+def test_one_failed_reap_still_stops_the_other_owned_processes(tmp_path):
+    owner = OwnedProcesses(tmp_path / 'processes.json')
+    sleeper = [sys.executable, '-c', 'import time; time.sleep(60)']
+    first = owner.start(sleeper, cwd=ROOT, env=ENV, stdout=subprocess.DEVNULL)
+    second = owner.start(sleeper, cwd=ROOT, env=ENV, stdout=subprocess.DEVNULL)
+    wait_for(lambda: Path(second.supervision['receipt'] + '.worker.json').exists())
+    worker = second.worker_pid
+    original = first.stop_and_reap
+
+    def fail_once(timeout=10):
+        first.stop_and_reap = original
+        raise RuntimeError('policy cleanup receipt mismatch')
+
+    first.stop_and_reap = fail_once
+    with pytest.raises(RuntimeError, match='policy cleanup receipt mismatch'):
+        owner.close()
+    assert second.returncode is not None and not Path(f'/proc/{worker}').exists()
+    assert first.wait(timeout=10) is not None

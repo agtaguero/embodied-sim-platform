@@ -253,11 +253,28 @@ class OwnedProcesses:
 
     def close(self):
         self.closed = True
+        # Ask every supervisor to stop before waiting on any, and keep going after
+        # a failure: one unconfirmed policy must not leave its evaluator running
+        # or skip reconciling the registry.
         for process in self.handles:
-            process.stop_and_reap()
-        result = reap_owned_processes(self.path)
+            process.request_stop()
+        errors, result = [], None
         for process in self.handles:
-            process.wait(timeout=2)
+            try:
+                process.stop_and_reap()
+            except BaseException as exc:
+                errors.append(exc)
+        try:
+            result = reap_owned_processes(self.path)
+        except BaseException as exc:
+            errors.append(exc)
+        for process in self.handles:
+            try:
+                process.wait(timeout=2)
+            except BaseException as exc:
+                errors.append(exc)
+        if errors:
+            raise errors[0]
         return result
 
     def __enter__(self):
