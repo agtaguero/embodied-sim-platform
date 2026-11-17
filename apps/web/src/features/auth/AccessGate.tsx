@@ -108,15 +108,17 @@ export default function AccessGate({ children }: { children: ReactNode }) {
   )
 }
 
-export function LogoutButton() {
+export function LogoutButton({ onError }: { onError: (message: string) => void }) {
   const [busy, setBusy] = useState(false)
   const logout = async () => {
     setBusy(true)
     try {
       await api('/auth/logout', { method: 'POST' })
+      window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT))
+    } catch (reason) {
+      onError(`退出登录失败，会话仍可能有效：${reason instanceof Error ? reason.message : '请求失败，请重试'}`)
     } finally {
       setBusy(false)
-      window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT))
     }
   }
   return (

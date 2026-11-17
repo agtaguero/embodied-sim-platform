@@ -58,3 +58,18 @@ test('an unreachable service is reported and can be checked again', async () => 
   assert.equal(find(h, '/auth/session').length, 2)
   h.unmount()
 })
+
+test('a failed logout reports the failure and keeps the session UI until a successful retry', async () => {
+  const errors = []
+  const h = harness('AccessGate.tsx', {onError: error => errors.push(error)}, undefined, 'LogoutButton')
+  control(h, '退出登录').props.onClick(); await h.flush()
+  assert.equal(control(h, '退出登录').props.disabled, true)
+  find(h, '/auth/logout')[0].reject(new Error('Failed to fetch')); await h.flush()
+  assert.match(errors[0], /退出登录失败.*会话仍可能有效.*Failed to fetch/)
+  assert.equal(control(h, '退出登录').props.disabled, false)
+  assert.equal(h.events.includes('sim-platform:auth-required'), false)
+  control(h, '退出登录').props.onClick(); await h.flush()
+  find(h, '/auth/logout')[1].resolve({authenticated: false}); await h.flush()
+  assert.deepEqual(Array.from(h.events), ['sim-platform:auth-required'])
+  h.unmount()
+})

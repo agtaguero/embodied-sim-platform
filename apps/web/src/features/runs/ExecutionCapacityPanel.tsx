@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { fetchApi } from '../../shared/api'
 import { Activity, Clock3, Cpu, LoaderCircle, RefreshCw, Save } from 'lucide-react'
 import './ExecutionCapacityPanel.css'
 import { parseCapacityDraft, type CapacityConfiguration, type CapacityDraft } from './executionCapacityConfig'
@@ -70,7 +71,7 @@ class CapacityRequestError extends Error {
 }
 
 async function requestCapacity(signal: AbortSignal, configuration?: CapacityConfiguration): Promise<CapacitySnapshot> {
-  const response = await fetch(`/api/execution-capacity${configuration === undefined ? '' : '/config'}`, {
+  const response = await fetchApi(`/api/execution-capacity${configuration === undefined ? '' : '/config'}`, {
     method: configuration === undefined ? 'GET' : 'PUT',
     signal,
     cache: 'no-store',

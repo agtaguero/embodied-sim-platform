@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { api, readJsonResponse } from '../../shared/api'
+import { api, fetchApi, readJsonResponse } from '../../shared/api'
 import {
   attemptReasons,
   comparisonLocation,
@@ -323,7 +323,7 @@ function CaseTable({
     setLoading(true)
     setError('')
     const query = new URLSearchParams({ offset: String(offset), limit: String(casePageSize) })
-    void fetch(
+    void fetchApi(
       `/api/protocol-comparisons/${encodeURIComponent(snapshotId)}/executions/${encodeURIComponent(execution.id)}/cases?${query}`,
       { signal: controller.signal },
     )
@@ -960,7 +960,7 @@ export default function ProtocolComparisonPanel({
     const controller = new AbortController()
     reportController.current = controller
     setReportLoading(true)
-    void fetch(`/api/protocol-comparisons/${encodeURIComponent(reportId)}`, { signal: controller.signal })
+    void fetchApi(`/api/protocol-comparisons/${encodeURIComponent(reportId)}`, { signal: controller.signal })
       .then((response) => readComparisonResponse<ComparisonSnapshot>(response))
       .then((value) => {
         if (value.id !== reportId || (idsKey && value.execution_ids.join(',') !== idsKey))
@@ -1016,7 +1016,7 @@ export default function ProtocolComparisonPanel({
     setReportLoading(true)
     setReportError('')
     try {
-      const response = await fetch('/api/protocol-comparisons', {
+      const response = await fetchApi('/api/protocol-comparisons', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ execution_ids: selectedIds }),

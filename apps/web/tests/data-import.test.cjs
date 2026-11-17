@@ -69,3 +69,11 @@ test('a published import with failed asset association warns and opens the prese
   assert.equal(new URLSearchParams(h.hash.split('?')[1]).get('dataset_id'),'preserved')
   h.unmount()
 })
+
+test('an expired session on ZIP upload requests login instead of trapping the user in retries', async () => {
+  const {h,notices}=create();select(h,zip);await h.flush();submit(h)
+  h.requests[0].resolve({ok:false,status:401,json:async()=>({detail:'需要登录：请提供平台访问令牌'})});await h.flush()
+  assert.deepEqual(Array.from(h.events), ['sim-platform:auth-required'])
+  assert.equal(notices.length,0)
+  h.unmount()
+})

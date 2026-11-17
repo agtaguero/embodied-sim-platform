@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Download, FileCheck2, LoaderCircle, RefreshCw } from 'lucide-react'
-import { api } from '../../shared/api'
+import { api, fetchApi } from '../../shared/api'
 import type { Reference, Resource } from './ResourceCenter'
 import './ResourceFiles.css'
 
@@ -216,7 +216,7 @@ export function ResourceFiles({
     showNotice(`已上传 ${result.uploaded} 个文件到 v${resource.revision}，服务端已核对字节数与 SHA-256`)
   }
   const download = async (file: StoredFile) => {
-    const response = await fetch(`/api${contentPath(resource, file.path)}`)
+    const response = await fetchApi(`/api${contentPath(resource, file.path)}`)
     if (!response.ok) {
       const detail = (await response.json().catch(() => null)) as { detail?: unknown } | null
       throw new Error(typeof detail?.detail === 'string' ? detail.detail : `文件读回失败（HTTP ${response.status}）`)

@@ -25,7 +25,7 @@ const SHALLOW = new Set([
 function harness(entry, initialProps = {}, hookOptions, componentName) {
   // Exercise extracted components directly; never replace their behavior with a stub.
   if (entry === 'App.tsx' && componentName) entry = `${componentName}.tsx`
-  const slots = [], modules = new Map(), requests = [], timers = new Map()
+  const slots = [], modules = new Map(), requests = [], timers = new Map(), events = []
   let cursor = 0, dirty = true, mounted = true, props = initialProps, tree, now = 0, timerId = 0
   let effects = []
   const same = (a, b) => a && b && a.length === b.length && a.every((v, i) => Object.is(v, b[i]))
@@ -80,7 +80,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
     history: {replaceState(_state, _unused, value) { hash = value }},
     addEventListener(name, fn) {if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn)},
     removeEventListener(name, fn) {listeners.get(name)?.delete(fn)},
-    dispatchEvent(event) {listeners.get(event.type)?.forEach(fn => fn())},
+    dispatchEvent(event) {events.push(event.type); listeners.get(event.type)?.forEach(fn => fn())},
     setTimeout(fn, ms) { const id = ++timerId; timers.set(id, {fn, at: now + ms}); return id },
     clearTimeout(id) { timers.delete(id) },
     setInterval() { throw new Error('Unexpected interval in tested lifecycle') },
@@ -138,7 +138,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
   return {
     route(value) {window.location.hash = value; return render()}, get hash() {return hash},
     emit(type) {window.dispatchEvent({type}); return render()},
-    requests, timers, get tree() { return render() }, flush,
+    requests, timers, events, get tree() { return render() }, flush,
     update(next) { props = {...props, ...next}; dirty = true; return render() },
     async advance(ms) {
       const target = now + ms

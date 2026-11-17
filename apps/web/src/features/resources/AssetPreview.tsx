@@ -3,7 +3,7 @@ import { Box, Expand, FlaskConical, LoaderCircle, RotateCcw } from 'lucide-react
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { api } from '../../shared/api'
+import { api, fetchApi } from '../../shared/api'
 import type { Resource } from './ResourceCenter'
 import './AssetPreview.css'
 
@@ -125,7 +125,7 @@ function localURL(raw: string): string {
   return url.href
 }
 export async function readServer(url: string, signal: AbortSignal): Promise<Response> {
-  const response = await fetch(localURL(url), { signal, redirect: 'error' })
+  const response = await fetchApi(localURL(url), { signal, redirect: 'error' })
   if (!response.ok) {
     const body = await response.json().catch(() => null)
     throw new Error(typeof body?.detail === 'string' ? body.detail : `预览文件读取失败（HTTP ${response.status}）`)

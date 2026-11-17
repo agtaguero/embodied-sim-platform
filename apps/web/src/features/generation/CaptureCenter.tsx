@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Gamepad2, Keyboard, LoaderCircle, Play, Save, Square } from 'lucide-react'
-import { api } from '../../shared/api'
+import { api, fetchApi } from '../../shared/api'
 import './capture.css'
 
 type Controls = {
@@ -259,7 +259,7 @@ export default function CaptureCenter() {
       pointer.current = null
       rotation.current = 0
       if (latest.current && !terminal.has(latest.current.status)) {
-        void fetch(`/api/capture-sessions/${id}/cancel`, {
+        void fetchApi(`/api/capture-sessions/${id}/cancel`, {
           method: 'POST',
           headers: { 'X-Capture-Token': token.current },
           keepalive: true,

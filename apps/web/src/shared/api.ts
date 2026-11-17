@@ -246,7 +246,7 @@ export interface PretrainedModel {
   validated_installation_matches?: boolean | null
 }
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`/api${path}`, {
+  const response = await fetchApi(`/api${path}`, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init?.headers },
   })
@@ -256,8 +256,14 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 /** Dispatched on any 401 so the access gate can ask for the token again. */
 export const AUTH_REQUIRED_EVENT = 'sim-platform:auth-required'
 
-export async function readJsonResponse<T>(response: Response): Promise<T> {
+/** Shared transport for JSON, uploads and binary responses; callers retain the response body. */
+export async function fetchApi(path: string, init?: RequestInit): Promise<Response> {
+  const response = await fetch(path, init)
   if (response.status === 401) window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT))
+  return response
+}
+
+export async function readJsonResponse<T>(response: Response): Promise<T> {
   let data: unknown
   try {
     data = await response.json()

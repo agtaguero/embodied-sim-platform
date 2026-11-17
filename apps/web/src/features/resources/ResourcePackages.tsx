@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Download, LoaderCircle, Package, Upload } from 'lucide-react'
-import { api } from '../../shared/api'
+import { api, fetchApi } from '../../shared/api'
 import type { Resource } from './ResourceCenter'
 import './ResourcePackages.css'
 
@@ -73,7 +73,7 @@ export function ResourcePackageExport({ resource, busy, onBusy, showNotice }: Tr
     setResult('')
     setProgress('正在核对固定版本及依赖文件，并准备 ZIP…')
     try {
-      const response = await fetch(
+      const response = await fetchApi(
         `/api/resource-packages/${encodeURIComponent(resource.resource_id)}/versions/${encodeURIComponent(resource.version_id)}/export`,
       )
       if (!response.ok) throw new Error(await responseError(response))

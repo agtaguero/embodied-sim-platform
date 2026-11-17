@@ -407,7 +407,7 @@ export default function App() {
           {overviewEnabled && <span className={`connection-dot ${connectionError ? 'offline' : ''}`} />}
           <span>{overviewEnabled && connectionError ? '本地服务连接异常' : '本地工作空间'}</span>
           <small>v{__APP_VERSION__}</small>
-          <LogoutButton />
+          <LogoutButton onError={(message) => showNotice(message, true)} />
         </div>
       </aside>
       <div className="main-shell">

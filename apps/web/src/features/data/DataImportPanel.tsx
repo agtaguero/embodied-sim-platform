@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { fetchApi } from '../../shared/api'
 import { LoaderCircle, Upload } from 'lucide-react'
 import type { GenerationNavigation } from '../generation/generation-navigation'
 import { dataReturnParams } from './data-workspace-state'
@@ -38,7 +39,7 @@ export default function DataImportPanel({
     setBusy(true)
     setError('')
     try {
-      const response = await fetch('/api/datasets/import', {
+      const response = await fetchApi('/api/datasets/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/zip' },
         body: file,
