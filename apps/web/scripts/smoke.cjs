@@ -28,17 +28,32 @@ function playwright() {
 
 function startServer(data, token) {
   const python = process.env.PYTHON || path.join(root, '.venv/bin/python')
-  const server = spawn(python, ['-m', 'uvicorn', 'local_platform.server:app', '--host', '127.0.0.1', '--port', '0'], {
-    cwd: root,
-    env: {
-      ...process.env,
-      SIM_PLATFORM_DATA: data,
-      SIM_PLATFORM_AUTH_TOKEN: token,
-      PYTHONPATH: root,
-      PYTHONDONTWRITEBYTECODE: '1',
+  // Cancel a hung request before the outer 10s kill so lifespan can reap catalog workers.
+  const server = spawn(
+    python,
+    [
+      '-m',
+      'uvicorn',
+      'local_platform.server:app',
+      '--host',
+      '127.0.0.1',
+      '--port',
+      '0',
+      '--timeout-graceful-shutdown',
+      '2',
+    ],
+    {
+      cwd: root,
+      env: {
+        ...process.env,
+        SIM_PLATFORM_DATA: data,
+        SIM_PLATFORM_AUTH_TOKEN: token,
+        PYTHONPATH: root,
+        PYTHONDONTWRITEBYTECODE: '1',
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
     },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  )
   let log = ''
   const ready = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('server did not start:\n' + log)), timeoutMs)
@@ -52,6 +67,10 @@ function startServer(data, token) {
     }
     server.stdout.on('data', read)
     server.stderr.on('data', read)
+    server.once('error', (error) => {
+      clearTimeout(timer)
+      reject(error)
+    })
     server.on('exit', (code) => {
       clearTimeout(timer)
       reject(new Error(`server exited (${code}):\n${log}`))
@@ -61,7 +80,7 @@ function startServer(data, token) {
 }
 
 function stopServer(server) {
-  if (server.exitCode !== null) return Promise.resolve()
+  if (server.exitCode !== null || server.signalCode !== null || server.pid === undefined) return Promise.resolve()
   return new Promise((resolve) => {
     const kill = setTimeout(() => server.kill('SIGKILL'), 10000)
     server.once('exit', () => {
@@ -72,21 +91,41 @@ function stopServer(server) {
   })
 }
 
+function diagnosticUrl(raw) {
+  const url = new URL(raw)
+  url.username = ''
+  url.password = ''
+  for (const key of url.searchParams.keys()) {
+    if (/token|cookie|authorization|secret|password/i.test(key)) url.searchParams.set(key, '[redacted]')
+  }
+  return url.href
+}
+
 function trackRequests(page) {
-  const pending = new Set(),
-    observers = new Set()
+  const pending = new Map(),
+    observers = new Set(),
+    recent = []
   const changed = () => observers.forEach((notify) => notify())
   page.on('request', (request) => {
-    pending.add(request)
+    pending.set(request, { method: request.method(), url: diagnosticUrl(request.url()), started: Date.now() })
     changed()
   })
   const finished = (request) => {
+    const value = pending.get(request)
+    if (value) {
+      recent.push({ ...value, duration_ms: Date.now() - value.started })
+      if (recent.length > 100) recent.shift()
+    }
     pending.delete(request)
     changed()
   }
   page.on('requestfinished', finished)
   page.on('requestfailed', finished)
-  return () =>
+  const diagnostics = () => ({
+    pending: [...pending.values()].map((value) => ({ ...value, duration_ms: Date.now() - value.started })),
+    recent,
+  })
+  const wait = (location) =>
     new Promise((resolve, reject) => {
       let quiet
       const finish = (error) => {
@@ -100,10 +139,15 @@ function trackRequests(page) {
         clearTimeout(quiet)
         if (!pending.size) quiet = setTimeout(() => finish(), 500)
       }
-      const deadline = setTimeout(() => finish(new Error('workspace requests did not settle')), timeoutMs)
+      const deadline = setTimeout(
+        () => finish(new Error(`workspace requests did not settle at ${location}: ${JSON.stringify(diagnostics())}`)),
+        timeoutMs,
+      )
       observers.add(check)
       check()
     })
+  wait.diagnostics = diagnostics
+  return wait
 }
 
 async function waitForWorkspace(page, href, waitForIdle) {
@@ -123,7 +167,7 @@ async function waitForWorkspace(page, href, waitForIdle) {
   // The shell and its heading can render before the requested lazy section.
   await page.locator('main .loading-surface:visible').waitFor({ state: 'hidden', timeout: timeoutMs })
   // Track each SPA visit rather than reuse the document's earlier networkidle event.
-  await waitForIdle()
+  await waitForIdle(href)
 }
 
 async function main() {
@@ -135,16 +179,17 @@ async function main() {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'sim-platform-smoke-'))
   const token = crypto.randomBytes(32).toString('base64url')
   const { server, ready, log } = startServer(data, token)
-  let browser
+  let browser, page, waitForIdle
+  let location = 'startup'
   const failures = []
   try {
     const base = await ready
     browser = await chromium.launch(
       process.env.PLAYWRIGHT_CHROMIUM ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM } : {},
     )
-    const page = await browser.newPage()
-    const waitForIdle = trackRequests(page)
-    let location = 'login'
+    page = await browser.newPage()
+    waitForIdle = trackRequests(page)
+    location = 'login'
     page.on('pageerror', (error) => failures.push(`${location}: page error: ${error.message}`))
     page.on('console', (message) => {
       if (message.type() === 'error') failures.push(`${location}: console error: ${message.text()}`)
@@ -187,11 +232,42 @@ async function main() {
     }
     console.log(`smoke: ${views.length} views checked`)
   } catch (error) {
-    failures.push(String(error && error.stack ? error.stack : error))
+    failures.push(`${location}: ${String(error && error.stack ? error.stack : error)}`)
   } finally {
-    await browser?.close()
-    await stopServer(server)
-    fs.rmSync(data, { recursive: true, force: true })
+    if (page && failures.length) {
+      try {
+        const artifacts = fs.mkdtempSync(path.join(os.tmpdir(), 'sim-platform-smoke-failure-'))
+        fs.writeFileSync(
+          path.join(artifacts, 'requests.json'),
+          JSON.stringify({ location, ...waitForIdle?.diagnostics() }, null, 2) + '\n',
+        )
+        const html = await page.locator('html').evaluate(
+          (element) => {
+            const copy = element.cloneNode(true)
+            copy.querySelectorAll('input[type="password"]').forEach((input) => input.removeAttribute('value'))
+            return '<!doctype html>\n' + copy.outerHTML
+          },
+          undefined,
+          { timeout: 5000 },
+        )
+        fs.writeFileSync(path.join(artifacts, 'page.html'), html)
+        await page.screenshot({
+          path: path.join(artifacts, 'page.png'),
+          fullPage: true,
+          mask: [page.locator('input[type="password"]')],
+          timeout: 5000,
+        })
+        console.error(`smoke: failure artifacts ${artifacts}`)
+      } catch (captureError) {
+        console.error(`smoke: could not capture failed page: ${captureError}`)
+      }
+    }
+    try {
+      await browser?.close()
+    } finally {
+      await stopServer(server)
+      fs.rmSync(data, { recursive: true, force: true })
+    }
   }
   if (failures.length) {
     console.error('smoke failed:\n' + failures.join('\n'))
@@ -200,5 +276,5 @@ async function main() {
   }
 }
 
-module.exports = { trackRequests, waitForWorkspace }
+module.exports = { diagnosticUrl, trackRequests, waitForWorkspace, startServer, stopServer }
 if (require.main === module) void main()
