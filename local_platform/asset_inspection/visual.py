@@ -133,8 +133,9 @@ def visual_bundle(files_service, resource_id, version_id):
             else:
                 view = views[image['bufferView']]; offset = view.get('byteOffset', 0)
                 payload = buffer_bytes(view['buffer'])[offset:offset + view['byteLength']]
-            with Image.open(BytesIO(payload)) as decoded:
-                if decoded.format not in {'PNG', 'JPEG', 'WEBP'}: raise ValueError('GLB预览图像仅接受PNG、JPEG或WebP')
+            # Restrict format sniffing itself: unsupported parsers may consume
+            # unbounded CPU before Image.open returns a format to inspect.
+            with Image.open(BytesIO(payload), formats=('PNG', 'JPEG', 'WEBP')) as decoded:
                 width, height = decoded.size
                 if width <= 0 or height <= 0 or width * height > MAX_IMAGE_PIXELS: raise ValueError('GLB单张纹理超过400万像素')
                 pixels += width * height
