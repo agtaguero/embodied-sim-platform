@@ -11,6 +11,7 @@ from unittest.mock import patch
 from .assets import AssetBatch
 
 MAX_IDENTITY_BYTES = 2 * 1024**2
+BATCH_TIMEOUT_SECONDS = 900
 MAX_BATCH_BYTES = 64 * 1024**2
 
 
@@ -85,11 +86,12 @@ def main(argv=None):
     parser.add_argument("--task")
     parser.add_argument("--difficulty", choices=("easy", "hard"))
     parser.add_argument("--batch", type=Path)
-    parser.add_argument("--protocol", choices=("robotwin-easy-hard.v2", "robotwin-serial-native.v3"))
+    parser.add_argument("--protocol", choices=("robotwin-easy-hard.v2", "robotwin-serial-native.v4"))
     parser.add_argument("--timeout", type=int, default=30)
     args = parser.parse_args(argv)
-    if not 1 <= args.timeout <= 120:
-        parser.error("timeout must be in [1,120] seconds")
+    limit = BATCH_TIMEOUT_SECONDS if args.batch else 120
+    if not 1 <= args.timeout <= limit:
+        parser.error(f"timeout must be in [1,{limit}] seconds")
     if args.batch and any((args.source, args.task, args.difficulty)):
         parser.error("batch and single-configuration probe arguments are exclusive")
     if not args.batch and not all((args.source, args.task, args.difficulty)):

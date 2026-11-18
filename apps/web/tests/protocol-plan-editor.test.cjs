@@ -23,7 +23,7 @@ const protocol = (id = 'libero-vla-default.v1') => ({
   initialization: {kind: 'saved_initial_states', state_indices: [0, 1, 2]},
 })
 const p = protocol()
-const catalog = [p, protocol('robotwin-serial-native.v3'), protocol('robodojo-simulation42.v2'), protocol('robocasa-target50-pretrain.v1')]
+const catalog = [p, protocol('robotwin-serial-native.v4'), protocol('robodojo-simulation42.v2'), protocol('robocasa-target50-pretrain.v1')]
 const summary = (changes = {}) => ({sha256:'a'.repeat(64),blockers: [{code:'metadata',detail:'规划说明'}], protocol:{id:p.id,sha256:p.sha256}, classification:'custom', protocol_expected_cases:2250, reference_selected_cases:2250, requested_cases:2250, blocked_cases:2250, selected_configurations:45, requested_base_tasks:45, case_set_sha256:'cases-digest', deviations:[], incomplete_aggregation_groups:[], ...changes})
 const saved = (changes = {}) => ({id:'pp-source',name:'固定来源',created_at:'2026-11-03',archived:false,
   selection:{protocol_id:p.id,expected_sha256:p.sha256,configuration_ids:p.configurations.map(item => item.id),overrides:{}}, plan:summary(), ...changes})
@@ -132,10 +132,10 @@ test('changing coverage never seeds subset with the complete catalog and turning
 
 test('late protocol loads cannot replace a newer selection; hidden drafts retain their selection', async () => {
   const h = editor(), first = find(h, '/evaluation-protocols/' + p.id)[0]
-  input(h, '版本化协议').props.onChange({target:{value:'robotwin-serial-native.v3'}}); await h.flush()
+  input(h, '版本化协议').props.onChange({target:{value:'robotwin-serial-native.v4'}}); await h.flush()
   assert.equal(first.init.signal.aborted, true)
-  first.resolve(p); find(h, '/evaluation-protocols/robotwin-serial-native.v3')[0].resolve(protocol('robotwin-serial-native.v3')); await h.flush()
-  assert.equal(input(h, '版本化协议').props.value, 'robotwin-serial-native.v3')
+  first.resolve(p); find(h, '/evaluation-protocols/robotwin-serial-native.v4')[0].resolve(protocol('robotwin-serial-native.v4')); await h.flush()
+  assert.equal(input(h, '版本化协议').props.value, 'robotwin-serial-native.v4')
   await scope(h); radio(h, 1).props.onChange(); await h.flush()
   input(h, '选择配置 c1').props.onChange({target:{checked:true}}); await h.flush()
   const count = h.requests.length
@@ -186,19 +186,19 @@ test('changing a dirty protocol requires explicit discard; cancelling preserves 
   await parameters(h); checkbox(h).props.onChange({target:{checked:true}}); await h.flush()
   input(h, '调整每配置回合数').props.onChange({target:{value:'2'}}); await h.flush()
   button(h, '上一步：协议').props.onClick(); await h.flush()
-  input(h, '版本化协议').props.onChange({target:{value:'robotwin-serial-native.v3'}}); await h.flush()
+  input(h, '版本化协议').props.onChange({target:{value:'robotwin-serial-native.v4'}}); await h.flush()
   assert.match(text(h.tree), /切换将放弃当前协议的任务范围、参数调整和预览/)
   assert.equal(input(h, '版本化协议').props.value, p.id)
-  assert.equal(find(h, '/evaluation-protocols/robotwin-serial-native.v3').length, 0)
+  assert.equal(find(h, '/evaluation-protocols/robotwin-serial-native.v4').length, 0)
   assert.equal(button(h, '下一步：范围与参数').props.disabled, true)
   button(h, '保留当前草稿').props.onClick(); await h.flush(); await scope(h)
   assert.equal(input(h, '调整每配置回合数').props.value, '2')
   await range(h); assert.equal(input(h, '选择配置 c1').props.checked, true)
   button(h, '上一步：协议').props.onClick(); await h.flush()
-  input(h, '版本化协议').props.onChange({target:{value:'robotwin-serial-native.v3'}}); await h.flush()
+  input(h, '版本化协议').props.onChange({target:{value:'robotwin-serial-native.v4'}}); await h.flush()
   button(h, '放弃范围与参数并切换协议').props.onClick(); await h.flush()
-  find(h, '/evaluation-protocols/robotwin-serial-native.v3')[0].resolve(protocol('robotwin-serial-native.v3')); await h.flush()
-  assert.equal(input(h, '版本化协议').props.value, 'robotwin-serial-native.v3')
+  find(h, '/evaluation-protocols/robotwin-serial-native.v4')[0].resolve(protocol('robotwin-serial-native.v4')); await h.flush()
+  assert.equal(input(h, '版本化协议').props.value, 'robotwin-serial-native.v4')
   await scope(h); radio(h, 1).props.onChange(); await h.flush(); assert.match(text(h.tree), /已选 0/)
   await parameters(h); assert.equal(checkbox(h).props.checked, false)
   h.unmount()
@@ -288,11 +288,11 @@ test('missing source digest blocks derived saving instead of silently dropping l
 
 test('explicit protocol replacement clears lineage, while cancelling preserves it', async () => {
   const h=await loaded({source:saved({id:'pts-origin'}),sourceKind:'task_set'})
-  input(h,'版本化协议').props.onChange({target:{value:'robotwin-serial-native.v3'}});await h.flush()
+  input(h,'版本化协议').props.onChange({target:{value:'robotwin-serial-native.v4'}});await h.flush()
   button(h,'保留当前草稿').props.onClick();await h.flush();assert.match(text(h.tree),/来源\s*任务集/)
-  input(h,'版本化协议').props.onChange({target:{value:'robotwin-serial-native.v3'}});await h.flush()
+  input(h,'版本化协议').props.onChange({target:{value:'robotwin-serial-native.v4'}});await h.flush()
   button(h,'放弃范围与参数并切换协议').props.onClick();await h.flush()
-  const next=protocol('robotwin-serial-native.v3');find(h,'/evaluation-protocols/'+next.id)[0].resolve(next);await h.flush()
+  const next=protocol('robotwin-serial-native.v4');find(h,'/evaluation-protocols/'+next.id)[0].resolve(next);await h.flush()
   assert.doesNotMatch(text(h.tree),/来源\s*任务集/);await scope(h);await preview(h,summary({protocol:{id:next.id,sha256:next.sha256}}))
   button(h,'保存为新方案').props.onClick();await h.flush()
   assert.equal(JSON.parse(find(h,'/protocol-plans')[0].init.body).source,undefined);h.unmount()

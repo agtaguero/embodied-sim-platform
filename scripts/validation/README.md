@@ -95,3 +95,7 @@ Octo 直接调用进程和平台实际 `octo_worker`。安装及权重完成后�
 动作的 dtype、形状和数值。输出目录必须不存在；跨进程差异保存到摘要并失败，
 不调整容差或重试推理。原始调用最多900秒、worker启动最多600秒，进程使用现有
 生命周期登记与清理。当前身份的验证边界见[工程状态](../../docs/status.md)。
+
+使用 `run_robotwin_default_acceptance.py --settings <当前模型绑定配置> --output <新目录>` 可通过正式资源池
+执行模型前向、50 任务 × 两档 × 100 回合评测与全部录像读回。输入配置由
+[`setup_robotwin_pi05_binding.py`](../setup/setup_robotwin_pi05_binding.py) 生成。

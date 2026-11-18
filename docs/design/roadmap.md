@@ -11,7 +11,7 @@ LIBERO 已完成 π0.5 完整预算验收，其他基准的实施和实跑范围
 
 | 基准 | 当前实现 | 待调整项 |
 | --- | --- | --- |
-| RoboTwin | [`robotwin-serial-native.v3`](../../config/evaluation-protocols/robotwin-serial-native.v3.json) 已具备 50×2×100、eval seed=0、两档配置、原生筛选与步数规则 | 保留核心单回合规则及原生异常计数；按任务×档位落实独立并行与隔离验证；默认结果明确 Easy/Hard 分项及均值；模型适配参数与 benchmark 参数分开 |
+| RoboTwin | [默认协议 v4](../benchmarks/robotwin.md) 已按任务与档位独立调度并提供分档计分。完整计划已完成累计三个原生成功回合的停跑验证 | 其余任务、档位的实跑与完整 10,000 回合成绩待全量评测 |
 | RoboCasa | 默认 pretrain v4，50×50、seed 7，任务和回合串行，独立调用可并行；逐任务、分组及 50 任务等权总体成功率分别报告 | 完整 2,500 回合成绩待全量评测 |
 | ManiSkill | [七任务视觉默认协议](../../config/evaluation-protocols/maniskill-visual-default.v1.json) 已实现，模型独立绑定，任务间并行、任务内串行。PickCube RGB SAC 已完成三次原生成功回合的停跑验证 | 完整七任务成绩待兼容模型覆盖全部 700 回合 |
 | SimplerEnv | [Visual Matching 默认协议](../benchmarks/simpler.md) 已覆盖 13 个任务、248 个配置，每模型 2,880 回合。已按配置和策略 seed 独立调度，按机器人分别报告 | Google 抓罐已完成三次原生成功回合停跑验证。WidowX 及其余 Google 任务的原生仿真实跑和完整预算成绩待全量评测 |

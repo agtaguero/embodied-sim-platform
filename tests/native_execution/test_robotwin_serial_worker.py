@@ -14,7 +14,7 @@ def test_worker_passes_frozen_inputs_and_closes_policy_before_publication(tmp_pa
     binding_path.write_text(json.dumps({'python':'/fixture/model-python'}))
     ffmpeg = tmp_path/'ffmpeg'
     ffmpeg.write_bytes(b'fixture')
-    identity = {'protocol_id':'robotwin-serial-native.v3'}
+    identity = {'protocol_id':'robotwin-serial-native.v4'}
     request = {'model_binding_path':str(binding_path), 'model_identity':'a'*64,
                'ffmpeg':{'path':str(ffmpeg),'identity':file_identity(ffmpeg)},
                'configuration':{'task':'stack_blocks_two','difficulty':'easy','episodes':2,'eval_seed':1},

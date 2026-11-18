@@ -22,7 +22,7 @@ SERVICES = {
     'robodojo': ('robodojo', 'RoboDojoExecutionService', 'robodojo-simulation42.v1'),
     'maniskill': ('maniskill_execution', 'ManiSkillExecutionService', 'maniskill-ppo-checkpoints.v1'),
     'simpler': ('simpler_execution', 'SimplerExecutionService', 'simpler-octo-bridge.v1'),
-    'robotwin_serial': ('robotwin_serial', 'RoboTwinSerialService', 'robotwin-serial-native.v3'),
+    'robotwin_serial': ('robotwin_serial', 'RoboTwinSerialService', 'robotwin-serial-native.v4'),
     'robocasa_serial': ('robocasa_serial', 'RoboCasaSerialService', 'robocasa-pretrain-default.v4'),
 }
 

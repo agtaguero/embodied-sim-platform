@@ -80,7 +80,7 @@ def create(fixture):
 def test_current_protocol_model_and_instruction_count_are_frozen(fixture):
     _, service, plan, client = fixture
     options = client.get('/api/robotwin-serial-executions/options').json()
-    assert options['protocol_ids'] == ['robotwin-serial-native.v3']
+    assert options['protocol_ids'] == ['robotwin-serial-native.v4']
     assert options['models']['items'][0]['id'] == 'current'
     response = client.post('/api/robotwin-serial-executions', json={'plan_id': plan['id'], 'model_id': 'current'})
     assert response.status_code == 201
@@ -125,3 +125,23 @@ def test_cancelled_invocation_keeps_old_attempt_and_restarts_whole_configuration
     assert service.get(value['id'])['results_complete']
     assert service.attempt(value['id'], stream, first)['result']['status'] == 'cancelled'
     assert client.delete(f"/api/robotwin-serial-executions/{value['id']}").status_code == 200
+
+
+def test_scores_require_complete_default_difficulty(monkeypatch):
+    from local_platform.native.execution_service import NativeExecutionService
+    streams = [{"task_id": str(i), "difficulty": difficulty, "results_complete": True,
+                "metrics": {"success": rate}}
+               for i in range(50) for difficulty, rate in (("easy", .75), ("hard", .25))]
+    execution = {"protocol_id": module.PROTOCOL_ID, "classification": "complete", "streams": streams}
+    monkeypatch.setattr(NativeExecutionService, "get", lambda *args: deepcopy(execution))
+    service = module.RoboTwinSerialService.__new__(module.RoboTwinSerialService)
+    assert service.get("fixture")["metrics"] == {"easy": .75, "hard": .25, "success": .5}
+    streams[-1]["results_complete"] = False
+    assert service.get("fixture")["metrics"] == {"easy": .75}
+    streams.pop()
+    execution["classification"] = "official_subset"
+    assert service.get("fixture")["metrics"] == {"easy": .75}
+    execution["classification"] = "custom"
+    assert service.get("fixture")["metrics"] == {}
+    execution["protocol_id"] = "robotwin-serial-native.v3"
+    assert "default_score_complete" not in service.get("fixture")

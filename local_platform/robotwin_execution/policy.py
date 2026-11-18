@@ -443,13 +443,26 @@ def serve(backend_factory):
                 return  # An unobservable RNG boundary cannot safely continue.
 
 
+QUALIFICATION_PARENT_ENV = "SIM_PLATFORM_ROBOTWIN_PARENT_PID"
+
+
+def parent_pid_argument(value):
+    # SupervisedProcess supplies its own PID after it creates the gated worker.
+    if value == "supervisor":
+        value = os.environ.get(QUALIFICATION_PARENT_ENV, "")
+    pid = int(value)
+    if pid <= 1:
+        raise ValueError("Expected a live supervisor PID")
+    return pid
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("worker", "validate-binding", "forward"))
     parser.add_argument("--binding", type=Path, required=True)
     parser.add_argument("--observation", type=Path, help="Lossless encoded observation JSON for real forward")
     parser.add_argument("--report", type=Path)
-    parser.add_argument("--parent-pid", type=int)
+    parser.add_argument("--parent-pid", type=parent_pid_argument)
     parser.add_argument("--startup-gate-fd", type=int)
     args = parser.parse_args()
     if args.parent_pid is not None or args.startup_gate_fd is not None:

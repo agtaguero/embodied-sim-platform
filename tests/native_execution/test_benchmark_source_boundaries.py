@@ -50,7 +50,7 @@ def test_robocasa_model_qualification_does_not_bind_sequence_api_or_registry_lif
      {'7': {'schema': 'robocasa-official-sequence-runtime.v2',
             'tasks': [{'task_id': 'CloseBlenderLid', 'horizon': 900}], 'split': 'pretrain',
             'gym_kwargs': {'split': 'pretrain', 'seed': 7}}}),
-    (robotwin_serial, robotwin_serial.RoboTwinSerialService, 'robotwin-serial-native.v3',
+    (robotwin_serial, robotwin_serial.RoboTwinSerialService, 'robotwin-serial-native.v4',
      {'id': 'stack_blocks_two:easy', 'task_id': 'stack_blocks_two', 'groups': {'difficulty': 'easy'}},
      {}, {'items': [{'task_id': 'stack_blocks_two', 'difficulty': 'easy'}]}),
 ], ids=['robocasa', 'robotwin'])

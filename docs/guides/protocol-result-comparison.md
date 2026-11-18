@@ -1,7 +1,7 @@
 # 原生评测结果对比
 
-当前后端支持LIBERO、RoboDojo、ManiSkill、SimplerEnv、RoboTwin原生v3及RoboCasa
-原生v3，复用不可变报告、逐案例分页和完整导出。前端仅列出这六个新版来源；
+当前后端支持LIBERO、RoboDojo、ManiSkill、SimplerEnv、RoboTwin Easy/Hard v4 及 RoboCasa
+pretrain v4，复用不可变报告、逐案例分页和完整导出。前端仅列出这六个新版来源；
 方案页、原生执行详情和比较报告可互相定位。旧来源链接只读已有报告，不再列出
 旧执行或生成新比较。旧逐案例/候选账本不作新版验收。
 

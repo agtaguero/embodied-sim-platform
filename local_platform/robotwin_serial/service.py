@@ -9,6 +9,7 @@ from ..evaluation_protocols import digest, get_protocol
 from local_platform.native.execution_service import NativeExecutionService
 from local_platform.native.input_identity import driver_identity, file_identity
 from local_platform.native.environment import process_environment
+from ..robotwin_execution.probe import BATCH_TIMEOUT_SECONDS
 from .contract import PROTOCOL_ID, PROFILE, RETRY, execution_contract
 from .models import ExecutionCreate, RunBudget
 from .process import execute, reap_policy
@@ -51,9 +52,9 @@ class RoboTwinSerialService(NativeExecutionService):
             request.write_text(json.dumps({"source_path": binding["native_source"], "configurations": configurations}))
             try:
                 probe = subprocess.run([binding["native_python"], "-m", "local_platform.robotwin_execution.probe",
-                                        "--batch", str(request), "--protocol", PROTOCOL_ID, "--timeout", "120"],
+                                        "--batch", str(request), "--protocol", PROTOCOL_ID, "--timeout", str(BATCH_TIMEOUT_SECONDS)],
                                        cwd=self.project, env=process_environment(binding), capture_output=True,
-                                       text=True, timeout=125, check=True)
+                                       text=True, timeout=BATCH_TIMEOUT_SECONDS + 5, check=True)
             except subprocess.TimeoutExpired as error:
                 raise ValueError("RoboTwin 原生身份预检超时") from error
             except subprocess.CalledProcessError as error:
@@ -84,6 +85,22 @@ class RoboTwinSerialService(NativeExecutionService):
     def progress(self, result):
         return {"evaluated_cases": result.get("completed_cases", 0), "metrics": result.get("metrics", {}),
                 "execution_errors": result.get("execution_errors", 0)}
+
+    def get(self, identifier):
+        value = super().get(identifier)
+        if value["protocol_id"] != PROTOCOL_ID:
+            return value
+        scores = {}
+        if value["classification"] != "custom":
+            for difficulty in ("easy", "hard"):
+                rows = [row for row in value["streams"] if row["difficulty"] == difficulty]
+                if len(rows) == 50 and all(row["results_complete"] for row in rows):
+                    scores[difficulty] = sum(row["metrics"]["success"] for row in rows) / len(rows)
+        if len(scores) == 2:
+            scores["success"] = (scores["easy"] + scores["hard"]) / 2
+        value["metrics"] = scores
+        value["default_score_complete"] = "success" in scores
+        return value
 
     def video_artifact(self, case, camera):
         return case.get("video") if camera == "head_camera" else None

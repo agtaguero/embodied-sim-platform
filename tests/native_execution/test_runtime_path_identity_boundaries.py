@@ -35,7 +35,7 @@ def test_robotwin_native_identity_includes_path_helper_bytes(tmp_path, monkeypat
     monkeypatch.setattr(robotwin, 'asset_reason', lambda *a: '')
     monkeypatch.setattr(robocasa, 'catalog', lambda _: {'tasks': [{'id': task, 'max_episode_steps': 3}]})
     monkeypatch.setattr(evaluation_protocols, 'get_protocol', lambda _: {
-        'id': 'robotwin-serial-native.v3', 'sha256': 'a' * 64,
+        'id': 'robotwin-serial-native.v4', 'sha256': 'a' * 64,
         'execution_contract': {'instruction_generator_test_num': 100}, 'sources': [{'revision': 'fixture', 'files': []}],
         'configurations': [{'task_id': task, 'groups': {'difficulty': 'easy'}, 'max_steps': 3}]})
     monkeypatch.setattr(robotwin, '_configuration', lambda *a: (
@@ -44,11 +44,11 @@ def test_robotwin_native_identity_includes_path_helper_bytes(tmp_path, monkeypat
     monkeypatch.setattr(robotwin_native.importlib.metadata, 'distributions', lambda: [])
     helper = tmp_path / 'runtime_paths.py'
     redirect_helper_hash(monkeypatch, robotwin_native, '_sha', helper)
-    frozen = robotwin_native.inspect_runtime(tmp_path, task, 'easy', protocol_id='robotwin-serial-native.v3')[2]
+    frozen = robotwin_native.inspect_runtime(tmp_path, task, 'easy', protocol_id='robotwin-serial-native.v4')[2]
     key = 'local_platform/runtime_paths.py'
     assert frozen['platform_source_sha256'][key] == hashlib.sha256(helper.read_bytes()).hexdigest()
     helper.write_bytes(helper.read_bytes() + b'\n# synthetic helper drift\n')
-    current = robotwin_native.inspect_runtime(tmp_path, task, 'easy', protocol_id='robotwin-serial-native.v3')[2]
+    current = robotwin_native.inspect_runtime(tmp_path, task, 'easy', protocol_id='robotwin-serial-native.v4')[2]
     assert current['platform_source_sha256'][key] != frozen['platform_source_sha256'][key]
     expected = deepcopy(frozen)
     expected['platform_source_sha256'][key] = current['platform_source_sha256'][key]

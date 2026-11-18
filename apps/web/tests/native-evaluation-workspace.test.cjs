@@ -51,11 +51,12 @@ test('execution progress separates configuration completion, task results, and c
   h.unmount()
 })
 
-test('RoboTwin uses native serial v3 and freezes the selected current model', async () => {
+test('RoboTwin uses native v4 and freezes the selected current model', async () => {
   const h = start('robotwin', {plan:'p', model:'m'})
-  h.requests[0].resolve({plans:{items:[{id:'p',name:'Native serial',protocol_id:'robotwin-serial-native.v3',archived:false}],total:1},
+  h.requests[0].resolve({plans:{items:[{id:'p',name:'Native serial',protocol_id:'robotwin-serial-native.v4',archived:false}],total:1},
     models:{items:[{id:'m',name:'Official Pi05',status:'READY'}]}})
   await h.flush()
+  assert.match(text(h.tree), /任务与档位间可并行，每个配置内串行/)
   assert.match(text(h.tree), /10,000例/)
   assert.match(text(h.tree), /不能视为100次评测的简单前缀/)
   button(h,'核验安装与方案').props.onClick(); await h.flush()

@@ -29,7 +29,7 @@ def test_actual_app_mounts_metadata_only_robotwin_routes(app, monkeypatch):
         response = client.get("/api/robotwin-serial-executions/options")
         assert response.status_code == 200
         options = response.json()
-        assert options["protocol_ids"] == ["robotwin-serial-native.v3"]
+        assert options["protocol_ids"] == ["robotwin-serial-native.v4"]
         assert options["plans"]["items"] == []
         model = options["models"]["items"][0]
         assert model["id"] is None and model["model_ready"] is False

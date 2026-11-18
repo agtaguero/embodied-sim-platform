@@ -37,9 +37,15 @@
       "retired": true
     },
     {
+      "id": "robotwin-serial-native.v4",
+      "file": "robotwin-serial-native.v4.json",
+      "sha256": "6e5fc6bf9fb4175b2145b21621500737efa97170b7098dc9a4b8ea7555f69433"
+    },
+    {
       "id": "robotwin-serial-native.v3",
       "file": "robotwin-serial-native.v3.json",
-      "sha256": "6af8b54d744b4df3ed03f9d91b428279080e71ce5d247477bc1ae33a16943e56"
+      "sha256": "6af8b54d744b4df3ed03f9d91b428279080e71ce5d247477bc1ae33a16943e56",
+      "retired": true
     },
     {
       "id": "robocasa-target50-pretrain.v2",

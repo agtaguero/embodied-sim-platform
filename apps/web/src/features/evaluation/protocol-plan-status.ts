@@ -20,14 +20,14 @@ const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
     reason:
       '40任务×50回合，共2000例；初态0–49，256×256相机，10步零位移/夹爪−1预热。Spatial/Object/Goal/Long上限220/280/300/520步，成功即停止。全局/策略seed=7、环境seed=0；每套件独立随机流，套件间可并行，内部串行。完整结果按四套件等权平均。',
   },
-  'robotwin-serial-native.v3': {
-    title: 'RoboTwin · 原生串行 v3',
+  'robotwin-serial-native.v4': {
+    title: 'RoboTwin · Easy / Hard v4',
     benchmark: 'RoboTwin',
     label: '官方原生流程',
     view: 'robotwin',
     modelScope: 'π0.5 · Aloha-AgileX 双臂专属版本，使用独立 checkpoint 与真实前向资格。',
     reason:
-      '直接运行锁定原生 evaluator。官方参考50任务×100次×两条件，共10000例；自定义次数也改变原生指令生成数量。中断重试从该配置首例开始，不能复用LIBERO单臂模型资格。',
+      '直接运行锁定原生 evaluator。不同任务与档位可并行，各配置内部串行。官方参考50任务×100次×两条件，共10000例；自定义次数也改变原生指令生成数量。中断重试从该配置首例开始，不能复用LIBERO单臂模型资格。',
   },
   'robocasa-pretrain-default.v4': {
     title: 'RoboCasa · pretrain 50×50',
@@ -86,6 +86,7 @@ const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
 
 const historical: Record<string, { title: string; benchmark: string }> = {
   'robodojo-simulation42.v1': { title: 'RoboDojo · 逐种子绑定权重', benchmark: 'RoboDojo' },
+  'robotwin-serial-native.v3': { title: 'RoboTwin · 历史串行 v3', benchmark: 'RoboTwin' },
   'libero-benchmark-default.v2': { title: 'LIBERO · 历史原生 metric v2', benchmark: 'LIBERO' },
   'libero-benchmark-default.v1': { title: 'LIBERO · 历史串行基准 v1', benchmark: 'LIBERO' },
   'libero-full130-reference.v1': { title: 'LIBERO · 历史逐案例参考 v1', benchmark: 'LIBERO' },

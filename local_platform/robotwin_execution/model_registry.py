@@ -14,7 +14,6 @@ import argparse
 import numpy as np
 import hashlib
 import json
-import os
 from pathlib import Path
 import time
 import uuid
@@ -126,6 +125,7 @@ def _verify_forward(report, binding, observation):
 
 class RoboTwinModelRegistry(NativeModelRegistry):
     qualification_name = "RoboTwin"
+    supervisor_pid_env = policy.QUALIFICATION_PARENT_ENV
     """One fixed model family; central model records reference immutable evidence."""
 
 
@@ -321,14 +321,14 @@ class RoboTwinModelRegistry(NativeModelRegistry):
             with (folder / "robotwin-validation.log").open("x") as log:
                 verify_command = [config["model_python"], "-u", "-m", "local_platform.robotwin_execution.policy",
                                   "validate-binding", "--binding", str(folder / "robotwin-binding.json"),
-                                  "--parent-pid", str(os.getpid())]
+                                  "--parent-pid", "supervisor"]
                 self._update(identifier, lease, validation_stage="installation_identity")
                 self._run(identifier, verify_command, lease, deadline, cancelled, log, environment)
                 self._update(identifier, lease, validation_stage="native_observation")
                 self._run(identifier, [config["native_python"], "-u", "-m",
                     "local_platform.robotwin_execution.model_registry", "capture", "--source", config["native_source"],
                     "--output", str(folder / "robotwin-observation.json"), "--report", str(folder / "robotwin-native.json"),
-                    "--parent-pid", str(os.getpid())],
+                    "--parent-pid", "supervisor"],
                     lease, deadline, cancelled, log, environment)
                 native = bounded_json(folder / "robotwin-native.json", maximum=4 * 1024**2)
                 observation = bounded_json(folder / "robotwin-observation.json", maximum=policy.MAX_PACKET)
@@ -354,7 +354,7 @@ class RoboTwinModelRegistry(NativeModelRegistry):
                 self._run(identifier, [config["model_python"], "-u", "-m", "local_platform.robotwin_execution.policy",
                     "forward", "--binding", str(folder / "robotwin-binding.json"),
                     "--observation", str(folder / "robotwin-observation.json"),
-                    "--report", str(folder / "robotwin-forward.json"), "--parent-pid", str(os.getpid())], lease, deadline, cancelled, log, environment)
+                    "--report", str(folder / "robotwin-forward.json"), "--parent-pid", "supervisor"], lease, deadline, cancelled, log, environment)
                 self._run(identifier, verify_command, lease, deadline, cancelled, log, environment)
             report = bounded_json(folder / "robotwin-forward.json")
             _verify_forward(report, binding, observation)
@@ -427,7 +427,7 @@ def main():
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
-    parser.add_argument("--parent-pid", type=int, required=True)
+    parser.add_argument("--parent-pid", type=policy.parent_pid_argument, required=True)
     args = parser.parse_args()
     policy.bind_parent_lifetime(args.parent_pid)
     _capture(args.source, args.output, args.report)

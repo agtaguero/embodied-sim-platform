@@ -26,10 +26,10 @@ const benchmarks = {
   robotwin: {
     label: 'RoboTwin',
     eyebrow: 'π0.5 · Aloha-AgileX 双臂 · 原生串行 evaluator',
-    protocols: ['robotwin-serial-native.v3'],
-    instructions: '选择 RoboTwin 原生串行 v3 方案及任务、条件和次数。',
+    protocols: ['robotwin-serial-native.v4'],
+    instructions: '选择 RoboTwin Easy / Hard v4 方案及任务、条件和次数。',
     disclosure:
-      '官方参考为50任务×100次×clean/randomized，共10,000例。原生 evaluator 负责筛选种子、场景、动作和统计。自定义次数也会改变原生指令生成数量，不能视为100次评测的简单前缀。中断重试从该配置首例和初始策略RNG重新运行；旧尝试保留。执行进度与案例证据见具体任务；完成运行不代表官方成绩可比。',
+      '任务与档位间可并行，每个配置内串行。官方参考为50任务×100次×clean/randomized，共10,000例。原生 evaluator 负责筛选种子、场景、动作和统计。自定义次数也会改变原生指令生成数量，不能视为100次评测的简单前缀。中断重试从该配置首例和初始策略RNG重新运行；旧尝试保留。执行进度与案例证据见具体任务；完成运行不代表官方成绩可比。',
   },
   robodojo: {
     label: 'RoboDojo',
@@ -275,7 +275,8 @@ type LiberoResult = {
   }[]
 }
 type Result = LiberoResult | RoboDojoResult | ManiSkillResult | SimplerResult | RoboTwinResult | RoboCasaResult
-const metric = (value: number | undefined) => (value === undefined ? '尚无结果' : `${(value * 100).toFixed(1)}%`)
+const metric = (value: number | undefined, precision = 1) =>
+  value === undefined ? '尚无结果' : `${(value * 100).toFixed(precision)}%`
 
 export function NativeExecutionProgress({
   execution,
@@ -1270,6 +1271,13 @@ export default function NativeEvaluationsPanel({
                     {detail.data.default_score_complete
                       ? `atomic_seen：${metric(detail.data.metrics?.atomic_seen)} · composite_seen：${metric(detail.data.metrics?.composite_seen)} · composite_unseen：${metric(detail.data.metrics?.composite_unseen)} · 50 任务总体成功率：${metric(detail.data.metrics?.success)}`
                       : '完整默认成绩待 50 个任务全部完成后发布。'}
+                  </p>
+                )}
+                {detail.data.protocol_id === 'robotwin-serial-native.v4' && (
+                  <p>
+                    Easy：{metric(detail.data.metrics?.easy, 2)} · Hard：{metric(detail.data.metrics?.hard, 2)} ·
+                    两档均值：
+                    {metric(detail.data.metrics?.success, 2)}
                   </p>
                 )}
                 {detail.data.protocol_id === 'libero-vla-default.v1' && (

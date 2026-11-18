@@ -13,7 +13,7 @@ vm.runInNewContext(code, {module: mod, exports: mod.exports}, {filename: 'protoc
 const {protocolInfo, planAvailability} = mod.exports
 const supported = [
   ['libero-vla-default.v1', 'libero', '已确认 VLA 默认协议'],
-  ['robotwin-serial-native.v3', 'robotwin', '官方原生流程'],
+  ['robotwin-serial-native.v4', 'robotwin', '官方原生流程'],
   ['robocasa-pretrain-default.v4', 'robocasa', '原生同划分评测'],
   ['robodojo-simulation42.v2', 'robodojo', '平台默认协议'],
   ['maniskill-visual-default.v1', 'maniskill', '平台默认协议'],
@@ -54,7 +54,7 @@ test('only exact current protocols offer their own qualification workspace', () 
 })
 
 test('historical and unknown protocols never fall back to LIBERO', () => {
-  for (const id of ['libero-benchmark-default.v2', 'libero-benchmark-default.v1', 'libero-full130-reference.v1', 'libero-full130-platform-adapter.v2', 'libero-full130-platform-adapter.v1', 'robotwin-easy-hard.v1', 'robotwin-easy-hard.v2',
+  for (const id of ['robotwin-serial-native.v3', 'libero-benchmark-default.v2', 'libero-benchmark-default.v1', 'libero-full130-reference.v1', 'libero-full130-platform-adapter.v2', 'libero-full130-platform-adapter.v1', 'robotwin-easy-hard.v1', 'robotwin-easy-hard.v2',
     'robocasa-target50-pretrain.v1', 'robocasa-target50-target.v1',
     'robocasa-target50-pretrain.v2', 'robocasa-target50-target.v2']) {
     assert.equal(protocolInfo(id).label, '历史协议')
@@ -127,8 +127,8 @@ test('changed and unavailable identities remain explicit even for archived or hi
 test('protocol descriptions preserve reference limitations and native model boundaries', () => {
   assert.match(protocolInfo('libero-vla-default.v1').reason, /40任务.*50回合.*2000例.*0–49.*256×256.*10步.*220\/280\/300\/520/)
   assert.match(protocolInfo('libero-vla-default.v1').reason, /每套件独立随机流.*套件间可并行.*内部串行/)
-  assert.match(protocolInfo('robotwin-serial-native.v3').modelScope, /π0.5.*Aloha-AgileX.*独立 checkpoint/)
-  assert.match(protocolInfo('robotwin-serial-native.v3').reason, /不能复用LIBERO单臂模型资格/)
+  assert.match(protocolInfo('robotwin-serial-native.v4').modelScope, /π0.5.*Aloha-AgileX.*独立 checkpoint/)
+  assert.match(protocolInfo('robotwin-serial-native.v4').reason, /不能复用LIBERO单臂模型资格/)
   assert.match(protocolInfo('robocasa-pretrain-default.v4').modelScope, /PandaOmron.*pretrain checkpoint/)
   assert.equal(protocolInfo('robocasa-target50-target.v3').canCreatePlan, false)
 })

@@ -10,7 +10,7 @@ from local_platform.protocol_plans import ProtocolPlanService, mount_protocol_pl
 from local_platform.protocol_plans.service import encoded
 from local_platform.protocol_plans.service import MAX_OFFSET
 
-ROBOTWIN = "robotwin-serial-native.v3"
+ROBOTWIN = "robotwin-serial-native.v4"
 LIBERO = "libero-vla-default.v1"
 ROBODOJO = "robodojo-simulation42.v2"
 

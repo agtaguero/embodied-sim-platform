@@ -1,6 +1,6 @@
 from ..evaluation_protocols import digest, get_protocol, verify_plan
 
-PROTOCOL_ID = "robotwin-serial-native.v3"
+PROTOCOL_ID = "robotwin-serial-native.v4"
 PROFILE = "robotwin-serial-native.v1"
 RETRY = "restart_whole_configuration_from_original_seed_with_fresh_policy"
 
@@ -8,7 +8,7 @@ RETRY = "restart_whole_configuration_from_original_seed_with_fresh_policy"
 def execution_contract(plan):
     verify_plan(plan)
     if plan["protocol"]["id"] != PROTOCOL_ID:
-        raise ValueError("A fixed RoboTwin native serial v3 plan is required")
+        raise ValueError("A fixed RoboTwin native serial v4 plan is required")
     protocol = get_protocol(PROTOCOL_ID)
     reference = {row["id"]: {**protocol["defaults"], **row} for row in protocol["configurations"]}
     streams = []

@@ -117,7 +117,7 @@ def inspect_runtime(source_path, task_id, difficulty, *, protocol_id="robotwin-e
     if reason:
         raise RuntimeError(reason)
     from ..evaluation_protocols import get_protocol
-    if protocol_id not in {"robotwin-easy-hard.v2", "robotwin-serial-native.v3"}:
+    if protocol_id not in {"robotwin-easy-hard.v2", "robotwin-serial-native.v4"}:
         raise ValueError("Unsupported RoboTwin execution protocol")
     descriptor_path = _ROOT / "config/evaluation-protocols" / f"{protocol_id}.json"
     descriptor = get_protocol(protocol_id)

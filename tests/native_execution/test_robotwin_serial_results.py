@@ -87,3 +87,17 @@ def test_nonzero_native_exit_never_becomes_task_failure(evidence):
     spec, _, _ = evidence
     with pytest.raises(ValueError, match='exit 7'):
         collect(spec, exit_code=7)
+
+
+def test_default_streams_partition_the_full_plan_by_task_and_difficulty():
+    plan = expand_plan(PROTOCOL_ID)
+    streams = execution_contract(plan)["streams"]
+    pairs = {(stream["task_id"], stream["difficulty"]) for stream in streams}
+    assert len(streams) == len(pairs) == 100
+    assert {difficulty for _, difficulty in pairs} == {"easy", "hard"}
+    assert len({task for task, _ in pairs}) == 50
+    assert all(stream["eval_seed"] == 0 and stream["instruction_generator_test_num"] == 100
+               for stream in streams)
+    assert [case for stream in streams for case in stream["case_ids"]] == [
+        case["case_id"] for case in plan["cases"]]
+    assert "robotwin-serial-native.v3" not in {row["id"] for row in list_protocols()}
