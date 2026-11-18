@@ -317,6 +317,12 @@ class ClusterExecutor:
                         job = self.client.create_job(self._manifest(attempt))
                     except AttemptConflict:
                         job = self.client.get_job(attempt["job_name"])
+                    except ClusterUnavailable:
+                        # CREATE may have succeeded before its response was lost. Read back the
+                        # deterministic name and verify ownership below before adopting its UID.
+                        job = self.client.get_job(attempt["job_name"])
+                        if job is None:
+                            raise
                 if job is None:
                     raise ClusterUnavailable("Kubernetes Job creation could not be confirmed")
                 self._verify_object(attempt, job, attempt["job_name"])

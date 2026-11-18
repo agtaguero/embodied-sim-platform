@@ -219,6 +219,21 @@ def test_cancel_before_submission_finishes_without_remote_cleanup(rig, previousl
     assert retried["fencing_token"] > attempt["fencing_token"] and retried["state"] == "submitted"
 
 
+def test_lost_create_response_attaches_to_the_matching_accepted_job(rig, monkeypatch):
+    created = []
+    create_job = rig.client.create_job
+
+    def lose_reply(manifest):
+        created.append(create_job(manifest)["metadata"]["uid"])
+        raise ClusterUnavailable("CREATE response lost")
+
+    monkeypatch.setattr(rig.client, "create_job", lose_reply)
+    attempt = submit(rig)
+    assert attempt["state"] == "submitted" and created == [attempt["job_uid"]]
+    assert submit(rig)["attempt_id"] == attempt["attempt_id"]
+    assert len(created) == len(rig.store.list()) == 1
+
+
 def test_cancel_after_uncertain_create_still_requires_remote_termination(rig, monkeypatch):
     def uncertain_create(_manifest):
         raise ClusterUnavailable("CREATE response lost")
@@ -462,15 +477,23 @@ def test_lost_native_job_ack_fences_stream_retry_until_reclaimed(rig, tmp_path, 
         value = service.create({"plan_id": plan["id"]})
         execution, stream = value["id"], value["streams"][0]["stream_id"]
         old = service.enqueue(execution, stream, {})["streams"][0]["run_id"]
-        create_job = rig.client.create_job
+        create_job, get_job = rig.client.create_job, rig.client.get_job
+        accepted = []
 
         def lost(manifest):
-            create_job(manifest)
+            accepted.append(create_job(manifest))
             raise ClusterUnavailable("Job acknowledgement lost")
 
+        def unavailable_readback(name):
+            if accepted:
+                raise ClusterUnavailable("Job readback unavailable")
+            return get_job(name)
+
         monkeypatch.setattr(rig.client, "create_job", lost)
+        monkeypatch.setattr(rig.client, "get_job", unavailable_readback)
         with pytest.raises(ClusterUnavailable):
             rig.executor.submit("native", old, handler="cpu.probe", payload={}, profile_id=rig.profile.id)
+        monkeypatch.setattr(rig.client, "get_job", get_job)
         manager.store.update(old, status="failed")
         monkeypatch.setattr(manager, "cluster_execution", rig)
         monkeypatch.setattr(service.service, "_verify", lambda value: value["preflight"])
