@@ -66,6 +66,13 @@ def cpu_lease(capacity, scope, identifier, *, cancel=None, pending=None):
         raise
 
 
+def remote_dispatch_limit(cluster):
+    configured = cluster.executor.configuration.dispatch_workers
+    # This bounds controller supervisor threads, not cluster compute capacity.
+    # Kubernetes admits each Pod from its complete, trusted profile.
+    return configured if configured is not None else dispatch_workers()
+
+
 class DispatchPool:
     """Bound CPU/GPU dispatcher groups; leases bound their shared execution.
 
@@ -89,18 +96,11 @@ class DispatchPool:
         cluster = getattr(self.capacity, 'cluster_execution', None)
         if cluster is not None:
             self.capacity.assert_owner()
-            self._remote_dispatch_limit(cluster)
+            remote_dispatch_limit(cluster)
         else:
             dispatch_workers(self.capacity.snapshot(), self.workload)
         self.thread.start()
         return self
-
-    @staticmethod
-    def _remote_dispatch_limit(cluster):
-        configured = cluster.executor.configuration.dispatch_workers
-        # This bounds controller supervisor threads, not cluster compute capacity.
-        # Kubernetes admits each Pod from its complete, trusted profile.
-        return configured if configured is not None else dispatch_workers()
 
     def _run(self, item):
         try:
@@ -133,7 +133,7 @@ class DispatchPool:
                 cluster = getattr(self.capacity, 'cluster_execution', None)
                 if cluster is not None:
                     self.capacity.assert_owner()
-                    snapshot, limit = {}, self._remote_dispatch_limit(cluster)
+                    snapshot, limit = {}, remote_dispatch_limit(cluster)
                 else:
                     snapshot = self.capacity.snapshot()
                     # An unavailable local owner cannot dispatch local workers.

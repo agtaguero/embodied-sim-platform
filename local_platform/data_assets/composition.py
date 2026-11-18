@@ -20,7 +20,7 @@ from .service import identifier, now
 from local_platform.data_assets.dataset import atomic_json, read_json, read_manifest
 from local_platform.native.content import digest, safe_path
 from local_platform.execution_capacity.configuration import dispatch_workers
-from local_platform.worker_resources import DispatchPool, cpu_lease, reap_process
+from local_platform.worker_resources import DispatchPool, remote_dispatch_limit, cpu_lease, reap_process
 from local_platform.native.environment import allowed_environment
 from local_platform.native.supervised_process import SupervisedProcess
 
@@ -251,7 +251,7 @@ class DatasetCompositionService:
                 raise HTTPException(409, '父版本或原生证据在预览后发生变化')
             active = sum(json.loads(row[0])['status'] in ACTIVE for row in db.execute('SELECT record FROM composition_operations'))
             cluster = getattr(self.capacity, 'cluster_execution', None)
-            limit = (DispatchPool._remote_dispatch_limit(cluster) if cluster is not None
+            limit = (remote_dispatch_limit(cluster) if cluster is not None
                      else dispatch_workers(self.capacity.snapshot()))
             if active >= limit:
                 raise HTTPException(429, f'组合队列已达调度器{limit}项预算')

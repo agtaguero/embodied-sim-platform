@@ -12,6 +12,7 @@ import uuid
 from fastapi import HTTPException
 
 from local_platform.native.content import digest
+from local_platform.worker_resources import remote_dispatch_limit
 from .adapters import MemberAdapters, OUTCOMES, error_text
 from .models import BatchRequest
 
@@ -501,6 +502,7 @@ class BatchService:
                 except Exception as exc:
                     entry["observation"].update(reason=error_text(exc), status="ATTENTION", settled=False)
             if not cancelling:
+                limit = frozen["budgets"]["max_inflight"]
                 for index, (member, entry) in enumerate(zip(frozen["members"], state["members"])):
                     if self._elapsed(state) >= frozen["budgets"]["max_elapsed_seconds"]:
                         state.update(status="CANCELLING", reason="max_elapsed_seconds")
@@ -510,10 +512,13 @@ class BatchService:
                         if entry["eligible_epoch"] != state["epoch"]:
                             continue
                         inflight = sum(not item["observation"].get("settled", True) for item in state["members"])
-                        limit = frozen["budgets"]["max_inflight"]
                         if limit is None:
-                            capacity = self.manager.compute_lock.snapshot()
-                            limit = max(1, capacity["cpu_slots"] // capacity["task_cpu_slots"])
+                            cluster = self.manager.cluster_execution
+                            if cluster is not None:
+                                limit = remote_dispatch_limit(cluster)
+                            else:
+                                capacity = self.manager.compute_lock.snapshot()
+                                limit = max(1, capacity["cpu_slots"] // capacity["task_cpu_slots"])
                         if inflight >= limit:
                             continue
                         reason = self._new_intent(identifier, frozen, state, index)

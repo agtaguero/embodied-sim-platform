@@ -565,3 +565,21 @@ def test_unchanged_ticks_do_not_write_or_rescan_finished_member(env, monkeypatch
     env.gen._update(job_id, error='changed diagnostic')
     env.service.tick(created['id'])
     assert job_id in observed
+
+
+def test_cluster_batch_uses_remote_dispatch_budget_independently_of_local_cpu(env, monkeypatch):
+    value = batch(env, [ref(plan(env, seed=seed)) for seed in (1, 2, 3)])
+    env.service.action(value["id"], "start")
+    cluster = SimpleNamespace(executor=SimpleNamespace(configuration=SimpleNamespace(dispatch_workers=2)))
+    monkeypatch.setattr(env.manager, "cluster_execution", cluster)
+    monkeypatch.setattr(env.manager.compute_lock, "snapshot", lambda: {"cpu_slots": 1, "task_cpu_slots": 1})
+    calls = []
+
+    def dispatch(member, intent):
+        calls.append(member["plan_id"])
+        return f"job-{len(calls)}"
+
+    monkeypatch.setattr(env.service.adapters, 'dispatch', dispatch)
+    monkeypatch.setattr(env.service.adapters, 'observe', lambda _, entry: {**entry['observation'], 'settled': False})
+    env.service.tick(value["id"])
+    assert len(calls) == 2
