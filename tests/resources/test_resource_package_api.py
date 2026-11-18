@@ -119,3 +119,21 @@ def test_package_upload_disconnect_closes_temporary_file(peers):
             raise ClientDisconnect()
     with pytest.raises(ClientDisconnect):asyncio.run(endpoint(InterruptedRequest()))
     assert list(service.files.root.iterdir())==[]
+
+
+def test_package_cleanup_runs_off_the_event_loop(tmp_path):
+    import threading
+    from unittest.mock import Mock
+
+    main = threading.get_ident()
+    threads = []
+    with tempfile.TemporaryFile(dir=tmp_path) as file:
+        archive = Mock(wraps=file)
+        archive.close.side_effect = lambda: threads.append(threading.get_ident())
+        response = ResourcePackageResponse(archive, 'resource.zip')
+
+        async def send(message):
+            pass
+
+        asyncio.run(response({'type': 'http', 'asgi': {'spec_version': '2.4'}}, None, send))
+    assert len(threads) == 1 and threads[0] != main

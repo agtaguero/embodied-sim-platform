@@ -7,6 +7,7 @@ from starlette.concurrency import run_in_threadpool
 
 from local_platform.downloads import attachment
 
+from .api import close_transfer
 from .packages import MAX_ARCHIVE_BYTES
 from .service import CHUNK_BYTES
 
@@ -27,7 +28,7 @@ class ResourcePackageResponse(StreamingResponse):
         try:
             await super().__call__(scope, receive, send)
         finally:
-            self.archive.close()
+            await close_transfer(self.archive)
 
 
 def mount_resource_packages_api(app, service):
@@ -55,7 +56,7 @@ def mount_resource_packages_api(app, service):
             await run_in_threadpool(temporary.seek, 0)
             return await run_in_threadpool(service.import_archive, temporary)
         finally:
-            temporary.close()
+            await close_transfer(temporary)
 
     @router.get('/{resource_id}/versions/{version_id}/export')
     def export_package(resource_id: str, version_id: str):

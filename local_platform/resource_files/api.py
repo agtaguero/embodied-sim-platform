@@ -2,6 +2,8 @@
 from contextlib import ExitStack
 import hashlib
 
+from anyio import CancelScope
+
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
@@ -9,6 +11,12 @@ from starlette.concurrency import run_in_threadpool
 from local_platform.downloads import attachment
 
 from .service import CHUNK_BYTES
+
+
+async def close_transfer(handle):
+    # Disconnects can cancel the request while its storage reservation still needs releasing.
+    with CancelScope(shield=True):
+        await run_in_threadpool(handle.close)
 
 
 class VerifiedFileResponse(StreamingResponse):
@@ -23,7 +31,7 @@ class VerifiedFileResponse(StreamingResponse):
         try:
             await super().__call__(scope, receive, send)
         finally:
-            self.handle.__exit__(None, None, None)
+            await close_transfer(self.handle)
 
 
 def mount_resource_files_api(app, service):
@@ -49,7 +57,7 @@ def mount_resource_files_api(app, service):
                 await run_in_threadpool(temporary.write, chunk)
             return await run_in_threadpool(service.finish_upload, resource_id, version_id, file, temporary, size, digest.hexdigest())
         finally:
-            temporary.close()
+            await close_transfer(temporary)
 
     @router.get('/content')
     def download(resource_id: str, version_id: str, path: str = Query(max_length=500)):
