@@ -150,11 +150,16 @@ test('ManiSkill evidence keeps distinct success meanings and a case-bound video'
   const result={status:'completed',completed_cases:1,execution_errors:0,metrics:{success_once:1,success_at_end:0},
     video_decode_verified:false,cases:[{case_id:'case/a',episode_index:0,native_episode_seed:123,success_once:true,
       success_at_end:false,steps:50,return:12,video:{size_bytes:99}}]}
-  const h=harness('NativeEvaluationsPanel.tsx',{result,path:'/maniskill-executions/e/streams/s/attempts/r'},undefined,'NativeEvidence')
+  const h=harness('NativeEvaluationsPanel.tsx',{result,path:'/maniskill-executions/e/streams/s/attempts/r',protocolId:'maniskill-ppo-checkpoints.v1'},undefined,'NativeEvidence')
   assert.match(text(h.tree),/success_once.*100.0%.*success_at_end.*0.0%/)
   assert.match(text(h.tree),/episode seed\s+123/)
   assert.doesNotMatch(text(h.tree),/任务失败 1|cam_head/)
   assert.equal(nodes(h.tree).find(n=>n?.type==='video').props.src,'/api/maniskill-executions/e/streams/s/attempts/r/cases/case%2Fa/videos/native_render')
+  assert.match(text(h.tree),/策略仅使用 state/)
+  const visual=harness('NativeEvaluationsPanel.tsx',{result,path:'/maniskill-executions/e',protocolId:'maniskill-visual-default.v1'},undefined,'NativeEvidence')
+  assert.match(text(visual.tree),/视觉策略输入的 RGB/)
+  assert.doesNotMatch(text(visual.tree),/仅使用 state/)
+  visual.unmount()
   h.unmount()
 })
 

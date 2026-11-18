@@ -329,7 +329,7 @@ export function NativeExecutionProgress({
   )
 }
 
-export function NativeEvidence({ result, path }: { result: Result; path: string }) {
+export function NativeEvidence({ result, path, protocolId }: { result: Result; path: string; protocolId?: string }) {
   const [caseOffset, setCaseOffset] = useState(0)
   useEffect(() => setCaseOffset(0), [path])
   if ('completed_cases' in result && result.cases.length === 0 && result.status !== 'completed')
@@ -541,7 +541,13 @@ export function NativeEvidence({ result, path }: { result: Result; path: string 
             <div className="native-eval-videos">
               <figure>
                 <video controls preload="none" src={`/api${path}/cases/${encode(row.case_id)}/videos/native_render`} />
-                <figcaption>原生渲染录像（策略仅使用 state）</figcaption>
+                <figcaption>
+                  {protocolId === 'maniskill-visual-default.v1'
+                    ? '视觉策略输入的 RGB 相机画面'
+                    : protocolId === 'maniskill-ppo-readme-example.v1' || protocolId === 'maniskill-ppo-checkpoints.v1'
+                      ? '原生渲染录像（策略仅使用 state）'
+                      : '原生录像'}
+                </figcaption>
               </figure>
             </div>
           </article>
@@ -1512,7 +1518,11 @@ export default function NativeEvaluationsPanel({
                   {attempt.data?.run_deleted ? (
                     <p>此尝试的运行产物已删除，日志和案例媒体不可用。</p>
                   ) : attempt.data?.result ? (
-                    <NativeEvidence result={attempt.data.result} path={attemptPath} />
+                    <NativeEvidence
+                      result={attempt.data.result}
+                      path={attemptPath}
+                      protocolId={detail.data.protocol_id}
+                    />
                   ) : (
                     <p>本次尚无已发布结果。正在执行或清理时可查看上方阶段；完成后显示原生案例与关联录像。</p>
                   )}
