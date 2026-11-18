@@ -149,3 +149,32 @@ def test_resource_probe_runs_bounded_work_and_does_not_claim_qualification(tmp_p
     assert value["probe"]["native_qualification"] is False
     manifest = json.loads((root / result["artifacts"]["path"]).read_bytes())
     assert any(row["path"] == "resource-probe.json" for row in manifest["files"])
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_v2_worker_checks_the_bound_data_before_invoking_handler(tmp_path, monkeypatch, changed):
+    from local_platform.cluster_execution.artifacts import BUNDLE_SCHEMA, MANIFEST_FILE, canonical, file_identity
+
+    def handler(name, invocation, context):
+        assert not changed
+        assert Path(invocation["source"]).read_bytes() == b"frozen data"
+        return {"status": "succeeded", "cleanup_complete": True}
+
+    args = setup_worker(tmp_path, monkeypatch, control=Controller(), handler_runner=handler)
+    bundle = args["input_root"] / "bundles" / "example"
+    files = bundle / "files"
+    files.mkdir(parents=True)
+    source = files / "sample"
+    source.write_bytes(b"frozen data")
+    entries = [{"path": "sample", **file_identity(source)}]
+    manifest = bundle / MANIFEST_FILE
+    manifest.write_bytes(canonical({"schema": INPUT_SCHEMA, "files": entries, "sha256": digest(entries)}))
+    value = envelope()
+    value["payload"] = {"schema": BUNDLE_SCHEMA, "inputs": {"path": MANIFEST_FILE, **file_identity(manifest)},
+                        "input_subdirectory": "bundles/example", "invocation": {"source": {"$input": "sample"}}}
+    if changed:
+        source.write_bytes(b"other bytes")
+    result = worker.run(value, **args)
+    assert result["status"] == ("failed" if changed else "succeeded")
+    if changed:
+        assert "Input content differs" in json.loads((Path(result["output_directory"]) / "attempt-result.json").read_bytes())["error"]
