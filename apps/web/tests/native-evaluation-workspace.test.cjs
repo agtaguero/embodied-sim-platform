@@ -433,3 +433,12 @@ test('historical LIBERO execution retains its full-sequence semantics', async ()
   assert.doesNotMatch(text(h.tree), /尚无完整四套件默认总分|已确认 VLA 方案|重试将从\s+所选套件任务序列/)
   h.unmount()
 })
+
+test('serial task details identify both the registry entry and its upstream checkpoint', async () => {
+  const h = start('robotwin', {execution:'e'})
+  find(h,'/robotwin-serial-executions/e')[0].resolve({...pendingDetail, protocol_id:'robotwin-serial-native.v4',
+    model_id:'model-42', checkpoint_id:'official-robotwin-pi05-step29999'})
+  await h.flush()
+  assert.match(text(h.tree),/注册模型\s+model-42.*上游检查点\s+official-robotwin-pi05-step29999/)
+  h.unmount()
+})

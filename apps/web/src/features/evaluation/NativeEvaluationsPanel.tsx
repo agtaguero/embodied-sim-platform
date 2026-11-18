@@ -123,6 +123,8 @@ type Execution = {
     seeds: Record<string, DojoMetrics & { dimensions: Record<string, DojoMetrics> }>
   } | null
   id: string
+  model_id?: string
+  checkpoint_id?: string
   protocol_id: string
   name: string
   plan_id: string
@@ -1251,6 +1253,11 @@ export default function NativeEvaluationsPanel({
             <>
               <article className="native-eval-card">
                 <h3>{detail.data.name}</h3>
+                {detail.data.checkpoint_id && detail.data.model_id && (
+                  <p>
+                    注册模型 <code>{detail.data.model_id}</code> · 上游检查点 <code>{detail.data.checkpoint_id}</code>
+                  </p>
+                )}
                 <p>
                   {detail.data.classification === 'custom'
                     ? '自定义方案'

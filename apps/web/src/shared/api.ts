@@ -118,6 +118,7 @@ export interface Run {
   init_state_index?: number
   purpose?: 'environment_smoke_test' | 'model_evaluation'
   model_id?: string
+  checkpoint_id?: string
   source_kind?: string
   created_at: string
   started_at?: string

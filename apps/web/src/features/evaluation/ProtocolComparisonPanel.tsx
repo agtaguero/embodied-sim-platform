@@ -87,6 +87,7 @@ type ComparedExecution = {
   plan_id: string
   plan_name: string
   model_id: string
+  checkpoint_id?: string
   model_name: string
   protocol: { id: string; sha256: string }
   classification: string
@@ -635,6 +636,12 @@ function Report({
               <summary>分母、状态与冻结身份详情</summary>
               <p>
                 模型 <code>{item.model_id}</code>
+                {item.checkpoint_id && (
+                  <>
+                    <br />
+                    上游检查点 <code>{item.checkpoint_id}</code>
+                  </>
+                )}
                 <br />
                 计划 <code>{item.plan_id}</code>
                 <br />

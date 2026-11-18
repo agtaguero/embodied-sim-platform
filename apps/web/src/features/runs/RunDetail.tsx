@@ -95,6 +95,12 @@ export function RunDetail({
           <dt>{isModelEvaluation(run) ? '模型' : '策略'}</dt>
           <dd>{run.model_id || run.policy_id}</dd>
         </div>
+        {run.checkpoint_id && (
+          <div>
+            <dt>上游检查点</dt>
+            <dd>{run.checkpoint_id}</dd>
+          </div>
+        )}
         <div>
           <dt>Seed</dt>
           <dd className="mono">{run.seed}</dd>
