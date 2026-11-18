@@ -23,7 +23,7 @@ ROBODOJO = "robodojo-simulation42.v1"
 MANISKILL = "maniskill-ppo-readme-example.v1"
 MANISKILL_CUSTOM = "maniskill-ppo-checkpoints.v1"
 SIMPLER = "simpler-octo-bridge.v1"
-EXPECTED = {"libero-vla-default.v1": (40, 40, 2000), "libero-benchmark-default.v2": (130, 130, 2600), "libero-benchmark-default.v1": (130, 130, 2600),
+EXPECTED = {"maniskill-visual-default.v1": (7, 7, 700), "libero-vla-default.v1": (40, 40, 2000), "libero-benchmark-default.v2": (130, 130, 2600), "libero-benchmark-default.v1": (130, 130, 2600),
             LIBERO: (130, 130, 6500), ADAPTER: (130, 130, 6500),
             ROBOTWIN: (50, 100, 10000), PRETRAIN: (50, 50, 2500),
             TARGET: (50, 50, 2500), ROBODOJO: (42, 54, 6300),

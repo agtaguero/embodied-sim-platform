@@ -6,7 +6,7 @@ const benchmarks = [
   {
     id: 'maniskill',
     name: 'ManiSkill',
-    description: '官方 PPO 检查点按任务、机器人和控制模式绑定。使用原生状态观测，不接收图像。',
+    description: '默认七任务方案按模型支持范围评测原生 RGB。固定 PPO 参考方案使用 state 输入。',
   },
   {
     id: 'simpler',
@@ -23,6 +23,7 @@ const benchmarks = [
 type Binding = {
   id: string
   name?: string
+  tasks?: string[]
   task_id?: string
   configuration_id?: string
   robot_id?: string
@@ -54,7 +55,7 @@ export default function NativeModelBindings({
     <section className="native-model-bindings" aria-label="基准固定模型">
       <header>
         <h2>基准固定模型</h2>
-        <p>这些检查点由评测方案绑定。任务、机器人和控制配置必须匹配，不能直接套用到其他基准。</p>
+        <p>按基准查看已登记的模型及其适用任务、机器人和控制配置。</p>
       </header>
       <nav className="native-model-benchmarks" aria-label="固定模型基准">
         {benchmarks.map((item) => (
@@ -91,10 +92,10 @@ export default function NativeModelBindings({
               {item.status === 'NATIVE_VALIDATION_PENDING' ? '待原生验收' : `服务状态：${item.status}`}
             </p>
             <dl>
-              {item.task_id && (
+              {(item.tasks || item.task_id) && (
                 <>
                   <dt>任务</dt>
-                  <dd>{item.task_id}</dd>
+                  <dd>{item.tasks?.join('、') || item.task_id}</dd>
                 </>
               )}
               {(item.robot_ids || item.robot_id) && (

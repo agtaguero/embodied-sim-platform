@@ -16,6 +16,7 @@ const supported = [
   ['robotwin-serial-native.v3', 'robotwin', '官方原生流程'],
   ['robocasa-pretrain-default.v4', 'robocasa', '原生同划分评测'],
   ['robodojo-simulation42.v1', 'robodojo', '官方原生参考范围'],
+  ['maniskill-visual-default.v1', 'maniskill', '平台默认协议'],
   ['maniskill-ppo-readme-example.v1', 'maniskill', '官方调用示例'],
   ['maniskill-ppo-checkpoints.v1', 'maniskill', '自定义验证范围'],
 ]

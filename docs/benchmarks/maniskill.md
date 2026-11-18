@@ -10,7 +10,19 @@ ManiSkill 2 软体任务和外部 ManiSkill-HAB 不属于此固定运行时，�
 覆盖范围可对照[官方任务目录](https://maniskill.readthedocs.io/en/latest/tasks/index.html)和
 [控制任务表](https://maniskill.readthedocs.io/en/latest/tasks/control/index.html)。
 
-## PPO 评测
+## 默认视觉评测
+
+在评测方案中选择「七任务视觉评测 7×100」，再选择已安装的策略。任务、机器人、种子、步数和计分口径见[已确认协议](default-evaluation-protocols.md#maniskill)。每个支持的任务占用一个独立资源租约，在同一进程中串行完成回合。执行中断后保留已封存的回合和录像，重试从该任务首回合开始。七个任务全部完成后发布平台七任务均值。
+
+部署方在运行时根目录下的 `.models/maniskill-visual.json` 登记可信的 TorchScript 模型。键为模型 ID，值含 `name`、模型文件的绝对 `path`、`sha256` 和支持的任务 ID 列表 `tasks`。平台按所选 ID 核验模型字节、原生源码、资产和驱动。每个部署单独登记其安装路径。模型只覆盖部分任务时，执行页列出不支持的任务，保留完整计划的预算。
+
+策略入口为 `forward(obs: Dict[str, Tensor], instruction: str) -> Tensor`。每个原生相机对应一个 `rgb/<相机名>` 张量，布局为 `[1,H,W,3]`、类型为 uint8。本体与目标字段按实际观测提供，字段前缀为 `agent/` 或 `extra/`。输出为 `[K,A]` 动作块，每回合清空未执行动作，有状态策略可导出 `reset_episode()` 清空历史。默认 `action_adapter=native`，动作须落在任务的原生空间内。
+
+**2026-11-18 本机验收。** 使用公开的 PickCube RGB SAC 权重与原生 Panda 基座相机，动作适配器 `panda_ee_delta_pos` 将末端位移转换为关节增量并保留夹爪动作。可用[导出脚本](../../scripts/setup/export_maniskill_pickcube_rgb.py)将固定原始权重转换为平台策略。权重取自[发布仓库的固定版本](https://github.com/ajaykumaar/RL_RobotArm/tree/a7caf1598bfc36a4dafe48a17f02ca3e31027f69)。
+
+完整计划为 700 回合，这次模型覆盖 PickCube。第 28、66、85 回合触发原生 `success_once`，三个回合的 `success_at_end` 均为假。第 85 回合结束后取消，三个成功回合的录像均已解码，队列、等待和活动租约归零。停跑后以最终读取器核对 85 个完整回合及对应录像，并离线复核导出策略输出和独立随机流。完整七任务成绩留空。
+
+## PPO 参考评测
 
 固定 PPO 候选见[checkpoint 清单](../../config/runtime-specs/maniskill/ppo-checkpoints.json)，
 目前登记 26 组任务/机器人/控制模式组合。原版 PPO 入口执行环境、reset 和评分，

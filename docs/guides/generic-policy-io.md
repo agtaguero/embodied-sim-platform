@@ -41,7 +41,7 @@ flowchart LR
 | LIBERO | π0.5-LIBERO登记五套件；OFT/GR00T仅LIBERO-10 | 原生metric的两路相机与Panda状态、七维原生动作；保存初态与原版warmup/评分循环。基准默认图像配置与模型作者配方分别核对 |
 | RoboTwin | 对应Aloha-AgileX的原生π0.5检查点 | 头部、左腕、右腕三相机；左臂6维/左夹爪/右臂6维/右夹爪。观测关节字段是原生drive target，不能改称实测qpos；动作是原生绝对关节目标 |
 | RoboCasa | 对应PandaOmron的原生π0.5检查点 | 三相机、16维状态；12维动作包含末端、夹爪、底盘、躯干及控制模式。target迁移测试不冒充target微调检查点成绩 |
-| ManiSkill | 清单登记的26组PPO checkpoint/机器人/控制模式 | 原生扁平state与实际动作维度；双机器人动作由上游FlattenActionSpaceWrapper处理；这些state策略不补相机输入 |
+| ManiSkill | [七任务默认方案](../benchmarks/maniskill.md#默认视觉评测)选择已登记的视觉模型，按任务声明覆盖范围。PPO 另有专用参考方案 | 原生传感器 RGB、本体及允许的目标字段。动作按任务的原生控制器和维度执行，模型单独声明动作映射。PPO 参考方案沿用原生扁平 state |
 | SimplerEnv | Octo-small/base，原生WidowX四任务 | 原始OctoInference的图像、任务语言、历史帧、reset和动作后处理；任务控制周期及终止由原生evaluator执行 |
 | RoboDojo | ARX-X5双臂π0.5，seed0/1/2分别绑定检查点 | 原生三相机、双臂14维关节语义与action chunk；配置/seed独立运行，匹配的官方策略运行时负责推理 |
 

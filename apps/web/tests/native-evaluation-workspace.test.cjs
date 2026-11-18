@@ -97,12 +97,23 @@ async function checked() {
   find(h,'/maniskill-executions/preview')[0].resolve(preview);await h.flush();return h
 }
 
+test('ManiSkill seven-task plan binds the selected visual model', async () => {
+  const h = start('maniskill', {plan: 'p', model: 'rgb-sac'})
+  h.requests[0].resolve({plans:{items:[{id:'p',name:'七任务',protocol_id:'maniskill-visual-default.v1',archived:false}],total:1},
+    models:{items:[{id:'rgb-sac',name:'RGB SAC',status:'INSTALLED',tasks:['PickCube-v1']}]}})
+  await h.flush()
+  assert.match(text(h.tree), /RGB SAC.*PickCube-v1/)
+  button(h,'核验安装与方案').props.onClick(); await h.flush()
+  assert.equal(JSON.parse(find(h,'/maniskill-executions/preview')[0].init.body).model_id,'rgb-sac')
+  h.unmount()
+})
+
 test('ManiSkill uses exact plan bindings and offers no unrelated asset/model selector',async()=>{
   const h=await checked()
   const request=find(h,'/maniskill-executions/preview')[0]
   assert.deepEqual(JSON.parse(request.init.body),{plan_id:'p',name:'ManiSkill 原生评测'})
   assert.doesNotMatch(text(h.tree),/已安装资产范围|stack_bowls/)
-  assert.match(text(h.tree),/26组共520回合属于平台自定义范围/)
+  assert.match(text(h.tree),/PPO 示例与固定权重方案可单独选择/)
   button(h,'冻结并创建任务').props.onClick();await h.flush()
   const create=find(h,'/maniskill-executions')[0]
   assert.ok(create.init.headers['Idempotency-Key'])

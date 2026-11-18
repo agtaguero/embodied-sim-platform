@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "id": "maniskill-visual-default.v1",
+  "version": 1,
+  "benchmark_id": "maniskill",
+  "name": "ManiSkill · 七任务视觉评测 7×100",
+  "scope_basis": "platform_default",
+  "executable": false,
+  "sources": [
+    {
+      "id": "maniskill",
+      "repository": "https://github.com/mani-skill/ManiSkill",
+      "revision": "a4a4f9272ad64b1564035874b605ceb687b63ed8",
+      "files": [
+        {
+          "path": "mani_skill/vector/wrappers/gymnasium.py",
+          "sha256": "66784e43ea5def67c265a5b716716f3e19d723c05c39640046bce7ec073decca",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/mani_skill/vector/wrappers/gymnasium.py"
+        },
+        {
+          "path": "mani_skill/utils/wrappers/record.py",
+          "sha256": "014c549f972ac0ff38942883e055abaab8ca468e88beff2f5cd6740947d80d9a",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/mani_skill/utils/wrappers/record.py"
+        },
+        {
+          "path": "mani_skill/utils/wrappers/flatten.py",
+          "sha256": "a85c59d8e3aa59d5de29f73ae82f6ddff2611e8bdf955e3799b11c76783c8cae",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/mani_skill/utils/wrappers/flatten.py"
+        },
+        {
+          "path": "mani_skill/utils/structs/types.py",
+          "sha256": "86451c45e986ce7f789e01edecaa9ba6c3f89a08c3960ddb212ca0cf4499e156",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/mani_skill/utils/structs/types.py"
+        },
+        {
+          "path": "mani_skill/envs/sapien_env.py",
+          "sha256": "459196c275764eaf53ccba8e154e3207036399e54c8bdd45f9e7d0919970464b",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/mani_skill/envs/sapien_env.py"
+        }
+      ]
+    }
+  ],
+  "defaults": {
+    "episodes": 100,
+    "eval_seeds": [
+      7
+    ],
+    "environment_seed": 0,
+    "max_time_seconds": null,
+    "warmup_steps": 0,
+    "warmup_action": null,
+    "control_frequency_hz": 20,
+    "observation_mode": "rgb",
+    "reconfiguration_freq": 1
+  },
+  "configurations": [
+    {
+      "id": "PushCube-v1",
+      "task_id": "PushCube-v1",
+      "robot_id": "panda",
+      "controller": "pd_joint_delta_pos",
+      "max_steps": 50,
+      "instruction": "Push the cube onto the target.",
+      "action_dimension": 8,
+      "task_definition": {
+        "path": "mani_skill/envs/tasks/tabletop/push_cube.py",
+        "sha256": "8ae1536c13fae2fe8f5c84be0c60ff40a6acd625e738dfafc056ec333a16e0d8"
+      }
+    },
+    {
+      "id": "PickCube-v1",
+      "task_id": "PickCube-v1",
+      "robot_id": "panda",
+      "controller": "pd_joint_delta_pos",
+      "max_steps": 50,
+      "instruction": "Pick up the cube and move it to the goal.",
+      "action_dimension": 8,
+      "task_definition": {
+        "path": "mani_skill/envs/tasks/tabletop/pick_cube.py",
+        "sha256": "6f881f11151bd124a4ec6d1189e86e20b17d366aa1cbcc6e2f751f1f5bb03ed1"
+      }
+    },
+    {
+      "id": "PegInsertionSide-v1",
+      "task_id": "PegInsertionSide-v1",
+      "robot_id": "panda_wristcam",
+      "controller": "pd_joint_delta_pos",
+      "max_steps": 100,
+      "instruction": "Insert the peg into the hole.",
+      "action_dimension": 8,
+      "task_definition": {
+        "path": "mani_skill/envs/tasks/tabletop/peg_insertion_side.py",
+        "sha256": "79761d7a7b17ebdbd974c58f7427abcd3a50ec115f0340f6ed5d282a0d48fc6e"
+      }
+    },
+    {
+      "id": "PushT-v1",
+      "task_id": "PushT-v1",
+      "robot_id": "panda_stick",
+      "controller": "pd_joint_delta_pos",
+      "max_steps": 100,
+      "instruction": "Push the T block to the target pose.",
+      "action_dimension": 7,
+      "task_definition": {
+        "path": "mani_skill/envs/tasks/tabletop/push_t.py",
+        "sha256": "8d72c32f1d5c6bae4b661098dbd25a3b415016f35dfb0be7124e13bcf40c4561"
+      }
+    },
+    {
+      "id": "OpenCabinetDrawer-v1",
+      "task_id": "OpenCabinetDrawer-v1",
+      "robot_id": "fetch",
+      "controller": "pd_joint_delta_pos",
+      "max_steps": 100,
+      "instruction": "Open the cabinet drawer.",
+      "action_dimension": 13,
+      "task_definition": {
+        "path": "mani_skill/envs/tasks/mobile_manipulation/open_cabinet_drawer.py",
+        "sha256": "1d2566054a686610b459899841f10044c57b0893ac913309a5b280ae8b9933cd"
+      }
+    },
+    {
+      "id": "AnymalC-Reach-v1",
+      "task_id": "AnymalC-Reach-v1",
+      "robot_id": "anymal_c",
+      "controller": "pd_joint_delta_pos",
+      "max_steps": 200,
+      "instruction": "Reach the target with the quadruped.",
+      "action_dimension": 12,
+      "task_definition": {
+        "path": "mani_skill/envs/tasks/quadruped/quadruped_reach.py",
+        "sha256": "14efe31beee47bb2c9eb0c28ca5c3c736dfcf03a081df8ab8cf840f4c2caa44f"
+      }
+    },
+    {
+      "id": "UnitreeG1PlaceAppleInBowl-v1",
+      "task_id": "UnitreeG1PlaceAppleInBowl-v1",
+      "robot_id": "unitree_g1_simplified_upper_body_with_head_camera",
+      "controller": "pd_joint_delta_pos",
+      "max_steps": 100,
+      "instruction": "Place the apple in the bowl.",
+      "action_dimension": 25,
+      "task_definition": {
+        "path": "mani_skill/envs/tasks/humanoid/humanoid_pick_place.py",
+        "sha256": "7850b5617f0361426003cc90fcb492d84087fa606d9475dd65745e2ba1557ef9"
+      }
+    }
+  ],
+  "initialization": {
+    "kind": "native_rng_stream",
+    "scenario_resolution": "native_sequential_reset_position",
+    "sampling": "Initialize Python, NumPy, Torch and policy once per task with seed 7. Reset the environment with seed 0 once; subsequent resets advance the native RNG.",
+    "seed_rule": "policy_rng_once_per_invocation"
+  },
+  "success": {
+    "signal": "ManiSkillVectorEnv native episode metrics",
+    "termination": "Ignore terminations; complete the native horizon."
+  },
+  "statistics": {
+    "metrics": [
+      "success_once",
+      "success_at_end",
+      "return"
+    ],
+    "aggregation": "Arithmetic mean over the seven complete task means; unsupported tasks have no score."
+  },
+  "blockers": [
+    {
+      "code": "model_binding_required",
+      "detail": "Select an installed compatible visual policy before execution."
+    }
+  ],
+  "expected_base_tasks": 7,
+  "expected_configurations": 7,
+  "expected_cases": 700,
+  "allowed_overrides": [
+    "episodes",
+    "eval_seeds"
+  ]
+}

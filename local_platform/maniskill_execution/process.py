@@ -3,6 +3,7 @@ from pathlib import Path
 import time
 
 from local_platform.native.processes import OwnedProcesses
+from . import visual
 from .native import prepare_workspace
 from .results import collect
 from local_platform.native.environment import allowed_environment
@@ -14,7 +15,10 @@ def execute(spec, *, wall_seconds=3600, log_bytes=8 * 1024**2, cancelled=lambda:
         if type(value) is not int or value <= 0:
             raise ValueError(f"{name} must be a positive integer")
     output = Path(spec["cwd"])
-    prepare_workspace(spec)
+    if "visual" in spec:
+        visual.prepare(spec)
+    else:
+        prepare_workspace(spec)
     log = output / "native.log"
     owner = OwnedProcesses(output / "processes.json", context=ownership)
     environment = {**allowed_environment(), "PYTHONPATH": str(Path(__file__).resolve().parents[2]),
@@ -61,9 +65,13 @@ def execute(spec, *, wall_seconds=3600, log_bytes=8 * 1024**2, cancelled=lambda:
     result = {"status": status, "cases": [], "metrics": {}, "requested_cases": spec["requested_cases"],
               "completed_cases": 0, "execution_errors": 0, "official_score_comparable": False,
               "video_decode_verified": False, "catalog_sha256": spec["catalog_sha256"]}
-    if stop_reason is None:
+    if stop_reason is None or ("visual" in spec and status == "cancelled"):
         try:
-            result = collect(spec, log, exit_code=process.returncode)
+            exit_code = process.returncode if process else None
+            if "visual" in spec:
+                result = visual.collect(spec, exit_code=exit_code, cancelled=status == "cancelled")
+            else:
+                result = collect(spec, log, exit_code=exit_code)
         except (OSError, ValueError, KeyError) as exc:
             stop_reason = str(exc)
     if stop_reason is not None:

@@ -60,6 +60,8 @@ def frozen(row, source):
         _check_digest(item, label)
     schema = preflight.get('schema', preflight.get('schema_version'))
     supported = {SCHEMAS[namespace]} | ({'robodojo-preflight.v1'} if namespace == 'robodojo' else set())
+    if value.get('protocol_id') == 'maniskill-visual-default.v1' and namespace == 'maniskill':
+        supported = {'maniskill-visual-preflight.v1'}
     _require(schema in supported, '原生输入身份版本不匹配')
     _require(contract['plan_sha256'] == plan['sha256'] and contract['protocol_sha256'] == plan['protocol']['sha256'],
              '原生合同与计划不匹配')
@@ -97,13 +99,17 @@ def stream_records(db, value, source):
             state = db.execute(f'SELECT * FROM {namespace}_attempt_state WHERE run_id=?', (latest['run_id'],)).fetchone()
             _require(state is not None, '原生调用状态记录缺失')
             result = NativeExecutionService._result(state, value, stream, latest['run_id'])
-        records[stream['stream_id']] = {'stream': stream, 'history': history, 'latest': latest, 'result': result,
+        unsupported = (value.get('protocol_id') == 'maniskill-visual-default.v1'
+                       and stream['task_id'] not in value['preflight']['model']['tasks'])
+        records[stream['stream_id']] = {'unsupported': unsupported, 'stream': stream, 'history': history, 'latest': latest, 'result': result,
             'cases': {row['case_id']: row for row in result['cases']} if result else {}}
     return records
 
 
 def case_status(record, case_id, namespace):
     raw = record['cases'].get(case_id)
+    if raw is None and record.get('unsupported'):
+        return 'BLOCKED', None
     if raw is None:
         return record['latest'].get('status', 'READY'), None
     field = 'success_once' if namespace == 'maniskill' else 'success'
@@ -180,7 +186,9 @@ def execution(row, db, source, case_sink=None, active_runs=()):
     missing = [key for key in NATIVE_FIELDS[namespace] if key not in preflight]
     if missing:
         issues.append('冻结原生身份缺项：' + ', '.join(missing))
-    missing_models = [key for key in MODEL_FIELDS[namespace] if key not in preflight]
+    visual = value.get('protocol_id') == 'maniskill-visual-default.v1'
+    model_fields = ('model',) if visual else MODEL_FIELDS[namespace]
+    missing_models = [key for key in model_fields if key not in preflight]
     if missing_models:
         issues.append('冻结模型身份缺项：' + ', '.join(missing_models))
     if namespace == 'robocasa_serial':
@@ -189,10 +197,12 @@ def execution(row, db, source, case_sink=None, active_runs=()):
         if not assets or any(item.get('assets_verified') is not True
                              or not _hash(item.get('content_digest')) for item in assets):
             issues.append('缺少当前RoboCasa原生资产字节校验证据')
-    model_inputs = _pick(preflight, MODEL_FIELDS[namespace])
+    model_inputs = _pick(preflight, model_fields)
     checkpoint_ids = [_pick(config, ('checkpoint_id', 'checkpoint_sha256'))
                       for config in plan['configurations'] if 'checkpoint_id' in config]
-    if namespace == 'libero':
+    if visual:
+        checkpoint_ids = [_pick(preflight['model'], ('sha256', 'tasks', 'action_adapter'))]
+    elif namespace == 'libero':
         checkpoint_ids = [_pick(preflight.get('admission', {}), ('model_manifest_sha256', 'weights_sha256'))]
     elif namespace == 'robodojo':
         if preflight.get('schema_version', preflight.get('schema')) == 'robodojo-preflight.v2':
@@ -261,6 +271,8 @@ def execution(row, db, source, case_sink=None, active_runs=()):
                 'attempts': record['history'], 'result': result, 'run_id': latest.get('run_id'),
                 'run_deleted': latest.get('run_deleted', False), 'run_record_available': latest.get('run_record_available', False),
                 'error': latest.get('error'), 'stream_id': stream['stream_id']}
+        if record['unsupported']:
+            item['blockers'] = [{'code': 'model_unsupported', 'detail': '模型不支持此任务'}]
         issues.extend(issue for issue in case_issues if issue not in issues)
         for kind, group_id in (('suites', case['groups'].get('suite', 'ungrouped')), ('tasks', case['task_id'])):
             group = groups[kind].setdefault(group_id, {'counts': dict.fromkeys(public['counts'], 0), 'successes': 0, 'complete': True})

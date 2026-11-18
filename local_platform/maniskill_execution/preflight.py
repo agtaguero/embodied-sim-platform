@@ -13,14 +13,15 @@ from .native import CATALOG, runtime_root, verified_bytes
 from local_platform.native.environment import allowed_environment
 
 
-def implementation_sources():
+def implementation_sources(*, visual=False):
     """Repository code and fixed inputs bound into the ManiSkill preflight."""
     names = ["local_platform/maniskill_execution/" + name for name in
              ("__init__.py", "native.py", "results.py", "contract.py", "preflight.py", "process.py", "models.py", "service.py")]
     names += ["local_platform/native/runtime_identity.py", "local_platform/runtime_paths.py",
               "local_platform/native/processes.py", "local_platform/native/input_identity.py", "local_platform/native/execution_service.py", "scripts/lib/runtime_paths.sh",
-              CATALOG, "config/runtime-specs/maniskill/tasks.json",
+              "config/runtime-specs/maniskill/tasks.json",
               "config/runtime-specs/maniskill/native-evaluation.json"]
+    names.append("local_platform/maniskill_execution/visual_worker.py" if visual else CATALOG)
     return execution_sources(names)
 
 

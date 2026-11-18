@@ -76,6 +76,11 @@
       "sha256": "445fa69c33b5426ea3842790b11d4fefaf263d119c264fc19876c62c6900e140"
     },
     {
+      "id": "maniskill-visual-default.v1",
+      "file": "maniskill-visual-default.v1.json",
+      "sha256": "504a53a5c206f381121c7332214d34f59d96bb2357243f1c55a946333112f152"
+    },
+    {
       "id": "maniskill-ppo-readme-example.v1",
       "file": "maniskill-ppo-readme-example.v1.json",
       "sha256": "07285f2f142adb9f82c294153a1c3dfa51943f0720785f8d86337bffdf2a3cc9"

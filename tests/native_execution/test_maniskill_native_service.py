@@ -343,3 +343,73 @@ def test_concurrent_pending_batches_do_not_duplicate_streams(fixture):
         results = [future.result(timeout=5) for future in pending]
     assert manager.queue.qsize() == 3
     assert [row["run_id"] for row in results[0]["streams"]] == [row["run_id"] for row in results[1]["streams"]]
+
+
+def test_visual_model_coverage_and_one_queue_item_per_supported_task(fixture, monkeypatch):
+    manager, service, _, plans, *_, client = fixture
+    protocol = get_protocol(module.VISUAL_PROTOCOL)
+    plan = plans.create({"name": "Seven visual tasks", "selection": {
+        "protocol_id": protocol["id"], "expected_sha256": protocol["sha256"]}})
+    payload = {"plan_id": plan["id"], "model_id": "two-task-model"}
+    response = client.post('/api/maniskill-executions/preview', json=payload)
+    assert response.status_code == 409 and "visual policy" in response.json()["detail"]
+    def freeze(project, streams, model_id):
+        assert model_id == payload["model_id"]
+        value = {"schema": "maniskill-visual-preflight.v1", "model_id": model_id,
+                 "model": {"tasks": ["PickCube-v1", "PushCube-v1"]}}
+        return {**value, "sha256": digest(value)}
+    monkeypatch.setattr(module.visual, "freeze", freeze)
+    detail = service.create(payload)
+    assert detail["requested_cases"] == 700 and not detail["default_score_complete"]
+    unknown = next(s for s in detail["streams"] if s["status"] == "unsupported")
+    assert not unknown["can_execute"]
+    with pytest.raises(HTTPException, match="不在模型支持范围"):
+        service.enqueue(detail["id"], unknown["stream_id"], {})
+    detail = service.enqueue_pending(detail["id"], {})
+    assert [s["task_id"] for s in detail["streams"] if s["status"] == "queued"] == ["PushCube-v1", "PickCube-v1"]
+    assert sum(s["status"] == "unsupported" for s in detail["streams"]) == 5
+    assert not detail["metrics"]
+    assert all(manager.store.get(s["run_id"])["episodes"] == 100 for s in detail["streams"] if s["run_id"])
+    service.cancel(detail["id"])
+
+
+def test_visual_cancel_preserves_only_sealed_full_horizon_evidence(tmp_path):
+    stream = {"max_steps": 50, "requested_cases": 100}
+    spec = {"cwd": str(tmp_path), "catalog_sha256": "test", "visual": {"stream": stream}}
+    row = {"episode_index": 0, "native_episode_seed": 0, "success_once": True,
+           "success_at_end": False, "steps": 50, "return": 4.5}
+    (tmp_path / "episode-0.json").write_text(json.dumps(row))
+    (tmp_path / "0.mp4").write_bytes(b"test video")
+    (tmp_path / "1.mp4").write_bytes(b"unfinished video")
+    result = module.visual.collect(spec, exit_code=-15, cancelled=True)
+    assert result["completed_cases"] == 1 and result["requested_cases"] == 100 and result["metrics"] == {}
+    assert result["cases"][0]["success_once"] and not result["cases"][0]["success_at_end"]
+    spec["visual"]["stream"]["requested_cases"] = 1
+    assert module.visual.collect(spec, exit_code=0)["metrics"] == {
+        "success_once": 1, "success_at_end": 0, "return": 4.5}
+
+
+@pytest.mark.parametrize("classification,complete,score", [
+    ("complete", True, True), ("custom", True, False), ("official_subset", True, False),
+    ("complete", False, False)])
+def test_visual_default_score_requires_complete_standard_coverage(fixture, monkeypatch, classification, complete, score):
+    from local_platform.native.execution_service import NativeExecutionService
+    service = fixture[2]
+    supported = [f"task-{n}" for n in range(7)]
+    monkeypatch.setattr(service, "_load", lambda identifier: {"preflight": {"model": {"tasks": supported}}})
+    rows = [{"task_id": task, "metrics": {"success_once": i / 6, "success_at_end": 0, "return": i}}
+            for i, task in enumerate(supported)]
+    monkeypatch.setattr(NativeExecutionService, "get", lambda self, identifier: {"protocol_id": module.VISUAL_PROTOCOL,
+        "classification": classification, "results_complete": complete, "streams": rows})
+    result = service.get("test")
+    assert result["default_score_complete"] is score
+    assert result["metrics"] == ({"success_once": .5, "success_at_end": 0, "return": 3} if score else {})
+
+
+def test_visual_input_contains_native_sensors_and_only_permitted_robot_and_goal_fields():
+    from local_platform.maniskill_execution.visual_worker import policy_observation
+    obs = {"sensor_data": {"base_camera": {"rgb": 123, "depth": 456}},
+           "agent": {"qpos": [1], "qvel": [2], "controller": "private"},
+           "extra": {"tcp_pose": [3], "goal_pos": [4], "obj_pose": [5], "reached_goal": True}}
+    assert policy_observation(obs) == {"rgb/base_camera": 123, "agent/qpos": [1], "agent/qvel": [2],
+                                       "extra/tcp_pose": [3], "extra/goal_pos": [4]}

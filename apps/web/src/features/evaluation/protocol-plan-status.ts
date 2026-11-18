@@ -37,6 +37,15 @@ const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
     modelScope: 'π0.5 · RoboCasa PandaOmron 专属 pretrain checkpoint 与真实前向资格。',
     reason: '默认 seed 7，50 个任务按固定顺序各运行 50 回合。三个任务组分别报告成功率，总分按 50 个任务等权计算。',
   },
+  'maniskill-visual-default.v1': {
+    title: 'ManiSkill · 七任务视觉评测 7×100',
+    benchmark: 'ManiSkill',
+    label: '平台默认协议',
+    view: 'maniskill',
+    modelScope: '从已安装的视觉模型中选择，按机器人与任务声明覆盖范围。',
+    reason:
+      '每任务独立初始化策略 seed 7、环境 seed 0，串行执行 100 个完整回合。按原生 success_once 计分，七个任务完整覆盖后等权平均。',
+  },
   'maniskill-ppo-readme-example.v1': {
     title: 'ManiSkill · 官方 PPO 调用示例',
     benchmark: 'ManiSkill',

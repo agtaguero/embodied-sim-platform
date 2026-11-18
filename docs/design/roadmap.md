@@ -6,14 +6,14 @@
 ## 默认评测协议迁移
 
 2026-11-18 用户已确认[六基准默认评测协议](../benchmarks/default-evaluation-protocols.md)。
-LIBERO 默认协议迁移及 π0.5 完整预算验收已完成；其余五基准待实施。
+LIBERO 已完成 π0.5 完整预算验收，其他基准的实施和实跑范围见下表。
 协议正文是目标行为的唯一汇总，本节集中维护当前差异和实施待办。
 
 | 基准 | 当前实现 | 待调整项 |
 | --- | --- | --- |
 | RoboTwin | [`robotwin-serial-native.v3`](../../config/evaluation-protocols/robotwin-serial-native.v3.json) 已具备 50×2×100、eval seed=0、两档配置、原生筛选与步数规则 | 保留核心单回合规则及原生异常计数；按任务×档位落实独立并行与隔离验证；默认结果明确 Easy/Hard 分项及均值；模型适配参数与 benchmark 参数分开 |
 | RoboCasa | 默认 pretrain v4，50×50、seed 7，任务和回合串行，独立调用可并行；逐任务、分组及 50 任务等权总体成功率分别报告 | 完整 2,500 回合成绩待全量评测 |
-| ManiSkill | [`maniskill-ppo-checkpoints.v1`](../../config/evaluation-protocols/maniskill-ppo-checkpoints.v1.json) 为 26 固定权重配置×20，eval seed=1、state 输入；另有单任务 PPO 示例 | 默认改为七任务×100，解除 PPO 权重绑定；使用原生视觉输入及各任务允许的本体/目标信息；全局/策略 7、环境 0；冻结各任务机器人、控制器及步数，接入兼容已训练模型；任务间并行；保留 success_once / success_at_end 区分并增加完整覆盖的七任务等权均值 |
+| ManiSkill | [七任务视觉默认协议](../../config/evaluation-protocols/maniskill-visual-default.v1.json) 已实现，模型独立绑定，任务间并行、任务内串行。PickCube RGB SAC 已完成三次原生成功回合的停跑验证 | 完整七任务成绩待兼容模型覆盖全部 700 回合 |
 | SimplerEnv | [`simpler-octo-bridge.v1`](../../config/evaluation-protocols/simpler-octo-bridge.v1.json) 绑定两个 Octo 权重及 WidowX 四任务，三策略 seeds=0/2/4，两模型合计 576 回合 | 解除 Octo 权重绑定；补齐 Google Robot 官方 Visual Matching 矩阵及执行链路，默认每模型 2,880 回合；保留原生初始化、控制及子任务终止规则；按机器人分别汇总；落实任务/配置/seed 间并行 |
 | RoboDojo | [`robodojo-simulation42.v1`](../../config/evaluation-protocols/robodojo-simulation42.v1.json) 已有 42 任务、54 配置、6,300 预算；[执行合同](../../local_platform/robodojo/contract.py) 将 eval seed 绑定到三个 π0.5 检查点；[策略运行配置](../../config/runtime-specs/policy-robodojo-pi05/runtime.py) 初始 RNG 固定为 0；协议仍有未解析字段及过期阻塞描述 | 解除 seed→固定检查点绑定，同一检查点评三轮；策略采样 seed 改为 0/1/2；按现有原生实现补全布局、步数、初始化和终止字段，纠正过期阻塞描述；完善五维等权及跨 seed 均值/标准差；落实配置/seed 间并行 |
 

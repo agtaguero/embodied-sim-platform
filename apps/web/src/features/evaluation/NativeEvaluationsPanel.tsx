@@ -41,11 +41,11 @@ const benchmarks = {
   },
   maniskill: {
     label: 'ManiSkill',
-    eyebrow: '原生 PPO · state 观测 · 固定 checkpoint',
-    protocols: ['maniskill-ppo-readme-example.v1', 'maniskill-ppo-checkpoints.v1'],
-    instructions: '选择官方 PushCube 调用示例或固定 PPO 权重自定义方案，再核验当前安装。',
+    eyebrow: '原生 RGB · 七个官方任务 · 每任务 100 回合',
+    protocols: ['maniskill-visual-default.v1', 'maniskill-ppo-readme-example.v1', 'maniskill-ppo-checkpoints.v1'],
+    instructions: '选择七任务视觉方案和已安装的兼容模型。PPO 示例与固定权重方案可单独选择。',
     disclosure:
-      '每个 checkpoint 仅用于绑定的任务、机器人与控制模式。官方示例是 PushCube 的20回合调用，26组共520回合属于平台自定义范围。回合内曾成功与回合结束成功分别统计；完整结果及证据见具体任务。',
+      '任务间可并行，每个任务内部串行。主指标为回合内曾成功，同时记录回合结束成功和原生回报。完整 700 回合后计算平台七任务均值。',
   },
   simpler: {
     label: 'Simpler',
@@ -61,6 +61,7 @@ const pageSize = 25
 const errorText = (error: unknown) => (error instanceof Error ? error.message : '请求失败，请重试')
 const names: Record<string, string> = {
   ready: '尚未开始',
+  unsupported: '模型不支持',
   pending: '尚未开始',
   queued: '排队中',
   running: '执行中',
@@ -135,6 +136,7 @@ type Options = {
       validation_stage?: string
       error?: string | null
       algorithm?: string
+      tasks?: string[]
       supported_suites?: string[]
     }[]
   }
@@ -763,7 +765,12 @@ export default function NativeEvaluationsPanel({
   const [wall, setWall] = useState(sequence ? '86400' : '3600'),
     [busy, setBusy] = useState(''),
     [error, setError] = useState('')
-  const [preview, setPreview] = useState<{ key: string; count: number; classification: string } | null>(null)
+  const [preview, setPreview] = useState<{
+    key: string
+    count: number
+    classification: string
+    supported?: number
+  } | null>(null)
   const pending = useRef<AbortController | null>(null),
     key = useRef({ body: '', value: '' })
   const currentScope = useRef(scope)
@@ -816,15 +823,26 @@ export default function NativeEvaluationsPanel({
     stamp,
     !!stream && ['queued', 'running', 'cleaning_up'].includes(stream.status),
   )
+  const listedPlan = options.data?.plans.items.find((row) => row.id === planId)
+  const offPagePlan = useResource<{ plan: { protocol: { id: string } } }>(
+    planId ? `/protocol-plans/${encode(planId)}` : '',
+    benchmark === 'maniskill' && active && !id && !!options.data && !listedPlan,
+    stamp,
+  )
+  const protocolId = listedPlan?.protocol_id || offPagePlan.data?.plan.protocol.id
+  const visualPlan = benchmark === 'maniskill' && protocolId === 'maniskill-visual-default.v1'
   const body = JSON.stringify({
     plan_id: planId,
     name: name.trim(),
     ...(benchmark === 'robodojo' ? { asset_component: asset } : {}),
-    ...(qualifiedModel ? { model_id: modelId } : {}),
+    ...(qualifiedModel || visualPlan ? { model_id: modelId } : {}),
   })
   const selectedModel = options.data?.models?.items.find((row) => row.id === modelId)
-  const modelReady =
-    !qualifiedModel || !!options.data?.models?.items.some((row) => row.id === modelId && row.status === 'READY')
+  const modelReady = visualPlan
+    ? selectedModel?.status === 'INSTALLED'
+    : benchmark === 'maniskill'
+      ? !!protocolId
+      : !qualifiedModel || selectedModel?.status === 'READY'
   const validPreview = preview?.key === body && modelReady ? preview : null
 
   async function action<T>(
@@ -862,11 +880,21 @@ export default function NativeEvaluationsPanel({
   }
   const check = () => {
     setPreview(null)
-    void action<{ requested_cases: number; classification: string }>(
+    void action<{ requested_cases: number; classification: string; streams?: Stream[] }>(
       '正在核验当前安装…',
       base + '/preview',
       JSON.parse(body),
-      (data) => setPreview({ key: body, count: data.requested_cases, classification: data.classification }),
+      (data) =>
+        setPreview({
+          key: body,
+          count: data.requested_cases,
+          classification: data.classification,
+          supported: visualPlan
+            ? data.streams
+                ?.filter((row) => selectedModel?.tasks?.includes(row.configuration_id))
+                .reduce((total, row) => total + row.requested_cases, 0)
+            : undefined,
+        }),
     )
   }
   const create = () => {
@@ -900,7 +928,15 @@ export default function NativeEvaluationsPanel({
       () => {},
     )
   }
-  const issues = [error, options.error, records.error, detail.error, history.error, attempt.error].filter(Boolean)
+  const issues = [
+    error,
+    options.error,
+    offPagePlan.error,
+    records.error,
+    detail.error,
+    history.error,
+    attempt.error,
+  ].filter(Boolean)
   return (
     <section className="native-eval-workspace" aria-label={`${config.label}评测`}>
       <header className="native-eval-heading">
@@ -958,6 +994,21 @@ export default function NativeEvaluationsPanel({
                     ))}
                 </select>
               </label>
+              {visualPlan && (
+                <label>
+                  视觉策略
+                  <select disabled={!!busy} value={modelId} onChange={(e) => setModelId(e.target.value)}>
+                    <option value="">选择已安装的模型</option>
+                    {options.data?.models?.items
+                      .filter((row) => row.status === 'INSTALLED')
+                      .map((row) => (
+                        <option key={row.id} value={row.id || ''}>
+                          {row.name} · {row.tasks?.join('、')}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              )}
               {qualifiedModel && (
                 <label>
                   {benchmark === 'libero' ? '模型版本' : '已验证模型'}
@@ -1079,7 +1130,12 @@ export default function NativeEvaluationsPanel({
             {validPreview && (
               <p role="status">
                 当前输入核验通过：{validPreview.count}例 ·{' '}
-                {validPreview.classification === 'custom' ? '自定义方案' : '官方参考方案'}。原生验收仍待执行。
+                {validPreview.classification === 'custom'
+                  ? '自定义方案'
+                  : visualPlan
+                    ? '平台七任务方案'
+                    : '官方参考方案'}
+                。{visualPlan && `所选模型覆盖 ${validPreview.supported ?? 0} 例。`}原生验收仍待执行。
               </p>
             )}
           </article>
@@ -1142,9 +1198,18 @@ export default function NativeEvaluationsPanel({
                     ? '自定义方案'
                     : detail.data.protocol_id === 'libero-vla-default.v1'
                       ? '已确认 VLA 方案'
-                      : '官方参考方案'}{' '}
+                      : detail.data.protocol_id === 'maniskill-visual-default.v1'
+                        ? '平台七任务方案'
+                        : '官方参考方案'}{' '}
                   · {detail.data.requested_cases}例
                 </p>
+                {detail.data.protocol_id === 'maniskill-visual-default.v1' && (
+                  <p>
+                    {detail.data.default_score_complete
+                      ? `平台七任务均值 · 回合内曾成功 ${metric(detail.data.metrics?.success_once)} · 回合结束成功 ${metric(detail.data.metrics?.success_at_end)} · 原生回报 ${detail.data.metrics?.return?.toFixed(3)}`
+                      : '完整七任务均值待全部 700 回合完成后发布。'}
+                  </p>
+                )}
                 {detail.data.protocol_id === 'robocasa-pretrain-default.v4' && (
                   <p>
                     {detail.data.default_score_complete

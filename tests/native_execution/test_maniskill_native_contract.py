@@ -47,3 +47,21 @@ def test_explicit_blocker_cannot_be_bypassed_by_native_binding():
     plan = expand_plan(REFERENCE, dependency_blockers={config: ["missing checkpoint"]})
     with pytest.raises(ValueError, match="dependency"):
         execution_contract(plan)
+
+
+def test_visual_default_seven_ordered_task_streams_without_checkpoint_bindings():
+    from local_platform.maniskill_execution.contract import VISUAL_PROTOCOL
+    plan = expand_plan(VISUAL_PROTOCOL)
+    streams = execution_contract(plan)["streams"]
+    assert [(s["task_id"], s["max_steps"], s["action_dimension"]) for s in streams] == [
+        ("PushCube-v1", 50, 8), ("PickCube-v1", 50, 8), ("PegInsertionSide-v1", 100, 8),
+        ("PushT-v1", 100, 7), ("OpenCabinetDrawer-v1", 100, 13), ("AnymalC-Reach-v1", 200, 12),
+        ("UnitreeG1PlaceAppleInBowl-v1", 100, 25)]
+    assert all(s["environment_seed"] == 0 and s["eval_seed"] == 7 and s["requested_cases"] == 100
+               and "checkpoint_id" not in s for s in streams)
+    assert {c["policy_seed"] for c in plan["cases"]} == {7}
+    assert all(c["warmup_steps"] == 0 and c["reconfiguration_freq"] == 1 and c["observation_mode"] == "rgb"
+               for c in plan["configurations"])
+    assert [case for stream in streams for case in stream["case_ids"]] == [c["case_id"] for c in plan["cases"]]
+    with pytest.raises(ValueError, match="one continuous"):
+        execution_contract(expand_plan(VISUAL_PROTOCOL, overrides={"eval_seeds": [0, 1]}))
