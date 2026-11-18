@@ -144,7 +144,7 @@ def _summary(value, records, source, active_runs):
             counts[status] += 1
             successes += int(success is True)
     plan = value['plan']
-    identity = serial_identity(namespace, value['preflight'])
+    identity = serial_identity(namespace, value.get('preflight', {}))
     model_ids = identity.get('model_ids') or value.get('model_ids') or [value['model_id']]
     status = ('running' if any(r['latest'].get('run_id') in active_runs for r in records.values()) else
               'running' if counts['running'] else 'queued' if counts['queued'] else
