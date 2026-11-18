@@ -49,11 +49,11 @@ const benchmarks = {
   },
   simpler: {
     label: 'Simpler',
-    eyebrow: 'Octo 1.0 · WidowX Bridge · 第三视角 RGB',
-    protocols: ['simpler-octo-bridge.v1'],
-    instructions: '选择 Octo Bridge 四任务及匹配的 small/base 权重，再核验当前安装。',
+    eyebrow: 'Visual Matching · Google Robot / WidowX',
+    protocols: ['simpler-visual-matching.v1', 'simpler-octo-bridge.v1'],
+    instructions: '默认方案选择待评模型，按模型支持的机器人执行。旧版 Octo Bridge 方案使用已冻结的权重。',
     disclosure:
-      '原生脚本范围为4任务×2权重×3个策略RNG×24个episode ID，共576例。策略RNG跨回合连续，不是环境reset seed；自定义次数仅取从episode 0开始的前缀。完整结果及证据见具体任务；完成运行不代表官方成绩可比。',
+      '每模型 2,880 回合。Google Robot 2,592 回合，WidowX 288 回合。不同任务、配置及策略种子可并行，同一配置与种子内按原生顺序串行。两种机器人分别报告。',
   },
 }
 const encode = encodeURIComponent
@@ -88,6 +88,8 @@ type Page<T> = { items: T[]; total: number }
 type Stream = {
   stream_id: string
   configuration_id: string
+  robot?: string
+  task_id?: string
   eval_seed: number
   requested_cases: number
   native_cases: number
@@ -121,6 +123,10 @@ type Execution = {
   streams: Stream[]
   active_streams: number
   results_complete: boolean
+  robot_scores?: Record<
+    string,
+    { complete: boolean; tasks: Record<string, { mean_success: number | null; seeds: Record<string, number> }> }
+  >
   default_score_complete?: boolean
   metrics?: Record<string, number>
   deleted?: boolean
@@ -136,6 +142,7 @@ type Options = {
       validation_stage?: string
       error?: string | null
       algorithm?: string
+      robots?: string[]
       tasks?: string[]
       supported_suites?: string[]
     }[]
@@ -190,7 +197,9 @@ type SimplerResult = {
   cases: {
     case_id: string
     episode_index: number
-    native_episode_id: number
+    native_episode_id?: number
+    object_xy?: number[]
+    camera?: string
     success: boolean
     video: { size_bytes: number }
   }[]
@@ -475,15 +484,17 @@ export function NativeEvidence({ result, path }: { result: Result; path: string 
             <h4>
               案例 {row.episode_index + 1} · {row.success ? '任务成功' : '任务失败'}
             </h4>
-            <p>原生 episode ID {row.native_episode_id}（不是环境 seed）</p>
+            <p>
+              {row.object_xy ? `物体初始 XY (${row.object_xy.join(', ')})` : `原生 episode ID ${row.native_episode_id}`}
+            </p>
             <div className="native-eval-videos">
               <figure>
                 <video
                   controls
                   preload="none"
-                  src={`/api${path}/cases/${encode(row.case_id)}/videos/3rd_view_camera`}
+                  src={`/api${path}/cases/${encode(row.case_id)}/videos/${encode(row.camera || '3rd_view_camera')}`}
                 />
-                <figcaption>原生第三视角 RGB · 3rd_view_camera</figcaption>
+                <figcaption>原生 RGB · {row.camera || '3rd_view_camera'}</figcaption>
               </figure>
             </div>
           </article>
@@ -826,11 +837,12 @@ export default function NativeEvaluationsPanel({
   const listedPlan = options.data?.plans.items.find((row) => row.id === planId)
   const offPagePlan = useResource<{ plan: { protocol: { id: string } } }>(
     planId ? `/protocol-plans/${encode(planId)}` : '',
-    benchmark === 'maniskill' && active && !id && !!options.data && !listedPlan,
+    (benchmark === 'maniskill' || benchmark === 'simpler') && active && !id && !!options.data && !listedPlan,
     stamp,
   )
   const protocolId = listedPlan?.protocol_id || offPagePlan.data?.plan.protocol.id
-  const visualPlan = benchmark === 'maniskill' && protocolId === 'maniskill-visual-default.v1'
+  const matchingPlan = benchmark === 'simpler' && protocolId === 'simpler-visual-matching.v1'
+  const visualPlan = matchingPlan || (benchmark === 'maniskill' && protocolId === 'maniskill-visual-default.v1')
   const body = JSON.stringify({
     plan_id: planId,
     name: name.trim(),
@@ -840,7 +852,7 @@ export default function NativeEvaluationsPanel({
   const selectedModel = options.data?.models?.items.find((row) => row.id === modelId)
   const modelReady = visualPlan
     ? selectedModel?.status === 'INSTALLED'
-    : benchmark === 'maniskill'
+    : benchmark === 'maniskill' || benchmark === 'simpler'
       ? !!protocolId
       : !qualifiedModel || selectedModel?.status === 'READY'
   const validPreview = preview?.key === body && modelReady ? preview : null
@@ -891,7 +903,11 @@ export default function NativeEvaluationsPanel({
           classification: data.classification,
           supported: visualPlan
             ? data.streams
-                ?.filter((row) => selectedModel?.tasks?.includes(row.configuration_id))
+                ?.filter((row) =>
+                  matchingPlan
+                    ? selectedModel?.robots?.includes(row.robot || '')
+                    : selectedModel?.tasks?.includes(row.configuration_id),
+                )
                 .reduce((total, row) => total + row.requested_cases, 0)
             : undefined,
         }),
@@ -1003,7 +1019,7 @@ export default function NativeEvaluationsPanel({
                       .filter((row) => row.status === 'INSTALLED')
                       .map((row) => (
                         <option key={row.id} value={row.id || ''}>
-                          {row.name} · {row.tasks?.join('、')}
+                          {row.name} · {(row.robots || row.tasks)?.join('、')}
                         </option>
                       ))}
                   </select>
@@ -1133,7 +1149,9 @@ export default function NativeEvaluationsPanel({
                 {validPreview.classification === 'custom'
                   ? '自定义方案'
                   : visualPlan
-                    ? '平台七任务方案'
+                    ? matchingPlan
+                      ? 'Visual Matching 默认方案'
+                      : '平台七任务方案'
                     : '官方参考方案'}
                 。{visualPlan && `所选模型覆盖 ${validPreview.supported ?? 0} 例。`}原生验收仍待执行。
               </p>
@@ -1200,7 +1218,9 @@ export default function NativeEvaluationsPanel({
                       ? '已确认 VLA 方案'
                       : detail.data.protocol_id === 'maniskill-visual-default.v1'
                         ? '平台七任务方案'
-                        : '官方参考方案'}{' '}
+                        : detail.data.protocol_id === 'simpler-visual-matching.v1'
+                          ? 'Visual Matching 默认方案'
+                          : '官方参考方案'}{' '}
                   · {detail.data.requested_cases}例
                 </p>
                 {detail.data.protocol_id === 'maniskill-visual-default.v1' && (
@@ -1224,6 +1244,25 @@ export default function NativeEvaluationsPanel({
                       : '尚无完整四套件默认总分；子集、自定义预算和未完成任务分别报告。'}
                   </p>
                 )}
+                {Object.entries(detail.data.robot_scores || {}).map(([robot, report]) => (
+                  <section key={robot}>
+                    <h4>{robot}</h4>
+                    {Object.keys(report.tasks).length ? (
+                      Object.entries(report.tasks).map(([task, score]) => (
+                        <p key={task}>
+                          {task} ·{' '}
+                          {score.mean_success === null ? '等待其余种子' : `三个种子平均 ${metric(score.mean_success)}`}{' '}
+                          ·{' '}
+                          {Object.entries(score.seeds)
+                            .map(([seed, rate]) => `seed ${seed} ${metric(rate)}`)
+                            .join(' / ')}
+                        </p>
+                      ))
+                    ) : (
+                      <p>该机器人的默认任务成绩待其全部配置完成后发布。</p>
+                    )}
+                  </section>
+                ))}
                 <NativeExecutionProgress
                   execution={detail.data}
                   seedLabel={benchmark === 'simpler' ? '策略 RNG' : 'seed'}
@@ -1306,6 +1345,7 @@ export default function NativeEvaluationsPanel({
                             : row.configuration_id}
                       </h4>
                       <p>
+                        {row.robot && `${row.robot} · ${row.task_id} · `}
                         {benchmark === 'simpler' ? '策略 RNG' : 'seed'} {row.eval_seed} · {row.requested_cases}例
                         {benchmark === 'robodojo' && ` / 原生 ${row.native_cases}例`} ·{' '}
                         {benchmark === 'robocasa' ? '逐任务使用原生步数上限' : `步数上限 ${row.max_steps}`}

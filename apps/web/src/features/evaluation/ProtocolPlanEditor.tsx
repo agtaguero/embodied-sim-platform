@@ -282,8 +282,7 @@ export default function ProtocolPlanEditor({
           key in (protocol?.defaults || {})),
     )
     .map(
-      ([key, label]) =>
-        [key, key === 'eval_seeds' && protocolId === 'simpler-octo-bridge.v1' ? '策略 RNG' : label] as const,
+      ([key, label]) => [key, key === 'eval_seeds' && protocolId.startsWith('simpler-') ? '策略 RNG' : label] as const,
     )
   const overrideFields = fields.filter(
     ([key]) => !protocol?.allowed_overrides || protocol.allowed_overrides.includes(key),

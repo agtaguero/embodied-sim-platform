@@ -48,7 +48,7 @@ INITIAL_EVIDENCE = {
 CAMERAS = {'libero': 'agentview', 'maniskill': 'native_render', 'simpler': '3rd_view_camera',
            'robotwin_serial': 'head_camera', 'robocasa_serial': 'agentview_left'}
 ACTUAL_CONDITIONS = ('native_episode_seed', 'native_episode_id', 'layout_id', 'layout_sha256',
-                     'seed', 'instruction', 'reference_state_sha256', 'initial_state_sha256')
+                     'native_reset_sha256', 'object_xy', 'seed', 'instruction', 'reference_state_sha256', 'initial_state_sha256')
 
 
 def frozen(row, source):
@@ -101,6 +101,8 @@ def stream_records(db, value, source):
             result = NativeExecutionService._result(state, value, stream, latest['run_id'])
         unsupported = (value.get('protocol_id') == 'maniskill-visual-default.v1'
                        and stream['task_id'] not in value['preflight']['model']['tasks'])
+        if value.get('protocol_id') == 'simpler-visual-matching.v1':
+            unsupported = stream['robot'] not in value['preflight']['policy']['robots']
         records[stream['stream_id']] = {'unsupported': unsupported, 'stream': stream, 'history': history, 'latest': latest, 'result': result,
             'cases': {row['case_id']: row for row in result['cases']} if result else {}}
     return records
@@ -152,7 +154,7 @@ def _summary(value, records, source, active_runs):
             'classification': plan['classification'], 'capture': True, 'reference_seed': None,
             'denominators': _pick(plan, DENOMINATORS), 'results_complete': complete, 'counts': counts,
             'task_failures': counts['succeeded'] - successes,
-            'progress': progress(counts, successes, len(plan['cases']), complete)}
+            'progress': progress(counts, successes, len(plan['cases']), complete and value.get('protocol_id') != 'simpler-visual-matching.v1')}
 
 
 def choice(row, db, source, active_runs=()):
@@ -170,7 +172,8 @@ def _configuration(config):
 
 def _media(raw, value, stream, latest, source):
     namespace, http = SOURCES[source]
-    videos = raw.get('videos', {}) if namespace == 'robodojo' else {CAMERAS[namespace]: raw.get('video')}
+    camera = raw.get('camera', CAMERAS['simpler']) if namespace == 'simpler' else CAMERAS.get(namespace)
+    videos = raw.get('videos', {}) if namespace == 'robodojo' else {camera: raw.get('video')}
     return {camera: {**_pick(ref, ('sha256', 'size_bytes')),
                     'url': f"/api/{http}-executions/{value['id']}/streams/{stream['stream_id']}/attempts/{latest['run_id']}/cases/{raw['case_id']}/videos/{camera}"}
             for camera, ref in videos.items() if ref}
@@ -186,6 +189,7 @@ def execution(row, db, source, case_sink=None, active_runs=()):
     missing = [key for key in NATIVE_FIELDS[namespace] if key not in preflight]
     if missing:
         issues.append('冻结原生身份缺项：' + ', '.join(missing))
+    matching = value.get('protocol_id') == 'simpler-visual-matching.v1'
     visual = value.get('protocol_id') == 'maniskill-visual-default.v1'
     model_fields = ('model',) if visual else MODEL_FIELDS[namespace]
     missing_models = [key for key in model_fields if key not in preflight]
@@ -218,6 +222,9 @@ def execution(row, db, source, case_sink=None, active_runs=()):
         checkpoint_ids = [_pick(preflight.get('binding', {}).get('binding', {}),
                                 ('checkpoint_manifest_sha256', 'checkpoint_revision', 'source_revision', 'norm_stats_sha256'))]
     native = _pick(preflight, NATIVE_FIELDS[namespace])
+    if matching:
+        native['runtimes'] = {'simpler': preflight['runtimes']['simpler']}
+        model_inputs = {**model_inputs, 'runtime': preflight['runtimes']['policy']}
     if namespace == 'libero':
         native['environment'] = preflight.get('environments', {}).get('libero')
         if not native['environment']:
@@ -240,7 +247,7 @@ def execution(row, db, source, case_sink=None, active_runs=()):
         status, success = case_status(record, case['case_id'], namespace)
         case_issues = []
         actual = _pick(raw, ACTUAL_CONDITIONS) if raw else {}
-        initial_key = INITIAL_EVIDENCE[namespace]
+        initial_key = 'native_reset_sha256' if matching else INITIAL_EVIDENCE[namespace]
         initial = raw.get(initial_key) if raw else None
         if initial is None:
             case_issues.append('缺少逐案例初态证据：' + initial_key)
@@ -274,7 +281,8 @@ def execution(row, db, source, case_sink=None, active_runs=()):
         if record['unsupported']:
             item['blockers'] = [{'code': 'model_unsupported', 'detail': '模型不支持此任务'}]
         issues.extend(issue for issue in case_issues if issue not in issues)
-        for kind, group_id in (('suites', case['groups'].get('suite', 'ungrouped')), ('tasks', case['task_id'])):
+        suite = case['groups']['robot'] if matching else case['groups'].get('suite', 'ungrouped')
+        for kind, group_id in (('suites', suite), ('tasks', case['task_id'])):
             group = groups[kind].setdefault(group_id, {'counts': dict.fromkeys(public['counts'], 0), 'successes': 0, 'complete': True})
             group['counts'][status] += 1
             group['successes'] += int(success is True)

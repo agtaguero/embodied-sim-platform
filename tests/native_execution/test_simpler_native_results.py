@@ -51,3 +51,39 @@ def test_partial_or_inconsistent_evidence_never_counts_as_completed(result, chan
     (Path(spec["cwd"]) / "native-result.json").write_text(json.dumps(value))
     with pytest.raises((ValueError, FileNotFoundError)):
         collect(spec, exit_code=3 if change == "exit" else 0)
+
+
+@pytest.mark.parametrize("robot", ["Google Robot", "WidowX"])
+def test_matching_full_invocation_and_cancelled_prefix_use_native_last_step(tmp_path, robot):
+    from local_platform.evaluation_protocols import get_protocol
+    from local_platform.simpler_execution import matching
+    from local_platform.simpler_execution.results import grid_cases
+
+    descriptor = get_protocol(matching.PROTOCOL)
+    config = next(c for c in descriptor["configurations"] if c["groups"]["robot"] == robot)
+    preset = matching.presets(Path(__file__).resolve().parents[2], [config])[config["id"]]
+    grid = preset["reset_grid"]
+    request = {"task": config["task_id"], "model_id": "fixture", "init_rng": 4, "episodes": 1, "preset": preset}
+    spec = {"configuration": request, "cwd": str(tmp_path), "policy_identity": "fixture"}
+    values = {"native_episode_id": 0} if robot == "WidowX" else {"object_xy": [grid["obj_init_x_range"][0], grid["obj_init_y_range"][0]]}
+    receipt = {**values, "success": False, "episode_index": 0, "robot_init_quat": grid["robot_init_rot_quat_center"],
+               "robot_init_xy": [grid["robot_init_x_range"][0], grid["robot_init_y_range"][0]]}
+    path = tmp_path / "episode-0000.json"
+    path.write_text(json.dumps(receipt))
+    folder = tmp_path / "native-results/episode-0000/native"
+    (folder / "actions").mkdir(parents=True)
+    suffix = "episode_0" if robot == "WidowX" else "_".join(map(str, receipt["object_xy"]))
+    stem = f"failure_obj_{suffix}_grasped_True"
+    (folder / (stem + ".mp4")).write_bytes(b"fixture-video")
+    (folder / "actions" / (stem + ".png")).write_bytes(b"fixture-plot")
+    partial = grid_cases(spec)
+    assert partial[0]["success"] is False and partial[0]["camera"] == preset["env_kwargs"]["rgb_overlay_cameras"][0]
+    value = {"schema": "simpler-native-result.v1", "configuration": request, "source_revision": SOURCE_REVISION,
+             "policy_identity": "fixture", "execution_errors": 0, "successes": [False], "native_average_success": 0.0,
+             "native_argv": matching.invocation(preset, "fixture", tmp_path / "native-results")}
+    (tmp_path / "native-result.json").write_text(json.dumps(value))
+    result = collect(spec, exit_code=0)
+    assert result["metrics"]["success"] == 0 and result["cases"] == partial
+    path.write_text(json.dumps({**receipt, "robot_init_xy": [100., 100.]}))
+    with pytest.raises(ValueError, match="placement"):
+        collect(spec, exit_code=0)

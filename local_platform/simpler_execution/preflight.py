@@ -105,3 +105,62 @@ def freeze(project, *, configurations):
              "identity_scope": "Current source, simulator, assets, checkpoint, tokenizer, encoder and execution-file bytes; other dependencies bound by installed metadata. Not a whole-venv or OS byte audit.",
              "native_execution_validated": False, "official_score_available": False}
     return {**value, "sha256": digest(value)}
+
+
+def freeze_matching(project, streams, model_id):
+    from local_platform.runtime_paths import runtime_python
+    from local_platform.native.runtime_identity import runtime_identity
+    from . import matching
+    root = matching.installation(project)
+    policy = matching.policies(project).get(model_id)
+    if not policy:
+        raise ValueError("Select a registered compatible Simpler policy")
+    protocol = get_protocol(matching.PROTOCOL)
+    ids = {s["configuration_id"] for s in streams}
+    bindings = matching.presets(project, [c for c in protocol["configurations"] if c["id"] in ids])
+    source = root / ".runtimes/sources/simpler-source"
+    native = source / "ManiSkill2_real2sim"
+    specs = ["simpler"] + (["policy-octo"] if policy["kind"] == "octo" else [])
+    for runtime_id in specs:
+        relative = f"config/runtime-specs/{runtime_id}/source.json"
+        if (root / relative).read_bytes() != (project / relative).read_bytes():
+            raise ValueError("Installation source specification differs: " + runtime_id)
+    spec = json.loads((project / "config/runtime-specs/simpler/source.json").read_text())
+    verify_source(source, spec["revision"])
+    verify_source(native, spec["native_revision"])
+    sources = inspect_sources(matching.PROTOCOL, {"simpler": source, "simpler_native": native})
+    if not sources["all_listed_files_match"]:
+        raise ValueError("Visual Matching native source or official recipe differs")
+    simulator = inspect_environment(root, "simpler", allowed_sources=(source, native),
+        modules={"simpler_env": source / "simpler_env", "mani_skill2_real2sim": native / "mani_skill2_real2sim"},
+        pins=required_packages(project, "simpler"))
+    assets = {k: tree_identity(native / k) for k in ("data", "mani_skill2_real2sim/assets/descriptions")}
+    code = {k: tree_identity(native / "mani_skill2_real2sim" / k) for k in ("agents", "envs", "utils")}
+    code["simpler_env"] = tree_identity(source / "simpler_env")
+    code["sapien"] = tree_identity(root / ".runtimes/envs/simpler/lib/python3.10/site-packages/sapien")
+    if policy["kind"] == "octo":
+        octo_spec = json.loads((project / "config/runtime-specs/policy-octo/source.json").read_text())
+        octo_source = root / octo_spec["source_directory"]
+        verify_source(octo_source, octo_spec["revision"])
+        runtime = inspect_environment(root, "policy-octo", allowed_sources=(octo_source,),
+            modules={"octo": octo_source / "octo"}, pins=required_packages(project, "policy-octo"))
+        model = model_inputs(root, octo_spec, {model_id})
+        model["policy_source"] = tree_identity(octo_source / "octo")
+    else:
+        package = safe_target(root, ".models/simpler/" + model_id)
+        file_identity(package / "policy.py")
+        model = {"package": tree_identity(package)}
+        python = runtime_python(root, policy["runtime"])
+        runtime = runtime_identity(python)
+        metadata = runtime.pop("metadata_files")
+        runtime["metadata_sha256"] = digest({name: file_identity(Path(name)) for name in metadata})
+    names = execution_sources([*implementation_sources(), matching.PRESETS,
+        "local_platform/simpler_execution/policy_worker.py"])
+    value = {"schema_version": "simpler-native-preflight.v1", "protocol_id": matching.PROTOCOL,
+        "protocol_sha256": protocol["sha256"], "model_id": model_id, "policy": policy,
+        "runtime_root": str(root), "runtimes": {"simpler": simulator, "policy": runtime},
+        "models": model, "bindings": bindings, "sources": sources, "native_code": code,
+        "assets": assets, "tools": native_tools(root, "simpler"), "driver": driver_identity(),
+        "implementation": {name: file_identity(project / name) for name in names},
+        "native_execution_validated": False, "official_score_available": False}
+    return {**value, "sha256": digest(value)}

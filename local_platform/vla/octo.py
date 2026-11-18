@@ -63,8 +63,8 @@ def load_policy(project: Path, checkpoint_id: str, *, init_rng: int, policy_setu
     specification = json.loads((project / "config/runtime-specs/policy-octo/source.json").read_text())
     candidates = {row["id"]: row for row in specification["checkpoints"]}
     checkpoint = candidates[checkpoint_id]
-    if policy_setup != "widowx_bridge":
-        raise ValueError("Only the pinned WidowX Bridge protocol is currently registered")
+    if policy_setup not in {"widowx_bridge", "google_robot"}:
+        raise ValueError("Unsupported native Octo robot setup")
     verify_source(project / specification["source_directory"], specification["revision"])
     checkpoint_root = safe_target(project, f".models/octo/{checkpoint_id}/{checkpoint['revision']}")
     for item in checkpoint["files"]:

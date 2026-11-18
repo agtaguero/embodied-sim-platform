@@ -1,0 +1,6048 @@
+{
+  "id": "simpler-visual-matching.v1",
+  "version": 1,
+  "schema_version": 1,
+  "benchmark_id": "simpler",
+  "name": "SimplerEnv · Visual Matching · 2,880 回合/模型",
+  "scope_basis": "platform_default",
+  "executable": false,
+  "expected_base_tasks": 13,
+  "expected_configurations": 248,
+  "expected_cases": 2880,
+  "sources": [
+    {
+      "id": "simpler",
+      "repository": "https://github.com/simpler-env/SimplerEnv",
+      "revision": "eddb5690749a1e34267807c0f7b5eede323918d7",
+      "files": [
+        {
+          "path": "simpler_env/main_inference.py",
+          "sha256": "790e3bae38620086b320fa11474b5fa9625d6b5ad8f8fa58472b92930b0a71be",
+          "url": "https://github.com/simpler-env/SimplerEnv/raw/eddb5690749a1e34267807c0f7b5eede323918d7/simpler_env/main_inference.py"
+        },
+        {
+          "path": "simpler_env/evaluation/argparse.py",
+          "sha256": "ae4c9942d0bafe23cf5f2bdc8d18ae3518211ea77fd628a3defb9f8aa6cdb6ec",
+          "url": "https://github.com/simpler-env/SimplerEnv/raw/eddb5690749a1e34267807c0f7b5eede323918d7/simpler_env/evaluation/argparse.py"
+        },
+        {
+          "path": "simpler_env/evaluation/maniskill2_evaluator.py",
+          "sha256": "4cd1daeeec8025447979b17d06271bdf218545105e7e6a641ab6c1ff26e758a2",
+          "url": "https://github.com/simpler-env/SimplerEnv/raw/eddb5690749a1e34267807c0f7b5eede323918d7/simpler_env/evaluation/maniskill2_evaluator.py"
+        },
+        {
+          "path": "simpler_env/utils/env/env_builder.py",
+          "sha256": "2d5710df48917bf27c533463d9e5110c2ea209665d22ace67e6cdfd7b93eb005",
+          "url": "https://github.com/simpler-env/SimplerEnv/raw/eddb5690749a1e34267807c0f7b5eede323918d7/simpler_env/utils/env/env_builder.py"
+        },
+        {
+          "path": "simpler_env/utils/env/observation_utils.py",
+          "sha256": "7ff0950e7055fa7f9c248ccf78a38b6943a8ebf1f3542a8d484dd17e437a3cb5",
+          "url": "https://github.com/simpler-env/SimplerEnv/raw/eddb5690749a1e34267807c0f7b5eede323918d7/simpler_env/utils/env/observation_utils.py"
+        },
+        {
+          "path": "simpler_env/utils/visualization.py",
+          "sha256": "ddc7613d08d86dc700c1d3448eef55af6872d76909ffdc557fca09afa981fd81",
+          "url": "https://github.com/simpler-env/SimplerEnv/raw/eddb5690749a1e34267807c0f7b5eede323918d7/simpler_env/utils/visualization.py"
+        },
+        {
+          "path": "simpler_env/utils/action/action_ensemble.py",
+          "sha256": "9402a0c7ee77b230ead2b13fd6edc57c1647d6a37e4c85740579398ef6aba253",
+          "url": "https://github.com/simpler-env/SimplerEnv/raw/eddb5690749a1e34267807c0f7b5eede323918d7/simpler_env/utils/action/action_ensemble.py"
+        },
+        {
+          "path": "scripts/rt1_drawer_visual_matching.sh",
+          "sha256": "c8c4fcf12266c7b1474772f4007364804eb1c89982dbefce9fbd22bcfe1164f0",
+          "url": "https://github.com/simpler-env/SimplerEnv/blob/eddb5690749a1e34267807c0f7b5eede323918d7/scripts/rt1_drawer_visual_matching.sh"
+        },
+        {
+          "path": "scripts/rt1_move_near_visual_matching.sh",
+          "sha256": "83e04f28d90035b921fb8957a4b9a14fdb567181f59a49fbb84b1d88b17ae540",
+          "url": "https://github.com/simpler-env/SimplerEnv/blob/eddb5690749a1e34267807c0f7b5eede323918d7/scripts/rt1_move_near_visual_matching.sh"
+        },
+        {
+          "path": "scripts/rt1_pick_coke_can_visual_matching.sh",
+          "sha256": "0e64a7f465afe67b41e10dac36543ab10130b05ca3926a2d3a6513c0447c1b0a",
+          "url": "https://github.com/simpler-env/SimplerEnv/blob/eddb5690749a1e34267807c0f7b5eede323918d7/scripts/rt1_pick_coke_can_visual_matching.sh"
+        },
+        {
+          "path": "scripts/rt1_put_in_drawer_visual_matching.sh",
+          "sha256": "ee48631b1e42046e82b74ae0f52f1b0e0a8f138bfc61feaf386d8e2506534886",
+          "url": "https://github.com/simpler-env/SimplerEnv/blob/eddb5690749a1e34267807c0f7b5eede323918d7/scripts/rt1_put_in_drawer_visual_matching.sh"
+        },
+        {
+          "path": "scripts/rt1x_bridge.sh",
+          "sha256": "ad0bb6435de546aa1a44a7cacfaf5e59a7abc088222cc2c7bbf8ec061f5696b8",
+          "url": "https://github.com/simpler-env/SimplerEnv/blob/eddb5690749a1e34267807c0f7b5eede323918d7/scripts/rt1x_bridge.sh"
+        }
+      ]
+    },
+    {
+      "id": "simpler_native",
+      "repository": "https://github.com/simpler-env/ManiSkill2_real2sim",
+      "revision": "ef7a4d4fdf4b69f2c2154db5b15b9ac8dfe10682",
+      "files": [
+        {
+          "path": "mani_skill2_real2sim/envs/sapien_env.py",
+          "sha256": "7a6bec0915ccd014283a8cd0a2325a0c624e8ebc9f06b05e00e29a4bb86f5d8b",
+          "url": "https://github.com/simpler-env/ManiSkill2_real2sim/raw/ef7a4d4fdf4b69f2c2154db5b15b9ac8dfe10682/mani_skill2_real2sim/envs/sapien_env.py"
+        },
+        {
+          "path": "mani_skill2_real2sim/envs/custom_scenes/put_on_in_scene.py",
+          "sha256": "e8fa5aa31a82fa80699dc029388e81ab9c84f54c59fa881cb5825a0e21d31049",
+          "url": "https://github.com/simpler-env/ManiSkill2_real2sim/raw/ef7a4d4fdf4b69f2c2154db5b15b9ac8dfe10682/mani_skill2_real2sim/envs/custom_scenes/put_on_in_scene.py"
+        },
+        {
+          "path": "mani_skill2_real2sim/agents/configs/widowx/defaults.py",
+          "sha256": "e0da07386127ffb3234a40ca4f80b139f538da49692047a4000f777e065ee37e",
+          "url": "https://github.com/simpler-env/ManiSkill2_real2sim/raw/ef7a4d4fdf4b69f2c2154db5b15b9ac8dfe10682/mani_skill2_real2sim/agents/configs/widowx/defaults.py"
+        },
+        {
+          "path": "mani_skill2_real2sim/agents/robots/widowx.py",
+          "sha256": "4bb8baa4a377c13991e67540804dd21c57cc08c5203413bab922090f39cab1de",
+          "url": "https://github.com/simpler-env/ManiSkill2_real2sim/raw/ef7a4d4fdf4b69f2c2154db5b15b9ac8dfe10682/mani_skill2_real2sim/agents/robots/widowx.py"
+        },
+        {
+          "path": "mani_skill2_real2sim/agents/controllers/pd_ee_pose.py",
+          "sha256": "b3d62a3f46ae9eb69f017b91671d8d29de818a51e5aa7ac9066628fabdcf3538",
+          "url": "https://github.com/simpler-env/ManiSkill2_real2sim/raw/ef7a4d4fdf4b69f2c2154db5b15b9ac8dfe10682/mani_skill2_real2sim/agents/controllers/pd_ee_pose.py"
+        },
+        {
+          "path": "mani_skill2_real2sim/agents/controllers/pd_joint_pos.py",
+          "sha256": "9a61c2097260ae0ddb4b75df1deeeb72b4522778c8e9122559d0c4ac654f4515",
+          "url": "https://github.com/simpler-env/ManiSkill2_real2sim/raw/ef7a4d4fdf4b69f2c2154db5b15b9ac8dfe10682/mani_skill2_real2sim/agents/controllers/pd_joint_pos.py"
+        }
+      ]
+    }
+  ],
+  "defaults": {
+    "episodes": 1,
+    "eval_seeds": [
+      0,
+      2,
+      4
+    ],
+    "warmup_steps": 0,
+    "warmup_action": null,
+    "max_time_seconds": null
+  },
+  "configurations": [
+    {
+      "id": "visual_matching-087918e68b22a271",
+      "task_id": "GraspSingleOpenedCokeCanInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 80,
+      "episodes": 25,
+      "preset_sha256": "6d4af2255062c46e36fabb15b2b14cfa7756ade106ad2030afa7f2aeed9f05b1",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.35,
+          -0.12,
+          5.0
+        ],
+        [
+          -0.02,
+          0.42,
+          5.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-092a1c4464796428",
+      "task_id": "GraspSingleOpenedCokeCanInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 80,
+      "episodes": 25,
+      "preset_sha256": "33a820440d57ac77a2c538e4b20c4b2f7d82d5b8687bdb8a76b6a2fabad21fb3",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.35,
+          -0.12,
+          5.0
+        ],
+        [
+          -0.02,
+          0.42,
+          5.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-7e9673833c18beeb",
+      "task_id": "GraspSingleOpenedCokeCanInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 80,
+      "episodes": 25,
+      "preset_sha256": "a08ce18887ba1039296e11002c08aafeea4cfd6e9e8e04e5b88e950ee83c29eb",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.35,
+          -0.12,
+          5.0
+        ],
+        [
+          -0.02,
+          0.42,
+          5.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-8f01050f80c3ebe6",
+      "task_id": "GraspSingleOpenedCokeCanInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 80,
+      "episodes": 25,
+      "preset_sha256": "43b76fe397cc60aaa84a6cd6e2b078c00eec386933129ae8b058316c293baeb5",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.35,
+          -0.12,
+          5.0
+        ],
+        [
+          -0.02,
+          0.42,
+          5.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-963964da6cc0247f",
+      "task_id": "GraspSingleOpenedCokeCanInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 80,
+      "episodes": 25,
+      "preset_sha256": "b6c8cd53197ae23dd0433f4886a12910652e700b310e1f9422b9c81091421d3d",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.35,
+          -0.12,
+          5.0
+        ],
+        [
+          -0.02,
+          0.42,
+          5.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-b07b737a0ede0181",
+      "task_id": "GraspSingleOpenedCokeCanInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 80,
+      "episodes": 25,
+      "preset_sha256": "4b4fe6368a67376bd1b16f320a91783e06c911e528642829390b91c70b94204a",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.35,
+          -0.12,
+          5.0
+        ],
+        [
+          -0.02,
+          0.42,
+          5.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-b10685c85366d582",
+      "task_id": "GraspSingleOpenedCokeCanInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 80,
+      "episodes": 25,
+      "preset_sha256": "075cfd35bca61c50f935b44381681b83165f366782a1bb11f3c45502008f35d8",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.35,
+          -0.12,
+          5.0
+        ],
+        [
+          -0.02,
+          0.42,
+          5.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-b3f8e1cfee2297fb",
+      "task_id": "GraspSingleOpenedCokeCanInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 80,
+      "episodes": 25,
+      "preset_sha256": "a0dcbf1b8c463df6c40d9c9941fc3ac9ad37c4e83ada063ffa21d91183e3ff34",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.35,
+          -0.12,
+          5.0
+        ],
+        [
+          -0.02,
+          0.42,
+          5.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-c536155dffa233a8",
+      "task_id": "GraspSingleOpenedCokeCanInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 80,
+      "episodes": 25,
+      "preset_sha256": "5fc935ab1cddeae7a1642f101007b0708cf32624397d80aab60bd8a50261495b",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.35,
+          -0.12,
+          5.0
+        ],
+        [
+          -0.02,
+          0.42,
+          5.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-c6ebd15aa2cda49d",
+      "task_id": "GraspSingleOpenedCokeCanInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 80,
+      "episodes": 25,
+      "preset_sha256": "433a35b7f68afa11231fee38465dbdbc37d34f046736e54afed6ba88e333b3c7",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.35,
+          -0.12,
+          5.0
+        ],
+        [
+          -0.02,
+          0.42,
+          5.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-dce232306455b530",
+      "task_id": "GraspSingleOpenedCokeCanInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 80,
+      "episodes": 25,
+      "preset_sha256": "7cfc3387e86da8c97517b3dca8510de07c6d11228eacb0ad99618e2bff659d92",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.35,
+          -0.12,
+          5.0
+        ],
+        [
+          -0.02,
+          0.42,
+          5.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-e58e93f5bc7b58ba",
+      "task_id": "GraspSingleOpenedCokeCanInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 80,
+      "episodes": 25,
+      "preset_sha256": "f25ca2c32b91b8a6af498b9726a57eeb1cd9f4ece99be5db420b217ef89765dc",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.35,
+          -0.12,
+          5.0
+        ],
+        [
+          -0.02,
+          0.42,
+          5.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-5227b3e5768f9975",
+      "task_id": "MoveNearGoogleBakedTexInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 80,
+      "episodes": 60,
+      "preset_sha256": "9eedbf2f5827c50e431fb3ab8d1915bd680f3bf86bb542d48fd5fd8b34e6b698",
+      "variation_mode": "episode",
+      "object_range": [
+        0,
+        60
+      ]
+    },
+    {
+      "id": "visual_matching-586d30be148151c4",
+      "task_id": "MoveNearGoogleBakedTexInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 80,
+      "episodes": 60,
+      "preset_sha256": "c44a57f17f86cecf6ae8dfa9d8b66fbd64eba38ad22c5363f25bc989cdf540cd",
+      "variation_mode": "episode",
+      "object_range": [
+        0,
+        60
+      ]
+    },
+    {
+      "id": "visual_matching-87c55c84aee12bbc",
+      "task_id": "MoveNearGoogleBakedTexInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 80,
+      "episodes": 60,
+      "preset_sha256": "e7ca792833b7bf5f68fe9d28b4879c1a324e4870fe0fba9541aff87e84e01971",
+      "variation_mode": "episode",
+      "object_range": [
+        0,
+        60
+      ]
+    },
+    {
+      "id": "visual_matching-ee36b477be61951b",
+      "task_id": "MoveNearGoogleBakedTexInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 80,
+      "episodes": 60,
+      "preset_sha256": "a4e0d4b9d569d62406e83588aa80f06d695b8ce6bc11e2cef57be1e1a6caf130",
+      "variation_mode": "episode",
+      "object_range": [
+        0,
+        60
+      ]
+    },
+    {
+      "id": "visual_matching-00c65529bd419a98",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "2bf2f0d3c9c802c856c02e25334d48dd3cd30aea5cc7c7d14059c9f9398994d3",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-1d29312d60a1ba10",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "9cbfcf420d90227c0323edc9c93c349b011dd36e5ccee3b956081748e3023ddf",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-2204548d36ffce71",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "fe359e361cc5d27b88f5f988cbe9501f6ce5ba897d598f20f4d59fe9b84debc1",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-22806a6254feb522",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "435b430dc6157b2a2883893112d41d7f2699afb2a1108439089fabfa4edbd39a",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-23cac70258a66f9f",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "721706537f10539912cf0c18e31af27c1f01cf5518037840ed9ae650a4f27cd9",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-2572667de3397e25",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "9941eddd0e890ccf708e1b86fcf93498ea74ca72bd8625f14c175e408d75befb",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-2f43c27fe9811e1c",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "2ce6ef5ee27373239890a8c94b564e71d867e2c513d1a539e567bbd314bd8e85",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-33844809b73dec1f",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "e383632bb187e597267cea118de3e61702ec6e0e6e699f9cf16cb83671553e1a",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-36a276a6240a602d",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "c89b364ec79932483718c4045173a84a10c8e537fd253c6b9f01cfd246f484fa",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-3c92877cff1069d7",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "6e75d3de37cc0b1b3e61ca431520141df813ecace265f7680dad64275d380619",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-42fedc45f032eea2",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "9a001093d226b59f90b670e9de53e9a301aad676609822d039efa131eeffd849",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-4cc4d54af9595875",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "7648c0104d7005ab409abc469fbcb9c47809ee45dc3b711eeb935eae1b608225",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-4d42e1bafaf170cb",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "df1bfd5e6b7e33e388b647d9c7cc94a6831548ef2b2f0fb1e78658cf26e84252",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-4faa7349c7aff78b",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "da4e2bd106defa91b13ce8a39a70f66cee6832ba641f9513af5a1309acd2e182",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-61307c9e6eb3181e",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "37a885dcc480a22adfd5e599db727f5d373e489c1bb97fe036ea7b5e5d76ee64",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-773d5ae457a6068e",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "b94cc0c512c24a0f15bde4c45a2713ebde76dda0f2abb5babab93a9c23ef6ff0",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-86fe1183ede782e6",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "7c4b34b93f8df8ddaae4b814cfde217f7ffc1ba8018883bf0ec4546a5d3a22a7",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-8c42d6026e40f9a1",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "e90719cbbcd0c48fff9952d164baf2ad0432ea01ebdf5953b0114a8096f6968d",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-8f381a3859170b50",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "315f4cf0d4536f0d32e8581e870fccb98390b25f073cac3ce5c098e88a8b77c2",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-92093d53094c05dd",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "c72025681d8c2c2572bbe2f4206084e90b27d5508936b0811865d3db1f52e09f",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-9350e1b49955e231",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "d72af376a845f3150e1defc46ad049372aa405158879fba154e9054271323f43",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-9d82c7d747b69f05",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "b05e7e66769755b41c914ac922c1163d3780aa99599046b096d2f664f41522a0",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-9ea1de66c16cffa8",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "7c9dd1b62a655e264bb7bdd48c9bda401a14eab3e7e3279bab9e0eaf546982d2",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-a6fc7813a6827c6e",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "560c55f0e7e7858ae2c3794e21640b3c58d9f22d4ba0b66acaf7bd5827b5bfe4",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-ab632e87bf492507",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "2721fb23938364af345fef0a48f35ebccad3aab7c9ad1bc8ec9bf6068f880d0f",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-afabd88cc89904bd",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "2a993de5e4eee38fc38ddc512d6529814a23c4c112b6e12d5adb61821adf6a26",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-bf9821ea40ec6066",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "cb3f2c0d0f63c5a843c2f970c82549289037a0ede3975160cbb8b1dfdfcec5df",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-c24194eb23a4eb85",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "2544270b1685def04b8255cef39d0e2bd6d742cf931c991f9bbf329d0affc537",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-ccc70d1fddb1f5fb",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "ff41b99c83964b769a1194a603e914f844bc42cdb287dfe758adf750d6076375",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-d3c7f736b99a801d",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "5fa275afd2c3af59c1a684bbcee578bca8e036504468c8db1317e9bf2fe4b8b3",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-e2eb578db1938147",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "4c53cd5018f679e69e8761bea68a96664249ff8bd4e2fe9d94026c4e972b3993",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-e48e77173e2b3e61",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "3cd354582c018f522166641b71c0fe3e6eaf0d204fa42b3bae1aabefff5d8372",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-ebc571e48a345f88",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "a3f481ef954b21fab223b69beee2fdf7d4d24db4382fb60006d856e9f562ad56",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-f6ff9a45c3d4e4c5",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "65aa09286ea3f69b176757e03ad4b74bb005ddeefbd282964fa732979fc837a6",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-fac2023a801e60ea",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "0d616b2ebfe7ad5391df558d30b9178049af0541e59b1bc1d9015d2536f0132e",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-fec0d2fa5dac5bbb",
+      "task_id": "CloseBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "9e66c12b8fcf05b223ff010b18fcd274339ce0cb8915c1760b4f7b37ddc5b625",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-0a997530350e919f",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "2b37da03440b5d304af9f145572c1c7fec1d58faeabfe3d3e729d99e23c2823e",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-108c6ccf35806735",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "2547d519039a1cb67b996a24df6252c2ca9db714645c5f03cac34233b8afb5dc",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-14e81d598e64c6ff",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "6b3607e6e2df3833dd3ab65b39792881c70278af0973253e07266572840bdcd2",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-1d9d602d7edcd648",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "23f831b38dd5a8a4bd8ab9c4da453fccc655fff4b6f79ff814a92e95b99532e4",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-214e28ffa5d7aec8",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "b8a3c4dd82923495515727205d0ff96b041f69889ac7289177ecefd2569d1bbe",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-27e728b73e3b5b06",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "cc7a070f75f7ac569864a5f0249062babf1acd6e91d5cb77a5f05a2d2f972abf",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-288c546584698c93",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "a282d1b2d321c450973645cb30c192b0625eeb5985e51212497be961f19913d1",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-38aec20dd0583076",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "346559b0d7be9645a5f608b970760503984aa6d901129260207598ee4fdc6313",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-39c259d58c147b01",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "8796314bbfe378694a64cae81b49aa35a52594533f410151b21b3bf320178848",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-39cc2ac7986485c3",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "cd39e3783f0fd4c724358f08814df5374800b01df8fefe7884389588b5aed6ef",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-3cdba92ec58a4ed2",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "7762c5245f438e78a3f5beeed866d00060b5720d1ff03b5612a87b45af864a28",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-413b8c352c0bf794",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "847459a74345504ecd390d8fbc6f771bde001af30e71e5bf89cf105f22d28557",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-463c990d7f3cb69b",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "fae1297bc66991402fcdd2b8c38f893f43349e87e1d3f206e6601e745974e1a6",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-4b13a9be63612f18",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "eefdae6abee18a5392c7302320cb49c9ada187353d8b84ace937381390dc4014",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-55ce4ccd31bbbcad",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "1e328b6ed66faed6545da3410f16b040488fbbc288e8654753e261fff5665def",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-67e0e8dae365ff36",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "93e13d54e4549da9da0cda31d1164f2711bbbd054aa4d114239e971be16e99a2",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-6b34f399b58298b5",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "ebbda7bc4636152cc92fb115197be1b3676c9fc13e73be6c74592d1a294fd28e",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-6ff301acecf76bea",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "5fe88dcf3d413019adb7977197a34289ea9833d683ecd23087543a291f385c3b",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-735ea26e4f9d6113",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "e1d89e2db86c3ec85dd7d61f80285ab172538865460aac7383588987f441ea7a",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-80e661f80c72e9e4",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "654893c1c44a25ef2065c3e9bb72a213799fa80ebcba15a9c991170a5bac5869",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-8cf3f88d6eb49f9f",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "30a9d98c41b6eda727bc56858b37038db45a203b45975b3c597fcb12b397e2d3",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-9a37d71506c6d454",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "847f0c4f1544c15b103c2da3b32c7c922313a8bebe00d40be898ca4e2f8d9417",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-a4fcd39a372e1b6f",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "516c588c3d52aab32c7f40631e491b87d70cfee56b11fcae2fb8c93e9815a385",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-acef186ca2b94891",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "b966f470d2b365e43c211ff525373e88edef1d3f05396545c5aa0ac75422cc1e",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-b2751cc9a5a9bb4b",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "f7cbef01635401253ccd3f7ee305cd4b7d7f3461f7e94cf6b5ae9ac45bb8ceb7",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-bd20a9b5f4877fe2",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "78373527e02c60c1a68137e4618249cb2b136e2965170ee79a9627ec47f3a31a",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-be9ec8a9ccfe96bb",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "d996e281b841eba289202f2dfee3694c9dd3670c3a34e1eb5ea80904e8672cd7",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-c41b2620e8d53b2c",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "f0dc83904c5c58e06ed249583827ec6673383413ea28f90e4e128958cdc75145",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-c9b02161621fe364",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "9f111277133e4df1c051f6ffa72e9aaac8cccce025ebee92fc57ffeaa0ef750d",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-d19137fc1fe3dc12",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "569c49fc271b6a4fd1e02d40e8a8ecabe022a8645c054a938bf79e5383c3c51c",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-d3404b1c8d3cca2b",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "2770e91c2f3b86fab378f23de563f23c9eddc01e0eb0bb2a68802a294a58df98",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-d35447afbbd14ad2",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "e8e471a7b6febe39c7a0ee9895568625230d0e249efeb0eaa889c21fd51cf9a9",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-ef286d65ecdd3533",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "6c79f3a1acba239895f0e4bce82122a9a462659d18f353284361135ff9b7ab81",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-f660b1779cec86e2",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "ff6274718f8fd232117fcdb5b53c7d119e3c8361139d0adc8e7f52c39db867a4",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-f6a0e85867c9989f",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "37f0ef8fa64effb4291e2fbe6ebfd11bdeecba5bc710313c3965b82a31bfed55",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-f937f04164452b77",
+      "task_id": "CloseMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "9a719da066110da80773c9e479a176e1a71a993832e848f323daa08454013651",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-0f9724907b313d69",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "2732af664834391795fd4624da922cbbb2e269c88cf378ff8e97803b2dbfd263",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-111a8800ee378c81",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "6efa06605e883f6fef9d0dd1d463c6592478291b019ef04b6200c63c7cb16833",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-1183ee74a889a447",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "468215611b41e1bfaac760a2ce17a6ac9f3f2c111965a1a2307e80e98db2afac",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-23875d9e0e84d4b3",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "5073518cdc3a93c9e3b792443b6b4c7608e30b258ad28a093372c343f6534428",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-3f100a5748db1eb2",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "5cf21028122d72519b79f633558673f1b7b147a6bbec8598b1199e74c3a2a7f2",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-40d1fe3242991ba1",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "bc0ef234c67bc586134dc2549a160123a2b5f8bd9fcbda50acaba860754aed26",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-412be9a6f43b860b",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "319c71127a4cb615b3ed51b0cd053b6c4a030ca187e974c6565c340d6d00c63c",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-4a9afde523ac5341",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "91a0ffed632200ee31950b5cbdcb7f567dee22023a236378945bf6067456ccb0",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-4b8540284895380c",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "28c079b4070b129935980a65d6f73d70abb7d0bb48ac5e23b45d4caad1904fca",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-4d6cf7a3e966949c",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "dd2e1012d8b03b234d985e56d5ec4b7d5d2b2230ca24ec9a343082fe4005e499",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-555540d6583a484d",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "c380cf530092ef8230a567971ca3986314145f6c991dfe9d609805026c807beb",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-5932ec3608d93619",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "e85dac1fd950713ea5c4c2e685454073bf15c98a1169660150a88d4f4cf5dff8",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-5984652d460f837f",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "8e4fc1fa559813d1336e0db1ddfab30b1dc36617a7f77a47eed47b2c76626e4c",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-59edb6639d8abeef",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "decaf79a978f780b76bb87653259a81b777fc8c0cd039a19dea8f2236d6f0dde",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-5c828b8eb91c0048",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "0c103fef730d1a1d0ee36c62dbc3b062b2853170cc9b5db0a11fa2534bcc3151",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-61ee509525989dd9",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "b30583032a0df5bfef63df85cd93eb4e21dcf42e0bfae4b9e2446ed16588701a",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-67f06d5fb3a7cbbf",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "6c7e6437957d6c7000601ede601e2bfaf3fbf52c8b5fc6b10dbb2bb59a27ac28",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-68aa2eaeca545c2d",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "0039c1409c1c6e9ece710282272dfee6e1eac8729d221c8ad439324beef2678d",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-700192adf949541f",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "76c184e4cd944e5ee8e633f37ed2419dfadea4035784553ae04937f94c80a1f9",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-7fbfa8c614d77903",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "4f411847d28de97c7311f66797da9c9a69f113a3cfcb3e52e26ed42fd12711f3",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-8f7d13e7f33403f2",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "649c8da36d090927a715946f7d1696e3d056808fe5aa1bdd956e779b31d32dfb",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-918a3e1ecc466d7f",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "e3b033e8133f22f7ad7111126600b931ddf5285adec67f9d67dc8cf53c53406d",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-9c118e3e1694eca7",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "39e40eee3db768d5e69f088a5ac69016aa0c333ece250a2ceeb82e6350250355",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-a9c9a7a69bb2aa35",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "4577ebc77c42be9f118b8a324ab891f0876dc3b7ace06b03d36511e489275190",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-b066a43ba4776a4c",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "bd280b63e9f896b52c09aa157c4cb0ef9f2df9c56ac9e3c31510fba6e5c5d9ef",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-b617c65c14599c6b",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "ef60decbe67e5a754d15f1b820ed1992daa36ce902cb0c32df06650b56d28bc1",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-b80e70778c7cb58e",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "78623826f1846c3ecb6bc82f16c08f1e5412eb5521f59976502d24f2de05f49f",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-c05a2d5e50a3d3f5",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "6f3940e0f00e77b0b2931a9b35e9140440baf10924252bafd71ed6b75b00e38e",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-c4aac11aaa54536b",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "88e93bd3c409aec3e0e4be2fdf3e11bc39f59d8c8249e32f67995e5a3a7b1482",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-c776c422c95660d3",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "bbfcf666234acd66da049997fd4c8355fe3bfe7323ba64a03462ad0c55040bfc",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-deb6a002276edb39",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "a11fa3f4b9a2cdc41b7357f227db534e0d4c7f95dafb4435293eef69219032ee",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-e6e37bdb844853c7",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "1e6e294e73e367b2c2701471a405a98066c730e7a284d32215e18a15eaea39f2",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-e85189b6505c420e",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "730c8604c0e9f2b461ebc430418640427150008fe185abff60edad10b437f322",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-eec0b1b00e0fa745",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "ef0dcffe9f9b3d64cd23573a6128b9150b414170cac1abd545591fd8b6873aef",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-f68f9df4761e14ec",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "7f0651cd5c976bdeb3103aa57d857e8a78b000458c9459682e76d84255ecb86e",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-f71413b9903caf57",
+      "task_id": "CloseTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "422d5ee8671a22d873651252c9215159f27800151aed90ac3b685e900c9f64b2",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-02062e1217f77b8a",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "6f40a54cc9b0bf742246b0afcd48e77f07e2ec38f1967d85f21771a93aa861aa",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-0336e51afacc9c3e",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "b1d3e34b1276af43911f13fbdf6d6624a28c82d3464da75c7d3472b6ea05593a",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-08d5fc121704d172",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "2acc2ce6ef50cb86e0219b6cb1ff161f6c17703bc859bda5afbc996b436ad624",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-14859785bbe7d152",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "886988ff997550cb3411ecf68651124833a59e01a2b28a4ed055cd093bde167b",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-1f904e4797e8278c",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "4963499b46c98925eb06abcd6b37b99adc7c931ac51e70d2babea8370ce8006b",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-20a27eda4c54e597",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "8957e243007dcfa4c72e8bcc29c9b10db462b9616f4caf647d7e74fe7bebd988",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-2b88d68681a05ff8",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "1251b8ea80c7d27e1a5a5c933b13ca4f4bdcbbad1e56136de97fd073f8288880",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-2f281d65a2de07f1",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "c562bb35584334c716480ff2680829730c3fc17892b883bd8943c504581f10c8",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-3406e81a4a7155ee",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "8d7154e8acbcca8ec1d8c7d704a43917a0a3628d6c69596a3f536fb853e8ab59",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-3a360c1e4f18ce71",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "6e70dfba2e64a2b3b45822f5a7858f511bc2c1dc98bd5c2cd93469e7397d2516",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-3f5ad53f44c76825",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "016e9a92a57502b34bd10161cec3496b40d8b85874e8843b455c7d949ad7a0c4",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-4b4d405e7c3c0a7a",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "4f856a473c953041ed271920783e7ca63a1c5783a396168ea8f8eac17cf5bc3c",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-56b4cca428c1f1c0",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "0e87bc36e25b7f774dc93fe32b926217554e07ea864a802d4080c015b64c772c",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-5cbdda0595e53473",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "bec3aa8d10b3b8b3b231809106e65c69bd25510ff85c266eb8f5549a4585b529",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-6027a2a890fa1879",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "3f9db67a6ed8ff0c9acd98b35ab42eecb433d70abb68090fdd2fca773308fc84",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-70b460f349d954c9",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "ab89a6dfbfd61077a6ad434840ec4a1bd8ce50b4d17c49b54fefa30cb4ed7acc",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-71c5af1791040a73",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "eafea4df61bb46d0ed07d05b42db9da525fb2f6fec730404056a912fa76125b9",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-836e93ac5cd8167a",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "1fb959ddf9cb77f5be2e25477911cbbca439a47c2c3f0c521abf9b6fe45baead",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-8e5a1bbc43e71e32",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "32dec9a24fc5b90f099ab1bf74e68a86fe30861d19809957cf489e5226fe5cd9",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-9fa02e792592eb29",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "e26eadef4f2b999ef1ff1c06e6acdef5d0bd3196844eb573163bdc3e640391c4",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-a0f05bf03f5be9db",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "c8a8545a7786a759c340c22d31b8e29d32747b9f12d6129aa8b0620e216b2c5b",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-a3e7302dee4c66ba",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "567f4c2b11b3025558cb6e7bd1cf966a857a3810a9be6d6bad1592e96d63846f",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-aab879529c2ca4af",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "42c94dda6eac482cee1010683b03aa54b50f2d7caf1c3d2fbb6c7956b36516c4",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-aff0ce7a9c113163",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "1d50b1c89cd56314edf5618d00b006bff790d7d96ff2e67175dd0af6fa3b8015",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-b1a2dda377d4170c",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "c3c4f0af993051c20acd48c7657d1bae3172ea7aa15858b19082d042da105f14",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-b584c6254ee3e181",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "0b08cd30b5feaea4a3f0cb1d3eca927272d60026a2f70cb0ebdb06b04aed307e",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-bb63d0461b11c8b1",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "ebe800abc08ed2e582077725cd2715a375510924430a8197f7c058a61de3c15f",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-c5e3ab963bf580ca",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "1bf283ed9082481555a5c0463a26c667f1bb4bf3512a09f37b9c1d5aecb92241",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-ce734a170bba578b",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "3da81c87f3c7c1bbce9f946fa410456cf4db3110992f2889dddb37018daf09c1",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-d27a926876c4c981",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "cdb0ea9e18dd78a64d1da338a837eac50eb161c1a5220dc3e32457df3292547f",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-df487b9d287865b4",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "5949870b5328bcf66dc795491ada2a130210b1a177ff7f2c20cb37acce19fd34",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-e659b7659e273d64",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "0c60111e19e7dd357f6a09529d3311bc30c7a8f12c964cbc2b74f78f697839af",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-ebf36e6c95faaa92",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "b6d92cbf5901daa0a3bd71da776c240df540dbd16fe0775b96384c94e5b04dcc",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-ee6a36de22aed0a1",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "fdd7eb3001667a7198da2ef613d9ecd1d7d773dd83ba47b9d52c9e2d63adf283",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-eeae7c055199d9c8",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "f213e8679ef3c5fc19ad61d3f34cf1c3e93022ec2c6e5ba44fdafb7d4b2e343c",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-f5424f946c3a21b7",
+      "task_id": "OpenBottomDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "9d18e6b564e966875cd26ee3457744d476a8cdec392b411f5f1f763e7aae61b4",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-0119c203dc48b1ca",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "fd2b71f1cd8899faa5ce1fa6a399c1a321d7ac8ad9606fa0a588c7a7a93f8d0f",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-10f51e7705972979",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "fe57888bdf0e823f73ab2991a12c3ded4c76c12f184f928468eff6a2c35a9a5a",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-171e1911a1e03a5a",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "1b108f066b35b84663938153b94d2b8a5c516eb4c20ccefa4bc31fd040f2e487",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-261f29fe45f840fc",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "99cc03d730595021e6c0c94987a860b771c958dd19e01bbab58d9dbd65f97fee",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-3bc43a253b9eada9",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "684902f07295c796cd51f52bec2db990526238d191a480ac8bfcdc5f07e681c2",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-3c24599effb0323d",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "e701d225116045fc5404d2ca751c51713cdfb67fd99a08ad6136c292a6137b2f",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-408cd69729378675",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "44d2d4d2ae9998d6e047e9b3438c0a7dc39265c8effe23566c288a6b464f5b4f",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-454954636ccf08dc",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "52745ab48cf403cc3b4024fea63a732ad1264b726660c94edc74e1b1e7236392",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-4c785fc7e64307f0",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "660426776a5b3bd17eed5a3f7237aea3dad82500f0a2d52140cf5b5ec146adf7",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-4d4c4ae3c6fe62fe",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "c0c196194925229d7ec3cf5d4712785fdb2f752c0f7d7b84500591caa108a0f7",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-4e8599523607611f",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "c8af37c4cf41eac743f5d972d1e959d9fb47a9f9a4337c65f1d605d2367a869f",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-53791af4a7ad9409",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "4965e38da12df1bc07b8b175502309ad828244ddc64c9050efd4510e9a07fa0a",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-5e22497438229400",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "a65745bada4df71833c70b2cd7bede13d8bed524cd4a61cbbdbe6489e1cfd861",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-65a96943cdac1e3c",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "53e75141413a58463875b135f31192c91be41912eae8b21bf0d67f905294aed0",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-696fe76360843570",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "7e26bc1b8ea303f37e3f66d7bde0370da6eefa208489b59c54b67a9b460809ce",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-71caefc8c9207cda",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "a5193ddf776eedb972aa5a3510653c2f027929e4ca53e9a14ec8301a0b80022a",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-71f56588fd429186",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "a07094d360cc92d1bf20c2ed542d82fd8b92bc113c4359e7c056b65c901012be",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-73c8b8b899e24a15",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "c18c1e81948c5e8700ce2140635ffa8912e6b30085edbc1d5a5c6c84788700a0",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-7965f1763e22a6fa",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "cf7ddabab332f8d27f86613ed7f615da961a73ebf8d4d4924f25389401aa6fa0",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-79c5feab019f8881",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "fa0a4d05988f47d7c32ad6691200924b906c5a1e4121cc85f3c75119f92acfe3",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-7a4371c06b7b263b",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "c7210c2d312ca5dd30b0520e720c7a3e46cd11a34c2afddf8e48006d43ad6631",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-822716d8a9759f23",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "235ceb2c2938c41b7e88b7cb081bdd21fed4a1934d1076e418f7f497686209af",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-8a164f963fbd0e6b",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "08b64c025339e36ca6166734de9c9ada568f1a0c80bd8afa5afd9d07cc69c961",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-8a23f6a9bca40dfc",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "be75fb7a37c297b4f09eea1e4ee7a938486dbfb42c48551c4ca18d80080b3c1a",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-93c6ed6df9578c88",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "c75a24c70c5a573bb8117ac7529740adbbeac185cdee9e2cd4d23eb27f5d1731",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-94a65c474dbff55b",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "465898239c6f0e347be6b8ba5b8c6bed271bab084283686b301998783f495266",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-951480419d615499",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "c2fbbbf20751de8181d13e0e34fbfc3270d55082ec07d8d6ac50a06a240eb63f",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-997e42d56baabf7f",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "22988b4981269c8b8e52ea64913d9022119699b823d2d0e863d41cce63bcb4cd",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-99b66889ad18eb79",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "4947657a8efb40561db3e28250d5f0b5eafdeaad91720dfc7b46dad27907f98a",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-9e69a35d2132403c",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "d9ad51378318e997c518bdf9c6fe3df6ba20086f9ccf26430a20ae57896bce6e",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-c3f5d6b561729bdb",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "5e1ec31fca6064e36e1bf3eff96ee32f48fa9c73934494270fdebe0d1a13c0c9",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-d8cdd60eae8d4b1c",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "545030f31ce5ab8bde3f9584c141f183794e024d592b1c0612cdb4e7083c4d7c",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-da8dea17abe52de7",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "456ffd869f713bd18d6ad83eee49ac0bd4a11dcbd23761438a6478283a2c7811",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-dd1db7b9e2ba9ee1",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "c3ef295239779cc73b06c4d3fc5bd85db7baf049d813ef7d3ae790dad1d40440",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-e19927cc0c6073e6",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "e6901f66943fc70985fd173895290e9f9b3be9f102ecc624597b7a806dfadbdf",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-e80a9b1329ac442e",
+      "task_id": "OpenMiddleDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "a8bfcfc560c50d90c431b0223b525d8df19199b9d98439b60ba30b9d68c30e86",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-01df3f687cc96183",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "7ed670decad0a465381445a24044461598ec58a069b859dc8668138f996ed1bf",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-0fa07a00cd1cd5c2",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "09adb78aa55de5d118e1ff5ce6caa8202ed9b25b882eefb0980997de86df580d",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-1013323e293b177e",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "331d7d4eaff2d4eb40dad37bc443a0b5cc4ecf9733ddb06ff49781d19d62d61a",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-10c62528f868fc2c",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "8a3041d210bfb33fec41bd73b9f7c5ece3b853f458a6b0ee5bd269e7d90136e2",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-27119818ba1efa17",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "4d3c65d3280feabef118cd9b25583dccebbfa8bf795b057740a2a113681a07c8",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-27c1b3212f71e0a6",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "96c315e22881ae684a9de07c3b43d549cd1ce7f2129df11e99bcd54cd63c7ead",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-320f2544df5d60a2",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "6d3a112f79c187513190668c975522db3c62b10c57996d2d07fc1055208f098a",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-3f134b1e9865bcbe",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "de757ae4c98fddc9a57801a3267051a430a35c02f7a0b98fdb4d513be5760a0d",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-4103f0e13385e667",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "c6acd08867929d88579cdfa4e441964b6d94249ccdade1f54435874f5d702cc4",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-512d7b6f3417e127",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "3e26884a7f55b90d33066fe234bdf3075b15423a203ecbeb4e9c1d0f486ec04f",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-63e5822e30a08d27",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "74bc71133ad1425b07e900687b63d4fe2ba53433099b62b3ddcea33fd38e602d",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-69491bad0bf724da",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "1d4380e971c3317242970d2ee4debec410bc6aff21f93ca5d3dc04cc699cec33",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-70b528eddbb1a7ba",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "cbc8feb28d146a098507274cb914255a8c56e3c60f0a2f2e3d0f1b23478ef6f0",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-73f536385c94734c",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "ab6915392fca7ab7e587a18754a83a91e3ce709f5fe37ec6201d683df7b34877",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-81cd94888d4aa6f7",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "328cf042f429b726e394d2093bcf7f4a87dec942c9d16868375a23615338bbba",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-8a36581d2904b365",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "c6a1c2725f7eed69a705e38bd8c1e5f7d6c55f1226710ed44216af2764046bc8",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-9351a47e5868a50d",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "52d510e27bb258277b0c9169290bff7bbb6f9e2c9e5215e4ec3a814d75d99885",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-9384d3b4fda32515",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "49d14a1f5942d3083bbd328c77744fb5c0be6a669db3826227293ad2eebab0d9",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-a1830fd49d936707",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "68b84c1d2284d8361492ad38f022c3439812aa1a49c1ed348a2787559cb69be5",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-a69d6057c0873330",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "a9c68a839d32a90e63327e1cc50a7ae8b723edd833b11f55e480d03d8d4a1cba",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-a7231b2a0e90bc8a",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "6ba92c4ae9d5877244a32b9cb81b52ab4fb64a3924dc213af86e8c57535823c7",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-aa12389a2b470a3d",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "96e315b7a0dbb6089ef1e08e186d565d781b6eb6992b0d5b83de13d70ad5049b",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-b43684e1509471f0",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "12b3dcb056a6f2f0aa74b148c94e336935fda2ad157b981194d776275a6d19fa",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-bb1fbe0784bf6197",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "c6521dcfe474674a016c9c2719ebdb5e9566e13704f4d8398d9379d033cc3592",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-c3a7fe6b36e66a59",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "193c301a1e50c558dcc5eeb16969ebac20ade48efdaef30e4b6bbacb09149475",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-ccb3a89972a6da04",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "5b4942013e23169ada75cff08dc712699fec7e9812bbf1842e379a39d7f2c302",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-d281921e9d1ddf73",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "b7898ff3a8c91da04ab8863d918ddada26225f53033840a3eeea8d0c154824c6",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-d52434dea10a7c43",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "c9724c18f26b8bdb8cc6d76843ddc279c92b3270d59239e21f7144ab4b61b148",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-d57853fcd52ecd23",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "67ba291520a187cf86a0692340a32cbd8a5fad8977d54cda1fb3251a3077a367",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-d75a38adfeb1cb37",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "a6dc0f94c2f7928a22d4480362c1a9a9bc1006b006828dcd3daa1538540fad11",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-e07953cab22c2846",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "30f202ab2329bd241a5f38b0ce6c0832c332fb9c4f6ebb4c6f9a2b4e90a2b615",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-e36cade0dc60a56a",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "2a27499cee0ad43b090d91747a4508408931a0483df9527a6cd1ef7d3f99e2bb",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-e66a12e8160a0380",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "b5c7107d403533a5d55c245f62ae8cdd11b46d6148bcd7cdd09315ca95aa7be5",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-ed2fb211e885f79f",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "40e01e9bfb38747e7b7817d12026a561957686e762720b59d8289b6b88028bf1",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-fa81e3e964fdf9a1",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "85297f0c883fc9373f63edf8b753458396a99a5aade6a05ab9f07ffcd614d63c",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-fc2c009d3aad7334",
+      "task_id": "OpenTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 113,
+      "episodes": 1,
+      "preset_sha256": "46002ee1324556256a4d826aa48d3b61723f1984c8b956553b557c33735ee9b7",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-1d1051e612de8616",
+      "task_id": "PlaceIntoClosedTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 200,
+      "episodes": 9,
+      "preset_sha256": "90861333b974c0c8b7f0eb3895fd76c14462a50a0489bc9bd2d70c8f4a4e7201",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.08,
+          -0.02,
+          3.0
+        ],
+        [
+          -0.02,
+          0.08,
+          3.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-31649964912776e5",
+      "task_id": "PlaceIntoClosedTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 200,
+      "episodes": 9,
+      "preset_sha256": "9ab976899033217d54a427561388d5dfa83b4780d8cd5cd876fce09d6c1eb68e",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.08,
+          -0.02,
+          3.0
+        ],
+        [
+          -0.02,
+          0.08,
+          3.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-55f65bf8e9dc29b9",
+      "task_id": "PlaceIntoClosedTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 200,
+      "episodes": 9,
+      "preset_sha256": "3a380a1e0236b8e63f0fae18b3bac1e66ba60e61d28c3a7086e825f55c228fae",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.08,
+          -0.02,
+          3.0
+        ],
+        [
+          -0.02,
+          0.08,
+          3.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-58dd249c8bfc57ca",
+      "task_id": "PlaceIntoClosedTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 200,
+      "episodes": 9,
+      "preset_sha256": "1c1523e8d793094c0cadbfe865a91f69357b94dc091c7e1b0256bbff263b38af",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.08,
+          -0.02,
+          3.0
+        ],
+        [
+          -0.02,
+          0.08,
+          3.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-69cace0e08d56026",
+      "task_id": "PlaceIntoClosedTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 200,
+      "episodes": 9,
+      "preset_sha256": "2c2141b5ced173424ff735efe17a30b121bd2a614ea4952b9196ba4f9b31b2a0",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.08,
+          -0.02,
+          3.0
+        ],
+        [
+          -0.02,
+          0.08,
+          3.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-6bbf5199a8c94c25",
+      "task_id": "PlaceIntoClosedTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 200,
+      "episodes": 9,
+      "preset_sha256": "9e609391fed355c86f822b7c129a9f6b8df12c0c46156d80fbc1b99b0efbba64",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.08,
+          -0.02,
+          3.0
+        ],
+        [
+          -0.02,
+          0.08,
+          3.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-9613d5af6b3d3d0b",
+      "task_id": "PlaceIntoClosedTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 200,
+      "episodes": 9,
+      "preset_sha256": "cedfe93189216f4adafa5ebd9844a7d84f7b9028d38721ceb29463cbe96cf25d",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.08,
+          -0.02,
+          3.0
+        ],
+        [
+          -0.02,
+          0.08,
+          3.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-963cc362a77f3736",
+      "task_id": "PlaceIntoClosedTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 200,
+      "episodes": 9,
+      "preset_sha256": "05559a98970c7387aff548278b31aaa098c2bdbb1327a716548afaae52023956",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.08,
+          -0.02,
+          3.0
+        ],
+        [
+          -0.02,
+          0.08,
+          3.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-9725b4e8a1fa1441",
+      "task_id": "PlaceIntoClosedTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 200,
+      "episodes": 9,
+      "preset_sha256": "1ab1ee2de120ce3bfc37425d9fa626ff02b16b98478ff5492d1df3f19c7660ed",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.08,
+          -0.02,
+          3.0
+        ],
+        [
+          -0.02,
+          0.08,
+          3.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-c70b0cda1a894390",
+      "task_id": "PlaceIntoClosedTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 200,
+      "episodes": 9,
+      "preset_sha256": "005f1cb040423f4ed3421f5da2c2dad898d566a4d027772c0444a4c176e9c3d1",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.08,
+          -0.02,
+          3.0
+        ],
+        [
+          -0.02,
+          0.08,
+          3.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-cc79c86fb2332b64",
+      "task_id": "PlaceIntoClosedTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 200,
+      "episodes": 9,
+      "preset_sha256": "f51ee957487a2b1c6802c540a9fb6a3458aa8dee4f9daa23604c33ff5cc7e6dd",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.08,
+          -0.02,
+          3.0
+        ],
+        [
+          -0.02,
+          0.08,
+          3.0
+        ]
+      ]
+    },
+    {
+      "id": "visual_matching-d06650f4a9094953",
+      "task_id": "PlaceIntoClosedTopDrawerCustomInScene-v0",
+      "groups": {
+        "robot": "Google Robot"
+      },
+      "robot_id": "google_robot_static",
+      "max_steps": 200,
+      "episodes": 9,
+      "preset_sha256": "78625eb895ae380b7d1b58d8d48ce73548eb0c17c3686fbbba6ecb11a7bcb0c6",
+      "variation_mode": "xy",
+      "object_range": [
+        [
+          -0.08,
+          -0.02,
+          3.0
+        ],
+        [
+          -0.02,
+          0.08,
+          3.0
+        ]
+      ]
+    },
+    {
+      "id": "bridge-97a5c3c64199a1bc",
+      "task_id": "PutCarrotOnPlateInScene-v0",
+      "groups": {
+        "robot": "WidowX"
+      },
+      "robot_id": "widowx",
+      "max_steps": 60,
+      "episodes": 24,
+      "preset_sha256": "f77f04f71630d5e6d0129ac2b460633c1ab7aad98de56f8ccbea47c1e23d4776",
+      "variation_mode": "episode",
+      "object_range": [
+        0,
+        24
+      ]
+    },
+    {
+      "id": "bridge-593ae513fa22a3f9",
+      "task_id": "PutEggplantInBasketScene-v0",
+      "groups": {
+        "robot": "WidowX"
+      },
+      "robot_id": "widowx_sink_camera_setup",
+      "max_steps": 120,
+      "episodes": 24,
+      "preset_sha256": "07baaf9d95e295f4d37291c1d0eb013d1a941c6638f77a1532a81915da682b10",
+      "variation_mode": "episode",
+      "object_range": [
+        0,
+        24
+      ]
+    },
+    {
+      "id": "bridge-8d6e8b9cbf330fb7",
+      "task_id": "PutSpoonOnTableClothInScene-v0",
+      "groups": {
+        "robot": "WidowX"
+      },
+      "robot_id": "widowx",
+      "max_steps": 60,
+      "episodes": 24,
+      "preset_sha256": "244684dbd0f0ddc111cebf6a28ee71d9adf615843a59bf929558af0453dccdea",
+      "variation_mode": "episode",
+      "object_range": [
+        0,
+        24
+      ]
+    },
+    {
+      "id": "bridge-9f3512476f4ffc92",
+      "task_id": "StackGreenCubeOnYellowCubeBakedTexInScene-v0",
+      "groups": {
+        "robot": "WidowX"
+      },
+      "robot_id": "widowx",
+      "max_steps": 60,
+      "episodes": 24,
+      "preset_sha256": "217b537009201d99be2079aeb17153c24d6ee463ad82f748251df8588eefaf49",
+      "variation_mode": "episode",
+      "object_range": [
+        0,
+        24
+      ]
+    }
+  ],
+  "initialization": {
+    "kind": "simpler_native_grid",
+    "scenario_resolution": "official_preset_and_native_reset_position",
+    "seed_rule": "policy_rng_once_per_invocation",
+    "environment": "native BaseEnv seed 2022; reset without explicit seed"
+  },
+  "success": {
+    "signals": [
+      "run_maniskill2_eval_single_episode return value"
+    ],
+    "source": "simpler_env/evaluation/maniskill2_evaluator.py",
+    "termination": "Original loop stops on native truncation or model termination at the final subtask; done alone does not end it. Success is the native final-step done value."
+  },
+  "statistics": {
+    "metrics": [
+      "native_average_success"
+    ],
+    "aggregation": "Pool cases per task and policy seed, then average seeds for each task. Report robots separately."
+  },
+  "allowed_overrides": [
+    "episodes",
+    "eval_seeds"
+  ],
+  "blockers": [
+    {
+      "code": "model_binding_required",
+      "detail": "Select a compatible installed policy."
+    }
+  ]
+}

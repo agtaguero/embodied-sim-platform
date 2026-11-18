@@ -11,7 +11,7 @@ const benchmarks = [
   {
     id: 'simpler',
     name: 'SimplerEnv',
-    description: 'Octo small / base 的 WidowX Bridge 组合。第三视角 RGB 及动作处理由原生策略负责。',
+    description: '默认 Visual Matching 可选择已安装模型，按 Google Robot 和 WidowX 分别评测。',
   },
   {
     id: 'robodojo',
@@ -27,6 +27,7 @@ type Binding = {
   task_id?: string
   configuration_id?: string
   robot_id?: string
+  robots?: string[]
   robot_ids?: string[]
   control_mode?: string
   checkpoint_sha256?: string
@@ -98,10 +99,10 @@ export default function NativeModelBindings({
                   <dd>{item.tasks?.join('、') || item.task_id}</dd>
                 </>
               )}
-              {(item.robot_ids || item.robot_id) && (
+              {(item.robots || item.robot_ids || item.robot_id) && (
                 <>
                   <dt>机器人</dt>
-                  <dd>{item.robot_ids?.join('、') || item.robot_id}</dd>
+                  <dd>{(item.robots || item.robot_ids)?.join('、') || item.robot_id}</dd>
                 </>
               )}
               {item.control_mode && (

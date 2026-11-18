@@ -702,8 +702,10 @@ class EvaluationComparisonService:
                         differences.append({"field": "cases." + axis, "values": values})
             conditions_complete = all(item["conditions_complete"] for item in executions)
             same = not differences and conditions_complete
-            scores = same and all(item["results_complete"] for item in executions)
+            scores = same and all(item["results_complete"] and item["progress"]["success_rate"] is not None for item in executions)
             reasons = []
+            if any(item["protocol"]["id"] == "simpler-visual-matching.v1" for item in executions):
+                reasons.append("SimplerEnv Visual Matching 按机器人分别报告任务成绩")
             if differences:
                 reasons.append("冻结或实际执行条件不同，仅并列展示，不提供分差或胜负")
             if not conditions_complete:

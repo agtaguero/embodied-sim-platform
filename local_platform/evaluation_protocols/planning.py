@@ -143,6 +143,8 @@ def expand_plan(protocol_id: str, *, expected_sha256: str | None = None,
         config = copy.deepcopy(original)
         if saved_states:
             config["initial_state_indices"] = list(protocol["initialization"]["state_indices"])
+        if protocol["initialization"]["kind"] == "simpler_native_grid" and changes.get("episodes", 0) > config["episodes"]:
+            raise ProtocolError("Requested episodes exceed the selected native reset grid")
         before = copy.deepcopy(config)
         config.update(changes)
         if saved_states and "episodes" in changes and "initial_state_indices" not in changes:
@@ -178,6 +180,12 @@ def expand_plan(protocol_id: str, *, expected_sha256: str | None = None,
                     scenario.update(candidate_seed_start=candidate_seed_start, actual_seed=None)
                 elif scenario["kind"] == "native_rng_stream":
                     scenario["actual_episode_seed"] = None
+                elif scenario["kind"] == "simpler_native_grid":
+                    if config["variation_mode"] == "episode":
+                        scenario["native_episode_id"] = config["object_range"][0] + ordinal
+                    else:
+                        ny = int(config["object_range"][1][2])
+                        scenario["object_grid_indices"] = list(divmod(ordinal, ny))
                 elif scenario["kind"] == "native_episode_ids":
                     scenario["native_episode_id"] = native_episode_ids[ordinal]
                 else:

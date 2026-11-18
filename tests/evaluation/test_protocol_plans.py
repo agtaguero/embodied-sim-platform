@@ -45,8 +45,8 @@ def test_catalog_resolves_configuration_defaults_without_execution(api):
     client, _ = api
     catalog = client.get("/api/evaluation-protocols").json()["items"]
     assert [item["id"] for item in catalog if item["benchmark_id"] == "robocasa"] == ["robocasa-pretrain-default.v4"]
-    assert len(catalog) == 8 and all(not item["executable"] for item in catalog)
-    assert [item["id"] for item in catalog if item["benchmark_id"] == "simpler"] == ["simpler-octo-bridge.v1"]
+    assert len(catalog) == 9 and all(not item["executable"] for item in catalog)
+    assert [item["id"] for item in catalog if item["benchmark_id"] == "simpler"] == ["simpler-visual-matching.v1", "simpler-octo-bridge.v1"]
     assert [item["id"] for item in catalog if item["benchmark_id"] == "robotwin"] == [ROBOTWIN]
     assert client.get("/api/evaluation-protocols/robotwin-easy-hard.v1").status_code == 404
     protocol = client.get("/api/evaluation-protocols/" + LIBERO).json()

@@ -91,6 +91,11 @@
       "sha256": "7460f5be9f2306458d6b245f490534afdc9872959647745edca1502ac9221213"
     },
     {
+      "id": "simpler-visual-matching.v1",
+      "file": "simpler-visual-matching.v1.json",
+      "sha256": "c9cb95911ee04caac6a4ac406da246d58c372feb7644a26502b95e3718ab90c2"
+    },
+    {
       "id": "simpler-octo-bridge.v1",
       "file": "simpler-octo-bridge.v1.json",
       "sha256": "1c83ac04371fdd0d8bc8f6b3e613a97e2c9f0973c72d98e49ade6f5e6b48dc6c"

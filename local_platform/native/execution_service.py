@@ -260,6 +260,7 @@ class NativeExecutionService:
         # Both callers hold service/proc locks. Persist the entire selection and
         # its logs before publishing queue entries, so a failed transaction adds none.
         runs = []
+        definition_sha256 = digest(value)
         for stream in streams:
             run_id = uuid.uuid4().hex[:16]
             runs.append({"id": run_id, "status": "queued", "created_at": now(), "source_kind": self.source,
@@ -267,7 +268,7 @@ class NativeExecutionService:
                 **self.run_fields(stream, value), "purpose": "model_evaluation", "policy_id": "registered",
                 "episodes": stream["requested_cases"], "seed": stream["eval_seed"], "max_steps": stream["max_steps"],
                 "max_wall_seconds": budget["wall_seconds"], "capture_mode": "video", f"_{self.namespace}_budget": budget,
-                "execution_binding": {f"{self.namespace}_definition_sha256": digest(value)}})
+                "execution_binding": {f"{self.namespace}_definition_sha256": definition_sha256}})
         with self.store.lock, self.store.db:
             for run in runs:
                 self.store.db.execute("INSERT INTO runs VALUES(?,?,?,?)",

@@ -13,7 +13,7 @@
 | [RoboTwin](robotwin.md) | 双臂任务、clean/randomized、SAPIEN | [规格](../../config/runtime-specs/robotwin/) |
 | [RoboCasa](robocasa.md) | 厨房任务、PandaOmron、MuJoCo | [规格](../../config/runtime-specs/robocasa/) |
 | [ManiSkill](maniskill.md) | 多机器人原生任务、SAPIEN | [规格](../../config/runtime-specs/maniskill/) |
-| [SimplerEnv](simpler.md) | 原生预设与 Octo/WidowX 评测 | [规格](../../config/runtime-specs/simpler/) |
+| [SimplerEnv](simpler.md) | Visual Matching，Google Robot 与 WidowX | [规格](../../config/runtime-specs/simpler/) |
 | [RoboDojo](robodojo.md) | ARX-X5 双臂仿真与匹配策略 | [规格](../../config/runtime-specs/robodojo/) |
 
 安装入口见[运行环境](../guides/runtime-layout.md)。以各规格中的 tasks.json、source.json、

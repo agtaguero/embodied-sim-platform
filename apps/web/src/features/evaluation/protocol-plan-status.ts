@@ -64,6 +64,15 @@ const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
     reason:
       '每组20回合，步数按任务原生上限计算，共520回合。这是平台自定义范围，不能作为官方默认或成绩；各组合的执行结果和案例证据见具体任务。',
   },
+  'simpler-visual-matching.v1': {
+    title: 'SimplerEnv · Visual Matching',
+    benchmark: 'Simpler',
+    label: '平台默认方案',
+    view: 'simpler',
+    modelScope: '选择具备对应机器人视觉与动作接口的已训练模型。',
+    reason:
+      '每模型覆盖 Google Robot 2,592 回合和 WidowX 288 回合，按任务、原生配置及策略种子调度。各机器人分别按任务统计种子均值。',
+  },
   'simpler-octo-bridge.v1': {
     title: 'Simpler · Octo 1.0 Bridge 原生脚本',
     benchmark: 'Simpler',

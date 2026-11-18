@@ -617,7 +617,9 @@ function Report({
                 <dd>
                   {item.results_complete && item.progress.success_rate !== null
                     ? percent(item.progress.success_rate)
-                    : '结果未齐'}
+                    : item.protocol.id === 'simpler-visual-matching.v1'
+                      ? '按机器人分别报告'
+                      : '结果未齐'}
                 </dd>
               </div>
             </dl>
@@ -671,7 +673,10 @@ function Report({
             {item.group_summaries && (
               <>
                 <details>
-                  <summary>套件分组（{item.group_summaries.suites.length}）</summary>
+                  <summary>
+                    {item.protocol.id === 'simpler-visual-matching.v1' ? '机器人分组' : '套件分组'}（
+                    {item.group_summaries.suites.length}）
+                  </summary>
                   <GroupTable groups={item.group_summaries.suites} />
                 </details>
                 <details>

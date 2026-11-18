@@ -224,3 +224,62 @@ def test_parent_delete_protects_recovery_and_disables_resume(fixture):
     assert client.post(url+'/streams/'+stream+'/resume', json={}).status_code == 409
     manager.delete(run_id)
     assert service.attempts(value['id'], stream)['items'][0]['run_deleted']
+
+
+def test_matching_queues_supported_robot_streams_with_one_selected_policy(fixture, monkeypatch):
+    manager, service, _, _, client, _ = fixture
+    protocol = get_protocol(module.matching.PROTOCOL)
+    selected = [next(c["id"] for c in protocol["configurations"] if c["groups"]["robot"] == robot)
+                for robot in module.matching.ROBOTS]
+    plan = service.plans.create({"name": "Two robot fixture", "selection": {
+        "protocol_id": protocol["id"], "expected_sha256": protocol["sha256"], "configuration_ids": selected}})
+    def freeze_selected(project, streams, model_id):
+        if model_id != "my-visual-policy":
+            raise ValueError("Select a compatible model")
+        return {"model_id": model_id, "policy": {"robots": ["WidowX"]}, "sha256": digest(model_id)}
+    monkeypatch.setattr(module, "freeze_matching", freeze_selected)
+    assert client.post("/api/simpler-executions/preview", json={"plan_id": plan["id"]}).status_code == 409
+    value = service.create({"plan_id": plan["id"], "model_id": "my-visual-policy"})
+    detail = service.enqueue_pending(value["id"], {})
+    assert detail["model_ids"] == ["my-visual-policy"] and len(detail["streams"]) == 6
+    for stream in detail["streams"]:
+        if stream["robot"] == "WidowX":
+            run = manager.store.get(stream["run_id"])
+            assert run["model_id"] == "my-visual-policy" and run["episodes"] == 24
+            assert run["seed"] == stream["eval_seed"]
+        else:
+            assert stream["status"] == "unsupported" and stream["run_id"] is None
+            with pytest.raises(HTTPException) as exc:
+                service.enqueue(value["id"], stream["stream_id"], {})
+            assert exc.value.status_code == 409
+
+
+def test_matching_loads_deployment_policy_without_octo(tmp_path, monkeypatch):
+    import json
+    import sys
+    from local_platform.native.input_identity import tree_identity
+    from local_platform.simpler_execution import matching, policy_worker
+
+    package = tmp_path / ".models/simpler/test-policy"
+    package.mkdir(parents=True)
+    (package / "policy.py").write_text(
+        "def load_policy(package, setup, seed):\n"
+        "    from types import SimpleNamespace\n"
+        "    return SimpleNamespace(reset=lambda task: (setup, seed, task), step=None, visualize_epoch=None)\n")
+    declaration = {"test-policy": {"runtime": "policy-test", "robots": ["Google Robot"]}}
+    (tmp_path / ".models/simpler-policies.json").write_text(json.dumps(declaration))
+    monkeypatch.delenv("SIM_PLATFORM_RUNTIME_ROOT", raising=False)
+    assert matching.policies(tmp_path)["test-policy"]["kind"] == "native_policy"
+    config = {"kind": "native_policy", "model_id": "test-policy", "root": str(tmp_path), "setup": "google_robot",
+              "seed": 4, "package_sha256": tree_identity(package)["sha256"]}
+    payload = json.dumps(config).encode()
+    path = tmp_path / "config.json"
+    path.write_bytes(payload)
+    monkeypatch.setattr(sys, "argv", ["worker", "--config", str(path), "--identity", hashlib.sha256(payload).hexdigest(),
+                                    "--socket", "fixture", "--ready", str(tmp_path / "ready")])
+    calls = []
+    monkeypatch.setattr(policy_worker, "serve", lambda sock, identity, methods, ready: calls.append(methods["reset"]("pick")))
+    monkeypatch.setattr(policy_worker, "configure_worker", lambda: None)
+    monkeypatch.setattr(policy_worker, "load_policy", lambda *a, **kw: pytest.fail("Unexpected Octo load"))
+    policy_worker.main()
+    assert calls == [("google_robot", 4, "pick")]

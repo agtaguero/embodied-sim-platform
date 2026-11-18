@@ -43,3 +43,42 @@ def test_missing_dependencies_block_execution_without_removing_cases():
     assert plan["requested_cases"] == 8
     with pytest.raises(ValueError, match="dependency blockers"):
         execution_contract(plan)
+
+
+def test_matching_contract_resolves_all_official_presets_and_continuous_seed_streams():
+    from collections import Counter
+    from pathlib import Path
+
+    from local_platform.simpler_execution import matching
+    plan = expand_plan(matching.PROTOCOL)
+    configs = plan["configurations"]
+    bindings = matching.presets(Path(__file__).resolve().parents[2], configs)
+    streams = execution_contract(plan)["streams"]
+    totals = Counter()
+    for stream in streams:
+        totals[stream["robot"], stream["eval_seed"]] += stream["requested_cases"]
+        preset = bindings[stream["configuration_id"]]
+        argv = matching.invocation(preset, "other-trained-model", "/tmp/example")
+        assert argv[argv.index("--sim-freq") + 1] == ("513" if stream["robot"] == "Google Robot" else "500")
+        assert ("--enable-raytracing" in argv) == ("Drawer" in stream["task_id"])
+        assert "--seed" not in argv and "checkpoint_id" not in stream
+        if "native_episode_ids" in stream:
+            assert stream["native_episode_ids"] == list(range(stream["requested_cases"]))
+    assert totals == {(robot, seed): n for robot, n in (("Google Robot", 864), ("WidowX", 96)) for seed in (0, 2, 4)}
+    assert len({(s["configuration_id"], s["eval_seed"]) for s in streams}) == 744
+    assert sum(s["requested_cases"] for s in streams) == 2880
+    with pytest.raises(ProtocolError, match="grid"):
+        expand_plan(matching.PROTOCOL, overrides={"episodes": 61})
+
+
+def test_matching_scores_keep_robots_and_unequal_configuration_denominators_separate():
+    from local_platform.simpler_execution.service import robot_scores
+
+    streams = [{"robot": robot, "task_id": "pick", "eval_seed": seed, "metrics": {"success": rate},
+                "evaluated_cases": n, "results_complete": True}
+               for robot in ("Google Robot", "WidowX") for seed in (0, 2, 4)
+               for rate, n in ((1, 3), (0, 1))]
+    streams[-1]["results_complete"] = False
+    scores = robot_scores({"classification": "complete", "streams": streams})
+    assert scores["Google Robot"]["tasks"]["pick"] == {"mean_success": .75, "seeds": {0: .75, 2: .75, 4: .75}}
+    assert scores["WidowX"] == {"complete": False, "tasks": {"pick": {"seeds": {0: .75, 2: .75}, "mean_success": None}}}

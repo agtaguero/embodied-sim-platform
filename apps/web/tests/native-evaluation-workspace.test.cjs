@@ -179,10 +179,24 @@ test('failed resource loading remains explicit and global refresh retries',async
 
 test('Simpler keeps policy RNG and episode IDs distinct from environment seeds',async()=>{
   const h=start('simpler');h.requests[0].resolve({plans:{items:[{id:'p',name:'Octo Bridge',protocol_id:'simpler-octo-bridge.v1',archived:false}],total:1}});await h.flush()
-  assert.match(text(h.tree),/576例/);assert.match(text(h.tree),/不是环境reset seed/)
+  assert.match(text(h.tree),/2,880 回合/);assert.match(text(h.tree),/旧版 Octo Bridge/)
   assert.doesNotMatch(text(h.tree),/已安装资产范围|state 观测/)
   button(h,'核验安装与方案').props.onClick();await h.flush()
   assert.deepEqual(JSON.parse(find(h,'/simpler-executions/preview')[0].init.body),{plan_id:'p',name:'Simpler 原生评测'})
+  h.unmount()
+})
+
+test('Simpler Visual Matching binds the selected policy and limits coverage to its robots', async () => {
+  const h = start('simpler', {plan:'p',model:'my-policy'})
+  h.requests[0].resolve({plans:{items:[{id:'p',name:'Visual Matching',protocol_id:'simpler-visual-matching.v1',archived:false}],total:1},
+    models:{items:[{id:'my-policy',name:'My policy',status:'INSTALLED',robots:['WidowX']}]}})
+  await h.flush()
+  button(h,'核验安装与方案').props.onClick(); await h.flush()
+  const request=find(h,'/simpler-executions/preview')[0]
+  assert.equal(JSON.parse(request.init.body).model_id,'my-policy')
+  request.resolve({requested_cases:2880,classification:'complete',streams:[
+    {robot:'Google Robot',requested_cases:2592},{robot:'WidowX',requested_cases:288}]})
+  await h.flush();assert.match(text(h.tree),/覆盖 288 例/)
   h.unmount()
 })
 

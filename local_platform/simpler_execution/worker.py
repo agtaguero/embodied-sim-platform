@@ -10,13 +10,57 @@ import sys
 from local_platform.native.policy_rpc import Client, NativePolicy
 from local_platform.native.runtime_tools import native_tools
 from local_platform.vla.octo import verify_source
+from . import matching
 from .native import SOURCE_REVISION, invocation
+
+
+def evaluate_grid(evaluator, policy, args, output, limit):
+    """Observe completed native episodes without restarting the policy RNG."""
+    import numpy as np
+
+    class PrefixComplete(Exception):
+        pass
+
+    original = evaluator.run_maniskill2_eval_single_episode
+    outcomes = []
+
+    def record(**kwargs):
+        index = len(outcomes)
+        if index == limit:
+            raise PrefixComplete
+        kwargs["logging_dir"] = str(output / "native-results" / f"episode-{index:04d}")
+        success = original(**kwargs)
+        if not isinstance(success, (bool, np.bool_)):
+            raise ValueError("Expected native boolean success")
+        row = {"episode_index": index, "success": bool(success),
+               "robot_init_xy": [float(kwargs[k]) for k in ("robot_init_x", "robot_init_y")],
+               "robot_init_quat": [float(v) for v in kwargs["robot_init_quat"]]}
+        if "obj_episode_id" in kwargs:
+            row["native_episode_id"] = int(kwargs["obj_episode_id"])
+        else:
+            row["object_xy"] = [float(kwargs[k]) for k in ("obj_init_x", "obj_init_y")]
+        path = output / f"episode-{index:04d}.json"
+        temp = path.with_suffix(".tmp")
+        temp.write_text(json.dumps(row, allow_nan=False))
+        temp.replace(path)
+        outcomes.append(bool(success))
+        return success
+
+    evaluator.run_maniskill2_eval_single_episode = record
+    try:
+        return evaluator.maniskill2_evaluator(policy, args)
+    except PrefixComplete:
+        return outcomes
+    finally:
+        evaluator.run_maniskill2_eval_single_episode = original
 
 
 def run(config, socket_path, policy_identity, output):
     from local_platform.native.allocated_resources import configure_worker
     configure_worker('sapien')
     root = Path(__file__).resolve().parents[2]
+    if "preset" in config:
+        root = matching.installation(root)
     source = (root / ".runtimes/sources/simpler-source").resolve()
     verify_source(source, SOURCE_REVISION)
     output = Path(output).resolve(strict=True)
@@ -27,8 +71,11 @@ def run(config, socket_path, policy_identity, output):
     os.chdir(source)  # The original recipe resolves its overlay assets from this checkout.
     tools = native_tools(root, "simpler")
     os.environ["PATH"] = str(Path(tools["ffmpeg"]["command"]).parent) + os.pathsep + os.environ["PATH"]
-    argv = invocation(config["task"], config["checkpoint_id"], config["init_rng"],
-                      episodes=config["episodes"], logging_dir=output / "native-results")
+    if "preset" in config:
+        argv = matching.invocation(config["preset"], config["model_id"], output / "native-results")
+    else:
+        argv = invocation(config["task"], config["checkpoint_id"], config["init_rng"],
+                          episodes=config["episodes"], logging_dir=output / "native-results")
     sys.path.insert(0, str(source))
     parser = importlib.import_module("simpler_env.evaluation.argparse")
     evaluator = importlib.import_module("simpler_env.evaluation.maniskill2_evaluator")
@@ -46,7 +93,9 @@ def run(config, socket_path, policy_identity, output):
         args.ckpt_path = args.policy_model
     client = Client(socket_path, policy_identity)
     try:
-        successes = evaluator.maniskill2_evaluator(NativePolicy(client), args)
+        policy = NativePolicy(client)
+        successes = (evaluate_grid(evaluator, policy, args, output, config["episodes"]) if "preset" in config
+                     else evaluator.maniskill2_evaluator(policy, args))
     finally:
         client.close()
     if len(successes) != config["episodes"]:
@@ -75,7 +124,8 @@ def main():
     if hashlib.sha256(payload).hexdigest() != args.identity:
         raise ValueError("Native evaluator request differs from its frozen input")
     config = json.loads(payload)
-    if set(config) != {"task", "checkpoint_id", "init_rng", "episodes"}:
+    if set(config) not in ({"task", "checkpoint_id", "init_rng", "episodes"},
+                           {"task", "model_id", "preset", "init_rng", "episodes"}):
         raise ValueError("Unexpected native evaluator configuration")
     run(config, args.socket, args.policy_identity, args.output)
 
