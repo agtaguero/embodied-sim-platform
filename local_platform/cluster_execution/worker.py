@@ -11,7 +11,7 @@ import time
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-from .artifacts import (PAYLOAD_SCHEMA, canonical, file_identity, identifier, localize_inputs, ordinary,
+from .artifacts import (BUNDLE_SCHEMA, PAYLOAD_SCHEMA, bundle_inputs, canonical, file_identity, identifier, localize_inputs, ordinary,
                         prepare_output, relative, resolve_references, seal_outputs)
 from .models import MAX_DOCUMENT_BYTES, validate_envelope
 from .pod import child_environment as handler_environment, reap_descendants
@@ -174,7 +174,7 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
         raise ValueError("Authenticated worker and fixed handler are required")
     payload = envelope["payload"]
     if (set(payload) - {"schema", "inputs", "input_subdirectory", "invocation"}
-            or payload.get("schema") != PAYLOAD_SCHEMA or not isinstance(payload.get("invocation"), dict)):
+            or payload.get("schema") not in {PAYLOAD_SCHEMA, BUNDLE_SCHEMA} or not isinstance(payload.get("invocation"), dict)):
         raise ValueError("A new portable payload is required; historical plans cannot be relocated")
     output = prepare_output(output_root, envelope["scope"], envelope["run_id"], envelope["attempt_id"], pod_uid)
     runtime_root = Path(runtime_root).resolve(strict=True)
@@ -207,7 +207,8 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
         context.check()
         subdirectory = payload.get("input_subdirectory", ".")
         relative(subdirectory, root=True)
-        inputs = localize_inputs(payload["inputs"], ordinary(input_root, subdirectory))
+        manifest, files = bundle_inputs(payload, ordinary(input_root, subdirectory))
+        inputs = localize_inputs(manifest, files)
         if output.resolve().is_relative_to(inputs.root.resolve()) or inputs.root.resolve().is_relative_to(output.resolve()):
             raise ValueError("Input and output mounts must not overlap")
         invocation = resolve_references(payload["invocation"], inputs, output, runtime_root)

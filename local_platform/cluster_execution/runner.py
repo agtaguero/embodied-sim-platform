@@ -7,8 +7,8 @@ from pathlib import Path
 import shutil
 import uuid
 
-from .artifacts import (INPUT_SCHEMA, OUTPUT_SCHEMA, PAYLOAD_SCHEMA, MAX_FILES, digest,
-                        file_identity, ordinary, relative)
+from .artifacts import (BUNDLE_SCHEMA, INPUT_SCHEMA, MANIFEST_FILE, MAX_FILES, MAX_MANIFEST_BYTES, OUTPUT_SCHEMA,
+                        bundle_inputs, canonical, digest, file_identity, ordinary, relative)
 from .models import AttemptFenced, ClusterExecutionError
 
 
@@ -200,13 +200,15 @@ class RemoteHandle:
                 raise ClusterExecutionError('Remote inputs remain in use until reclamation is confirmed')
             payload = attempt['envelope']['payload']
             subdirectory = payload['input_subdirectory']
-            for other in self.executor.store.list():
-                if (not other['cleanup_complete'] and other['envelope'].get('payload', {}).get('input_subdirectory') == subdirectory):
-                    raise ClusterExecutionError('Another remote attempt still references these input bytes')
+            if self.executor.store.references_input_bundle(subdirectory, unreclaimed_only=True):
+                raise ClusterExecutionError('Another remote attempt still references these input bytes')
             root = ordinary(Path(self.runner.configuration.controller_input_root), subdirectory, exists=False)
             if not root.exists():
                 return False
-            expected = {row['path'] for row in payload['inputs']['files']}
+            manifest, directory = bundle_inputs(payload, root)
+            expected = {(directory / row['path']).relative_to(root).as_posix() for row in manifest['files']}
+            if payload['schema'] == BUNDLE_SCHEMA:
+                expected.add(MANIFEST_FILE)
             actual = set()
             for path in root.rglob('*'):
                 if path.is_symlink() or not (path.is_dir() or path.is_file()):
@@ -237,6 +239,7 @@ class RemoteWorkerRunner:
                     or handler not in current.handlers):
                 raise AttemptFenced('Selected model execution profile changed or does not authorize this handler')
             profile = current
+        profile = profile or self.executor.resolve_profile(route or scope, handler)
         inputs = inputs or {}
         if not isinstance(inputs, dict) or len(inputs) > MAX_FILES:
             raise ValueError('Portable inputs must be a bounded mapping of relative files')
@@ -247,9 +250,11 @@ class RemoteWorkerRunner:
         files = []
         submission_started = False
         try:
+            data = directory / 'files'
+            data.mkdir()
             for name, source in sorted(inputs.items()):
                 relative(name)
-                target = ordinary(directory, name, exists=False)
+                target = ordinary(data, name, exists=False)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 if isinstance(source, bytes):
                     with target.open('xb') as stream:
@@ -266,17 +271,20 @@ class RemoteWorkerRunner:
                         raise ValueError('Portable source changed during staging')
                 files.append({'path': name, **identity})
             manifest = {'schema': INPUT_SCHEMA, 'files': files, 'sha256': digest(files)}
-            payload = {'schema': PAYLOAD_SCHEMA, 'inputs': manifest, 'input_subdirectory': bundle, 'invocation': invocation}
-            profile = profile or self.executor.resolve_profile(route or scope, handler)
-            # Once submit begins, its Job may exist even if the response is lost.
-            # Keep input bytes for reconciliation; never delete them on ambiguity.
+            raw = canonical(manifest)
+            if len(raw) > MAX_MANIFEST_BYTES:
+                raise ValueError('Portable file manifest exceeds its byte budget')
+            manifest_path = directory / MANIFEST_FILE
+            manifest_path.write_bytes(raw)
+            payload = {'schema': BUNDLE_SCHEMA, 'inputs': {'path': MANIFEST_FILE, **file_identity(manifest_path)},
+                       'input_subdirectory': bundle, 'invocation': invocation}
             submission_started = True
             attempt = self.executor.submit(scope, run_id, handler=handler, payload=payload, profile_id=profile.id)
             return RemoteHandle(self, attempt, directory)
         except BaseException:
-            if not submission_started:
+            # A receipt is committed before Kubernetes is contacted, even if its response is lost.
+            if not submission_started or not self.executor.store.references_input_bundle(bundle):
                 shutil.rmtree(directory)
-            # Submission failure is ambiguous: keep bytes for a possible Pod.
             raise
 
     def run(self, scope, run_id, handler, invocation, *, inputs=None, route=None, profile=None, timeout=None, cancelled=None):

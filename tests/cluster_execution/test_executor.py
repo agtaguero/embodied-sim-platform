@@ -491,3 +491,41 @@ def test_lost_native_job_ack_fences_stream_retry_until_reclaimed(rig, tmp_path, 
             next(fixture)
         except StopIteration:
             pass
+
+
+def test_large_input_manifest_is_bound_on_pvc_and_failed_submission_cleanup_is_precise(rig, tmp_path, monkeypatch):
+    from dataclasses import replace
+    from local_platform.cluster_execution.artifacts import bundle_inputs
+    from local_platform.cluster_execution.runner import RemoteWorkerRunner
+
+    inputs = tmp_path / "inputs"
+    inputs.mkdir()
+    config = replace(rig.config, controller_input_root=str(inputs), controller_output_root=str(tmp_path / "out"))
+    monkeypatch.setattr(rig.executor, "configuration", config)
+    runner = RemoteWorkerRunner(rig)
+    files = {f"episodes/{i:05d}/observations.npz": b"x" for i in range(4500)}
+    handle = runner.begin("dataset_inspection", "large", "cpu.probe", {}, inputs=files, profile=rig.profile)
+    payload = handle.attempt["envelope"]["payload"]
+    assert len(json.dumps(payload)) < 1024
+    manifest, data = bundle_inputs(payload, handle.input_directory)
+    assert len(manifest["files"]) == len(files) and (data / next(iter(files))).read_bytes() == b"x"
+    path = handle.input_directory / payload["inputs"]["path"]
+    raw = path.read_bytes()
+    path.write_bytes(raw.replace(b"observations", b"observationX", 1))
+    with pytest.raises(ValueError, match="digest"):
+        bundle_inputs(payload, handle.input_directory)
+    path.write_bytes(raw)
+    with pytest.raises(ValueError, match="byte budget"):
+        runner.begin("dataset_inspection", "too-large", "cpu.probe", {"data": "x" * 524288}, profile=rig.profile)
+    assert list((inputs / "bundles").iterdir()) == [handle.input_directory]
+    with rig.store.transaction():
+        rig.store.db.execute("UPDATE remote_attempts SET cleanup_complete=1 WHERE attempt_id=?", (handle.attempt_id,))
+    assert handle.cleanup_inputs() and not handle.input_directory.exists()
+
+    def lost(_manifest):
+        raise ClusterUnavailable("Unconfirmed Job submission")
+    monkeypatch.setattr(rig.client, "create_job", lost)
+    with pytest.raises(ClusterUnavailable):
+        runner.begin("dataset_inspection", "lost", "cpu.probe", {}, inputs={"data": b"data"}, profile=rig.profile)
+    receipt = rig.store.list()[-1]
+    assert (inputs / receipt["envelope"]["payload"]["input_subdirectory"] / "files/data").read_bytes() == b"data"

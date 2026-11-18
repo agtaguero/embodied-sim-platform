@@ -91,6 +91,11 @@ CPU、memory、ephemeral-storage 的 requests 与 limits 相等。CPU/RAM 在 wo
 重新测量实际 cgroup 边界。临时 `emptyDir` 设置 sizeLimit；PVC 输出仍受该存储系统自身配额
 及任务文件预算约束，不能把 PVC 空闲字节检查称为容器临时存储隔离。
 
+新提交的 Job 使用 `sim-platform-portable-payload.v2`。控制面将输入放在同一批次目录的 `files/`，
+将逐文件清单写入 `input-manifest.json`。Job 信封携带清单的大小和 SHA-256。清单上限为
+128 MiB，最多 100,000 个文件。worker 校验清单及输入内容后才调用业务入口。部署时应先准备
+支持 v2 的 worker 镜像并更新 profile。新版 worker 也能读回已提交的 v1 内联清单。
+
 worker 只挂载输入清单指定的子目录。输出 PVC 由固定初始化容器创建 `attempts/<attempt_id>`，
 业务 worker 只获得该目录的可写挂载。初始化容器与 worker 使用相同镜像身份和 CPU/RAM/
 临时空间预算，初始化不申请 GPU。基础镜像的用户身份必须对输出卷有创建权限，初始化和

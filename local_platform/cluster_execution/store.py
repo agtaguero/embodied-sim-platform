@@ -135,6 +135,13 @@ class AttemptStore:
                 query += " WHERE cleanup_complete=0 OR objects_cleaned=0"
             return [self._public(row) for row in self.db.execute(query + " ORDER BY fencing_token")]
 
+    def references_input_bundle(self, subdirectory, *, unreclaimed_only=False):
+        query = "SELECT 1 FROM remote_attempts WHERE json_extract(envelope,'$.payload.input_subdirectory')=?"
+        if unreclaimed_only:
+            query += " AND cleanup_complete=0"
+        with self.lock:
+            return self.db.execute(query + " LIMIT 1", (subdirectory,)).fetchone() is not None
+
     def unreclaimed_run_ids(self, scope):
         with self.lock:
             return {row[0] for row in self.db.execute(

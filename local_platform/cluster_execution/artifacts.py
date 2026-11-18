@@ -14,6 +14,9 @@ import stat
 
 INPUT_SCHEMA = "sim-platform-inputs.v1"
 PAYLOAD_SCHEMA = "sim-platform-portable-payload.v1"
+BUNDLE_SCHEMA = "sim-platform-portable-payload.v2"
+MANIFEST_FILE = "input-manifest.json"
+MAX_MANIFEST_BYTES = 128 * 1024**2
 OUTPUT_SCHEMA = "sim-platform-attempt-artifacts.v1"
 MAX_FILES = 100_000
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\Z")
@@ -96,6 +99,27 @@ class LocalizedInputs:
     def provenance(self):
         return {"schema": "sim-platform-localization.v1", "input_manifest_sha256": self.manifest["sha256"],
                 "mount_root": str(self.root), "identity_kind": "content_sha256", "historical_qualification_reused": False}
+
+
+def bundle_inputs(payload, directory):
+    """Resolve the manifest and the data tree of current or previously submitted Jobs."""
+    if payload["schema"] == PAYLOAD_SCHEMA:
+        return payload["inputs"], directory
+    if payload["schema"] != BUNDLE_SCHEMA:
+        raise ValueError("Unsupported input bundle schema")
+    descriptor = payload["inputs"]
+    if (not isinstance(descriptor, dict) or set(descriptor) != {"path", "size_bytes", "sha256"}
+            or descriptor["path"] != MANIFEST_FILE or type(descriptor["size_bytes"]) is not int
+            or not 0 < descriptor["size_bytes"] <= MAX_MANIFEST_BYTES):
+        raise ValueError("Invalid input manifest descriptor")
+    path = ordinary(directory, MANIFEST_FILE)
+    if not stat.S_ISREG(path.lstat().st_mode) or path.stat().st_size != descriptor["size_bytes"]:
+        raise ValueError("Input manifest size or type differs")
+    with path.open("rb") as stream:
+        raw = stream.read(descriptor["size_bytes"] + 1)
+    if len(raw) != descriptor["size_bytes"] or hashlib.sha256(raw).hexdigest() != descriptor["sha256"]:
+        raise ValueError("Input manifest content differs from the submitted digest")
+    return json.loads(raw), ordinary(directory, "files")
 
 
 def localize_inputs(manifest, root):
