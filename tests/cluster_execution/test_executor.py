@@ -482,10 +482,25 @@ def test_lost_native_job_ack_fences_stream_retry_until_reclaimed(rig, tmp_path, 
             service.lifecycle.delete(service.kind, execution)
         attempt = rig.store.list()[0]
         assert len(rig.kube.objects["jobs"]) == 1 and not attempt["cleanup_complete"]
-        # The controller can release the barrier only after its reconciler records termination.
-        with rig.store.transaction():
-            rig.store.db.execute("UPDATE remote_attempts SET cleanup_complete=1 WHERE attempt_id=?", (attempt["attempt_id"],))
-        assert service.enqueue(execution, stream, {}, resume=True)["streams"][0]["run_id"] != old
+        # An installation upgrading from the old retry behavior can already have a newer failed child.
+        raw = service.service
+        frozen = raw._load(execution)
+        historical = raw._queue_streams(frozen, frozen["streams"], raw.Budget().model_dump())["streams"][0]["run_id"]
+        manager.store.update(historical, status="failed")
+        assert service.get(execution)["streams"][0]["status"] == "cleaning_up"
+        assert service.list()["items"][0]["active_streams"] == 1
+        with pytest.raises(HTTPException, match="清理"):
+            service.enqueue(execution, stream, {}, resume=True)
+        job = rig.kube.objects["jobs"][attempt["job_name"]]
+        pod = rig.kube.pod(job)
+        rig.executor.reconcile(attempt["attempt_id"])
+        rig.executor.cancel(attempt["attempt_id"])
+        assert not rig.executor.reconcile(attempt["attempt_id"])["cleanup_complete"]
+        job["status"] = {"conditions": [{"type": "Failed", "status": "True"}]}
+        pod["status"] = {"phase": "Failed", "containerStatuses": [{"state": {"terminated": {"exitCode": 1}}}]}
+        rig.kube.save("pods", pod)
+        assert rig.executor.reconcile(attempt["attempt_id"])["cleanup_complete"]
+        assert service.enqueue(execution, stream, {}, resume=True)["streams"][0]["run_id"] not in {old, historical}
     finally:
         try:
             next(fixture)

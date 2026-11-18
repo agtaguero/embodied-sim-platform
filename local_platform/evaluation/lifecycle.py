@@ -297,10 +297,10 @@ class ExecutionFacade(ExecutionRecordsFacade):
                 self.lifecycle.assert_available(self.kind, identifier)
                 self.lifecycle.assert_available("plan", value["plan_id"])
                 retry_attempts = {}
-                remote_active = self.service._remote_active_runs()
+                remote_streams = self.service._remote_active_streams()
                 for stream in value["streams"]:
                     latest = self.service._latest(stream["stream_id"])
-                    if latest and latest["status"] in {"failed", "cancelled"} and not self.service._active(latest, remote_active):
+                    if latest and latest["status"] in {"failed", "cancelled"} and not self.service._active(latest, remote_streams):
                         retry_attempts[stream["stream_id"]] = latest["run_id"]
                 if not retry_attempts:
                     return self.get(identifier)

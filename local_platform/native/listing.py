@@ -98,7 +98,7 @@ def page(service, kind, *, plan_id, offset, limit):
         latest[key][stream_id] = (a, summary)
 
     items = []
-    remote = service._remote_active_runs()
+    remote = service._remote_active_streams()
     empty = service.progress({})
     for entry in entries:
         key = entry["id"]

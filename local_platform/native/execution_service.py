@@ -171,10 +171,18 @@ class NativeExecutionService:
         cluster = getattr(self.manager, "cluster_execution", None)
         return cluster.executor.store.unreclaimed_run_ids("native") if cluster is not None else set()
 
-    def _active(self, row, remote_active=None):
+    def _remote_active_streams(self):
+        runs = self._remote_active_runs()
+        if not runs:
+            return set()
+        with self.store.lock:
+            return {row[0] for row in self.store.db.execute(f"SELECT DISTINCT stream_id FROM {self.namespace}_stream_runs "
+                "WHERE run_id IN (SELECT value FROM json_each(?))", (json.dumps(sorted(runs)),))}
+
+    def _active(self, row, remote_streams=None):
         return row is not None and (row["status"] not in TERMINAL or any(row["run_id"] in getattr(self.manager, name, {})
             for name in ("executing", "processes", "policy_processes", "execution_leases", "_pending_execution_cleanup"))
-            or row["run_id"] in (self._remote_active_runs() if remote_active is None else remote_active))
+            or row["stream_id"] in (self._remote_active_streams() if remote_streams is None else remote_streams))
 
     def get(self, identifier):
         return self.aggregate(self._detail(identifier))
@@ -188,10 +196,10 @@ class NativeExecutionService:
             rows = listing.latest_attempts(self.store.db, self.namespace, [identifier], compact=False)
         attempts = {row["stream_id"]: row for row in rows}
         streams = []
-        remote_active = self._remote_active_runs()
+        remote_streams = self._remote_active_streams()
         for stream in value["streams"]:
             latest = attempts.get(stream["stream_id"])
-            active = self._active(latest, remote_active)
+            active = self._active(latest, remote_streams)
             status = "cleaning_up" if active and latest["status"] in TERMINAL else latest["status"] if latest else "ready"
             result = self._result(latest, value, stream, latest["run_id"]) if latest else None
             complete = bool(latest and latest["status"] == "succeeded" and not latest["run_deleted"] and not active
