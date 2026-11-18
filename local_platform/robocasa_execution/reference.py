@@ -133,7 +133,8 @@ def asset_identity(project):
     binding = json.loads((Path(project) / 'config/runtime-specs/robocasa/assets.json').read_text())
     if binding.get('schema') != 'robocasa-installed-assets-binding.v1' or binding.get('manifest') != robocasa_assets.MANIFEST:
         raise ValueError('RoboCasa native asset manifest binding differs')
-    return robocasa_assets.identity(project, expected_manifest_sha256=binding['manifest_sha256'], fresh=True)
+    installation = (Path(project) / '.runtimes').resolve().parent
+    return robocasa_assets.identity(installation, expected_manifest_sha256=binding['manifest_sha256'], fresh=True)
 
 
 def inspect_sequence(source_path, task_ids, split, seed):

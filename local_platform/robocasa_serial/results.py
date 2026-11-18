@@ -41,6 +41,7 @@ def collect(spec, *, exit_code):
         raise ValueError("Native task totals differ from the full requested sequence")
     return {"benchmark_id": "robocasa", "status": "completed", "cases": cases,
             "requested_cases": len(cases), "completed_cases": len(cases),
+            "task_success": {task["task_id"]: task["successes"] / task["completed_episodes"] for task in expected},
             "metrics": {"success": successes / len(cases)}, "execution_errors": 0,
             "video_decode_verified": False, "artifacts": {"native_result": artifact(path, output), "task_stats": stats, "initial_states": initial},
             "official_score_comparable": False}

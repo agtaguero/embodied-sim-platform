@@ -14,8 +14,7 @@ const {protocolInfo, planAvailability} = mod.exports
 const supported = [
   ['libero-vla-default.v1', 'libero', '已确认 VLA 默认协议'],
   ['robotwin-serial-native.v3', 'robotwin', '官方原生流程'],
-  ['robocasa-target50-pretrain.v3', 'robocasa', '原生同划分评测'],
-  ['robocasa-target50-target.v3', 'robocasa', '原生迁移测试'],
+  ['robocasa-pretrain-default.v4', 'robocasa', '原生同划分评测'],
   ['robodojo-simulation42.v1', 'robodojo', '官方原生参考范围'],
   ['maniskill-ppo-readme-example.v1', 'maniskill', '官方调用示例'],
   ['maniskill-ppo-checkpoints.v1', 'maniskill', '自定义验证范围'],
@@ -129,8 +128,6 @@ test('protocol descriptions preserve reference limitations and native model boun
   assert.match(protocolInfo('libero-vla-default.v1').reason, /每套件独立随机流.*套件间可并行.*内部串行/)
   assert.match(protocolInfo('robotwin-serial-native.v3').modelScope, /π0.5.*Aloha-AgileX.*独立 checkpoint/)
   assert.match(protocolInfo('robotwin-serial-native.v3').reason, /不能复用LIBERO单臂模型资格/)
-  assert.match(protocolInfo('robocasa-target50-pretrain.v3').modelScope, /PandaOmron.*pretrain checkpoint/)
-  const target = protocolInfo('robocasa-target50-target.v3')
-  assert.match(target.modelScope, /pretrain checkpoint.*迁移测试/)
-  assert.match(target.reason, /不表示已使用 target 专属训练权重/)
+  assert.match(protocolInfo('robocasa-pretrain-default.v4').modelScope, /PandaOmron.*pretrain checkpoint/)
+  assert.equal(protocolInfo('robocasa-target50-target.v3').canCreatePlan, false)
 })

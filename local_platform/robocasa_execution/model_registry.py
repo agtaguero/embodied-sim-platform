@@ -272,6 +272,7 @@ def _verify_native(native, observation, config, runtime, observation_path):
 
 
 class RoboCasaModelRegistry(NativeModelRegistry):
+    supervisor_pid_env = policy.QUALIFICATION_PARENT_ENV
     qualification_name = "RoboCasa"
     """RoboCasa-specific proofs with the shared leased queue/cancellation lifecycle."""
 
@@ -460,13 +461,13 @@ class RoboCasaModelRegistry(NativeModelRegistry):
             with (folder / "robocasa-validation.log").open("x") as log:
                 verify = [config["model_python"], "-u", "-m", "local_platform.robocasa_execution.policy",
                           "validate-binding", "--binding", str(folder / "robocasa-binding.json"),
-                          "--parent-pid", str(os.getpid())]
+                          "--parent-pid", "supervisor"]
                 self._update(identifier, lease, validation_stage="installation_identity")
                 self._run(identifier, verify, lease, deadline, cancelled, log)
                 self._update(identifier, lease, validation_stage="native_observation")
                 self._run(identifier, [config["native_python"], "-u", "-m", "local_platform.robocasa_execution.model_registry",
                     "capture", "--source", config["native_source"], "--output", str(folder / "robocasa-observation.json"),
-                    "--report", str(folder / "robocasa-native.json"), "--parent-pid", str(os.getpid())],
+                    "--report", str(folder / "robocasa-native.json"), "--parent-pid", "supervisor"],
                     lease, deadline, cancelled, log)
                 native, observation = (bounded_json(folder / f"robocasa-{name}.json") for name in ("native", "observation"))
                 _verify_native(native, observation, config, runtimes["native"], folder / "robocasa-observation.json")
@@ -474,7 +475,7 @@ class RoboCasaModelRegistry(NativeModelRegistry):
                 self._run(identifier, [config["model_python"], "-u", "-m", "local_platform.robocasa_execution.policy",
                     "forward", "--binding", str(folder / "robocasa-binding.json"), "--observation",
                     str(folder / "robocasa-observation.json"), "--report", str(folder / "robocasa-forward.json"),
-                    "--parent-pid", str(os.getpid())], lease, deadline, cancelled, log)
+                    "--parent-pid", "supervisor"], lease, deadline, cancelled, log)
                 self._run(identifier, verify, lease, deadline, cancelled, log)
             report = bounded_json(folder / "robocasa-forward.json")
             _verify_forward(report, binding, observation)
@@ -546,7 +547,7 @@ def main(argv=None):
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--report", required=True, type=Path)
-    parser.add_argument("--parent-pid", required=True, type=int)
+    parser.add_argument("--parent-pid", required=True, type=policy.parent_pid_argument)
     args = parser.parse_args(argv)
     policy._transport.bind_parent_lifetime(args.parent_pid)
     _capture(args.source, args.output, args.report)

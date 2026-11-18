@@ -20,7 +20,7 @@ from local_platform.robocasa_serial.api import mount_robocasa_serial_api
 def fixture(tmp_path, monkeypatch):
     manager = Manager(tmp_path / 'data')
     plans = ProtocolPlanService(manager.directory)
-    protocol = get_protocol('robocasa-target50-pretrain.v3')
+    protocol = get_protocol('robocasa-pretrain-default.v4')
     plan = plans.create({'name': 'Synthetic native sequence', 'selection': {
         'protocol_id': protocol['id'], 'expected_sha256': protocol['sha256'],
         'configuration_ids': ['CloseBlenderLid'], 'overrides': {'episodes': 2}}})
@@ -95,7 +95,7 @@ def test_retry_preserves_attempt_and_uses_whole_native_sequence(fixture, monkeyp
 @pytest.mark.parametrize('fault', [None, 'task_order', 'horizon', 'seed', 'schema'])
 def test_freeze_binds_compact_sequence_identity(monkeypatch, tmp_path, fault):
     import json
-    protocol = get_protocol('robocasa-target50-pretrain.v3')
+    protocol = get_protocol('robocasa-pretrain-default.v4')
     plan = {'protocol': {'id': protocol['id']},
             'configurations': [{'task_id': 'CloseBlenderLid'}, {'task_id': 'CloseToasterOvenDoor'}]}
     tasks = [{'task_id': 'CloseBlenderLid', 'max_steps': 900},
@@ -123,3 +123,21 @@ def test_freeze_binds_compact_sequence_identity(monkeypatch, tmp_path, fault):
     else:
         value = module.RoboCasaSerialService.freeze(service, plan, [stream], {'model_id': 'current'})
         assert value['native'] == {'7': native}
+
+
+@pytest.mark.parametrize("classification,complete", [("complete", True), ("custom", True), ("complete", False)])
+def test_default_score_weights_tasks_and_requires_complete_sequence(monkeypatch, classification, complete):
+    from local_platform.native.execution_service import NativeExecutionService
+    from local_platform.robocasa_serial.contract import DEFAULT_PROTOCOL
+    rows = get_protocol(DEFAULT_PROTOCOL)["configurations"]
+    scores = {row["task_id"]: float(row["groups"]["task_group"] == "atomic_seen") for row in rows}
+    stream = {"task_success": scores, "metrics": {"success": sum(scores.values()) / len(scores)}}
+    monkeypatch.setattr(NativeExecutionService, "get", lambda self, identifier: {
+        "protocol_id": DEFAULT_PROTOCOL, "classification": classification, "results_complete": complete,
+        "streams": [stream]})
+    detail = object.__new__(module.RoboCasaSerialService).get("execution")
+    if classification == "complete" and complete:
+        assert detail["default_score_complete"]
+        assert detail["metrics"] == {"atomic_seen": 1, "composite_seen": 0, "composite_unseen": 0, "success": 18 / 50}
+    else:
+        assert not detail["default_score_complete"] and detail["metrics"] == {}

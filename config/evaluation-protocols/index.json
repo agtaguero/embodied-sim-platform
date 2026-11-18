@@ -48,9 +48,15 @@
       "retired": true
     },
     {
+      "id": "robocasa-pretrain-default.v4",
+      "file": "robocasa-pretrain-default.v4.json",
+      "sha256": "10503aa438cd8635d296829bbea9dea60096eee8a28df2e39dd33c77187510ed"
+    },
+    {
       "id": "robocasa-target50-pretrain.v3",
       "file": "robocasa-target50-pretrain.v3.json",
-      "sha256": "ac696e45aee8a1a39e540b858976c4ccde9dbeeb7005bd3c0c3f93331a9fbd42"
+      "sha256": "ac696e45aee8a1a39e540b858976c4ccde9dbeeb7005bd3c0c3f93331a9fbd42",
+      "retired": true
     },
     {
       "id": "robocasa-target50-target.v2",
@@ -61,7 +67,8 @@
     {
       "id": "robocasa-target50-target.v3",
       "file": "robocasa-target50-target.v3.json",
-      "sha256": "5c32e06b28d15b22d4a88c57231f674ca28d64863518327d4d29f424adc9e07e"
+      "sha256": "5c32e06b28d15b22d4a88c57231f674ca28d64863518327d4d29f424adc9e07e",
+      "retired": true
     },
     {
       "id": "robodojo-simulation42.v1",

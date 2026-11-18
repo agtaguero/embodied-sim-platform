@@ -293,13 +293,14 @@ test('list summaries poll active work without requiring omitted stream details',
   h.unmount()
 })
 
-test('RoboCasa uses native v3 sequence and current model qualification', async () => {
+test('RoboCasa uses the serial pretrain default and current model qualification', async () => {
   const h=start('robocasa',{plan:'p',model:'m'})
-  h.requests[0].resolve({plans:{items:[{id:'p',name:'Native RoboCasa',protocol_id:'robocasa-target50-pretrain.v3',archived:false}],total:1},
+  h.requests[0].resolve({plans:{items:[{id:'p',name:'Native RoboCasa',protocol_id:'robocasa-pretrain-default.v4',archived:false}],total:1},
     models:{items:[{id:'m',name:'Pi05 pretrain',status:'READY'}]}})
   await h.flush()
-  assert.match(text(h.tree),/2,500例/)
-  assert.match(text(h.tree),/整段任务序列首例重跑/)
+  assert.match(text(h.tree),/2,500 回合/)
+  assert.match(text(h.tree),/任务和回合按原生顺序串行.*独立调用可并行/)
+  assert.doesNotMatch(text(h.tree), /target/i)
   button(h,'核验安装与方案').props.onClick(); await h.flush()
   const request=find(h,'/robocasa-serial-executions/preview')[0]
   assert.deepEqual(JSON.parse(request.init.body),{plan_id:'p',name:'RoboCasa 原生评测',model_id:'m'})

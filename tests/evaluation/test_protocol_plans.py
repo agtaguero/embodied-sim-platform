@@ -44,7 +44,8 @@ def create(client, *, selected=None, name="Frozen subset", path="/api/protocol-p
 def test_catalog_resolves_configuration_defaults_without_execution(api):
     client, _ = api
     catalog = client.get("/api/evaluation-protocols").json()["items"]
-    assert len(catalog) == 8 and all(not item["executable"] for item in catalog)
+    assert [item["id"] for item in catalog if item["benchmark_id"] == "robocasa"] == ["robocasa-pretrain-default.v4"]
+    assert len(catalog) == 7 and all(not item["executable"] for item in catalog)
     assert [item["id"] for item in catalog if item["benchmark_id"] == "simpler"] == ["simpler-octo-bridge.v1"]
     assert [item["id"] for item in catalog if item["benchmark_id"] == "robotwin"] == [ROBOTWIN]
     assert client.get("/api/evaluation-protocols/robotwin-easy-hard.v1").status_code == 404
@@ -325,7 +326,8 @@ def test_persisted_identity_or_case_tampering_cannot_be_read(api, mutation):
     assert client.get("/api/protocol-plans/" + saved["id"] + "/export").status_code == 409
 
 
-@pytest.mark.parametrize("protocol_id", ["robotwin-easy-hard.v2", "robocasa-target50-pretrain.v2",
+@pytest.mark.parametrize("protocol_id", ["robocasa-target50-pretrain.v3", "robocasa-target50-target.v3",
+    "robotwin-easy-hard.v2", "robocasa-target50-pretrain.v2",
     "robocasa-target50-target.v2", "libero-benchmark-default.v2", "libero-benchmark-default.v1", "libero-full130-reference.v1",
     "libero-full130-platform-adapter.v2"])
 def test_retired_protocol_cannot_be_previewed_created_or_copied_over_http(api, protocol_id):

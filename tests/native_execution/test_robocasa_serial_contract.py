@@ -1,4 +1,6 @@
 """Metadata planning only; no model qualification or native acceptance."""
+from collections import Counter
+
 import pytest
 
 from local_platform.evaluation_protocols import get_protocol
@@ -17,6 +19,11 @@ def test_official_scope_is_one_continuous_2500_case_sequence(tmp_path, identifie
     assert plan['requested_cases'] == 2500
     assert len(contract['streams']) == 1
     stream = contract['streams'][0]
+    assert stream['split'] == 'pretrain'
+    assert Counter(row['groups']['task_group'] for row in protocol['configurations']) == {
+        'atomic_seen': 18, 'composite_seen': 16, 'composite_unseen': 16}
+    assert {task['episodes'] for task in stream['tasks']} == {50}
+    assert (min(task['max_steps'] for task in stream['tasks']), max(task['max_steps'] for task in stream['tasks'])) == (450, 4350)
     assert len(stream['tasks']) == 50 and stream['requested_cases'] == 2500
     assert stream['native_cases'] == 2500 and stream['eval_seed'] == 7
     assert [r['task_id'] for r in stream['tasks']] == [r['task_id'] for r in protocol['configurations']]
@@ -25,7 +32,7 @@ def test_official_scope_is_one_continuous_2500_case_sequence(tmp_path, identifie
 
 def test_custom_subset_keeps_task_order_and_separate_seed_rng_streams(tmp_path):
     plans = ProtocolPlanService(tmp_path)
-    identifier = 'robocasa-target50-pretrain.v3'; protocol = get_protocol(identifier)
+    identifier = 'robocasa-pretrain-default.v4'; protocol = get_protocol(identifier)
     tasks = [r['id'] for r in protocol['configurations'][:2]]
     record = plans.create({'name': 'Custom sequence', 'selection': {'protocol_id': identifier,
         'expected_sha256': protocol['sha256'], 'configuration_ids': tasks,

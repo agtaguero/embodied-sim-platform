@@ -64,6 +64,8 @@ class NativeModelRegistry:
         return model
 
 
+    supervisor_pid_env = None
+
     def _run(self, identifier, command, lease, deadline, cancelled, log, environment=None):
         from local_platform.native.leases import execution_pass_fds as _execution_pass_fds
         with self.models.lock:
@@ -72,6 +74,7 @@ class NativeModelRegistry:
                 raise RuntimeError("Qualification cancelled")
             process = SupervisedProcess(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
                 receipt_path=self.models.directory / "models" / identifier / ("cleanup-" + uuid.uuid4().hex + ".json"), discard_receipt=True,
+                parent_pid_env=self.supervisor_pid_env,
                 started=lambda child: self.processes.__setitem__(identifier, child),
                 start_new_session=True, pass_fds=_execution_pass_fds(self.compute_lock, lease),
                 env=lease.child_environment(process_environment({}) if environment is None else environment))

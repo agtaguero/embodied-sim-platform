@@ -452,12 +452,24 @@ def serve(backend_factory):
                 return
 
 
+QUALIFICATION_PARENT_ENV = "SIM_PLATFORM_ROBOCASA_QUALIFICATION_PARENT_PID"
+
+
+def parent_pid_argument(value):
+    if value == "supervisor":
+        value = os.environ.get(QUALIFICATION_PARENT_ENV, "")
+    pid = int(value)
+    if pid <= 1:
+        raise ValueError("Expected a live supervisor PID")
+    return pid
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("freeze-binding", "validate-binding", "forward", "worker"))
     for name in ("binding", "model-root", "source-root", "tokenizer", "observation", "report"):
         parser.add_argument("--" + name, type=Path)
-    parser.add_argument("--parent-pid", type=int)
+    parser.add_argument("--parent-pid", type=parent_pid_argument)
     parser.add_argument("--startup-gate-fd", type=int)
     args = parser.parse_args()
     if args.startup_gate_fd is not None:

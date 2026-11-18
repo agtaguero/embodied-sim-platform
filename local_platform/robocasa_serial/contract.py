@@ -1,7 +1,8 @@
 """Freeze native task order and continuous per-seed RNG; no case replay."""
 from ..evaluation_protocols import digest, get_protocol, verify_plan
 
-PROTOCOL_IDS = {"robocasa-target50-pretrain.v3", "robocasa-target50-target.v3"}
+DEFAULT_PROTOCOL = "robocasa-pretrain-default.v4"
+PROTOCOL_IDS = {DEFAULT_PROTOCOL}
 PROFILE = "robocasa-native-sequence.v1"
 RETRY = "restart_all_selected_tasks_from_original_seed_with_fresh_policy"
 
@@ -10,7 +11,7 @@ def execution_contract(plan):
     verify_plan(plan)
     identifier = plan["protocol"]["id"]
     if identifier not in PROTOCOL_IDS:
-        raise ValueError("The original RoboCasa evaluator requires a new v3 plan")
+        raise ValueError("The original RoboCasa evaluator requires a current pretrain plan")
     protocol = get_protocol(identifier)
     reference = {row["id"]: {**protocol["defaults"], **row,
                  "groups": {**protocol["defaults"].get("groups", {}), **row.get("groups", {})}}

@@ -18,10 +18,10 @@ const benchmarks = {
   robocasa: {
     label: 'RoboCasa',
     eyebrow: 'π0.5 · PandaOmron · 原始 evaluator',
-    protocols: ['robocasa-target50-pretrain.v3', 'robocasa-target50-target.v3'],
-    instructions: '选择 RoboCasa 原生 v3 方案，再选择已验证的官方预训练模型。',
+    protocols: ['robocasa-pretrain-default.v4'],
+    instructions: '选择 RoboCasa pretrain 方案和已验证模型。',
     disclosure:
-      '每个场景划分的官方参考为50任务×50次，共2,500例。原始 evaluator 负责reset、图像处理、动作执行、成功判定和录像。同一seed按固定任务顺序调用，策略RNG跨任务连续；中断将从整段任务序列首例重跑。预训练checkpoint的target场景结果不等于官方目标域微调成绩。执行进度与案例证据见具体任务；完成运行不代表官方成绩可比。',
+      '默认 seed 7，50 个任务各 50 回合，共 2,500 回合。同一模型、划分和 seed 内，任务和回合按原生顺序串行；独立调用可并行。π0.5 策略随机流跨任务连续。分组报告成功率，总分按 50 个任务等权平均。',
   },
   robotwin: {
     label: 'RoboTwin',
@@ -215,6 +215,7 @@ type RoboTwinResult = {
 }
 type RoboCasaResult = {
   benchmark_id: 'robocasa'
+  task_success?: Record<string, number>
   status: string
   completed_cases: number
   execution_errors: number
@@ -385,6 +386,16 @@ export function NativeEvidence({ result, path }: { result: Result; path: string 
           {result.execution_errors} 次
         </p>
         <p>原生成功率：{metric(result.metrics.success)}</p>
+        {result.task_success && (
+          <details>
+            <summary>逐任务成功率</summary>
+            {Object.entries(result.task_success).map(([task, rate]) => (
+              <p key={task}>
+                {task} · {metric(rate)}
+              </p>
+            ))}
+          </details>
+        )}
         <p className="native-eval-note">
           统计来自原始 evaluator 的 stats.json
           与逐任务、逐回合录像；执行异常不计入任务失败。重试重新运行整个任务序列，旧尝试不合并计分。
@@ -1134,6 +1145,13 @@ export default function NativeEvaluationsPanel({
                       : '官方参考方案'}{' '}
                   · {detail.data.requested_cases}例
                 </p>
+                {detail.data.protocol_id === 'robocasa-pretrain-default.v4' && (
+                  <p>
+                    {detail.data.default_score_complete
+                      ? `atomic_seen：${metric(detail.data.metrics?.atomic_seen)} · composite_seen：${metric(detail.data.metrics?.composite_seen)} · composite_unseen：${metric(detail.data.metrics?.composite_unseen)} · 50 任务总体成功率：${metric(detail.data.metrics?.success)}`
+                      : '完整默认成绩待 50 个任务全部完成后发布。'}
+                  </p>
+                )}
                 {detail.data.protocol_id === 'libero-vla-default.v1' && (
                   <p>
                     {detail.data.default_score_complete

@@ -44,7 +44,7 @@ def test_robocasa_model_qualification_does_not_bind_sequence_api_or_registry_lif
 
 
 @pytest.mark.parametrize('module,service,protocol,configuration,stream,native', [
-    (robocasa_serial, robocasa_serial.RoboCasaSerialService, 'robocasa-target50-pretrain.v3',
+    (robocasa_serial, robocasa_serial.RoboCasaSerialService, 'robocasa-pretrain-default.v4',
      {'task_id': 'CloseBlenderLid'},
      {'eval_seed': 7, 'split': 'pretrain', 'tasks': [{'task_id': 'CloseBlenderLid', 'max_steps': 900}]},
      {'7': {'schema': 'robocasa-official-sequence-runtime.v2',

@@ -57,7 +57,7 @@ def test_catalog_lists_only_pinned_metadata_and_returns_independent_snapshots():
     assert {item["id"]: item["expected_cases"] for item in listed} == {
         **{identifier: dimensions[2] for identifier, dimensions in EXPECTED.items() if identifier not in {"libero-benchmark-default.v2", ROBOTWIN, PRETRAIN, TARGET, "libero-benchmark-default.v1", "libero-full130-reference.v1", "libero-full130-platform-adapter.v2"}},
         "robotwin-serial-native.v3": 10000,
-        "robocasa-target50-pretrain.v3": 2500, "robocasa-target50-target.v3": 2500}
+        "robocasa-pretrain-default.v4": 2500}
     assert all(not item["executable"] for item in listed)
     first = get_protocol(LIBERO)
     first["defaults"]["max_steps"] = 1

@@ -7,7 +7,7 @@ from local_platform.native.execution_service import NativeExecutionService
 from local_platform.native.input_identity import driver_identity, file_identity
 from local_platform.native.environment import process_environment
 from local_platform.native.source_identity import execution_sources
-from .contract import PROTOCOL_IDS, PROFILE, RETRY, execution_contract
+from .contract import DEFAULT_PROTOCOL, PROTOCOL_IDS, PROFILE, RETRY, execution_contract
 from .models import ExecutionCreate, RunBudget
 from .process import execute, reap_policy
 
@@ -85,7 +85,22 @@ class RoboCasaSerialService(NativeExecutionService):
 
     def progress(self, result):
         return {'evaluated_cases': result.get('completed_cases', 0), 'metrics': result.get('metrics', {}),
-                'execution_errors': result.get('execution_errors', 0)}
+                'task_success': result.get('task_success', {}), 'execution_errors': result.get('execution_errors', 0)}
+
+    def get(self, identifier):
+        value = super().get(identifier)
+        if value['protocol_id'] != DEFAULT_PROTOCOL:
+            return value
+        value.update(default_score_complete=False, metrics={})
+        if value['classification'] == 'complete' and value['results_complete']:
+            scores = value['streams'][0]['task_success']
+            groups = {}
+            for config in get_protocol(DEFAULT_PROTOCOL)['configurations']:
+                groups.setdefault(config['groups']['task_group'], []).append(scores[config['task_id']])
+            value['metrics'] = {name: sum(rates) / len(rates) for name, rates in groups.items()}
+            value['metrics']['success'] = value['streams'][0]['metrics']['success']
+            value['default_score_complete'] = True
+        return value
 
     def video_artifact(self, case, camera):
         return case.get('video') if camera == 'agentview_left' else None

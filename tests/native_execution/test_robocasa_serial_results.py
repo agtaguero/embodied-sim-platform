@@ -38,6 +38,7 @@ def test_exact_task_episode_outcomes_keep_native_aggregate(saved):
     spec, _, folder = saved
     value = collect(spec, exit_code=0)
     assert value['completed_cases'] == 2 and value['metrics']['success'] == .5
+    assert value['task_success'] == {'TaskA': .5}
     assert [row['success'] for row in value['cases']] == [True, False]
     assert value['cases'][1]['video']['path'] == str(folder / 'rollout_1_failure.mp4')
     assert not value['video_decode_verified'] and not value['official_score_comparable']

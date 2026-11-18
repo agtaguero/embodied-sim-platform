@@ -55,7 +55,7 @@ def test_actual_app_mounts_metadata_routes_and_owns_registry_lifecycle(app, monk
         response = client.get("/api/robocasa-serial-executions/options")
         assert response.status_code == 200, response.text
         options = response.json()
-        assert set(options["protocol_ids"]) == {"robocasa-target50-pretrain.v3", "robocasa-target50-target.v3"}
+        assert set(options["protocol_ids"]) == {"robocasa-pretrain-default.v4"}
         assert options["plans"]["items"] == [] and options["capacity"]["status"] == "ready"
         assert options["models"]["items"][0]["algorithm"] == "pi05-libero"
         assert client.get("/api/robocasa-serial-executions").json()["total"] == 0
