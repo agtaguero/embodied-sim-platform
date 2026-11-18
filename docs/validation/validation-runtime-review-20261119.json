@@ -1,0 +1,99 @@
+{
+  "schema_version": "software-review-fixes-validation.v1",
+  "date": "2026-11-19",
+  "base_commit": "d0236561fe5719414a9552022513fa984a39c953",
+  "code_commit": "493bf8c3e2d66223c550a25778999901ce7a438d",
+  "scope": [
+    "Recover a lost Kubernetes CREATE response by reading back and verifying the original Job. Fence retries and deletion while any attempt for the stream awaits remote reclamation, including pre-upgrade duplicate children.",
+    "Keep local capture sessions responsive to input and heartbeat while another session waits for its first frame.",
+    "Read Simpler and ManiSkill policy catalogs in the execution image and bind the cache to its image digest and resource profile.",
+    "Store the bound per-file input manifest on the shared volume, clean staging after definite submission rejection and retain bytes while submission is uncertain.",
+    "Resolve run idempotency before probing the runtime and serialize concurrent submissions for the same key.",
+    "Expose the registered RoboTwin and RoboCasa model independently of the upstream checkpoint, including historical runs bound to a frozen definition.",
+    "Use the remote dispatcher budget as the implicit generation batch limit on Kubernetes.",
+    "Use a paginated native summary and a single read snapshot. Verify and backfill existing records on their first read.",
+    "Release uploads, downloads and package reservations off the ASGI event loop on all response exits.",
+    "Label ManiSkill RGB policy input and PPO state-policy recordings according to the selected protocol."
+  ],
+  "native_list": {
+    "fixture": "tests/native_execution/test_simpler_native_service.py::test_default_matching_page_does_three_reads_without_a_lifecycle_lock",
+    "page_size": 25,
+    "streams_per_execution": 744,
+    "workload": "Unstarted default Simpler Visual Matching executions with stored list projections, one local API page.",
+    "review_baseline_selects": 18677,
+    "review_baseline_seconds": 1.556,
+    "after_selects": 3,
+    "after_seconds": 0.03,
+    "parity": "Six benchmark adapters, verified legacy result backfill, active cleanup, tombstones and digest invalidation."
+  },
+  "cluster_validation": {
+    "transport_files": 4500,
+    "worker_contracts": [
+      "sim-platform-portable-payload.v1",
+      "sim-platform-portable-payload.v2"
+    ],
+    "verified_with": "HTTP Kubernetes API test double, actual controller reconciliation and worker entry point with mounted local test files",
+    "deployment": "Production image rollout, live-cluster scheduling and mounted production storage are separate deployment checks.",
+    "rollout": "Deploy a worker that reads portable payload v2 and allow service.native_catalog in the ManiSkill and Simpler profiles before updating the controller."
+  },
+  "software_checks": {
+    "backend": {
+      "collected": 9057,
+      "passed": 9057,
+      "skipped_modules": 1,
+      "isolated_groups": {
+        "cluster_execution, control_plane, data_assets": 738,
+        "evaluation, generation": 5433,
+        "models, native_execution": 2043,
+        "resources, tooling": 843
+      }
+    },
+    "dedicated_libero_metric_reference": {
+      "passed": 2,
+      "reason": "The platform interpreter skips this module. Both cases ran in the installed native LIBERO environment."
+    },
+    "frontend": {
+      "test_files_passed": 29,
+      "production_build": "passed",
+      "lint": "passed",
+      "prettier": "passed",
+      "chromium_views_passed": 29
+    }
+  },
+  "local_native": {
+    "directory": ".local-data/validation/runtime-review-20261119-GGfnIyax",
+    "capture_sha256": "3ad98c2e2958ce4c961de94806fc49deaca6046d65480db521d3c2ba296984b0",
+    "qualifications": {
+      "robotwin": {
+        "sha256": "faf9bd882c531f12de07233281970d4e343f4bd61eb5706864b0151f940cd1ef",
+        "real_model_forward": true,
+        "registered_model_id": "d586a33f0fcf40b5",
+        "upstream_checkpoint": "official-robotwin-pi05-step29999",
+        "frozen_and_queued": true
+      },
+      "robocasa": {
+        "sha256": "439db9ae8f325514c15051ec1c3870a9e34be74e1dbeca5025dc25fae794ce53",
+        "real_model_forward": true,
+        "registered_model_id": "41d9501addcf4a89",
+        "upstream_checkpoint": "official-robocasa-pi05-pretrain-75000",
+        "frozen_and_queued": true
+      }
+    },
+    "capture": {
+      "recipe": "maniskill.PushCube-v1.capture.v1",
+      "control_steps": 3,
+      "physics_steps": 15,
+      "idle_input_preserved_physics": true,
+      "cancellation_released_capacity": true,
+      "physical_device_validation": false
+    },
+    "serial_scope": "Built new bindings from the installed weights in an isolated instance. The configured historical bindings failed their policy code digest checks. Both fresh registrations passed a real forward, froze a one-configuration plan and queued a child with the registered model ID. The test cancelled each child after verifying its metadata.",
+    "benchmark_scope": "Full benchmark budgets and target Kubernetes image qualifications were outside this software and integration check."
+  },
+  "cleanup": {
+    "scope": "Task-owned temporary test outputs. Native report bytes and the evidence they bind were copied and digest-checked in the retained local validation directory.",
+    "inventory": ".local-data/maintenance/review-runtime-correctness-20261119-GGfnIyax.jsonl.gz",
+    "entries": 160395,
+    "file_bytes": 2975660776
+  }
+}
