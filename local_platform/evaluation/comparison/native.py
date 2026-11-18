@@ -9,6 +9,7 @@ from copy import deepcopy
 import json
 
 from local_platform.evaluation_protocols import digest
+from local_platform.native.serial_identity import serial_identity
 from local_platform.native.execution_service import NativeExecutionService
 from local_platform.evaluation.comparison.service import CONDITION_AXES, DENOMINATORS, STATUSES, _AxisValues, _CaseConditions, _CaseSinkError, _check_digest, _hash, _pick, _require
 
@@ -143,7 +144,8 @@ def _summary(value, records, source, active_runs):
             counts[status] += 1
             successes += int(success is True)
     plan = value['plan']
-    model_ids = value.get('model_ids') or [value['model_id']]
+    identity = serial_identity(namespace, value['preflight'])
+    model_ids = identity.get('model_ids') or value.get('model_ids') or [value['model_id']]
     status = ('running' if any(r['latest'].get('run_id') in active_runs for r in records.values()) else
               'running' if counts['running'] else 'queued' if counts['queued'] else
               'succeeded' if complete else 'failed' if counts['failed'] else 'cancelled' if counts['cancelled'] else
@@ -161,7 +163,7 @@ def _summary(value, records, source, active_runs):
         summary_progress['success_rate'] = scores['success_rate']['mean'] if scores else None
     return {'id': value['id'], 'created_at': value['created_at'], 'plan_id': value['plan_id'],
             'name': value['name'], 'plan_name': value.get('plan_name', value['plan_id']), 'model_id': ', '.join(model_ids), 'model_name': ', '.join(model_ids),
-            'model_ids': model_ids, 'source_kind': source, 'status': status, 'protocol': plan['protocol'],
+            'model_ids': model_ids, **identity, 'source_kind': source, 'status': status, 'protocol': plan['protocol'],
             'classification': plan['classification'], 'capture': True, 'reference_seed': None,
             'denominators': _pick(plan, DENOMINATORS), 'results_complete': complete, 'counts': counts,
             'task_failures': counts['succeeded'] - successes,

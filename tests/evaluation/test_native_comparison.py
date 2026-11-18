@@ -242,3 +242,39 @@ def test_robodojo_missing_seed_checkpoint_prevents_score_comparison(fixture):
     right = f.create(); f.attempt(right)
     report = f.core.compare([left['id'], right['id']])
     assert not report['score_comparison_available']
+
+
+@pytest.mark.parametrize("fixture", ["robotwin_serial", "robocasa_serial"], indirect=True)
+def test_serial_model_identity_survives_legacy_definitions_and_child_runs(fixture):
+    from local_platform.native.serial_identity import SERIAL_CHECKPOINTS
+
+    f = fixture
+    value = f.create()
+    checkpoint = SERIAL_CHECKPOINTS[f.namespace]
+    assert (value["model_id"], value["model_ids"], value["checkpoint_id"]) == ("model-A", ["model-A"], checkpoint)
+    run_id, _ = f.attempt(value)
+    store = f.manager.store
+    assert store.get(run_id)["model_id"] == "model-A"
+    assert store.get(run_id)["checkpoint_id"] == checkpoint
+
+    # Reconstruct the original, consistently bound on-disk format.
+    definition = f.raw._load(value["id"])
+    definition.pop("model_id")
+    definition.pop("checkpoint_id")
+    definition["model_ids"] = [checkpoint]
+    child = store.get(run_id, private=True)
+    child.pop("checkpoint_id")
+    child.pop("model_ids", None)
+    child.update(model_id=checkpoint, execution_binding={f"{f.namespace}_definition_sha256": digest(definition)})
+    with store.lock, store.db:
+        store.db.execute(f"UPDATE {f.namespace}_executions SET document=?,sha256=? WHERE id=?",
+                         (json.dumps(definition), digest(definition), value["id"]))
+        store.db.execute("UPDATE runs SET payload=? WHERE id=?", (json.dumps(child), run_id))
+    for public in (f.service.get(value["id"]), store.get(run_id), store.list()[0], store.page(1, 20, "all", "")["items"][0]):
+        assert (public["model_id"], public["model_ids"], public["checkpoint_id"]) == ("model-A", ["model-A"], checkpoint)
+    from local_platform.evaluation.comparison.native import choice
+    row = store.db.execute(f"SELECT * FROM {f.namespace}_executions WHERE id=?", (value["id"],)).fetchone()
+    compared = choice(row, store.db, f.source)
+    assert (compared["model_id"], compared["model_ids"], compared["checkpoint_id"]) == ("model-A", ["model-A"], checkpoint)
+    assert f.raw._load(value["id"]) == definition
+    assert store.get(run_id, private=True) == child

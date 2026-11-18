@@ -4,6 +4,7 @@ import subprocess
 
 from ..evaluation_protocols import digest, get_protocol
 from local_platform.native.execution_service import NativeExecutionService
+from local_platform.native.serial_identity import serial_identity
 from local_platform.native.input_identity import driver_identity, file_identity
 from local_platform.native.environment import process_environment
 from local_platform.native.source_identity import execution_sources
@@ -38,7 +39,7 @@ class RoboCasaSerialService(NativeExecutionService):
         return [self.registry.catalog()]
 
     def identity(self, plan, preflight):
-        return {'model_ids': ['official-robocasa-pi05-pretrain-75000'], 'protocol_id': plan['protocol']['id']}
+        return {**serial_identity(self.namespace, preflight), "protocol_id": plan["protocol"]["id"]}
 
     def freeze(self, plan, streams, inputs):
         binding = self.registry.binding(inputs['model_id'])
@@ -81,7 +82,7 @@ class RoboCasaSerialService(NativeExecutionService):
 
     def run_fields(self, stream, execution):
         return {'benchmark_id': 'robocasa', 'backend_id': 'mujoco', 'task_id': stream['tasks'][0]['task_id'],
-                'model_id': 'official-robocasa-pi05-pretrain-75000'}
+                **serial_identity(self.namespace, execution["preflight"])}
 
     def progress(self, result):
         return {'evaluated_cases': result.get('completed_cases', 0), 'metrics': result.get('metrics', {}),

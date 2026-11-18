@@ -9,6 +9,8 @@ import sqlite3
 import threading
 import uuid
 from fastapi import HTTPException
+from local_platform.evaluation_protocols import digest
+from local_platform.native.serial_identity import SERIAL_CHECKPOINTS, serial_identity
 from .codec import encode, now
 from .constants import TERMINAL, WORKER_SCRIPT
 
@@ -40,9 +42,30 @@ class Store:
         """)
         self.db.commit()
 
-    @staticmethod
-    def public(run: dict) -> dict:
-        return {k: v for k, v in run.items() if not k.startswith("_")}
+    def _public_runs(self, records):
+        runs = [{k: v for k, v in row.items() if not k.startswith("_")} for row in records]
+        for namespace, checkpoint in SERIAL_CHECKPOINTS.items():
+            execution_key = f"{namespace}_execution_id"
+            legacy = [run for run in runs if run.get("source_kind") == namespace + "_native"
+                      and run.get("model_id") == checkpoint and not run.get("checkpoint_id") and run.get(execution_key)]
+            if not legacy:
+                continue
+            ids = sorted({run[execution_key] for run in legacy})
+            with self.lock:
+                definitions = self.db.execute(f"SELECT id,document,sha256 FROM {namespace}_executions "
+                    "WHERE id IN (SELECT value FROM json_each(?))", (json.dumps(ids),)).fetchall()
+            identities = {}
+            for row in definitions:
+                frozen = json.loads(row["document"])
+                if frozen["id"] == row["id"] and digest(frozen) == row["sha256"]:
+                    identities[row["id"], row["sha256"]] = serial_identity(namespace, frozen["preflight"])
+            for run in legacy:
+                binding = run.get("execution_binding", {}).get(f"{namespace}_definition_sha256")
+                run.update(identities.get((run[execution_key], binding), {}))
+        return runs
+
+    def public(self, run: dict) -> dict:
+        return self._public_runs([run])[0]
 
     def get(self, run_id: str, private=False) -> dict:
         with self.lock:
@@ -55,7 +78,7 @@ class Store:
     def list(self, limit=200) -> list[dict]:
         with self.lock:
             rows = self.db.execute("SELECT payload FROM runs ORDER BY created_at DESC, id DESC LIMIT ?", (limit,)).fetchall()
-        return [self.public(json.loads(row[0])) for row in rows]
+        return self._public_runs(json.loads(row[0]) for row in rows)
 
     def page(self, page: int, page_size: int, status: str, query: str) -> dict:
         clauses, values = [], []
@@ -73,7 +96,7 @@ class Store:
             page = min(page, total_pages)
             rows = self.db.execute("SELECT payload FROM runs" + where + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
                                    [*values, page_size, (page - 1) * page_size]).fetchall()
-        return {"items": [self.public(json.loads(row[0])) for row in rows], "total": total,
+        return {"items": self._public_runs(json.loads(row[0]) for row in rows), "total": total,
                 "page": page, "page_size": page_size, "total_pages": total_pages}
 
     def delete(self, run_id: str):

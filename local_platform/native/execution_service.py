@@ -10,6 +10,7 @@ import uuid
 from fastapi import HTTPException
 
 from local_platform.evaluation_protocols import digest
+from local_platform.native.serial_identity import serial_identity
 from local_platform.native.serde import atomic_json, now
 from local_platform.read_cache import ReadCache, file_stamp
 from local_platform.native.processes import _read_registry, process_identity, reap_owned_processes
@@ -190,7 +191,8 @@ class NativeExecutionService:
                             "can_cancel": active and latest["status"] not in TERMINAL,
                             "error": latest["error"] if latest else None})
         return {**{key: value[key] for key in ("id", "created_at", "name", "plan_id", "plan_name", "model_id", "protocol_id",
-                                             "classification", "requested_cases", "model_ids") if key in value}, "streams": streams,
+                                             "classification", "requested_cases", "model_ids") if key in value},
+                **serial_identity(self.namespace, value["preflight"]), "streams": streams,
                 "results_complete": all(row["results_complete"] for row in streams),
                 "active_streams": sum(row["can_cancel"] or row["status"] == "cleaning_up" for row in streams),
                 "protocol_expected_cases": value["plan"]["protocol_expected_cases"], "deviations": value["plan"]["deviations"],

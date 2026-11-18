@@ -7,6 +7,7 @@ import tempfile
 
 from ..evaluation_protocols import digest, get_protocol
 from local_platform.native.execution_service import NativeExecutionService
+from local_platform.native.serial_identity import serial_identity
 from local_platform.native.input_identity import driver_identity, file_identity
 from local_platform.native.environment import process_environment
 from ..robotwin_execution.probe import BATCH_TIMEOUT_SECONDS
@@ -41,7 +42,7 @@ class RoboTwinSerialService(NativeExecutionService):
         return [self.registry.catalog()]
 
     def identity(self, plan, preflight):
-        return {"model_ids": ["official-robotwin-pi05-step29999"], "protocol_id": PROTOCOL_ID}
+        return {**serial_identity(self.namespace, preflight), "protocol_id": plan["protocol"]["id"]}
 
     def freeze(self, plan, streams, inputs):
         binding = self.registry.binding(inputs["model_id"])
@@ -80,7 +81,7 @@ class RoboTwinSerialService(NativeExecutionService):
 
     def run_fields(self, stream, execution):
         return {"benchmark_id": "robotwin", "backend_id": "sapien", "task_id": stream["task_id"],
-                "model_id": "official-robotwin-pi05-step29999"}
+                **serial_identity(self.namespace, execution["preflight"])}
 
     def progress(self, result):
         return {"evaluated_cases": result.get("completed_cases", 0), "metrics": result.get("metrics", {}),
