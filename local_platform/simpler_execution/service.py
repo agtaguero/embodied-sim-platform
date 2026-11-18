@@ -85,13 +85,15 @@ class SimplerExecutionService(NativeExecutionService):
             streams = [row for row in streams if row["robot"] in robots]
         return super()._queue_streams(value, streams, budget)
 
-    def get(self, identifier):
-        detail = super().get(identifier)
-        if detail["protocol_id"] == matching.PROTOCOL:
-            robots = self._load(identifier)["preflight"]["policy"]["robots"]
-            for stream in detail["streams"]:
+    def mark_unsupported(self, value, streams):
+        if value["protocol_id"] == matching.PROTOCOL:
+            robots = value["preflight"]["policy"]["robots"]
+            for stream in streams:
                 if stream["robot"] not in robots:
                     stream.update(status="unsupported", can_execute=False, can_resume=False)
+
+    def aggregate(self, detail):
+        if detail["protocol_id"] == matching.PROTOCOL:
             detail["robot_scores"] = robot_scores(detail)
         return detail
 

@@ -278,3 +278,46 @@ def test_serial_model_identity_survives_legacy_definitions_and_child_runs(fixtur
     assert (compared["model_id"], compared["model_ids"], compared["checkpoint_id"]) == ("model-A", ["model-A"], checkpoint)
     assert f.raw._load(value["id"]) == definition
     assert store.get(run_id, private=True) == child
+
+
+def test_native_list_matches_detail_across_attempt_and_deletion(fixture, monkeypatch):
+    f = fixture
+    value = f.create()
+    run_id, _ = f.attempt(value)
+    store = f.manager.store
+
+    def check():
+        detail = f.service.get(value["id"])
+        detail.pop("streams")
+        with monkeypatch.context() as patch:
+            patch.setattr(f.raw, "get", lambda *args: pytest.fail("list decoded a detail"))
+            rows = f.service.list(plan_id=f.plan["id"])["items"]
+        assert rows == [detail]
+
+    # Imported sealed results are verified and backfilled on demand.
+    with store.db:
+        store.db.execute(f"DELETE FROM {f.namespace}_list_definitions")
+    check()
+    assert store.db.execute(f"SELECT COUNT(*) FROM {f.namespace}_list_results").fetchone()[0] == 1
+    f.manager.executing.add(run_id)
+    try:
+        check()
+    finally:
+        f.manager.executing.remove(run_id)
+    f.manager.register_run_handler(f.source, f.service)
+    f.lifecycle.delete(f.namespace + "_execution", value["id"])
+    f.manager.delete(run_id)
+    assert f.service.list()["items"] == []
+
+
+@pytest.mark.parametrize("fixture", ["maniskill"], indirect=True)
+def test_changed_result_invalidates_the_list_projection(fixture):
+    f = fixture
+    value = f.create()
+    run_id, sealed = f.attempt(value)
+    f.service.list()
+    changed = {**sealed, "status": "cancelled"}
+    with f.manager.store.db:
+        f.manager.store.db.execute("UPDATE maniskill_attempt_state SET result=? WHERE run_id=?", (json.dumps(changed), run_id))
+    with pytest.raises(HTTPException, match="结果摘要"):
+        f.service.list()

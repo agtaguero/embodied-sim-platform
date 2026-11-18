@@ -399,7 +399,7 @@ def test_visual_default_score_requires_complete_standard_coverage(fixture, monke
     monkeypatch.setattr(service, "_load", lambda identifier: {"preflight": {"model": {"tasks": supported}}})
     rows = [{"task_id": task, "metrics": {"success_once": i / 6, "success_at_end": 0, "return": i}}
             for i, task in enumerate(supported)]
-    monkeypatch.setattr(NativeExecutionService, "get", lambda self, identifier: {"protocol_id": module.VISUAL_PROTOCOL,
+    monkeypatch.setattr(NativeExecutionService, "_detail", lambda self, identifier: {"protocol_id": module.VISUAL_PROTOCOL,
         "classification": classification, "results_complete": complete, "streams": rows})
     result = service.get("test")
     assert result["default_score_complete"] is score

@@ -283,3 +283,44 @@ def test_matching_loads_deployment_policy_without_octo(tmp_path, monkeypatch):
     monkeypatch.setattr(policy_worker, "load_policy", lambda *a, **kw: pytest.fail("Unexpected Octo load"))
     policy_worker.main()
     assert calls == [("google_robot", 4, "pick")]
+
+
+def test_default_matching_page_does_three_reads_without_a_lifecycle_lock(fixture, monkeypatch):
+    import sqlite3
+    from time import perf_counter
+    from local_platform.native import listing
+
+    _, service, *_ = fixture
+    protocol = get_protocol(module.matching.PROTOCOL)
+    plan = service.plans.create({"name": "Default visual matching", "selection": {
+        "protocol_id": protocol["id"], "expected_sha256": protocol["sha256"]}})
+    monkeypatch.setattr(module, "freeze_matching", lambda _, streams, model_id: {
+        "model_id": model_id, "policy": {"robots": list(module.matching.ROBOTS)}, "sha256": digest(model_id)})
+    payload = {"plan_id": plan["id"], "model_id": "fixture-visual-policy"}
+    prepared = service.service._build(payload)
+    assert len(prepared["contract"]["streams"]) == 744
+    for _ in range(25):
+        service.service.create(payload, _prepared=prepared)
+
+    queries = []
+    connect = sqlite3.connect
+    def traced(*args, **kwargs):
+        db = connect(*args, **kwargs)
+        db.set_trace_callback(queries.append)
+        return db
+
+    class ForbiddenLock:
+        def __enter__(self):
+            pytest.fail("list held the lifecycle mutation lock")
+
+    monkeypatch.setattr(listing.sqlite3, "connect", traced)
+    monkeypatch.setattr(service.lifecycle, "lock", ForbiddenLock())
+    monkeypatch.setattr(service.service, "get", lambda *a: pytest.fail("list rebuilt a detail"))
+    started = perf_counter()
+    result = service.list(offset=0, limit=25)
+    assert result["total"] == len(result["items"]) == 25
+    assert all(set(item["robot_scores"]) == set(module.matching.ROBOTS) and not item["results_complete"]
+               for item in result["items"])
+    reads = [q for q in queries if q.lstrip().upper().startswith(("SELECT", "WITH"))]
+    assert len(reads) == 3
+    print(f"25 executions x 744 streams: {len(reads)} SELECTs, {perf_counter() - started:.3f}s")

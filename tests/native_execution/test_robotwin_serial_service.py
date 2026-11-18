@@ -133,7 +133,7 @@ def test_scores_require_complete_default_difficulty(monkeypatch):
                 "metrics": {"success": rate}}
                for i in range(50) for difficulty, rate in (("easy", .75), ("hard", .25))]
     execution = {"protocol_id": module.PROTOCOL_ID, "classification": "complete", "streams": streams}
-    monkeypatch.setattr(NativeExecutionService, "get", lambda *args: deepcopy(execution))
+    monkeypatch.setattr(NativeExecutionService, "_detail", lambda *args: deepcopy(execution))
     service = module.RoboTwinSerialService.__new__(module.RoboTwinSerialService)
     assert service.get("fixture")["metrics"] == {"easy": .75, "hard": .25, "success": .5}
     streams[-1]["results_complete"] = False

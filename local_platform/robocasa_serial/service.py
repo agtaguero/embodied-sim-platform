@@ -88,8 +88,7 @@ class RoboCasaSerialService(NativeExecutionService):
         return {'evaluated_cases': result.get('completed_cases', 0), 'metrics': result.get('metrics', {}),
                 'task_success': result.get('task_success', {}), 'execution_errors': result.get('execution_errors', 0)}
 
-    def get(self, identifier):
-        value = super().get(identifier)
+    def aggregate(self, value):
         if value['protocol_id'] != DEFAULT_PROTOCOL:
             return value
         value.update(default_score_complete=False, metrics={})

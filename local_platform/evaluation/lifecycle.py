@@ -230,6 +230,8 @@ class ExecutionRecordsFacade(_Facade):
         return self.lifecycle.decorate(self.kind, self.service.get(identifier))
 
     def list(self, *, plan_id=None, offset=0, limit=50):
+        if self.kind != "protocol_execution":
+            return self.service.list_summaries(self.kind, plan_id=plan_id, offset=offset, limit=limit)
         with self.lifecycle.lock:
             return self._list(plan_id=plan_id, offset=offset, limit=limit)
 
@@ -244,9 +246,6 @@ class ExecutionRecordsFacade(_Facade):
             rows = self.service.store.db.execute(f"SELECT e.id FROM {self.table} e WHERE " + where +
                     " ORDER BY e.created_at DESC,e.id DESC LIMIT ? OFFSET ?", (*args, limit, offset)).fetchall()
         items = [self.get(row[0]) for row in rows]
-        if self.kind != "protocol_execution":
-            for item in items:
-                item.pop("streams")
         return {"items": items, "total": total, "offset": offset, "limit": limit}
 
     def cancel(self, identifier):

@@ -87,8 +87,7 @@ class RoboTwinSerialService(NativeExecutionService):
         return {"evaluated_cases": result.get("completed_cases", 0), "metrics": result.get("metrics", {}),
                 "execution_errors": result.get("execution_errors", 0)}
 
-    def get(self, identifier):
-        value = super().get(identifier)
+    def aggregate(self, value):
         if value["protocol_id"] != PROTOCOL_ID:
             return value
         scores = {}

@@ -76,14 +76,17 @@ class ManiSkillExecutionService(NativeExecutionService):
             streams = [s for s in streams if s["task_id"] in supported]
         return super()._queue_streams(value, streams, budget)
 
-    def get(self, identifier):
-        detail = super().get(identifier)
-        if detail["protocol_id"] != VISUAL_PROTOCOL:
-            return detail
-        supported = self._load(identifier)["preflight"]["model"]["tasks"]
-        for stream in detail["streams"]:
+    def mark_unsupported(self, value, streams):
+        if value["protocol_id"] != VISUAL_PROTOCOL:
+            return
+        supported = value["preflight"]["model"]["tasks"]
+        for stream in streams:
             if stream["task_id"] not in supported:
                 stream.update(status="unsupported", can_execute=False, can_resume=False)
+
+    def aggregate(self, detail):
+        if detail["protocol_id"] != VISUAL_PROTOCOL:
+            return detail
         complete = detail["results_complete"] and detail["classification"] == "complete"
         detail["default_score_complete"] = complete
         detail["metrics"] = {k: sum(s["metrics"][k] for s in detail["streams"]) / len(detail["streams"])

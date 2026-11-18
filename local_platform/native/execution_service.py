@@ -10,7 +10,7 @@ import uuid
 from fastapi import HTTPException
 
 from local_platform.evaluation_protocols import digest
-from local_platform.native.serial_identity import serial_identity
+from local_platform.native import listing
 from local_platform.native.serde import atomic_json, now
 from local_platform.read_cache import ReadCache, file_stamp
 from local_platform.native.processes import _read_registry, process_identity, reap_owned_processes
@@ -33,6 +33,7 @@ class NativeExecutionService:
     Native metrics and camera layouts remain owned by each benchmark subclass.
     """
     image_policy_catalog = False
+    disclosure = DISCLOSURE
 
     def __init__(self, manager, plans, *, project=ROOT):
         self.manager, self.store, self.plans = manager, manager.store, plans
@@ -58,6 +59,7 @@ class NativeExecutionService:
                 CREATE TRIGGER IF NOT EXISTS {self.namespace}_run_delete AFTER DELETE ON runs
                 WHEN json_extract(OLD.payload,'$.source_kind')='{self.source}'
                 BEGIN UPDATE {self.namespace}_stream_runs SET run_deleted=1 WHERE run_id=OLD.id; END;
+                {listing.tables(self.namespace)}
             """)
 
     def options(self, *, offset=0, limit=50):
@@ -125,6 +127,8 @@ class NativeExecutionService:
             with self.store.lock, self.store.db:
                 self.store.db.execute(f"INSERT INTO {self.namespace}_executions VALUES(?,?,?,?)",
                                       (identifier, value["created_at"], encode(value), digest(value)))
+                self.store.db.execute(f"INSERT INTO {self.namespace}_list_definitions VALUES(?,?,?)",
+                                      (identifier, value["plan_id"], encode(listing.definition(self, value))))
                 if key:
                     self.store.db.execute(f"INSERT INTO {self.namespace}_execution_keys VALUES(?,?,?)", (key, digest(request), identifier))
             return self.get(identifier)
@@ -141,8 +145,12 @@ class NativeExecutionService:
             row = self.store.db.execute(f"SELECT document,sha256 FROM {self.namespace}_executions WHERE id=?", (identifier,)).fetchone()
         if row is None:
             raise HTTPException(404, f"{self.label} 执行不存在")
-        value = json.loads(row["document"])
-        if digest(value) != row["sha256"] or value["id"] != identifier:
+        return self.decode_definition(identifier, row["document"], row["sha256"])
+
+    @staticmethod
+    def decode_definition(identifier, document, sha256):
+        value = json.loads(document)
+        if digest(value) != sha256 or value["id"] != identifier:
             raise HTTPException(409, "冻结执行定义已改变")
         return value
 
@@ -169,34 +177,45 @@ class NativeExecutionService:
             or row["run_id"] in (self._remote_active_runs() if remote_active is None else remote_active))
 
     def get(self, identifier):
+        return self.aggregate(self._detail(identifier))
+
+    def aggregate(self, detail):
+        return detail
+
+    def _detail(self, identifier):
         value = self._load(identifier)
+        with self.store.lock:
+            rows = listing.latest_attempts(self.store.db, self.namespace, [identifier], compact=False)
+        attempts = {row["stream_id"]: row for row in rows}
         streams = []
         remote_active = self._remote_active_runs()
         for stream in value["streams"]:
-            latest = self._latest(stream["stream_id"])
+            latest = attempts.get(stream["stream_id"])
             active = self._active(latest, remote_active)
             status = "cleaning_up" if active and latest["status"] in TERMINAL else latest["status"] if latest else "ready"
-            with self.store.lock:
-                state = self.store.db.execute(f"SELECT phase,result,sha256 FROM {self.namespace}_attempt_state WHERE run_id=?",
-                                              (latest["run_id"],)).fetchone() if latest else None
-            result = self._result(state, value, stream, latest["run_id"]) if state else None
+            result = self._result(latest, value, stream, latest["run_id"]) if latest else None
             complete = bool(latest and latest["status"] == "succeeded" and not latest["run_deleted"] and not active
                             and result and result["status"] == "completed")
             result = result or {}
             streams.append({**stream, "status": status,
                             "run_id": latest["run_id"] if latest else None, "results_complete": complete,
-                            "state": {}, "phase": state["phase"] if state else "not_started",
+                            "state": {}, "phase": (latest["phase"] if latest else None) or "not_started",
                             **self.progress(result),
                             "can_execute": latest is None, "can_resume": latest is not None and not active and not complete,
                             "can_cancel": active and latest["status"] not in TERMINAL,
                             "error": latest["error"] if latest else None})
-        return {**{key: value[key] for key in ("id", "created_at", "name", "plan_id", "plan_name", "model_id", "protocol_id",
-                                             "classification", "requested_cases", "model_ids") if key in value},
-                **serial_identity(self.namespace, value["preflight"]), "streams": streams,
+        active_count = sum(row["can_cancel"] or row["status"] == "cleaning_up" for row in streams)
+        self.mark_unsupported(value, streams)
+        return {**listing.header(self, value), "streams": streams,
                 "results_complete": all(row["results_complete"] for row in streams),
-                "active_streams": sum(row["can_cancel"] or row["status"] == "cleaning_up" for row in streams),
-                "protocol_expected_cases": value["plan"]["protocol_expected_cases"], "deviations": value["plan"]["deviations"],
-                "retry_rule": value["contract"]["retry_rule"], **DISCLOSURE}
+                "active_streams": active_count, **DISCLOSURE}
+
+    def mark_unsupported(self, value, streams):
+        pass
+
+    def list_summaries(self, kind, *, plan_id, offset, limit):
+        self.plans._page(offset, limit, 100)
+        return listing.page(self, kind, plan_id=plan_id, offset=offset, limit=limit)
 
     def list(self, *, offset=0, limit=50):
         self.plans._page(offset, limit, 100)
@@ -373,6 +392,8 @@ class NativeExecutionService:
         with self.store.lock, self.store.db:
             self.store.db.execute(f"UPDATE {self.namespace}_attempt_state SET result=?,sha256=?,phase='finished' WHERE run_id=?",
                                   (encode(result), result["sha256"], run_id))
+            self.store.db.execute(f"INSERT INTO {self.namespace}_list_results VALUES(?,?)",
+                                  (run_id, encode(listing.progress(self, result))))
         with self.manager.proc_lock:
             if self.store.get(run_id)["status"] == "cancelled":
                 return

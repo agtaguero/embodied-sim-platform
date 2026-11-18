@@ -38,8 +38,7 @@ class LiberoExecutionService(NativeExecutionService):
                 'task_metrics': result.get('task_metrics', []),
                 'execution_errors': result.get('execution_errors', 0)}
 
-    def get(self, identifier):
-        value = super().get(identifier)
+    def aggregate(self, value):
         # Full default scores require all four suites, including successful
         # publication and resource cleanup. A completed subset is still a subset.
         complete = value['results_complete']

@@ -132,7 +132,7 @@ def test_default_score_weights_tasks_and_requires_complete_sequence(monkeypatch,
     rows = get_protocol(DEFAULT_PROTOCOL)["configurations"]
     scores = {row["task_id"]: float(row["groups"]["task_group"] == "atomic_seen") for row in rows}
     stream = {"task_success": scores, "metrics": {"success": sum(scores.values()) / len(scores)}}
-    monkeypatch.setattr(NativeExecutionService, "get", lambda self, identifier: {
+    monkeypatch.setattr(NativeExecutionService, "_detail", lambda self, identifier: {
         "protocol_id": DEFAULT_PROTOCOL, "classification": classification, "results_complete": complete,
         "streams": [stream]})
     detail = object.__new__(module.RoboCasaSerialService).get("execution")

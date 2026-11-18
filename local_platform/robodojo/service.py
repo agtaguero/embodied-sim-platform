@@ -82,8 +82,7 @@ class RoboDojoExecutionService(NativeExecutionService):
         return execute(spec, policy, layouts, policy_port=port,
                        **run["_robodojo_budget"], **supervision)
 
-    def get(self, identifier):
-        detail = super().get(identifier)
+    def aggregate(self, detail):
         if detail["protocol_id"] == DEFAULT_PROTOCOL:
             detail["scores"] = default_scores(detail)
         return detail

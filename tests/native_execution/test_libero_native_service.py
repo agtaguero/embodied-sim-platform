@@ -142,7 +142,7 @@ def test_default_score_requires_all_four_suites_and_no_custom_budget(monkeypatch
                 'evaluated_cases': 500, 'results_complete': True, 'metrics': {'success': rate}, 'task_metrics': []}
                for suite, rate in zip(('libero_spatial','libero_object','libero_goal','libero_10'), (.2,.4,.6,.8))]
     base = {'results_complete': True, 'protocol_id': module.PROTOCOL_ID, 'classification': 'complete', 'streams': streams}
-    monkeypatch.setattr(NativeExecutionService, 'get', lambda *args: deepcopy(base))
+    monkeypatch.setattr(NativeExecutionService, '_detail', lambda *args: deepcopy(base))
     service = module.LiberoExecutionService.__new__(module.LiberoExecutionService)
     full = service.get('fixture')
     assert full['metrics'] == {'success': .5} and full['default_score_complete']
