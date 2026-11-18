@@ -148,9 +148,11 @@ class CaptureService:
         if getattr(self.manager, 'cluster_execution', None) is not None:
             from local_platform.generation.cluster_capture import create
             return create(self, request)
+        recipe = self._recipe(request["recipe_id"])
         with self.lock:
             self._recover()
-            recipe = self._recipe(request["recipe_id"])
+            if self.stop.is_set():
+                raise HTTPException(409, "采集服务正在停止")
             capture_id, token = "cap-" + uuid.uuid4().hex, secrets.token_urlsafe(32)
             capacity = self.manager.compute_lock
             mode = recipe["resource_mode"]
@@ -172,7 +174,9 @@ class CaptureService:
                                   "execution_capacity": {"mode": lease.mode, "gpu_uuid": lease.gpu_uuid,
                                                          "cpu_slots": lease.cpu_slots, "lease_id": lease.id}}}
             self.sessions[capture_id] = record
-            try:
+        guard = self._end_guard(record)
+        try:
+            with guard:
                 self._assert_current(record)
                 directory.mkdir()
                 record["summary"]["capture_code_sha256"] = code_identity(recipe)
@@ -184,15 +188,17 @@ class CaptureService:
                 atomic_json(directory / "session.json", record["summary"])
                 record["process"] = self._spawn(directory, recipe)
                 threading.Thread(target=self._read_responses, args=(record,), daemon=True).start()
-                record["view"] = self._receive(record, timeout=min(90, request["max_wall_seconds"]))
+            view = self._receive(record, timeout=min(90, request["max_wall_seconds"]))
+            with guard:
                 self._assert_current(record)
+                record["view"] = view
                 record["summary"]["status"] = "running"
                 record["last_contact"] = time.monotonic()
                 atomic_json(directory / "session.json", record["summary"])
                 return {**self._public(record), "token": token}
-            except Exception:
-                self._end(record, "failed", "native_initialization_failed")
-                raise
+        except Exception:
+            self._end(record, "failed", "native_initialization_failed")
+            raise
 
     def _spawn(self, directory, recipe):
         record = self.sessions[directory.name]
@@ -428,8 +434,9 @@ class CaptureService:
                     elapsed = time.monotonic() - record["started"]
                     if elapsed > record["summary"]["request"]["max_wall_seconds"]:
                         self._end(record, "expired", "wall_budget")
-                    elif record.get('remote_capture') and record['summary']['status'] == 'starting':
-                        if time.monotonic() > record['startup_deadline']:
+                    elif record['summary']['status'] == 'starting':
+                        # Local startup is timed by _receive; client heartbeats begin after create returns.
+                        if record.get('remote_capture') and time.monotonic() > record['startup_deadline']:
                             self._end(record, 'failed', 'remote_startup_timeout')
                     elif record.get("command_active"):
                         continue

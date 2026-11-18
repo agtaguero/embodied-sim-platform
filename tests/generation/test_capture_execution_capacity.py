@@ -337,3 +337,30 @@ def test_capture_uses_execution_budget_and_carries_all_resource_quantities(captu
         assert int(calls[0]['env'][name]) > 0
     assert calls[0]['env']['SIM_PLATFORM_GPU_MEMORY_MIB'] == '0'
     service.command(session['id'], session['token'], 'cancel')
+
+
+def test_slow_second_start_accepts_first_sessions_heartbeat(capture, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    service, capacity, _ = capture
+    capacity.configure(execution_cpu_slots=1, task_cpu_slots=2)
+    first = create(service)
+    waiting, release = threading.Event(), threading.Event()
+    receive = service._receive
+
+    def wait_for_first_frame(record, *args, **kwargs):
+        if record["summary"]["status"] == "starting":
+            waiting.set()
+            assert release.wait(5)
+        return receive(record, *args, **kwargs)
+
+    monkeypatch.setattr(service, "_receive", wait_for_first_frame)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        second = pool.submit(create, service)
+        try:
+            assert waiting.wait(3)
+            heartbeat = pool.submit(service.command, first["id"], first["token"], "heartbeat")
+            assert heartbeat.result(timeout=2)["status"] == "running"
+        finally:
+            release.set()
+        assert second.result(timeout=3)["status"] == "running"
