@@ -84,7 +84,7 @@ def test_cancel_after_policy_load_prevents_engine_start(invocation):
 
     result = run(invocation, cancelled=lambda: cancelled, phase=phase)
     assert result["status"] == "cancelled" and result["task_failures"] == 0
-    assert result["evaluated_cases"] == 0 and result["execution_errors"]["count"] == 1
+    assert result["evaluated_cases"] == 0 and result["execution_errors"]["count"] == 0
     assert len(assert_reaped(invocation[0])["processes"]) == 1
 
 

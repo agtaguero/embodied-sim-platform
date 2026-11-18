@@ -43,7 +43,7 @@ flowchart LR
 | RoboCasa | 对应PandaOmron的原生π0.5检查点 | 三相机、16维状态；12维动作包含末端、夹爪、底盘、躯干及控制模式。target迁移测试不冒充target微调检查点成绩 |
 | ManiSkill | [七任务默认方案](../benchmarks/maniskill.md#默认视觉评测)选择已登记的视觉模型，按任务声明覆盖范围。PPO 另有专用参考方案 | 原生传感器 RGB、本体及允许的目标字段。动作按任务的原生控制器和维度执行，模型单独声明动作映射。PPO 参考方案沿用原生扁平 state |
 | SimplerEnv | 部署登记的视觉策略，Google Robot 与 WidowX | 接收原生 RGB 和任务语言，适配器转换对应机器人的动作。原生 evaluator 执行控制周期、子任务推进与终止 |
-| RoboDojo | ARX-X5双臂π0.5，seed0/1/2分别绑定检查点 | 原生三相机、双臂14维关节语义与action chunk；配置/seed独立运行，匹配的官方策略运行时负责推理 |
+| RoboDojo | ARX-X5 双臂 π0.5，三个评测 seed 共用所选检查点 | 原生三相机、双臂14维关节语义与action chunk；每个配置与 seed 独立启动策略进程，回合内和回合间连续消费该 seed 的随机流 |
 
 输入字段、单位、坐标系、夹爪方向及chunk消费时序必须使用对应基准合同。
 例如RoboTwin的14维关节目标不能复用LIBERO七维末端增量，RoboCasa的底盘/躯干不能补零后宣称等价。

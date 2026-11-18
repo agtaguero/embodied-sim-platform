@@ -46,7 +46,7 @@ def implementation_sources():
               "config/runtime-specs/robodojo/tasks.json", "config/runtime-specs/robodojo/asset-source.json",
               "config/runtime-specs/policy-robodojo-pi05/source.json",
               "config/runtime-specs/policy-robodojo-pi05/runtime.py",
-              "config/evaluation-protocols/robodojo-simulation42.v1.json"]
+              "config/evaluation-protocols/robodojo-simulation42.v1.json", "config/evaluation-protocols/robodojo-simulation42.v2.json"]
     return execution_sources(names)
 
 
@@ -54,7 +54,7 @@ def _implementation(project):
     return {name: _sha(project / name) for name in implementation_sources()}
 
 
-def freeze(project, *, configurations, seeds=(0,), asset_component="assets"):
+def freeze(project, *, configurations, seeds=(0,), asset_component="assets", model_id=None, code_root=None):
     """Capture one preflight for multiple tasks sharing a single installation.
 
     Shared assets and runtimes are verified once; every requested seed binds
@@ -62,6 +62,9 @@ def freeze(project, *, configurations, seeds=(0,), asset_component="assets"):
     The caller runs this outside control-plane locks and binds it at commit.
     """
     project = Path(project).resolve(strict=True)
+    code_root = Path(code_root or project)
+    if model_id is not None and model_id not in {f"robodojo-pi05-seed{i}" for i in range(3)}:
+        raise ValueError("Unknown RoboDojo checkpoint")
     if (not isinstance(configurations, list) or not 1 <= len(configurations) <= 54
             or any(not isinstance(task, str) for task in configurations)
             or len(set(configurations)) != len(configurations)):
@@ -100,7 +103,8 @@ def freeze(project, *, configurations, seeds=(0,), asset_component="assets"):
         for seed in seeds}
     artifact_spec = read_json(project / "config/runtime-specs/robodojo/asset-source.json")
     checkpoints = {}
-    for seed in seeds:
+    training_seeds = seeds if model_id is None else [int(model_id[-1])]
+    for seed in training_seeds:
         component = f"pi05-seed{seed}"
         checkpoint_root = project / f".models/robodojo-{component}" / ASSET_REVISION
         checkpoint = verify_installation(checkpoint_root, component)
@@ -116,8 +120,11 @@ def freeze(project, *, configurations, seeds=(0,), asset_component="assets"):
         checkpoints[str(seed)] = {"model_id": f"robodojo-{component}", "path": str(checkpoint_path),
                                   "sha256": checkpoint["sha256"],
                                   "train_config_name": policy_checkpoint["train_config_name"]}
-    return sealed({"schema_version": "robodojo-preflight.v2", "project_root": str(project),
-                   "source": source_identity, "runtimes": runtimes, "implementation": _implementation(project),
+    if model_id is not None:
+        selected = checkpoints[str(training_seeds[0])]
+        checkpoints = {str(seed): selected for seed in seeds}
+    return sealed({**({"model_id": model_id} if model_id is not None else {}), "schema_version": "robodojo-preflight.v2", "project_root": str(project),
+                   "source": source_identity, "runtimes": runtimes, "implementation": _implementation(code_root),
                    "policy_source_sha256": digest(policy_spec), "tokenizer_sha256": policy_spec["tokenizer"]["sha256"],
                    "checkpoints": checkpoints, "checkpoint_sha256": digest(checkpoints),
                    "assets_sha256": assets["sha256"], "asset_component": asset_component, "robot_configs": robot_configs,

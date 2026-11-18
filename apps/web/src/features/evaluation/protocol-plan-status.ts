@@ -85,6 +85,7 @@ const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
 }
 
 const historical: Record<string, { title: string; benchmark: string }> = {
+  'robodojo-simulation42.v1': { title: 'RoboDojo · 逐种子绑定权重', benchmark: 'RoboDojo' },
   'libero-benchmark-default.v2': { title: 'LIBERO · 历史原生 metric v2', benchmark: 'LIBERO' },
   'libero-benchmark-default.v1': { title: 'LIBERO · 历史串行基准 v1', benchmark: 'LIBERO' },
   'libero-full130-reference.v1': { title: 'LIBERO · 历史逐案例参考 v1', benchmark: 'LIBERO' },
@@ -103,14 +104,14 @@ const historical: Record<string, { title: string; benchmark: string }> = {
 /** Exact protocol IDs define navigation capability, never runtime admission. */
 export function protocolInfo(id: string): ProtocolInfo {
   if (Object.prototype.hasOwnProperty.call(protocols, id)) return { ...protocols[id], canCreatePlan: true }
-  if (id === 'robodojo-simulation42.v1')
+  if (id === 'robodojo-simulation42.v2')
     return {
       title: 'RoboDojo · 42 基础任务',
       benchmark: 'RoboDojo',
-      label: '官方原生参考范围',
+      label: '平台默认协议',
       view: 'robodojo',
       canCreatePlan: true,
-      modelScope: '已登记 Pi05 / arx_x5 的 seed 0、1、2 检查点，各自绑定同 seed 的布局与14维双臂关节动作。',
+      modelScope: '选择一个已登记检查点，三个布局与采样种子共用同一组权重。当前 Pi05 适配使用 ARX X5 双臂关节动作。',
       reason:
         '官方参考为54配置×3个seed，共6300例。完整范围或自定义子集均逐项核验当前权重、布局与环境；登记不代表已安装或原生验收通过，不提供官方成绩。',
     }

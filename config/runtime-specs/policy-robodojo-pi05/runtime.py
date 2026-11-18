@@ -187,9 +187,26 @@ def serve(args, root: Path, source: Path) -> None:
                 "action_dim": 14, "host": "127.0.0.1", "port": args.port, "protocol": "ws"})
     print(json.dumps({"event": "starting_official_policy_server", "checkpoint": str(checkpoint),
                       "task": args.task, "checkpoint_seed": args.seed, "train_config_name": cfg["train_config_name"],
-                      "inference_rng_initial_seed": 0,
+                      "inference_rng_initial_seed": getattr(args, "policy_seed", None) or 0,
                       "episode_reset_rewinds_rng": False, "host": cfg["host"], "port": args.port}), flush=True)
-    main(cfg)
+    policy_seed = getattr(args, "policy_seed", None)
+    if policy_seed is None:
+        main(cfg)
+        return
+    # The pinned factory initializes _rng internally. Set it once at construction,
+    # before the WS server admits any observations. Episode reset clears history.
+    from openpi.policies import policy_config
+    import jax
+    original = policy_config.create_trained_policy
+    def seeded_policy(*factory_args, **kwargs):
+        policy = original(*factory_args, **kwargs)
+        policy._rng = jax.random.key(policy_seed)
+        return policy
+    policy_config.create_trained_policy = seeded_policy
+    try:
+        main(cfg)
+    finally:
+        policy_config.create_trained_policy = original
 
 
 def main() -> None:
@@ -199,6 +216,7 @@ def main() -> None:
     parser.add_argument("--checkpoint", type=Path)
     parser.add_argument("--task")
     parser.add_argument("--seed", type=int, default=0, choices=(0, 1, 2))
+    parser.add_argument("--policy-seed", type=int, choices=(0, 1, 2))
     parser.add_argument("--port", type=int, default=6000)
     args = parser.parse_args()
     root = args.project_root.expanduser().resolve()

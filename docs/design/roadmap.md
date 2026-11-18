@@ -15,7 +15,7 @@ LIBERO 已完成 π0.5 完整预算验收，其他基准的实施和实跑范围
 | RoboCasa | 默认 pretrain v4，50×50、seed 7，任务和回合串行，独立调用可并行；逐任务、分组及 50 任务等权总体成功率分别报告 | 完整 2,500 回合成绩待全量评测 |
 | ManiSkill | [七任务视觉默认协议](../../config/evaluation-protocols/maniskill-visual-default.v1.json) 已实现，模型独立绑定，任务间并行、任务内串行。PickCube RGB SAC 已完成三次原生成功回合的停跑验证 | 完整七任务成绩待兼容模型覆盖全部 700 回合 |
 | SimplerEnv | [Visual Matching 默认协议](../benchmarks/simpler.md) 已覆盖 13 个任务、248 个配置，每模型 2,880 回合。已按配置和策略 seed 独立调度，按机器人分别报告 | Google 抓罐已完成三次原生成功回合停跑验证。WidowX 及其余 Google 任务的原生仿真实跑和完整预算成绩待全量评测 |
-| RoboDojo | [`robodojo-simulation42.v1`](../../config/evaluation-protocols/robodojo-simulation42.v1.json) 已有 42 任务、54 配置、6,300 预算；[执行合同](../../local_platform/robodojo/contract.py) 将 eval seed 绑定到三个 π0.5 检查点；[策略运行配置](../../config/runtime-specs/policy-robodojo-pi05/runtime.py) 初始 RNG 固定为 0；协议仍有未解析字段及过期阻塞描述 | 解除 seed→固定检查点绑定，同一检查点评三轮；策略采样 seed 改为 0/1/2；按现有原生实现补全布局、步数、初始化和终止字段，纠正过期阻塞描述；完善五维等权及跨 seed 均值/标准差；落实配置/seed 间并行 |
+| RoboDojo | [默认协议 v2](../benchmarks/robodojo.md) 已实现 42 个基础任务、54 个配置，每模型 6,300 回合。三个种子共享同一检查点，按配置与 seed 独立调度，汇总五维等权成绩。叠碗已完成三次原生成功回合的停跑验证 | 其余配置及种子的原生实跑和完整 6,300 回合成绩待全量评测 |
 
 实施及验收要求：
 

@@ -148,13 +148,24 @@ def _summary(value, records, source, active_runs):
               'running' if counts['running'] else 'queued' if counts['queued'] else
               'succeeded' if complete else 'failed' if counts['failed'] else 'cancelled' if counts['cancelled'] else
               'READY' if counts['READY'] == len(plan['cases']) else 'INCOMPLETE')
+    summary_progress = progress(counts, successes, len(plan['cases']), complete and value.get('protocol_id') != 'simpler-visual-matching.v1')
+    metrics = {}
+    if value.get('protocol_id') == 'robodojo-simulation42.v2':
+        from local_platform.robodojo.service import default_scores
+        rows = [{**r['stream'], 'evaluated_cases': len(r['cases']),
+                 'successes': sum(c['success'] for c in r['cases'].values()),
+                 'progress_score': r['result']['native_result']['score']}
+                for r in records.values()] if complete and plan['classification'] == 'complete' else []
+        scores = default_scores({'classification': plan['classification'], 'results_complete': complete, 'streams': rows})
+        metrics['scores'] = scores
+        summary_progress['success_rate'] = scores['success_rate']['mean'] if scores else None
     return {'id': value['id'], 'created_at': value['created_at'], 'plan_id': value['plan_id'],
             'name': value['name'], 'plan_name': value.get('plan_name', value['plan_id']), 'model_id': ', '.join(model_ids), 'model_name': ', '.join(model_ids),
             'model_ids': model_ids, 'source_kind': source, 'status': status, 'protocol': plan['protocol'],
             'classification': plan['classification'], 'capture': True, 'reference_seed': None,
             'denominators': _pick(plan, DENOMINATORS), 'results_complete': complete, 'counts': counts,
             'task_failures': counts['succeeded'] - successes,
-            'progress': progress(counts, successes, len(plan['cases']), complete and value.get('protocol_id') != 'simpler-visual-matching.v1')}
+            'progress': summary_progress, **metrics}
 
 
 def choice(row, db, source, active_runs=()):
@@ -214,6 +225,11 @@ def execution(row, db, source, case_sink=None, active_runs=()):
             seeds = {str(case['eval_seed']) for case in plan['cases']}
             if set(checkpoints) != seeds or digest(checkpoints) != preflight.get('checkpoint_sha256'):
                 issues.append('逐 seed 检查点身份缺失或与汇总摘要不匹配')
+            if value.get('protocol_id') == 'robodojo-simulation42.v2':
+                if (preflight.get('model_id') != value['model_id'] or not checkpoints
+                        or any(item['model_id'] != value['model_id'] for item in checkpoints.values())
+                        or len({item['sha256'] for item in checkpoints.values()}) != 1):
+                    issues.append('三个评测种子须共享同一冻结检查点')
             checkpoint_ids = [{"seed": int(seed), **_pick(item, ('model_id', 'sha256', 'train_config_name'))}
                               for seed, item in sorted(checkpoints.items())]
         else:
@@ -234,6 +250,8 @@ def execution(row, db, source, case_sink=None, active_runs=()):
                   'metric_scope': 'selected_frozen_cases_not_an_official_combined_score',
                   'retry_rule': value['contract']['retry_rule'],
                   'denominators': _pick(plan, DENOMINATORS)}
+    if value.get('protocol_id') == 'robodojo-simulation42.v2':
+        conditions['metric_scope'] = 'complete_default_equal_weight_dimensions_and_seeds'
     condition_hashes = _CaseConditions(conditions)
     axes = {key: _AxisValues() for key in CONDITION_AXES}
     configs = {config['id']: _configuration(config) for config in plan['configurations']}

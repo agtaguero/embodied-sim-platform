@@ -114,3 +114,9 @@ def test_shared_installation_is_verified_once_for_multiple_task_layouts(tmp_path
         assert checkpoint["train_config_name"] == f"native-seed-{seed}"
         assert result["layouts"][str(seed)]["stack_bowls"] == {"fixture_task": "stack_bowls"}
     assert result["robot_configs"] == {"fixture": "1" * 64}
+    verified.clear()
+    selected = preflight.freeze(tmp_path, configurations=["stack_bowls"], seeds=seeds,
+                                model_id="robodojo-pi05-seed2")
+    assert verified == ["assets", "pi05-seed2"]
+    assert set(selected["checkpoints"]) == {str(seed) for seed in seeds}
+    assert all(c["train_config_name"] == "native-seed-2" for c in selected["checkpoints"].values())

@@ -15,7 +15,7 @@ const supported = [
   ['libero-vla-default.v1', 'libero', '已确认 VLA 默认协议'],
   ['robotwin-serial-native.v3', 'robotwin', '官方原生流程'],
   ['robocasa-pretrain-default.v4', 'robocasa', '原生同划分评测'],
-  ['robodojo-simulation42.v1', 'robodojo', '官方原生参考范围'],
+  ['robodojo-simulation42.v2', 'robodojo', '平台默认协议'],
   ['maniskill-visual-default.v1', 'maniskill', '平台默认协议'],
   ['maniskill-ppo-readme-example.v1', 'maniskill', '官方调用示例'],
   ['maniskill-ppo-checkpoints.v1', 'maniskill', '自定义验证范围'],
@@ -64,7 +64,7 @@ test('historical and unknown protocols never fall back to LIBERO', () => {
     assert.equal(status.view, null)
     assert.match(status.reason, /不能自动升级/)
   }
-  for (const id of ['', 'future.v1', 'libero-full130-reference.v2', 'robodojo-simulation42.v2', 'constructor', '__proto__']) {
+  for (const id of ['', 'future.v1', 'libero-full130-reference.v2', 'robodojo-simulation42.v3', 'constructor', '__proto__']) {
     assert.equal(protocolInfo(id).label, '未知协议')
     assert.equal(protocolInfo(id).canCreatePlan, false)
     assert.equal(planAvailability(record(id)).view, null)

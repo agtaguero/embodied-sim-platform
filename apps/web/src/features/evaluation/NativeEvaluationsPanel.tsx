@@ -34,10 +34,10 @@ const benchmarks = {
   robodojo: {
     label: 'RoboDojo',
     eyebrow: 'arx_x5 双臂 · Pi05',
-    protocols: ['robodojo-simulation42.v1'],
-    instructions: '选择 RoboDojo、任务范围和评测 seed，系统逐项核验对应权重与布局。',
+    protocols: ['robodojo-simulation42.v2'],
+    instructions: '选择一个检查点，使用同一组权重评测三个布局种子。',
     disclosure:
-      'seed 0／1／2 分别绑定同 seed 的固定训练检查点。运行结果与原生流程验证分别记录，不自动授予官方成绩资格。官方参考为42个基础任务、54个配置、3个seed共6,300例；当前子集与预算差异单独记录。',
+      '42 个基础任务、54 个配置，布局与策略采样种子为 0、1、2，每模型 6,300 回合。配置与种子间可并行，同一配置与种子内串行。',
   },
   maniskill: {
     label: 'ManiSkill',
@@ -111,7 +111,17 @@ type Stream = {
   can_cancel: boolean
   error: string | null
 }
+type DojoMetrics = { success_rate: number; progress_score: number }
 type Execution = {
+  scores?: {
+    success_rate: { mean: number; std: number }
+    progress_score: { mean: number; std: number }
+    dimensions: Record<
+      string,
+      { success_rate: { mean: number; std: number }; progress_score: { mean: number; std: number } }
+    >
+    seeds: Record<string, DojoMetrics & { dimensions: Record<string, DojoMetrics> }>
+  } | null
   id: string
   protocol_id: string
   name: string
@@ -847,14 +857,17 @@ export default function NativeEvaluationsPanel({
     plan_id: planId,
     name: name.trim(),
     ...(benchmark === 'robodojo' ? { asset_component: asset } : {}),
-    ...(qualifiedModel || visualPlan ? { model_id: modelId } : {}),
+    ...(qualifiedModel || visualPlan || benchmark === 'robodojo' ? { model_id: modelId } : {}),
   })
   const selectedModel = options.data?.models?.items.find((row) => row.id === modelId)
-  const modelReady = visualPlan
-    ? selectedModel?.status === 'INSTALLED'
-    : benchmark === 'maniskill' || benchmark === 'simpler'
-      ? !!protocolId
-      : !qualifiedModel || selectedModel?.status === 'READY'
+  const modelReady =
+    benchmark === 'robodojo'
+      ? !!selectedModel
+      : visualPlan
+        ? selectedModel?.status === 'INSTALLED'
+        : benchmark === 'maniskill' || benchmark === 'simpler'
+          ? !!protocolId
+          : !qualifiedModel || selectedModel?.status === 'READY'
   const validPreview = preview?.key === body && modelReady ? preview : null
 
   async function action<T>(
@@ -1048,6 +1061,19 @@ export default function NativeEvaluationsPanel({
               )}
               {benchmark === 'robodojo' && (
                 <label>
+                  检查点
+                  <select disabled={!!busy} value={modelId} onChange={(e) => setModelId(e.target.value)}>
+                    <option value="">选择三个种子共用的权重</option>
+                    {options.data?.models?.items.map((row) => (
+                      <option key={row.id} value={row.id || ''}>
+                        {row.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {benchmark === 'robodojo' && (
+                <label>
                   已安装资产范围
                   <select disabled={!!busy} value={asset} onChange={(e) => setAsset(e.target.value)}>
                     <option value="assets">完整官方资产</option>
@@ -1152,7 +1178,9 @@ export default function NativeEvaluationsPanel({
                     ? matchingPlan
                       ? 'Visual Matching 默认方案'
                       : '平台七任务方案'
-                    : '官方参考方案'}
+                    : benchmark === 'robodojo'
+                      ? 'RoboDojo 默认方案'
+                      : '官方参考方案'}
                 。{visualPlan && `所选模型覆盖 ${validPreview.supported ?? 0} 例。`}原生验收仍待执行。
               </p>
             )}
@@ -1179,7 +1207,12 @@ export default function NativeEvaluationsPanel({
                         <span className="native-eval-task-main">
                           <strong>{row.name}</strong>
                           <small>
-                            {row.requested_cases}例 · {row.classification === 'custom' ? '自定义方案' : '官方参考方案'}
+                            {row.requested_cases}例 ·{' '}
+                            {row.classification === 'custom'
+                              ? '自定义方案'
+                              : row.protocol_id === 'robodojo-simulation42.v2'
+                                ? 'RoboDojo 默认方案'
+                                : '官方参考方案'}
                             {row.created_at && <> · {new Date(row.created_at).toLocaleString()}</>}
                           </small>
                         </span>
@@ -1220,7 +1253,9 @@ export default function NativeEvaluationsPanel({
                         ? '平台七任务方案'
                         : detail.data.protocol_id === 'simpler-visual-matching.v1'
                           ? 'Visual Matching 默认方案'
-                          : '官方参考方案'}{' '}
+                          : detail.data.protocol_id === 'robodojo-simulation42.v2'
+                            ? 'RoboDojo 默认方案'
+                            : '官方参考方案'}{' '}
                   · {detail.data.requested_cases}例
                 </p>
                 {detail.data.protocol_id === 'maniskill-visual-default.v1' && (
@@ -1263,6 +1298,37 @@ export default function NativeEvaluationsPanel({
                     )}
                   </section>
                 ))}
+                {detail.data.protocol_id === 'robodojo-simulation42.v2' &&
+                  (detail.data.scores ? (
+                    <section>
+                      <p>
+                        五维等权成功率 {metric(detail.data.scores.success_rate.mean)} ±{' '}
+                        {metric(detail.data.scores.success_rate.std)} · 进度分{' '}
+                        {detail.data.scores.progress_score.mean.toFixed(2)} ±{' '}
+                        {detail.data.scores.progress_score.std.toFixed(2)}
+                      </p>
+                      {Object.entries(detail.data.scores.dimensions).map(([dim, row]) => (
+                        <p key={dim}>
+                          {dim} · 成功率 {metric(row.success_rate.mean)} ± {metric(row.success_rate.std)} · 进度分{' '}
+                          {row.progress_score.mean.toFixed(2)} ± {row.progress_score.std.toFixed(2)}
+                        </p>
+                      ))}
+                      {Object.entries(detail.data.scores.seeds).map(([seed, row]) => (
+                        <details key={seed}>
+                          <summary>
+                            seed {seed} · 成功率 {metric(row.success_rate)} · 进度分 {row.progress_score.toFixed(2)}
+                          </summary>
+                          {Object.entries(row.dimensions).map(([dim, metrics]) => (
+                            <p key={dim}>
+                              {dim} · {metric(metrics.success_rate)} · {metrics.progress_score.toFixed(2)} 分
+                            </p>
+                          ))}
+                        </details>
+                      ))}
+                    </section>
+                  ) : (
+                    <p>完整五维成绩待三个种子的 6,300 回合完成后发布。</p>
+                  ))}
                 <NativeExecutionProgress
                   execution={detail.data}
                   seedLabel={benchmark === 'simpler' ? '策略 RNG' : 'seed'}

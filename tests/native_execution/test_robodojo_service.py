@@ -14,7 +14,7 @@ from local_platform.protocol_plans.service import ProtocolPlanService
 from local_platform.robodojo import service as module
 from local_platform.robodojo.api import mount_robodojo_execution_api
 from local_platform.robodojo.contract import execution_contract
-from local_platform.robodojo.contracts import ASSET_REVISION, PROTOCOL_ID, sealed
+from local_platform.robodojo.contracts import ASSET_REVISION, DEFAULT_PROTOCOL, PROTOCOL_ID, sealed
 from local_platform.runs.manager import Manager
 
 
@@ -38,6 +38,10 @@ def fixture(tmp_path, monkeypatch):
 
     def freeze(project, **kwargs):
         calls.append(kwargs)
+        if kwargs.get("model_id"):
+            checkpoint = {"path": str(project / "checkpoint-2"), "model_id": kwargs["model_id"]}
+            return sealed({**{key: item for key, item in frozen.items() if key != "sha256"}, "project_root": str(project), "model_id": kwargs["model_id"],
+                           "checkpoints": {str(seed): checkpoint for seed in kwargs["seeds"]}})
         return deepcopy(frozen)
 
     monkeypatch.setattr(module, "freeze", freeze)
@@ -279,3 +283,74 @@ def test_three_seed_invocations_launch_matching_policy_and_layout(fixture, monke
         manager.execute(run_id)
     assert seen == [0, 1, 2]
     assert service.get(value['id'])['results_complete']
+
+def test_default_separates_training_and_evaluation_seed(fixture, monkeypatch):
+    manager, service, _, plans, *_ = fixture
+    plan = plans.create({'name': 'Fixed weights', 'selection': {'protocol_id': DEFAULT_PROTOCOL,
+        'expected_sha256': get_protocol(DEFAULT_PROTOCOL)['sha256'],
+        'configuration_ids': ['stack_bowls'], 'overrides': {'episodes': 1}}})
+    with pytest.raises(HTTPException, match='Select one compatible checkpoint'):
+        service.create({'plan_id': plan['id']})
+    value = service.create({'plan_id': plan['id'], 'model_id': 'robodojo-pi05-seed2'})
+    assert value['model_ids'] == ['robodojo-pi05-seed2']
+    seeds = []
+
+    def execute(spec, command, inventory, **kwargs):
+        seed = spec['eval_seed']
+        Path(spec['cwd']).mkdir(parents=True)
+        assert command[command.index('--seed') + 1] == '2'
+        assert command[command.index('--checkpoint') + 1].endswith('checkpoint-2')
+        assert command[command.index('--policy-seed') + 1] == str(seed)
+        assert inventory == {'fixture_seed': seed} and spec['serial']
+        seeds.append(seed)
+        return {'status': 'completed', 'cases': [{'episode_index': 0, 'success': True, 'videos': {}}],
+                'requested_cases': 1, 'evaluated_cases': 1, 'successes': 1, 'task_failures': 0,
+                'native_result': {'score': 100}, 'cleanup_complete': True, 'official_score_available': False}
+
+    monkeypatch.setattr(module, 'execute', execute)
+    for stream in service.enqueue_pending(value['id'], {})['streams']:
+        assert manager.store.get(stream['run_id'])['model_id'] == value['model_id']
+        manager.execute(stream['run_id'])
+    assert seeds == [0, 1, 2]
+    detail = service.get(value['id'])
+    assert detail['results_complete'] and detail['scores'] is None
+
+
+def test_default_scores_weight_dimensions_and_report_seed_variation():
+    import statistics
+    streams = execution_contract(expand_plan(DEFAULT_PROTOCOL))['streams']
+    assert len(streams) == 162 and sum(s['requested_cases'] for s in streams) == 6300
+    assert len({s['task_id'] for s in streams}) == 42
+    assert {s['dimension'] for s in streams} == {'generalization', 'precision', 'memory', 'long-horizon', 'open'}
+    for row in streams:
+        assert row['eval_seed'] == row['policy_seed'] and 'model_id' not in row
+        # Only one variant of the generalization tasks succeeds at seed 0.
+        ok = row['dimension'] == 'generalization' and row['configuration_id'] == row['task_id'] and row['eval_seed'] == 0
+        row.update(evaluated_cases=row['requested_cases'], successes=row['requested_cases'] * ok,
+                   progress_score=100 if ok else 25)
+    detail = {'classification': 'complete', 'results_complete': True, 'streams': streams}
+    scores = module.default_scores(detail)
+    assert scores['seeds'][0]['dimensions']['generalization']['success_rate'] == .5
+    assert scores['success_rate'] == pytest.approx({'mean': 0.1/3, 'std': statistics.pstdev([.1, 0., 0.])})
+    assert scores['progress_score']['mean'] == pytest.approx(27.5)
+    assert module.default_scores({**detail, 'results_complete': False}) is None
+
+
+def test_comparison_uses_the_default_five_dimension_score():
+    from local_platform.evaluation.comparison.native import _summary
+    plan = expand_plan(DEFAULT_PROTOCOL)
+    streams = execution_contract(plan)['streams']
+    value = {'id': 'fixture', 'plan_id': 'plan', 'created_at': '', 'name': '', 'plan': plan,
+             'model_id': 'fixture-model', 'protocol_id': DEFAULT_PROTOCOL}
+    records = {}
+    for i, stream in enumerate(streams):
+        success = stream['dimension'] == 'memory'
+        records[i] = {'stream': stream, 'latest': {'status': 'succeeded', 'run_deleted': False, 'run_id': str(i)},
+                      'result': {'status': 'completed', 'cleanup_complete': True,
+                                 'native_result': {'score': 100 if success else 0}},
+                      'cases': {case: {'success': success} for case in stream['case_ids']}}
+    summary = _summary(value, records, 'robodojo_native', ())
+    assert summary['progress']['successes'] == 900
+    assert summary['progress']['success_rate'] == pytest.approx(1/5)
+    assert summary['scores']['progress_score']['mean'] == 20
+    assert _summary(value, records, 'robodojo_native', ('0',))['scores'] is None

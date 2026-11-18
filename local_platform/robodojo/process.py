@@ -115,7 +115,7 @@ def execute(spec, policy_command, inventory, *, policy_port, wall_seconds,
             # under the guise of an ordinary failed benchmark case.
             owner.close()
     errors = execution_errors(logs["native"])
-    if failure is not None:
+    if failure is not None and not isinstance(failure, InterruptedError):
         errors["count"] += 1
         errors["examples"] = [str(failure), *errors["examples"]][:16]
     result = collect(spec, inventory, returncode=engine.returncode if engine is not None else 1, errors=errors)

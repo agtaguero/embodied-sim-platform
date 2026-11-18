@@ -20,7 +20,7 @@ LIBERO 已完成迁移及 π0.5 完整预算验收。其余基准的迁移进度
 模型 READY 只证明相应版本的准入检查通过。实际任务成功、原生流程一致和完整预算是不同层次的证据。
 评测代码、权重、环境或资产身份变化后须新建资格和冻结计划；不能修改旧摘要继续执行。
 
-本机 ManiSkill 与 SimplerEnv 视觉默认入口可通过部署变量 `SIM_PLATFORM_RUNTIME_ROOT` 指定既有安装根，
+本机 ManiSkill、SimplerEnv 与 RoboDojo 默认入口可通过部署变量 `SIM_PLATFORM_RUNTIME_ROOT` 指定既有安装根，
 默认使用代码目录。安装根包含 `.runtimes/` 与 `.models/`；当前代码检出目录仍提供协议、
 平台实现和子进程 `PYTHONPATH`。两处身份分别冻结，权重和资产继续核验规范路径与内容摘要。
 这允许隔离 worktree 复用已安装环境，不把主工作区的旧代码混入本次执行。

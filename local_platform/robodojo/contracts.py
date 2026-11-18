@@ -12,6 +12,7 @@ SOURCE_REVISION = "f57e1633ffed59761bc8e568cfe7530c4b33381c"
 ASSET_REVISION = "63fcc045f2e974902eb7800d29de48004cf86016"
 ASSET_REPOSITORY = "RoboDojo-Benchmark/RoboDojo"
 PROTOCOL_ID = "robodojo-simulation42.v1"
+DEFAULT_PROTOCOL = "robodojo-simulation42.v2"
 INVENTORY_SCHEMA = "robodojo-layout-inventory.v1"
 MAX_JSON_BYTES = 16 * 1024**2
 MAX_LAYOUT_BYTES = 4 * 1024**2

@@ -23,7 +23,7 @@ const protocol = (id = 'libero-vla-default.v1') => ({
   initialization: {kind: 'saved_initial_states', state_indices: [0, 1, 2]},
 })
 const p = protocol()
-const catalog = [p, protocol('robotwin-serial-native.v3'), protocol('robodojo-simulation42.v1'), protocol('robocasa-target50-pretrain.v1')]
+const catalog = [p, protocol('robotwin-serial-native.v3'), protocol('robodojo-simulation42.v2'), protocol('robocasa-target50-pretrain.v1')]
 const summary = (changes = {}) => ({sha256:'a'.repeat(64),blockers: [{code:'metadata',detail:'规划说明'}], protocol:{id:p.id,sha256:p.sha256}, classification:'custom', protocol_expected_cases:2250, reference_selected_cases:2250, requested_cases:2250, blocked_cases:2250, selected_configurations:45, requested_base_tasks:45, case_set_sha256:'cases-digest', deviations:[], incomplete_aggregation_groups:[], ...changes})
 const saved = (changes = {}) => ({id:'pp-source',name:'固定来源',created_at:'2026-11-03',archived:false,
   selection:{protocol_id:p.id,expected_sha256:p.sha256,configuration_ids:p.configurations.map(item => item.id),overrides:{}}, plan:summary(), ...changes})

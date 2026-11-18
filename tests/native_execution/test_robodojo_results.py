@@ -142,3 +142,12 @@ def test_gym_traceback_followed_by_native_marker_is_one_exception(tmp_path):
     trace = 'Traceback (most recent call last):\n  File "gym.py", line 1, in make\nTypeError: missing object metadata\n'
     log.write_text(trace + '[Eval] unhandled exception during reset/run_eval: TypeError: missing object metadata\n' + trace)
     assert execution_errors(log) == {"count": 1, "examples": ["TypeError: missing object metadata"]}
+
+
+def test_native_unstable_count_stays_outside_scored_episodes(evaluation):
+    _, _, directory, _ = evaluation
+    (directory.parent / "_resume_fixture.json").write_text(json.dumps({
+        "run_id": "fixture", "task_name": "stack_bowls", "eval_seed": 0, "unstable_nums": 3}))
+    result = read(evaluation)
+    assert result["native_unstable_count"] == 3
+    assert result["evaluated_cases"] == result["successes"] + result["task_failures"] == 2

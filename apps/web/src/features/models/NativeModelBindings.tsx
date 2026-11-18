@@ -17,7 +17,7 @@ const benchmarks = [
     id: 'robodojo',
     name: 'RoboDojo',
     description:
-      'Pi05 的 ARX X5 双臂专用检查点，按评测 seed 0／1／2 匹配对应训练权重。三路 RGB、双臂关节与夹爪语义遵循原生配置。',
+      'Pi05 的 ARX X5 双臂专用检查点，每次执行选择一个检查点供三个评测种子共用。三路 RGB、双臂关节与夹爪语义遵循原生配置。',
   },
 ] as const
 type Binding = {

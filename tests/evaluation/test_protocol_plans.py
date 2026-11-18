@@ -12,7 +12,7 @@ from local_platform.protocol_plans.service import MAX_OFFSET
 
 ROBOTWIN = "robotwin-serial-native.v3"
 LIBERO = "libero-vla-default.v1"
-ROBODOJO = "robodojo-simulation42.v1"
+ROBODOJO = "robodojo-simulation42.v2"
 
 
 @pytest.fixture

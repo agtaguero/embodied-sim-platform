@@ -130,6 +130,14 @@ def collect(spec, inventory, *, returncode, errors):
         for field, expected, maximum in (("success_rate", success_rate, 1), ("score", score, 100)):
             if not math.isclose(_number(native[field], field, maximum), expected, rel_tol=1e-8, abs_tol=1e-8):
                 raise ValueError(f"Native {field} differs from its case outcomes")
+    manifest = directory.parent / f"_resume_{spec['run_id']}.json"
+    unstable = None
+    if manifest.is_file():
+        snapshot = read_json(manifest)
+        if (snapshot["run_id"] != spec["run_id"] or snapshot["task_name"] != spec["configuration_id"]
+                or snapshot["eval_seed"] != spec["eval_seed"]):
+            raise ValueError("Native resume manifest belongs to another invocation")
+        unstable = integer(snapshot["unstable_nums"], "native unstable count")
     complete = len(cases) == spec["requested_cases"]
     if returncode != 0 or errors["count"]:
         status = "execution_failed"
@@ -140,7 +148,7 @@ def collect(spec, inventory, *, returncode, errors):
             "budget_kind": spec["budget_kind"], "requested_cases": spec["requested_cases"],
             "evaluated_cases": len(cases), "successes": sum(row["success"] for row in cases),
             "task_failures": sum(not row["success"] for row in cases), "execution_errors": errors,
-            "returncode": returncode, "native_result": native, "cases": cases,
+            "returncode": returncode, "native_unstable_count": unstable, "native_result": native, "cases": cases,
             "layout_inventory_sha256": inventory["sha256"],
             "video_files_complete": complete and all(not row["missing_cameras"] for row in cases),
             "video_decode_validated": False, "official_score_available": False}

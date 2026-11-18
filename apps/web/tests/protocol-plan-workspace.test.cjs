@@ -23,7 +23,7 @@ test('fixed detail has no editable name and mismatched identities remove executi
  const render=record=>harness('ProtocolPlansPanel.tsx',{record,kind:'plan',active:true,busy:false,onArchive(){},onCopy(){}},undefined,'ProtocolPlanDetails')
  const h=render(plan());assert.equal(h.requests.length,0);assert.equal(nodes(h.tree).some(n=>n?.type==='input'),false)
  const links=nodes(h.tree).filter(n=>n?.type==='a');assert.ok(links.some(n=>n.props.href==='#/evaluation/libero?plan=saved'))
- for(const record of [plan({archived:true}),plan({binding:{catalog_status:'current',planner_status:'changed'}}),plan({plan:{...plan().plan,protocol:{id:'robodojo-simulation42.v2'}}})]){
+ for(const record of [plan({archived:true}),plan({binding:{catalog_status:'current',planner_status:'changed'}}),plan({plan:{...plan().plan,protocol:{id:'robodojo-simulation42.v3'}}})]){
   h.update({record});assert.equal(nodes(h.tree).some(n=>n?.type==='a' && /选择模型/.test(text(n))),false)
  }
  h.unmount()

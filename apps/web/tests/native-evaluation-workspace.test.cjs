@@ -138,10 +138,10 @@ test('leaving cancels create and ignores a late response without navigation',asy
 })
 
 test('RoboDojo still submits its selected asset component through the shared panel',async()=>{
-  const h=start('robodojo');h.requests[0].resolve({plans:{items:[],total:0}});await h.flush()
+  const h=start('robodojo',{plan:'p',model:'robodojo-pi05-seed2'});h.requests[0].resolve({plans:{items:[{id:'p',name:'42 tasks',protocol_id:'robodojo-simulation42.v2'}],total:1},models:{items:[{id:'robodojo-pi05-seed2',name:'Pi05'}]}});await h.flush()
   assert.match(text(h.tree),/已安装资产范围/)
   button(h,'核验安装与方案').props.onClick();await h.flush()
-  assert.equal(JSON.parse(find(h,'/robodojo-executions/preview')[0].init.body).asset_component,'assets')
+  const request=JSON.parse(find(h,'/robodojo-executions/preview')[0].init.body);assert.equal(request.asset_component,'assets');assert.equal(request.model_id,'robodojo-pi05-seed2')
   h.unmount()
 })
 

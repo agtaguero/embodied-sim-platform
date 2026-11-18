@@ -23,7 +23,7 @@ ROBODOJO = "robodojo-simulation42.v1"
 MANISKILL = "maniskill-ppo-readme-example.v1"
 MANISKILL_CUSTOM = "maniskill-ppo-checkpoints.v1"
 SIMPLER = "simpler-octo-bridge.v1"
-EXPECTED = {"simpler-visual-matching.v1": (13, 248, 2880), "maniskill-visual-default.v1": (7, 7, 700), "libero-vla-default.v1": (40, 40, 2000), "libero-benchmark-default.v2": (130, 130, 2600), "libero-benchmark-default.v1": (130, 130, 2600),
+EXPECTED = {"robodojo-simulation42.v2": (42, 54, 6300), "simpler-visual-matching.v1": (13, 248, 2880), "maniskill-visual-default.v1": (7, 7, 700), "libero-vla-default.v1": (40, 40, 2000), "libero-benchmark-default.v2": (130, 130, 2600), "libero-benchmark-default.v1": (130, 130, 2600),
             LIBERO: (130, 130, 6500), ADAPTER: (130, 130, 6500),
             ROBOTWIN: (50, 100, 10000), PRETRAIN: (50, 50, 2500),
             TARGET: (50, 50, 2500), ROBODOJO: (42, 54, 6300),
@@ -55,7 +55,7 @@ def test_complete_reference_case_counts_keep_every_blocked_member(identifier, fu
 def test_catalog_lists_only_pinned_metadata_and_returns_independent_snapshots():
     listed = list_protocols()
     assert {item["id"]: item["expected_cases"] for item in listed} == {
-        **{identifier: dimensions[2] for identifier, dimensions in EXPECTED.items() if identifier not in {"libero-benchmark-default.v2", ROBOTWIN, PRETRAIN, TARGET, "libero-benchmark-default.v1", "libero-full130-reference.v1", "libero-full130-platform-adapter.v2"}},
+        **{identifier: dimensions[2] for identifier, dimensions in EXPECTED.items() if identifier not in {ROBODOJO, "libero-benchmark-default.v2", ROBOTWIN, PRETRAIN, TARGET, "libero-benchmark-default.v1", "libero-full130-reference.v1", "libero-full130-platform-adapter.v2"}},
         "robotwin-serial-native.v3": 10000,
         "robocasa-pretrain-default.v4": 2500}
     assert all(not item["executable"] for item in listed)

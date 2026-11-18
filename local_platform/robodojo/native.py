@@ -13,6 +13,7 @@ from local_platform.native.environment import allowed_environment
 # main.py. This entrypoint does not edit source or camera implementations.
 BOOTSTRAP = '''source "$1"
 sim_platform_runtime_environment "$2"
+export PYTHONPATH="${1%/scripts/lib/runtime_paths.sh}"
 export PATH="$3/bin:$PATH"
 export ROBODOJO_RUN_ID="$4" EVAL_NUM="$5"
 unset ROBODOJO_USD_ASSET_PREFIX ROBODOJO_MAX_BASH_RETRIES
@@ -21,30 +22,32 @@ exec bash "$6" "${@:7}"
 
 POLICY_BOOTSTRAP = '''source "$1"
 sim_platform_runtime_environment "$2"
+export PYTHONPATH="${1%/scripts/lib/runtime_paths.sh}"
 export PATH="$3/bin:$PATH"
 exec "$3/bin/python" -u "$4" serve --project-root "$2" "${@:5}"
 '''
 
 
-def policy_invocation(project, checkpoint, *, task, policy_port, seed=0):
+def policy_invocation(project, checkpoint, *, task, policy_port, seed=0, policy_seed=None, code_root=None):
     """Use the independent policy environment and unchanged official WS server.
 
     The caller verifies the matched checkpoint inventory before invoking this
-    internal command builder. Evaluation seed and training seed must match.
+    internal command builder. The sampling seed is independent of the training configuration.
     """
     project, checkpoint = Path(project).resolve(), Path(checkpoint).resolve()
     task_record(task)
     integer(seed, "checkpoint/evaluation seed", 0, 2)
     integer(policy_port, "policy port", 1, 65535)
     environment = runtime_env(project, "policy-robodojo-pi05")
+    code_root = Path(code_root or project)
     return ["bash", "-c", POLICY_BOOTSTRAP, "robodojo-policy",
-            str(project / "scripts/lib/runtime_paths.sh"), str(project), str(environment),
-            str(project / "config/runtime-specs/policy-robodojo-pi05/runtime.py"),
+            str(code_root / "scripts/lib/runtime_paths.sh"), str(project), str(environment),
+            str(code_root / "config/runtime-specs/policy-robodojo-pi05/runtime.py"),
             "--checkpoint", str(checkpoint), "--task", task, "--seed", str(seed),
-            "--port", str(policy_port)]
+            "--port", str(policy_port), *(["--policy-seed", str(integer(policy_seed, "policy seed", 0, 2))] if policy_seed is not None else [])]
 
 
-def invocation(project, output, *, task, seed, run_id, policy_port, episodes=None, data_root=None):
+def invocation(project, output, *, task, seed, run_id, policy_port, episodes=None, data_root=None, code_root=None, serial=False):
     """Build an engine invocation. This does not qualify a model or enqueue work.
 
     The caller must verify source, assets and policy identity before launch, own
@@ -66,15 +69,16 @@ def invocation(project, output, *, task, seed, run_id, policy_port, episodes=Non
     assets = project / ".runtimes/assets/robodojo" / ASSET_REVISION / "Assets"
     if (source / "Assets").resolve(strict=True) != assets.resolve(strict=True):
         raise ValueError("Native Assets binding differs from the fixed asset revision")
+    code_root = Path(code_root or project)
     command = ["bash", "-c", BOOTSTRAP, "robodojo-native",
-               str(project / "scripts/lib/runtime_paths.sh"), str(project), str(environment),
+               str(code_root / "scripts/lib/runtime_paths.sh"), str(project), str(environment),
                run_id, "native" if episodes is None else str(episodes),
                str(output / "scripts/eval_policy.sh"),
                "--root_dir", str(output), "--task_name", task, "--env_cfg_type", "arx_x5",
                "--device_id", "0", "--policy_name", "Pi_05", "--port", str(policy_port),
                "--host", "127.0.0.1", "--protocol", "ws", "--policy_server_url", f"ws://127.0.0.1:{policy_port}",
                "--additional_info", "sim-platform", "--seed", str(seed)]
-    return {"argv": command, "cwd": str(output), "source": str(source),
+    return {**({"serial": True} if serial else {}), "argv": command, "cwd": str(output), "source": str(source),
             "run_id": run_id, "configuration_id": task, "eval_seed": seed,
             "requested_cases": record["episodes_per_seed"] if episodes is None else episodes,
             "native_cases": record["episodes_per_seed"], "native_step_limit": record["native_step_limit"],
@@ -100,12 +104,14 @@ def prepare_workspace(spec):
         'python -u src/eval_client/main.py':
             ' '.join(entry_argv("python", "src/eval_client/main.py", "kit")),
     }
+    if spec.get("serial"):
+        replacements['--num_envs "$num_envs"'] = "--num_envs 1"
     for before, after in replacements.items():
         if text.count(before) != 1:
             raise ValueError("Native evaluation shell device launch contract changed")
         text = text.replace(before, after)
     output.mkdir(parents=True, exist_ok=False)
-    for name in ("env_cfg", "src", "XPolicyLab", "env", "task", "utils"):
+    for name in ("Assets", "env_cfg", "src", "XPolicyLab", "env", "task", "utils"):
         (output / name).symlink_to(source / name, target_is_directory=True)
     (output / "scripts").mkdir()
     (output / "scripts/eval_policy.sh").write_text(text)

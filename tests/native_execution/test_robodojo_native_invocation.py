@@ -24,7 +24,7 @@ def project(tmp_path):
         (source / name / 'marker').write_text('fixed source')
     shell = source / 'scripts/eval_policy.sh'
     shell.parent.mkdir()
-    shell.write_text('export CUDA_VISIBLE_DEVICES="${device_id}"\npython -u src/eval_client/main.py "$@"\n')
+    shell.write_text('export CUDA_VISIBLE_DEVICES="${device_id}"\npython -u src/eval_client/main.py --num_envs "$num_envs" "$@"\n')
     subprocess.run(['git', 'init', '-q', str(source)], check=True)
     subprocess.run(['git', '-C', str(source), 'add', 'scripts/eval_policy.sh'], check=True)
     subprocess.run(['git', '-C', str(source), '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
@@ -74,9 +74,18 @@ def test_workspace_preserves_sources_and_cannot_reuse_old_output(project):
     assert '${SIM_PLATFORM_ASSIGNED_GPU:?GPU lease required}' in shell
     assert 'local_platform.native.allocated_entry --renderer kit' in shell
     assert 'export CUDA_VISIBLE_DEVICES="${device_id}"' in (Path(command['source']) / 'scripts/eval_policy.sh').read_text()
+    # USD normalizes env/../Assets lexically before opening robot references.
+    assert (output / 'Assets').resolve(strict=True) == (Path(command['source']) / 'Assets').resolve(strict=True)
     assert not (Path(command['source']) / 'eval_result').exists()
     with pytest.raises(FileExistsError):
         prepare_workspace(command)
+
+
+def test_serial_protocol_overrides_only_the_private_launch_command(project):
+    command = spec(project, serial=True)
+    prepare_workspace(command)
+    assert '--num_envs 1' in (Path(command['cwd']) / 'scripts/eval_policy.sh').read_text()
+    assert '--num_envs "$num_envs"' in (Path(command['source']) / 'scripts/eval_policy.sh').read_text()
 
 
 def test_wrong_asset_binding_is_rejected(project):
@@ -136,14 +145,24 @@ def test_official_server_receives_matched_training_configuration(tmp_path, monke
     monkeypatch.setattr(runtime, 'setup_paths', lambda *_: None)
     monkeypatch.setattr(runtime, 'tokenizer', lambda *_, **__: None)
     seen = []
-    monkeypatch.setitem(sys.modules, 'setup_policy_server', SimpleNamespace(main=seen.append))
+    def policy_factory():
+        return SimpleNamespace(_rng=0)
+    policy_config = SimpleNamespace(create_trained_policy=policy_factory)
+    monkeypatch.setitem(sys.modules, 'openpi.policies', SimpleNamespace(policy_config=policy_config))
+    monkeypatch.setitem(sys.modules, 'jax', SimpleNamespace(random=SimpleNamespace(key=lambda value: ('key', value))))
+    def serve(cfg):
+        seen.append(cfg)
+        policy = policy_config.create_trained_policy()
+        assert policy._rng == ('key', (seed + 1) % 3)
+    monkeypatch.setitem(sys.modules, 'setup_policy_server', SimpleNamespace(main=serve))
     monkeypatch.setitem(sys.modules, 'yaml', SimpleNamespace(safe_load=json.loads))
     for key in ('XLA_PYTHON_CLIENT_MEM_FRACTION', 'CUDA_VISIBLE_DEVICES', 'JAX_PLATFORMS'):
         monkeypatch.setenv(key, 'fixture')
     monkeypatch.setenv('SIM_PLATFORM_ASSIGNED_GPU', 'fixture')
-    runtime.serve(SimpleNamespace(checkpoint=checkpoint, seed=seed, task='stack_bowls', port=6010),
+    runtime.serve(SimpleNamespace(checkpoint=checkpoint, seed=seed, policy_seed=(seed + 1) % 3, task='stack_bowls', port=6010),
                   tmp_path, source)
     assert seen[0]['train_config_name'] == f'pi05_base_aloha_full_sim_arx-x5_seed_{seed}'
+    assert policy_config.create_trained_policy is policy_factory
     assert seen[0]['seed'] == seed and seen[0]['model_path'] == str(checkpoint)
     assert seen[0]['action_dim'] == 14 and seen[0]['action_type'] == 'joint'
 
