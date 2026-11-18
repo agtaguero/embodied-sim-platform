@@ -450,3 +450,44 @@ def test_cleanup_transport_failure_remains_reconcilable_after_process_exit(rig, 
     rig.kube.objects["jobs"].clear()
     assert rig.executor.reconcile(attempt["attempt_id"])["objects_cleaned"]
     assert not rig.store.list(unreclaimed_only=True)
+
+
+def test_lost_native_job_ack_fences_stream_retry_until_reclaimed(rig, tmp_path, monkeypatch):
+    from fastapi import HTTPException
+    from tests.native_execution.test_simpler_native_service import service_fixture
+
+    fixture = service_fixture(tmp_path, monkeypatch, tmp_path / "native")
+    manager, service, plan, *_ = next(fixture)
+    try:
+        value = service.create({"plan_id": plan["id"]})
+        execution, stream = value["id"], value["streams"][0]["stream_id"]
+        old = service.enqueue(execution, stream, {})["streams"][0]["run_id"]
+        create_job = rig.client.create_job
+
+        def lost(manifest):
+            create_job(manifest)
+            raise ClusterUnavailable("Job acknowledgement lost")
+
+        monkeypatch.setattr(rig.client, "create_job", lost)
+        with pytest.raises(ClusterUnavailable):
+            rig.executor.submit("native", old, handler="cpu.probe", payload={}, profile_id=rig.profile.id)
+        manager.store.update(old, status="failed")
+        monkeypatch.setattr(manager, "cluster_execution", rig)
+        monkeypatch.setattr(service.service, "_verify", lambda value: value["preflight"])
+        assert service.get(execution)["streams"][0]["status"] == "cleaning_up"
+        with pytest.raises(HTTPException, match="清理"):
+            service.enqueue(execution, stream, {}, resume=True)
+        assert service.retry_failed(execution, {})["streams"][0]["run_id"] == old
+        with pytest.raises(HTTPException, match="清理"):
+            service.lifecycle.delete(service.kind, execution)
+        attempt = rig.store.list()[0]
+        assert len(rig.kube.objects["jobs"]) == 1 and not attempt["cleanup_complete"]
+        # The controller can release the barrier only after its reconciler records termination.
+        with rig.store.transaction():
+            rig.store.db.execute("UPDATE remote_attempts SET cleanup_complete=1 WHERE attempt_id=?", (attempt["attempt_id"],))
+        assert service.enqueue(execution, stream, {}, resume=True)["streams"][0]["run_id"] != old
+    finally:
+        try:
+            next(fixture)
+        except StopIteration:
+            pass

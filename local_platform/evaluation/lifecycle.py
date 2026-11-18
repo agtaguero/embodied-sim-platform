@@ -125,6 +125,8 @@ class EvaluationLifecycle:
             rows = self.store.db.execute(f"SELECT run_id,status FROM {table} WHERE execution_id=?", (identifier,)).fetchall()
         owners = [getattr(self.manager, attr, {}) for attr in
                   ("executing", "processes", "policy_processes", "execution_leases", "_pending_execution_cleanup")]
+        if kind != "protocol_execution":
+            owners.append(service._remote_active_runs())
         if any(row["status"] not in TERMINAL or any(row["run_id"] in owner for owner in owners) for row in rows):
             raise HTTPException(409, "任务仍在排队、执行或清理，请停止并等待进程退出后再删除")
         if kind == "protocol_execution":
@@ -296,9 +298,10 @@ class ExecutionFacade(ExecutionRecordsFacade):
                 self.lifecycle.assert_available(self.kind, identifier)
                 self.lifecycle.assert_available("plan", value["plan_id"])
                 retry_attempts = {}
+                remote_active = self.service._remote_active_runs()
                 for stream in value["streams"]:
                     latest = self.service._latest(stream["stream_id"])
-                    if latest and latest["status"] in {"failed", "cancelled"} and not self.service._active(latest):
+                    if latest and latest["status"] in {"failed", "cancelled"} and not self.service._active(latest, remote_active):
                         retry_attempts[stream["stream_id"]] = latest["run_id"]
                 if not retry_attempts:
                     return self.get(identifier)

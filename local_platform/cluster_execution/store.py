@@ -135,6 +135,11 @@ class AttemptStore:
                 query += " WHERE cleanup_complete=0 OR objects_cleaned=0"
             return [self._public(row) for row in self.db.execute(query + " ORDER BY fencing_token")]
 
+    def unreclaimed_run_ids(self, scope):
+        with self.lock:
+            return {row[0] for row in self.db.execute(
+                "SELECT DISTINCT run_id FROM remote_attempts WHERE scope=? AND cleanup_complete=0", (scope,))}
+
     def create(self, *, scope, run_id, namespace, request, retry=False):
         """Idempotent submission; a retry needs explicit intent and proved cleanup."""
         identifier(scope, "scope")

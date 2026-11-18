@@ -154,16 +154,22 @@ class NativeExecutionService:
                                         (stream_id,)).fetchone()
         return dict(row) if row else None
 
-    def _active(self, row):
+    def _remote_active_runs(self):
+        cluster = getattr(self.manager, "cluster_execution", None)
+        return cluster.executor.store.unreclaimed_run_ids("native") if cluster is not None else set()
+
+    def _active(self, row, remote_active=None):
         return row is not None and (row["status"] not in TERMINAL or any(row["run_id"] in getattr(self.manager, name, {})
-            for name in ("executing", "processes", "policy_processes", "execution_leases", "_pending_execution_cleanup")))
+            for name in ("executing", "processes", "policy_processes", "execution_leases", "_pending_execution_cleanup"))
+            or row["run_id"] in (self._remote_active_runs() if remote_active is None else remote_active))
 
     def get(self, identifier):
         value = self._load(identifier)
         streams = []
+        remote_active = self._remote_active_runs()
         for stream in value["streams"]:
             latest = self._latest(stream["stream_id"])
-            active = self._active(latest)
+            active = self._active(latest, remote_active)
             status = "cleaning_up" if active and latest["status"] in TERMINAL else latest["status"] if latest else "ready"
             with self.store.lock:
                 state = self.store.db.execute(f"SELECT phase,result,sha256 FROM {self.namespace}_attempt_state WHERE run_id=?",
@@ -306,6 +312,8 @@ class NativeExecutionService:
         self._verify(value)
 
     def assert_stopped(self, run_id):
+        if run_id in self._remote_active_runs():
+            raise HTTPException(409, "前一云端尝试尚未确认回收")
         run, value, stream = self._run(run_id)
         path = self.manager.directory / "runs" / run_id / "native/processes.json"
         if not path.exists():
