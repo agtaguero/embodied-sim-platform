@@ -5,7 +5,7 @@ import threading
 
 import pytest
 
-from local_platform.cluster_execution.artifacts import canonical, file_identity, seal_outputs
+from local_platform.cluster_execution.artifacts import bundle_inputs, canonical, file_identity, seal_outputs
 from local_platform.cluster_execution.models import AttemptFenced
 from local_platform.cluster_execution.runner import RemoteWorkerRunner, stage_tree
 
@@ -20,6 +20,10 @@ class Store:
 
     def list(self):
         return list(self.rows)
+
+    def references_input_bundle(self, subdirectory, *, unreclaimed_only=False):
+        return any(row["envelope"]["payload"].get("input_subdirectory") == subdirectory
+                   and (not unreclaimed_only or not row["cleanup_complete"]) for row in self.rows)
 
 
 @pytest.fixture
@@ -57,15 +61,24 @@ def remote(tmp_path):
     return runner, store
 
 
-def test_runner_freezes_inputs_and_verifies_all_artifacts_before_publishing(remote, tmp_path):
+def test_runner_freezes_inputs_and_verifies_all_artifacts_before_publishing(remote, tmp_path, monkeypatch):
     runner, store = remote
     source = tmp_path / 'source'
     source.write_text('verified input')
+    def wait(attempt_id, **kwargs):
+        attempt = store.get(attempt_id)
+        payload = attempt["envelope"]["payload"]
+        root = Path(runner.configuration.controller_input_root) / payload["input_subdirectory"]
+        manifest, files = bundle_inputs(payload, root)
+        assert manifest["files"] == [{"path": "model.xml", **file_identity(source)}]
+        assert (files / "model.xml").read_bytes() == source.read_bytes()
+        return attempt
+
+    monkeypatch.setattr(runner.executor, "wait", wait)
     result = runner.run('inspection', 'request-1', 'cli.resource_inspection',
                         {'request': {'entrypoint': {'$input': 'model.xml'}}}, inputs={'model.xml': source})
     payload = store.rows[0]['envelope']['payload']
-    assert payload['inputs']['files'] == [{'path': 'model.xml', **file_identity(source)}]
-    staged = Path(runner.configuration.controller_input_root) / payload['input_subdirectory'] / 'model.xml'
+    staged = Path(runner.configuration.controller_input_root) / payload['input_subdirectory']
     assert not staged.exists()
     assert source.read_text() == 'verified input'
     assert result.result['value'] == {'answer': 42}
