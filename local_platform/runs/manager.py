@@ -8,7 +8,8 @@ import queue
 import subprocess
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
+from weakref import WeakValueDictionary
 from copy import deepcopy
 from fastapi import HTTPException
 from local_platform import runtimes
@@ -41,6 +42,7 @@ class Manager:
         self.queue: queue.Queue[str | None] = queue.Queue()
         self.stop = threading.Event()
         self.proc_lock = threading.RLock()
+        self._submission_locks = WeakValueDictionary()
         self.processes: dict[str, subprocess.Popen] = {}
         self.policy_processes: dict[str, subprocess.Popen] = {}
         self.executing: set[str] = set()
@@ -470,12 +472,21 @@ class Manager:
     def submit(self, spec: RunCreate, key=None) -> dict:
         if key is not None and not 1 <= len(key) <= 128:
             raise HTTPException(422, "幂等键长度应为 1–128")
-        binding = self.prepare(spec)
-        run, created = self.store.create(spec.model_dump(), self.config(), key, binding)
-        if created:
-            self.store.log(run["id"], "运行已入队。单工作进程依次执行，配置及随机种子已冻结。")
-            self.queue.put(run["id"])
-        return run
+        request = spec.model_dump()
+        gate = nullcontext()
+        if key is not None:
+            with self.proc_lock:
+                gate = self._submission_locks.setdefault(key, threading.Lock())
+        with gate:
+            existing = self.store.idempotent_run(key, request)
+            if existing is not None:
+                return existing
+            binding = self.prepare(spec)
+            run, created = self.store.create(request, self.config(), key, binding)
+            if created:
+                self.store.log(run["id"], "运行已入队，配置及随机种子已冻结。")
+                self.queue.put(run["id"])
+            return run
 
     def cancel(self, run_id: str) -> dict:
         with self.proc_lock:

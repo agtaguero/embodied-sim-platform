@@ -271,3 +271,34 @@ def test_retired_model_collection_is_not_mounted_on_platform_app(client):
     paths = client.get('/openapi.json').json()['paths']
     assert '/api/data-asset-versions/{version_id}/rollout-check' in paths
     assert not any(path.startswith('/api/model-generation') for path in paths)
+
+
+def test_concurrent_idempotent_runs_share_preflight_and_replay_after_drift(tmp_path, monkeypatch):
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    from local_platform.runs.models import RunCreate
+
+    manager = Manager(tmp_path)
+    spec = RunCreate(**SPEC)
+    started, release = threading.Event(), threading.Event()
+    calls = []
+
+    def prepare(request):
+        calls.append(request)
+        started.set()
+        assert release.wait(3)
+
+    monkeypatch.setattr(manager, "prepare", prepare)
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(manager.submit, spec, "same-operation")
+            assert started.wait(2)
+            second = pool.submit(manager.submit, spec, "same-operation")
+            release.set()
+            run = first.result(timeout=3)
+            assert second.result(timeout=3)["id"] == run["id"]
+        monkeypatch.setattr(manager, "prepare", lambda *_: pytest.fail("replay performed a fresh preflight"))
+        assert manager.submit(spec, "same-operation")["id"] == run["id"]
+        assert len(calls) == manager.queue.qsize() == 1
+    finally:
+        manager.store.db.close()

@@ -132,20 +132,31 @@ class Store:
             run["_policy_epoch"] = uuid.uuid4().hex
         return run
 
-    def create(self, spec: dict, config: dict, key: str | None, binding: dict | None = None) -> tuple[dict, bool]:
-        digest = hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()
+    def idempotent_run(self, key, spec):
+        if key is None:
+            return None
         with self.lock:
-            if key:
-                row = self.db.execute("SELECT digest,run_id FROM idempotency WHERE key=?", (key,)).fetchone()
-                if row:
-                    if row["digest"] != digest:
-                        raise HTTPException(409, "同一幂等键不能用于不同运行配置")
-                    return self.get(row["run_id"]), False
+            row = self.db.execute("SELECT digest,run_id FROM idempotency WHERE key=?", (key,)).fetchone()
+            if row is None:
+                return None
+            if row["digest"] != self._request_digest(spec):
+                raise HTTPException(409, "同一幂等键不能用于不同运行配置")
+            return self.get(row["run_id"])
+
+    @staticmethod
+    def _request_digest(spec):
+        return hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()
+
+    def create(self, spec: dict, config: dict, key: str | None, binding: dict | None = None) -> tuple[dict, bool]:
+        with self.lock:
+            existing = self.idempotent_run(key, spec)
+            if existing is not None:
+                return existing, False
             run = self.new_run(spec, config, binding)
             with self.db:
                 self.db.execute("INSERT INTO runs VALUES(?,?,?,?)", (run["id"], run["status"], run["created_at"], encode(run)))
                 if key:
-                    self.db.execute("INSERT INTO idempotency VALUES(?,?,?)", (key, digest, run["id"]))
+                    self.db.execute("INSERT INTO idempotency VALUES(?,?,?)", (key, self._request_digest(spec), run["id"]))
             return self.public(run), True
 
     def update(self, run_id: str, **changes) -> dict:
