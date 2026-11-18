@@ -49,7 +49,7 @@ NATIVE_SERVICES = MappingProxyType({
     "robotwin_serial_native": ("local_platform.robotwin_serial.service", "RoboTwinSerialService"),
     "robocasa_serial_native": ("local_platform.robocasa_serial.service", "RoboCasaSerialService"),
 })
-HANDLERS = frozenset((*CLI_MODULES, "service.native", "service.native_preflight", "service.model_qualification", "service.evaluation", "service.evaluation_preflight", "service.external_validation", "service.resource_evaluation", "service.resource_evaluation_preflight",
+HANDLERS = frozenset((*CLI_MODULES, "service.native", "service.native_preflight", "service.native_catalog", "service.model_qualification", "service.evaluation", "service.evaluation_preflight", "service.external_validation", "service.resource_evaluation", "service.resource_evaluation_preflight",
                       "generation.freeze", "generation.catalog", "generation.publish", "dataset.preview", "capture.freeze", "capture.catalog", "capture.publish", "capture", "runtime.probe", "runtime.resource_evaluation", "system.resource_probe"))
 POSITIONAL_REQUEST = frozenset({"cli.resource_inspection", "cli.resource_execution", "cli.resource_evaluation",
     "cli.scene_composition", "cli.composed_tasks", "cli.data_composition", "cli.data_acquisition", "cli.dataset_export", "cli.dataset_transfer", "dataset.inspect"})
@@ -262,6 +262,18 @@ def run_handler(handler, invocation, context):
         return run_cli(handler, invocation, context)
     if handler == "service.native":
         return run_native(invocation, context)
+    if handler == "service.native_catalog":
+        source = invocation.get("source")
+        if set(invocation) != {"source"} or source not in NATIVE_SERVICES:
+            raise ValueError("Unknown native policy catalog")
+        module, name = NATIVE_SERVICES[source]
+        service = getattr(importlib.import_module(module), name)
+        if not service.image_policy_catalog:
+            raise ValueError("This native service does not have an image-owned policy catalog")
+        context.check()
+        items = service.models(SimpleNamespace(project=context.runtime_root))
+        return {"status": "succeeded", "cleanup_complete": True, "items": items,
+                "cluster": {k: context.envelope[k] for k in ("image_digest", "profile_sha256")}}
     if handler == "service.native_preflight":
         return native_preflight(invocation, context)
     if handler in {"service.evaluation", "service.evaluation_preflight"}:

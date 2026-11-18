@@ -12,6 +12,7 @@ PROFILE = "simpler-octo-bridge-native.v1"
 
 
 class SimplerExecutionService(NativeExecutionService):
+    image_policy_catalog = True
     namespace, source, label, id_prefix = "simpler", "simpler_native", "Simpler", "spl-"
     protocol_ids, profile = {PROTOCOL_ID, matching.PROTOCOL}, matching.PROTOCOL
     Create, Budget = ExecutionCreate, RunBudget

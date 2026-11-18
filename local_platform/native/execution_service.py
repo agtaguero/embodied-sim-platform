@@ -31,6 +31,8 @@ class NativeExecutionService:
     namespace/source are fixed class constants, never request-controlled SQL.
     Native metrics and camera layouts remain owned by each benchmark subclass.
     """
+    image_policy_catalog = False
+
     def __init__(self, manager, plans, *, project=ROOT):
         self.manager, self.store, self.plans = manager, manager.store, plans
         self.project = Path(project).resolve()
@@ -59,10 +61,12 @@ class NativeExecutionService:
 
     def options(self, *, offset=0, limit=50):
         page = self.plans.list(offset=offset, limit=limit)
+        cluster = getattr(self.manager, "cluster_execution", None)
+        models = cluster.native_models(self) if self.image_policy_catalog and cluster is not None else self.models()
         return {"protocol_ids": sorted(self.protocol_ids), "execution_profile": self.profile,
                 "plans": {**page, "items": [{"id": row["id"], "name": row["name"],
                     "protocol_id": row["plan"]["protocol"]["id"], "archived": row["archived"]} for row in page["items"]]},
-                "models": {"items": self.models()},
+                "models": {"items": models},
                 "retry_rule": self.retry_rule,
                 "capacity": self.manager.compute_lock.snapshot(), **DISCLOSURE}
 

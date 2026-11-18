@@ -488,7 +488,8 @@
       "fs_group": 1000,
       "handlers": [
         "service.native",
-        "service.native_preflight"
+        "service.native_preflight",
+        "service.native_catalog"
       ],
       "resources": {
         "cpu_slots": 8,
@@ -518,7 +519,8 @@
       "fs_group": 1000,
       "handlers": [
         "service.native",
-        "service.native_preflight"
+        "service.native_preflight",
+        "service.native_catalog"
       ],
       "resources": {
         "cpu_slots": 8,

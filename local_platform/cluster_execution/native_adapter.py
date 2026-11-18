@@ -15,6 +15,16 @@ def execution_profile(cluster, service, request):
     return cluster.profile_for_model(model_id, service.manager.models, "service.native", service.source)
 
 
+def read_native_models(cluster, service, profile):
+    from .runner import RemoteWorkerRunner
+    result = RemoteWorkerRunner(cluster).run("native_catalog", "catalog-" + uuid.uuid4().hex,
+        "service.native_catalog", {"source": service.source}, route=service.source, profile=profile,
+        cancelled=service.manager.stop.is_set).result
+    if result.get("cluster") != {"image_digest": profile.image, "profile_sha256": profile.sha256}:
+        raise ValueError("Native policy catalog differs from the selected execution image")
+    return result["items"]
+
+
 def prepare_native(cluster, service, record, contract, request):
     from local_platform.cluster_execution.artifacts import canonical
     from local_platform.cluster_execution.runner import RemoteWorkerRunner

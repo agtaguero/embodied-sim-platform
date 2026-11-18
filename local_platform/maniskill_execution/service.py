@@ -13,6 +13,7 @@ from .process import execute
 
 
 class ManiSkillExecutionService(NativeExecutionService):
+    image_policy_catalog = True
     namespace, source, label, id_prefix = "maniskill", "maniskill_native", "ManiSkill", "msk-"
     protocol_ids, profile = PROTOCOL_IDS, "maniskill-visual.v1"
     Create, Budget = ExecutionCreate, RunBudget

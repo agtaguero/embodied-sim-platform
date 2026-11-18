@@ -5,11 +5,16 @@ import logging
 import os
 from pathlib import Path
 import threading
+import time
+
+from fastapi import HTTPException
+from local_platform.read_cache import ReadCache
 
 
 class ClusterService:
     close_after_manager = True
     def __init__(self, executor, *, interval=1.0):
+        self._native_model_catalogs = ReadCache(max_entries=8)
         self.executor = executor
         # Model families own their cluster adapters; the application attaches them.
         self.model_qualifications = self.external_models = None
@@ -110,6 +115,16 @@ class ClusterService:
     def native_profile(self, service, request):
         from .native_adapter import execution_profile
         return execution_profile(self, service, request)
+
+    def native_models(self, service):
+        from .models import ClusterExecutionError
+        from .native_adapter import read_native_models
+        try:
+            profile = self.native_profile(service, {})
+            key = (service.source, profile.image, profile.sha256, int(time.monotonic() // 60))
+            return self._native_model_catalogs.get(key, lambda: read_native_models(self, service, profile))
+        except (ClusterExecutionError, OSError, ValueError) as exc:
+            raise HTTPException(503, f"目标镜像的策略目录不可用：{exc}") from exc
 
     def prepare_native(self, service, record, contract, request):
         from .native_adapter import prepare_native

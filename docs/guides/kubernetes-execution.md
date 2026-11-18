@@ -66,7 +66,7 @@ profile 的 `routes` 为可信业务
 | 已注册模型的 native、`generic_run`、`qualified_composed_instances` | `service.native[_preflight]`、`service.evaluation[_preflight]`、`service.resource_evaluation[_preflight]` | 自动使用该模型已冻结的 `cluster_profile_id`，重新核对 profile/image/证明及 handler 授权 |
 | `external_model_validation[.<deployment_id>]` | `service.external_validation` | `managed-external-model`；不同托管配置使用 deployment override，后续模型评测自动沿用对应验证 profile |
 | 无注册模型的 `generic_run`、`qualified_composed_instances` | 对应 evaluation/preflight handler | 使用业务 route；不会通过请求参数选择更低资源 profile |
-| `maniskill_native`、`simpler_native`、`robodojo_native` | `service.native`、`service.native_preflight` | 各自 `native-*` 镜像；镜像内置策略 ID 不冒充已注册模型 |
+| `maniskill_native`、`simpler_native`、`robodojo_native` | `service.native`、`service.native_preflight` | 各自 `native-*` 镜像；ManiSkill 和 Simpler 的模型选项由同一 profile 的 `service.native_catalog` 读取，目录按镜像和 profile 摘要缓存至多 60 秒；执行时仍做独立预检 |
 | `generation.<provider>` | `generation.freeze`、`generation.catalog`、`cli.generation` | 示例列出当前所有 provider；同一任务的 freeze 与执行使用相同 profile |
 | 可选 `generation_catalog.<provider>` | `generation.catalog` | 仅展示扫描可单独配同 image 的 CPU profile；不授权实际生成 |
 | `capture.portable`、`capture.maniskill`、`capture.robotwin` | `capture.catalog`、`capture.freeze`、`capture` | 按 recipe 选择 MuJoCo、ManiSkill、RoboTwin profile，整段交互会话保留同一个 Pod |
