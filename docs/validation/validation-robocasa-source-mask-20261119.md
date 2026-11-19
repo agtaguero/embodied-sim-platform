@@ -64,6 +64,8 @@
 
 后续对 SlideDishwasherRack 按发布索引 0–99 单独实跑了完整公开包。100 条均已重建和标注，官方解析器保留 97 条；该实验沿用原始 demo 顺序未确认的结论。[百条公开源实跑记录](validation-robocasa-dishwasher-rack-public100-20261119.md)
 
+剩余 42 项也已按发布顺序完成全包实跑。4,501 条演示全部重建和标注，官方解析器保留 4,402 条。原 HDF5 的 demo 顺序与百条掩码仍待确认。[42 项逐任务源池及回合验收](validation-robocasa-public-pools-20261119.md)
+
 恢复核查所需的最小材料是各任务同版原 HDF5，或发布方出具的等价清单，包含版本标识、有序掩码原值、demo 名及其对应的发布 episode 索引或动作／状态摘要。拿到后可分别核对成员资格、原存储顺序和生成器数字排序，用完整官方选集重新做子任务标注、源选择和成功回合对照。
 
 [43 项机器可读明细](validation-robocasa-source-mask-20261119.json) · [此前基于发布前十的逐任务生成验收](validation-robocasa-mimicgen-recipes-20261119.md)

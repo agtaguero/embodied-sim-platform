@@ -1,0 +1,3153 @@
+{
+  "lerobot_version": "0.3.3",
+  "platform_baseline": "b3e3e5a028be996aa3cb6909f70c39b01ab67975",
+  "reference": {
+    "robocasa": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07",
+    "mimicgen": "b89c3b5e02927ceb8599401cc01551a8da21fbf8",
+    "nvidia_human_release_revision": "522e4ffa3bb9d9729f79b241c65fc9e589f2659c"
+  },
+  "selection": "all public pretrain/human episodes in increasing published episode_index order",
+  "original_demo_order": "unconfirmed",
+  "original_mask_100_demos": "unconfirmed",
+  "tolerance": 0,
+  "counts": {
+    "online_only_failure": 2,
+    "export_only_failure": 8,
+    "both_failed": 3,
+    "readback_completed": 42,
+    "all_readback_frames": 8060,
+    "recipes": 42,
+    "published": 4501,
+    "rebuilt": 42,
+    "annotated": 4501,
+    "source_steps": 798345,
+    "valid": 4402,
+    "excluded": 99,
+    "accepted": 42,
+    "zero_tolerance_pass": 37,
+    "export_readback_pass": 31,
+    "complete_pass": 29,
+    "passed_export_frames": 5680,
+    "passed_decoded_images_per_side": 17040,
+    "offset_overlap": 28,
+    "missing_transition": 71,
+    "all_decoded_images_per_side": 24180
+  },
+  "tasks": {
+    "AdjustToasterOvenTemperature": {
+      "release": "pretrain/atomic/AdjustToasterOvenTemperature/20250820/lerobot.tar",
+      "archive_sha256": "a4408614a466d37211fa8d5971bdbd6def9c5d341d61ee73d5be0716d4d9496d",
+      "published": 107,
+      "source_steps": 21328,
+      "raw_sha256": "60634f123fbe890f4624fe56a06b0661ee21c1520805001ae5bea31c6231e3cb",
+      "prepared_sha256": "9106f9a5ea513c380dabc8b597b37d1036e619db0e4202bcd742b30d733a4fce",
+      "valid_source_count": 107,
+      "excluded": {},
+      "platform_candidates": 3,
+      "screened_candidates": 0,
+      "success_seed": 1930590470,
+      "control_steps": 149,
+      "source_keys": [
+        "demo_48",
+        "demo_48"
+      ],
+      "first_success_step": 131,
+      "terminal_success": true,
+      "initial_state_sha256": "e4927ec24f52e9415277493163daf030e37be79a172a291f917333692d2d08dc",
+      "entry_rng_sha256": "20b2f424b9f81621877d9a484b256510765c23a9a6c1ac7ae4045f8e49dbaad9",
+      "post_reset_rng_sha256": "785a22446a618b0a6e1d0fa3f4897996756814bc9d6c1f87d565b417af135920",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {
+        "observation.images.robot0_eye_in_hand": {
+          "different_channels": 3499697,
+          "affected_frame_count": 89,
+          "first": {
+            "channel": 0,
+            "frame": 60,
+            "official": 0.501960813999176,
+            "platform": 0.5058823823928833,
+            "x": 144,
+            "y": 182
+          }
+        }
+      },
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 149,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": false,
+      "decoded_images_per_side": 447,
+      "language": "Increase the toaster oven temperature.",
+      "status": "LeRobot 视频读回（腕）",
+      "failed_stage": "export",
+      "error": "3499697 unequal RGB channels in independently decoded video",
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/AdjustToasterOvenTemperature"
+    },
+    "AdjustWaterTemperature": {
+      "release": "pretrain/atomic/AdjustWaterTemperature/20250820/lerobot.tar",
+      "archive_sha256": "0393e3dd472728420151e1f01f92a00d9a7ff4c7a405fc420d2e667e6f4735f6",
+      "published": 106,
+      "source_steps": 20953,
+      "raw_sha256": "70ca2f10794c62c35a8f91ae4105a60a6e37fd537ecde3cccf92e8213021ddc9",
+      "prepared_sha256": "3dbbf51096c1580833c78d7712611a7c53978515d3f9980aa8c052f304bba2d2",
+      "valid_source_count": 106,
+      "excluded": {},
+      "platform_candidates": 1,
+      "screened_candidates": 0,
+      "success_seed": 2808384333,
+      "control_steps": 138,
+      "source_keys": [
+        "demo_37",
+        "demo_42"
+      ],
+      "first_success_step": 124,
+      "terminal_success": true,
+      "initial_state_sha256": "45bf1eb2a74267d5d97775e31659699646fed838b73bea9961ce2f356679b724",
+      "entry_rng_sha256": "7090287636e536223811df20c569d519b04f9c3fd7ddc87b870f7ed3d4e6e55f",
+      "post_reset_rng_sha256": "17ef9c927d46cd4f7aaa0d9cc5711ef119d9ed0dc2b9c86e453ed32a6208a86f",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 138,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 414,
+      "language": "The water running in the sink is hot. Adjust the faucet handle to run the water cold. Make sure to keep the water on.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/AdjustWaterTemperature"
+    },
+    "CloseBlenderLid": {
+      "release": "pretrain/atomic/CloseBlenderLid/20250822/lerobot.tar",
+      "archive_sha256": "43657ad7d0d23c1892221419cf24acf344e5a60db8a9c786f8d3bb1b7d0ab6a9",
+      "published": 106,
+      "source_steps": 36933,
+      "raw_sha256": "3a6f2c9cb87460b6c856829c2ba1de7b9c24d4196666f723a3d730c9f295dd06",
+      "prepared_sha256": "4edc5673cbcc5b7ed096ee23d4ffed89c6ffee071d8be29bb13d56601454aad2",
+      "valid_source_count": 106,
+      "excluded": {},
+      "platform_candidates": 4,
+      "screened_candidates": 0,
+      "success_seed": 2808384333,
+      "control_steps": 295,
+      "source_keys": [
+        "demo_63",
+        "demo_52"
+      ],
+      "first_success_step": 281,
+      "terminal_success": true,
+      "initial_state_sha256": "664f45228f9954dc3b0e546bf62d9a8fbc88c1d9266008ec7281044d728ef8b6",
+      "entry_rng_sha256": "7090287636e536223811df20c569d519b04f9c3fd7ddc87b870f7ed3d4e6e55f",
+      "post_reset_rng_sha256": "6215b18a1b545b8f5351e234091758098aafa1e5ca9c24655fff832ef1a20358",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {
+        "observation.images.robot0_eye_in_hand": {
+          "different_channels": 22297739,
+          "affected_frame_count": 268,
+          "first": {
+            "channel": 0,
+            "frame": 0,
+            "official": 0.019607843831181526,
+            "platform": 0.01568627543747425,
+            "x": 14,
+            "y": 96
+          }
+        }
+      },
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 295,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": false,
+      "decoded_images_per_side": 885,
+      "language": "Close the lid blender by securely placing the lid on top.",
+      "status": "LeRobot 视频读回（腕）",
+      "failed_stage": "export",
+      "error": "22297739 unequal RGB channels in independently decoded video",
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/CloseBlenderLid"
+    },
+    "CloseCabinet": {
+      "release": "pretrain/atomic/CloseCabinet/20250819/lerobot.tar",
+      "archive_sha256": "0373209757fba4bc4129a6d864990d3431cd44baa581a79ae94d35893b899664",
+      "published": 105,
+      "source_steps": 27754,
+      "raw_sha256": "8d9467e870bc66d9ee19261ceb8f080bbfc797274b364d56023cc6d576e4418b",
+      "prepared_sha256": "36577e471c7dbaeeb7113fefd36e614a47aac26d6b57be0a8ad2d1b03d5441c8",
+      "valid_source_count": 104,
+      "excluded": {
+        "demo_18": {
+          "end": 183,
+          "kind": "offset_overlap",
+          "min_offset": 10,
+          "previous_end": 321,
+          "previous_max_offset": 20,
+          "stage": 3,
+          "steps": 336
+        }
+      },
+      "platform_candidates": 7,
+      "screened_candidates": 13,
+      "success_seed": 2201912860,
+      "control_steps": 177,
+      "source_keys": [
+        "demo_102",
+        "demo_102"
+      ],
+      "first_success_step": 144,
+      "terminal_success": true,
+      "initial_state_sha256": "be647fe762bfbadcbf06aa26b0a413880b01f07435dc945feb19a6b36dff486c",
+      "entry_rng_sha256": "2c301653e5d8ae1466da42715df2dca5027c1e28e04bb610ae466874a902ab1f",
+      "post_reset_rng_sha256": "81a7762c19e2ffd529960df61933973785b85977f801bf3700d8877fc80f385b",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 177,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 531,
+      "language": "Close the cabinet door.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/CloseCabinet"
+    },
+    "CloseDishwasher": {
+      "release": "pretrain/atomic/CloseDishwasher/20250820/lerobot.tar",
+      "archive_sha256": "d7f337078d97a8d95fcf3e0b1441feb2495f751389709dd77346937f428a7fba",
+      "published": 111,
+      "source_steps": 15781,
+      "raw_sha256": "20304e06a02a2eb7e15c358e72b966a47c3d2e6ffc57dd15a79b9f77a8a8afb4",
+      "prepared_sha256": "b46cad137534df58cf2f5001100b66fefc37d9f5f88b676b4a4b14c80b9a1e84",
+      "valid_source_count": 111,
+      "excluded": {},
+      "platform_candidates": 2,
+      "screened_candidates": 0,
+      "success_seed": 3844042475,
+      "control_steps": 170,
+      "source_keys": [
+        "demo_72",
+        "demo_57"
+      ],
+      "first_success_step": 138,
+      "terminal_success": true,
+      "initial_state_sha256": "13225d4e58786cd90b3f04b4ca4d1d0240be3dbde3dbf3e7dca7c98cd24dc32d",
+      "entry_rng_sha256": "c5a73263501d3c78fc3be795f5e1664ec68eec196b0e788b2ebc3459af84eb91",
+      "post_reset_rng_sha256": "ef25daa0fb8be9133b09392c24ae1a61b7c4cfe6396e083a78571a979772453e",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 170,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 510,
+      "language": "Close the dishwasher door.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/CloseDishwasher"
+    },
+    "CloseDrawer": {
+      "release": "pretrain/atomic/CloseDrawer/20250819/lerobot.tar",
+      "archive_sha256": "6905cfe14069b11a482defe0097dfd7359e5e53712f867ab5c18baff7d5018bf",
+      "published": 110,
+      "source_steps": 15670,
+      "raw_sha256": "4961b3bf0382319d9ed874cacdd84f5d2233682a9ef29d28d7c4344349d65f2c",
+      "prepared_sha256": "9b80b55bce411dee352be5f38a551d84cf4350e4d61f360f59cf4a380784beb9",
+      "valid_source_count": 110,
+      "excluded": {},
+      "platform_candidates": 1,
+      "screened_candidates": 0,
+      "success_seed": 2808384333,
+      "control_steps": 150,
+      "source_keys": [
+        "demo_77",
+        "demo_77"
+      ],
+      "first_success_step": 134,
+      "terminal_success": true,
+      "initial_state_sha256": "8409fbf12a77b23786cef04bf0dcc5002f119434e516ae681c9212427d7f0c90",
+      "entry_rng_sha256": "7090287636e536223811df20c569d519b04f9c3fd7ddc87b870f7ed3d4e6e55f",
+      "post_reset_rng_sha256": "0ad971c4fc7005bf8d86ce551334a92c17a584f21204b5d09c15a61953acc8ce",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 150,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 450,
+      "language": "Close the right drawer.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/CloseDrawer"
+    },
+    "CloseElectricKettleLid": {
+      "release": "pretrain/atomic/CloseElectricKettleLid/20250820/lerobot.tar",
+      "archive_sha256": "2b3c92291939a9f3acc09001e6cf1bbda2f2728ff39cd265afdb9a5ee5d5c34f",
+      "published": 102,
+      "source_steps": 7530,
+      "raw_sha256": "4ea6c9f1f442835ab5dc37c0836d256828fd2e4992545dc83de46673d79d1f39",
+      "prepared_sha256": "a4ec8552b78b4b40addb7f635cfa575e86c6eaf2a0ee74a46652d4b51e2387fa",
+      "valid_source_count": 91,
+      "excluded": {
+        "demo_16": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_lid",
+          "stage": 1,
+          "steps": 80
+        },
+        "demo_18": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_lid",
+          "stage": 1,
+          "steps": 78
+        },
+        "demo_2": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_lid",
+          "stage": 1,
+          "steps": 132
+        },
+        "demo_30": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_lid",
+          "stage": 1,
+          "steps": 87
+        },
+        "demo_41": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_lid",
+          "stage": 1,
+          "steps": 90
+        },
+        "demo_51": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_lid",
+          "stage": 1,
+          "steps": 55
+        },
+        "demo_7": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_lid",
+          "stage": 1,
+          "steps": 75
+        },
+        "demo_74": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_lid",
+          "stage": 1,
+          "steps": 83
+        },
+        "demo_78": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_lid",
+          "stage": 1,
+          "steps": 106
+        },
+        "demo_82": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_lid",
+          "stage": 1,
+          "steps": 71
+        },
+        "demo_96": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_lid",
+          "stage": 1,
+          "steps": 98
+        }
+      },
+      "platform_candidates": 1,
+      "screened_candidates": 0,
+      "success_seed": 3844042475,
+      "control_steps": 81,
+      "source_keys": [
+        "demo_38",
+        "demo_84"
+      ],
+      "first_success_step": 76,
+      "terminal_success": true,
+      "initial_state_sha256": "21730da11082a903ca5da759d6d4ea999ee2c28ccaad8d8d2d418a2123bf0e3a",
+      "entry_rng_sha256": "c5a73263501d3c78fc3be795f5e1664ec68eec196b0e788b2ebc3459af84eb91",
+      "post_reset_rng_sha256": "fa079076dd27958f4d62dcf57c478690011f4b67801443b65a65a00978239ec9",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 81,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 243,
+      "language": "Close the lid of the electric kettle.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/CloseElectricKettleLid"
+    },
+    "CloseFridge": {
+      "release": "pretrain/atomic/CloseFridge/20250819/lerobot.tar",
+      "archive_sha256": "a493a71d38760d64d5467abe63a06c98dd3c83a266b65f43b91d1c1b8534ca87",
+      "published": 106,
+      "source_steps": 26888,
+      "raw_sha256": "f44833e7fa1e6b80ed8c958e40c7664d1fc355b0bb9307c0245008fc0597bcc8",
+      "prepared_sha256": "05f1be31709cdb1aa07c063e79350961f20eb412fd8dbd09ba048d1889fef058",
+      "valid_source_count": 87,
+      "excluded": {
+        "demo_104": {
+          "end": 245,
+          "kind": "offset_overlap",
+          "min_offset": 10,
+          "previous_end": 338,
+          "previous_max_offset": 20,
+          "stage": 3,
+          "steps": 353
+        },
+        "demo_14": {
+          "end": 282,
+          "kind": "offset_overlap",
+          "min_offset": 10,
+          "previous_end": 319,
+          "previous_max_offset": 20,
+          "stage": 3,
+          "steps": 334
+        },
+        "demo_17": {
+          "end": 427,
+          "kind": "offset_overlap",
+          "min_offset": 10,
+          "previous_end": 507,
+          "previous_max_offset": 20,
+          "stage": 3,
+          "steps": 522
+        },
+        "demo_24": {
+          "end": 257,
+          "kind": "offset_overlap",
+          "min_offset": 10,
+          "previous_end": 296,
+          "previous_max_offset": 20,
+          "stage": 3,
+          "steps": 311
+        },
+        "demo_3": {
+          "end": 286,
+          "kind": "offset_overlap",
+          "min_offset": 10,
+          "previous_end": 333,
+          "previous_max_offset": 20,
+          "stage": 3,
+          "steps": 348
+        },
+        "demo_30": {
+          "end": 256,
+          "kind": "offset_overlap",
+          "min_offset": 10,
+          "previous_end": 309,
+          "previous_max_offset": 20,
+          "stage": 3,
+          "steps": 324
+        },
+        "demo_34": {
+          "end": 287,
+          "kind": "offset_overlap",
+          "min_offset": 10,
+          "previous_end": 350,
+          "previous_max_offset": 20,
+          "stage": 3,
+          "steps": 365
+        },
+        "demo_39": {
+          "end": 270,
+          "kind": "offset_overlap",
+          "min_offset": 10,
+          "previous_end": 313,
+          "previous_max_offset": 20,
+          "stage": 3,
+          "steps": 328
+        },
+        "demo_46": {
+          "end": 218,
+          "kind": "offset_overlap",
+          "min_offset": 10,
+          "previous_end": 255,
+          "previous_max_offset": 20,
+          "stage": 3,
+          "steps": 270
+        },
+        "demo_57": {
+          "end": 249,
+          "kind": "offset_overlap",
+          "min_offset": 10,
+          "previous_end": 281,
+          "previous_max_offset": 20,
+          "stage": 3,
+          "steps": 296
+        },
+        "demo_67": {
+          "end": 251,
+          "kind": "offset_overlap",
+          "min_offset": 10,
+          "previous_end": 288,
+          "previous_max_offset": 20,
+          "stage": 3,
+          "steps": 303
+        },
+        "demo_70": {
+          "end": 227,
+          "kind": "offset_overlap",
+          "min_offset": 10,
+          "previous_end": 287,
+          "previous_max_offset": 20,
+          "stage": 3,
+          "steps": 302
+        },
+        "demo_72": {
+          "end": 232,
+          "kind": "offset_overlap",
+          "min_offset": 10,
+          "previous_end": 278,
+          "previous_max_offset": 20,
+          "stage": 3,
+          "steps": 293
+        },
+        "demo_79": {
+          "end": 247,
+          "kind": "offset_overlap",
+          "min_offset": 10,
+          "previous_end": 326,
+          "previous_max_offset": 20,
+          "stage": 3,
+          "steps": 341
+        },
+        "demo_82": {
+          "end": 252,
+          "kind": "offset_overlap",
+          "min_offset": 10,
+          "previous_end": 298,
+          "previous_max_offset": 20,
+          "stage": 3,
+          "steps": 313
+        },
+        "demo_88": {
+          "end": 261,
+          "kind": "offset_overlap",
+          "min_offset": 10,
+          "previous_end": 305,
+          "previous_max_offset": 20,
+          "stage": 3,
+          "steps": 320
+        },
+        "demo_9": {
+          "end": 239,
+          "kind": "offset_overlap",
+          "min_offset": 10,
+          "previous_end": 271,
+          "previous_max_offset": 20,
+          "stage": 3,
+          "steps": 286
+        },
+        "demo_91": {
+          "end": 286,
+          "kind": "offset_overlap",
+          "min_offset": 10,
+          "previous_end": 314,
+          "previous_max_offset": 20,
+          "stage": 3,
+          "steps": 329
+        },
+        "demo_95": {
+          "end": 274,
+          "kind": "offset_overlap",
+          "min_offset": 10,
+          "previous_end": 338,
+          "previous_max_offset": 20,
+          "stage": 3,
+          "steps": 353
+        }
+      },
+      "platform_candidates": 1,
+      "screened_candidates": 0,
+      "success_seed": 1647960705,
+      "control_steps": 114,
+      "source_keys": [
+        "demo_13",
+        "demo_18"
+      ],
+      "first_success_step": 105,
+      "terminal_success": false,
+      "initial_state_sha256": "d11f16c456af2f90bcdbf2c22ca0d254d498dd122fb5780a3f04aa53c06a8386",
+      "entry_rng_sha256": "6d937089448ad9c68cb2c37bb1d94042e521a19c2be00fd622059ad229106e1d",
+      "post_reset_rng_sha256": "83fa6e4072e8104354088fd84cb7be47eec53e0a7eec57aa7a1258ae2c1fae3b",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {
+        "observation.images.robot0_eye_in_hand": {
+          "different_channels": 396,
+          "affected_frame_count": 1,
+          "first": {
+            "channel": 0,
+            "frame": 23,
+            "official": 0.6352941393852234,
+            "platform": 0.6431372761726379,
+            "x": 240,
+            "y": 64
+          }
+        }
+      },
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 114,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": false,
+      "decoded_images_per_side": 342,
+      "language": "Close the fridge door.",
+      "status": "LeRobot 视频读回（腕）",
+      "failed_stage": "export",
+      "error": "396 unequal RGB channels in independently decoded video",
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/CloseFridge"
+    },
+    "CloseFridgeDrawer": {
+      "release": "pretrain/atomic/CloseFridgeDrawer/20250821/lerobot.tar",
+      "archive_sha256": "4ce31e99b52f7e60dd6d95d3f245787d862f470e91e3eab90aeebe74b3b29f65",
+      "published": 111,
+      "source_steps": 14946,
+      "raw_sha256": "f5635143b5c7f7bcb8fa28bcdf36ddd763f8a686e9132d9484f9dc8140fb67cd",
+      "prepared_sha256": "2f4ada7109359ef0a30e7a42f0ebf88212c885e62b8dc681ba0b99b5b78114c6",
+      "valid_source_count": 106,
+      "excluded": {
+        "demo_18": {
+          "end": 128,
+          "kind": "offset_overlap",
+          "min_offset": 0,
+          "previous_end": 115,
+          "previous_max_offset": 20,
+          "stage": 2,
+          "steps": 128
+        },
+        "demo_24": {
+          "end": 104,
+          "kind": "offset_overlap",
+          "min_offset": 0,
+          "previous_end": 85,
+          "previous_max_offset": 20,
+          "stage": 2,
+          "steps": 104
+        },
+        "demo_4": {
+          "end": 139,
+          "kind": "offset_overlap",
+          "min_offset": 0,
+          "previous_end": 127,
+          "previous_max_offset": 20,
+          "stage": 2,
+          "steps": 139
+        },
+        "demo_69": {
+          "end": 84,
+          "kind": "offset_overlap",
+          "min_offset": 0,
+          "previous_end": 71,
+          "previous_max_offset": 20,
+          "stage": 2,
+          "steps": 84
+        },
+        "demo_92": {
+          "end": 145,
+          "kind": "offset_overlap",
+          "min_offset": 0,
+          "previous_end": 134,
+          "previous_max_offset": 20,
+          "stage": 2,
+          "steps": 145
+        }
+      },
+      "platform_candidates": 1,
+      "screened_candidates": 0,
+      "success_seed": 2808384333,
+      "control_steps": 139,
+      "source_keys": [
+        "demo_49",
+        "demo_63"
+      ],
+      "first_success_step": 114,
+      "terminal_success": true,
+      "initial_state_sha256": "4178270ca4b2b4a98e59be4aacc1c0c43bb94cad6babe25431920c90b5d7f80a",
+      "entry_rng_sha256": "7090287636e536223811df20c569d519b04f9c3fd7ddc87b870f7ed3d4e6e55f",
+      "post_reset_rng_sha256": "d5f57c600cdb3c659d083e4add01d5042dc294c29e792c0767e540e6af07e19a",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {
+        "observation.images.robot0_agentview_right": {
+          "different_channels": 3805295,
+          "affected_frame_count": 65,
+          "first": {
+            "channel": 0,
+            "frame": 69,
+            "official": 0.5137255191802979,
+            "platform": 0.5176470875740051,
+            "x": 160,
+            "y": 64
+          }
+        }
+      },
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 139,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": false,
+      "decoded_images_per_side": 417,
+      "language": "Fully close the fridge drawer.",
+      "status": "LeRobot 视频读回（右）",
+      "failed_stage": "export",
+      "error": "3805295 unequal RGB channels in independently decoded video",
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/CloseFridgeDrawer"
+    },
+    "CloseMicrowave": {
+      "release": "pretrain/atomic/CloseMicrowave/20250819/lerobot.tar",
+      "archive_sha256": "c5c84a7aa3cded0c91d3fa926c892c3dbbd4e062ea3e54c3f82c3a20f5b41a90",
+      "published": 105,
+      "source_steps": 20075,
+      "raw_sha256": "31dcd73a9b62f552d9c50900f2b7d629270a91218df577c6056768db430af986",
+      "prepared_sha256": "01b17fce88be557f24afe33c5e543cb751a74833a29bdd5ab3b2b7e5aff125df",
+      "valid_source_count": 105,
+      "excluded": {},
+      "platform_candidates": 4,
+      "screened_candidates": 0,
+      "success_seed": 2803297958,
+      "control_steps": 216,
+      "source_keys": [
+        "demo_11",
+        "demo_87"
+      ],
+      "first_success_step": 200,
+      "terminal_success": true,
+      "initial_state_sha256": "e32bd95c40540cb6ecaa7ea98904d0bf266f5ab5b8afcc41c34fbf81827a7bfd",
+      "entry_rng_sha256": "d8cf246be81cd7dde36f664d9ca9e5fe3b161233a11dc837cfb15a94d0f0f95f",
+      "post_reset_rng_sha256": "c9db9ef78b11dbc521928319e0bdcd9e0d7f0c885d1c6232cac9f121f3142d75",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 216,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 648,
+      "language": "Close the microwave door.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/CloseMicrowave"
+    },
+    "CloseOven": {
+      "release": "pretrain/atomic/CloseOven/20250820/lerobot.tar",
+      "archive_sha256": "4c054d3e0f7a53c07d4974ea7713323b755c2b4890eed6b0ee170ef367ab5bd3",
+      "published": 107,
+      "source_steps": 18230,
+      "raw_sha256": "13bc48c0f62654a0f36f5f554212868919cd034eefc072a80eadaa34a0a0c114",
+      "prepared_sha256": "5e80687f7c25035649cf0f6600a1b1ba11072d86e0eb19c4b56b06303cdeff97",
+      "valid_source_count": 107,
+      "excluded": {},
+      "platform_candidates": 7,
+      "screened_candidates": 10,
+      "success_seed": 1392417538,
+      "control_steps": 215,
+      "source_keys": [
+        "demo_40",
+        "demo_7"
+      ],
+      "first_success_step": 214,
+      "terminal_success": true,
+      "initial_state_sha256": "161313236763419210dfb638270b47d127e475e20ac9c868104251556a9eeba6",
+      "entry_rng_sha256": "e0092e3ec6c64a237e86ca9276595f6b28c66513f499b9b277f1572fff7653ba",
+      "post_reset_rng_sha256": "0aee0a26546d8626a35a65b133e92761c9dd9681e0f5c144e4d1fc1d4b71bc5c",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 215,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 645,
+      "language": "Close the oven door.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/CloseOven"
+    },
+    "CloseStandMixerHead": {
+      "release": "pretrain/atomic/CloseStandMixerHead/20250820/lerobot.tar",
+      "archive_sha256": "daf6869f8cb1bae0da0bfcdd2fcf392e46e6a48c0b36b7c9f32232ca9c626cbb",
+      "published": 110,
+      "source_steps": 11593,
+      "raw_sha256": "2c736157b79fa0396d437cde411fb86fc87b53c7113c424604bb70aea3daba1f",
+      "prepared_sha256": "ee9f8bf9e8fbc8d639f4bbcdb24b50df54901f83b576bb1423895bb404150228",
+      "valid_source_count": 110,
+      "excluded": {},
+      "platform_candidates": 3,
+      "screened_candidates": 0,
+      "success_seed": 2808384333,
+      "control_steps": 98,
+      "source_keys": [
+        "demo_108",
+        "demo_97"
+      ],
+      "first_success_step": 87,
+      "terminal_success": true,
+      "initial_state_sha256": "234ed177fe897caf3f6271c29b99eb77f09f303d007246bf9d70f1f965354e57",
+      "entry_rng_sha256": "7090287636e536223811df20c569d519b04f9c3fd7ddc87b870f7ed3d4e6e55f",
+      "post_reset_rng_sha256": "c4eb922eeee56d303da6e28f3c2eb643e445f8b7dd5c7561fe362c49968350f5",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {
+        "observation.images.robot0_agentview_left": {
+          "different_channels": 101662,
+          "affected_frame_count": 8,
+          "first": {
+            "channel": 0,
+            "frame": 90,
+            "official": 0.7058823704719543,
+            "platform": 0.7098039388656616,
+            "x": 128,
+            "y": 13
+          }
+        }
+      },
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 98,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": false,
+      "decoded_images_per_side": 294,
+      "language": "Close the stand mixer head.",
+      "status": "LeRobot 视频读回（左）",
+      "failed_stage": "export",
+      "error": "101662 unequal RGB channels in independently decoded video",
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/CloseStandMixerHead"
+    },
+    "CloseToasterOvenDoor": {
+      "release": "pretrain/atomic/CloseToasterOvenDoor/20250820/lerobot.tar",
+      "archive_sha256": "9f27b03ec8ef77ff3f5b334c74c7ebe3a54e754ffda59568841f4b83e05645e4",
+      "published": 110,
+      "source_steps": 19815,
+      "raw_sha256": "8f1d922d71e4fbdba198be9a0cb5a7523492ba94d28e8962f5b19a45f88f0149",
+      "prepared_sha256": "e3e8dde8719fe43a24bbc83986d677578afc86d35bcb00d192e22ac40eefeff8",
+      "valid_source_count": 110,
+      "excluded": {},
+      "platform_candidates": 1,
+      "screened_candidates": 0,
+      "success_seed": 960195042,
+      "control_steps": 139,
+      "source_keys": [
+        "demo_75",
+        "demo_79"
+      ],
+      "first_success_step": 129,
+      "terminal_success": true,
+      "initial_state_sha256": "4ac9af0a82a99245af5ae19c92efc6584c04bdbc066fac9c58dcde789c3ee08d",
+      "entry_rng_sha256": "3b231710c5c502db72402d377ced5f1425c3d7f0907ede80da6081b54d223c03",
+      "post_reset_rng_sha256": "2cf59e7e0476d1a718fb9d93328ad5eefa73adc0f5956f76e1490e8a0fe8f9bc",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 139,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 417,
+      "language": "Close the toaster oven door.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/CloseToasterOvenDoor"
+    },
+    "CoffeeServeMug": {
+      "release": "pretrain/atomic/CoffeeServeMug/20250819/lerobot.tar",
+      "archive_sha256": "5dc27159131f20bc084290a4d416ff1c33c72a6585e55c8e193d3ef5882b2587",
+      "published": 108,
+      "source_steps": 16921,
+      "raw_sha256": "86de63c2acf9366474958c39c68c060fa50e7f26844622be44c09a83f462bcf9",
+      "prepared_sha256": "045c4c3f10d537b6d552471dd1491ae34601a9eb3af185dba1e5a2d9ec62e458",
+      "valid_source_count": 108,
+      "excluded": {},
+      "platform_candidates": 1,
+      "screened_candidates": 0,
+      "success_seed": 1930590470,
+      "control_steps": 202,
+      "source_keys": [
+        "demo_40",
+        "demo_99"
+      ],
+      "first_success_step": 189,
+      "terminal_success": true,
+      "initial_state_sha256": "fccba7edbc8e1e9e15046d9290e2a5d80677391b1b443e29f3c12712d2a852e1",
+      "entry_rng_sha256": "20b2f424b9f81621877d9a484b256510765c23a9a6c1ac7ae4045f8e49dbaad9",
+      "post_reset_rng_sha256": "8c609d711424c3dbcbd57472735b956b90b9220dd27d9e34ecbae468c1462c25",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 202,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 606,
+      "language": "Pick the mug from under the coffee machine dispenser and place it on the counter.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/CoffeeServeMug"
+    },
+    "CoffeeSetupMug": {
+      "release": "pretrain/atomic/CoffeeSetupMug/20250819/lerobot.tar",
+      "archive_sha256": "7ca9e658f72b930455f2a75ec8d4dc27cd254c090f36c06b4cd4c196aafe9d14",
+      "published": 105,
+      "source_steps": 23636,
+      "raw_sha256": "7c5cf6f400cf683d56f4dbbaed786fe11c1ba1c96ee1608414fa07036ee82745",
+      "prepared_sha256": "e6ca0a67c4fc777d3f0d097007936ae4759ae3d8a681b50779eff23697b83dc6",
+      "valid_source_count": 105,
+      "excluded": {},
+      "platform_candidates": 7,
+      "screened_candidates": 1,
+      "success_seed": 4044540089,
+      "control_steps": 291,
+      "source_keys": [
+        "demo_101",
+        "demo_45"
+      ],
+      "first_success_step": 281,
+      "terminal_success": true,
+      "initial_state_sha256": "00cc3e02dc0b3b53042511c441ba9b75bf7bda1bf647d8e4c8d6084a2fab97fc",
+      "entry_rng_sha256": "e56b5b5fd864ced852cba25c119b7e606d41f9a837adfe7bc27694b3c1b537b9",
+      "post_reset_rng_sha256": "171103a20cc4a34d1d38e3b42127f954274a8d2fb6671042d6fc67f4b6f2bf78",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 291,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 873,
+      "language": "Pick the mug from the counter and place it under the coffee machine dispenser.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/CoffeeSetupMug"
+    },
+    "OpenBlenderLid": {
+      "release": "pretrain/atomic/OpenBlenderLid/20250822/lerobot.tar",
+      "archive_sha256": "6e690bbae785139a30c8d404bdd33ba0f33f72b611668df5be2e763a12d79e05",
+      "published": 106,
+      "source_steps": 20124,
+      "raw_sha256": "92425fed706c6dbd1951d01dc4e0aa6df8fe0d1b753fa95a1e9f5d5b7edcd1c3",
+      "prepared_sha256": "aa7f99ba9d1ff57cb3823a392adf654ae47b260f44b8b3e717a91000c094298d",
+      "valid_source_count": 106,
+      "excluded": {},
+      "platform_candidates": 4,
+      "screened_candidates": 0,
+      "success_seed": 2803297958,
+      "control_steps": 183,
+      "source_keys": [
+        "demo_69",
+        "demo_90"
+      ],
+      "first_success_step": 169,
+      "terminal_success": true,
+      "initial_state_sha256": "bd80217742c57a668e14fc8cbf35f370d4c76129fa58442c028bfeb9feb030d9",
+      "entry_rng_sha256": "d8cf246be81cd7dde36f664d9ca9e5fe3b161233a11dc837cfb15a94d0f0f95f",
+      "post_reset_rng_sha256": "2b8f50616c3d9d721a160aac4a3460894258e60bd015a31985fdb37a547fb587",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {
+        "observation.images.robot0_eye_in_hand": {
+          "different_channels": 10504,
+          "affected_frame_count": 3,
+          "first": {
+            "channel": 0,
+            "frame": 2,
+            "official": 0.2078431397676468,
+            "platform": 0.20392157137393951,
+            "x": 160,
+            "y": 94
+          }
+        }
+      },
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 183,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": false,
+      "decoded_images_per_side": 549,
+      "language": "Open the blender by taking off the lid and placing it on the counter.",
+      "status": "LeRobot 视频读回（腕）",
+      "failed_stage": "export",
+      "error": "10504 unequal RGB channels in independently decoded video",
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/OpenBlenderLid"
+    },
+    "OpenCabinet": {
+      "release": "pretrain/atomic/OpenCabinet/20250819/lerobot.tar",
+      "archive_sha256": "c910d530c7944d3f7d02354149d77704884617524a0973e3026b0f485c5fc561",
+      "published": 107,
+      "source_steps": 37492,
+      "raw_sha256": "2dfe9ce19ab3b38fd6d5a1c1656874da2a41d1a42ccd2082fa218484b91a00d1",
+      "prepared_sha256": "0e6c30cfa6f4da1149b7a83befc2618db492e5e273a291c29b76fefcab96ee19",
+      "valid_source_count": 107,
+      "excluded": {},
+      "platform_candidates": 7,
+      "screened_candidates": 117,
+      "success_seed": 3348616080,
+      "control_steps": 501,
+      "source_keys": [
+        "demo_52",
+        "demo_25",
+        "demo_7",
+        "demo_6"
+      ],
+      "first_success_step": 211,
+      "terminal_success": true,
+      "initial_state_sha256": "653bec0deee7426f62d7f49fdd0bf17dab84229a5683ae4212e6a6deba8aaf6f",
+      "entry_rng_sha256": "47b9b5b5e0882d1ce9ce74c7bbcf945a0974fccff23beedcba21e9318dac0ab3",
+      "post_reset_rng_sha256": "3864c1af23a3b56f55ae360c436b9476d52e7d00b96efb841dec86789ea53e67",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {
+        "observation.images.robot0_agentview_right": {
+          "different_channels": 15790467,
+          "affected_frame_count": 129,
+          "first": {
+            "channel": 0,
+            "frame": 121,
+            "official": 0.0470588244497776,
+            "platform": 0.0313725508749485,
+            "x": 176,
+            "y": 64
+          }
+        },
+        "observation.images.robot0_eye_in_hand": {
+          "different_channels": 4426535,
+          "affected_frame_count": 48,
+          "first": {
+            "channel": 0,
+            "frame": 149,
+            "official": 0.10196078568696976,
+            "platform": 0.09803921729326248,
+            "x": 145,
+            "y": 97
+          }
+        }
+      },
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [
+            89
+          ],
+          "channels": 3,
+          "first": [
+            89,
+            60,
+            91,
+            0
+          ],
+          "max_abs": 1,
+          "official": 11,
+          "platform": 10
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [
+            68,
+            74,
+            147,
+            151
+          ],
+          "channels": 24,
+          "first": [
+            68,
+            72,
+            84,
+            0
+          ],
+          "max_abs": 1,
+          "official": 9,
+          "platform": 10
+        }
+      },
+      "readback_frames_per_camera": 501,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": false,
+      "decoded_images_per_side": 1503,
+      "language": "Open the cabinet door.",
+      "status": "在线 RGB、LeRobot 视频读回（右、腕）",
+      "failed_stage": "export",
+      "error": "20217002 unequal RGB channels in independently decoded video",
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/OpenCabinet"
+    },
+    "OpenDishwasher": {
+      "release": "pretrain/atomic/OpenDishwasher/20250820/lerobot.tar",
+      "archive_sha256": "9abdb816b6253cf331070b60711313a17580a85fa93fd3f8ab1d6c3ce98973e5",
+      "published": 111,
+      "source_steps": 18086,
+      "raw_sha256": "95a609b50b09383ba2dc857f1ceb7fa229cbddeb414af548c8609df1ddaa6ec1",
+      "prepared_sha256": "8967160648b701c0586e6ff0b44d522193eb97eff6b25fed6d95d9c8fa1f195f",
+      "valid_source_count": 110,
+      "excluded": {
+        "demo_21": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 152
+        }
+      },
+      "platform_candidates": 5,
+      "screened_candidates": 0,
+      "success_seed": 2803297958,
+      "control_steps": 154,
+      "source_keys": [
+        "demo_75",
+        "demo_97"
+      ],
+      "first_success_step": 144,
+      "terminal_success": true,
+      "initial_state_sha256": "59023c74c329525837d325ddac99144b7d1ea6a9b890b2f665ab627eafc7808e",
+      "entry_rng_sha256": "d8cf246be81cd7dde36f664d9ca9e5fe3b161233a11dc837cfb15a94d0f0f95f",
+      "post_reset_rng_sha256": "bca2f3b9c3df3db7ce0d38f6270fb2321d3a4a71ddc36230d9b0675978fdf3e9",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 154,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 462,
+      "language": "Open the dishwasher door.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/OpenDishwasher"
+    },
+    "OpenDrawer": {
+      "release": "pretrain/atomic/OpenDrawer/20250819/lerobot.tar",
+      "archive_sha256": "c2d29d888d8dbff2523f21f2a9611498968d569df395bd5e7c5ebd0b36dee633",
+      "published": 102,
+      "source_steps": 20488,
+      "raw_sha256": "6220a7cd8f8006a09479eb3a20aa28c8a1ed2b01ea4342754542eb6f230b766a",
+      "prepared_sha256": "3a1126578c48b6a66b1bfe07157acdfb8599ecf3d3f78419a67fb8d9698e5e8e",
+      "valid_source_count": 102,
+      "excluded": {},
+      "platform_candidates": 4,
+      "screened_candidates": 0,
+      "success_seed": 2803297958,
+      "control_steps": 197,
+      "source_keys": [
+        "demo_94",
+        "demo_94"
+      ],
+      "first_success_step": 182,
+      "terminal_success": false,
+      "initial_state_sha256": "f39df92e5d8cc60c3be1f37272657b152bcdfb77de6858f67a5c338b4b3ba951",
+      "entry_rng_sha256": "d8cf246be81cd7dde36f664d9ca9e5fe3b161233a11dc837cfb15a94d0f0f95f",
+      "post_reset_rng_sha256": "cd79a3e238f2226540b0f5d892eaaa9516c07cd8d7a32dd56edd06833946ab7c",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 197,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 591,
+      "language": "Open the left drawer.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/OpenDrawer"
+    },
+    "OpenElectricKettleLid": {
+      "release": "pretrain/atomic/OpenElectricKettleLid/20250820/lerobot.tar",
+      "archive_sha256": "6a60b1f40d54af05a65cdbf71e315de9086a6fe13ffa67f25d30a22dfbb45db9",
+      "published": 110,
+      "source_steps": 10928,
+      "raw_sha256": "f12e5a696b2cf642eb4ad37ddde1a18389273f590bc725ddcaeddd79d98b0360",
+      "prepared_sha256": "866094e819fb0cf0bc6a869411458a4fb81ce39fe2c5eb056433e8cf7bb08205",
+      "valid_source_count": 106,
+      "excluded": {
+        "demo_2": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_button",
+          "stage": 1,
+          "steps": 94
+        },
+        "demo_28": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_button",
+          "stage": 1,
+          "steps": 67
+        },
+        "demo_38": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_button",
+          "stage": 1,
+          "steps": 105
+        },
+        "demo_99": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_button",
+          "stage": 1,
+          "steps": 108
+        }
+      },
+      "platform_candidates": 1,
+      "screened_candidates": 0,
+      "success_seed": 3844042475,
+      "control_steps": 102,
+      "source_keys": [
+        "demo_25",
+        "demo_46"
+      ],
+      "first_success_step": 65,
+      "terminal_success": true,
+      "initial_state_sha256": "ae7785c8076402e95cc1a460b44f2c9943e298643491b3472f3c7bf52aaf43bb",
+      "entry_rng_sha256": "c5a73263501d3c78fc3be795f5e1664ec68eec196b0e788b2ebc3459af84eb91",
+      "post_reset_rng_sha256": "fa079076dd27958f4d62dcf57c478690011f4b67801443b65a65a00978239ec9",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 102,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 306,
+      "language": "Press the button to open the lid of the electric kettle.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/OpenElectricKettleLid"
+    },
+    "OpenFridge": {
+      "release": "pretrain/atomic/OpenFridge/20250819/lerobot.tar",
+      "archive_sha256": "98c0372ec8ee72b359391b454c054cbfbf7ea9f0caa5be71db10218bec53e45f",
+      "published": 105,
+      "source_steps": 33138,
+      "raw_sha256": "d6cddc08058665b837636b5efa7205af7c959beaf8d00325a3c748cda8af9580",
+      "prepared_sha256": "6945f54cbce3f79062fa7c4e99fd039e1d3e54d7394aec07b4d25ea9336ea440",
+      "valid_source_count": 75,
+      "excluded": {
+        "demo_1": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_2",
+          "stage": 3,
+          "steps": 394
+        },
+        "demo_101": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_1",
+          "stage": 1,
+          "steps": 201
+        },
+        "demo_102": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_2",
+          "stage": 3,
+          "steps": 405
+        },
+        "demo_104": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_2",
+          "stage": 3,
+          "steps": 328
+        },
+        "demo_11": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_1",
+          "stage": 1,
+          "steps": 193
+        },
+        "demo_15": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_1",
+          "stage": 1,
+          "steps": 174
+        },
+        "demo_17": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_2",
+          "stage": 3,
+          "steps": 369
+        },
+        "demo_18": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_2",
+          "stage": 3,
+          "steps": 476
+        },
+        "demo_19": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_1",
+          "stage": 1,
+          "steps": 190
+        },
+        "demo_20": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_1",
+          "stage": 1,
+          "steps": 174
+        },
+        "demo_21": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_1",
+          "stage": 1,
+          "steps": 216
+        },
+        "demo_23": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_1",
+          "stage": 1,
+          "steps": 143
+        },
+        "demo_24": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_1",
+          "stage": 1,
+          "steps": 192
+        },
+        "demo_25": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_2",
+          "stage": 3,
+          "steps": 421
+        },
+        "demo_31": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_1",
+          "stage": 1,
+          "steps": 300
+        },
+        "demo_32": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_1",
+          "stage": 1,
+          "steps": 428
+        },
+        "demo_43": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_1",
+          "stage": 1,
+          "steps": 194
+        },
+        "demo_45": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_1",
+          "stage": 1,
+          "steps": 233
+        },
+        "demo_46": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_1",
+          "stage": 1,
+          "steps": 350
+        },
+        "demo_53": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_2",
+          "stage": 3,
+          "steps": 331
+        },
+        "demo_54": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_1",
+          "stage": 1,
+          "steps": 363
+        },
+        "demo_58": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_2",
+          "stage": 3,
+          "steps": 478
+        },
+        "demo_59": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_1",
+          "stage": 1,
+          "steps": 175
+        },
+        "demo_62": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_1",
+          "stage": 1,
+          "steps": 173
+        },
+        "demo_63": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_2",
+          "stage": 3,
+          "steps": 488
+        },
+        "demo_66": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_2",
+          "stage": 3,
+          "steps": 500
+        },
+        "demo_68": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_1",
+          "stage": 1,
+          "steps": 391
+        },
+        "demo_84": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_2",
+          "stage": 3,
+          "steps": 398
+        },
+        "demo_87": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_1",
+          "stage": 1,
+          "steps": 197
+        },
+        "demo_88": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle_1",
+          "stage": 1,
+          "steps": 396
+        }
+      },
+      "platform_candidates": 6,
+      "screened_candidates": 0,
+      "success_seed": 960195042,
+      "control_steps": 444,
+      "source_keys": [
+        "demo_50",
+        "demo_2",
+        "demo_2",
+        "demo_2"
+      ],
+      "first_success_step": 211,
+      "terminal_success": true,
+      "initial_state_sha256": "e0c8fe29f0050d1d5bcad03fbf99c3a75c911cd7ed5abb14c78e04bc0cc1f5ba",
+      "entry_rng_sha256": "3b231710c5c502db72402d377ced5f1425c3d7f0907ede80da6081b54d223c03",
+      "post_reset_rng_sha256": "812ff87eb90e9c6762909f1770ae44ea86fe9a9884e46c37fa5a08283928d8b7",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 444,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 1332,
+      "language": "Open the fridge door.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/OpenFridge"
+    },
+    "OpenFridgeDrawer": {
+      "release": "pretrain/atomic/OpenFridgeDrawer/20250821/lerobot.tar",
+      "archive_sha256": "488ff858c9cb3dc01fd01cce439b35ef38112094f78cb10097bca1714c692492",
+      "published": 107,
+      "source_steps": 18517,
+      "raw_sha256": "3a6e10e3cadf0f40e636b686572dfc165d7799145c7bf761fe7ce3239a4a06ae",
+      "prepared_sha256": "09e0f675a46aed53929b82c24f717f8ca7842d1b2243052874b4c3a06c8ffd68",
+      "valid_source_count": 106,
+      "excluded": {
+        "demo_40": {
+          "end": 205,
+          "kind": "offset_overlap",
+          "min_offset": 0,
+          "previous_end": 186,
+          "previous_max_offset": 20,
+          "stage": 2,
+          "steps": 205
+        }
+      },
+      "platform_candidates": 7,
+      "screened_candidates": 18,
+      "success_seed": 2546213748,
+      "control_steps": 164,
+      "source_keys": [
+        "demo_16",
+        "demo_49"
+      ],
+      "first_success_step": 152,
+      "terminal_success": true,
+      "initial_state_sha256": "0727015f05e28bb86c867b5d24e39bd5a0bdd3ec4d21bc630209e8db9a5d0001",
+      "entry_rng_sha256": "bdcf076f4a78fba100b80b2fce4cb0af6cb6fa3e36c73a891d102f91e4e50231",
+      "post_reset_rng_sha256": "f1675d8244151f4dfdca09a87b910c699a8cca8e2968a42ef37084e245564f09",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {
+        "observation.images.robot0_agentview_right": {
+          "different_channels": 234405,
+          "affected_frame_count": 17,
+          "first": {
+            "channel": 0,
+            "frame": 147,
+            "official": 0.8039215803146362,
+            "platform": 0.800000011920929,
+            "x": 75,
+            "y": 142
+          }
+        },
+        "observation.images.robot0_eye_in_hand": {
+          "different_channels": 10398725,
+          "affected_frame_count": 140,
+          "first": {
+            "channel": 0,
+            "frame": 8,
+            "official": 0.9254902005195618,
+            "platform": 0.929411768913269,
+            "x": 119,
+            "y": 110
+          }
+        }
+      },
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [
+            25,
+            83,
+            84,
+            85,
+            94,
+            95,
+            98,
+            112,
+            117,
+            118,
+            140
+          ],
+          "channels": 116,
+          "first": [
+            25,
+            61,
+            20,
+            0
+          ],
+          "max_abs": 1,
+          "official": 214,
+          "platform": 215
+        }
+      },
+      "readback_frames_per_camera": 164,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": false,
+      "decoded_images_per_side": 492,
+      "language": "Fully open the fridge drawer.",
+      "status": "在线 RGB、LeRobot 视频读回（右、腕）",
+      "failed_stage": "export",
+      "error": "10633130 unequal RGB channels in independently decoded video",
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/OpenFridgeDrawer"
+    },
+    "OpenMicrowave": {
+      "release": "pretrain/atomic/OpenMicrowave/20250819/lerobot.tar",
+      "archive_sha256": "d5c5d39092272422a70fc87d08b138f16daf6eedfbbd5520252de0004fc35786",
+      "published": 105,
+      "source_steps": 26017,
+      "raw_sha256": "bfbb65e672145fb188010b141806aaf01ace050a800adfecdf9d364c52013bcd",
+      "prepared_sha256": "c436afad0bedf245ce8b8f8c43c874a274e5c8049e5247b5fe587b8b195b8cf1",
+      "valid_source_count": 104,
+      "excluded": {
+        "demo_51": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 227
+        }
+      },
+      "platform_candidates": 2,
+      "screened_candidates": 0,
+      "success_seed": 3844042475,
+      "control_steps": 370,
+      "source_keys": [
+        "demo_85",
+        "demo_90"
+      ],
+      "first_success_step": 355,
+      "terminal_success": true,
+      "initial_state_sha256": "cd3fad9dd7a326f886839c72da6256420405e8f36cb53376187a9d791c14f261",
+      "entry_rng_sha256": "c5a73263501d3c78fc3be795f5e1664ec68eec196b0e788b2ebc3459af84eb91",
+      "post_reset_rng_sha256": "a1b1fef10442464f023b37ea6da0e0a054b347b092d5471217cb84f39c2c134f",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {
+        "observation.images.robot0_agentview_right": {
+          "different_channels": 10570504,
+          "affected_frame_count": 109,
+          "first": {
+            "channel": 0,
+            "frame": 141,
+            "official": 0.14509804546833038,
+            "platform": 0.1411764770746231,
+            "x": 3,
+            "y": 0
+          }
+        }
+      },
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 370,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": false,
+      "decoded_images_per_side": 1110,
+      "language": "Open the microwave door.",
+      "status": "LeRobot 视频读回（右）",
+      "failed_stage": "export",
+      "error": "10570504 unequal RGB channels in independently decoded video",
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/OpenMicrowave"
+    },
+    "OpenOven": {
+      "release": "pretrain/atomic/OpenOven/20250820/lerobot.tar",
+      "archive_sha256": "9bf895d6d647f0e2b4cbe2ad3343105d15a4d401ab63f7e2bc1aa5612cef8839",
+      "published": 108,
+      "source_steps": 15555,
+      "raw_sha256": "309e4b94fe378649221c71842e4c2e1d086e8e58fe2db5e4a9b457f39c7d4298",
+      "prepared_sha256": "b2a821881732a4088ae657fe89dbd2eea9e048120c9fe71a49e8bc296ec07fe3",
+      "valid_source_count": 108,
+      "excluded": {},
+      "platform_candidates": 1,
+      "screened_candidates": 0,
+      "success_seed": 1930590470,
+      "control_steps": 178,
+      "source_keys": [
+        "demo_43",
+        "demo_90"
+      ],
+      "first_success_step": 158,
+      "terminal_success": true,
+      "initial_state_sha256": "951d5872b0c44860737f5df00709d2e1da26f50bbba583b0cb44aed293469766",
+      "entry_rng_sha256": "20b2f424b9f81621877d9a484b256510765c23a9a6c1ac7ae4045f8e49dbaad9",
+      "post_reset_rng_sha256": "165da0060cf6232521639a0fa609955d3b536725967eff0d531b7a301165a16e",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 178,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 534,
+      "language": "Open the oven door.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/OpenOven"
+    },
+    "OpenStandMixerHead": {
+      "release": "pretrain/atomic/OpenStandMixerHead/20250820/lerobot.tar",
+      "archive_sha256": "d034d03bae95cdad798c10af167bb0bc6453c0d10408a49ea671bd74beaf69ec",
+      "published": 109,
+      "source_steps": 13411,
+      "raw_sha256": "2fa9197758febdd0cf1ad3a6aaa07c84969c24627fd2d33e4211550d316aa715",
+      "prepared_sha256": "6e3ab3f64e7ecdf835de0bf950d7bd03bf37536609406e37f9023433377b0f1a",
+      "valid_source_count": 109,
+      "excluded": {},
+      "platform_candidates": 2,
+      "screened_candidates": 0,
+      "success_seed": 3844042475,
+      "control_steps": 118,
+      "source_keys": [
+        "demo_7",
+        "demo_42"
+      ],
+      "first_success_step": 111,
+      "terminal_success": true,
+      "initial_state_sha256": "aeebb3dcd2bfa745391b8dd65a316f45a39c831584b1ece5f7c138629d8efcc6",
+      "entry_rng_sha256": "c5a73263501d3c78fc3be795f5e1664ec68eec196b0e788b2ebc3459af84eb91",
+      "post_reset_rng_sha256": "6ca7bcecf071784f7e27dced81b7dab3cf9f3c6de07d8925f99d24397e1932b7",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 118,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 354,
+      "language": "Open the stand mixer head.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/OpenStandMixerHead"
+    },
+    "OpenToasterOvenDoor": {
+      "release": "pretrain/atomic/OpenToasterOvenDoor/20250820/lerobot.tar",
+      "archive_sha256": "7f64fe090b1ce9b2d001f3e3ebd548388d22e2bb68202ebac08d76f3b2933f15",
+      "published": 105,
+      "source_steps": 15469,
+      "raw_sha256": "391bd264049d37b2c5096c5981a22a2eb7f0422b1813d61dd79c2f608f6d33bd",
+      "prepared_sha256": "08c611ff06cbc1a548eb0716655ffe7342471cec51ec0c33716d085221969c7c",
+      "valid_source_count": 81,
+      "excluded": {
+        "demo_0": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 134
+        },
+        "demo_103": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 131
+        },
+        "demo_16": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 215
+        },
+        "demo_17": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 144
+        },
+        "demo_20": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 109
+        },
+        "demo_21": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 166
+        },
+        "demo_23": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 159
+        },
+        "demo_24": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 154
+        },
+        "demo_25": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 129
+        },
+        "demo_30": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 136
+        },
+        "demo_34": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 113
+        },
+        "demo_35": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 153
+        },
+        "demo_51": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 149
+        },
+        "demo_60": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 148
+        },
+        "demo_63": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 167
+        },
+        "demo_69": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 128
+        },
+        "demo_7": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 141
+        },
+        "demo_70": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 150
+        },
+        "demo_71": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 170
+        },
+        "demo_73": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 120
+        },
+        "demo_75": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 117
+        },
+        "demo_77": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 176
+        },
+        "demo_85": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 125
+        },
+        "demo_97": {
+          "kind": "missing_transition",
+          "signal": "stage_contact_handle",
+          "stage": 1,
+          "steps": 193
+        }
+      },
+      "platform_candidates": 6,
+      "screened_candidates": 0,
+      "success_seed": 1125846100,
+      "control_steps": 162,
+      "source_keys": [
+        "demo_78",
+        "demo_88"
+      ],
+      "first_success_step": 151,
+      "terminal_success": true,
+      "initial_state_sha256": "bd980fba8b773cbb76b39a6210990891fd36313cd92a73fdf8cf09981d860de5",
+      "entry_rng_sha256": "890c8226d1637ccb27f66fd6b4ef5265b79794a61a7367f41464efb96d458bac",
+      "post_reset_rng_sha256": "7c28c469563f38d421a86021b767e277e00d36489d40de8b277444d96c49ac71",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 162,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 486,
+      "language": "Open the toaster oven door.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/OpenToasterOvenDoor"
+    },
+    "PickPlaceCounterToSink": {
+      "release": "pretrain/atomic/PickPlaceCounterToSink/20250819/lerobot.tar",
+      "archive_sha256": "0d97a84e438e82fc40704e52ea52132d202387575fccd81ae1487030b8048ed5",
+      "published": 108,
+      "source_steps": 22410,
+      "raw_sha256": "8911eaad49d91c98282fa3dfe2bbe13950da4b7ea0ab90b99069c21f437d46cd",
+      "prepared_sha256": "61fce22882c32ca4ebdafac0ba0623af52f81101d432bb1dec404506f8ae3ad2",
+      "valid_source_count": 108,
+      "excluded": {},
+      "platform_candidates": 1,
+      "screened_candidates": 0,
+      "success_seed": 1930590470,
+      "control_steps": 239,
+      "source_keys": [
+        "demo_52",
+        "demo_100"
+      ],
+      "first_success_step": 188,
+      "terminal_success": true,
+      "initial_state_sha256": "30a75a4b6b41e0b41e151229c59e696ce6ad8fdeeabee0354ddb7fbee6201a13",
+      "entry_rng_sha256": "20b2f424b9f81621877d9a484b256510765c23a9a6c1ac7ae4045f8e49dbaad9",
+      "post_reset_rng_sha256": "425e5ac5d3e637fc24355d693daed2fc79734161bae960dcd686e0601006d09e",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 239,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 717,
+      "language": "Pick the pear from the counter and place it in the sink.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/PickPlaceCounterToSink"
+    },
+    "PreheatOven": {
+      "release": "pretrain/atomic/PreheatOven/20250903/lerobot.tar",
+      "archive_sha256": "dd16e69db27cb12f7b1ab78ab4a2fcf9277c1b89e70134c9ea98d1152c20cf31",
+      "published": 107,
+      "source_steps": 21102,
+      "raw_sha256": "d7527751f65bba8a9297be6469b3bbc3fb911d1d7add369a949d8354bf1eb4a5",
+      "prepared_sha256": "ab21b1e7e8772ba375096537715d3f6c41018f6e01e021064dec55dd7e5092b6",
+      "valid_source_count": 107,
+      "excluded": {},
+      "platform_candidates": 5,
+      "screened_candidates": 0,
+      "success_seed": 2803297958,
+      "control_steps": 260,
+      "source_keys": [
+        "demo_63",
+        "demo_63"
+      ],
+      "first_success_step": 258,
+      "terminal_success": true,
+      "initial_state_sha256": "6b2f3baec53db5734393f9b71108c6a592f4701582f671078f8bf6adf0e50b55",
+      "entry_rng_sha256": "d8cf246be81cd7dde36f664d9ca9e5fe3b161233a11dc837cfb15a94d0f0f95f",
+      "post_reset_rng_sha256": "cd3cd0124b36a3706148b50c5096822a65c9b83b68c115760e0b7d42efbcda97",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {
+        "observation.images.robot0_eye_in_hand": {
+          "different_channels": 4221992,
+          "affected_frame_count": 92,
+          "first": {
+            "channel": 0,
+            "frame": 141,
+            "official": 0.10196078568696976,
+            "platform": 0.09803921729326248,
+            "x": 78,
+            "y": 160
+          }
+        }
+      },
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 260,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": false,
+      "decoded_images_per_side": 780,
+      "language": "Preheat the oven by turning the temperature knob.",
+      "status": "LeRobot 视频读回（腕）",
+      "failed_stage": "export",
+      "error": "4221992 unequal RGB channels in independently decoded video",
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/PreheatOven"
+    },
+    "SlideOvenRack": {
+      "release": "pretrain/atomic/SlideOvenRack/20250820/lerobot.tar",
+      "archive_sha256": "ab9350b0b12eb3414e1ff0b479269c65275fb820e0208932571f37a7be3e35ba",
+      "published": 113,
+      "source_steps": 23958,
+      "raw_sha256": "a459bb71799bdcc9512b7b47caad57d341e762b41353ea42ef824f2fdbca1d3a",
+      "prepared_sha256": "ee861ce703d451e28ac0ceaaa66bf3a4caaddc6e93a4721537f50f7c6bcf5a55",
+      "valid_source_count": 112,
+      "excluded": {
+        "demo_83": {
+          "end": 219,
+          "kind": "offset_overlap",
+          "min_offset": 0,
+          "previous_end": 200,
+          "previous_max_offset": 20,
+          "stage": 2,
+          "steps": 219
+        }
+      },
+      "platform_candidates": 2,
+      "screened_candidates": 0,
+      "success_seed": 1930590470,
+      "control_steps": 282,
+      "source_keys": [
+        "demo_59",
+        "demo_106"
+      ],
+      "first_success_step": 273,
+      "terminal_success": true,
+      "initial_state_sha256": "1ae9360fa9b641e6f96d4932cc8fcba96243324ff9e66d5606369cf5f9d10038",
+      "entry_rng_sha256": "20b2f424b9f81621877d9a484b256510765c23a9a6c1ac7ae4045f8e49dbaad9",
+      "post_reset_rng_sha256": "60c36289233d25454697aac6bf348d5a4c4521f0803c29bc543fb99731629067",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 282,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 846,
+      "language": "Fully slide the oven rack in.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/SlideOvenRack"
+    },
+    "SlideToasterOvenRack": {
+      "release": "pretrain/atomic/SlideToasterOvenRack/20250820/lerobot.tar",
+      "archive_sha256": "1fdd4449d6c30a868704a4f4b3441e0bfb997115c382c60ce2536eefa293a9ed",
+      "published": 105,
+      "source_steps": 11496,
+      "raw_sha256": "76da1860abcb834226d0a21f483f2fdd77658686b094e82d51e47976550789ac",
+      "prepared_sha256": "9d79a8c6f7470df11de5481525e286ee2faf578db71e06038077efaf86cbb58a",
+      "valid_source_count": 105,
+      "excluded": {},
+      "platform_candidates": 4,
+      "screened_candidates": 0,
+      "success_seed": 2808384333,
+      "control_steps": 123,
+      "source_keys": [
+        "demo_34",
+        "demo_34"
+      ],
+      "first_success_step": 110,
+      "terminal_success": true,
+      "initial_state_sha256": "50fb1e2218454e419751cfa5ece8f1c8a08b9b0877611eae81b1657b961fefd3",
+      "entry_rng_sha256": "7090287636e536223811df20c569d519b04f9c3fd7ddc87b870f7ed3d4e6e55f",
+      "post_reset_rng_sha256": "c4eb922eeee56d303da6e28f3c2eb643e445f8b7dd5c7561fe362c49968350f5",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [
+            17
+          ],
+          "channels": 1,
+          "first": [
+            17,
+            36,
+            87,
+            2
+          ],
+          "max_abs": 1,
+          "official": 91,
+          "platform": 90
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 123,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 369,
+      "language": "Fully slide the toaster oven rack out.",
+      "status": "在线 RGB",
+      "failed_stage": "online_rgb",
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/SlideToasterOvenRack"
+    },
+    "StartCoffeeMachine": {
+      "release": "pretrain/atomic/StartCoffeeMachine/20250819/lerobot.tar",
+      "archive_sha256": "dea5abf1684826be83a94474a75bf0e872e96f165b77a18752c30485942d1ae2",
+      "published": 108,
+      "source_steps": 13722,
+      "raw_sha256": "ae58ce0654d19f803d14cb47e6d1b6f87c0b17980f1d827ccbc554aeeb142864",
+      "prepared_sha256": "92d33ac630c1f859476fbba89f848bb66e23d57211ac4595a2f6c3c6021ac275",
+      "valid_source_count": 108,
+      "excluded": {},
+      "platform_candidates": 3,
+      "screened_candidates": 0,
+      "success_seed": 1930590470,
+      "control_steps": 114,
+      "source_keys": [
+        "demo_86"
+      ],
+      "first_success_step": 98,
+      "terminal_success": true,
+      "initial_state_sha256": "fccba7edbc8e1e9e15046d9290e2a5d80677391b1b443e29f3c12712d2a852e1",
+      "entry_rng_sha256": "20b2f424b9f81621877d9a484b256510765c23a9a6c1ac7ae4045f8e49dbaad9",
+      "post_reset_rng_sha256": "8c609d711424c3dbcbd57472735b956b90b9220dd27d9e34ecbae468c1462c25",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 114,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 342,
+      "language": "Press the button on the coffee machine to serve coffee.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/StartCoffeeMachine"
+    },
+    "TurnOffMicrowave": {
+      "release": "pretrain/atomic/TurnOffMicrowave/20250819/lerobot.tar",
+      "archive_sha256": "5b58cbfda8ea4f79754c66dc8b7fdc4843c796d36a55efb5f179d6161f13e6b3",
+      "published": 108,
+      "source_steps": 15233,
+      "raw_sha256": "49e76c8d0552fd967373cc3b0075c1854959f03b97c13f83720f4b93d5525bc6",
+      "prepared_sha256": "f22f1b9485959ea50c2280de661917bce222d6c604a329aae7763c93a46955a9",
+      "valid_source_count": 108,
+      "excluded": {},
+      "platform_candidates": 4,
+      "screened_candidates": 0,
+      "success_seed": 2803297958,
+      "control_steps": 134,
+      "source_keys": [
+        "demo_95"
+      ],
+      "first_success_step": 122,
+      "terminal_success": true,
+      "initial_state_sha256": "a5f52f3b4c25dbddba61f6a85f307c375c6a46e9fcd5516d7cb2b563c9ee318e",
+      "entry_rng_sha256": "d8cf246be81cd7dde36f664d9ca9e5fe3b161233a11dc837cfb15a94d0f0f95f",
+      "post_reset_rng_sha256": "a99803f4939b9df09198f39c57abf46646f7df592ea82a29be0b61c48eefc0b5",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 134,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 402,
+      "language": "Press the stop button on the microwave.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/TurnOffMicrowave"
+    },
+    "TurnOffSinkFaucet": {
+      "release": "pretrain/atomic/TurnOffSinkFaucet/20250819/lerobot.tar",
+      "archive_sha256": "143edde6ee72c1a2092f1275ee9ba7427fa665a7b03e7dbbd6ad4c133e095025",
+      "published": 106,
+      "source_steps": 12309,
+      "raw_sha256": "e7efc3781feb6c558259a5b7daea260a61093b8e7ba0a96ce7597f756171ca57",
+      "prepared_sha256": "bb1a29ef7a8286a774a9e1f9cfe50604e2d957a3589399c7b61d428f7680981e",
+      "valid_source_count": 106,
+      "excluded": {},
+      "platform_candidates": 1,
+      "screened_candidates": 0,
+      "success_seed": 1930590470,
+      "control_steps": 118,
+      "source_keys": [
+        "demo_81",
+        "demo_81"
+      ],
+      "first_success_step": 105,
+      "terminal_success": true,
+      "initial_state_sha256": "bd90d2ea71ace139f3fe0649f9f8bb33f7798df1fe3f6c52457cfd2304d00739",
+      "entry_rng_sha256": "20b2f424b9f81621877d9a484b256510765c23a9a6c1ac7ae4045f8e49dbaad9",
+      "post_reset_rng_sha256": "475b133070517f18f16c8115f005987f21f1bffbb5f243bf03ccb3b470d16dee",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 118,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 354,
+      "language": "Turn off the sink faucet.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/TurnOffSinkFaucet"
+    },
+    "TurnOffStove": {
+      "release": "pretrain/atomic/TurnOffStove/20250819/lerobot.tar",
+      "archive_sha256": "0698a4286d3e5c97f9ad9dbcbe5b078fb13b76329d4e8e9955d58c79224497a1",
+      "published": 109,
+      "source_steps": 32741,
+      "raw_sha256": "da393e62203eba9e7f046b3f9d793e36674c4364688056e209fc16775a2b6edc",
+      "prepared_sha256": "0074a25af77346a1db34a19617f93c74c0d4ecd6cdaa3b9fe0e29e43afee8bd4",
+      "valid_source_count": 109,
+      "excluded": {},
+      "platform_candidates": 2,
+      "screened_candidates": 0,
+      "success_seed": 3844042475,
+      "control_steps": 366,
+      "source_keys": [
+        "demo_94",
+        "demo_94"
+      ],
+      "first_success_step": 366,
+      "terminal_success": true,
+      "initial_state_sha256": "86c0937994ca29fb5bd9bfbd2d795f7141200e41d66903f287dbef445d67b8f8",
+      "entry_rng_sha256": "c5a73263501d3c78fc3be795f5e1664ec68eec196b0e788b2ebc3459af84eb91",
+      "post_reset_rng_sha256": "5c2d648abe355da5ff0a9742446865f11ae1e6cdbb3c3cd2df4dccf74cd2dff2",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 366,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 1098,
+      "language": "Turn off the rear left burner of the stove.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/TurnOffStove"
+    },
+    "TurnOnBlender": {
+      "release": "pretrain/atomic/TurnOnBlender/20250822/lerobot.tar",
+      "archive_sha256": "a8769749bd0732f053c9e8b3e151728faaef632681331812e3489461d0bf48f8",
+      "published": 107,
+      "source_steps": 11698,
+      "raw_sha256": "c4378120eb2cea8e84fac59d801a16518ac68b29a9fe3c9ff1fd317b9969710d",
+      "prepared_sha256": "564783de5e2a3c2c7130fadf8b74011b2f2e623ee9f46e16014305eb3c93202a",
+      "valid_source_count": 107,
+      "excluded": {},
+      "platform_candidates": 1,
+      "screened_candidates": 0,
+      "success_seed": 2803297958,
+      "control_steps": 107,
+      "source_keys": [
+        "demo_94"
+      ],
+      "first_success_step": 77,
+      "terminal_success": true,
+      "initial_state_sha256": "2f8a5b761a28a5932b233cf0c8bad7d460b6f0ff7e279ac1e8237b940486716e",
+      "entry_rng_sha256": "d8cf246be81cd7dde36f664d9ca9e5fe3b161233a11dc837cfb15a94d0f0f95f",
+      "post_reset_rng_sha256": "df46abcebd8ebabba398b4b3c0a93667c82571ef7990a0d5dad89b918786cf99",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {
+        "observation.images.robot0_eye_in_hand": {
+          "different_channels": 9785303,
+          "affected_frame_count": 92,
+          "first": {
+            "channel": 0,
+            "frame": 3,
+            "official": 0.6117647290229797,
+            "platform": 0.615686297416687,
+            "x": 181,
+            "y": 30
+          }
+        }
+      },
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [
+            88,
+            96,
+            101,
+            102,
+            103,
+            104,
+            106,
+            107
+          ],
+          "channels": 57,
+          "first": [
+            88,
+            55,
+            70,
+            1
+          ],
+          "max_abs": 1,
+          "official": 224,
+          "platform": 223
+        }
+      },
+      "readback_frames_per_camera": 107,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": false,
+      "decoded_images_per_side": 321,
+      "language": "Turn on the blender by pressing the power button.",
+      "status": "在线 RGB、LeRobot 视频读回（腕）",
+      "failed_stage": "export",
+      "error": "9785303 unequal RGB channels in independently decoded video",
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/TurnOnBlender"
+    },
+    "TurnOnElectricKettle": {
+      "release": "pretrain/atomic/TurnOnElectricKettle/20250820/lerobot.tar",
+      "archive_sha256": "647f1d59abec4decf32b821410d86283b28ca3b3c5eb37a0de0786c56ab15ef4",
+      "published": 108,
+      "source_steps": 12460,
+      "raw_sha256": "76c0072d74678ceba0154926d1ea2cff0925e42258777450caaca1ac7e966f56",
+      "prepared_sha256": "2932e98713128634450de3a898d1f289f5a698e9420066a192ae6db6d8f1fda5",
+      "valid_source_count": 108,
+      "excluded": {},
+      "platform_candidates": 2,
+      "screened_candidates": 0,
+      "success_seed": 1930590470,
+      "control_steps": 105,
+      "source_keys": [
+        "demo_10",
+        "demo_16"
+      ],
+      "first_success_step": 93,
+      "terminal_success": true,
+      "initial_state_sha256": "6ce93abd34dfe1ed0b49e55f7e1082a81a99dce4ca535cb6a5ec970b4a860324",
+      "entry_rng_sha256": "20b2f424b9f81621877d9a484b256510765c23a9a6c1ac7ae4045f8e49dbaad9",
+      "post_reset_rng_sha256": "4c06721cf23172e59848ef985cd2aad19e0a274067c58f77ebf04d556c0b2417",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 105,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 315,
+      "language": "Press down the lever to turn on the electric kettle.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/TurnOnElectricKettle"
+    },
+    "TurnOnMicrowave": {
+      "release": "pretrain/atomic/TurnOnMicrowave/20250819/lerobot.tar",
+      "archive_sha256": "0e8806a89bc638c12fe139e6bef50e04c8fffa22daac3d7196ebe87ee4a7d1ec",
+      "published": 107,
+      "source_steps": 14010,
+      "raw_sha256": "3b9d832ceef165492eda2782e1e6cc50a00b43751d73fc90add8558d9a90510c",
+      "prepared_sha256": "d0ec67a050bfa03fbf7cbea6a76a5863f3d1e2d429243221b6968bf782eb9b4a",
+      "valid_source_count": 107,
+      "excluded": {},
+      "platform_candidates": 1,
+      "screened_candidates": 0,
+      "success_seed": 3844042475,
+      "control_steps": 129,
+      "source_keys": [
+        "demo_59"
+      ],
+      "first_success_step": 112,
+      "terminal_success": true,
+      "initial_state_sha256": "0a1a841cb5320dd58f8f419817f3ba50f173f855fe76db5f51972391f922103c",
+      "entry_rng_sha256": "c5a73263501d3c78fc3be795f5e1664ec68eec196b0e788b2ebc3459af84eb91",
+      "post_reset_rng_sha256": "804e3d2e0283af4158ef1f0a6511bd14c8b21f0be36565f2d3debdf94f880dc4",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 129,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 387,
+      "language": "Press the start button on the microwave.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/TurnOnMicrowave"
+    },
+    "TurnOnSinkFaucet": {
+      "release": "pretrain/atomic/TurnOnSinkFaucet/20250819/lerobot.tar",
+      "archive_sha256": "5de2c0f33062ddc83eb45ac67e8cfcf4917d948f5ee81e679af0a57fc343f741",
+      "published": 107,
+      "source_steps": 23795,
+      "raw_sha256": "42e1ec8095177b3b0042f839ef2deb6725132b07519f5fc2094714554fcda149",
+      "prepared_sha256": "f935dea98563eec6412a037dc54d4609cc4f8a35004580e48c1343010b0c5155",
+      "valid_source_count": 107,
+      "excluded": {},
+      "platform_candidates": 7,
+      "screened_candidates": 6,
+      "success_seed": 483343572,
+      "control_steps": 270,
+      "source_keys": [
+        "demo_59",
+        "demo_59"
+      ],
+      "first_success_step": 264,
+      "terminal_success": true,
+      "initial_state_sha256": "1fdbfd26088fc6b248ddafbe6217183b21e8793d5556b0e3a953dc9a2e903ee1",
+      "entry_rng_sha256": "7b9119c06c5abf3e1585eb13cc848c5d50364155e6e09aa470a2772ce7daa5e2",
+      "post_reset_rng_sha256": "443aa8cb58e016a4ff8d06582035727d129544d850409557c33ef61b6246c6c6",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 270,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 810,
+      "language": "Turn on the sink faucet.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/TurnOnSinkFaucet"
+    },
+    "TurnOnStove": {
+      "release": "pretrain/atomic/TurnOnStove/20250819/lerobot.tar",
+      "archive_sha256": "b38bf6c3765813e297f232f390762113c61c32362ea243235c0e4e9da54ee417",
+      "published": 104,
+      "source_steps": 17910,
+      "raw_sha256": "2d4b33e8e594e5f2d11bb7b41becaef289115ff2eb1e65736713154e832fee3c",
+      "prepared_sha256": "67e8e987601a4c3b1b49e256dec4f14957ceb8aba0dbcac23ee7dd3260651211",
+      "valid_source_count": 104,
+      "excluded": {},
+      "platform_candidates": 1,
+      "screened_candidates": 0,
+      "success_seed": 3844042475,
+      "control_steps": 154,
+      "source_keys": [
+        "demo_57",
+        "demo_57"
+      ],
+      "first_success_step": 147,
+      "terminal_success": true,
+      "initial_state_sha256": "3b9e923b6eab3134c3f61a7766d95db317fc8471df7d41711eae31ac2c9875c3",
+      "entry_rng_sha256": "c5a73263501d3c78fc3be795f5e1664ec68eec196b0e788b2ebc3459af84eb91",
+      "post_reset_rng_sha256": "3d657ff274ecc979901ac322f9fe92300f8d40a3041b2fa745786b26eb7880b8",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 154,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 462,
+      "language": "Turn on the rear left burner of the stove.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/TurnOnStove"
+    },
+    "TurnOnToaster": {
+      "release": "pretrain/atomic/TurnOnToaster/20250820/lerobot.tar",
+      "archive_sha256": "bf10cfad1d0cd88c93ac0a4cdc46857bab3d4e18ece6556c0949872471af19fa",
+      "published": 108,
+      "source_steps": 10042,
+      "raw_sha256": "c981bab521b918bd7dba9fa23884f29907322da8c4a8bc008eb7834b407ffc2e",
+      "prepared_sha256": "1736e4f8b81e9977a0165c94d6d2c51cacd6b130c344be4bd7d722972e85d00c",
+      "valid_source_count": 107,
+      "excluded": {
+        "demo_44": {
+          "end": 55,
+          "kind": "offset_overlap",
+          "min_offset": 0,
+          "previous_end": 51,
+          "previous_max_offset": 5,
+          "stage": 2,
+          "steps": 55
+        }
+      },
+      "platform_candidates": 2,
+      "screened_candidates": 0,
+      "success_seed": 1930590470,
+      "control_steps": 94,
+      "source_keys": [
+        "demo_79",
+        "demo_79"
+      ],
+      "first_success_step": 81,
+      "terminal_success": true,
+      "initial_state_sha256": "3a8e6d500c23e13cea4a5e95c951d140a3c84ac120c4b0c1f5c537e62007bbb6",
+      "entry_rng_sha256": "20b2f424b9f81621877d9a484b256510765c23a9a6c1ac7ae4045f8e49dbaad9",
+      "post_reset_rng_sha256": "5e1bae726b1b8893d7b2b1fdd99af6efcb8829bb82035c23ab1899327645a5c0",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 94,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 282,
+      "language": "Push down the lever of the toaster to turn it on.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/TurnOnToaster"
+    },
+    "TurnOnToasterOven": {
+      "release": "pretrain/atomic/TurnOnToasterOven/20250820/lerobot.tar",
+      "archive_sha256": "ec5a291b21bf85e69f3f70170565c8549503b6345de99a646bb4546e563da07a",
+      "published": 103,
+      "source_steps": 17051,
+      "raw_sha256": "e26b8c1915a4632b232074d3f69bf9addd53d23286f0e5686004f17609d35657",
+      "prepared_sha256": "b7692070315f18c7ab277bd9d22c37cee69170df7c58ff820d71fad6a34e1306",
+      "valid_source_count": 103,
+      "excluded": {},
+      "platform_candidates": 1,
+      "screened_candidates": 0,
+      "success_seed": 1930590470,
+      "control_steps": 288,
+      "source_keys": [
+        "demo_11",
+        "demo_11"
+      ],
+      "first_success_step": 276,
+      "terminal_success": true,
+      "initial_state_sha256": "517ec6073fc46310ddc812d91011e77662023aa141d42e54ab26cfe6cdf6e740",
+      "entry_rng_sha256": "20b2f424b9f81621877d9a484b256510765c23a9a6c1ac7ae4045f8e49dbaad9",
+      "post_reset_rng_sha256": "785a22446a618b0a6e1d0fa3f4897996756814bc9d6c1f87d565b417af135920",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [
+            140
+          ],
+          "channels": 9,
+          "first": [
+            140,
+            60,
+            96,
+            0
+          ],
+          "max_abs": 1,
+          "official": 48,
+          "platform": 47
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 288,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 864,
+      "language": "Turn on the toaster oven by setting the timer.",
+      "status": "在线 RGB",
+      "failed_stage": "online_rgb",
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/TurnOnToasterOven"
+    },
+    "TurnSinkSpout": {
+      "release": "pretrain/atomic/TurnSinkSpout/20250820/lerobot.tar",
+      "archive_sha256": "f5a4cd4cfa443f439d4497fb24e51a2e000d6766ac5c2eff6a94588400cb9b1a",
+      "published": 109,
+      "source_steps": 11130,
+      "raw_sha256": "b97dee69f84529d8750cedf41ed547d3523b2948f7df076154c9d19d302ba830",
+      "prepared_sha256": "71083000fdff3c4e36f03a99d715b6947f36f72bf1ba84d1f16ae95865387dd2",
+      "valid_source_count": 109,
+      "excluded": {},
+      "platform_candidates": 1,
+      "screened_candidates": 0,
+      "success_seed": 3844042475,
+      "control_steps": 130,
+      "source_keys": [
+        "demo_90",
+        "demo_90"
+      ],
+      "first_success_step": 124,
+      "terminal_success": true,
+      "initial_state_sha256": "a57c4b1f1b580e76d744f84df15622cd8b9c2734a4dd61b86c028f3453a48d81",
+      "entry_rng_sha256": "c5a73263501d3c78fc3be795f5e1664ec68eec196b0e788b2ebc3459af84eb91",
+      "post_reset_rng_sha256": "95b13c6c849676a503360462a1bc1e6aa292eb720fb72f21f666445d408c5274",
+      "initial_state_protocol": [
+        "independent seeded reset"
+      ],
+      "export_rgb_differences": {},
+      "online_nonimage_exact": true,
+      "rgb_per_camera": {
+        "robot0_agentview_left_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        },
+        "robot0_eye_in_hand_image": {
+          "affected_frames": [],
+          "channels": 0,
+          "first": null,
+          "max_abs": 0
+        }
+      },
+      "readback_frames_per_camera": 130,
+      "export_format": "v2.1",
+      "export_renderer": "NVIDIA EGL",
+      "export_readback": true,
+      "decoded_images_per_side": 390,
+      "language": "Turn the sink spout to the left.",
+      "status": "通过",
+      "failed_stage": null,
+      "error": null,
+      "local_artifacts": ".local-data/validation/robocasa-public42-20261119/TurnSinkSpout"
+    }
+  }
+}
