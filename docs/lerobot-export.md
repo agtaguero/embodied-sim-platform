@@ -42,6 +42,7 @@ uv --cache-dir .cache/uv pip install --python .runtimes/envs/lerobot-export/bin/
 - `POST /api/datasets/{id}/exports`，请求 `{"format":"lerobot_v3"}`；响应包含
   本次官方读回结果和下载地址。ZIP 根即 LeRobot 数据目录，包含官方 parquet/meta。
 - 图像用官方 image feature 及无损 PNG 嵌入 parquet，不使用有损视频编码。
+- RoboTwin 双阶段配方按官方 HDF5 的标称频率导出，以该回合的第一条官方 seen 指令作为 LeRobot 的单条 task；完整 seen/unseen 列表随原生回合元数据交付。
 - 单命令使用 `action`，多命令使用 `action.<原字段名>`，保持密集子步维度，
   不拼接、归一化或裁剪动作。特权状态使用 `privileged_state.*`，不注入策略观测。
 - 观测、状态、仿真时间另有 `next.*`，因此 T 个转移的最后一个 T+1 采样仍可读取。

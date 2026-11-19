@@ -482,10 +482,10 @@ def recipe_definitions():
                  "method": "SCRIPT_PLANNER",
                  "provider": ("robotwin_semantic_roles_expert" if semantic else
                               "robotwin_adjust_bottle_expert" if task["id"] == "adjust_bottle" else "robotwin_expert"),
-                 "release": "1.1.0" if task["id"] == "adjust_bottle" or semantic else "1.0.0",
-                 "robot_id": "aloha-agilex", "control_mode": "native_dense_joint_position_velocity",
+                 "release": "2.0.0",
+                 "robot_id": "aloha-agilex", "control_mode": "xpolicylab_next_frame",
                  "sampling_preset": variant, "robotwin_task_config": variant,
-                 "description": "原生双臂专家；分别保存实际驱动命令和测量状态，保留全部物理子步。"}, "robotwin")
+                 "description": "官方双阶段采集：重放成功种子和双臂路径，按相邻采样帧生成动作标签。"}, "robotwin")
     from .robocasa_sources import definitions as robocasa_source_definitions
     from .robocasa_registry_sources import definitions as registry_source_definitions
     sources = [(source, source["benchmark_id"] + "_source_replay") for source in source_definitions()]

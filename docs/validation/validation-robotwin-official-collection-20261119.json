@@ -1,0 +1,369 @@
+{
+  "schema_version": "robotwin-official-collection-validation.v1",
+  "date": "2026-11-19",
+  "base_commit": "94d7a86f4ef560ed3a10d058e819d1033419d4a1",
+  "upstream": "https://github.com/RoboTwin-Platform/RoboTwin/tree/ea8b21121ebb3cd201ff5b3fe361944ac94eda3f",
+  "reference": "scripts.collect_data.run(use_seed=True) reopens the successful seed and saved joint paths in a fresh environment. Compare its HDF5 current-frame states, next-frame actions, decoded RGB and calibration, and its complete instruction sidecar with the platform episode.",
+  "scope": {
+    "registered_recipes": 100,
+    "validated_recipes": 4,
+    "episodes": 4,
+    "training_rows": 492,
+    "rgb_training_images": 1968,
+    "per_episode_instructions": {
+      "seen": 100,
+      "unseen": 100
+    },
+    "instance": "isolated local data roots under .local-data/validation/robotwin-two-stage-20261119",
+    "master_seed": 42,
+    "candidate_policy": "platform indexed seeds and initial-success rejection",
+    "budget_per_recipe": {
+      "target_episodes": 1,
+      "max_candidates": 4,
+      "max_steps": 1500,
+      "max_wall_seconds": 1200,
+      "max_bytes": 1073741824
+    }
+  },
+  "runs": [
+    {
+      "recipe": "robotwin.click_alarmclock.clean.script.v1",
+      "release": "2.0.0",
+      "job_id": "gen-507710333985451bb82a",
+      "identity_sha256": "03a89b672a23dde3e52f11ba15dd0377fac7d2c22e7e252f96bea4a3a5951935",
+      "dataset_sha256": "f4094359e5f8c4c26f844bd15c4403788c0ae0274c536a34f89c95f03db50a01",
+      "native_validation_sha256": "bb8833dfa25ccd6d3fc1197447601dea7b1bf2fbd0cb3655c0c6bba451659ab8",
+      "upstream_commit": "ea8b21121ebb3cd201ff5b3fe361944ac94eda3f",
+      "candidates": [
+        {
+          "index": 0,
+          "seed": 3844042475,
+          "status": "accepted"
+        }
+      ],
+      "source_frames": 91,
+      "simultaneous_boundaries": 3,
+      "elapsed_simulation_ns": 4884000232,
+      "rgb_shape_hwc": [
+        240,
+        320,
+        3
+      ],
+      "replayed_path_segments": {
+        "left": 0,
+        "right": 3
+      },
+      "verified_path_sha256": "f39ef88528502f7c29f1de63b20f2c39327f675815c9da57049f0b221314c907",
+      "plan_verified_in_job_dataset_and_lerobot": true,
+      "official_hdf5_comparison": {
+        "action_fields": [
+          "left_arm_joint_states",
+          "left_ee_joint_states",
+          "left_ee_poses",
+          "right_arm_joint_states",
+          "right_ee_joint_states",
+          "right_ee_poses"
+        ],
+        "cameras": [
+          "cam_head",
+          "cam_left_wrist",
+          "cam_right_wrist",
+          "cam_third_view"
+        ],
+        "exact": true,
+        "frames": 90,
+        "seed": 3844042475,
+        "seen": 100,
+        "unseen": 100
+      },
+      "lerobot_frames": 90,
+      "lerobot_version": "0.4.4",
+      "lerobot_export_sha256": "3e8704e6ed418c3d025f2dad9d49fbafeb767a9b05ab076cb1c65538b58faff1"
+    },
+    {
+      "recipe": "robotwin.lift_pot.clean.script.v1",
+      "release": "2.0.0",
+      "job_id": "gen-af9e549806444a8c817c",
+      "identity_sha256": "4289dc6966b7b5795e8e803f2eab2f7a3bfd60c8ab25e4e27118156612e6831e",
+      "dataset_sha256": "fff4cbbf98bd9df8d8cbca8d5d5dfba92255cbd6660962d4cf4fe2c454edde32",
+      "native_validation_sha256": "7924991e522941f70914b4d87064d18449fb4a78bbbe06b229627d69b8f9a2a5",
+      "upstream_commit": "ea8b21121ebb3cd201ff5b3fe361944ac94eda3f",
+      "candidates": [
+        {
+          "index": 0,
+          "seed": 3844042475,
+          "status": "rejected",
+          "reason": "motion_plan_failed"
+        },
+        {
+          "index": 1,
+          "seed": 1930590470,
+          "status": "rejected",
+          "reason": "native_execution_error"
+        },
+        {
+          "index": 2,
+          "seed": 2808384333,
+          "status": "accepted"
+        }
+      ],
+      "source_frames": 108,
+      "simultaneous_boundaries": 4,
+      "elapsed_simulation_ns": 5808000276,
+      "rgb_shape_hwc": [
+        240,
+        320,
+        3
+      ],
+      "replayed_path_segments": {
+        "left": 3,
+        "right": 3
+      },
+      "verified_path_sha256": "88d454c16d605202f2f801ab2d986385c5ae6c074e3b657fd2134b3fa786eeef",
+      "plan_verified_in_job_dataset_and_lerobot": true,
+      "official_hdf5_comparison": {
+        "action_fields": [
+          "left_arm_joint_states",
+          "left_ee_joint_states",
+          "left_ee_poses",
+          "right_arm_joint_states",
+          "right_ee_joint_states",
+          "right_ee_poses"
+        ],
+        "cameras": [
+          "cam_head",
+          "cam_left_wrist",
+          "cam_right_wrist",
+          "cam_third_view"
+        ],
+        "exact": true,
+        "frames": 107,
+        "seed": 2808384333,
+        "seen": 100,
+        "unseen": 100
+      },
+      "lerobot_frames": 107,
+      "lerobot_version": "0.4.4",
+      "lerobot_export_sha256": "7181c10899651df0f4c9b2c8828e774d0f399a61212658d631813c4f88bbe8db"
+    },
+    {
+      "recipe": "robotwin.adjust_bottle.clean.script.v1",
+      "release": "2.0.0",
+      "job_id": "gen-0de8426e9b864ba590f3",
+      "identity_sha256": "f83d4619433bf95e23cb99c4c34796b0fa88defa656c9464ed8c0b990ad44951",
+      "dataset_sha256": "2438fd4bdbe1ca6bc430408a3687b5c97f3b091f98fff7ac7624ee713795745a",
+      "native_validation_sha256": "b55960858c5d356a74e768fdebce2223a7f8aca0dd1f9a7a9ce029581262c500",
+      "upstream_commit": "ea8b21121ebb3cd201ff5b3fe361944ac94eda3f",
+      "candidates": [
+        {
+          "index": 0,
+          "seed": 3844042475,
+          "status": "rejected",
+          "reason": "unstable_initial_scene"
+        },
+        {
+          "index": 1,
+          "seed": 1930590470,
+          "status": "accepted"
+        }
+      ],
+      "source_frames": 140,
+      "simultaneous_boundaries": 5,
+      "elapsed_simulation_ns": 7608000361,
+      "rgb_shape_hwc": [
+        240,
+        320,
+        3
+      ],
+      "replayed_path_segments": {
+        "left": 0,
+        "right": 5
+      },
+      "verified_path_sha256": "65b687d258f01ce80073ed98241b0c3d54810882582bd00d6b227e013bb12b17",
+      "plan_verified_in_job_dataset_and_lerobot": true,
+      "official_hdf5_comparison": {
+        "action_fields": [
+          "left_arm_joint_states",
+          "left_ee_joint_states",
+          "left_ee_poses",
+          "right_arm_joint_states",
+          "right_ee_joint_states",
+          "right_ee_poses"
+        ],
+        "cameras": [
+          "cam_head",
+          "cam_left_wrist",
+          "cam_right_wrist",
+          "cam_third_view"
+        ],
+        "exact": true,
+        "frames": 139,
+        "seed": 1930590470,
+        "seen": 100,
+        "unseen": 100
+      },
+      "lerobot_frames": 139,
+      "lerobot_version": "0.4.4",
+      "lerobot_export_sha256": "dc3a987592f64b24e2e243a401d2a760775955b4d2c97182f157686ff872c1a8"
+    },
+    {
+      "recipe": "robotwin.place_container_plate.randomized.script.v1",
+      "release": "2.0.0",
+      "job_id": "gen-f02732e7f9a54852bb57",
+      "identity_sha256": "45b24fc3918938c53ca2274aa5763735e8fab863b3dbd3f4c100b8dcc6a21c9b",
+      "dataset_sha256": "0277a678c9fe004b7028db226e416eb6dbd8ca26bdc75b1aa26674898545ceb3",
+      "native_validation_sha256": "6929d1821c432ee983409b28c1704150de638ab5c0fa6a263e1d2e6474cccb78",
+      "upstream_commit": "ea8b21121ebb3cd201ff5b3fe361944ac94eda3f",
+      "candidates": [
+        {
+          "index": 0,
+          "seed": 3844042475,
+          "status": "accepted"
+        }
+      ],
+      "source_frames": 157,
+      "simultaneous_boundaries": 7,
+      "elapsed_simulation_ns": 8248000392,
+      "rgb_shape_hwc": [
+        240,
+        320,
+        3
+      ],
+      "replayed_path_segments": {
+        "left": 6,
+        "right": 0
+      },
+      "verified_path_sha256": "ab01f99a4a5720d296b309b45c85a043b2ff5540cf8846de5d469a14aee78eda",
+      "plan_verified_in_job_dataset_and_lerobot": true,
+      "official_hdf5_comparison": {
+        "action_fields": [
+          "left_arm_joint_states",
+          "left_ee_joint_states",
+          "left_ee_poses",
+          "right_arm_joint_states",
+          "right_ee_joint_states",
+          "right_ee_poses"
+        ],
+        "cameras": [
+          "cam_head",
+          "cam_left_wrist",
+          "cam_right_wrist",
+          "cam_third_view"
+        ],
+        "exact": true,
+        "frames": 156,
+        "seed": 3844042475,
+        "seen": 100,
+        "unseen": 100
+      },
+      "lerobot_frames": 156,
+      "lerobot_version": "0.4.4",
+      "lerobot_export_sha256": "345539bf6cf14791d26344a28d7308055e5d7e75757a9cf426df7f807e01621e"
+    }
+  ],
+  "semantic_endpoint_readback": {
+    "candidate_id": "candidate-000000",
+    "seed": 3844042475,
+    "steps": 156,
+    "physics_steps": 2062,
+    "semantic_objects": {
+      "container": 0,
+      "plate": 14
+    },
+    "semantic_object_bindings": {
+      "container": {
+        "actor_name": "021_cup",
+        "attribute": "container.actor",
+        "model_id": 4
+      },
+      "plate": {
+        "actor_name": "003_plate",
+        "attribute": "plate.actor",
+        "model_id": 0
+      }
+    },
+    "endpoints": {
+      "initial": {
+        "frame_index": 0,
+        "sim_time_ns": 0,
+        "native_success": false,
+        "geometric": false,
+        "geometric_margins_m": [
+          -0.16615244448184968,
+          0.023472803831100467,
+          0.028970329761505126
+        ],
+        "grippers_open": [
+          true,
+          true
+        ],
+        "gripper_command_cache": [
+          1.0,
+          1.0
+        ]
+      },
+      "final": {
+        "frame_index": 156,
+        "sim_time_ns": 8248000392,
+        "native_success": true,
+        "geometric": true,
+        "geometric_margins_m": [
+          0.038422738388180736,
+          0.04704992771148682,
+          0.02197256565093994
+        ],
+        "grippers_open": [
+          true,
+          true
+        ],
+        "gripper_command_cache": [
+          1.0,
+          1.0
+        ]
+      }
+    }
+  },
+  "replanning_observation": {
+    "task": "lift_pot / clean",
+    "seed": 2808384333,
+    "earlier_trial_frames": 110,
+    "earlier_trial_plan_sha256": "e40b1206e03b193304ad822d0c3343f3302882de4b19576aa4a9da0d5e477d0b",
+    "earlier_trial_official_replay_exact": true,
+    "final_frames": 107,
+    "final_plan_sha256": "88d454c16d605202f2f801ab2d986385c5ae6c074e3b657fd2134b3fa786eeef",
+    "interpretation": "Independent planning runs from the same seed produced different path digests. Each run yielded exact upstream training rows when replaying its own retained path."
+  },
+  "standalone_native_validation": {
+    "action_fields": [
+      "left_arm_joint_states",
+      "left_ee_joint_states",
+      "left_ee_poses",
+      "right_arm_joint_states",
+      "right_ee_joint_states",
+      "right_ee_poses"
+    ],
+    "cameras": [
+      "cam_head",
+      "cam_left_wrist",
+      "cam_right_wrist",
+      "cam_third_view"
+    ],
+    "exact": true,
+    "frames": 90,
+    "seed": 3844042475,
+    "seen": 100,
+    "unseen": 100
+  },
+  "software": {
+    "backend": {
+      "passed": 9073,
+      "skipped_modules": 1,
+      "skipped_module": "tests/native_execution/test_libero_metric_reference.py"
+    },
+    "dedicated_libero_metric": {
+      "passed": 2,
+      "environment": "installed LIBERO interpreter, standalone test module"
+    }
+  },
+  "unverified": "The other 96 RoboTwin recipe variants, multi-episode success rates and performance."
+}

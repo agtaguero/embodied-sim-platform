@@ -346,17 +346,17 @@ def test_public_provider_entry_enforces_byte_binding(source, monkeypatch, provid
     frozen = spec(source)
     task = "place_container_plate" if module is native_robotwin_semantic else "adjust_bottle"
     frozen["recipe"].update(id=f"robotwin.{task}.randomized.script.v1", task_id=task, provider=provider,
-                            benchmark_id="robotwin", backend_id="sapien", release="1.1.0",
+                            benchmark_id="robotwin", backend_id="sapien", release="2.0.0",
                             sampling_preset="randomized", method="SCRIPT_PLANNER",
-                            control_mode="native_dense_joint_position_velocity")
+                            control_mode="xpolicylab_next_frame")
     entered = []
-    def delegate(specification, output, emit):
+    def delegate(specification, output, emit, **kwargs):
         entered.append(True)
         emit("progress")
         emit("candidate", status="accepted")
         return {"candidates": [{"status": "accepted"}]}
     from local_platform.generation.robotwin_shared import expert
-    monkeypatch.setattr(expert if module in (native_robotwin, native_robotwin_adjust) else module, "_generate", delegate)
+    monkeypatch.setattr(expert, "_generate", delegate)
     if module is native_robotwin_adjust:
         # This test exercises the shared complete tree guard; the narrow bottle
         # semantic contract has its own tests with reviewed object metadata.

@@ -7,7 +7,6 @@ import pytest
 
 from local_platform.generation import native_robotwin_semantic as native
 from local_platform.generation import catalog, provider_registry
-from local_platform.generation.robotwin_shared import expert as native_robotwin
 from local_platform.generation.native import EpisodeBuffer
 from local_platform.data_assets.dataset import read_episode, write_episode
 
@@ -141,7 +140,7 @@ def test_threshold_values_preserved_without_float32_compression(cache):
 def test_terminal_snapshot_is_saved_frame_not_an_invented_step(steps):
     env, actors=fixture();s=native.SemanticState(env,'place_container_plate',[],actors)
     buffer=EpisodeBuffer(10,100000,time.monotonic()+60);buffer.reset(s.capture())
-    scene=native.RecordingScene(env.scene,buffer,lambda:{'joint_drive_position':np.zeros(2,np.float32)},s.capture)
+    scene=native.expert.RecordingScene(env.scene,buffer,lambda:{'joint_drive_position':np.zeros(2,np.float32)},s.capture)
     env.scene=scene
     for _ in range(steps):scene.step()
     scene.flush()
@@ -167,8 +166,8 @@ def test_endpoint_rejects_saved_state_mismatch(damage):
 
 def recipe(task='place_container_plate'):
     return {'id':f'robotwin.{task}.randomized.script.v1','task_id':task,'provider':native.PROVIDER,
-            'benchmark_id':'robotwin','backend_id':'sapien','release':'1.1.0','method':'SCRIPT_PLANNER',
-            'robot_id':'aloha-agilex','control_mode':'native_dense_joint_position_velocity',
+            'benchmark_id':'robotwin','backend_id':'sapien','release':'2.0.0','method':'SCRIPT_PLANNER',
+            'robot_id':'aloha-agilex','control_mode':'xpolicylab_next_frame',
             'sampling_preset':'randomized','robotwin_task_config':'randomized'}
 
 
@@ -201,8 +200,8 @@ def test_catalog_scoped_dispatch_only_changes_two_randomized_recipes():
     records=[item for item, _runtime in catalog.recipe_definitions() if item['benchmark_id']=='robotwin']
     selected=[r for r in records if r['provider']==native.PROVIDER]
     assert len(records)==100 and {r['id'] for r in selected}=={recipe(t)['id'] for t in native.TASK_ROLES}
-    assert all(r['release']=='1.1.0' for r in selected)
-    assert all(r['provider']=='robotwin_expert' and r['release']=='1.0.0' for r in records
+    assert all(r['release']=='2.0.0' for r in selected)
+    assert all(r['provider']=='robotwin_expert' and r['release']=='2.0.0' for r in records
                if r['task_id'] in native.TASK_ROLES and r['sampling_preset']=='clean')
     assert provider_registry.registration(native.PROVIDER)['module']=='native_robotwin_semantic'
     assert 'local_platform/generation/robotwin_shared/expert.py' in provider_registry.registration(native.PROVIDER)['sources']
@@ -227,59 +226,20 @@ def test_old_selected_identity_cannot_open_new_contract_gate(monkeypatch,tmp_pat
     assert all(not r['available'] and r['validation_evidence'] is None for r in catalog.get_catalog(recipe_ids=ids)['items'])
 
 
-@pytest.mark.parametrize('late_change',[False,True])
-def test_generate_records_native_expert_and_closes_even_on_late_cache_change(monkeypatch,tmp_path,late_change):
-    import sys
-    from local_platform.runners import robotwin, robocasa
-    envs=[]
-    class Joint:
-        type='revolute'
-        def get_name(self):return 'joint1'
-        def get_drive_mode(self):return 'force'
-        def get_stiffness(self):return 1000.
-        def get_damping(self):return 200.
-        def get_force_limit(self):return 1.e30
-    entity=SimpleNamespace(get_active_joints=lambda:[Joint()])
-    class Env:
-        def __init__(self):self.closed=False;envs.append(self)
-        def setup_demo(self,**args):
-            fake,actors=fixture();self.__dict__.update(fake.__dict__);self.plan_success=True
-        def play_once(self):
-            self.container.actor.p=self.plate.actor.p.copy()
-            for _ in range(15):self.scene.step()
-            if late_change:self.robot.left_gripper_val=.9
-        def planned_joints_legal(self):return True,0.
-        def close_env(self,**kw):self.closed=True
-    monkeypatch.setattr(robotwin,'source_identity',lambda p:{'source_path':str(tmp_path),'revision':'test'})
-    monkeypatch.setattr(robotwin,'asset_reason',lambda *a:'')
-    monkeypatch.setattr(robotwin,'_configuration',lambda *a:({},'aloha-agilex'))
-    monkeypatch.setattr(robocasa,'catalog',lambda *a:{'tasks':[{'id':'place_container_plate','native_id':'place_container_plate'}]})
-    monkeypatch.setattr(native,'_activate',lambda *a:None)
-    monkeypatch.setattr(native,'_unstable_error_type',lambda source:type('OfficialUnstable',(Exception,),{}))
-    monkeypatch.setattr(native,'robot_entities',lambda *a:[entity])
-    calls=[]
-    def command(*a):
-        calls.append(len(calls));return {k:np.asarray([len(calls)],np.float32) for k in ('joint_drive_position','joint_drive_velocity','feedforward_force')}
-    monkeypatch.setattr(native,'drive_command',command)
-    monkeypatch.setitem(sys.modules,'torch',SimpleNamespace(cuda=SimpleNamespace(is_available=lambda:True)))
-    core=SimpleNamespace(__version__='test');monkeypatch.setitem(sys.modules,'sapien',SimpleNamespace(core=core))
-    monkeypatch.setitem(sys.modules,'sapien.core',core)
-    monkeypatch.setattr(native.importlib,'import_module',lambda name:SimpleNamespace(place_container_plate=Env))
-    monkeypatch.setattr(native_robotwin,'generate',lambda *a:pytest.fail('old generate delegate called'))
-    monkeypatch.setattr(native,'generation_loop',lambda spec,out,emit,run,**kw:run(0,42,time.monotonic()+30,1000000))
-    spec={'recipe':recipe(),'request':{'max_steps':20},'execution':{'source_path':str(tmp_path)}}
-    if late_change:
-        with pytest.raises(ValueError,match='endpoint cache'):native._generate(spec,tmp_path,lambda *a:None)
-    else:
-        arrays,profile,quality,provenance=native._generate(spec,tmp_path,lambda *a:None)
-        assert profile['semantic_objects']=={'container':3,'plate':1}
-        assert profile['predicate_endpoints']['initial']['native_success'] is False
-        assert profile['predicate_endpoints']['final']['native_success'] is True
-        assert arrays['state__gripper_command_cache'].shape==(2,2)
-        assert arrays['command__valid_substeps'].all()
-        np.testing.assert_array_equal(arrays['command__joint_drive_position'][0,:,0],np.arange(1,16))
-        assert provenance['provider']==native.PROVIDER and quality['physics_steps']==15
-    assert len(calls)==15 and envs[0].closed
+def test_two_stage_collection_receives_task_owned_semantic_state(monkeypatch, tmp_path):
+    from local_platform.generation import robotwin_generation_assets
+    monkeypatch.setattr(robotwin_generation_assets, "guarded_generate", lambda s, d, e, run: run(s, d, e))
+    env, actors = fixture()
+    monkeypatch.setattr(native.expert, "robot_entities", lambda robot: [])
+    def exercise(plan, directory, emit, *, semantic_factory):
+        state = semantic_factory(env)
+        assert state.objects == {"container": 3, "plate": 1}
+        frame = state.capture()
+        env.robot.left_gripper_val = .9
+        with pytest.raises(ValueError, match="endpoint cache"):
+            state.endpoint(frame, 0, 0)
+    monkeypatch.setattr(native.expert, "_generate", exercise)
+    native.generate({"recipe": recipe()}, tmp_path, lambda *a: None)
 
 
 def test_swallowed_guard_error_stays_fatal_after_role_is_restored():

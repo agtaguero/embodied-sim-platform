@@ -6,7 +6,7 @@ from functools import wraps
 import numpy as np
 
 from ..robotwin_shared.expert import observation_frame
-from .contract import TASK_ROLES
+from .contract import SCHEMA, TASK_ROLES
 
 def _model_id(value, allowed):
     if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)) or int(value) not in allowed:
@@ -28,6 +28,8 @@ def _guarded(method):
 
 class SemanticState:
     """Bind native object handles, never names or assumed creation order."""
+    schema = SCHEMA
+
     def __init__(self, env, task, entities, actors):
         if task not in TASK_ROLES:
             raise ValueError("Unregistered semantic task")

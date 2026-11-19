@@ -14,12 +14,13 @@ from local_platform.native.content import digest
 from scripts.validation import audit_robotwin_semantic_roles as audit
 
 
-def spec_for(task="place_container_plate"):
+def spec_for(task="place_container_plate", release="1.1.0"):
     execution = dict(code_sha256="a" * 64, source_commit="e" * 40, source_path="/fixed/robotwin-source",
                      asset_identity={"revision": "f" * 40}, versions={"numpy": "1.26.4", "sapien": "3.0.0b1"})
     recipe = dict(id=f"robotwin.{task}.randomized.script.v1", task_id=task, provider=audit.PROVIDER,
-                  release="1.1.0", benchmark_id="robotwin", backend_id="sapien", robot_id="aloha-agilex",
-                  method="SCRIPT_PLANNER", control_mode="native_dense_joint_position_velocity",
+                  release=release, benchmark_id="robotwin", backend_id="sapien", robot_id="aloha-agilex",
+                  method="SCRIPT_PLANNER", control_mode=("xpolicylab_next_frame" if release == "2.0.0"
+                                                       else "native_dense_joint_position_velocity"),
                   sampling_preset="randomized", robotwin_task_config="randomized", name="fixture")
     identity = digest({"recipe": recipe, "execution": execution})
     recipe.update(execution=execution, identity_sha256=identity, available=True, reason="",
@@ -122,6 +123,25 @@ def test_native_binary32_timestep_and_recorded_frequency_are_exact():
     result = audit.audit_episode(meta, arrays, spec)
     assert result["physics_frequency_hz"] == 1 / timestep
     assert result["endpoints"]["final"]["sim_time_ns"] == round(17 * timestep * 1_000_000_000)
+
+
+def test_two_stage_semantic_audit_uses_native_capture_indices_and_episode_roles():
+    meta, arrays, _ = episode()
+    spec = spec_for(release="2.0.0")
+    profile, provenance = meta["profile"], meta["provenance"]
+    profile.update(control_mode="xpolicylab_next_frame", timing_mode="robotwin_official_capture")
+    arrays.pop("command__valid_substeps")
+    arrays["command__right_ee_joint_states"] = np.ones((2, 1), np.float32)
+    arrays["state__physics_step"] = np.array([0, 15, 15], dtype=np.int64)
+    arrays["sim_time_ns"][-1] = arrays["sim_time_ns"][1]
+    refresh(meta, arrays)
+    endpoints = profile.pop("predicate_endpoints")
+    provenance.update(generator_release="2.0.0", generation_spec_sha256=spec["sha256"],
+                      actor_order=[slot.split(":", 1)[1] for slot in profile.pop("state_actor_order")],
+                      semantic_roles=profile.pop("semantic_object_bindings"), semantic_objects=profile.pop("semantic_objects"),
+                      initial_endpoint=endpoints["initial"], final_endpoint=endpoints["final"])
+    reseal(meta)
+    assert audit.audit_episode(meta, arrays, spec)["physics_steps"] == 15
 
 
 @pytest.mark.parametrize("frequency", [250., 249.9, 0., True,

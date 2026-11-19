@@ -38,9 +38,9 @@ def spec(source, variant="clean"):
         "target_episodes": 1, "max_candidates": 3, "max_wall_seconds": 120, "max_bytes": 1000000,
         "seed": 5242, "split": "TRAIN"}, "recipe": {
         "id": f"robotwin.adjust_bottle.{variant}.script.v1", "task_id": "adjust_bottle",
-        "benchmark_id": "robotwin", "provider": wrapper.PROVIDER, "release": "1.1.0",
+        "benchmark_id": "robotwin", "provider": wrapper.PROVIDER, "release": "2.0.0",
         "backend_id": "sapien", "robot_id": "aloha-agilex", "method": "SCRIPT_PLANNER",
-        "control_mode": "native_dense_joint_position_velocity", "robotwin_task_config": variant,
+        "control_mode": "xpolicylab_next_frame", "robotwin_task_config": variant,
         "sampling_preset": variant}}
 
 
@@ -294,7 +294,7 @@ def test_catalog_stale_evidence_and_changed_bytes_cannot_open_gate(source, monke
     changed = catalog.get_catalog(recipe_ids=ids)["items"]
     assert all(not item["available"] and item["validation_evidence"] is None for item in changed)
     assert all(item["execution"][assets.FIELD] != first[0]["execution"][assets.FIELD] for item in changed)
-    assert all(item["provider"] == wrapper.PROVIDER and item["release"] == "1.1.0" for item in changed)
+    assert all(item["provider"] == wrapper.PROVIDER and item["release"] == "2.0.0" for item in changed)
 
 
 def test_missing_assets_block_only_two_selected_recipes(source, monkeypatch):

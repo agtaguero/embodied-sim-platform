@@ -97,7 +97,10 @@ def load_arrays(path, max_bytes=MAX_BYTES):
         return {name: data[name] for name in data.files}
 
 
-def validate_arrays(arrays, max_bytes=MAX_BYTES):
+ROBOTWIN_PLAN = "episode__robotwin_joint_path"
+
+
+def validate_arrays(arrays, max_bytes=MAX_BYTES, *, profile=None):
     if not isinstance(arrays, dict) or not 5 <= len(arrays) <= 256:
         raise ValueError("Episode requires a bounded named array mapping")
     required = {"rewards", "terminated", "truncated", "sim_time_ns"}
@@ -108,8 +111,10 @@ def validate_arrays(arrays, max_bytes=MAX_BYTES):
         raise ValueError("Episode transition count must be 1..200000")
     steps, total = len(rewards), 0
     result = {}
+    official_capture = isinstance(profile, dict) and profile.get("timing_mode") == "robotwin_official_capture"
     for key, raw in arrays.items():
-        if not isinstance(key, str) or not _NAME.fullmatch(key) or (key not in required and not key.startswith(("obs__", "state__", "command__"))):
+        plan = official_capture and key == ROBOTWIN_PLAN
+        if not isinstance(key, str) or not _NAME.fullmatch(key) or (not plan and key not in required and not key.startswith(("obs__", "state__", "command__"))):
             raise ValueError("Unknown episode array name")
         value = np.asarray(raw)
         if value.dtype.hasobject or value.dtype.kind not in "buif" or not 1 <= value.ndim <= 6 or any(n <= 0 for n in value.shape):
@@ -117,7 +122,9 @@ def validate_arrays(arrays, max_bytes=MAX_BYTES):
         if value.dtype.kind == "f" and not np.isfinite(value).all():
             raise ValueError("Episode contains non-finite values")
         expected = steps + 1 if key.startswith(("obs__", "state__")) or key == "sim_time_ns" else steps
-        if len(value) != expected:
+        if plan and (value.dtype != np.uint8 or value.ndim != 1):
+            raise ValueError("RoboTwin joint path must contain the original file bytes")
+        if not plan and len(value) != expected:
             raise ValueError("Episode violates T+1/T alignment: " + key)
         total += value.nbytes
         if total > max_bytes:
@@ -128,7 +135,11 @@ def validate_arrays(arrays, max_bytes=MAX_BYTES):
         if value.shape != (steps,) or value.dtype != np.dtype(bool) or value[:-1].any():
             raise ValueError("Terminal flags must be boolean and only mark the final transition")
     times = result["sim_time_ns"]
-    if times.dtype != np.dtype("int64") or times.shape != (steps + 1,) or times[0] != 0 or (times[1:] <= times[:-1]).any():
+    # Official RoboTwin can capture the two sides of a primitive boundary at the same instant.
+    if times.dtype != np.dtype("int64") or times.shape != (steps + 1,) or times[0] != 0:
+        raise ValueError("Simulation time must be int64 with T+1 entries and start at zero")
+    backwards = times[1:] < times[:-1] if official_capture else times[1:] <= times[:-1]
+    if backwards.any():
         raise ValueError("Simulation time must be int64, start at zero and increase strictly")
     return result, steps, total
 
@@ -147,12 +158,20 @@ def validate_metadata(metadata):
     return metadata
 
 
+def verify_robotwin_plan(metadata, arrays):
+    if ROBOTWIN_PLAN in arrays:
+        checksum = hashlib.sha256(arrays[ROBOTWIN_PLAN]).hexdigest()
+        if checksum != metadata["provenance"].get("dual_arm_path_sha256"):
+            raise ValueError("RoboTwin joint path differs from the replayed file")
+
+
 def write_episode(output_dir, candidate_id, arrays, metadata, *, max_bytes=MAX_BYTES):
     """Write an immutable episode and return its relative JSON index path."""
     if not isinstance(candidate_id, str) or not _NAME.fullmatch(candidate_id):
         raise ValueError("Invalid candidate identity")
-    arrays, steps, uncompressed = validate_arrays(arrays, max_bytes)
     metadata = dict(validate_metadata(metadata), split=metadata.get("split", "TRAIN"))
+    arrays, steps, uncompressed = validate_arrays(arrays, max_bytes, profile=metadata["profile"])
+    verify_robotwin_plan(metadata, arrays)
     # A derived episode may start from reader metadata; storage identity always
     # belongs to this newly written artifact, never to its parent index.
     for key in ("sha256", "schema_version", "candidate_id", "T", "array_file", "array_sha256", "size_bytes", "uncompressed_bytes", "arrays"):
@@ -194,7 +213,8 @@ def read_episode(directory, relative, *, max_bytes=MAX_BYTES):
     arrays_path = safe_path(directory, metadata["array_file"])
     if arrays_path.stat().st_size != metadata["size_bytes"] or file_digest(arrays_path) != metadata["array_sha256"]:
         raise ValueError("Episode array checksum or size differs")
-    arrays, steps, uncompressed = validate_arrays(load_arrays(arrays_path, max_bytes), max_bytes)
+    arrays, steps, uncompressed = validate_arrays(load_arrays(arrays_path, max_bytes), max_bytes, profile=metadata.get("profile"))
+    verify_robotwin_plan(metadata, arrays)
     descriptors = {name: {"shape": list(value.shape), "dtype": str(value.dtype)} for name, value in arrays.items()}
     if steps != metadata["T"] or descriptors != metadata["arrays"] or uncompressed != metadata["uncompressed_bytes"]:
         raise ValueError("Episode arrays differ from their declared profile")

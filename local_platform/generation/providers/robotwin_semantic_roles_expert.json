@@ -6,6 +6,7 @@
     "local_platform/generation/robotwin_generation_assets.py",
     "local_platform/generation/source_replay_assets.py",
     "local_platform/generation/robotwin_shared/__init__.py",
+    "local_platform/generation/robotwin_shared/collection.py",
     "local_platform/generation/robotwin_shared/expert.py",
     "local_platform/generation/native.py",
     "local_platform/runners/robotwin.py",

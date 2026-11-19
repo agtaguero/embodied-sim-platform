@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import importlib.metadata
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -32,6 +33,7 @@ def main():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--task-config", choices=["clean", "randomized"], default="clean")
     args = parser.parse_args()
+    args.output = args.output.resolve()
     if any(value < 1 for value in (args.target, args.max_candidates, args.max_steps, args.max_wall_seconds, args.max_bytes)):
         parser.error("budgets must be positive")
     if args.max_candidates < args.target:
@@ -45,25 +47,33 @@ def main():
     if args.benchmark == "maniskill":
         from local_platform.runners.maniskill import task_metadata
         robot = task_metadata(args.task)["default_robot"]
-        provider, control = "maniskill_motionplanning", "pd_joint_pos"
-        recipe_id = f"maniskill.{args.task}.script.v1"
+        provider = "maniskill_motionplanning"
+        recipe = {"id": f"maniskill.{args.task}.script.v1", "task_id": args.task, "benchmark_id": args.benchmark,
+                  "backend_id": "sapien", "method": "SCRIPT_PLANNER", "provider": provider, "control_mode": "pd_joint_pos",
+                  "robot_id": robot, "release": "native-generation.v1", "robotwin_task_config": args.task_config}
+        execution = {"python": sys.executable, "runtime_root": str(runtime_root), "project_root": str(runtime_root.parent),
+                     "source_path": str(runtime_root / "sources/maniskill-source"), "asset_root": str(runtime_root / "assets/maniskill"),
+                     "cache_root": str(runtime_root.parent / ".cache")}
     else:
-        robot, provider, control = "aloha-agilex", "robotwin_expert", "native_dense_joint_position_velocity"
+        from local_platform.generation.catalog import resolve_recipe
+        os.environ["SIM_PLATFORM_RUNTIME_ROOT"] = str(runtime_root.parent)
         recipe_id = f"robotwin.{args.task}.{args.task_config}.script.v1"
+        recipe = resolve_recipe({}, recipe_id)
+        if not recipe or not recipe["dependencies_ready"]:
+            parser.error(recipe["reason"] if recipe else "Unknown RoboTwin recipe: " + recipe_id)
+        provider = recipe["provider"]
+        execution = dict(recipe["execution"])
+        if Path(sys.prefix).resolve() != Path(execution["python"]).parent.parent.resolve():
+            parser.error("Use the selected RoboTwin runtime interpreter")
     spec = {
         "request": {"target_episodes": args.target, "max_candidates": args.max_candidates,
                     "max_steps": args.max_steps, "max_wall_seconds": args.max_wall_seconds,
                     "max_bytes": args.max_bytes, "seed": args.seed},
-        "recipe": {"id": recipe_id, "task_id": args.task, "benchmark_id": args.benchmark,
-                   "backend_id": "sapien", "method": "SCRIPT_PLANNER", "provider": provider,
-                   "control_mode": control, "robot_id": robot, "release": "native-generation.v1",
-                   "robotwin_task_config": args.task_config},
-        "execution": {"python": sys.executable, "runtime_root": str(runtime_root),
-                      "project_root": str(runtime_root.parent),
-                      "source_path": str(runtime_root / "sources" / (args.benchmark + "-source")),
-                      "asset_root": str(runtime_root / "assets/maniskill"),
-                      "cache_root": str(runtime_root.parent / ".cache")},
+        "recipe": recipe,
+        "execution": execution,
     }
+    if args.benchmark == "robotwin":
+        spec["request"]["purpose"] = "NATIVE_VALIDATION"
     from local_platform.generation.provider_registry import code_sources, load_provider
     provider_files = [ROOT / name for name in code_sources(provider)]
     spec["execution"]["provider_source_sha256"] = {

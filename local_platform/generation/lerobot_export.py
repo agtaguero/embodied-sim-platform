@@ -22,7 +22,17 @@ from local_platform.generation.export_identity import verify_code_identity
 LEROBOT_VERSION = "0.4.4"
 
 
-from local_platform.data_assets.lerobot_schema import feature_mapping
+from local_platform.data_assets.lerobot_schema import feature_mapping, nominal_fps
+
+
+def training_instruction(metadata):
+    if metadata["profile"].get("timing_mode") == "robotwin_official_capture":
+        instructions = metadata.get("provenance", {}).get("episode_instructions")
+        seen = instructions.get("seen") if isinstance(instructions, dict) else None
+        if not isinstance(seen, list) or not seen or not all(isinstance(v, str) and v for v in seen):
+            raise ValueError("RoboTwin episode lacks official seen instructions")
+        return seen[0]
+    return metadata["task_id"]
 
 
 def frame_values(arrays, step, features, mapping):
@@ -46,8 +56,8 @@ def inspect_source(directory):
             raise ValueError("LeRobot v3 仅发布通过质检且原生成功的轨迹")
         current = feature_mapping(arrays)
         identity = digest(metadata["profile"])
-        nominal_fps = max(1, round(1e9 / float(np.median(np.diff(arrays["sim_time_ns"])))))
-        if schema is not None and (schema != current or identity != profile or fps != nominal_fps):
+        frequency = nominal_fps(metadata["profile"], arrays["sim_time_ns"])
+        if schema is not None and (schema != current or identity != profile or fps != frequency):
             raise ValueError("LeRobot v3 导出要求一致的字段、机器人控制规格及标称采样频率")
         if not metadata["profile"].get("robot_id") or not metadata["profile"].get("control_mode") or not metadata["profile"].get("command_fields"):
             raise ValueError("LeRobot v3 缺少机器人、控制方式或动作字段语义")
@@ -58,7 +68,7 @@ def inspect_source(directory):
             if family in families and families[family] != metadata["split"]:
                 raise ValueError("同源轨迹不能跨训练、验证或测试划分")
             families[family] = metadata["split"]
-        schema, profile, fps = current, identity, nominal_fps
+        schema, profile, fps = current, identity, frequency
     return manifest, schema[0], schema[1], fps
 
 
@@ -82,7 +92,7 @@ def write_and_verify(directory, destination, *, expected_code_sha256):
     try:
         for metadata, arrays in iter_episodes(directory, manifest):
             for step in range(metadata["T"]):
-                writer.add_frame({**frame_values(arrays, step, features, mapping), "task": metadata["task_id"]})
+                writer.add_frame({**frame_values(arrays, step, features, mapping), "task": training_instruction(metadata)})
             writer.save_episode()
             episodes.append({"episode_index": len(episodes), "metadata": metadata,
                              "source_fingerprint": source_fingerprint(metadata, arrays)})
@@ -98,7 +108,7 @@ def write_and_verify(directory, destination, *, expected_code_sha256):
         for step in range(metadata["T"]):
             row = reader[cursor]
             raw = parquet[cursor]
-            if int(row["episode_index"]) != episode_index or int(row["frame_index"]) != step or row["task"] != metadata["task_id"]:
+            if int(row["episode_index"]) != episode_index or int(row["frame_index"]) != step or row["task"] != training_instruction(metadata):
                 raise ValueError("官方 LeRobot 读回的轨迹、帧序或任务不一致")
             np.testing.assert_allclose(float(row["timestamp"]), step / fps, rtol=1e-6, atol=1e-7)
             for name, expected in frame_values(arrays, step, features, mapping).items():

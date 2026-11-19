@@ -30,10 +30,12 @@ ROLES = {"move_playingcard_away": {"playingcards"}, "place_container_plate": {"c
 MODELS = {"playingcards": {"081_playingcards": {0, 1, 2}},
           "container": {"002_bowl": {1, 2, 3, 5}, "021_cup": {1, 2, 3, 4, 5, 6, 7}},
           "plate": {"003_plate": {0}}}
-DISPLAY_FIELDS = {"execution", "identity_sha256", "available", "reason", "validation_status", "validation_evidence"}
+DISPLAY_FIELDS = {"execution", "identity_sha256", "available", "reason", "validation_status", "validation_evidence",
+                  "dependencies_ready", "dependency_reason", "validation_accepted_episodes",
+                  "validation_target_episodes", "validation_quantity_shortfall", "validation_note"}
 SCOPE = ("Recorded initial/terminal actor-origin predicates and direct gripper command caches; "
          "semantic mapping is supplied by the pinned recorder, not independently observed native handles. "
-         "Storage hashes, declared arrays, T+1 and dense-prefix timing are checked. "
+         "Storage hashes, declared arrays, T+1 and the recipe's native physics clock are checked. "
          "No physics replay, RGB content audit, intermediate predicate or motion-plan verification.")
 
 
@@ -96,9 +98,11 @@ def validate_spec(spec):
             {"completed_indices": [], "accepted_episodes": 0}, "Resumed candidates are outside this audit")
     recipe, request, execution = spec["recipe"], spec["request"], spec["execution"]
     task = recipe.get("task_id")
-    expected = dict(id=f"robotwin.{task}.randomized.script.v1", provider=PROVIDER, release="1.1.0",
+    modes = {"1.1.0": "native_dense_joint_position_velocity", "2.0.0": "xpolicylab_next_frame"}
+    require(recipe.get("release") in modes, "Unregistered semantic recipe")
+    expected = dict(id=f"robotwin.{task}.randomized.script.v1", provider=PROVIDER,
                     benchmark_id="robotwin", backend_id="sapien", robot_id="aloha-agilex", method="SCRIPT_PLANNER",
-                    control_mode="native_dense_joint_position_velocity", sampling_preset="randomized",
+                    control_mode=modes[recipe["release"]], sampling_preset="randomized",
                     robotwin_task_config="randomized")
     require(task in ROLES and all(recipe.get(k) == v for k, v in expected.items()), "Unregistered semantic recipe")
     require(recipe.get("execution") == execution, "Recipe execution differs from spec")
@@ -134,7 +138,7 @@ def audit_episode(meta, arrays, spec):
 
     recipe, request, execution = validate_spec(spec)
     require(meta.get("sha256") == digest({k: v for k, v in meta.items() if k != "sha256"}), "Episode checksum differs")
-    data, steps, uncompressed = validate_arrays(arrays)
+    data, steps, uncompressed = validate_arrays(arrays, profile=meta.get("profile"))
     require(meta.get("schema_version") == "local-generation-episode.v1" and type(meta.get("T")) is int and
             meta["T"] == steps <= request["max_steps"], "Episode transition count differs")
     require(meta.get("uncompressed_bytes") == uncompressed and meta.get("arrays") ==
@@ -166,11 +170,14 @@ def audit_episode(meta, arrays, spec):
             "Actor pose precision/shape differs")
     require(cache.dtype == np.float64 and cache.shape == (steps + 1, 2) and np.all((cache >= 0) & (cache <= 1)),
             "Gripper cache must be float64 T+1 by 2 in [0,1]")
-    order = profile.get("state_actor_order")
+    two_stage = recipe["release"] == "2.0.0"
+    order = ([f"{i}:{name}" for i, name in enumerate(provenance["actor_order"])]
+             if two_stage else profile.get("state_actor_order"))
     require(isinstance(order, list) and len(order) == poses.shape[1] and
             all(isinstance(v, str) and v.startswith(f"{i}:") and len(v) > len(f"{i}:") for i, v in enumerate(order)),
             "Invalid canonical actor slots")
-    roles, bindings = profile.get("semantic_objects"), profile.get("semantic_object_bindings")
+    roles, bindings = ((provenance.get("semantic_objects"), provenance.get("semantic_roles")) if two_stage
+                       else (profile.get("semantic_objects"), profile.get("semantic_object_bindings")))
     expected_roles = ROLES[recipe["task_id"]]
     require(isinstance(roles, dict) and set(roles) == expected_roles and isinstance(bindings, dict) and
             set(bindings) == expected_roles, "Semantic role keys differ")
@@ -184,21 +191,29 @@ def audit_episode(meta, arrays, spec):
                 "Native role/model binding differs")
     require(len(set(roles.values())) == len(roles), "Semantic roles share one actor")
 
-    mask = data["command__valid_substeps"]
-    require(mask.dtype == np.bool_ and mask.shape == (steps, 15), "Dense prefix shape differs")
-    counts = mask.sum(axis=1)
-    require(np.all(counts > 0) and np.all(mask == (np.arange(15) < counts[:, None])) and np.all(counts[:-1] == 15),
-            "Invalid dense command prefix")
-    physics = int(counts.sum())
-    require(type(quality.get("physics_steps")) is int and quality["physics_steps"] == physics, "Physics count differs")
-    frequency = profile.get("physics_frequency_hz")
-    require(type(frequency) in (int, float) and frequency == NATIVE_PHYSICS_FREQUENCY_HZ,
-            "Invalid fixed native physics frequency")
-    expected_times = np.asarray([0] + [round(int(n) * NATIVE_TIMESTEP_SECONDS * 1_000_000_000)
-                                      for n in np.cumsum(counts)], dtype=np.int64)
-    require(np.array_equal(data["sim_time_ns"], expected_times), "Physics clock differs")
-
-    endpoints = profile.get("predicate_endpoints")
+    if two_stage:
+        indices = data["state__physics_step"]
+        require(profile.get("timing_mode") == "robotwin_official_capture" and
+                indices.dtype == np.int64 and indices.shape == (steps + 1,) and
+                indices[0] >= 0 and np.all(np.diff(indices) >= 0), "Official capture clock differs")
+        physics = int(indices[-1] - indices[0])
+        frequency = NATIVE_PHYSICS_FREQUENCY_HZ
+        endpoints = {stage: provenance.get(stage + "_endpoint") for stage in ("initial", "final")}
+    else:
+        mask = data["command__valid_substeps"]
+        require(mask.dtype == np.bool_ and mask.shape == (steps, 15), "Dense prefix shape differs")
+        counts = mask.sum(axis=1)
+        require(np.all(counts > 0) and np.all(mask == (np.arange(15) < counts[:, None])) and np.all(counts[:-1] == 15),
+                "Invalid dense command prefix")
+        indices = np.r_[0, np.cumsum(counts)]
+        physics = int(indices[-1])
+        require(type(quality.get("physics_steps")) is int and quality["physics_steps"] == physics, "Physics count differs")
+        frequency = profile.get("physics_frequency_hz")
+        require(type(frequency) in (int, float) and frequency == NATIVE_PHYSICS_FREQUENCY_HZ,
+                "Invalid fixed native physics frequency")
+        endpoints = profile.get("predicate_endpoints")
+    captured_times = np.asarray([round(int(n) * NATIVE_TIMESTEP_SECONDS * 1_000_000_000) for n in indices], dtype=np.int64)
+    require(np.array_equal(data["sim_time_ns"], captured_times - captured_times[0]), "Physics clock differs")
     require(isinstance(endpoints, dict) and set(endpoints) == {"initial", "final"}, "Missing predicate endpoints")
     result = {}
     for stage, frame in (("initial", 0), ("final", steps)):

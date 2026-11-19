@@ -5,7 +5,7 @@ import numpy as np
 
 from local_platform.data_assets.dataset import source_fingerprint
 from local_platform.native.content import digest
-from .lerobot_schema import feature_mapping
+from .lerobot_schema import feature_mapping, nominal_fps
 
 
 class ExportSummary:
@@ -15,7 +15,7 @@ class ExportSummary:
         self.lerobot_schema, self.families, self.count = None, {}, 0
 
     def add(self, metadata, arrays):
-        fps = max(1, round(1e9 / float(np.median(np.diff(arrays['sim_time_ns'])))))
+        fps = nominal_fps(metadata['profile'], arrays['sim_time_ns'])
         self._add(metadata, arrays, fps, source_fingerprint(metadata, arrays))
 
     def add_metadata(self, metadata):

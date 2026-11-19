@@ -10,9 +10,9 @@ def generate(spec, output_dir, emit):
     recipe, execution = spec["recipe"], spec["execution"]
     variant = recipe.get("sampling_preset")
     expected = {"id": f"robotwin.adjust_bottle.{variant}.script.v1", "task_id": "adjust_bottle",
-                "benchmark_id": "robotwin", "provider": PROVIDER, "release": "1.1.0",
+                "benchmark_id": "robotwin", "provider": PROVIDER, "release": "2.0.0",
                 "backend_id": "sapien", "robot_id": "aloha-agilex", "method": "SCRIPT_PLANNER",
-                "control_mode": "native_dense_joint_position_velocity", "robotwin_task_config": variant}
+                "control_mode": "xpolicylab_next_frame", "robotwin_task_config": variant}
     if variant not in ("clean", "randomized") or any(recipe.get(k) != v for k, v in expected.items()):
         raise ValueError("Unregistered adjust_bottle recipe/robot/controller binding")
 

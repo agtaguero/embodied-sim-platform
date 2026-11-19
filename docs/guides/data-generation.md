@@ -41,10 +41,12 @@ JSON 记录 profile、provenance、quality、源家族、划分及数组摘要�
 | `state__*` | T+1 | 仿真特权状态，默认不作为策略输入 |
 | `command__*` | T | 实际控制命令，与测量状态分开 |
 | `rewards`、`terminated`、`truncated` | T | 奖励及终止/截断；终止标记仅允许在末转换 |
-| `sim_time_ns` | T+1 | 从 0 开始严格递增的 int64 仿真时间 |
+| `sim_time_ns` | T+1 | 从 0 开始的 int64 仿真时间；RoboTwin 官方动作边界允许同一时刻两次采样，其他配方严格递增 |
 
 profile 明确关节顺序、单位、参考系、四元数顺序、相机及频率，不能按数组长度猜测控制语义。
-RoboTwin 的密集驱动子步和有效掩码保留原样；其测量 `joint_action` 不冒充控制命令。
+RoboTwin 官方阶段二以当前采样帧为状态、下一采样帧为动作；机械臂关节字段来自驱动目标。历史密集驱动轨迹按其冻结 profile 读取。
+每个新 RoboTwin 回合的 NPZ 用一维 uint8 数组 `episode__robotwin_joint_path` 保存原生双臂路径文件；
+该字段按回合存储，随原始数据和 LeRobot 溯源副本导出。
 写入、发布和读取接口位于 `local_platform/data_assets/dataset.py`，训练侧可使用
 `iter_transitions(dataset_directory)`，不从 MP4 反解观测。
 
