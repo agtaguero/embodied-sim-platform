@@ -1,0 +1,3337 @@
+{
+  "baseline": "3cd90e2e296e606d278d638fffe80be28b737ad8",
+  "reference": {
+    "robocasa": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07",
+    "mimicgen": "b89c3b5e02927ceb8599401cc01551a8da21fbf8",
+    "nvidia_human_release_revision": "522e4ffa3bb9d9729f79b241c65fc9e589f2659c"
+  },
+  "scope": "RoboCasa365 pretrain/human release for each registered recipe",
+  "counts": {
+    "tasks": 43,
+    "published_episodes": 4601,
+    "local_prefix_episodes_verified": 430,
+    "full_mask_verified": 0,
+    "prefix_matches_verified": 0,
+    "prefix_differences_verified": 0,
+    "unresolved_prefix": 43,
+    "official_selection_reruns": 0
+  },
+  "selection": {
+    "official": "read mask/100_demos, sort by numeric demo suffix, start=None and n=None before subtask parsing",
+    "local": "LeRobot episode indices 0..9 before subtask parsing",
+    "trajectory_fingerprint": "SHA-256 of concatenated 32-byte SHA-256 digests of C-order native float64 actions and flattened MuJoCo state arrays"
+  },
+  "tasks": {
+    "AdjustToasterOvenTemperature": {
+      "release": "pretrain/atomic/AdjustToasterOvenTemperature/20250820/lerobot.tar",
+      "archive_sha256": "a4408614a466d37211fa8d5971bdbd6def9c5d341d61ee73d5be0716d4d9496d",
+      "box_url": "https://utexas.box.com/shared/static/h0b3914va87p9d23o1efibppvvzc5j55.tar",
+      "episodes": 107,
+      "local_archive_files": 758,
+      "remote_release_files": 758,
+      "episode_index_range": [
+        0,
+        106
+      ],
+      "dataset_date": "8-20-2025",
+      "local_input_sha256": "f3da2ef988b248910e1fa068a78b268668eac3cadab5f93db76e34a1dc4ca5a6",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_toaster_oven/AdjustToasterOvenTemperature.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_toaster_oven/AdjustToasterOvenTemperature/2024-05-02/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:107"
+      },
+      "local_first10_fingerprints_sha256": "e45a57ab6ede7242c1be7553ec1f6f4a73fd9d24268b561e2f92b0dba0d6bdd4",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "f5e8f3135f0d57cc668faba276451226bc8843de982d409834ad7f2266219432",
+      "nvidia_size": 69437440,
+      "box_size": 69437440,
+      "lerobot_tar_payload_end": 69429760,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/AdjustToasterOvenTemperature/20250820/lerobot",
+        "pretrain/atomic/AdjustToasterOvenTemperature/20250820/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "19c55fa15d6dab1d017c55be734beaab7d7af14b047b0471dffc19e4607b9720",
+        "9fd83c39550af07c98d6cb241b2589652ce1f4d89d4f130e9157d27983ca0b51",
+        "6111112c1f4e9eafbb0c6d0976fe6dfd7ac566aa1b87a0954425bd9a01d5e373",
+        "cf350bbd24e0e80e3b378178ee1b75bc627b8c3e107e8d48b8cd2cebbc6c9859",
+        "f09f272a834f73f419c0f028200a1c140b560a5a0704dcec267d1c37d920cdce",
+        "fe6df268e401d06c41fad8d800d5e90013ddd4db5776b85b42dc178df90926e4",
+        "e8ba9b3b58cc755c5c0370352075ce090d2c66b8fe2de5a6fde0ac93943c42c1",
+        "a332bdc095e0b19e1bba2a96d9c723a5acee04ae1d007917b18218417ca8a73a",
+        "c1b2256ca773b2bbb269aada4f23694576459bfea46718d878ac2138a1d24ef5",
+        "a4e7e9cc68bad5b82cb740878f20bf97e036c11dd9cea044c10a0a3b4f4d4904"
+      ]
+    },
+    "AdjustWaterTemperature": {
+      "release": "pretrain/atomic/AdjustWaterTemperature/20250820/lerobot.tar",
+      "archive_sha256": "0393e3dd472728420151e1f01f92a00d9a7ff4c7a405fc420d2e667e6f4735f6",
+      "box_url": "https://utexas.box.com/shared/static/77clgoo7yroaco02944g39qz7ptvg2se.tar",
+      "episodes": 106,
+      "local_archive_files": 751,
+      "remote_release_files": 751,
+      "episode_index_range": [
+        0,
+        105
+      ],
+      "dataset_date": "8-20-2025",
+      "local_input_sha256": "770138366015ec5ceb75abd746ae9ed7f520183126051c811039d0d8a197cc94",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_sink/AdjustWaterTemperature.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_sink/AdjustWaterTemperature/2024-04-25/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:106"
+      },
+      "local_first10_fingerprints_sha256": "2faea39cf92fd1432bb72d810e9a2cfb4550737f0d094a5d665093d8c9bf0919",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "dfe34bffee23b07f1dad46ae968ee08071ed82658e95cb02a5450151b241bc15",
+      "nvidia_size": 68597760,
+      "box_size": 68597760,
+      "lerobot_tar_payload_end": 68589568,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/AdjustWaterTemperature/20250820/lerobot",
+        "pretrain/atomic/AdjustWaterTemperature/20250820/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "47d207ba345f1cda57cf4fe2b12dd1a816d17c6aa03bd05933b555c75391c643",
+        "d485c57ab42b6e64af566758bd4542e1c3c07697d1c41f49d3b8053a66eb3771",
+        "1925c1f093e6066e2738be33c0ca2f05ab5bbd3c79cc12880300bbb428d84e34",
+        "e26e23618ce1dfa661c502cb236f2216e0d0dac878c8844a84e7d0eeaf6803dd",
+        "ce86af5606a9c93e9e8e4fd011e5fcec03824a76aa39e7d4c6d713dcf2bea9a3",
+        "383ee4af7ff759b84712fc0403207a3d1af5e3ecbedd0dcd04664565363b1839",
+        "6e4b837c20097fef6cafac3786df97675468b2a762020f93a404e1d6d3d0891b",
+        "b88baeb61f2e767e97c29e7bc962a44f270c195a9cbb176236b2805700cd13cb",
+        "1a9d5fdb09de9884529358a35ec0ff2ef35237696522c20b67f5937f9618cecf",
+        "3188ef08f1a97e49a5028341ad28744676e6bc2dd22a48d6d40d16f034d89ade"
+      ]
+    },
+    "CloseBlenderLid": {
+      "release": "pretrain/atomic/CloseBlenderLid/20250822/lerobot.tar",
+      "archive_sha256": "43657ad7d0d23c1892221419cf24acf344e5a60db8a9c786f8d3bb1b7d0ab6a9",
+      "box_url": "https://utexas.box.com/shared/static/1as1s7dfkjkix7wziaz8629u6dj24tm2.tar",
+      "episodes": 106,
+      "local_archive_files": 751,
+      "remote_release_files": 751,
+      "episode_index_range": [
+        0,
+        105
+      ],
+      "dataset_date": "8-22-2025",
+      "local_input_sha256": "4c60e3884fdfe36fcfb1160b73d410d8a0bd7580b3332759a49a4c6a0a9a1dcf",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_blender/CloseBlenderLid.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_blender/CloseBlenderLid/2024-04-24/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:106"
+      },
+      "local_first10_fingerprints_sha256": "347bc64d19878d42c6b3d7388af12a6fdb8bfd8db0ae2a6cd0827ba645d4c3cf",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "200c679031ee181c412fb68019c8ad070d0e62e96db9e503c36c0c0f5367d403",
+      "nvidia_size": 129208320,
+      "box_size": 129208320,
+      "lerobot_tar_payload_end": 129202176,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/CloseBlenderLid/20250822/lerobot",
+        "pretrain/atomic/CloseBlenderLid/20250822/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "6a47f876fb8dc4dcfefae5bd95f01ab71cfc906ba12af31eaa66dfbfc3c214d7",
+        "d172b454677b2e47fe9d580020394a5814f877eb314d71bd450e375a9a6fa8da",
+        "9880d0f7185b4ff57f29dd82abfbfa7dc1eeda1567b1eb9b003e2f7fc5bb1c7b",
+        "69c5ede82e53c15e2724302a63750fd8f5ea3ba146e28dd25cf60db0ab6ea92e",
+        "d8e59a28fbba726d4e518861d34552db7c70f11bbd79e6bce2fd1b7448317c84",
+        "78d627b135db0bc223b1a378bf09fe3720ced8a7dfebbaf113d682c0c57193c6",
+        "c8debb02c228b626ee30ada977cb31ffe2fb64e36e88ee88412b7e6dbb6b50eb",
+        "efd2312d967f4410e9a57c60eba82a9fbc763da6faea48be3827e1697952f681",
+        "ead2eb3ab6fb51f4ecf23364b586b943355ee68dd9609d612d8533792efe103f",
+        "3f4be441adb8378a254fb85fbd5c03b86e763c4f353985aeca87b3a85162e7b4"
+      ]
+    },
+    "CloseCabinet": {
+      "release": "pretrain/atomic/CloseCabinet/20250819/lerobot.tar",
+      "archive_sha256": "0373209757fba4bc4129a6d864990d3431cd44baa581a79ae94d35893b899664",
+      "box_url": "https://utexas.box.com/shared/static/56pi6wwsjhqzza7ezke6jxz66kf6ph9d.tar",
+      "episodes": 105,
+      "local_archive_files": 744,
+      "remote_release_files": 744,
+      "episode_index_range": [
+        0,
+        104
+      ],
+      "dataset_date": "8-19-2025",
+      "local_input_sha256": "5467bf21ef5ab2d48f25ae5d82e08ed4c83d4b62ad87ecfdd46e1e1c8ba20cc7",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/CloseCabinet.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_doors/CloseCabinet/2024-04-29/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:105"
+      },
+      "local_first10_fingerprints_sha256": "dc757f152bac12ad5d472d41c433ff4b28d911230079ff016a86d215a155b940",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "adb877f79ff4af4c0fc606158157943c99ab81bce5772add24c91bbaef648936",
+      "nvidia_size": 114145280,
+      "box_size": 114145280,
+      "lerobot_tar_payload_end": 114141696,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/CloseCabinet/20250819/lerobot",
+        "pretrain/atomic/CloseCabinet/20250819/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "3cb791cbbd6ff02c7a8bf512e5df26adb3f88dbcdd3a976c7e7000048217d44f",
+        "a0646bd9af9ace44c65f215c1b0549d3016aaf0bfb94facbc2081b4b5cf7b28a",
+        "8d2db7382c959f3950d6837878295802fcd94fa6067fac05480b25c191c539cc",
+        "e2f475ed086ef3a815d0d51d5be5d698cd60afd175f7ee85d8567e39ad47c0ef",
+        "f19bb58e46dd239e4c731016d1b76f576c670d5813e8fa0de20b2ada7df1c5fa",
+        "edc20f6d521b68f4344ddeb5a62f568f1b4844895382dad9684666a8079b0cd6",
+        "807b7d7081bbaeb4e6f4a0f2a96d5667456a3f250c32d3de181eda8be4e5d577",
+        "5f9d2e53018f7d2a0d1eabdb8ce7965cd44c969bfa6065cfabf91bca2527b648",
+        "1b730122cb833ec17b901c7f57f73169ec03197aa1d6ad873f02dc64b954f054",
+        "99f7540dcfac88f7797be5f19a62bc79d19912337d01bba8044a90c4eaf7190d"
+      ]
+    },
+    "CloseDishwasher": {
+      "release": "pretrain/atomic/CloseDishwasher/20250820/lerobot.tar",
+      "archive_sha256": "d7f337078d97a8d95fcf3e0b1441feb2495f751389709dd77346937f428a7fba",
+      "box_url": "https://utexas.box.com/shared/static/lkpqf4q36zwcne7yf3cfs7nuceha7rjc.tar",
+      "episodes": 111,
+      "local_archive_files": 786,
+      "remote_release_files": 786,
+      "episode_index_range": [
+        0,
+        110
+      ],
+      "dataset_date": "8-20-2025",
+      "local_input_sha256": "62c025ebe3748b8132a35890651c411b8fb1dfa10f19ce254c10b27cd72be57e",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/CloseDishwasher.json",
+      "template_source_path": "/data2/abhim/robocasa/robocasa_dc_pilot/20250701/Layout-2/CloseDishwasher/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:111"
+      },
+      "local_first10_fingerprints_sha256": "55ae29bea6fb8f78a5a4a694d4354739657b4f367060cf0a5b1124955bb74048",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "85bd157e0803784eadb85e95b287bba40def019d9a70f7b08fb14d1a4caef3b6",
+      "nvidia_size": 67338240,
+      "box_size": 67338240,
+      "lerobot_tar_payload_end": 67329024,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/CloseDishwasher/20250820/lerobot",
+        "pretrain/atomic/CloseDishwasher/20250820/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "f7ca22331a4619af9e2859ef72c54fe0eee5daf4fe7b442ff894e713d5129f9e",
+        "2f6a48cd9ef807d7d6ab97183002aa7eadbf8ae24e7158e0dc11d25027538f84",
+        "7873164779b8265023116fa5b38ecd4dd732358c750306f3d6df11993e99fb87",
+        "164b178721fff179ae2c46f84fc16408f6b73d1f2e0d9453db29646cff1749df",
+        "ca3e9051fd7790c50290c9f5c162ab71ef6ddd4a80c68bd227bc036108f94df1",
+        "d003db7179aeed6d19d4b8cc6f3ea61aeb4735c35b74a73e85ce7a9ed7f46910",
+        "d62d6d9ca01ce5f8213447627ba37150dc6ee9a31835881634fcec647cbca82d",
+        "5d3c68cd74057617b926a0076dd9d77185e5b284670d2e6b4c86f6ce8acee22f",
+        "5fb635d0d13423ad794c6e985a13aeb728de8dabed57a13d2f197fb8c101dd97",
+        "2e90046787380678adb99997111ef80f596da4ad0c4464bdcabd1a4dc8c984af"
+      ]
+    },
+    "CloseDrawer": {
+      "release": "pretrain/atomic/CloseDrawer/20250819/lerobot.tar",
+      "archive_sha256": "6905cfe14069b11a482defe0097dfd7359e5e53712f867ab5c18baff7d5018bf",
+      "box_url": "https://utexas.box.com/shared/static/nvrtrm29t0i438c1g1erlvqhxttnl46f.tar",
+      "episodes": 110,
+      "local_archive_files": 779,
+      "remote_release_files": 779,
+      "episode_index_range": [
+        0,
+        109
+      ],
+      "dataset_date": "8-19-2025",
+      "local_input_sha256": "66f20a5f2dafbe564033b9d6da338a345410fcd818832446719afc6f057396ec",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_drawer/CloseDrawer.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_drawer/CloseDrawer/2024-04-30/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:110"
+      },
+      "local_first10_fingerprints_sha256": "845aae23955374e2dad63a0b33b489341db256fa93db73ec45a5e9eb98764e01",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "d0515da7552afcba5c893ffc24fbda76de50741bf42d592db6d37b9bf0803982",
+      "nvidia_size": 63846400,
+      "box_size": 63846400,
+      "lerobot_tar_payload_end": 63840256,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/CloseDrawer/20250819/lerobot",
+        "pretrain/atomic/CloseDrawer/20250819/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "36638f27185e31078e94d250608eb0076e99a67a3ed028f320a1e682284616a2",
+        "75371753db72db350657ce76ff8d7606447a9da835e6b2b4f52442ca61090d92",
+        "bfc421af6f51ced12447be3f62115dd09f7eb41549e2dac37484adfce2c660f3",
+        "44340e41ba053ff96940c33ef4d36fcefd5ab31b1d4210414a56275ece691ab3",
+        "73fdc8f2c55be3e73e96af8f53c6a2e56e9dc0bcfd828e4390088f7b057d9386",
+        "0ec54c274e3ab627759f539b4c08fdc89ce1fdf7651879e5a4c5c46d42e0ccbb",
+        "7d454905e1735c43b24ba119e60bda271f6cad4f81039fc2ba1c65500bd2409d",
+        "944d83ae9b009ad9e92caaa794765106604edf4825de1c108628e847d641f56a",
+        "bb03244ec627ffb250010cf07571a69f5e75060ebd88c902f1f8725b76ec62b9",
+        "66507c64cfea247fa1cc480e12ad48fb474ed75f52e4787ca74aee3f21432291"
+      ]
+    },
+    "CloseElectricKettleLid": {
+      "release": "pretrain/atomic/CloseElectricKettleLid/20250820/lerobot.tar",
+      "archive_sha256": "2b3c92291939a9f3acc09001e6cf1bbda2f2728ff39cd265afdb9a5ee5d5c34f",
+      "box_url": "https://utexas.box.com/shared/static/oz6gswnxtuov5smcaty1k6bsbpwaa7pa.tar",
+      "episodes": 102,
+      "local_archive_files": 723,
+      "remote_release_files": 723,
+      "episode_index_range": [
+        0,
+        101
+      ],
+      "dataset_date": "8-20-2025",
+      "local_input_sha256": "72b903e98ceea3e2de38a0d5736103a8abbc4982695397357ad4e5d8fe9345d0",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_electric_kettle/CloseElectricKettleLid.json",
+      "template_source_path": "/data2/abhim/robocasa/robocasa_dc_pilot/20250701/Layout-2/CloseElectricKettleLid/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:102"
+      },
+      "local_first10_fingerprints_sha256": "88734d086ce8b7f80a6dc72c64d446fc339243aa9f56ca81fe90635d0c112308",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "030930b81660b7e5a3eef00c7d29d12df8e851db49959edf9337ddaed3a29229",
+      "nvidia_size": 36771840,
+      "box_size": 36771840,
+      "lerobot_tar_payload_end": 36766720,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/CloseElectricKettleLid/20250820/lerobot",
+        "pretrain/atomic/CloseElectricKettleLid/20250820/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "1da6f0e1bc9ed83f348cc55fe5664ad9833d12bb262290ac5173cb7360ba6733",
+        "9c5dc2fdf2ffbdfc4743b1d964d2b8de37ec818c2c7392693f066aedade4e97f",
+        "3959d0b512589e49524d1ae8f20972ab9a91227d31f0d4b98f0fc4df82cfac19",
+        "084cd44cf987304aad8df759319d06aa8ce44574a712bce24cec278f6f0b70e7",
+        "95d9404f0c6bddd6a85ea8b2deb0ea5586fce7cc805f5a6d19a7f4576ff0c04d",
+        "1cc99cc425c6445d5e12726948be1b1d2d676cbe19488ae63282cf9400fb650c",
+        "20b63a74a708d1f07f7af2a3026b9e8fca93ebbbdc01c8df04af8cd0b19a0ad5",
+        "67ffa9985529141323d45e5fd5fb8a8ca3de38db8156356b4b76a6ff8f443c10",
+        "b704efcfec4fc12c61246143966f179b70fdb49475b576091947754dba0b05d5",
+        "6bdd60fedbf66181d40e1682165e8d0d4dbefc1bd02dea047e4c28121e160729"
+      ]
+    },
+    "CloseFridge": {
+      "release": "pretrain/atomic/CloseFridge/20250819/lerobot.tar",
+      "archive_sha256": "a493a71d38760d64d5467abe63a06c98dd3c83a266b65f43b91d1c1b8534ca87",
+      "box_url": "https://utexas.box.com/shared/static/kd9kx4l400jyq06uyc0cqdmfclc1s7gx.tar",
+      "episodes": 106,
+      "local_archive_files": 751,
+      "remote_release_files": 751,
+      "episode_index_range": [
+        0,
+        105
+      ],
+      "dataset_date": "8-19-2025",
+      "local_input_sha256": "afcb4826fc11c1b9bacec88745798a91d115ec191ad8d7290410cfffb2760083",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/CloseFridge.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_doors/CloseFridge/2024-04-29/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:106"
+      },
+      "local_first10_fingerprints_sha256": "db57637ee6acc29020f0b276747fae5f1f4769eb972c72a9ba750aba422a307c",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "aeca37e7b06d5f4a81057551c1f5bc4591d618dc7e410f27ca9505ba2257053f",
+      "nvidia_size": 108646400,
+      "box_size": 108646400,
+      "lerobot_tar_payload_end": 108644352,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/CloseFridge/20250819/lerobot",
+        "pretrain/atomic/CloseFridge/20250819/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "eb8513bf73de604a7bf8b3934c7a49c81ae80ebfa47f1fab4d37359ac52f5a37",
+        "1638b44c347f6d32b9621bc0d8f7e38683f141a34fdaf53c285fb67397f1c192",
+        "9790e626337a27e54240dc1707bdf5ba8d1c9bb08c1845a3c683b8a0b999f9f7",
+        "72ca032b14a08b12ca280f3c0eac086a18b22dda5874ee92bdc779ef1e1f8d73",
+        "84ae365c71673a24ca0351b8b88915a7a295717deed2fc539d12592540c77b34",
+        "2c8ffb32c23b320d038c7f4f45731151883664b38493de4605191197890f1013",
+        "1920c497450b392950a9d886ceda9d986c54d539857935a81a20b1461385b8c2",
+        "541e4b45d06b1c29df34637b83027ca8b2db27bb8a322c434e319ebaa192de01",
+        "017dcb136baecf926da2338075fabb8710d3098cb1152aa9b1edbeb89fd24f34",
+        "5769bcbe8944acd422aa5d8c963d69f7af171c07a6787d16c8a8377f55908745"
+      ]
+    },
+    "CloseFridgeDrawer": {
+      "release": "pretrain/atomic/CloseFridgeDrawer/20250821/lerobot.tar",
+      "archive_sha256": "4ce31e99b52f7e60dd6d95d3f245787d862f470e91e3eab90aeebe74b3b29f65",
+      "box_url": "https://utexas.box.com/shared/static/qrz4lv549vz3eln4u1xx99i5kxfksmjo.tar",
+      "episodes": 111,
+      "local_archive_files": 786,
+      "remote_release_files": 786,
+      "episode_index_range": [
+        0,
+        110
+      ],
+      "dataset_date": "8-21-2025",
+      "local_input_sha256": "bfef9ae000f615765e99473715bb04b8b37fd3e01e8178c784c8bbdf6ce7611d",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_drawer/CloseFridgeDrawer.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_drawer/CloseFridgeDrawer/2024-04-30/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:111"
+      },
+      "local_first10_fingerprints_sha256": "81cb0b09859a8bd83297b4b060df74dfca8110d193461901cb4492459aaab40f",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "c726e2f4a84176cc66bcbd0d7d833d9f142133a8587e48c32edb453ec1e97daa",
+      "nvidia_size": 62771200,
+      "box_size": 62771200,
+      "lerobot_tar_payload_end": 62760448,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/CloseFridgeDrawer/20250821/lerobot",
+        "pretrain/atomic/CloseFridgeDrawer/20250821/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "222aa1c7af084f4031e5ca332cc3960421ea498919a2bc6b7e67b64a61a185bd",
+        "5fe50f77406d9254d1085b4c279f7594e8cdb48cf06c9da8b283539433effb52",
+        "50db66acb6cf19ea4463f2d54bcfedd134474a1c5d46a8ef830e03024f8ad2d2",
+        "f92f7c6ecad3765001e429b7aad606c36e773929964019dd8efadb1b9feebfed",
+        "d378a0213fbb5ba50f3e18d20a01df865593a40d2d450e021a50e4f079fcc799",
+        "60fbe15faa114be31419d3627a1fd504ed439089f9be9d0fc580386ecf85a53e",
+        "f65115083a2aadf75e5fbe9febb5d422fc411f25f866c9510bb769c0ec86ea88",
+        "4adf55da6c31da3b03732c159b4d335dba6d67f85e2c63445f8b6baf2817c531",
+        "8ea99d60b30c3ca3adf6a4d9e704e6f610df3dad08b75bee4eab2dc8c4418c7b",
+        "66807463680417c2d289338a85e7d3e19484dbd64947078676d6b8583dd61d23"
+      ]
+    },
+    "CloseMicrowave": {
+      "release": "pretrain/atomic/CloseMicrowave/20250819/lerobot.tar",
+      "archive_sha256": "c5c84a7aa3cded0c91d3fa926c892c3dbbd4e062ea3e54c3f82c3a20f5b41a90",
+      "box_url": "https://utexas.box.com/shared/static/wiunvswubst88t8x7cy00udi4k7q78jr.tar",
+      "episodes": 105,
+      "local_archive_files": 744,
+      "remote_release_files": 744,
+      "episode_index_range": [
+        0,
+        104
+      ],
+      "dataset_date": "8-19-2025",
+      "local_input_sha256": "47a5cf704c9d83b85ace681d0fafa1ca3dcb3a0100800dc60171f2b32b4b7a76",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/CloseMicrowave.json",
+      "template_source_path": "/data2/abhim/robocasa/robocasa_dc_pilot/20250701/Layout-2/CloseMicrowave/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:105"
+      },
+      "local_first10_fingerprints_sha256": "1710e574f0a3311f7c3e2afaaf35902d9a1111ee63f635b0ddf54f3c1c721316",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "3c4de7156cb9ce85ecc1311590e88589734d9612a9356423fb553c9f994306ab",
+      "nvidia_size": 80506880,
+      "box_size": 80506880,
+      "lerobot_tar_payload_end": 80500736,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/CloseMicrowave/20250819/lerobot",
+        "pretrain/atomic/CloseMicrowave/20250819/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "1da4bba92acb250d26a06f3a44ea3dfe71e293b200f53741135acf28158f6a0f",
+        "1e23c5a207c547e7c5ff64f8e46e4fdffbda90d78811a025f5404ca4a0dd6c8f",
+        "e3b9a0f2c7fee7dd470863268dab65dc935a2c75bbcef70d66c570364f607293",
+        "75a727b2c21185a151da818c959b442caa155cb25c1174cb43f07890dda7d86e",
+        "19db0985dee61c9ec8b3105bd4612ebb750ff10e090021cfb8f54904b9b09417",
+        "e463020ffe4998d1e4ce9b2876a76536d93288a8b24ce0bef7ad9646d0644ce5",
+        "4b6d31e4b534d67cd2bf59da0dcda9a9008d59dddd3b9a20cc5724fabf55cac9",
+        "8bb4980f57592c14f88f21b795b238e7831c039212c06be0d0348a06076f8581",
+        "dab63ba12665b8d2410fb53dfe85f8e8885896b785860ec25088ca7f31375a05",
+        "b8206572b87b137213670fd9e90ccf16d329960743ec78e902140dbfa6a0e3fa"
+      ]
+    },
+    "CloseOven": {
+      "release": "pretrain/atomic/CloseOven/20250820/lerobot.tar",
+      "archive_sha256": "4c054d3e0f7a53c07d4974ea7713323b755c2b4890eed6b0ee170ef367ab5bd3",
+      "box_url": "https://utexas.box.com/shared/static/ylq3hkrw6mfhtf9e8cagyb3popophtcc.tar",
+      "episodes": 107,
+      "local_archive_files": 758,
+      "remote_release_files": 758,
+      "episode_index_range": [
+        0,
+        106
+      ],
+      "dataset_date": "8-20-2025",
+      "local_input_sha256": "47c9f54582581db6f746761c33263d1011d003b135ba3b2993cbaf9567360265",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/CloseOven.json",
+      "template_source_path": "/data2/abhim/robocasa/robocasa_dc_pilot/20250701/Layout-2/CloseOven/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:107"
+      },
+      "local_first10_fingerprints_sha256": "9a866b1b94dd410687cf6685640695afe5c6ef380344cd4404b0e428d4cbbfe4",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "7e71d1aeed194d2aa9ab482cf9771e38e81d000ca24b0184002d659ee89f8811",
+      "nvidia_size": 71864320,
+      "box_size": 71864320,
+      "lerobot_tar_payload_end": 71856128,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/CloseOven/20250820/lerobot",
+        "pretrain/atomic/CloseOven/20250820/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "c9113d14538d644341d2c524600e765864889ec5a603085c6eb50313884c3fa6",
+        "bd851ffad6b8584e383c5afb2ec6d2973f56579b8c17fcf432972d5ea7ebb924",
+        "ed51928dc3e9ca49c38b294f92d8e5836ce299f0b73987ab82580330621089c3",
+        "dc4717eef0e75ecb20bd151aa3ca2a91be00fbbe222aeb0f01298bb3a5fefc32",
+        "a64cac80bc7ad2964411df12b8a76bf58769bbc4940bc65b6f5be01592cb90cc",
+        "253e35dcdd806f0c63e6ac5747cd4cb678d63538426abc21ccb1ef65f25f3d94",
+        "47412c28a959d701a9059b93cd8acb14af7f2dc4fd7230675016f1a0b6069e8c",
+        "b031ea889ea5a5a9a3997d98d92509e19969141ff15dcfe839680027721c03ef",
+        "8f2f6a70be2764218b8d14f7b1b04bbf6f5a58e51654d7634c3ca3cf5af653df",
+        "9e6543b2567782f4b3eeb60691d3a24d52ac4fc78c940f7ea898bf487e68dd7c"
+      ]
+    },
+    "CloseStandMixerHead": {
+      "release": "pretrain/atomic/CloseStandMixerHead/20250820/lerobot.tar",
+      "archive_sha256": "daf6869f8cb1bae0da0bfcdd2fcf392e46e6a48c0b36b7c9f32232ca9c626cbb",
+      "box_url": "https://utexas.box.com/shared/static/hniiw8kidpmnkvllg3ntyq56n06jd66f.tar",
+      "episodes": 110,
+      "local_archive_files": 779,
+      "remote_release_files": 779,
+      "episode_index_range": [
+        0,
+        109
+      ],
+      "dataset_date": "8-20-2025",
+      "local_input_sha256": "e70ab58cb8475ae7ac4bb85bbf7fc3bf2be6b00ddbd82af0657bc56819095229",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_stand_mixer/CloseStandMixerHead.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_doors/CloseStandMixerHead/2024-04-24/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:110"
+      },
+      "local_first10_fingerprints_sha256": "4f97eeb864b116f630378db765a7f343aa174411dc553b58f617cf4ce41bb5ab",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "bdd90bb2862efbb35832642ede94dbaefe3bf0fd731263890f8cd66706304cd6",
+      "nvidia_size": 63805440,
+      "box_size": 63805440,
+      "lerobot_tar_payload_end": 63797760,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/CloseStandMixerHead/20250820/lerobot",
+        "pretrain/atomic/CloseStandMixerHead/20250820/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "e9a81273afa8f99a296d8d7e6a65a192e95a964ad113ab1be5ea391e90b1ec8b",
+        "204a87702a46ce668d409ae46b78e025a5647491f9481425a727bd993b685fc2",
+        "20046b7ed252d2811dd680ac0fd0130ecad070eb7fd7be560af13d7686bfd283",
+        "4c1c5c90bbc1605c63a2a7f74a2cec6a5ec6cfebce0a6a050d9305b0c8b58e15",
+        "6a8a2112ff70e7dfa993dbe95f908758a2e0fb065ccadc82d6275ea12c9077e2",
+        "899d95b2e052452257362ed5d4a1e75e88bb071606275889b5fa03d002bc00ce",
+        "f05700f74653ea3cecc58a20a9b5c6d2ff3d71438b9c694d2d91ce5ede4f6554",
+        "4cbe1694289bd4b2c6f346c9a5dc394fa68501b51423f0773ae0cc98658b9713",
+        "84c9ef9cf266cafa4b9a6ae07533272395d51e2d92fab28252dedbe4c17ecc18",
+        "170034ca02d04868e56e03fa8c082e621bf3fa5912f73e190d83f9a46221c669"
+      ]
+    },
+    "CloseToasterOvenDoor": {
+      "release": "pretrain/atomic/CloseToasterOvenDoor/20250820/lerobot.tar",
+      "archive_sha256": "9f27b03ec8ef77ff3f5b334c74c7ebe3a54e754ffda59568841f4b83e05645e4",
+      "box_url": "https://utexas.box.com/shared/static/tvqrihp393juqfv1a2715cuennr1m2g2.tar",
+      "episodes": 110,
+      "local_archive_files": 779,
+      "remote_release_files": 779,
+      "episode_index_range": [
+        0,
+        109
+      ],
+      "dataset_date": "8-20-2025",
+      "local_input_sha256": "bf545f737e6b115680133ade63fef96ce872a1278e90a29509ffb5b438ff96e6",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/CloseToasterOvenDoor.json",
+      "template_source_path": "/data2/abhim/robocasa/robocasa_dc_pilot/20250701/Layout-2/CloseToasterOvenDoor/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:110"
+      },
+      "local_first10_fingerprints_sha256": "3510e5acd2f2b3914b44b45e2f5a1d0c64363aed5bf337b21079850a68235f2c",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "59f589a45e4c3c7ee445797cef8d73c14551e8d12f6a3c775a496cf496cdbafc",
+      "nvidia_size": 75059200,
+      "box_size": 75059200,
+      "lerobot_tar_payload_end": 75056128,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/CloseToasterOvenDoor/20250820/lerobot",
+        "pretrain/atomic/CloseToasterOvenDoor/20250820/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "1927f5b33be7cbd67948426a708ac36c9b98e0e95bcc85898c7784ad174f3738",
+        "dd04b8cd944e279220dba4b344855e8e2afac4247a9e2e6a4000549a1dd32102",
+        "33f86d38e6586618e3aa20ac3b35b46e073d65204b483315bb5ff99b828c1572",
+        "5d3377c4fc91d11d7fa46d702d4b69a1775774fcea681ca1ae698704660190d5",
+        "ec5e405bd3279ddc5e1463db67b95530afdb61f9dc99189337c13eb3176063fc",
+        "0deaeebeefb87c2e17e6153db7ea5fd832d5e84ec1539b840f6826b06d44a266",
+        "9d272d43938dffed58b83f5d2dddd6ff4e9baf8e53e07b5f29ab23706b13e053",
+        "3a1f503e0b8a90d19885978920f72d545a69a2841909b39a1a8f2058211d9e73",
+        "324924c76e63f64c83d6f9f033dea6f1b4ed54aa70077d538b9bb7505a8ac1e6",
+        "76f854def0f2939c683b5dd2fbc1836f03913c7bf93d52c8ccd3e64e1837c594"
+      ]
+    },
+    "CoffeeServeMug": {
+      "release": "pretrain/atomic/CoffeeServeMug/20250819/lerobot.tar",
+      "archive_sha256": "5dc27159131f20bc084290a4d416ff1c33c72a6585e55c8e193d3ef5882b2587",
+      "box_url": "https://utexas.box.com/shared/static/ibwjkokuk5nbbty5tmted6x1ivhx8k2i.tar",
+      "episodes": 108,
+      "local_archive_files": 765,
+      "remote_release_files": 765,
+      "episode_index_range": [
+        0,
+        107
+      ],
+      "dataset_date": "8-19-2025",
+      "local_input_sha256": "407684684456fc0221950d0eedbd3e12c06ee9b1a8787ee16e4242e2eca02586",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_coffee/CoffeeServeMug.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_coffee/CoffeeServeMug/2024-05-01/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:108"
+      },
+      "local_first10_fingerprints_sha256": "51401c65e2cba3ecc15b3ff52653762bd5a57a8b51f4ae5e7139e501713a8c29",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "7ee89a1caab69aa33d2d426f0ee57aace8368c626c9353b48a2b9a7d92510d9d",
+      "nvidia_size": 68556800,
+      "box_size": 68556800,
+      "lerobot_tar_payload_end": 68549120,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/CoffeeServeMug/20250819/lerobot",
+        "pretrain/atomic/CoffeeServeMug/20250819/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "a2bf20278a20bfe68fb5cf5c00fd5fcfa6d38c11464ae599b1d5e29e2582feb8",
+        "e16c10b36c1f4732c3058e3952c16fc7d9b4239c29c34b6346638bed9ced62bb",
+        "1466e9fa6b82ff16f871e3c0823987f04172cacfbf10465ec76d0b6aa87a1654",
+        "d63d1268c91d6bb7ce177926ae21fd0d3c145da904a836a3c2c7bcbe41622f2f",
+        "dbf222e7d9af0c0b0f08a86c4364e71a6e714fe135a7b648914bd01dc03d08b3",
+        "6d136dae8c5897a1ab1b190240f8b153f2032889196c61f21ddd3cb61a53be59",
+        "e0b9e379dc3bf58c9665c8e58e0e6f4c148ec96db98059e58fd68eda5ceb5b67",
+        "fc869730a647ecbd1056190b035bbba9a7ef988cc67c2fc2d772ce009a38e6d2",
+        "3b02559cb13b0d333b74123dadc4b6db37192d0eb4c59fc07030a65b0f79bdc2",
+        "eba07c91c4d1809c19068aac7a48c544f76c414aeab509742af3bc87dabb4059"
+      ]
+    },
+    "CoffeeSetupMug": {
+      "release": "pretrain/atomic/CoffeeSetupMug/20250819/lerobot.tar",
+      "archive_sha256": "7ca9e658f72b930455f2a75ec8d4dc27cd254c090f36c06b4cd4c196aafe9d14",
+      "box_url": "https://utexas.box.com/shared/static/0mka48bl1kornjb9osxotmb10535cojv.tar",
+      "episodes": 105,
+      "local_archive_files": 744,
+      "remote_release_files": 744,
+      "episode_index_range": [
+        0,
+        104
+      ],
+      "dataset_date": "8-19-2025",
+      "local_input_sha256": "e2b4354cf4a0bbd33061dced84c852ca25155100004badfc918bcfba71bca1ac",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_coffee/CoffeeSetupMug.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_coffee/CoffeeSetupMug/2024-04-25/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:105"
+      },
+      "local_first10_fingerprints_sha256": "194e2a6d00d4d73a54ac7c92a0893c53da75ab1f04e59629eea6929d187b5561",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "47f060c7c63e7f93d7453ad5d41550152b9b604476806aa345949b914496f242",
+      "nvidia_size": 89405440,
+      "box_size": 89405952,
+      "lerobot_tar_payload_end": 89403904,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/CoffeeSetupMug/20250819/lerobot",
+        "pretrain/atomic/CoffeeSetupMug/20250819/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "2530050743e72ff910aa850b1012f349b67328b090ec0540c58301ffbb50a3d7",
+        "4bb8fc956cf14f686a882a1d6958be6e8e447cc345c19c9920c61584484744c4",
+        "cd7e577692e6ea430d27dc07742a95d8fd08aca37d456a1e4774e31d9263874e",
+        "edfad262d63d18c575874e89b927b1fda8876c3e028a5501490f861a58da6f02",
+        "7391a5ffefda77eba2147e663a2445df25f63bb0d9a436270d72134cef1afea7",
+        "03781219bd96fbee9812cbf4e59d3243a50c3ad42f7475af4db6ac8857f6f8c1",
+        "e466a79bd62e9d901f854ce3a76687191b94cdbca0a14883caf77607dc02607e",
+        "2cbf72d71fb960130eec1402014cb1da0629424ec641c517cf28f78a31ed871b",
+        "9a324fc7fde3e1ddb55216a21eda001ceafaa0293a8d7c9d8267441a333d5504",
+        "6bee2479b603601d52ea9dff36ea1d3a16c1f68dd1d26466759123b323a4ed51"
+      ]
+    },
+    "OpenBlenderLid": {
+      "release": "pretrain/atomic/OpenBlenderLid/20250822/lerobot.tar",
+      "archive_sha256": "6e690bbae785139a30c8d404bdd33ba0f33f72b611668df5be2e763a12d79e05",
+      "box_url": "https://utexas.box.com/shared/static/hwmpnoj1vyfcs7gs8j8wpdivk7laimh8.tar",
+      "episodes": 106,
+      "local_archive_files": 751,
+      "remote_release_files": 751,
+      "episode_index_range": [
+        0,
+        105
+      ],
+      "dataset_date": "8-22-2025",
+      "local_input_sha256": "26b08380781e8ba5022eeaa28a076a927b3c4bf46198d872b916f0021750f506",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_blender/OpenBlenderLid.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_blender/OpenBlenderLid/2024-04-24/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:106"
+      },
+      "local_first10_fingerprints_sha256": "4b9fb52c74605b84f9c9c884d91d0a4a646e1be500e73f708828121d5f6a4cf8",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "42c16a298bd1e47d3a788d867e0fa200593d2331a9aa96d895ec00f0fd5b388b",
+      "nvidia_size": 76390400,
+      "box_size": 76390400,
+      "lerobot_tar_payload_end": 76388352,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/OpenBlenderLid/20250822/lerobot",
+        "pretrain/atomic/OpenBlenderLid/20250822/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "2f16a15ea2f7c34521c7a90d346e9aae35e99d6d44cfd052db186a4ef1b34352",
+        "51665d41623c35eb9551581a7c4c37a837a5af6d170f925b918570907e1c3c39",
+        "c50c25e1363fd28e5ef89b497e647bfeb5c0e1775638863d52b8e8355292c1fd",
+        "0227a43222c6be0250c40a88e21328932cf524aa7147222c313157c5bcb9c9ca",
+        "7e4ee63c94c7d5fac482f97fd229758e73afe8bcec2e97e6c75ce472590d78f6",
+        "a80bd269dfe40966c8b42810b8100be143f72bb73224ed6bca3a794bde743a97",
+        "8a5b7df34fc6180f899cf338ba7cbbdf447a61b31f34cd793ff4030841544a5e",
+        "035a006deae4639f8287dcaaddc32ef0211c791752b0c65dd17fb423820f8205",
+        "1c5d91705019e33b5d18aec0078915e3b9e0edc9feb9f8b520fe5f52a810b030",
+        "9ad97006042ea5ba30ed14bc22c99ba7de1e289a26af62e730b91dfc1aeb47bb"
+      ]
+    },
+    "OpenCabinet": {
+      "release": "pretrain/atomic/OpenCabinet/20250819/lerobot.tar",
+      "archive_sha256": "c910d530c7944d3f7d02354149d77704884617524a0973e3026b0f485c5fc561",
+      "box_url": "https://utexas.box.com/shared/static/xfg5pamn63h8r0mfjgx04sxi3jpyvy58.tar",
+      "episodes": 107,
+      "local_archive_files": 758,
+      "remote_release_files": 758,
+      "episode_index_range": [
+        0,
+        106
+      ],
+      "dataset_date": "8-19-2025",
+      "local_input_sha256": "1112cbb6c493fd0ee51ece83e6d4e6701d3b8f0f36cd87511214987c2412952a",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/OpenCabinet.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_doors/OpenCabinet/2024-04-26/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:107"
+      },
+      "local_first10_fingerprints_sha256": "a34becc6375270f6db7033f7392b64cef8dfbe00d2f6ae3d736e569a89d0a86a",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "9b45409b9bf76ae84d613251373a6a93eba30bf9cd5212f46a66dec6b4107e03",
+      "nvidia_size": 149606400,
+      "box_size": 149606400,
+      "lerobot_tar_payload_end": 149601280,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/OpenCabinet/20250819/lerobot",
+        "pretrain/atomic/OpenCabinet/20250819/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "6a00ebfada8f3785db4740b29d6438d5bf5c27b398c322c36f94fdbf8f8130cd",
+        "2dd002c124434c1a1b5b3a96eec3d70267d4c573ffba441012ab30f919cd8695",
+        "d358577eebe06df3b21a4793c2f25a03a5cf76ec3f2f2344cb40c686599beacd",
+        "dbf1cf61d73376e97cd5523094541f496529eda6d17e584d1c535551a86e8ea5",
+        "60c5d14f540781e3e067f81dbe46a64e6012880fdff39c705490e002625aa660",
+        "6f9950eb28bf794ea7eea5603ec63ffbb6e2e2c6a4a4ddb51d5409bb372fde8b",
+        "2aa135ba9b662c13b8d6471b1f14d3bdb215d17c7acffb46656026c3cb636ea4",
+        "fad71bab11267b5346911d07d190b499eb9ee976e840df3542732b3694a87375",
+        "3e500ca43e820751f6cdbb729381d37887dd8d575ea1d12d7fdf290d072869ee",
+        "028462ad561722dbdf1da56a3c39b5b91a55567b508410ba401c8853a665a1d4"
+      ]
+    },
+    "OpenDishwasher": {
+      "release": "pretrain/atomic/OpenDishwasher/20250820/lerobot.tar",
+      "archive_sha256": "9abdb816b6253cf331070b60711313a17580a85fa93fd3f8ab1d6c3ce98973e5",
+      "box_url": "https://utexas.box.com/shared/static/cn13od342z0046si983deodgtxkimor9.tar",
+      "episodes": 111,
+      "local_archive_files": 786,
+      "remote_release_files": 786,
+      "episode_index_range": [
+        0,
+        110
+      ],
+      "dataset_date": "8-20-2025",
+      "local_input_sha256": "1b07adc25e77efd2c37d3f0fafc23b0de233b6abde520f9830b8fb2e393a0521",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/OpenDishwasher.json",
+      "template_source_path": "/data2/abhim/robocasa/robocasa_dc_pilot/20250701/Layout-2/OpenDishwasher/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:111"
+      },
+      "local_first10_fingerprints_sha256": "e53053b5926281baff20d16afaa3d805e0b969106afb55dd9a6303be3e4207cc",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "1e0291436364cffbc265762fe81983ade8c76d7417df89f6489966186bf169eb",
+      "nvidia_size": 69376000,
+      "box_size": 69376000,
+      "lerobot_tar_payload_end": 69367296,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/OpenDishwasher/20250820/lerobot",
+        "pretrain/atomic/OpenDishwasher/20250820/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "efcc8c4a09b4f4c3d4ebbcba609b73968c8965f0b411ff483bb983d2961f59ac",
+        "af6d766d5a78b8d1fb6e66110cabf787650c4b39fd66d0f349e6351c6c006423",
+        "7d2224a30fe7cffbb71f7d2a984f4feada3f08180e99d2b3770f7299a957d7e5",
+        "82e3cdc07acf1cdab3f0191d7300c8fb4de65e80d6f0d1716edf3764c30ec37a",
+        "0afd96777e3ce7529fc968769d8988ae04b2686cc5b71b8430e44034863c9496",
+        "e3c588cddfb9ba2211a269bcc349df6dcfd654b03458a21ef93433a8510b8371",
+        "e13e47c4337f77ddf474770c8b03f83e1880d1bd3a7bb520bfc5078c1dfee23f",
+        "de45a7850da3378caaef18a9e694f545b666ce8b906cd159524abeb2d45a07b3",
+        "f2f5089e75a5badb76b6a8d6fc27e43dfa84cea2d3dae2bb4cd889119ed92bd6",
+        "6e1bf09b535e2ae958a16b05c01935e636a392c7a7f806d4a86940b5af3328a3"
+      ]
+    },
+    "OpenDrawer": {
+      "release": "pretrain/atomic/OpenDrawer/20250819/lerobot.tar",
+      "archive_sha256": "c2d29d888d8dbff2523f21f2a9611498968d569df395bd5e7c5ebd0b36dee633",
+      "box_url": "https://utexas.box.com/shared/static/1wh3r8fumly55x8orq4hynzdvui61adj.tar",
+      "episodes": 102,
+      "local_archive_files": 723,
+      "remote_release_files": 723,
+      "episode_index_range": [
+        0,
+        101
+      ],
+      "dataset_date": "8-19-2025",
+      "local_input_sha256": "6295738957c5d7773515839ec8d5a39fbec29478be2c7f91ae4d83f403ef19d2",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_drawer/OpenDrawer.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_drawer/OpenDrawer/2024-05-03/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:102"
+      },
+      "local_first10_fingerprints_sha256": "4c0f492b838232df9daa60015fe53744b54b4663cedc9ed9d74520d0191bbfbe",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "9ec49a3e752b7ba7d12efa04a7e9e75d80fabfec4c572bbbe3b23e0c5d033fa9",
+      "nvidia_size": 71342080,
+      "box_size": 71343104,
+      "lerobot_tar_payload_end": 71341056,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/OpenDrawer/20250819/lerobot",
+        "pretrain/atomic/OpenDrawer/20250819/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "d7e42252f701c8d408cde61b6cab2ffaa535b3fee283df7e3d4a22e7844cfd74",
+        "9a24f0d054973569f6a30fa2d1550bc280955e71075b7a0bb836d41d25bef7fb",
+        "4411d6f88bb0dade104571f2e2322ff2f129ca5f9d741e06f6d8034e9d1698e8",
+        "780b1653ad60e88210b1728311a36ab4b8904d4b296025b2354bee1e11440d45",
+        "b14dfd37de28804fc4a5dac9307cf432e6f8d17136917a49cc55c58b6ead0747",
+        "7cd8072fcc022a55e9ea4535048d6f99c6adce339c0dfa9e6e67a2edc10385e1",
+        "c8b90836908a8c442ac338aef76c93b56f158d7b20f1a3a3c104df594906fc25",
+        "c35d9b02991ee14e6b5f69ee3d6a2ca82309c379166c4bf22c8f43c3d9cd5d6f",
+        "6152c35000b017074480e2385d7d753ae19a72605c2e2f6d1df7a17368ca6e45",
+        "a4b2088d1b38bba416b2f9a4b210999dd802b1576613cf55697c481d1717c6d4"
+      ]
+    },
+    "OpenElectricKettleLid": {
+      "release": "pretrain/atomic/OpenElectricKettleLid/20250820/lerobot.tar",
+      "archive_sha256": "6a60b1f40d54af05a65cdbf71e315de9086a6fe13ffa67f25d30a22dfbb45db9",
+      "box_url": "https://utexas.box.com/shared/static/xywmovoafrygd4ry2mxdy56o9y3pt805.tar",
+      "episodes": 110,
+      "local_archive_files": 779,
+      "remote_release_files": 779,
+      "episode_index_range": [
+        0,
+        109
+      ],
+      "dataset_date": "8-20-2025",
+      "local_input_sha256": "74012afd7b20668de708f7d3a237de7442a9dc1c803a6d34a2e58cafe809bd11",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_electric_kettle/OpenElectricKettleLid.json",
+      "template_source_path": "/data2/abhim/robocasa/robocasa_dc_pilot/20250701/Layout-2/OpenElectricKettleLid/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:110"
+      },
+      "local_first10_fingerprints_sha256": "f6d5e0232c4999c300807701fbcf47a857b769db09a7b360f1013e667c206169",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "09face1a9d75c8a8ca59cd82ec7414ba79a15adb21c5323c45216ab6823d09d2",
+      "nvidia_size": 45424640,
+      "box_size": 45424640,
+      "lerobot_tar_payload_end": 45415936,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/OpenElectricKettleLid/20250820/lerobot",
+        "pretrain/atomic/OpenElectricKettleLid/20250820/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "e272eb4c54068b31f336417e06bb34672dfe757a254e2cf55177b004a25f19be",
+        "c7d1a6b4b134bbe833ae930b9e3c87f6d6ea31b33f2a60dce9d4fbda328f1023",
+        "9c1a0dcc9aa7c27975dbeca2aef061f128298e9df3a32240316b69ead97feb03",
+        "31e9333510ab9b119150fd4ad2c5994e4f8e75194c4d0d3ba8014aed4cc28fe6",
+        "d93382f97ae9661a1391f344435ab32cd02128d72895fdf6043a7c10e6c602f1",
+        "6943019c87eea78706b44a1febb5abb1826c32bf63a65303d51ad076e878ede3",
+        "bb4d8a4549d79fda69b7bb00818302fc6ccf7670234ad50341bccafa1a7c3e34",
+        "ed9bb04b08b2dc1cc0d9fda5ae836e2a215c8a9d53fc1beee2689f4466717f6a",
+        "6c699500e46b84102b646cbf5eb8bd61f0c2270a413b62c88493d7dc6cec4ce9",
+        "e627ba248372c86527a6c447a526786957e4403c8806c775643ee9482e3d62c7"
+      ]
+    },
+    "OpenFridge": {
+      "release": "pretrain/atomic/OpenFridge/20250819/lerobot.tar",
+      "archive_sha256": "98c0372ec8ee72b359391b454c054cbfbf7ea9f0caa5be71db10218bec53e45f",
+      "box_url": "https://utexas.box.com/shared/static/8b1qfa4ql1zubpufz0xhobh9f8rslz1c.tar",
+      "episodes": 105,
+      "local_archive_files": 744,
+      "remote_release_files": 744,
+      "episode_index_range": [
+        0,
+        104
+      ],
+      "dataset_date": "8-19-2025",
+      "local_input_sha256": "94678d6a6759ad9000375fc4bffb55a2111f475a45791f8ba5200967bf09c76a",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/OpenFridge.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_doors/OpenFridge/2024-04-26/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:105"
+      },
+      "local_first10_fingerprints_sha256": "4583ed6e9813230abce7bb6c0d5bb8085d694fccde0fac4dbb494467965309e7",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "aa5970c3bd1a661b725fff41f4f369b2e73ea6f7336e244dc0be9813cc494e33",
+      "nvidia_size": 133242880,
+      "box_size": 133242880,
+      "lerobot_tar_payload_end": 133234176,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/OpenFridge/20250819/lerobot",
+        "pretrain/atomic/OpenFridge/20250819/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "d75a5e6ea7c37945eda1595f97b067704b808c03ad3e462c2ddde186fa8b9403",
+        "c882421136d76823ac90969e68545bbdee70a1af218bbf569a76665099854239",
+        "3a13f5ab1111795b12c2adfdc27b013a30470d293ef57b512dcec6cdbc30ccb5",
+        "8e9dd49bf34ab47e2ca8aba3d4a4cc8f589ba3551d1c3e2b13514d8bce75858d",
+        "98f4d5606c0c710bb8c6980a3cfb314537074f189047738942bae860cc235aa0",
+        "0c235530f2f766a10af7d1cfc621e1d15938fe41914225dcd9f5ee78329b8121",
+        "0b675f23a8fff236991d177be88966cec2324ee09f8426f8f8f97e87924adcd3",
+        "ef94f545ba767658e1397b22e4a166109dee57330dbd3cd3e97371dcbbc3de52",
+        "2d51da653cacc27deeaabed23efd122e581f9decd18a00f260815c9fa0189f7a",
+        "c07d55bcc681300195e0d9821ce0c91b4a69b60bd9f2ace378f44308f4c37a11"
+      ]
+    },
+    "OpenFridgeDrawer": {
+      "release": "pretrain/atomic/OpenFridgeDrawer/20250821/lerobot.tar",
+      "archive_sha256": "488ff858c9cb3dc01fd01cce439b35ef38112094f78cb10097bca1714c692492",
+      "box_url": "https://utexas.box.com/shared/static/zfes13imtdxt0csy46cga4b0qi3ipr2w.tar",
+      "episodes": 107,
+      "local_archive_files": 758,
+      "remote_release_files": 758,
+      "episode_index_range": [
+        0,
+        106
+      ],
+      "dataset_date": "8-21-2025",
+      "local_input_sha256": "b3921da371c63e6ac6c0abb50c1411a8ca4cd62de5c5946bddb02f700dbb795b",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_drawer/OpenFridgeDrawer.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_drawer/OpenFridgeDrawer/2024-04-30/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:107"
+      },
+      "local_first10_fingerprints_sha256": "c40c3ad0dd3aad0706f0f79023b347a3aa64bad888023bbe0f5f4f3bc593d682",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "449f223d888d540b83ecdc74896800e5a9b8e2d2cc8b4332107c106153f55dbe",
+      "nvidia_size": 66519040,
+      "box_size": 66519040,
+      "lerobot_tar_payload_end": 66513920,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/OpenFridgeDrawer/20250821/lerobot",
+        "pretrain/atomic/OpenFridgeDrawer/20250821/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "1043d2dd693cc05b696acf4633b2dc1eb93cef5d1e6f2a142c8c476ece392134",
+        "6a38e095959a0156eadc933895da52f9423bd97f394dfedeca6fcdd22f614c33",
+        "7cbf8b0ee9accd74f51d3aae8dd9b7b22f380176ae7ac6eb2cc094c42377708d",
+        "8ccd4befb5229cd288a570a56b8a531b1cebb3a77e7058bcb6ce1d07cb441274",
+        "57ee6ddfd8d7dcbfef22fb244f8814cdc9da0594eac3bece44fc3cbad9feca70",
+        "8daecfc4e0891006731cdcca97c84cc6d7c6b66b155344f5165a3edbe4b5329b",
+        "8547978375cbf1410aa349a6f60c801b5a00e500d3b7282a611db21e1078bda9",
+        "f35958f730ef3925822e74c79310924dc76974b96f5265cf5143688855f9e6a1",
+        "617b3de8487a80a7da348f1a1f94070dd20d75ce6e93c1c3ec20f35942d84ffe",
+        "7185bc1dd4dcae67d9ecb51861876f8cbe14651bcdabbf67410c975f6efab871"
+      ]
+    },
+    "OpenMicrowave": {
+      "release": "pretrain/atomic/OpenMicrowave/20250819/lerobot.tar",
+      "archive_sha256": "d5c5d39092272422a70fc87d08b138f16daf6eedfbbd5520252de0004fc35786",
+      "box_url": "https://utexas.box.com/shared/static/hsndmkr9gm4q00ay1sidjpbhixe6b82u.tar",
+      "episodes": 105,
+      "local_archive_files": 744,
+      "remote_release_files": 744,
+      "episode_index_range": [
+        0,
+        104
+      ],
+      "dataset_date": "8-19-2025",
+      "local_input_sha256": "a5e8c35331c352d6ae084d89d9f9b12512db228d0c9a54cec183f4d945d7e6ec",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/OpenMicrowave.json",
+      "template_source_path": "/data2/abhim/robocasa/robocasa_dc_pilot/20250701/Layout-2/OpenMicrowave/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:105"
+      },
+      "local_first10_fingerprints_sha256": "cba89441639c4ed8cae306da21a945e4d4c894507b8a63ef76fced5e3a39cfd3",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "54d97f399f4598e748473a9de60a55a184feb292f09d5ff7c54612539f93eb35",
+      "nvidia_size": 104151040,
+      "box_size": 104151040,
+      "lerobot_tar_payload_end": 104145920,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/OpenMicrowave/20250819/lerobot",
+        "pretrain/atomic/OpenMicrowave/20250819/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "fbd492efa4a6ab2beacaf7def5a7de516932bc7cb0a25612ea17f7a397a92d89",
+        "5d9d309f77bfb97ac3e3429f84fd4c78e9db53d4c5cbd0aea8355a41bbe782b5",
+        "aa09ead1e7208d1af72d03261de19653293dabdc37c2ebd1e11fdf4d70e693db",
+        "75200e254a235e5b31abe76d0813ef2c6efff2fb53f386fc4347e563a5a1594a",
+        "d0d2f7f4a012112efc0eb169af6e17bfc62311c71b2e97df0a26ab2ba3c63696",
+        "3607cd0b1ba805443122409cd820b97029c1ad824252b28aff7967b1c7c3c072",
+        "e3c62de1f22c462c7a954e7d61304f69bca51d6e4185e29f94eabcbb5cbb7b44",
+        "7b6c4bdcd7bb9d6292999c067e0b6e557502734f97668867cfdffc81d0e4ec10",
+        "73fac6747739ada3a02ca04e2ac811e44bd2cdd954454cbf2996eb5b620b8941",
+        "fd683a7cde50a2825fffe30561767b34059c2f7f3107590121cbdc39ae87f48d"
+      ]
+    },
+    "OpenOven": {
+      "release": "pretrain/atomic/OpenOven/20250820/lerobot.tar",
+      "archive_sha256": "9bf895d6d647f0e2b4cbe2ad3343105d15a4d401ab63f7e2bc1aa5612cef8839",
+      "box_url": "https://utexas.box.com/shared/static/wm696hf03usgrjsqjkdmnbchfpf6ujvu.tar",
+      "episodes": 108,
+      "local_archive_files": 765,
+      "remote_release_files": 765,
+      "episode_index_range": [
+        0,
+        107
+      ],
+      "dataset_date": "8-20-2025",
+      "local_input_sha256": "c2c53b6f35ce7469245a209270b0763c6e1411ff6254485e0e6bdbc1a9ac4205",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/OpenOven.json",
+      "template_source_path": "/data2/abhim/robocasa/robocasa_dc_pilot/20250701/Layout-2/OpenOven/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:108"
+      },
+      "local_first10_fingerprints_sha256": "06e760e36f237bff80357e8f258238194db735034be3c09891574a1218daf3b6",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "133ffb7a6f945985be93eef0a4e4ca101c582bf28bf3b035b9ccc83e0a89835c",
+      "nvidia_size": 63784960,
+      "box_size": 63784960,
+      "lerobot_tar_payload_end": 63774720,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/OpenOven/20250820/lerobot",
+        "pretrain/atomic/OpenOven/20250820/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "c151622c6e51de841636e21490d4077f7c53b0978f3f2ca312652d43262a002f",
+        "6ad77d5b0ef4b804bbdb75d6a28f6d989a606076b0df404b57a50fc8a6fa3a60",
+        "df53cbeef0698e21c859178ff1466e5fef2d78232b2b55b6945a464eabfaf914",
+        "2e2dbc264dd40465ad70ea1b93f2c142ed374bf5f315337e996869877270a56e",
+        "f303ee79bb2a10a9e8384cdc9e5ab24c5c55e2545875ee3397664a6979b83160",
+        "a8d1134b7ad33c88cbcd0a042f306ade1b2b8428fab0f039c57ceb52a8b452a0",
+        "5b1868e5fa978e85c6a7e9b2ef879e6c845dbe38b732f8eee6d9c4027695519a",
+        "29318ef0b7ba2caeee0876b035fae8192baaf7bfc35d471a493b455a166ed40c",
+        "8477457191c8d9632efbcb53f5dd40279e216c01acd8f3718d8ff1ae1c723690",
+        "0956e844bbf82c9dd81f1fb47a805dc8b1cf90f173d4f61d67cca7e394f8ce17"
+      ]
+    },
+    "OpenStandMixerHead": {
+      "release": "pretrain/atomic/OpenStandMixerHead/20250820/lerobot.tar",
+      "archive_sha256": "d034d03bae95cdad798c10af167bb0bc6453c0d10408a49ea671bd74beaf69ec",
+      "box_url": "https://utexas.box.com/shared/static/bbcwsuneusxu2sx9skuai8oglkio8nca.tar",
+      "episodes": 109,
+      "local_archive_files": 772,
+      "remote_release_files": 772,
+      "episode_index_range": [
+        0,
+        108
+      ],
+      "dataset_date": "8-20-2025",
+      "local_input_sha256": "544a0bde7df5598a8599e18d2e434b885f688f7840a8db0c96b0baaca1270eb3",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_stand_mixer/OpenStandMixerHead.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_doors/OpenStandMixerHead/2024-04-24/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:109"
+      },
+      "local_first10_fingerprints_sha256": "32205f6dff1d1c4e6757f99ce5101e054cee3547e56025c25ac07295772f6a1e",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "270d0ca9eaab364e24f5782d7dcdd9bdb766e51853483fc75b291a932dd88cbc",
+      "nvidia_size": 64440320,
+      "box_size": 64440320,
+      "lerobot_tar_payload_end": 64431104,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/OpenStandMixerHead/20250820/lerobot",
+        "pretrain/atomic/OpenStandMixerHead/20250820/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "3785372fe8291cf809c8cf15d601b11fa59c97e810ecf46197743b749b695dc2",
+        "7155782db0f0268096136ca01f78f6c315feea68ee41b8af5db90e9068d12ade",
+        "1294ab488b792194dd876b11c126b1f22cb35944a9afba758938550cb5f1a9ce",
+        "451cb6e51875dbc962af3ea1132f9ca9d9c98c81afb142e2db02a7f3e53b9f9d",
+        "cc25cd86e93d0f1d4397601acd95924cc1efae6f70b3ab9efd3f3ae490cc2598",
+        "abe5a363a1ea6ade3b12b95e4d7b6e6910202c20207201486cc5c3d7d0b5fdd5",
+        "dff3a835e2f0bbf2864622fc920458738bb2a05355c5f6f3754dbb51dc3e35a6",
+        "10a39274550dffd94e5489df09c0dce98258d489c0db5ce2c501432d6fb33b5c",
+        "8a7f6e29602846124b4862d791259f506241a5cfbed341761fa35ff06d031e90",
+        "01b2facc085f4b7f5ed57476561a9b784f11a3dbb5a5c9b089c9cb0a53049ddd"
+      ]
+    },
+    "OpenToasterOvenDoor": {
+      "release": "pretrain/atomic/OpenToasterOvenDoor/20250820/lerobot.tar",
+      "archive_sha256": "7f64fe090b1ce9b2d001f3e3ebd548388d22e2bb68202ebac08d76f3b2933f15",
+      "box_url": "https://utexas.box.com/shared/static/elr8b557cy5vc0pfgwt4wwt9lwj8sltj.tar",
+      "episodes": 105,
+      "local_archive_files": 744,
+      "remote_release_files": 744,
+      "episode_index_range": [
+        0,
+        104
+      ],
+      "dataset_date": "8-20-2025",
+      "local_input_sha256": "2a809ad411807feef18cedb5886b6a6c3c85954e0acc2946401e757156f1f3b1",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/OpenToasterOvenDoor.json",
+      "template_source_path": "/data2/abhim/robocasa/robocasa_dc_pilot/20250701/Layout-2/OpenToasterOvenDoor/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:105"
+      },
+      "local_first10_fingerprints_sha256": "dd46146a751aa4aaebae41931b8d55d5114141406490c2a42228444f019cdb7a",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "40cf9cbb313dbd8dd6bd9ff566b86b81fbb5c9ab9c3902bddd889c8ba735393f",
+      "nvidia_size": 63805440,
+      "box_size": 63805440,
+      "lerobot_tar_payload_end": 63795712,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/OpenToasterOvenDoor/20250820/lerobot",
+        "pretrain/atomic/OpenToasterOvenDoor/20250820/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "cd8cc670a5e38f95e1a34ed52c4ade7acc82ffc2dbb2c23532b65073e5b3ead4",
+        "0c91ac822324747182ea479460161a6bb5ef893121f84716b4925b6870f65a73",
+        "166510dec324378f2d905b2e729343753dd6d433c86c7bf8e579d3afdfe07150",
+        "fe980fce5199900565555bd236c004d064a6b0785924b011912751d9e94813fc",
+        "6c70f5652813f5fc41374135c2bd083772fc0ece9f47a61b3d901c8b7466fc36",
+        "8935c17812c60c0bc087b7b88c8a9f36963ab79ed3bb1f1d33327bf3c43759b7",
+        "35d79af41366582d976088a80ada475f742879162f1af3730bfe7fe4fd1ce6eb",
+        "03c34845aafc5d42e0155cd27865c7f9c8c6279daf661b45983b3e9240e90d3f",
+        "a4cad16b345fb7611ccca3483de8f2aba0ad9303829e8910ffe2fe24a35924bc",
+        "ee6229fc67b2e8a4f83a1f58c5a7da73146a51da0fc82f9bd235e43a7c5831c9"
+      ]
+    },
+    "PickPlaceCounterToSink": {
+      "release": "pretrain/atomic/PickPlaceCounterToSink/20250819/lerobot.tar",
+      "archive_sha256": "0d97a84e438e82fc40704e52ea52132d202387575fccd81ae1487030b8048ed5",
+      "box_url": "https://utexas.box.com/shared/static/9cv0clw8zw4sfahtu81g4uizpb0stpwa.tar",
+      "episodes": 108,
+      "local_archive_files": 765,
+      "remote_release_files": 765,
+      "episode_index_range": [
+        0,
+        107
+      ],
+      "dataset_date": "8-19-2025",
+      "local_input_sha256": "ecd77c1f26a14dc1eb894546706f3b0000bd3a6d26247dda8a885eedaac7e130",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_pnp/PnPCounterToSink.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_pnp/PnPCounterToSink/2024-04-25/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:108"
+      },
+      "local_first10_fingerprints_sha256": "f52fcb4f4122dd0bcd1a6fa7c68d4861b7a10926da3bcb578676fa334c6bf08a",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "772f7273c7a9146a747c5c862b5e3b40ff9e9d21dea62979af50a811ac80948c",
+      "nvidia_size": 88647680,
+      "box_size": 88647680,
+      "lerobot_tar_payload_end": 88645120,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/PickPlaceCounterToSink/20250819/lerobot",
+        "pretrain/atomic/PickPlaceCounterToSink/20250819/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "7f82da83ba1c37f5863cdf82419f43b126ee0f1c3594af047140a2e5eab5c88d",
+        "79db98b2a80ba3177fb8d6aefd348e337e270ffd82e05071e93ac34269a816de",
+        "123094ceecfac6d3ef7c3813f3e230c486d3cfa8fdbb50d4f58522baad6f7b2d",
+        "1b14084c8b36ae37b66f588008d84ac3b7322c9c5e0776cef822294f650c7f15",
+        "c7c67939ee3635b310d1a1ede56117c51087b59e3c278bc9fb6077377951e5a6",
+        "b155b6c8c282fd4e62edac919cb8bb96143b684b8ed41d77b0e5b4ea58542fe9",
+        "9b89e00a5b8d85cc7a2b18ba12eedc7c5513ff69b2fa50525c34b0c2361ab860",
+        "4de402e98a25a1a1074dd7d677c5a3a9ea79920c10260e2a731e91e5baacace8",
+        "71b879dbe165fa77dbc26785ffdfba1687e53dea092d155743a9f59fcbbeb9b7",
+        "bc0155e0a8b486732fc7c5ab63382d9e33af54abde70f1d7706cc820830dc8f6"
+      ]
+    },
+    "PreheatOven": {
+      "release": "pretrain/atomic/PreheatOven/20250903/lerobot.tar",
+      "archive_sha256": "dd16e69db27cb12f7b1ab78ab4a2fcf9277c1b89e70134c9ea98d1152c20cf31",
+      "box_url": "https://utexas.box.com/shared/static/pt3b31shfqc7cfl5b5eubv1tp49bzp12.tar",
+      "episodes": 107,
+      "local_archive_files": 758,
+      "remote_release_files": 758,
+      "episode_index_range": [
+        0,
+        106
+      ],
+      "dataset_date": "9-3-2025",
+      "local_input_sha256": "8bebf48db71610f0fc63195b64a808e45dfdb36eb23f9fdc618a25ab6fac8586",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_oven/PreheatOven.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_oven/PreheatOven/2024-05-02/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:107"
+      },
+      "local_first10_fingerprints_sha256": "038464112274a9e7c132cff2c9acfc293f85364d0ea33f55b11438647c4ede5c",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "1bfb84db305b0eb1854dab1e3049c91075e24ba2f0947ac695856c130cc46f1e",
+      "nvidia_size": 66580480,
+      "box_size": 66580480,
+      "lerobot_tar_payload_end": 66575360,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/PreheatOven/20250903/lerobot",
+        "pretrain/atomic/PreheatOven/20250903/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "4ff3be87b2a7f16c98e8d1e618db11a7f0fa4cfef751bfc1564caf8cb7382739",
+        "9ea76a58ebb9b56bd2e58de24f75ea9d77efea46cefe4dcd11ac84c970b5cf66",
+        "15ca8fb25ee954692aba965424a65730c910469c45a51d797c260df4f8b6db9a",
+        "865ee7e9e5f4007acae08889b18a19501aaa2e132748d0c5e9a592ef5c79a42a",
+        "022d2b4a92e1107a6e7a25fcac0fca774f3ae127244fda64746f070dffe3ce0b",
+        "b9b69f12278d61c724446a63db9ae4c2ba9d13926f648b3dc124889d6248b8ae",
+        "b450d1cd80b7a98b320d539eed4379a4394dee32bf03d65eb9d8ca98523754a9",
+        "b8e79937b182288945bf1c10690d863296810c30bb694238c9514866123f8efb",
+        "3a03b9251f1c8d25a0345522cccb1e4a914d5b9baf94c342625343577279d680",
+        "a65be7c9b771a521aead91687acfa352100436c380a345af78bde09e73d95028"
+      ]
+    },
+    "SlideDishwasherRack": {
+      "release": "pretrain/atomic/SlideDishwasherRack/20250820/lerobot.tar",
+      "archive_sha256": "74fef3bb299b0ecb0f07e6b39bee3669f60375ce803abe709f0efdff434a4b8a",
+      "box_url": "https://utexas.box.com/shared/static/chykvqtpqe7nk63tfvq93y7fq1d36f0x.tar",
+      "episodes": 100,
+      "local_archive_files": 709,
+      "remote_release_files": 709,
+      "episode_index_range": [
+        0,
+        99
+      ],
+      "dataset_date": "8-20-2025",
+      "local_input_sha256": "319aa217f1d7bef7ade071179b9cabd7b20caeb05e2506cde00c6e9b34a03cca",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_drawer/SlideDishwasherRack.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_drawer/SlideDishwasherRack/2024-05-03/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:100"
+      },
+      "local_first10_fingerprints_sha256": "f9e6ba37f04880e0c1d30ab41b3f349889a7e0c26e05e3fcc83447800ed80e53",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "24263b1a2bbb4e7ed4fa308805a77c358c2ed7b52863ca4d3f3a4df889d65261",
+      "nvidia_size": 93491200,
+      "box_size": 93491200,
+      "lerobot_tar_payload_end": 93480448,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/SlideDishwasherRack/20250820/lerobot",
+        "pretrain/atomic/SlideDishwasherRack/20250820/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "927f4dcd480651cad0989c1a3ba24f5644687576ec8ef7c709a72f32e670e7a8",
+        "0327c2d2a19cd89e20a58c8dfc5db8716d984ed4fc47f3f68c1a147fb82c7230",
+        "c7b77897eded3e52dfce13c8a43468cc896bf8967511997d21c80188af445dce",
+        "187c993389b5168e273fcb5e66b43e56790715a148422fde4f886ae86623521f",
+        "81325e8adf294333612a0b9e36fa7535385d9642d19b27e759e9beeb0c8ece7a",
+        "c0deb5e40083e8a7a4d58430da314a8e1583410aa43104e488c64cda644a83ce",
+        "ed99f0088ad256050eaa9d4075d5616a65ed02833ac3748e499db33e007d8304",
+        "b76d55860adc905cc661628f387d0fe1f5b9e1e62da39ae306469acc67e18aea",
+        "5535e4635d08c607c5bae56c97117d278503bff1bbfa6a43f5051126ebcd5fab",
+        "3572ca3bfd55d3bbce9fac8588644a6511bacb1fe4dd005ad3792da3a96295d5"
+      ]
+    },
+    "SlideOvenRack": {
+      "release": "pretrain/atomic/SlideOvenRack/20250820/lerobot.tar",
+      "archive_sha256": "ab9350b0b12eb3414e1ff0b479269c65275fb820e0208932571f37a7be3e35ba",
+      "box_url": "https://utexas.box.com/shared/static/76aplqbkkfxqor0425yk78sp81otjmtx.tar",
+      "episodes": 113,
+      "local_archive_files": 800,
+      "remote_release_files": 800,
+      "episode_index_range": [
+        0,
+        112
+      ],
+      "dataset_date": "8-20-2025",
+      "local_input_sha256": "8d4357f602c4a1141a8cf6dd9151d380551ba59b81869f40a6c986f6785a6cc0",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_oven/SlideOvenRack.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_oven/SlideOvenRack/2024-05-03/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:113"
+      },
+      "local_first10_fingerprints_sha256": "5a0184fcf7c17d2bbb6de576769dfffc83db5fc8786f9229e63dbf201802f318",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "1a94afec1a7eef57a9faf1e84359a8448bdb8398b2055ac1ade11ab9bf55926a",
+      "nvidia_size": 85524480,
+      "box_size": 85524480,
+      "lerobot_tar_payload_end": 85520384,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/SlideOvenRack/20250820/lerobot",
+        "pretrain/atomic/SlideOvenRack/20250820/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "4d12936df0d44d556ed7fb0606398ace7563b5b3366a709f120a0e6717f139be",
+        "bf5712df248f2e51dd0ceee6cd3a0a1d33f8f6f981ad2e7d27474a1ac6882dee",
+        "6575b35125b002e041173554e7fde884888a7b6efa461fa424ec2c01471270b0",
+        "209de354718903209f2c676268fe38e0ad7193858f914fe93e83f3bf91fc2593",
+        "adfa370b42cca99c92a784a49713f2b213b3c51b2f6992e1cd8fecbe4fce8c27",
+        "c335a5662e1fde0794c7237620f203b329a43300e0b69555aea8205e01802d9d",
+        "666e7e8d26a6e7a901c00d76d0aa888cc494144790f84d37222955b48fcdaebd",
+        "5c694472b9144f404eed406e4b5f99511895de46de150b5769939801d452bf56",
+        "53055b7430741d388a07c802dbde714ca57932da2cc115c64e4e17af2e3e1329",
+        "a7604f9e2120b1901661a5351f603f2c48dd3365c6ae0b9d036fa48c18917a29"
+      ]
+    },
+    "SlideToasterOvenRack": {
+      "release": "pretrain/atomic/SlideToasterOvenRack/20250820/lerobot.tar",
+      "archive_sha256": "1fdd4449d6c30a868704a4f4b3441e0bfb997115c382c60ce2536eefa293a9ed",
+      "box_url": "https://utexas.box.com/shared/static/6cgnnedgfkpzwbx4mxs2q2qouodd4zik.tar",
+      "episodes": 105,
+      "local_archive_files": 744,
+      "remote_release_files": 744,
+      "episode_index_range": [
+        0,
+        104
+      ],
+      "dataset_date": "8-20-2025",
+      "local_input_sha256": "63fef8e47affa881182dd4ab37a8995b2d4ae6e0ed1670b2618b67e61c8d825b",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_toaster_oven/SlideToasterOvenRack.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_toaster_oven/SlideToasterOvenRack/2024-05-02/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:105"
+      },
+      "local_first10_fingerprints_sha256": "c53b6f99f5ed13bf517e71084b9bbf01cf82ea86c0ab18335c376dd6fe5949a5",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "be3a6e0dc3182bb84b1e20be14dca2242432acf6d9a915eb99633e3a26aca7b2",
+      "nvidia_size": 54087680,
+      "box_size": 54087680,
+      "lerobot_tar_payload_end": 54079488,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/SlideToasterOvenRack/20250820/lerobot",
+        "pretrain/atomic/SlideToasterOvenRack/20250820/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "32e4fcb636ca10b007d6621c6c629f0c579a57f7205fc34026696d44b3dbb909",
+        "a36e43253ebcee2225725f336adb6ed016328ca0f87b21680f267aa6e0e32d91",
+        "f16872fc773e9e090136de727cca12c91e0842fcdf72559a929fc1bc83454488",
+        "ca636c9230ef6b4ece81c3af8e261a98477d00c98e803834d254fb674041f7ef",
+        "6f59d58a46ecb189a9267e0959cf3a20ebcc089bff023f1c210bb45dc0943fcd",
+        "370ed1831c056d356eff0089b6c103017e7656d82f1f6cf9dcff709e0e0bc6cc",
+        "8e404b8c8056813e66d33fceaad90c13fd119df2a658c239f629cfdf8d080b1f",
+        "4378a9f3777f2a043a1a77f394f27e6038b2b1d6d791b78058e662ba832b8213",
+        "e4ad82bbb9e514c74dc4da50aab1e10e89b815744ab7b1c6e7e57f4abd5f196b",
+        "a38542b4bd56749544a4fc4876795a625c8e6f9ac86d7021270492c2b64e323a"
+      ]
+    },
+    "StartCoffeeMachine": {
+      "release": "pretrain/atomic/StartCoffeeMachine/20250819/lerobot.tar",
+      "archive_sha256": "dea5abf1684826be83a94474a75bf0e872e96f165b77a18752c30485942d1ae2",
+      "box_url": "https://utexas.box.com/shared/static/nuxedfa2q9c0ameuuv1p1p33bxawzk44.tar",
+      "episodes": 108,
+      "local_archive_files": 765,
+      "remote_release_files": 765,
+      "episode_index_range": [
+        0,
+        107
+      ],
+      "dataset_date": "8-19-2025",
+      "local_input_sha256": "970d77bf5fb78fe9d12e6850ad93340832b1c43508e80120acf8a4373d5b065b",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_coffee/StartCoffeeMachine.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_coffee/StartCoffeeMachine/2024-04-25/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:108"
+      },
+      "local_first10_fingerprints_sha256": "afa5f60911f1ea9a5c27e449660883a4207d8c69f407b21bbf187c410b4c3608",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "c5626424a4f970f3812476644ba2bc417c53214bb1ca6af68ff46e64523b6b4a",
+      "nvidia_size": 54456320,
+      "box_size": 54456320,
+      "lerobot_tar_payload_end": 54453760,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/StartCoffeeMachine/20250819/lerobot",
+        "pretrain/atomic/StartCoffeeMachine/20250819/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "85914b9a1ffef98cd268acd15537f51eb1494cbef4a90286b75b3fdafc2aca2b",
+        "7bae15bfa230fdb32fa5b9f0fab47eb0bdf5d536b15b905b4b8d4e205b53846a",
+        "c7924b651b772a5c88f2e0f2001d2195a414d17c8a1ec149ed8cf4a75c91e980",
+        "05237b7cd8905c666d9722bb36f1a368a573f0ce645e4894631c572bad5b3b82",
+        "4a98e7adadf25caef8b2dcd25778f92732af508e90b04f0462d4a9df0bf31b66",
+        "e1cb71d98e7fef6d765c60e3177a0c9a92bd3f3a13488f696f9d9efbc520a997",
+        "2c1692249eba7661e19afd7c839ac1d81587847f96de374229ea60a96c899af1",
+        "8ac2689586b502ff40bf8218faa2a5c092b316a5638ee8408c80af1cdfcf15f3",
+        "aabd2c3594716fe1da89075dfd8aceb14b00773bd342f8a7cd40238c2d6ca7c7",
+        "7cd05f6d94d058da2beec8d8a212512015682ef6e4a8c6851ada6dd0c068e6c9"
+      ]
+    },
+    "TurnOffMicrowave": {
+      "release": "pretrain/atomic/TurnOffMicrowave/20250819/lerobot.tar",
+      "archive_sha256": "5b58cbfda8ea4f79754c66dc8b7fdc4843c796d36a55efb5f179d6161f13e6b3",
+      "box_url": "https://utexas.box.com/shared/static/kc6su1ons26ek376e0im6wtq8oon3omb.tar",
+      "episodes": 108,
+      "local_archive_files": 765,
+      "remote_release_files": 765,
+      "episode_index_range": [
+        0,
+        107
+      ],
+      "dataset_date": "8-19-2025",
+      "local_input_sha256": "bcb7d10ebd46d89650db0209ba73e916aaf1a9603e2ac660ff038b2ffea9bb2a",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_microwave/TurnOffMicrowave.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_microwave/TurnOffMicrowave/2024-04-25/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:108"
+      },
+      "local_first10_fingerprints_sha256": "1c1e599fe740bea0fa92a44015c1f61d6b2a007fedffe76b30e2f6408f714c65",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "6cd423fb9ef55263e16cb7bf22b65e2e6caee39755dd1f281370ee59c0d8dadc",
+      "nvidia_size": 62382080,
+      "box_size": 62382080,
+      "lerobot_tar_payload_end": 62379520,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/TurnOffMicrowave/20250819/lerobot",
+        "pretrain/atomic/TurnOffMicrowave/20250819/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "59df80aac67b5053374434ecc56e1c378e97e6b0eb16b4996fdc9358001c1dff",
+        "a544f8e6652f4e102147d3471637958eac4203972f9fa7623a953ab478aae0a3",
+        "b8a0010dc68ade0c070b0eb02f12028f1ed00ea247cb9f3ce87da3a3609b96a2",
+        "56cdda88642dbec55cf95b350b1a377dda5241f2837a147ce3d0b5b7117bed5f",
+        "91f894e0e810ff8f9ab8a9657dd4c82d1578bbb7cb9b6d3172d932f01bc4f60c",
+        "3f06f8b893de9bdce842589afb36cab6c131783600e6a9fae213a80555583e54",
+        "c5921f879bbc8fe4990bdfb18090799e98e6697a5afada2bc09def6cc4b85a07",
+        "cdb4c2476b6d58f7e9183d7bf08446305778721fb56118c3124c2a8eaedf874e",
+        "658f25aa28863ce2eb27cd753eb6ca82c9557e82cab42a33d369af17da9f529b",
+        "5d4e9dfdc3011237fa079600bf63709b1774ee86e1da34eacf5e89027a688749"
+      ]
+    },
+    "TurnOffSinkFaucet": {
+      "release": "pretrain/atomic/TurnOffSinkFaucet/20250819/lerobot.tar",
+      "archive_sha256": "143edde6ee72c1a2092f1275ee9ba7427fa665a7b03e7dbbd6ad4c133e095025",
+      "box_url": "https://utexas.box.com/shared/static/rad2425851i9eehaoumh1op71mxrnh8z.tar",
+      "episodes": 106,
+      "local_archive_files": 751,
+      "remote_release_files": 751,
+      "episode_index_range": [
+        0,
+        105
+      ],
+      "dataset_date": "8-19-2025",
+      "local_input_sha256": "3ada3e62685a9ae2710be2097320ca629a4ee891b170ea93cf077616f329e94d",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_sink/TurnOffSinkFaucet.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_sink/TurnOffSinkFaucet/2024-04-25/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:106"
+      },
+      "local_first10_fingerprints_sha256": "679f21479ef8ae823a9256bc601f537b8984a013817265f07c287268f3d3ac3a",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "aa426ad3f5f1b6dc9ed7b6e88535fd164354c11d04973156885309f07e9c702d",
+      "nvidia_size": 54231040,
+      "box_size": 54231040,
+      "lerobot_tar_payload_end": 54225920,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/TurnOffSinkFaucet/20250819/lerobot",
+        "pretrain/atomic/TurnOffSinkFaucet/20250819/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "44f0c73519fee166dc764fb1e1c7248ca3d156ac60645ddcc64866e8f01a3dd5",
+        "dd443cfae73118400c87e6974b71f1da501ad882b6ff795bd9ad7841886d77ee",
+        "5c0361394c9c7b38742ca00c579473d57e4f7602bb612bfd621e02dcfd05aabf",
+        "5de816cbca32a2b3598672738430a8ce9bd54278f0e48540f41d7326082c7c17",
+        "7bdd59067f760c567fd1ee6385b12221692e5403075cf05512daf72aaa963edd",
+        "0d832d28b14e205672004c905850d0229d67f65d0cb6c9d3d27651c42ccb8c3b",
+        "3ee08e2f0670760593b05155d2f136bf8118728149532428b73929cde7547db8",
+        "7d25b355e7c56441d0ea2c75e36f6600fd214c52291f8afa1e2cec66da74a3e3",
+        "65e4cbe17782b8e0d0529851cd57b92d582ec7be64ace2fac0d9218bf90cf4d7",
+        "7250fdc18dff65620508e025bfae7fb917a9c5b0d2f15fa1f50fc14fa9c6a5fc"
+      ]
+    },
+    "TurnOffStove": {
+      "release": "pretrain/atomic/TurnOffStove/20250819/lerobot.tar",
+      "archive_sha256": "0698a4286d3e5c97f9ad9dbcbe5b078fb13b76329d4e8e9955d58c79224497a1",
+      "box_url": "https://utexas.box.com/shared/static/felqfh6109b36y3b0q8a9w742csojtlk.tar",
+      "episodes": 109,
+      "local_archive_files": 772,
+      "remote_release_files": 772,
+      "episode_index_range": [
+        0,
+        108
+      ],
+      "dataset_date": "8-19-2025",
+      "local_input_sha256": "20e25e6f2ba31de2c5b8b41a3c5f643f2c3de3ce02b7ca7214f0bce43f45ec27",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_stove/TurnOffStove.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_stove/TurnOffStove/2024-05-02/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:109"
+      },
+      "local_first10_fingerprints_sha256": "673069ec1c1556f333c991101d5ad4a196d2f5311025948b33cc9c7731930e10",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "4c7bf96535595f78276a43528d9ca7b87c36f1e4c4461eee7adb3e34ab504d4c",
+      "nvidia_size": 103813120,
+      "box_size": 103813120,
+      "lerobot_tar_payload_end": 103803392,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/TurnOffStove/20250819/lerobot",
+        "pretrain/atomic/TurnOffStove/20250819/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "19e09d01405fc2b56aeaa2ddbe5e44109f4d40a1485f658db776b5255bb6f6d7",
+        "401afc7482f18e05bddefb887648cb7e6171b02831f9cdcbc7b29a25c000e1b7",
+        "20805ce8ee2a69263763ff7aa5a00765d28245f5a1cb997776cf56970a17d314",
+        "973fc0b475d47fc074f8735e99a3b27be4eea829a9d3a8effe9b047d79d87426",
+        "8335b402d4c1487dffdfb0b0b798603a6a6d11705f6741dd13e6293f0ab9fe86",
+        "349f60f503a2e618760d0f39e236101bf4bcbaff1dd4bcd0fcdc0db99cc528bf",
+        "c2b033abccc3ef88ef53c617a09df2a2be59f73812514a6747af278995e63653",
+        "efdd064e0b51de3be4ed0d61149151f9bfba57387ab062e491102ac9a491ce4c",
+        "06a234eac43e54d213d258e4b59195a3dd93ba28f94fc13fb2ec051ac41d7d63",
+        "f9914715fc606299ea2896398cb26fbc51a0b37b4f70a563a49004563406e9db"
+      ]
+    },
+    "TurnOnBlender": {
+      "release": "pretrain/atomic/TurnOnBlender/20250822/lerobot.tar",
+      "archive_sha256": "a8769749bd0732f053c9e8b3e151728faaef632681331812e3489461d0bf48f8",
+      "box_url": "https://utexas.box.com/shared/static/76lkwmzhcekpffs3cq7hbybsvdd55btl.tar",
+      "episodes": 107,
+      "local_archive_files": 758,
+      "remote_release_files": 758,
+      "episode_index_range": [
+        0,
+        106
+      ],
+      "dataset_date": "8-22-2025",
+      "local_input_sha256": "b91230359a4fa3bc22c0d6befa2f09649edc4aa1e858f44cfe493a3932246f55",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_blender/TurnOnBlender.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_blender/TurnOnBlender/2024-04-25/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:107"
+      },
+      "local_first10_fingerprints_sha256": "9fe6d522310c3a2112119b1800f77450f0f42f9264ce94edfab1f10d0bab5933",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "48b1709ae4b5861865fc6c0520520a7d29d2eab7ebd26427533001918f43fb2d",
+      "nvidia_size": 48691200,
+      "box_size": 48691200,
+      "lerobot_tar_payload_end": 48688640,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/TurnOnBlender/20250822/lerobot",
+        "pretrain/atomic/TurnOnBlender/20250822/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "d9feaaebf39f1a254300e72c56c942f60d3369233d3a1701159a2966beef90e2",
+        "c37cf8c08dcb63fddf8758961ff96f4124f81e677fd8da5e7e13ccdaf95e3c67",
+        "ee8c7605d72d6e30e12d4390bdb2a2307ca4aaf1a75588f4ca3eb0996e86b6f2",
+        "194522e8b9f17cb3b82979f1aee0eadfa36ac13733b6b17f75ea921494094c6f",
+        "ba561f569498b4bb4de1bf70d3e9ffa6fe8e36afef96055482b6650ef19553af",
+        "b3c00d3d64f8eefb750888f0afda0422561d8cedacbe601e56b8016c1ac1eca8",
+        "46fb4d37e08db887592de1032d6987aaf8e32dc04b497dcc48a3b3ef52785b5a",
+        "15fa3d826c2e4da1a7bd53bda78eb43f760e69a21bb9af82b7a45fd7ec544800",
+        "67713c54c97758330ac82aaa2d81aa663e16c66459170e04ea7af1a44fa3e7d5",
+        "e8b3577c52685cd2039fc67ce6e238e080974413a46995055ef940209e7fe9ac"
+      ]
+    },
+    "TurnOnElectricKettle": {
+      "release": "pretrain/atomic/TurnOnElectricKettle/20250820/lerobot.tar",
+      "archive_sha256": "647f1d59abec4decf32b821410d86283b28ca3b3c5eb37a0de0786c56ab15ef4",
+      "box_url": "https://utexas.box.com/shared/static/183i98pu2opkn92cpihhhwiv0xiek9bc.tar",
+      "episodes": 108,
+      "local_archive_files": 765,
+      "remote_release_files": 765,
+      "episode_index_range": [
+        0,
+        107
+      ],
+      "dataset_date": "8-20-2025",
+      "local_input_sha256": "c7a56ba6dab8f3989a77bae2a8cdf2db336b3e1c178bd565fb2f50972aafb739",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_electric_kettle/TurnOnElectricKettle.json",
+      "template_source_path": "/data2/abhim/robocasa/robocasa_dc_pilot/20250701/Layout-2/TurnOnElectricKettle/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:108"
+      },
+      "local_first10_fingerprints_sha256": "d30fafd0c8ab28b8fc2fe607a84eddf50a0bf8693013b8e55bfaccc08053b1db",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "2fe2bf71d5d26ff9a3002736ced49abb2176a21863213ff2fd8d0c90111a7beb",
+      "nvidia_size": 53125120,
+      "box_size": 53125632,
+      "lerobot_tar_payload_end": 53123584,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/TurnOnElectricKettle/20250820/lerobot",
+        "pretrain/atomic/TurnOnElectricKettle/20250820/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "6aab1cb8bc45b0da1ad13fca58593ec3223287d9107a7669862557a56476541e",
+        "98c959ce0df524febfbba8ab7a7ea6ce4f804dc0c9fdbb481c640e972fb38389",
+        "22914f9c82de220dfdf93063bf837c4942a145f9f480a8d9745548e9855bfdeb",
+        "a1dc082533fada9c6d67b2fbac7da505aebbcfeb84ffddd40069111759f86634",
+        "dd9826efb61fd3a28d94b02e84e1dc0985d02d80e5bf43061dbc9afef2a1891d",
+        "1f42f833e338c8afc304dd97d81749878ae7faab068d7316f0e44b2b9da4a29f",
+        "764b36b36c3abe04f12d3ec6a212f49949238cf6f89d4bfb070b0c3f8bba697d",
+        "1e6d5ce06baa7424f691f9d404c6a29ebc1bf97abdd4d9f50a5760ba5ba3c09b",
+        "d450827b6bfbc3f83c22e9be0d0175cee80dd955bad1142072e615b5f56e293c",
+        "acc8ce09df6145341e877d4f466e5705af4ed964b446e701473feb0a6290e60d"
+      ]
+    },
+    "TurnOnMicrowave": {
+      "release": "pretrain/atomic/TurnOnMicrowave/20250819/lerobot.tar",
+      "archive_sha256": "0e8806a89bc638c12fe139e6bef50e04c8fffa22daac3d7196ebe87ee4a7d1ec",
+      "box_url": "https://utexas.box.com/shared/static/7alz6aevqinrny6ggbl83ld3ty3w27lf.tar",
+      "episodes": 107,
+      "local_archive_files": 758,
+      "remote_release_files": 758,
+      "episode_index_range": [
+        0,
+        106
+      ],
+      "dataset_date": "8-19-2025",
+      "local_input_sha256": "9aaafb57cef6033364186bf40c5f5b07ab94e1e526895369c451fee920c1b75c",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_microwave/TurnOnMicrowave.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_microwave/TurnOnMicrowave/2024-04-25/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:107"
+      },
+      "local_first10_fingerprints_sha256": "810a1e9fd0fb1ae5e007a85ce4e0781949af7d5a9bda346f397f8090d2d7dd9d",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "7dd2d7a20be2687860573353e878614c6dba006d90d38e00d5d15e0ce73a03bf",
+      "nvidia_size": 59033600,
+      "box_size": 59033600,
+      "lerobot_tar_payload_end": 59027456,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/TurnOnMicrowave/20250819/lerobot",
+        "pretrain/atomic/TurnOnMicrowave/20250819/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "bf60a4846a6b47b4c129077b523b1cf59462fc302e34bc19b214987b31792834",
+        "37fbda851918ae0b6cd219e68c4877e29ef9d555ab1b55d4686dfb0feda75a6c",
+        "81a2f7c112aad5da458101a02de0933dff42eea72a7c1408ac7b26459327bb21",
+        "e0992faa9f57a8ee5af28de4699f3d48bd4020f969766aff77d37ae8d98d07e1",
+        "b4dd221210fe94b1a9c1b237c3967413b52eaafbe47e8790ef5edb3545067ce1",
+        "8c8b0ad7b10353dd30cc233cec08cd26d66bb90002606b6d70a1ccdf03d32ecd",
+        "2a3f980c5a02a0918492fc504031daa97e4d7ac48c2a372347bcb193ec7d2901",
+        "9309e232f731040c8178f074581ac4f21b42c8bbe538a8016c3aac6718415291",
+        "9e40e190d3f9a1e2081cfc012ebca3ebbe355ac0792ad6a9e105b60072f316ab",
+        "6949039128e531b32258397e86f9ad598147ff3d93abf8d52a8a1ad79813d6fe"
+      ]
+    },
+    "TurnOnSinkFaucet": {
+      "release": "pretrain/atomic/TurnOnSinkFaucet/20250819/lerobot.tar",
+      "archive_sha256": "5de2c0f33062ddc83eb45ac67e8cfcf4917d948f5ee81e679af0a57fc343f741",
+      "box_url": "https://utexas.box.com/shared/static/3anr1aa9obr6surhz83npcsz77fevfsb.tar",
+      "episodes": 107,
+      "local_archive_files": 758,
+      "remote_release_files": 758,
+      "episode_index_range": [
+        0,
+        106
+      ],
+      "dataset_date": "8-19-2025",
+      "local_input_sha256": "8b9cf80a83908ed0439c42fd7834aa4dd0d3ebcaef617c73cf7a9032f489b4cb",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_sink/TurnOnSinkFaucet.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_sink/TurnOnSinkFaucet/2024-04-25/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:107"
+      },
+      "local_first10_fingerprints_sha256": "8a8c6c480e107ca9f7dc24a418334de396e9716258fe7d2f6fc2666b8c1d9077",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "15ad619d0392a03f3efe11afd294b5ecb0066c88d7dd173193a987b298657080",
+      "nvidia_size": 77875200,
+      "box_size": 77875200,
+      "lerobot_tar_payload_end": 77867520,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/TurnOnSinkFaucet/20250819/lerobot",
+        "pretrain/atomic/TurnOnSinkFaucet/20250819/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "2e428619fc3d801e7e5e4fdc8ae487a51c9904e014cd19ee7659b495f693e70e",
+        "198420509f0e4f5143baa0476567c28fb4e16bb5197449d78bee58ad7b8dac49",
+        "28d64c8583141dd801d14a7d8a364aaf95249ef5b523fe72838376efad0cbc68",
+        "036668cfb01ae434b1d0fd289f25affffa7d780b08952ed1c44fb515359e0248",
+        "313674a77bf66a029b6e604f3d2afa9900416b98b0bd51f2f434ff11b3c5e978",
+        "7f9e5f7724e9ba585fc8946abe7d894c4ea4c45080005991904bede353b81df9",
+        "b2f2e63145182992a7b37f57c354734346450046e9837524213274e57bcd9f02",
+        "7e3e75bcca23f7447af8628e2a05520c3ed5308708683224cd4aedcf25af819f",
+        "6def804f57e46ad1ede17398dda62cf438503ee4206c019a79a566d20579265a",
+        "6dae7317d17454be3c9395d2e2646b37b7359185524fe7ec072426062357f229"
+      ]
+    },
+    "TurnOnStove": {
+      "release": "pretrain/atomic/TurnOnStove/20250819/lerobot.tar",
+      "archive_sha256": "b38bf6c3765813e297f232f390762113c61c32362ea243235c0e4e9da54ee417",
+      "box_url": "https://utexas.box.com/shared/static/l8my16o129y0yjyo5t16t6ijud2kmz7g.tar",
+      "episodes": 104,
+      "local_archive_files": 737,
+      "remote_release_files": 737,
+      "episode_index_range": [
+        0,
+        103
+      ],
+      "dataset_date": "8-19-2025",
+      "local_input_sha256": "4009faa1f2df5aef1c90b311522b860c43202c77577ba5e0be3235bfd0876433",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_stove/TurnOnStove.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_stove/TurnOnStove/2024-05-02/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:104"
+      },
+      "local_first10_fingerprints_sha256": "b51709040c3dadfe6130aa9cb8e39c0fccc259a8a9e7f4f2e7f3ca4f5adc9f41",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "b726f3e17103e974fe2500247f9ac642b2019ed496e1ede3934cfd043d83d95e",
+      "nvidia_size": 64215040,
+      "box_size": 64216064,
+      "lerobot_tar_payload_end": 64214016,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/TurnOnStove/20250819/lerobot",
+        "pretrain/atomic/TurnOnStove/20250819/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "15e78e8e6bb98d404756ce7d11f2a1a5d6a468c7ab5af971335c8f735f3040c6",
+        "58092c4a8449e3088b50c707c94d50643d65976b481075aa3f9399d0f85f8f46",
+        "0a71e4519002ac77ddbab7b9d95424a7f6b72fda0eb156d9e583f7f4472896f2",
+        "2202c376f70f81645158cdf6fd2e6af3dbf06ca4be3005bd68181046e15ea4e5",
+        "243131dd278bd34b57e873da1b4f82abea12d3cd5fb51b56fc99c5ff746cd424",
+        "bb2ca42acec169d2d889b220987532df91011740f27d6ba03742b5ca7e2648c4",
+        "740dcbb82f48a3a9ac07423b1abbb2ae026849b8abc1a3e4e35477cbfb9e4777",
+        "0ed25d642e879b4bb88533913fc55374893ab6b8f479f563a5e6627e00b32b82",
+        "7587c8043ce32f9316023857a33025f635968c1120282d0f05ee41e53922e1cd",
+        "aa4db88d18538d656220fe3a52e5b1c72da9b8423c13d9de33bfff086a56d9f4"
+      ]
+    },
+    "TurnOnToaster": {
+      "release": "pretrain/atomic/TurnOnToaster/20250820/lerobot.tar",
+      "archive_sha256": "bf10cfad1d0cd88c93ac0a4cdc46857bab3d4e18ece6556c0949872471af19fa",
+      "box_url": "https://utexas.box.com/shared/static/scjjcg9tw9o9sf3rlk2gcc4vapnv7pfn.tar",
+      "episodes": 108,
+      "local_archive_files": 765,
+      "remote_release_files": 765,
+      "episode_index_range": [
+        0,
+        107
+      ],
+      "dataset_date": "8-20-2025",
+      "local_input_sha256": "b7419b7c81d22caf034a1134a8304b92a7c6eca785bab252121d72d4bb6cf40d",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_toaster/TurnOnToaster.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_toaster/TurnOnToaster/2024-05-02/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:108"
+      },
+      "local_first10_fingerprints_sha256": "08bbd97a2b487f0a6df11dcc3d6fb3dfc20cd7990a6e77704113dcc8d606b2c6",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "479fbbed253798d214e7565a1f2bafbc46e8152297c14114d7337bf3acd04e6d",
+      "nvidia_size": 43796480,
+      "box_size": 43796480,
+      "lerobot_tar_payload_end": 43790336,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/TurnOnToaster/20250820/lerobot",
+        "pretrain/atomic/TurnOnToaster/20250820/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "42d8949e87c57cef5b9ece6ebcd693d60e8444fe7cd0334309127bcc0d766a43",
+        "4b784a3cf3e0722bb972400db084b051174c860332235f4d7a0d446c0ec54586",
+        "6250a14e1668124f5d2719faba54350be705440c79fd8afe8ea9169f94fb3595",
+        "1a601e70f33cd39b9ebad839d72cfc354c49ebf595672baa473056829ea05091",
+        "54199a6dde26c2dabda927e3b3aa90f48298557914d9126026b1d2d5116f2f09",
+        "20d1449e82a1b9e0fc79f7cb8a063ec5414d1eb14044d0c8961486b349935c6c",
+        "6569ec1afafa21f996b1618ddebc9b51d3a9729dd591e0b7df785c8ab21c830d",
+        "bb73947fb5522ecb075e95ed190a1155f68e8997b8a9cea7530a1bf943707f92",
+        "c0f9e7f015ce6198ac608d4a705f534ef2a27fb2b050b904e8cb569a5d834e2c",
+        "49b0904e749cb093fca85aebaf78dc90d40a4f1e8f9ae67d3ca3e8ef7eb13b11"
+      ]
+    },
+    "TurnOnToasterOven": {
+      "release": "pretrain/atomic/TurnOnToasterOven/20250820/lerobot.tar",
+      "archive_sha256": "ec5a291b21bf85e69f3f70170565c8549503b6345de99a646bb4546e563da07a",
+      "box_url": "https://utexas.box.com/shared/static/nhqcpfvibyo5ctabai4ljn0buf64ob04.tar",
+      "episodes": 103,
+      "local_archive_files": 730,
+      "remote_release_files": 730,
+      "episode_index_range": [
+        0,
+        102
+      ],
+      "dataset_date": "8-20-2025",
+      "local_input_sha256": "882f859d1e0bc8ee69885fd336d9aa50fd44648e7d704f8259cb426bd153f2c6",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_toaster_oven/TurnOnToasterOven.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_toaster_oven/TurnOnToasterOven/2024-05-02/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:103"
+      },
+      "local_first10_fingerprints_sha256": "ca5cad861cc0ff8f954f2807fb64c711ebbca05046dab09328ced82d10083d40",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "50f5f0562cdcc73b5b4d9dc7e2105513be039b6a5fe20bfb0db76833858c218a",
+      "nvidia_size": 59392000,
+      "box_size": 59392000,
+      "lerobot_tar_payload_end": 59389952,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/TurnOnToasterOven/20250820/lerobot",
+        "pretrain/atomic/TurnOnToasterOven/20250820/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "5930a57baa4effd2be005667d3fc9ea25ce88813475d7da691f189e18635fbe4",
+        "0ca666b4685e1b5126346ed732869018d8b248c69a8863344613c55186ed3364",
+        "44501a1a96d54476052dfd1e1f6c2955d97fbf87405fb3c2925e813710567399",
+        "9aa532094e0367507f8375ee08b343827986eb34712309d297c00194c0ab3aaa",
+        "2eea76ef88f77d1c1ce7bc3019fa2d52e237c9d6326aa8a58362610d6eeb5d94",
+        "96d946b2db222c57343310977d9fae5258271522c31450a08d5d559d4942b03e",
+        "904d07fd4307c2217f24070ae9b17fa289632d3b050545fd78359ba5caef2b83",
+        "0c8045d97dd7a3161485766d34d0193af827a2a50e55224c0377aa41d5094e43",
+        "56b6298199710487d4c33354520217395ca3d85c69476fabb72faf70c9a4ad4b",
+        "e73c06438d14561fa5fc98a8adddfcd8ececac934caeb24499a359d6dab1dbf2"
+      ]
+    },
+    "TurnSinkSpout": {
+      "release": "pretrain/atomic/TurnSinkSpout/20250820/lerobot.tar",
+      "archive_sha256": "f5a4cd4cfa443f439d4497fb24e51a2e000d6766ac5c2eff6a94588400cb9b1a",
+      "box_url": "https://utexas.box.com/shared/static/zhqk8q1zreou30hqmsmp4c6qikb9y34w.tar",
+      "episodes": 109,
+      "local_archive_files": 772,
+      "remote_release_files": 772,
+      "episode_index_range": [
+        0,
+        108
+      ],
+      "dataset_date": "8-20-2025",
+      "local_input_sha256": "ea12c6ca949e7b3ddcdc736d3de468a848e7fda40d750e2b733cf93e67eff9b7",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_sink/TurnSinkSpout.json",
+      "template_source_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_sink/TurnSinkSpout/2024-04-29/demo.hdf5",
+      "template_mask": "100_demos",
+      "template_n": null,
+      "template_start": null,
+      "local_demo_names": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "local_selected_episode_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "total_dataset_splits": {
+        "train": "0:109"
+      },
+      "local_first10_fingerprints_sha256": "f2515d300ebcdc60532326d03b4b2620f161eb5f911f917fb3665dd840b383e2",
+      "official_original_demo_keys": null,
+      "official_mask_stored_members_in_order": null,
+      "official_sorted_first10_keys": null,
+      "local_indices_in_official_mask": null,
+      "local_first10_matches_official_prefix": null,
+      "rerun": "blocked_missing_official_source_selection",
+      "nvidia_sha256": "fe4ad590e1a28610d759d3201470a3277c00c5cb527f01bf44067823dc9348db",
+      "nvidia_size": 50780160,
+      "box_size": 50780160,
+      "lerobot_tar_payload_end": 50772480,
+      "remote_release_directory_entries": [
+        "pretrain/atomic/TurnSinkSpout/20250820/lerobot",
+        "pretrain/atomic/TurnSinkSpout/20250820/lerobot.tar"
+      ],
+      "missing_evidence": [
+        "release_linked_demo_key_to_episode",
+        "original_mask_array_in_storage_order"
+      ],
+      "actions_states_identity_sha256_in_local_episode_order": [
+        "4f5d72aa113bb3edcb684e79ca297fc5769a80407cbe1d0a0154377be10d91a5",
+        "87989e95b3f747ecf3f284c1599e73606eb9f57e5e66711e9f8f1a34e99fc8d0",
+        "409b1a46201ac67c419c5978203fe1398d0eafea801fa0e2da5884d8e89f9a2a",
+        "bc141e67687e8f402c8657f7102cfe0bf993bfcbffb604553e66f29438aa4e8b",
+        "65737b309943e4bd6b5408673d0ae388c0ab959fdaa9e293149fb25809cba376",
+        "60d978359dca32757a782a95542c57d138d6e251a4da932341204b38ce78c9d5",
+        "23a259f4826752102e4ee69633b0f78a006b4a6a0f556fe5be81f4760728b3bc",
+        "81b0d4d55dcd63cbcd631c91836847eb6f89b2c4c24855693a14d0aaa9bc3147",
+        "a0f88bb5f982eb88943de850291c473b8419fcc54d6d900ac47299f75d31ec31",
+        "635c6ee12663b0490e1ed7433fb8a48f434c459425e2bb5dc7e7fb059f8b3e17"
+      ]
+    }
+  }
+}
