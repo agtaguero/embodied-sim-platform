@@ -100,7 +100,7 @@
 | --- | --- |
 | 模型与六基准评测 | LIBERO π0.5 已完成本轮四套件验收；其他兼容模型及其余基准仍须在新身份下验证前向、参考流程、完整预算与媒体读回，不发布旧成绩 |
 | ManiSkill 资产 | `AssemblingKits-v1` 的官方源站 TLS 连接失败（[上游 #1489](https://github.com/mani-skill/ManiSkill/issues/1489)）；本轮未找到可按官方 SHA-256 验证的完整镜像，按用户决定暂缓补齐。保持未就绪，取得原包后须校验摘要并完成原生运行验证 |
-| 原生合成 | RoboTwin 的 50 个任务、100 个配方各完成一个成功回合的原生验收，详见[逐任务矩阵](validation/validation-robotwin-recipe-matrix-20261119.md)。其余基准仍按配方验收，RoboCasa MimicGen 须逐任务核验输入、成功轨迹和导出 |
+| 原生合成 | RoboTwin 的 50 个任务、100 个配方各完成一个成功回合的原生验收，详见[逐任务矩阵](validation/validation-robotwin-recipe-matrix-20261119.md)。RoboCasa MimicGen 的 43 个已登记配方均已在隔离实例重建输入并取得成功回合，逐帧结论和官方格式读回见[43 项实跑验收](validation/validation-robocasa-mimicgen-recipes-20261119.md)。其余基准仍按配方验收 |
 | LeRobot | 独立 0.4.4 CPU 环境已对 PickCube 成功轨迹和 RoboTwin 的 100 个配方完成官方写入及读回。其余配方仍需绑定自身新证据 |
 | Simpler / RoboDojo | 历史跨进程严格数值对照存在差异；同实例通信对照不能代替跨进程复现，须用新输入重新定位 |
 | 执行调度 | 本机双 GPU 的所选 PPO 合成/评测、CPU 导出混合并发与取消回收已实测；其他模型及实际云端 GPU 镜像/profile 仍须分别验收。本地隔离集群另验证了 CPU 分配、取消、重启与失联回收 |

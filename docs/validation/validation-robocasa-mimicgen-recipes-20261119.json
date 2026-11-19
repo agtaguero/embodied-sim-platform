@@ -1,0 +1,4338 @@
+{
+  "schema_version": "robocasa-mimicgen-acceptance.v1",
+  "baseline": "0355c4afac8cf10166f7d9aaa50ea6258670b70e",
+  "reference": {
+    "robocasa": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07",
+    "mimicgen": "b89c3b5e02927ceb8599401cc01551a8da21fbf8"
+  },
+  "root": ".local-data/validation/robocasa-mg43-20261119",
+  "selection": "Ordered published human episodes 000000..000009, filter_key=None, n=10 on both sides. Membership and order of original HDF5 mask/100_demos unavailable for every recipe.",
+  "assets": {
+    "manifest_sha256": "bfc5ef97f6cbcfdbc4518b598fdf99cbae9feea22812d3976e6423c62e962eed",
+    "content_digest": "d944ed5b99adb2af9b6a4d597aa755215a7318be6ba1f29bc730fd472365f0b1",
+    "file_count": 124376,
+    "size_bytes": 24613429560
+  },
+  "counts": {
+    "recipes": 43,
+    "mask_confirmed": 0,
+    "prepared": 43,
+    "source_samples": 76822,
+    "asset_references": 216010,
+    "source_files": 1720,
+    "valid_source_demos": 421,
+    "excluded_source_demos": 9,
+    "official_export_readback_tasks": 43,
+    "export_frames": 7884,
+    "decoded_images": 23652,
+    "native_success_tasks": 43,
+    "candidates": 236,
+    "exact_native_tasks": 38,
+    "exact_native_frames": 6426,
+    "passed": 38,
+    "raw_rgb_differing_channel_values": 552,
+    "raw_rgb_affected_frames": 33,
+    "failed": 5
+  },
+  "blocked_by_stage": {
+    "per-frame comparison": 5
+  },
+  "export_renderer_tasks": {
+    "NVIDIA EGL": 3,
+    "Mesa llvmpipe": 40
+  },
+  "tasks": {
+    "AdjustToasterOvenTemperature": {
+      "source_id": "robocasa-adjust-toaster-oven-temperature-pretrain-20250820-mimicgen-v1",
+      "official_release": "pretrain/atomic/AdjustToasterOvenTemperature/20250820/lerobot.tar",
+      "archive_sha256": "a4408614a466d37211fa8d5971bdbd6def9c5d341d61ee73d5be0716d4d9496d",
+      "source_episodes": 107,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 3605,
+      "prepared_sha256": "0e90d68b1646e437e5f58dd6cbd4d3f66a79cc235411d05fe21741cd6d6c5a09",
+      "raw_sha256": "f3da2ef988b248910e1fa068a78b268668eac3cadab5f93db76e34a1dc4ca5a6",
+      "raw_steps": 1944,
+      "trials": [
+        {
+          "master": 42,
+          "seed": 1125846100,
+          "frames": 197,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "890c8226d1637ccb27f66fd6b4ef5265b79794a61a7367f41464efb96d458bac",
+          "initial_state_sha256": "3a4b7e2ee4e822bca26d39a44cd4e54de535fcd04884c442a78f96b5fc7a534c",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 11,
+          "export_verified": true,
+          "export_frames": 197,
+          "matched_frames": 197,
+          "source_labels": [8, 8],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 591,
+          "parquet_sha256": "9a325bbecb50aad94f2aa033919ee766f267c3d2acc2946449f3a9c844b5db25",
+          "hdf5_sha256": "295234a9627470b0532c5dd726903b0d5b858465b0c422d76db53d81ef45cd6e",
+          "reference_sha256": "4157f5fb884019ead18e226ae250f90d471a9981358b67ab019bce7811796fbc",
+          "rejected_by_reason": {
+            "native_task_failure": 4
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333, 2803297958, 1125846100],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "accepted"],
+          "selected_sources": ["demo_8", "demo_8"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 169,
+          "final_native_success": false,
+          "export_renderer": "NVIDIA EGL"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 162],
+          [162, 234]
+        ],
+        "demo_1": [
+          [0, 79],
+          [79, 143]
+        ],
+        "demo_2": [
+          [0, 105],
+          [105, 203]
+        ],
+        "demo_3": [
+          [0, 98],
+          [98, 156]
+        ],
+        "demo_4": [
+          [0, 104],
+          [104, 191]
+        ],
+        "demo_5": [
+          [0, 143],
+          [143, 209]
+        ],
+        "demo_6": [
+          [0, 164],
+          [164, 219]
+        ],
+        "demo_7": [
+          [0, 122],
+          [122, 216]
+        ],
+        "demo_8": [
+          [0, 80],
+          [80, 185]
+        ],
+        "demo_9": [
+          [0, 146],
+          [146, 188]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_knob", "success"],
+      "candidate_count": 5,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "AdjustWaterTemperature": {
+      "source_id": "robocasa-adjust-water-temperature-pretrain-20250820-mimicgen-v1",
+      "official_release": "pretrain/atomic/AdjustWaterTemperature/20250820/lerobot.tar",
+      "archive_sha256": "0393e3dd472728420151e1f01f92a00d9a7ff4c7a405fc420d2e667e6f4735f6",
+      "source_episodes": 106,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 3494,
+      "prepared_sha256": "ea4b33146492fa7028790732e6e74f2cb5fc0e461b7060ded0ab8da1c3d1765a",
+      "raw_sha256": "770138366015ec5ceb75abd746ae9ed7f520183126051c811039d0d8a197cc94",
+      "raw_steps": 1933,
+      "trials": [
+        {
+          "master": 42,
+          "seed": 2808384333,
+          "frames": 181,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "7090287636e536223811df20c569d519b04f9c3fd7ddc87b870f7ed3d4e6e55f",
+          "initial_state_sha256": "45bf1eb2a74267d5d97775e31659699646fed838b73bea9961ce2f356679b724",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 104,
+          "export_verified": true,
+          "export_frames": 181,
+          "matched_frames": 181,
+          "source_labels": [9, 9],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 543,
+          "parquet_sha256": "442ec68b125a76efae732b98e092c6702ad503fbf2e468c1f6e6f7859a123e51",
+          "hdf5_sha256": "f0e656e7d2e083ba7f42418dc7ad166704d3a6b3d384ca9a7e73ac585abaf998",
+          "reference_sha256": "a7ce83587bca69c1050137b715bd1dd96a06b02248349e1d324d1e07c8c0aa81",
+          "rejected_by_reason": {
+            "native_task_failure": 2
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "accepted"],
+          "selected_sources": ["demo_9", "demo_9"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 130,
+          "final_native_success": false,
+          "export_renderer": "NVIDIA EGL"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 221],
+          [221, 259]
+        ],
+        "demo_1": [
+          [0, 156],
+          [156, 186]
+        ],
+        "demo_2": [
+          [0, 144],
+          [144, 178]
+        ],
+        "demo_3": [
+          [0, 110],
+          [110, 144]
+        ],
+        "demo_4": [
+          [0, 110],
+          [110, 139]
+        ],
+        "demo_5": [
+          [0, 149],
+          [149, 194]
+        ],
+        "demo_6": [
+          [0, 237],
+          [237, 264]
+        ],
+        "demo_7": [
+          [0, 123],
+          [123, 155]
+        ],
+        "demo_8": [
+          [0, 137],
+          [137, 245]
+        ],
+        "demo_9": [
+          [0, 127],
+          [127, 169]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_handle", "success"],
+      "candidate_count": 3,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "CloseBlenderLid": {
+      "source_id": "robocasa-close-blender-lid-pretrain-20250822-mimicgen-v1",
+      "official_release": "pretrain/atomic/CloseBlenderLid/20250822/lerobot.tar",
+      "archive_sha256": "43657ad7d0d23c1892221419cf24acf344e5a60db8a9c786f8d3bb1b7d0ab6a9",
+      "source_episodes": 106,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 3561,
+      "prepared_sha256": "2a38e51dd21d7e1d0da22356367d92eba5aa161e2bf719109682f800e45f006c",
+      "raw_sha256": "4c60e3884fdfe36fcfb1160b73d410d8a0bd7580b3332759a49a4c6a0a9a1dcf",
+      "raw_steps": 3590,
+      "trials": [
+        {
+          "master": 42,
+          "stage": "platform generation",
+          "stop": "candidate_budget",
+          "rejected_by_reason": {
+            "native_task_failure": 12
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333, 2803297958, 1125846100, 960195042, 191476174, 3201421887, 1730100794, 1961025791, 364532752, 310065742],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure"]
+        },
+        {
+          "master": 43,
+          "stage": "platform generation",
+          "stop": "candidate_budget",
+          "rejected_by_reason": {
+            "native_task_failure": 12
+          },
+          "candidate_seeds": [1596486152, 2542437869, 1261598725, 3871314175, 2340223087, 3852991240, 4046051232, 123795572, 2906389587, 2765905631, 3655023574, 1392258276],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure"]
+        },
+        {
+          "master": 44,
+          "generation_master_seed": 1017,
+          "screened_candidate_seed": 2376545934,
+          "seed": 2376545934,
+          "frames": 434,
+          "stage": "per-frame comparison",
+          "error": "ValueError('robot0_eye_in_hand_image differs at [[1, 3, 28, 0]], shapes (434, 128, 128, 3)/(434, 128, 128, 3)')",
+          "stop": "target_reached",
+          "rng": "0b0d4d2cd7d801d06bcfaa987e5bfa75c54335ea35de7119291049ac196335cd",
+          "initial_state_sha256": "11f861d01d02082a60c2b1eac5cbd24fdfe97a1ec47e27f317044079b216fb4f",
+          "xml_byte_identical": true,
+          "explicit_obj_mime_differences": 0,
+          "export_verified": true,
+          "export_frames": 434,
+          "parity_failure": "ValueError('robot0_eye_in_hand_image differs at [[1, 3, 28, 0]], shapes (434, 128, 128, 3)/(434, 128, 128, 3)')",
+          "online_comparison_errors": [
+            "robot0_eye_in_hand_image differs at [[1, 3, 28, 0]], shapes (434, 128, 128, 3)/(434, 128, 128, 3)",
+            "/data/demo_0/obs/robot0_eye_in_hand_image differs at [[1, 3, 28, 0]], shapes (434, 128, 128, 3)/(434, 128, 128, 3)"
+          ],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 1302,
+          "parquet_sha256": "4771df8f353c5239c3b4a22698237f1998bc5db05b7833c3403835df9a7800f6",
+          "hdf5_sha256": "9804cab882460e88a334e84e71c64c7aa4c5ba0662628015a59c2717061047a4",
+          "reference_sha256": "4651186fe8cd8ca5a5978babd6bb8b578c47e5a0992f1aea7412dc8463631f6c",
+          "previous_reference": {
+            "stage": "per-frame comparison",
+            "reason": "AssertionError()"
+          },
+          "assessment_path": "aligned-state",
+          "reference_process": "separate process, shared saved initial state and verified native post-reset RNG",
+          "exact_initial_state": true,
+          "reference_native_success": true,
+          "after_reset_rng": "658d1bfc2d936c70b7d95a99a2efe6646d3e13878eae57f0425c838c32f0bf22",
+          "state_restoration": "natural",
+          "natural_reset_equal": true,
+          "rejected_by_reason": {},
+          "candidate_seeds": [2376545934],
+          "candidate_outcomes": ["accepted"],
+          "selected_sources": ["demo_6", "demo_5"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 418,
+          "final_native_success": true,
+          "field_differences": {
+            "obs/robot0_eye_in_hand_image": {
+              "count": 166,
+              "first": 1,
+              "frame_indices": [1, 2, 4, 7, 10, 11, 12, 13, 14, 16, 17],
+              "frames": 11,
+              "max_abs": 1.0
+            }
+          },
+          "model_comparison": {
+            "explicit_obj_mime_differences": 0,
+            "xml_byte_identical": true
+          },
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 77],
+          [77, 347]
+        ],
+        "demo_1": [
+          [0, 76],
+          [76, 268]
+        ],
+        "demo_2": [
+          [0, 167],
+          [167, 363]
+        ],
+        "demo_3": [
+          [0, 97],
+          [97, 339]
+        ],
+        "demo_4": [
+          [0, 77],
+          [77, 281]
+        ],
+        "demo_5": [
+          [0, 135],
+          [135, 381]
+        ],
+        "demo_6": [
+          [0, 178],
+          [178, 637]
+        ],
+        "demo_7": [
+          [0, 131],
+          [131, 360]
+        ],
+        "demo_8": [
+          [0, 75],
+          [75, 299]
+        ],
+        "demo_9": [
+          [0, 80],
+          [80, 315]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_lid", "success"],
+      "auxiliary_no_camera_trials": 18,
+      "auxiliary_candidate_suggestions": [2376545934],
+      "blocked_at": "per-frame comparison",
+      "reason": "原生逐帧，eye_in_hand 第 1 帧起，166 值不同",
+      "candidate_count": 25,
+      "official_export_readback": true,
+      "outcome": "per-frame comparison"
+    },
+    "CloseCabinet": {
+      "source_id": "robocasa-close-cabinet-pretrain-20250819-mimicgen-v1",
+      "official_release": "pretrain/atomic/CloseCabinet/20250819/lerobot.tar",
+      "archive_sha256": "0373209757fba4bc4129a6d864990d3431cd44baa581a79ae94d35893b899664",
+      "source_episodes": 105,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 6861,
+      "prepared_sha256": "b71c320b7383db85ae5836313e11c193f858bd07f630353e0720e69a9bd1701a",
+      "raw_sha256": "5467bf21ef5ab2d48f25ae5d82e08ed4c83d4b62ad87ecfdd46e1e1c8ba20cc7",
+      "raw_steps": 2667,
+      "trials": [
+        {
+          "master": 42,
+          "stage": "platform generation",
+          "stop": "candidate_budget",
+          "rejected_by_reason": {
+            "native_task_failure": 12
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333, 2803297958, 1125846100, 960195042, 191476174, 3201421887, 1730100794, 1961025791, 364532752, 310065742],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure"]
+        },
+        {
+          "master": 43,
+          "generation_master_seed": 1005,
+          "screened_candidate_seed": 282129719,
+          "seed": 282129719,
+          "frames": 167,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "dee4a2d45f7d2cccecd1927a664bc1140312354713a4fc18bd345469a4ee0700",
+          "initial_state_sha256": "39864ef76ab068cde981cc239043deba554171d73cb18ad7e3d66527517fe286",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 99,
+          "export_verified": true,
+          "export_frames": 167,
+          "matched_frames": 167,
+          "source_labels": [0, 0],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 501,
+          "parquet_sha256": "b60ff859d9f9c8aef2238ae9903ae8a09fb782d5393d488a9a3fa3edf30c9abd",
+          "hdf5_sha256": "ca194399578df0a5e4f67ba04975e837d1e711299bc67f66ff74300038695903",
+          "reference_sha256": "82e7fa402cf7d2a12ad6d6c17c827a875479b7c0f1b03167ed5baeb9a587b4cc",
+          "rejected_by_reason": {},
+          "candidate_seeds": [282129719],
+          "candidate_outcomes": ["accepted"],
+          "selected_sources": ["demo_0", "demo_0"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 164,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 73],
+          [73, 140],
+          [-2147483648, -2147483648],
+          [140, 155]
+        ],
+        "demo_1": [
+          [0, 91],
+          [91, 139],
+          [-2147483648, -2147483648],
+          [139, 154]
+        ],
+        "demo_2": [
+          [0, 78],
+          [78, 105],
+          [105, 203],
+          [203, 317]
+        ],
+        "demo_3": [
+          [0, 79],
+          [79, 111],
+          [111, 206],
+          [206, 270]
+        ],
+        "demo_4": [
+          [0, 83],
+          [83, 129],
+          [129, 202],
+          [202, 259]
+        ],
+        "demo_5": [
+          [0, 100],
+          [100, 202],
+          [202, 357],
+          [357, 444]
+        ],
+        "demo_6": [
+          [0, 103],
+          [103, 191],
+          [191, 305],
+          [305, 373]
+        ],
+        "demo_7": [
+          [0, 84],
+          [84, 157],
+          [-2147483648, -2147483648],
+          [157, 172]
+        ],
+        "demo_8": [
+          [0, 77],
+          [77, 173],
+          [-2147483648, -2147483648],
+          [173, 188]
+        ],
+        "demo_9": [
+          [0, 82],
+          [82, 122],
+          [122, 218],
+          [218, 335]
+        ]
+      },
+      "termination_signal_names": ["stage_close_door_1", "stage_close_door_2", "stage_contact_door_1", "stage_contact_door_2", "success"],
+      "auxiliary_no_camera_trials": 6,
+      "auxiliary_candidate_suggestions": [282129719],
+      "candidate_count": 13,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "CloseDishwasher": {
+      "source_id": "robocasa-close-dishwasher-pretrain-20250820-mimicgen-v1",
+      "official_release": "pretrain/atomic/CloseDishwasher/20250820/lerobot.tar",
+      "archive_sha256": "d7f337078d97a8d95fcf3e0b1441feb2495f751389709dd77346937f428a7fba",
+      "source_episodes": 111,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 6279,
+      "prepared_sha256": "d60984c6c78ce498ab91cc878c028f822316e7b38b2a20cd875ed11e62226a7f",
+      "raw_sha256": "62c025ebe3748b8132a35890651c411b8fb1dfa10f19ce254c10b27cd72be57e",
+      "raw_steps": 1349,
+      "trials": [
+        {
+          "master": 42,
+          "seed": 2808384333,
+          "frames": 154,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "7090287636e536223811df20c569d519b04f9c3fd7ddc87b870f7ed3d4e6e55f",
+          "initial_state_sha256": "728eed22b55b38956431746214af7c718d4aa1926bae355e4104960a0ac5ae50",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 140,
+          "export_verified": true,
+          "export_frames": 154,
+          "matched_frames": 154,
+          "source_labels": [6, 0],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 462,
+          "parquet_sha256": "6fca7a850b45a86bde2bf1bf13d4c6b5686985fb0521ad86a10a9570ffe648a5",
+          "hdf5_sha256": "1ca220bfb5256230825b1a88943a7603ca1702addcd71e0cfd2ef6010e44ce69",
+          "reference_sha256": "df3e249d46bef03fbec41ade94c02a6ba96a055f6246115613ba432c3164d8cf",
+          "rejected_by_reason": {
+            "native_task_failure": 2
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "accepted"],
+          "selected_sources": ["demo_6", "demo_0"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 137,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 78],
+          [78, 143]
+        ],
+        "demo_1": [
+          [0, 80],
+          [80, 165]
+        ],
+        "demo_2": [
+          [0, 71],
+          [71, 120]
+        ],
+        "demo_3": [
+          [0, 82],
+          [82, 127]
+        ],
+        "demo_4": [
+          [0, 82],
+          [82, 142]
+        ],
+        "demo_5": [
+          [0, 77],
+          [77, 140]
+        ],
+        "demo_6": [
+          [0, 78],
+          [78, 137]
+        ],
+        "demo_7": [
+          [0, 70],
+          [70, 108]
+        ],
+        "demo_8": [
+          [0, 65],
+          [65, 142]
+        ],
+        "demo_9": [
+          [0, 79],
+          [79, 125]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_door", "success"],
+      "candidate_count": 3,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "CloseDrawer": {
+      "source_id": "robocasa-close-drawer-pretrain-20250819-registry-v1",
+      "official_release": "pretrain/atomic/CloseDrawer/20250819/lerobot.tar",
+      "archive_sha256": "6905cfe14069b11a482defe0097dfd7359e5e53712f867ab5c18baff7d5018bf",
+      "source_episodes": 110,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 7203,
+      "prepared_sha256": "92b7f9efb181af9b382e0b4a837d44c165b5b8484ac943f49b987176d15fdf0d",
+      "raw_sha256": "66f20a5f2dafbe564033b9d6da338a345410fcd818832446719afc6f057396ec",
+      "raw_steps": 1377,
+      "trials": [
+        {
+          "master": 42,
+          "seed": 2808384333,
+          "frames": 122,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "7090287636e536223811df20c569d519b04f9c3fd7ddc87b870f7ed3d4e6e55f",
+          "initial_state_sha256": "8409fbf12a77b23786cef04bf0dcc5002f119434e516ae681c9212427d7f0c90",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 90,
+          "export_verified": true,
+          "export_frames": 122,
+          "matched_frames": 122,
+          "source_labels": [1, 0],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 366,
+          "parquet_sha256": "0042f9759528cab1fa16971150df94ea148ed4694eae98e00651c95d64f3d60b",
+          "hdf5_sha256": "7a1800e4b2ea8c2bd8381b1a8913cef16759474f7caa782bf35b0a349be145a8",
+          "reference_sha256": "445a68def6873d99bd69d3e072f4447f2403dac0bf33da7bdcc0e11f034df826",
+          "rejected_by_reason": {
+            "native_task_failure": 2
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "accepted"],
+          "selected_sources": ["demo_1", "demo_0"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 102,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 164],
+          [164, 201]
+        ],
+        "demo_1": [
+          [0, 81],
+          [81, 111]
+        ],
+        "demo_2": [
+          [0, 83],
+          [83, 120]
+        ],
+        "demo_3": [
+          [0, 88],
+          [88, 123]
+        ],
+        "demo_4": [
+          [0, 123],
+          [123, 166]
+        ],
+        "demo_5": [
+          [0, 71],
+          [71, 107]
+        ],
+        "demo_6": [
+          [0, 98],
+          [98, 131]
+        ],
+        "demo_7": [
+          [0, 112],
+          [112, 157]
+        ],
+        "demo_8": [
+          [0, 75],
+          [75, 120]
+        ],
+        "demo_9": [
+          [0, 93],
+          [93, 141]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_drawer", "success"],
+      "candidate_count": 3,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "CloseElectricKettleLid": {
+      "source_id": "robocasa-close-electric-kettle-lid-pretrain-20250820-mimicgen-v1",
+      "official_release": "pretrain/atomic/CloseElectricKettleLid/20250820/lerobot.tar",
+      "archive_sha256": "2b3c92291939a9f3acc09001e6cf1bbda2f2728ff39cd265afdb9a5ee5d5c34f",
+      "source_episodes": 102,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 3528,
+      "prepared_sha256": "b48a1af490d94d42bff4d44166da06705f65195b663b284b2b6683620a0eb0bf",
+      "raw_sha256": "72b903e98ceea3e2de38a0d5736103a8abbc4982695397357ad4e5d8fe9345d0",
+      "raw_steps": 789,
+      "trials": [
+        {
+          "master": 42,
+          "seed": 3844042475,
+          "frames": 65,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "c5a73263501d3c78fc3be795f5e1664ec68eec196b0e788b2ebc3459af84eb91",
+          "initial_state_sha256": "21730da11082a903ca5da759d6d4ea999ee2c28ccaad8d8d2d418a2123bf0e3a",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 110,
+          "export_verified": true,
+          "export_frames": 65,
+          "matched_frames": 65,
+          "source_labels": [6, 0],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 195,
+          "parquet_sha256": "7b35b3ee9278c1a939680ee04679021cec98405e9f555bed468cd2cdbb8fb8b0",
+          "hdf5_sha256": "2f499c70d8a0a1e77d921a166c8d3c834850e18eae1b5f2b569c95222c455ccc",
+          "reference_sha256": "eaf3ae67ed5d77d71ffb31454834c7025093441449f251cb3c92fadc4bd6020d",
+          "rejected_by_reason": {},
+          "candidate_seeds": [3844042475],
+          "candidate_outcomes": ["accepted"],
+          "selected_sources": ["demo_8", "demo_0"],
+          "valid_sources": ["demo_0", "demo_1", "demo_3", "demo_4", "demo_5", "demo_6", "demo_8", "demo_9"],
+          "excluded_sources": ["demo_2", "demo_7"],
+          "first_success_step": 52,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": ["demo_2", "demo_7"],
+      "source_ranges": {
+        "demo_0": [
+          [0, 35],
+          [35, 61]
+        ],
+        "demo_1": [
+          [0, 60],
+          [60, 99]
+        ],
+        "demo_3": [
+          [0, 30],
+          [30, 56]
+        ],
+        "demo_4": [
+          [0, 29],
+          [29, 61]
+        ],
+        "demo_5": [
+          [0, 58],
+          [58, 93]
+        ],
+        "demo_6": [
+          [0, 26],
+          [26, 53]
+        ],
+        "demo_8": [
+          [0, 27],
+          [27, 86]
+        ],
+        "demo_9": [
+          [0, 31],
+          [31, 73]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_lid", "success"],
+      "candidate_count": 1,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "CloseFridge": {
+      "source_id": "robocasa-close-fridge-pretrain-20250819-mimicgen-v1",
+      "official_release": "pretrain/atomic/CloseFridge/20250819/lerobot.tar",
+      "archive_sha256": "a493a71d38760d64d5467abe63a06c98dd3c83a266b65f43b91d1c1b8534ca87",
+      "source_episodes": 106,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 6910,
+      "prepared_sha256": "8978f77a4ee3255abce8c81268d36885958fbb77811161011eb1d9337b327db8",
+      "raw_sha256": "afcb4826fc11c1b9bacec88745798a91d115ec191ad8d7290410cfffb2760083",
+      "raw_steps": 2461,
+      "trials": [
+        {
+          "master": 42,
+          "stage": "platform generation",
+          "stop": "candidate_budget",
+          "rejected_by_reason": {
+            "native_task_failure": 12
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333, 2803297958, 1125846100, 960195042, 191476174, 3201421887, 1730100794, 1961025791, 364532752, 310065742],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure"]
+        },
+        {
+          "master": 43,
+          "generation_master_seed": 1002,
+          "screened_candidate_seed": 1647960705,
+          "seed": 1647960705,
+          "frames": 159,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "6d937089448ad9c68cb2c37bb1d94042e521a19c2be00fd622059ad229106e1d",
+          "initial_state_sha256": "d11f16c456af2f90bcdbf2c22ca0d254d498dd122fb5780a3f04aa53c06a8386",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 173,
+          "export_verified": true,
+          "export_frames": 159,
+          "matched_frames": 159,
+          "source_labels": [4, 2],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 477,
+          "parquet_sha256": "8d467e90f2d515be576bf9dd8a3d3e54f660e6a455cb5cf50b4784949e0afe99",
+          "hdf5_sha256": "42aaac3f1abc48ffc3d56265966171d65518b1061d576f271e08cc70297b4e95",
+          "reference_sha256": "5a2540163c0120d1107626263b4812d34c044346e714342bd4fd78b963767c98",
+          "rejected_by_reason": {},
+          "candidate_seeds": [1647960705],
+          "candidate_outcomes": ["accepted"],
+          "selected_sources": ["demo_5", "demo_2"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8"],
+          "excluded_sources": ["demo_3", "demo_9"],
+          "first_success_step": 140,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": ["demo_3", "demo_9"],
+      "source_ranges": {
+        "demo_0": [
+          [0, 80],
+          [80, 114],
+          [114, 251],
+          [251, 294]
+        ],
+        "demo_1": [
+          [0, 74],
+          [74, 113],
+          [113, 221],
+          [221, 270]
+        ],
+        "demo_2": [
+          [0, 37],
+          [37, 126],
+          [-2147483648, -2147483648],
+          [126, 141]
+        ],
+        "demo_4": [
+          [0, 81],
+          [81, 140],
+          [-2147483648, -2147483648],
+          [140, 155]
+        ],
+        "demo_5": [
+          [0, 52],
+          [52, 88],
+          [88, 194],
+          [194, 252]
+        ],
+        "demo_6": [
+          [0, 100],
+          [100, 145],
+          [-2147483648, -2147483648],
+          [145, 160]
+        ],
+        "demo_7": [
+          [0, 104],
+          [104, 233],
+          [-2147483648, -2147483648],
+          [233, 248]
+        ],
+        "demo_8": [
+          [0, 80],
+          [80, 113],
+          [113, 226],
+          [226, 307]
+        ]
+      },
+      "termination_signal_names": ["stage_close_door_1", "stage_close_door_2", "stage_contact_door_1", "stage_contact_door_2", "success"],
+      "auxiliary_no_camera_trials": 3,
+      "auxiliary_candidate_suggestions": [1647960705],
+      "candidate_count": 13,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "CloseFridgeDrawer": {
+      "source_id": "robocasa-close-fridge-drawer-pretrain-20250821-mimicgen-v1",
+      "official_release": "pretrain/atomic/CloseFridgeDrawer/20250821/lerobot.tar",
+      "archive_sha256": "4ce31e99b52f7e60dd6d95d3f245787d862f470e91e3eab90aeebe74b3b29f65",
+      "source_episodes": 111,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 5142,
+      "prepared_sha256": "e4438543a9b7aa24d5152a210f060bb45892faf9091c8ef7fcb76c7a129962f5",
+      "raw_sha256": "bfef9ae000f615765e99473715bb04b8b37fd3e01e8178c784c8bbdf6ce7611d",
+      "raw_steps": 1263,
+      "trials": [
+        {
+          "master": 42,
+          "seed": 2808384333,
+          "frames": 127,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "7090287636e536223811df20c569d519b04f9c3fd7ddc87b870f7ed3d4e6e55f",
+          "initial_state_sha256": "4178270ca4b2b4a98e59be4aacc1c0c43bb94cad6babe25431920c90b5d7f80a",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 106,
+          "export_verified": true,
+          "export_frames": 127,
+          "matched_frames": 127,
+          "source_labels": [6, 6],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 381,
+          "parquet_sha256": "abff50f6f25de257f744e975e11a67079a2b38a73ff157fac0b491efb033b5ca",
+          "hdf5_sha256": "190c0dde4138e138c4ac0cab61ce9d9e9b76e58604f9a9844b2bb123a2d67003",
+          "reference_sha256": "9d11ca7a4327f0f5a4f0fafefea9a44845b49034021b8442dc5bb8c936b63827",
+          "rejected_by_reason": {
+            "native_task_failure": 2
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "accepted"],
+          "selected_sources": ["demo_7", "demo_7"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": ["demo_4"],
+          "first_success_step": 122,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": ["demo_4"],
+      "source_ranges": {
+        "demo_0": [
+          [0, 63],
+          [63, 117]
+        ],
+        "demo_1": [
+          [0, 83],
+          [83, 150]
+        ],
+        "demo_2": [
+          [0, 77],
+          [77, 131]
+        ],
+        "demo_3": [
+          [0, 83],
+          [83, 140]
+        ],
+        "demo_5": [
+          [0, 105],
+          [105, 144]
+        ],
+        "demo_6": [
+          [0, 83],
+          [83, 114]
+        ],
+        "demo_7": [
+          [0, 62],
+          [62, 115]
+        ],
+        "demo_8": [
+          [0, 47],
+          [47, 94]
+        ],
+        "demo_9": [
+          [0, 86],
+          [86, 119]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_drawer", "success"],
+      "candidate_count": 3,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "CloseMicrowave": {
+      "source_id": "robocasa-close-microwave-pretrain-20250819-mimicgen-v1",
+      "official_release": "pretrain/atomic/CloseMicrowave/20250819/lerobot.tar",
+      "archive_sha256": "c5c84a7aa3cded0c91d3fa926c892c3dbbd4e062ea3e54c3f82c3a20f5b41a90",
+      "source_episodes": 105,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 6976,
+      "prepared_sha256": "840016d4d7ecd9f3ce66d592d531a11df7f59b278bafc2d8064c7dfe0c877d54",
+      "raw_sha256": "47a5cf704c9d83b85ace681d0fafa1ca3dcb3a0100800dc60171f2b32b4b7a76",
+      "raw_steps": 1941,
+      "trials": [
+        {
+          "master": 42,
+          "seed": 1930590470,
+          "frames": 203,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "20b2f424b9f81621877d9a484b256510765c23a9a6c1ac7ae4045f8e49dbaad9",
+          "initial_state_sha256": "563c74d46c000052495b7778939ea627488682e88669dbddb26213ec3e415b59",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 43,
+          "export_verified": true,
+          "export_frames": 203,
+          "matched_frames": 203,
+          "source_labels": [7, 0],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 609,
+          "parquet_sha256": "1f864ac8736886408726813b7a7feab837cb2b56277204f9a00ea3d4bafd9045",
+          "hdf5_sha256": "88e84dc2815d2c392979aee3889c45b5c64dc7391709a174bceb440b826682ff",
+          "reference_sha256": "7f6a994e8f9f35d4cadcebdfb3f064fa02a5480af7680ba8d11395d6834c1245",
+          "rejected_by_reason": {
+            "native_task_failure": 1
+          },
+          "candidate_seeds": [3844042475, 1930590470],
+          "candidate_outcomes": ["native_task_failure", "accepted"],
+          "selected_sources": ["demo_7", "demo_0"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 195,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 133],
+          [133, 219]
+        ],
+        "demo_1": [
+          [0, 83],
+          [83, 207]
+        ],
+        "demo_2": [
+          [0, 79],
+          [79, 195]
+        ],
+        "demo_3": [
+          [0, 105],
+          [105, 197]
+        ],
+        "demo_4": [
+          [0, 126],
+          [126, 183]
+        ],
+        "demo_5": [
+          [0, 76],
+          [76, 164]
+        ],
+        "demo_6": [
+          [0, 101],
+          [101, 206]
+        ],
+        "demo_7": [
+          [0, 107],
+          [107, 171]
+        ],
+        "demo_8": [
+          [0, 145],
+          [145, 216]
+        ],
+        "demo_9": [
+          [0, 79],
+          [79, 183]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_door", "success"],
+      "candidate_count": 2,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "CloseOven": {
+      "source_id": "robocasa-close-oven-pretrain-20250820-mimicgen-v1",
+      "official_release": "pretrain/atomic/CloseOven/20250820/lerobot.tar",
+      "archive_sha256": "4c054d3e0f7a53c07d4974ea7713323b755c2b4890eed6b0ee170ef367ab5bd3",
+      "source_episodes": 107,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 6845,
+      "prepared_sha256": "aa0eebcbcfcf246e53f802689b1e92261eb785240199a5708cf2a8c854cd740e",
+      "raw_sha256": "47c9f54582581db6f746761c33263d1011d003b135ba3b2993cbaf9567360265",
+      "raw_steps": 1641,
+      "trials": [
+        {
+          "master": 42,
+          "seed": 3201421887,
+          "frames": 199,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "db1fa9566739a5610f674e070578e8aa7fc7b6416445e96fc573df59440aabff",
+          "initial_state_sha256": "eccf5a2f57fb04f45c93ef0b9db04a9d4e007e59ee1c510449eda3855e83d291",
+          "xml_byte_identical": true,
+          "explicit_obj_mime_differences": 0,
+          "export_verified": true,
+          "export_frames": 199,
+          "matched_frames": 199,
+          "source_labels": [2, 5],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 597,
+          "parquet_sha256": "d01824489e3978ed7606c807a368d30c6b330f4568b0b7bc850623e2ce484a2b",
+          "hdf5_sha256": "ac7c7bd408cbb5a07bb084921ef59b00430025ab2d9ef2c8ed776f1988ab7135",
+          "reference_sha256": "ac7c7bd408cbb5a07bb084921ef59b00430025ab2d9ef2c8ed776f1988ab7135",
+          "rejected_by_reason": {
+            "native_task_failure": 7
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333, 2803297958, 1125846100, 960195042, 191476174, 3201421887],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "accepted"],
+          "selected_sources": ["demo_2", "demo_5"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 181,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 87],
+          [87, 169]
+        ],
+        "demo_1": [
+          [0, 90],
+          [90, 172]
+        ],
+        "demo_2": [
+          [0, 122],
+          [122, 201]
+        ],
+        "demo_3": [
+          [0, 108],
+          [108, 161]
+        ],
+        "demo_4": [
+          [0, 90],
+          [90, 154]
+        ],
+        "demo_5": [
+          [0, 91],
+          [91, 152]
+        ],
+        "demo_6": [
+          [0, 81],
+          [81, 146]
+        ],
+        "demo_7": [
+          [0, 122],
+          [122, 192]
+        ],
+        "demo_8": [
+          [0, 82],
+          [82, 167]
+        ],
+        "demo_9": [
+          [0, 68],
+          [68, 127]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_door", "success"],
+      "candidate_count": 8,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "CloseStandMixerHead": {
+      "source_id": "robocasa-close-stand-mixer-head-pretrain-20250820-mimicgen-v1",
+      "official_release": "pretrain/atomic/CloseStandMixerHead/20250820/lerobot.tar",
+      "archive_sha256": "daf6869f8cb1bae0da0bfcdd2fcf392e46e6a48c0b36b7c9f32232ca9c626cbb",
+      "source_episodes": 110,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 3667,
+      "prepared_sha256": "99ca234573d87a2f7764abde9487a30eb01f9a4f5fbef380535f36e05d7dc8f3",
+      "raw_sha256": "e70ab58cb8475ae7ac4bb85bbf7fc3bf2be6b00ddbd82af0657bc56819095229",
+      "raw_steps": 984,
+      "trials": [
+        {
+          "master": 42,
+          "seed": 3844042475,
+          "frames": 97,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "c5a73263501d3c78fc3be795f5e1664ec68eec196b0e788b2ebc3459af84eb91",
+          "initial_state_sha256": "28b66c57435f29943caa6d2f36b61f019104072f5841f47fa7c833fa28135333",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 111,
+          "export_verified": true,
+          "export_frames": 97,
+          "matched_frames": 97,
+          "source_labels": [7, 2],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 291,
+          "parquet_sha256": "20b47f37b0436679a4bce9574e23dfedd70e73965bff493d8add75f51251707f",
+          "hdf5_sha256": "a1fd82c383ccc4645cf1e2de8cf8f8f834fa0b4253c0af640c62f5f54d929625",
+          "reference_sha256": "6d27eca039086bf0eb0196c40febe26c4083bfe54c18add61466c1357f248c30",
+          "rejected_by_reason": {},
+          "candidate_seeds": [3844042475],
+          "candidate_outcomes": ["accepted"],
+          "selected_sources": ["demo_7", "demo_2"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 96,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 38],
+          [38, 85]
+        ],
+        "demo_1": [
+          [0, 59],
+          [59, 101]
+        ],
+        "demo_2": [
+          [0, 45],
+          [45, 86]
+        ],
+        "demo_3": [
+          [0, 43],
+          [43, 92]
+        ],
+        "demo_4": [
+          [0, 42],
+          [42, 86]
+        ],
+        "demo_5": [
+          [0, 37],
+          [37, 77]
+        ],
+        "demo_6": [
+          [0, 49],
+          [49, 100]
+        ],
+        "demo_7": [
+          [0, 43],
+          [43, 98]
+        ],
+        "demo_8": [
+          [0, 46],
+          [46, 84]
+        ],
+        "demo_9": [
+          [0, 138],
+          [138, 175]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_head", "success"],
+      "candidate_count": 1,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "CloseToasterOvenDoor": {
+      "source_id": "robocasa-close-toaster-oven-door-pretrain-20250820-mimicgen-v1",
+      "official_release": "pretrain/atomic/CloseToasterOvenDoor/20250820/lerobot.tar",
+      "archive_sha256": "9f27b03ec8ef77ff3f5b334c74c7ebe3a54e754ffda59568841f4b83e05645e4",
+      "source_episodes": 110,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 3722,
+      "prepared_sha256": "18fac41d5998b9d2d2b87e5729a2acdb423808c2e50b659f49140818c7820d10",
+      "raw_sha256": "bf545f737e6b115680133ade63fef96ce872a1278e90a29509ffb5b438ff96e6",
+      "raw_steps": 1856,
+      "trials": [
+        {
+          "master": 42,
+          "seed": 960195042,
+          "frames": 228,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "3b231710c5c502db72402d377ced5f1425c3d7f0907ede80da6081b54d223c03",
+          "initial_state_sha256": "4ac9af0a82a99245af5ae19c92efc6584c04bdbc066fac9c58dcde789c3ee08d",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 2,
+          "export_verified": true,
+          "export_frames": 228,
+          "matched_frames": 228,
+          "source_labels": [7, 7],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 684,
+          "parquet_sha256": "74de1a67f7a8c560d1b82739b05078c81a34ef8290436c55c6270783898a54ce",
+          "hdf5_sha256": "aa3944b63d83c83a2edb36a602be91389b76a90f1eeee3ba47d9792d8ba8098d",
+          "reference_sha256": "c4fc1d99d62abe19ac3e897ed1efcc0cca911c19c37dc1780e6ff87d7b16055f",
+          "rejected_by_reason": {
+            "native_task_failure": 5
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333, 2803297958, 1125846100, 960195042],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "accepted"],
+          "selected_sources": ["demo_7", "demo_7"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 204,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 65],
+          [65, 156]
+        ],
+        "demo_1": [
+          [0, 67],
+          [67, 157]
+        ],
+        "demo_2": [
+          [0, 69],
+          [69, 153]
+        ],
+        "demo_3": [
+          [0, 76],
+          [76, 179]
+        ],
+        "demo_4": [
+          [0, 125],
+          [125, 226]
+        ],
+        "demo_5": [
+          [0, 69],
+          [69, 189]
+        ],
+        "demo_6": [
+          [0, 124],
+          [124, 163]
+        ],
+        "demo_7": [
+          [0, 123],
+          [123, 216]
+        ],
+        "demo_8": [
+          [0, 115],
+          [115, 227]
+        ],
+        "demo_9": [
+          [0, 117],
+          [117, 190]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_door", "success"],
+      "candidate_count": 6,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "CoffeeServeMug": {
+      "source_id": "robocasa-coffee-serve-mug-pretrain-20250819-mimicgen-v1",
+      "official_release": "pretrain/atomic/CoffeeServeMug/20250819/lerobot.tar",
+      "archive_sha256": "5dc27159131f20bc084290a4d416ff1c33c72a6585e55c8e193d3ef5882b2587",
+      "source_episodes": 108,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 3546,
+      "prepared_sha256": "0a278f7b6c93572457fc4676d5784100fe84f8cfb2b501df4dbcc0273394c92e",
+      "raw_sha256": "407684684456fc0221950d0eedbd3e12c06ee9b1a8787ee16e4242e2eca02586",
+      "raw_steps": 1661,
+      "trials": [
+        {
+          "master": 42,
+          "seed": 1930590470,
+          "frames": 152,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "20b2f424b9f81621877d9a484b256510765c23a9a6c1ac7ae4045f8e49dbaad9",
+          "initial_state_sha256": "fccba7edbc8e1e9e15046d9290e2a5d80677391b1b443e29f3c12712d2a852e1",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 11,
+          "export_verified": true,
+          "export_frames": 152,
+          "matched_frames": 152,
+          "source_labels": [2, 6],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 456,
+          "parquet_sha256": "fbccb6ddb33f2fca5292232710274bb58e914e71234244625e28812a621c15ff",
+          "hdf5_sha256": "8dd2ab84f6d42d16ea54964940970b5ce7496fe7ca035a317dbd001b3aa0dbc5",
+          "reference_sha256": "c5098d844f75b3b53e9e2778c4fce43e14a13751d0e5cbd1b90be0bebbb53751",
+          "rejected_by_reason": {
+            "native_task_failure": 1
+          },
+          "candidate_seeds": [3844042475, 1930590470],
+          "candidate_outcomes": ["native_task_failure", "accepted"],
+          "selected_sources": ["demo_2", "demo_6"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 136,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 64],
+          [64, 129]
+        ],
+        "demo_1": [
+          [0, 94],
+          [94, 154]
+        ],
+        "demo_2": [
+          [0, 78],
+          [78, 147]
+        ],
+        "demo_3": [
+          [0, 97],
+          [97, 168]
+        ],
+        "demo_4": [
+          [0, 101],
+          [101, 192]
+        ],
+        "demo_5": [
+          [0, 87],
+          [87, 170]
+        ],
+        "demo_6": [
+          [0, 52],
+          [52, 119]
+        ],
+        "demo_7": [
+          [0, 121],
+          [121, 199]
+        ],
+        "demo_8": [
+          [0, 54],
+          [54, 114]
+        ],
+        "demo_9": [
+          [0, 145],
+          [145, 269]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_obj", "stage_place_obj"],
+      "candidate_count": 2,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "CoffeeSetupMug": {
+      "source_id": "robocasa-coffee-setup-mug-pretrain-20250819-mimicgen-v1",
+      "official_release": "pretrain/atomic/CoffeeSetupMug/20250819/lerobot.tar",
+      "archive_sha256": "7ca9e658f72b930455f2a75ec8d4dc27cd254c090f36c06b4cd4c196aafe9d14",
+      "source_episodes": 105,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 3577,
+      "prepared_sha256": "8942682232e6783740d8fb34590b6459dfd31e0a39281a5bf3ca386c7aa0175c",
+      "raw_sha256": "e2b4354cf4a0bbd33061dced84c852ca25155100004badfc918bcfba71bca1ac",
+      "raw_steps": 2249,
+      "trials": [
+        {
+          "master": 42,
+          "seed": 2808384333,
+          "frames": 224,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "7090287636e536223811df20c569d519b04f9c3fd7ddc87b870f7ed3d4e6e55f",
+          "initial_state_sha256": "5c2fc7daf890a00d322f8b15f2039a68731bcbdfb88228039d3be7851e026aeb",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 121,
+          "export_verified": true,
+          "export_frames": 224,
+          "matched_frames": 224,
+          "source_labels": [7, 8],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 672,
+          "parquet_sha256": "e707fdb58654131e687be9484c9b084d017723f4e16c7fc7a26c7b15fd5221f0",
+          "hdf5_sha256": "373912052121e5a444fa60a49294f41dc0c70c4a8a45e44863c54793ab17ca91",
+          "reference_sha256": "b1fc3a94f76b69c3b383ee347c70ab5ca454c3a1108eed21fde62b591ffb4792",
+          "rejected_by_reason": {
+            "native_task_failure": 2
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "accepted"],
+          "selected_sources": ["demo_7", "demo_8"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 211,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 48],
+          [48, 222]
+        ],
+        "demo_1": [
+          [0, 84],
+          [84, 272]
+        ],
+        "demo_2": [
+          [0, 93],
+          [93, 185]
+        ],
+        "demo_3": [
+          [0, 58],
+          [58, 184]
+        ],
+        "demo_4": [
+          [0, 80],
+          [80, 209]
+        ],
+        "demo_5": [
+          [0, 112],
+          [112, 248]
+        ],
+        "demo_6": [
+          [0, 64],
+          [64, 252]
+        ],
+        "demo_7": [
+          [0, 98],
+          [98, 208]
+        ],
+        "demo_8": [
+          [0, 80],
+          [80, 187]
+        ],
+        "demo_9": [
+          [0, 106],
+          [106, 282]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_obj", "stage_place_obj"],
+      "candidate_count": 3,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "OpenBlenderLid": {
+      "source_id": "robocasa-open-blender-lid-pretrain-20250822-mimicgen-v1",
+      "official_release": "pretrain/atomic/OpenBlenderLid/20250822/lerobot.tar",
+      "archive_sha256": "6e690bbae785139a30c8d404bdd33ba0f33f72b611668df5be2e763a12d79e05",
+      "source_episodes": 106,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 3528,
+      "prepared_sha256": "01d1f7463d80c1428e746f1470b45e0dcb343b80a314ea937ed209399771159d",
+      "raw_sha256": "26b08380781e8ba5022eeaa28a076a927b3c4bf46198d872b916f0021750f506",
+      "raw_steps": 1946,
+      "trials": [
+        {
+          "master": 42,
+          "seed": 3844042475,
+          "frames": 186,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "c5a73263501d3c78fc3be795f5e1664ec68eec196b0e788b2ebc3459af84eb91",
+          "initial_state_sha256": "f35f7a00a9fdf3d03e9875ba972abf49e35a46c4d7cd4660c578b438fdebaa25",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 112,
+          "export_verified": true,
+          "export_frames": 186,
+          "matched_frames": 186,
+          "source_labels": [0, 5],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 558,
+          "parquet_sha256": "51c5c7bdae28255428bc65fac381ebb78e2a3c700cd3ce0d7dee4600f07b76b4",
+          "hdf5_sha256": "0ea4d308dd255df0803fcced056f43f62c06ab89d2f928bad849d624ffc002b9",
+          "reference_sha256": "ec8d7ed813f1b55690a233e3af34a4b5734c9abe3e6bee23e235df81661ba887",
+          "rejected_by_reason": {},
+          "candidate_seeds": [3844042475],
+          "candidate_outcomes": ["accepted"],
+          "selected_sources": ["demo_0", "demo_5"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 168,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 66],
+          [66, 210]
+        ],
+        "demo_1": [
+          [0, 49],
+          [49, 182]
+        ],
+        "demo_2": [
+          [0, 50],
+          [50, 185]
+        ],
+        "demo_3": [
+          [0, 40],
+          [40, 161]
+        ],
+        "demo_4": [
+          [0, 51],
+          [51, 181]
+        ],
+        "demo_5": [
+          [0, 66],
+          [66, 175]
+        ],
+        "demo_6": [
+          [0, 61],
+          [61, 184]
+        ],
+        "demo_7": [
+          [0, 72],
+          [72, 267]
+        ],
+        "demo_8": [
+          [0, 71],
+          [71, 185]
+        ],
+        "demo_9": [
+          [0, 67],
+          [67, 216]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_lid", "success"],
+      "candidate_count": 1,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "OpenCabinet": {
+      "source_id": "robocasa-open-cabinet-pretrain-20250819-mimicgen-v1",
+      "official_release": "pretrain/atomic/OpenCabinet/20250819/lerobot.tar",
+      "archive_sha256": "c910d530c7944d3f7d02354149d77704884617524a0973e3026b0f485c5fc561",
+      "source_episodes": 107,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 6991,
+      "prepared_sha256": "802a34c0009d230da2128ffb99d56dee8822386025968a8ad97e00888ec1d920",
+      "raw_sha256": "1112cbb6c493fd0ee51ece83e6d4e6701d3b8f0f36cd87511214987c2412952a",
+      "raw_steps": 3610,
+      "trials": [
+        {
+          "master": 42,
+          "stage": "platform generation",
+          "stop": "candidate_budget",
+          "rejected_by_reason": {
+            "native_task_failure": 12
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333, 2803297958, 1125846100, 960195042, 191476174, 3201421887, 1730100794, 1961025791, 364532752, 310065742],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure"]
+        },
+        {
+          "master": 43,
+          "generation_master_seed": 1017,
+          "screened_candidate_seed": 2376545934,
+          "seed": 2376545934,
+          "frames": 403,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "0b0d4d2cd7d801d06bcfaa987e5bfa75c54335ea35de7119291049ac196335cd",
+          "initial_state_sha256": "2714e71be586b4bad43df85164902f2191fe37768a66aecc3260086e145293fa",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 118,
+          "export_verified": true,
+          "export_frames": 403,
+          "matched_frames": 403,
+          "source_labels": [4, 8, 1, 4],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 1209,
+          "parquet_sha256": "cfad3165e52a2f63d8de06e1e6183a342bfb558980df283cf7bbf3dfa337021e",
+          "hdf5_sha256": "8a4171e50537a58b52766bb49ee875c1e663f3882515deb9fe1cdd268a41c79f",
+          "reference_sha256": "5b6bdb9d65ebd5058f74498bf39847dbb17f1d5d0f85012d72e4618246177221",
+          "rejected_by_reason": {},
+          "candidate_seeds": [2376545934],
+          "candidate_outcomes": ["accepted"],
+          "selected_sources": ["demo_4", "demo_8", "demo_1", "demo_4"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 179,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 46],
+          [46, 154],
+          [-2147483648, -2147483648],
+          [154, 169]
+        ],
+        "demo_1": [
+          [0, 93],
+          [93, 181],
+          [181, 293],
+          [293, 392]
+        ],
+        "demo_2": [
+          [0, 72],
+          [72, 188],
+          [-2147483648, -2147483648],
+          [188, 203]
+        ],
+        "demo_3": [
+          [0, 139],
+          [139, 341],
+          [341, 483],
+          [483, 618]
+        ],
+        "demo_4": [
+          [0, 62],
+          [62, 171],
+          [171, 250],
+          [250, 381]
+        ],
+        "demo_5": [
+          [0, 71],
+          [71, 187],
+          [-2147483648, -2147483648],
+          [187, 202]
+        ],
+        "demo_6": [
+          [0, 76],
+          [76, 181],
+          [181, 275],
+          [275, 421]
+        ],
+        "demo_7": [
+          [0, 81],
+          [81, 172],
+          [172, 306],
+          [306, 474]
+        ],
+        "demo_8": [
+          [0, 100],
+          [100, 174],
+          [174, 273],
+          [273, 384]
+        ],
+        "demo_9": [
+          [0, 60],
+          [60, 169],
+          [169, 252],
+          [252, 366]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_handle_1", "stage_contact_handle_2", "stage_open_door_1", "stage_open_door_2", "success"],
+      "auxiliary_no_camera_trials": 18,
+      "auxiliary_candidate_suggestions": [2376545934],
+      "candidate_count": 13,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "OpenDishwasher": {
+      "source_id": "robocasa-open-dishwasher-pretrain-20250820-mimicgen-v1",
+      "official_release": "pretrain/atomic/OpenDishwasher/20250820/lerobot.tar",
+      "archive_sha256": "9abdb816b6253cf331070b60711313a17580a85fa93fd3f8ab1d6c3ce98973e5",
+      "source_episodes": 111,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 6267,
+      "prepared_sha256": "9b97307eedb6e297f371f288eb37ccb143f09c9365fd3061546e8e0c68c78d0e",
+      "raw_sha256": "1b07adc25e77efd2c37d3f0fafc23b0de233b6abde520f9830b8fb2e393a0521",
+      "raw_steps": 1615,
+      "trials": [
+        {
+          "master": 42,
+          "stage": "platform generation",
+          "stop": "candidate_budget",
+          "rejected_by_reason": {
+            "native_task_failure": 12
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333, 2803297958, 1125846100, 960195042, 191476174, 3201421887, 1730100794, 1961025791, 364532752, 310065742],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure"]
+        },
+        {
+          "master": 43,
+          "generation_master_seed": 1015,
+          "screened_candidate_seed": 4260567583,
+          "seed": 4260567583,
+          "frames": 134,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "7839d7f3f2ac55d47bb7613dcd79a0cff9a2c9aa325da2354539f88fa98e3d4f",
+          "initial_state_sha256": "2ffe14ea6c4ed7ec76e97f6896b5e38d7282baead930120c79223f09a6b5cbe0",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 69,
+          "export_verified": true,
+          "export_frames": 134,
+          "matched_frames": 134,
+          "source_labels": [6, 0],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 402,
+          "parquet_sha256": "4eb1470de99a2b32427699d6204909029ab99987ff9cba401e49b2b1616dbf83",
+          "hdf5_sha256": "a0319bc568b0f6d6e0cac6ec8014b03e383b367d24a94ce9525143d704c84068",
+          "reference_sha256": "4882b19c8b62e7c4155893e0f9f59236f1b52f4d208ab86c696e8475f9521da0",
+          "rejected_by_reason": {},
+          "candidate_seeds": [4260567583],
+          "candidate_outcomes": ["accepted"],
+          "selected_sources": ["demo_6", "demo_0"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 134,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 107],
+          [107, 138]
+        ],
+        "demo_1": [
+          [0, 107],
+          [107, 221]
+        ],
+        "demo_2": [
+          [0, 85],
+          [85, 135]
+        ],
+        "demo_3": [
+          [0, 92],
+          [92, 199]
+        ],
+        "demo_4": [
+          [0, 81],
+          [81, 134]
+        ],
+        "demo_5": [
+          [0, 85],
+          [85, 148]
+        ],
+        "demo_6": [
+          [0, 88],
+          [88, 185]
+        ],
+        "demo_7": [
+          [0, 62],
+          [62, 122]
+        ],
+        "demo_8": [
+          [0, 91],
+          [91, 174]
+        ],
+        "demo_9": [
+          [0, 88],
+          [88, 159]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_handle", "success"],
+      "auxiliary_no_camera_trials": 16,
+      "auxiliary_candidate_suggestions": [4260567583],
+      "candidate_count": 13,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "OpenDrawer": {
+      "source_id": "robocasa-open-drawer-pretrain-20250819-registry-v1",
+      "official_release": "pretrain/atomic/OpenDrawer/20250819/lerobot.tar",
+      "archive_sha256": "c2d29d888d8dbff2523f21f2a9611498968d569df395bd5e7c5ebd0b36dee633",
+      "source_episodes": 102,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 6648,
+      "prepared_sha256": "b2c1d571311f3408e228fd3b38718245cab8c20a82c38a93ae4878f345c65f8e",
+      "raw_sha256": "6295738957c5d7773515839ec8d5a39fbec29478be2c7f91ae4d83f403ef19d2",
+      "raw_steps": 2005,
+      "trials": [
+        {
+          "master": 42,
+          "seed": 3844042475,
+          "frames": 201,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "c5a73263501d3c78fc3be795f5e1664ec68eec196b0e788b2ebc3459af84eb91",
+          "initial_state_sha256": "07cd71177d503166cc2b03d55b687e5aa1a6e3237a4935c9ce4dd27cfc8f7513",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 105,
+          "export_verified": true,
+          "export_frames": 201,
+          "matched_frames": 201,
+          "source_labels": [5, 3],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 603,
+          "parquet_sha256": "4575e42931b86d551b658e6cdb2ae06b2683c7a28395b91e9b1e1735d068f57b",
+          "hdf5_sha256": "45390022fb947405f3fd18e1559b9cdc3be4038150d4b981fa51fbd2c3026cd7",
+          "reference_sha256": "16f3ed6dde024f51aed4905c8c68dad71e0245ff39c6680a5721f030560008d0",
+          "rejected_by_reason": {},
+          "candidate_seeds": [3844042475],
+          "candidate_outcomes": ["accepted"],
+          "selected_sources": ["demo_5", "demo_3"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 176,
+          "final_native_success": true,
+          "export_renderer": "NVIDIA EGL"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 118],
+          [118, 185]
+        ],
+        "demo_1": [
+          [0, 153],
+          [153, 203]
+        ],
+        "demo_2": [
+          [0, 140],
+          [140, 194]
+        ],
+        "demo_3": [
+          [0, 140],
+          [140, 207]
+        ],
+        "demo_4": [
+          [0, 159],
+          [159, 219]
+        ],
+        "demo_5": [
+          [0, 125],
+          [125, 195]
+        ],
+        "demo_6": [
+          [0, 145],
+          [145, 211]
+        ],
+        "demo_7": [
+          [0, 131],
+          [131, 211]
+        ],
+        "demo_8": [
+          [0, 116],
+          [116, 176]
+        ],
+        "demo_9": [
+          [0, 139],
+          [139, 204]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_handle", "success"],
+      "candidate_count": 1,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "OpenElectricKettleLid": {
+      "source_id": "robocasa-open-electric-kettle-lid-pretrain-20250820-mimicgen-v1",
+      "official_release": "pretrain/atomic/OpenElectricKettleLid/20250820/lerobot.tar",
+      "archive_sha256": "6a60b1f40d54af05a65cdbf71e315de9086a6fe13ffa67f25d30a22dfbb45db9",
+      "source_episodes": 110,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 3652,
+      "prepared_sha256": "0fa794e7939c5af2e8a8fd52bcaa298882d9707779eb360fd2ae7c3c4787068c",
+      "raw_sha256": "74012afd7b20668de708f7d3a237de7442a9dc1c803a6d34a2e58cafe809bd11",
+      "raw_steps": 1111,
+      "trials": [
+        {
+          "master": 42,
+          "seed": 3844042475,
+          "frames": 137,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "c5a73263501d3c78fc3be795f5e1664ec68eec196b0e788b2ebc3459af84eb91",
+          "initial_state_sha256": "ae7785c8076402e95cc1a460b44f2c9943e298643491b3472f3c7bf52aaf43bb",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 110,
+          "export_verified": true,
+          "export_frames": 137,
+          "matched_frames": 137,
+          "source_labels": [5, 5],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 411,
+          "parquet_sha256": "41714f31dd2843004e58002363889acad455ca3540fea852d66f1304c751f0ba",
+          "hdf5_sha256": "0447f63ca7482beb86acfaff301d9e955ca84d970ab59f632e4e39741be59a9e",
+          "reference_sha256": "a59ecf964e50512d573b5be4eab5308471f2227464d0d5ce0b5a23a61fad3c88",
+          "rejected_by_reason": {},
+          "candidate_seeds": [3844042475],
+          "candidate_outcomes": ["accepted"],
+          "selected_sources": ["demo_6", "demo_6"],
+          "valid_sources": ["demo_0", "demo_1", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": ["demo_2"],
+          "first_success_step": 99,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": ["demo_2"],
+      "source_ranges": {
+        "demo_0": [
+          [0, 40],
+          [40, 73]
+        ],
+        "demo_1": [
+          [0, 48],
+          [48, 83]
+        ],
+        "demo_3": [
+          [0, 79],
+          [79, 114]
+        ],
+        "demo_4": [
+          [0, 95],
+          [95, 136]
+        ],
+        "demo_5": [
+          [0, 41],
+          [41, 76]
+        ],
+        "demo_6": [
+          [0, 85],
+          [85, 125]
+        ],
+        "demo_7": [
+          [0, 113],
+          [113, 148]
+        ],
+        "demo_8": [
+          [0, 117],
+          [117, 147]
+        ],
+        "demo_9": [
+          [0, 86],
+          [86, 115]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_button", "success"],
+      "candidate_count": 1,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "OpenFridge": {
+      "source_id": "robocasa-open-fridge-pretrain-20250819-mimicgen-v1",
+      "official_release": "pretrain/atomic/OpenFridge/20250819/lerobot.tar",
+      "archive_sha256": "98c0372ec8ee72b359391b454c054cbfbf7ea9f0caa5be71db10218bec53e45f",
+      "source_episodes": 105,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 7405,
+      "prepared_sha256": "aed8ae391620af458b3952374a437c33fe76dd6181a59f4990ff0ae6f149c3fe",
+      "raw_sha256": "94678d6a6759ad9000375fc4bffb55a2111f475a45791f8ba5200967bf09c76a",
+      "raw_steps": 3422,
+      "trials": [
+        {
+          "master": 42,
+          "seed": 2808384333,
+          "frames": 436,
+          "stage": "per-frame comparison",
+          "error": "ValueError('robot0_eye_in_hand_image differs at [[191, 64, 117, 0]], shapes (436, 128, 128, 3)/(436, 128, 128, 3)')",
+          "stop": "target_reached",
+          "rng": "7090287636e536223811df20c569d519b04f9c3fd7ddc87b870f7ed3d4e6e55f",
+          "initial_state_sha256": "018d9b4dd3badcfa34196caf47646a5807f9e52a3ad51957b8d1e89cdc0adb24",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 187,
+          "export_verified": true,
+          "export_frames": 436,
+          "parity_failure": "ValueError('robot0_eye_in_hand_image differs at [[191, 64, 117, 0]], shapes (436, 128, 128, 3)/(436, 128, 128, 3)')",
+          "online_comparison_errors": [
+            "robot0_eye_in_hand_image differs at [[191, 64, 117, 0]], shapes (436, 128, 128, 3)/(436, 128, 128, 3)",
+            "/data/demo_0/obs/robot0_eye_in_hand_image differs at [[191, 64, 117, 0]], shapes (436, 128, 128, 3)/(436, 128, 128, 3)"
+          ],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 1308,
+          "parquet_sha256": "4233847b560c4e88d52fe7a2446424f167eae51302cc6b20abf7285dcaf38bf9",
+          "hdf5_sha256": "d2555e579158db4f3173037de300a8a3baacd0805c9788b7b83dcfafed816c4b",
+          "reference_sha256": "3a37c2b70dd85321ed34c3c89a2558cb5d4280b7af393117fbf8f4122015d1a6",
+          "rejected_by_reason": {
+            "native_task_failure": 2
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "accepted"],
+          "selected_sources": ["demo_6", "demo_3", "demo_8", "demo_5"],
+          "valid_sources": ["demo_0", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": ["demo_1"],
+          "first_success_step": 258,
+          "final_native_success": true,
+          "field_differences": {
+            "obs/robot0_eye_in_hand_image": {
+              "count": 24,
+              "first": 191,
+              "frame_indices": [191, 205, 207],
+              "frames": 3,
+              "max_abs": 1.0
+            }
+          },
+          "model_comparison": {
+            "explicit_obj_mime_differences": 187,
+            "xml_byte_identical": false
+          },
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": ["demo_1"],
+      "source_ranges": {
+        "demo_0": [
+          [0, 51],
+          [51, 173],
+          [-2147483648, -2147483648],
+          [173, 188]
+        ],
+        "demo_2": [
+          [0, 70],
+          [70, 204],
+          [204, 290],
+          [290, 425]
+        ],
+        "demo_3": [
+          [0, 94],
+          [94, 223],
+          [223, 324],
+          [324, 449]
+        ],
+        "demo_4": [
+          [0, 39],
+          [39, 152],
+          [152, 216],
+          [216, 379]
+        ],
+        "demo_5": [
+          [0, 66],
+          [66, 176],
+          [176, 260],
+          [260, 403]
+        ],
+        "demo_6": [
+          [0, 69],
+          [69, 241],
+          [-2147483648, -2147483648],
+          [241, 256]
+        ],
+        "demo_7": [
+          [0, 50],
+          [50, 148],
+          [-2147483648, -2147483648],
+          [148, 163]
+        ],
+        "demo_8": [
+          [0, 61],
+          [61, 211],
+          [211, 282],
+          [282, 448]
+        ],
+        "demo_9": [
+          [0, 83],
+          [83, 302],
+          [-2147483648, -2147483648],
+          [302, 317]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_handle_1", "stage_contact_handle_2", "stage_open_door_1", "stage_open_door_2", "success"],
+      "blocked_at": "per-frame comparison",
+      "reason": "原生逐帧，eye_in_hand 第 191 帧起，24 值不同",
+      "candidate_count": 3,
+      "official_export_readback": true,
+      "outcome": "per-frame comparison"
+    },
+    "OpenFridgeDrawer": {
+      "source_id": "robocasa-open-fridge-drawer-pretrain-20250821-mimicgen-v1",
+      "official_release": "pretrain/atomic/OpenFridgeDrawer/20250821/lerobot.tar",
+      "archive_sha256": "488ff858c9cb3dc01fd01cce439b35ef38112094f78cb10097bca1714c692492",
+      "source_episodes": 107,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 5138,
+      "prepared_sha256": "bccefa655ae65d76dbfac3173d1802e7d34b25aa2bbabbd2a057a57435d9ffa9",
+      "raw_sha256": "b3921da371c63e6ac6c0abb50c1411a8ca4cd62de5c5946bddb02f700dbb795b",
+      "raw_steps": 1565,
+      "trials": [
+        {
+          "master": 42,
+          "generation_master_seed": 42,
+          "stage": "platform generation",
+          "stop": "candidate_budget",
+          "rejected_by_reason": {
+            "native_task_failure": 12
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333, 2803297958, 1125846100, 960195042, 191476174, 3201421887, 1730100794, 1961025791, 364532752, 310065742],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure"]
+        },
+        {
+          "master": 43,
+          "generation_master_seed": 1011,
+          "screened_candidate_seed": 1783274004,
+          "seed": 1783274004,
+          "frames": 193,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "f99bcc7a425fbead1bfd3bc041990396ee908a4bed4be0926fc9b74fb66ab6f9",
+          "initial_state_sha256": "5c3901b705a61a018bb16fdf5ee401fbf25c471776cb0c9b2e25f1f1a328d3ef",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 162,
+          "export_verified": true,
+          "export_frames": 193,
+          "matched_frames": 193,
+          "source_labels": [3, 3],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 579,
+          "parquet_sha256": "6eac93df35aad831970f15017693f7d1f41c3b3e6af5c58e5396875a421050f1",
+          "hdf5_sha256": "4cc238b6ad2f76685624e5860055d6241815624570a181fdc499d9c40b74b8b7",
+          "reference_sha256": "d25c1abc90e089e5a0295053f500151d69825b96e6749432435581dc5bc0ba14",
+          "rejected_by_reason": {},
+          "candidate_seeds": [1783274004],
+          "candidate_outcomes": ["accepted"],
+          "selected_sources": ["demo_3", "demo_3"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 190,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 96],
+          [96, 142]
+        ],
+        "demo_1": [
+          [0, 116],
+          [116, 159]
+        ],
+        "demo_2": [
+          [0, 129],
+          [129, 163]
+        ],
+        "demo_3": [
+          [0, 132],
+          [132, 181]
+        ],
+        "demo_4": [
+          [0, 80],
+          [80, 123]
+        ],
+        "demo_5": [
+          [0, 64],
+          [64, 123]
+        ],
+        "demo_6": [
+          [0, 146],
+          [146, 185]
+        ],
+        "demo_7": [
+          [0, 78],
+          [78, 122]
+        ],
+        "demo_8": [
+          [0, 113],
+          [113, 163]
+        ],
+        "demo_9": [
+          [0, 146],
+          [146, 204]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_drawer", "success"],
+      "auxiliary_no_camera_trials": 12,
+      "auxiliary_candidate_suggestions": [1783274004],
+      "candidate_count": 13,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "OpenMicrowave": {
+      "source_id": "robocasa-open-microwave-pretrain-20250819-mimicgen-v1",
+      "official_release": "pretrain/atomic/OpenMicrowave/20250819/lerobot.tar",
+      "archive_sha256": "d5c5d39092272422a70fc87d08b138f16daf6eedfbbd5520252de0004fc35786",
+      "source_episodes": 105,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 7496,
+      "prepared_sha256": "7662cf7dfbdd8d7288f05267a5a55e1ee9b4b00ce9004d4e295c8bf443f91343",
+      "raw_sha256": "a5e8c35331c352d6ae084d89d9f9b12512db228d0c9a54cec183f4d945d7e6ec",
+      "raw_steps": 2677,
+      "trials": [
+        {
+          "master": 42,
+          "seed": 960195042,
+          "frames": 275,
+          "stage": "per-frame comparison",
+          "error": "ValueError('robot0_agentview_left_image differs at [[102, 34, 84, 0]], shapes (275, 128, 128, 3)/(275, 128, 128, 3)')",
+          "stop": "target_reached",
+          "rng": "3b231710c5c502db72402d377ced5f1425c3d7f0907ede80da6081b54d223c03",
+          "initial_state_sha256": "283c14e75caa8f5c8a4ad8869549e1e1882ecb08c3a36e365d4134ebb645fecf",
+          "export_verified": true,
+          "export_frames": 275,
+          "parity_failure": "ValueError('robot0_agentview_left_image differs at [[102, 34, 84, 0]], shapes (275, 128, 128, 3)/(275, 128, 128, 3)')",
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 825,
+          "parquet_sha256": "06066cb172af0048bcb178e2960362881f6c408ff79a11e16bf82964aa6883c1",
+          "hdf5_sha256": "0d38006beeff0444ab64c3e062efe82bd6518a216d21cb2f08fa60dea8647635",
+          "reference_sha256": "4ec5b417b0d6254ce2b64f64623112644c500d6dbc12918840caf062a2fd11dc",
+          "supplemental_terminal_state_and_observations_exact": true,
+          "rejected_by_reason": {
+            "native_task_failure": 5
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333, 2803297958, 1125846100, 960195042],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "accepted"],
+          "selected_sources": ["demo_7", "demo_0"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 261,
+          "final_native_success": true,
+          "field_differences": {
+            "obs/robot0_agentview_left_image": {
+              "count": 257,
+              "first": 102,
+              "frame_indices": [102, 164, 255],
+              "frames": 3,
+              "max_abs": 1.0
+            },
+            "obs/robot0_eye_in_hand_image": {
+              "count": 13,
+              "first": 208,
+              "frame_indices": [208],
+              "frames": 1,
+              "max_abs": 1.0
+            }
+          },
+          "model_comparison": {
+            "explicit_obj_mime_differences": 1,
+            "xml_byte_identical": false
+          },
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 63],
+          [63, 250]
+        ],
+        "demo_1": [
+          [0, 82],
+          [82, 234]
+        ],
+        "demo_2": [
+          [0, 118],
+          [118, 371]
+        ],
+        "demo_3": [
+          [0, 78],
+          [78, 337]
+        ],
+        "demo_4": [
+          [0, 81],
+          [81, 233]
+        ],
+        "demo_5": [
+          [0, 48],
+          [48, 214]
+        ],
+        "demo_6": [
+          [0, 73],
+          [73, 308]
+        ],
+        "demo_7": [
+          [0, 76],
+          [76, 217]
+        ],
+        "demo_8": [
+          [0, 77],
+          [77, 261]
+        ],
+        "demo_9": [
+          [0, 67],
+          [67, 252]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_handle", "success"],
+      "blocked_at": "per-frame comparison",
+      "reason": "原生逐帧，agentview_left 第 102 帧起，257 值不同；eye_in_hand 第 208 帧起，13 值不同",
+      "candidate_count": 6,
+      "official_export_readback": true,
+      "outcome": "per-frame comparison"
+    },
+    "OpenOven": {
+      "source_id": "robocasa-open-oven-pretrain-20250820-mimicgen-v1",
+      "official_release": "pretrain/atomic/OpenOven/20250820/lerobot.tar",
+      "archive_sha256": "9bf895d6d647f0e2b4cbe2ad3343105d15a4d401ab63f7e2bc1aa5612cef8839",
+      "source_episodes": 108,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 7202,
+      "prepared_sha256": "b62d6615d8adbf29b5b3c0d513aeea08481476c2fc6c234f7a254f1d6b3324ee",
+      "raw_sha256": "c2c53b6f35ce7469245a209270b0763c6e1411ff6254485e0e6bdbc1a9ac4205",
+      "raw_steps": 1464,
+      "trials": [
+        {
+          "master": 42,
+          "generation_master_seed": 42,
+          "seed": 1930590470,
+          "frames": 149,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "20b2f424b9f81621877d9a484b256510765c23a9a6c1ac7ae4045f8e49dbaad9",
+          "initial_state_sha256": "951d5872b0c44860737f5df00709d2e1da26f50bbba583b0cb44aed293469766",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 139,
+          "export_verified": true,
+          "export_frames": 149,
+          "matched_frames": 149,
+          "source_labels": [4, 9],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 447,
+          "parquet_sha256": "1a0062dc871326e6f50a4371a710522edd1a70ff71a8742104ba5adfe415dbad",
+          "hdf5_sha256": "d2799aabcc7321530d11fa2a4abdfc07cafdee0b454e89df22636301cc684d33",
+          "reference_sha256": "ad530e29ee8a3d805408074ed709b99908cf8df81f55b05b32a9593246f01612",
+          "rejected_by_reason": {
+            "native_task_failure": 1
+          },
+          "candidate_seeds": [3844042475, 1930590470],
+          "candidate_outcomes": ["native_task_failure", "accepted"],
+          "selected_sources": ["demo_4", "demo_9"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 143,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 111],
+          [111, 178]
+        ],
+        "demo_1": [
+          [0, 102],
+          [102, 158]
+        ],
+        "demo_2": [
+          [0, 56],
+          [56, 120]
+        ],
+        "demo_3": [
+          [0, 68],
+          [68, 148]
+        ],
+        "demo_4": [
+          [0, 91],
+          [91, 135]
+        ],
+        "demo_5": [
+          [0, 74],
+          [74, 141]
+        ],
+        "demo_6": [
+          [0, 83],
+          [83, 158]
+        ],
+        "demo_7": [
+          [0, 82],
+          [82, 139]
+        ],
+        "demo_8": [
+          [0, 94],
+          [94, 140]
+        ],
+        "demo_9": [
+          [0, 104],
+          [104, 147]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_handle", "success"],
+      "candidate_count": 2,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "OpenStandMixerHead": {
+      "source_id": "robocasa-open-stand-mixer-head-pretrain-20250820-mimicgen-v1",
+      "official_release": "pretrain/atomic/OpenStandMixerHead/20250820/lerobot.tar",
+      "archive_sha256": "d034d03bae95cdad798c10af167bb0bc6453c0d10408a49ea671bd74beaf69ec",
+      "source_episodes": 109,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 3626,
+      "prepared_sha256": "2de6cd5d7b1aa348d4579a71ba3e504eb98a5797e5020fc8e2eb74b3e6afc19d",
+      "raw_sha256": "544a0bde7df5598a8599e18d2e434b885f688f7840a8db0c96b0baaca1270eb3",
+      "raw_steps": 1372,
+      "trials": [
+        {
+          "master": 42,
+          "generation_master_seed": 42,
+          "stage": "platform generation",
+          "stop": "candidate_budget",
+          "rejected_by_reason": {
+            "native_task_failure": 12
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333, 2803297958, 1125846100, 960195042, 191476174, 3201421887, 1730100794, 1961025791, 364532752, 310065742],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure"]
+        },
+        {
+          "master": 43,
+          "generation_master_seed": 1002,
+          "screened_candidate_seed": 1647960705,
+          "seed": 1647960705,
+          "frames": 138,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "6d937089448ad9c68cb2c37bb1d94042e521a19c2be00fd622059ad229106e1d",
+          "initial_state_sha256": "dcd7b03177db4ffd0df12a4c152963371ca20a43934f64a97456f5286a8afbc0",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 115,
+          "export_verified": true,
+          "export_frames": 138,
+          "matched_frames": 138,
+          "source_labels": [9, 5],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 414,
+          "parquet_sha256": "8e9d0c38adb211caead1c0bd5789498605be8aa1bff5aaaa4d2a2119879d9fa2",
+          "hdf5_sha256": "20e032f7bea8c9912320010cfef420ef557b6e531cab743b7f7b0e1c1f865964",
+          "reference_sha256": "75a501320d986d7b2da9e1d48a99d37473168cb97b9820499321cec25accd13c",
+          "rejected_by_reason": {},
+          "candidate_seeds": [1647960705],
+          "candidate_outcomes": ["accepted"],
+          "selected_sources": ["demo_9", "demo_5"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 134,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 46],
+          [46, 108]
+        ],
+        "demo_1": [
+          [0, 40],
+          [40, 130]
+        ],
+        "demo_2": [
+          [0, 268],
+          [268, 335]
+        ],
+        "demo_3": [
+          [0, 47],
+          [47, 108]
+        ],
+        "demo_4": [
+          [0, 47],
+          [47, 116]
+        ],
+        "demo_5": [
+          [0, 47],
+          [47, 115]
+        ],
+        "demo_6": [
+          [0, 50],
+          [50, 120]
+        ],
+        "demo_7": [
+          [0, 40],
+          [40, 103]
+        ],
+        "demo_8": [
+          [0, 55],
+          [55, 116]
+        ],
+        "demo_9": [
+          [0, 60],
+          [60, 121]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_head", "success"],
+      "auxiliary_no_camera_trials": 3,
+      "auxiliary_candidate_suggestions": [1647960705],
+      "candidate_count": 13,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "OpenToasterOvenDoor": {
+      "source_id": "robocasa-open-toaster-oven-door-pretrain-20250820-mimicgen-v1",
+      "official_release": "pretrain/atomic/OpenToasterOvenDoor/20250820/lerobot.tar",
+      "archive_sha256": "7f64fe090b1ce9b2d001f3e3ebd548388d22e2bb68202ebac08d76f3b2933f15",
+      "source_episodes": 105,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 3499,
+      "prepared_sha256": "1223ac7dacd58b5031d5d85c9d2172cf9134f9642835dda6263f291753142de6",
+      "raw_sha256": "2a809ad411807feef18cedb5886b6a6c3c85954e0acc2946401e757156f1f3b1",
+      "raw_steps": 1503,
+      "trials": [
+        {
+          "master": 42,
+          "generation_master_seed": 42,
+          "seed": 364532752,
+          "frames": 176,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "d7d8b9818e9d881ecc14208aca4d2ce236906499158c305774504e21f5a1fcb2",
+          "initial_state_sha256": "f6cdc156a63df1c24bc04fc496f76d0634a9cbd866fca27a165f2bf8400c042c",
+          "xml_byte_identical": true,
+          "explicit_obj_mime_differences": 0,
+          "export_verified": true,
+          "export_frames": 176,
+          "matched_frames": 176,
+          "source_labels": [4, 3],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 528,
+          "parquet_sha256": "3cfdc7f11298b514b738c07b006ba8bb161bca780693f32891d8643658773c7f",
+          "hdf5_sha256": "63acef59c682a856205917156b5553b143a7f792f07a5425444cf41fc9356eea",
+          "reference_sha256": "63acef59c682a856205917156b5553b143a7f792f07a5425444cf41fc9356eea",
+          "rejected_by_reason": {
+            "native_task_failure": 10
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333, 2803297958, 1125846100, 960195042, 191476174, 3201421887, 1730100794, 1961025791, 364532752],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "accepted"],
+          "selected_sources": ["demo_5", "demo_4"],
+          "valid_sources": ["demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_8", "demo_9"],
+          "excluded_sources": ["demo_0", "demo_7"],
+          "first_success_step": 172,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": ["demo_0", "demo_7"],
+      "source_ranges": {
+        "demo_1": [
+          [0, 100],
+          [100, 151]
+        ],
+        "demo_2": [
+          [0, 85],
+          [85, 154]
+        ],
+        "demo_3": [
+          [0, 52],
+          [52, 129]
+        ],
+        "demo_4": [
+          [0, 43],
+          [43, 128]
+        ],
+        "demo_5": [
+          [0, 77],
+          [77, 153]
+        ],
+        "demo_6": [
+          [0, 122],
+          [122, 186]
+        ],
+        "demo_8": [
+          [0, 94],
+          [94, 145]
+        ],
+        "demo_9": [
+          [0, 94],
+          [94, 182]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_handle", "success"],
+      "candidate_count": 11,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "PickPlaceCounterToSink": {
+      "source_id": "robocasa-counter-to-sink-pretrain-20250819-bootstrap-v2",
+      "official_release": "pretrain/atomic/PickPlaceCounterToSink/20250819/lerobot.tar",
+      "archive_sha256": "0d97a84e438e82fc40704e52ea52132d202387575fccd81ae1487030b8048ed5",
+      "source_episodes": 108,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 7305,
+      "prepared_sha256": "264fc53209e1215d285b962be6177b1c2d57b948adcc8d434e4f09501c238143",
+      "raw_sha256": "ecd77c1f26a14dc1eb894546706f3b0000bd3a6d26247dda8a885eedaac7e130",
+      "raw_steps": 1964,
+      "trials": [
+        {
+          "master": 42,
+          "generation_master_seed": 42,
+          "seed": 1930590470,
+          "frames": 229,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "20b2f424b9f81621877d9a484b256510765c23a9a6c1ac7ae4045f8e49dbaad9",
+          "initial_state_sha256": "30a75a4b6b41e0b41e151229c59e696ce6ad8fdeeabee0354ddb7fbee6201a13",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 31,
+          "export_verified": true,
+          "export_frames": 229,
+          "matched_frames": 229,
+          "source_labels": [7, 9],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 687,
+          "parquet_sha256": "c9e9d15daed309c001f7f94264f4abd7c8b9a4878a185403f71227f01e351199",
+          "hdf5_sha256": "8efc2cd2c76b662d3df2b8969a2f226d29bf65579f5036b214cc6658bf3a069e",
+          "reference_sha256": "744d78bd2a84b0e5ed88d35d0ed96c115125d2308b52e615c45e625ff9659253",
+          "rejected_by_reason": {
+            "native_task_failure": 1
+          },
+          "candidate_seeds": [3844042475, 1930590470],
+          "candidate_outcomes": ["native_task_failure", "accepted"],
+          "selected_sources": ["demo_7", "demo_9"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 212,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 95],
+          [95, 274]
+        ],
+        "demo_1": [
+          [0, 70],
+          [70, 145]
+        ],
+        "demo_2": [
+          [0, 65],
+          [65, 158]
+        ],
+        "demo_3": [
+          [0, 55],
+          [55, 141]
+        ],
+        "demo_4": [
+          [0, 55],
+          [55, 161]
+        ],
+        "demo_5": [
+          [0, 115],
+          [115, 252]
+        ],
+        "demo_6": [
+          [0, 130],
+          [130, 262]
+        ],
+        "demo_7": [
+          [0, 132],
+          [132, 246]
+        ],
+        "demo_8": [
+          [0, 78],
+          [78, 163]
+        ],
+        "demo_9": [
+          [0, 68],
+          [68, 162]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_obj", "stage_place_obj"],
+      "candidate_count": 2,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "PreheatOven": {
+      "source_id": "robocasa-preheat-oven-pretrain-20250903-mimicgen-v1",
+      "official_release": "pretrain/atomic/PreheatOven/20250903/lerobot.tar",
+      "archive_sha256": "dd16e69db27cb12f7b1ab78ab4a2fcf9277c1b89e70134c9ea98d1152c20cf31",
+      "source_episodes": 107,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 3155,
+      "prepared_sha256": "d5dec349fc4935c4bbac5cdd3c418b63eafe44440fc5e4a9e5cf8859fcae629e",
+      "raw_sha256": "8bebf48db71610f0fc63195b64a808e45dfdb36eb23f9fdc618a25ab6fac8586",
+      "raw_steps": 1788,
+      "trials": [
+        {
+          "master": 42,
+          "generation_master_seed": 42,
+          "stage": "platform generation",
+          "stop": "candidate_budget",
+          "rejected_by_reason": {
+            "native_task_failure": 12
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333, 2803297958, 1125846100, 960195042, 191476174, 3201421887, 1730100794, 1961025791, 364532752, 310065742],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure"]
+        },
+        {
+          "master": 43,
+          "generation_master_seed": 1001,
+          "screened_candidate_seed": 3201393088,
+          "seed": 3201393088,
+          "frames": 187,
+          "stage": "per-frame comparison",
+          "error": "ValueError('robot0_agentview_left_image differs at [[120, 58, 98, 0]], shapes (187, 128, 128, 3)/(187, 128, 128, 3)')",
+          "stop": "target_reached",
+          "rng": "716006792844c4bc2e42ffe602b5ed6bd45cce2966e0ea355cb62e4bc3a8123b",
+          "initial_state_sha256": "8c7bb34b2f41bd02f9398191bdeb3fffd7751423d8fa42c69e5e91c1cfafaf92",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 104,
+          "export_verified": true,
+          "export_frames": 187,
+          "parity_failure": "ValueError('robot0_agentview_left_image differs at [[120, 58, 98, 0]], shapes (187, 128, 128, 3)/(187, 128, 128, 3)')",
+          "online_comparison_errors": [
+            "robot0_agentview_left_image differs at [[120, 58, 98, 0]], shapes (187, 128, 128, 3)/(187, 128, 128, 3)",
+            "robot0_eye_in_hand_image differs at [[21, 41, 115, 0]], shapes (187, 128, 128, 3)/(187, 128, 128, 3)",
+            "/data/demo_0/obs/robot0_agentview_left_image differs at [[120, 58, 98, 0]], shapes (187, 128, 128, 3)/(187, 128, 128, 3)"
+          ],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 561,
+          "parquet_sha256": "06d67801be664b69bc49799e64497788ef08d5eb584b598d86aad303665120dc",
+          "hdf5_sha256": "938bb2adbb64c67177f410b4d799640a398b116c59d78bacae066ac8e60e5462",
+          "reference_sha256": "1238a9e5e59cf0263a8f8c4ce65614048f5dc35ba4548bf81b20adec2ea40b78",
+          "rejected_by_reason": {},
+          "candidate_seeds": [3201393088],
+          "candidate_outcomes": ["accepted"],
+          "selected_sources": ["demo_6", "demo_6"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 182,
+          "final_native_success": true,
+          "field_differences": {
+            "obs/robot0_agentview_left_image": {
+              "count": 6,
+              "first": 120,
+              "frame_indices": [120],
+              "frames": 1,
+              "max_abs": 1.0
+            },
+            "obs/robot0_eye_in_hand_image": {
+              "count": 6,
+              "first": 21,
+              "frame_indices": [21, 33],
+              "frames": 2,
+              "max_abs": 1.0
+            }
+          },
+          "model_comparison": {
+            "explicit_obj_mime_differences": 104,
+            "xml_byte_identical": false
+          },
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 125],
+          [125, 174]
+        ],
+        "demo_1": [
+          [0, 116],
+          [116, 192]
+        ],
+        "demo_2": [
+          [0, 151],
+          [151, 206]
+        ],
+        "demo_3": [
+          [0, 97],
+          [97, 134]
+        ],
+        "demo_4": [
+          [0, 109],
+          [109, 172]
+        ],
+        "demo_5": [
+          [0, 137],
+          [137, 175]
+        ],
+        "demo_6": [
+          [0, 131],
+          [131, 175]
+        ],
+        "demo_7": [
+          [0, 115],
+          [115, 168]
+        ],
+        "demo_8": [
+          [0, 151],
+          [151, 196]
+        ],
+        "demo_9": [
+          [0, 157],
+          [157, 196]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_knob", "success"],
+      "auxiliary_no_camera_trials": 2,
+      "auxiliary_candidate_suggestions": [3201393088],
+      "blocked_at": "per-frame comparison",
+      "reason": "原生逐帧，agentview_left 第 120 帧起，6 值不同；eye_in_hand 第 21 帧起，6 值不同",
+      "candidate_count": 13,
+      "official_export_readback": true,
+      "outcome": "per-frame comparison"
+    },
+    "SlideDishwasherRack": {
+      "source_id": "robocasa-slide-dishwasher-rack-pretrain-20250820-mimicgen-v1",
+      "official_release": "pretrain/atomic/SlideDishwasherRack/20250820/lerobot.tar",
+      "archive_sha256": "74fef3bb299b0ecb0f07e6b39bee3669f60375ce803abe709f0efdff434a4b8a",
+      "source_episodes": 100,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 3505,
+      "prepared_sha256": "ed21002f4d431dc47a6781153e87aaee705e2e3a253ab539c6018d8657627d04",
+      "raw_sha256": "319aa217f1d7bef7ade071179b9cabd7b20caeb05e2506cde00c6e9b34a03cca",
+      "raw_steps": 1991,
+      "trials": [
+        {
+          "master": 42,
+          "generation_master_seed": 42,
+          "seed": 2803297958,
+          "frames": 173,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "d8cf246be81cd7dde36f664d9ca9e5fe3b161233a11dc837cfb15a94d0f0f95f",
+          "initial_state_sha256": "4426a8ba65b01b1bf94766cbb83634829a4d2da0a9d8d3097221d64d40a1cd74",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 46,
+          "export_verified": true,
+          "export_frames": 173,
+          "matched_frames": 173,
+          "source_labels": [5, 0],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 519,
+          "parquet_sha256": "7966600c582024bc6a72e016da4d71677fc2509bd960eb34a9a65f1e2466c4b4",
+          "hdf5_sha256": "606e062729351b47f5a06c81875d1544f50554f3cee3a37179c40296cd4af5a5",
+          "reference_sha256": "872480fe4a596624aa30f01f821ba3dff58390c94ccb8ba586102bb801ca848d",
+          "rejected_by_reason": {
+            "native_task_failure": 3
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333, 2803297958],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "native_task_failure", "accepted"],
+          "selected_sources": ["demo_5", "demo_0"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 150,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 159],
+          [159, 191]
+        ],
+        "demo_1": [
+          [0, 147],
+          [147, 204]
+        ],
+        "demo_2": [
+          [0, 193],
+          [193, 243]
+        ],
+        "demo_3": [
+          [0, 176],
+          [176, 222]
+        ],
+        "demo_4": [
+          [0, 129],
+          [129, 196]
+        ],
+        "demo_5": [
+          [0, 123],
+          [123, 155]
+        ],
+        "demo_6": [
+          [0, 90],
+          [90, 152]
+        ],
+        "demo_7": [
+          [0, 124],
+          [124, 209]
+        ],
+        "demo_8": [
+          [0, 158],
+          [158, 213]
+        ],
+        "demo_9": [
+          [0, 129],
+          [129, 206]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_rack", "success"],
+      "candidate_count": 4,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "SlideOvenRack": {
+      "source_id": "robocasa-slide-oven-rack-pretrain-20250820-mimicgen-v1",
+      "official_release": "pretrain/atomic/SlideOvenRack/20250820/lerobot.tar",
+      "archive_sha256": "ab9350b0b12eb3414e1ff0b479269c65275fb820e0208932571f37a7be3e35ba",
+      "source_episodes": 113,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 3154,
+      "prepared_sha256": "f0104aa282b45f564f812d233b24fe6ddf7b3b3cf78c4760419a15639ca017f2",
+      "raw_sha256": "8d4357f602c4a1141a8cf6dd9151d380551ba59b81869f40a6c986f6785a6cc0",
+      "raw_steps": 2213,
+      "trials": [
+        {
+          "master": 42,
+          "generation_master_seed": 42,
+          "seed": 3844042475,
+          "frames": 181,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "c5a73263501d3c78fc3be795f5e1664ec68eec196b0e788b2ebc3459af84eb91",
+          "initial_state_sha256": "7bb32266abe95938280aeb52fd01a2735d16f9580187ea5689951abe8342b89d",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 108,
+          "export_verified": true,
+          "export_frames": 181,
+          "matched_frames": 181,
+          "source_labels": [3, 0],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 543,
+          "parquet_sha256": "403d0292cd6a6c5f8a7c8098c712c748c72c000318aedfa7fbf4cce7b440f69a",
+          "hdf5_sha256": "1026c9dbe72c190d28139bc7c569e0c72837c068fe92e723cdfcf795dc255e08",
+          "reference_sha256": "232e82708725ae8a14e399fed02a8e9ad067d4429ec46451536abde3c106363a",
+          "rejected_by_reason": {},
+          "candidate_seeds": [3844042475],
+          "candidate_outcomes": ["accepted"],
+          "selected_sources": ["demo_3", "demo_0"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 174,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 149],
+          [149, 248]
+        ],
+        "demo_1": [
+          [0, 148],
+          [148, 216]
+        ],
+        "demo_2": [
+          [0, 135],
+          [135, 182]
+        ],
+        "demo_3": [
+          [0, 70],
+          [70, 120]
+        ],
+        "demo_4": [
+          [0, 165],
+          [165, 228]
+        ],
+        "demo_5": [
+          [0, 85],
+          [85, 184]
+        ],
+        "demo_6": [
+          [0, 116],
+          [116, 198]
+        ],
+        "demo_7": [
+          [0, 226],
+          [226, 322]
+        ],
+        "demo_8": [
+          [0, 158],
+          [158, 235]
+        ],
+        "demo_9": [
+          [0, 169],
+          [169, 280]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_rack", "success"],
+      "candidate_count": 1,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "SlideToasterOvenRack": {
+      "source_id": "robocasa-slide-toaster-oven-rack-pretrain-20250820-mimicgen-v1",
+      "official_release": "pretrain/atomic/SlideToasterOvenRack/20250820/lerobot.tar",
+      "archive_sha256": "1fdd4449d6c30a868704a4f4b3441e0bfb997115c382c60ce2536eefa293a9ed",
+      "source_episodes": 105,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 3545,
+      "prepared_sha256": "19ec4799e183a5d2d3309b28dcedbad652f7e796d62e20d59b970fad0a08d515",
+      "raw_sha256": "63fef8e47affa881182dd4ab37a8995b2d4ae6e0ed1670b2618b67e61c8d825b",
+      "raw_steps": 1031,
+      "trials": [
+        {
+          "master": 42,
+          "generation_master_seed": 42,
+          "stage": "platform generation",
+          "stop": "candidate_budget",
+          "rejected_by_reason": {
+            "native_task_failure": 12
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333, 2803297958, 1125846100, 960195042, 191476174, 3201421887, 1730100794, 1961025791, 364532752, 310065742],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure"]
+        },
+        {
+          "master": 43,
+          "generation_master_seed": 1000,
+          "screened_candidate_seed": 2858920231,
+          "seed": 2858920231,
+          "frames": 127,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "2b96925ce1174d17e6f74e165262113fde614d8cc3a75ca7d1595ab9640bf455",
+          "initial_state_sha256": "f642108aedd0294ab2ad66bb494822bd179d5f6fd78ad5ec479616cc19bc1df2",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 104,
+          "export_verified": true,
+          "export_frames": 127,
+          "matched_frames": 127,
+          "source_labels": [6, 6],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 381,
+          "parquet_sha256": "78c58f8edc6777657668a41cb5e8f64607dca70cac2307424fd20f597a786e84",
+          "hdf5_sha256": "4c54de22a5b0a2c66a685e7565c28fda014ba78b7923a32755b6885a467beac8",
+          "reference_sha256": "7d3bfe8dba16e865b11ee6592c2f5a029b7050576d0482663f1cd34e167bedf2",
+          "rejected_by_reason": {},
+          "candidate_seeds": [2858920231],
+          "candidate_outcomes": ["accepted"],
+          "selected_sources": ["demo_6", "demo_6"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 109,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 59],
+          [59, 108]
+        ],
+        "demo_1": [
+          [0, 55],
+          [55, 89]
+        ],
+        "demo_2": [
+          [0, 58],
+          [58, 92]
+        ],
+        "demo_3": [
+          [0, 59],
+          [59, 108]
+        ],
+        "demo_4": [
+          [0, 46],
+          [46, 85]
+        ],
+        "demo_5": [
+          [0, 48],
+          [48, 97]
+        ],
+        "demo_6": [
+          [0, 68],
+          [68, 115]
+        ],
+        "demo_7": [
+          [0, 69],
+          [69, 119]
+        ],
+        "demo_8": [
+          [0, 60],
+          [60, 110]
+        ],
+        "demo_9": [
+          [0, 54],
+          [54, 108]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_rack", "success"],
+      "auxiliary_no_camera_trials": 1,
+      "auxiliary_candidate_suggestions": [2858920231],
+      "candidate_count": 13,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "StartCoffeeMachine": {
+      "source_id": "robocasa-start-coffee-machine-pretrain-20250819-mimicgen-v1",
+      "official_release": "pretrain/atomic/StartCoffeeMachine/20250819/lerobot.tar",
+      "archive_sha256": "dea5abf1684826be83a94474a75bf0e872e96f165b77a18752c30485942d1ae2",
+      "source_episodes": 108,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 3791,
+      "prepared_sha256": "49cb6bd565864eb87780cee1006cafa039282f8d81a7bc1da3b53d633725a52f",
+      "raw_sha256": "970d77bf5fb78fe9d12e6850ad93340832b1c43508e80120acf8a4373d5b065b",
+      "raw_steps": 1201,
+      "trials": [
+        {
+          "master": 42,
+          "generation_master_seed": 42,
+          "seed": 2808384333,
+          "frames": 117,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "7090287636e536223811df20c569d519b04f9c3fd7ddc87b870f7ed3d4e6e55f",
+          "initial_state_sha256": "75e778525f70493228a524705d57538cab23944f8c663247dfc964710d9ac34f",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 121,
+          "export_verified": true,
+          "export_frames": 117,
+          "matched_frames": 117,
+          "source_labels": [8],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 351,
+          "parquet_sha256": "b21b72b448807233fc1036669864377690d5e2733d6953ca9c3e78c7ab8f07dd",
+          "hdf5_sha256": "707882a97cfc8cc88b330e2603d728d506cc3b3f1417ee762113a225d7c4f424",
+          "reference_sha256": "87378ffafd3b580721c3e5345d1451acc965570b0185fab93ad21c0f1174c21a",
+          "rejected_by_reason": {
+            "native_task_failure": 2
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "accepted"],
+          "selected_sources": ["demo_8"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 99,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 97]
+        ],
+        "demo_1": [
+          [0, 97]
+        ],
+        "demo_2": [
+          [0, 128]
+        ],
+        "demo_3": [
+          [0, 116]
+        ],
+        "demo_4": [
+          [0, 144]
+        ],
+        "demo_5": [
+          [0, 121]
+        ],
+        "demo_6": [
+          [0, 140]
+        ],
+        "demo_7": [
+          [0, 116]
+        ],
+        "demo_8": [
+          [0, 111]
+        ],
+        "demo_9": [
+          [0, 131]
+        ]
+      },
+      "termination_signal_names": ["success"],
+      "candidate_count": 3,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "TurnOffMicrowave": {
+      "source_id": "robocasa-turn-off-microwave-pretrain-20250819-mimicgen-v1",
+      "official_release": "pretrain/atomic/TurnOffMicrowave/20250819/lerobot.tar",
+      "archive_sha256": "5b58cbfda8ea4f79754c66dc8b7fdc4843c796d36a55efb5f179d6161f13e6b3",
+      "source_episodes": 108,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 5305,
+      "prepared_sha256": "861f6f9d6845405d28962a74edb0235503fa8b0404c3a466ad35b333219ed1c2",
+      "raw_sha256": "bcb7d10ebd46d89650db0209ba73e916aaf1a9603e2ac660ff038b2ffea9bb2a",
+      "raw_steps": 1410,
+      "trials": [
+        {
+          "master": 42,
+          "generation_master_seed": 42,
+          "seed": 1930590470,
+          "frames": 159,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "20b2f424b9f81621877d9a484b256510765c23a9a6c1ac7ae4045f8e49dbaad9",
+          "initial_state_sha256": "b920cea4ea067ea9cc08d517a1365735b3c30aab9446d87b1b12f0597a6cebdf",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 60,
+          "export_verified": true,
+          "export_frames": 159,
+          "matched_frames": 159,
+          "source_labels": [6],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 477,
+          "parquet_sha256": "70f5364151e42c62665052217950e8192ccd629dd6c43130f1c47a5bb70b4343",
+          "hdf5_sha256": "42df7bb8385827fcd91480692b21d59f0cef442cec88c287bfaa856dccbbd8e1",
+          "reference_sha256": "5c94d3969562be318debc53d36f2d3b01f54b357fece14a78d1f8c19294e8f72",
+          "rejected_by_reason": {
+            "native_task_failure": 1
+          },
+          "candidate_seeds": [3844042475, 1930590470],
+          "candidate_outcomes": ["native_task_failure", "accepted"],
+          "selected_sources": ["demo_6"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 143,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 151]
+        ],
+        "demo_1": [
+          [0, 139]
+        ],
+        "demo_2": [
+          [0, 153]
+        ],
+        "demo_3": [
+          [0, 127]
+        ],
+        "demo_4": [
+          [0, 170]
+        ],
+        "demo_5": [
+          [0, 141]
+        ],
+        "demo_6": [
+          [0, 153]
+        ],
+        "demo_7": [
+          [0, 121]
+        ],
+        "demo_8": [
+          [0, 123]
+        ],
+        "demo_9": [
+          [0, 132]
+        ]
+      },
+      "termination_signal_names": ["success"],
+      "candidate_count": 2,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "TurnOffSinkFaucet": {
+      "source_id": "robocasa-turn-off-sink-faucet-pretrain-20250819-mimicgen-v1",
+      "official_release": "pretrain/atomic/TurnOffSinkFaucet/20250819/lerobot.tar",
+      "archive_sha256": "143edde6ee72c1a2092f1275ee9ba7427fa665a7b03e7dbbd6ad4c133e095025",
+      "source_episodes": 106,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 6757,
+      "prepared_sha256": "6762cd5d0e954a67f0de6eb856c7886ff8c2dc6feb8d158e45545d06c7f557c8",
+      "raw_sha256": "3ada3e62685a9ae2710be2097320ca629a4ee891b170ea93cf077616f329e94d",
+      "raw_steps": 1204,
+      "trials": [
+        {
+          "master": 42,
+          "generation_master_seed": 42,
+          "seed": 1930590470,
+          "frames": 153,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "20b2f424b9f81621877d9a484b256510765c23a9a6c1ac7ae4045f8e49dbaad9",
+          "initial_state_sha256": "bd90d2ea71ace139f3fe0649f9f8bb33f7798df1fe3f6c52457cfd2304d00739",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 129,
+          "export_verified": true,
+          "export_frames": 153,
+          "matched_frames": 153,
+          "source_labels": [2, 1],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 459,
+          "parquet_sha256": "1e653414be5761e67fcc9289a86cd1ee9bb7cf1f24f183a345f1f91e3c627e78",
+          "hdf5_sha256": "b4028eda9aa22882a38cd8648cdbd8e80b0826efdb75071355e139a0c7836472",
+          "reference_sha256": "94c85a5ee1c98aba97453bd90b730f8ed76f9f7b79471e288a1be9e9b8ab43d6",
+          "rejected_by_reason": {
+            "native_task_failure": 1
+          },
+          "candidate_seeds": [3844042475, 1930590470],
+          "candidate_outcomes": ["native_task_failure", "accepted"],
+          "selected_sources": ["demo_2", "demo_1"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 89,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 112],
+          [112, 133]
+        ],
+        "demo_1": [
+          [0, 65],
+          [65, 105]
+        ],
+        "demo_2": [
+          [0, 101],
+          [101, 118]
+        ],
+        "demo_3": [
+          [0, 96],
+          [96, 120]
+        ],
+        "demo_4": [
+          [0, 109],
+          [109, 127]
+        ],
+        "demo_5": [
+          [0, 108],
+          [108, 131]
+        ],
+        "demo_6": [
+          [0, 81],
+          [81, 120]
+        ],
+        "demo_7": [
+          [0, 90],
+          [90, 106]
+        ],
+        "demo_8": [
+          [0, 80],
+          [80, 110]
+        ],
+        "demo_9": [
+          [0, 73],
+          [73, 134]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_handle", "success"],
+      "candidate_count": 2,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "TurnOffStove": {
+      "source_id": "robocasa-turn-off-stove-pretrain-20250819-mimicgen-v1",
+      "official_release": "pretrain/atomic/TurnOffStove/20250819/lerobot.tar",
+      "archive_sha256": "0698a4286d3e5c97f9ad9dbcbe5b078fb13b76329d4e8e9955d58c79224497a1",
+      "source_episodes": 109,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 4788,
+      "prepared_sha256": "6d165571684608168e792b58d7a479e2f361339063f35f133717435444fe4a0f",
+      "raw_sha256": "20e25e6f2ba31de2c5b8b41a3c5f643f2c3de3ce02b7ca7214f0bce43f45ec27",
+      "raw_steps": 3160,
+      "trials": [
+        {
+          "master": 42,
+          "generation_master_seed": 42,
+          "seed": 2803297958,
+          "frames": 251,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "d8cf246be81cd7dde36f664d9ca9e5fe3b161233a11dc837cfb15a94d0f0f95f",
+          "initial_state_sha256": "daf89ce8ce5601258166e504b5d855474c25bd6220ec02ee88cd06539824c902",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 4,
+          "export_verified": true,
+          "export_frames": 251,
+          "matched_frames": 251,
+          "source_labels": [8, 8],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 753,
+          "parquet_sha256": "a64fc06628bae2eb954a33580c0652f0696a95c1b8e12e9c87bcca68e87ab082",
+          "hdf5_sha256": "a8a877cf12976f0905814f4936cf79b6cd6a05b051720e586c0700ff0d06950f",
+          "reference_sha256": "5c9d72c7d085f42512960cb931d84066b51d59116d27be56c30a34eb10b37faa",
+          "rejected_by_reason": {
+            "native_task_failure": 3
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333, 2803297958],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "native_task_failure", "accepted"],
+          "selected_sources": ["demo_8", "demo_8"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 251,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 138],
+          [138, 300]
+        ],
+        "demo_1": [
+          [0, 314],
+          [314, 396]
+        ],
+        "demo_2": [
+          [0, 188],
+          [188, 292]
+        ],
+        "demo_3": [
+          [0, 204],
+          [204, 298]
+        ],
+        "demo_4": [
+          [0, 235],
+          [235, 272]
+        ],
+        "demo_5": [
+          [0, 133],
+          [133, 399]
+        ],
+        "demo_6": [
+          [0, 312],
+          [312, 375]
+        ],
+        "demo_7": [
+          [0, 232],
+          [232, 317]
+        ],
+        "demo_8": [
+          [0, 199],
+          [199, 239]
+        ],
+        "demo_9": [
+          [0, 180],
+          [180, 272]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_knob", "success"],
+      "candidate_count": 4,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "TurnOnBlender": {
+      "source_id": "robocasa-turn-on-blender-pretrain-20250822-mimicgen-v1",
+      "official_release": "pretrain/atomic/TurnOnBlender/20250822/lerobot.tar",
+      "archive_sha256": "a8769749bd0732f053c9e8b3e151728faaef632681331812e3489461d0bf48f8",
+      "source_episodes": 107,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 3914,
+      "prepared_sha256": "c0a8cab1448ae97f9c1e4e7db48c56c1559779d1481df4e53931f8c5135728cd",
+      "raw_sha256": "b91230359a4fa3bc22c0d6befa2f09649edc4aa1e858f44cfe493a3932246f55",
+      "raw_steps": 1010,
+      "trials": [
+        {
+          "master": 42,
+          "generation_master_seed": 42,
+          "seed": 2803297958,
+          "frames": 126,
+          "stage": "per-frame comparison",
+          "error": "ValueError('robot0_eye_in_hand_image differs at [[17, 21, 98, 0]], shapes (126, 128, 128, 3)/(126, 128, 128, 3)')",
+          "stop": "target_reached",
+          "rng": "d8cf246be81cd7dde36f664d9ca9e5fe3b161233a11dc837cfb15a94d0f0f95f",
+          "initial_state_sha256": "2f8a5b761a28a5932b233cf0c8bad7d460b6f0ff7e279ac1e8237b940486716e",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 6,
+          "export_verified": true,
+          "export_frames": 126,
+          "parity_failure": "ValueError('robot0_eye_in_hand_image differs at [[17, 21, 98, 0]], shapes (126, 128, 128, 3)/(126, 128, 128, 3)')",
+          "online_comparison_errors": [
+            "robot0_eye_in_hand_image differs at [[17, 21, 98, 0]], shapes (126, 128, 128, 3)/(126, 128, 128, 3)",
+            "/data/demo_0/obs/robot0_eye_in_hand_image differs at [[17, 21, 98, 0]], shapes (126, 128, 128, 3)/(126, 128, 128, 3)"
+          ],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 378,
+          "parquet_sha256": "2c89e990b668c479da292c7b6ec3b61e4abdc45efa304817857ca9e6c4094b16",
+          "hdf5_sha256": "d6bedecbcf861db896c156517d680d8a4753e3c4004d9525ec6a64adede11769",
+          "reference_sha256": "b76f3409a5288de032e228ad72734c74c88a7d313c1d67411753d71bf132761b",
+          "rejected_by_reason": {
+            "native_task_failure": 3
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333, 2803297958],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "native_task_failure", "accepted"],
+          "selected_sources": ["demo_1"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 112,
+          "final_native_success": true,
+          "field_differences": {
+            "obs/robot0_eye_in_hand_image": {
+              "count": 80,
+              "first": 17,
+              "frame_indices": [17, 21, 23, 24, 116, 117, 118, 119, 120, 121, 122, 124],
+              "frames": 12,
+              "max_abs": 1.0
+            }
+          },
+          "model_comparison": {
+            "explicit_obj_mime_differences": 6,
+            "xml_byte_identical": false
+          },
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 94]
+        ],
+        "demo_1": [
+          [0, 120]
+        ],
+        "demo_2": [
+          [0, 146]
+        ],
+        "demo_3": [
+          [0, 102]
+        ],
+        "demo_4": [
+          [0, 97]
+        ],
+        "demo_5": [
+          [0, 95]
+        ],
+        "demo_6": [
+          [0, 112]
+        ],
+        "demo_7": [
+          [0, 74]
+        ],
+        "demo_8": [
+          [0, 76]
+        ],
+        "demo_9": [
+          [0, 94]
+        ]
+      },
+      "termination_signal_names": ["success"],
+      "blocked_at": "per-frame comparison",
+      "reason": "原生逐帧，eye_in_hand 第 17 帧起，80 值不同",
+      "candidate_count": 4,
+      "official_export_readback": true,
+      "outcome": "per-frame comparison"
+    },
+    "TurnOnElectricKettle": {
+      "source_id": "robocasa-turn-on-electric-kettle-pretrain-20250820-mimicgen-v1",
+      "official_release": "pretrain/atomic/TurnOnElectricKettle/20250820/lerobot.tar",
+      "archive_sha256": "647f1d59abec4decf32b821410d86283b28ca3b3c5eb37a0de0786c56ab15ef4",
+      "source_episodes": 108,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 3618,
+      "prepared_sha256": "4adadfc5cb06e59247c221f03bb42a4598770741ecee87f5e9fd95ae8a004bc5",
+      "raw_sha256": "c7a56ba6dab8f3989a77bae2a8cdf2db336b3e1c178bd565fb2f50972aafb739",
+      "raw_steps": 1186,
+      "trials": [
+        {
+          "master": 42,
+          "generation_master_seed": 42,
+          "seed": 3844042475,
+          "frames": 120,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "c5a73263501d3c78fc3be795f5e1664ec68eec196b0e788b2ebc3459af84eb91",
+          "initial_state_sha256": "ae7785c8076402e95cc1a460b44f2c9943e298643491b3472f3c7bf52aaf43bb",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 110,
+          "export_verified": true,
+          "export_frames": 120,
+          "matched_frames": 120,
+          "source_labels": [5, 3],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 360,
+          "parquet_sha256": "6ff137240474ced4cbbc1a687719ba48f114cd99e6267a08a2d0de5d92dc2a1e",
+          "hdf5_sha256": "4bc2f60e366a1b545965c7154492d642cfdf6db20e063f6bcc9ce7465ef0e24f",
+          "reference_sha256": "1c0c4d42da5ccc1211a909fb5bc55a256e101fd4bb94a923123aa6f2dbba9f28",
+          "rejected_by_reason": {},
+          "candidate_seeds": [3844042475],
+          "candidate_outcomes": ["accepted"],
+          "selected_sources": ["demo_5", "demo_3"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 99,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 80],
+          [80, 105]
+        ],
+        "demo_1": [
+          [0, 107],
+          [107, 122]
+        ],
+        "demo_2": [
+          [0, 106],
+          [106, 134]
+        ],
+        "demo_3": [
+          [0, 121],
+          [121, 139]
+        ],
+        "demo_4": [
+          [0, 164],
+          [164, 182]
+        ],
+        "demo_5": [
+          [0, 88],
+          [88, 104]
+        ],
+        "demo_6": [
+          [0, 73],
+          [73, 91]
+        ],
+        "demo_7": [
+          [0, 67],
+          [67, 87]
+        ],
+        "demo_8": [
+          [0, 71],
+          [71, 98]
+        ],
+        "demo_9": [
+          [0, 109],
+          [109, 124]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_switch", "success"],
+      "candidate_count": 1,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "TurnOnMicrowave": {
+      "source_id": "robocasa-turn-on-microwave-pretrain-20250819-mimicgen-v1",
+      "official_release": "pretrain/atomic/TurnOnMicrowave/20250819/lerobot.tar",
+      "archive_sha256": "0e8806a89bc638c12fe139e6bef50e04c8fffa22daac3d7196ebe87ee4a7d1ec",
+      "source_episodes": 107,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 5264,
+      "prepared_sha256": "56bcd6ad19de266907d614804047354f1954411b833a1def19aac3800ecbeed3",
+      "raw_sha256": "9aaafb57cef6033364186bf40c5f5b07ab94e1e526895369c451fee920c1b75c",
+      "raw_steps": 1266,
+      "trials": [
+        {
+          "master": 42,
+          "seed": 3844042475,
+          "frames": 109,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "c5a73263501d3c78fc3be795f5e1664ec68eec196b0e788b2ebc3459af84eb91",
+          "initial_state_sha256": "0a1a841cb5320dd58f8f419817f3ba50f173f855fe76db5f51972391f922103c",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 156,
+          "export_verified": true,
+          "export_frames": 109,
+          "matched_frames": 109,
+          "source_labels": [9],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 327,
+          "parquet_sha256": "41cf00923f1708a77d763b4df7dbe96b3f6ad76f3be020351e2f2665e5493ebb",
+          "hdf5_sha256": "7cce167853b541f0262727b49e1c91d07aef280d575c5524eaaece55363258f4",
+          "reference_sha256": "d39745c07a9531e6e3aba5a948f2f2d141f925e1788455821a4a2dd9020b20e0",
+          "rejected_by_reason": {},
+          "candidate_seeds": [3844042475],
+          "candidate_outcomes": ["accepted"],
+          "selected_sources": ["demo_9"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 93,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 109]
+        ],
+        "demo_1": [
+          [0, 120]
+        ],
+        "demo_2": [
+          [0, 130]
+        ],
+        "demo_3": [
+          [0, 128]
+        ],
+        "demo_4": [
+          [0, 142]
+        ],
+        "demo_5": [
+          [0, 137]
+        ],
+        "demo_6": [
+          [0, 119]
+        ],
+        "demo_7": [
+          [0, 125]
+        ],
+        "demo_8": [
+          [0, 153]
+        ],
+        "demo_9": [
+          [0, 103]
+        ]
+      },
+      "termination_signal_names": ["success"],
+      "candidate_count": 1,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "TurnOnSinkFaucet": {
+      "source_id": "robocasa-turn-on-sink-faucet-pretrain-20250819-mimicgen-v1",
+      "official_release": "pretrain/atomic/TurnOnSinkFaucet/20250819/lerobot.tar",
+      "archive_sha256": "5de2c0f33062ddc83eb45ac67e8cfcf4917d948f5ee81e679af0a57fc343f741",
+      "source_episodes": 107,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 6737,
+      "prepared_sha256": "8f3f177e85364f79126e325402d4233eceba8aa059c32231b4bc8aa0387f6fa5",
+      "raw_sha256": "8b9cf80a83908ed0439c42fd7834aa4dd0d3ebcaef617c73cf7a9032f489b4cb",
+      "raw_steps": 2053,
+      "trials": [
+        {
+          "master": 42,
+          "generation_master_seed": 42,
+          "stage": "platform generation",
+          "stop": "candidate_budget",
+          "rejected_by_reason": {
+            "native_task_failure": 12
+          },
+          "candidate_seeds": [3844042475, 1930590470, 2808384333, 2803297958, 1125846100, 960195042, 191476174, 3201421887, 1730100794, 1961025791, 364532752, 310065742],
+          "candidate_outcomes": ["native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure", "native_task_failure"]
+        },
+        {
+          "master": 43,
+          "generation_master_seed": 1000,
+          "screened_candidate_seed": 2858920231,
+          "seed": 2858920231,
+          "frames": 183,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "2b96925ce1174d17e6f74e165262113fde614d8cc3a75ca7d1595ab9640bf455",
+          "initial_state_sha256": "d49a46f71de2bf9401593c0fd6423ba900bee22e3392b8a7a603320abe86d408",
+          "xml_byte_identical": true,
+          "explicit_obj_mime_differences": 0,
+          "export_verified": true,
+          "export_frames": 183,
+          "matched_frames": 183,
+          "source_labels": [4, 6],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 549,
+          "parquet_sha256": "d5adf9d110ccfd0b178f9c87b7a0956cc028254538fcea737fe4c377d0a7dd02",
+          "hdf5_sha256": "278db0d5df4e039f5eb7ce348688738c1033fb02ee9ec0e071c9f769b3593295",
+          "reference_sha256": "278db0d5df4e039f5eb7ce348688738c1033fb02ee9ec0e071c9f769b3593295",
+          "previous_reference": {
+            "stage": "LeRobot readback",
+            "reason": "ValueError('initial state differs at [[1]], shapes (215,)/(215,)')"
+          },
+          "assessment_path": "fresh-process",
+          "reference_process": "separate fresh process, natural seeded reset",
+          "exact_initial_state": true,
+          "reference_native_success": true,
+          "rejected_by_reason": {},
+          "candidate_seeds": [2858920231],
+          "candidate_outcomes": ["accepted"],
+          "selected_sources": ["demo_4", "demo_6"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 159,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 112],
+          [112, 140]
+        ],
+        "demo_1": [
+          [0, 118],
+          [118, 165]
+        ],
+        "demo_2": [
+          [0, 194],
+          [194, 226]
+        ],
+        "demo_3": [
+          [0, 121],
+          [121, 194]
+        ],
+        "demo_4": [
+          [0, 121],
+          [121, 155]
+        ],
+        "demo_5": [
+          [0, 190],
+          [190, 254]
+        ],
+        "demo_6": [
+          [0, 145],
+          [145, 195]
+        ],
+        "demo_7": [
+          [0, 187],
+          [187, 228]
+        ],
+        "demo_8": [
+          [0, 177],
+          [177, 235]
+        ],
+        "demo_9": [
+          [0, 215],
+          [215, 261]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_handle", "success"],
+      "auxiliary_no_camera_trials": 1,
+      "auxiliary_candidate_suggestions": [2858920231],
+      "candidate_count": 13,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "TurnOnStove": {
+      "source_id": "robocasa-turn-on-stove-pretrain-20250819-mimicgen-v1",
+      "official_release": "pretrain/atomic/TurnOnStove/20250819/lerobot.tar",
+      "archive_sha256": "b38bf6c3765813e297f232f390762113c61c32362ea243235c0e4e9da54ee417",
+      "source_episodes": 104,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 4729,
+      "prepared_sha256": "bc8cef58c96a821b46d858881ae5485a77394e4b1eca3e7449cb15386c4615fe",
+      "raw_sha256": "4009faa1f2df5aef1c90b311522b860c43202c77577ba5e0be3235bfd0876433",
+      "raw_steps": 1733,
+      "trials": [
+        {
+          "master": 42,
+          "generation_master_seed": 42,
+          "seed": 3844042475,
+          "frames": 253,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "c5a73263501d3c78fc3be795f5e1664ec68eec196b0e788b2ebc3459af84eb91",
+          "initial_state_sha256": "3b9e923b6eab3134c3f61a7766d95db317fc8471df7d41711eae31ac2c9875c3",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 122,
+          "export_verified": true,
+          "export_frames": 253,
+          "matched_frames": 253,
+          "source_labels": [0, 0],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 759,
+          "parquet_sha256": "819a786d69c8e865b0dc9edfa170b6fee0d8e67d1b02ebd6f796731b93b4307f",
+          "hdf5_sha256": "1ecfca6f5fe0df8c25a6a4761dbcdf3dd10518ad589fd43161d9f50b81ca0dec",
+          "reference_sha256": "1e7629f09702c7f2febf164074a89cd6b83eb34801fb30ab196a6295f0244dec",
+          "rejected_by_reason": {},
+          "candidate_seeds": [3844042475],
+          "candidate_outcomes": ["accepted"],
+          "selected_sources": ["demo_0", "demo_0"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 201,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 195],
+          [195, 241]
+        ],
+        "demo_1": [
+          [0, 101],
+          [101, 158]
+        ],
+        "demo_2": [
+          [0, 116],
+          [116, 170]
+        ],
+        "demo_3": [
+          [0, 115],
+          [115, 175]
+        ],
+        "demo_4": [
+          [0, 124],
+          [124, 178]
+        ],
+        "demo_5": [
+          [0, 106],
+          [106, 153]
+        ],
+        "demo_6": [
+          [0, 59],
+          [59, 87]
+        ],
+        "demo_7": [
+          [0, 88],
+          [88, 147]
+        ],
+        "demo_8": [
+          [0, 123],
+          [123, 167]
+        ],
+        "demo_9": [
+          [0, 183],
+          [183, 257]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_knob", "success"],
+      "candidate_count": 1,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "TurnOnToaster": {
+      "source_id": "robocasa-turn-on-toaster-pretrain-20250820-mimicgen-v1",
+      "official_release": "pretrain/atomic/TurnOnToaster/20250820/lerobot.tar",
+      "archive_sha256": "bf10cfad1d0cd88c93ac0a4cdc46857bab3d4e18ece6556c0949872471af19fa",
+      "source_episodes": 108,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 3527,
+      "prepared_sha256": "dba1c80e74496632ee886e8bdec8c27775c7e45b1bb1086429740eaf1e6bcf01",
+      "raw_sha256": "b7419b7c81d22caf034a1134a8304b92a7c6eca785bab252121d72d4bb6cf40d",
+      "raw_steps": 821,
+      "trials": [
+        {
+          "master": 42,
+          "generation_master_seed": 42,
+          "seed": 3844042475,
+          "frames": 138,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "c5a73263501d3c78fc3be795f5e1664ec68eec196b0e788b2ebc3459af84eb91",
+          "initial_state_sha256": "e1a23a1c7827462fe9ae191525cf6d01460dc363678d4ac2e60ab017c9cc94d8",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 107,
+          "export_verified": true,
+          "export_frames": 138,
+          "matched_frames": 138,
+          "source_labels": [2, 2],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 414,
+          "parquet_sha256": "5b53ceb24260389e421a912d32c59981cf259677e52393ec5324827e5ab6d5e7",
+          "hdf5_sha256": "b3d4a39b734afea6c487308499f11794a128e216600223000a20650341cb381d",
+          "reference_sha256": "9221d8d3617c267a871718f83ca518d07b531894851060356f79631bf30cd103",
+          "rejected_by_reason": {},
+          "candidate_seeds": [3844042475],
+          "candidate_outcomes": ["accepted"],
+          "selected_sources": ["demo_2", "demo_2"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 123,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 45],
+          [45, 83]
+        ],
+        "demo_1": [
+          [0, 60],
+          [60, 90]
+        ],
+        "demo_2": [
+          [0, 108],
+          [108, 126]
+        ],
+        "demo_3": [
+          [0, 44],
+          [44, 81]
+        ],
+        "demo_4": [
+          [0, 55],
+          [55, 72]
+        ],
+        "demo_5": [
+          [0, 54],
+          [54, 87]
+        ],
+        "demo_6": [
+          [0, 56],
+          [56, 83]
+        ],
+        "demo_7": [
+          [0, 43],
+          [43, 75]
+        ],
+        "demo_8": [
+          [0, 44],
+          [44, 61]
+        ],
+        "demo_9": [
+          [0, 45],
+          [45, 63]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_lever", "success"],
+      "candidate_count": 1,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "TurnOnToasterOven": {
+      "source_id": "robocasa-turn-on-toaster-oven-pretrain-20250820-mimicgen-v1",
+      "official_release": "pretrain/atomic/TurnOnToasterOven/20250820/lerobot.tar",
+      "archive_sha256": "ec5a291b21bf85e69f3f70170565c8549503b6345de99a646bb4546e563da07a",
+      "source_episodes": 103,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 3402,
+      "prepared_sha256": "576ea5ead2177271434d4663e95627437e0546c0aa38b5c9654278495a9d2b58",
+      "raw_sha256": "882f859d1e0bc8ee69885fd336d9aa50fd44648e7d704f8259cb426bd153f2c6",
+      "raw_steps": 1825,
+      "trials": [
+        {
+          "master": 42,
+          "generation_master_seed": 42,
+          "seed": 1930590470,
+          "frames": 121,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "20b2f424b9f81621877d9a484b256510765c23a9a6c1ac7ae4045f8e49dbaad9",
+          "initial_state_sha256": "517ec6073fc46310ddc812d91011e77662023aa141d42e54ab26cfe6cdf6e740",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 11,
+          "export_verified": true,
+          "export_frames": 121,
+          "matched_frames": 121,
+          "source_labels": [5, 5],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 363,
+          "parquet_sha256": "029d455d6d3213cf1391df599449dc77f12ccbef1ad31fc743b8e1fc669194fb",
+          "hdf5_sha256": "c0be12d09111b9dfcf201e4cbd47081b8e3ff90bc75645800d4b6bdaa90f9709",
+          "reference_sha256": "d945902b09f9fae8e7fdc1c702cf32b2f1827ef5d0db5116e83c7fee9894dce4",
+          "rejected_by_reason": {
+            "native_task_failure": 1
+          },
+          "candidate_seeds": [3844042475, 1930590470],
+          "candidate_outcomes": ["native_task_failure", "accepted"],
+          "selected_sources": ["demo_5", "demo_5"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 94,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 220],
+          [220, 271]
+        ],
+        "demo_1": [
+          [0, 253],
+          [253, 305]
+        ],
+        "demo_2": [
+          [0, 79],
+          [79, 114]
+        ],
+        "demo_3": [
+          [0, 119],
+          [119, 158]
+        ],
+        "demo_4": [
+          [0, 77],
+          [77, 121]
+        ],
+        "demo_5": [
+          [0, 71],
+          [71, 109]
+        ],
+        "demo_6": [
+          [0, 313],
+          [313, 389]
+        ],
+        "demo_7": [
+          [0, 83],
+          [83, 121]
+        ],
+        "demo_8": [
+          [0, 60],
+          [60, 108]
+        ],
+        "demo_9": [
+          [0, 85],
+          [85, 129]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_knob", "success"],
+      "candidate_count": 2,
+      "official_export_readback": true,
+      "outcome": "passed"
+    },
+    "TurnSinkSpout": {
+      "source_id": "robocasa-turn-sink-spout-pretrain-20250820-mimicgen-v1",
+      "official_release": "pretrain/atomic/TurnSinkSpout/20250820/lerobot.tar",
+      "archive_sha256": "f5a4cd4cfa443f439d4497fb24e51a2e000d6766ac5c2eff6a94588400cb9b1a",
+      "source_episodes": 109,
+      "selection_size": 10,
+      "mask_status": "unconfirmed",
+      "verified_source_files": 40,
+      "verified_asset_count": 7146,
+      "prepared_sha256": "a1672e86293221e0cc2fec27515c0867bb3dc2e0fceb33f31a97982645aaccb0",
+      "raw_sha256": "ea12c6ca949e7b3ddcdc736d3de468a848e7fda40d750e2b733cf93e67eff9b7",
+      "raw_steps": 971,
+      "trials": [
+        {
+          "master": 42,
+          "generation_master_seed": 42,
+          "seed": 3844042475,
+          "frames": 120,
+          "stage": "passed",
+          "stop": "target_reached",
+          "rng": "c5a73263501d3c78fc3be795f5e1664ec68eec196b0e788b2ebc3459af84eb91",
+          "initial_state_sha256": "c17ca14fc10f5661611f44400d1598af28403f5453508da581248c9e45ceacc5",
+          "xml_byte_identical": false,
+          "explicit_obj_mime_differences": 145,
+          "export_verified": true,
+          "export_frames": 120,
+          "matched_frames": 120,
+          "source_labels": [6, 9],
+          "format": "v2.1",
+          "lerobot_version": "0.3.3",
+          "decoded_images": 360,
+          "parquet_sha256": "ea26854a25ca94539fa7aba2bb7a3b8c224fc1ae5d6deee2b5e92ffa243d92b9",
+          "hdf5_sha256": "510c6896c89dc087b01082a223a485fa1946c0f191e413f33dc9ea4427ba34d0",
+          "reference_sha256": "2e52fe380f5916c1116322db959202df141d14c669fd0b8473c7391e7f98d416",
+          "rejected_by_reason": {},
+          "candidate_seeds": [3844042475],
+          "candidate_outcomes": ["accepted"],
+          "selected_sources": ["demo_6", "demo_9"],
+          "valid_sources": ["demo_0", "demo_1", "demo_2", "demo_3", "demo_4", "demo_5", "demo_6", "demo_7", "demo_8", "demo_9"],
+          "excluded_sources": [],
+          "first_success_step": 111,
+          "final_native_success": true,
+          "export_renderer": "Mesa llvmpipe"
+        }
+      ],
+      "excluded_source_keys": [],
+      "source_ranges": {
+        "demo_0": [
+          [0, 70],
+          [70, 103]
+        ],
+        "demo_1": [
+          [0, 59],
+          [59, 87]
+        ],
+        "demo_2": [
+          [0, 38],
+          [38, 81]
+        ],
+        "demo_3": [
+          [0, 50],
+          [50, 97]
+        ],
+        "demo_4": [
+          [0, 63],
+          [63, 98]
+        ],
+        "demo_5": [
+          [0, 79],
+          [79, 120]
+        ],
+        "demo_6": [
+          [0, 62],
+          [62, 100]
+        ],
+        "demo_7": [
+          [0, 63],
+          [63, 91]
+        ],
+        "demo_8": [
+          [0, 57],
+          [57, 94]
+        ],
+        "demo_9": [
+          [0, 54],
+          [54, 100]
+        ]
+      },
+      "termination_signal_names": ["stage_contact_spout", "success"],
+      "candidate_count": 1,
+      "official_export_readback": true,
+      "outcome": "passed"
+    }
+  }
+}

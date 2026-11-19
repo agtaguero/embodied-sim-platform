@@ -42,7 +42,7 @@ OpenCabinet/OpenFridge 的生成、运行绑定与来源检查集中在
 
 2026-11-19 以平台 `080eb2c1`、RoboCasa `2ce1aecd` 和 RoboCasa MimicGen fork `b89c3b5e` 为基点。按固定版官方数据注册表的 pretrain 人工源和已发布合成数据核查，60 个任务登记了合成数据，其中平台登记了 43 个 MimicGen 配方。官方教程另给出 64/65 个原子任务的生成支持范围，与已发布数据集的统计口径不同。[官方流程](https://robocasa.ai/docs/build/html/use_cases/mimicgen.html) · [官方数据集概览](https://robocasa.ai/docs/build/html/datasets/datasets_overview.html) · [固定版注册表](https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/utils/dataset_registry.py)
 
-本次逐任务核对了官方 human 路径及下载标识、原包 SHA-256、实际回合数、平台选中的 430 条源演示，以及官方配置类叠加模板后的各段参数。430 条的动作、状态、场景 XML 和回合元数据文件均与平台冻结索引的摘要一致。76,822 行源动作经逆排列恢复为仿真输入，再用官方函数正向排列，float64 字节一致。本次没有生成新轨迹或执行新导出，下面对数据分布的影响是依据执行路径作出的判断。
+流程核查逐任务核对了官方 human 路径及下载标识、原包 SHA-256、实际回合数、平台选中的 430 条源演示，以及官方配置类叠加模板后的各段参数。430 条的动作、状态、场景 XML 和回合元数据文件均与平台冻结索引的摘要一致。76,822 行源动作经逆排列恢复为仿真输入，再用官方函数正向排列，float64 字节一致。下表按这次检查的执行路径说明对数据分布的影响。后续在平台 `0355c4af` 上重建输入，并对相同源选集、初态和随机状态下的真实成功回合做了逐帧核验。各任务的尝试数、成功种子、帧数、差异和官方训练导出读回结果见[43 项实跑验收](../validation/validation-robocasa-mimicgen-recipes-20261119.md)。
 
 ### 五个环节的差异与调整
 
@@ -56,7 +56,7 @@ OpenCabinet/OpenFridge 的生成、运行绑定与来源检查集中在
 
 官方训练动作依次为底盘及躯干 4 列、控制模式 1 列、末端平移 3 列、末端旋转 3 列、夹爪 1 列。平台执行时采用末端平移、末端旋转、夹爪、底盘及躯干、控制模式的原生顺序。输入侧已核实的逆排列应与训练导出侧的正排列成对使用。[官方模态定义](https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/models/assets/groot_dataset_assets/PandaOmron_modality.json) · [官方转换器](https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/scripts/dataset_scripts/convert_hdf5_lerobot.py) · [平台采集](../../local_platform/generation/robocasa_shared/mimicgen.py) · [平台训练字段映射](../../local_platform/data_assets/lerobot_schema.py)
 
-### 当前可执行性
+### 默认实例的输入绑定
 
 实际调用 43 项执行绑定，42 项先报输入文件缺失，PickPlaceCounterToSink 先报资产清单摘要不符。逐路径检查发现全部 43 项固定的 prepared HDF5 与 input provenance 均已退役。41 项的资产清单固定摘要以 `0a76f5cb` 开头，当前文件摘要以 `bfc5ef97` 开头。OpenDrawer、CloseDrawer 使用当前摘要，但同样缺少已准备的输入。资产摘要的差异须核对到清单成员与内容。已有四任务重建工具需要先读旧文件做等价比较，在这套工作区不能从现存官方源包独立完成重建。当前兼容环境沿用 RoboCasa 的 NumPy、PyTorch 版本，未满足 robomimic 的全部精确数值依赖约束，因此数值一致性仍需同输入运行核验。[重建入口](../../scripts/setup/prepare_mimicgen_task_inputs.py) · [逐任务输入绑定](../../local_platform/generation/robocasa_mimicgen_tasks_runtime.py)
 
