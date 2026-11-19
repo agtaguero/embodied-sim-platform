@@ -155,6 +155,25 @@ def test_missing_initial_conditions_and_active_cleanup_suppress_deltas(fixture):
         f.manager._pending_execution_cleanup.pop(run_id)
 
 
+def test_older_unreclaimed_remote_attempt_keeps_comparison_and_detail_incomplete(fixture, monkeypatch):
+    f = fixture
+    left, right = f.create(), f.create()
+    first, _ = f.attempt(left, successes=(True,), status='cancelled')
+    f.attempt(left, successes=(True, True), resume=True)
+    f.attempt(right, successes=(True, True))
+    assert f.core.execution_choice(left['id'])['results_complete']
+    # The superseded attempt's Job has not completed verified reclamation.
+    store = SimpleNamespace(unreclaimed_run_ids=lambda scope: {first} if scope == 'native' else set())
+    monkeypatch.setattr(f.manager, 'cluster_execution', SimpleNamespace(executor=SimpleNamespace(store=store)), raising=False)
+    detail = f.service.get(left['id'])
+    assert not detail['results_complete'] and detail['streams'][0]['status'] == 'cleaning_up'
+    choice = f.core.execution_choice(left['id'])
+    assert choice['status'] == 'running' and not choice['results_complete']
+    assert choice['progress']['success_rate'] is None
+    report = f.core.compare([left['id'], right['id']])
+    assert not report['executions'][0]['results_complete'] and not report['score_comparison_available']
+
+
 def test_native_input_differences_and_deleted_execution_are_visible(fixture):
     f = fixture
     left = f.create(); f.attempt(left)

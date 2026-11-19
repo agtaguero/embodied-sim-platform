@@ -410,11 +410,15 @@ class EvaluationComparisonService:
         return {table: source for table, source in candidates.items() if table in existing}
 
     def _active_runs(self):
+        from local_platform.native.execution_service import local_active_runs
         if self.manager is None:
             return set()
         with self.manager.proc_lock:
-            return set().union(*(getattr(self.manager, name) for name in
-                ('executing', 'processes', 'policy_processes', 'execution_leases', '_pending_execution_cleanup')))
+            return local_active_runs(self.manager)
+
+    def _remote_runs(self):
+        from local_platform.native.execution_service import remote_active_runs
+        return set() if self.manager is None else remote_active_runs(self.manager)
 
     @staticmethod
     def _visible(db, table, kind):
@@ -517,8 +521,8 @@ class EvaluationComparisonService:
                 total = db.execute(f'SELECT COUNT(*) FROM {table} WHERE ' + where, args).fetchone()[0]
                 rows = db.execute(f'SELECT * FROM {table} WHERE ' + where +
                                   ' ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?', (*args, limit, offset))
-                active = self._active_runs()
-                return {'items': [choice(row, db, source, active) for row in rows],
+                active, remote = self._active_runs(), self._remote_runs()
+                return {'items': [choice(row, db, source, active, remote) for row in rows],
                         'total': total, 'offset': offset, 'limit': limit}
         except (ValueError, KeyError, TypeError, sqlite3.Error) as error:
             raise HTTPException(409, '原生评测来源完整性校验失败：' + str(error)) from error
@@ -531,7 +535,7 @@ class EvaluationComparisonService:
                 for table, source in self._source_tables(db).items():
                     row = db.execute(f"SELECT * FROM {table} WHERE id=?", (identifier,)).fetchone()
                     if row is not None:
-                        return choice(row, db, source, self._active_runs()) if source in SOURCES else self._protocol_choice(row, db)
+                        return choice(row, db, source, self._active_runs(), self._remote_runs()) if source in SOURCES else self._protocol_choice(row, db)
         except (OSError, ValueError, KeyError, TypeError, IndexError, sqlite3.Error) as exc:
             raise HTTPException(409, "历史执行来源完整性校验失败：" + str(exc)) from exc
 
@@ -682,7 +686,7 @@ class EvaluationComparisonService:
                         if row is None:
                             continue
                         if source in SOURCES:
-                            execution, condition, axis_values = current_execution(row, db, source, case_sink, self._active_runs())
+                            execution, condition, axis_values = current_execution(row, db, source, case_sink, self._active_runs(), self._remote_runs())
                         else:
                             execution, condition, axis_values = self._execution(row, db, case_sink)
                         break

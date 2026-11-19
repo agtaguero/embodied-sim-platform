@@ -19,7 +19,34 @@ ROOT = Path(__file__).resolve().parents[2]
 TERMINAL = {"succeeded", "failed", "cancelled"}
 DISCLOSURE = {"official_score_available": False, "reference_pipeline_conformance": "NOT_VERIFIED"}
 LOG_TAIL_BYTES = 64 * 1024
+LOCAL_ACTIVITY = ("executing", "processes", "policy_processes", "execution_leases", "_pending_execution_cleanup")
 
+
+def local_active_runs(manager):
+    return set().union(*(getattr(manager, name, ()) for name in LOCAL_ACTIVITY))
+
+
+def remote_active_runs(manager):
+    """Native run IDs whose remote attempt has not completed verified reclamation."""
+    cluster = getattr(manager, "cluster_execution", None)
+    return cluster.executor.store.unreclaimed_run_ids("native") if cluster is not None else set()
+
+
+def remote_active_streams(db, namespace, run_ids):
+    if not run_ids:
+        return set()
+    return {row[0] for row in db.execute(f"SELECT DISTINCT stream_id FROM {namespace}_stream_runs "
+        "WHERE run_id IN (SELECT value FROM json_each(?))", (json.dumps(sorted(run_ids)),))}
+
+
+def stream_busy(run_id, stream_id, local_runs, remote_streams):
+    """Work a stream still owns beyond its recorded status.
+
+    Detail, list, retry and comparison share this rule. Local processes follow
+    the latest attempt; any unreclaimed remote attempt of the stream, including
+    one superseded by a later retry, keeps the whole stream busy.
+    """
+    return run_id in local_runs or stream_id in remote_streams
 
 
 def encode(value):
@@ -168,21 +195,22 @@ class NativeExecutionService:
         return dict(row) if row else None
 
     def _remote_active_runs(self):
-        cluster = getattr(self.manager, "cluster_execution", None)
-        return cluster.executor.store.unreclaimed_run_ids("native") if cluster is not None else set()
+        return remote_active_runs(self.manager)
 
     def _remote_active_streams(self):
         runs = self._remote_active_runs()
         if not runs:
             return set()
         with self.store.lock:
-            return {row[0] for row in self.store.db.execute(f"SELECT DISTINCT stream_id FROM {self.namespace}_stream_runs "
-                "WHERE run_id IN (SELECT value FROM json_each(?))", (json.dumps(sorted(runs)),))}
+            return remote_active_streams(self.store.db, self.namespace, runs)
 
     def _active(self, row, remote_streams=None):
-        return row is not None and (row["status"] not in TERMINAL or any(row["run_id"] in getattr(self.manager, name, {})
-            for name in ("executing", "processes", "policy_processes", "execution_leases", "_pending_execution_cleanup"))
-            or row["stream_id"] in (self._remote_active_streams() if remote_streams is None else remote_streams))
+        if row is None:
+            return False
+        if row["status"] not in TERMINAL:
+            return True
+        return stream_busy(row["run_id"], row["stream_id"], local_active_runs(self.manager),
+                           self._remote_active_streams() if remote_streams is None else remote_streams)
 
     def get(self, identifier):
         return self.aggregate(self._detail(identifier))

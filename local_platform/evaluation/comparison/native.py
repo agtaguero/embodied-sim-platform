@@ -10,7 +10,7 @@ import json
 
 from local_platform.evaluation_protocols import digest
 from local_platform.native.serial_identity import serial_identity
-from local_platform.native.execution_service import NativeExecutionService
+from local_platform.native.execution_service import NativeExecutionService, remote_active_streams, stream_busy
 from local_platform.evaluation.comparison.service import CONDITION_AXES, DENOMINATORS, STATUSES, _AxisValues, _CaseConditions, _CaseSinkError, _check_digest, _hash, _pick, _require
 
 # Stable source identifiers map to fixed SQL namespaces and HTTP namespaces.
@@ -127,15 +127,18 @@ def progress(counts, successes, size, complete):
             'success_rate': successes / size if complete else None}
 
 
-def _summary(value, records, source, active_runs):
+def _summary(value, records, source, active_runs, remote_streams=frozenset()):
     namespace, _ = SOURCES[source]
     counts = dict.fromkeys((*STATUSES, 'READY', 'BLOCKED'), 0)
     successes = 0
     complete = True
-    for record in records.values():
+    # Records are keyed by stream ID.
+    busy = {key for key, record in records.items()
+            if record['latest'] and stream_busy(record['latest']['run_id'], key, active_runs, remote_streams)}
+    for key, record in records.items():
         latest, result = record['latest'], record['result']
         complete &= bool(latest and latest['status'] == 'succeeded' and not latest['run_deleted']
-                         and latest['run_id'] not in active_runs and result and result['status'] == 'completed'
+                         and key not in busy and result and result['status'] == 'completed'
                          and result.get('cleanup_complete') is True)
         for case_id in record['stream']['case_ids']:
             status, success = case_status(record, case_id, namespace)
@@ -146,7 +149,7 @@ def _summary(value, records, source, active_runs):
     plan = value['plan']
     identity = serial_identity(namespace, value.get('preflight', {}))
     model_ids = identity.get('model_ids') or value.get('model_ids') or [value['model_id']]
-    status = ('running' if any(r['latest'].get('run_id') in active_runs for r in records.values()) else
+    status = ('running' if busy else
               'running' if counts['running'] else 'queued' if counts['queued'] else
               'succeeded' if complete else 'failed' if counts['failed'] else 'cancelled' if counts['cancelled'] else
               'READY' if counts['READY'] == len(plan['cases']) else 'INCOMPLETE')
@@ -170,9 +173,14 @@ def _summary(value, records, source, active_runs):
             'progress': summary_progress, **metrics}
 
 
-def choice(row, db, source, active_runs=()):
+def _remote_streams(db, source, remote_runs):
+    return remote_active_streams(db, SOURCES[source][0], remote_runs)
+
+
+def choice(row, db, source, active_runs=(), remote_runs=()):
     value = frozen(row, source)
-    return _summary(value, stream_records(db, value, source), source, active_runs)
+    return _summary(value, stream_records(db, value, source), source, active_runs,
+                    _remote_streams(db, source, remote_runs))
 
 
 def _configuration(config):
@@ -192,12 +200,12 @@ def _media(raw, value, stream, latest, source):
             for camera, ref in videos.items() if ref}
 
 
-def execution(row, db, source, case_sink=None, active_runs=()):
+def execution(row, db, source, case_sink=None, active_runs=(), remote_runs=()):
     namespace, _ = SOURCES[source]
     value = frozen(row, source)
     plan, preflight = value['plan'], value['preflight']
     records = stream_records(db, value, source)
-    public = _summary(value, records, source, active_runs)
+    public = _summary(value, records, source, active_runs, _remote_streams(db, source, remote_runs))
     issues = []
     missing = [key for key in NATIVE_FIELDS[namespace] if key not in preflight]
     if missing:

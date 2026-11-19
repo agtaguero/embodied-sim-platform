@@ -354,3 +354,6 @@ def test_comparison_uses_the_default_five_dimension_score():
     assert summary['progress']['success_rate'] == pytest.approx(1/5)
     assert summary['scores']['progress_score']['mean'] == 20
     assert _summary(value, records, 'robodojo_native', ('0',))['scores'] is None
+    # An older unreclaimed remote attempt keeps a stream busy even after its retry succeeded.
+    remote = _summary(value, records, 'robodojo_native', (), {1})
+    assert remote['status'] == 'running' and not remote['results_complete'] and remote['scores'] is None
