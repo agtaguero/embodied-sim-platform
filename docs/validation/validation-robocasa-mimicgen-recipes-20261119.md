@@ -58,4 +58,4 @@
 
 两项首次独立重跑需要复核初态。TurnOnSinkFaucet 首次重跑产生了不同的干扰物初态，换用独立进程后，原种子的 183 帧、回合元数据和导出结果全部相符。CloseBlenderLid 首次重跑未成功，另一次重跑记录到移动底盘初始 x 坐标相差约 2.38 m。用原种子复现平台初态并保存 reset 后的随机状态，再独立生成成功回合。其在线图像差异列于表中。初次结果和复核结果均保存在本机。
 
-[逐任务摘要、候选种子和失败明细](validation-robocasa-mimicgen-recipes-20261119.json) · [官方流程与平台差异](../benchmarks/robocasa.md)
+[逐任务摘要、候选种子和失败明细](validation-robocasa-mimicgen-recipes-20261119.json) · [五项在线 RGB 首差像素与独立重绘结果](validation-robocasa-online-rgb-20261119.md) · [官方流程与平台差异](../benchmarks/robocasa.md)

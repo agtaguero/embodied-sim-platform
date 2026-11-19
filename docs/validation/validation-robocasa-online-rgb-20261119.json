@@ -1,0 +1,4193 @@
+{
+  "baseline": "cf9957deb18749dcfec4b08abf7e9b959778ad1e",
+  "control_steps": 1458,
+  "coordinate_order": "frame, camera, y, x, channel in top-left RGB (zero-based)",
+  "root": ".local-data/validation/robocasa-rgb5-20261119",
+  "source_selection": "same retained human episodes 0..9, frozen official task interface and source ranges",
+  "tasks": {
+    "CloseBlenderLid": {
+      "control_steps": 434,
+      "default_gl": {
+        "GL_RENDERER": "NVIDIA GeForce RTX 4090/PCIe/SSE2",
+        "GL_VENDOR": "NVIDIA Corporation",
+        "GL_VERSION": "4.6.0 NVIDIA 580.178.04",
+        "offHeight": 480,
+        "offSamples": 4,
+        "offWidth": 640,
+        "prior_gl_errors": [1281]
+      },
+      "diagnostic_single_sample_gl": {
+        "GL_RENDERER": "NVIDIA GeForce RTX 4090/PCIe/SSE2",
+        "GL_VENDOR": "NVIDIA Corporation",
+        "GL_VERSION": "4.6.0 NVIDIA 580.178.04",
+        "offHeight": 480,
+        "offSamples": 0,
+        "offWidth": 640,
+        "prior_gl_errors": [1281]
+      },
+      "diagnostic_software_gl": {
+        "GL_RENDERER": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "GL_VENDOR": "Mesa",
+        "GL_VERSION": "4.5 (Compatibility Profile) Mesa 25.2.8-0ubuntu0.24.04.5",
+        "offHeight": 480,
+        "offSamples": 4,
+        "offWidth": 640,
+        "prior_gl_errors": [1281]
+      },
+      "excluded_mismatched_resets": ["passive1", "passive2", "singleP", "software-official", "software-official-retry", "software-official-third", "software-platform-retry"],
+      "generation_entry_rng_sha256": "0b0d4d2cd7d801d06bcfaa987e5bfa75c54335ea35de7119291049ac196335cd",
+      "historical": {
+        "affected_frames": [1, 2, 4, 7, 10, 11, 12, 13, 14, 16, 17],
+        "differing_channel_values": 166,
+        "first": {
+          "a": 24,
+          "b": 25,
+          "camera": "robot0_eye_in_hand",
+          "channel": 0,
+          "frame": 1,
+          "official_rgb": [25, 25, 25],
+          "platform_rgb": [24, 24, 24],
+          "x": 28,
+          "y": 3
+        },
+        "max_abs": 1,
+        "per_camera": {
+          "robot0_agentview_left": null,
+          "robot0_eye_in_hand": {
+            "a": 24,
+            "b": 25,
+            "channel": 0,
+            "count": 166,
+            "frame": 1,
+            "frames": [1, 2, 4, 7, 10, 11, 12, 13, 14, 16, 17],
+            "max_abs": 1,
+            "x": 28,
+            "y": 3
+          }
+        },
+        "per_frame_firsts": [
+          {
+            "frame": 1,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 24,
+                "b": 25,
+                "channel": 0,
+                "differing_channel_values": 36,
+                "x": 28,
+                "y": 3
+              }
+            }
+          },
+          {
+            "frame": 2,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 23,
+                "b": 22,
+                "channel": 1,
+                "differing_channel_values": 13,
+                "x": 79,
+                "y": 16
+              }
+            }
+          },
+          {
+            "frame": 4,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 43,
+                "b": 42,
+                "channel": 0,
+                "differing_channel_values": 6,
+                "x": 20,
+                "y": 61
+              }
+            }
+          },
+          {
+            "frame": 7,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 24,
+                "b": 23,
+                "channel": 0,
+                "differing_channel_values": 18,
+                "x": 68,
+                "y": 11
+              }
+            }
+          },
+          {
+            "frame": 10,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 21,
+                "b": 22,
+                "channel": 0,
+                "differing_channel_values": 7,
+                "x": 7,
+                "y": 12
+              }
+            }
+          },
+          {
+            "frame": 11,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 23,
+                "b": 22,
+                "channel": 0,
+                "differing_channel_values": 39,
+                "x": 9,
+                "y": 5
+              }
+            }
+          },
+          {
+            "frame": 12,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 23,
+                "b": 22,
+                "channel": 0,
+                "differing_channel_values": 4,
+                "x": 86,
+                "y": 17
+              }
+            }
+          },
+          {
+            "frame": 13,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 22,
+                "b": 23,
+                "channel": 1,
+                "differing_channel_values": 10,
+                "x": 88,
+                "y": 18
+              }
+            }
+          },
+          {
+            "frame": 14,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 22,
+                "b": 23,
+                "channel": 0,
+                "differing_channel_values": 12,
+                "x": 7,
+                "y": 3
+              }
+            }
+          },
+          {
+            "frame": 16,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 40,
+                "b": 41,
+                "channel": 0,
+                "differing_channel_values": 12,
+                "x": 77,
+                "y": 56
+              }
+            }
+          },
+          {
+            "frame": 17,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 22,
+                "b": 23,
+                "channel": 0,
+                "differing_channel_values": 9,
+                "x": 9,
+                "y": 0
+              }
+            }
+          }
+        ]
+      },
+      "historical_first_difference_scene_checks": {
+        "1-robot0_eye_in_hand-scene.npz": []
+      },
+      "initial_state_sha256": "11f861d01d02082a60c2b1eac5cbd24fdfe97a1ec47e27f317044079b216fb4f",
+      "mesa_official_vs_platform_control": {
+        "affected_frames": [],
+        "differing_channel_values": 0,
+        "first": null,
+        "max_abs": 0,
+        "per_camera": {
+          "robot0_agentview_left": null,
+          "robot0_eye_in_hand": null
+        }
+      },
+      "model_fields_compared": 310,
+      "nvidia_single_sample_control": {
+        "affected_frames": [],
+        "differing_channel_values": 0,
+        "first": null,
+        "max_abs": 0,
+        "per_camera": {
+          "robot0_agentview_left": null,
+          "robot0_eye_in_hand": null
+        }
+      },
+      "official_rerun_vs_archived_official": {
+        "affected_frames": [2, 4, 7, 10, 11, 12, 13, 14, 17],
+        "differing_channel_values": 160,
+        "first": {
+          "a": 23,
+          "b": 22,
+          "camera": "robot0_eye_in_hand",
+          "channel": 1,
+          "frame": 2,
+          "x": 79,
+          "y": 16
+        },
+        "max_abs": 1,
+        "per_camera": {
+          "robot0_agentview_left": null,
+          "robot0_eye_in_hand": {
+            "a": 23,
+            "b": 22,
+            "channel": 1,
+            "count": 160,
+            "frame": 2,
+            "frames": [2, 4, 7, 10, 11, 12, 13, 14, 17],
+            "max_abs": 1,
+            "x": 79,
+            "y": 16
+          }
+        }
+      },
+      "official_vs_official_default": {
+        "affected_frames": [1, 4, 9, 10, 11, 12, 13, 14, 15, 60],
+        "differing_channel_values": 148,
+        "first": {
+          "a": 21,
+          "b": 22,
+          "camera": "robot0_eye_in_hand",
+          "channel": 0,
+          "frame": 1,
+          "x": 23,
+          "y": 8
+        },
+        "max_abs": 1,
+        "per_camera": {
+          "robot0_agentview_left": {
+            "a": 35,
+            "b": 34,
+            "channel": 0,
+            "count": 16,
+            "frame": 60,
+            "frames": [60],
+            "max_abs": 1,
+            "x": 73,
+            "y": 44
+          },
+          "robot0_eye_in_hand": {
+            "a": 21,
+            "b": 22,
+            "channel": 0,
+            "count": 132,
+            "frame": 1,
+            "frames": [1, 4, 9, 10, 11, 12, 13, 14, 15],
+            "max_abs": 1,
+            "x": 23,
+            "y": 8
+          }
+        },
+        "per_frame_firsts": [
+          {
+            "frame": 1,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 21,
+                "b": 22,
+                "channel": 0,
+                "differing_channel_values": 18,
+                "x": 23,
+                "y": 8
+              }
+            }
+          },
+          {
+            "frame": 4,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 20,
+                "b": 21,
+                "channel": 0,
+                "differing_channel_values": 12,
+                "x": 92,
+                "y": 8
+              }
+            }
+          },
+          {
+            "frame": 9,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 22,
+                "b": 21,
+                "channel": 0,
+                "differing_channel_values": 6,
+                "x": 81,
+                "y": 25
+              }
+            }
+          },
+          {
+            "frame": 10,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 23,
+                "b": 22,
+                "channel": 0,
+                "differing_channel_values": 30,
+                "x": 4,
+                "y": 3
+              }
+            }
+          },
+          {
+            "frame": 11,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 22,
+                "b": 23,
+                "channel": 0,
+                "differing_channel_values": 18,
+                "x": 9,
+                "y": 5
+              }
+            }
+          },
+          {
+            "frame": 12,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 22,
+                "b": 23,
+                "channel": 0,
+                "differing_channel_values": 6,
+                "x": 85,
+                "y": 25
+              }
+            }
+          },
+          {
+            "frame": 13,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 21,
+                "b": 22,
+                "channel": 0,
+                "differing_channel_values": 27,
+                "x": 7,
+                "y": 9
+              }
+            }
+          },
+          {
+            "frame": 14,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 20,
+                "b": 21,
+                "channel": 0,
+                "differing_channel_values": 6,
+                "x": 89,
+                "y": 29
+              }
+            }
+          },
+          {
+            "frame": 15,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 22,
+                "b": 23,
+                "channel": 0,
+                "differing_channel_values": 9,
+                "x": 87,
+                "y": 21
+              }
+            }
+          },
+          {
+            "frame": 60,
+            "per_camera": {
+              "robot0_agentview_left": {
+                "a": 35,
+                "b": 34,
+                "channel": 0,
+                "differing_channel_values": 16,
+                "x": 73,
+                "y": 44
+              }
+            }
+          }
+        ]
+      },
+      "pixel_bursts": {
+        "diag-restore/1-robot0_eye_in_hand": {
+          "front_geometry": [
+            {
+              "alpha": 0.699999988079071,
+              "material": "blender_island_group_1_pitcher_main_material",
+              "matid": 352,
+              "mesh": "blender_island_group_1_pitcher_main_vis",
+              "name": "blender_island_group_1_g24",
+              "segid": 639
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [24],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [24, 25],
+            "unstable_channels": 125
+          },
+          "new_4x_opaque_all": {
+            "first_pixel_red_levels": [24],
+            "unstable_channels": 0
+          },
+          "new_4x_opaque_front": {
+            "first_pixel_red_levels": [24],
+            "unstable_channels": 0
+          },
+          "new_4x_restore_all": {
+            "first_pixel_red_levels": [24, 25],
+            "unstable_channels": 64
+          },
+          "new_4x_restore_front": {
+            "first_pixel_red_levels": [24, 25],
+            "unstable_channels": 62
+          },
+          "new_context_per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 29,
+                "framebuffer_samples": [
+                  [24, 24, 24],
+                  [24, 24, 24],
+                  [24, 24, 24],
+                  [24, 24, 24]
+                ],
+                "rgb": [24, 24, 24]
+              },
+              {
+                "count": 3,
+                "framebuffer_samples": [
+                  [24, 24, 24],
+                  [25, 25, 25],
+                  [25, 25, 25],
+                  [25, 25, 25]
+                ],
+                "rgb": [25, 25, 25]
+              }
+            ]
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [24],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [24, 25],
+            "unstable_channels": 115
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [24, 25],
+            "unstable_channels": 69
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 30,
+                "framebuffer_samples": [
+                  [24, 24, 24],
+                  [24, 24, 24],
+                  [24, 24, 24],
+                  [24, 24, 24]
+                ],
+                "rgb": [24, 24, 24]
+              },
+              {
+                "count": 2,
+                "framebuffer_samples": [
+                  [24, 24, 24],
+                  [25, 25, 25],
+                  [25, 25, 25],
+                  [25, 25, 25]
+                ],
+                "rgb": [25, 25, 25]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [24],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [24, 25],
+            "unstable_channels": 61
+          }
+        }
+      },
+      "post_reset_rng_sha256": "658d1bfc2d936c70b7d95a99a2efe6646d3e13878eae57f0425c838c32f0bf22",
+      "registered_provider": "robocasa_mimicgen_close_blender_lid",
+      "registered_vs_official_default": {
+        "affected_frames": [1, 4, 10, 11, 12, 14, 15, 16, 17],
+        "differing_channel_values": 130,
+        "first": {
+          "a": 25,
+          "b": 24,
+          "camera": "robot0_eye_in_hand",
+          "channel": 0,
+          "frame": 1,
+          "x": 38,
+          "y": 1
+        },
+        "max_abs": 1,
+        "per_camera": {
+          "robot0_agentview_left": null,
+          "robot0_eye_in_hand": {
+            "a": 25,
+            "b": 24,
+            "channel": 0,
+            "count": 130,
+            "frame": 1,
+            "frames": [1, 4, 10, 11, 12, 14, 15, 16, 17],
+            "max_abs": 1,
+            "x": 38,
+            "y": 1
+          }
+        },
+        "per_frame_firsts": [
+          {
+            "frame": 1,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 25,
+                "b": 24,
+                "channel": 0,
+                "differing_channel_values": 7,
+                "x": 38,
+                "y": 1
+              }
+            }
+          },
+          {
+            "frame": 4,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 21,
+                "b": 20,
+                "channel": 0,
+                "differing_channel_values": 12,
+                "x": 92,
+                "y": 8
+              }
+            }
+          },
+          {
+            "frame": 10,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 22,
+                "b": 23,
+                "channel": 0,
+                "differing_channel_values": 32,
+                "x": 4,
+                "y": 3
+              }
+            }
+          },
+          {
+            "frame": 11,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 23,
+                "b": 24,
+                "channel": 0,
+                "differing_channel_values": 15,
+                "x": 80,
+                "y": 25
+              }
+            }
+          },
+          {
+            "frame": 12,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 21,
+                "b": 22,
+                "channel": 0,
+                "differing_channel_values": 28,
+                "x": 1,
+                "y": 0
+              }
+            }
+          },
+          {
+            "frame": 14,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 21,
+                "b": 20,
+                "channel": 0,
+                "differing_channel_values": 6,
+                "x": 89,
+                "y": 29
+              }
+            }
+          },
+          {
+            "frame": 15,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 23,
+                "b": 22,
+                "channel": 0,
+                "differing_channel_values": 9,
+                "x": 87,
+                "y": 21
+              }
+            }
+          },
+          {
+            "frame": 16,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 40,
+                "b": 41,
+                "channel": 0,
+                "differing_channel_values": 12,
+                "x": 77,
+                "y": 56
+              }
+            }
+          },
+          {
+            "frame": 17,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 23,
+                "b": 22,
+                "channel": 0,
+                "differing_channel_values": 9,
+                "x": 9,
+                "y": 0
+              }
+            }
+          }
+        ]
+      },
+      "renderer_to_official_obs_and_storage_exact": true,
+      "same_history_initial_actions_states_labels": true,
+      "seed": 2376545934,
+      "selected_runs": ["registered", "passive1b", "passive2b", "software-platform", "software-official-fixed", "singleP2", "singleO"],
+      "software_control_initial_restore": false,
+      "terminal_comparison": {
+        "official_vs_official": true,
+        "registered_vs_official": true,
+        "single_sample": true,
+        "software": true
+      }
+    },
+    "OpenFridge": {
+      "control_steps": 436,
+      "default_gl": {
+        "GL_RENDERER": "NVIDIA GeForce RTX 4090/PCIe/SSE2",
+        "GL_VENDOR": "NVIDIA Corporation",
+        "GL_VERSION": "4.6.0 NVIDIA 580.178.04",
+        "offHeight": 480,
+        "offSamples": 4,
+        "offWidth": 640,
+        "prior_gl_errors": [1281]
+      },
+      "diagnostic_single_sample_gl": {
+        "GL_RENDERER": "NVIDIA GeForce RTX 4090/PCIe/SSE2",
+        "GL_VENDOR": "NVIDIA Corporation",
+        "GL_VERSION": "4.6.0 NVIDIA 580.178.04",
+        "offHeight": 480,
+        "offSamples": 0,
+        "offWidth": 640,
+        "prior_gl_errors": [1281]
+      },
+      "diagnostic_software_gl": {
+        "GL_RENDERER": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "GL_VENDOR": "Mesa",
+        "GL_VERSION": "4.5 (Compatibility Profile) Mesa 25.2.8-0ubuntu0.24.04.5",
+        "offHeight": 480,
+        "offSamples": 4,
+        "offWidth": 640,
+        "prior_gl_errors": [1281]
+      },
+      "excluded_mismatched_resets": [],
+      "generation_entry_rng_sha256": "7090287636e536223811df20c569d519b04f9c3fd7ddc87b870f7ed3d4e6e55f",
+      "historical": {
+        "affected_frames": [191, 205, 207],
+        "differing_channel_values": 24,
+        "first": {
+          "a": 81,
+          "b": 80,
+          "camera": "robot0_eye_in_hand",
+          "channel": 0,
+          "frame": 191,
+          "official_rgb": [80, 80, 80],
+          "platform_rgb": [81, 81, 81],
+          "x": 117,
+          "y": 64
+        },
+        "max_abs": 1,
+        "per_camera": {
+          "robot0_agentview_left": null,
+          "robot0_eye_in_hand": {
+            "a": 81,
+            "b": 80,
+            "channel": 0,
+            "count": 24,
+            "frame": 191,
+            "frames": [191, 205, 207],
+            "max_abs": 1,
+            "x": 117,
+            "y": 64
+          }
+        },
+        "per_frame_firsts": [
+          {
+            "frame": 191,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 81,
+                "b": 80,
+                "channel": 0,
+                "differing_channel_values": 3,
+                "x": 117,
+                "y": 64
+              }
+            }
+          },
+          {
+            "frame": 205,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 84,
+                "b": 85,
+                "channel": 0,
+                "differing_channel_values": 18,
+                "x": 94,
+                "y": 56
+              }
+            }
+          },
+          {
+            "frame": 207,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 85,
+                "b": 86,
+                "channel": 0,
+                "differing_channel_values": 3,
+                "x": 95,
+                "y": 55
+              }
+            }
+          }
+        ]
+      },
+      "historical_first_difference_scene_checks": {
+        "191-robot0_eye_in_hand-scene.npz": []
+      },
+      "initial_state_sha256": "018d9b4dd3badcfa34196caf47646a5807f9e52a3ad51957b8d1e89cdc0adb24",
+      "mesa_official_vs_platform_control": {
+        "affected_frames": [],
+        "differing_channel_values": 0,
+        "first": null,
+        "max_abs": 0,
+        "per_camera": {
+          "robot0_agentview_left": null,
+          "robot0_eye_in_hand": null
+        }
+      },
+      "model_fields_compared": 310,
+      "nvidia_single_sample_control": {
+        "affected_frames": [],
+        "differing_channel_values": 0,
+        "first": null,
+        "max_abs": 0,
+        "per_camera": {
+          "robot0_agentview_left": null,
+          "robot0_eye_in_hand": null
+        }
+      },
+      "official_rerun_vs_archived_official": {
+        "affected_frames": [205],
+        "differing_channel_values": 18,
+        "first": {
+          "a": 84,
+          "b": 85,
+          "camera": "robot0_eye_in_hand",
+          "channel": 0,
+          "frame": 205,
+          "x": 94,
+          "y": 56
+        },
+        "max_abs": 1,
+        "per_camera": {
+          "robot0_agentview_left": null,
+          "robot0_eye_in_hand": {
+            "a": 84,
+            "b": 85,
+            "channel": 0,
+            "count": 18,
+            "frame": 205,
+            "frames": [205],
+            "max_abs": 1,
+            "x": 94,
+            "y": 56
+          }
+        }
+      },
+      "official_vs_official_default": {
+        "affected_frames": [],
+        "differing_channel_values": 0,
+        "first": null,
+        "max_abs": 0,
+        "per_camera": {
+          "robot0_agentview_left": null,
+          "robot0_eye_in_hand": null
+        },
+        "per_frame_firsts": []
+      },
+      "pixel_bursts": {
+        "OO-0O/191-robot0_eye_in_hand": {
+          "front_geometry": [
+            {
+              "alpha": 0.699999988079071,
+              "material": "fridge_left_group_1_fridge_door_Clear_material",
+              "matid": 185,
+              "mesh": "fridge_left_group_1_fridge_door_Clear_vis",
+              "name": "fridge_left_group_1_g45",
+              "segid": 254
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [75],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [80, 81],
+            "unstable_channels": 78
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [81],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [80],
+            "unstable_channels": 0
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [80],
+            "unstable_channels": 0
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 5,
+                "framebuffer_samples": [
+                  [80, 80, 80],
+                  [81, 81, 81],
+                  [81, 81, 81],
+                  [81, 81, 81]
+                ],
+                "rgb": [81, 81, 81]
+              },
+              {
+                "count": 27,
+                "framebuffer_samples": [
+                  [80, 80, 80],
+                  [80, 80, 80],
+                  [80, 80, 80],
+                  [80, 80, 80]
+                ],
+                "rgb": [80, 80, 80]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [75],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [80],
+            "unstable_channels": 0
+          }
+        },
+        "OO-0O/205-robot0_eye_in_hand": {
+          "front_geometry": [
+            {
+              "alpha": 0.699999988079071,
+              "material": "fridge_left_group_1_fridge_door_Clear_material",
+              "matid": 185,
+              "mesh": "fridge_left_group_1_fridge_door_Clear_vis",
+              "name": "fridge_left_group_1_g45",
+              "segid": 254
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [81],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [84, 85],
+            "unstable_channels": 108
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [84],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [84, 85],
+            "unstable_channels": 18
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [84, 85],
+            "unstable_channels": 12
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 28,
+                "framebuffer_samples": [
+                  [84, 84, 84],
+                  [85, 85, 85],
+                  [85, 85, 85],
+                  [85, 85, 85]
+                ],
+                "rgb": [85, 85, 85]
+              },
+              {
+                "count": 4,
+                "framebuffer_samples": [
+                  [84, 84, 84],
+                  [84, 84, 84],
+                  [84, 84, 84],
+                  [84, 84, 84]
+                ],
+                "rgb": [84, 84, 84]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [81],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [84, 85],
+            "unstable_channels": 9
+          }
+        },
+        "OO-0O/207-robot0_eye_in_hand": {
+          "front_geometry": [
+            {
+              "alpha": 0.699999988079071,
+              "material": "fridge_left_group_1_fridge_door_Clear_material",
+              "matid": 185,
+              "mesh": "fridge_left_group_1_fridge_door_Clear_vis",
+              "name": "fridge_left_group_1_g45",
+              "segid": 254
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [82],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [85, 86],
+            "unstable_channels": 90
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [85],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [85, 86],
+            "unstable_channels": 3
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [85, 86],
+            "unstable_channels": 3
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 26,
+                "framebuffer_samples": [
+                  [85, 85, 85],
+                  [86, 86, 86],
+                  [86, 86, 86],
+                  [86, 86, 86]
+                ],
+                "rgb": [86, 86, 86]
+              },
+              {
+                "count": 6,
+                "framebuffer_samples": [
+                  [85, 85, 85],
+                  [85, 85, 85],
+                  [85, 85, 85],
+                  [85, 85, 85]
+                ],
+                "rgb": [85, 85, 85]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [82],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [85, 86],
+            "unstable_channels": 3
+          }
+        },
+        "OO-1O/191-robot0_eye_in_hand": {
+          "front_geometry": [
+            {
+              "alpha": 0.699999988079071,
+              "material": "fridge_left_group_1_fridge_door_Clear_material",
+              "matid": 185,
+              "mesh": "fridge_left_group_1_fridge_door_Clear_vis",
+              "name": "fridge_left_group_1_g45",
+              "segid": 254
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [75],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [80, 81],
+            "unstable_channels": 78
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [81],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [80],
+            "unstable_channels": 0
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [80],
+            "unstable_channels": 0
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 5,
+                "framebuffer_samples": [
+                  [80, 80, 80],
+                  [81, 81, 81],
+                  [81, 81, 81],
+                  [81, 81, 81]
+                ],
+                "rgb": [81, 81, 81]
+              },
+              {
+                "count": 27,
+                "framebuffer_samples": [
+                  [80, 80, 80],
+                  [80, 80, 80],
+                  [80, 80, 80],
+                  [80, 80, 80]
+                ],
+                "rgb": [80, 80, 80]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [75],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [80],
+            "unstable_channels": 0
+          }
+        },
+        "OO-1O/205-robot0_eye_in_hand": {
+          "front_geometry": [
+            {
+              "alpha": 0.699999988079071,
+              "material": "fridge_left_group_1_fridge_door_Clear_material",
+              "matid": 185,
+              "mesh": "fridge_left_group_1_fridge_door_Clear_vis",
+              "name": "fridge_left_group_1_g45",
+              "segid": 254
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [81],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [84, 85],
+            "unstable_channels": 108
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [84],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [84, 85],
+            "unstable_channels": 18
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [84, 85],
+            "unstable_channels": 9
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 25,
+                "framebuffer_samples": [
+                  [84, 84, 84],
+                  [85, 85, 85],
+                  [85, 85, 85],
+                  [85, 85, 85]
+                ],
+                "rgb": [85, 85, 85]
+              },
+              {
+                "count": 7,
+                "framebuffer_samples": [
+                  [84, 84, 84],
+                  [84, 84, 84],
+                  [84, 84, 84],
+                  [84, 84, 84]
+                ],
+                "rgb": [84, 84, 84]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [81],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [84, 85],
+            "unstable_channels": 9
+          }
+        },
+        "OO-1O/207-robot0_eye_in_hand": {
+          "front_geometry": [
+            {
+              "alpha": 0.699999988079071,
+              "material": "fridge_left_group_1_fridge_door_Clear_material",
+              "matid": 185,
+              "mesh": "fridge_left_group_1_fridge_door_Clear_vis",
+              "name": "fridge_left_group_1_g45",
+              "segid": 254
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [82],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [85, 86],
+            "unstable_channels": 90
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [85],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [85, 86],
+            "unstable_channels": 3
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [85, 86],
+            "unstable_channels": 3
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 28,
+                "framebuffer_samples": [
+                  [85, 85, 85],
+                  [86, 86, 86],
+                  [86, 86, 86],
+                  [86, 86, 86]
+                ],
+                "rgb": [86, 86, 86]
+              },
+              {
+                "count": 4,
+                "framebuffer_samples": [
+                  [85, 85, 85],
+                  [85, 85, 85],
+                  [85, 85, 85],
+                  [85, 85, 85]
+                ],
+                "rgb": [85, 85, 85]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [82],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [85, 86],
+            "unstable_channels": 3
+          }
+        },
+        "diag-material/191-robot0_eye_in_hand": {
+          "front_geometry": [
+            {
+              "alpha": 0.699999988079071,
+              "material": "fridge_left_group_1_fridge_door_Clear_material",
+              "matid": 185,
+              "mesh": "fridge_left_group_1_fridge_door_Clear_vis",
+              "name": "fridge_left_group_1_g45",
+              "segid": 254
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [75],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [80, 81],
+            "unstable_channels": 78
+          },
+          "new_4x_opaque_all": {
+            "first_pixel_red_levels": [75],
+            "unstable_channels": 0
+          },
+          "new_4x_opaque_front": {
+            "first_pixel_red_levels": [75],
+            "unstable_channels": 0
+          },
+          "new_4x_restore_all": {
+            "first_pixel_red_levels": [80, 81],
+            "unstable_channels": 3
+          },
+          "new_4x_restore_front": {
+            "first_pixel_red_levels": [80, 81],
+            "unstable_channels": 3
+          },
+          "new_context_per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [80, 80, 80],
+                  [80, 80, 80],
+                  [80, 80, 80],
+                  [80, 80, 80]
+                ],
+                "rgb": [80, 80, 80]
+              }
+            ]
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [81],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [80],
+            "unstable_channels": 0
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [80],
+            "unstable_channels": 0
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 1,
+                "framebuffer_samples": [
+                  [80, 80, 80],
+                  [81, 81, 81],
+                  [81, 81, 81],
+                  [81, 81, 81]
+                ],
+                "rgb": [81, 81, 81]
+              },
+              {
+                "count": 31,
+                "framebuffer_samples": [
+                  [80, 80, 80],
+                  [80, 80, 80],
+                  [80, 80, 80],
+                  [80, 80, 80]
+                ],
+                "rgb": [80, 80, 80]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [75],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [80],
+            "unstable_channels": 0
+          }
+        }
+      },
+      "post_reset_rng_sha256": "03545bc00975da915cf98e22e0f8df80b1afd29ac8ee02ef72973f80a3293837",
+      "registered_provider": "robocasa_mimicgen_open_fridge",
+      "registered_vs_official_default": {
+        "affected_frames": [],
+        "differing_channel_values": 0,
+        "first": null,
+        "max_abs": 0,
+        "per_camera": {
+          "robot0_agentview_left": null,
+          "robot0_eye_in_hand": null
+        },
+        "per_frame_firsts": []
+      },
+      "renderer_to_official_obs_and_storage_exact": true,
+      "same_history_initial_actions_states_labels": true,
+      "seed": 2808384333,
+      "selected_runs": ["registered", "passive1", "passive2", "software-platform", "software-official", "singleP", "singleO"],
+      "software_control_initial_restore": false,
+      "terminal_comparison": {
+        "official_vs_official": true,
+        "registered_vs_official": true,
+        "single_sample": true,
+        "software": true
+      }
+    },
+    "OpenMicrowave": {
+      "control_steps": 275,
+      "default_gl": {
+        "GL_RENDERER": "NVIDIA GeForce RTX 4090/PCIe/SSE2",
+        "GL_VENDOR": "NVIDIA Corporation",
+        "GL_VERSION": "4.6.0 NVIDIA 580.178.04",
+        "offHeight": 480,
+        "offSamples": 4,
+        "offWidth": 640,
+        "prior_gl_errors": [1281]
+      },
+      "diagnostic_single_sample_gl": {
+        "GL_RENDERER": "NVIDIA GeForce RTX 4090/PCIe/SSE2",
+        "GL_VENDOR": "NVIDIA Corporation",
+        "GL_VERSION": "4.6.0 NVIDIA 580.178.04",
+        "offHeight": 480,
+        "offSamples": 0,
+        "offWidth": 640,
+        "prior_gl_errors": [1281]
+      },
+      "diagnostic_software_gl": {
+        "GL_RENDERER": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "GL_VENDOR": "Mesa",
+        "GL_VERSION": "4.5 (Compatibility Profile) Mesa 25.2.8-0ubuntu0.24.04.5",
+        "offHeight": 480,
+        "offSamples": 4,
+        "offWidth": 640,
+        "prior_gl_errors": [1281]
+      },
+      "excluded_mismatched_resets": [],
+      "generation_entry_rng_sha256": "3b231710c5c502db72402d377ced5f1425c3d7f0907ede80da6081b54d223c03",
+      "historical": {
+        "affected_frames": [102, 164, 208, 255],
+        "differing_channel_values": 270,
+        "first": {
+          "a": 5,
+          "b": 6,
+          "camera": "robot0_agentview_left",
+          "channel": 0,
+          "frame": 102,
+          "official_rgb": [6, 6, 6],
+          "platform_rgb": [5, 5, 5],
+          "x": 84,
+          "y": 34
+        },
+        "max_abs": 1,
+        "per_camera": {
+          "robot0_agentview_left": {
+            "a": 5,
+            "b": 6,
+            "channel": 0,
+            "count": 257,
+            "frame": 102,
+            "frames": [102, 164, 255],
+            "max_abs": 1,
+            "x": 84,
+            "y": 34
+          },
+          "robot0_eye_in_hand": {
+            "a": 3,
+            "b": 4,
+            "channel": 0,
+            "count": 13,
+            "frame": 208,
+            "frames": [208],
+            "max_abs": 1,
+            "x": 48,
+            "y": 100
+          }
+        },
+        "per_frame_firsts": [
+          {
+            "frame": 102,
+            "per_camera": {
+              "robot0_agentview_left": {
+                "a": 5,
+                "b": 6,
+                "channel": 0,
+                "differing_channel_values": 86,
+                "x": 84,
+                "y": 34
+              }
+            }
+          },
+          {
+            "frame": 164,
+            "per_camera": {
+              "robot0_agentview_left": {
+                "a": 5,
+                "b": 6,
+                "channel": 0,
+                "differing_channel_values": 132,
+                "x": 48,
+                "y": 40
+              }
+            }
+          },
+          {
+            "frame": 208,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 3,
+                "b": 4,
+                "channel": 0,
+                "differing_channel_values": 13,
+                "x": 48,
+                "y": 100
+              }
+            }
+          },
+          {
+            "frame": 255,
+            "per_camera": {
+              "robot0_agentview_left": {
+                "a": 4,
+                "b": 5,
+                "channel": 0,
+                "differing_channel_values": 39,
+                "x": 37,
+                "y": 42
+              }
+            }
+          }
+        ]
+      },
+      "historical_first_difference_scene_checks": {
+        "102-robot0_agentview_left-scene.npz": [],
+        "208-robot0_eye_in_hand-scene.npz": []
+      },
+      "initial_state_sha256": "283c14e75caa8f5c8a4ad8869549e1e1882ecb08c3a36e365d4134ebb645fecf",
+      "mesa_official_vs_platform_control": {
+        "affected_frames": [],
+        "differing_channel_values": 0,
+        "first": null,
+        "max_abs": 0,
+        "per_camera": {
+          "robot0_agentview_left": null,
+          "robot0_eye_in_hand": null
+        }
+      },
+      "model_fields_compared": 310,
+      "nvidia_single_sample_control": {
+        "affected_frames": [],
+        "differing_channel_values": 0,
+        "first": null,
+        "max_abs": 0,
+        "per_camera": {
+          "robot0_agentview_left": null,
+          "robot0_eye_in_hand": null
+        }
+      },
+      "official_rerun_vs_archived_official": {
+        "affected_frames": [164, 187],
+        "differing_channel_values": 263,
+        "first": {
+          "a": 5,
+          "b": 6,
+          "camera": "robot0_agentview_left",
+          "channel": 0,
+          "frame": 164,
+          "x": 48,
+          "y": 40
+        },
+        "max_abs": 1,
+        "per_camera": {
+          "robot0_agentview_left": {
+            "a": 5,
+            "b": 6,
+            "channel": 0,
+            "count": 263,
+            "frame": 164,
+            "frames": [164, 187],
+            "max_abs": 1,
+            "x": 48,
+            "y": 40
+          },
+          "robot0_eye_in_hand": null
+        }
+      },
+      "official_vs_official_default": {
+        "affected_frames": [164, 187],
+        "differing_channel_values": 263,
+        "first": {
+          "a": 5,
+          "b": 6,
+          "camera": "robot0_agentview_left",
+          "channel": 0,
+          "frame": 164,
+          "x": 48,
+          "y": 40
+        },
+        "max_abs": 1,
+        "per_camera": {
+          "robot0_agentview_left": {
+            "a": 5,
+            "b": 6,
+            "channel": 0,
+            "count": 263,
+            "frame": 164,
+            "frames": [164, 187],
+            "max_abs": 1,
+            "x": 48,
+            "y": 40
+          },
+          "robot0_eye_in_hand": null
+        },
+        "per_frame_firsts": [
+          {
+            "frame": 164,
+            "per_camera": {
+              "robot0_agentview_left": {
+                "a": 5,
+                "b": 6,
+                "channel": 0,
+                "differing_channel_values": 132,
+                "x": 48,
+                "y": 40
+              }
+            }
+          },
+          {
+            "frame": 187,
+            "per_camera": {
+              "robot0_agentview_left": {
+                "a": 5,
+                "b": 6,
+                "channel": 0,
+                "differing_channel_values": 131,
+                "x": 48,
+                "y": 40
+              }
+            }
+          }
+        ]
+      },
+      "pixel_bursts": {
+        "OO-0O/102-robot0_agentview_left": {
+          "front_geometry": [
+            {
+              "alpha": 0.8999999761581421,
+              "material": "microwave_right_group_door_Clear_material",
+              "matid": 276,
+              "mesh": "microwave_right_group_door_Clear_vis",
+              "name": "microwave_right_group_g18",
+              "segid": 482
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [5, 6],
+            "unstable_channels": 86
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [6, 6, 6],
+                  [6, 6, 6],
+                  [6, 6, 6],
+                  [5, 5, 5]
+                ],
+                "rgb": [6, 6, 6]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          }
+        },
+        "OO-0O/208-robot0_eye_in_hand": {
+          "front_geometry": [
+            {
+              "alpha": 0.8999999761581421,
+              "material": "microwave_right_group_door_Clear_material",
+              "matid": 276,
+              "mesh": "microwave_right_group_door_Clear_vis",
+              "name": "microwave_right_group_g18",
+              "segid": 482
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [3],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [4],
+            "unstable_channels": 0
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [3],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [3, 4],
+            "unstable_channels": 13
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [4],
+            "unstable_channels": 0
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [4, 4, 4],
+                  [3, 3, 3],
+                  [4, 4, 4],
+                  [4, 4, 4]
+                ],
+                "rgb": [4, 4, 4]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [3],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [4],
+            "unstable_channels": 0
+          }
+        },
+        "OO-1O/102-robot0_agentview_left": {
+          "front_geometry": [
+            {
+              "alpha": 0.8999999761581421,
+              "material": "microwave_right_group_door_Clear_material",
+              "matid": 276,
+              "mesh": "microwave_right_group_door_Clear_vis",
+              "name": "microwave_right_group_g18",
+              "segid": 482
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [5, 6],
+            "unstable_channels": 86
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [6, 6, 6],
+                  [6, 6, 6],
+                  [6, 6, 6],
+                  [5, 5, 5]
+                ],
+                "rgb": [6, 6, 6]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          }
+        },
+        "OO-1O/208-robot0_eye_in_hand": {
+          "front_geometry": [
+            {
+              "alpha": 0.8999999761581421,
+              "material": "microwave_right_group_door_Clear_material",
+              "matid": 276,
+              "mesh": "microwave_right_group_door_Clear_vis",
+              "name": "microwave_right_group_g18",
+              "segid": 482
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [3],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [4],
+            "unstable_channels": 0
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [3],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [3, 4],
+            "unstable_channels": 13
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [4],
+            "unstable_channels": 0
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [4, 4, 4],
+                  [3, 3, 3],
+                  [4, 4, 4],
+                  [4, 4, 4]
+                ],
+                "rgb": [4, 4, 4]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [3],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [4],
+            "unstable_channels": 0
+          }
+        },
+        "diag-material/102-robot0_agentview_left": {
+          "front_geometry": [
+            {
+              "alpha": 0.8999999761581421,
+              "material": "microwave_right_group_door_Clear_material",
+              "matid": 276,
+              "mesh": "microwave_right_group_door_Clear_vis",
+              "name": "microwave_right_group_g18",
+              "segid": 482
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [5, 6],
+            "unstable_channels": 86
+          },
+          "new_4x_opaque_all": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "new_4x_opaque_front": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "new_4x_restore_all": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          },
+          "new_4x_restore_front": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          },
+          "new_context_per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [6, 6, 6],
+                  [6, 6, 6],
+                  [6, 6, 6],
+                  [5, 5, 5]
+                ],
+                "rgb": [6, 6, 6]
+              }
+            ]
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [6, 6, 6],
+                  [6, 6, 6],
+                  [6, 6, 6],
+                  [5, 5, 5]
+                ],
+                "rgb": [6, 6, 6]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          }
+        },
+        "diag-material/208-robot0_eye_in_hand": {
+          "front_geometry": [
+            {
+              "alpha": 0.8999999761581421,
+              "material": "microwave_right_group_door_Clear_material",
+              "matid": 276,
+              "mesh": "microwave_right_group_door_Clear_vis",
+              "name": "microwave_right_group_g18",
+              "segid": 482
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [3],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [4],
+            "unstable_channels": 0
+          },
+          "new_4x_opaque_all": {
+            "first_pixel_red_levels": [3],
+            "unstable_channels": 0
+          },
+          "new_4x_opaque_front": {
+            "first_pixel_red_levels": [3],
+            "unstable_channels": 0
+          },
+          "new_4x_restore_all": {
+            "first_pixel_red_levels": [4],
+            "unstable_channels": 0
+          },
+          "new_4x_restore_front": {
+            "first_pixel_red_levels": [4],
+            "unstable_channels": 0
+          },
+          "new_context_per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [4, 4, 4],
+                  [3, 3, 3],
+                  [4, 4, 4],
+                  [4, 4, 4]
+                ],
+                "rgb": [4, 4, 4]
+              }
+            ]
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [3],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [3, 4],
+            "unstable_channels": 13
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [4],
+            "unstable_channels": 0
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [4, 4, 4],
+                  [3, 3, 3],
+                  [4, 4, 4],
+                  [4, 4, 4]
+                ],
+                "rgb": [4, 4, 4]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [3],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [4],
+            "unstable_channels": 0
+          }
+        },
+        "diag-samples/102-robot0_agentview_left": {
+          "fresh0_per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [5, 5, 5],
+                  [5, 5, 5],
+                  [5, 5, 5],
+                  [5, 5, 5]
+                ],
+                "rgb": [5, 5, 5]
+              }
+            ]
+          },
+          "fresh1_per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [5, 5, 5],
+                  [5, 5, 5],
+                  [5, 5, 5],
+                  [5, 5, 5]
+                ],
+                "rgb": [5, 5, 5]
+              }
+            ]
+          },
+          "fresh2_per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [5, 5, 5],
+                  [5, 5, 5],
+                  [5, 5, 5],
+                  [5, 5, 5]
+                ],
+                "rgb": [5, 5, 5]
+              }
+            ]
+          },
+          "fresh3_per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [5, 5, 5],
+                  [5, 5, 5],
+                  [5, 5, 5],
+                  [5, 5, 5]
+                ],
+                "rgb": [5, 5, 5]
+              }
+            ]
+          },
+          "front_geometry": [
+            {
+              "alpha": 0.8999999761581421,
+              "material": "microwave_right_group_door_Clear_material",
+              "matid": 276,
+              "mesh": "microwave_right_group_door_Clear_vis",
+              "name": "microwave_right_group_g18",
+              "segid": 482
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [5, 6],
+            "unstable_channels": 86
+          },
+          "new_4x_opaque_all": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "new_4x_opaque_front": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "new_4x_restore_all": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          },
+          "new_4x_restore_front": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          },
+          "new_context_per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [6, 6, 6],
+                  [6, 6, 6],
+                  [6, 6, 6],
+                  [5, 5, 5]
+                ],
+                "rgb": [6, 6, 6]
+              }
+            ]
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [6, 6, 6],
+                  [6, 6, 6],
+                  [6, 6, 6],
+                  [5, 5, 5]
+                ],
+                "rgb": [6, 6, 6]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          }
+        },
+        "diag-samples/208-robot0_eye_in_hand": {
+          "fresh0_per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [4, 4, 4],
+                  [3, 3, 3],
+                  [4, 4, 4],
+                  [4, 4, 4]
+                ],
+                "rgb": [4, 4, 4]
+              }
+            ]
+          },
+          "fresh1_per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [4, 4, 4],
+                  [3, 3, 3],
+                  [4, 4, 4],
+                  [4, 4, 4]
+                ],
+                "rgb": [4, 4, 4]
+              }
+            ]
+          },
+          "fresh2_per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [4, 4, 4],
+                  [3, 3, 3],
+                  [4, 4, 4],
+                  [4, 4, 4]
+                ],
+                "rgb": [4, 4, 4]
+              }
+            ]
+          },
+          "fresh3_per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [4, 4, 4],
+                  [3, 3, 3],
+                  [4, 4, 4],
+                  [4, 4, 4]
+                ],
+                "rgb": [4, 4, 4]
+              }
+            ]
+          },
+          "front_geometry": [
+            {
+              "alpha": 0.8999999761581421,
+              "material": "microwave_right_group_door_Clear_material",
+              "matid": 276,
+              "mesh": "microwave_right_group_door_Clear_vis",
+              "name": "microwave_right_group_g18",
+              "segid": 482
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [3],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [4],
+            "unstable_channels": 0
+          },
+          "new_4x_opaque_all": {
+            "first_pixel_red_levels": [3],
+            "unstable_channels": 0
+          },
+          "new_4x_opaque_front": {
+            "first_pixel_red_levels": [3],
+            "unstable_channels": 0
+          },
+          "new_4x_restore_all": {
+            "first_pixel_red_levels": [4],
+            "unstable_channels": 0
+          },
+          "new_4x_restore_front": {
+            "first_pixel_red_levels": [4],
+            "unstable_channels": 0
+          },
+          "new_context_per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [4, 4, 4],
+                  [3, 3, 3],
+                  [4, 4, 4],
+                  [4, 4, 4]
+                ],
+                "rgb": [4, 4, 4]
+              }
+            ]
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [3],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [3, 4],
+            "unstable_channels": 13
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [4],
+            "unstable_channels": 0
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [4, 4, 4],
+                  [3, 3, 3],
+                  [4, 4, 4],
+                  [4, 4, 4]
+                ],
+                "rgb": [4, 4, 4]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [3],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [4],
+            "unstable_channels": 0
+          }
+        }
+      },
+      "post_reset_rng_sha256": "f8a9e203c503028fa19f85cc497bc8074402f85557fc9e9f7b7c123732b39a87",
+      "registered_provider": "robocasa_mimicgen_open_microwave",
+      "registered_vs_official_default": {
+        "affected_frames": [137, 164, 187, 188, 249],
+        "differing_channel_values": 627,
+        "first": {
+          "a": 5,
+          "b": 6,
+          "camera": "robot0_agentview_left",
+          "channel": 0,
+          "frame": 137,
+          "x": 49,
+          "y": 38
+        },
+        "max_abs": 1,
+        "per_camera": {
+          "robot0_agentview_left": {
+            "a": 5,
+            "b": 6,
+            "channel": 0,
+            "count": 627,
+            "frame": 137,
+            "frames": [137, 164, 187, 188, 249],
+            "max_abs": 1,
+            "x": 49,
+            "y": 38
+          },
+          "robot0_eye_in_hand": null
+        },
+        "per_frame_firsts": [
+          {
+            "frame": 137,
+            "per_camera": {
+              "robot0_agentview_left": {
+                "a": 5,
+                "b": 6,
+                "channel": 0,
+                "differing_channel_values": 120,
+                "x": 49,
+                "y": 38
+              }
+            }
+          },
+          {
+            "frame": 164,
+            "per_camera": {
+              "robot0_agentview_left": {
+                "a": 6,
+                "b": 5,
+                "channel": 0,
+                "differing_channel_values": 132,
+                "x": 48,
+                "y": 40
+              }
+            }
+          },
+          {
+            "frame": 187,
+            "per_camera": {
+              "robot0_agentview_left": {
+                "a": 6,
+                "b": 5,
+                "channel": 0,
+                "differing_channel_values": 131,
+                "x": 48,
+                "y": 40
+              }
+            }
+          },
+          {
+            "frame": 188,
+            "per_camera": {
+              "robot0_agentview_left": {
+                "a": 5,
+                "b": 6,
+                "channel": 0,
+                "differing_channel_values": 132,
+                "x": 48,
+                "y": 40
+              }
+            }
+          },
+          {
+            "frame": 249,
+            "per_camera": {
+              "robot0_agentview_left": {
+                "a": 4,
+                "b": 5,
+                "channel": 0,
+                "differing_channel_values": 112,
+                "x": 49,
+                "y": 44
+              }
+            }
+          }
+        ]
+      },
+      "renderer_to_official_obs_and_storage_exact": true,
+      "same_history_initial_actions_states_labels": true,
+      "seed": 960195042,
+      "selected_runs": ["registered", "passive1", "passive2", "software-platform", "software-official", "singleP", "singleO"],
+      "software_control_initial_restore": false,
+      "terminal_comparison": {
+        "official_vs_official": true,
+        "registered_vs_official": true,
+        "single_sample": true,
+        "software": true
+      }
+    },
+    "PreheatOven": {
+      "control_steps": 187,
+      "default_gl": {
+        "GL_RENDERER": "NVIDIA GeForce RTX 4090/PCIe/SSE2",
+        "GL_VENDOR": "NVIDIA Corporation",
+        "GL_VERSION": "4.6.0 NVIDIA 580.178.04",
+        "offHeight": 480,
+        "offSamples": 4,
+        "offWidth": 640,
+        "prior_gl_errors": [1281]
+      },
+      "diagnostic_single_sample_gl": {
+        "GL_RENDERER": "NVIDIA GeForce RTX 4090/PCIe/SSE2",
+        "GL_VENDOR": "NVIDIA Corporation",
+        "GL_VERSION": "4.6.0 NVIDIA 580.178.04",
+        "offHeight": 480,
+        "offSamples": 0,
+        "offWidth": 640,
+        "prior_gl_errors": [1281]
+      },
+      "diagnostic_software_gl": {
+        "GL_RENDERER": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "GL_VENDOR": "Mesa",
+        "GL_VERSION": "4.5 (Compatibility Profile) Mesa 25.2.8-0ubuntu0.24.04.5",
+        "offHeight": 480,
+        "offSamples": 4,
+        "offWidth": 640,
+        "prior_gl_errors": [1281]
+      },
+      "excluded_mismatched_resets": [],
+      "generation_entry_rng_sha256": "716006792844c4bc2e42ffe602b5ed6bd45cce2966e0ea355cb62e4bc3a8123b",
+      "historical": {
+        "affected_frames": [21, 33, 120],
+        "differing_channel_values": 12,
+        "first": {
+          "a": 5,
+          "b": 6,
+          "camera": "robot0_eye_in_hand",
+          "channel": 0,
+          "frame": 21,
+          "official_rgb": [6, 6, 6],
+          "platform_rgb": [5, 5, 5],
+          "x": 115,
+          "y": 41
+        },
+        "max_abs": 1,
+        "per_camera": {
+          "robot0_agentview_left": {
+            "a": 9,
+            "b": 8,
+            "channel": 0,
+            "count": 6,
+            "frame": 120,
+            "frames": [120],
+            "max_abs": 1,
+            "x": 98,
+            "y": 58
+          },
+          "robot0_eye_in_hand": {
+            "a": 5,
+            "b": 6,
+            "channel": 0,
+            "count": 6,
+            "frame": 21,
+            "frames": [21, 33],
+            "max_abs": 1,
+            "x": 115,
+            "y": 41
+          }
+        },
+        "per_frame_firsts": [
+          {
+            "frame": 21,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 5,
+                "b": 6,
+                "channel": 0,
+                "differing_channel_values": 3,
+                "x": 115,
+                "y": 41
+              }
+            }
+          },
+          {
+            "frame": 33,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 6,
+                "b": 7,
+                "channel": 0,
+                "differing_channel_values": 3,
+                "x": 83,
+                "y": 31
+              }
+            }
+          },
+          {
+            "frame": 120,
+            "per_camera": {
+              "robot0_agentview_left": {
+                "a": 9,
+                "b": 8,
+                "channel": 0,
+                "differing_channel_values": 6,
+                "x": 98,
+                "y": 58
+              }
+            }
+          }
+        ]
+      },
+      "historical_first_difference_scene_checks": {
+        "120-robot0_agentview_left-scene.npz": [],
+        "21-robot0_eye_in_hand-scene.npz": []
+      },
+      "initial_state_sha256": "8c7bb34b2f41bd02f9398191bdeb3fffd7751423d8fa42c69e5e91c1cfafaf92",
+      "mesa_official_vs_platform_control": {
+        "affected_frames": [],
+        "differing_channel_values": 0,
+        "first": null,
+        "max_abs": 0,
+        "per_camera": {
+          "robot0_agentview_left": null,
+          "robot0_eye_in_hand": null
+        }
+      },
+      "model_fields_compared": 310,
+      "nvidia_single_sample_control": {
+        "affected_frames": [],
+        "differing_channel_values": 0,
+        "first": null,
+        "max_abs": 0,
+        "per_camera": {
+          "robot0_agentview_left": null,
+          "robot0_eye_in_hand": null
+        }
+      },
+      "official_rerun_vs_archived_official": {
+        "affected_frames": [33, 161, 179],
+        "differing_channel_values": 27,
+        "first": {
+          "a": 7,
+          "b": 6,
+          "camera": "robot0_eye_in_hand",
+          "channel": 0,
+          "frame": 33,
+          "x": 84,
+          "y": 24
+        },
+        "max_abs": 1,
+        "per_camera": {
+          "robot0_agentview_left": {
+            "a": 8,
+            "b": 7,
+            "channel": 0,
+            "count": 18,
+            "frame": 161,
+            "frames": [161, 179],
+            "max_abs": 1,
+            "x": 61,
+            "y": 36
+          },
+          "robot0_eye_in_hand": {
+            "a": 7,
+            "b": 6,
+            "channel": 0,
+            "count": 9,
+            "frame": 33,
+            "frames": [33],
+            "max_abs": 1,
+            "x": 84,
+            "y": 24
+          }
+        }
+      },
+      "official_vs_official_default": {
+        "affected_frames": [33],
+        "differing_channel_values": 12,
+        "first": {
+          "a": 7,
+          "b": 6,
+          "camera": "robot0_eye_in_hand",
+          "channel": 0,
+          "frame": 33,
+          "x": 84,
+          "y": 24
+        },
+        "max_abs": 1,
+        "per_camera": {
+          "robot0_agentview_left": null,
+          "robot0_eye_in_hand": {
+            "a": 7,
+            "b": 6,
+            "channel": 0,
+            "count": 12,
+            "frame": 33,
+            "frames": [33],
+            "max_abs": 1,
+            "x": 84,
+            "y": 24
+          }
+        },
+        "per_frame_firsts": [
+          {
+            "frame": 33,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 7,
+                "b": 6,
+                "channel": 0,
+                "differing_channel_values": 12,
+                "x": 84,
+                "y": 24
+              }
+            }
+          }
+        ]
+      },
+      "pixel_bursts": {
+        "OO-0O/120-robot0_agentview_left": {
+          "front_geometry": [
+            {
+              "alpha": 0.800000011920929,
+              "material": "microwave_left_group_1_door_Clear_material",
+              "matid": 235,
+              "mesh": "microwave_left_group_1_door_Clear_vis",
+              "name": "microwave_left_group_1_g16",
+              "segid": 382
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [7],
+            "unstable_channels": 48
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [8],
+            "unstable_channels": 111
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [9],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [8],
+            "unstable_channels": 0
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [8],
+            "unstable_channels": 0
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [8, 8, 8],
+                  [8, 8, 8],
+                  [8, 8, 8],
+                  [8, 8, 8]
+                ],
+                "rgb": [8, 8, 8]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [7],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [8],
+            "unstable_channels": 0
+          }
+        },
+        "OO-0O/21-robot0_eye_in_hand": {
+          "front_geometry": [
+            {
+              "alpha": 0.800000011920929,
+              "material": "microwave_left_group_1_door_Clear_material",
+              "matid": 235,
+              "mesh": "microwave_left_group_1_door_Clear_vis",
+              "name": "microwave_left_group_1_g16",
+              "segid": 382
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [5, 6],
+            "unstable_channels": 63
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [5, 6],
+            "unstable_channels": 3
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [5, 6],
+            "unstable_channels": 3
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 23,
+                "framebuffer_samples": [
+                  [6, 6, 6],
+                  [6, 6, 6],
+                  [5, 5, 5],
+                  [6, 6, 6]
+                ],
+                "rgb": [6, 6, 6]
+              },
+              {
+                "count": 9,
+                "framebuffer_samples": [
+                  [5, 5, 5],
+                  [5, 5, 5],
+                  [5, 5, 5],
+                  [5, 5, 5]
+                ],
+                "rgb": [5, 5, 5]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          }
+        },
+        "OO-1O/120-robot0_agentview_left": {
+          "front_geometry": [
+            {
+              "alpha": 0.800000011920929,
+              "material": "microwave_left_group_1_door_Clear_material",
+              "matid": 235,
+              "mesh": "microwave_left_group_1_door_Clear_vis",
+              "name": "microwave_left_group_1_g16",
+              "segid": 382
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [7],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [8],
+            "unstable_channels": 111
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [9],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [8],
+            "unstable_channels": 0
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [8],
+            "unstable_channels": 0
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [8, 8, 8],
+                  [8, 8, 8],
+                  [8, 8, 8],
+                  [8, 8, 8]
+                ],
+                "rgb": [8, 8, 8]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [7],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [8],
+            "unstable_channels": 0
+          }
+        },
+        "OO-1O/21-robot0_eye_in_hand": {
+          "front_geometry": [
+            {
+              "alpha": 0.800000011920929,
+              "material": "microwave_left_group_1_door_Clear_material",
+              "matid": 235,
+              "mesh": "microwave_left_group_1_door_Clear_vis",
+              "name": "microwave_left_group_1_g16",
+              "segid": 382
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [5, 6],
+            "unstable_channels": 63
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 22,
+                "framebuffer_samples": [
+                  [6, 6, 6],
+                  [6, 6, 6],
+                  [5, 5, 5],
+                  [6, 6, 6]
+                ],
+                "rgb": [6, 6, 6]
+              },
+              {
+                "count": 10,
+                "framebuffer_samples": [
+                  [5, 5, 5],
+                  [5, 5, 5],
+                  [5, 5, 5],
+                  [5, 5, 5]
+                ],
+                "rgb": [5, 5, 5]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          }
+        },
+        "diag-material/120-robot0_agentview_left": {
+          "front_geometry": [
+            {
+              "alpha": 0.800000011920929,
+              "material": "microwave_left_group_1_door_Clear_material",
+              "matid": 235,
+              "mesh": "microwave_left_group_1_door_Clear_vis",
+              "name": "microwave_left_group_1_g16",
+              "segid": 382
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [7],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [8],
+            "unstable_channels": 111
+          },
+          "new_4x_opaque_all": {
+            "first_pixel_red_levels": [7],
+            "unstable_channels": 0
+          },
+          "new_4x_opaque_front": {
+            "first_pixel_red_levels": [7],
+            "unstable_channels": 0
+          },
+          "new_4x_restore_all": {
+            "first_pixel_red_levels": [8],
+            "unstable_channels": 0
+          },
+          "new_4x_restore_front": {
+            "first_pixel_red_levels": [8],
+            "unstable_channels": 0
+          },
+          "new_context_per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [8, 8, 8],
+                  [8, 8, 8],
+                  [8, 8, 8],
+                  [8, 8, 8]
+                ],
+                "rgb": [8, 8, 8]
+              }
+            ]
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [9],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [8],
+            "unstable_channels": 0
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [8],
+            "unstable_channels": 0
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [8, 8, 8],
+                  [8, 8, 8],
+                  [8, 8, 8],
+                  [8, 8, 8]
+                ],
+                "rgb": [8, 8, 8]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [7],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [8],
+            "unstable_channels": 0
+          }
+        },
+        "diag-material/21-robot0_eye_in_hand": {
+          "front_geometry": [
+            {
+              "alpha": 0.800000011920929,
+              "material": "microwave_left_group_1_door_Clear_material",
+              "matid": 235,
+              "mesh": "microwave_left_group_1_door_Clear_vis",
+              "name": "microwave_left_group_1_g16",
+              "segid": 382
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [5, 6],
+            "unstable_channels": 63
+          },
+          "new_4x_opaque_all": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "new_4x_opaque_front": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "new_4x_restore_all": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 3
+          },
+          "new_4x_restore_front": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          },
+          "new_context_per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 10,
+                "framebuffer_samples": [
+                  [5, 5, 5],
+                  [5, 5, 5],
+                  [5, 5, 5],
+                  [5, 5, 5]
+                ],
+                "rgb": [5, 5, 5]
+              },
+              {
+                "count": 22,
+                "framebuffer_samples": [
+                  [6, 6, 6],
+                  [6, 6, 6],
+                  [5, 5, 5],
+                  [6, 6, 6]
+                ],
+                "rgb": [6, 6, 6]
+              }
+            ]
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [5, 6],
+            "unstable_channels": 3
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 19,
+                "framebuffer_samples": [
+                  [6, 6, 6],
+                  [6, 6, 6],
+                  [5, 5, 5],
+                  [6, 6, 6]
+                ],
+                "rgb": [6, 6, 6]
+              },
+              {
+                "count": 13,
+                "framebuffer_samples": [
+                  [5, 5, 5],
+                  [5, 5, 5],
+                  [5, 5, 5],
+                  [5, 5, 5]
+                ],
+                "rgb": [5, 5, 5]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [5],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [6],
+            "unstable_channels": 0
+          }
+        }
+      },
+      "post_reset_rng_sha256": "54ad9d1c051662d609b2d43bac7ec8f40faf63d70a4df068333edf8a35fdb94d",
+      "registered_provider": "robocasa_mimicgen_preheat_oven",
+      "registered_vs_official_default": {
+        "affected_frames": [31, 33],
+        "differing_channel_values": 18,
+        "first": {
+          "a": 7,
+          "b": 8,
+          "camera": "robot0_agentview_left",
+          "channel": 0,
+          "frame": 31,
+          "x": 105,
+          "y": 58
+        },
+        "max_abs": 1,
+        "per_camera": {
+          "robot0_agentview_left": {
+            "a": 7,
+            "b": 8,
+            "channel": 0,
+            "count": 6,
+            "frame": 31,
+            "frames": [31],
+            "max_abs": 1,
+            "x": 105,
+            "y": 58
+          },
+          "robot0_eye_in_hand": {
+            "a": 6,
+            "b": 7,
+            "channel": 0,
+            "count": 12,
+            "frame": 33,
+            "frames": [33],
+            "max_abs": 1,
+            "x": 84,
+            "y": 24
+          }
+        },
+        "per_frame_firsts": [
+          {
+            "frame": 31,
+            "per_camera": {
+              "robot0_agentview_left": {
+                "a": 7,
+                "b": 8,
+                "channel": 0,
+                "differing_channel_values": 6,
+                "x": 105,
+                "y": 58
+              }
+            }
+          },
+          {
+            "frame": 33,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 6,
+                "b": 7,
+                "channel": 0,
+                "differing_channel_values": 12,
+                "x": 84,
+                "y": 24
+              }
+            }
+          }
+        ]
+      },
+      "renderer_to_official_obs_and_storage_exact": true,
+      "same_history_initial_actions_states_labels": true,
+      "seed": 3201393088,
+      "selected_runs": ["registered", "passive1", "passive2", "software-platform", "software-official", "singleP", "singleO"],
+      "software_control_initial_restore": false,
+      "terminal_comparison": {
+        "official_vs_official": true,
+        "registered_vs_official": true,
+        "single_sample": true,
+        "software": true
+      }
+    },
+    "TurnOnBlender": {
+      "control_steps": 126,
+      "default_gl": {
+        "GL_RENDERER": "NVIDIA GeForce RTX 4090/PCIe/SSE2",
+        "GL_VENDOR": "NVIDIA Corporation",
+        "GL_VERSION": "4.6.0 NVIDIA 580.178.04",
+        "offHeight": 480,
+        "offSamples": 4,
+        "offWidth": 640,
+        "prior_gl_errors": [1281]
+      },
+      "diagnostic_single_sample_gl": {
+        "GL_RENDERER": "NVIDIA GeForce RTX 4090/PCIe/SSE2",
+        "GL_VENDOR": "NVIDIA Corporation",
+        "GL_VERSION": "4.6.0 NVIDIA 580.178.04",
+        "offHeight": 480,
+        "offSamples": 0,
+        "offWidth": 640,
+        "prior_gl_errors": [1281]
+      },
+      "diagnostic_software_gl": {
+        "GL_RENDERER": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "GL_VENDOR": "Mesa",
+        "GL_VERSION": "4.5 (Compatibility Profile) Mesa 25.2.8-0ubuntu0.24.04.5",
+        "offHeight": 480,
+        "offSamples": 4,
+        "offWidth": 640,
+        "prior_gl_errors": [1281]
+      },
+      "excluded_mismatched_resets": [],
+      "generation_entry_rng_sha256": "d8cf246be81cd7dde36f664d9ca9e5fe3b161233a11dc837cfb15a94d0f0f95f",
+      "historical": {
+        "affected_frames": [17, 21, 23, 24, 116, 117, 118, 119, 120, 121, 122, 124],
+        "differing_channel_values": 80,
+        "first": {
+          "a": 112,
+          "b": 111,
+          "camera": "robot0_eye_in_hand",
+          "channel": 0,
+          "frame": 17,
+          "official_rgb": [111, 111, 111],
+          "platform_rgb": [112, 112, 112],
+          "x": 98,
+          "y": 21
+        },
+        "max_abs": 1,
+        "per_camera": {
+          "robot0_agentview_left": null,
+          "robot0_eye_in_hand": {
+            "a": 112,
+            "b": 111,
+            "channel": 0,
+            "count": 80,
+            "frame": 17,
+            "frames": [17, 21, 23, 24, 116, 117, 118, 119, 120, 121, 122, 124],
+            "max_abs": 1,
+            "x": 98,
+            "y": 21
+          }
+        },
+        "per_frame_firsts": [
+          {
+            "frame": 17,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 112,
+                "b": 111,
+                "channel": 0,
+                "differing_channel_values": 6,
+                "x": 98,
+                "y": 21
+              }
+            }
+          },
+          {
+            "frame": 21,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 106,
+                "b": 105,
+                "channel": 2,
+                "differing_channel_values": 1,
+                "x": 52,
+                "y": 11
+              }
+            }
+          },
+          {
+            "frame": 23,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 119,
+                "b": 118,
+                "channel": 0,
+                "differing_channel_values": 7,
+                "x": 59,
+                "y": 12
+              }
+            }
+          },
+          {
+            "frame": 24,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 95,
+                "b": 96,
+                "channel": 0,
+                "differing_channel_values": 6,
+                "x": 36,
+                "y": 32
+              }
+            }
+          },
+          {
+            "frame": 116,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 119,
+                "b": 118,
+                "channel": 2,
+                "differing_channel_values": 2,
+                "x": 43,
+                "y": 3
+              }
+            }
+          },
+          {
+            "frame": 117,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 137,
+                "b": 138,
+                "channel": 0,
+                "differing_channel_values": 10,
+                "x": 45,
+                "y": 44
+              }
+            }
+          },
+          {
+            "frame": 118,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 121,
+                "b": 120,
+                "channel": 0,
+                "differing_channel_values": 3,
+                "x": 45,
+                "y": 6
+              }
+            }
+          },
+          {
+            "frame": 119,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 209,
+                "b": 208,
+                "channel": 0,
+                "differing_channel_values": 3,
+                "x": 48,
+                "y": 65
+              }
+            }
+          },
+          {
+            "frame": 120,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 164,
+                "b": 163,
+                "channel": 0,
+                "differing_channel_values": 10,
+                "x": 84,
+                "y": 8
+              }
+            }
+          },
+          {
+            "frame": 121,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 115,
+                "b": 116,
+                "channel": 0,
+                "differing_channel_values": 6,
+                "x": 123,
+                "y": 16
+              }
+            }
+          },
+          {
+            "frame": 122,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 169,
+                "b": 170,
+                "channel": 0,
+                "differing_channel_values": 2,
+                "x": 71,
+                "y": 27
+              }
+            }
+          },
+          {
+            "frame": 124,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 155,
+                "b": 154,
+                "channel": 0,
+                "differing_channel_values": 24,
+                "x": 63,
+                "y": 3
+              }
+            }
+          }
+        ]
+      },
+      "historical_first_difference_scene_checks": {
+        "17-robot0_eye_in_hand-scene.npz": []
+      },
+      "initial_state_sha256": "2f8a5b761a28a5932b233cf0c8bad7d460b6f0ff7e279ac1e8237b940486716e",
+      "mesa_official_vs_platform_control": {
+        "affected_frames": [],
+        "differing_channel_values": 0,
+        "first": null,
+        "max_abs": 0,
+        "per_camera": {
+          "robot0_agentview_left": null,
+          "robot0_eye_in_hand": null
+        }
+      },
+      "model_fields_compared": 310,
+      "nvidia_single_sample_control": {
+        "affected_frames": [],
+        "differing_channel_values": 0,
+        "first": null,
+        "max_abs": 0,
+        "per_camera": {
+          "robot0_agentview_left": null,
+          "robot0_eye_in_hand": null
+        }
+      },
+      "official_rerun_vs_archived_official": {
+        "affected_frames": [21, 24, 116, 119, 120, 122, 123, 124, 125],
+        "differing_channel_values": 93,
+        "first": {
+          "a": 106,
+          "b": 105,
+          "camera": "robot0_eye_in_hand",
+          "channel": 2,
+          "frame": 21,
+          "x": 52,
+          "y": 11
+        },
+        "max_abs": 1,
+        "per_camera": {
+          "robot0_agentview_left": null,
+          "robot0_eye_in_hand": {
+            "a": 106,
+            "b": 105,
+            "channel": 2,
+            "count": 93,
+            "frame": 21,
+            "frames": [21, 24, 116, 119, 120, 122, 123, 124, 125],
+            "max_abs": 1,
+            "x": 52,
+            "y": 11
+          }
+        }
+      },
+      "official_vs_official_default": {
+        "affected_frames": [23, 27, 119, 120, 121, 123, 124, 125],
+        "differing_channel_values": 67,
+        "first": {
+          "a": 111,
+          "b": 110,
+          "camera": "robot0_eye_in_hand",
+          "channel": 0,
+          "frame": 23,
+          "x": 56,
+          "y": 8
+        },
+        "max_abs": 1,
+        "per_camera": {
+          "robot0_agentview_left": null,
+          "robot0_eye_in_hand": {
+            "a": 111,
+            "b": 110,
+            "channel": 0,
+            "count": 67,
+            "frame": 23,
+            "frames": [23, 27, 119, 120, 121, 123, 124, 125],
+            "max_abs": 1,
+            "x": 56,
+            "y": 8
+          }
+        },
+        "per_frame_firsts": [
+          {
+            "frame": 23,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 111,
+                "b": 110,
+                "channel": 0,
+                "differing_channel_values": 15,
+                "x": 56,
+                "y": 8
+              }
+            }
+          },
+          {
+            "frame": 27,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 108,
+                "b": 109,
+                "channel": 0,
+                "differing_channel_values": 6,
+                "x": 103,
+                "y": 9
+              }
+            }
+          },
+          {
+            "frame": 119,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 208,
+                "b": 209,
+                "channel": 0,
+                "differing_channel_values": 3,
+                "x": 48,
+                "y": 65
+              }
+            }
+          },
+          {
+            "frame": 120,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 209,
+                "b": 208,
+                "channel": 0,
+                "differing_channel_values": 3,
+                "x": 49,
+                "y": 52
+              }
+            }
+          },
+          {
+            "frame": 121,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 116,
+                "b": 115,
+                "channel": 0,
+                "differing_channel_values": 6,
+                "x": 123,
+                "y": 16
+              }
+            }
+          },
+          {
+            "frame": 123,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 164,
+                "b": 163,
+                "channel": 0,
+                "differing_channel_values": 15,
+                "x": 70,
+                "y": 19
+              }
+            }
+          },
+          {
+            "frame": 124,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 124,
+                "b": 125,
+                "channel": 0,
+                "differing_channel_values": 5,
+                "x": 48,
+                "y": 2
+              }
+            }
+          },
+          {
+            "frame": 125,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 164,
+                "b": 165,
+                "channel": 0,
+                "differing_channel_values": 14,
+                "x": 75,
+                "y": 7
+              }
+            }
+          }
+        ]
+      },
+      "pixel_bursts": {
+        "OO-0O/17-robot0_eye_in_hand": {
+          "front_geometry": [
+            {
+              "alpha": 0.75,
+              "material": "blender_island_group_1_pitcher_main_material",
+              "matid": 261,
+              "mesh": "blender_island_group_1_pitcher_main_vis",
+              "name": "blender_island_group_1_g60",
+              "segid": 399
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [92],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [111, 112],
+            "unstable_channels": 33
+          },
+          "new_4x_opaque_all": {
+            "first_pixel_red_levels": [92],
+            "unstable_channels": 0
+          },
+          "new_4x_opaque_front": {
+            "first_pixel_red_levels": [92],
+            "unstable_channels": 0
+          },
+          "new_4x_restore_all": {
+            "first_pixel_red_levels": [111, 112],
+            "unstable_channels": 24
+          },
+          "new_4x_restore_front": {
+            "first_pixel_red_levels": [111],
+            "unstable_channels": 0
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [112],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [111, 112],
+            "unstable_channels": 46
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [111, 112],
+            "unstable_channels": 33
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [111, 111, 111],
+                  [111, 111, 111],
+                  [111, 111, 111],
+                  [111, 111, 111]
+                ],
+                "rgb": [111, 111, 111]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [92],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [111, 112],
+            "unstable_channels": 33
+          }
+        },
+        "OO-1O/17-robot0_eye_in_hand": {
+          "front_geometry": [
+            {
+              "alpha": 0.75,
+              "material": "blender_island_group_1_pitcher_main_material",
+              "matid": 261,
+              "mesh": "blender_island_group_1_pitcher_main_vis",
+              "name": "blender_island_group_1_g60",
+              "segid": 399
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [92],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [111, 112],
+            "unstable_channels": 33
+          },
+          "new_4x_opaque_all": {
+            "first_pixel_red_levels": [92],
+            "unstable_channels": 0
+          },
+          "new_4x_opaque_front": {
+            "first_pixel_red_levels": [92],
+            "unstable_channels": 0
+          },
+          "new_4x_restore_all": {
+            "first_pixel_red_levels": [111, 112],
+            "unstable_channels": 33
+          },
+          "new_4x_restore_front": {
+            "first_pixel_red_levels": [111],
+            "unstable_channels": 0
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [112],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [111, 112],
+            "unstable_channels": 46
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [111, 112],
+            "unstable_channels": 33
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [111, 111, 111],
+                  [111, 111, 111],
+                  [111, 111, 111],
+                  [111, 111, 111]
+                ],
+                "rgb": [111, 111, 111]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [92],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [111, 112],
+            "unstable_channels": 33
+          }
+        },
+        "diag-material/17-robot0_eye_in_hand": {
+          "front_geometry": [
+            {
+              "alpha": 0.75,
+              "material": "blender_island_group_1_pitcher_main_material",
+              "matid": 261,
+              "mesh": "blender_island_group_1_pitcher_main_vis",
+              "name": "blender_island_group_1_g60",
+              "segid": 399
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [92],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [111, 112],
+            "unstable_channels": 33
+          },
+          "new_4x_opaque_all": {
+            "first_pixel_red_levels": [92],
+            "unstable_channels": 0
+          },
+          "new_4x_opaque_front": {
+            "first_pixel_red_levels": [92],
+            "unstable_channels": 0
+          },
+          "new_4x_restore_all": {
+            "first_pixel_red_levels": [111, 112],
+            "unstable_channels": 22
+          },
+          "new_4x_restore_front": {
+            "first_pixel_red_levels": [111],
+            "unstable_channels": 0
+          },
+          "new_context_per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [111, 111, 111],
+                  [111, 111, 111],
+                  [111, 111, 111],
+                  [111, 111, 111]
+                ],
+                "rgb": [111, 111, 111]
+              }
+            ]
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [112],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [111, 112],
+            "unstable_channels": 46
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [111, 112],
+            "unstable_channels": 33
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [111, 111, 111],
+                  [111, 111, 111],
+                  [111, 111, 111],
+                  [111, 111, 111]
+                ],
+                "rgb": [111, 111, 111]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [92],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [111, 112],
+            "unstable_channels": 33
+          }
+        },
+        "diag-samples/17-robot0_eye_in_hand": {
+          "fresh0_per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [111, 111, 111],
+                  [111, 111, 111],
+                  [111, 111, 111],
+                  [111, 111, 111]
+                ],
+                "rgb": [111, 111, 111]
+              }
+            ]
+          },
+          "fresh1_per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [111, 111, 111],
+                  [111, 111, 111],
+                  [111, 111, 111],
+                  [111, 111, 111]
+                ],
+                "rgb": [111, 111, 111]
+              }
+            ]
+          },
+          "fresh2_per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [111, 111, 111],
+                  [111, 111, 111],
+                  [111, 111, 111],
+                  [111, 111, 111]
+                ],
+                "rgb": [111, 111, 111]
+              }
+            ]
+          },
+          "fresh3_per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [111, 111, 111],
+                  [111, 111, 111],
+                  [111, 111, 111],
+                  [111, 111, 111]
+                ],
+                "rgb": [111, 111, 111]
+              }
+            ]
+          },
+          "front_geometry": [
+            {
+              "alpha": 0.75,
+              "material": "blender_island_group_1_pitcher_main_material",
+              "matid": 261,
+              "mesh": "blender_island_group_1_pitcher_main_vis",
+              "name": "blender_island_group_1_g60",
+              "segid": 399
+            }
+          ],
+          "front_opaque": {
+            "first_pixel_red_levels": [92],
+            "unstable_channels": 0
+          },
+          "iterations": 24,
+          "new_4x": {
+            "first_pixel_red_levels": [111, 112],
+            "unstable_channels": 33
+          },
+          "new_4x_opaque_all": {
+            "first_pixel_red_levels": [92],
+            "unstable_channels": 0
+          },
+          "new_4x_opaque_front": {
+            "first_pixel_red_levels": [92],
+            "unstable_channels": 0
+          },
+          "new_4x_restore_all": {
+            "first_pixel_red_levels": [111, 112],
+            "unstable_channels": 24
+          },
+          "new_4x_restore_front": {
+            "first_pixel_red_levels": [111],
+            "unstable_channels": 0
+          },
+          "new_context_per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [111, 111, 111],
+                  [111, 111, 111],
+                  [111, 111, 111],
+                  [111, 111, 111]
+                ],
+                "rgb": [111, 111, 111]
+              }
+            ]
+          },
+          "no_msaa_context": {
+            "first_pixel_red_levels": [112],
+            "unstable_channels": 0
+          },
+          "no_reflection": {
+            "first_pixel_red_levels": [111, 112],
+            "unstable_channels": 46
+          },
+          "no_shadow": {
+            "first_pixel_red_levels": [111, 112],
+            "unstable_channels": 33
+          },
+          "per_sample_probe": {
+            "reads": 32,
+            "samples": 4,
+            "unique_pairs": [
+              {
+                "count": 32,
+                "framebuffer_samples": [
+                  [111, 111, 111],
+                  [111, 111, 111],
+                  [111, 111, 111],
+                  [111, 111, 111]
+                ],
+                "rgb": [111, 111, 111]
+              }
+            ]
+          },
+          "restored_samples": 4,
+          "single_samples": 0,
+          "transparent_opaque": {
+            "first_pixel_red_levels": [92],
+            "unstable_channels": 0
+          },
+          "unchanged": {
+            "first_pixel_red_levels": [111, 112],
+            "unstable_channels": 33
+          }
+        }
+      },
+      "post_reset_rng_sha256": "df46abcebd8ebabba398b4b3c0a93667c82571ef7990a0d5dad89b918786cf99",
+      "registered_provider": "robocasa_mimicgen_turn_on_blender",
+      "registered_vs_official_default": {
+        "affected_frames": [21, 119, 120, 121, 123, 124, 125],
+        "differing_channel_values": 99,
+        "first": {
+          "a": 105,
+          "b": 106,
+          "camera": "robot0_eye_in_hand",
+          "channel": 2,
+          "frame": 21,
+          "x": 52,
+          "y": 11
+        },
+        "max_abs": 1,
+        "per_camera": {
+          "robot0_agentview_left": null,
+          "robot0_eye_in_hand": {
+            "a": 105,
+            "b": 106,
+            "channel": 2,
+            "count": 99,
+            "frame": 21,
+            "frames": [21, 119, 120, 121, 123, 124, 125],
+            "max_abs": 1,
+            "x": 52,
+            "y": 11
+          }
+        },
+        "per_frame_firsts": [
+          {
+            "frame": 21,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 105,
+                "b": 106,
+                "channel": 2,
+                "differing_channel_values": 2,
+                "x": 52,
+                "y": 11
+              }
+            }
+          },
+          {
+            "frame": 119,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 118,
+                "b": 117,
+                "channel": 1,
+                "differing_channel_values": 23,
+                "x": 119,
+                "y": 24
+              }
+            }
+          },
+          {
+            "frame": 120,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 160,
+                "b": 161,
+                "channel": 0,
+                "differing_channel_values": 9,
+                "x": 92,
+                "y": 8
+              }
+            }
+          },
+          {
+            "frame": 121,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 117,
+                "b": 118,
+                "channel": 0,
+                "differing_channel_values": 5,
+                "x": 42,
+                "y": 11
+              }
+            }
+          },
+          {
+            "frame": 123,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 122,
+                "b": 123,
+                "channel": 0,
+                "differing_channel_values": 28,
+                "x": 46,
+                "y": 1
+              }
+            }
+          },
+          {
+            "frame": 124,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 154,
+                "b": 155,
+                "channel": 0,
+                "differing_channel_values": 27,
+                "x": 63,
+                "y": 3
+              }
+            }
+          },
+          {
+            "frame": 125,
+            "per_camera": {
+              "robot0_eye_in_hand": {
+                "a": 165,
+                "b": 166,
+                "channel": 0,
+                "differing_channel_values": 5,
+                "x": 87,
+                "y": 0
+              }
+            }
+          }
+        ]
+      },
+      "renderer_to_official_obs_and_storage_exact": true,
+      "same_history_initial_actions_states_labels": true,
+      "seed": 2803297958,
+      "selected_runs": ["registered", "passive1", "passive2", "software-platform", "software-official", "singleP", "singleO"],
+      "software_control_initial_restore": false,
+      "terminal_comparison": {
+        "official_vs_official": true,
+        "registered_vs_official": true,
+        "single_sample": true,
+        "software": true
+      }
+    }
+  },
+  "zero_tolerance": true
+}
