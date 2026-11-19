@@ -1,0 +1,57 @@
+{
+  "schema_version": "software-review-fixes-validation.v1",
+  "date": "2026-11-19",
+  "base_commit": "fcf68c842600bbf14c4645b5ba6e40c6d2842586",
+  "code_commits": [
+    "641ef9a3000faa8f11e68c0648be58ad3f9856f3",
+    "6e59916304488b52f9978c9d00820dbb6f9496f2",
+    "4143ef6de022a30ce465ce5d1b09298689f1abed"
+  ],
+  "scope": [
+    {
+      "id": "C1",
+      "fix": "A failed remote submission keeps its original error when the staged-input reference query or removal fails. Staged bytes are kept unless no receipt can reference them."
+    },
+    {
+      "id": "C2",
+      "fix": "ManiSkill and Simpler catalog reads may use an optional native_catalog.<source> profile of the same image. Each read waits at most startup_seconds + 60 s and cancels its Job on timeout. Failures are cached with results for one minute, so at most one catalog Job starts per profile/image and minute."
+    },
+    {
+      "id": "C3",
+      "fix": "Native comparison applies the stream_busy rule shared with detail, list and retry. A stream with any unreclaimed remote attempt, including one superseded by a successful retry, is reported as running and incomplete."
+    }
+  ],
+  "verification": {
+    "regression_before_fix": "With the new tests applied to the base commit, 13 tests failed at the intended assertions: comparison reported succeeded during cleanup, a database error replaced the submission error, catalog reads had no bound or route, and failures were not cached.",
+    "per_commit_targeted": {
+      "suites": "tests/cluster_execution, tests/control_plane/test_cluster_remote_runner.py, tests/evaluation/test_native_comparison.py, tests/native_execution/test_robodojo_service.py",
+      "641ef9a3": 202,
+      "6e599163": 205
+    },
+    "full_pytest": {
+      "status": "passed_except_environment",
+      "passed": 8981,
+      "skipped": 86,
+      "failed": 1,
+      "seconds": 761.24,
+      "command": "PYTHONDONTWRITEBYTECODE=1 SIM_PLATFORM_DATA=<scratch>/data XDG_CACHE_HOME=<scratch>/cache .venv/bin/python -m pytest -q -rs -p no:cacheprovider tests --basetemp=<scratch>/pytest",
+      "isolated_groups": {
+        "cluster_execution, control_plane, data_assets": 742,
+        "evaluation, generation": 5406,
+        "models, native_execution": 2024,
+        "resources, tooling": 809
+      },
+      "environment_failure": "tests/resources/test_resource_execution.py::test_native_api_restore_persistence_and_reference_protection (marked egl and native) needs a Mesa EGL vendor file this container lacks; it fails the same way on the base commit.",
+      "skip_reasons": "Locked native evaluators, upstream checkouts and read-only Menagerie fixtures are not installed in this container."
+    },
+    "static_checks": "ruff, Markdown links and validation metadata passed",
+    "example_cluster_configuration": "Parsed with placeholder digests substituted: 19 profiles; each catalog profile uses its execution image and authorizes only service.native_catalog."
+  },
+  "not_covered": [
+    "No live Kubernetes cluster: pending Pods, cancellation and reclamation used the HTTP API test double and the actual controller reconciliation code.",
+    "The CPU catalog profile size is an example. Measure peak RAM and startup in the target ManiSkill and Simpler images.",
+    "The frontend was not changed and frontend checks were not run."
+  ],
+  "deployment": "Add native-maniskill-catalog and native-simpler-catalog profiles (same image as execution) and their native_catalog.<source> routes. Without those routes the execution profile must still authorize service.native_catalog.",
+  "cleanup": "Temporary worktrees, pytest base directories and the isolated data and cache directories were in the session scratchpad and were removed after the runs."
+}

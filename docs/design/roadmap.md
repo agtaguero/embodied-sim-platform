@@ -98,3 +98,14 @@ CI 尚未启用；需要时配置工作流与权限。控制面可安装包在�
   修改任一任务条目会使全部失效；上游目录少变，按需拆分。
 - **历史准入记录**：`config/generation/capability-gate.json` 现有条目的 `report` 等字段仍是旧机器绝对路径，
   且指纹已随本轮身份更新失效；重测后整体替换，不回写旧记录。
+
+2026-11-19 复审遗留（目录读取预算、比较活跃判定和提交清理三项已修复，见[工程状态](../status.md)）：
+
+- **原生选项可用性**：目标镜像目录读取失败时，ManiSkill/Simpler 的 `options` 整体返回 503，
+  计划与容量也随之不可用；目录宜单独返回错误状态。
+- **原生列表一致性**：列表投影表无结构版本，代码改动 `definition()`、`header()`、`progress()`
+  后旧投影不会失效；列表路径未调用 `mark_unsupported`，与详情计算口径不同。
+- **查询开销**：`_queue_failed` 逐流重新查询远程活跃集合；`references_input_bundle`
+  对全部历史尝试做无索引 `json_extract` 扫描，需改为有索引的列。
+- **旧入口清理**：`NativeExecutionService.list` 与 `ExecutionRecordsFacade._list` 的非协议分支已无调用方；
+  前端 ManiSkill 录像说明仍硬编码协议 ID，应改用 `protocol-plan-status.ts` 的元数据。
