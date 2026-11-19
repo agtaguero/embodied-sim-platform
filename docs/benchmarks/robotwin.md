@@ -51,4 +51,7 @@ Easy/Hard 语言、候选 seed 和有效回合归属遵循原始 evaluator。
 四回合共 492 组相邻帧、1,968 张训练观测图像，六组状态及动作字段、相机内外参、RGB、
 seen/unseen 指令均与固定上游一致。双臂抬锅回合两臂各消费三段路径。
 各回合的种子、路径摘要、拒绝候选及导出读回见[逐帧验收记录](../validation/validation-robotwin-official-collection-20261119.json)。
-其余配方的验收与完整预算见[重测安排](../status.md)。
+同日逐一实跑了其余 96 个配方，clean 47 项、randomized 49 项各取得一个成功回合。
+21,224 个训练帧均通过同种子、同路径的官方重放核对及 LeRobot 0.4.4 导出读回。
+两轮合计覆盖 50 个任务的全部 100 个配方，每项验收一个成功回合。
+逐任务结果、实际种子、帧数、左右臂路径段数以及补试原因见[配方验收矩阵](../validation/validation-robotwin-recipe-matrix-20261119.md)。

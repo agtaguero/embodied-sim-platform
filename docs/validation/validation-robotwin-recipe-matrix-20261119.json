@@ -1,0 +1,3880 @@
+{
+  "schema_version": "robotwin-recipe-matrix.v1",
+  "upstream_revision": "ea8b21121ebb3cd201ff5b3fe361944ac94eda3f",
+  "baseline": "d0102fa710413263344dd924eb13ccdeda65212c",
+  "scope": "one accepted episode per recipe",
+  "resources": {
+    "target_episodes": 1,
+    "initial_master_seed": 42,
+    "initial_candidates": 8,
+    "max_steps": 1500,
+    "max_wall_seconds": 1200,
+    "max_bytes": 1073741824,
+    "max_uncompressed_episode_bytes": 536870912
+  },
+  "reference": "Official saved-seed/saved-path replay, per-row HDF5 state and action, decoded RGB, camera calibration, complete seen/unseen instructions. Official LeRobot 0.4.4 export and row readback.",
+  "counts": {
+    "clean": {
+      "previous_four_passed": 3,
+      "previous_four_frames": 336,
+      "remaining_96_passed": 47,
+      "remaining_96_frames": 10544
+    },
+    "randomized": {
+      "remaining_96_passed": 49,
+      "remaining_96_frames": 10680,
+      "previous_four_passed": 1,
+      "previous_four_frames": 156
+    }
+  },
+  "tasks": {
+    "adjust_bottle": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-0de8426e9b864ba590f3",
+        "seed": 1930590470,
+        "frames": 139,
+        "segments": {
+          "left": 0,
+          "right": 5
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "65b687d258f01ce80073ed98241b0c3d54810882582bd00d6b227e013bb12b17",
+        "identity_sha256": "f83d4619433bf95e23cb99c4c34796b0fa88defa656c9464ed8c0b990ad44951",
+        "validation_sha256": "b55960858c5d356a74e768fdebce2223a7f8aca0dd1f9a7a9ce029581262c500",
+        "export_sha256": "dc3a987592f64b24e2e243a401d2a760775955b4d2c97182f157686ff872c1a8",
+        "source": "previous_four"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-f07bb58be6e649578978",
+        "seed": 3844042475,
+        "frames": 136,
+        "segments": {
+          "left": 0,
+          "right": 5
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "96b20ef8dc255355e21e0d7894ab9507852ed7a99239206a3e62cc5dbe86c27a",
+        "identity_sha256": "856fefa9d82f5975b6c5133e075a60e4e7f53c5407e55c6c84d4e3fe84d72f84",
+        "validation_sha256": "84bd5bbec70a6a9e771863172df132270a0914994211cf37a109298ec6b83bdd",
+        "export_sha256": "23853bc429fc1e7feb18fa763a1e30632994489d7cce53ee1cd9ea781dfb3ca9",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-f07bb58be6e649578978",
+        "dataset_sha256": "40dad73403ebfea1072d95ca05a8ac95cf39172fba2ec08a41c6f7fa32028260",
+        "export_id": "export-963e64818dcd404c8ceb7bfbbff3336c"
+      }
+    },
+    "beat_block_hammer": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-fa6108864070420da9a2",
+        "seed": 3844042475,
+        "frames": 109,
+        "segments": {
+          "left": 0,
+          "right": 5
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "02cdf79cff22535312de9ca6610d3d9fa70d9f1249bbd93df973be29159f62fe",
+        "identity_sha256": "a1d2180bcc79f21c11fecb15a1acd6c915c9e9a00f231e4a82c450f84e2a9628",
+        "validation_sha256": "3a801b537199a80d25fbf63323e4383bad26548bfdf7a36a8dde1a7dad75e177",
+        "export_sha256": "7dc451025ac7a94ed077282cc6ec80b3f75eee0713ca01c28294b4c51e789ab9",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-fa6108864070420da9a2",
+        "dataset_sha256": "e90036989bb06958998bf2f535c73b422bc200236202e6f24ba1bff2ba4090f8",
+        "export_id": "export-31a0f8b7cff64550b13ebbd88580a87e"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-0920ebb63edb42ca8164",
+        "seed": 3844042475,
+        "frames": 109,
+        "segments": {
+          "left": 5,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "06b0b170146a0e92746be7864910d8c932260c789ec5c25ad210ac8f7c57d351",
+        "identity_sha256": "d7d1dafcfd3de482e64f4c1130b5715853e5c5ecd5df8af400b1c55715a78c4f",
+        "validation_sha256": "3b4a5a3dc5d4402c785df567be92ec09ca2e80a1ab3a1d547da9a1c928239daf",
+        "export_sha256": "009a85c213b93fc4ff7d97b5580966b648c540439e6ab0c29c3af3cfdb254212",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-0920ebb63edb42ca8164",
+        "dataset_sha256": "438ba1b514d66055157caedf35f21acbcc62b9d0f0dcba43b0275025d1291393",
+        "export_id": "export-464e69bebce047919da699e1b9fb03be"
+      }
+    },
+    "blocks_ranking_rgb": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-c4f53cea809a40438b35",
+        "seed": 3844042475,
+        "frames": 470,
+        "segments": {
+          "left": 12,
+          "right": 7
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "3c069f4dd505cb251d0af46429351e7ed952094e1192243f22caa4d18980fdb7",
+        "identity_sha256": "484469866e65ffa367849c0ce705cfd90a586e4e09ab1d4029f0ecfff4447a9d",
+        "validation_sha256": "8e53f744dfdd10575b21e7396401cc73d39b29e27a3a836cce5368365a657ae2",
+        "export_sha256": "4f2d2ea763c41b686a808e35c54a52b546fda2e2855721f33dda5429e985cfb7",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-c4f53cea809a40438b35",
+        "dataset_sha256": "3e14635edfe04ff6e9c1168f635cc0ad2cb8e842b05b5054bf9ba6f25b784f9a",
+        "export_id": "export-301833125c43419989f8ad0ecb3de335"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-49390f1a58a84e8197a7",
+        "seed": 3844042475,
+        "frames": 469,
+        "segments": {
+          "left": 7,
+          "right": 13
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "6c2c5da0d4c99b3c4f546011788f08a246efb1bd9ff391b99cbed5d8ee8659e8",
+        "identity_sha256": "3d54fa3c6cee366ce317a957483a4fd0a34bd16319d589e2954e384c789cd5fe",
+        "validation_sha256": "2e55dc2aaef26fc33b6aa25088ef2798648a9a1024c496f097ee5cb27596cd8a",
+        "export_sha256": "f043f37fcbb646204a80f7b0e2051459e4155cf3068eb3109ad7369511d74df4",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-49390f1a58a84e8197a7",
+        "dataset_sha256": "0eb821abf71275b9098a267ebaa32ac40ca2e1f75408f4be130017ad78817485",
+        "export_id": "export-c6a0aff1e8cc4600811e578c7bbdee9e"
+      }
+    },
+    "blocks_ranking_size": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-60daa74f5d034d9ca904",
+        "seed": 3844042475,
+        "frames": 459,
+        "segments": {
+          "left": 6,
+          "right": 13
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "b8762af221018a68e9c6f13e8cbaec8fc72669f9564a9ccff6fab87110abacc9",
+        "identity_sha256": "3ca295cc34b9f18c845dbde3d4f18c3253d1d63f78a331de854d1ed8d02a521d",
+        "validation_sha256": "cdc2ee57a78eade6d75e2de8e3a8f34f5b2412df775a7d5aac18fc50550ae847",
+        "export_sha256": "3e9c4f1537775283fa93d19ff8522f65f831adcaa08584bf154ce79bc9f58647",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-60daa74f5d034d9ca904",
+        "dataset_sha256": "6840aaa6b3ccd2454549f8f91f03e401eef92acfd1a23acb96664014894b7c34",
+        "export_id": "export-2c5412a3237e41dea1dfdba5518b0b9f"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-2707c9fcf86744769dd2",
+        "seed": 3844042475,
+        "frames": 465,
+        "segments": {
+          "left": 6,
+          "right": 13
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "88c3335babfe29757a295eacf9cc9bc73520e2cd12fffd5d3f4e331c67f11d32",
+        "identity_sha256": "d35ff7ed41cb6e7bfca1ba0dbcc94f2a615e92bdb334b76d0167fb9fb703f1f7",
+        "validation_sha256": "4f4818691a80b5ae0cfbebaa83df73b023eaef20b33f2ca963ea16408a27bcef",
+        "export_sha256": "7811d500a3d87b98f4109d1e0588032eb5caf88db4c540554517cef9230fce36",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-2707c9fcf86744769dd2",
+        "dataset_sha256": "e0226ceb6f11fb7771f7d8e9bc3093d00009edeeabec8f26dc80674c97c345a1",
+        "export_id": "export-503ed10356334e1588583fda048c2894"
+      }
+    },
+    "click_alarmclock": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-507710333985451bb82a",
+        "seed": 3844042475,
+        "frames": 90,
+        "segments": {
+          "left": 0,
+          "right": 3
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "f39ef88528502f7c29f1de63b20f2c39327f675815c9da57049f0b221314c907",
+        "identity_sha256": "03a89b672a23dde3e52f11ba15dd0377fac7d2c22e7e252f96bea4a3a5951935",
+        "validation_sha256": "bb8833dfa25ccd6d3fc1197447601dea7b1bf2fbd0cb3655c0c6bba451659ab8",
+        "export_sha256": "3e8704e6ed418c3d025f2dad9d49fbafeb767a9b05ab076cb1c65538b58faff1",
+        "source": "previous_four"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-36c55576854c4f088633",
+        "seed": 3844042475,
+        "frames": 87,
+        "segments": {
+          "left": 3,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "8c25062c16dac18938b96648ac979c14d0f5d3ff75bf282632a12654dcc01111",
+        "identity_sha256": "f755575a704091eb0b29e9291a62186d0267be04f65cc59b3ea6f26e738230d7",
+        "validation_sha256": "a5a0da016483c0c994632ed9fd36cd83264b88608594889213b9e390d03043c5",
+        "export_sha256": "e9e40cbbcf268ab13b61bf214799421facbfc81afda333cbc9d945a1b067cf86",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-36c55576854c4f088633",
+        "dataset_sha256": "74a518d5c0c82fe93cd52f96e121e764f3145426df62f5dd664564b28a0a8cdb",
+        "export_id": "export-0c00404b8e464c03bda0ae79ddd2b68e"
+      }
+    },
+    "click_bell": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-febb546bb3904fcca84d",
+        "seed": 3844042475,
+        "frames": 77,
+        "segments": {
+          "left": 0,
+          "right": 3
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "7f5a171d956dab4ec086e6e8366e180f036ac77207595d2735287d5ec1e21bb9",
+        "identity_sha256": "7cfcd11fddbd72e1ff529082fc36caa1f966c6da9b631d02d2d59e09c90f8e31",
+        "validation_sha256": "a05f45a2ded49e9c9d2ee20e9e135ea28e3f2afbe56cbb840ab85b03f49a2edb",
+        "export_sha256": "df5a3d821bfd94217e01a0e0f8ef2e8be77e37bbe86b6f2514227e79a1a49e85",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-febb546bb3904fcca84d",
+        "dataset_sha256": "5d739399623b068d2f6b610217bf0fffb2a07ce695dafa88db35076e024d456d",
+        "export_id": "export-ab8a36e300a747ab8408597db74ae5a3"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-17eb5216c6644ce1a141",
+        "seed": 3844042475,
+        "frames": 77,
+        "segments": {
+          "left": 3,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "a7b2aa50a4c0676386c4208d7d4e324afbcc740d186360a3feff82aa31213760",
+        "identity_sha256": "a0c74df1095c3be1217e9d0789154cba0c1a96432ce4610038d1eddf2618b20b",
+        "validation_sha256": "e0a45832c24b1ceb603db20cbb0f3cda4566ca34a63173acd2d558ac207f6c01",
+        "export_sha256": "2fdb804bfba3f7eaab1c2ec540eea69675ff61bdd99cdf8040b13530fff978ab",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-17eb5216c6644ce1a141",
+        "dataset_sha256": "b0dbd0170b0ced883420e278b50aeb20fb339f63e0321d7c80c516bf746dcb63",
+        "export_id": "export-5afaef474863436bbab2431b2c6f1344"
+      }
+    },
+    "dump_bin_bigbin": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-adbd85104c1c4907af42",
+        "seed": 2803297958,
+        "frames": 332,
+        "segments": {
+          "left": 9,
+          "right": 7
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "a06ad0a10bfc23e299679e95300bfe3e80b7fdca0ea322228401cec7985f8c57",
+        "identity_sha256": "77f9bd2a2d7c964217b0fd6f36cce380b295163b9307bf12e7c021d7b6e332d3",
+        "validation_sha256": "7d1c338eda2865d3f71f364b6404272673b8ae508ffda2612776fbf92c85d632",
+        "export_sha256": "42335c2f71ba1c9a188927a69e11fb8866e4aedf7523aee60570186f7f1f86a9",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "unstable_initial_scene",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "场景初始化 · UnStableError"
+          },
+          {
+            "index": 1,
+            "reason": "unstable_initial_scene",
+            "seed": 1930590470,
+            "status": "rejected",
+            "observed_reason": "场景初始化 · UnStableError"
+          },
+          {
+            "index": 2,
+            "reason": "unstable_initial_scene",
+            "seed": 2808384333,
+            "status": "rejected",
+            "observed_reason": "场景初始化 · UnStableError"
+          },
+          {
+            "index": 3,
+            "seed": 2803297958,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-adbd85104c1c4907af42",
+        "dataset_sha256": "bc328d19911de4f7773e185460ee56c2d2ff0c44908036486bcf252f9ece5a8a",
+        "export_id": "export-df607bb0a080437f9b44049eceed4db9"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-292cb069b6564877ad89",
+        "seed": 1125846100,
+        "frames": 173,
+        "segments": {
+          "left": 9,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "a75fd9106d9f719d0dd53e44e4931a1646857bfbce57b4f1b266657c41bc117d",
+        "identity_sha256": "8adef467c695639165d421dce430ee577dd9ac6e8dcb9cff701d63f3b462a675",
+        "validation_sha256": "f33e2d4d446013de7f2453c823e98227251ac7a2fb253c9e68e00c6fbc2645a9",
+        "export_sha256": "0582443561c6306b9256795b09ad8ac53a06ec257bbdb97e9cd69d82bb95148e",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "unstable_initial_scene",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "场景初始化 · UnStableError"
+          },
+          {
+            "index": 1,
+            "reason": "unstable_initial_scene",
+            "seed": 1930590470,
+            "status": "rejected",
+            "observed_reason": "场景初始化 · UnStableError"
+          },
+          {
+            "index": 2,
+            "reason": "unstable_initial_scene",
+            "seed": 2808384333,
+            "status": "rejected",
+            "observed_reason": "场景初始化 · UnStableError"
+          },
+          {
+            "index": 3,
+            "reason": "unstable_initial_scene",
+            "seed": 2803297958,
+            "status": "rejected",
+            "observed_reason": "场景初始化 · UnStableError"
+          },
+          {
+            "index": 4,
+            "seed": 1125846100,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-292cb069b6564877ad89",
+        "dataset_sha256": "774b7969efa8250415a3ff5ccf4c7a6a068118b2334aaf3aecc207dd3260eec9",
+        "export_id": "export-0a4ce154c1e344238ad2093b1b97c413"
+      }
+    },
+    "grab_roller": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-fd286614c52a4dee9d0d",
+        "seed": 1930590470,
+        "frames": 94,
+        "segments": {
+          "left": 3,
+          "right": 3
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "4cb805c5f201759bc5f64c0d8e2a1017d00b2dc5dac1ce03a55647200b401e46",
+        "identity_sha256": "08d5577f4141ee1ccd3da9011cad14a273ccc98c22004d0d352b608e0b1c664a",
+        "validation_sha256": "ae0ebf0a7d8e6ffcf21722f155de0413a08e1966144ec58d9f29128bf29fbad7",
+        "export_sha256": "8218e1fd0b8e8cb4cfb2a5914d282337994257ce655c0b81539160ee422e9ccc",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "planned_joint_limit_violation",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "第一阶段 · 规划关节越限"
+          },
+          {
+            "index": 1,
+            "seed": 1930590470,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-fd286614c52a4dee9d0d",
+        "dataset_sha256": "7bf786517211168bfc2e3dab238b84c11daeec6f0639528d4fc0c65af2a3fa9d",
+        "export_id": "export-5b3bb674f6e74d78853eb6939af8f9d5"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-5579e00fe5664e3e9f1c",
+        "seed": 3844042475,
+        "frames": 97,
+        "segments": {
+          "left": 3,
+          "right": 3
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "7be543eb8ac5cd510bbc036e6314afe8e0013886e4def70d6bf2124801eaddb7",
+        "identity_sha256": "a4dcc457b66dcc80c649b35172c8f28dc02866d745560740924e0a31bf31c244",
+        "validation_sha256": "9e79dbdc6202431131cca1112a228c2ccae6595a6b9c19ce5beee43ddc9582f2",
+        "export_sha256": "f5a46b6afc294a5e2f685d1def64682047d9b917adc390dbcc00a1144fef9387",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-5579e00fe5664e3e9f1c",
+        "dataset_sha256": "d8c5ec327bc08284e14011242c1a5db22639be415f81b760feb7e9ee707a7f89",
+        "export_id": "export-62744154c3574e2a9e6c01887950c162"
+      }
+    },
+    "handover_block": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-f5f88ddd5d77461cb2f6",
+        "seed": 3844042475,
+        "frames": 281,
+        "segments": {
+          "left": 7,
+          "right": 4
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "da9b7b53ce48b203dd7bcb1e0c2c92dfd7b3ecde532405a68198c88b7d3e4b59",
+        "identity_sha256": "4126d114775aed9289113a7f3a2c98d4ec6b4e4855e78fca0f03e68e0a2e6a75",
+        "validation_sha256": "691908b8ea336e8ee115c1819e24feba573061b1163c784af08f15ba811531c9",
+        "export_sha256": "427da59b4c2271f46734dcb7ad2f736e6e16472e13a3b424e33ce56633aa298e",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-f5f88ddd5d77461cb2f6",
+        "dataset_sha256": "5b75f645b6c393d1ba219f9b7a7992c69aba685eaa089d494a8a09d4c679494a",
+        "export_id": "export-d2d367ca938a48f1b88881be81b9289f"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-6e57d6a5a884427080e9",
+        "seed": 3844042475,
+        "frames": 279,
+        "segments": {
+          "left": 7,
+          "right": 4
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "d1be5b8399b3366fa66e30dd5a1907587bb7b6d58f709b310d70eedf0e2f4f28",
+        "identity_sha256": "71800c4d1fb77323c31d0d8941238ce93d852a0eeb05070a01ef3beff3257ea4",
+        "validation_sha256": "182a9650a90db7a94b3590e78451007744a44927d04fea47107bac3ed0afef34",
+        "export_sha256": "8e30d0d7f5c1676792ac9b46dfd42bfef800cbdb95d8e720b2272f21fd23f90e",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-6e57d6a5a884427080e9",
+        "dataset_sha256": "47afc3d4a58bc6266bf088e289411c86bca9cdb106e56ab9226fa0d8ea174f2e",
+        "export_id": "export-f30e9697dd8b40fd950277110200f233"
+      }
+    },
+    "handover_mic": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-0011e2bfc5534473a081",
+        "seed": 3844042475,
+        "frames": 217,
+        "segments": {
+          "left": 3,
+          "right": 6
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "d860452bd8e5b31bd1350cda44f2358f44daaf13e471c131b465d2c689c97a46",
+        "identity_sha256": "bb2871661b372d6293fa8b0c93da39848b6c4e50d2cc30b79ea72719f7e8682f",
+        "validation_sha256": "afa40fbc2fea2a8f5f98891226e7706da88b249fad2831be5fc7a6bc7055f00a",
+        "export_sha256": "c2976206d51c615caa8d26a0b2547585026c767d8cf4c30367bc32d584de4bef",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-0011e2bfc5534473a081",
+        "dataset_sha256": "daee6b41b6c85988b53e6a00f243f39d14d75482241d4d09502c67c1eef2693c",
+        "export_id": "export-acbf9476332a4cd3bebe625edf0d6490"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-0e0afe01e4854771ab16",
+        "seed": 3844042475,
+        "frames": 219,
+        "segments": {
+          "left": 6,
+          "right": 3
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "88e33da09303003f6016f3c2818daaa53472ff9b97192896edb21bd5eea99187",
+        "identity_sha256": "7562c4a6872b4d960aa2fe63ddd596c8b868d251737e82f15fd1a708cd1ac613",
+        "validation_sha256": "dbcff7140fad1bfb15ab520facc27a4b490653d19921acb221ed40dad3e34db7",
+        "export_sha256": "d14eca86d60d3742b4f3afe01d76d7631a9f48df166223c94aa4338f91db8a4b",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-0e0afe01e4854771ab16",
+        "dataset_sha256": "37675a035d1b7db3ba8f4e1ba119c2a21211f41f08c25755bcda7f9eaeda1f67",
+        "export_id": "export-39ebc44a9d8643229ef7e88900cc6142"
+      }
+    },
+    "hanging_mug": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-d867d57e1cbc4500adb7",
+        "seed": 3844042475,
+        "frames": 329,
+        "segments": {
+          "left": 7,
+          "right": 6
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "598edbad776328647f066f1058625da5f506da9d7f0fb32fda09b47b4c3e3465",
+        "identity_sha256": "79cb2b1d3221566f6ef469fe00de6053789c474c03b299c9fa3edf41ee831fe6",
+        "validation_sha256": "267f57644a40a4d724c20f04ab9c187f2748657ea94f66a8d0f708c0374fc4f6",
+        "export_sha256": "4761465bc336d92405b82a78d5d4910eb9fbcf70fc049761d18f4f92564f277c",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-d867d57e1cbc4500adb7",
+        "dataset_sha256": "6b1445ba316d97f423a15187c85cfff1fa966dc17edd3d51613f97d3ee36df31",
+        "export_id": "export-ba7d185e72d1439e8d4d36ff1087f00c"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-58410e5b727340339aa4",
+        "seed": 2808384333,
+        "frames": 335,
+        "segments": {
+          "left": 7,
+          "right": 6
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "4d2ba738e09ef9743502380d108598685080cca8fcbf17174442f94905bfa951",
+        "identity_sha256": "71ec81de7b7677928ff3752f9e7813fc4c923884f5784e109f61f77e0fbef3f9",
+        "validation_sha256": "9c3cd79b934fcc4993f24daee94f20ead4d21fcd2a682f469f0b1b3f79065b68",
+        "export_sha256": "19226b60724ff6f0c001c495cc9d0c5d93decdaad73ffdc48211b3fa7d6d569e",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "native_task_failure",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "原生专家未达到任务成功条件"
+          },
+          {
+            "index": 1,
+            "reason": "native_task_failure",
+            "seed": 1930590470,
+            "status": "rejected",
+            "observed_reason": "原生专家未达到任务成功条件"
+          },
+          {
+            "index": 2,
+            "seed": 2808384333,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-58410e5b727340339aa4",
+        "dataset_sha256": "952fc64525edb203cd1657694f7b0ad1421cb178dcc15c74d6cfdf605b5f623a",
+        "export_id": "export-bd4e9760a2ad4174891dc8fb6bbd350c"
+      }
+    },
+    "lift_pot": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-af9e549806444a8c817c",
+        "seed": 2808384333,
+        "frames": 107,
+        "segments": {
+          "left": 3,
+          "right": 3
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "88d454c16d605202f2f801ab2d986385c5ae6c074e3b657fd2134b3fa786eeef",
+        "identity_sha256": "4289dc6966b7b5795e8e803f2eab2f7a3bfd60c8ab25e4e27118156612e6831e",
+        "validation_sha256": "7924991e522941f70914b4d87064d18449fb4a78bbbe06b229627d69b8f9a2a5",
+        "export_sha256": "7181c10899651df0f4c9b2c8828e774d0f399a61212658d631813c4f88bbe8db",
+        "source": "previous_four"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-b863b5dc994347b38cfb",
+        "seed": 960195042,
+        "frames": 111,
+        "segments": {
+          "left": 3,
+          "right": 3
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "f85b0854317c8e0c70a69ad9cde22ef181090f5a7950e660f225550af4228f6b",
+        "identity_sha256": "7400459cabe7b1f741482aac3cd08f159e0956a953e37d27db8e041ea02b032d",
+        "validation_sha256": "626ba7604ff9cad7cd9e62483d39aba33b293c9a2ccabc133a47d30d5879c340",
+        "export_sha256": "d286c16896f1ddd636b1f0e7532e14d3764c17fed4ea0046ef90732cc7fb83d5",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "motion_plan_failed",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "第一阶段 · 运动规划失败"
+          },
+          {
+            "index": 1,
+            "reason": "unstable_initial_scene",
+            "seed": 1930590470,
+            "status": "rejected",
+            "observed_reason": "场景初始化 · UnStableError"
+          },
+          {
+            "index": 2,
+            "reason": "motion_plan_failed",
+            "seed": 2808384333,
+            "status": "rejected",
+            "observed_reason": "第一阶段 · 运动规划失败"
+          },
+          {
+            "index": 3,
+            "reason": "motion_plan_failed",
+            "seed": 2803297958,
+            "status": "rejected",
+            "observed_reason": "第一阶段 · 运动规划失败"
+          },
+          {
+            "index": 4,
+            "reason": "motion_plan_failed",
+            "seed": 1125846100,
+            "status": "rejected",
+            "observed_reason": "第一阶段 · 运动规划失败"
+          },
+          {
+            "index": 5,
+            "seed": 960195042,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-b863b5dc994347b38cfb",
+        "dataset_sha256": "162b6f580b3ad097ab9348a371f6e4d7c8a82ac9c0f91a096cf82c9f4080dbec",
+        "export_id": "export-802cc5a13eaf4ab6adc954f83540dd79"
+      }
+    },
+    "move_can_pot": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-c3b165476dea4809ad7d",
+        "seed": 3844042475,
+        "frames": 147,
+        "segments": {
+          "left": 5,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "796da1b5b8d50e96c9c2a7b10d83cb7a06f0ada1b77022950f0af8c0675fe3d7",
+        "identity_sha256": "46dbd6e4ab4d034fe41f24ee6e3b73dfe71f139bed960da8ef0e411406f6c5e1",
+        "validation_sha256": "0e9f24f7a89ca3578ea1c35bb0bed6957dce09a570db285afbd3bd25a029d54e",
+        "export_sha256": "a6c60fc572f023d334b119616ed390cad0f97ee3c5abcc5469d29a35b1b20a16",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-c3b165476dea4809ad7d",
+        "dataset_sha256": "002a262c9d9c2d20ce1b0703f21c45ce5cc9082c1bfe63900519a5f53880d242",
+        "export_id": "export-b1db7d055fbb4a6da82e325e8a97729b"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-fc3f68da6a0d4fe6b4da",
+        "seed": 3844042475,
+        "frames": 144,
+        "segments": {
+          "left": 5,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "6bd888f3be46de241ba74d68636e3a0db20fcee699c74031f352f5ed8be72a31",
+        "identity_sha256": "c6dc5749bcbd9fe78d421f0a5959be2aabc7048d9e42d8654a8fea3e973e02c6",
+        "validation_sha256": "d32ecc3a442a7b0aaabae72e5cd71472d5abe779a5cd1aea6e9a299af73dfd9f",
+        "export_sha256": "b68821fb1f557ee6d13481a061710996348945c0de0130ef9e3133530cb78996",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-fc3f68da6a0d4fe6b4da",
+        "dataset_sha256": "1bdfeec514f4209c23eaa68b011e42c1ea6bb5154db3e952e4fe46f5b035b368",
+        "export_id": "export-8e29c3fb00fc44c38864f96e2b91b0e1"
+      }
+    },
+    "move_pillbottle_pad": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-92628536d1244c67aefb",
+        "seed": 2808384333,
+        "frames": 146,
+        "segments": {
+          "left": 0,
+          "right": 5
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "14147124bd453e6cf9a16cbdd0001a6bd06bb162eec42f6f1d47afd9d12946ec",
+        "identity_sha256": "d18ba2aed7fcec31ffca626dbf4e61d8a48a8af2187a43b112e1dabc4ae1c65d",
+        "validation_sha256": "fba3ab83219e9ac7cdcafda40aaaafc6847219ee31f2d267271c3139bbb11469",
+        "export_sha256": "a02940ccb05d1c2fb15df47fde69e613d9fbadf1c2e1a125fb8895f820b97fe8",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "motion_plan_failed",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "第一阶段 · 运动规划失败"
+          },
+          {
+            "index": 1,
+            "reason": "motion_plan_failed",
+            "seed": 1930590470,
+            "status": "rejected",
+            "observed_reason": "第一阶段 · 运动规划失败"
+          },
+          {
+            "index": 2,
+            "seed": 2808384333,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-92628536d1244c67aefb",
+        "dataset_sha256": "aaf78d78fc4c79b54dd36205c31773b1bf43583006edbc91f059d817c0053714",
+        "export_id": "export-7e4310fd6c514b56bca4a633967a4d42"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-5505c814e8174c62ad1c",
+        "seed": 3844042475,
+        "frames": 147,
+        "segments": {
+          "left": 5,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "20e6fced119b7ae3b2c2a7b6cb90fe7a3178c31a3fb36e31a13549ae6569ad18",
+        "identity_sha256": "2b617e9fe0e59be85ac1a7177457b7e546e387ceb37bfbe9549150604cd8ad85",
+        "validation_sha256": "09164d64f9aae490425454e72e1cbe05ec003dd12bbd08c3f0d1ef7e43fff670",
+        "export_sha256": "20ca4cea1f47abc8a2be4f8aff8f96da29accbdd159264814a043b6ef22d66ad",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-5505c814e8174c62ad1c",
+        "dataset_sha256": "91ca54379e5a91be81d0434127c2aca6c4962d79bd3c4bb41d609554c4d41151",
+        "export_id": "export-40cb8d2562784f749dc2a921b54c21fd"
+      }
+    },
+    "move_playingcard_away": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-b04890f636a9491e957e",
+        "seed": 3844042475,
+        "frames": 115,
+        "segments": {
+          "left": 3,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "6c3cdb06d2eb818781e763ba4cbe2c65a506e28db1cb158788f8b422e307e91d",
+        "identity_sha256": "87cc09f2b6e4a6891e0531b5108d83f618428ed8e5276bc97bc7593b28ca9197",
+        "validation_sha256": "0d16cbf8cbc9be15e0ab6a95245698df489269674f709941484da99566bf5d1d",
+        "export_sha256": "b77ef9d61a546c134f834e19b144499fe1f1753b5d6c8122200ed18095a19d71",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-b04890f636a9491e957e",
+        "dataset_sha256": "176a906a9a14ff1dbb77aa53cbcc5845ed13f5bd6e5c0310f662e798b1d351d3",
+        "export_id": "export-17cf6130e63d4617bb89ebcd6e9a6d90"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-f4ce13145f15439da313",
+        "seed": 3844042475,
+        "frames": 116,
+        "segments": {
+          "left": 0,
+          "right": 3
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "fcc21c95247d70b016c610b35b5da558e197faf92f1433473dad3881d1ba0e74",
+        "identity_sha256": "228bf452779049cc0f52502eae75a4b45c13bec682372103ef50313c8bcb8213",
+        "validation_sha256": "b2fd5cd92932dc4f4385a9e44ca0a2b29495aa099e706fca8f4bb8d6b028ec20",
+        "export_sha256": "e4a1c740872aa190bc86e92c6397db0979658006ad625cd499a932db9524c361",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-f4ce13145f15439da313",
+        "dataset_sha256": "4ce740220ae59d7d88a379dddf3680a79985ed2d51cf1fa16d81f42fe773ed0c",
+        "export_id": "export-bd3a1661deea48139650f3e46b8c013c"
+      }
+    },
+    "move_stapler_pad": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-aa1486f93ecd44bd9ef1",
+        "seed": 3844042475,
+        "frames": 142,
+        "segments": {
+          "left": 0,
+          "right": 5
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "f267c9795dba45f56cdbb6167b9f1659cda99e61f8f43c5d0bfdeeeb6b8ffc2a",
+        "identity_sha256": "f690e6c19e1a3fbd7f95c55153f8e594c904ab1a3fcd79ebe5d2846ee68af3f4",
+        "validation_sha256": "b8811f7571c19f78cf267194801393e5a15bd5e64f7b5421f9be993004a5f53b",
+        "export_sha256": "0a03069fb64e5c4486563fc108d3fa608a265f6a58295fb7423d89d386560cca",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-aa1486f93ecd44bd9ef1",
+        "dataset_sha256": "5fcd36c0ebd329fed706f138d6a0b04ddb9b9c95cdd5249aeb82e0d12ca76dbd",
+        "export_id": "export-3bd956153a91474391d910c47b356785"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-7b56f3ba66704b6b87ed",
+        "seed": 3844042475,
+        "frames": 154,
+        "segments": {
+          "left": 5,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "f4c558328a39a901e6f08768cd2cd0b6f5d85d7cc3870028ce26e592e1bb38df",
+        "identity_sha256": "511eeca063060269708e09d293453d79a11124e1b0b560f3718974b729775a73",
+        "validation_sha256": "5d629d7cfd0a343e114e0e840472510059dc5b72e26b6bb237c6fdf734f1bfd9",
+        "export_sha256": "7e0b0c5978e22ee174958f7007ba4ab8d7c7a29af24217ce2b5b0dd8c2429210",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-7b56f3ba66704b6b87ed",
+        "dataset_sha256": "cce45dbb23d65fdc29819e5e74a0221ad4d3a211088ec0b7dc4b383495f679fe",
+        "export_id": "export-8164dd49b85e4a438b619dd3232c39e5"
+      }
+    },
+    "open_laptop": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-74f6e26d3d2a4f539aff",
+        "seed": 3844042475,
+        "frames": 224,
+        "segments": {
+          "left": 6,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "db6a0fd61ee475ecf45a891f994316159e36c3eb7dea05b19ba6219d74f37b67",
+        "identity_sha256": "21043fcd4e9e628767e83305aecf15d2b098f5ee07987151b5726fd5fd3d438e",
+        "validation_sha256": "2fb7a7b39781cd7a1976520d56c9e9594a60dd914a2b2eac8bd81f0dcfc9363c",
+        "export_sha256": "0ec23d6e3915e0e051dd1135b03e0fc5cd8b4b09e4a89d32e56c108891fb54fd",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-74f6e26d3d2a4f539aff",
+        "dataset_sha256": "aad38e1fb1a63fc3b6ea6ea7b933308d403f7dcaf9de8a18f54c5be663085bed",
+        "export_id": "export-69872fa417834012b7cf37aa803a31f3"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-b78d07472fd1419ba854",
+        "seed": 3844042475,
+        "frames": 158,
+        "segments": {
+          "left": 0,
+          "right": 4
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "b8294a37f6fcf9c9904de9aea57b6afd0bc2217d60f4d5108318dae308f3279d",
+        "identity_sha256": "00d9ddf3c21f44f389bcd27a0dd98429c97f0207bda8195054fec3b0b0b4ebf4",
+        "validation_sha256": "b10d2a4a64d2cbccd666240442f08d7e25850d5408e2eab0ae408340a33f6008",
+        "export_sha256": "b74be40455346d4f6bb483e78f6a65908b8e801ef2b58fa04269a2da9459fa99",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-b78d07472fd1419ba854",
+        "dataset_sha256": "6dd7f4c86b606114cad2a46f371c26dd6fff5e3dccf0dae1e247a4ee0fe066aa",
+        "export_id": "export-df0d7eb08ce04d8fb23c1152ff4c5eb9"
+      }
+    },
+    "open_microwave": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-5e682baa9fb34c7e8f19",
+        "seed": 3871314175,
+        "frames": 486,
+        "segments": {
+          "left": 14,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "7502b007bd303badf554cffb15af6d35057fa3085f138d88fde2c836719e3980",
+        "identity_sha256": "bd1f8847b60c1f84fd41e9ebf58a7860771fe638174e591c92f159a0427b7153",
+        "validation_sha256": "4fba36474ba9d5f27259bd07f1961b974b142a5e7c77edf69474ff4f3a4a26d6",
+        "export_sha256": "d880159716e7062bc74eab7090735175614b90c9f45d373228911479c6fb9312",
+        "source": "remaining_96",
+        "master_seed": 43,
+        "attempts": [
+          {
+            "detail": "target_pose cannot be None for move action.",
+            "error_type": "AssertionError",
+            "index": 0,
+            "reason": "native_execution_error",
+            "seed": 1596486152,
+            "status": "rejected",
+            "observed_reason": "原生任务执行 · target_pose cannot be None for move action."
+          },
+          {
+            "detail": "target_pose cannot be None for move action.",
+            "error_type": "AssertionError",
+            "index": 1,
+            "reason": "native_execution_error",
+            "seed": 2542437869,
+            "status": "rejected",
+            "observed_reason": "原生任务执行 · target_pose cannot be None for move action."
+          },
+          {
+            "detail": "target_pose cannot be None for move action.",
+            "error_type": "AssertionError",
+            "index": 2,
+            "reason": "native_execution_error",
+            "seed": 1261598725,
+            "status": "rejected",
+            "observed_reason": "原生任务执行 · target_pose cannot be None for move action."
+          },
+          {
+            "index": 3,
+            "seed": 3871314175,
+            "status": "accepted"
+          }
+        ],
+        "earlier_jobs": [
+          {
+            "master_seed": 42,
+            "job": "gen-c08c499286044d65b77a",
+            "stage": "native candidate generation",
+            "error": "生成达到冻结的数据字节预算",
+            "candidates": [
+              {
+                "index": 0,
+                "reason": "motion_plan_failed",
+                "seed": 3844042475,
+                "status": "rejected",
+                "observed_reason": "第一阶段 · 运动规划失败"
+              },
+              {
+                "detail": "target_pose cannot be None for move action.",
+                "error_type": "AssertionError",
+                "index": 1,
+                "reason": "native_execution_error",
+                "seed": 1930590470,
+                "status": "rejected",
+                "observed_reason": "原生任务执行 · target_pose cannot be None for move action."
+              },
+              {
+                "index": 2,
+                "reason": "byte_budget",
+                "seed": 2808384333,
+                "status": "rejected",
+                "observed_reason": "平台路径重放录制 · 超过单回合 512 MiB 上限"
+              }
+            ]
+          }
+        ],
+        "dataset_id": "dataset-gen-5e682baa9fb34c7e8f19",
+        "dataset_sha256": "4c340f398d120d1f8f6f1f3ec52734a705e273e9cbd88a34801302fe7966ad45",
+        "export_id": "export-59aa3bacf9c543cb839c8944be5da603"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-dbdb773f1a5f465f9798",
+        "seed": 3246885650,
+        "frames": 456,
+        "segments": {
+          "left": 13,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "91a11a57a4b9d72fd4f3c39fa6ba4fb694dde344e446cd833bf99466a6fbea69",
+        "identity_sha256": "bc2e11ea53377128affa25680b92f14b8dc09562bd8439b385886f77e75947ed",
+        "validation_sha256": "75e991117ecdde2bc767d7e52c9bc965ae5b64f6fc08b2bb5f93c370252725b8",
+        "export_sha256": "e80189bf3c39df1247a565ae00841c01388eaebc24d0b0cda0dfd352a63e8a0b",
+        "source": "remaining_96",
+        "master_seed": 44,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "unstable_initial_scene",
+            "seed": 690940575,
+            "status": "rejected",
+            "observed_reason": "场景初始化 · UnStableError"
+          },
+          {
+            "index": 1,
+            "reason": "unstable_initial_scene",
+            "seed": 2217333001,
+            "status": "rejected",
+            "observed_reason": "场景初始化 · UnStableError"
+          },
+          {
+            "index": 2,
+            "reason": "unstable_initial_scene",
+            "seed": 3659611692,
+            "status": "rejected",
+            "observed_reason": "场景初始化 · UnStableError"
+          },
+          {
+            "index": 3,
+            "seed": 3246885650,
+            "status": "accepted"
+          }
+        ],
+        "earlier_jobs": [
+          {
+            "master_seed": 42,
+            "job": "gen-862c17f762ac4e3bac04",
+            "stage": "native candidate generation",
+            "error": "生成达到冻结的数据字节预算",
+            "candidates": [
+              {
+                "detail": "target_pose cannot be None for move action.",
+                "error_type": "AssertionError",
+                "index": 0,
+                "reason": "native_execution_error",
+                "seed": 3844042475,
+                "status": "rejected",
+                "observed_reason": "原生任务执行 · target_pose cannot be None for move action."
+              },
+              {
+                "detail": "target_pose cannot be None for move action.",
+                "error_type": "AssertionError",
+                "index": 1,
+                "reason": "native_execution_error",
+                "seed": 1930590470,
+                "status": "rejected",
+                "observed_reason": "原生任务执行 · target_pose cannot be None for move action."
+              },
+              {
+                "index": 2,
+                "reason": "byte_budget",
+                "seed": 2808384333,
+                "status": "rejected",
+                "observed_reason": "平台路径重放录制 · 超过单回合 512 MiB 上限"
+              }
+            ]
+          },
+          {
+            "master_seed": 43,
+            "job": "gen-74b837b3208e46c2abae",
+            "stage": "native candidate generation",
+            "error": "生成达到冻结的数据字节预算",
+            "candidates": [
+              {
+                "index": 0,
+                "reason": "motion_plan_failed",
+                "seed": 1596486152,
+                "status": "rejected",
+                "observed_reason": "第一阶段 · 运动规划失败"
+              },
+              {
+                "detail": "target_pose cannot be None for move action.",
+                "error_type": "AssertionError",
+                "index": 1,
+                "reason": "native_execution_error",
+                "seed": 2542437869,
+                "status": "rejected",
+                "observed_reason": "原生任务执行 · target_pose cannot be None for move action."
+              },
+              {
+                "detail": "target_pose cannot be None for move action.",
+                "error_type": "AssertionError",
+                "index": 2,
+                "reason": "native_execution_error",
+                "seed": 1261598725,
+                "status": "rejected",
+                "observed_reason": "原生任务执行 · target_pose cannot be None for move action."
+              },
+              {
+                "detail": "target_pose cannot be None for move action.",
+                "error_type": "AssertionError",
+                "index": 3,
+                "reason": "native_execution_error",
+                "seed": 3871314175,
+                "status": "rejected",
+                "observed_reason": "原生任务执行 · target_pose cannot be None for move action."
+              },
+              {
+                "index": 4,
+                "reason": "byte_budget",
+                "seed": 2340223087,
+                "status": "rejected",
+                "observed_reason": "平台路径重放录制 · 超过单回合 512 MiB 上限"
+              }
+            ]
+          }
+        ],
+        "dataset_id": "dataset-gen-dbdb773f1a5f465f9798",
+        "dataset_sha256": "eba9eb77693a8c5d9bd9dac2135acbcb0437479d526bbd3e14740da4ceefa205",
+        "export_id": "export-04fc411a2b12491b883378e4aa1bbc5f"
+      }
+    },
+    "pick_diverse_bottles": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-cd90980c57bb439aafc1",
+        "seed": 1930590470,
+        "frames": 124,
+        "segments": {
+          "left": 5,
+          "right": 5
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "622e166fd24b89e70a518f286381b3dea7a5bd3a2431dfca164cea09a2d191af",
+        "identity_sha256": "e324641df459f08bc10222c084c0674e917abe831e94ecc467045ed0016c1573",
+        "validation_sha256": "d32e2793a8b48bad9bc6f82cbaef4e3605a93d27873b53ecff892fe2d0468255",
+        "export_sha256": "40dc946947c20a0c6ed6a13a090dfba7a22da8aaf937354dc037d6afa94bff3c",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "motion_plan_failed",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "第一阶段 · 运动规划失败"
+          },
+          {
+            "index": 1,
+            "seed": 1930590470,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-cd90980c57bb439aafc1",
+        "dataset_sha256": "5c4ad01aa360d5e59511d8858cf4ad511b9e6f9c02ddda0bf3e6c477818dd290",
+        "export_id": "export-54900722857b4e53995a2cbd55116879"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-f5150bddb5ff4176a355",
+        "seed": 3844042475,
+        "frames": 124,
+        "segments": {
+          "left": 5,
+          "right": 5
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "9320f04e7b7a95d220028e28c35a09fb1cae6dc685901ca87b141426ed4c4a56",
+        "identity_sha256": "428c3258c4a455370231f686af03c113b1ab58ff75ed17e59d963c9f5d87b218",
+        "validation_sha256": "43e263b41f6680a3a118ee93267cf024028956a63c077b34184a6d048f56205a",
+        "export_sha256": "3f2e3a855b35b8cff0de45215efbaf1271ce1e125a6b04782de6c4f25f70e64a",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-f5150bddb5ff4176a355",
+        "dataset_sha256": "7061b7b501e9dc672768b88239e0870694a01a00e7d1296db7180f9a0f301e37",
+        "export_id": "export-7f09a311c8ea4786932103bbfe8524b7"
+      }
+    },
+    "pick_dual_bottles": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-d8434c8d8bae4e0db566",
+        "seed": 3844042475,
+        "frames": 121,
+        "segments": {
+          "left": 5,
+          "right": 5
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "67e41c4b1e12742b089309654645f4613e5bb9fc751542e26757a5ed50bb721d",
+        "identity_sha256": "0ce682732d1dacc06dd442ec358d83d19c2d9865145c18bfeb28ca8a7a77c635",
+        "validation_sha256": "4f834aa1437fe21aedc7d88772d640081f9754a7253489ca055ec90fe642d190",
+        "export_sha256": "c8cf75f53cc110ab7e937ad8709ba8922e3649d76014a38660987de409395e61",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-d8434c8d8bae4e0db566",
+        "dataset_sha256": "a78c33b76cf136cad4ac93ab3a91d80af79cd352ec51895654bafc2fffb3aa53",
+        "export_id": "export-4232e0fc0e7f4e08ba4d1322d82bcb16"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-3370418bd134498eb71a",
+        "seed": 2808384333,
+        "frames": 116,
+        "segments": {
+          "left": 5,
+          "right": 5
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "5c1758b814cc66e39f07634b6405f869b28c75ade960253709227f1fc0f8d586",
+        "identity_sha256": "e6fb51a89aef2ea502e7aeb8c848c008e546ce0ac5f04b0d9f0b298e6a949bea",
+        "validation_sha256": "f9f54d4fcd1f3da069ff698299c3ba237933221bf9df5dbac9dae5871584d149",
+        "export_sha256": "2d157aea6c967fd3d41347c38e5d793fd092a53f54596dc210e62d5fdf7cf6dc",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "motion_plan_failed",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "第一阶段 · 运动规划失败"
+          },
+          {
+            "index": 1,
+            "reason": "unstable_initial_scene",
+            "seed": 1930590470,
+            "status": "rejected",
+            "observed_reason": "场景初始化 · UnStableError"
+          },
+          {
+            "index": 2,
+            "seed": 2808384333,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-3370418bd134498eb71a",
+        "dataset_sha256": "87faf5ea2dd1b3cf94c64494fd8fe8f7556b4d2f4d082b6d0daff8e72f8c7204",
+        "export_id": "export-1de2f807b01d4b95b2ff1a8b35563560"
+      }
+    },
+    "place_a2b_left": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-12ad90f318754c5dad6c",
+        "seed": 3844042475,
+        "frames": 148,
+        "segments": {
+          "left": 5,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "1889e9feda435b40429199359950e3ad62f1a5f6f4f14a7fe82fb9a8610d5ff2",
+        "identity_sha256": "35fe475d45c1058107994c1f51c430b954c5dd3c203db0463c91b5ff2146281b",
+        "validation_sha256": "b9c8d49832fe496dfd4601b1b2a0c25dfe99fbd1af1f42d192777af3c8aba427",
+        "export_sha256": "eb6ddfe57a918cae7c60863b249930bd4b92a93eafb1aceec6d280269b2978a8",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-12ad90f318754c5dad6c",
+        "dataset_sha256": "6e3d759f28ffc993dc3bd615f04b191295753acfdd47bd15e0a15dd1ae12982e",
+        "export_id": "export-aac6fed2c98a4d29a982abccd331df46"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-d64bd95a070f4c63aa07",
+        "seed": 1930590470,
+        "frames": 141,
+        "segments": {
+          "left": 0,
+          "right": 5
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "1e02ef045c9619114227dbd9af2500c79a4a75bdfb6419316492c29ae4ab926e",
+        "identity_sha256": "10f5a36b51837bd39c6d315f69935fbe6fe50de7b6f1099649fd45aa5025a283",
+        "validation_sha256": "c2fcf751211a0992285a4ea7050c006d6c08f49f1ea32f73f5d371603711657b",
+        "export_sha256": "2c44e4a26742e852b4d7c3a1eb294acb3607e38a8899dec643a51cecb73f8295",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "unstable_initial_scene",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "场景初始化 · UnStableError"
+          },
+          {
+            "index": 1,
+            "seed": 1930590470,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-d64bd95a070f4c63aa07",
+        "dataset_sha256": "f1664929cbef79ddce8c99548a6280250ed0c359173b469fef9c5263bb866342",
+        "export_id": "export-8f589d079f5c48b2ba838e9c2a293129"
+      }
+    },
+    "place_a2b_right": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-b35b5b7b42054cc7a451",
+        "seed": 3844042475,
+        "frames": 145,
+        "segments": {
+          "left": 5,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "820ae35c16ab3cf7d5ac938fb52cc272a120e0110f9dc1a9d857fc697fda1960",
+        "identity_sha256": "1e38f1b543947692ae82c383761c75525b6a903891cac928e83523a0820e45f9",
+        "validation_sha256": "26e58e1534d65152e4d59910f2e75df3e4c22451e362ae0478b9676c97760e45",
+        "export_sha256": "9cafba390d9c36238434d30d04caedac68566124f0e782edb30dea95bafdfb47",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-b35b5b7b42054cc7a451",
+        "dataset_sha256": "441c7a6c940328ed0f0e75fb1bf3903308828fbc1306d21155e7e7bd51cf7c09",
+        "export_id": "export-765a96b26fd24b17a03ad966ac4a3a02"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-f2fc3c5e4fd34227bbb0",
+        "seed": 3844042475,
+        "frames": 146,
+        "segments": {
+          "left": 5,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "932343c04ebb83e9004216b6b36d05110ac07f4cce2a42cc13a6dba479d06175",
+        "identity_sha256": "92f31b96d641eeb1d22e7b183c05ddc3990f5afe51e057cdc0c5ec6d459312f3",
+        "validation_sha256": "d752c88e334eb1ba01c9924fdf4ef17be3561ed04164ec2236d9a8a5b574670d",
+        "export_sha256": "d106394c8e2131bc01aadf73c4c7479088d58f8465dede6749dec6611d1c34bc",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-f2fc3c5e4fd34227bbb0",
+        "dataset_sha256": "e8e1102086b469e7bf51929d5d9652eca3fa9fb5f0270b6f00e48c40dd7119f1",
+        "export_id": "export-ce14c105f8c441c9a746ab7a5003be08"
+      }
+    },
+    "place_bread_basket": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-b22633b0656f44b4898f",
+        "seed": 3844042475,
+        "frames": 225,
+        "segments": {
+          "left": 7,
+          "right": 5
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "c13ceb4398fbcac1b17c9f1d6426409e20373c15cea06d0df900aef617f4e5a7",
+        "identity_sha256": "338414a2c93b3dc1798ab329c994c643228e2e57e8a2fc9530d273e6ee4449c9",
+        "validation_sha256": "2abb39683f4035c18753ce386a6d6566b34239f89cca0db70d72bf1e9dfafafe",
+        "export_sha256": "1f6f90f434204b57c5f78fa7e95c8fdd7911f79140002490ac03bed8dfe1e5f0",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-b22633b0656f44b4898f",
+        "dataset_sha256": "bd5788b9d04023746980460ca5a73ec8f528312d2cbba11b1019204e6cb5792d",
+        "export_id": "export-b63b1c6dcd1046c2b7c8b1fbeaf13571"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-61ab3b52a870423d848f",
+        "seed": 3844042475,
+        "frames": 311,
+        "segments": {
+          "left": 11,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "6061086836ea13930fd5ad3d26571829c1fdd3861f4cb97eef54fafee39a3181",
+        "identity_sha256": "c9a4f072ca65fc85fbaae4c27aa45d46d989eadac8f73b1650dbbec3440ded27",
+        "validation_sha256": "92e31e05497713eb984dbec08a54d30dd39a5b2db8396727db12ca5e32b1a179",
+        "export_sha256": "1faae6f09fb5ac9a3ee8b19373a6d21ce68aa86b0c18177356eacb88f5197920",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-61ab3b52a870423d848f",
+        "dataset_sha256": "a349ea47b4eb8f20dcc9179aa58a9924716b7a6bb02279b46830728fc54253ec",
+        "export_id": "export-702e01d21bad4c7296295e5090c9a437"
+      }
+    },
+    "place_bread_skillet": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-098c277332a245c8a100",
+        "seed": 3844042475,
+        "frames": 161,
+        "segments": {
+          "left": 5,
+          "right": 4
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "fecd22e2a4281f09441fa3e017fff7047efc7ecff53216ee38f0ac01c1f16a2c",
+        "identity_sha256": "6d18c8e00d1213c95da912bcbe8b0fd726ecfe70314915d6a8653ab1dc7389a1",
+        "validation_sha256": "3d9b7c76cd605bc799a1883cdfca2578ac8b8d1e3f690edc2c55f304c4ce9677",
+        "export_sha256": "46f3f2c55c72728a511fa98139f51ca6adc05395983865881ea14c6440f68842",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-098c277332a245c8a100",
+        "dataset_sha256": "5383182eeab228cdf783e76f626fc04013e53a6cb3e998620d228081790cafa9",
+        "export_id": "export-d790a39452834dae9f5f09e68d980262"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-04c9ca572f7d4aad9c7f",
+        "seed": 2808384333,
+        "frames": 173,
+        "segments": {
+          "left": 5,
+          "right": 4
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "3a71bb3089b9bbb06865797e3fed0a0ca58734e372a5b1d133589b9661affd47",
+        "identity_sha256": "463c258b4f839611b4523c28f5794a04d71c56fd578194a2eb41471785cdaf06",
+        "validation_sha256": "0cf915a14cd774062182b9261e37d93f8db068e273fa9866a48b5e17680dce70",
+        "export_sha256": "1266ea04cf96cbd1944576b37f7bb3d671d6b6e32802151582c7ddd8bd63ee9d",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "native_task_failure",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "原生专家未达到任务成功条件"
+          },
+          {
+            "index": 1,
+            "reason": "native_task_failure",
+            "seed": 1930590470,
+            "status": "rejected",
+            "observed_reason": "原生专家未达到任务成功条件"
+          },
+          {
+            "index": 2,
+            "seed": 2808384333,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-04c9ca572f7d4aad9c7f",
+        "dataset_sha256": "b644653f50f711e63e4fc3603db7445f71921bffd791c68ddcc17b8bff61b903",
+        "export_id": "export-d6b1ed49f7354376b2cc3cbc4605024c"
+      }
+    },
+    "place_burger_fries": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-eb0ddf9871ca44739ad2",
+        "seed": 3844042475,
+        "frames": 242,
+        "segments": {
+          "left": 7,
+          "right": 6
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "ceb641fae8837275f3ad7ee760b23a99b6bb586ef597aed813d3a2b02e4295a4",
+        "identity_sha256": "2c3f1c54b206a01a8ac4409dcd3b5a57aaf65f0222e452f8b87f2dbde86297c1",
+        "validation_sha256": "7fe9f131515e07ecab83baad0118a15937664d2101b342baee3be8946832ee32",
+        "export_sha256": "e14497227fd1cdc3206cb807b7932de5c1c14db2391ce2ec514dba8b0063eccf",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-eb0ddf9871ca44739ad2",
+        "dataset_sha256": "33e5247db67079f0182a5f28a9bb46f0f34dc6b95365afacfdfa7a7158eda07a",
+        "export_id": "export-6a25c7d9c1af4d50ab948fee9cef858d"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-3133ca5e06d24f7cb2a3",
+        "seed": 3844042475,
+        "frames": 241,
+        "segments": {
+          "left": 7,
+          "right": 6
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "fd60104062ccdaa84b1a45e7a474fe4d707a07fc949dc79c1a0dd7fc50e90db4",
+        "identity_sha256": "27c0a0e9e652776d56a40e7f94e010f6b552e597ad5711521c6a10431dff3e8a",
+        "validation_sha256": "16d9704ff3e131210344f0ca28677faf76587c6a10874e6f18da69533cddb567",
+        "export_sha256": "b8c47f2cc722bb52cab5e06d1fb38b376ce4ec0a6a10c81201d9dc89969e4d89",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-3133ca5e06d24f7cb2a3",
+        "dataset_sha256": "8dbc1b281074de821b4bdb62f84f731a0dc8017e1e5490bd15aa1e7abba47f5e",
+        "export_id": "export-aa52ad9b3b474f02967dc23884071c55"
+      }
+    },
+    "place_can_basket": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-ffc0f83e81b74884be50",
+        "seed": 3844042475,
+        "frames": 242,
+        "segments": {
+          "left": 3,
+          "right": 6
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "fcf42f4fb80c1bb62c046fd5bd4e46d6afd946f1dc6413581d29742a6772bccc",
+        "identity_sha256": "4a8f8b4058b1a8d0704cb4c97f9b4f96a2360e81708c8a761ed92a3665d7436a",
+        "validation_sha256": "c955c535b3eb326cccbf1d481f76e00969a48649331540cdac4bde85a3da62d9",
+        "export_sha256": "43660e57945aa1356c093077468bda2aeca4f9f54244b6ec9be97eb86491276c",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-ffc0f83e81b74884be50",
+        "dataset_sha256": "20b6734a09e0bf3f22f03bab5b3e0d6b15caf66075c74e47ca326efe5f01fb1f",
+        "export_id": "export-cfe36ae197f243a98daf9fbb54613cb5"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-9846dd9ccbfd481ca1b3",
+        "seed": 3844042475,
+        "frames": 253,
+        "segments": {
+          "left": 3,
+          "right": 6
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "8be1f76fcc5a1ac9c1a85f9cfb4c9e4839df43c53fc54c673b4bb58c14a12e05",
+        "identity_sha256": "37b94f2ec37d053575baa771a244ad0411841fa7a5367893dc81a334d6529291",
+        "validation_sha256": "ac8937804963fbfe310c5675d5248f5bb51e91bb2bfb50e1ad842aa972bb8cee",
+        "export_sha256": "37ffff82af902461e4163b413b1ac5dde97d8a0bc47181eef86eb39d0d2f1a05",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-9846dd9ccbfd481ca1b3",
+        "dataset_sha256": "3a932701102d45f1ac87927cf07a4e3105e3b86e9f4aebfe71ea01490d1e30af",
+        "export_id": "export-1ea2f3c87ce24cbc85432e585c9874af"
+      }
+    },
+    "place_cans_plasticbox": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-60af61b094e94f20b8e7",
+        "seed": 3844042475,
+        "frames": 290,
+        "segments": {
+          "left": 7,
+          "right": 7
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "0b0295a7a67fc395c51340954da902b874bf8066e0892513701c2ae9cc3601b5",
+        "identity_sha256": "23c52586a6e607efd5d282ec34720d3ba2296fbb789304a07f163a1bc5ac60a4",
+        "validation_sha256": "6570fc98193802b646e77df4ca3cb4ad958cf48a745c83f3953a50fe0332074a",
+        "export_sha256": "29b9af2224569da0f0e28c21d54103ee98f9ace661d4f21bdfb2b067d6bad40e",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-60af61b094e94f20b8e7",
+        "dataset_sha256": "7993c92defbe7edbde4ca5383e858b53f986685c446e7daab54690562d433089",
+        "export_id": "export-20026444eb504185988e54863f832fde"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-96dbdbcf423b42949a74",
+        "seed": 3844042475,
+        "frames": 285,
+        "segments": {
+          "left": 7,
+          "right": 7
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "12fff7543cdfc3fee5037d1000185955be93d5eae36afa423ef5026a8e550e9a",
+        "identity_sha256": "f6f053255d364b3c52400af6311ca1ceb36e24a615e5a81e3922a0ad58f17d02",
+        "validation_sha256": "c37cc6375a5e764074d455877d7b72dfc7bb9daf24092693e189451af56406a9",
+        "export_sha256": "0aaaa9869f858e81508b7dc7ca2732e6dde8e338b656af354b37ebf6cc44d5b7",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-96dbdbcf423b42949a74",
+        "dataset_sha256": "1c1a219307091e4ba3a471a89aa2fab2d2436122ed25bfa142936684caf335f1",
+        "export_id": "export-738debcc4fd948f5a8f94636654eb5dd"
+      }
+    },
+    "place_container_plate": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-6e9dafe4e8c145f988f9",
+        "seed": 3844042475,
+        "frames": 153,
+        "segments": {
+          "left": 6,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "d3b69692f3d7374d6b0b743703bb1ef7ab9ac892498d01c0a0936ce2ed927798",
+        "identity_sha256": "990bd2d18039f69c926189cdb71208b32f62824c1d7ed2b560400bd8a3cd1e89",
+        "validation_sha256": "4eaeb78be41b1fd6556e29325474bbb0411526fe22a4f5af5e01485d4865208f",
+        "export_sha256": "1451454b1b9fcd7ed4fc11254958a7273c4c8d8aed04577a7a9fa4329cdb2aa1",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-6e9dafe4e8c145f988f9",
+        "dataset_sha256": "726bd1d3271df29ccb8d028b3c92bbbe6869cb166e8aaa25c0f2a62dae6d43f6",
+        "export_id": "export-f5b19f9819b54396b84966d50f656a8b"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-f02732e7f9a54852bb57",
+        "seed": 3844042475,
+        "frames": 156,
+        "segments": {
+          "left": 6,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "ab01f99a4a5720d296b309b45c85a043b2ff5540cf8846de5d469a14aee78eda",
+        "identity_sha256": "45b24fc3918938c53ca2274aa5763735e8fab863b3dbd3f4c100b8dcc6a21c9b",
+        "validation_sha256": "6929d1821c432ee983409b28c1704150de638ab5c0fa6a263e1d2e6474cccb78",
+        "export_sha256": "345539bf6cf14791d26344a28d7308055e5d7e75757a9cf426df7f807e01621e",
+        "source": "previous_four"
+      }
+    },
+    "place_dual_shoes": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-3193dedb5fc94c23be0c",
+        "seed": 3844042475,
+        "frames": 220,
+        "segments": {
+          "left": 6,
+          "right": 6
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "9c8f5cba7cbdf49b77157840e2fbb0f4ff22ab395bc1343840d59e92636be61c",
+        "identity_sha256": "e3fe4878003b0051f5cf195715debab346c4d358bd4170bb2495ea63e5fafab6",
+        "validation_sha256": "cdb3906982a4c6204c251710dcad2ab71e3dca573fa555dcd5423850967f5ddc",
+        "export_sha256": "ed76ed9fcd86b1582fb269557220a0b898bb4b2c365cdc682971fd9d7fe057ab",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-3193dedb5fc94c23be0c",
+        "dataset_sha256": "24d9e7757326f223fc19e9db6ad220bbb6f6bc95f848910c7884500f9d965fa3",
+        "export_id": "export-bd6eb0eae5d24e6fa9df298e11672d56"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-f7213397c4874e759999",
+        "seed": 1930590470,
+        "frames": 236,
+        "segments": {
+          "left": 6,
+          "right": 6
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "ee331c30ac6977e144856b19d4f375eda33e0937a644d2256541d48b5e96a2c9",
+        "identity_sha256": "60f73ecd0b4f0989a45ab5b3b9bf01f3a203c912eb2aad09615cde9192587bd3",
+        "validation_sha256": "a05a4b47fb174d912e5eba699146f0e0287cd9e2dfb5335c3b0db27a92a977a7",
+        "export_sha256": "de59f23b5e3c7bf0b73dcfb6d593f74ca087249365c36bdc5fb903d61a891f3e",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "native_task_failure",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "原生专家未达到任务成功条件"
+          },
+          {
+            "index": 1,
+            "seed": 1930590470,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-f7213397c4874e759999",
+        "dataset_sha256": "99a722c4a5c1e335aa1de7af6118e3cd534c142eb55e5ad317bd7ac1e3de3f4c",
+        "export_id": "export-56ce7b9e58464693ba2f423b5164561e"
+      }
+    },
+    "place_empty_cup": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-4cf672bd3ecb4e9687c8",
+        "seed": 3844042475,
+        "frames": 170,
+        "segments": {
+          "left": 6,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "185e5f00e797957afe704964e98ccdce24581f21fe574a823055bfcd2ee02319",
+        "identity_sha256": "66f3dcd0efd9439fb753d405a1de74b9a18931c64e932051b1f49a2c9035dc11",
+        "validation_sha256": "3d426d8ef3704d38056b6bbf78df426da5d075e84bdf54a47694da2fa10e0266",
+        "export_sha256": "cd3633a9b29fd9c0ef108e6608cfc967129f1c17b87764537e1f8374774b1b43",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-4cf672bd3ecb4e9687c8",
+        "dataset_sha256": "e955d99d8db587a02e7f449cac95ff2f425b65f3875720f3888aefe4dab9cbc7",
+        "export_id": "export-bbb8ac11e532490484a3a56fc5232bb9"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-4416f18fc4324225a910",
+        "seed": 3844042475,
+        "frames": 168,
+        "segments": {
+          "left": 6,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "646836f789bb24ad64176f7e124fd567b73f2f5e672d7dcd6d86f2e07d093c1f",
+        "identity_sha256": "750dcb330fb5f3d9cd591471f1ed44b74b32c7d180888cf0087efde84aa38757",
+        "validation_sha256": "f97a4e5ee658659b8baffa99c358c2868213ff1a4902eff21c171d52a54ff6f2",
+        "export_sha256": "06f3877999762f2b2c5d37a6ea118fd5afd9a9f35e5b1f2776c8a67e3e94d90c",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-4416f18fc4324225a910",
+        "dataset_sha256": "8279ad6e0c0c66abeaf0f65987d9810d82185870649764cff5ad78b38064cc6a",
+        "export_id": "export-4d172aebac8b40ffa0591a0032e28294"
+      }
+    },
+    "place_fan": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-7bc51117f8b542188c9c",
+        "seed": 3844042475,
+        "frames": 164,
+        "segments": {
+          "left": 5,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "8cce73f0ccfb508e34dfa58b5206a2f12a0c4444737bbebb20f697fc0bf979a3",
+        "identity_sha256": "44267f7ef3028e321b9d2963c1376533e2ea3985331382817912730298801c8f",
+        "validation_sha256": "76203a5e3b8f677673e5f6010e5a283e04ad7f15cacb60ed78c185b1d5199e04",
+        "export_sha256": "1e0c146f26e300f7471e6bb54c7484e06aff8db41029c928f35b8e0e2f069cd6",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-7bc51117f8b542188c9c",
+        "dataset_sha256": "3c29328e694d514e3cd44518e1b23267e23b70d688b13ca34eb9f40902902541",
+        "export_id": "export-0826a604222341a49eea1cba5bf3728f"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-01c292734c694b11b03f",
+        "seed": 3844042475,
+        "frames": 134,
+        "segments": {
+          "left": 5,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "83c073c1f309b29b672e7dcca55cf4cea6df0cafea62b3251d3134152ce0a5dd",
+        "identity_sha256": "551cd2e4f02e5a9dcf1c7f6331cde473f812dba149cb84ed6d02625794ce0446",
+        "validation_sha256": "9dccdbb2fd6da66214fd66c1bfcb41439b1e67c87e6704289dd3ef1b310df775",
+        "export_sha256": "3d33f8ad183a18de01a2d7f5804dd4349e3cae2b630862ac350d846c014ae1de",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-01c292734c694b11b03f",
+        "dataset_sha256": "7d491ceeb12654cf12300917911068137b8fe13fcf8461b137707f87767efbc8",
+        "export_id": "export-8e2a1b7210ad418daae9f941b4028179"
+      }
+    },
+    "place_mouse_pad": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-b0eac42ad6804393b0ab",
+        "seed": 3844042475,
+        "frames": 154,
+        "segments": {
+          "left": 0,
+          "right": 5
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "4c1c6169ef6fd742866d30d3cdba9050a7b8520438b1df3b708bd3286a933c49",
+        "identity_sha256": "4986bc22048abc9103a6291595345fb142b71b4848e0777ce4d819c6f155945d",
+        "validation_sha256": "2257ed92b8b71cae9b789985e2db398f46b13ab6ff9317e22b47876fb3f0c926",
+        "export_sha256": "9631cb5ec9ef04bdd6007bb6a535ee46960cf08fddc51e3cec9aa4a9326901f3",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-b0eac42ad6804393b0ab",
+        "dataset_sha256": "f12efe3c35086d349be709a67a0b205a750b27e5793b303b49650f006b8a9333",
+        "export_id": "export-d97903b9aa174b679e9207750e57178e"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-782e2f1c5d5a4de5b77b",
+        "seed": 3844042475,
+        "frames": 167,
+        "segments": {
+          "left": 5,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "4b0dd6283c0bec00e9b3877ea8128c10741cc0df7bbe7fab781408a54dc6bfa8",
+        "identity_sha256": "cda5276d99535c469cceff28416571c0c6ce43bf2e1420554eed82729ea532ff",
+        "validation_sha256": "a28b41c38d5f48f93936d92b77a3479de8f838e95dab4e3cc13b1415466eb10c",
+        "export_sha256": "9dffba36a16ea75668c37a8f93d71fb96084f89fb0d8e7b4f306348554395378",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-782e2f1c5d5a4de5b77b",
+        "dataset_sha256": "68933f35e7d4378fdd25b5edcae9d0967199a1004f8009ee0db8b0af6ed7e44c",
+        "export_id": "export-858399f32f9b47d0b635882e2c777d26"
+      }
+    },
+    "place_object_basket": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-929af522f1af494daa9f",
+        "seed": 2808384333,
+        "frames": 230,
+        "segments": {
+          "left": 6,
+          "right": 3
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "7ec4adfea08665a0c1264b323bc51a25958deabdafd9f7a63b078137c7a981fc",
+        "identity_sha256": "a8d33c76011174bb18de0b59c01468a8b2ffb40ddd07600e008f93bbce55ab42",
+        "validation_sha256": "671338e319dea380d217bad6b054940900c8f0d45c379c35932b1513ffe659b8",
+        "export_sha256": "1e380a1c7af1ca66c46b0403749419ae4ce901c8ef87dca7edd9b97dbfaa586e",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "native_task_failure",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "原生专家未达到任务成功条件"
+          },
+          {
+            "index": 1,
+            "reason": "planned_joint_limit_violation",
+            "seed": 1930590470,
+            "status": "rejected",
+            "observed_reason": "第一阶段 · 规划关节越限"
+          },
+          {
+            "index": 2,
+            "seed": 2808384333,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-929af522f1af494daa9f",
+        "dataset_sha256": "f53a586d3be8eab1affa1bc27e2132318799c4ce4690bacb5dff83179d7b4093",
+        "export_id": "export-5a86c21062124303abb7cdc4d9e9ab58"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-fe5b9d8061b143fbb1ba",
+        "seed": 1125846100,
+        "frames": 245,
+        "segments": {
+          "left": 7,
+          "right": 3
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "c148e36361a712a9b4f296f35600636c8a66b00f57f3d2f68b53142cc4826788",
+        "identity_sha256": "1ca2941735c636f2bc3e70258bce900734f4df6e52a315a8c5d2714a1ec9ade2",
+        "validation_sha256": "f5cd07eaa20fb5499e40e2b3abc437ec14e5192d6de3d4b396c86ef7f9b83f0b",
+        "export_sha256": "c4bace1cc18d2f8489edee45244e591fd35eeaa778d4ea08aa1a6226997942e2",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "native_task_failure",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "原生专家未达到任务成功条件"
+          },
+          {
+            "index": 1,
+            "reason": "native_task_failure",
+            "seed": 1930590470,
+            "status": "rejected",
+            "observed_reason": "原生专家未达到任务成功条件"
+          },
+          {
+            "index": 2,
+            "reason": "native_task_failure",
+            "seed": 2808384333,
+            "status": "rejected",
+            "observed_reason": "原生专家未达到任务成功条件"
+          },
+          {
+            "index": 3,
+            "reason": "unstable_initial_scene",
+            "seed": 2803297958,
+            "status": "rejected",
+            "observed_reason": "场景初始化 · UnStableError"
+          },
+          {
+            "index": 4,
+            "seed": 1125846100,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-fe5b9d8061b143fbb1ba",
+        "dataset_sha256": "40cb81999fb6776ceac051879e78320f0dc4b443bddf0c242cb8fcee196c65c2",
+        "export_id": "export-a4294af6b12549e584cb691ba295d2eb"
+      }
+    },
+    "place_object_scale": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-fee53bbaa5964bbbaa6f",
+        "seed": 3844042475,
+        "frames": 149,
+        "segments": {
+          "left": 5,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "5fa6ec76afe8dcee6e87294c73c75eedc287c0d606da4c31bf9ba65a0eb765b7",
+        "identity_sha256": "a6d2650ffc7de2bcf2faaaa4cb5a5a4b1b1eb3f14630d1cdb1d266a6a1ac4b96",
+        "validation_sha256": "1cb1c2890626772842c5f41bf2953eabd33621d122cb177f21dacf784c857f7c",
+        "export_sha256": "2e0206cd67fa119c9ba7491df34adaf884c51e9873956b6e365c5097ed61f5f1",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-fee53bbaa5964bbbaa6f",
+        "dataset_sha256": "356c3f2c0599a3a0889de5c9505c15477bb6b25afe8e0c137c919de80f152c02",
+        "export_id": "export-d9103084aaa14074b9c7e7f0017b460e"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-50f360f047f243cfbb74",
+        "seed": 1930590470,
+        "frames": 147,
+        "segments": {
+          "left": 0,
+          "right": 5
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "315d2fa61e60d5d5db53a8f4c2885553a65cd0b8970637dacce7fab5ef4b6b1c",
+        "identity_sha256": "4c2e7e268aec0557ec2c9f3eb11bc3570cc053f5a66f04ad993b28603d1e73d7",
+        "validation_sha256": "4c102073762c822639000e5f557b26e7dde1ef803514daddde4a9063b21e2242",
+        "export_sha256": "3a73033ac199f3c4403cde5c9c38ea3480bc58e97e0b0a574052c86147795e23",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "unstable_initial_scene",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "场景初始化 · UnStableError"
+          },
+          {
+            "index": 1,
+            "seed": 1930590470,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-50f360f047f243cfbb74",
+        "dataset_sha256": "7e6e7ab5bb7486617808597cac112d562ab07f5bb30f4173549440d1b425c34b",
+        "export_id": "export-e98c112c131345d3b56c96919b0095d7"
+      }
+    },
+    "place_object_stand": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-e24ba501360c400f9217",
+        "seed": 3844042475,
+        "frames": 143,
+        "segments": {
+          "left": 0,
+          "right": 5
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "09ee014c4f7b060b6263ab7388d224b452807ea54635b9fe4ce9b538151a7bb3",
+        "identity_sha256": "43ae10527137fb1dc422957f42b6a5dd0c021eb2d0197a345b0e4c098ea0bb0f",
+        "validation_sha256": "2a12be36999b17e7f116628c609b573b5cba86af9db78716b08a150d54c68436",
+        "export_sha256": "f0d6999b4e5706609542ed714f7a57503578676c7618ff9a452fa3a5cb5e619f",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-e24ba501360c400f9217",
+        "dataset_sha256": "1a892a715af8a2e80a98e02d05ffd57b9846339d4ac3997449f999b7bed97669",
+        "export_id": "export-829a609f703749388ca1f456229f848e"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-17757ed381c14c699046",
+        "seed": 3844042475,
+        "frames": 138,
+        "segments": {
+          "left": 0,
+          "right": 5
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "c32a5cebc0713c40abd1b78ec2ae88156baaf91476ce805415003039dc4cf825",
+        "identity_sha256": "7814677733c9b214b972b590fdd501d35edb08b94c623ecd7f052e1c14b9c053",
+        "validation_sha256": "f58832bce5aa9befca4bdac6e9f4e95f73cdf395f6bd41a8e6ec17970ccdfa8b",
+        "export_sha256": "b2e4f286f04f4353c31804f90a0145ad1ccccddc0dc1693e3827cf5578ca48ed",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-17757ed381c14c699046",
+        "dataset_sha256": "7d530f0abe99d1994394a6f4fb612ae64530cf26c69416b489ee909e6163bbfd",
+        "export_id": "export-d56a2e7802d74eac826c45f114ddb59d"
+      }
+    },
+    "place_phone_stand": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-cf70287a8ad54cf5a37d",
+        "seed": 3844042475,
+        "frames": 125,
+        "segments": {
+          "left": 0,
+          "right": 4
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "129edac9d2044b76c2c92fe802ceb51074b06dcc0ecb8445fae6c66aab1e6e56",
+        "identity_sha256": "45deca06fc1768c467b69d472036095e91524fd3ba1d55dc35c75009017d672b",
+        "validation_sha256": "8188fde851264ca9d715dd4bfb847f979d46462633151900f7f283a13683ba59",
+        "export_sha256": "d25bc27f232f4d694b8e98dfebc6d1951339e80d9d5d91a8c4aa2055a617cbcd",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-cf70287a8ad54cf5a37d",
+        "dataset_sha256": "2cea958d30e99a6c93a1f281a54df7f261d9729f3bc44db56f513ba41864ec67",
+        "export_id": "export-1cf23d04a3c34ff6b553f2fddd281921"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-c3077c15b7d7477d83f7",
+        "seed": 1930590470,
+        "frames": 133,
+        "segments": {
+          "left": 0,
+          "right": 4
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "a13351d86a2edea8f4f4507d1539b9b909a1144ea7fb19927a55bed00212811a",
+        "identity_sha256": "d4df9c4c2bdefb343326780ef851e5f8d522b064f27b7d3d6694af8f19ec7571",
+        "validation_sha256": "8472d980d3f632c413cd8a2d7569fbe1e970c9c0404f217c7f23aaa2be22904d",
+        "export_sha256": "a2e4b008b397198196991f070c4bade4abb9701403e9c7617e22ee354351d249",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "native_task_failure",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "原生专家未达到任务成功条件"
+          },
+          {
+            "index": 1,
+            "seed": 1930590470,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-c3077c15b7d7477d83f7",
+        "dataset_sha256": "305962d5ca05033c17e235d2ba143cd72fda5e7bde582e14afe37ffb69bf0431",
+        "export_id": "export-2833e178bb944f83b4ed49116f2a969d"
+      }
+    },
+    "place_shoe": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-4a94a6ce012444508dfb",
+        "seed": 3844042475,
+        "frames": 184,
+        "segments": {
+          "left": 5,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "fb815ee9b16f3e59d7370d5e8bf20a2974f3a923f59d31f518cf5fa16cd59c7a",
+        "identity_sha256": "56a51ac54ee56d62be3250e87ca2acdecc47ca4f42c221a7d102ee618106944b",
+        "validation_sha256": "f4f5c173f754aea5552a298eb6d1b4a6a90279bce104d55c15af2f5b7fa1511f",
+        "export_sha256": "770ba63a1c6ebcb5a791ea3507532dc7c699529d9f63f3d4697728aab93438ec",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-4a94a6ce012444508dfb",
+        "dataset_sha256": "d3eb40f1a52cf4fcf42255504e0f2b6aa800ea296a34d657588b0cd1b7536dc0",
+        "export_id": "export-7a75cf0889e94f728e450a288453b79c"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-23a317c2630e44ac9d3b",
+        "seed": 3844042475,
+        "frames": 190,
+        "segments": {
+          "left": 0,
+          "right": 5
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "13c6140852d6850c20425ead3dc99f633d9fed1af644b3e919fcbd91105ed2d0",
+        "identity_sha256": "a81a3d54c08c441fa65eda5bc9e321e097e0dd7a459f126703e6ada614974490",
+        "validation_sha256": "8c23e4f0a44efeb05d41c178718ac59ff2c211ac6358218dac12512b6a5a0309",
+        "export_sha256": "d6d03ac59a7119f9bd8905f555a7af94e842ac4a2cdc98eb35ce3a0746aea431",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-23a317c2630e44ac9d3b",
+        "dataset_sha256": "8fecc268ea9f7f37b656b62530f389ae0cef3d17dbe72144092614b2bae38f81",
+        "export_id": "export-7ff7f94d7efe400eb5a2b99491c50388"
+      }
+    },
+    "press_stapler": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-b7db5b88f902483c9708",
+        "seed": 3844042475,
+        "frames": 127,
+        "segments": {
+          "left": 2,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "7c8b27e7e4204acc1f6b78ad1311fefd9a4a88edb1e9e0db2d04d6817ff48ed9",
+        "identity_sha256": "495042ebcc7a2749335f03d27eed1595a173dff38655b35562b2807cc3ae6902",
+        "validation_sha256": "5cd368fd5eca95f859f467a41801925dd5418e8965eb572c377bac00b4d05c49",
+        "export_sha256": "953f91f05d3ebbf0a586ba91acded03cf695bb095c1ce900ef247aea910068e7",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-b7db5b88f902483c9708",
+        "dataset_sha256": "d44a6465926f2b790bdaecfce372f12c6619a48d932ae79c8ad7e37c923fe231",
+        "export_id": "export-fcaad373e8684cc6bae529a57859593d"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-e5e7f94a666b4d6994c2",
+        "seed": 3844042475,
+        "frames": 120,
+        "segments": {
+          "left": 2,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "81fdd8623317f4cc0014f36d61b87992f0c355f0215e31e7483cc6ac52da58ea",
+        "identity_sha256": "ee04dcee1fb29def5f135b7c8547229e891683555e81cc3918671c4ba90137b4",
+        "validation_sha256": "c1f85095f320a3f4e20e12b880154e978e0f9ece8483d1b350fb4bac413a6243",
+        "export_sha256": "c60dca64d336aaf0a1747626f6b2d90d33aacfd0946e24cdfb2805c8a1ba6cb1",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-e5e7f94a666b4d6994c2",
+        "dataset_sha256": "15668bbff324807491dd63aecc5510bbdb7798998923650e98101eb3d300acc7",
+        "export_id": "export-dd7b9aa4f7864f3dbe56c01797f507bc"
+      }
+    },
+    "put_bottles_dustbin": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-4a7e779972764a46bf7b",
+        "seed": 3246885650,
+        "frames": 516,
+        "segments": {
+          "left": 12,
+          "right": 6
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "9ac60fe2247a06cc5ddc9aaa3d71da93bb5d7b8f0af34ef242aa2194e21ae0a2",
+        "identity_sha256": "f1b12f2ede72cd2f7e117494470512a36b9fe99ed684448ed7d188b731142186",
+        "validation_sha256": "997c1897572f143258808496339a76443d74b5f18e892d1d394eb7b0b8c8bd41",
+        "export_sha256": "12f0e176dce5c31abf08bb50c5a70c6723bc9ce656cbb54d0c0f3b3620ee18b5",
+        "source": "remaining_96",
+        "master_seed": 44,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "planned_joint_limit_violation",
+            "seed": 690940575,
+            "status": "rejected",
+            "observed_reason": "第一阶段 · 规划关节越限"
+          },
+          {
+            "index": 1,
+            "reason": "native_task_failure",
+            "seed": 2217333001,
+            "status": "rejected",
+            "observed_reason": "原生专家未达到任务成功条件"
+          },
+          {
+            "detail": "list index out of range",
+            "error_type": "IndexError",
+            "index": 2,
+            "reason": "native_execution_error",
+            "seed": 3659611692,
+            "status": "rejected",
+            "observed_reason": "原生任务执行 · list index out of range"
+          },
+          {
+            "index": 3,
+            "seed": 3246885650,
+            "status": "accepted"
+          }
+        ],
+        "earlier_jobs": [
+          {
+            "master_seed": 42,
+            "job": "gen-0d80ad01312145e69e7e",
+            "stage": "native candidate generation",
+            "error": "生成达到冻结的数据字节预算",
+            "candidates": [
+              {
+                "detail": "list index out of range",
+                "error_type": "IndexError",
+                "index": 0,
+                "reason": "native_execution_error",
+                "seed": 3844042475,
+                "status": "rejected",
+                "observed_reason": "原生任务执行 · list index out of range"
+              },
+              {
+                "index": 1,
+                "reason": "byte_budget",
+                "seed": 1930590470,
+                "status": "rejected",
+                "observed_reason": "平台路径重放录制 · 超过单回合 512 MiB 上限"
+              }
+            ]
+          },
+          {
+            "master_seed": 43,
+            "job": "gen-9211b50548a94b4ea4bc",
+            "stage": "native candidate generation",
+            "error": "生成达到冻结的数据字节预算",
+            "candidates": [
+              {
+                "index": 0,
+                "reason": "byte_budget",
+                "seed": 1596486152,
+                "status": "rejected",
+                "observed_reason": "平台路径重放录制 · 超过单回合 512 MiB 上限"
+              }
+            ]
+          }
+        ],
+        "dataset_id": "dataset-gen-4a7e779972764a46bf7b",
+        "dataset_sha256": "83bea874269a994dbec5c8f302981b16a36aef593dd1b93345a568d8013b252e",
+        "export_id": "export-1dc7eec855844cf99fa4b98faea153f3"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-be885359f2a6432ba146",
+        "seed": 2083128818,
+        "frames": 539,
+        "segments": {
+          "left": 12,
+          "right": 6
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "33e1e31734a99b86d8c67d94617d4f6f4b228eb9d771eeecd4043daa40877c39",
+        "identity_sha256": "a7e9f6c9515766d2b3eaf05bbf5401c6517a4a20b7bd42b08189945e82aadf58",
+        "validation_sha256": "b6dbf1561a278caec602e6dabc64f9969970c439caeb1d1d863de5d64b62d381",
+        "export_sha256": "90b78b568272079cfbe5f0c64fc273773726a8316536d47fdce1d24da4742144",
+        "source": "remaining_96",
+        "master_seed": 45,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 2083128818,
+            "status": "accepted"
+          }
+        ],
+        "earlier_jobs": [
+          {
+            "master_seed": 42,
+            "job": "gen-5ed7306a1a614d3088e6",
+            "stage": "native candidate generation",
+            "error": "生成达到冻结的数据字节预算",
+            "candidates": [
+              {
+                "detail": "list index out of range",
+                "error_type": "IndexError",
+                "index": 0,
+                "reason": "native_execution_error",
+                "seed": 3844042475,
+                "status": "rejected",
+                "observed_reason": "原生任务执行 · list index out of range"
+              },
+              {
+                "detail": "list index out of range",
+                "error_type": "IndexError",
+                "index": 1,
+                "reason": "native_execution_error",
+                "seed": 1930590470,
+                "status": "rejected",
+                "observed_reason": "原生任务执行 · list index out of range"
+              },
+              {
+                "index": 2,
+                "reason": "planned_joint_limit_violation",
+                "seed": 2808384333,
+                "status": "rejected",
+                "observed_reason": "第一阶段 · 规划关节越限"
+              },
+              {
+                "index": 3,
+                "reason": "byte_budget",
+                "seed": 2803297958,
+                "status": "rejected",
+                "observed_reason": "平台路径重放录制 · 超过单回合 512 MiB 上限"
+              }
+            ]
+          },
+          {
+            "master_seed": 43,
+            "job": "gen-3b503d91efdf454787b3",
+            "stage": "native candidate generation",
+            "error": "生成达到冻结的数据字节预算",
+            "candidates": [
+              {
+                "detail": "list index out of range",
+                "error_type": "IndexError",
+                "index": 0,
+                "reason": "native_execution_error",
+                "seed": 1596486152,
+                "status": "rejected",
+                "observed_reason": "原生任务执行 · list index out of range"
+              },
+              {
+                "detail": "list index out of range",
+                "error_type": "IndexError",
+                "index": 1,
+                "reason": "native_execution_error",
+                "seed": 2542437869,
+                "status": "rejected",
+                "observed_reason": "原生任务执行 · list index out of range"
+              },
+              {
+                "index": 2,
+                "reason": "byte_budget",
+                "seed": 1261598725,
+                "status": "rejected",
+                "observed_reason": "平台路径重放录制 · 超过单回合 512 MiB 上限"
+              }
+            ]
+          },
+          {
+            "master_seed": 44,
+            "job": "gen-bb93925f9a4244948a98",
+            "stage": "native candidate generation",
+            "error": "生成达到冻结的数据字节预算",
+            "candidates": [
+              {
+                "index": 0,
+                "reason": "unstable_initial_scene",
+                "seed": 690940575,
+                "status": "rejected",
+                "observed_reason": "场景初始化 · UnStableError"
+              },
+              {
+                "index": 1,
+                "reason": "unstable_initial_scene",
+                "seed": 2217333001,
+                "status": "rejected",
+                "observed_reason": "场景初始化 · UnStableError"
+              },
+              {
+                "index": 2,
+                "reason": "byte_budget",
+                "seed": 3659611692,
+                "status": "rejected",
+                "observed_reason": "平台路径重放录制 · 超过单回合 512 MiB 上限"
+              }
+            ]
+          }
+        ],
+        "dataset_id": "dataset-gen-be885359f2a6432ba146",
+        "dataset_sha256": "4c3f398f4bb6cc593bf847ba58d7c8466e6dfb1db1dee256738b5fd66ee62b80",
+        "export_id": "export-8b29bb4a85b04d64aa4f56aac191b3b9"
+      }
+    },
+    "put_object_cabinet": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-1bf19f954288433981cb",
+        "seed": 3844042475,
+        "frames": 265,
+        "segments": {
+          "left": 5,
+          "right": 6
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "e5eccd1ce224633a2702492187b03aac8b90fc5b7719541788a7804d580d9e5c",
+        "identity_sha256": "ffc9720e09af78c98fbc993ec8315e9d6138d09edab2e8121182f8472f5d93e9",
+        "validation_sha256": "d1c57e3597e80518609d4a6ceb15933137d0a582ad599ce1337cbfe5e5641a72",
+        "export_sha256": "c82a186ace623b0718b3bb901782a0c78975c659a93720f8e3d293d459d7acef",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-1bf19f954288433981cb",
+        "dataset_sha256": "6a7fdc211282506622c314e210936c9abefd3a9427b053be16a5b2b2ed0969a1",
+        "export_id": "export-f2340fe8075847c784b2c9748660c07b"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-c28ab3fe0ce54c5f933e",
+        "seed": 1261598725,
+        "frames": 272,
+        "segments": {
+          "left": 5,
+          "right": 6
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "8372d5edf24013aaf7d861d98545d332b146b8017ad5b87f29dbaf65ee3d39b6",
+        "identity_sha256": "facde807d3f06b6076f90b4f642ace4d2ce64a5e9ca543518e203c994714404b",
+        "validation_sha256": "8656a6f0a99146e2cb9223d0112d8bfc408d068ccf016c49cee9d6f1a644eacb",
+        "export_sha256": "78a923326e044246266cf111205ab22569a44fbba47f90715d01e04da6258bbb",
+        "source": "remaining_96",
+        "master_seed": 43,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "unstable_initial_scene",
+            "seed": 1596486152,
+            "status": "rejected",
+            "observed_reason": "场景初始化 · UnStableError"
+          },
+          {
+            "index": 1,
+            "reason": "motion_plan_failed",
+            "seed": 2542437869,
+            "status": "rejected",
+            "observed_reason": "第一阶段 · 运动规划失败"
+          },
+          {
+            "index": 2,
+            "seed": 1261598725,
+            "status": "accepted"
+          }
+        ],
+        "earlier_jobs": [
+          {
+            "master_seed": 42,
+            "job": "gen-a3deec8890cd471eb8f4",
+            "stage": "native candidate generation",
+            "error": "candidate_budget",
+            "candidates": [
+              {
+                "index": 0,
+                "reason": "motion_plan_failed",
+                "seed": 3844042475,
+                "status": "rejected",
+                "observed_reason": "第一阶段 · 运动规划失败"
+              },
+              {
+                "index": 1,
+                "reason": "motion_plan_failed",
+                "seed": 1930590470,
+                "status": "rejected",
+                "observed_reason": "第一阶段 · 运动规划失败"
+              },
+              {
+                "index": 2,
+                "reason": "motion_plan_failed",
+                "seed": 2808384333,
+                "status": "rejected",
+                "observed_reason": "第一阶段 · 运动规划失败"
+              },
+              {
+                "index": 3,
+                "reason": "motion_plan_failed",
+                "seed": 2803297958,
+                "status": "rejected",
+                "observed_reason": "第一阶段 · 运动规划失败"
+              },
+              {
+                "index": 4,
+                "reason": "motion_plan_failed",
+                "seed": 1125846100,
+                "status": "rejected",
+                "observed_reason": "第一阶段 · 运动规划失败"
+              },
+              {
+                "index": 5,
+                "reason": "motion_plan_failed",
+                "seed": 960195042,
+                "status": "rejected",
+                "observed_reason": "第一阶段 · 运动规划失败"
+              },
+              {
+                "index": 6,
+                "reason": "motion_plan_failed",
+                "seed": 191476174,
+                "status": "rejected",
+                "observed_reason": "第一阶段 · 运动规划失败"
+              },
+              {
+                "index": 7,
+                "reason": "motion_plan_failed",
+                "seed": 3201421887,
+                "status": "rejected",
+                "observed_reason": "第一阶段 · 运动规划失败"
+              }
+            ]
+          }
+        ],
+        "dataset_id": "dataset-gen-c28ab3fe0ce54c5f933e",
+        "dataset_sha256": "3d325c7d7c53657e613e8e6848be6e2dacf08c86af6203019eadb463dcb0e79c",
+        "export_id": "export-79a023041bb84fcda8923ce244d52ddf"
+      }
+    },
+    "rotate_qrcode": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-0ab4bfaa858b4f8b848d",
+        "seed": 3844042475,
+        "frames": 158,
+        "segments": {
+          "left": 0,
+          "right": 5
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "ee8fcf74b44276763d902dc1395ef3bbe961ca04a5493d28c0cf54d6ece6b8c6",
+        "identity_sha256": "c3caf10d4b2a96f28b273f8fe48ee1656eb7c1c315e7fdbbd15f2e2042dfad9f",
+        "validation_sha256": "b28bc732e9be4d91c60dea198dec2e3d7b8c2dca5df43fa902f3fbc9bcf3d8b2",
+        "export_sha256": "99097214a7a965503e879b9043450362141d3c789f4386d3b8bfe5fc519c3219",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-0ab4bfaa858b4f8b848d",
+        "dataset_sha256": "e20d6f305aeb991a3fa695ce175abc51e076d1519c71987f84a275c0e809653d",
+        "export_id": "export-bb9323cc4fe040d3b42fd10223606c03"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-96af408eca0f4e88a87b",
+        "seed": 3844042475,
+        "frames": 153,
+        "segments": {
+          "left": 5,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "32c3ff6facb75d1fbf45d3d7d98d2b628d5122a57edf93bef51f53c3d9d1d4e4",
+        "identity_sha256": "aa45cf065db70b75c58790a5b3475a2764bdde59cb58c210d17abcc3a7bc7a9f",
+        "validation_sha256": "21605a0ded9d3c8b9811b7b6335ec8c77abeb2491a3c470f2731e067a253e13f",
+        "export_sha256": "b9a70586b119776f451d277225d4786bbbbf968273ca3bc4716b28d578333044",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-96af408eca0f4e88a87b",
+        "dataset_sha256": "a967dfbc4470c64019f44a29428845c129ded0a32f926d2fa736c29e921dddfc",
+        "export_id": "export-91240d1743a44824bd9c2b71aee921da"
+      }
+    },
+    "scan_object": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-649f1f92b4284033ba18",
+        "seed": 1930590470,
+        "frames": 163,
+        "segments": {
+          "left": 5,
+          "right": 5
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "953af9a30fa3393f37e23f76d4595bbe63e1f694edac8626f4491be458746457",
+        "identity_sha256": "1ec81a815755bcbaccc441404b0394a1b9455abff9b17ffbe90babdd69b1a66c",
+        "validation_sha256": "24963d41ec7b45891ce0e7ad5d36a5a467cb61db3db170359402b87151f300d3",
+        "export_sha256": "4593f7513679f2a4b45a8eee716bfc039ceae73397d5c0896d3270bf734deba0",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "native_task_failure",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "原生专家未达到任务成功条件"
+          },
+          {
+            "index": 1,
+            "seed": 1930590470,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-649f1f92b4284033ba18",
+        "dataset_sha256": "b8a1e92af0f06dd685f215b87416dbcc6ea2f3ba6673726711f0ebe3a1f73a4f",
+        "export_id": "export-c4aea559c68444d0bbaa65bc90779eae"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-b265f5b02b4e4563a48f",
+        "seed": 1930590470,
+        "frames": 184,
+        "segments": {
+          "left": 5,
+          "right": 5
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "c0e1f6753625ea957b842c3ec43b34df07cb663f23d51d1f72b29638edb8aeef",
+        "identity_sha256": "c67152353b6ff37e83df208793c3dd5628ad1bd5154491907d10a6fdde1523f9",
+        "validation_sha256": "ad21c30010b0f50ce135aedf7534944c2e62a1581a7336b7e1b6c002f130a2af",
+        "export_sha256": "97e8330399c1d35da7508903df2bd1f8cc9b12a9876906b4c2095dc06dd232f9",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "native_task_failure",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "原生专家未达到任务成功条件"
+          },
+          {
+            "index": 1,
+            "seed": 1930590470,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-b265f5b02b4e4563a48f",
+        "dataset_sha256": "faf542e314f0195d50b34d79065deb22157a19ee2d71ee25266317c80bc8baa0",
+        "export_id": "export-0e3a70e026fb4cbea9c9a16659c44efc"
+      }
+    },
+    "shake_bottle": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-da25a76039ae4c6886d6",
+        "seed": 3844042475,
+        "frames": 248,
+        "segments": {
+          "left": 0,
+          "right": 10
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "d57077dc62968831948c64117fbbf3c109af33fbdab9d22ec2c0322f442d58ce",
+        "identity_sha256": "7cba1dcc0c79d0e96a9daa682b2ef278d5b3aa0ee4ef67a45161f24b625a8f39",
+        "validation_sha256": "055bfa4a24ce91a39ed177c3a0737ebb977aa27a8f988fe6843b6b5c3ea7c487",
+        "export_sha256": "563bc76002eb7eb4cbef133fb55a80327ebfda94acce8af71d58d856c4fd1db0",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-da25a76039ae4c6886d6",
+        "dataset_sha256": "c7e360c0c59981046c68f4c2a008efc66073008f41da93cbb93f24b68c697da0",
+        "export_id": "export-77441842c74f49b49e1e58bac80e14b8"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-181140dfe0c94f968d02",
+        "seed": 1930590470,
+        "frames": 245,
+        "segments": {
+          "left": 0,
+          "right": 10
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "1541e518b7a03940333c14c3635d5966774d1bcebe131adeed8ab64c980b574d",
+        "identity_sha256": "baedf6ff6b01528f0a4bac875a5964305ba2f3060b85ad25c342906ebf280713",
+        "validation_sha256": "22e46f725f8c74c9235c3688f3a7e111abcd793753bcdc3ce818f560a835f94e",
+        "export_sha256": "3ca06d5ac0f3f081e31e5cf01866a24f8c17b7977656cb468401b9d0b130e111",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "unstable_initial_scene",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "场景初始化 · UnStableError"
+          },
+          {
+            "index": 1,
+            "seed": 1930590470,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-181140dfe0c94f968d02",
+        "dataset_sha256": "e5b57009451639ab24e78c4e1f9bf6d9e7835614917fd06aa0edda00848efc28",
+        "export_id": "export-6842243a52f841b8b7d44d03b68c7cfb"
+      }
+    },
+    "shake_bottle_horizontally": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-aab0d371d0814c7eb46f",
+        "seed": 3844042475,
+        "frames": 275,
+        "segments": {
+          "left": 0,
+          "right": 11
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "02d2cd8b36ec0a522901ec5bec2cc418eb0ad1d538cdb70439ec3e2d948957db",
+        "identity_sha256": "cb1a6a087d1c7813499d149c650a7188564df768b9f4083e7d43a4cff911eda8",
+        "validation_sha256": "66a4c50655ae1657045d9b8c0c024ba830e6242a49af67351958d9e582d82624",
+        "export_sha256": "9b05c26227dfe17adc703c9558b1ccebb2e311b0f11ea504614e38949a9df6ab",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-aab0d371d0814c7eb46f",
+        "dataset_sha256": "dacb2ffe81fb073c89d25e638275247aa1bba67e9b63f132fc985b286764a216",
+        "export_id": "export-645cd280266b409d82a4fda44e019055"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-22d21f6854c74ff4957d",
+        "seed": 1930590470,
+        "frames": 273,
+        "segments": {
+          "left": 0,
+          "right": 11
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "31e9be8d70f7eb195e66fc3cd840c1e5c8eecf5da1ba9f5cb85f26c7959f42a6",
+        "identity_sha256": "2e6127a3d934baf3992abad176a8f5e8cce8e770549426f5fb7e5288b9c1bcf8",
+        "validation_sha256": "4004946b9b54dac32fdee6b7ac54db3e49fe612982695982f4426ab4825f4043",
+        "export_sha256": "1ed55fce3242ebbce8d1b713306e9546bf20d3c3e3834b92f5a00c2efbf325e2",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "unstable_initial_scene",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "场景初始化 · UnStableError"
+          },
+          {
+            "index": 1,
+            "seed": 1930590470,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-22d21f6854c74ff4957d",
+        "dataset_sha256": "6868496039f1ad3c61781403276256fa5982f5df2fcdd35beaa3d7001d9abbff",
+        "export_id": "export-0904b527d07a4681978be4de2fecba9d"
+      }
+    },
+    "stack_blocks_three": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-28816d3a1c074602986e",
+        "seed": 3844042475,
+        "frames": 470,
+        "segments": {
+          "left": 13,
+          "right": 7
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "e3a9f730f9239d149bae6e11e4867f5e900d9124eaf737dcb6fc71bec07a5e60",
+        "identity_sha256": "560155bff7a87dcc306fb7273cb056646acb8186e75b319792165ea6b16767b4",
+        "validation_sha256": "56c2cce5123eca88971237ca52dff6ade65acc59f0e89e214fe8619db63b7ef6",
+        "export_sha256": "ba5df2aced43066e4979c9f46a6499beedcdd40308b6dfc835f973d13d0b9e8e",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-28816d3a1c074602986e",
+        "dataset_sha256": "1b78f25e4c498988179fbb7ee1314b3f3c4ee3baa8099b36136a01082210eb0a",
+        "export_id": "export-8fe3e641230c48318997f50d18508d95"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-fddbae73821448a68880",
+        "seed": 3844042475,
+        "frames": 476,
+        "segments": {
+          "left": 7,
+          "right": 13
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "21d68abdbe84d83d6d22ddded5c2ae4e7baac296c424f355f17f8f8b788f339a",
+        "identity_sha256": "199b4f34a72b7fd4d44db36eb39d9d4366167940079835227fd05303129b2d5f",
+        "validation_sha256": "21c1cae4aca6988adea8b750bdf00ac78a9825f86bc39591b0944fda1ce22a5a",
+        "export_sha256": "8b65aef77eb347d59a1688be57f94a388c24c00dadf22e57d234aa99ba645852",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-fddbae73821448a68880",
+        "dataset_sha256": "b31d021144daf14bf1dcde4f5d710ba93f1cef254cc276104e87c1a853538c94",
+        "export_id": "export-90405013d0f5414886d7151a86c8a484"
+      }
+    },
+    "stack_blocks_two": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-6d7ea6d05df9436a9694",
+        "seed": 3844042475,
+        "frames": 312,
+        "segments": {
+          "left": 7,
+          "right": 6
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "2fa74376c53423a373882c32b01180c536fb9173c88b4d8ffe64ab4aef47d1d7",
+        "identity_sha256": "6bd090c9bc387a967c193d2aa4c6ddc56df6ee598d81d829c958b011539584ef",
+        "validation_sha256": "9888771d75439a6f2d235fc4d54484565b3a683760526864f819957dfaa59e77",
+        "export_sha256": "da4c808e8e72c00e9cda670ebff2a30c441ca5c3c2fc7056a5c7251ea7cec5a9",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-6d7ea6d05df9436a9694",
+        "dataset_sha256": "f3be3e301bdd529eb02341dbc3762b01ab0915e5cc61001513dde1e720b69bc6",
+        "export_id": "export-99055d5a30b641fc9ef540442275ac11"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-c056ccf0feab428aad40",
+        "seed": 3844042475,
+        "frames": 320,
+        "segments": {
+          "left": 6,
+          "right": 7
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "e0a10f636c3998b4535b53405feb4016396d8bf539c46ec99f217a961493ec32",
+        "identity_sha256": "1173ba3729b591ba4a1658133e3dd1292009703871bd6e1314c755af0ca98d5c",
+        "validation_sha256": "4e476b8d94eb4a05a29d2b18c469198bb453cbd2b29ed3b73b9eea80eb4ad0e0",
+        "export_sha256": "3cd5b1e9ae302fe225ce14f2d3654d05f8dbd15909972fd7874f2217ee3a1321",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-c056ccf0feab428aad40",
+        "dataset_sha256": "22ac5236917b83859eacf557a2ade2721b3424494d93e62b4bb549c94d4ff91e",
+        "export_id": "export-8c3e86dcde1048699cd0c755bdee4cee"
+      }
+    },
+    "stack_bowls_three": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-d5d8bc77392c48aab787",
+        "seed": 3844042475,
+        "frames": 459,
+        "segments": {
+          "left": 7,
+          "right": 12
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "5b4f30e0b11e94a3a38348eb868bb3eaf82d9513cafc186011c7d4c8ce098234",
+        "identity_sha256": "68da3b923e4dd0d57730282da4157bcfdcb2b905d5ec19f33ad5c3d2b2a6c796",
+        "validation_sha256": "465d27e9b1b1cb465f0154c320178833b374fbd00ceaba036017b9cc1e969373",
+        "export_sha256": "68027643c5b54700db3da9f5df70488c8ba76730d5a5daa474f991c00f2e300f",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-d5d8bc77392c48aab787",
+        "dataset_sha256": "e189a531e86608d12270374bda47595c6cec4ab5577be5580304a2dd85e4b91d",
+        "export_id": "export-186f5760370d427eb979c09785bddf34"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-4cc4f1a512164bd7826d",
+        "seed": 2808384333,
+        "frames": 473,
+        "segments": {
+          "left": 7,
+          "right": 13
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "db34cdbc03edb622f23ead07ea4104625d375229a150acac01b8dcc898cf91f5",
+        "identity_sha256": "7cbe63aec7a96061769aebe619aff671b0e1632b718e7c77b59b947df08260d2",
+        "validation_sha256": "391c74ae7f494b6226ecc2aca93392ac10cc0225350f04c9052b3606e32c0d0b",
+        "export_sha256": "723d2af9912a649f63ee8064786ddbe3c95fc0f0dabf70094fa3180c6afc6680",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "motion_plan_failed",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "第一阶段 · 运动规划失败"
+          },
+          {
+            "index": 1,
+            "reason": "native_task_failure",
+            "seed": 1930590470,
+            "status": "rejected",
+            "observed_reason": "原生专家未达到任务成功条件"
+          },
+          {
+            "index": 2,
+            "seed": 2808384333,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-4cc4f1a512164bd7826d",
+        "dataset_sha256": "b877c0efc389ba51944a337b02caa6c1fed5c8d3803c128c8d9ff6ed9fba333c",
+        "export_id": "export-34b55df56f8e48d8a58c4abb16f5f17d"
+      }
+    },
+    "stack_bowls_two": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-d30c6d655b924b589260",
+        "seed": 1930590470,
+        "frames": 296,
+        "segments": {
+          "left": 12,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "cc13b8a4702705d837620b0ac33044eb6c1ac3b7111e17896b070819d6a783ed",
+        "identity_sha256": "cf699cfa8900a708ad67be2cbdeaec1109a5c94889130e686132dce16b490532",
+        "validation_sha256": "310f9386a6dc71e361131e7007f79da8220cd7b0ef45c071f6053cbba9d0f1c6",
+        "export_sha256": "e31d5fd3b8f5eaa247c80b963a2181a582c472c02fd2eae0a55ceed3da4bea51",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "native_task_failure",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "原生专家未达到任务成功条件"
+          },
+          {
+            "index": 1,
+            "seed": 1930590470,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-d30c6d655b924b589260",
+        "dataset_sha256": "c0a1c1cbf7d968558d4987908f779c25a6faf3300a0ee8e8e3ba04e8ac433a51",
+        "export_id": "export-8344ae7addcb49a18c8fba8e1c5451a2"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-e74ad99bf0e943fc8981",
+        "seed": 3844042475,
+        "frames": 307,
+        "segments": {
+          "left": 7,
+          "right": 6
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "a7c4877b9e72fdf904f1433064cf7aca19a618086eb945cbb9aa7de2556916f9",
+        "identity_sha256": "7d8c9f928b3a60676482854ac795e174604669a63d1407c1a26e24ee43fbb130",
+        "validation_sha256": "8059795fc3cdc7d46a0dfcb917662022a0a4fe5d34582ee8bb0a01e2a172487d",
+        "export_sha256": "4077017af72225063dab79669aa682dc6ccc6a920a1ffc9132ef8c649c38cd05",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-e74ad99bf0e943fc8981",
+        "dataset_sha256": "76ca68571d52ab7cc3998d1bb2b6de722ebcf23eb02bf6b3c19143b1b261d353",
+        "export_id": "export-fb149156170d4b61b9cf82827364d2aa"
+      }
+    },
+    "stamp_seal": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-b3088ceda20d449a9e6a",
+        "seed": 2808384333,
+        "frames": 142,
+        "segments": {
+          "left": 0,
+          "right": 5
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "2f477c9263ed8bbe2eac085797e74e85a4ff7b780c69ded976f774af721c73bb",
+        "identity_sha256": "f270012c3d97d20a28297a8295871c63e9e338c8730adbd7f59001e26b522917",
+        "validation_sha256": "efb8ff310f1688e79d9235bd330a4331e5074aabeeaf9f718993889d4b91fd80",
+        "export_sha256": "17f48576b7c45d577ecca5f9d3f0142ae0a6d2df6d21e38f2f21770ea87164ce",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "motion_plan_failed",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "第一阶段 · 运动规划失败"
+          },
+          {
+            "index": 1,
+            "reason": "motion_plan_failed",
+            "seed": 1930590470,
+            "status": "rejected",
+            "observed_reason": "第一阶段 · 运动规划失败"
+          },
+          {
+            "index": 2,
+            "seed": 2808384333,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-b3088ceda20d449a9e6a",
+        "dataset_sha256": "020f01520675e1381b480f5a32f121f382ac91682640c5a086fb0bc258286e5e",
+        "export_id": "export-f75e6084db0a4d659a527d3032592343"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-030a4288d5b54c0a8a18",
+        "seed": 1930590470,
+        "frames": 140,
+        "segments": {
+          "left": 0,
+          "right": 5
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "40faf3fca8b4b86d0b4c031df814a69e575e790e7b729818af5b8a30e1406771",
+        "identity_sha256": "ffbacf65b30522c40b4f65af4a747c5724f1f4f08c2b6f326bff839e0d386519",
+        "validation_sha256": "504830913b562d4ce425b57987e8ab723fbfd31e1efde49bf432fdce2c40fbb5",
+        "export_sha256": "e3337e4e638d547e94ea881d2cdc33a96abe8e6ba34361575d1835ed76705827",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "motion_plan_failed",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "第一阶段 · 运动规划失败"
+          },
+          {
+            "index": 1,
+            "seed": 1930590470,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-030a4288d5b54c0a8a18",
+        "dataset_sha256": "39275a0f49fbb6edbff6dc9c4543f431ab64fdae544ceac2a39b1c59065c5919",
+        "export_id": "export-d59f7449fe0a42d9a513c38555a8d618"
+      }
+    },
+    "turn_switch": {
+      "clean": {
+        "status": "passed",
+        "job": "gen-594c7cbb434649549be4",
+        "seed": 3844042475,
+        "frames": 95,
+        "segments": {
+          "left": 2,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "4bc85e9ccd4a7244550a5db3efee1b67a4001bfc6acfa6097fd4660ff9ae5b1c",
+        "identity_sha256": "bd4b8c5aabb17a4e13c1610797f3fef6620f1ff7c5ef86710228ae9f223ce4ee",
+        "validation_sha256": "6ec8577658c6e2093c24685da0f8a839eb84297f70f7ae3adc40b1486d0eb67e",
+        "export_sha256": "0198d47089965f627b7093ad2599c88a7ffd7fdfba5d9debfe3c0f68773bc15b",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "seed": 3844042475,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-594c7cbb434649549be4",
+        "dataset_sha256": "8df75baa0d0d3c43fa1fd84b9fb44f73686d31ee2cd91be795eb1577ed03c124",
+        "export_id": "export-0ea1ba5ac2bd46d4a18f49776086e3c0"
+      },
+      "randomized": {
+        "status": "passed",
+        "job": "gen-5e62b662cf1141f19595",
+        "seed": 2808384333,
+        "frames": 98,
+        "segments": {
+          "left": 2,
+          "right": 0
+        },
+        "instructions": {
+          "seen": 100,
+          "unseen": 100
+        },
+        "path_sha256": "1618d2a3df504751d82a5d218104e0baed783d35dc2c2c340068b4df2449e404",
+        "identity_sha256": "8cd8c2bcd18d1faa1d9b89ecb7cff828c12f21f6cd242a125bcf8fe69d50e6f2",
+        "validation_sha256": "c007b2b547227cab080514c1f53dcd55066fd5b151263bf0fb9d3103e8a5dcaa",
+        "export_sha256": "24c24cabec33f2f1377e59aeed535ef755523b906960afa9365d2cc4256cd36c",
+        "source": "remaining_96",
+        "master_seed": 42,
+        "attempts": [
+          {
+            "index": 0,
+            "reason": "native_task_failure",
+            "seed": 3844042475,
+            "status": "rejected",
+            "observed_reason": "原生专家未达到任务成功条件"
+          },
+          {
+            "index": 1,
+            "reason": "motion_plan_failed",
+            "seed": 1930590470,
+            "status": "rejected",
+            "observed_reason": "第一阶段 · 运动规划失败"
+          },
+          {
+            "index": 2,
+            "seed": 2808384333,
+            "status": "accepted"
+          }
+        ],
+        "dataset_id": "dataset-gen-5e62b662cf1141f19595",
+        "dataset_sha256": "7867ea6581115a414901c945e93421a327ef694e259cc03bdbff9f461a61bea5",
+        "export_id": "export-4286cde644244a9f84aa7de131aa974b"
+      }
+    }
+  },
+  "playingcard_randomized_endpoint_audit": {
+    "steps": 116,
+    "physics_steps": 1581,
+    "endpoints": {
+      "final": {
+        "frame_index": 116,
+        "geometric": true,
+        "geometric_margins_m": [
+          0.12896944999694823
+        ],
+        "gripper_command_cache": [
+          1.0,
+          1.0
+        ],
+        "grippers_open": [
+          true,
+          true
+        ],
+        "native_success": true,
+        "sim_time_ns": 6324000300
+      },
+      "initial": {
+        "frame_index": 0,
+        "geometric": false,
+        "geometric_margins_m": [
+          -0.1702143955230713
+        ],
+        "gripper_command_cache": [
+          1.0,
+          1.0
+        ],
+        "grippers_open": [
+          true,
+          true
+        ],
+        "native_success": false,
+        "sim_time_ns": 0
+      }
+    }
+  },
+  "rounds_by_master_seed": {
+    "42": {
+      "recipes": 96,
+      "candidates": 155,
+      "accepted": 91
+    },
+    "43": {
+      "recipes": 5,
+      "candidates": 16,
+      "accepted": 2
+    },
+    "44": {
+      "recipes": 3,
+      "candidates": 11,
+      "accepted": 2
+    },
+    "45": {
+      "recipes": 1,
+      "candidates": 1,
+      "accepted": 1
+    }
+  },
+  "summary": {
+    "first_time_recipes": 96,
+    "passed": 96,
+    "failed": 0,
+    "training_frames": 21224,
+    "training_rgb_images": 84896,
+    "candidates": 183
+  },
+  "data_root": ".local-data/validation/robotwin-remaining-20261119"
+}
