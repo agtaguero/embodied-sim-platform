@@ -118,13 +118,24 @@ class ClusterService:
 
     def native_models(self, service):
         from .models import ClusterExecutionError
-        from .native_adapter import read_native_models
+        from .native_adapter import catalog_profile, read_native_models
         try:
-            profile = self.native_profile(service, {})
-            key = (service.source, profile.image, profile.sha256, int(time.monotonic() // 60))
-            return self._native_model_catalogs.get(key, lambda: read_native_models(self, service, profile))
-        except (ClusterExecutionError, OSError, ValueError) as exc:
+            profile = catalog_profile(self, service, self.native_profile(service, {}))
+        except (ClusterExecutionError, ValueError) as exc:
             raise HTTPException(503, f"目标镜像的策略目录不可用：{exc}") from exc
+
+        def load():
+            # Failures are cached for the same window, so waiting pages and
+            # reloads start at most one catalog Job per image and minute.
+            try:
+                return read_native_models(self, service, profile), None
+            except (ClusterExecutionError, OSError, ValueError) as exc:
+                return None, str(exc)
+        key = (service.source, profile.id, profile.image, profile.sha256, int(time.monotonic() // 60))
+        items, error = self._native_model_catalogs.get(key, load)
+        if error is not None:
+            raise HTTPException(503, f"目标镜像的策略目录不可用：{error}")
+        return items
 
     def prepare_native(self, service, record, contract, request):
         from .native_adapter import prepare_native

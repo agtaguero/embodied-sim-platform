@@ -72,11 +72,8 @@ def test_cloud_display_does_not_start_workstation_scan(tmp_path, monkeypatch):
     display.display.close()
 
 
-@pytest.mark.parametrize("source,package,class_name", [
-    ("maniskill_native", "maniskill_execution", "ManiSkillExecutionService"),
-    ("simpler_native", "simpler_execution", "SimplerExecutionService"),
-])
-def test_native_catalog_uses_worker_installation_and_refreshes_on_image_change(tmp_path, monkeypatch, source, package, class_name):
+def native_catalog_rig(tmp_path, monkeypatch, *, source="maniskill_native", package="maniskill_execution",
+                       class_name="ManiSkillExecutionService", routes=None, catalog=None):
     from importlib import import_module
     from local_platform.cluster_execution.service import ClusterService
     from local_platform.cluster_execution.runner import RemoteWorkerRunner
@@ -85,10 +82,12 @@ def test_native_catalog_uses_worker_installation_and_refreshes_on_image_change(t
     from local_platform.protocol_plans import ProtocolPlanService
 
     service_class = getattr(import_module("local_platform." + package + ".service"), class_name)
-    cluster = ClusterService(SimpleNamespace())
+    profile = SimpleNamespace(id="native", image="worker-one", sha256="profile-one")
+    configuration = SimpleNamespace(routes=routes or {}, startup_seconds=300)
+    cluster = ClusterService(SimpleNamespace(configuration=configuration))
+    monkeypatch.setattr(cluster, "profile_for", lambda handler, *, route: catalog)
     manager = Manager(tmp_path / "data", cluster_execution=cluster)
     service = service_class(manager, ProtocolPlanService(manager.directory), project=tmp_path / "controller")
-    profile = SimpleNamespace(id="native", image="worker-one", sha256="profile-one")
     monkeypatch.setattr(cluster, "native_profile", lambda *_: profile)
     worker = tmp_path / "worker"
     calls = []
@@ -98,19 +97,72 @@ def test_native_catalog_uses_worker_installation_and_refreshes_on_image_change(t
         return [{"id": "worker-policy", "status": "INSTALLED"}]
 
     def dispatch(runner, scope, identifier, handler, invocation, **kwargs):
-        calls.append(kwargs["profile"].image)
+        selected = kwargs["profile"]
+        calls.append({"profile": selected.id, "image": selected.image, "timeout": kwargs["timeout"]})
+        if rig.failure is not None:
+            raise rig.failure
         context = SimpleNamespace(runtime_root=worker, check=lambda: None,
-            envelope={"image_digest": profile.image, "profile_sha256": profile.sha256})
+            envelope={"image_digest": selected.image, "profile_sha256": selected.sha256})
         return SimpleNamespace(result=run_handler(handler, invocation, context))
 
     monkeypatch.setattr(service_class, "models", models)
     monkeypatch.setattr(RemoteWorkerRunner, "__init__", lambda *_: None)
     monkeypatch.setattr(RemoteWorkerRunner, "run", dispatch)
+    rig = SimpleNamespace(service=service, manager=manager, profile=profile, calls=calls, failure=None)
+    return rig
+
+
+@pytest.mark.parametrize("source,package,class_name", [
+    ("maniskill_native", "maniskill_execution", "ManiSkillExecutionService"),
+    ("simpler_native", "simpler_execution", "SimplerExecutionService"),
+])
+def test_native_catalog_uses_worker_installation_and_refreshes_on_image_change(tmp_path, monkeypatch, source, package, class_name):
+    rig = native_catalog_rig(tmp_path, monkeypatch, source=source, package=package, class_name=class_name)
     try:
         for _ in range(2):
-            assert service.options()["models"]["items"] == [{"id": "worker-policy", "status": "INSTALLED"}]
-        profile.image, profile.sha256 = "worker-two", "profile-two"
-        assert service.options()["models"]["items"][0]["id"] == "worker-policy"
-        assert calls == ["worker-one", "worker-two"]
+            assert rig.service.options()["models"]["items"] == [{"id": "worker-policy", "status": "INSTALLED"}]
+        rig.profile.image, rig.profile.sha256 = "worker-two", "profile-two"
+        assert rig.service.options()["models"]["items"][0]["id"] == "worker-policy"
+        # A display read waits for Pod startup plus a short scan, never the evaluation wall budget.
+        assert rig.calls == [{"profile": "native", "image": image, "timeout": 360}
+                             for image in ("worker-one", "worker-two")]
     finally:
-        manager.store.db.close()
+        rig.manager.store.db.close()
+
+
+def test_native_catalog_uses_its_declared_profile_of_the_execution_image(tmp_path, monkeypatch):
+    from fastapi import HTTPException
+    catalog = SimpleNamespace(id="catalog-cpu", image="worker-one", sha256="catalog-sha")
+    rig = native_catalog_rig(tmp_path, monkeypatch, catalog=catalog,
+                             routes={"native_catalog.maniskill_native": "catalog-cpu"})
+    try:
+        assert rig.service.options()["models"]["items"][0]["id"] == "worker-policy"
+        assert [call["profile"] for call in rig.calls] == ["catalog-cpu"]
+        catalog.image = "other-image"
+        with pytest.raises(HTTPException, match="same immutable image") as error:
+            rig.service.options()
+        assert error.value.status_code == 503 and len(rig.calls) == 1
+    finally:
+        rig.manager.store.db.close()
+
+
+def test_native_catalog_failure_is_cached_instead_of_starting_a_job_per_request(tmp_path, monkeypatch):
+    from fastapi import HTTPException
+    from local_platform.cluster_execution.models import ClusterUnavailable
+    from local_platform.cluster_execution import service as module
+    clock = SimpleNamespace(monotonic=lambda: 120.0)
+    monkeypatch.setattr(module, "time", clock)
+    rig = native_catalog_rig(tmp_path, monkeypatch)
+    rig.failure = ClusterUnavailable("Pod is still pending")
+    try:
+        for _ in range(3):
+            with pytest.raises(HTTPException, match="Pod is still pending") as error:
+                rig.service.options()
+            assert error.value.status_code == 503
+        assert len(rig.calls) == 1
+        clock.monotonic = lambda: 180.0
+        rig.failure = None
+        assert rig.service.options()["models"]["items"][0]["id"] == "worker-policy"
+        assert len(rig.calls) == 2
+    finally:
+        rig.manager.store.db.close()

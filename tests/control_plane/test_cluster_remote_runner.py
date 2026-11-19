@@ -30,7 +30,8 @@ class Store:
 def remote(tmp_path):
     inputs, outputs = tmp_path / 'inputs', tmp_path / 'outputs'
     inputs.mkdir(); outputs.mkdir()
-    config = SimpleNamespace(controller_input_root=str(inputs), controller_output_root=str(outputs), output_root='/outputs')
+    config = SimpleNamespace(controller_input_root=str(inputs), controller_output_root=str(outputs), output_root='/outputs',
+                             termination_seconds=30)
     store = Store()
 
     def submit(scope, run_id, **kwargs):
@@ -220,8 +221,11 @@ def test_sync_runner_cleans_only_durably_reclaimed_inputs_after_wait_failure(rem
         store.get(attempt_id)['cleanup_complete'] = cleanup_complete
         raise TimeoutError('remote wait timed out')
     runner.executor.wait = interrupted
+    cancelled = []
+    runner.executor.cancel = cancelled.append
     with pytest.raises(TimeoutError):
         runner.run('inspection', 'interrupted', 'cli.resource_inspection', {}, inputs={'source.txt': b'input'})
+    assert cancelled == ['attempt-1']
     payload = store.rows[0]['envelope']['payload']
     staged = Path(runner.configuration.controller_input_root) / payload['input_subdirectory']
     assert staged.exists() is not cleanup_complete

@@ -297,6 +297,15 @@ class RemoteWorkerRunner:
         handle = self.begin(scope, run_id, handler, invocation, inputs=inputs, route=route, profile=profile)
         try:
             return handle.wait(timeout, cancelled)
+        except TimeoutError:
+            # A caller that stops waiting never leaves its Job queued or running.
+            # Reclamation continues in the background if termination is slow.
+            handle.cancel()
+            try:
+                self.executor.wait(handle.attempt_id, timeout=self.configuration.termination_seconds + 10)
+            except TimeoutError:
+                pass
+            raise
         finally:
             # Inputs are staged copies, not output evidence. A timeout or lost
             # response keeps them until durable reclamation is confirmed.

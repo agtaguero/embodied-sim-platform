@@ -15,11 +15,27 @@ def execution_profile(cluster, service, request):
     return cluster.profile_for_model(model_id, service.manager.models, "service.native", service.source)
 
 
+# A catalog read is a short file scan once its Pod has started.
+CATALOG_READ_SECONDS = 60
+
+
+def catalog_profile(cluster, service, execution):
+    """Use the optional display-only catalog route, which must read the execution image."""
+    route = "native_catalog." + service.source
+    if route not in cluster.executor.configuration.routes:
+        return execution
+    profile = cluster.profile_for("service.native_catalog", route=route)
+    if profile.image != execution.image:
+        raise ValueError("Native catalog and execution must read the same immutable image")
+    return profile
+
+
 def read_native_models(cluster, service, profile):
     from .runner import RemoteWorkerRunner
+    timeout = cluster.executor.configuration.startup_seconds + CATALOG_READ_SECONDS
     result = RemoteWorkerRunner(cluster).run("native_catalog", "catalog-" + uuid.uuid4().hex,
         "service.native_catalog", {"source": service.source}, route=service.source, profile=profile,
-        cancelled=service.manager.stop.is_set).result
+        timeout=timeout, cancelled=service.manager.stop.is_set).result
     if result.get("cluster") != {"image_digest": profile.image, "profile_sha256": profile.sha256}:
         raise ValueError("Native policy catalog differs from the selected execution image")
     return result["items"]

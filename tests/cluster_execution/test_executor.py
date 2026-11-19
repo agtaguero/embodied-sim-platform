@@ -477,6 +477,23 @@ def staging_runner(rig, tmp_path, monkeypatch):
     return RemoteWorkerRunner(rig), inputs
 
 
+def test_runner_timeout_cancels_the_job_it_stops_waiting_for(rig, tmp_path, monkeypatch):
+    runner, _ = staging_runner(rig, tmp_path, monkeypatch)
+    waits = []
+
+    def pending(attempt_id, *, timeout=None, cancelled=None):
+        waits.append(timeout)
+        raise TimeoutError("Pod is still pending")
+    monkeypatch.setattr(rig.executor, "wait", pending)
+    with pytest.raises(TimeoutError, match="still pending"):
+        runner.run("native_catalog", "slow", "cpu.probe", {}, profile=rig.profile, timeout=5)
+    attempt = rig.store.list()[0]
+    assert attempt["cancelled_at"] and not attempt["cleanup_complete"]
+    assert rig.kube.objects["jobs"][attempt["job_name"]]["metadata"]["deletionTimestamp"]
+    # The caller waits one termination grace for reclamation, then the reconciler owns it.
+    assert waits == [5, rig.config.termination_seconds + 10]
+
+
 def test_failed_submission_cleanup_never_replaces_the_submission_error(rig, tmp_path, monkeypatch, caplog):
     import sqlite3
     runner, inputs = staging_runner(rig, tmp_path, monkeypatch)
