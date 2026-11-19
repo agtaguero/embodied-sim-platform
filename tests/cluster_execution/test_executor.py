@@ -467,6 +467,35 @@ def test_cleanup_transport_failure_remains_reconcilable_after_process_exit(rig, 
     assert not rig.store.list(unreclaimed_only=True)
 
 
+def staging_runner(rig, tmp_path, monkeypatch):
+    from dataclasses import replace
+    from local_platform.cluster_execution.runner import RemoteWorkerRunner
+    inputs = tmp_path / "inputs"
+    inputs.mkdir()
+    config = replace(rig.config, controller_input_root=str(inputs), controller_output_root=str(tmp_path / "out"))
+    monkeypatch.setattr(rig.executor, "configuration", config)
+    return RemoteWorkerRunner(rig), inputs
+
+
+def test_failed_submission_cleanup_never_replaces_the_submission_error(rig, tmp_path, monkeypatch, caplog):
+    import sqlite3
+    runner, inputs = staging_runner(rig, tmp_path, monkeypatch)
+
+    def lost(_manifest):
+        raise ClusterUnavailable("Unconfirmed Job submission")
+
+    def locked(*_args, **_kwargs):
+        raise sqlite3.OperationalError("database is locked")
+    monkeypatch.setattr(rig.client, "create_job", lost)
+    monkeypatch.setattr(rig.store, "references_input_bundle", locked)
+    with pytest.raises(ClusterUnavailable, match="Unconfirmed"):
+        runner.begin("dataset_inspection", "lost", "cpu.probe", {}, inputs={"data": b"data"}, profile=rig.profile)
+    # Without proof that no receipt references it, the staged copy stays.
+    [bundle] = (inputs / "bundles").iterdir()
+    assert (bundle / "files/data").read_bytes() == b"data"
+    assert "Staged input cleanup failed" in caplog.text
+
+
 def test_lost_native_job_ack_fences_stream_retry_until_reclaimed(rig, tmp_path, monkeypatch):
     from fastapi import HTTPException
     from tests.native_execution.test_simpler_native_service import service_fixture

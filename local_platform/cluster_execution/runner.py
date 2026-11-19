@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+import logging
 from pathlib import Path
 import shutil
 import uuid
@@ -283,8 +284,13 @@ class RemoteWorkerRunner:
             return RemoteHandle(self, attempt, directory)
         except BaseException:
             # A receipt is committed before Kubernetes is contacted, even if its response is lost.
-            if not submission_started or not self.executor.store.references_input_bundle(bundle):
-                shutil.rmtree(directory)
+            try:
+                if not submission_started or not self.executor.store.references_input_bundle(bundle):
+                    shutil.rmtree(directory)
+            except Exception:
+                # Cleanup never replaces the submission error. Without proof that
+                # no receipt references the bundle, its staged bytes are kept.
+                logging.getLogger(__name__).exception('Staged input cleanup failed; keeping %s', bundle)
             raise
 
     def run(self, scope, run_id, handler, invocation, *, inputs=None, route=None, profile=None, timeout=None, cancelled=None):
