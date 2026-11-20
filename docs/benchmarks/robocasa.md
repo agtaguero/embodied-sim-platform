@@ -36,7 +36,7 @@ PandaOmron 以 20 Hz 使用三路原生 256×256 RGB、16 维状态和 12 维动
 原始轨迹回放不生成新的独立源，扩增结果必须在目标场景重新成功并通过质量检查。
 OpenCabinet/OpenFridge 的生成、运行绑定与来源检查集中在
 `local_platform/generation/robocasa_mimicgen_open_multi_door/`。
-平台按官方已发布的 MG60 任务清单登记 60 个 MimicGen 配方。新增的 17 个 PickPlace 任务使用官方 PnP 模板。输入重建工具可从固定的公开 human tar 安装并重建这 17 项，也可对照已有 HDF5 复核。原有 43 项的当前输入保存在运行数据目录 `.local-data/generation-inputs/`。当前身份的准入以真实生成、原生成功和 LeRobot 导出读回为依据。[合成验收](../guides/native-synthesis-validation.md)
+平台按官方已发布的 MG60 任务清单登记 60 个 MimicGen 配方。新增的 17 个 PickPlace 任务使用官方 PnP 模板。输入重建工具可从固定的公开 human tar 安装并重建这 17 项，也可对照已有 HDF5 复核。原有 43 项的当前输入保存在运行数据目录 `.local-data/generation-inputs/`。本机 60 个配方各取得一个原生成功回合并完成工作台 LeRobot v3 读回，共 12,408 个训练帧。新增 17 项另以 RoboCasa 官方 v2.1 转换器逐帧读回三路相机。逐任务源数、候选、种子与帧数见[MG60 逐任务验收](../validation/validation-robocasa-mg60-20261120.md)。[合成验收](../guides/native-synthesis-validation.md)
 
 ## MimicGen 数据合成核查
 
@@ -144,6 +144,6 @@ OpenCabinet/OpenFridge 的生成、运行绑定与来源检查集中在
 
 ### 生成验收口径
 
-每项使用同一任务的有效源池，通过官方生成器执行完整动作段，按原生成功判据保留回合。平台工作台检查成功回合的控制步和观测，并以 LeRobot 导出读回核实训练数据。独立渲染之间的 RGB 差异继续记录；数据生成验收接受这些差异。
+每项使用同一任务的有效源池，通过官方生成器执行完整动作段，按原生成功判据保留回合。平台工作台检查成功回合的控制步和观测，并以 LeRobot 导出读回核实训练数据。数据生成验收接受独立渲染的 RGB 差异。相同初态和随机状态下已观察到的逐像素差异保留在前轮逐任务记录中。
 
 生成与切分的原始依据见[官方准备脚本](https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/scripts/prepare_src_dataset.py)、[官方多进程采集](https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/scripts/generate_dataset_multicore.py)、[官方生成器](https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/datagen/data_generator.py)和[官方模板目录](https://github.com/robocasa-benchmark/mimicgen/tree/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/exps/templates/robocasa/single_stage)。
