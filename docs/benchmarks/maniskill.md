@@ -38,6 +38,17 @@ ManiSkill 2 软体任务和外部 ManiSkill-HAB 不属于此固定运行时，�
 共同源读取、有限候选绑定、同语义回放循环和 PPO 加载共用代码，任务特有初态与控制语义仍保留。
 YCB、SO100 等任务按实际机器人、相机、资产和来源配置，不套用其他任务的动作布局。
 
+2026-11-20 对 `maniskill.PickCube-v1.script.v1`（Panda、`pd_joint_pos`）做了单回合验收。
+工作台主种子 42 派生的首个候选种子为 3844042475。将该候选种子直接交给 ManiSkill 3.0.1
+官方规划器后，两边都在第 93 步首次成功。前 93 条动作和含初态在内的 94 帧基座相机 RGB、
+关节位置、速度及所核对的场景状态逐值相同。平台在首次成功时结束，官方在第 94–96 步继续
+更新关节目标，夹爪指令维持 -1，最后一步仍成功。官方环境步数上限为 50，平台计划为 250，
+因此共同轨迹第 50–93 步的 `truncated` 标记不同。整回合零容差对照未通过。
+
+工作台原生生成验收通过，LeRobot v3 导出读回 1 回合、93 条训练样本，含当前与下一帧相机字段；
+随后用相同预算创建的普通生成计划为 `READY`。逐字段计数、最后三条动作及产物摘要见
+[PickCube 单回合验收记录](../validation/validation-maniskill-pickcube-synthesis-20261120.json)。
+
 PushT 的 pd_ee_delta_pos v2 需要固定官方历史位置 IK 实现，不直接换成当前六维 DLS。
 源文件从 `.runtimes/sources/maniskill-pusht-controller/` 读取，准备工具为
 `scripts/setup/prepare_pusht_position_controller.py`；只绑定任务实例，不修改已安装的公共控制器。

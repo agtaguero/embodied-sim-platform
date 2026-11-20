@@ -1,0 +1,227 @@
+{
+  "attempted_candidates": 1,
+  "candidate_seed": 3844042475,
+  "dataset_sha256": "eeb922dadfae3dbc0a19663d1eab808446b1a8762ee1060df9bc11afcf2c4819",
+  "export": {
+    "camera_keys": [
+      "observation.images.rgb_base_camera",
+      "next.observation.images.rgb_base_camera"
+    ],
+    "episodes": 1,
+    "export_code_sha256": "aa895b4032f1d3b8452df9d89a07754d0fd04d3e13e66e0bbd185f43a3880c91",
+    "frames": 93,
+    "lerobot_version": "0.4.4",
+    "verified": true
+  },
+  "export_sha256": "f6cc1cbd02ca0b5dde5ffba067d4415018d5150a5cab0da19ee3135ef59ab90b",
+  "identity_sha256": "9084bd6da0319db21ae74b6f39b1970b5d4fa0a732c999694ff8d146b274e172",
+  "job_id": "gen-2ff15f037cf1412aa641",
+  "master_seed": 42,
+  "official_final_success": true,
+  "official_first_success_step": 93,
+  "official_hdf5_sha256": "af78b664cb6b1367f8565b52450ed8a86195867bffaca0c4e6d1a13ddee28dcc",
+  "official_max_episode_steps": 50,
+  "official_only_count_success": false,
+  "official_steps": 96,
+  "official_success_steps": [
+    93,
+    94,
+    95,
+    96
+  ],
+  "official_truncated_steps": [
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84,
+    85,
+    86,
+    87,
+    88,
+    89,
+    90,
+    91,
+    92,
+    93,
+    94,
+    95,
+    96
+  ],
+  "platform_max_episode_steps": 250,
+  "platform_steps": 93,
+  "platform_truncated_steps": [],
+  "prefix": {
+    "command__environment_action": {
+      "compared_frames": 93,
+      "different_frames": 0,
+      "different_values": 0,
+      "first_difference": null,
+      "max_abs": 0.0
+    },
+    "obs__qpos": {
+      "compared_frames": 94,
+      "different_frames": 0,
+      "different_values": 0,
+      "first_difference": null,
+      "max_abs": 0.0
+    },
+    "obs__qvel": {
+      "compared_frames": 94,
+      "different_frames": 0,
+      "different_values": 0,
+      "first_difference": null,
+      "max_abs": 0.0
+    },
+    "obs__rgb_base_camera": {
+      "compared_frames": 94,
+      "different_frames": 0,
+      "different_values": 0,
+      "first_difference": null,
+      "max_abs": 0.0
+    },
+    "state__actors_cube": {
+      "compared_frames": 94,
+      "different_frames": 0,
+      "different_values": 0,
+      "first_difference": null,
+      "max_abs": 0.0
+    },
+    "state__actors_goal_site": {
+      "compared_frames": 94,
+      "different_frames": 0,
+      "different_values": 0,
+      "first_difference": null,
+      "max_abs": 0.0
+    },
+    "state__actors_table-workspace": {
+      "compared_frames": 94,
+      "different_frames": 0,
+      "different_values": 0,
+      "first_difference": null,
+      "max_abs": 0.0
+    },
+    "state__articulations_panda": {
+      "compared_frames": 94,
+      "different_frames": 0,
+      "different_values": 0,
+      "first_difference": null,
+      "max_abs": 0.0
+    },
+    "terminated": {
+      "compared_frames": 93,
+      "different_frames": 0,
+      "different_values": 0,
+      "first_difference": null,
+      "max_abs": 0.0
+    },
+    "truncated": {
+      "compared_frames": 93,
+      "different_frames": 44,
+      "different_values": 44,
+      "first_difference": {
+        "array_index": [
+          49
+        ],
+        "official": true,
+        "platform": false
+      },
+      "max_abs": 1.0
+    }
+  },
+  "recipe_id": "maniskill.PickCube-v1.script.v1",
+  "source_code_commit": "aeeaabee31a369ecc789bebede9c3e2bc7b4debb",
+  "tail_actions": [
+    [
+      0.06890510022640228,
+      0.8486276268959045,
+      -0.07373925298452377,
+      -1.5989108085632324,
+      0.0848051905632019,
+      2.4419946670532227,
+      1.5047956705093384,
+      -1.0
+    ],
+    [
+      0.06843370944261551,
+      0.8503775000572205,
+      -0.0737554132938385,
+      -1.595442533493042,
+      0.08478201925754547,
+      2.4402763843536377,
+      1.5045218467712402,
+      -1.0
+    ],
+    [
+      0.0682811290025711,
+      0.8509491086006165,
+      -0.0737605020403862,
+      -1.5943105220794678,
+      0.08477446436882019,
+      2.439716100692749,
+      1.5044341087341309,
+      -1.0
+    ]
+  ],
+  "training_reader_steps": 93,
+  "recorded_at": "2026-11-20T10:08:29.904119+00:00",
+  "dataset_id": "dataset-gen-2ff15f037cf1412aa641",
+  "export_id": "export-cdd287e89d0a454d83f8a06f2652b4e1",
+  "native_validation_status": "passed",
+  "native_validation_sha256": "a10d0617573af71931d6a396a62d64816e57c13cb714746e9e639a070485d3e9",
+  "ordinary_plan": {
+    "id": "gplan-9084e56fd1ea46ffbdb0",
+    "status": "READY"
+  },
+  "full_trajectory_zero_tolerance": "failed",
+  "official_observation_frames": 97,
+  "platform_observation_frames": 94,
+  "tail_action_steps": [
+    94,
+    95,
+    96
+  ],
+  "step_numbering": "1-based; observation frame 0 is the reset",
+  "reference_settings": {
+    "maniskill_version": "3.0.1",
+    "robot": "panda",
+    "control_mode": "pd_joint_pos",
+    "sim_backend": "physx_cpu",
+    "obs_mode": "rgb",
+    "shader": "minimal",
+    "entry_point": "mani_skill.examples.motionplanning.panda.run._main",
+    "start_seed": 3844042475,
+    "num_traj": 1
+  },
+  "local_reference_hdf5": ".local-data/validation/maniskill-pickcube-synthesis-20261120/reference/PickCube-v1/motionplanning/official.h5"
+}
