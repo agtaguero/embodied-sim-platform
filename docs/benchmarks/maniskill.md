@@ -71,6 +71,40 @@ PPO 先执行到配方时限，再按官方发布脚本保留到最后一次成�
 单环境重放全部 888 条源演示后末步成功数为 0。逐任务结果及历史 IK 诊断见
 [修复后验收矩阵](../validation/validation-maniskill-full-trajectories-20261120.md)。
 
+### 官方配方覆盖核查
+
+2026-11-20 核对 ManiSkill 3.0.1 的任务专用规划入口、官方演示发布仓库的固定提交
+`d674485bbffdd533914e52d272fdda34c0515608` 和平台实时配方定义。平台的 61 个配方 ID
+与上次验收矩阵完全一致。三个官方规划入口的任务集合均已登记（Panda 系列 12、xArm6 4、
+SO100 1）。官方发布的 26 份 PPO 权重均与平台清单的 SHA-256 相同，任务和控制模式均有策略生成配方。
+参见[固定版官方采集脚本](https://github.com/haosulab/ManiSkill/tree/v3.0.1/scripts/data_generation)
+和[固定版演示文件目录](https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/tree/d674485bbffdd533914e52d272fdda34c0515608/demos)。
+
+公开目录包含 36 对 HDF5 和 JSON。逐份读取元数据，并用源文件路径及摘要匹配平台回放绑定，
+18 对已有配方，另外 18 对尚缺源回放入口。下表按演示来源列出缺项，回合数来自发布元数据。
+
+| 演示来源 | 任务 | 原始控制模式 | 发布回合数 |
+|---|---|---|---:|
+| RL | PickCube-v1 | `pd_ee_delta_pos` / `pd_ee_delta_pose` / `pd_joint_delta_pos` | 1,022 / 1,013 / 997 |
+| RL | StackCube-v1 | `pd_ee_delta_pos` / `pd_ee_delta_pose` / `pd_joint_delta_pos` | 902 / 995 / 932 |
+| RL | LiftPegUpright-v1 | `pd_ee_delta_pose` | 1,015 |
+| RL | RollBall-v1 | `pd_ee_delta_pos` | 688 |
+| RL | PegInsertionSide-v1 | `pd_joint_delta_pos` | 1,000 |
+| 运动规划 | DrawTriangle-v1、PegInsertionSide-v1、PickCube-v1、PlugCharger-v1、PullCubeTool-v1、PushCube-v1、StackCube-v1、StackPyramid-v1 | `pd_joint_pos` | 每项 1,000 |
+| 遥操作 | PickCube-v1 | `pd_joint_pos` | 10 |
+
+PickCube 的规划和遥操作演示控制模式相同，来自两份独立源文件。PegInsertionSide 的公开 RL
+演示按回合元数据登记为关节增量控制，官方训练脚本另列末端位姿控制。在该固定演示仓库中
+未找到对应 PegInsertionSide PPO 权重。AnymalC-Spin-v1、UnitreeG1PlaceAppleInBowl-v1
+和 UnitreeG1TransportBox-v1 也有训练命令，该固定发布仓库未提供对应权重。上述 18 项
+源回放缺口按已发布轨迹计数，本轮只核对发布文件及绑定。
+PushT 位置控制回放 v1 已登记，其成功筛选卡点另见验收矩阵。
+
+官方 IL 基线还列出 13 个派生数据配置（6 个 state、7 个 RGB）。其中规划源重放会转换
+到指定末端控制模式，PushT 的两项使用 `--use-env-states`。这些配置复用上述公开源，
+平台现有 18 个原动作回放配方未单独登记这组预设。参见
+[官方 IL 重放脚本](https://github.com/haosulab/ManiSkill/blob/v3.0.1/scripts/data_generation/replay_for_il_baselines.sh)。
+
 PushT 的 pd_ee_delta_pos v2 需要固定官方历史位置 IK 实现，不直接换成当前六维 DLS。
 源文件从 `.runtimes/sources/maniskill-pusht-controller/` 读取，准备工具为
 `scripts/setup/prepare_pusht_position_controller.py`；只绑定任务实例，不修改已安装的公共控制器。
