@@ -259,6 +259,7 @@ def test_failed_libero_request_blocks_all_tasks_and_recovers_next_request(monkey
 
 def test_official_maniskill_and_libero_sources_are_fresh_each_request(monkeypatch):
     from local_platform.generation import source_replay, libero_registry_sources
+    from local_platform.generation import maniskill_public_sources
     from local_platform.generation.source_replay_libero_suites import source as libero_suite_sources
     from local_platform.generation.source_replay_pokecube_joint import source as pokecube_joint_source
     from local_platform.generation.source_replay_pokecube_pose import source as pokecube_pose_source
@@ -281,6 +282,7 @@ def test_official_maniskill_and_libero_sources_are_fresh_each_request(monkeypatc
             raise AssertionError('catalog must not reuse a stat-keyed source hash')
         raise ValueError('current source bytes differ')
     monkeypatch.setattr(source_replay, 'source_identity', current_bytes)
+    monkeypatch.setattr(maniskill_public_sources, 'source_identity', current_bytes)
     monkeypatch.setattr(pokecube_joint_source, 'source_identity', current_bytes)
     monkeypatch.setattr(pokecube_pose_source, 'source_identity', current_bytes)
     monkeypatch.setattr(rollball_pose_source, 'source_identity', current_bytes)
@@ -298,9 +300,13 @@ def test_official_maniskill_and_libero_sources_are_fresh_each_request(monkeypatc
     first = catalog.get_catalog()['items']
     selected = [v for v in first if v['method'] == 'SOURCE_REPLAY' and v['benchmark_id'] in {'maniskill', 'libero'}]
     assert selected and all(not v['available'] and 'current source bytes differ' in v['reason'] for v in selected)
-    assert len(calls) == len(selected) and all(fresh for _, fresh in calls)
+    # The raw and converted presets can share a source check within this
+    # catalog read. The next catalog request must hash the bytes again.
+    public = [v for v in selected if v['provider'] == 'maniskill_public_replay']
+    expected = len(selected) - len(public) + len({v['official_source_id'] for v in public})
+    assert len(calls) == expected and all(fresh for _, fresh in calls)
     catalog.get_catalog()
-    assert len(calls) == 2 * len(selected) and all(fresh for _, fresh in calls)
+    assert len(calls) == 2 * expected and all(fresh for _, fresh in calls)
 
 
 def test_selected_recipes_match_full_objects_and_keep_catalog_order(monkeypatch):

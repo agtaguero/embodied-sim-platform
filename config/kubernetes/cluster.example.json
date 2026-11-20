@@ -87,6 +87,7 @@
     "generation.robotwin_expert": "generation-robotwin",
     "generation.robotwin_semantic_roles_expert": "generation-robotwin",
     "generation.maniskill_source_replay": "generation-maniskill",
+    "generation.maniskill_public_replay": "generation-maniskill",
     "generation.libero_source_replay": "generation-libero-replay",
     "generation.libero_suite_source_replay": "generation-libero-replay",
     "generation.robocasa_source_replay": "generation-robocasa-replay",

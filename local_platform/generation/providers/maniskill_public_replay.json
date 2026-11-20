@@ -1,0 +1,45 @@
+{
+  "schema_version": "generation-provider.v1",
+  "id": "maniskill_public_replay",
+  "module": "maniskill_public_replay",
+  "resource_mode": "gpu",
+  "sources": [
+    "config/generation/maniskill-public-replays.json",
+    "config/runtime-specs/maniskill/tasks.json",
+    "local_platform/generation/maniskill_public_sources.py",
+    "local_platform/generation/maniskill_shared/common.py",
+    "local_platform/generation/maniskill_shared/replay_assets.py",
+    "local_platform/generation/source_replay.py",
+    "local_platform/generation/native.py",
+    "local_platform/runners/maniskill.py",
+    "local_platform/data_assets/source_integrity.py"
+  ],
+  "catalog": {
+    "groups": [
+      {
+        "steps": [
+          {
+            "field": "official_source",
+            "read": "generation.maniskill_public_sources:source_identity",
+            "arguments": ["recipe.official_source_id", "runtime_root"],
+            "fresh": true,
+            "shared": true
+          },
+          {
+            "field": "public_replay_runtime",
+            "read": "generation.maniskill_public_sources:runtime_assets",
+            "arguments": ["execution.maniskill_package_asset_root"],
+            "fresh": true,
+            "shared": true,
+            "requires_runtime": true
+          },
+          {
+            "field": "physx_gpu_library",
+            "read": "generation.source_replay:physx_library_identity",
+            "arguments": ["runtime_root"]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,868 @@
+{
+  "schema_version": "maniskill-public-replays.v1",
+  "sources": [
+    {
+      "id": "maniskill-public-DrawTriangle-v1-motionplanning-pd_joint_pos",
+      "task_id": "DrawTriangle-v1",
+      "control_mode": "pd_joint_pos",
+      "demonstration_type": "motionplanning",
+      "benchmark_id": "maniskill",
+      "source_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "sha256": "2f03912cecde90ca9017cb19bce8591109ff4f77a557db7efa501f9251638e78",
+      "files": {
+        "trajectory.h5": {
+          "member": "DrawTriangle-v1/motionplanning/trajectory.h5",
+          "size_bytes": 3737427864,
+          "sha256": "18b262aca42a219ca5bd93c6c7f3dfb64fc00cf9f94818bcc42d14b648a1e597"
+        },
+        "trajectory.json": {
+          "member": "DrawTriangle-v1/motionplanning/trajectory.json",
+          "size_bytes": 229385,
+          "sha256": "1f4327f07a3f2f4b2833b99e7fa48be2808fb72d2c73db420e7241ad302d5f58"
+        }
+      },
+      "robot_id": "panda_stick",
+      "archive": {
+        "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/d674485bbffdd533914e52d272fdda34c0515608/demos/DrawTriangle-v1.zip",
+        "sha256": "2f03912cecde90ca9017cb19bce8591109ff4f77a557db7efa501f9251638e78",
+        "size_bytes": 48781510
+      },
+      "presets": [
+        {
+          "id": "maniskill.DrawTriangle-v1.panda_stick.source_replay.motionplanning.pd_joint_pos.v1",
+          "kind": "raw",
+          "obs_mode": "rgb",
+          "control_mode": "pd_joint_pos",
+          "sim_backend": "physx_cpu",
+          "use_env_states": false,
+          "reference_num_envs": 1
+        },
+        {
+          "id": "maniskill.DrawTriangle-v1.panda_stick.source_replay.motionplanning.pd_ee_delta_pos.il_rgb.v1",
+          "kind": "il",
+          "obs_mode": "rgb",
+          "control_mode": "pd_ee_delta_pos",
+          "sim_backend": "physx_cpu",
+          "use_env_states": false,
+          "reference_num_envs": 10
+        }
+      ]
+    },
+    {
+      "id": "maniskill-public-LiftPegUpright-v1-rl-pd_ee_delta_pose",
+      "task_id": "LiftPegUpright-v1",
+      "control_mode": "pd_ee_delta_pose",
+      "demonstration_type": "rl",
+      "benchmark_id": "maniskill",
+      "source_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "sha256": "f5372f9fdcfa82728b2868613aba7b56d7d27cd26633b00ff06245c144775adf",
+      "files": {
+        "trajectory.h5": {
+          "member": "LiftPegUpright-v1/rl/trajectory.none.pd_ee_delta_pose.physx_cuda.h5",
+          "size_bytes": 14719462,
+          "sha256": "d439963c553d2e0699c0cb415b76ca37723b2454b794f5bce20c92892e81070e"
+        },
+        "trajectory.json": {
+          "member": "LiftPegUpright-v1/rl/trajectory.none.pd_ee_delta_pose.physx_cuda.json",
+          "size_bytes": 191843,
+          "sha256": "a8b33321ae27e4b92434ce45f2124aa96d5e49ab4c4701b16a7dc9f6f70f5f28"
+        }
+      },
+      "robot_id": "panda",
+      "archive": {
+        "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/d674485bbffdd533914e52d272fdda34c0515608/demos/LiftPegUpright-v1.zip",
+        "sha256": "f5372f9fdcfa82728b2868613aba7b56d7d27cd26633b00ff06245c144775adf",
+        "size_bytes": 14940999
+      },
+      "presets": [
+        {
+          "id": "maniskill.LiftPegUpright-v1.panda.source_replay.rl.pd_ee_delta_pose.v1",
+          "kind": "raw",
+          "obs_mode": "rgb",
+          "control_mode": "pd_ee_delta_pose",
+          "sim_backend": "physx_cuda",
+          "use_env_states": false,
+          "reference_num_envs": 1
+        }
+      ]
+    },
+    {
+      "id": "maniskill-public-PegInsertionSide-v1-motionplanning-pd_joint_pos",
+      "task_id": "PegInsertionSide-v1",
+      "control_mode": "pd_joint_pos",
+      "demonstration_type": "motionplanning",
+      "benchmark_id": "maniskill",
+      "source_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "sha256": "7d61e4319a0395b220574f1e26ea65bd4ad1406387fb3debfbea96a2ddbb6a9c",
+      "files": {
+        "trajectory.h5": {
+          "member": "PegInsertionSide-v1/motionplanning/trajectory.h5",
+          "size_bytes": 50058783,
+          "sha256": "6fa7e4df4cd1980a9cccd23b3ecae11a46a9e068c70b2d96597f4b1656b07b5a"
+        },
+        "trajectory.json": {
+          "member": "PegInsertionSide-v1/motionplanning/trajectory.json",
+          "size_bytes": 229547,
+          "sha256": "8f666019744d4a96b846f717ecbdfb4ac5207c742207a10ad87a3559c1859e78"
+        }
+      },
+      "robot_id": "panda_wristcam",
+      "archive": {
+        "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/d674485bbffdd533914e52d272fdda34c0515608/demos/PegInsertionSide-v1.zip",
+        "sha256": "7d61e4319a0395b220574f1e26ea65bd4ad1406387fb3debfbea96a2ddbb6a9c",
+        "size_bytes": 29475456
+      },
+      "presets": [
+        {
+          "id": "maniskill.PegInsertionSide-v1.panda_wristcam.source_replay.motionplanning.pd_joint_pos.v1",
+          "kind": "raw",
+          "obs_mode": "rgb",
+          "control_mode": "pd_joint_pos",
+          "sim_backend": "physx_cpu",
+          "use_env_states": false,
+          "reference_num_envs": 1
+        },
+        {
+          "id": "maniskill.PegInsertionSide-v1.panda_wristcam.source_replay.motionplanning.pd_ee_delta_pose.il_state.v1",
+          "kind": "il",
+          "obs_mode": "state",
+          "control_mode": "pd_ee_delta_pose",
+          "sim_backend": "physx_cpu",
+          "use_env_states": false,
+          "reference_num_envs": 10
+        },
+        {
+          "id": "maniskill.PegInsertionSide-v1.panda_wristcam.source_replay.motionplanning.pd_ee_delta_pose.il_rgb.v1",
+          "kind": "il",
+          "obs_mode": "rgb",
+          "control_mode": "pd_ee_delta_pose",
+          "sim_backend": "physx_cpu",
+          "use_env_states": false,
+          "reference_num_envs": 10
+        }
+      ]
+    },
+    {
+      "id": "maniskill-public-PegInsertionSide-v1-rl-pd_joint_delta_pos",
+      "state_actor_aliases": {
+        "peg_0": "peg",
+        "box_with_hole_0": "box_with_hole"
+      },
+      "task_id": "PegInsertionSide-v1",
+      "control_mode": "pd_joint_delta_pos",
+      "demonstration_type": "rl",
+      "benchmark_id": "maniskill",
+      "source_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "sha256": "7d61e4319a0395b220574f1e26ea65bd4ad1406387fb3debfbea96a2ddbb6a9c",
+      "files": {
+        "trajectory.h5": {
+          "member": "PegInsertionSide-v1/rl/trajectory.h5",
+          "size_bytes": 18741772,
+          "sha256": "6948b407728f3995db85b526f6f827ef26d16e60cc8a308af45938e4048a9666"
+        },
+        "trajectory.json": {
+          "member": "PegInsertionSide-v1/rl/trajectory.json",
+          "size_bytes": 219643,
+          "sha256": "61a9ada0a8518c6a36289c62fcf4130709fd20e48f660b967e31a5276a400d44"
+        }
+      },
+      "robot_id": "panda_wristcam",
+      "archive": {
+        "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/d674485bbffdd533914e52d272fdda34c0515608/demos/PegInsertionSide-v1.zip",
+        "sha256": "7d61e4319a0395b220574f1e26ea65bd4ad1406387fb3debfbea96a2ddbb6a9c",
+        "size_bytes": 29475456
+      },
+      "presets": [
+        {
+          "id": "maniskill.PegInsertionSide-v1.panda_wristcam.source_replay.rl.pd_joint_delta_pos.v1",
+          "kind": "raw",
+          "obs_mode": "rgb",
+          "control_mode": "pd_joint_delta_pos",
+          "sim_backend": "physx_cpu",
+          "use_env_states": false,
+          "reference_num_envs": 1
+        }
+      ]
+    },
+    {
+      "id": "maniskill-public-PickCube-v1-motionplanning-pd_joint_pos",
+      "task_id": "PickCube-v1",
+      "control_mode": "pd_joint_pos",
+      "demonstration_type": "motionplanning",
+      "benchmark_id": "maniskill",
+      "source_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "sha256": "b2d4afb30fa309755862b98c342e6ee18918253c93f3bbac16ed6670748f26d8",
+      "files": {
+        "trajectory.h5": {
+          "member": "PickCube-v1/motionplanning/trajectory.h5",
+          "size_bytes": 29349195,
+          "sha256": "03ca60546541a7f18321d9d32721f0254bc75217828c0cadacd217d0c014576a"
+        },
+        "trajectory.json": {
+          "member": "PickCube-v1/motionplanning/trajectory.json",
+          "size_bytes": 228218,
+          "sha256": "16e403cb77bfbdda28c243b96eb90adbae1c0edf42854283be57ee47076a2e90"
+        }
+      },
+      "robot_id": "panda",
+      "archive": {
+        "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/d674485bbffdd533914e52d272fdda34c0515608/demos/PickCube-v1.zip",
+        "sha256": "b2d4afb30fa309755862b98c342e6ee18918253c93f3bbac16ed6670748f26d8",
+        "size_bytes": 36590010
+      },
+      "presets": [
+        {
+          "id": "maniskill.PickCube-v1.panda.source_replay.motionplanning.pd_joint_pos.v1",
+          "kind": "raw",
+          "obs_mode": "rgb",
+          "control_mode": "pd_joint_pos",
+          "sim_backend": "physx_cpu",
+          "use_env_states": false,
+          "reference_num_envs": 1
+        },
+        {
+          "id": "maniskill.PickCube-v1.panda.source_replay.motionplanning.pd_ee_delta_pos.il_state.v1",
+          "kind": "il",
+          "obs_mode": "state",
+          "control_mode": "pd_ee_delta_pos",
+          "sim_backend": "physx_cpu",
+          "use_env_states": false,
+          "reference_num_envs": 10
+        },
+        {
+          "id": "maniskill.PickCube-v1.panda.source_replay.motionplanning.pd_ee_delta_pos.il_rgb.v1",
+          "kind": "il",
+          "obs_mode": "rgb",
+          "control_mode": "pd_ee_delta_pos",
+          "sim_backend": "physx_cpu",
+          "use_env_states": false,
+          "reference_num_envs": 10
+        }
+      ]
+    },
+    {
+      "id": "maniskill-public-PickCube-v1-rl-pd_ee_delta_pos",
+      "task_id": "PickCube-v1",
+      "control_mode": "pd_ee_delta_pos",
+      "demonstration_type": "rl",
+      "benchmark_id": "maniskill",
+      "source_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "sha256": "b2d4afb30fa309755862b98c342e6ee18918253c93f3bbac16ed6670748f26d8",
+      "files": {
+        "trajectory.h5": {
+          "member": "PickCube-v1/rl/trajectory.none.pd_ee_delta_pos.physx_cuda.h5",
+          "size_bytes": 19287452,
+          "sha256": "e4c6c9b9a327217c186171060c5495e2a1acac80c2627e7267df1fabb7735b49"
+        },
+        "trajectory.json": {
+          "member": "PickCube-v1/rl/trajectory.none.pd_ee_delta_pos.physx_cuda.json",
+          "size_bytes": 192132,
+          "sha256": "4665c6a9cdb342f13c348de2315995905109ae41246355bec8cbfbac108d9661"
+        }
+      },
+      "robot_id": "panda",
+      "archive": {
+        "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/d674485bbffdd533914e52d272fdda34c0515608/demos/PickCube-v1.zip",
+        "sha256": "b2d4afb30fa309755862b98c342e6ee18918253c93f3bbac16ed6670748f26d8",
+        "size_bytes": 36590010
+      },
+      "presets": [
+        {
+          "id": "maniskill.PickCube-v1.panda.source_replay.rl.pd_ee_delta_pos.v1",
+          "kind": "raw",
+          "obs_mode": "rgb",
+          "control_mode": "pd_ee_delta_pos",
+          "sim_backend": "physx_cuda",
+          "use_env_states": false,
+          "reference_num_envs": 1
+        }
+      ]
+    },
+    {
+      "id": "maniskill-public-PickCube-v1-rl-pd_ee_delta_pose",
+      "task_id": "PickCube-v1",
+      "control_mode": "pd_ee_delta_pose",
+      "demonstration_type": "rl",
+      "benchmark_id": "maniskill",
+      "source_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "sha256": "b2d4afb30fa309755862b98c342e6ee18918253c93f3bbac16ed6670748f26d8",
+      "files": {
+        "trajectory.h5": {
+          "member": "PickCube-v1/rl/trajectory.none.pd_ee_delta_pose.physx_cuda.h5",
+          "size_bytes": 19989526,
+          "sha256": "5a560b8b73d4b2446cbb49f0dcb470b6a00f35236bc660da9a6e519dadbf6530"
+        },
+        "trajectory.json": {
+          "member": "PickCube-v1/rl/trajectory.none.pd_ee_delta_pose.physx_cuda.json",
+          "size_bytes": 191461,
+          "sha256": "920fe2fc06c0a5efd879e1735e6b5e3710293fd05af9b52f5caa5e4b97226d5a"
+        }
+      },
+      "robot_id": "panda",
+      "archive": {
+        "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/d674485bbffdd533914e52d272fdda34c0515608/demos/PickCube-v1.zip",
+        "sha256": "b2d4afb30fa309755862b98c342e6ee18918253c93f3bbac16ed6670748f26d8",
+        "size_bytes": 36590010
+      },
+      "presets": [
+        {
+          "id": "maniskill.PickCube-v1.panda.source_replay.rl.pd_ee_delta_pose.v1",
+          "kind": "raw",
+          "obs_mode": "rgb",
+          "control_mode": "pd_ee_delta_pose",
+          "sim_backend": "physx_cuda",
+          "use_env_states": false,
+          "reference_num_envs": 1
+        }
+      ]
+    },
+    {
+      "id": "maniskill-public-PickCube-v1-rl-pd_joint_delta_pos",
+      "task_id": "PickCube-v1",
+      "control_mode": "pd_joint_delta_pos",
+      "demonstration_type": "rl",
+      "benchmark_id": "maniskill",
+      "source_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "sha256": "b2d4afb30fa309755862b98c342e6ee18918253c93f3bbac16ed6670748f26d8",
+      "files": {
+        "trajectory.h5": {
+          "member": "PickCube-v1/rl/trajectory.none.pd_joint_delta_pos.physx_cuda.h5",
+          "size_bytes": 19707932,
+          "sha256": "b05851319021c290ed5e5055c03c776b434af5c9af98e13db2ab9159752b89c8"
+        },
+        "trajectory.json": {
+          "member": "PickCube-v1/rl/trajectory.none.pd_joint_delta_pos.physx_cuda.json",
+          "size_bytes": 190445,
+          "sha256": "f6bb8a6a94ff165fdcb65e6a47cd8c3f6ac8fa01d0ae77bc05613b88e27916d1"
+        }
+      },
+      "robot_id": "panda",
+      "archive": {
+        "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/d674485bbffdd533914e52d272fdda34c0515608/demos/PickCube-v1.zip",
+        "sha256": "b2d4afb30fa309755862b98c342e6ee18918253c93f3bbac16ed6670748f26d8",
+        "size_bytes": 36590010
+      },
+      "presets": [
+        {
+          "id": "maniskill.PickCube-v1.panda.source_replay.rl.pd_joint_delta_pos.v1",
+          "kind": "raw",
+          "obs_mode": "rgb",
+          "control_mode": "pd_joint_delta_pos",
+          "sim_backend": "physx_cuda",
+          "use_env_states": false,
+          "reference_num_envs": 1
+        }
+      ]
+    },
+    {
+      "id": "maniskill-public-PickCube-v1-teleop-pd_joint_pos",
+      "task_id": "PickCube-v1",
+      "control_mode": "pd_joint_pos",
+      "demonstration_type": "teleop",
+      "benchmark_id": "maniskill",
+      "source_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "sha256": "b2d4afb30fa309755862b98c342e6ee18918253c93f3bbac16ed6670748f26d8",
+      "files": {
+        "trajectory.h5": {
+          "member": "PickCube-v1/teleop/trajectory.h5",
+          "size_bytes": 383621,
+          "sha256": "0e6285c5e7a9293fbb1c10590a1be4fc115792cb816e00b37e9914369a0c3c94"
+        },
+        "trajectory.json": {
+          "member": "PickCube-v1/teleop/trajectory.json",
+          "size_bytes": 2702,
+          "sha256": "ed867dd733d307ba2cf50151625060a0728224fcb574713b0298232ac4ea789a"
+        }
+      },
+      "robot_id": "panda",
+      "archive": {
+        "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/d674485bbffdd533914e52d272fdda34c0515608/demos/PickCube-v1.zip",
+        "sha256": "b2d4afb30fa309755862b98c342e6ee18918253c93f3bbac16ed6670748f26d8",
+        "size_bytes": 36590010
+      },
+      "presets": [
+        {
+          "id": "maniskill.PickCube-v1.panda.source_replay.teleop.pd_joint_pos.v1",
+          "kind": "raw",
+          "obs_mode": "rgb",
+          "control_mode": "pd_joint_pos",
+          "sim_backend": "physx_cpu",
+          "use_env_states": false,
+          "reference_num_envs": 1
+        }
+      ]
+    },
+    {
+      "id": "maniskill-public-PlugCharger-v1-motionplanning-pd_joint_pos",
+      "task_id": "PlugCharger-v1",
+      "control_mode": "pd_joint_pos",
+      "demonstration_type": "motionplanning",
+      "benchmark_id": "maniskill",
+      "source_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "sha256": "a0ee94e08b1c88425af7b71eaeb1fb0e5e8c6ae0f3f14936aa53b7c6926e5403",
+      "files": {
+        "trajectory.h5": {
+          "member": "PlugCharger-v1/motionplanning/trajectory.h5",
+          "size_bytes": 63363290,
+          "sha256": "bb70ac58432709ef2065c8f917c07b150d65609d1163a697c27f625513484f5f"
+        },
+        "trajectory.json": {
+          "member": "PlugCharger-v1/motionplanning/trajectory.json",
+          "size_bytes": 230149,
+          "sha256": "43c02ca1a3b9c0eced3ed83e4de3215240c81f72e63503e467a4427a72999532"
+        }
+      },
+      "robot_id": "panda_wristcam",
+      "archive": {
+        "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/d674485bbffdd533914e52d272fdda34c0515608/demos/PlugCharger-v1.zip",
+        "sha256": "a0ee94e08b1c88425af7b71eaeb1fb0e5e8c6ae0f3f14936aa53b7c6926e5403",
+        "size_bytes": 24303422
+      },
+      "presets": [
+        {
+          "id": "maniskill.PlugCharger-v1.panda_wristcam.source_replay.motionplanning.pd_joint_pos.v1",
+          "kind": "raw",
+          "obs_mode": "rgb",
+          "control_mode": "pd_joint_pos",
+          "sim_backend": "physx_cpu",
+          "use_env_states": false,
+          "reference_num_envs": 1
+        }
+      ]
+    },
+    {
+      "id": "maniskill-public-PullCubeTool-v1-motionplanning-pd_joint_pos",
+      "task_id": "PullCubeTool-v1",
+      "control_mode": "pd_joint_pos",
+      "demonstration_type": "motionplanning",
+      "benchmark_id": "maniskill",
+      "source_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "sha256": "7c5077f5894d7f1fde1558141d7d287994005358a08662174f0f2fee99c0efcb",
+      "files": {
+        "trajectory.h5": {
+          "member": "PullCubeTool-v1/motionplanning/trajectory.h5",
+          "size_bytes": 83428438,
+          "sha256": "b60f9da299f49773f20e135405853aea19bf27766bcb6a8bd3ce5959944da8ad"
+        },
+        "trajectory.json": {
+          "member": "PullCubeTool-v1/motionplanning/trajectory.json",
+          "size_bytes": 229438,
+          "sha256": "884fa722db79be2a858707673cef17bebf5c55f378dc04f14322a990f4ea04fd"
+        }
+      },
+      "robot_id": "panda",
+      "archive": {
+        "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/d674485bbffdd533914e52d272fdda34c0515608/demos/PullCubeTool-v1.zip",
+        "sha256": "7c5077f5894d7f1fde1558141d7d287994005358a08662174f0f2fee99c0efcb",
+        "size_bytes": 41261124
+      },
+      "presets": [
+        {
+          "id": "maniskill.PullCubeTool-v1.panda.source_replay.motionplanning.pd_joint_pos.v1",
+          "kind": "raw",
+          "obs_mode": "rgb",
+          "control_mode": "pd_joint_pos",
+          "sim_backend": "physx_cpu",
+          "use_env_states": false,
+          "reference_num_envs": 1
+        }
+      ]
+    },
+    {
+      "id": "maniskill-public-PushCube-v1-motionplanning-pd_joint_pos",
+      "task_id": "PushCube-v1",
+      "control_mode": "pd_joint_pos",
+      "demonstration_type": "motionplanning",
+      "benchmark_id": "maniskill",
+      "source_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "sha256": "1ce24408bf93658501faaa0ef164a0cdc29539cc412612a413fac746697eeab2",
+      "files": {
+        "trajectory.h5": {
+          "member": "PushCube-v1/motionplanning/trajectory.h5",
+          "size_bytes": 26480047,
+          "sha256": "d74a4c0efdbf68cb5512dabfc9dfa2759fb53c7f221b15ded92b0d03533f3f2b"
+        },
+        "trajectory.json": {
+          "member": "PushCube-v1/motionplanning/trajectory.json",
+          "size_bytes": 228243,
+          "sha256": "b33b5fadbdf5fd9e6c739d414d77a0ba61ae0dc05453e76392c2fd7d48e4522c"
+        }
+      },
+      "robot_id": "panda",
+      "archive": {
+        "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/d674485bbffdd533914e52d272fdda34c0515608/demos/PushCube-v1.zip",
+        "sha256": "1ce24408bf93658501faaa0ef164a0cdc29539cc412612a413fac746697eeab2",
+        "size_bytes": 24573577
+      },
+      "presets": [
+        {
+          "id": "maniskill.PushCube-v1.panda.source_replay.motionplanning.pd_joint_pos.v1",
+          "kind": "raw",
+          "obs_mode": "rgb",
+          "control_mode": "pd_joint_pos",
+          "sim_backend": "physx_cpu",
+          "use_env_states": false,
+          "reference_num_envs": 1
+        },
+        {
+          "id": "maniskill.PushCube-v1.panda.source_replay.motionplanning.pd_ee_delta_pos.il_state.v1",
+          "kind": "il",
+          "obs_mode": "state",
+          "control_mode": "pd_ee_delta_pos",
+          "sim_backend": "physx_cpu",
+          "use_env_states": false,
+          "reference_num_envs": 10
+        },
+        {
+          "id": "maniskill.PushCube-v1.panda.source_replay.motionplanning.pd_ee_delta_pos.il_rgb.v1",
+          "kind": "il",
+          "obs_mode": "rgb",
+          "control_mode": "pd_ee_delta_pos",
+          "sim_backend": "physx_cpu",
+          "use_env_states": false,
+          "reference_num_envs": 10
+        }
+      ]
+    },
+    {
+      "id": "maniskill-public-RollBall-v1-rl-pd_ee_delta_pos",
+      "task_id": "RollBall-v1",
+      "control_mode": "pd_ee_delta_pos",
+      "demonstration_type": "rl",
+      "benchmark_id": "maniskill",
+      "source_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "sha256": "e7543f2780c06fe9f405da63a5ea6426595772ca25e6cd238fa3d3bc8a7cc9fe",
+      "files": {
+        "trajectory.h5": {
+          "member": "RollBall-v1/rl/trajectory.none.pd_ee_delta_pos.physx_cuda.h5",
+          "size_bytes": 10080078,
+          "sha256": "c97d31a78cb1348302498f585022dc93af9d60be1876e400a3a815311d292754"
+        },
+        "trajectory.json": {
+          "member": "RollBall-v1/rl/trajectory.none.pd_ee_delta_pos.physx_cuda.json",
+          "size_bytes": 129539,
+          "sha256": "521452817e13610c837075928b1ba34278cd73ed6011f901de04a95608c49f0d"
+        }
+      },
+      "robot_id": "panda",
+      "archive": {
+        "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/d674485bbffdd533914e52d272fdda34c0515608/demos/RollBall-v1.zip",
+        "sha256": "e7543f2780c06fe9f405da63a5ea6426595772ca25e6cd238fa3d3bc8a7cc9fe",
+        "size_bytes": 16730968
+      },
+      "presets": [
+        {
+          "id": "maniskill.RollBall-v1.panda.source_replay.rl.pd_ee_delta_pos.v1",
+          "kind": "raw",
+          "obs_mode": "rgb",
+          "control_mode": "pd_ee_delta_pos",
+          "sim_backend": "physx_cuda",
+          "use_env_states": false,
+          "reference_num_envs": 1
+        }
+      ]
+    },
+    {
+      "id": "maniskill-public-StackCube-v1-motionplanning-pd_joint_pos",
+      "task_id": "StackCube-v1",
+      "control_mode": "pd_joint_pos",
+      "demonstration_type": "motionplanning",
+      "benchmark_id": "maniskill",
+      "source_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "sha256": "f9b7d34b9aa418a04aa8e4322d4dea5aa27e8ae81757f60b210c1ffc54bf9c1b",
+      "files": {
+        "trajectory.h5": {
+          "member": "StackCube-v1/motionplanning/trajectory.h5",
+          "size_bytes": 38745164,
+          "sha256": "61d07df7b52f303d2088e977df5f863be7d2274348ff05791f3a815359815523"
+        },
+        "trajectory.json": {
+          "member": "StackCube-v1/motionplanning/trajectory.json",
+          "size_bytes": 229183,
+          "sha256": "48cb1119c9f5a8f0d7187fc83674a2c401b41466cb1930b2a5c26b706ba3bd81"
+        }
+      },
+      "robot_id": "panda_wristcam",
+      "archive": {
+        "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/d674485bbffdd533914e52d272fdda34c0515608/demos/StackCube-v1.zip",
+        "sha256": "f9b7d34b9aa418a04aa8e4322d4dea5aa27e8ae81757f60b210c1ffc54bf9c1b",
+        "size_bytes": 43486191
+      },
+      "presets": [
+        {
+          "id": "maniskill.StackCube-v1.panda_wristcam.source_replay.motionplanning.pd_joint_pos.v1",
+          "kind": "raw",
+          "obs_mode": "rgb",
+          "control_mode": "pd_joint_pos",
+          "sim_backend": "physx_cpu",
+          "use_env_states": false,
+          "reference_num_envs": 1
+        },
+        {
+          "id": "maniskill.StackCube-v1.panda_wristcam.source_replay.motionplanning.pd_ee_delta_pos.il_state.v1",
+          "kind": "il",
+          "obs_mode": "state",
+          "control_mode": "pd_ee_delta_pos",
+          "sim_backend": "physx_cpu",
+          "use_env_states": false,
+          "reference_num_envs": 10
+        },
+        {
+          "id": "maniskill.StackCube-v1.panda_wristcam.source_replay.motionplanning.pd_ee_delta_pos.il_rgb.v1",
+          "kind": "il",
+          "obs_mode": "rgb",
+          "control_mode": "pd_ee_delta_pos",
+          "sim_backend": "physx_cpu",
+          "use_env_states": false,
+          "reference_num_envs": 10
+        }
+      ]
+    },
+    {
+      "id": "maniskill-public-StackCube-v1-rl-pd_ee_delta_pos",
+      "task_id": "StackCube-v1",
+      "control_mode": "pd_ee_delta_pos",
+      "demonstration_type": "rl",
+      "benchmark_id": "maniskill",
+      "source_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "sha256": "f9b7d34b9aa418a04aa8e4322d4dea5aa27e8ae81757f60b210c1ffc54bf9c1b",
+      "files": {
+        "trajectory.h5": {
+          "member": "StackCube-v1/rl/trajectory.none.pd_ee_delta_pos.physx_cuda.h5",
+          "size_bytes": 16804514,
+          "sha256": "92566bce8046ccb8c602c1d929d61d7a77734fc07d7111c3d01d9ad6b80376df"
+        },
+        "trajectory.json": {
+          "member": "StackCube-v1/rl/trajectory.none.pd_ee_delta_pos.physx_cuda.json",
+          "size_bytes": 169636,
+          "sha256": "3b1cc7a591f0330d5b32ac319aa002116d043dfa84436e75472a6efdaa2f37bd"
+        }
+      },
+      "robot_id": "panda_wristcam",
+      "archive": {
+        "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/d674485bbffdd533914e52d272fdda34c0515608/demos/StackCube-v1.zip",
+        "sha256": "f9b7d34b9aa418a04aa8e4322d4dea5aa27e8ae81757f60b210c1ffc54bf9c1b",
+        "size_bytes": 43486191
+      },
+      "presets": [
+        {
+          "id": "maniskill.StackCube-v1.panda_wristcam.source_replay.rl.pd_ee_delta_pos.v1",
+          "kind": "raw",
+          "obs_mode": "rgb",
+          "control_mode": "pd_ee_delta_pos",
+          "sim_backend": "physx_cuda",
+          "use_env_states": false,
+          "reference_num_envs": 1
+        }
+      ]
+    },
+    {
+      "id": "maniskill-public-StackCube-v1-rl-pd_ee_delta_pose",
+      "task_id": "StackCube-v1",
+      "control_mode": "pd_ee_delta_pose",
+      "demonstration_type": "rl",
+      "benchmark_id": "maniskill",
+      "source_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "sha256": "f9b7d34b9aa418a04aa8e4322d4dea5aa27e8ae81757f60b210c1ffc54bf9c1b",
+      "files": {
+        "trajectory.h5": {
+          "member": "StackCube-v1/rl/trajectory.none.pd_ee_delta_pose.physx_cuda.h5",
+          "size_bytes": 16094487,
+          "sha256": "6b045c6ef0cbc47fcdd2e9a36dfafbeb187805881f2c4594959e4c0a1054da43"
+        },
+        "trajectory.json": {
+          "member": "StackCube-v1/rl/trajectory.none.pd_ee_delta_pose.physx_cuda.json",
+          "size_bytes": 188071,
+          "sha256": "88373dce9b6cc914f047b4194f2175b9f8819c6e9ae45972dfd2aaa1616dfe4f"
+        }
+      },
+      "robot_id": "panda_wristcam",
+      "archive": {
+        "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/d674485bbffdd533914e52d272fdda34c0515608/demos/StackCube-v1.zip",
+        "sha256": "f9b7d34b9aa418a04aa8e4322d4dea5aa27e8ae81757f60b210c1ffc54bf9c1b",
+        "size_bytes": 43486191
+      },
+      "presets": [
+        {
+          "id": "maniskill.StackCube-v1.panda_wristcam.source_replay.rl.pd_ee_delta_pose.v1",
+          "kind": "raw",
+          "obs_mode": "rgb",
+          "control_mode": "pd_ee_delta_pose",
+          "sim_backend": "physx_cuda",
+          "use_env_states": false,
+          "reference_num_envs": 1
+        }
+      ]
+    },
+    {
+      "id": "maniskill-public-StackCube-v1-rl-pd_joint_delta_pos",
+      "task_id": "StackCube-v1",
+      "control_mode": "pd_joint_delta_pos",
+      "demonstration_type": "rl",
+      "benchmark_id": "maniskill",
+      "source_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "sha256": "f9b7d34b9aa418a04aa8e4322d4dea5aa27e8ae81757f60b210c1ffc54bf9c1b",
+      "files": {
+        "trajectory.h5": {
+          "member": "StackCube-v1/rl/trajectory.none.pd_joint_delta_pos.physx_cuda.h5",
+          "size_bytes": 16629431,
+          "sha256": "1f21bf527a4036ccc693ff9adc34993029d3570beda57cd693a0d53bf0dfbb03"
+        },
+        "trajectory.json": {
+          "member": "StackCube-v1/rl/trajectory.none.pd_joint_delta_pos.physx_cuda.json",
+          "size_bytes": 178068,
+          "sha256": "f2c5418a04ffca6455f6b145190c8f440051d30aeba56ec511e1d8f8f6e06c04"
+        }
+      },
+      "robot_id": "panda_wristcam",
+      "archive": {
+        "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/d674485bbffdd533914e52d272fdda34c0515608/demos/StackCube-v1.zip",
+        "sha256": "f9b7d34b9aa418a04aa8e4322d4dea5aa27e8ae81757f60b210c1ffc54bf9c1b",
+        "size_bytes": 43486191
+      },
+      "presets": [
+        {
+          "id": "maniskill.StackCube-v1.panda_wristcam.source_replay.rl.pd_joint_delta_pos.v1",
+          "kind": "raw",
+          "obs_mode": "rgb",
+          "control_mode": "pd_joint_delta_pos",
+          "sim_backend": "physx_cuda",
+          "use_env_states": false,
+          "reference_num_envs": 1
+        }
+      ]
+    },
+    {
+      "id": "maniskill-public-StackPyramid-v1-motionplanning-pd_joint_pos",
+      "task_id": "StackPyramid-v1",
+      "control_mode": "pd_joint_pos",
+      "demonstration_type": "motionplanning",
+      "benchmark_id": "maniskill",
+      "source_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "sha256": "742a769ed1b1204f7f9479244fe2c0d3e37d14f26590d706c070699140f33e96",
+      "files": {
+        "trajectory.h5": {
+          "member": "StackPyramid-v1/motionplanning/trajectory.h5",
+          "size_bytes": 73830873,
+          "sha256": "70549237c02a9a8c76dd9cec6f3e13afff383b4d94d061b48f326d29bf24801d"
+        },
+        "trajectory.json": {
+          "member": "StackPyramid-v1/motionplanning/trajectory.json",
+          "size_bytes": 229837,
+          "sha256": "8a8faa4932328a0752660563515c08ed463fb7e2abe34e49f7d70dc5731a0844"
+        }
+      },
+      "robot_id": "panda_wristcam",
+      "archive": {
+        "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/d674485bbffdd533914e52d272fdda34c0515608/demos/StackPyramid-v1.zip",
+        "sha256": "742a769ed1b1204f7f9479244fe2c0d3e37d14f26590d706c070699140f33e96",
+        "size_bytes": 31443382
+      },
+      "presets": [
+        {
+          "id": "maniskill.StackPyramid-v1.panda_wristcam.source_replay.motionplanning.pd_joint_pos.v1",
+          "kind": "raw",
+          "obs_mode": "rgb",
+          "control_mode": "pd_joint_pos",
+          "sim_backend": "physx_cpu",
+          "use_env_states": false,
+          "reference_num_envs": 1
+        },
+        {
+          "id": "maniskill.StackPyramid-v1.panda_wristcam.source_replay.motionplanning.pd_ee_delta_pose.il_state.v1",
+          "kind": "il",
+          "obs_mode": "state",
+          "control_mode": "pd_ee_delta_pose",
+          "sim_backend": "physx_cpu",
+          "use_env_states": false,
+          "reference_num_envs": 10
+        },
+        {
+          "id": "maniskill.StackPyramid-v1.panda_wristcam.source_replay.motionplanning.pd_ee_delta_pose.il_rgb.v1",
+          "kind": "il",
+          "obs_mode": "rgb",
+          "control_mode": "pd_ee_delta_pose",
+          "sim_backend": "physx_cpu",
+          "use_env_states": false,
+          "reference_num_envs": 10
+        }
+      ]
+    },
+    {
+      "id": "maniskill-PushT-v1-panda_stick-pd_ee_delta_pos-v1",
+      "task_id": "PushT-v1",
+      "benchmark_id": "maniskill",
+      "source_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "sha256": "c2960e5d5dcc99d04fb4506b8a6bb8d8232b54f75e9f4fd0462189256f84e851",
+      "control_mode": "pd_ee_delta_pos",
+      "files": {
+        "trajectory.h5": {
+          "member": "PushT-v1/rl/trajectory.none.pd_ee_delta_pos.physx_cuda.h5",
+          "sha256": "8bfab3505efc904bfb8fd4353b7282cfe64914d0c4449a987f19af823db58b97",
+          "size_bytes": 32240969
+        },
+        "trajectory.json": {
+          "member": "PushT-v1/rl/trajectory.none.pd_ee_delta_pos.physx_cuda.json",
+          "sha256": "dc484d9b255a98a5e9864f7433e5bb00c795c04ca9e6919ed778ab3521fd1514",
+          "size_bytes": 167661
+        }
+      },
+      "demonstration_type": "rl",
+      "robot_id": "panda_stick",
+      "archive": {
+        "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/d674485bbffdd533914e52d272fdda34c0515608/demos/PushT-v1.zip",
+        "sha256": "c2960e5d5dcc99d04fb4506b8a6bb8d8232b54f75e9f4fd0462189256f84e851",
+        "size_bytes": 35715188
+      },
+      "presets": [
+        {
+          "id": "maniskill.PushT-v1.panda_stick.source_replay.rl.pd_ee_delta_pos.il_rgb.v1",
+          "kind": "il",
+          "obs_mode": "rgb",
+          "control_mode": "pd_ee_delta_pos",
+          "sim_backend": "physx_cuda",
+          "use_env_states": true,
+          "reference_num_envs": 256
+        }
+      ]
+    },
+    {
+      "id": "maniskill-PushT-v1-panda_stick-pd_ee_delta_pose-v1",
+      "task_id": "PushT-v1",
+      "benchmark_id": "maniskill",
+      "source_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "sha256": "c2960e5d5dcc99d04fb4506b8a6bb8d8232b54f75e9f4fd0462189256f84e851",
+      "control_mode": "pd_ee_delta_pose",
+      "files": {
+        "trajectory.h5": {
+          "member": "PushT-v1/rl/trajectory.none.pd_ee_delta_pose.physx_cuda.h5",
+          "sha256": "350c8cc8c461e9e6de0c4539d227decadfba895fbca3e28ac5e90692a457f27b",
+          "size_bytes": 27388998
+        },
+        "trajectory.json": {
+          "member": "PushT-v1/rl/trajectory.none.pd_ee_delta_pose.physx_cuda.json",
+          "sha256": "c6603b790338a5170837f3e31567441d0e9220cd60021d38ce4d8fff86999692",
+          "size_bytes": 136778
+        }
+      },
+      "demonstration_type": "rl",
+      "robot_id": "panda_stick",
+      "archive": {
+        "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/d674485bbffdd533914e52d272fdda34c0515608/demos/PushT-v1.zip",
+        "sha256": "c2960e5d5dcc99d04fb4506b8a6bb8d8232b54f75e9f4fd0462189256f84e851",
+        "size_bytes": 35715188
+      },
+      "presets": [
+        {
+          "id": "maniskill.PushT-v1.panda_stick.source_replay.rl.pd_ee_delta_pose.il_state.v1",
+          "kind": "il",
+          "obs_mode": "state",
+          "control_mode": "pd_ee_delta_pose",
+          "sim_backend": "physx_cuda",
+          "use_env_states": true,
+          "reference_num_envs": 1024
+        }
+      ]
+    }
+  ]
+}

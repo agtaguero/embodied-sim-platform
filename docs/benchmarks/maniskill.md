@@ -74,14 +74,14 @@ PPO 先执行到配方时限，再按官方发布脚本保留到最后一次成�
 ### 官方配方覆盖核查
 
 2026-11-20 核对 ManiSkill 3.0.1 的任务专用规划入口、官方演示发布仓库的固定提交
-`d674485bbffdd533914e52d272fdda34c0515608` 和平台实时配方定义。平台的 61 个配方 ID
+`d674485bbffdd533914e52d272fdda34c0515608` 和扩展前的平台配方定义。当时的 61 个配方 ID
 与上次验收矩阵完全一致。三个官方规划入口的任务集合均已登记（Panda 系列 12、xArm6 4、
 SO100 1）。官方发布的 26 份 PPO 权重均与平台清单的 SHA-256 相同，任务和控制模式均有策略生成配方。
 参见[固定版官方采集脚本](https://github.com/haosulab/ManiSkill/tree/v3.0.1/scripts/data_generation)
 和[固定版演示文件目录](https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/tree/d674485bbffdd533914e52d272fdda34c0515608/demos)。
 
 公开目录包含 36 对 HDF5 和 JSON。逐份读取元数据，并用源文件路径及摘要匹配平台回放绑定，
-18 对已有配方，另外 18 对尚缺源回放入口。下表按演示来源列出缺项，回合数来自发布元数据。
+其中 18 对在该基线中已有配方。下表列出本次补充的另外 18 对，回合数来自发布元数据。
 
 | 演示来源 | 任务 | 原始控制模式 | 发布回合数 |
 |---|---|---|---:|
@@ -97,13 +97,26 @@ PickCube 的规划和遥操作演示控制模式相同，来自两份独立源�
 演示按回合元数据登记为关节增量控制，官方训练脚本另列末端位姿控制。在该固定演示仓库中
 未找到对应 PegInsertionSide PPO 权重。AnymalC-Spin-v1、UnitreeG1PlaceAppleInBowl-v1
 和 UnitreeG1TransportBox-v1 也有训练命令，该固定发布仓库未提供对应权重。上述 18 项
-源回放缺口按已发布轨迹计数，本轮只核对发布文件及绑定。
+原始回放入口按已发布轨迹计数。
 PushT 位置控制回放 v1 已登记，其成功筛选卡点另见验收矩阵。
 
 官方 IL 基线还列出 13 个派生数据配置（6 个 state、7 个 RGB）。其中规划源重放会转换
 到指定末端控制模式，PushT 的两项使用 `--use-env-states`。这些配置复用上述公开源，
-平台现有 18 个原动作回放配方未单独登记这组预设。参见
+本轮为这组预设分别登记独立配方。参见
 [官方 IL 重放脚本](https://github.com/haosulab/ManiSkill/blob/v3.0.1/scripts/data_generation/replay_for_il_baselines.sh)。
+
+新增登记后，ManiSkill 配方共 92 个，其中运动规划 17 个、策略生成 26 个、公开源原动作回放 36 个、IL 派生回放 13 个。每条新增配方按自己的源、控制器和观测模式独立登记工作台资格。两个 PushT 派生模式使用原有 RL 源文件。采集器调用固定版本的官方 `replay_trajectory.main` 和 `RecordEpisode`，按官方 JSON 的回合顺序选源。源归档、HDF5 和 JSON 摘要、原始控制器、目标控制器、仿真后端与观测模式见[绑定清单](../../config/generation/maniskill-public-replays.json)。
+
+原始源重放从官方源状态 0 初始化物理。ManiSkill 3.0.1 的 CPU 记录器在该恢复之后先切除第一条状态，再写 HDF5 的首帧，所以官方文件首个特权状态取自源索引 1，初始观测仍对应源索引 0。发布记录同时注明两个索引。逐步原生成功、terminated、truncated 存入 T+1 状态列，平台回合边界沿用原格式。state 派生模式保留官方扁平状态观察，RGB 派生模式保留相机像素和其他原生观察字段。
+
+PegInsertionSide 的 RL 源保存单环境物体名 `peg_0` 与 `box_with_hole_0`，3.0.1 按合并后的对象名 `peg` 与 `box_with_hole` 恢复。固定源的回合副本重命名这两个 HDF5 键，原始源摘要及名称映射进入生成记录。独立诊断逐帧核对了源索引 42–73 的物体状态值，官方 CPU 重放在该组 32 条中接受 30 条。
+
+工作台的一回合验收使用单环境。官方脚本的 CPU 配置用 10 个独立进程分摊不同演示，两个 PushT GPU 配置分别指定 1024 个 state 环境和 256 个 RGB 环境。单环境参考报告记录实际环境数与官方批宽。独立对照支持使用 `--published-batch` 选取同一源回合所在的连续批次，并按官方脚本设置环境数。原始回放档案准备与独立对照可通过以下入口复现。
+
+```sh
+.venv/bin/python scripts/setup/prepare_maniskill_public_replays.py PickCube-v1 "$ARCHIVE"
+.runtimes/envs/generation-maniskill/bin/python scripts/validation/compare_maniskill_public_replay.py "$DATASET" "$REPORT" --gpu "$JOB_GPU_UUID"
+```
 
 PushT 的 pd_ee_delta_pos v2 需要固定官方历史位置 IK 实现，不直接换成当前六维 DLS。
 源文件从 `.runtimes/sources/maniskill-pusht-controller/` 读取，准备工具为

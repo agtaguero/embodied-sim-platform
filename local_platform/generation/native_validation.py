@@ -152,11 +152,19 @@ class NativeValidationMixin:
             else:
                 episode_metadata = (metadata for metadata, _ in iter_episodes(directory, manifest))
             frames = 0
+            state_only = plan['recipe'].get('replay_preset', {}).get('obs_mode') == 'state'
             for metadata in episode_metadata:
                 if (metadata['quality'].get('accepted') is not True
                         or metadata['quality'].get('native_success') is not True
                         or metadata['task_id'] != plan['recipe']['task_id']):
                     raise HTTPException(409, '验收数据含未通过原生成功判定的轨迹')
+                if state_only:
+                    observations = {k for k in metadata['arrays'] if k.startswith('obs__')}
+                    shape = metadata['arrays'].get('obs__policy_state', {}).get('shape', [])
+                    if (metadata['profile'].get('observation_mode') != 'state'
+                            or observations != {'obs__policy_state'}
+                            or len(shape) != 2 or shape[0] != metadata['T'] + 1 or shape[1] < 1):
+                        raise HTTPException(409, '状态观测配方缺少逐帧策略状态向量')
                 frames += metadata['T']
             existing = read_evidence(self.manager.directory, plan['recipe']['id'], plan['recipe']['identity_sha256'], job_id=job_id)
             if existing is not None:
@@ -195,6 +203,8 @@ class NativeValidationMixin:
                     'metadata_sha256':digest(export_metadata),'verification':verification},
                 'recorded_at':datetime.now(timezone.utc).isoformat(),
             }
+            if state_only:
+                record['state_observation'] = 'obs__policy_state'
             if not evidence_meets_minimum(record):
                 raise HTTPException(409, '原生验收证据不完整')
             with self.lock:

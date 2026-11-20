@@ -72,6 +72,11 @@ def evidence_meets_minimum(evidence, *, official_mimicgen=False):
         if not isinstance(exported, dict) or not isinstance(exported.get("verification"), dict):
             return False
         report = exported["verification"]
+        cameras = report.get("camera_keys")
+        if evidence.get("state_observation") == "obs__policy_state":
+            observations_verified = cameras == []
+        else:
+            observations_verified = isinstance(cameras, list) and bool(cameras)
         if (scope != "native_workbench" or evidence.get("native_execution_performed") is not True
                 or type(count) is not int or count < 1 or type(target) is not int or target < 1
                 or evidence.get("minimum_successful_episodes") != 1
@@ -80,7 +85,7 @@ def evidence_meets_minimum(evidence, *, official_mimicgen=False):
                 or not isinstance(report.get("export_code_sha256"), str)
                 or re.fullmatch(r"[0-9a-f]{64}", report["export_code_sha256"]) is None
                 or report.get("episodes") != count or type(report.get("frames")) is not int
-                or report["frames"] < count or not report.get("camera_keys")):
+                or report["frames"] < count or not observations_verified):
             return False
         reached = count >= target
         shortfall = evidence.get("quantity_shortfall")

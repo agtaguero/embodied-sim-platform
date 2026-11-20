@@ -590,4 +590,6 @@ def recipe_definitions():
                  'provider': 'robocasa_mimicgen_public', 'sampling_preset': 'public_source_pool',
                  'description': '按公开包发布顺序选取源演示，以独立执行身份验收和生成。'}, runtime_key)
 
+    from .maniskill_public_sources import recipes as public_maniskill_recipes
+    recipes.extend(public_maniskill_recipes())
     return recipes

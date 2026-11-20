@@ -192,3 +192,20 @@ def test_invalid_record_shape_blocks_instead_of_reopening_legacy_evidence(tmp_pa
     atomic_json(index_path(root,'recipe'), {'job_id':'gen-test','record_sha256':'bad'})
     atomic_json(root/'generation/native-validation-records/gen-test.json', [])
     assert read_evidence(root,'recipe') == {}
+
+
+@pytest.mark.parametrize(('state_observation', 'cameras', 'accepted'), [
+    ('obs__policy_state', [], True),
+    ('obs__policy_state', ['rgb'], False),
+    ('obs__policy_state', None, False),
+    (None, [], False),
+    (None, ['rgb'], True),
+])
+def test_native_observation_evidence_matches_the_recorded_modality(state_observation, cameras, accepted):
+    record = dict(acceptance_policy=NATIVE_POLICY, validation_scope='native_workbench',
+                  native_execution_performed=True, minimum_successful_episodes=1,
+                  accepted_episodes=1, target_episodes=1, target_reached=True,
+                  quantity_shortfall=None, status='passed', state_observation=state_observation,
+                  export={'verification': dict(verified=True, lerobot_version='0.4.4', episodes=1,
+                                               frames=2, camera_keys=cameras, export_code_sha256='a'*64)})
+    assert evidence_meets_minimum(record) is accepted
