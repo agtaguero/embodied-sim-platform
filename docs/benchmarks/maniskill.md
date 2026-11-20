@@ -49,6 +49,11 @@ YCB、SO100 等任务按实际机器人、相机、资产和来源配置，不�
 随后用相同预算创建的普通生成计划为 `READY`。逐字段计数、最后三条动作及产物摘要见
 [PickCube 单回合验收记录](../validation/validation-maniskill-pickcube-synthesis-20261120.json)。
 
+同日完成 61 项数据合成配方验收，覆盖 17 项运动规划、26 项 PPO 和 18 项官方源回放。
+每项均取得一个原生成功回合并完成 LeRobot 读回，共 3,370 条训练样本。59 项取得原版参考轨迹，
+两个绘图任务的官方构造接口失败，另有适配后的诊断结果。逐配方的步数、动作与图像差异、
+末步成功和对照卡点见[完整验收矩阵](../validation/validation-maniskill-synthesis-matrix-20261120.md)。
+
 PushT 的 pd_ee_delta_pos v2 需要固定官方历史位置 IK 实现，不直接换成当前六维 DLS。
 源文件从 `.runtimes/sources/maniskill-pusht-controller/` 读取，准备工具为
 `scripts/setup/prepare_pusht_position_controller.py`；只绑定任务实例，不修改已安装的公共控制器。
