@@ -63,6 +63,23 @@ MIMICGEN_TASK_BINDINGS = (
     ("CoffeeServeMug", "robocasa_mimicgen_coffee_serve_mug", "robocasa-coffee-serve-mug-pretrain-20250819-mimicgen-v1"),
     ("CoffeeSetupMug", "robocasa_mimicgen_coffee_setup_mug", "robocasa-coffee-setup-mug-pretrain-20250819-mimicgen-v1"),
     ("StartCoffeeMachine", "robocasa_mimicgen_start_coffee_machine", "robocasa-start-coffee-machine-pretrain-20250819-mimicgen-v1"),
+    ("PickPlaceCabinetToCounter", "robocasa_mimicgen_pick_place_cabinet_to_counter", "robocasa-pick-place-cabinet-to-counter-pretrain-20250819-mimicgen-v1"),
+    ("PickPlaceCounterToBlender", "robocasa_mimicgen_pick_place_counter_to_blender", "robocasa-pick-place-counter-to-blender-pretrain-20250822-mimicgen-v1"),
+    ("PickPlaceCounterToCabinet", "robocasa_mimicgen_pick_place_counter_to_cabinet", "robocasa-pick-place-counter-to-cabinet-pretrain-20250819-mimicgen-v1"),
+    ("PickPlaceCounterToDrawer", "robocasa_mimicgen_pick_place_counter_to_drawer", "robocasa-pick-place-counter-to-drawer-pretrain-20250821-mimicgen-v1"),
+    ("PickPlaceCounterToMicrowave", "robocasa_mimicgen_pick_place_counter_to_microwave", "robocasa-pick-place-counter-to-microwave-pretrain-20250819-mimicgen-v1"),
+    ("PickPlaceCounterToOven", "robocasa_mimicgen_pick_place_counter_to_oven", "robocasa-pick-place-counter-to-oven-pretrain-20250819-mimicgen-v1"),
+    ("PickPlaceCounterToStandMixer", "robocasa_mimicgen_pick_place_counter_to_stand_mixer", "robocasa-pick-place-counter-to-stand-mixer-pretrain-20250820-mimicgen-v1"),
+    ("PickPlaceCounterToStove", "robocasa_mimicgen_pick_place_counter_to_stove", "robocasa-pick-place-counter-to-stove-pretrain-20250819-mimicgen-v1"),
+    ("PickPlaceCounterToToasterOven", "robocasa_mimicgen_pick_place_counter_to_toaster_oven", "robocasa-pick-place-counter-to-toaster-oven-pretrain-20250819-mimicgen-v1"),
+    ("PickPlaceDrawerToCounter", "robocasa_mimicgen_pick_place_drawer_to_counter", "robocasa-pick-place-drawer-to-counter-pretrain-20250820-mimicgen-v1"),
+    ("PickPlaceFridgeDrawerToShelf", "robocasa_mimicgen_pick_place_fridge_drawer_to_shelf", "robocasa-pick-place-fridge-drawer-to-shelf-pretrain-20250821-mimicgen-v1"),
+    ("PickPlaceFridgeShelfToDrawer", "robocasa_mimicgen_pick_place_fridge_shelf_to_drawer", "robocasa-pick-place-fridge-shelf-to-drawer-pretrain-20250821-mimicgen-v1"),
+    ("PickPlaceMicrowaveToCounter", "robocasa_mimicgen_pick_place_microwave_to_counter", "robocasa-pick-place-microwave-to-counter-pretrain-20250819-mimicgen-v1"),
+    ("PickPlaceSinkToCounter", "robocasa_mimicgen_pick_place_sink_to_counter", "robocasa-pick-place-sink-to-counter-pretrain-20250819-mimicgen-v1"),
+    ("PickPlaceStoveToCounter", "robocasa_mimicgen_pick_place_stove_to_counter", "robocasa-pick-place-stove-to-counter-pretrain-20250819-mimicgen-v1"),
+    ("PickPlaceToasterOvenToCounter", "robocasa_mimicgen_pick_place_toaster_oven_to_counter", "robocasa-pick-place-toaster-oven-to-counter-pretrain-20250819-mimicgen-v1"),
+    ("PickPlaceToasterToCounter", "robocasa_mimicgen_pick_place_toaster_to_counter", "robocasa-pick-place-toaster-to-counter-pretrain-20250819-mimicgen-v1"),
 )
 MIMICGEN_TASK_PROVIDERS = frozenset(binding[1] for binding in MIMICGEN_TASK_BINDINGS)
 MIMICGEN_DYNAMIC_DOOR_BINDINGS = (
@@ -323,8 +340,10 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None):
                       **(admission_display_fields(validation) if validated else {}),
                       "validation_evidence": validation if validated else None})
 
-    for recipe, runtime_key in recipe_definitions():
-        add(recipe, runtime_key)
+    from local_platform.robocasa_assets import catalog_asset_checks
+    with catalog_asset_checks():
+        for recipe, runtime_key in recipe_definitions():
+            add(recipe, runtime_key)
 
     if recipe_ids is not None and recipe_ids - known_recipe_ids:
         raise ValueError("Unknown generation recipe: " + ", ".join(sorted(recipe_ids - known_recipe_ids)))

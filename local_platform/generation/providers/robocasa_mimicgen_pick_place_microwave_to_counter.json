@@ -1,0 +1,56 @@
+{
+  "schema_version": "generation-provider.v1",
+  "id": "robocasa_mimicgen_pick_place_microwave_to_counter",
+  "module": "robocasa_mimicgen_tasks",
+  "sources": [
+    "local_platform/generation/native.py",
+    "local_platform/generation/robocasa_sources.py",
+    "local_platform/generation/source_replay.py",
+    "local_platform/runners/robocasa.py",
+    "config/generation/robocasa-sources.json",
+    "config/generation/robocasa-bootstrap-assets.json",
+    "config/runtime-specs/robocasa/source.json",
+    "config/runtime-specs/robocasa/tasks.json",
+    "local_platform/robocasa_assets.py",
+    "local_platform/generation/robocasa_mimicgen_tasks_runtime.py",
+    "local_platform/generation/robocasa_mimicgen_tasks_source.py",
+    "local_platform/generation/robocasa_mimicgen_tasks_lineage.py",
+    "local_platform/generation/robocasa_registry_sources.py",
+    "config/generation/robocasa-mimicgen-tasks/PickPlaceMicrowaveToCounter.json",
+    "config/generation/robocasa-mimicgen-tasks/assets/PickPlaceMicrowaveToCounter.json",
+    "local_platform/data_assets/source_integrity.py",
+    "local_platform/generation/robocasa_shared/__init__.py",
+    "local_platform/generation/robocasa_shared/mimicgen.py",
+    "local_platform/generation/robocasa_shared/source_conversion.py",
+    "local_platform/generation/robocasa_shared/source_repositories.py",
+    "local_platform/generation/robocasa_shared/mimicgen_recording.py",
+    "local_platform/generation/robocasa_shared/mimicgen_tasks.py"
+  ],
+  "resource_mode": "cpu_shared",
+  "catalog": {
+    "evidence": "official_mimicgen",
+    "groups": [
+      {
+        "requires_runtime": true,
+        "error": "\u5b98\u65b9 MimicGen \u8f93\u5165\u6216\u7248\u672c\u7ed1\u5b9a\u4e0d\u53ef\u7528\uff1a",
+        "steps": [
+          {
+            "require_versions": [
+              "mimicgen",
+              "robomimic"
+            ],
+            "message": "\u7f3a\u5c11\u5b98\u65b9 MimicGen/robomimic \u4f9d\u8d56\u8eab\u4efd"
+          },
+          {
+            "merge": true,
+            "read": "generation.robocasa_mimicgen_tasks_runtime:execution_binding",
+            "arguments": [
+              "runtime_root",
+              "recipe.task_id"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -147,7 +147,7 @@
         },
         {
           "path": "config/generation/robocasa-mimicgen.json",
-          "sha256": "dc469f82ece9095cb57685bd2ad915707a6e354e79c96a6d66482fff4df8477e"
+          "sha256": "7a7701f04daf4512888be9aadd89f2c61f5d28195ce816ff4725d834cc98728d"
         }
       ],
       "methods": {
@@ -168,7 +168,7 @@
         },
         "augmentation": {
           "status": "documented",
-          "note": "锁定官方文档声明 64/65 原子任务有 MimicGen；平台接入 43 项，均须按当前身份重新验收。",
+          "note": "官方发布的预训练 MimicGen 数据覆盖 60 个原子任务，平台按发布清单接入。各项可用状态取决于本机输入和当前执行身份的原生验收。",
           "evidence": [
             0
           ]

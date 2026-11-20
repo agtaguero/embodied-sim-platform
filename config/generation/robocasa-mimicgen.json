@@ -1,14 +1,14 @@
 {
   "schema_version": "robocasa-mimicgen-binding.v1",
   "source_id": "robocasa-counter-to-sink-pretrain-20250819-bootstrap-v2",
-  "input_provenance": ".local-data/validation/robocasa-mimicgen-g1-20261028/input/provenance.json",
-  "input_sha256": "4b7ffe9a8237a6e981ee3498d2a0dd3bfa93866da81fb2b4c793d4a670eeb220",
+  "input_provenance": ".local-data/generation-inputs/robocasa-mimicgen-tasks/robocasa-counter-to-sink-pretrain-20250819-bootstrap-v2/approved-input-20261119/input/provenance.json",
+  "input_sha256": "ecd77c1f26a14dc1eb894546706f3b0000bd3a6d26247dda8a885eedaac7e130",
   "prepared": {
-    "path": ".local-data/validation/robocasa-mimicgen-g1-20261028/prepared.hdf5",
-    "sha256": "f522e0d79ba82e9888e2bbd81da15ee15e5d0b4d700f517005e6c9e9ee28e872",
+    "path": ".local-data/generation-inputs/robocasa-mimicgen-tasks/robocasa-counter-to-sink-pretrain-20250819-bootstrap-v2/approved-input-20261119/prepared.hdf5",
+    "sha256": "264fc53209e1215d285b962be6177b1c2d57b948adcc8d434e4f09501c238143",
     "interface_name": "MG_PnPCounterToSink",
     "interface_type": "robosuite",
-    "source_input_sha256": "4b7ffe9a8237a6e981ee3498d2a0dd3bfa93866da81fb2b4c793d4a670eeb220",
+    "source_input_sha256": "ecd77c1f26a14dc1eb894546706f3b0000bd3a6d26247dda8a885eedaac7e130",
     "demo_keys": [
       "demo_0",
       "demo_1",
@@ -52,5 +52,6 @@
   },
   "official_tutorial": "https://robocasa.ai/docs/build/html/use_cases/mimicgen.html",
   "runtime_constraints_note": "Tutorial requirements conflict. This isolated compatibility environment preserves RoboCasa numpy2.2.5/torch2.7.1 stack; upstream robomimic exact numerical pins are not satisfied. Only validated task is admitted.",
-  "assets_manifest_sha256": "0a76f5cb9f4d2c36c06d06843de334a0bb0b88bc078dd6efeccdfd25f985ff90"
+  "assets_manifest_sha256": "bfc5ef97f6cbcfdbc4518b598fdf99cbae9feea22812d3976e6423c62e962eed",
+  "input_provenance_sha256": "729e3dd57d0dcc0790f99232f4185e665063d4208f2ed11256d34c65d5902f31"
 }

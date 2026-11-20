@@ -152,3 +152,23 @@ def test_pinned_manifest_rejects_unsafe_duplicate_entry(installation):
     manifest.write_bytes(raw)
     with pytest.raises(ValueError, match='file binding'):
         assets.identity(root, expected_manifest_sha256=hashlib.sha256(raw).hexdigest(), fresh=False)
+
+
+def test_catalog_checks_share_one_asset_snapshot_and_recheck_next_request(installation, monkeypatch):
+    root, trees, _ = installation
+    expected = assets.prepare_manifest(root)['manifest_sha256']
+    collect = assets._collect
+    inspected = []
+
+    def count(*args, **kwargs):
+        inspected.append(args[0])
+        return collect(*args, **kwargs)
+
+    monkeypatch.setattr(assets, '_collect', count)
+    with assets.catalog_asset_checks():
+        first = assets.identity(root, expected_manifest_sha256=expected)
+        second = assets.identity(root, expected_manifest_sha256=expected)
+    assert first == second and inspected == [root]
+    (trees['robocasa'] / 'model.xml').write_text('<mujoco name="changed"/>')
+    with assets.catalog_asset_checks(), pytest.raises(ValueError):
+        assets.identity(root, expected_manifest_sha256=expected)

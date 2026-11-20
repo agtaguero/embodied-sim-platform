@@ -165,6 +165,8 @@ def make_bound_input(tmp_path, monkeypatch, task_id, *, runtime=runtime):
     config = tmp_path / 'binding.json'
     config.write_text(json.dumps(definition))
     monkeypatch.setattr(runtime, 'load_task_definition', lambda _: json.loads(config.read_text()))
+    monkeypatch.setattr(shared_runtime.software_egl, 'identity', lambda **kwargs: {'renderer': 'test-software'})
+    monkeypatch.setattr(shared_runtime.software_egl, 'configure', lambda expected: expected)
     monkeypatch.setattr(shared_runtime.robocasa_mimicgen_assets, 'identity',
         lambda *a, **kw: {'manifest_sha256': kw['expected_manifest_sha256'], 'assets_verified': kw['fresh']})
     fresh_calls = []
@@ -195,7 +197,14 @@ def make_bound_input(tmp_path, monkeypatch, task_id, *, runtime=runtime):
         config=config, task_id=task_id, fresh_calls=fresh_calls)
 
 
-def test_execution_rechecks_task_source_and_pinned_import_paths(bound_input):
+def test_execution_rechecks_task_source_and_pinned_import_paths(bound_input, monkeypatch):
+    configured = []
+    monkeypatch.setattr(runtime.software_egl, 'configure', configured.append)
+    native_import = runtime.importlib.import_module
+    def import_official(name):
+        assert configured == [bound_input.spec['execution']['software_renderer']]
+        return native_import(name)
+    monkeypatch.setattr(runtime.importlib, 'import_module', import_official)
     binding = runtime.verify_execution(bound_input.spec)
     assert binding['mimicgen_prepared']['source_input_sha256'] == file_hash(bound_input.raw)
     assert binding['mimicgen_runtime']['task_id'] == bound_input.task_id
@@ -286,3 +295,18 @@ def test_power_task_keeps_its_single_terminal_button_stage(task_id):
         selection_strategy='nearest_neighbor_interpolation', selection_strategy_kwargs={'nn_k': 5},
         action_noise=0.05, num_interpolation_steps=5, num_fixed_steps=0,
         apply_noise_during_interpolation=False, pad_zero=None)
+
+
+def test_published_pick_place_recipes_bind_the_official_pnp_interfaces():
+    from local_platform.generation.catalog import MIMICGEN_TASK_BINDINGS
+
+    tasks = [task for task, _, _ in MIMICGEN_TASK_BINDINGS if task.startswith('PickPlace')]
+    assert len(set(tasks)) == len(tasks) == 17
+    for task in tasks:
+        definition, binding = runtime.task_binding(task)
+        alias = 'PnP' + task.removeprefix('PickPlace')
+        assert definition['source']['task_id'] == task
+        assert binding['template'].endswith('/kitchen_pnp/' + alias + '.json')
+        assert binding['prepared']['interface_name'] == runtime.official_interface_name(task) == 'MG_' + alias
+        assert [s['effective']['subtask_term_signal'] for s in binding['official_subtasks']] == [
+            'stage_contact_obj', None]

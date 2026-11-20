@@ -30,7 +30,7 @@
         "style_ids": -2
       }
     },
-    "assets_manifest_sha256": "0a76f5cb9f4d2c36c06d06843de334a0bb0b88bc078dd6efeccdfd25f985ff90",
+    "assets_manifest_sha256": "bfc5ef97f6cbcfdbc4518b598fdf99cbae9feea22812d3976e6423c62e962eed",
     "runtime_constraints_note": "Tutorial requirements conflict. This isolated compatibility environment preserves RoboCasa numpy2.2.5/torch2.7.1 stack; upstream robomimic exact numerical pins are not satisfied. Only validated task is admitted.",
     "selected_source_episodes": [
       {
@@ -149,9 +149,9 @@
         }
       }
     ],
-    "input_provenance": ".local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/SlideDishwasherRack/input/provenance.json",
-    "input_provenance_sha256": "747fbcf4e78d4e1d506de9e38971de81f80a275182ae26109dfdb64d089930a0",
-    "input_sha256": "774130af0d0060c98ba5418e865b14155eb01542394b2a8e69c3af35bb77c797",
+    "input_provenance": ".local-data/generation-inputs/robocasa-mimicgen-tasks/robocasa-slide-dishwasher-rack-pretrain-20250820-mimicgen-v1/approved-input-20261119/input/provenance.json",
+    "input_provenance_sha256": "4f72c76f639b33b800c91504c6f90a4949f3b2a06b50673f941578a9bbc1c37f",
+    "input_sha256": "319aa217f1d7bef7ade071179b9cabd7b20caeb05e2506cde00c6e9b34a03cca",
     "resolved_gripper_binding": {
       "selection": "official_environment_default",
       "robots": [
@@ -173,11 +173,11 @@
       ]
     },
     "prepared": {
-      "path": ".local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/SlideDishwasherRack/prepared.hdf5",
-      "sha256": "83bd6474fe0333a2a31a04d75032b8550221f59f9228ff40093872235effda2b",
+      "path": ".local-data/generation-inputs/robocasa-mimicgen-tasks/robocasa-slide-dishwasher-rack-pretrain-20250820-mimicgen-v1/approved-input-20261119/prepared.hdf5",
+      "sha256": "ed21002f4d431dc47a6781153e87aaee705e2e3a253ab539c6018d8657627d04",
       "interface_name": "MG_SlideDishwasherRack",
       "interface_type": "robosuite",
-      "source_input_sha256": "774130af0d0060c98ba5418e865b14155eb01542394b2a8e69c3af35bb77c797",
+      "source_input_sha256": "319aa217f1d7bef7ade071179b9cabd7b20caeb05e2506cde00c6e9b34a03cca",
       "demo_keys": [
         "demo_0",
         "demo_1",

@@ -1,10 +1,10 @@
 {
   "official_task_name": "TurnOnToaster",
   "runtime": {
-    "assets_manifest_sha256": "0a76f5cb9f4d2c36c06d06843de334a0bb0b88bc078dd6efeccdfd25f985ff90",
-    "input_provenance": ".local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/input/provenance.json",
-    "input_provenance_sha256": "f85504cf31420a5a16ffa1990b41f072f0123aabd6864ffd8695e53ca757152d",
-    "input_sha256": "f8c161d6bddf4aa9aa98669118e774ebe563d822783b92d2e88519c6000b595b",
+    "assets_manifest_sha256": "bfc5ef97f6cbcfdbc4518b598fdf99cbae9feea22812d3976e6423c62e962eed",
+    "input_provenance": ".local-data/generation-inputs/robocasa-mimicgen-tasks/robocasa-turn-on-toaster-pretrain-20250820-mimicgen-v1/approved-input-20261119/input/provenance.json",
+    "input_provenance_sha256": "3af2d2c1eddd8552027f4a5cef96c5057e4e7bec9f249f024b56db0ffb7923a7",
+    "input_sha256": "b7419b7c81d22caf034a1134a8304b92a7c6eca785bab252121d72d4bb6cf40d",
     "official_config_class": "TurnOnToasterConfig",
     "official_subtasks": [
       {
@@ -88,9 +88,9 @@
       ],
       "interface_name": "MG_TurnOnToaster",
       "interface_type": "robosuite",
-      "path": ".local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/prepared.hdf5",
-      "sha256": "f5e135fa040fc9d1bed29965cc7f91ea8f07ddf5a595530a0a8a3a3ac2fff461",
-      "source_input_sha256": "f8c161d6bddf4aa9aa98669118e774ebe563d822783b92d2e88519c6000b595b"
+      "path": ".local-data/generation-inputs/robocasa-mimicgen-tasks/robocasa-turn-on-toaster-pretrain-20250820-mimicgen-v1/approved-input-20261119/prepared.hdf5",
+      "sha256": "dba1c80e74496632ee886e8bdec8c27775c7e45b1bb1086429740eaf1e6bcf01",
+      "source_input_sha256": "b7419b7c81d22caf034a1134a8304b92a7c6eca785bab252121d72d4bb6cf40d"
     },
     "pretrain_compat": {
       "kwargs": {

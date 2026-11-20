@@ -110,11 +110,11 @@
       "recipe_id": "robocasa.OpenDrawer.mimicgen.v1",
       "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_drawer/OpenDrawer.json",
       "template_sha256": "05dfb29fc6b7873504ef7f4182bbc724c3399737a527ff0a1e8f012a93a11115",
-      "input_provenance": ".local-data/generation-inputs/mimicgen-bindings-20261113-v2/OpenDrawer/input/provenance.json",
-      "input_provenance_sha256": "377dd34157410bb25f7ed9ac5fcaa57671f317a985edb82f2351c3ce145c7626",
+      "input_provenance": ".local-data/generation-inputs/robocasa-mimicgen-tasks/robocasa-open-drawer-pretrain-20250819-registry-v1/approved-input-20261119/input/provenance.json",
+      "input_provenance_sha256": "da18dfcaaaa4c74ff5223eba45b54923c9f86920aa9e7da26ad092c7fc22a399",
       "input_sha256": "6295738957c5d7773515839ec8d5a39fbec29478be2c7f91ae4d83f403ef19d2",
       "prepared": {
-        "path": ".local-data/generation-inputs/mimicgen-bindings-20261113-v2/OpenDrawer/prepared.hdf5",
+        "path": ".local-data/generation-inputs/robocasa-mimicgen-tasks/robocasa-open-drawer-pretrain-20250819-registry-v1/approved-input-20261119/prepared.hdf5",
         "sha256": "b2c1d571311f3408e228fd3b38718245cab8c20a82c38a93ae4878f345c65f8e",
         "interface_name": "MG_OpenDrawer",
         "interface_type": "robosuite",
@@ -131,7 +131,8 @@
           "demo_8",
           "demo_9"
         ]
-      }
+      },
+      "assets_manifest_sha256": "bfc5ef97f6cbcfdbc4518b598fdf99cbae9feea22812d3976e6423c62e962eed"
     },
     "CloseDrawer": {
       "source_id": "robocasa-close-drawer-pretrain-20250819-registry-v1",
@@ -213,11 +214,11 @@
       "recipe_id": "robocasa.CloseDrawer.mimicgen.v1",
       "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_drawer/CloseDrawer.json",
       "template_sha256": "fca860216bcb3af3be651750e3350986d781c27ac926fab366e49352208c2332",
-      "input_provenance": ".local-data/generation-inputs/mimicgen-bindings-20261113-v2/CloseDrawer/input/provenance.json",
-      "input_provenance_sha256": "8b00d2685d39d1bd49b42d67096819e359379def1113eec797bccaedf761d0f8",
+      "input_provenance": ".local-data/generation-inputs/robocasa-mimicgen-tasks/robocasa-close-drawer-pretrain-20250819-registry-v1/approved-input-20261119/input/provenance.json",
+      "input_provenance_sha256": "fcfde5a4396897eb3bce28962e3364a489bf8c18d087853ab6c8ac0e08027f5b",
       "input_sha256": "66f20a5f2dafbe564033b9d6da338a345410fcd818832446719afc6f057396ec",
       "prepared": {
-        "path": ".local-data/generation-inputs/mimicgen-bindings-20261113-v2/CloseDrawer/prepared.hdf5",
+        "path": ".local-data/generation-inputs/robocasa-mimicgen-tasks/robocasa-close-drawer-pretrain-20250819-registry-v1/approved-input-20261119/prepared.hdf5",
         "sha256": "92b7f9efb181af9b382e0b4a837d44c165b5b8484ac943f49b987176d15fdf0d",
         "interface_name": "MG_CloseDrawer",
         "interface_type": "robosuite",
@@ -234,7 +235,8 @@
           "demo_8",
           "demo_9"
         ]
-      }
+      },
+      "assets_manifest_sha256": "bfc5ef97f6cbcfdbc4518b598fdf99cbae9feea22812d3976e6423c62e962eed"
     }
   }
 }

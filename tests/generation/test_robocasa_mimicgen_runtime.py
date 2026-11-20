@@ -38,6 +38,8 @@ def bound_input(tmp_path, monkeypatch):
     provenance_path.parent.mkdir(parents=True); provenance_path.write_text(json.dumps(provenance))
     config = tmp_path/'binding.json'; config.write_text(json.dumps(definition))
     monkeypatch.setattr(runtime, 'DEFINITION', config)
+    monkeypatch.setattr(runtime.software_egl, 'identity', lambda **kwargs: {'renderer': 'test-software'})
+    monkeypatch.setattr(runtime.software_egl, 'configure', lambda expected: expected)
     monkeypatch.setattr(runtime.robocasa_mimicgen_assets, 'identity',
         lambda *a, **kw: {'manifest_sha256': kw['expected_manifest_sha256'], 'assets_verified': kw['fresh']})
     fresh_calls = []

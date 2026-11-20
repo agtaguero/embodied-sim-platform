@@ -52,16 +52,16 @@ test('empty loading catalog cannot preflight or select recipes',async()=>{
  assert.equal(find(h,'/generation-plans').length,0);h.unmount()
 })
 
-test('all 346 selected recipes freeze sequentially and partition into bounded native batches',async()=>{
- const h=await start(Array.from({length:346},(_,i)=>recipe('r'+i)))
- assert.match(text(h.tree),/已选 346 项/)
- await preflight(h,346)
- assert.match(text(h.tree),/分为 11 批/)
+test('all 363 selected recipes freeze sequentially and partition into bounded native batches',async()=>{
+ const h=await start(Array.from({length:363},(_,i)=>recipe('r'+i)))
+ assert.match(text(h.tree),/已选 363 项/)
+ await preflight(h,363)
+ assert.match(text(h.tree),/分为 12 批/)
  for(const request of find(h,'/generation-plans'))assert.equal(JSON.parse(request.init.body).purpose,'NATIVE_VALIDATION')
  button(h,'核对并保存全部批次').props.onClick();await h.flush()
- for(let i=0;i<11;i++){
+ for(let i=0;i<12;i++){
   const check=find(h,'/generation-batches/preview')[i];assert.ok(check)
-  const body=JSON.parse(check.init.body);assert.equal(body.members.length,i===10?26:32)
+  const body=JSON.parse(check.init.body);assert.equal(body.members.length,i===11?11:32)
   assert.equal(body.max_inflight,null);assert.equal(body.max_dispatches,body.members.length)
   assert.equal(body.max_reserved_output_bytes,body.members.length*1024**3)
   assert.ok(body.max_elapsed_seconds<=604800)
@@ -69,9 +69,9 @@ test('all 346 selected recipes freeze sequentially and partition into bounded na
   const create=find(h,'/generation-batches')[i];assert.equal(create.init.body,check.init.body)
   create.resolve({id:'batch-'+i});await h.flush()
  }
- assert.equal(new Set(find(h,'/generation-batches').map(r=>r.init.headers['Idempotency-Key'])).size,11)
+ assert.equal(new Set(find(h,'/generation-batches').map(r=>r.init.headers['Idempotency-Key'])).size,12)
  assert.equal(h.requests.some(r=>r.url.endsWith('/start')||r.url==='/generations'),false)
- assert.match(text(h.tree),/查看与启动批次 batch-10/)
+ assert.match(text(h.tree),/查看与启动批次 batch-11/)
  assert.equal(button(h,'继续核对并保存剩余批次').props.disabled,true);h.unmount()
 })
 

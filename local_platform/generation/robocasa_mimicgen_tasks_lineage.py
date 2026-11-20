@@ -6,7 +6,7 @@ import re
 
 from local_platform.native.content import digest
 
-from .robocasa_mimicgen_tasks_runtime import task_binding, recipe_binding
+from .robocasa_mimicgen_tasks_runtime import task_binding, recipe_binding, official_interface_name
 
 
 def _checksum(value):
@@ -52,7 +52,7 @@ def source_pool(spec, task_binding, recipe_binding):
             or adapted.get('sha256') != task.get('input_sha256')
             or prepared.get('sha256') != task.get('prepared', {}).get('sha256')
             or prepared.get('source_input_sha256') != adapted['sha256']
-            or prepared.get('interface_name') != 'MG_' + task_id
+            or prepared.get('interface_name') != official_interface_name(task_id)
             or prepared.get('interface_type') != 'robosuite'):
         raise ValueError('Task input lost its fixed official task/source binding')
     rows, episodes = adapted.get('selected_episodes'), official.get('episodes')

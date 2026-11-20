@@ -1,10 +1,10 @@
 {
   "official_task_name": "TurnSinkSpout",
   "runtime": {
-    "assets_manifest_sha256": "0a76f5cb9f4d2c36c06d06843de334a0bb0b88bc078dd6efeccdfd25f985ff90",
-    "input_provenance": ".local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/TurnSinkSpout/input/provenance.json",
-    "input_provenance_sha256": "8f68577eb85cd9a6953daaf5583bd8df25e3b8020f3a4d5441a611992814e058",
-    "input_sha256": "a4874b2a17e60223dbb8956d0d4fabdad8910ed99aece4d337ca75e1cc17105c",
+    "assets_manifest_sha256": "bfc5ef97f6cbcfdbc4518b598fdf99cbae9feea22812d3976e6423c62e962eed",
+    "input_provenance": ".local-data/generation-inputs/robocasa-mimicgen-tasks/robocasa-turn-sink-spout-pretrain-20250820-mimicgen-v1/approved-input-20261119/input/provenance.json",
+    "input_provenance_sha256": "c2841ca09959b442a79096933b68d906211f75c7c7e98f3f10538ce3f6ebc8ab",
+    "input_sha256": "ea12c6ca949e7b3ddcdc736d3de468a848e7fda40d750e2b733cf93e67eff9b7",
     "official_config_class": "TurnSinkSpout_Config",
     "official_subtasks": [
       {
@@ -85,9 +85,9 @@
       ],
       "interface_name": "MG_TurnSinkSpout",
       "interface_type": "robosuite",
-      "path": ".local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/TurnSinkSpout/prepared.hdf5",
-      "sha256": "eba98e79c44bf0d46b5b68855831de9232d6316f5c48e170060484b0c3d85c8d",
-      "source_input_sha256": "a4874b2a17e60223dbb8956d0d4fabdad8910ed99aece4d337ca75e1cc17105c"
+      "path": ".local-data/generation-inputs/robocasa-mimicgen-tasks/robocasa-turn-sink-spout-pretrain-20250820-mimicgen-v1/approved-input-20261119/prepared.hdf5",
+      "sha256": "a1672e86293221e0cc2fec27515c0867bb3dc2e0fceb33f31a97982645aaccb0",
+      "source_input_sha256": "ea12c6ca949e7b3ddcdc736d3de468a848e7fda40d750e2b733cf93e67eff9b7"
     },
     "pretrain_compat": {
       "kwargs": {

@@ -7,6 +7,9 @@ verification hashes every native file, with stable tree / link snapshots around 
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from contextvars import ContextVar
+from copy import deepcopy
 import hashlib
 import json
 import os
@@ -219,14 +222,34 @@ def _read_manifest(root, expected_manifest_sha256):
     return payload
 
 
+_catalog_checks = ContextVar("robocasa_catalog_asset_checks", default=None)
+
+
+@contextmanager
+def catalog_asset_checks():
+    """Share a verified asset snapshot across recipes in a single catalog response."""
+    token = _catalog_checks.set({})
+    try:
+        yield
+    finally:
+        _catalog_checks.reset(token)
+
+
 def identity(runtime_root, *, expected_manifest_sha256, fresh=True, workers=4):
     """Return compact identity; fresh=False verifies only the manifest, never assets."""
     if type(fresh) is not bool:
         raise ValueError('fresh must be a boolean')
     root = Path(runtime_root).resolve(strict=True)
+    checks = _catalog_checks.get() if fresh else None
+    key = (root, expected_manifest_sha256)
+    if checks is not None and key in checks:
+        return deepcopy(checks[key])
     payload = _read_manifest(root, expected_manifest_sha256)
     if fresh:
         _collect(root, workers=workers, expected=payload)
         # The small pinned manifest must still be the same after the long asset read.
         _read_manifest(root, expected_manifest_sha256)
-    return _summary(root, payload, expected_manifest_sha256, fresh=fresh)
+    result = _summary(root, payload, expected_manifest_sha256, fresh=fresh)
+    if checks is not None:
+        checks[key] = deepcopy(result)
+    return result

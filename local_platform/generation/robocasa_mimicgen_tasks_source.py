@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -147,8 +148,13 @@ def _payload(data, episode, modality, mapping, forward):
     metadata = read_json(directory/'ep_meta.json')
     refs = metadata.get('fixture_refs')
     if (not isinstance(metadata.get('object_cfgs'), list) or not isinstance(refs, dict)
-            or not refs or not all(isinstance(k, str) and isinstance(v, str) for k,v in refs.items())):
+            or not all(isinstance(k, str) and isinstance(v, str) for k,v in refs.items())):
         raise ValueError('Invalid source episode metadata or fixture references')
+    if not refs:
+        # The released stand-mixer placement episodes identify the bowl through object_cfgs.
+        task = read_json(data/'extras/dataset_meta.json')['env']
+        if task != 'PickPlaceCounterToStandMixer' or not metadata['object_cfgs']:
+            raise ValueError('Missing official source fixture references')
     canonical(metadata)
     return raw, actions, states, model, tree, metadata
 
@@ -274,7 +280,7 @@ def index_source(data, runtime_root, source, payload):
         references = [n.get('file') for n in tree.iter() if n.get('file')]
         references.extend(c['info']['mjcf_path'] for c in metadata['object_cfgs'])
         for name in references:
-            relative = asset_logical_path(asset_path(name, root), root)
+            relative = os.path.normpath(asset_logical_path(asset_path(name, root), root))
             if relative not in assets:
                 raise ValueError('Source resource is outside the frozen bootstrap subset: '+relative)
         episodes.append(dict(key=directory.name, steps=len(actions), state_width=states.shape[1],

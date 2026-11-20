@@ -8,6 +8,7 @@ from pathlib import Path
 from .robocasa_shared.source_repositories import frozen_sources
 import sys
 
+from . import software_egl
 from local_platform.data_assets.dataset import read_json
 from .source_replay import file_hash
 from .robocasa_sources import source_identity
@@ -49,7 +50,7 @@ def execution_binding(runtime_root, *, fresh=False):
             prepared['source_input_sha256'] != input_record['sha256'] or
             prepared['demo_keys'] != [item['hdf5_demo'] for item in input_record['selected_episodes']]):
         raise ValueError('Official prepared source identity differs')
-    return dict(official_source=official, mimicgen_input=input_record,
+    return dict(software_renderer=software_egl.identity(fresh=fresh), official_source=official, mimicgen_input=input_record,
                 mimicgen_prepared=prepared, mimicgen_runtime=runtime)
 
 
@@ -68,7 +69,7 @@ def verify_execution(spec):
     for name, version in execution['versions'].items():
         if importlib.metadata.version(name) != version:
             raise ValueError('MimicGen runtime package changed: '+name)
-    os.environ.setdefault('MUJOCO_GL', 'egl')
+    software_egl.configure(execution['software_renderer'])
     os.environ.setdefault('NUMBA_CACHE_DIR', str(Path(execution['runtime_root'])/'.cache/robocasa/numba'))
     os.environ.setdefault('MPLCONFIGDIR', str(Path(execution['runtime_root'])/'.cache/robocasa/matplotlib'))
     for source in current['mimicgen_runtime']['sources'].values():

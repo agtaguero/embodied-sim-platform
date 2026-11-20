@@ -36,7 +36,7 @@ PandaOmron 以 20 Hz 使用三路原生 256×256 RGB、16 维状态和 12 维动
 原始轨迹回放不生成新的独立源，扩增结果必须在目标场景重新成功并通过质量检查。
 OpenCabinet/OpenFridge 的生成、运行绑定与来源检查集中在
 `local_platform/generation/robocasa_mimicgen_open_multi_door/`。
-重建工具当前只覆盖 OpenDrawer、CloseDrawer、OpenCabinet 和 OpenFridge，还会读取已退役的原始 HDF5、prepared 和 provenance。现有源包可以作为重新准备输入的起点。43 项 MimicGen 的当前阻塞、逐任务切分与导出差异见下文。原生准入条件见[合成验收](../guides/native-synthesis-validation.md)。
+平台按官方已发布的 MG60 任务清单登记 60 个 MimicGen 配方。新增的 17 个 PickPlace 任务使用官方 PnP 模板。输入重建工具可从固定的公开 human tar 安装并重建这 17 项，也可对照已有 HDF5 复核。原有 43 项的当前输入保存在运行数据目录 `.local-data/generation-inputs/`。当前身份的准入以真实生成、原生成功和 LeRobot 导出读回为依据。[合成验收](../guides/native-synthesis-validation.md)
 
 ## MimicGen 数据合成核查
 
@@ -56,9 +56,9 @@ OpenCabinet/OpenFridge 的生成、运行绑定与来源检查集中在
 
 官方训练动作依次为底盘及躯干 4 列、控制模式 1 列、末端平移 3 列、末端旋转 3 列、夹爪 1 列。平台执行时采用末端平移、末端旋转、夹爪、底盘及躯干、控制模式的原生顺序。输入侧已核实的逆排列应与训练导出侧的正排列成对使用。[官方模态定义](https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/models/assets/groot_dataset_assets/PandaOmron_modality.json) · [官方转换器](https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/scripts/dataset_scripts/convert_hdf5_lerobot.py) · [平台采集](../../local_platform/generation/robocasa_shared/mimicgen.py) · [平台训练字段映射](../../local_platform/data_assets/lerobot_schema.py)
 
-### 默认实例的输入绑定
+### 2026-11-19 的输入绑定核查
 
-实际调用 43 项执行绑定，42 项先报输入文件缺失，PickPlaceCounterToSink 先报资产清单摘要不符。逐路径检查发现全部 43 项固定的 prepared HDF5 与 input provenance 均已退役。41 项的资产清单固定摘要以 `0a76f5cb` 开头，当前文件摘要以 `bfc5ef97` 开头。OpenDrawer、CloseDrawer 使用当前摘要，但同样缺少已准备的输入。资产摘要的差异须核对到清单成员与内容。已有四任务重建工具需要先读旧文件做等价比较，在这套工作区不能从现存官方源包独立完成重建。当前兼容环境沿用 RoboCasa 的 NumPy、PyTorch 版本，未满足 robomimic 的全部精确数值依赖约束，因此数值一致性仍需同输入运行核验。[重建入口](../../scripts/setup/prepare_mimicgen_task_inputs.py) · [逐任务输入绑定](../../local_platform/generation/robocasa_mimicgen_tasks_runtime.py)
+当时实际调用 43 项执行绑定，42 项先报输入文件缺失，PickPlaceCounterToSink 先报资产清单摘要不符。逐路径检查发现全部 43 项固定的 prepared HDF5 与 input provenance 均已退役。41 项的资产清单固定摘要以 `0a76f5cb` 开头，当前文件摘要以 `bfc5ef97` 开头。OpenDrawer、CloseDrawer 使用当前摘要，但同样缺少已准备的输入。资产摘要的差异须核对到清单成员与内容。已有四任务重建工具需要先读旧文件做等价比较，在这套工作区不能从现存官方源包独立完成重建。当前兼容环境沿用 RoboCasa 的 NumPy、PyTorch 版本，未满足 robomimic 的全部精确数值依赖约束，因此数值一致性仍需同输入运行核验。[重建入口](../../scripts/setup/prepare_mimicgen_task_inputs.py) · [逐任务输入绑定](../../local_platform/generation/robocasa_mimicgen_tasks_runtime.py)
 
 ### 逐任务对照
 
@@ -112,34 +112,38 @@ OpenCabinet/OpenFridge 的生成、运行绑定与来源检查集中在
 
 信号列省略官方名称的共同前缀 `stage_`。OpenCabinet 与 OpenFridge 的第 3 段还设置 `pad_zero=[0,150]`。固定版本的开门接口在判断是否跳过第二扇门时取了返回二元组的长度，平台专用校验按实际调用检查四个 skip 判定均为假。CloseCabinet 与 CloseFridge 的关门接口按门数量可以跳过后两段。验收要分开记录 skip 判定、有效源区间和实际执行的控制步数。CoffeeServeMug 和 CoffeeSetupMug 的切分字段相同，各自的官方源包、回合指令和最终任务谓词仍须独立核对。OpenElectricKettleLid 以按钮为参考，CloseElectricKettleLid 以盖子为参考。单阶段按钮任务直接使用整条有效源。
 
-### 官方已发布、平台尚无 MimicGen 配方的 17 项
+### MG60 新增的 17 个 PickPlace 配方
 
-以下任务在官方 pretrain 注册表同时有 human_path 和 mg_path。源回放登记只支持重放。表中列出每个缺项的官方模板阶段，以便核对覆盖范围。
+以下任务在官方 pretrain 注册表同时有 human_path 和 mg_path。平台将环境名 PickPlace 对应到官方模板名 PnP，并按任务绑定各自的源、标注接口和原生成功判据。各项从公开发布顺序的前十条人工演示构建常规生成输入，原始 HDF5 的 demo 顺序与 100_demos 掩码均未确认。
 
-| 官方任务 | human 版本 | 官方阶段（对象 / 终止信号 / 偏移） | 平台已保留该任务人工源 |
+| 官方任务 | human 版本 | 官方阶段（对象 / 终止信号 / 偏移） | 本轮人工源来源 |
 |---|---:|---|---|
-| `PickPlaceCabinetToCounter` | 20250819 | obj / contact_obj / 10–20 → obj / 末帧 | 有 |
-| `PickPlaceCounterToBlender` | 20250822 | obj / contact_obj / 10–20 → blender / 末帧 | 未在本机源索引发现 |
-| `PickPlaceCounterToCabinet` | 20250819 | obj / contact_obj / 10–20 → cab / 末帧 | 有 |
-| `PickPlaceCounterToDrawer` | 20250821 | obj / contact_obj / 10–20 → drawer / 末帧 | 有 |
-| `PickPlaceCounterToMicrowave` | 20250819 | obj / contact_obj / 10–20 → microwave / 末帧 | 有 |
-| `PickPlaceCounterToOven` | 20250819 | obj / contact_obj / 10–20 → oven_tray / 末帧 | 未在本机源索引发现 |
-| `PickPlaceCounterToStandMixer` | 20250820 | obj / contact_obj / 10–20 → bowl / 末帧 | 未在本机源索引发现 |
-| `PickPlaceCounterToStove` | 20250819 | obj / contact_obj / 10–20 → cookware / 末帧 | 有 |
-| `PickPlaceCounterToToasterOven` | 20250819 | obj / contact_obj / 10–20 → rack / 末帧 | 未在本机源索引发现 |
-| `PickPlaceDrawerToCounter` | 20250820 | obj / contact_obj / 10–20 → obj / 末帧 | 有 |
-| `PickPlaceFridgeDrawerToShelf` | 20250821 | obj / contact_obj / 10–20 → shelf / 末帧 | 未在本机源索引发现 |
-| `PickPlaceFridgeShelfToDrawer` | 20250821 | obj / contact_obj / 10–20 → drawer / 末帧 | 未在本机源索引发现 |
-| `PickPlaceMicrowaveToCounter` | 20250819 | obj / contact_obj / 10–20 → container / 末帧 | 有 |
-| `PickPlaceSinkToCounter` | 20250819 | obj / contact_obj / 20–30 → container / 末帧 | 有 |
-| `PickPlaceStoveToCounter` | 20250819 | obj / contact_obj / 10–20 → container / 末帧 | 有 |
-| `PickPlaceToasterOvenToCounter` | 20250819 | obj / contact_obj / 10–20 → container / 末帧 | 未在本机源索引发现 |
-| `PickPlaceToasterToCounter` | 20250819 | obj / contact_obj / 10–20 → container / 末帧 | 未在本机源索引发现 |
+| `PickPlaceCabinetToCounter` | 20250819 | obj / contact_obj / 10–20 → obj / 末帧 | 已有官方包 |
+| `PickPlaceCounterToBlender` | 20250822 | obj / contact_obj / 10–20 → blender / 末帧 | 官方包下载 |
+| `PickPlaceCounterToCabinet` | 20250819 | obj / contact_obj / 10–20 → cab / 末帧 | 已有官方包 |
+| `PickPlaceCounterToDrawer` | 20250821 | obj / contact_obj / 10–20 → drawer / 末帧 | 已有官方包 |
+| `PickPlaceCounterToMicrowave` | 20250819 | obj / contact_obj / 10–20 → microwave / 末帧 | 已有官方包 |
+| `PickPlaceCounterToOven` | 20250819 | obj / contact_obj / 10–20 → oven_tray / 末帧 | 官方包下载 |
+| `PickPlaceCounterToStandMixer` | 20250820 | obj / contact_obj / 10–20 → bowl / 末帧 | 官方包下载 |
+| `PickPlaceCounterToStove` | 20250819 | obj / contact_obj / 10–20 → cookware / 末帧 | 已有官方包 |
+| `PickPlaceCounterToToasterOven` | 20250819 | obj / contact_obj / 10–20 → rack / 末帧 | 官方包下载 |
+| `PickPlaceDrawerToCounter` | 20250820 | obj / contact_obj / 10–20 → obj / 末帧 | 已有官方包 |
+| `PickPlaceFridgeDrawerToShelf` | 20250821 | obj / contact_obj / 10–20 → shelf / 末帧 | 官方包下载 |
+| `PickPlaceFridgeShelfToDrawer` | 20250821 | obj / contact_obj / 10–20 → drawer / 末帧 | 官方包下载 |
+| `PickPlaceMicrowaveToCounter` | 20250819 | obj / contact_obj / 10–20 → container / 末帧 | 已有官方包 |
+| `PickPlaceSinkToCounter` | 20250819 | obj / contact_obj / 20–30 → container / 末帧 | 已有官方包 |
+| `PickPlaceStoveToCounter` | 20250819 | obj / contact_obj / 10–20 → container / 末帧 | 已有官方包 |
+| `PickPlaceToasterOvenToCounter` | 20250819 | obj / contact_obj / 10–20 → container / 末帧 | 官方包下载 |
+| `PickPlaceToasterToCounter` | 20250819 | obj / contact_obj / 10–20 → container / 末帧 | 官方包下载 |
 
-### 调整顺序与验收依据
+新增任务可在 `generation-robocasa-mimicgen` 环境运行下列命令。源包路径指向该任务注册的 pretrain/human tar，输出目录须为新目录。工具会核对源包 SHA-256、完整发布索引、场景资产和官方子任务接口，生成输入 HDF5、带标注的 HDF5 和供复核的绑定摘要。
 
-1. 先核对并重新绑定资产，从仍保留的逐任务官方源重建 HDF5。把可证实的官方源掩码和平台替代选集明确标注。输出本次输入来源记录，复核原始动作、状态、XML、语言及源键，再调用官方 prepare。
-2. 为每个任务固定一次官方参考尝试。先比较有效源池、切分信号、原始和随机边界、每段选中的源及逐步标签，再比较同一厨房、初态与随机状态下的动作、MuJoCo 状态、成功序列和末帧。动态门任务另外核对门序、跳段与实际执行长度。
-3. 对同一成功 HDF5 分别走官方转换器与平台训练导出，逐帧复核三视角、16 维状态、12 维动作、语言、reward/done、源标签与 extras，并从导出数据按官方训练字段读回。覆盖 43 项后，再单列官方另 17 项的接入范围。
+```bash
+.runtimes/envs/generation-robocasa-mimicgen/bin/python scripts/setup/prepare_mimicgen_task_inputs.py PickPlaceCounterToDrawer --runtime-root "$PWD" --source-archive /path/to/lerobot.tar --output-dir "$PWD/.local-data/generation-inputs/drawer-rebuild"
+```
+
+### 生成验收口径
+
+每项使用同一任务的有效源池，通过官方生成器执行完整动作段，按原生成功判据保留回合。平台工作台检查成功回合的控制步和观测，并以 LeRobot 导出读回核实训练数据。独立渲染之间的 RGB 差异继续记录；数据生成验收接受这些差异。
 
 生成与切分的原始依据见[官方准备脚本](https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/scripts/prepare_src_dataset.py)、[官方多进程采集](https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/scripts/generate_dataset_multicore.py)、[官方生成器](https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/datagen/data_generator.py)和[官方模板目录](https://github.com/robocasa-benchmark/mimicgen/tree/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/exps/templates/robocasa/single_stage)。

@@ -9,6 +9,7 @@ from .robocasa_shared.source_repositories import frozen_sources
 import re
 import sys
 
+from . import software_egl
 from local_platform.data_assets.dataset import read_json
 from .source_replay import file_hash
 from .. import robocasa_assets as robocasa_mimicgen_assets
@@ -98,6 +99,12 @@ def _selected_input(task, record, official):
             raise ValueError('Task selected source demonstration identity differs')
 
 
+def official_interface_name(task_id):
+    # The released environments use PickPlace; the official MimicGen fork uses PnP.
+    name = 'PnP' + task_id.removeprefix('PickPlace') if task_id.startswith('PickPlace') else task_id
+    return 'MG_' + name
+
+
 def _prepared_annotations(prepared, task_id):
     import h5py
     with h5py.File(prepared['path'], 'r') as dataset:
@@ -106,7 +113,7 @@ def _prepared_annotations(prepared, task_id):
             raise ValueError('Official task prepared demo pool differs')
         for label in prepared['demo_keys']:
             info = dataset['data'][label].get('datagen_info')
-            if (info is None or info.attrs.get('env_interface_name') != 'MG_' + task_id
+            if (info is None or info.attrs.get('env_interface_name') != official_interface_name(task_id)
                     or info.attrs.get('env_interface_type') != 'robosuite'):
                 raise ValueError('Official task prepared interface differs')
 
@@ -133,7 +140,7 @@ def bind_execution(runtime_root, task_id, task_binding, *, fresh=False):
             or not resolved_gripper.get('robots')):
         raise ValueError('Official task input and preparation identity is not ready: ' + task_id)
     if (task.get('recipe_id') != f'robocasa.{task_id}.mimicgen.v1'
-            or prepared_spec.get('interface_name') != 'MG_' + task_id
+            or prepared_spec.get('interface_name') != official_interface_name(task_id)
             or prepared_spec.get('interface_type') != 'robosuite'
             or prepared_spec.get('demo_keys') != [f'demo_{i}' for i in range(10)]):
         raise ValueError('Official task/interface binding differs')
@@ -183,7 +190,7 @@ def bind_execution(runtime_root, task_id, task_binding, *, fresh=False):
     _prepared_annotations(prepared, task_id)
     runtime['assets'] = robocasa_mimicgen_assets.identity(root,
         expected_manifest_sha256=task['assets_manifest_sha256'], fresh=True)
-    return dict(official_source=official, mimicgen_input=input_record,
+    return dict(software_renderer=software_egl.identity(fresh=fresh), official_source=official, mimicgen_input=input_record,
                 mimicgen_prepared=prepared, mimicgen_runtime=runtime)
 
 
@@ -200,7 +207,7 @@ def verify_bound_execution(spec, recipe_binding, execution_binding):
     for name, version in execution['versions'].items():
         if importlib.metadata.version(name) != version:
             raise ValueError('MimicGen runtime package changed: ' + name)
-    os.environ.setdefault('MUJOCO_GL', 'egl')
+    software_egl.configure(execution['software_renderer'])
     os.environ.setdefault('NUMBA_CACHE_DIR', str(Path(execution['runtime_root']) / '.cache/robocasa/numba'))
     os.environ.setdefault('MPLCONFIGDIR', str(Path(execution['runtime_root']) / '.cache/robocasa/matplotlib'))
     for source in current['mimicgen_runtime']['sources'].values():

@@ -1,10 +1,10 @@
 {
   "official_task_name": "AdjustWaterTemperature",
   "runtime": {
-    "assets_manifest_sha256": "0a76f5cb9f4d2c36c06d06843de334a0bb0b88bc078dd6efeccdfd25f985ff90",
-    "input_provenance": ".local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/AdjustWaterTemperature/input/provenance.json",
-    "input_provenance_sha256": "aa76361ea39b7671b25a6753bbe4e8ad57e8b8418d28cad555106f6a1632a9ba",
-    "input_sha256": "5ba81c09b98b59d1b84fefd02bfa459d28381e5707590673d5f7888b449d88a3",
+    "assets_manifest_sha256": "bfc5ef97f6cbcfdbc4518b598fdf99cbae9feea22812d3976e6423c62e962eed",
+    "input_provenance": ".local-data/generation-inputs/robocasa-mimicgen-tasks/robocasa-adjust-water-temperature-pretrain-20250820-mimicgen-v1/approved-input-20261119/input/provenance.json",
+    "input_provenance_sha256": "b91bedd8c42138dc318b89da38e02e245347a74c75198e3036330353de2d4b43",
+    "input_sha256": "770138366015ec5ceb75abd746ae9ed7f520183126051c811039d0d8a197cc94",
     "official_config_class": "AdjustWaterTemperature_Config",
     "official_subtasks": [
       {
@@ -85,9 +85,9 @@
       ],
       "interface_name": "MG_AdjustWaterTemperature",
       "interface_type": "robosuite",
-      "path": ".local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/AdjustWaterTemperature/prepared.hdf5",
-      "sha256": "2d0b31cd135b68643583252f2bdf1d5f3c33f22b593e85e4f02e4f75a5244ea9",
-      "source_input_sha256": "5ba81c09b98b59d1b84fefd02bfa459d28381e5707590673d5f7888b449d88a3"
+      "path": ".local-data/generation-inputs/robocasa-mimicgen-tasks/robocasa-adjust-water-temperature-pretrain-20250820-mimicgen-v1/approved-input-20261119/prepared.hdf5",
+      "sha256": "ea4b33146492fa7028790732e6e74f2cb5fc0e461b7060ded0ab8da1c3d1765a",
+      "source_input_sha256": "770138366015ec5ceb75abd746ae9ed7f520183126051c811039d0d8a197cc94"
     },
     "pretrain_compat": {
       "kwargs": {
