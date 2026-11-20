@@ -90,6 +90,55 @@ def test_import_rejects_invalid_content_length_before_upload(setup, length, stat
     assert not (service.root / "uploads").exists()
 
 
+def test_slow_selected_recipe_check_leaves_job_list_responsive(setup, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    service, client, recipes = setup
+    entered, release = threading.Event(), threading.Event()
+
+    def resolve(recipe_id):
+        entered.set()
+        assert release.wait(5)
+        return recipes[0]
+
+    monkeypatch.setattr(service, "recipe_resolver", resolve)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        pending = pool.submit(plan, client)
+        try:
+            assert entered.wait(2)
+            assert pool.submit(service.list_jobs).result(timeout=1)["items"] == []
+        finally:
+            release.set()
+        assert pending.result()["status"] == "READY"
+
+
+def test_archive_during_slow_submit_prevents_dispatch_and_keeps_jobs_readable(setup, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    service, client, recipes = setup
+    frozen = plan(client)
+    entered, release = threading.Event(), threading.Event()
+
+    def resolve(recipe_id):
+        entered.set()
+        assert release.wait(5)
+        return recipes[0]
+
+    monkeypatch.setattr(service, "recipe_resolver", resolve)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        pending = pool.submit(submit, client, frozen)
+        try:
+            assert entered.wait(2)
+            assert pool.submit(service.list_jobs).result(timeout=1)["items"] == []
+            pool.submit(service.archive_plan, frozen["id"]).result(timeout=1)
+        finally:
+            release.set()
+        response = pending.result()
+    assert response.status_code == 409
+    assert "已归档" in response.json()["detail"]
+    assert service.list_jobs()["items"] == []
+
+
 def test_generation_publishes_independent_training_dataset_and_idempotency(setup):
     service, client, _ = setup
     p = plan(client, target_episodes=2)

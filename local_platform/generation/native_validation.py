@@ -115,11 +115,11 @@ class NativeValidationMixin:
             plan = self.plan(job['plan_id'])
             if plan['request'].get('purpose') != 'NATIVE_VALIDATION':
                 raise HTTPException(409, '只有显式提交的原生验收作业可登记当前能力证据')
-            self._verify_plan(plan)
             lease = self._export_lease(job['dataset_id'])
             directory = lease.__enter__()
             self._validation_jobs.add(job_id)
         try:
+            self._verify_plan(plan)
             manifest = read_manifest(directory)
             if (manifest.get('purpose') != 'NATIVE_VALIDATION'
                     or manifest.get('generation_id') != job_id
@@ -170,8 +170,9 @@ class NativeValidationMixin:
             if existing is not None:
                 if not existing:
                     raise HTTPException(409, '已有验收证据无法读回，请提交新的原生验收作业')
+                verify_inputs = self._prepare_plan_verification(plan)
                 with self.lock:
-                    self._verify_plan(plan)
+                    verify_inputs()
                     if inspection_receipt is not None:
                         self.dataset_assets._sealed_inspection(manifest['id'], manifest['sha256'], inspection_receipt)
                     self._publish_native_validation(existing)
@@ -207,8 +208,9 @@ class NativeValidationMixin:
                 record['state_observation'] = 'obs__policy_state'
             if not evidence_meets_minimum(record):
                 raise HTTPException(409, '原生验收证据不完整')
+            verify_inputs = self._prepare_plan_verification(plan)  # Recheck identity after the export.
             with self.lock:
-                self._verify_plan(plan)  # Identity may change during a long CPU export.
+                verify_inputs()
                 if inspection_receipt is not None:
                     self.dataset_assets._sealed_inspection(manifest['id'], manifest['sha256'], inspection_receipt)
                 if self.dataset(job['dataset_id'])['sha256'] != manifest['sha256']:

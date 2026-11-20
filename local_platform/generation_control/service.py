@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from functools import partial
 import hashlib
 import json
 import os
@@ -362,20 +363,17 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         if request["max_candidates"] < request["target_episodes"]:
             raise HTTPException(422, "候选预算不能少于目标回合数")
         cluster = getattr(self.manager, "cluster_execution", None)
-        if cluster is not None:
-            with self.lock:
-                previous = self._idempotent("plan", key, request)
-                if previous and previous.get("id"):
-                    return self.plan(previous["id"])
-            # Waiting for remote capacity must not hold the lock needed to
-            # cancel the very jobs occupying that capacity. Recheck the key and
-            # current profile after returning from image inspection.
-            remote_recipe = self._current_recipe(request["recipe_id"])
         with self.lock:
             previous = self._idempotent("plan", key, request)
             if previous and previous.get("id"):
                 return self.plan(previous["id"])
-            recipe = remote_recipe if cluster is not None else self._current_recipe(request["recipe_id"])
+        # Local asset hashing and remote capacity waits must not block job
+        # progress, logs or cancellation. Recheck the key before publication.
+        recipe = self._current_recipe(request["recipe_id"])
+        with self.lock:
+            previous = self._idempotent("plan", key, request)
+            if previous and previous.get("id"):
+                return self.plan(previous["id"])
             if cluster is not None and recipe is not None:
                 frozen = recipe["cluster"]
                 profile = cluster.profile_for("cli.generation", route=frozen["route"])
@@ -472,9 +470,23 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             return plan
 
     def _verify_plan(self, plan):
+        self._verify_plan_identity(plan)
+        self._verify_plan_inputs(plan)
+
+    def _prepare_plan_verification(self, plan):
+        """Read local runtime identity now, then check mutable inputs under the job lock."""
+        if "cluster" in plan or getattr(self.manager, "cluster_execution", None) is not None:
+            return partial(self._verify_plan, plan)
+        self._verify_plan_identity(plan)
+        return partial(self._verify_plan_inputs, plan)
+
+    def _check_plan_archive(self, plan):
         archive = self.root / "archived-plans.json"
         if archive.exists() and plan["id"] in read_json(archive):
             raise HTTPException(409, "生成计划已归档，请创建新计划")
+
+    def _verify_plan_identity(self, plan):
+        self._check_plan_archive(plan)
         if plan.get("sha256") != digest({k: v for k, v in plan.items() if k != "sha256"}):
             raise HTTPException(409, "生成计划摘要无效")
         if plan["status"] != "READY":
@@ -507,6 +519,9 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 raise HTTPException(409, "生成配方或运行身份已改变，请重新创建计划")
         if cluster is None and plan["worker_code_sha256"] != code_identity():
             raise HTTPException(409, "生成代码已改变，请重新创建计划")
+
+    def _verify_plan_inputs(self, plan):
+        self._check_plan_archive(plan)
         if plan["recipe"].get("method") == "SOURCE_REPLAY" and plan["recipe"].get("source_kind") != "dataset":
             from local_platform.generation.source_replay import source_family
             known = self._families()
@@ -538,7 +553,12 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             if previous and previous.get("id"):
                 return self.job(previous["id"])
             plan = self.plan(plan_id)
-            self._verify_plan(plan)
+        verify_inputs = self._prepare_plan_verification(plan)
+        with self.lock:
+            previous = self._idempotent("submit", key, request)
+            if previous and previous.get("id"):
+                return self.job(previous["id"])
+            verify_inputs()
             if retry_of:
                 parent = self.job(retry_of)
                 if parent["status"] not in TERMINAL or parent["status"] == "succeeded":
@@ -717,7 +737,11 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             if self.stop.is_set() or self.job(job_id)["status"] != "queued":
                 return
             plan = self.plan(self.job(job_id)["plan_id"])
-            self._verify_plan(plan)
+        verify_inputs = self._prepare_plan_verification(plan)
+        with self.lock:
+            if self.stop.is_set() or self.job(job_id)["status"] != "queued":
+                return
+            verify_inputs()
             mode = provider_resource_mode(plan["recipe"]["provider"])
         capacity = self.manager.compute_lock
         capacity_lease = capacity.claim("generation", job_id, mode=mode, workload="execution",
@@ -728,12 +752,13 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         process = None
         outcome = "failed"
         try:
+            plan = self.plan(self.job(job_id)["plan_id"])
+            verify_inputs = self._prepare_plan_verification(plan)
             with self.lock:
                 self._assert_capacity(job_id)
                 if self.stop.is_set() or self.job(job_id)["status"] != "queued":
                     return
-                plan = self.plan(self.job(job_id)["plan_id"])
-                self._verify_plan(plan)
+                verify_inputs()
                 directory = self._job_dir(job_id)
                 candidates = self._candidates(job_id)
                 spec = dict(plan, runtime_job_id=job_id,
