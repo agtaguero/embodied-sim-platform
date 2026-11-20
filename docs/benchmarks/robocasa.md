@@ -153,3 +153,14 @@ OpenCabinet/OpenFridge 的生成、运行绑定与来源检查集中在
 每项使用同一任务的有效源池，通过官方生成器执行完整动作段，按原生成功判据保留回合。平台工作台检查成功回合的控制步和观测，并以 LeRobot 导出读回核实训练数据。数据生成验收接受独立渲染的 RGB 差异。相同初态和随机状态下已观察到的逐像素差异保留在前轮逐任务记录中。
 
 生成与切分的原始依据见[官方准备脚本](https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/scripts/prepare_src_dataset.py)、[官方多进程采集](https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/scripts/generate_dataset_multicore.py)、[官方生成器](https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/datagen/data_generator.py)和[官方模板目录](https://github.com/robocasa-benchmark/mimicgen/tree/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/exps/templates/robocasa/single_stage)。
+
+### 公开动作源回放的验收
+
+源回放环境使用 `config/runtime-specs/robocasa/replay-imports.lock` 补齐官方 `playback_dataset` 的导入依赖。首次验收发现缺少 `lerobot` 的作业在进入第一个候选前退出。独立安装该锁文件后，官方 `reset_to` 可正常导入。
+
+对单回合发布数据，源读回会核对完整 12 维原始动作、提交给控制器的列排列、源初态、物理时钟和末步成功。独立参考在相同源场景、初态、种子和相机配置下运行官方 `playback_trajectory_with_env` 的开环动作模式，逐帧比较其物理状态、直接返回的观测与奖励、两路 RGB 和原生成功判定。平台在源初态恢复后刷新机械臂控制器基座原点，并在每步控制后刷新物理派生量和观测。数值一致性以独立播放报告为准。
+
+```sh
+.venv/bin/python scripts/validation/compare_released_source_replay.py "$DATASET" "$RELEASE_REPORT"
+.runtimes/envs/generation-robocasa/bin/python scripts/validation/compare_robocasa_native_replay.py "$DATASET" "$NATIVE_REPORT"
+```

@@ -39,3 +39,10 @@ OFT/GR00T 尚未完成本次新身份验收；当前验证边界见[工程状态
 当前合成使用官方示范回放，固定来源见 `config/generation/`。
 源初态只在初始化使用，执行实际控制并重新判定原生成功；不能用中途恢复源状态替代回放。
 回放不会增加独立原始示范数量，源与派生样本保持同一家族和划分。
+
+对一个已发布的合成回合，可用以下两个入口复核。第一个按源动作索引比对官方 HDF5 中的动作、物理状态、标签与采后观察。第二个在固定的 LIBERO 环境、同一场景 XML、源初态和成功候选种子下调用上游 `env.step`，运行到源动作末尾。两者均对齐相机纵轴，记录每个字段首次差异的帧、坐标和值。平台在首次成功时结束回合，参考报告同时保留公开轨迹长度及直接回放的首次、末步成功结果。
+
+```sh
+.venv/bin/python scripts/validation/compare_released_source_replay.py "$DATASET" "$RELEASE_REPORT"
+.runtimes/envs/generation-libero/bin/python scripts/validation/compare_libero_native_replay.py "$DATASET" "$NATIVE_REPORT"
+```
