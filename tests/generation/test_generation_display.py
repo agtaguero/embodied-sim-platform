@@ -262,6 +262,11 @@ def test_disk_failure_does_not_discard_successful_memory_display(tmp_path, monke
     cache.close()
 
 
+def test_display_context_covers_all_registered_repository_inputs(tmp_path):
+    context = display.display_context({}, tmp_path)
+    assert len(context['code_and_evidence_sha256']) == 64
+
+
 def test_display_context_checks_small_code_gate_config_and_root_without_native(tmp_path, monkeypatch):
     from local_platform.generation import catalog
     paths = ['local_platform/benchmarks/catalog.py', 'local_platform/generation_control/display.py',
@@ -271,7 +276,19 @@ def test_display_context_checks_small_code_gate_config_and_root_without_native(t
         path=tmp_path/name; path.parent.mkdir(parents=True, exist_ok=True); path.write_text('{}')
     monkeypatch.setattr(catalog, 'runtime_root', lambda: tmp_path/'runtime')
     monkeypatch.setattr(catalog, 'probe', lambda *a, **kw: pytest.fail('Display key probed native packages'))
+    hashed = []
+    original_hash = display._binding_hash
+
+    def tracked_hash(path, stamp):
+        hashed.append(path)
+        return original_hash(path, stamp)
+
+    monkeypatch.setattr(display, '_binding_hash', tracked_hash)
     before = display.display_context({}, tmp_path/'data', root=tmp_path)
+    assert len(hashed) == len(paths)
+    hashed.clear()
+    assert display.display_context({}, tmp_path/'data', root=tmp_path) == before
+    assert not hashed
     for name in paths:
         path=tmp_path/name; original=path.stat(); path.write_text('[]'); os.utime(path, ns=(original.st_atime_ns,original.st_mtime_ns))
         assert display.display_context({}, tmp_path/'data', root=tmp_path) != before

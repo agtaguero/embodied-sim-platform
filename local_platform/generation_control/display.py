@@ -28,6 +28,7 @@ if __name__ == '__main__' and not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     __package__ = 'local_platform.generation_control'
 
+from local_platform.read_cache import ReadCache, file_stamp
 from local_platform.generation.catalog import get_catalog as _native_catalog_loader
 from local_platform.generation.catalog_snapshot import public_catalog
 from local_platform.generation_control.service import GenerationService
@@ -35,13 +36,15 @@ from local_platform.generation_control.service import GenerationService
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = 'generation-display-cache.v1'
 MAX_BYTES = 4 * 1024**2
-MAX_BINDING_BYTES = 64 * 1024**2
+MAX_BINDING_BYTES = 128 * 1024**2
+_BINDING_HASHES = ReadCache(max_entries=1024, max_loaders=None)
 SCAN_PROTOCOL = 'generation-display-scan.v1'
 STRICT_SCAN_PROTOCOL = 'generation-strict-scan.v1'
 MAX_STRICT_SCAN_BYTES = 16 * 1024**2
 MAX_SCAN_INPUT = 64 * 1024
 MAX_SCAN_STDERR = 64 * 1024
 SCAN_TIMEOUT_SECONDS = 900.
+DISPLAY_SCAN_TIMEOUT_SECONDS = 1800.
 # Catalog scans are control-plane reads outside the execution resource pool:
 # strict scans run during plan verification inside leased jobs, so a scan lease
 # could deadlock a full pool. Background display scans yield CPU instead.
@@ -110,6 +113,16 @@ def strict_catalog(value):
     return value
 
 
+def _binding_hash(path, stamp):
+    # Display polls share a digest only while the same file and timestamps
+    # remain in place. Selected-recipe verification uses its own strict reader.
+    with path.open('rb') as stream:
+        raw = stream.read(stamp[2] + 1)
+    if len(raw) != stamp[2] or path.is_symlink() or file_stamp(path) != stamp:
+        raise ValueError('Catalog display binding changed during reading')
+    return hashlib.sha256(raw).hexdigest()
+
+
 def display_context(config, data_root, *, root=ROOT):
     """Hash bounded repository metadata, never native assets/HDF5/interpreters.
 
@@ -133,12 +146,12 @@ def display_context(config, data_root, *, root=ROOT):
     for path in sorted(paths):
         if path.is_symlink() or not path.is_file():
             raise ValueError('Catalog display binding is not a regular repository file')
-        with path.open('rb') as stream:
-            raw = stream.read(MAX_BINDING_BYTES - size + 1)
-        size += len(raw)
+        stamp = file_stamp(path)
+        size += stamp[2]
         if size > MAX_BINDING_BYTES:
             raise ValueError('Catalog display binding exceeds its byte budget')
-        hashes[path.relative_to(root).as_posix()] = hashlib.sha256(raw).hexdigest()
+        hashes[path.relative_to(root).as_posix()] = _BINDING_HASHES.get(
+            (path, stamp), lambda: _binding_hash(path, stamp))
     from local_platform.generation.native_validation import evidence_context
     hashes['local_native_validation'] = digest(evidence_context(data_root))
     return {'schema': SCHEMA, 'config': deepcopy(config),
@@ -376,7 +389,6 @@ def _advisory_mimicgen_assets():
     Strict catalog children and selected execution never enter this scope.
     """
     from local_platform import robocasa_assets as assets
-    from local_platform.read_cache import file_stamp
     original, entries = assets.identity, {}
 
     def identity(runtime_root, *, expected_manifest_sha256, fresh=True, workers=4):
@@ -788,7 +800,8 @@ class DisplayGenerationService(GenerationService):
         context = lambda: display_context(manager.config(), manager.directory)
         native = display_loader is _native_catalog_loader
         self._strict_reads = StrictCatalogReads(CatalogProcessLoader(strict=True), context) if native else None
-        loader = CatalogProcessLoader() if native else display_loader or (lambda config: self.catalog())
+        loader = (CatalogProcessLoader(timeout_seconds=DISPLAY_SCAN_TIMEOUT_SECONDS) if native
+                  else display_loader or (lambda config: self.catalog()))
         self.display = DurableCatalogDisplay(loader, context,
             Path(manager.directory) / 'catalog-display',
             invalidated=self._strict_reads.invalidate if native else None)
