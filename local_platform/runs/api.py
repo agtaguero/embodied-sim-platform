@@ -3,10 +3,13 @@ from __future__ import annotations
 
 import hashlib
 from typing import Literal
+from urllib.parse import quote
 from fastapi import Header, HTTPException, Query
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from local_platform.runs.media_api import MAX_PREVIEW_BYTES, VIDEO_NAME, artifact_path, read_manifest
 from .models import RunCreate
+from .presentation import native_attempt_path, present_native_run, present_run
+from .robocasa_evidence import robocasa_video_response
 
 
 def mount_runs_api(app, manager):
@@ -14,7 +17,9 @@ def mount_runs_api(app, manager):
     def runs(page: int = Query(default=1, ge=1), page_size: int = Query(default=200, ge=1, le=200),
              status: Literal["all", "queued", "running", "succeeded", "failed", "cancelled"] = "all",
              query: str = Query(default="", max_length=300)):
-        return manager.store.page(page, page_size, status, query)
+        records = manager.store.page(page, page_size, status, query)
+        root = manager.directory / "runs"
+        return {**records, "items": [present_native_run(row, root) for row in records["items"]]}
 
 
     @app.post("/api/runs", status_code=202)
@@ -26,7 +31,6 @@ def mount_runs_api(app, manager):
 
     @app.get("/api/runs/{run_id}")
     def run(run_id: str):
-        from local_platform.runs.presentation import present_run
         return present_run(manager.store.get(run_id), manager.directory / "runs")
 
 
@@ -43,6 +47,25 @@ def mount_runs_api(app, manager):
     @app.post("/api/runs/{run_id}/cancel")
     def cancel(run_id: str):
         return manager.cancel(run_id)
+
+
+    @app.get("/api/runs/{run_id}/robocasa-videos/{task_id}/{episode_index}")
+    def robocasa_video(run_id: str, task_id: str, episode_index: int):
+        run = manager.store.get(run_id)
+        if run.get("source_kind") != "robocasa_serial_native":
+            raise HTTPException(404, "本次运行没有 RoboCasa 回合录像")
+        # A streamed clip may have become published since the browser listed it.
+        cases = (run.get("result") or {}).get("cases") or []
+        if cases:
+            for case in cases:
+                if case["task_id"] == task_id and case["episode_index"] == episode_index:
+                    path = native_attempt_path(run)
+                    return RedirectResponse(f"/api{path}/cases/{quote(case['case_id'], safe='')}/videos/agentview_left")
+            raise HTTPException(404, "此回合没有已发布录像")
+        try:
+            return robocasa_video_response(manager.directory / "runs" / run_id, run, task_id, episode_index)
+        except (ValueError, OSError) as exc:
+            raise HTTPException(404, "此回合没有可播放的原生录像") from exc
 
 
     @app.get("/api/runs/{run_id}/media")

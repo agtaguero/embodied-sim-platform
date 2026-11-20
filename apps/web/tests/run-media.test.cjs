@@ -50,3 +50,40 @@ test('episode overview summarises outcomes beside media and links to full detail
  const plain=harness('App.tsx',{run:{...value,capture_mode:'none'},logs:[],logError:'',benchmarks:[],onCancel(){},onDelete(){},onClose(){}},undefined,'RunDetail')
  assert.equal(child(plain,'RunMedia'),undefined);assert.ok(child(plain,'EpisodeOverview'));plain.unmount()
 })
+
+test('native run history shows retained RoboCasa episodes and separates simulator logs from platform events', async () => {
+  const path = '/robocasa-serial-executions/e/streams/s/attempts/r'
+  const episodes = [0, 1].map(episode_index => ({
+    episode_index, task_id: 'CloseBlenderLid', success: episode_index === 1,
+    video_url: '/api/runs/r/robocasa-videos/CloseBlenderLid/' + episode_index,
+  }))
+  const value = {...run('r','robocasa_serial_native','cancelled'), episodes:50, completed_episodes:2,
+    native_attempt_path:path, native_episodes:episodes}
+  const detail = harness('RunDetail.tsx', {run:value, logs:[], logError:'', benchmarks:[], onCancel(){}, onDelete(){}, onClose(){}}, undefined, 'RunDetail')
+  assert.equal(child(detail, 'NativeRunCases').props.path, path)
+  assert.equal(child(detail, 'RunMedia'), undefined)
+  assert.equal(nodes(detail.tree).find(node => node?.props?.role === 'progressbar').props['aria-valuenow'], 2)
+  button(detail, '运行日志').props.onClick(); await detail.flush()
+  assert.equal(child(detail, 'NativeAttemptLogs').props.path, path)
+  assert.equal(child(detail, 'NativeAttemptLogs').props.initiallyOpen, true)
+  assert.equal(child(detail, 'NativeAttemptLogs').props.polling, false)
+  detail.update({run:{...value, status:'running'}}); await detail.flush()
+  assert.equal(child(detail, 'NativeAttemptLogs').props.polling, true)
+  button(detail, '平台事件').props.onClick(); await detail.flush()
+  assert.equal(child(detail, 'NativeAttemptLogs'), undefined)
+  detail.unmount()
+
+  const cases = harness('RunDetail.tsx', {run:value,path}, undefined,'NativeRunCases')
+  assert.equal(child(cases,'RetainedEpisodes').props.episodes, episodes)
+  const published = {cases:[{case_id:'official'}], completed_cases:1, status:'completed', benchmark_id:'robocasa'}
+  cases.update({run:{...value,result:published}}); await cases.flush()
+  assert.equal(child(cases, 'NativeEvidence').props.result, published)
+  assert.equal(child(cases, 'NativeEvidence').props.path, path)
+  cases.unmount()
+
+  const media = harness('RunDetail.tsx', {episodes}, undefined, 'RetainedEpisodes')
+  assert.equal(nodes(media.tree).find(node => node?.type === 'video').props.src, episodes[0].video_url)
+  nodes(media.tree).find(node=>node?.type==='select').props.onChange({target:{value:'1'}}); await media.flush()
+  assert.equal(nodes(media.tree).find(node => node?.type === 'video').props.src, episodes[1].video_url)
+  media.unmount()
+})

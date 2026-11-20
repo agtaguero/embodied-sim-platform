@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { api } from '../../shared/api'
+import type { NativeEvaluationResult } from '../../shared/native-results'
 import { workspaceHref } from '../../shared/workspace-navigation'
 import { comparisonSourceForView } from './protocol-comparison-state'
 import './NativeEvaluationsPanel.css'
@@ -162,121 +163,6 @@ type Options = {
 }
 const hasValidatingModels = (data: Options) => !!data.models?.items.some((row) => row.status === 'VALIDATING')
 type Attempt = { run_id: string; status: string; created_at: string; error: string | null; run_deleted: boolean }
-type RoboDojoResult = {
-  status: string
-  evaluated_cases: number
-  successes: number
-  task_failures: number
-  video_decode_validated: boolean
-  execution_errors: { count: number; examples: string[] }
-  cases: {
-    case_id: string
-    episode_index: number
-    layout_id: number
-    success: boolean
-    score: number
-    videos: Record<string, { size_bytes: number }>
-    missing_cameras: string[]
-  }[]
-}
-
-type ManiSkillResult = {
-  status: string
-  completed_cases: number
-  execution_errors: number
-  metrics: Record<string, number>
-  video_decode_verified: boolean
-  stop_reason: string | null
-  cases: {
-    case_id: string
-    episode_index: number
-    native_episode_seed: number
-    success_once: boolean
-    success_at_end: boolean
-    steps: number
-    return: number
-    video: { size_bytes: number }
-  }[]
-}
-type SimplerResult = {
-  benchmark_id: 'simpler'
-  status: string
-  completed_cases: number
-  execution_errors: number
-  metrics: Record<string, number>
-  video_decode_verified: boolean
-  stop_reason: string | null
-  cases: {
-    case_id: string
-    episode_index: number
-    native_episode_id?: number
-    object_xy?: number[]
-    camera?: string
-    success: boolean
-    video: { size_bytes: number }
-  }[]
-}
-type RoboTwinResult = {
-  benchmark_id: 'robotwin'
-  status: string
-  completed_cases: number
-  execution_errors: number
-  excluded_rollouts: number
-  metrics: Record<string, number>
-  video_decode_verified: boolean
-  stop_reason: string | null
-  cases: {
-    case_id: string
-    episode_index: number
-    seed: number
-    success: boolean
-    native_action_counter: number
-    native_step_limit: number
-    instruction: string
-    video: { size_bytes: number }
-  }[]
-}
-type RoboCasaResult = {
-  benchmark_id: 'robocasa'
-  task_success?: Record<string, number>
-  status: string
-  completed_cases: number
-  execution_errors: number
-  metrics: Record<string, number>
-  video_decode_verified: boolean
-  stop_reason: string | null
-  cases: {
-    case_id: string
-    task_id: string
-    split: string
-    episode_index: number
-    success: boolean
-    video: { size_bytes: number }
-  }[]
-}
-type LiberoResult = {
-  benchmark_id: 'libero'
-  status: string
-  completed_cases: number
-  execution_errors: number
-  metrics: Record<string, number>
-  video_decode_verified: boolean
-  metric_scope?: string
-  suites: { suite: string; task_ids: string[]; success_rates: number[] }[]
-  cases: {
-    case_id: string
-    task_id: string
-    suite: string
-    episode_index: number
-    success: boolean
-    steps: number
-    first_success_step: number | null
-    initial_state_sha256: string
-    video: { size_bytes: number } | null
-    media: { status: string; error?: string; partial?: boolean } | null
-  }[]
-}
-type Result = LiberoResult | RoboDojoResult | ManiSkillResult | SimplerResult | RoboTwinResult | RoboCasaResult
 const metric = (value: number | undefined, precision = 1) =>
   value === undefined ? '尚无结果' : `${(value * 100).toFixed(precision)}%`
 
@@ -331,7 +217,7 @@ export function NativeExecutionProgress({
   )
 }
 
-export function NativeEvidence({ result, path, protocolId }: { result: Result; path: string; protocolId?: string }) {
+export function NativeEvidence({ result, path, protocolId }: { result: NativeEvaluationResult; path: string; protocolId?: string }) {
   const [caseOffset, setCaseOffset] = useState(0)
   useEffect(() => setCaseOffset(0), [path])
   if ('completed_cases' in result && result.cases.length === 0 && result.status !== 'completed')
@@ -622,20 +508,22 @@ type LogTail = {
   text: string
 }
 
-function NativeAttemptLogs({
+export function NativeAttemptLogs({
   path,
   active,
   polling,
   revision,
   policy,
+  initiallyOpen = false,
 }: {
   path: string
   active: boolean
   polling: boolean
   revision: string
   policy: boolean
+  initiallyOpen?: boolean
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(initiallyOpen)
   const [channel, setChannel] = useState('native')
   const log = useResource<LogTail>(`${path}/logs?channel=${channel}`, active && open, revision, polling)
   return (
@@ -847,7 +735,7 @@ export default function NativeEvaluationsPanel({
   useEffect(() => setAttemptOffset(0), [streamPath])
   const runId = navigation.get('attempt') || stream?.run_id || ''
   const attemptPath = streamPath && runId ? streamPath + '/attempts/' + encode(runId) : ''
-  const attempt = useResource<Attempt & { phase: string; result: Result | null }>(
+  const attempt = useResource<Attempt & { phase: string; result: NativeEvaluationResult | null }>(
     attemptPath,
     active && !!attemptPath,
     stamp,
@@ -1516,7 +1404,8 @@ export default function NativeEvaluationsPanel({
                   {attempt.data && !attempt.data.run_deleted && (
                     <>
                       <p>
-                        尝试 {runId} · {names[attempt.data.phase] || attempt.data.phase}
+                        尝试 {runId} · {names[attempt.data.phase] || attempt.data.phase} ·{' '}
+                        <a href={workspaceHref('runs', 'history', { run: runId })}>查看运行记录</a>
                       </p>
                       <NativeAttemptLogs
                         key={attemptPath}

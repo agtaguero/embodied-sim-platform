@@ -8,9 +8,12 @@ import os
 from pathlib import Path
 import re
 import stat
+from urllib.parse import quote
 
 from local_platform.evaluation.limits import MAX_ACTION_TRACE_BYTES
+from local_platform.runs.manager import NATIVE_SOURCES
 from local_platform.runs.media_api import artifact_path
+from local_platform.runs.robocasa_evidence import robocasa_episodes
 
 MAX_POINTS = 200
 
@@ -94,8 +97,46 @@ def _trajectory(run, episode, runs_directory):
     return points
 
 
+def native_attempt_path(run):
+    source = run.get("source_kind")
+    if source not in NATIVE_SOURCES:
+        return None
+    namespace = source.removesuffix("_native")
+    execution = run.get(f"{namespace}_execution_id")
+    stream = run.get(f"{namespace}_stream_id")
+    if not execution or not stream:
+        return None
+    base = namespace.replace("_", "-")
+    return (f"/{base}-executions/{quote(execution, safe='')}/streams/"
+            f"{quote(stream, safe='')}/attempts/{quote(run['id'], safe='')}")
+
+
+def present_native_run(run, runs_directory, *, detail=False):
+    """Project native evidence into run history without modifying the frozen result."""
+    attempt = native_attempt_path(run)
+    if not attempt:
+        return run
+    result = run.get("result") or {}
+    published = result.get("cases") or []
+    count = len(published)
+    retained = []
+    if not published and run["source_kind"] == "robocasa_serial_native" and run["status"] != "queued":
+        retained = robocasa_episodes(runs_directory / run["id"], run)
+        count = len(retained)
+    view = {**run, "completed_episodes": count, "native_attempt_path": attempt}
+    if detail and retained:
+        view["native_episodes"] = [{
+            "episode_index": row["episode_index"], "task_id": row["task_id"], "success": row["success"],
+            "video_url": (f"/api/runs/{run['id']}/robocasa-videos/{quote(row['task_id'], safe='')}/"
+                          f"{row['episode_index']}") if row["video"] else None,
+        } for row in retained]
+    return view
+
+
 def present_run(run, runs_directory):
     """Add display fields to a response copy, leaving stored result identity intact."""
+    if run.get("source_kind") in NATIVE_SOURCES:
+        return present_native_run(run, runs_directory, detail=True)
     result = run.get("result")
     if (run.get("source_kind") != "protocol_cases" or run.get("protocol_task_controller")
             or not isinstance(result, dict)):

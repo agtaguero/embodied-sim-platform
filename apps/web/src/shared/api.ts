@@ -1,3 +1,4 @@
+import type { NativeEvaluationResult } from './native-results'
 import type { ModelDescriptor, ModelDeployment, ModelExecutionProfile } from '../features/models/external-models'
 
 export interface RuntimeInspection {
@@ -120,13 +121,15 @@ export interface Run {
   model_id?: string
   checkpoint_id?: string
   source_kind?: string
+  native_attempt_path?: string
+  native_episodes?: { episode_index: number; task_id: string; success: boolean; video_url?: string | null }[]
   created_at: string
   started_at?: string
   finished_at?: string
   completed_episodes?: number
   progress?: number
   error?: string | null
-  result?: RunResult | null
+  result?: RunResult | (NativeEvaluationResult & RunResult) | null
   execution_binding?: { runtime_id: string; python: string; python_version: string; versions: Record<string, string> }
 }
 export interface Overview {

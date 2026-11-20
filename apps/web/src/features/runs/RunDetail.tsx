@@ -1,10 +1,57 @@
 import { useEffect, useState } from 'react'
 import { Activity, ArrowDownToLine, ChevronRight, Database, Square, Terminal, Trash2, X, XCircle } from 'lucide-react'
 import RunMedia from './RunMedia'
+import { NativeAttemptLogs, NativeEvidence } from '../evaluation/NativeEvaluationsPanel'
 import type { Benchmark, LogLine, Run } from '../../shared/api'
 import { formatTime, isModelEvaluation, completedCount, isActive, Status } from './run-presentation'
 import { EpisodeOverview, Results } from './Results'
 import { Trajectory } from './Trajectory'
+
+function RetainedEpisodes({ episodes }: { episodes: NonNullable<Run['native_episodes']> }) {
+  const [selected, setSelected] = useState(0)
+  const index = Math.min(selected, episodes.length - 1)
+  const row = episodes[index]
+  return (
+    <section className="native-eval-case" aria-label="已保存的原生回合">
+      <p>已保存 {episodes.length} 个回合。完整原生评测结果尚未发布。</p>
+      <label>
+        选择回合{' '}
+        <select value={index} onChange={(event) => setSelected(Number(event.target.value))}>
+          {episodes.map((episode, i) => (
+            <option key={`${episode.task_id}:${episode.episode_index}`} value={i}>
+              {episode.task_id} · 回合 {episode.episode_index + 1} · {episode.success ? '成功' : '未成功'}
+            </option>
+          ))}
+        </select>
+      </label>
+      {row.video_url ? (
+        <div className="native-eval-videos">
+          <figure>
+            <video
+              controls
+              preload="metadata"
+              src={row.video_url}
+              aria-label={`回合 ${row.episode_index + 1} 原生录像`}
+            />
+            <figcaption>
+              {row.task_id} · 回合 {row.episode_index + 1} · 原生录像
+            </figcaption>
+          </figure>
+        </div>
+      ) : (
+        <p>该回合暂无可播放录像。</p>
+      )}
+    </section>
+  )
+}
+
+export function NativeRunCases({ run, path }: { run: Run; path: string }) {
+  const published = run.result && 'cases' in run.result ? run.result : undefined
+  if (!published?.cases.length && run.native_episodes?.length)
+    return <RetainedEpisodes episodes={run.native_episodes} />
+  if (published) return <NativeEvidence path={path} result={published} />
+  return <p>{isActive(run) ? '正在等待原生评测写出回合证据。' : '此运行没有可用的原生回合证据。'}</p>
+}
 
 export function RunDetail({
   run,
@@ -23,12 +70,14 @@ export function RunDetail({
   onDelete: () => void
   onClose: () => void
 }) {
-  const [view, setView] = useState<'logs' | 'results' | 'trajectory'>('logs')
+  const nativePath = run.native_attempt_path
+  const initialView = nativePath ? 'results' : 'logs'
+  const [view, setView] = useState<'logs' | 'results' | 'trajectory' | 'events'>(initialView)
   const [stopping, setStopping] = useState(false)
   useEffect(() => {
-    setView('logs')
+    setView(initialView)
     setStopping(false)
-  }, [run.id])
+  }, [run.id, initialView])
   const hasMedia = !!run.capture_mode && run.capture_mode !== 'none'
   const completed = completedCount(run)
   const progress = Math.min(100, Math.max(0, run.episodes ? (completed / run.episodes) * 100 : 0))
@@ -126,7 +175,14 @@ export function RunDetail({
       </dl>
       <div className="run-progress">
         <span>回合进度</span>
-        <div className="progress-track">
+        <div
+          className="progress-track"
+          role="progressbar"
+          aria-label="已完成回合"
+          aria-valuemin={0}
+          aria-valuemax={run.episodes}
+          aria-valuenow={completed}
+        >
           <div style={{ width: `${progress}%` }} />
         </div>
         <span className="mono">
@@ -139,22 +195,31 @@ export function RunDetail({
           <span>{run.error}</span>
         </div>
       )}
-      <div className={`run-detail-overview ${hasMedia ? 'has-media' : ''}`}>
-        {hasMedia && (
-          <section className="run-pane run-pane-media" aria-label="画面与回放">
-            <RunMedia key={run.id} run={run} />
+      {!nativePath && (
+        <div className={`run-detail-overview ${hasMedia ? 'has-media' : ''}`}>
+          {hasMedia && (
+            <section className="run-pane run-pane-media" aria-label="画面与回放">
+              <RunMedia key={run.id} run={run} />
+            </section>
+          )}
+          <section className="run-pane run-pane-results" aria-label="回合结果概览">
+            <EpisodeOverview run={run} onDetails={() => setView('results')} />
           </section>
-        )}
-        <section className="run-pane run-pane-results" aria-label="回合结果概览">
-          <EpisodeOverview run={run} onDetails={() => setView('results')} />
-        </section>
-      </div>
+        </div>
+      )}
       <div className="detail-tabs" role="tablist" aria-label="运行详情视图">
-        {[
-          { id: 'logs', name: '运行日志', icon: Terminal },
-          { id: 'results', name: '回合明细', icon: Database },
-          { id: 'trajectory', name: '观测轨迹', icon: Activity },
-        ].map((item) => (
+        {(nativePath
+          ? [
+              { id: 'results', name: '回合与录像', icon: Database },
+              { id: 'logs', name: '运行日志', icon: Terminal },
+              { id: 'events', name: '平台事件', icon: Activity },
+            ]
+          : [
+              { id: 'logs', name: '运行日志', icon: Terminal },
+              { id: 'results', name: '回合明细', icon: Database },
+              { id: 'trajectory', name: '观测轨迹', icon: Activity },
+            ]
+        ).map((item) => (
           <button
             key={item.id}
             role="tab"
@@ -169,14 +234,25 @@ export function RunDetail({
         ))}
         <span className="detail-disclaimer">
           {isModelEvaluation(run)
-            ? ['libero', 'maniskill', 'simpler', 'robocasa', 'robotwin'].includes(run.benchmark_id)
+            ? nativePath || ['libero', 'maniskill', 'simpler', 'robocasa', 'robotwin'].includes(run.benchmark_id)
               ? 'VLA 模型评测 · 原生任务判定'
               : '固定协议评测 · 连续控制基线'
             : '环境验证 · 非模型评分'}
         </span>
       </div>
       <div className="detail-body" role="tabpanel">
-        {view === 'logs' && (
+        {view === 'logs' && nativePath && (
+          <NativeAttemptLogs
+            key={nativePath}
+            path={nativePath}
+            active
+            polling={isActive(run)}
+            policy={run.benchmark_id !== 'maniskill'}
+            revision={run.status}
+            initiallyOpen
+          />
+        )}
+        {((view === 'logs' && !nativePath) || view === 'events') && (
           <div className="log-terminal">
             <div className="terminal-top">
               <span>
@@ -184,7 +260,7 @@ export function RunDetail({
                 <span />
                 <span />
               </span>
-              <small>worker / stdout & stderr</small>
+              <small>{nativePath ? '平台事件' : 'worker / stdout & stderr'}</small>
               <span className="terminal-live">{isActive(run) ? 'LIVE' : 'LOG'}</span>
             </div>
             {logError ? (
@@ -212,7 +288,7 @@ export function RunDetail({
             )}
           </div>
         )}
-        {view === 'results' && <Results run={run} />}
+        {view === 'results' && (nativePath ? <NativeRunCases run={run} path={nativePath} /> : <Results run={run} />)}
         {view === 'trajectory' && <Trajectory result={run.result} />}
       </div>
     </>

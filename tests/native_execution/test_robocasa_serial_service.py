@@ -11,6 +11,7 @@ import pytest
 from local_platform.evaluation.lifecycle import bind_evaluation_lifecycle, mount_evaluation_lifecycle_api
 from local_platform.evaluation_protocols import digest, get_protocol
 from local_platform.protocol_plans.service import ProtocolPlanService
+from local_platform.runs.api import mount_runs_api
 from local_platform.runs.manager import Manager
 from local_platform.robocasa_serial import service as module
 from local_platform.robocasa_serial.api import mount_robocasa_serial_api
@@ -37,6 +38,7 @@ def fixture(tmp_path, monkeypatch):
     lifecycle, _, wrapped = bind_evaluation_lifecycle(manager, plans, robocasa_serial_execution=raw)
     service = wrapped['robocasa_serial_execution']; manager.register_run_handler("robocasa_serial_native", service)
     app = FastAPI(); mount_robocasa_serial_api(app, service); mount_evaluation_lifecycle_api(app, lifecycle)
+    mount_runs_api(app, manager)
     manager.compute_lock.start()
     with TestClient(app) as client:
         yield manager, service, plan, client
@@ -77,6 +79,52 @@ def test_queue_dispatch_exact_case_video_and_deletion_guard(fixture, monkeypatch
     assert client.get(path + 'agentview_left').content == b'synthetic-1'
     assert client.get(path + 'wrong_camera').status_code == 404
     with pytest.raises(HTTPException, match='结果和录像'): manager.delete(run_id)
+
+
+def test_run_history_exposes_the_published_attempt_without_rewriting_its_result(fixture, monkeypatch):
+    manager, service, plan, client = fixture
+    execution = service.create({'plan_id': plan['id'], 'model_id': 'current'})
+    stream = execution['streams'][0]
+    run_id = service.enqueue(execution['id'], stream['stream_id'], {})['streams'][0]['run_id']
+    run_url = f'/api/runs/{run_id}'
+    queued = client.get(run_url).json()
+    assert queued['completed_episodes'] == 0
+    attempt = '/api' + queued['native_attempt_path']
+    assert client.get(attempt).json()['run_id'] == run_id
+    fake_native(manager, monkeypatch)
+    manager.execute(run_id)
+    native_dir = manager.directory / 'runs' / run_id / 'native'
+    (native_dir / 'native.log').write_text('simulator output')
+    (native_dir / 'policy.log').write_text('policy output')
+    for channel, message in [('native', 'simulator output'), ('policy', 'policy output')]:
+        assert client.get(attempt + '/logs', params={'channel': channel}).json()['text'] == message
+    history = client.get('/api/runs').json()['items'][0]
+    detail = client.get(run_url).json()
+    assert history['native_attempt_path'] == detail['native_attempt_path']
+    assert history['completed_episodes'] == detail['completed_episodes'] == 2
+    assert 'native_episodes' not in detail
+    assert detail['result'] == service.attempt(execution['id'], stream['stream_id'], run_id)['result']
+    assert 'completed_episodes' not in manager.store.get(run_id)
+    assert client.get(run_url + '/robocasa-videos/CloseBlenderLid/1').content == b'synthetic-1'
+    assert client.get(run_url + '/robocasa-videos/CloseBlenderLid/2').status_code == 404
+
+
+def test_run_history_shows_retained_cancelled_episodes_separately(fixture, monkeypatch):
+    from local_platform.runs import presentation
+    manager, service, plan, client = fixture
+    execution = service.create({'plan_id': plan['id'], 'model_id': 'current'})
+    run_id = service.enqueue(execution['id'], execution['streams'][0]['stream_id'], {})['streams'][0]['run_id']
+    fake_native(manager, monkeypatch, cancel=True)
+    manager.execute(run_id)
+    def retained(directory, run):
+        assert directory == manager.directory / 'runs' / run_id and run['status'] == 'cancelled'
+        return [{'task_id': 'CloseBlenderLid', 'episode_index': 0, 'success': False, 'video': True}]
+    monkeypatch.setattr(presentation, 'robocasa_episodes', retained)
+    detail = client.get(f'/api/runs/{run_id}').json()
+    assert detail['status'] == 'cancelled' and not detail.get('result')
+    assert detail['completed_episodes'] == client.get('/api/runs').json()['items'][0]['completed_episodes'] == 1
+    assert detail['native_episodes'] == [{'task_id': 'CloseBlenderLid', 'episode_index': 0, 'success': False,
+                                         'video_url': f'/api/runs/{run_id}/robocasa-videos/CloseBlenderLid/0'}]
 
 
 def test_retry_preserves_attempt_and_uses_whole_native_sequence(fixture, monkeypatch):
