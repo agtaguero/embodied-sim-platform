@@ -66,6 +66,8 @@ class AttemptStore:
                 cleanup_at TEXT, pending_reason TEXT, last_error TEXT);
             CREATE UNIQUE INDEX IF NOT EXISTS one_unreclaimed_remote_attempt
                 ON remote_attempts(scope,run_id) WHERE cleanup_complete=0;
+            CREATE INDEX IF NOT EXISTS remote_attempt_by_run
+                ON remote_attempts(scope,run_id,fencing_token DESC);
             CREATE TABLE IF NOT EXISTS remote_pods(
                 attempt_id TEXT NOT NULL REFERENCES remote_attempts(attempt_id),
                 uid TEXT NOT NULL, name TEXT NOT NULL, node TEXT,
@@ -134,6 +136,13 @@ class AttemptStore:
             if unreclaimed_only:
                 query += " WHERE cleanup_complete=0 OR objects_cleaned=0"
             return [self._public(row) for row in self.db.execute(query + " ORDER BY fencing_token")]
+
+    def latest_for_run(self, scope, run_id):
+        with self.lock:
+            row = self.db.execute(
+                "SELECT * FROM remote_attempts WHERE scope=? AND run_id=? ORDER BY fencing_token DESC LIMIT 1",
+                (scope, run_id)).fetchone()
+            return self._public(row) if row is not None else None
 
     def references_input_bundle(self, subdirectory, *, unreclaimed_only=False):
         query = "SELECT 1 FROM remote_attempts WHERE json_extract(envelope,'$.payload.input_subdirectory')=?"

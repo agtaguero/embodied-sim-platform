@@ -64,6 +64,7 @@
     "native_catalog.simpler_native": "native-simpler-catalog",
     "robodojo_native": "native-robodojo",
     "external_model_validation": "managed-external-model",
+    "capture.composed_initial_state": "mujoco-resource-rendering",
     "capture.portable": "mujoco-resource-rendering",
     "capture.maniskill": "generation-maniskill",
     "capture.robotwin": "generation-robotwin",

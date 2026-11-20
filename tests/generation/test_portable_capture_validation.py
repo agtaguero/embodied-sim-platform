@@ -267,21 +267,32 @@ def test_portable_entry_points_do_not_request_retired_synthesis(monkeypatch, scr
     monkeypatch.setattr(catalog, "get_catalog", forbidden)
     if hasattr(module, "get_catalog"):
         monkeypatch.setattr(module, "get_catalog", forbidden)
+    if script_name == "validate_capture_batch":
+        from local_platform.generation import capture_admission
+        monkeypatch.setattr(capture_admission, "get_catalog", lambda value, _: value)
     result = (module.selected_catalog() if script_name == "validate_data_capture"
-              else module.generation_catalog_for_task("portable_panda_push_cube_v1"))
+              else module.task_catalog("portable_panda_push_cube_v1"))
     assert result == {"items": []}
 
 
 @pytest.mark.parametrize("task", ["PushCube-v1", "PickCube-v1", "stack_blocks_two"])
-def test_nonportable_capture_catalog_behavior_is_unchanged(monkeypatch, task):
+def test_nonportable_validation_checks_only_selected_upstream(monkeypatch, task):
     monkeypatch.syspath_prepend(str(SCRIPTS))
     module = load_script("validate_capture_batch")
+    from local_platform.generation import catalog, capture_admission
     calls, sentinel = [], {"items": []}
 
-    def full_catalog(config):
-        calls.append(config)
+    def selected_catalog(config, *, recipe_ids, data_root):
+        calls.append(recipe_ids)
         return sentinel
 
-    monkeypatch.setattr(module, "get_catalog", full_catalog)
-    assert module.generation_catalog_for_task(task) is sentinel
-    assert calls == [{}]
+    def inspect_upstream(generation, config, *, include_portable):
+        assert not include_portable
+        return generation
+
+    monkeypatch.setattr(catalog, "get_catalog", selected_catalog)
+    monkeypatch.setattr(capture_admission, "get_catalog", inspect_upstream)
+    assert module.task_catalog(task) is sentinel
+    expected = (f"maniskill.{task}.script.v1" if task != "stack_blocks_two"
+                else "robotwin.stack_blocks_two.clean.script.v1")
+    assert calls == [[expected]]

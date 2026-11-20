@@ -83,12 +83,12 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from local_platform.generation_batches.service import BatchService
     from local_platform.generation_batches.api import mount_generation_batches_api
     from local_platform.generation.capture import mount_capture_api
-    from local_platform.generation.capture_admission import AdmissionCaptureService, get_catalog as capture_admission_catalog
+    from local_platform.generation.capture_admission import get_catalog as capture_admission_catalog, selected_catalog
+    from local_platform.composed_capture.service import ComposedCaptureService, mount_initial_state_api
     batch_gate = BatchMutationGate()
     generation = ControlledGenerationService(manager, lambda: generation_catalog(manager.config(), data_root=manager.directory),
         recipe_resolver=lambda recipe_id: resolve_generation_recipe(manager.config(), recipe_id, data_root=manager.directory),
         display_loader=generation_catalog, batch_gate=batch_gate)
-    capture = AdmissionCaptureService(manager, generation, catalog=lambda: capture_admission_catalog(generation.catalog(), manager.config()))
     resources = ResourceService(manager.directory)
     resource_execution = ResourceExecutionService(resources, manager.directory, capacity=manager.compute_lock)
     resource_files = ResourceFileService(resources, manager.directory, blob_root=os.environ.get("SIM_PLATFORM_RESOURCE_BLOBS"))
@@ -97,6 +97,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     asset_capabilities = AssetCapabilityService(resource_files, asset_inspection)
     scene_composition = SceneCompositionService(resource_files, manager.directory, capacity=manager.compute_lock)
     composed_tasks = ComposedTaskService(resource_files, manager.directory, capacity=manager.compute_lock)
+    capture = ComposedCaptureService(manager, generation, composed_tasks=composed_tasks,
+        catalog=lambda: capture_admission_catalog(generation.catalog(), manager.config()),
+        recipe_catalog=lambda identifier: selected_catalog(identifier, manager.config(), data_root=manager.directory))
     data_assets = DataAssetService(manager.directory)
     official_acquisitions = OfficialAcquisitionService(data_assets, manager.directory, capacity=manager.compute_lock)
     resource_evaluation = ResourceEvaluationService(manager, composed_tasks)
@@ -234,6 +237,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     mount_rollout_api(app, rollout_assets)
     mount_generation_batches_api(app, generation_batches)
     mount_preview_api(app, generation)
+    mount_initial_state_api(app, capture)
     mount_capture_api(app, capture)
     mount_local_middleware(app)
     mount_platform_api(app, manager, generation)

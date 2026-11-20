@@ -21,6 +21,7 @@ import { loadAllResourcePages } from './resource-pages'
 import type { ResourcePageResult } from './resource-pages'
 
 const AssetPreview = lazy(() => import('./AssetPreview'))
+const CaptureCenter = lazy(() => import('../generation/CaptureCenter'))
 const SceneEditor = lazy(() => import('./SceneEditor'))
 
 export type Kind = 'asset' | 'adaptation' | 'scene' | 'task' | 'instance'
@@ -1764,6 +1765,13 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
                           )}
                         </dl>
                       </details>
+                      {selected.kind === 'instance' &&
+                        (selected.data.static_configuration as { template_id?: string } | null)?.template_id ===
+                          'composed_panda_push_v1' && (
+                          <Suspense fallback={<p role="status">正在加载初态预览…</p>}>
+                            <CaptureCenter key={selected.version_id} instance={refOf(selected)} />
+                          </Suspense>
+                        )}
                       {selected.kind === 'instance' && (
                         <details>
                           <summary>已保存的初始状态</summary>

@@ -982,6 +982,14 @@ export default function NativeEvaluationsPanel({
           <p className="native-eval-eyebrow">原生评测 · {config.eyebrow}</p>
           <h2 className="sr-only">{config.label} 任务</h2>
         </div>
+        {benchmark === 'maniskill' && !id && (
+          <a
+            className="button secondary"
+            href={workspaceHref('capture', 'live', { recipe: 'maniskill.PickCube-v1.capture.v1' })}
+          >
+            打开 PickCube 键鼠采集
+          </a>
+        )}
         {id && (
           <button
             className="button secondary"

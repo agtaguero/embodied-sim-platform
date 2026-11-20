@@ -18,7 +18,8 @@ def test_capture_validation_starts_pool_before_service_and_closes_after_failure(
     monkeypatch.setattr(module,'ValidationManager',manager)
     recipe={'id':'fixture','task_id':'PushCube-v1','available':True,'dependencies_available':True,
             'capture_backend':'portable','identity_sha256':'fixture','execution':{'code_sha256':'fixture'}}
-    monkeypatch.setattr(module,'capture_catalog',lambda *args,**kwargs:{'items':[recipe]})
+    catalog_name = 'task_catalog' if name == 'validate_native_capture' else 'capture_catalog'
+    monkeypatch.setattr(module,catalog_name,lambda *args,**kwargs:{'items':[recipe]})
     if name=='validate_native_capture':
         monkeypatch.setattr(module,'get_catalog',lambda *args,**kwargs:{'items':[]})
     def fail_before_native_execution(*args,**kwargs):

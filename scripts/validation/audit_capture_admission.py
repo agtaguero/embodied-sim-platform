@@ -11,8 +11,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).parent))
 
 from local_platform.generation.acceptance import admission_evidence_fields
-from local_platform.generation.capture_admission import get_catalog as capture_catalog
-from local_platform.generation.catalog import get_catalog
+from local_platform.generation.capture_admission import selected_catalog
 from local_platform.data_assets.dataset import atomic_json, read_json
 from local_platform.native.content import file_digest
 from audit_portable_capture import validate_batch_shape
@@ -24,7 +23,7 @@ def audit_admission(directory):
     path = directory/'report.json'
     batch = read_json(path)
     candidates = validate_batch_shape(batch, batch.get('target_episodes'), allow_partial=True)
-    recipe = next((r for r in capture_catalog(get_catalog({}))['items'] if r['id'] == batch['recipe_id']), None)
+    recipe = next(iter(selected_catalog(batch['recipe_id'], {})['items']), None)
     if (recipe is None or not recipe['dependencies_available']
             or recipe['identity_sha256'] != batch['identity_sha256']
             or recipe['execution']['code_sha256'] != batch['capture_code_sha256']
@@ -36,7 +35,11 @@ def audit_admission(directory):
         if Path(candidate['report_path']).resolve() != report_path.resolve():
             raise ValueError('Candidate report path differs')
         child = read_json(report_path)
-        if not all(batch['policy_files'].get(k) == v for k, v in child['policy_files'].items()):
+        if recipe['capture_backend'] == 'portable':
+            policies = child['policy_files']
+        else:
+            policies = {'validate_native_capture.py': child['validation_policy_sha256']}
+        if not policies or not all(batch['policy_files'][k] == v for k, v in policies.items()):
             raise ValueError('Child validation policy differs from its batch')
         dataset, checked = verified_result(child, recipe, directory/f"seed-{candidate['seed']}")
         if dataset.resolve() != Path(candidate['dataset_path']).resolve() or checked['dataset_sha256'] != candidate['dataset_sha256']:

@@ -107,11 +107,11 @@ def test_local_capture_options_are_declarations_and_creation_still_checks_admiss
     manager = SimpleNamespace(directory=tmp_path, compute_lock=SimpleNamespace(assert_owner=lambda: None))
     calls = []
 
-    def strict_catalog():
-        calls.append(True)
+    def strict_catalog(identifier):
+        calls.append(identifier)
         return {'items': [{'id': 'maniskill.PushCube-v1.capture.v1', 'available': False, 'reason': reason}]}
 
-    service = admission.AdmissionCaptureService(manager, generation, catalog=strict_catalog)
+    service = admission.AdmissionCaptureService(manager, generation, catalog=unexpected_probe, recipe_catalog=strict_catalog)
     app = FastAPI()
     mount_capture_api(app, service)
     with TestClient(app) as client:
@@ -130,12 +130,13 @@ def test_local_capture_options_are_declarations_and_creation_still_checks_admiss
             assert item['controls'] == admission.capture_catalog.controls(item['capture_backend'])
         rejected = client.post('/api/capture-sessions', json={'recipe_id': 'maniskill.PushCube-v1.capture.v1'})
         assert rejected.status_code == 409 and rejected.json()['detail'] == reason
-        assert calls == [True]
+        assert calls == ['maniskill.PushCube-v1.capture.v1']
     service.close()
     assert not service.sessions and not list(service.root.iterdir())
 
 
-def test_independent_capture_admission_audits_success_without_rewriting_failed_batch(tmp_path, monkeypatch):
+@pytest.mark.parametrize('backend', ['portable', 'maniskill'])
+def test_independent_capture_admission_audits_success_without_rewriting_failed_batch(tmp_path, monkeypatch, backend):
     import importlib.util
     import json
     from pathlib import Path
@@ -146,17 +147,18 @@ def test_independent_capture_admission_audits_success_without_rewriting_failed_b
     dataset = tmp_path/'seed-0/datasets/accepted'
     batch = {'status': 'failed', 'passed': False, 'target_episodes': 10, 'accepted_episodes': 1,
         'seeds': list(range(10)), 'recipe_id': 'capture', 'identity_sha256': 'identity',
-        'capture_code_sha256': 'code', 'hardware_validated': [], 'policy_files': {},
+        'capture_code_sha256': 'code', 'hardware_validated': [], 'policy_files': {'validate_native_capture.py': 'policy'},
         'candidates': [{'seed': 0, 'passed': True, 'returncode': 0, 'report_path': str(tmp_path/'seed-0.json'),
                         'dataset_path': str(dataset), 'dataset_sha256': 'data'},
                        {'seed': 1, 'passed': False, 'returncode': 1}], 'error': 'candidate rejected'}
     (tmp_path/'report.json').write_text(json.dumps(batch))
-    (tmp_path/'seed-0.json').write_text(json.dumps({'seed': 0, 'policy_files': {}}))
+    policy = ({'policy_files': batch['policy_files']} if backend == 'portable'
+              else {'validation_policy_sha256': 'policy'})
+    (tmp_path/'seed-0.json').write_text(json.dumps({'seed': 0, **policy}))
     original = (tmp_path/'report.json').read_bytes()
-    recipe = {'id': 'capture', 'dependencies_available': True, 'identity_sha256': 'identity',
+    recipe = {'id': 'capture', 'capture_backend': backend, 'dependencies_available': True, 'identity_sha256': 'identity',
               'execution': {'code_sha256': 'code'}}
-    monkeypatch.setattr(audit, 'get_catalog', lambda _: {})
-    monkeypatch.setattr(audit, 'capture_catalog', lambda _: {'items': [recipe]})
+    monkeypatch.setattr(audit, 'selected_catalog', lambda identifier, config: {'items': [recipe]})
     calls = []
     def verified(child, current, data):
         calls.append(child['seed'])

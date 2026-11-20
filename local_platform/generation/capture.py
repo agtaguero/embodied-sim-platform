@@ -39,8 +39,9 @@ def code_identity(recipe=None):
 
 
 class CaptureService:
-    def __init__(self, manager, generation, *, catalog=None):
+    def __init__(self, manager, generation, *, catalog=None, recipe_catalog=None):
         self.manager, self.generation = manager, generation
+        self.recipe_catalog = recipe_catalog
         self._local_catalog = catalog or (lambda: capture_catalog(generation.catalog(),
             manager.config() if callable(getattr(manager, "config", None)) else {}))
         self.catalog = self._catalog
@@ -136,7 +137,9 @@ class CaptureService:
                 "external_device_status": "protocol_available_hardware_not_validated"}
 
     def _recipe(self, identifier):
-        recipe = next((r for r in self.catalog()["items"] if r["id"] == identifier), None)
+        catalog = (self.recipe_catalog(identifier) if self.recipe_catalog is not None
+                   and getattr(self.manager, 'cluster_execution', None) is None else self.catalog())
+        recipe = next((r for r in catalog["items"] if r["id"] == identifier), None)
         if not recipe:
             raise HTTPException(422, "该任务尚未登记原生采集控制适配器")
         if not recipe.get("available"):

@@ -50,7 +50,7 @@ def _local_declarations():
             continue
         items.append({'id': source['id'].replace('.script.', '.capture.'),
                       'task_id': source['task_id'], 'backend_id': source['backend_id'],
-                      'capture_backend': backend})
+                      'capture_backend': backend, 'upstream_recipe_id': source['id']})
     items.append({'id': 'portable.panda_push_cube.mujoco.capture.v1', 'task_id': TASK_ID,
                   'backend_id': 'mujoco', 'capture_backend': 'portable'})
     return [dict(item, available=False, validation_status='unverified', preflight_required=True,
@@ -58,10 +58,25 @@ def _local_declarations():
                  controls=capture_catalog.controls(item['capture_backend'])) for item in items]
 
 
-def get_catalog(generation, config=None):
+def selected_catalog(identifier, config, *, data_root=None):
+    """Apply the normal capture qualification to only the requested binding."""
+    from .catalog import get_catalog as generation_catalog
+
+    item = next((row for row in _local_declarations() if row['id'] == identifier), None)
+    if item is None:
+        return {'items': []}
+    if item['capture_backend'] == 'portable':
+        return get_catalog({'items': []}, config)
+    upstream = generation_catalog(config, recipe_ids=[item['upstream_recipe_id']], data_root=data_root)
+    return get_catalog(upstream, config, include_portable=False)
+
+
+def get_catalog(generation, config=None, *, include_portable=True):
     """Keep native recipe identities and dependency checks from the original gate."""
-    value = (capture_catalog.get_catalog(generation) if config is None
-             else capture_catalog.get_catalog(generation, config))
+    if include_portable and config is None:
+        value = capture_catalog.get_catalog(generation)
+    else:
+        value = capture_catalog.get_catalog(generation, config, include_portable=include_portable)
     try:
         saved = read_json(capture_catalog.EVIDENCE)
         evidence = saved.get('recipes', {}) if saved.get('schema_version') == 'capture-capability-evidence.v1' else {}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Gamepad2, Keyboard, LoaderCircle, Play, Save, Square } from 'lucide-react'
 import { api, fetchApi } from '../../shared/api'
+import type { Reference } from '../resources/ResourceCenter'
 import './capture.css'
 
 type Controls = {
@@ -32,6 +33,14 @@ type Capture = {
   steps: number
   sequence?: number
   frame_jpeg?: string
+  state?: Record<string, unknown>
+  source?: {
+    instance: Reference
+    scene: Reference
+    snapshot_sha256: string
+    state_sha256: string
+    rgb_sha256: string
+  }
   target_m?: number[]
   goal_m?: number[]
   elapsed_seconds?: number
@@ -59,7 +68,40 @@ const directionKeys: Record<string, number[]> = {
   KeyE: [0, 0, -1],
 }
 
-export default function CaptureCenter() {
+function InitialPositions({ state, composed }: { state: Record<string, unknown>; composed?: boolean }) {
+  function position(composedKey: string, poseKey: string) {
+    const value = state[composed ? composedKey : poseKey]
+    return Array.isArray(value) && value.length >= 3 && value.slice(0, 3).every(Number.isFinite)
+      ? value
+          .slice(0, 3)
+          .map((n: number) => n.toFixed(4))
+          .join(' / ')
+      : '—'
+  }
+  return (
+    <dl className="registry-metadata" aria-label="初态世界坐标（米）">
+      <dt>物块位置（米）</dt>
+      <dd>{position('object_position_m', 'state__object_pose_world_wxyz')}</dd>
+      <dt>夹爪位置（米）</dt>
+      <dd>{position('tcp_position_m', 'state__tcp_pose_world_wxyz')}</dd>
+      <dt>目标位置（米）</dt>
+      <dd>{position('goal_position_m', 'state__goal_pose_world_wxyz')}</dd>
+    </dl>
+  )
+}
+
+function cancelOnLeave(id: string, token: string) {
+  void fetchApi(`/api/capture-sessions/${id}/cancel`, {
+    method: 'POST',
+    headers: { 'X-Capture-Token': token },
+    keepalive: true,
+  }).catch(() => {})
+}
+
+export default function CaptureCenter({
+  initialRecipe,
+  instance,
+}: { initialRecipe?: string; instance?: Reference } = {}) {
   const [options, setOptions] = useState<Options | null>(null)
   const [selected, setSelected] = useState('')
   const [arm, setArm] = useState('single')
@@ -77,6 +119,10 @@ export default function CaptureCenter() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [gamepad, setGamepad] = useState('未连接')
+  const mounted = useRef(false)
+  const previousSource = useRef<Capture['source']>(undefined)
+  const [reopenMatch, setReopenMatch] = useState<boolean | null>(null)
+  const [initialState, setInitialState] = useState<Record<string, unknown> | null>(null)
   const token = useRef('')
   const latest = useRef<Capture | null>(null)
   // Fixed with the session; the setup form is hidden while it runs.
@@ -84,22 +130,43 @@ export default function CaptureCenter() {
   const keys = useRef(new Set<string>())
   const pointer = useRef<number[] | null>(null)
   const operation = useRef<'finish' | 'cancel' | null>(null)
+  const isComposed = !!instance
   const running = !!session && !terminal.has(session.status)
   latest.current = session
 
   useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      const active = latest.current
+      if (active && !terminal.has(active.status)) cancelOnLeave(active.id, token.current)
+    }
+  }, [])
+  useEffect(() => {
+    if (isComposed) return
+    let disposed = false
     void api<Options>('/capture-options')
       .then((value) => {
+        if (disposed) return
         setOptions(value)
-        const first = value.items.find((item) => item.available) || value.items[0]
+        const first = initialRecipe
+          ? value.items.find((item) => item.id === initialRecipe)
+          : value.items.find((item) => item.available) || value.items[0]
+        if (!first && initialRecipe) setError('所选任务未登记原生采集入口')
         if (first) {
           setSelected(first.id)
           setArm(first.controls.arms[0])
         }
       })
-      .catch((e) => setError(String(e)))
-  }, [])
+      .catch((e) => {
+        if (!disposed) setError(String(e))
+      })
+    return () => {
+      disposed = true
+    }
+  }, [isComposed, initialRecipe])
   useEffect(() => {
+    if (isComposed) return
     const release = () => {
       keys.current.clear()
       pointer.current = null
@@ -130,7 +197,7 @@ export default function CaptureCenter() {
       window.removeEventListener('blur', release)
       document.removeEventListener('visibilitychange', release)
     }
-  }, [])
+  }, [isComposed])
 
   useEffect(() => {
     if (!session?.id || terminal.has(session.status)) return
@@ -183,7 +250,7 @@ export default function CaptureCenter() {
             setGripper(1)
           }
         }
-      } else if (document.hasFocus() && !document.hidden) {
+      } else if (!isComposed && document.hasFocus() && !document.hidden) {
         deadman = keys.current.has('Space') || pointer.current !== null || rotation.current !== 0
         velocity =
           pointer.current ||
@@ -259,33 +326,44 @@ export default function CaptureCenter() {
       pressed.clear()
       pointer.current = null
       rotation.current = 0
-      if (latest.current && !terminal.has(latest.current.status)) {
-        void fetchApi(`/api/capture-sessions/${id}/cancel`, {
-          method: 'POST',
-          headers: { 'X-Capture-Token': token.current },
-          keepalive: true,
-        }).catch(() => {})
-      }
     }
-  }, [session?.id, session?.status, device])
+  }, [session?.id, session?.status, device, isComposed])
 
   const create = async () => {
     const recipe = choice && (choice.available || choice.preflight_required === true) ? choice : null
-    if (!recipe || busy || !valid) return
+    if ((!recipe && !instance) || busy || !valid) return
     setBusy(true)
     setError('')
     keys.current.clear()
     pointer.current = null
     operation.current = null
     rotation.current = 0
-    rotation.current = 0
+    setInitialState(null)
+    setReopenMatch(null)
+    setSession(null)
     try {
-      const result = await api<Capture>('/capture-sessions', {
-        method: 'POST',
-        body: JSON.stringify({ recipe_id: recipe.id, device, seed, split, max_wall_seconds: seconds, max_steps: 1200 }),
-      })
+      const path = instance ? '/capture-sessions/composed-initial-state' : '/capture-sessions'
+      const body = instance
+        ? { instance, max_wall_seconds: seconds }
+        : { recipe_id: recipe!.id, device, seed, split, max_wall_seconds: seconds, max_steps: 1200 }
+      const result = await api<Capture>(path, { method: 'POST', body: JSON.stringify(body) })
+      if (!mounted.current) {
+        if (result.token) cancelOnLeave(result.id, result.token)
+        return
+      }
       token.current = result.token || ''
-      inputProtocol.current = recipe.controls.protocol || 'local-capture-input.v1'
+      inputProtocol.current = recipe?.controls.protocol || 'local-capture-input.v1'
+      if (instance && result.source) {
+        const previous = previousSource.current
+        if (previous?.instance.version_id === instance.version_id) {
+          setReopenMatch(
+            previous.snapshot_sha256 === result.source.snapshot_sha256 &&
+              previous.state_sha256 === result.source.state_sha256 &&
+              previous.rgb_sha256 === result.source.rgb_sha256,
+          )
+        }
+        previousSource.current = result.source
+      } else if (result.steps === 0) setInitialState(result.state ?? null)
       latest.current = result
       setSession(result)
     } catch (e) {
@@ -311,6 +389,68 @@ export default function CaptureCenter() {
     Number.isInteger(seconds) &&
     seconds >= 10 &&
     seconds <= 600
+  if (instance) {
+    return (
+      <section className="section-panel capture-panel" aria-label="推块实例首帧">
+        <div className="section-heading">
+          <h3>推块实例首帧</h3>
+        </div>
+        <button className="button secondary" disabled={busy} onClick={() => (running ? end('cancel') : void create())}>
+          {busy ? <LoaderCircle size={15} className="spin" /> : running ? <Square size={15} /> : <Play size={15} />}
+          {busy ? '正在处理…' : running ? '关闭初态预览' : '打开保存的初态'}
+        </button>
+        {error && (
+          <p className="runtime-error" role="alert">
+            {error}
+          </p>
+        )}
+        {running && session && (
+          <div className="capture-layout">
+            <div className="capture-view">
+              {session.frame_jpeg ? (
+                <img src={`data:image/jpeg;base64,${session.frame_jpeg}`} alt="从保存的推块实例恢复的原生相机首帧" />
+              ) : (
+                <p role="status">正在读取首帧…</p>
+              )}
+            </div>
+            <div>
+              {reopenMatch !== null && (
+                <p role={reopenMatch ? 'status' : 'alert'}>
+                  {reopenMatch
+                    ? '与上次打开的快照、恢复状态和原生 RGB 一致。'
+                    : '两次打开的快照、恢复状态或原生 RGB 摘要不同。'}
+                </p>
+              )}
+              {session.state && <InitialPositions state={session.state} composed />}
+              {session.source && (
+                <details>
+                  <summary>核对实例版本与首帧摘要</summary>
+                  <dl className="registry-metadata">
+                    <dt>实例版本</dt>
+                    <dd>{session.source.instance.version_id}</dd>
+                    <dt>场景版本</dt>
+                    <dd>{session.source.scene.version_id}</dd>
+                    <dt>保存的快照 SHA-256</dt>
+                    <dd>{session.source.snapshot_sha256}</dd>
+                    <dt>恢复状态 SHA-256</dt>
+                    <dd>{session.source.state_sha256}</dd>
+                    <dt>原生 RGB SHA-256</dt>
+                    <dd>{session.source.rgb_sha256}</dd>
+                  </dl>
+                </details>
+              )}
+            </div>
+          </div>
+        )}
+        {session && !running && (
+          <p role="status">
+            {labels[session.status] || session.status}
+            {session.reason && ` · ${session.reason}`}
+          </p>
+        )}
+      </section>
+    )
+  }
   return (
     <section className="section-panel capture-panel">
       <div className="section-heading">
@@ -413,6 +553,12 @@ export default function CaptureCenter() {
               <strong>{running ? '正在读取原生画面' : '开始会话后显示真实相机画面'}</strong>
               <p>按任务要求移动物体；保持启用可推进零速度控制，让物体停稳后保存。</p>
             </div>
+          )}
+          {initialState && session && selected === 'maniskill.PickCube-v1.capture.v1' && (
+            <details>
+              <summary>查看第 0 步初态</summary>
+              <InitialPositions state={initialState} />
+            </details>
           )}
           <div className="capture-metrics">
             <span>

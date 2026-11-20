@@ -704,7 +704,12 @@ export default function App() {
                       refreshToken={runsRefreshToken}
                     />
                   ))}
-                {section === 'capture' && <CaptureCenter />}
+                {section === 'capture' && (
+                  <CaptureCenter
+                    key={route.params.get('recipe') || 'capture'}
+                    initialRecipe={route.params.get('recipe') || undefined}
+                  />
+                )}
                 {section === 'system' && (
                   <>
                     {view !== 'capacity' && (

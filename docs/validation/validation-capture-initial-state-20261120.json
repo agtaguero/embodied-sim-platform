@@ -1,0 +1,188 @@
+{
+  "schema_version": "capture-initial-state-validation.v1",
+  "date": "2026-11-20",
+  "environment": "Local GPU engines, authenticated normal capture API, built web application in Chrome, isolated resource database",
+  "maniskill_pickcube": {
+    "recipe_id": "maniskill.PickCube-v1.capture.v1",
+    "reference": "Initial base-camera RGB and measured world poses of separately captured native successful episodes. Encode the reference RGB using the capture JPEG settings before comparing display pixels.",
+    "position_and_quaternion_tolerance": 1e-06,
+    "reset_order": [
+      42,
+      42,
+      43
+    ],
+    "normal_api_sessions": [
+      {
+        "seed": 42,
+        "control_steps": 0,
+        "physics_steps": 0,
+        "jpeg_sha256": "d86147517d060880da18808f48f82062d5553808051ffb38180895df7ea56b4b",
+        "reset_episode_rgb_sha256": "0daf9258b63814790846d255804a7638137b26c485c412d629f54d3dec00f7a5",
+        "jpeg_pixel_max_difference": 0,
+        "state_matches_dataset_reset": true,
+        "object_position_m": [
+          0.07645385712385178,
+          0.0830007866024971,
+          0.019999999552965164
+        ]
+      },
+      {
+        "seed": 42,
+        "control_steps": 0,
+        "physics_steps": 0,
+        "jpeg_sha256": "d86147517d060880da18808f48f82062d5553808051ffb38180895df7ea56b4b",
+        "reset_episode_rgb_sha256": "0daf9258b63814790846d255804a7638137b26c485c412d629f54d3dec00f7a5",
+        "jpeg_pixel_max_difference": 0,
+        "state_matches_dataset_reset": true,
+        "object_position_m": [
+          0.07645385712385178,
+          0.0830007866024971,
+          0.019999999552965164
+        ]
+      },
+      {
+        "seed": 43,
+        "control_steps": 0,
+        "physics_steps": 0,
+        "jpeg_sha256": "d07615337899a99f1a69ca1c7428f92418e934cf41df1266e216be494f2f2a22",
+        "reset_episode_rgb_sha256": "2f5968bcbd24a41bd867fb6a63cf739b526cbcb91c01d795588acba9f3ddd827",
+        "jpeg_pixel_max_difference": 0,
+        "state_matches_dataset_reset": true,
+        "object_position_m": [
+          -0.009206339716911316,
+          -0.060701753944158554,
+          0.019999999552965164
+        ]
+      }
+    ],
+    "full_measurements_sha256": "386cbf1fb2fe700b6bbc7cac9e64bbad7bfe86710f7e89f5c2adfbf1901ec4a2",
+    "browser_entry": "ManiSkill task → PickCube keyboard capture → preflight and start",
+    "browser_first_frame": {
+      "seed": 42,
+      "steps": 0,
+      "sequence": 0,
+      "physics_steps": 0,
+      "width": 128,
+      "height": 128,
+      "first_jpeg_sha256": "d86147517d060880da18808f48f82062d5553808051ffb38180895df7ea56b4b",
+      "visible_rgba_sha256": "19abd6500a37ad7e62559c0f09d70011fcac1d9cb41917e4822e049a57ffad33",
+      "world_positions_m": {
+        "state__object_pose_world_wxyz": [
+          0.07645385712385178,
+          0.0830007866024971,
+          0.019999999552965164
+        ],
+        "state__tcp_pose_world_wxyz": [
+          0.012009174562990665,
+          0.014067091979086399,
+          0.184018075466156
+        ],
+        "state__goal_pose_world_wxyz": [
+          0.02017907053232193,
+          -0.048685502260923386,
+          0.25809240341186523
+        ]
+      },
+      "terminal": "cancelled"
+    }
+  },
+  "composed_mujoco_panda_push": {
+    "instances": "Two sampled and persisted resource instances in an isolated database, with the same seed (42) and camera, and different saved cube/goal Y coordinates.",
+    "reference": "Exact baseline from the immutable instance snapshot and the native pre-step PNG from a separate composed-task trial on that version. Pixel MAE uses decoded 8-bit RGB.",
+    "normal_api_open_order": [
+      "A",
+      "B",
+      "A"
+    ],
+    "verified_on_all_opens": [
+      "rendered after exact integration-state restoration",
+      "full measured baseline equals saved snapshot",
+      "pinned model and snapshot match",
+      "zero physics and control steps",
+      "heartbeat preserves state",
+      "cancelled"
+    ],
+    "sessions": [
+      {
+        "instance": "A",
+        "snapshot_sha256": "4d89e96e8e9a5382ca0ca84590c5d42155a522d526f2eb368a1cbe3ba77df179",
+        "native_state_sha256": "503b8924b1a53525799c61dffdbf28d9a30ac003bda8c45dcf4daf499e62849e",
+        "native_rgb_sha256": "3a200a34aeda3a655c57004dfc2ab033b647eb774178e00267a0e69a63e159af",
+        "display_rgb_sha256": "cfa0adc460215096b28dfff1f25e96706c1e85319078daeb989c22cbaaf0b0ba",
+        "independent_trial_pre_step_rgb_sha256": "618f5c0fbe4419e1259d89ad81729c014fccda63b2d20c4eb440629aa979d5ec",
+        "reference_pixel_mae": 0.8723133680555556,
+        "other_layout_pixel_mae": 11.003919270833334,
+        "control_steps": 0,
+        "physics_steps": 0,
+        "object_position_m": [
+          0.39999992072231605,
+          -0.09000007771353642,
+          0.024978479199880672
+        ],
+        "instance_content_sha256": "11196a70aa8d114af167e8546e7e3f407393089fce56439742936229d2cd63af"
+      },
+      {
+        "instance": "B",
+        "snapshot_sha256": "02df71a0f1cf6d7112969e8bc5974e4336a430b4b80f92790bbf0039758ed24f",
+        "native_state_sha256": "8dd0f0c4bac35d87690cdedcac716179986a43dabd9ffd2a6a63808a310b16a6",
+        "native_rgb_sha256": "e6298bbabc1ced0d16bb84efa490b740a36ed379f38bc875f6097b1ac1030614",
+        "display_rgb_sha256": "7defa510840f32992a778b5dc7fad377edf155747b06b7e199626fc89decba6f",
+        "independent_trial_pre_step_rgb_sha256": "98d64f2954908b46af3df19b3251eab0430863a7bb347184335771ab07ffd706",
+        "reference_pixel_mae": 0.8465321180555555,
+        "other_layout_pixel_mae": 11.2887890625,
+        "control_steps": 0,
+        "physics_steps": 0,
+        "object_position_m": [
+          0.39999992072231605,
+          0.08999992228646357,
+          0.024978479199880672
+        ],
+        "instance_content_sha256": "ce04aadc0d491fef4e84c45f40645d31d41ed541a9698b860b19141e676b395e"
+      },
+      {
+        "instance": "A",
+        "snapshot_sha256": "4d89e96e8e9a5382ca0ca84590c5d42155a522d526f2eb368a1cbe3ba77df179",
+        "native_state_sha256": "503b8924b1a53525799c61dffdbf28d9a30ac003bda8c45dcf4daf499e62849e",
+        "native_rgb_sha256": "3a200a34aeda3a655c57004dfc2ab033b647eb774178e00267a0e69a63e159af",
+        "display_rgb_sha256": "cfa0adc460215096b28dfff1f25e96706c1e85319078daeb989c22cbaaf0b0ba",
+        "independent_trial_pre_step_rgb_sha256": "618f5c0fbe4419e1259d89ad81729c014fccda63b2d20c4eb440629aa979d5ec",
+        "reference_pixel_mae": 0.8723133680555556,
+        "other_layout_pixel_mae": 11.003919270833334,
+        "control_steps": 0,
+        "physics_steps": 0,
+        "object_position_m": [
+          0.39999992072231605,
+          -0.09000007771353642,
+          0.024978479199880672
+        ],
+        "instance_content_sha256": "11196a70aa8d114af167e8546e7e3f407393089fce56439742936229d2cd63af"
+      }
+    ],
+    "browser_entry": "Resources → saved task instance version → open saved initial state → close → reopen the same version",
+    "browser_image_size": [
+      320,
+      240
+    ],
+    "browser_display_rgba_sha256": [
+      "fdf869c97ac77ce071fdb4f9d178c04b2cc3e08c4d916952ede6e02378e3e6d2",
+      "fdf869c97ac77ce071fdb4f9d178c04b2cc3e08c4d916952ede6e02378e3e6d2"
+    ],
+    "browser_visible_object_positions_m": [
+      "0.4000 / -0.0900 / 0.0250",
+      "0.4000 / -0.0900 / 0.0250"
+    ],
+    "visual_comparison": {
+      "path": ".local-data/validation/capture-initial-state-20261120/composed-first-views.png",
+      "sha256": "41bf07e5128a725d993fcac36c28e7ed635b40ba6acc3e4816718c40511a141c",
+      "panels": ["A native trial before PNG", "A first open JPEG", "B first open JPEG", "A reopened JPEG"]
+    }
+  },
+  "regression": {
+    "backend_full_suite": {"passed": 9085, "skipped_modules": ["tests/native_execution/test_libero_metric_reference.py"]},
+    "dedicated_libero_metric_and_media_checks_passed": 4,
+    "additional_native_egl_test": "test_saved_instance_rgb_matches_native_trial_before_for_two_layouts passed",
+    "frontend_test_files_passed": 29,
+    "frontend_build_lint_format": "passed"
+  },
+  "coverage": "Native local execution and actual browser rendering. Kubernetes input binding and session handling covered by contract tests."
+}

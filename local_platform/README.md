@@ -15,6 +15,7 @@
 | `generation/` | 原生生成、采集、公共执行合同及 provider；ManiSkill 共用重放与 PPO 流程，MimicGen 共用输入转换、执行绑定、动态门生成和来源检查，任务参数位于 `config/generation/` |
 | `generation_batches/` | 本地多来源生产批次的控制权、预算及收尾 |
 | `resources/`、`resource_files/` 等 | 资源登记、文件与原生场景/任务服务；按原职责保留 |
+| `composed_capture/` | 在采集会话内绑定已保存的推块实例版本、恢复完整 MuJoCo 初态并返回首帧 |
 | `*_execution/`、`*_serial/`、`robodojo/` | 原生执行；`robotwin_execution/`、`robocasa_execution/` 只保留串行流程与集群共用的模型登记、策略、IO、原生检查和参考评测代码 |
 | `vla/`、`model_entry/`、`model_registry/`、`external_policy/` | 固定模型、外部推理与资格；公共 profile/检查点映射位于 `integration/` |
 | `rpc/`、`integration/`、`benchmarks/`、`runners/` | 协议、模型 profile 路由（`integration/execution_profiles.py`）、观测/动作适配与原生仿真封装 |

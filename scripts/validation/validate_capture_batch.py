@@ -18,21 +18,16 @@ import sys
 import time
 import numpy as np
 
-from local_platform.generation.capture_admission import get_catalog as capture_catalog
-from local_platform.generation.catalog import get_catalog
 from local_platform.data_assets.dataset import atomic_json, iter_episodes, read_manifest
 from local_platform.generation.acceptance import (MIN_FORMAL_EPISODES,
     admission_evidence_fields, validation_scope)
 from audit_native_capture import audit
 from audit_portable_capture import audit_candidate
+from validate_native_capture import task_catalog
 
 
 ROOT = Path(__file__).resolve().parents[2]
 TASKS = ('PushCube-v1', 'PickCube-v1', 'stack_blocks_two', 'portable_panda_push_cube_v1')
-
-
-def generation_catalog_for_task(task):
-    return {'items': []} if task == 'portable_panda_push_cube_v1' else get_catalog({})
 
 
 def policy_identity():
@@ -89,7 +84,7 @@ def main():
     if not 630 <= args.max_wall_seconds <= 7200 or not 128 * 1024**2 <= args.max_bytes <= 8 * 1024**3:
         raise ValueError('Batch budget exceeds supported limits')
     args.directory.mkdir(parents=True)
-    recipe = next(r for r in capture_catalog(generation_catalog_for_task(args.task))['items'] if r['task_id'] == args.task)
+    recipe = next(r for r in task_catalog(args.task)['items'] if r['task_id'] == args.task)
     report = {'schema_version': 'native-capture-batch.v1', 'status': 'running', 'passed': False,
               'hardware_validated': [], 'recipe_id': recipe['id'], 'identity_sha256': recipe['identity_sha256'],
               'capture_code_sha256': recipe['execution']['code_sha256'], 'policy_files': policy_identity(),

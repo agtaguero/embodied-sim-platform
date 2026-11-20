@@ -47,7 +47,7 @@ def _admit(recipe, reason, evidence):
             'validation_evidence': entry if verified else None}
 
 
-def get_catalog(generation, config=None):
+def get_catalog(generation, config=None, *, include_portable=True):
     try:
         saved = read_json(EVIDENCE)
         evidence = saved.get('recipes', {}) if saved.get('schema_version') == 'capture-capability-evidence.v1' else {}
@@ -92,6 +92,7 @@ def get_catalog(generation, config=None):
         if backend == 'robotwin':
             recipe['robotwin_task_config'] = 'clean'
         items.append(_admit(recipe, reason, evidence))
-    recipe, reason = portable_recipe(config)
-    items.append(_admit(recipe, reason, evidence))
+    if include_portable:
+        recipe, reason = portable_recipe(config)
+        items.append(_admit(recipe, reason, evidence))
     return {'items': items}

@@ -16,12 +16,17 @@ from fastapi.testclient import TestClient
 import numpy as np
 
 from local_platform.generation.capture import CaptureService, mount_capture_api
-from local_platform.generation.capture_catalog import get_catalog as capture_catalog
+from local_platform.generation.capture_admission import _local_declarations, selected_catalog
 from local_platform.generation.catalog import get_catalog
 from local_platform.data_assets.dataset import atomic_json, iter_episodes
 from local_platform.generation_control.service import GenerationService, now
 from local_platform.generation.worker import code_identity
 from scripts.validation.validate_generation_capability import ValidationManager
+
+
+def task_catalog(task):
+    recipe = next(item for item in _local_declarations() if item['task_id'] == task)
+    return selected_catalog(recipe['id'], {})
 
 
 def main():
@@ -38,7 +43,7 @@ def main():
     manager=ValidationManager(args.data_dir)
     generation=GenerationService(manager,lambda:get_catalog({}))
     def catalog():
-        items=capture_catalog(generation.catalog())['items']
+        items=task_catalog(args.task)['items']
         return {'items':[dict(item,available=True) if item['task_id']==args.task and item['dependencies_available'] else item for item in items]}
     capture=CaptureService(manager,generation,catalog=catalog)
     app=FastAPI();mount_capture_api(app,capture)

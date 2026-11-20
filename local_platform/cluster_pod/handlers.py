@@ -59,7 +59,8 @@ def source_files(root=None):
     """Declare every image-owned target of this fixed dynamic registry."""
     from local_platform.native.source_identity import with_execution_dependencies
     root = Path(root or Path(__file__).resolve().parents[2])
-    entries = {"local_platform/cluster_pod/__main__.py", "local_platform/cluster_pod/handlers.py"}
+    entries = {"local_platform/cluster_pod/__main__.py", "local_platform/cluster_pod/handlers.py",
+               "local_platform/composed_capture/worker.py"}
     entries.update(module.replace(".", "/") + ".py" for module in CLI_MODULES.values())
     entries.update(module.replace(".", "/") + ".py" for module, _name in NATIVE_SERVICES.values())
     return with_execution_dependencies(root, sorted(entries))
@@ -220,18 +221,28 @@ def run_native(invocation, context):
 
 
 def run_capture(invocation, context):
-    if set(invocation) == {"spec_file"}:
-        request = read_frozen_document(invocation["spec_file"], context, "cluster-capture-spec.v1")
-    elif set(invocation) == {"request"}:
-        request = invocation["request"]
-        validate_cluster_identity(request.get("cluster"), context)
-    else:
-        raise ValueError("Capture accepts only its newly frozen image request")
     request_path = context.output / "capture-request.json"
-    _json(request_path, request)
-    executable = image_python(request["execution"]["python"], context)
-    command = [executable, "-u", "-m", "local_platform.generation.capture_worker",
-               "--spec", str(request_path), "--output-dir", str(context.output / "capture")]
+    if set(invocation) == {"composed_instance", "asset_package"}:
+        frozen = read_frozen_document(invocation["composed_instance"], context, "composed-initial-state-session.v1")
+        package = Path(invocation["asset_package"])
+        if (set(frozen) != {"schema", "cluster", "payload"} or not package.is_dir()
+                or package != Path(invocation["composed_instance"]).parent / "assets"):
+            raise ValueError("Composed capture requires its bound instance and asset package")
+        _json(request_path, frozen["payload"])
+        command = [sys.executable, "-u", "-m", "local_platform.composed_capture.worker",
+                   "--spec", str(request_path), "--package", str(package)]
+    else:
+        if set(invocation) == {"spec_file"}:
+            request = read_frozen_document(invocation["spec_file"], context, "cluster-capture-spec.v1")
+        elif set(invocation) == {"request"}:
+            request = invocation["request"]
+            validate_cluster_identity(request.get("cluster"), context)
+        else:
+            raise ValueError("Capture accepts only its newly frozen image request")
+        _json(request_path, request)
+        executable = image_python(request["execution"]["python"], context)
+        command = [executable, "-u", "-m", "local_platform.generation.capture_worker",
+                   "--spec", str(request_path), "--output-dir", str(context.output / "capture")]
     with (context.output / "capture.log").open("xb") as log:
         session = CaptureSession(command, cwd=context.runtime_root, environment=child_environment(context.environment),
             session_id=context.envelope["attempt_id"], token=context.token, max_seconds=context.envelope["deadline_seconds"], log=log)

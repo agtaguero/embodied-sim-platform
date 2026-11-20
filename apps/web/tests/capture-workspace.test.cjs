@@ -82,3 +82,70 @@ for(const protocol of ['local-capture-input.v1','local-capture-input.v2'])test(`
   assert.equal(input.arm,protocol.endsWith('v2')?'single':undefined)
   h.unmount()
 })
+
+test('ManiSkill direct entry selects the requested PickCube and retains its step-zero state', async () => {
+  const id = 'maniskill.PickCube-v1.capture.v1'
+  const h = harness('CaptureCenter.tsx', {initialRecipe:id})
+  find(h,'/capture-options')[0].resolve({items:[choice(), choice({id,task_id:'PickCube-v1'})],lease_seconds:8})
+  await h.flush()
+  button(h,'预检并开始采集').props.onClick(); await h.flush()
+  const create = find(h,'/capture-sessions')[0]
+  assert.equal(JSON.parse(create.init.body).recipe_id,id)
+  const state = {state__object_pose_world_wxyz:[0.1,0.2,0.3,1,0,0,0]}
+  create.resolve({id:'pick',token:'token',status:'running',steps:0,state,frame_jpeg:'first'})
+  await h.flush()
+  assert.equal(nodes(h.tree).find(n=>n?.type==='img').props.src,'data:image/jpeg;base64,first')
+  assert.deepEqual(nodes(h.tree).find(n=>n?.type?.name==='InitialPositions').props.state,state)
+  find(h,'/capture-sessions/pick/heartbeat')[0].resolve({id:'pick',status:'running',steps:0,state,frame_jpeg:'first'})
+  await h.flush()
+  button(h,'X +').props.onPointerDown({pointerId:1,currentTarget:{setPointerCapture(){}}})
+  await h.interval()
+  find(h,'/capture-sessions/pick/input')[0].resolve({id:'pick',status:'running',steps:1,state:{},frame_jpeg:'later'})
+  await h.flush()
+  assert.deepEqual(nodes(h.tree).find(n=>n?.type?.name==='InitialPositions').props.state,state)
+  h.unmount()
+})
+
+const instance = {kind:'instance',resource_id:'my-push',version_id:'saved-version',content_sha256:'c'.repeat(64)}
+const openComposed = '/capture-sessions/composed-initial-state'
+const composedView = (id, rgb) => ({
+  id, token:'owner-token', mode:'initial_state', status:'running', steps:0,
+  frame_jpeg:rgb, state:{object_position_m:[0.25,-0.3,0.05]},
+  source:{instance, scene:{version_id:'scene-v2'}, snapshot_sha256:'snapshot',state_sha256:'state',rgb_sha256:rgb}
+})
+
+test('reopening a composed instance sends its exact saved ref and compares actual response evidence', async () => {
+  const h = harness('CaptureCenter.tsx', {instance})
+  assert.equal(h.requests.length,0)
+  for (const [index, rgb] of ['frame-A','frame-A','frame-B'].entries()) {
+    button(h,'打开保存的初态').props.onClick(); await h.flush()
+    const request = find(h,openComposed)[index]
+    assert.deepEqual(JSON.parse(request.init.body), {instance,max_wall_seconds:300})
+    const id = 'composed-' + index, view = composedView(id,rgb)
+    request.resolve(view); await h.flush()
+    assert.equal(nodes(h.tree).find(n=>n?.type==='img').props.src,'data:image/jpeg;base64,'+rgb)
+    assert.match(text(h.tree),/saved-version/)
+    assert.doesNotMatch(text(h.tree),/键鼠控制|结束并校验保存|夹爪目标/)
+    if(index === 1) assert.match(text(h.tree),/原生 RGB 一致/)
+    if(index === 2) assert.match(text(h.tree),/摘要不同/)
+    const beat = find(h,`/capture-sessions/${id}/heartbeat`)[0]
+    assert.equal(beat.init.headers['X-Capture-Token'],'owner-token')
+    beat.resolve(view); await h.flush()
+    button(h,'关闭初态预览').props.onClick(); await h.interval()
+    find(h,`/capture-sessions/${id}/cancel`)[0].resolve({...view,status:'cancelled'})
+    await h.flush()
+  }
+  assert.equal(h.requests.filter(r=>r.url.endsWith('/input') || r.url.endsWith('/finish')).length,0)
+  h.unmount()
+})
+
+test('leaving an instance during startup cancels the owned session when its receipt arrives', async () => {
+  const h = harness('CaptureCenter.tsx', {instance})
+  button(h,'打开保存的初态').props.onClick(); await h.flush()
+  h.unmount()
+  find(h,openComposed)[0].resolve(composedView('late','frame'))
+  await new Promise(r=>setImmediate(r))
+  const cancel = find(h,'/api/capture-sessions/late/cancel')[0]
+  assert.equal(cancel.init.headers['X-Capture-Token'],'owner-token')
+  assert.equal(cancel.init.keepalive,true)
+})
