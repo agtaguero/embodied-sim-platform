@@ -118,7 +118,8 @@ def test_custom_native_augmentation_and_geometry_expert_are_retired(monkeypatch)
     monkeypatch.setattr(catalog, "_evidence", lambda: {})
     items = catalog.get_catalog()["items"]
     retained = [item for item in items if item["method"] == "DEMO_AUGMENT" and item["benchmark_id"] != "portable"]
-    assert len(retained) == 60
+    assert len(retained) == 120
+    assert len({item['task_id'] for item in retained}) == 60
     assert all(item["provider"].startswith("robocasa_mimicgen") and item["source_kind"] == "official" for item in retained)
     for provider in ("maniskill_native_augmentation", "robotwin_native_augmentation", "maniskill_ycb_geometry"):
         assert not any(item["provider"] == provider for item in items)

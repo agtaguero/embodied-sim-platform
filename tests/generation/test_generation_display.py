@@ -321,7 +321,7 @@ def test_native_snapshot_exposes_only_unchecked_definitions_until_scan_finishes(
     monkeypatch.setattr(service.display, 'read', lambda **kwargs: deepcopy(empty))
     try:
         result = service.catalog_snapshot()
-        assert len(result['items']) == 363
+        assert len(result['items']) == 423
         assert all(item['available'] is False and item['validation_status'] == 'unverified'
                    for item in result['items'])
         assert all(not {'execution', 'identity_sha256', 'validation_evidence', 'dependencies_ready'} & item.keys()

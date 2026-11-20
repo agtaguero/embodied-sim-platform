@@ -39,7 +39,8 @@ def test_task_bindings_are_metadata_only_and_preserve_mimicgen_scope(monkeypatch
     definitions = capability.declared_recipes()
     assert len({item['id'] for item in definitions}) == len(definitions)
     augmentation = [item for item in definitions if item['method'] == 'DEMO_AUGMENT']
-    assert len(augmentation) == 60
+    assert len(augmentation) == 120
+    assert len({item['task_id'] for item in augmentation}) == 60
     assert all(item['benchmark_id'] == 'robocasa' for item in augmentation)
     matrix = capability.build_matrix(capability.load_audit(), definitions, {'items': [], 'catalog_status': READY})
     assert method(matrix, 'robotwin', 'expert')['integrated_task_count'] == 50

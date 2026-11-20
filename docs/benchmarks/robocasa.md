@@ -38,6 +38,12 @@ OpenCabinet/OpenFridge 的生成、运行绑定与来源检查集中在
 `local_platform/generation/robocasa_mimicgen_open_multi_door/`。
 平台按官方已发布的 MG60 任务清单登记 60 个 MimicGen 配方。新增的 17 个 PickPlace 任务使用官方 PnP 模板。输入重建工具可从固定的公开 human tar 安装并重建这 17 项，也可对照已有 HDF5 复核。原有 43 项的当前输入保存在运行数据目录 `.local-data/generation-inputs/`。本机 60 个配方各取得一个原生成功回合并完成工作台 LeRobot v3 读回，共 12,408 个训练帧。新增 17 项另以 RoboCasa 官方 v2.1 转换器逐帧读回三路相机。逐任务源数、候选、种子与帧数见[MG60 逐任务验收](../validation/validation-robocasa-mg60-20261120.md)。[合成验收](../guides/native-synthesis-validation.md)
 
+每项任务另提供“公开源最多 100 条”模式，配方 ID 为 `robocasa.<任务名>.mimicgen.public.v1`。默认按发布顺序读取前 100 条。官方子任务解析可能排除部分演示。每个任务可单独设置 5 到 100 条。例如，运行 `.venv/bin/python scripts/setup/set_mimicgen_public_limit.py SlideDishwasherRack 50` 后，新建的洗碗机架扩展计划使用前 50 条。计划冻结选集和执行身份，源数变化后须按新身份验收。启动扩展作业时才转换源 HDF5、调用官方子任务标注并生成候选回合。上限指输入演示数，目标生成回合数由作业单独指定。
+
+本轮离线核对 60 项的前 100 条源演示。6,000 条均通过动作往返转换和 HDF5 读回。原有 43 项还与先前保存的公开源 HDF5 逐条比对了动作、状态、模型 XML 和回合元数据。60 个扩展验收计划均就绪，本轮原生作业提交数为零。
+
+原有 `.mimicgen.v1` 模式使用已验收的 10 条输入。扩展模式可单独创建原生验收计划，取得成功回合并导出读回后开放普通生成。公开发布顺序与原始 HDF5 的 `100_demos` 掩码对应关系仍未确认。
+
 ## MimicGen 数据合成核查
 
 2026-11-19 以平台 `080eb2c1`、RoboCasa `2ce1aecd` 和 RoboCasa MimicGen fork `b89c3b5e` 为基点。按固定版官方数据注册表的 pretrain 人工源和已发布合成数据核查，60 个任务登记了合成数据，其中平台登记了 43 个 MimicGen 配方。官方教程另给出 64/65 个原子任务的生成支持范围，与已发布数据集的统计口径不同。[官方流程](https://robocasa.ai/docs/build/html/use_cases/mimicgen.html) · [官方数据集概览](https://robocasa.ai/docs/build/html/datasets/datasets_overview.html) · [固定版注册表](https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/utils/dataset_registry.py)

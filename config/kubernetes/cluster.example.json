@@ -105,6 +105,7 @@
     "generation.maniskill_source_replay_liftpeg_joint": "generation-maniskill",
     "generation.maniskill_source_replay_pushcube_pose": "generation-maniskill",
     "generation.robocasa_mimicgen": "generation-robocasa-mimicgen",
+    "generation.robocasa_mimicgen_public": "generation-robocasa-mimicgen",
     "generation.robocasa_mimicgen_drawers": "generation-robocasa-mimicgen",
     "generation.robocasa_mimicgen_close_fridge_drawer": "generation-robocasa-mimicgen",
     "generation.robocasa_mimicgen_open_fridge_drawer": "generation-robocasa-mimicgen",

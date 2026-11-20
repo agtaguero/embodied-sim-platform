@@ -1,0 +1,38 @@
+{
+  "schema_version": "generation-provider.v1",
+  "id": "robocasa_mimicgen_public",
+  "module": "robocasa_mimicgen_public",
+  "sources": [
+    "config/generation/robocasa-sources.json",
+    "config/generation/robocasa-registry-sources.json",
+    "config/generation/robocasa-mimicgen.json",
+    "config/generation/robocasa-mimicgen-drawers.json"
+  ],
+  "resource_mode": "cpu_shared",
+  "catalog": {
+    "evidence": "official_mimicgen",
+    "groups": [
+      {
+        "requires_runtime": true,
+        "error": "官方 MimicGen 输入或版本绑定不可用：",
+        "steps": [
+          {
+            "require_versions": [
+              "mimicgen",
+              "robomimic"
+            ],
+            "message": "缺少官方 MimicGen/robomimic 依赖身份"
+          },
+          {
+            "merge": true,
+            "read": "generation.robocasa_mimicgen_public.binding:execution_binding",
+            "arguments": [
+              "runtime_root",
+              "recipe.task_id"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

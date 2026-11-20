@@ -39,6 +39,9 @@ WORKER_SCRIPT = ROOT / "local_platform/generation/worker.py"
 def _official_mimicgen_lineage(recipe):
     if recipe.get("method") != "DEMO_AUGMENT" or recipe.get("source_kind") != "official":
         return None
+    if recipe.get("provider") == "robocasa_mimicgen_public":
+        from local_platform.generation.robocasa_mimicgen_public import lineage
+        return lineage
     if recipe.get("provider") == "robocasa_mimicgen":
         from local_platform.generation import robocasa_mimicgen_lineage
         return robocasa_mimicgen_lineage

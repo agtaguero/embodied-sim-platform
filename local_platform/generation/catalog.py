@@ -583,4 +583,11 @@ def recipe_definitions():
              "sampling_preset": "official_pretrain_mimicgen", "official_source_id": source_id,
              "description": "固定官方源池与同名 MimicGen 模板；保持官方控制、子任务和成功判据，分别验收后开放。"}, "robocasa_mimicgen")
 
+    for base, runtime_key in list(recipes):
+        if base['benchmark_id'] == 'robocasa' and base['method'] == 'DEMO_AUGMENT':
+            add({**base, 'id': f"robocasa.{base['task_id']}.mimicgen.public.v1",
+                 'name': f"{base['task_id']} · MimicGen · 公开源最多 100 条",
+                 'provider': 'robocasa_mimicgen_public', 'sampling_preset': 'public_source_pool',
+                 'description': '按公开包发布顺序选取源演示，以独立执行身份验收和生成。'}, runtime_key)
+
     return recipes
