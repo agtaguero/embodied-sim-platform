@@ -1,0 +1,751 @@
+{
+  "benchmark": "robocasa",
+  "comparison_order": "reference versus platform, zero tolerance",
+  "first_difference_columns": [
+    "field",
+    "frame",
+    "coordinate",
+    "reference_value",
+    "platform_value"
+  ],
+  "reports": [
+    {
+      "official": {
+        "fields_examined": 14,
+        "differing_frames_by_field": {
+          "robot0_agentview_left": 155,
+          "robot0_base_pos": 156,
+          "robot0_base_quat": 148,
+          "robot0_eef_pos": 156,
+          "robot0_eef_quat": 156,
+          "robot0_eye_in_hand": 155,
+          "robot0_gripper_qpos": 156,
+          "robot0_gripper_qvel": 156,
+          "robot0_joint_pos": 156,
+          "robot0_joint_vel": 156,
+          "state": 155
+        },
+        "first_difference": [
+          "robot0_base_pos",
+          0,
+          [
+            0
+          ],
+          1.7186842410266752,
+          1.7186841241924617
+        ],
+        "seed": 3844042475,
+        "source_episode": "episode_000042",
+        "official_first_success_step": 139,
+        "official_final_success": true
+      },
+      "released": {
+        "fields_examined": 2,
+        "differing_frames_by_field": {
+          "pre_action_state": 154
+        },
+        "first_difference": [
+          "pre_action_state",
+          1,
+          [
+            0
+          ],
+          0.6000000000000004,
+          0.5500000000000004
+        ],
+        "source_episode": "episode_000042",
+        "source_steps": 155
+      },
+      "official_lerobot_v21": {
+        "decoded_images": 465,
+        "frames": 155,
+        "parquet_sha256": "f10e3b3f549356967bd560d16eb8fa33d736ca8f20c886d352c9a4a6bd42e849"
+      },
+      "recipe": "robocasa.PickPlaceCounterToSink.source_replay.v1",
+      "files_sha256": {
+        "official-native": "eb495036964e794be23b7b3c8cd621d35cd3a03c43fccb795969df3e01ef1668",
+        "released-source": "ebedb9eb5dbc2ff308f082877a5ba9521b3c0e0f5c6ae9ce85aaa8edc1db80ff",
+        "official-lerobot-v21": "db197815fe454b328a3b04caf2691350ef95e4525dab65747f565fdfc27c7288"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 14,
+        "differing_frames_by_field": {
+          "robot0_agentview_left": 158,
+          "robot0_base_pos": 159,
+          "robot0_base_quat": 159,
+          "robot0_eef_pos": 159,
+          "robot0_eef_quat": 159,
+          "robot0_eye_in_hand": 158,
+          "robot0_gripper_qpos": 159,
+          "robot0_gripper_qvel": 159,
+          "robot0_joint_pos": 159,
+          "robot0_joint_vel": 159,
+          "state": 158
+        },
+        "first_difference": [
+          "robot0_base_pos",
+          0,
+          [
+            0
+          ],
+          4.750113874052711,
+          4.750113871553838
+        ],
+        "seed": 3844042475,
+        "source_episode": "episode_000042",
+        "official_first_success_step": 143,
+        "official_final_success": true
+      },
+      "released": {
+        "fields_examined": 2,
+        "differing_frames_by_field": {
+          "pre_action_state": 157
+        },
+        "first_difference": [
+          "pre_action_state",
+          1,
+          [
+            0
+          ],
+          0.6000000000000004,
+          0.5500000000000004
+        ],
+        "source_episode": "episode_000042",
+        "source_steps": 158
+      },
+      "official_lerobot_v21": {
+        "decoded_images": 474,
+        "frames": 158,
+        "parquet_sha256": "3ac360dd1c4582a1ec6b807c292a6d09165baad0e3efb1698f8b35d1c30e2dfd"
+      },
+      "recipe": "robocasa.PickPlaceCabinetToCounter.source_replay.registry.v1",
+      "files_sha256": {
+        "official-native": "b7069e8c4d95cb0831a9d09bd355f201ad2fac4f36009ac39c2fe8e7451c0096",
+        "released-source": "814e08c12fc70306fa08097fc9e0237c55cab43d6716a9fdce27da495c3f6e82",
+        "official-lerobot-v21": "2e870a7b20397260ef1ebfa542de10171de4cb62bef5a07c929f1aadecafdaad"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 14,
+        "differing_frames_by_field": {
+          "robot0_agentview_left": 221,
+          "robot0_base_pos": 222,
+          "robot0_base_quat": 192,
+          "robot0_eef_pos": 222,
+          "robot0_eef_quat": 222,
+          "robot0_eye_in_hand": 221,
+          "robot0_gripper_qpos": 222,
+          "robot0_gripper_qvel": 222,
+          "robot0_joint_pos": 222,
+          "robot0_joint_vel": 222,
+          "state": 221
+        },
+        "first_difference": [
+          "robot0_base_pos",
+          0,
+          [
+            0
+          ],
+          4.32484825437289,
+          4.3248481431687456
+        ],
+        "seed": 3844042475,
+        "source_episode": "episode_000042",
+        "official_first_success_step": 205,
+        "official_final_success": true
+      },
+      "released": {
+        "fields_examined": 2,
+        "differing_frames_by_field": {
+          "pre_action_state": 220
+        },
+        "first_difference": [
+          "pre_action_state",
+          1,
+          [
+            0
+          ],
+          0.6000000000000004,
+          0.5500000000000004
+        ],
+        "source_episode": "episode_000042",
+        "source_steps": 221
+      },
+      "official_lerobot_v21": {
+        "decoded_images": 663,
+        "frames": 221,
+        "parquet_sha256": "c479a18f50cbdf3b5ce7379c37d88aa481fc1f3ad5b7f911b258a252b361ff31"
+      },
+      "recipe": "robocasa.PickPlaceStoveToCounter.source_replay.registry.v1",
+      "files_sha256": {
+        "official-native": "1d57a090173c4016d60dbfae56ded0073acfc9203384fb4ad50e0bd2c571a9c6",
+        "released-source": "3237bd9ec878ef0a93b2a5d3c7cb8e6ff77f11c6f794ccd93c30416b3faf7b50",
+        "official-lerobot-v21": "091f69dc74a3751bf236780a2bb9d2ab4d631a547d623b184def3ed095416ee0"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 14,
+        "differing_frames_by_field": {
+          "robot0_agentview_left": 245,
+          "robot0_base_pos": 246,
+          "robot0_base_quat": 246,
+          "robot0_eef_pos": 246,
+          "robot0_eef_quat": 246,
+          "robot0_eye_in_hand": 245,
+          "robot0_gripper_qpos": 246,
+          "robot0_gripper_qvel": 246,
+          "robot0_joint_pos": 246,
+          "robot0_joint_vel": 246,
+          "state": 245
+        },
+        "first_difference": [
+          "robot0_base_pos",
+          0,
+          [
+            0
+          ],
+          4.923273557847883,
+          4.923273561918078
+        ],
+        "seed": 3844042475,
+        "source_episode": "episode_000042",
+        "official_first_success_step": 229,
+        "official_final_success": true
+      },
+      "released": {
+        "fields_examined": 2,
+        "differing_frames_by_field": {
+          "pre_action_state": 244
+        },
+        "first_difference": [
+          "pre_action_state",
+          1,
+          [
+            0
+          ],
+          0.6000000000000004,
+          0.5500000000000004
+        ],
+        "source_episode": "episode_000042",
+        "source_steps": 245
+      },
+      "official_lerobot_v21": {
+        "decoded_images": 735,
+        "frames": 245,
+        "parquet_sha256": "af9c8c40f7cfcc9f7f87cf1eb6cb6b71c58bcf615f78c98454294b9c21304ff0"
+      },
+      "recipe": "robocasa.PickPlaceCounterToStove.source_replay.registry.v1",
+      "files_sha256": {
+        "official-native": "6d4b3fb7db4a86a421203cefa0f462eddc54a53d13309af8f4897fae88457caa",
+        "released-source": "690c802fe760728b9aedae49c4b6a3a47d55f920ced6fd1e040583949000bc56",
+        "official-lerobot-v21": "9a300e319120c0ea1c883ca7bbfc193de21cba68f1acf6e7744c6b2e7c51e372"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 14,
+        "differing_frames_by_field": {
+          "robot0_agentview_left": 207,
+          "robot0_base_pos": 208,
+          "robot0_base_quat": 204,
+          "robot0_eef_pos": 208,
+          "robot0_eef_quat": 208,
+          "robot0_eye_in_hand": 207,
+          "robot0_gripper_qpos": 208,
+          "robot0_gripper_qvel": 208,
+          "robot0_joint_pos": 208,
+          "robot0_joint_vel": 208,
+          "state": 207
+        },
+        "first_difference": [
+          "robot0_base_pos",
+          0,
+          [
+            0
+          ],
+          4.485375318484486,
+          4.485375214866843
+        ],
+        "seed": 3844042475,
+        "source_episode": "episode_000042",
+        "official_first_success_step": 192,
+        "official_final_success": true
+      },
+      "released": {
+        "fields_examined": 2,
+        "differing_frames_by_field": {
+          "pre_action_state": 206
+        },
+        "first_difference": [
+          "pre_action_state",
+          1,
+          [
+            0
+          ],
+          0.6000000000000004,
+          0.5500000000000004
+        ],
+        "source_episode": "episode_000042",
+        "source_steps": 207
+      },
+      "official_lerobot_v21": {
+        "decoded_images": 621,
+        "frames": 207,
+        "parquet_sha256": "3abc6a59518025d2ead53901264b68eeb325d1034fb17f293afce409c9a09a75"
+      },
+      "recipe": "robocasa.PickPlaceCounterToCabinet.source_replay.registry.v1",
+      "files_sha256": {
+        "official-native": "a96fd2ec968a9bdcc32a6664c0eb0791a36c37236428369bce88c7958f52d9af",
+        "released-source": "bae1f92cf03494a7ac8eaaadc799249e34d04f8b501723afeba0a751a1e1453e",
+        "official-lerobot-v21": "6a4480a39702818b3f3fe57f1842b57dd14f79d6c17c5b0ed6ecc51b118664f8"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 14,
+        "differing_frames_by_field": {
+          "robot0_agentview_left": 219,
+          "robot0_base_pos": 220,
+          "robot0_base_quat": 216,
+          "robot0_eef_pos": 220,
+          "robot0_eef_quat": 220,
+          "robot0_eye_in_hand": 219,
+          "robot0_gripper_qpos": 220,
+          "robot0_gripper_qvel": 220,
+          "robot0_joint_pos": 220,
+          "robot0_joint_vel": 220,
+          "state": 219
+        },
+        "first_difference": [
+          "robot0_base_pos",
+          0,
+          [
+            0
+          ],
+          2.4362362862457467,
+          2.4362361759810574
+        ],
+        "seed": 3844042475,
+        "source_episode": "episode_000042",
+        "official_first_success_step": 203,
+        "official_final_success": true
+      },
+      "released": {
+        "fields_examined": 2,
+        "differing_frames_by_field": {
+          "pre_action_state": 218
+        },
+        "first_difference": [
+          "pre_action_state",
+          1,
+          [
+            0
+          ],
+          0.6000000000000004,
+          0.5500000000000004
+        ],
+        "source_episode": "episode_000042",
+        "source_steps": 219
+      },
+      "official_lerobot_v21": {
+        "decoded_images": 657,
+        "frames": 219,
+        "parquet_sha256": "3c69b1dcf78b3532a17a62b0a533102d35f43ae6c93aef9960e2d74e2596b391"
+      },
+      "recipe": "robocasa.PickPlaceCounterToDrawer.source_replay.registry.v1",
+      "files_sha256": {
+        "official-native": "4624da6f5b0179bbc3d0f26e60e4aecd506f8d8065dfc08206df1859483840f6",
+        "released-source": "7259277e89d4de03cebf8dfcef6115825adbfe5ecab73cde2aeb8f957ed4877d",
+        "official-lerobot-v21": "512f114ba5a42005380441f140bb6048e3aa4a876c10d6cce272d5639293db02"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 14,
+        "differing_frames_by_field": {
+          "robot0_agentview_left": 357,
+          "robot0_base_pos": 358,
+          "robot0_base_quat": 355,
+          "robot0_eef_pos": 358,
+          "robot0_eef_quat": 358,
+          "robot0_eye_in_hand": 357,
+          "robot0_gripper_qpos": 355,
+          "robot0_gripper_qvel": 355,
+          "robot0_joint_pos": 357,
+          "robot0_joint_vel": 357,
+          "state": 356
+        },
+        "first_difference": [
+          "robot0_base_pos",
+          0,
+          [
+            0
+          ],
+          4.39088756752644,
+          4.390887458258779
+        ],
+        "seed": 3844042475,
+        "source_episode": "episode_000042",
+        "official_first_success_step": 341,
+        "official_final_success": true
+      },
+      "released": {
+        "fields_examined": 2,
+        "differing_frames_by_field": {
+          "pre_action_state": 356
+        },
+        "first_difference": [
+          "pre_action_state",
+          1,
+          [
+            0
+          ],
+          0.6000000000000004,
+          0.5500000000000004
+        ],
+        "source_episode": "episode_000042",
+        "source_steps": 357
+      },
+      "official_lerobot_v21": {
+        "decoded_images": 1071,
+        "frames": 357,
+        "parquet_sha256": "6cb5f7c58834f951b0375da93e0f74db9d10db4ba3400f61f908330b7fb10050"
+      },
+      "recipe": "robocasa.PickPlaceDrawerToCounter.source_replay.registry.v1",
+      "files_sha256": {
+        "official-native": "a933866a8fb26b267f4423fdf90cdcb202dcda9246108a81a81125ddcf679910",
+        "released-source": "b1a9262b5bb72bed50352932ca193372f1d0cacdb27512efc8f81736512e1d5b",
+        "official-lerobot-v21": "1876dd72b378983d139f72828e39d799546242f69e453433a750da05df9152ea"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 14,
+        "differing_frames_by_field": {
+          "robot0_agentview_left": 446,
+          "robot0_base_pos": 447,
+          "robot0_base_quat": 447,
+          "robot0_eef_pos": 447,
+          "robot0_eef_quat": 447,
+          "robot0_eye_in_hand": 446,
+          "robot0_gripper_qpos": 444,
+          "robot0_gripper_qvel": 446,
+          "robot0_joint_pos": 445,
+          "robot0_joint_vel": 446,
+          "state": 445
+        },
+        "first_difference": [
+          "robot0_base_pos",
+          0,
+          [
+            0
+          ],
+          0.9270403731859234,
+          0.9270403745499619
+        ],
+        "seed": 3844042475,
+        "source_episode": "episode_000042",
+        "official_first_success_step": 430,
+        "official_final_success": true
+      },
+      "released": {
+        "fields_examined": 2,
+        "differing_frames_by_field": {
+          "pre_action_state": 445
+        },
+        "first_difference": [
+          "pre_action_state",
+          1,
+          [
+            0
+          ],
+          0.6000000000000004,
+          0.5500000000000004
+        ],
+        "source_episode": "episode_000042",
+        "source_steps": 446
+      },
+      "official_lerobot_v21": {
+        "decoded_images": 1338,
+        "frames": 446,
+        "parquet_sha256": "0dfc33486b99353d95d42b6655e3bf4f540c6d2c6e388af046b1d4cdcef01050"
+      },
+      "recipe": "robocasa.PickPlaceCounterToMicrowave.source_replay.registry.v1",
+      "files_sha256": {
+        "official-native": "01cc68ee326ec587ab28e627d78091c50e4590f448088e3b458e66afd31a5e22",
+        "released-source": "2f8ce7a6f405f9d85d9b8c54fd1f6dc123c76979b34322ff1a282fa45b214a77",
+        "official-lerobot-v21": "7b44ee04eb4d8a243ab2e4897541d5da3800bf53e023917ce849cb00c87b928d"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 14,
+        "differing_frames_by_field": {
+          "robot0_agentview_left": 355,
+          "robot0_base_pos": 356,
+          "robot0_base_quat": 356,
+          "robot0_eef_pos": 356,
+          "robot0_eef_quat": 356,
+          "robot0_eye_in_hand": 355,
+          "robot0_gripper_qpos": 356,
+          "robot0_gripper_qvel": 356,
+          "robot0_joint_pos": 356,
+          "robot0_joint_vel": 356,
+          "state": 355
+        },
+        "first_difference": [
+          "robot0_base_pos",
+          0,
+          [
+            0
+          ],
+          3.2506690898325035,
+          3.25079452533273
+        ],
+        "seed": 3844042475,
+        "source_episode": "episode_000042",
+        "official_first_success_step": 339,
+        "official_final_success": true
+      },
+      "released": {
+        "fields_examined": 2,
+        "differing_frames_by_field": {
+          "pre_action_state": 354
+        },
+        "first_difference": [
+          "pre_action_state",
+          1,
+          [
+            0
+          ],
+          0.6000000000000004,
+          0.5500000000000004
+        ],
+        "source_episode": "episode_000042",
+        "source_steps": 355
+      },
+      "official_lerobot_v21": {
+        "decoded_images": 1065,
+        "frames": 355,
+        "parquet_sha256": "1d24904547c0ae73be3aa0abd0b38737f8c8363326fbe4961e0f26f7acc3874d"
+      },
+      "recipe": "robocasa.PickPlaceMicrowaveToCounter.source_replay.registry.v1",
+      "files_sha256": {
+        "official-native": "3974e78c71cab30309ef6f98bc9ce2fa3cab023f953a6d9d23ce3e37a090014c",
+        "released-source": "5b9f8d50040e7d08167f639c4fac168391a337c8816f0b808db799fd948b5b18",
+        "official-lerobot-v21": "11c000167a03b770ce44bbe00bf2d4069ad02b94cc9adbddaf638e38b2619a65"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 14,
+        "differing_frames_by_field": {
+          "robot0_agentview_left": 303,
+          "robot0_base_pos": 304,
+          "robot0_base_quat": 304,
+          "robot0_eef_pos": 304,
+          "robot0_eef_quat": 304,
+          "robot0_eye_in_hand": 303,
+          "robot0_gripper_qpos": 304,
+          "robot0_gripper_qvel": 304,
+          "robot0_joint_pos": 304,
+          "robot0_joint_vel": 304,
+          "state": 303
+        },
+        "first_difference": [
+          "robot0_base_pos",
+          0,
+          [
+            0
+          ],
+          2.1691540280623274,
+          2.169154035359451
+        ],
+        "seed": 3844042475,
+        "source_episode": "episode_000042",
+        "official_first_success_step": 287,
+        "official_final_success": true
+      },
+      "released": {
+        "fields_examined": 2,
+        "differing_frames_by_field": {
+          "pre_action_state": 302
+        },
+        "first_difference": [
+          "pre_action_state",
+          1,
+          [
+            0
+          ],
+          0.6000000000000004,
+          0.5500000000000004
+        ],
+        "source_episode": "episode_000042",
+        "source_steps": 303
+      },
+      "official_lerobot_v21": {
+        "decoded_images": 909,
+        "frames": 303,
+        "parquet_sha256": "635dee2e90bfeaed601f12208166c2549e831e4128ea127a0160a2133737fa28"
+      },
+      "recipe": "robocasa.PickPlaceSinkToCounter.source_replay.registry.v1",
+      "files_sha256": {
+        "official-native": "15a27ad853883a5007e12223c2c4059edb654ec38745bf618774515ad79059f7",
+        "released-source": "9e28ba53052e57b3b54cbbec8fc2d836ed30ab86b1adf4ce53e4605cecd275b7",
+        "official-lerobot-v21": "0e60c59debbdcaefb869595178f477fd7b7074f9034fb8076064644958dd5631"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 14,
+        "differing_frames_by_field": {
+          "robot0_agentview_left": 168,
+          "robot0_base_pos": 169,
+          "robot0_base_quat": 169,
+          "robot0_eef_pos": 169,
+          "robot0_eef_quat": 169,
+          "robot0_eye_in_hand": 168,
+          "robot0_gripper_qpos": 169,
+          "robot0_gripper_qvel": 169,
+          "robot0_joint_pos": 169,
+          "robot0_joint_vel": 169,
+          "state": 168
+        },
+        "first_difference": [
+          "robot0_base_pos",
+          0,
+          [
+            0
+          ],
+          3.685238047649386,
+          3.6852380485992886
+        ],
+        "seed": 3844042475,
+        "source_episode": "episode_000042",
+        "official_first_success_step": 152,
+        "official_final_success": true
+      },
+      "released": {
+        "fields_examined": 2,
+        "differing_frames_by_field": {
+          "pre_action_state": 167
+        },
+        "first_difference": [
+          "pre_action_state",
+          1,
+          [
+            0
+          ],
+          0.6000000000000004,
+          0.5500000000000004
+        ],
+        "source_episode": "episode_000042",
+        "source_steps": 168
+      },
+      "official_lerobot_v21": {
+        "decoded_images": 504,
+        "frames": 168,
+        "parquet_sha256": "7f1aa7ec82302558d6b297d1116b9b0ca9e17bbb61ec80b85f004523afc0a6f3"
+      },
+      "recipe": "robocasa.OpenDrawer.source_replay.registry.v1",
+      "files_sha256": {
+        "official-native": "9df7877f9f68ed4e5765f2c43725d20de02b8c5473e33034072d92cf805a0c45",
+        "released-source": "f6294b2d74aead8dbbde9bf6458767b789e307f4ac8581b60b8b47cf5271fbfe",
+        "official-lerobot-v21": "b3e7650d5f7bb41809803564d468ba51e6cbfa55fc47e277b8a3d5e3fc6cb059"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 14,
+        "differing_frames_by_field": {
+          "robot0_agentview_left": 160,
+          "robot0_base_pos": 161,
+          "robot0_base_quat": 161,
+          "robot0_eef_pos": 161,
+          "robot0_eef_quat": 161,
+          "robot0_eye_in_hand": 160,
+          "robot0_gripper_qpos": 161,
+          "robot0_gripper_qvel": 161,
+          "robot0_joint_pos": 161,
+          "robot0_joint_vel": 161,
+          "state": 160
+        },
+        "first_difference": [
+          "robot0_base_pos",
+          0,
+          [
+            0
+          ],
+          0.8813182597462711,
+          0.8813182597642026
+        ],
+        "seed": 3844042475,
+        "source_episode": "episode_000042",
+        "official_first_success_step": 144,
+        "official_final_success": true
+      },
+      "released": {
+        "fields_examined": 2,
+        "differing_frames_by_field": {
+          "pre_action_state": 159
+        },
+        "first_difference": [
+          "pre_action_state",
+          1,
+          [
+            0
+          ],
+          0.6000000000000004,
+          0.5500000000000004
+        ],
+        "source_episode": "episode_000042",
+        "source_steps": 160
+      },
+      "official_lerobot_v21": {
+        "decoded_images": 480,
+        "frames": 160,
+        "parquet_sha256": "e5e0e26148d3cbfafa9ec6a5737a3d40712c31d1abc2b678ac9244b39bd32794"
+      },
+      "controlled_sampling": {
+        "platform_sampling": {
+          "source_episode": "episode_000042",
+          "candidate_seed": 3844042475,
+          "first_success": 144,
+          "fields_examined": 14,
+          "different_frames": {
+            "robot0_agentview_left": 83,
+            "robot0_base_pos": 160,
+            "robot0_base_quat": 66,
+            "robot0_eef_pos": 160,
+            "robot0_eef_quat": 160,
+            "robot0_eye_in_hand": 160,
+            "robot0_gripper_qpos": 160,
+            "robot0_gripper_qvel": 160,
+            "robot0_joint_pos": 160,
+            "robot0_joint_vel": 160,
+            "state": 160
+          },
+          "file_sha256": "2d54caeaca560c390c20355d13bc182b06b6f08eb83e62fcb5ca508db5c4e79c"
+        },
+        "platform_sampling_and_controller_origin": {
+          "source_episode": "episode_000042",
+          "candidate_seed": 3844042475,
+          "first_success": 144,
+          "fields_examined": 14,
+          "different_frames": {},
+          "file_sha256": "62bd605e70798d8810a59cea5696a99dd537e1f758e05a9f1ea83e0f5cdfe84c"
+        }
+      },
+      "recipe": "robocasa.CloseDrawer.source_replay.registry.v1",
+      "files_sha256": {
+        "official-native": "78d10ac752e29966d6317d91b661db54f6e4e92dcd97afcb88d49da41a1c1509",
+        "released-source": "aa796e2cd5ba16e36f3090f9c70709333a47e69fba6da645a7d861ad7da56c7c",
+        "official-lerobot-v21": "044a72e713b3a9a423def6d8f447f6b88591cdf74eb1c4a9d563e5a4bf06843a"
+      }
+    }
+  ]
+}

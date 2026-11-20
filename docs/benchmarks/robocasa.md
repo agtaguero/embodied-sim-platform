@@ -177,3 +177,5 @@ OpenCabinet/OpenFridge 的生成、运行绑定与来源检查集中在
 ```bash
 .runtimes/envs/generation-robocasa-mimicgen/bin/python scripts/validation/validate_robocasa_replay_export.py "$DATASET" "$NEW_DIRECTORY" "$EXPORT_REPORT"
 ```
+
+2026-11-20，12 个已登记的人类源回放配方各取得一个成功回合。工作台 LeRobot 0.4.4 读回共 2,994 个动作步，官方 v2.1 导出另外读回 8,982 个相机帧。独立开环回放的奖励、成功和 done 与工作台逐步一致；两路在线 RGB 均在第一个动作后出现差异。CloseDrawer 的同一回合中，只调整采样顺序可使重置观测完全一致，再加入控制器基座原点刷新，160 步的状态、观测、两路图像和标签均完全一致。[逐任务对照、控制实验与导出结果](../validation/validation-synthesis-robocasa-comparisons-20261120.json)
