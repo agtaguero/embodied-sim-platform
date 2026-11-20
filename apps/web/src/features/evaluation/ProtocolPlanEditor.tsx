@@ -14,6 +14,7 @@ import type { PlanSummary, Protocol, ProtocolSummary, RecordKind, SavedPlan } fr
 
 type Props = {
   catalog: ProtocolSummary[]
+  preferredProtocol?: string
   source?: SavedPlan
   sourceKind?: RecordKind
   active?: boolean
@@ -37,6 +38,7 @@ const pageSize = 20
 export default function ProtocolPlanEditor({
   catalog,
   source,
+  preferredProtocol = 'libero-vla-default.v1',
   sourceKind = 'plan',
   active = true,
   onSaved,
@@ -74,10 +76,10 @@ export default function ProtocolPlanEditor({
   }, [dirty, onDirtyChange])
   useEffect(() => {
     if (protocolId || !active) return
-    const preferred = catalog.find((item) => item.id === 'libero-vla-default.v1')
+    const preferred = catalog.find((item) => item.id === preferredProtocol && protocolInfo(item.id).canCreatePlan)
     const first = preferred || catalog.find((item) => protocolInfo(item.id).canCreatePlan)
     if (first) setProtocolId(first.id)
-  }, [active, catalog, protocolId])
+  }, [active, catalog, preferredProtocol, protocolId])
 
   useEffect(() => {
     if (!active || !protocolId || protocol?.id === protocolId) return

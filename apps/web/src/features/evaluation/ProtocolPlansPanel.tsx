@@ -47,6 +47,12 @@ function usePlanResource<T>(path: string, enabled: boolean, revision: number | s
   return state.path === path ? state : { path, data: null, loading: true, error: '' }
 }
 
+function draftKey(params: URLSearchParams) {
+  const fromSet = params.get('fromSet')
+  const source = params.get('fromPlan') || fromSet
+  return JSON.stringify([fromSet ? 'task_set' : 'plan', source, source ? null : params.get('protocol')])
+}
+
 export default function ProtocolPlansPanel({
   active = true,
   navigation,
@@ -70,7 +76,8 @@ export default function ProtocolPlansPanel({
     fromSet = params.get('fromSet') || ''
   const sourceId = fromPlan || fromSet,
     sourceKind: RecordKind = fromSet ? 'task_set' : 'plan'
-  const editorKey = `${sourceKind}:${sourceId}`
+  const preferredProtocol = sourceId ? undefined : params.get('protocol') || undefined
+  const editorKey = draftKey(params)
   const [revision, setRevision] = useState(0),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
@@ -136,12 +143,7 @@ export default function ProtocolPlansPanel({
       registerWorkspaceGuard((hash) => {
         if (page !== 'new' || !dirtyRef.current || !hash.startsWith('#/evaluation/protocols')) return true
         const next = new URLSearchParams(hash.split('?')[1] || '')
-        if (
-          next.get('page') === 'new' &&
-          `${next.get('fromSet') ? 'task_set' : 'plan'}:${next.get('fromPlan') || next.get('fromSet') || ''}` ===
-            editorKey
-        )
-          return true
+        if (next.get('page') === 'new' && draftKey(next) === editorKey) return true
         return window.confirm('新方案草稿尚未保存。离开此编辑器会放弃草稿，是否继续？')
       }),
     [active, page, editorKey],
@@ -437,6 +439,7 @@ export default function ProtocolPlansPanel({
             <ProtocolPlanEditor
               key={editorKey}
               catalog={catalog.data.items}
+              preferredProtocol={preferredProtocol}
               source={sourceId ? source.data! : undefined}
               sourceKind={sourceKind}
               active={active}

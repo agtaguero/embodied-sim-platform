@@ -40,6 +40,15 @@ async function preview(h, value = summary()) {
   button(h, '生成确认预览').props.onClick(); find(h, '/protocol-plans/preview').at(-1).resolve(value); await h.flush()
 }
 
+test('a benchmark entry opens its default protocol even when LIBERO is first', async () => {
+  const target = protocol('maniskill-visual-default.v1')
+  const h = editor({catalog: [p, target], preferredProtocol: target.id})
+  find(h, '/evaluation-protocols/' + target.id)[0].resolve(target)
+  await h.flush()
+  assert.equal(input(h, '版本化协议').props.value, target.id)
+  h.unmount()
+})
+
 test('three-step draft separates protocol nature, coverage and opt-in parameters', async () => {
   const h = await loaded()
   assert.match(text(h.tree), /未保存草稿/)

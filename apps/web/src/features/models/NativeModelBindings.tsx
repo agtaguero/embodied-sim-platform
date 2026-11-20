@@ -5,16 +5,19 @@ import './NativeModelBindings.css'
 const benchmarks = [
   {
     id: 'maniskill',
+    protocol: 'maniskill-visual-default.v1',
     name: 'ManiSkill',
     description: '默认七任务方案按模型支持范围评测原生 RGB。固定 PPO 参考方案使用 state 输入。',
   },
   {
     id: 'simpler',
+    protocol: 'simpler-visual-matching.v1',
     name: 'SimplerEnv',
     description: '默认 Visual Matching 可选择已安装模型，按 Google Robot 和 WidowX 分别评测。',
   },
   {
     id: 'robodojo',
+    protocol: 'robodojo-simulation42.v2',
     name: 'RoboDojo',
     description:
       'Pi05 的 ARX X5 双臂专用检查点，每次执行选择一个检查点供三个评测种子共用。三路 RGB、双臂关节与夹爪语义遵循原生配置。',
@@ -127,7 +130,7 @@ export default function NativeModelBindings({
       </div>
       {resource.data && !bindings.length && <p>此基准尚无登记的固定模型组合。</p>}
       <footer>
-        <a className="button secondary" href={workspaceHref('evaluation', 'protocols', { page: 'new' })}>
+        <a className="button secondary" href={workspaceHref('evaluation', 'protocols', { page: 'new', protocol: benchmark.protocol })}>
           创建固定评测方案
         </a>
         <a className="button primary" href={workspaceHref('evaluation', benchmark.id)}>

@@ -305,18 +305,27 @@ class ProtocolPlanService:
             record["plan"] = summary(record["plan"])
         return record
 
-    def list(self, *, kind="plan", offset=0, limit=50, archived=None):
+    def list(self, *, kind="plan", offset=0, limit=50, archived=None, protocol_ids=None):
+        return self._list_records(kind, offset, limit, archived, protocol_ids)
+
+    def _list_records(self, kind, offset, limit, archived, protocol_ids, *, visibility=None):
         self._kind(kind)
         self._page(offset, limit, MAX_PAGE)
-        where, args = "kind=?", [kind]
+        conditions, args = ["r.kind=?"], [kind]
+        if visibility:
+            conditions.append(visibility)
         if archived is not None:
-            where += " AND archived=?"
+            conditions.append("r.archived=?")
             args.append(int(archived))
+        if protocol_ids is not None:
+            conditions.append("json_extract(r.summary, '$.plan.protocol.id') IN (SELECT value FROM json_each(?))")
+            args.append(json.dumps(sorted(protocol_ids)))
+        where = " AND ".join(conditions)
         with self.connection() as db:
-            total = db.execute("SELECT COUNT(*) FROM records WHERE " + where, args).fetchone()[0]
-            # Listing never reads the large case-set document.
-            rows = db.execute("SELECT id,kind,created_at,archived,summary,summary_sha256 FROM records WHERE " + where +
-                              " ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?", (*args, limit, offset)).fetchall()
+            db.execute("BEGIN")
+            total = db.execute("SELECT COUNT(*) FROM records r WHERE " + where, args).fetchone()[0]
+            rows = db.execute("SELECT r.id,r.kind,r.created_at,r.archived,r.summary,r.summary_sha256 FROM records r WHERE " + where +
+                              " ORDER BY r.created_at DESC,r.id DESC LIMIT ? OFFSET ?", (*args, limit, offset)).fetchall()
         return {"items": [self._decode(row) for row in rows], "total": total, "offset": offset, "limit": limit}
 
     @staticmethod

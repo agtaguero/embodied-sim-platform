@@ -1015,7 +1015,7 @@ export default function NativeEvaluationsPanel({
               <span className="native-eval-step-hint">选择方案 → 核验 → 冻结</span>
             </header>
             <p>
-              先在<a href={workspaceHref('evaluation', 'protocols', { page: 'new' })}>评测方案</a>中
+              先在<a href={workspaceHref('evaluation', 'protocols', { page: 'new', protocol: config.protocols[0] })}>评测方案</a>中
               {config.instructions}
             </p>
             {options.loading && !options.data && <p role="status">正在读取方案和模型资格…</p>}

@@ -90,7 +90,7 @@ class NativeExecutionService:
             """)
 
     def options(self, *, offset=0, limit=50):
-        page = self.plans.list(offset=offset, limit=limit)
+        page = self.plans.list(offset=offset, limit=limit, archived=False, protocol_ids=self.protocol_ids)
         cluster = getattr(self.manager, "cluster_execution", None)
         models = cluster.native_models(self) if self.image_policy_catalog and cluster is not None else self.models()
         return {"protocol_ids": sorted(self.protocol_ids), "execution_profile": self.profile,

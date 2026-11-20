@@ -94,6 +94,23 @@ def test_terminal_status_does_not_bypass_active_process_or_cleanup(bound, owner)
             del owners[identifier]
 
 
+def test_native_plan_options_filter_before_pagination(bound):
+    lifecycle, plans, _, _, payload, _, client = bound
+    source_id = payload["plan_id"]
+    archived = plans.copy(source_id, "Archived LIBERO plan")
+    plans.archive(archived["id"])
+    deleted = plans.copy(source_id, "Deleted LIBERO plan")
+    lifecycle.delete("plan", deleted["id"])
+    other = plans.protocol("maniskill-visual-default.v1")
+    plans.create({"name": "ManiSkill only", "selection": {"protocol_id": other["id"],
+                  "expected_sha256": other["sha256"], "configuration_ids": ["PickCube-v1"]}})
+    response = client.get("/api/libero-executions/options", params={"limit": 1})
+    assert response.status_code == 200, response.text
+    page = response.json()["plans"]
+    assert page["total"] == 1
+    assert [item["id"] for item in page["items"]] == [source_id]
+
+
 def test_sql_pagination_and_plan_dependency_guard(bound):
     lifecycle, plans, service, original, payload, _, client = bound
     identifiers = []

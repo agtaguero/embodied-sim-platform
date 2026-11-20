@@ -20,7 +20,7 @@ test('native catalog shows task/robot/control/hash and never turns a pending bin
   for(const value of ['task-one','panda','pd_joint_delta_pos','a'.repeat(64),'待原生验收']) assert.ok(text(h.tree).includes(value))
   assert.match(text(h.tree),/登记不代表安装完成/)
   const links=nodes(h.tree).filter(node=>node?.type==='a').map(node=>node.props.href)
-  assert.ok(links.includes('#/evaluation/maniskill'));assert.ok(links.includes('#/evaluation/protocols?page=new'))
+  assert.ok(links.includes('#/evaluation/maniskill'));assert.ok(links.includes('#/evaluation/protocols?page=new&protocol=maniskill-visual-default.v1'))
   assert.equal(h.requests.some(request=>request.init.method==='POST'),false);h.unmount()
 })
 

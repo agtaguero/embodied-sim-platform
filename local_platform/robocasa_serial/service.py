@@ -24,6 +24,9 @@ def implementation_sources():
     return execution_sources([*names, 'config/runtime-specs/robocasa/assets.json'])
 
 
+ASSET_PROBE_TIMEOUT_SECONDS = 900
+
+
 class RoboCasaSerialService(NativeExecutionService):
     namespace, source, label, id_prefix = 'robocasa_serial', 'robocasa_serial_native', 'RoboCasa', 'rcs-'
     protocol_ids, profile = PROTOCOL_IDS, PROFILE
@@ -49,13 +52,12 @@ class RoboCasaSerialService(NativeExecutionService):
             argv.extend(('--task', config['task_id']))
         for stream in streams:
             argv.extend(('--seed', str(stream['eval_seed'])))
-        # The pinned 124k-file asset inventory takes about 108s on this host;
-        # allow bounded I/O contention without weakening the fresh byte check.
+        # Each check reads the full pinned inventory, including under concurrent evaluation I/O.
         try:
             probe = subprocess.run(argv, cwd=self.project, env=process_environment(binding),
-                                   capture_output=True, text=True, timeout=300, check=True)
+                                   capture_output=True, text=True, timeout=ASSET_PROBE_TIMEOUT_SECONDS, check=True)
         except subprocess.TimeoutExpired as error:
-            raise ValueError('RoboCasa 原生身份预检超时') from error
+            raise ValueError(f'RoboCasa 原生身份预检超过 {ASSET_PROBE_TIMEOUT_SECONDS} 秒，尚未完成资产核验') from error
         except subprocess.CalledProcessError as error:
             raise ValueError('RoboCasa 原生身份预检失败：' + error.stderr[-2000:]) from error
         if len(probe.stdout) > 64 * 1024**2:

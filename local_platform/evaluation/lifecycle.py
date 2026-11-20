@@ -178,20 +178,12 @@ class PlanFacade(_Facade):
     def get(self, identifier, *, kind="plan", full=False):
         return self.lifecycle.decorate(kind, self.service.get(identifier, kind=kind, full=full))
 
-    def list(self, *, kind="plan", offset=0, limit=50, archived=None):
-        self.service._kind(kind)
-        self.service._page(offset, limit, 100)
-        where, args = f"r.kind=? AND NOT EXISTS(SELECT 1 FROM {TABLE} d WHERE d.kind=r.kind AND d.id=r.id)", [kind]
-        if archived is not None:
-            where += " AND r.archived=?"
-            args.append(int(archived))
-        with self.service.connection() as db:
-            db.execute("BEGIN")
-            total = db.execute("SELECT COUNT(*) FROM records r WHERE " + where, args).fetchone()[0]
-            rows = db.execute("SELECT r.id,r.kind,r.created_at,r.archived,r.summary,r.summary_sha256 FROM records r WHERE " + where +
-                              " ORDER BY r.created_at DESC,r.id DESC LIMIT ? OFFSET ?", (*args, limit, offset)).fetchall()
-            items = [dict(self.service._decode(row), deleted=False, deleted_at=None) for row in rows]
-        return {"items": items, "total": total, "offset": offset, "limit": limit}
+    def list(self, *, kind="plan", offset=0, limit=50, archived=None, protocol_ids=None):
+        page = self.service._list_records(
+            kind, offset, limit, archived, protocol_ids,
+            visibility=f"NOT EXISTS(SELECT 1 FROM {TABLE} d WHERE d.kind=r.kind AND d.id=r.id)",
+        )
+        return {**page, "items": [dict(item, deleted=False, deleted_at=None) for item in page["items"]]}
 
     def _key_available(self, scope, key, kind):
         if key is not None:
