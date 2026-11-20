@@ -1,4 +1,4 @@
-"""Initial-state viewing through the capture lease, watchdog and token contract."""
+"""View or operate saved composed instances under the capture session lease."""
 from __future__ import annotations
 
 import hashlib
@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import threading
 import time
+from typing import Literal
 import uuid
 
 from fastapi import HTTPException
@@ -30,11 +31,13 @@ from local_platform.resources.service import reference
 ROOT = Path(__file__).resolve().parents[2]
 WORKER = 'local_platform.composed_capture.worker'
 OWNER = 'composed_capture'
+COMPOSED_MODES = {'initial_state', 'keyboard_control'}
 
 
 class InitialStateRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
     instance: Reference
+    mode: Literal['initial_state', 'keyboard_control'] = 'initial_state'
     max_wall_seconds: int = Field(default=300, ge=10, le=600)
 
 
@@ -60,7 +63,8 @@ def stage_instance(tasks, request, capture_id, package):
         if node['entrypoint']:
             node['entrypoint'] = str(Path(node['entrypoint']).relative_to(package))
     payload = {'composition': composition, 'task': task, 'scene': reference(scene),
-               'instance': reference(instance), 'snapshot': snapshot, 'max_wall_seconds': request['max_wall_seconds'],
+               'instance': reference(instance), 'snapshot': snapshot, 'mode': request['mode'],
+               'max_wall_seconds': request['max_wall_seconds'],
                'implementation_sha256': worker_code_identity(WORKER)}
     if len(canonical(payload)) > 8 * 1024**2:
         raise HTTPException(413, '组合实例查看请求超过 8 MiB')
@@ -102,7 +106,7 @@ class ComposedCaptureService(AdmissionCaptureService):
         cluster = getattr(self.manager, 'cluster_execution', None)
         for path in self.root.glob('cap-*/session.json'):
             saved = read_json(path)
-            if (saved.get('mode') == 'initial_state' and saved.get('cluster_submission')
+            if (saved.get('mode') in COMPOSED_MODES and saved.get('cluster_submission')
                     and saved['status'] not in TERMINAL):
                 SubmissionReceipt(cluster, saved['id'], saved.get('cluster_attempt_id')).release('interrupted')
                 atomic_json(path, dict(saved, status='interrupted', reason='control_plane_restarted', ended_at=now()))
@@ -114,15 +118,21 @@ class ComposedCaptureService(AdmissionCaptureService):
 
     def _end(self, record, status, reason, *, preserve_output=False):
         super()._end(record, status, reason, preserve_output=preserve_output)
-        if record['summary'].get('mode') == 'initial_state':
+        if record['summary'].get('mode') in COMPOSED_MODES:
             self._unpin(record['summary']['id'])
 
     def command(self, capture_id, token, operation, packet=None):
         if operation in {'step', 'finish'}:
             with self.lock:
                 record = self._record(capture_id, token)
-                if record['summary'].get('mode') == 'initial_state':
+                mode = record['summary'].get('mode')
+                if mode == 'initial_state':
                     raise HTTPException(409, '此会话仅查看保存的初态，可续租或取消')
+                if mode == 'keyboard_control':
+                    if operation == 'finish':
+                        raise HTTPException(409, '自建推块键鼠会话支持关闭，尚未接入轨迹发布')
+                    if not isinstance(packet, dict) or packet.get('protocol', 'local-capture-input.v1') != 'local-capture-input.v1':
+                        raise HTTPException(422, '自建推块键鼠控制需要 v1 世界系平移输入')
         return super().command(capture_id, token, operation, packet)
 
     def create_initial_state(self, request):
@@ -144,7 +154,7 @@ class ComposedCaptureService(AdmissionCaptureService):
         capture_id, token = 'cap-' + uuid.uuid4().hex, secrets.token_urlsafe(32)
         directory = self.root / capture_id
         summary = {'id': capture_id, 'created_at': now(), 'status': 'starting', 'request': request,
-                   'mode': 'initial_state', 'steps': 0, 'token_sha256': hashlib.sha256(token.encode()).hexdigest()}
+                   'mode': request['mode'], 'steps': 0, 'token_sha256': hashlib.sha256(token.encode()).hexdigest()}
         with self.lock:
             self._recover()
             if self.stop.is_set():
@@ -200,7 +210,8 @@ class ComposedCaptureService(AdmissionCaptureService):
                 self._assert_current(record)
                 source = view.get('source', {})
                 snapshot = payload['snapshot']
-                if (view.get('mode') != 'initial_state' or view.get('steps') != 0 or view.get('physics_steps') != 0
+                if (view.get('mode') != request['mode'] or view.get('steps') != 0 or view.get('physics_steps') != 0
+                        or view.get('sequence') != 0
                         or not view.get('frame_jpeg') or view.get('state') != snapshot['baseline_observation']
                         or source.get('instance') != request['instance'] or source.get('snapshot_sha256') != snapshot['sha256']
                         or source.get('model_identity_sha256') != snapshot['model_identity_sha256']

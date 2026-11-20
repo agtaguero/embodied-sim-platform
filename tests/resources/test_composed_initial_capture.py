@@ -130,7 +130,8 @@ def test_saved_instance_rgb_matches_native_trial_before_for_two_layouts(native_r
     assert browser_pixels[0] == browser_pixels[2] and browser_pixels[0] != browser_pixels[1]
 
 
-def test_view_lifecycle_exact_source_and_release(tmp_path, monkeypatch):
+@pytest.mark.parametrize('mode', ['initial_state', 'keyboard_control'])
+def test_view_lifecycle_exact_source_and_release(tmp_path, monkeypatch, mode):
     # Mock only the Pod's native view; keep real resource versioning/staging and HTTP fencing.
     with application(tmp_path) as (resources_api, resources, files, tasks):
         scene, _ = make_scene(resources_api, native_robot=True)
@@ -143,7 +144,7 @@ def test_view_lifecycle_exact_source_and_release(tmp_path, monkeypatch):
         def begin(cluster, capture_id, payload, package):
             source = payload['snapshot']
             frame = {'ok': True, 'frame_jpeg': 'transport-fixture', 'steps': 0, 'physics_steps': 0,
-                     'sequence': 0, 'mode': 'initial_state', 'state': source['baseline_observation'],
+                     'sequence': 0, 'mode': payload['mode'], 'state': source['baseline_observation'],
                      'source': {'instance': payload['instance'], 'scene': payload['scene'],
                                 'task': reference(task), 'snapshot_sha256': source['sha256'],
                                 'state_sha256': worker.digest(source['baseline_observation']),
@@ -151,8 +152,12 @@ def test_view_lifecycle_exact_source_and_release(tmp_path, monkeypatch):
                                 'model_identity_sha256': source['model_identity_sha256']}}
             path = payload['composition']['nodes'][0]['entrypoint']
             assert not path.startswith('/') and (package / path).is_file()
-            transport = SimpleNamespace(ready=lambda timeout: frame, command=lambda op, args: frame,
-                                        poll=lambda: None)
+            def command(operation, packet):
+                if operation == 'step':
+                    assert payload['mode'] == 'keyboard_control' and packet['protocol'] == 'local-capture-input.v1'
+                    frame.update(sequence=packet['sequence'], steps=1, physics_steps=10)
+                return frame
+            transport = SimpleNamespace(ready=lambda timeout: frame, command=command, poll=lambda: None)
             lease = SimpleNamespace(id=capture_id, assert_current=lambda: None,
                                     release=releases.append, cpu_slots=1, gpu_uuid=None)
             return transport, lease
@@ -163,9 +168,12 @@ def test_view_lifecycle_exact_source_and_release(tmp_path, monkeypatch):
         mount_capture_api(app, service)
         with TestClient(app) as client:
             request = {'instance': reference(instance)}
+            if mode == 'keyboard_control':
+                request['mode'] = mode
             first = client.post('/api/capture-sessions/composed-initial-state', json=request)
             assert first.status_code == 201, first.text
             session = first.json()
+            assert session['mode'] == mode and session['steps'] == session['physics_steps'] == 0
             assert session['source']['scene'] == reference(scene)
             assert session['state'] == instance['data']['static_configuration']['native_snapshot']['baseline_observation']
             path = '/api/capture-sessions/' + session['id']
@@ -173,7 +181,16 @@ def test_view_lifecycle_exact_source_and_release(tmp_path, monkeypatch):
             assert client.get(path).status_code == 403
             assert client.post(path + '/heartbeat', headers=headers).json()['steps'] == 0
             packet = {'sequence': 1, 'deadman': True, 'velocity_m_s': [0.01, 0, 0]}
-            assert client.post(path + '/input', json=packet, headers=headers).status_code == 409
+            if mode == 'keyboard_control':
+                assert client.post(path + '/input', json=packet).status_code == 403
+                bad = dict(packet, protocol='local-capture-input.v2', arm='single', frame='world',
+                           angular_velocity_rad_s=[0, 0, 0], gripper=1)
+                assert client.post(path + '/input', json=bad, headers=headers).status_code == 422
+                moved = client.post(path + '/input', json=packet, headers=headers)
+                assert moved.status_code == 200 and moved.json()['sequence'] == 1
+                assert client.post(path + '/heartbeat', headers=headers).json()['physics_steps'] == 10
+            else:
+                assert client.post(path + '/input', json=packet, headers=headers).status_code == 409
             assert client.post(path + '/finish', headers=headers).status_code == 409
             assert resources.repository.external_incoming([instance['version_id']])
             assert client.post(path + '/cancel', headers=headers).json()['status'] == 'cancelled'
@@ -182,4 +199,5 @@ def test_view_lifecycle_exact_source_and_release(tmp_path, monkeypatch):
             assert not (service.root / session['id'] / 'output').exists()
             again = client.post('/api/capture-sessions/composed-initial-state', json=request).json()
             assert again['source'] == session['source'] and again['state'] == session['state']
+            assert again['steps'] == again['physics_steps'] == again['sequence'] == 0
         service.close()

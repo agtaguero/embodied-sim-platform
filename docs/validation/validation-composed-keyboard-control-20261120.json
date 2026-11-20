@@ -1,0 +1,257 @@
+{
+  "schema_version": "composed-keyboard-control-validation.v1",
+  "date": "2026-11-20",
+  "scope": "Local Chromium keyboard and pointer events on the authenticated web workspace. Contacts and clock read back from the actual MuJoCo worker.",
+  "engine": {
+    "mujoco": "3.16.0",
+    "numpy": "2.2.6",
+    "python": "3.10.12",
+    "python_implementation": "CPython"
+  },
+  "browser": "158.0.8127.36",
+  "asset_files": 80,
+  "instance": {
+    "content_sha256": "2b4a17ee36d78739c624d5d5a77c75deb4dc978a4b5f5f92220b0caee29522c9",
+    "kind": "instance",
+    "resource_id": "res_ac83fcde1a9244e0a07dd04767909400",
+    "version_id": "ver_e1fa8a08d75a4f38ae48fd69d72b0b6a"
+  },
+  "snapshot_sha256": "3cba003fb5f415697a9156c3bba8e8f30a84cd5bd8f825f8fd1543697b9e3672",
+  "worker_sha256": "f82f4046c3af671db20cd7ec324f9f236b6abbbb1f4559083501b2719fc7ccba",
+  "model_sha256": "dc29631c3710efab5e5d168c142f6a8eedf2ca247c4307419c78a203f829ddf5",
+  "control_window_seconds": 0.02,
+  "physics_steps_per_window": 10,
+  "capture_mode": "keyboard_control",
+  "camera": "free",
+  "actions": [
+    "Open saved-state preview, close, open keyboard control",
+    "W without Space",
+    "Space + E lowers TCP",
+    "Release Space while E is held, re-enable and continue lowering",
+    "Release E while Space is held",
+    "Space + W pushes the cube on +X, release W",
+    "Hold screen X+ with mouse, release mouse",
+    "Cancel and reopen the identical version"
+  ],
+  "initial": {
+    "steps": 0,
+    "physics_steps": 0,
+    "clock_s": 1.0000000000000007,
+    "object_m": [
+      0.39999992072231605,
+      -0.09000007771353642,
+      0.024978479199880672
+    ],
+    "tcp_m": [
+      0.34881023230726804,
+      -0.08939289530255769,
+      0.1431245805016748
+    ],
+    "contact_windows": 0,
+    "contacts": {
+      "robot_object": false,
+      "object_supported": true
+    },
+    "jpeg_sha256": "58f742d801a13273cf48f67672f81286803f9fae5fdda4da682c71fe071ec614",
+    "visible": {
+      "width": 320,
+      "height": 240,
+      "visible_rgba_sha256": "3eb83c38ad6bbc0008d03a66a64661ebb2abe4e7f5e169ec0ebaafc2f77d1377"
+    }
+  },
+  "lowered": {
+    "steps": 101,
+    "physics_steps": 1010,
+    "clock_s": 3.019999999999889,
+    "object_m": [
+      0.39999992075888496,
+      -0.09000007767540329,
+      0.02497847919910108
+    ],
+    "tcp_m": [
+      0.3480866132071982,
+      -0.08970306278546585,
+      0.027910236915211897
+    ],
+    "contact_windows": 0,
+    "contacts": {
+      "robot_object": false,
+      "object_supported": true
+    },
+    "jpeg_sha256": "14d22acd9aefed7eda1567df0b8c720f101723de71f121d06dfffa91f44db047",
+    "visible": {
+      "width": 320,
+      "height": 240,
+      "visible_rgba_sha256": "8b73691ea13774cbe274d28d33f5b8b262b472e7684cb3ebfaa4758f0eafd334"
+    }
+  },
+  "after_keyboard_push": {
+    "steps": 149,
+    "physics_steps": 1490,
+    "clock_s": 3.9799999999997833,
+    "object_m": [
+      0.4355012507893899,
+      -0.08995565677050367,
+      0.024972953820258287
+    ],
+    "tcp_m": [
+      0.3997361601707098,
+      -0.08962051669813825,
+      0.021759092960674256
+    ],
+    "contact_windows": 31,
+    "contacts": {
+      "robot_object": true,
+      "object_supported": true
+    },
+    "jpeg_sha256": "8f33f45ad89c94ab954c7c740b60dd0a5b42659fb23938b0661ea66f86938da0",
+    "visible": {
+      "width": 320,
+      "height": 240,
+      "visible_rgba_sha256": "b32d64933c46d701ecc35d17e6e85c97a2f480f1801dd4e31b0e6de564db2979"
+    }
+  },
+  "after_mouse_push": {
+    "steps": 179,
+    "physics_steps": 1790,
+    "clock_s": 4.579999999999718,
+    "object_m": [
+      0.47116170184279454,
+      -0.08884319585153533,
+      0.024959347184744077
+    ],
+    "tcp_m": [
+      0.43538641329721994,
+      -0.089625272595366,
+      0.02118633295396015
+    ],
+    "contact_windows": 61,
+    "contacts": {
+      "robot_object": true,
+      "object_supported": true
+    },
+    "jpeg_sha256": "1c6d075df4cde38c42d8b2e811ea999e21ee05b51b6075f5ed94c7aa2c4e461e",
+    "visible": {
+      "width": 320,
+      "height": 240,
+      "visible_rgba_sha256": "7821711d61bb536d1a1d387962d8684267195a2ce1b6a31e2e27034adb2cb2cb"
+    }
+  },
+  "after_reopen": {
+    "steps": 0,
+    "physics_steps": 0,
+    "clock_s": 1.0000000000000007,
+    "object_m": [
+      0.39999992072231605,
+      -0.09000007771353642,
+      0.024978479199880672
+    ],
+    "tcp_m": [
+      0.34881023230726804,
+      -0.08939289530255769,
+      0.1431245805016748
+    ],
+    "contact_windows": 0,
+    "contacts": {
+      "robot_object": false,
+      "object_supported": true
+    },
+    "jpeg_sha256": "58f742d801a13273cf48f67672f81286803f9fae5fdda4da682c71fe071ec614",
+    "visible": {
+      "width": 320,
+      "height": 240,
+      "visible_rgba_sha256": "3eb83c38ad6bbc0008d03a66a64661ebb2abe4e7f5e169ec0ebaafc2f77d1377"
+    }
+  },
+  "keyboard_push_displacement_x_m": 0.03550133003050493,
+  "additional_mouse_push_displacement_x_m": 0.03566045105340465,
+  "cumulative_displacement_x_m": 0.0711617811204785,
+  "keyboard_push_contact_windows": 31,
+  "additional_mouse_push_contact_windows": 30,
+  "release_windows": [
+    {
+      "label": "W held without Space",
+      "duration_ms": 2399,
+      "heartbeat_acks": 4,
+      "final_inflight_windows": 0,
+      "steps": 0,
+      "physics_steps": 0,
+      "simulation_seconds": 1.0000000000000007,
+      "object_m": [
+        0.39999992072231605,
+        -0.09000007771353642,
+        0.024978479199880672
+      ],
+      "states_and_frames_identical": true
+    },
+    {
+      "label": "Space released with E still held",
+      "duration_ms": 2400,
+      "heartbeat_acks": 4,
+      "final_inflight_windows": 0,
+      "steps": 15,
+      "physics_steps": 150,
+      "simulation_seconds": 1.300000000000001,
+      "object_m": [
+        0.3999999207420436,
+        -0.09000007769311018,
+        0.024978479199267576
+      ],
+      "states_and_frames_identical": true
+    },
+    {
+      "label": "E released with Space still held",
+      "duration_ms": 2401,
+      "heartbeat_acks": 4,
+      "final_inflight_windows": 0,
+      "steps": 101,
+      "physics_steps": 1010,
+      "simulation_seconds": 3.019999999999889,
+      "object_m": [
+        0.39999992075888496,
+        -0.09000007767540329,
+        0.02497847919910108
+      ],
+      "states_and_frames_identical": true
+    },
+    {
+      "label": "W released after contact with Space still held",
+      "duration_ms": 2400,
+      "heartbeat_acks": 4,
+      "final_inflight_windows": 0,
+      "steps": 149,
+      "physics_steps": 1490,
+      "simulation_seconds": 3.9799999999997833,
+      "object_m": [
+        0.4355012507893899,
+        -0.08995565677050367,
+        0.024972953820258287
+      ],
+      "states_and_frames_identical": true
+    },
+    {
+      "label": "mouse button released after contact",
+      "duration_ms": 2402,
+      "heartbeat_acks": 4,
+      "final_inflight_windows": 0,
+      "steps": 179,
+      "physics_steps": 1790,
+      "simulation_seconds": 4.579999999999718,
+      "object_m": [
+        0.47116170184279454,
+        -0.08884319585153533,
+        0.024959347184744077
+      ],
+      "states_and_frames_identical": true
+    }
+  ],
+  "preview_equals_control_start_pixels": true,
+  "start_and_reopen_equal_entire_sampled_state": true,
+  "start_and_reopen_equal_browser_pixels": true,
+  "normal_cancel_response_count": 3,
+  "image": {
+    "path": ".local-data/validation/composed-keyboard-control-20261120/panda-keyboard-mouse-control.png",
+    "sha256": "c2294a77d99fff55af76f19c6981ddd5c745e7d2882df03a5f60496b2bc72d5a"
+  },
+  "measurement_report_sha256": "5570a813b1d711b031b6b3112863bdc85bd04ee099b7b5a4ee49bc8791a7b014"
+}

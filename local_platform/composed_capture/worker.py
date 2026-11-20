@@ -1,4 +1,4 @@
-"""Persistent read-only native view of a verified composed task instance."""
+"""Persistent native view and bounded keyboard control of a verified task instance."""
 from __future__ import annotations
 
 import argparse
@@ -15,11 +15,19 @@ import time
 from local_platform.composed_tasks import worker as task_worker
 from local_platform.composed_tasks.contract import validate_task
 from local_platform.composed_tasks.runtime import NativePushRuntime, digest
+from local_platform.composed_capture.keyboard import KeyboardController
+from local_platform.generation.capture_input import CaptureLimit, worker_packet
 from local_platform.native.content import safe_path
 from local_platform.native.worker_identity import verify_worker_request
 from local_platform.scene_composition import worker as scene_worker
 
 MODULE = 'local_platform.composed_capture.worker'
+
+
+def _jpeg(rgb):
+    jpeg = io.BytesIO()
+    rgb.save(jpeg, format='JPEG', quality=85)
+    return base64.b64encode(jpeg.getvalue()).decode('ascii')
 
 
 class ComposedInitialState:
@@ -29,6 +37,9 @@ class ComposedInitialState:
         from PIL import Image
 
         verify_worker_request(payload, MODULE)
+        mode = payload.get('mode', 'initial_state')
+        if mode not in ('initial_state', 'keyboard_control'):
+            raise ValueError('Unknown composed capture mode')
         task, snapshot = payload['task'], payload['snapshot']
         package = Path(package).resolve(strict=True)
         composition = dict(payload['composition'], package_root=str(package))
@@ -53,28 +64,60 @@ class ComposedInitialState:
         self.runtime.task_identity = digest(task)
         self.runtime.restore(snapshot)
         state = self.runtime.observation()
-        png = base64.b64decode(task_worker._render(self.runtime), validate=True)
-        with Image.open(io.BytesIO(png)) as image:
-            rgb = image.convert('RGB')
-            jpeg = io.BytesIO()
-            rgb.save(jpeg, format='JPEG', quality=85)
+        self.controller = KeyboardController(self.runtime) if mode == 'keyboard_control' else None
+        self.last_packet = None
+        if self.controller:
+            rgb = self.controller.image()
+        else:
+            png = base64.b64decode(task_worker._render(self.runtime), validate=True)
+            with Image.open(io.BytesIO(png)) as image:
+                rgb = image.convert('RGB')
         if self.runtime.observation() != state:
             raise ValueError('Rendering changed the restored native state')
         camera = mj.mj_id2name(model, mj.mjtObj.mjOBJ_CAMERA, 0) if model.ncam else 'free'
         self.frame = {
-            'mode': 'initial_state', 'steps': 0, 'physics_steps': 0, 'sequence': 0,
-            'state': state, 'frame_jpeg': base64.b64encode(jpeg.getvalue()).decode('ascii'),
+            'mode': mode, 'steps': 0, 'physics_steps': 0, 'sequence': 0,
+            'state': state, 'frame_jpeg': _jpeg(rgb),
             'source': {'instance': payload['instance'], 'task': scene_worker._ref(task), 'scene': payload['scene'],
                        'snapshot_sha256': snapshot['sha256'], 'model_identity_sha256': summary['model_identity_sha256'],
                        'runtime_identity_sha256': identity['sha256'], 'state_sha256': digest(state),
                        'rgb_sha256': hashlib.sha256(rgb.tobytes()).hexdigest(), 'camera': camera,
                        'rgb_width': rgb.width, 'rgb_height': rgb.height},
         }
+        if self.controller:
+            self.frame.update(control_dt_seconds=self.runtime.dt, control_substeps=self.runtime.p['control_substeps'],
+                              robot_object_contact_steps=0)
 
     def view(self):
         return self.frame
 
+    def step(self, raw):
+        if not self.controller:
+            raise ValueError('初态查看仅支持心跳和取消')
+        packet = worker_packet(raw, 'local-capture-input.v1')
+        if packet == self.last_packet:
+            return self.view()
+        if packet.sequence != self.frame['sequence'] + 1:
+            raise ValueError('控制序列必须连续递增，重复包必须与原包一致')
+        next_frame = dict(self.frame, sequence=packet.sequence)
+        if packet.deadman and any(packet.velocity_m_s):
+            if self.frame['steps'] >= self.runtime.task['data']['max_steps']:
+                raise CaptureLimit('step_budget')
+            contact = self.controller.advance(packet.velocity_m_s)
+            try:
+                next_frame.update(steps=self.frame['steps'] + 1,
+                                  physics_steps=self.frame['physics_steps'] + self.frame['control_substeps'],
+                                  robot_object_contact_steps=self.frame['robot_object_contact_steps'] + int(contact),
+                                  state=self.runtime.observation(), frame_jpeg=_jpeg(self.controller.image()))
+            except Exception as exc:
+                raise RuntimeError('Native observation failed after advancing physics: ' + str(exc)) from exc
+        self.last_packet, self.frame = packet, next_frame
+        return self.view()
+
     def close(self):
+        if self.controller:
+            self.controller.close()
+            self.controller = None
         self.runtime = None
 
 
@@ -111,11 +154,22 @@ def main():
             if not line:
                 break
             if len(line) > 4096:
-                raise ValueError('Oversized initial state message')
-            if json.loads(line).get('operation') != 'heartbeat':
-                reply({'ok': False, 'reason': '初态查看仅支持心跳和取消'})
+                raise ValueError('Oversized composed capture message')
+            try:
+                message = json.loads(line)
+                if message.get('operation') == 'heartbeat':
+                    frame = session.view()
+                elif message.get('operation') == 'step':
+                    frame = session.step(message['input'])
+                else:
+                    raise ValueError('Unknown composed capture operation')
+            except CaptureLimit as exc:
+                reply({'ok': False, 'terminal': True, 'reason': str(exc)})
+                break
+            except (KeyError, ValueError) as exc:
+                reply({'ok': False, 'reason': str(exc)})
                 continue
-            reply({'ok': True, **session.view()})
+            reply({'ok': True, **frame})
     except Exception as exc:
         reply({'ok': False, 'terminal': True, 'reason': str(exc)[:1000]})
     finally:

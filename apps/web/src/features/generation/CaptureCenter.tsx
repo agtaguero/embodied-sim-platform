@@ -32,6 +32,9 @@ type Capture = {
   status: string
   steps: number
   sequence?: number
+  physics_steps?: number
+  robot_object_contact_steps?: number
+  mode?: 'initial_state' | 'keyboard_control'
   frame_jpeg?: string
   state?: Record<string, unknown>
   source?: {
@@ -68,7 +71,15 @@ const directionKeys: Record<string, number[]> = {
   KeyE: [0, 0, -1],
 }
 
-function InitialPositions({ state, composed }: { state: Record<string, unknown>; composed?: boolean }) {
+function InitialPositions({
+  state,
+  composed,
+  moving,
+}: {
+  state: Record<string, unknown>
+  composed?: boolean
+  moving?: boolean
+}) {
   function position(composedKey: string, poseKey: string) {
     const value = state[composed ? composedKey : poseKey]
     return Array.isArray(value) && value.length >= 3 && value.slice(0, 3).every(Number.isFinite)
@@ -79,7 +90,7 @@ function InitialPositions({ state, composed }: { state: Record<string, unknown>;
       : '—'
   }
   return (
-    <dl className="registry-metadata" aria-label="初态世界坐标（米）">
+    <dl className="registry-metadata" aria-label={moving ? '当前世界坐标（米）' : '初态世界坐标（米）'}>
       <dt>物块位置（米）</dt>
       <dd>{position('object_position_m', 'state__object_pose_world_wxyz')}</dd>
       <dt>夹爪位置（米）</dt>
@@ -132,6 +143,7 @@ export default function CaptureCenter({
   const operation = useRef<'finish' | 'cancel' | null>(null)
   const isComposed = !!instance
   const running = !!session && !terminal.has(session.status)
+  const composedControl = isComposed && session?.mode === 'keyboard_control' && running
   latest.current = session
 
   useEffect(() => {
@@ -166,7 +178,7 @@ export default function CaptureCenter({
     }
   }, [isComposed, initialRecipe])
   useEffect(() => {
-    if (isComposed) return
+    if (isComposed && !composedControl) return
     const release = () => {
       keys.current.clear()
       pointer.current = null
@@ -181,7 +193,7 @@ export default function CaptureCenter({
         return
       if (event.code === 'Space' || event.code in directionKeys) {
         event.preventDefault()
-        keys.current.add(event.code)
+        if (!composedControl || !event.repeat) keys.current.add(event.code)
       }
     }
     const up = (event: KeyboardEvent) => {
@@ -197,7 +209,7 @@ export default function CaptureCenter({
       window.removeEventListener('blur', release)
       document.removeEventListener('visibilitychange', release)
     }
-  }, [isComposed])
+  }, [isComposed, composedControl])
 
   useEffect(() => {
     if (!session?.id || terminal.has(session.status)) return
@@ -216,7 +228,7 @@ export default function CaptureCenter({
         body: body === undefined ? undefined : JSON.stringify(body),
       })
     const tick = async () => {
-      if (disposed || flight) return
+      if (disposed || flight || (latest.current && terminal.has(latest.current.status))) return
       let velocity = [0, 0, 0],
         deadman = false
       const values = controlValues.current
@@ -250,14 +262,17 @@ export default function CaptureCenter({
             setGripper(1)
           }
         }
-      } else if (!isComposed && document.hasFocus() && !document.hidden) {
-        deadman = keys.current.has('Space') || pointer.current !== null || rotation.current !== 0
+      } else if ((!isComposed || composedControl) && document.hasFocus() && !document.hidden) {
         velocity =
           pointer.current ||
           Object.entries(directionKeys).reduce(
             (sum, [key, value]) => sum.map((n, i) => n + (keys.current.has(key) ? value[i] * 0.06 : 0)),
             [0, 0, 0],
           )
+        deadman =
+          pointer.current !== null ||
+          rotation.current !== 0 ||
+          (keys.current.has('Space') && (!composedControl || velocity.some((v) => v !== 0)))
       }
       const action = operation.current
       if (!action && !deadman && Date.now() - lastHeartbeat < 750) return
@@ -315,7 +330,7 @@ export default function CaptureCenter({
         }
       } finally {
         flight = false
-        if (action && !disposed) setBusy(false)
+        if (!disposed && (action || (latest.current && terminal.has(latest.current.status)))) setBusy(false)
       }
     }
     const timer = window.setInterval(() => void tick(), 50)
@@ -327,9 +342,9 @@ export default function CaptureCenter({
       pointer.current = null
       rotation.current = 0
     }
-  }, [session?.id, session?.status, device, isComposed])
+  }, [session?.id, session?.status, device, isComposed, composedControl])
 
-  const create = async () => {
+  const create = async (mode?: 'keyboard_control') => {
     const recipe = choice && (choice.available || choice.preflight_required === true) ? choice : null
     if ((!recipe && !instance) || busy || !valid) return
     setBusy(true)
@@ -344,7 +359,7 @@ export default function CaptureCenter({
     try {
       const path = instance ? '/capture-sessions/composed-initial-state' : '/capture-sessions'
       const body = instance
-        ? { instance, max_wall_seconds: seconds }
+        ? { instance, max_wall_seconds: seconds, mode }
         : { recipe_id: recipe!.id, device, seed, split, max_wall_seconds: seconds, max_steps: 1200 }
       const result = await api<Capture>(path, { method: 'POST', body: JSON.stringify(body) })
       if (!mounted.current) {
@@ -389,16 +404,71 @@ export default function CaptureCenter({
     Number.isInteger(seconds) &&
     seconds >= 10 &&
     seconds <= 600
+  const directionButtons = (
+    <div className="capture-directions">
+      {[
+        ['X +', [0.06, 0, 0]],
+        ['X −', [-0.06, 0, 0]],
+        ['Y +', [0, 0.06, 0]],
+        ['Y −', [0, -0.06, 0]],
+        ['升高 Q', [0, 0, 0.06]],
+        ['降低 E', [0, 0, -0.06]],
+        ...(!isComposed ? [['保持 / 等待稳定', [0, 0, 0]]] : []),
+      ].map(([label, vector]) => (
+        <button
+          className="button secondary"
+          key={String(label)}
+          disabled={!running || busy}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId)
+            pointer.current = vector as number[]
+          }}
+          onPointerUp={() => {
+            pointer.current = null
+          }}
+          onPointerCancel={() => {
+            pointer.current = null
+          }}
+          onLostPointerCapture={() => {
+            pointer.current = null
+          }}
+        >
+          {String(label)}
+        </button>
+      ))}
+    </div>
+  )
   if (instance) {
     return (
       <section className="section-panel capture-panel" aria-label="推块实例首帧">
         <div className="section-heading">
-          <h3>推块实例首帧</h3>
+          <h3>{composedControl ? '推块实例键鼠操控' : '推块实例首帧'}</h3>
         </div>
-        <button className="button secondary" disabled={busy} onClick={() => (running ? end('cancel') : void create())}>
-          {busy ? <LoaderCircle size={15} className="spin" /> : running ? <Square size={15} /> : <Play size={15} />}
-          {busy ? '正在处理…' : running ? '关闭初态预览' : '打开保存的初态'}
-        </button>
+        <div className="capture-actions">
+          {running ? (
+            <button className="button secondary" disabled={busy} onClick={() => end('cancel')}>
+              <Square size={15} />
+              {composedControl ? '停止键鼠操控' : '关闭初态预览'}
+            </button>
+          ) : (
+            <>
+              <button className="button secondary" disabled={busy} onClick={() => void create()}>
+                <Play size={15} />
+                打开保存的初态
+              </button>
+              <button className="button primary" disabled={busy} onClick={() => void create('keyboard_control')}>
+                <Keyboard size={15} />
+                开始键鼠操控
+              </button>
+            </>
+          )}
+          {busy && (
+            <span role="status">
+              <LoaderCircle size={15} className="spin" />
+              正在处理…
+            </span>
+          )}
+        </div>
         {error && (
           <p className="runtime-error" role="alert">
             {error}
@@ -408,7 +478,10 @@ export default function CaptureCenter({
           <div className="capture-layout">
             <div className="capture-view">
               {session.frame_jpeg ? (
-                <img src={`data:image/jpeg;base64,${session.frame_jpeg}`} alt="从保存的推块实例恢复的原生相机首帧" />
+                <img
+                  src={`data:image/jpeg;base64,${session.frame_jpeg}`}
+                  alt={composedControl ? '推块实例原生相机实时画面' : '从保存的推块实例恢复的原生相机首帧'}
+                />
               ) : (
                 <p role="status">正在读取首帧…</p>
               )}
@@ -421,7 +494,26 @@ export default function CaptureCenter({
                     : '两次打开的快照、恢复状态或原生 RGB 摘要不同。'}
                 </p>
               )}
-              {session.state && <InitialPositions state={session.state} composed />}
+              {composedControl && (
+                <div className="capture-controls">
+                  <p>按住空格和方向键移动。W/S 沿 X，A/D 沿 Y，Q/E 沿 Z。也可按住下方方向按钮。</p>
+                  {directionButtons}
+                  <p className="capture-metrics">
+                    <span>
+                      控制步 <b>{session.steps}</b>
+                    </span>
+                    <span>
+                      物理步 <b>{session.physics_steps}</b>
+                    </span>
+                    {session.robot_object_contact_steps !== undefined && (
+                      <span>
+                        与物块接触的控制步 <b>{session.robot_object_contact_steps}</b>
+                      </span>
+                    )}
+                  </p>
+                </div>
+              )}
+              {session.state && <InitialPositions state={session.state} composed moving={composedControl} />}
               {session.source && (
                 <details>
                   <summary>核对实例版本与首帧摘要</summary>
@@ -579,38 +671,7 @@ export default function CaptureCenter({
           ) : (
             <>
               <p>按住空格启用，W/S 沿 X，A/D 沿 Y，Q/E 升降。也可按住下方按钮移动；松开立即停止。</p>
-              <div className="capture-directions">
-                {[
-                  ['X +', [0.06, 0, 0]],
-                  ['X −', [-0.06, 0, 0]],
-                  ['Y +', [0, 0.06, 0]],
-                  ['Y −', [0, -0.06, 0]],
-                  ['升高 Q', [0, 0, 0.06]],
-                  ['降低 E', [0, 0, -0.06]],
-                  ['保持 / 等待稳定', [0, 0, 0]],
-                ].map(([label, vector]) => (
-                  <button
-                    className="button secondary"
-                    key={String(label)}
-                    disabled={!running || busy}
-                    onPointerDown={(e) => {
-                      e.currentTarget.setPointerCapture(e.pointerId)
-                      pointer.current = vector as number[]
-                    }}
-                    onPointerUp={() => {
-                      pointer.current = null
-                    }}
-                    onPointerCancel={() => {
-                      pointer.current = null
-                    }}
-                    onLostPointerCapture={() => {
-                      pointer.current = null
-                    }}
-                  >
-                    {String(label)}
-                  </button>
-                ))}
-              </div>
+              {directionButtons}
             </>
           )}
           {choice?.controls.gripper_supported && (

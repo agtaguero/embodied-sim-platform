@@ -114,7 +114,8 @@ def test_pod_rejects_unbound_document_before_startup(staged, monkeypatch, mismat
 
 
 @pytest.mark.parametrize('cleanup_path', ['watchdog', 'restart'])
-def test_lost_submit_reply_keeps_instance_pinned_until_reclamation(tmp_path, cleanup_path):
+@pytest.mark.parametrize('mode', ['initial_state', 'keyboard_control'])
+def test_lost_submit_reply_keeps_instance_pinned_until_reclamation(tmp_path, cleanup_path, mode):
     from local_platform.cluster_execution.configuration import ClusterProfile
     from local_platform.cluster_execution.models import ClusterExecutionError
     from local_platform.cluster_execution.store import AttemptStore
@@ -155,7 +156,7 @@ def test_lost_submit_reply_keeps_instance_pinned_until_reclamation(tmp_path, cle
                                       cluster_execution=SimpleNamespace(executor=executor, profile_for=lambda *a, **kw: profile))
             service = ComposedCaptureService(manager, None, composed_tasks=tasks)
             with pytest.raises(ClusterExecutionError, match='reclamation remains unconfirmed'):
-                service.create_initial_state({'instance': reference(instance)})
+                service.create_initial_state({'instance': reference(instance), 'mode': mode})
             capture_id, attempt_id = captures[0]
             record = service.sessions[capture_id]
             path = record['directory'] / 'session.json'

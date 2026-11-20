@@ -3,12 +3,13 @@ const assert = require('node:assert/strict'), {test} = require('node:test')
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm')
 const source = fs.readFileSync(path.join(__dirname, 'polling.test.cjs'), 'utf8'), holder = {exports:{}}
 const prefix = source.slice(0, source.indexOf("test('"))
-  .replace('const context = {', 'const context = {Error, fetch: api,')
+  .replace('const context = {', 'const context = {Error, fetch: api, HTMLInputElement: class {}, HTMLSelectElement: class {}, HTMLTextAreaElement: class {},')
   .replace('const listeners = new Map()', 'const listeners = new Map(), intervals = new Map()')
   .replace("setInterval() { throw new Error('Unexpected interval in tested lifecycle') }", 'setInterval(fn) { const id = ++timerId; intervals.set(id, fn); return id }')
+  .replace('forEach(fn => fn())', 'forEach(fn => fn(event))')
   .replace('clearInterval() {}', 'clearInterval(id) { intervals.delete(id) }')
-  .replace('document: {getElementById() {return null}}', 'document: {getElementById() {return null}, addEventListener() {}, removeEventListener() {}, hasFocus() {return true}, hidden: false}')
-  .replace('requests, timers, events, get tree()', 'requests, timers, events, async interval() { for (const fn of intervals.values()) fn(); return flush() }, get tree()')
+  .replace('document: {getElementById() {return null}}', 'document: {getElementById() {return null}, addEventListener: window.addEventListener, removeEventListener: window.removeEventListener, hasFocus() {return true}, hidden: false}')
+  .replace('requests, timers, events, get tree()', 'requests, timers, events, key(type, code, repeat=false) {window.dispatchEvent({type, code, repeat, preventDefault() {}})}, async interval() { for (const fn of intervals.values()) fn(); return flush() }, get tree()')
 vm.runInNewContext(prefix + '\nmodule.exports={harness,nodes,text,find}', {require,module:holder,__dirname,setImmediate,AbortController,URLSearchParams,console,Error})
 const {harness,nodes,text,find} = holder.exports
 const button = (h, label) => nodes(h.tree).find(node => node?.type === 'button' && text(node).trim() === label)
@@ -148,4 +149,96 @@ test('leaving an instance during startup cancels the owned session when its rece
   const cancel = find(h,'/api/capture-sessions/late/cancel')[0]
   assert.equal(cancel.init.headers['X-Capture-Token'],'owner-token')
   assert.equal(cancel.init.keepalive,true)
+})
+
+async function openControl() {
+  const h = harness('CaptureCenter.tsx', {instance})
+  button(h,'开始键鼠操控').props.onClick(); await h.flush()
+  const create = find(h,openComposed)[0]
+  assert.deepEqual(JSON.parse(create.init.body), {instance, max_wall_seconds:300, mode:'keyboard_control'})
+  const view = {...composedView('control','first'), mode:'keyboard_control', sequence:0, physics_steps:0}
+  create.resolve(view); await h.flush()
+  find(h,'/capture-sessions/control/heartbeat')[0].resolve(view); await h.flush()
+  assert.equal(button(h,'保持 / 等待稳定'), undefined)
+  assert.equal(button(h,'结束并校验保存'), undefined)
+  return {h,view}
+}
+
+test('composed keyboard steps require enable and net direction and do not queue past release', async () => {
+  const {h, view} = await openControl()
+  const inputs = () => find(h,'/capture-sessions/control/input')
+  h.key('keydown','KeyW'); await h.interval()
+  assert.equal(inputs().length,0)
+  h.key('keyup','KeyW'); h.key('keydown','Space'); await h.interval()
+  assert.equal(inputs().length,0)
+  h.key('keydown','KeyW'); h.key('keydown','KeyS'); await h.interval()
+  assert.equal(inputs().length,0)
+  h.key('keyup','KeyS'); await h.interval()
+  assert.deepEqual(JSON.parse(inputs()[0].init.body),{
+    protocol:'local-capture-input.v1',sequence:1,deadman:true,velocity_m_s:[0.06,0,0],
+  })
+  assert.equal(inputs()[0].init.headers['X-Capture-Token'],'owner-token')
+  await h.interval(); await h.interval()
+  h.key('keyup','KeyW'); await h.interval()
+  assert.equal(inputs().length,1)
+  const advanced = {...view,sequence:1,steps:1,physics_steps:12,frame_jpeg:'moved',state:{tcp_position_m:[0.43,0,0.18]}}
+  inputs()[0].resolve(advanced); await h.flush(); await h.interval()
+  assert.equal(inputs().length,1)
+  assert.deepEqual(nodes(h.tree).find(n=>n?.type?.name==='InitialPositions').props.state, advanced.state)
+  assert.match(text(h.tree),/控制步\s+1\s+物理步\s+12/)
+  assert.equal(nodes(h.tree).find(n=>n?.type==='img').props.src, 'data:image/jpeg;base64,moved')
+  h.key('keydown','KeyA'); await h.interval()
+  assert.equal(JSON.parse(inputs()[1].init.body).sequence,2)
+  h.key('keyup','Space'); inputs()[1].resolve({...advanced,steps:2,sequence:2}); await h.flush(); await h.interval()
+  assert.equal(inputs().length,2)
+  h.unmount()
+  assert.equal(find(h,'/api/capture-sessions/control/cancel').length,1)
+})
+
+test('composed focus loss discards held input and auto-repeat cannot resume it', async () => {
+  const {h,view} = await openControl()
+  const inputs = () => find(h,'/capture-sessions/control/input')
+  for (const [i,event] of ['blur','visibilitychange'].entries()) {
+    h.key('keydown','Space'); h.key('keydown','KeyE'); await h.interval()
+    assert.equal(inputs().length, i+1)
+    h.emit(event)
+    inputs()[i].resolve({...view, sequence:i+1, steps:i+1}); await h.flush()
+    h.key('keydown','Space',true); h.key('keydown','KeyE',true); await h.interval()
+    assert.equal(inputs().length, i+1)
+  }
+  h.unmount()
+})
+
+test('mouse release, capture loss and cancellation stop composed control without extra actions', async () => {
+  const {h,view} = await openControl()
+  const inputs = () => find(h,'/capture-sessions/control/input')
+  for(const [i,release] of ['onPointerUp','onPointerCancel','onLostPointerCapture'].entries()){
+    const direction = button(h,'Y +')
+    direction.props.onPointerDown({pointerId:5,currentTarget:{setPointerCapture(){}}})
+    await h.interval()
+    assert.deepEqual(JSON.parse(inputs()[i].init.body).velocity_m_s,[0,0.06,0])
+    await h.interval(); direction.props[release]()
+    inputs()[i].resolve({...view,steps:i+1,sequence:i+1}); await h.flush(); await h.interval()
+    assert.equal(inputs().length,i+1)
+  }
+  button(h,'X −').props.onPointerDown({pointerId:7,currentTarget:{setPointerCapture(){}}})
+  await h.interval()
+  button(h,'停止键鼠操控').props.onClick(); await h.interval()
+  assert.equal(find(h,'/capture-sessions/control/cancel').length,0)
+  inputs()[3].resolve({...view, steps:4, sequence:4}); await h.flush(); await h.interval()
+  const cancel = find(h,'/capture-sessions/control/cancel')[0]
+  cancel.resolve({...view,status:'cancelled'}); await h.flush(); await h.interval()
+  assert.equal(inputs().length,4)
+  assert.equal(button(h,'打开保存的初态').props.disabled,false)
+  h.unmount()
+})
+
+test('a pending stop releases the form even when the in-flight control window exhausts its budget', async () => {
+  const {h,view} = await openControl()
+  button(h,'Y −').props.onPointerDown({pointerId:4,currentTarget:{setPointerCapture(){}}}); await h.interval()
+  button(h,'停止键鼠操控').props.onClick(); await h.flush()
+  find(h,'/capture-sessions/control/input')[0].resolve({...view,status:'expired'})
+  await h.flush()
+  assert.equal(button(h,'开始键鼠操控').props.disabled, false)
+  h.unmount()
 })
