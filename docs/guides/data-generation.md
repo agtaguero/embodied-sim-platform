@@ -4,6 +4,8 @@
 官方存在、平台已接入、当前环境已验收分别展示，配方登记不等于已取得生产准入。
 按任务查询的实际范围见 `config/generation-workbench/native-methods.json`，各基准差异见[基准目录](../benchmarks/benchmarks.md)。
 
+单机工作台的配方预检、作业进度、批次、历史回放与训练格式下载见[浏览器联调验收记录](../validation/synthesis-workbench-20261120.md)。
+
 ## 配置、执行与发布
 
 选择任务、机器人、方法和后端，设置成功轨迹目标、候选次数、时间、步数和输出预算。
