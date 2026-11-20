@@ -12,7 +12,7 @@ import pytest
 from local_platform.generation.native import (
     CandidateStop, EpisodeBuffer, candidate_seed, generation_loop, isolated_seed,
 )
-from local_platform.generation.maniskill_shared.common import RecordingEnv, native_state_arrays
+from local_platform.generation.maniskill_shared.common import ManiSkillTrajectory, RecordingEnv, native_state_arrays
 from local_platform.generation.native_maniskill import drawing_planner_type
 from local_platform.generation.robotwin_shared.expert import RecordingScene, drive_command, require_unsolved_initial_state
 
@@ -45,26 +45,61 @@ class FakeEnv:
 
 
 def test_maniskill_records_actual_commands_and_terminal_observation():
-    native, data = FakeEnv(), buffer()
+    native, data = FakeEnv(), ManiSkillTrajectory(10, 1000000, time.monotonic() + 30)
     wrapped = RecordingEnv(native, data, seed=42, capture=lambda env, obs: obs)
     wrapped.reset(seed=42)
     action = np.array([.2, -.7])
     wrapped.step(action)
-    with pytest.raises(CandidateStop) as stopped:
-        wrapped.step(np.array([.5, .9]))
-    assert stopped.value.success
+    wrapped.step(np.array([.5, .9]))
+    assert wrapped.success
     action[:] = 0  # recording must not alias the caller's action buffer
     arrays = data.finish()
     np.testing.assert_array_equal(arrays["command__environment_action"], native.applied)
     np.testing.assert_array_equal(arrays["obs__joint_position"].ravel(), [0, 1, 2])
     np.testing.assert_array_equal(arrays["sim_time_ns"], [0, 50_000_000, 100_000_000])
-    assert arrays["terminated"].tolist() == [False, True]
+    assert not arrays["state__native_terminated"].any()
+    assert arrays["state__native_success"][1:].tolist() == [False, True]
     assert arrays["rewards"].tolist() == [1., 2.]
     with pytest.raises(CandidateStop, match="episode_already_completed"):
         wrapped.step(np.zeros(2))
     assert native.steps == 2
     with pytest.raises(ValueError, match="second reset"):
         wrapped.reset(seed=42)
+
+
+def test_ppo_publication_retains_through_last_success_and_records_original_horizon():
+    from local_platform.generation.maniskill_shared.ppo_runtime import PpoTrajectory
+
+    trajectory = PpoTrajectory(4, 100000, float("inf"))
+    trajectory.reset(frame())
+    for step, success in enumerate((True, False, True, False), start=1):
+        trajectory.record(np.array([step]), frame(step), float(step), success, step == 4, success, step)
+    trajectory.retain_through_last_success()
+    assert trajectory.outcome() == {"first_success_step": 1, "last_success_step": 3,
+                                    "success_at_end": True, "rollout_steps": 4, "success_at_horizon": False}
+    arrays = trajectory.finish()
+    assert arrays["sim_time_ns"].tolist() == [0, 1, 2, 3]
+    assert arrays["rewards"].tolist() == [1., 2., 3.]
+    assert arrays["state__native_success"].tolist() == [False, True, False, True]
+    assert arrays["state__native_truncated"].tolist() == [False] * 4
+    assert arrays["terminated"].tolist() == [False, False, True]
+
+
+def test_maniskill_native_signals_survive_success_loss_and_early_time_limit():
+    from local_platform.data_assets.dataset import validate_arrays
+
+    trajectory = ManiSkillTrajectory(3, 100000, float("inf"))
+    trajectory.reset(frame())
+    for step, success in enumerate((True, False, True), start=1):
+        trajectory.record(np.zeros(2), frame(step), 0., success, step >= 2, success, step)
+    arrays = trajectory.finish()
+    validate_arrays(arrays, profile={"benchmark_id": "maniskill"})
+    assert trajectory.outcome() == {"first_success_step": 1, "success_at_end": True}
+    assert arrays["state__native_success"].tolist() == [False, True, False, True]
+    assert arrays["state__native_terminated"].tolist() == [False, True, False, True]
+    assert arrays["state__native_truncated"].tolist() == [False, False, True, True]
+    assert arrays["terminated"].tolist() == [False, False, True]
+    assert not arrays["truncated"].any()
 
 
 def test_pinned_drawing_constructor_preserves_planner_options_without_gripper_flag():
@@ -112,11 +147,10 @@ def test_drawing_scene_preserves_every_actor_in_bounded_array_contract():
 
 
 def test_maniskill_step_budget_never_executes_extra_action():
-    native, data = FakeEnv(success_at=100), buffer(max_steps=1)
+    native, data = FakeEnv(success_at=100), ManiSkillTrajectory(1, 1000000, time.monotonic() + 30)
     wrapped = RecordingEnv(native, data, seed=42, capture=lambda env, obs: obs)
     wrapped.reset(seed=42)
-    with pytest.raises(CandidateStop, match="step_budget"):
-        wrapped.step(np.zeros(2))
+    wrapped.step(np.zeros(2))
     with pytest.raises(CandidateStop, match="step_budget"):
         wrapped.step(np.zeros(2))
     assert native.steps == 1

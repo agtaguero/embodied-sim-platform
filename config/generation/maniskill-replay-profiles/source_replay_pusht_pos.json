@@ -102,7 +102,7 @@
       "state_fields_scope": "complete privileged five-leaf native get_state_dict; fixed task transforms/masks are not serialized; excluded from policy observations",
       "task_extra_state_policy": "official reset constructs fixed goal transforms, 64x64 pseudo-render masks and goal actors; verify source goals agree within 1e-5 metres/native values; restore exact source state once; retain unsaved task attributes unchanged, without repair or geometric acceptance",
       "native_success_definition": "ManiSkill PushT evaluate/info.success: pseudo_render_intersection() >= 0.90 only",
-      "end_condition": "first current native success; otherwise native horizon 100 or request budget; T+1 terminal frame"
+      "end_condition": "complete source action sequence with final native success; native horizon 100"
     },
     "dependency_field": "ik_dependencies",
     "verify_numpy_overlay": false,
@@ -130,7 +130,7 @@
       "native_ik": "GPU delta Levenberg-Marquardt, lambda1e-4, alpha1; no adapter IK",
       "horizon": 100,
       "reward_mode": "normalized_dense",
-      "compatibility_scope": "current ManiSkill 3.0.1 first-success replay; not historical physics equivalence"
+      "compatibility_scope": "current ManiSkill 3.0.1 complete source replay; not historical physics equivalence"
     },
     "replay_metrics": {
       "initial_state_max_abs_error": "initial_state_max_abs_error",

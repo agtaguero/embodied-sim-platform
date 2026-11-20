@@ -169,6 +169,9 @@ def test_shared_generation_preserves_binding_and_reclaims_environment(monkeypatc
         events.append('episode')
         if failure == 'episode':
             raise ValueError('native episode failure')
+        buffer.reset({'obs__qpos': np.zeros(1)})
+        for step, command in enumerate(selected_actions, start=1):
+            buffer.record(command, {'obs__qpos': np.zeros(1)}, 0.0, False, False, step == len(selected_actions), step)
         return {'recorded': True}, replay
     def loop(spec, output_dir, emit, candidate, **kwargs):
         with pytest.raises(RuntimeError, match='cannot download'):

@@ -14,12 +14,12 @@ from local_platform.generation.native_ppo import assets, official
 from tests.generation.runtime_layout_identity_baseline import retired_provider_identity
 
 
-def test_normalized_commands_preserve_order_and_clip_without_changing_policy_output():
-    raw = np.array([[-3, -.7, .25, 0, .9, 1.2, -1, 4]], dtype=np.float64)
+def test_raw_commands_preserve_actor_output_and_order():
+    raw = np.array([[-3, -.7, .25, 0, .9, 1.2, -1, 4]], dtype=np.float32)
     original = raw.copy()
-    command = native_ppo.normalized_command(raw)
+    command = native_ppo.raw_command(raw)
     assert command.shape == (8,) and command.dtype == np.float32
-    np.testing.assert_array_equal(command, np.array([-1, -.7, .25, 0, .9, 1, -1, 1], dtype=np.float32))
+    np.testing.assert_array_equal(command, original[0])
     np.testing.assert_array_equal(raw, original)
     assert not np.shares_memory(command, raw)
 
@@ -31,7 +31,7 @@ def test_normalized_commands_preserve_order_and_clip_without_changing_policy_out
 ], ids=['unbatched', 'nonfinite', 'nonnumeric'])
 def test_invalid_policy_commands_are_rejected(action):
     with pytest.raises(ValueError):
-        native_ppo.normalized_command(action)
+        native_ppo.raw_command(action)
 
 
 def test_state_snapshot_keeps_official_flatten_order_and_copies_values():

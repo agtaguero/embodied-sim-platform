@@ -9,8 +9,8 @@ import os
 
 import numpy as np
 
-from .native import CandidateStop, EpisodeBuffer, generation_loop
-from .maniskill_shared.common import RecordingEnv, _runtime_paths
+from .native import CandidateStop, generation_loop
+from .maniskill_shared.common import ManiSkillTrajectory, RecordingEnv, _runtime_paths
 
 
 SOLVERS = {
@@ -90,29 +90,23 @@ def generate(spec, output_dir, emit):
 
     def run_candidate(index, seed, deadline, remaining_bytes):
         env = None
-        buffer = EpisodeBuffer(request["max_steps"], remaining_bytes, deadline)
+        buffer = ManiSkillTrajectory(request["max_steps"], remaining_bytes, deadline)
         try:
             if planner_seed is not None:
                 planner_seed(seed)
             kwargs = dict(num_envs=1, obs_mode="rgb", control_mode="pd_joint_pos",
                           reward_mode=task["default_reward_mode"], sim_backend="physx_cpu",
                           render_backend="gpu", render_mode=None,
-                          sensor_configs={"width": 128, "height": 128, "shader_pack": "minimal"},
-                          max_episode_steps=int(request["max_steps"]))
+                          sensor_configs={"shader_pack": "minimal"})
             if not task.get("fixed_robot"):
                 kwargs["robot_uids"] = robot
             env = gym.make(task_id, **kwargs)
             recording = RecordingEnv(env, buffer, seed)
-            try:
-                result = solve(recording, seed=seed, debug=False, vis=False)
-            except CandidateStop as exc:
-                if not exc.success:
-                    raise
-            else:
-                if isinstance(result, (int, np.integer)) and result == -1:
-                    raise CandidateStop("motion_plan_failed")
-                if not recording.success:
-                    raise CandidateStop("native_task_failure")
+            result = solve(recording, seed=seed, debug=False, vis=False)
+            if isinstance(result, (int, np.integer)) and result == -1:
+                raise CandidateStop('motion_plan_failed')
+            if not recording.success:
+                raise CandidateStop('native_task_failure')
             native = env.unwrapped
             joint_names = list(native.agent.arm_joint_names)
             observed_joints = list(native.agent.robot.get_active_joints())
@@ -123,7 +117,7 @@ def generate(spec, output_dir, emit):
             profile = dict(benchmark_id="maniskill", backend_id="sapien", robot_id=robot,
                            control_mode="pd_joint_pos", control_frequency_hz=float(native.control_freq),
                            physics_frequency_hz=float(native.sim_freq), observation_mode="rgb+proprioception",
-                           camera_resolution=[128, 128],
+                           camera_resolution=list(buffer.frames[0]["obs__rgb_base_camera"].shape[1::-1]),
                            observation_fields={
                                "rgb_*": {"layout": "HWC", "channels": "RGB", "dtype": "uint8", "range": [0, 255]},
                                "qpos": {"joint_order": observed_order, "units": observed_units,
@@ -140,7 +134,7 @@ def generate(spec, output_dir, emit):
                                "actors_*": "world xyz(m), quaternion(wxyz), linear velocity(m/s), angular velocity(rad/s)",
                                "articulations_*": "world root xyz(m), quaternion(wxyz), root linear velocity(m/s), root angular velocity(rad/s), qpos, qvel; robot joint order/units match observation_fields",
                                "static_actors": "native get_state_dict omits static actors; native reset(seed) reconstructs them"},
-                           end_condition="first native success; complete terminal frame retained")
+                           end_condition="complete official solver trajectory with final native success")
             if "state__actors_packed" in buffer.frames[0]:
                 profile["state_actor_order"] = sorted(native.get_state_dict()["actors"])
                 profile["state_fields_layout"]["actors_packed"] = (
@@ -153,6 +147,7 @@ def generate(spec, output_dir, emit):
                               solver_module=solve.__module__, seed_scope={"environment": True, "python": True,
                               "numpy": True, "torch": True, "mplib_global": planner_seed is not None},
                               initialization="native reset(seed), initial full state recorded in state__ fields")
+            quality.update(buffer.outcome())
             return buffer.finish(), profile, quality, provenance
         finally:
             if env is not None:

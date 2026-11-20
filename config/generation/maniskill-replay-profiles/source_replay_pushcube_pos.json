@@ -112,7 +112,7 @@
       "state_fields_scope": "complete privileged native get_state_dict; excluded from policy observations",
       "task_state_policy": "goal_region is a serialized actor derived from initial cube XY + [0.2,0], z=0.001; restore exact source goal and all physical state once; no goal reconstruction; current reward reached mask is recomputed per step, no persistent reward-history state; official arm/gripper use_target=False and interpolate=False require no controller history",
       "native_success_definition": "ManiSkill PushCube evaluate/info.success: cube-goal xy distance < 0.1 metres AND cube z < 0.025 metres; no static or grasp predicate",
-      "end_condition": "first current native success; otherwise native horizon 50 or request budget; T+1 terminal frame"
+      "end_condition": "complete source action sequence with final native success; native horizon 50"
     },
     "dependency_field": "runtime_dependencies",
     "verify_numpy_overlay": true,
@@ -138,7 +138,7 @@
       "native_ik": "GPU delta Levenberg-Marquardt, lambda1e-4, alpha1; no adapter IK",
       "horizon": 50,
       "reward_mode": "normalized_dense",
-      "compatibility_scope": "current ManiSkill 3.0.1 singleton first-success replay; not historical physics/reward/visual equivalence",
+      "compatibility_scope": "current ManiSkill 3.0.1 singleton complete source replay; not historical physics/reward/visual equivalence",
       "camera_boundary": "current native base_camera pose retained with 128x128 minimal shader RGB; no historical image equivalence asserted"
     },
     "replay_metrics": {

@@ -108,13 +108,13 @@ def joint_profile(native, parameters):
             'units': ['normalized_-1_1'] * 8, 'normalize_action': True,
             'arm_mapping': 'measured qpos + 0.1 * normalized command radians; use_target=False',
             'gripper_mapping': 'absolute finger target = 0.015 + 0.025 * normalized command metres; finger2 mimics finger1',
-            'policy_output': 'deterministic official actor_mean; finite checked then clipped [-1,1] as native controller does',
+            'policy_output': 'raw deterministic official actor_mean; clipped by the native controller',
             'applied_at': 'one native env.step per transition'}},
         state_fields_scope=f"privileged native get_state_dict; policy uses only native {parameters['state_dimension']}D state",
         state_fields_layout={'actors_*': 'world xyz(m), quaternion(wxyz), linear velocity(m/s), angular velocity(rad/s)',
             'articulations_*': 'world root pose/velocity, qpos and qvel in observation joint order'},
-        end_condition=f"first native success with complete terminal frame; otherwise native horizon {parameters['horizon']} or request budget",
-        official_evaluation_difference=f"platform stops at first native success; official script evaluates {parameters['horizon']} steps with ignore_terminations",
+        end_condition='run the full evaluation horizon and retain transitions through the last native success',
+
         official_demonstration_commit=next(iter(parameters['modes'].values()))['official_demonstration_commit'],
         compatibility_scope='new rollout under fixed ManiSkill 3.0.1, not replication of historical 1024-environment evaluation')
 

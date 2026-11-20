@@ -119,7 +119,7 @@
       "state_fields_scope": "complete privileged native get_state_dict; reward-only reached_status is not serialized; excluded from policy observations",
       "task_reward_history": "official reset initializes reached_status=0; native reward updates it; absent from serialized scene state and never restored by this adapter",
       "native_success_definition": "ManiSkill RollBall evaluate/info.success: ball-goal xy distance < 0.1 metres",
-      "end_condition": "first current native success; otherwise native horizon 80 or request budget; T+1 terminal frame"
+      "end_condition": "complete source action sequence with final native success; native horizon 80"
     },
     "dependency_field": "ik_dependencies",
     "verify_numpy_overlay": false,
@@ -148,7 +148,7 @@
       "native_ik": "GPU delta Levenberg-Marquardt, lambda1e-4, alpha1; no adapter IK",
       "horizon": 80,
       "reward_mode": "normalized_dense",
-      "compatibility_scope": "current ManiSkill 3.0.1 first-success replay; not historical physics equivalence"
+      "compatibility_scope": "current ManiSkill 3.0.1 complete source replay; not historical physics equivalence"
     },
     "replay_metrics": {
       "initial_state_max_abs_error": "initial_state_max_abs_error",

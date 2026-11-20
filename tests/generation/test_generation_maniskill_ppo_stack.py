@@ -11,7 +11,8 @@ from tests.generation.ppo_native_types import CONTROLLERS, native_controller_typ
 
 from local_platform.generation import catalog, native_ppo_stack, provider_registry
 from local_platform.generation.native_ppo_stack import assets, policy
-from local_platform.generation.native import CandidateStop, EpisodeBuffer
+from local_platform.generation.maniskill_shared.common import ManiSkillTrajectory
+from local_platform.generation.native import CandidateStop
 from local_platform.generation.acceptance import admission_evidence_fields
 from tests.generation.runtime_layout_identity_baseline import retired_provider_identity
 
@@ -64,18 +65,17 @@ def test_all_modes_record_and_submit_exact_actor_values_with_native_success():
                     'success': True, 'is_robot_static': False, 'is_grasped': False}
 
         env = Env()
-        buffer = EpisodeBuffer(max_steps=50, max_bytes=4096, deadline=float('inf'))
+        buffer = ManiSkillTrajectory(max_steps=50, max_bytes=4096, deadline=float('inf'))
         recorder = native_ppo_stack.RawPolicyRecordingEnv(env, buffer, seed=42,
             capture=lambda env, obs: {'obs__policy_state': native_ppo_stack.policy_state(obs)})
         recorder.reset(seed=42)
-        with pytest.raises(CandidateStop) as stopped:
-            recorder.step(native_ppo_stack.raw_command(raw, mode))
-        assert stopped.value.success and stopped.value.reason == 'native_success'
+        recorder.step(native_ppo_stack.raw_command(raw, mode))
+        assert recorder.success
         np.testing.assert_array_equal(env.received[0], raw[0])
         result = buffer.finish()
         np.testing.assert_array_equal(result['command__environment_action'], raw)
         assert result['obs__policy_state'].shape == (2, 48)
-        assert buffer.terminated == [True] and buffer.truncated == [False]
+        assert not buffer.frames[-1]['state__native_terminated'] and buffer.frames[-1]['state__native_truncated']
         with pytest.raises(CandidateStop, match='episode_already_completed'):
             recorder.step(native_ppo_stack.raw_command(raw, mode))
         assert len(env.received) == 1
@@ -90,8 +90,7 @@ def test_all_modes_record_and_submit_exact_actor_values_with_native_success():
             ('extra.tcp_to_cubeA_pos', 39, 42), ('extra.tcp_to_cubeB_pos', 42, 45),
             ('extra.cubeA_to_cubeB_pos', 45, 48)]
         assert fields['dimension'] == 48
-        assert '50' in description['end_condition']
-        assert '50' in description['official_evaluation_difference']
+        assert description['end_condition'] == 'run the full evaluation horizon and retain transitions through the last native success'
         assert 'not grasped' in description['native_success_definition']
         assert 'static' in description['native_success_definition']
         assert 'UniformPlacementSampler' in description['native_initialization']

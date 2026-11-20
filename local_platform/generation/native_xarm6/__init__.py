@@ -10,8 +10,8 @@ from pathlib import Path
 
 import numpy as np
 
-from ..native import CandidateStop, EpisodeBuffer, array, generation_loop
-from ..maniskill_shared.common import RecordingEnv, _runtime_paths
+from ..native import CandidateStop, array, generation_loop
+from ..maniskill_shared.common import ManiSkillTrajectory, RecordingEnv, _runtime_paths
 from .assets import ARM_JOINTS, COMMAND_JOINTS, FINGER_JOINTS, PASSIVE_JOINTS, SOLVERS, verify_assets
 
 PROVIDER = 'maniskill_xarm6_motionplanning'
@@ -75,7 +75,7 @@ def profile(native):
         state_fields_layout={'actors_*': 'world xyz(m), quaternion(wxyz), linear velocity(m/s), angular velocity(rad/s)',
             'articulations_*': 'world root xyz(m), quaternion(wxyz), root linear velocity(m/s), root angular velocity(rad/s), qpos(rad), qvel(rad/s); joint order matches observation_fields',
             'static_actors': 'native reset(seed) reconstructs fixed table and ground'},
-        end_condition='first native success; complete terminal frame retained')
+        end_condition='complete official solver trajectory with final native success')
 
 
 def generate(spec, output_dir, emit):
@@ -116,7 +116,7 @@ def generate(spec, output_dir, emit):
 
     def candidate(index, seed, deadline, remaining_bytes):
         env = None
-        buffer = EpisodeBuffer(request['max_steps'], remaining_bytes, deadline)
+        buffer = ManiSkillTrajectory(request['max_steps'], remaining_bytes, deadline)
         try:
             if planner_seed is not None:
                 planner_seed(seed)
@@ -125,25 +125,21 @@ def generate(spec, output_dir, emit):
             reward_mode = 'sparse' if task_id == 'PlugCharger-v1' else 'dense'
             env = gym.make(task_id, robot_uids=ROBOT, num_envs=1, obs_mode='rgb', control_mode='pd_joint_pos',
                 reward_mode=reward_mode, sim_backend='physx_cpu', render_backend='gpu', render_mode=None,
-                sensor_configs={'width': 128, 'height': 128, 'shader_pack': 'minimal'}, max_episode_steps=int(request['max_steps']))
+                sensor_configs={'width': 128, 'height': 128, 'shader_pack': 'minimal'})
             validate_controller(env.unwrapped, assets)
             recording = RecordingEnv(env, buffer, seed)
-            try:
-                result = solve(recording, seed=seed, debug=False, vis=False)
-            except CandidateStop as exc:
-                if not exc.success:
-                    raise
-            else:
-                if isinstance(result, (int, np.integer)) and result == -1:
-                    raise CandidateStop('motion_plan_failed')
-                if not recording.success:
-                    raise CandidateStop('native_task_failure')
+            result = solve(recording, seed=seed, debug=False, vis=False)
+            if isinstance(result, (int, np.integer)) and result == -1:
+                raise CandidateStop('motion_plan_failed')
+            if not recording.success:
+                raise CandidateStop('native_task_failure')
             quality = dict(native_success=True, native_success_definition='ManiSkill evaluate/info.success',
                 steps=buffer.steps, complete_episode=True, finite=True, reward_available=True, initial_state_success=False)
             provenance = dict(backend='SAPIEN', runtime_version='3.0.1', provider=PROVIDER, solver_module=solve.__module__,
                 robot_id=ROBOT, sim_backend='physx_cpu', reward_mode=reward_mode,
                 seed_scope={'environment': True, 'python': True, 'numpy': True, 'torch': True, 'mplib_global': planner_seed is not None},
                 initialization='native reset(seed), initial full state recorded in state__ fields')
+            quality.update(buffer.outcome())
             return buffer.finish(), profile(env.unwrapped), quality, provenance
         finally:
             if env is not None:

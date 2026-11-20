@@ -5,12 +5,13 @@ import importlib.metadata
 
 import numpy as np
 
-from ..maniskill_shared.common import RecordingEnv, _runtime_paths, observation_frame
+from ..maniskill_shared.common import _runtime_paths, observation_frame
 from ..maniskill_shared.ppo_panda import ARM_JOINTS as ARM_JOINTS
 from ..maniskill_shared.ppo_panda import FINGER_JOINTS as FINGER_JOINTS
 from ..maniskill_shared.ppo_panda import panda_profile, validate_joint
-from ..maniskill_shared.ppo_runtime import installed_assets_only, make_environment, policy_rollout, prepare_runtime
-from ..native import EpisodeBuffer, array, generation_loop
+from ..maniskill_shared.ppo_runtime import PpoTrajectory, installed_assets_only, make_environment, policy_rollout, prepare_runtime
+from ..native import array, generation_loop
+from ..maniskill_shared import ppo_recording
 from .assets import PARAMETERS, REVISION, verify_assets
 from .official import load_policy
 
@@ -27,13 +28,8 @@ def policy_state(obs):
     return state[0].copy()
 
 
-def normalized_command(action):
-    command = array(action)
-    if command.shape != (1, 8) or not np.issubdtype(command.dtype, np.floating):
-        raise ValueError('PPO requires actor_mean with shape (1, 8)')
-    # The native controller clips each normalized component before scaling. Do
-    # this explicitly for RecordingEnv while retaining the same physical input.
-    return np.clip(command[0], -1, 1).astype(np.float32)
+def raw_command(action):
+    return ppo_recording.raw_command(action, 'pd_joint_delta_pos', PARAMETERS['modes'], 'PickCube')
 
 
 def capture(env, obs):
@@ -66,16 +62,16 @@ def generate(spec, output_dir, emit):
 
     def candidate(index, seed, deadline, remaining_bytes):
         env = None
-        buffer = EpisodeBuffer(min(int(request['max_steps']), HORIZON), remaining_bytes, deadline)
+        buffer = PpoTrajectory(min(int(request['max_steps']), HORIZON), remaining_bytes, deadline)
         try:
             env = make_environment(gym, task_id='PickCube-v1', robot_id='panda', mode='pd_joint_delta_pos', horizon=HORIZON)
             native = env.unwrapped
             validate_native(native, assets)
             policy.to(native.device)
-            recording = RecordingEnv(env, buffer, seed, capture=capture)
+            recording = ppo_recording.RawPolicyRecordingEnv(env, buffer, seed, capture=capture)
             obs, _ = recording.reset(seed=seed)
             policy_rollout(recording, obs, policy, torch, buffer,
-                policy_state=policy_state, command=normalized_command)
+                policy_state=policy_state, command=raw_command)
             quality = dict(native_success=True, native_success_definition='ManiSkill evaluate/info.success',
                 steps=buffer.steps, complete_episode=True, finite=True, reward_available=True, initial_state_success=False)
             provenance = dict(backend='SAPIEN', runtime_version='3.0.1', provider=PROVIDER,
@@ -84,11 +80,12 @@ def generate(spec, output_dir, emit):
                 official_demonstration_commit='baab60ede2e89167c1b7aaed41a9aa8e690a9d1e',
                 policy_loading='unchanged layer_init+Agent AST from hash-verified complete official v3.0.1 source; strict checkpoint load',
                 robot_id='panda', sim_backend='physx_cuda', policy_observation_mode='state', policy_state_dimension=42,
-                deterministic_actor=True, normalized_action_clipping=True, horizon=HORIZON,
+                deterministic_actor=True, recording_clipping=False, horizon=HORIZON,
                 reward_mode='normalized_dense', native_environments=1,
                 seed_scope={'environment': True, 'python': True, 'numpy': True, 'torch': True},
                 initialization='native reset(seed), initial full state recorded in state__ fields',
-                compatibility_scope='current v3.0.1 native compatibility; first-success episodes, not historical 1024-env evaluation')
+                compatibility_scope='current v3.0.1 native compatibility; complete single-environment evaluation, published through last native success')
+            quality.update(buffer.outcome())
             return buffer.finish(), profile(native), quality, provenance
         finally:
             if env is not None:

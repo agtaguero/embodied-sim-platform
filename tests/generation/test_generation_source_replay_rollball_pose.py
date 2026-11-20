@@ -8,7 +8,8 @@ import numpy as np
 import pytest
 
 from local_platform.generation import catalog, provider_registry, source_replay
-from local_platform.generation.native import CandidateStop, EpisodeBuffer
+from local_platform.generation.maniskill_shared.common import ManiSkillTrajectory
+from local_platform.generation.native import CandidateStop
 from local_platform.generation.source_replay_rollball_pose import runtime, source
 
 
@@ -108,29 +109,30 @@ def capture(env, obs):
 
 
 def buffer(max_steps=80):
-    return EpisodeBuffer(max_steps, 10**7, time.monotonic() + 60)
+    return ManiSkillTrajectory(max_steps, 10**7, time.monotonic() + 60)
 
 
-def test_replay_restores_once_submits_exact_prefix_and_retains_terminal_observation(tmp_path):
+def test_replay_restores_once_submits_all_actions_and_retains_terminal_observation(tmp_path):
     fixed, episode, expected = episode_fixture(tmp_path)
     actions, initial = source.load_episode(fixed, episode)
-    env = ReplayEnv(initial)
+    env = ReplayEnv(initial, success_at=len(actions))
     arrays, result = runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
     assert env.resets == [episode['seed']] and len(env.restores) == 1
-    assert np.asarray(env.commands).tobytes() == expected[:2].tobytes()
-    assert arrays['command__environment_action'].tobytes() == expected[:2].tobytes()
+    assert np.asarray(env.commands).tobytes() == expected.tobytes()
+    assert arrays['command__environment_action'].tobytes() == expected.tobytes()
     assert actions.tobytes() == expected.tobytes()
-    assert arrays['obs__qpos'].shape == (3, 9)
-    assert arrays['state__articulations_panda'].shape == (3, 31)
-    assert arrays['obs__rgb_base_camera'][:, 0, 0, 0].tolist() == [0, 1, 2]
-    assert arrays['terminated'].tolist() == [False, True]
-    assert arrays['truncated'].tolist() == [False, False]
-    assert arrays['sim_time_ns'].tolist() == [0, 50000000, 100000000]
+    assert arrays['obs__qpos'].shape == (4, 9)
+    assert arrays['state__articulations_panda'].shape == (4, 31)
+    assert arrays['obs__rgb_base_camera'][:, 0, 0, 0].tolist() == [0, 1, 2, 3]
+    assert arrays['state__native_success'][1:].tolist() == [False, False, True]
+    assert not arrays['state__native_terminated'].any()
+    assert arrays['truncated'].tolist() == [False] * 3
+    assert arrays['sim_time_ns'].tolist() == [0, 50000000, 100000000, 150000000]
     assert result['initial_state_max_abs_error'] == 0
-    assert env.reward_history_before_step == [0.0, 1.0] and env.reached_status.tolist() == [1.0]
-    assert {key: value.shape for key, value in arrays.items() if key.startswith('state__')} == {
-        'state__actors_ball': (3, 13), 'state__actors_goal_region': (3, 13),
-        'state__actors_table-workspace': (3, 13), 'state__articulations_panda': (3, 31)}
+    assert env.reward_history_before_step == [0.0, 1.0, 1.0] and env.reached_status.tolist() == [1.0]
+    assert {key: value.shape for key, value in arrays.items() if key.startswith('state__') and not key.startswith('state__native_')} == {
+        'state__actors_ball': (4, 13), 'state__actors_goal_region': (4, 13),
+        'state__actors_table-workspace': (4, 13), 'state__articulations_panda': (4, 31)}
     assert arrays['state__articulations_panda'][0, :7].tobytes() == initial['articulations']['panda'][0, :7].tobytes()
     assert env.state['articulations']['panda'][0, :7].tobytes() == initial['articulations']['panda'][0, :7].tobytes()
 
@@ -165,11 +167,11 @@ def test_native_ball_goal_success_needs_neither_stationary_robot_nor_reward_hist
             result = super().step(command)
             self.reached_status[:] = 0  # Success can precede the reward reaching phase.
             return result
-    env = MovingSuccessEnv(initial, success_at=1)
+    env = MovingSuccessEnv(initial, success_at=len(actions))
     env.agent = SimpleNamespace(is_static=lambda *args: False)
     arrays, _ = runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
-    assert len(env.commands) == 1 and env.reached_status.tolist() == [0.0]
-    assert arrays['terminated'].tolist() == [True] and arrays['obs__qvel'][-1].any()
+    assert len(env.commands) == len(actions) and env.reached_status.tolist() == [0.0]
+    assert arrays['state__native_success'][1:][-1] and arrays['obs__qvel'][-1].any()
 
 
 def test_request_cannot_extend_native_horizon(tmp_path):

@@ -9,7 +9,8 @@ import pytest
 
 from local_platform.generation import catalog, native_ppo_lift, provider_registry
 from local_platform.generation.native_ppo_lift import assets, policy
-from local_platform.generation.native import CandidateStop, EpisodeBuffer
+from local_platform.generation.maniskill_shared.common import ManiSkillTrajectory
+from local_platform.generation.native import CandidateStop
 from local_platform.generation.acceptance import admission_evidence_fields
 
 MODES = ('pd_ee_delta_pose', 'pd_joint_delta_pos')
@@ -61,18 +62,17 @@ def test_all_modes_record_and_submit_exact_actor_values_with_native_success():
                     'success': True, 'is_robot_static': False, 'is_grasped': False}
 
         env = Env()
-        buffer = EpisodeBuffer(max_steps=50, max_bytes=4096, deadline=float('inf'))
+        buffer = ManiSkillTrajectory(max_steps=50, max_bytes=4096, deadline=float('inf'))
         recorder = native_ppo_lift.RawPolicyRecordingEnv(env, buffer, seed=42,
             capture=lambda env, obs: {'obs__policy_state': native_ppo_lift.policy_state(obs)})
         recorder.reset(seed=42)
-        with pytest.raises(CandidateStop) as stopped:
-            recorder.step(native_ppo_lift.raw_command(raw, mode))
-        assert stopped.value.success and stopped.value.reason == 'native_success'
+        recorder.step(native_ppo_lift.raw_command(raw, mode))
+        assert recorder.success
         np.testing.assert_array_equal(env.received[0], raw[0])
         result = buffer.finish()
         np.testing.assert_array_equal(result['command__environment_action'], raw)
         assert result['obs__policy_state'].shape == (2, 32)
-        assert buffer.terminated == [True] and buffer.truncated == [False]
+        assert not buffer.frames[-1]['state__native_terminated'] and buffer.frames[-1]['state__native_truncated']
         with pytest.raises(CandidateStop, match='episode_already_completed'):
             recorder.step(native_ppo_lift.raw_command(raw, mode))
         assert len(env.received) == 1
@@ -85,8 +85,7 @@ def test_all_modes_record_and_submit_exact_actor_values_with_native_success():
             ('agent.qpos', 0, 9), ('agent.qvel', 9, 18), ('extra.tcp_pose', 18, 25),
             ('extra.obj_pose', 25, 32)]
         assert fields['dimension'] == 32
-        assert '50' in description['end_condition'] and '80' not in description['end_condition']
-        assert '50' in description['official_evaluation_difference']
+        assert description['end_condition'] == 'run the full evaluation horizon and retain transitions through the last native success'
         assert 'quaternion_to_matrix(peg.q), "XYZ")[:, 2]' in description['native_success_definition']
         assert 'abs(peg.z - 0.12) < 0.005' in description['native_success_definition']
         assert 'y-axis' in description['official_success_docstring_note']

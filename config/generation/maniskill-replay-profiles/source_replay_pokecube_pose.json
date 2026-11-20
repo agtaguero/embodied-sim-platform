@@ -118,7 +118,7 @@
       },
       "state_fields_scope": "complete privileged native get_state_dict; excluded from policy observations",
       "native_success_definition": "ManiSkill PokeCube evaluate/info.success: cube-goal xy distance < 0.05 metres AND agent.is_static(0.2); grasp/alignment are reward fields",
-      "end_condition": "first current native success; otherwise native horizon 50 or request budget; T+1 terminal frame"
+      "end_condition": "complete source action sequence with final native success; native horizon 50"
     },
     "dependency_field": "ik_dependencies",
     "verify_numpy_overlay": false,
@@ -143,7 +143,7 @@
       "native_ik": "GPU delta Levenberg-Marquardt, lambda1e-4, alpha1; no adapter IK",
       "horizon": 50,
       "reward_mode": "normalized_dense",
-      "compatibility_scope": "current ManiSkill 3.0.1 first-success replay; not historical physics equivalence"
+      "compatibility_scope": "current ManiSkill 3.0.1 complete source replay; not historical physics equivalence"
     },
     "replay_metrics": {
       "initial_state_max_abs_error": "initial_state_max_abs_error",

@@ -38,7 +38,7 @@ ManiSkill 2 软体任务和外部 ManiSkill-HAB 不属于此固定运行时，�
 共同源读取、有限候选绑定、同语义回放循环和 PPO 加载共用代码，任务特有初态与控制语义仍保留。
 YCB、SO100 等任务按实际机器人、相机、资产和来源配置，不套用其他任务的动作布局。
 
-2026-11-20 对 `maniskill.PickCube-v1.script.v1`（Panda、`pd_joint_pos`）做了单回合验收。
+2026-11-20 修复前对 `maniskill.PickCube-v1.script.v1`（Panda、`pd_joint_pos`）做了单回合验收。
 工作台主种子 42 派生的首个候选种子为 3844042475。将该候选种子直接交给 ManiSkill 3.0.1
 官方规划器后，两边都在第 93 步首次成功。前 93 条动作和含初态在内的 94 帧基座相机 RGB、
 关节位置、速度及所核对的场景状态逐值相同。平台在首次成功时结束，官方在第 94–96 步继续
@@ -49,10 +49,24 @@ YCB、SO100 等任务按实际机器人、相机、资产和来源配置，不�
 随后用相同预算创建的普通生成计划为 `READY`。逐字段计数、最后三条动作及产物摘要见
 [PickCube 单回合验收记录](../validation/validation-maniskill-pickcube-synthesis-20261120.json)。
 
-同日完成 61 项数据合成配方验收，覆盖 17 项运动规划、26 项 PPO 和 18 项官方源回放。
+同日的修复前基线覆盖 61 项数据合成配方，包括 17 项运动规划、26 项 PPO 和 18 项官方源回放。
 每项均取得一个原生成功回合并完成 LeRobot 读回，共 3,370 条训练样本。59 项取得原版参考轨迹，
 两个绘图任务的官方构造接口失败，另有适配后的诊断结果。逐配方的步数、动作与图像差异、
 末步成功和对照卡点见[完整验收矩阵](../validation/validation-maniskill-synthesis-matrix-20261120.md)。
+
+当前运动规划录到官方求解器返回，源回放执行所选演示的全部动作，两者均检查末步原生成功。
+PPO 先执行到配方时限，再按官方发布脚本保留到最后一次成功，整段从未成功时排除。
+`rollout_steps` 和 `success_at_horizon` 记录裁切前步数和时限末步状态。参见
+[ManiSkill 3.0.1 官方 PPO 演示后处理](https://github.com/haosulab/ManiSkill/blob/v3.0.1/scripts/data_generation/process_rl_trajectories.py)。
+质量记录中的 `first_success_step` 从 1 起算，
+`success_at_end` 记录最后一步的原生结果。PPO 标签为控制器接收的原始策略动作。
+绘图任务采用官方相机尺寸，源回放使用原始首帧物理状态和恢复后采样的首帧观测。
+
+第 `t` 条训练转移对应的官方信号位于原生数组
+`state__native_success[t+1]`、`state__native_terminated[t+1]`、`state__native_truncated[t+1]`。
+初态的三个占位值为假。LeRobot 中分别读取 `next.privileged_state.native_success`、
+`next.privileged_state.native_terminated` 和 `next.privileged_state.native_truncated`。
+平台的 `terminated`、`truncated` 保留数据集回合边界语义，历史数据按原格式读取。
 
 PushT 的 pd_ee_delta_pos v2 需要固定官方历史位置 IK 实现，不直接换成当前六维 DLS。
 源文件从 `.runtimes/sources/maniskill-pusht-controller/` 读取，准备工具为

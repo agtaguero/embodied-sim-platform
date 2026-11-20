@@ -117,7 +117,7 @@
       "state_fields_scope": "complete privileged native get_state_dict; excluded from policy observations",
       "task_state_policy": "procedural two-color peg half_size=[0.12,0.025,0.025], no target actor; source initial peg XY in [-0.1,0.1], z=0.025, q=euler2quat(pi/2,0,0); restore peg, table-workspace and Panda full physical state once; reward recomputes orientation, height, TCP distance and grasp each step, max3; no persistent task reward history; official arm/gripper use_target=False and interpolate=False require no controller history",
       "native_success_definition": "ManiSkill LiftPegUpright evaluate/info.success: e = matrix_to_euler_angles(quaternion_to_matrix(peg.pose.q), 'XYZ')[:,2]; abs(abs(e)-pi/2) < 0.08 AND abs(peg z-0.12) < 0.005 metres; no grasp, static or velocity predicate",
-      "end_condition": "first current native success; otherwise native horizon 50 or request budget; T+1 terminal frame"
+      "end_condition": "complete source action sequence with final native success; native horizon 50"
     },
     "dependency_field": "runtime_dependencies",
     "verify_numpy_overlay": true,
@@ -143,7 +143,7 @@
       "native_arm_controller": "PDJointPosController; current measured qpos plus scaled joint delta",
       "horizon": 50,
       "reward_mode": "normalized_dense",
-      "compatibility_scope": "current ManiSkill 3.0.1 singleton first-success replay; not historical physics/reward/visual equivalence",
+      "compatibility_scope": "current ManiSkill 3.0.1 singleton complete source replay; not historical physics/reward/visual equivalence",
       "camera_boundary": "current native base_camera pose retained with 128x128 minimal shader RGB; historical coordinates match but no image equivalence asserted",
       "historical_task_boundary": "historical baab60e and current v3.0.1 agree for eight audited task methods including executable Euler XYZ index2/height success and reward max3; table renderer AABB versus saved constants differs; no whole-scene physics/reward/RGB equivalence"
     },

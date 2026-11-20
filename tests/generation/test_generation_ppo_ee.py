@@ -7,7 +7,8 @@ import pytest
 
 from local_platform.generation.maniskill_shared import ppo_assets
 from local_platform.generation import catalog, native_ppo_ee, provider_registry
-from local_platform.generation.native import CandidateStop, EpisodeBuffer
+from local_platform.generation.maniskill_shared.common import ManiSkillTrajectory
+from local_platform.generation.native import CandidateStop
 from local_platform.generation.native_ppo_ee import assets
 from tests.generation.runtime_layout_identity_baseline import retired_provider_identity
 
@@ -67,21 +68,21 @@ def test_raw_recording_preserves_native_bounds_commands_and_first_success_frame(
             return np.array([1], dtype=np.float32), .5, False, True, {'success': True}
 
     env = NativeEnv()
-    buffer = EpisodeBuffer(max_steps=5, max_bytes=4096, deadline=float('inf'))
+    buffer = ManiSkillTrajectory(max_steps=5, max_bytes=4096, deadline=float('inf'))
     recorder = native_ppo_ee.RawPolicyRecordingEnv(
         env, buffer, seed=19, capture=lambda env, obs: {'obs__qpos': obs})
     recorder.reset(seed=19)
     command = np.array([1.5, -.25, -2, 2, .5, 0, 1.2], dtype=np.float32)
-    with pytest.raises(CandidateStop) as stopped:
-        recorder.step(command)
-    assert stopped.value.reason == 'native_success' and stopped.value.success
+    recorder.step(command)
+    assert recorder.success
     assert recorder.success and recorder.last_info == {'success': True}
     assert len(env.received) == 1 and env.received[0].dtype == np.float32
     np.testing.assert_array_equal(env.received[0], command)
     np.testing.assert_array_equal(env.single_action_space.low, np.full(7, -1, dtype=np.float32))
     np.testing.assert_array_equal(env.single_action_space.high, np.ones(7, dtype=np.float32))
     assert buffer.steps == 1 and len(buffer.frames) == 2
-    assert buffer.terminated == [True] and buffer.truncated == [False]
+    assert not buffer.frames[-1]['state__native_terminated'] and buffer.frames[-1]['state__native_truncated']
+    np.testing.assert_array_equal(buffer.finish()['state__native_success'][1:], [True])
     with pytest.raises(CandidateStop, match='episode_already_completed'):
         recorder.step(command)
     assert len(env.received) == 1

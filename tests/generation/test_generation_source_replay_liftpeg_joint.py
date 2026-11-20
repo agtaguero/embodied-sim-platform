@@ -8,7 +8,8 @@ import numpy as np
 import pytest
 
 from local_platform.generation import catalog, provider_registry, source_replay
-from local_platform.generation.native import CandidateStop, EpisodeBuffer
+from local_platform.generation.maniskill_shared.common import ManiSkillTrajectory
+from local_platform.generation.native import CandidateStop
 from local_platform.generation.source_replay_liftpeg_joint import runtime, source
 
 
@@ -100,28 +101,29 @@ def capture(env, obs):
 
 
 def buffer(max_steps=50):
-    return EpisodeBuffer(max_steps, 10**7, time.monotonic() + 60)
+    return ManiSkillTrajectory(max_steps, 10**7, time.monotonic() + 60)
 
 
-def test_replay_restores_once_submits_exact_prefix_and_retains_terminal_observation(tmp_path):
+def test_replay_restores_once_submits_all_actions_and_retains_terminal_observation(tmp_path):
     fixed, episode, expected = episode_fixture(tmp_path)
     actions, initial = source.load_episode(fixed, episode)
-    env = ReplayEnv(initial)
+    env = ReplayEnv(initial, success_at=len(actions))
     arrays, result = runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
     assert env.resets == [episode['seed']] and len(env.restores) == 1
-    assert np.asarray(env.commands).tobytes() == expected[:2].tobytes()
-    assert arrays['command__environment_action'].tobytes() == expected[:2].tobytes()
+    assert np.asarray(env.commands).tobytes() == expected.tobytes()
+    assert arrays['command__environment_action'].tobytes() == expected.tobytes()
     assert actions.tobytes() == expected.tobytes()
-    assert arrays['obs__qpos'].shape == (3, 9)
-    assert arrays['state__articulations_panda'].shape == (3, 31)
-    assert arrays['obs__rgb_base_camera'][:, 0, 0, 0].tolist() == [0, 1, 2]
-    assert arrays['terminated'].tolist() == [False, True]
-    assert arrays['truncated'].tolist() == [False, False]
-    assert arrays['sim_time_ns'].tolist() == [0, 50000000, 100000000]
+    assert arrays['obs__qpos'].shape == (4, 9)
+    assert arrays['state__articulations_panda'].shape == (4, 31)
+    assert arrays['obs__rgb_base_camera'][:, 0, 0, 0].tolist() == [0, 1, 2, 3]
+    assert arrays['state__native_success'][1:].tolist() == [False, False, True]
+    assert not arrays['state__native_terminated'].any()
+    assert arrays['truncated'].tolist() == [False] * 3
+    assert arrays['sim_time_ns'].tolist() == [0, 50000000, 100000000, 150000000]
     assert result['initial_state_max_abs_error'] == 0
-    assert {key: value.shape for key, value in arrays.items() if key.startswith('state__')} == {
-        'state__actors_peg': (3, 13),
-        'state__actors_table-workspace': (3, 13), 'state__articulations_panda': (3, 31)}
+    assert {key: value.shape for key, value in arrays.items() if key.startswith('state__') and not key.startswith('state__native_')} == {
+        'state__actors_peg': (4, 13),
+        'state__actors_table-workspace': (4, 13), 'state__articulations_panda': (4, 31)}
     for category, values in initial.items():
         for key, value in values.items():
             assert env.restores[0][category][key].tobytes() == value.tobytes()
@@ -395,12 +397,12 @@ def test_native_peg_rotation_and_height_result_is_authoritative(tmp_path, euler_
     env = PegEnv(initial)
     if succeeds:
         arrays, _ = runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
-        assert len(env.commands) == 1
-        assert arrays['command__environment_action'].tobytes() == expected[:1].tobytes()
-        assert arrays['state__actors_peg'].shape == (2, 13)
+        assert len(env.commands) == len(actions)
+        assert arrays['command__environment_action'].tobytes() == expected.tobytes()
+        assert arrays['state__actors_peg'].shape == (len(actions) + 1, 13)
         assert arrays['state__actors_peg'][-1, 2] == np.float32(height)
         assert arrays['state__actors_peg'][-1, 3:7].tobytes() == np.array([.5, -.5, .5, .5], np.float32).tobytes()
-        assert arrays['terminated'].tolist() == [True]
+        assert arrays['state__native_success'][1:].all() and not arrays['state__native_terminated'].any()
     else:
         with pytest.raises(CandidateStop, match='source_actions_exhausted_without_native_success'):
             runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)

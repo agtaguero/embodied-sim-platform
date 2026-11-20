@@ -12,7 +12,8 @@ from tests.generation.ppo_native_types import CONTROLLERS, native_controller_typ
 from local_platform.generation import catalog, native_ppo_pusht, provider_registry
 from local_platform.generation.native_ppo_pusht import assets, policy
 from local_platform.generation.native_ppo_pusht.validation import ARM_JOINTS, validate_native
-from local_platform.generation.native import CandidateStop, EpisodeBuffer
+from local_platform.generation.maniskill_shared.common import ManiSkillTrajectory
+from local_platform.generation.native import CandidateStop
 from local_platform.generation.acceptance import admission_evidence_fields
 
 MODES = ('pd_ee_delta_pos', 'pd_ee_delta_pose', 'pd_joint_delta_pos')
@@ -50,12 +51,11 @@ def test_arm_only_raw_commands_and_complete_success_frame(mode, dimension):
             return np.ones((1, 31), dtype=np.float32), 1., False, True, {
                 'success': True, 'is_robot_static': False, 'is_grasped': False, 'ee_returned': False}
 
-    buffer = EpisodeBuffer(max_steps=100, max_bytes=10000, deadline=float('inf'))
+    buffer = ManiSkillTrajectory(max_steps=100, max_bytes=10000, deadline=float('inf'))
     recorder = native_ppo_pusht.RawPolicyRecordingEnv(Env(), buffer, 42, capture=native_ppo_pusht.capture)
     recorder.reset(seed=42)
-    with pytest.raises(CandidateStop) as stopped:
-        recorder.step(native_ppo_pusht.raw_command(raw, mode))
-    assert stopped.value.success and stopped.value.reason == 'native_success'
+    recorder.step(native_ppo_pusht.raw_command(raw, mode))
+    assert recorder.success
     np.testing.assert_array_equal(observed[0], raw[0])
     data = buffer.finish()
     np.testing.assert_array_equal(data['command__environment_action'], raw)
@@ -64,7 +64,7 @@ def test_arm_only_raw_commands_and_complete_success_frame(mode, dimension):
     assert data['obs__rgb_base_camera'].shape == (2, 2, 2, 3)
     assert data['state__articulations_panda_stick'].shape == (2, 27)
     assert data['state__actors_Tee'].shape == data['state__actors_goal_Tee'].shape == (2, 13)
-    assert buffer.terminated == [True] and buffer.truncated == [False]
+    assert not buffer.frames[-1]['state__native_terminated'] and buffer.frames[-1]['state__native_truncated']
     with pytest.raises(CandidateStop, match='episode_already_completed'):
         recorder.step(native_ppo_pusht.raw_command(raw, mode))
     assert len(observed) == 1
@@ -81,7 +81,7 @@ def test_arm_only_raw_commands_and_complete_success_frame(mode, dimension):
     command = description['command_fields']['environment_action']
     assert len(command.get('joint_order', command.get('order'))) == dimension
     assert not command['recording_clipping'] and 'gripper_mapping' not in command
-    assert '100' in description['end_condition']
+    assert description['end_condition'] == 'run the full evaluation horizon and retain transitions through the last native success'
     assert 'pseudo_render_intersection() >= 0.90' in description['native_success_definition']
     if mode == 'pd_ee_delta_pose':
         assert 'rot_lower=-0.1' in command['rotation_mapping']

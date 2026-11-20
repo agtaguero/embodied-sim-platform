@@ -15,7 +15,8 @@ from tests.generation.ppo_native_types import CONTROLLERS, native_controller_typ
 
 from local_platform.generation import catalog, native_ppo_anymal_reach as provider, provider_registry
 from local_platform.generation.acceptance import admission_evidence_fields
-from local_platform.generation.native import CandidateStop, EpisodeBuffer
+from local_platform.generation.maniskill_shared.common import ManiSkillTrajectory
+from local_platform.generation.native import CandidateStop
 from local_platform.generation.native_ppo_anymal_reach import assets, policy
 from local_platform.generation.native_ppo_anymal_reach.validation import (
     JOINTS, STANDING_QPOS, validate_native, recording_quality)
@@ -190,8 +191,8 @@ def test_capture_requires_full_quadruped_root_goal_and_camera(monkeypatch, field
         provider.capture(env, np.zeros((1, 35), np.float32))
 
 
-@pytest.mark.parametrize('ending,reason', [('failure', 'native_terminated'), ('horizon', 'native_horizon'), ('success', 'native_success')])
-def test_raw_recorder_handles_time_limit_without_attribute_forwarding(ending, reason):
+@pytest.mark.parametrize('ending', ['failure', 'horizon', 'success'])
+def test_raw_recorder_handles_time_limit_without_attribute_forwarding(ending):
     command = np.linspace(-3, 4, 12, dtype=np.float32)
     seen = []
     success = ending == 'success'
@@ -214,22 +215,21 @@ def test_raw_recorder_handles_time_limit_without_attribute_forwarding(ending, re
     wrapped = TimeLimitLike(env)
     assert not hasattr(wrapped, 'single_action_space')
     assert wrapped.unwrapped.single_action_space.shape == (12,)
-    buffer = EpisodeBuffer(200, 100000, float('inf'))
+    buffer = ManiSkillTrajectory(200, 100000, float('inf'))
     recording = provider.RawPolicyRecordingEnv(wrapped, buffer, 42, capture=lambda env, obs: {'obs__policy_state': obs[0]})
     recording.reset(seed=42)
-    with pytest.raises(CandidateStop) as stopped:
-        recording.step(command)
-    assert stopped.value.reason == reason and stopped.value.success is success
+    recording.step(command)
+    assert recording.success is success
     np.testing.assert_array_equal(seen[0], command)
     np.testing.assert_array_equal(buffer.commands[0]['command__environment_action'], command)
     assert len(buffer.frames) == 2 and np.all(buffer.frames[-1]['obs__policy_state'] == 1)
-    assert buffer.terminated == [ending != 'horizon']
-    assert buffer.truncated == [ending == 'horizon']
+    assert bool(buffer.frames[-1]['state__native_terminated']) == (ending == 'failure')
+    assert bool(buffer.frames[-1]['state__native_truncated']) == (ending == 'horizon')
 
 
 def test_initial_success_and_fake_rgb_cannot_be_accepted():
     env = NS(reset=lambda **kwargs: (None, {'success': True}))
-    buffer = EpisodeBuffer(200, 100000, float('inf'))
+    buffer = ManiSkillTrajectory(200, 100000, float('inf'))
     recording = provider.RawPolicyRecordingEnv(env, buffer, 42)
     with pytest.raises(CandidateStop) as stopped:
         recording.reset(seed=42)

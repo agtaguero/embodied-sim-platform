@@ -9,8 +9,8 @@ from pathlib import Path
 
 import numpy as np
 
-from .native import CandidateStop, EpisodeBuffer, array, generation_loop, scalar
-from .maniskill_shared.common import observation_frame
+from .native import CandidateStop, array, generation_loop, scalar
+from .maniskill_shared.common import ManiSkillTrajectory, replay_initial_frame, observation_frame
 from .source_replay import selected_episode, verify_source
 from .source_replay_maniskill_layouts import command_profile, native_robots, source_layout, validate_native_space
 
@@ -64,7 +64,7 @@ def generate(spec, output_dir, emit):
 
     def run_candidate(index, seed, deadline, remaining_bytes):
         episode = selected_episode(spec, index)
-        buffer = EpisodeBuffer(request["max_steps"], remaining_bytes, deadline)
+        buffer = ManiSkillTrajectory(request["max_steps"], remaining_bytes, deadline)
         env = None
         try:
             with h5py.File(Path(source["directory"]) / "trajectory.h5", "r") as data:
@@ -76,7 +76,7 @@ def generate(spec, output_dir, emit):
                            reward_mode=task["default_reward_mode"],
                            sim_backend="physx_cuda", render_backend="gpu", render_mode=None,
                            sensor_configs={"width": 128, "height": 128, "shader_pack": "minimal"},
-                           max_episode_steps=request["max_steps"])
+                           max_episode_steps=source["source_metadata"]["env_info"]["max_episode_steps"])
             native = env.unwrapped
             validate_native_space(native.single_action_space, layout)
             if native.agent.control_mode != layout["episode_control_mode"]:
@@ -90,7 +90,7 @@ def generate(spec, output_dir, emit):
             obs = native.get_obs()
             if bool(scalar(native.evaluate().get("success", False))):
                 raise CandidateStop("initial_state_success")
-            buffer.reset(observation_frame(env, obs))
+            buffer.reset(replay_initial_frame(env, obs, initial))
             success = False
             out_of_range = 0
             for raw in actions:
@@ -105,13 +105,9 @@ def generate(spec, output_dir, emit):
                 obs, reward, terminated, truncated, info = env.step(command)
                 success = bool(scalar(info.get("success", False)))
                 terminated, truncated = bool(scalar(terminated)), bool(scalar(truncated))
-                buffer.append({"command__environment_action": command}, observation_frame(env, obs),
-                              float(scalar(reward)), terminated or success, truncated and not success,
+                buffer.record(command, observation_frame(env, obs),
+                              float(scalar(reward)), terminated, truncated, success,
                               round((buffer.steps + 1) * float(native.control_timestep) * 1e9))
-                if success:
-                    break
-                if terminated or truncated:
-                    raise CandidateStop("native_terminated" if terminated else "native_horizon")
             if not success:
                 raise CandidateStop("source_actions_exhausted_without_native_success")
             profile = {"benchmark_id": "maniskill", "backend_id": "sapien", "robot_id": recipe["robot_id"],
@@ -121,7 +117,7 @@ def generate(spec, output_dir, emit):
                        "camera_resolution": [128, 128],
                        "command_fields": {"environment_action": command_profile(fixed, layout)},
                        "state_fields_scope": "privileged get_state_dict, excluded from policy observations",
-                       "end_condition": "first current native success; complete terminal frame retained"}
+                       "end_condition": "complete source action sequence with final native success"}
             quality = {"native_success": True, "native_success_definition": "ManiSkill evaluate/info.success",
                        "steps": buffer.steps, "complete_episode": True, "finite": True,
                        "reward_available": True, "initial_state_success": False}
@@ -134,6 +130,7 @@ def generate(spec, output_dir, emit):
                           "generation_method": "SOURCE_REPLAY", "scene_augmentation": False,
                           "replay_sim_backend": "physx_cuda", "source_sim_backend": "physx_cuda",
                           "state_forcing_after_initialization": False}
+            quality.update(buffer.outcome())
             return buffer.finish(), profile, quality, provenance
         finally:
             if env is not None:

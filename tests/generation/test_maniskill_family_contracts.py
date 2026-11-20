@@ -57,7 +57,7 @@ def test_loader_rejects_incomplete_or_nonfinite_source_before_native_family_2(tm
 
 
 @pytest.mark.parametrize('family_module', ['tests.generation.test_generation_source_replay_pullcube_joint', 'tests.generation.test_generation_source_replay_pushcube_pose', 'tests.generation.test_generation_source_replay_pullcube_pose', 'tests.generation.test_generation_source_replay_pullcube_pos', 'tests.generation.test_generation_source_replay_pushcube_joint', 'tests.generation.test_generation_source_replay_pushcube_pos'], ids=['generation_source_replay_pullcube_joint', 'generation_source_replay_pushcube_pose', 'generation_source_replay_pullcube_pose', 'generation_source_replay_pullcube_pos', 'generation_source_replay_pushcube_joint', 'generation_source_replay_pushcube_pos'])
-def test_replay_restores_once_submits_exact_prefix_and_retains_terminal_observation_family_3(tmp_path, family_module):
+def test_replay_restores_once_submits_all_source_actions_and_retains_terminal_observation_family_3(tmp_path, family_module):
     family = importlib.import_module(family_module)
     ReplayEnv = family.ReplayEnv
     buffer = family.buffer
@@ -68,20 +68,21 @@ def test_replay_restores_once_submits_exact_prefix_and_retains_terminal_observat
     source = family.source
     (fixed, episode, expected) = episode_fixture(tmp_path)
     (actions, initial) = source.load_episode(fixed, episode)
-    env = ReplayEnv(initial)
+    env = ReplayEnv(initial, success_at=len(actions))
     (arrays, result) = runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
     assert env.resets == [episode['seed']] and len(env.restores) == 1
-    assert np.asarray(env.commands).tobytes() == expected[:2].tobytes()
-    assert arrays['command__environment_action'].tobytes() == expected[:2].tobytes()
+    assert np.asarray(env.commands).tobytes() == expected.tobytes()
+    assert arrays['command__environment_action'].tobytes() == expected.tobytes()
     assert actions.tobytes() == expected.tobytes()
-    assert arrays['obs__qpos'].shape == (3, 9)
-    assert arrays['state__articulations_panda'].shape == (3, 31)
-    assert arrays['obs__rgb_base_camera'][:, 0, 0, 0].tolist() == [0, 1, 2]
-    assert arrays['terminated'].tolist() == [False, True]
-    assert arrays['truncated'].tolist() == [False, False]
-    assert arrays['sim_time_ns'].tolist() == [0, 50000000, 100000000]
+    assert arrays['obs__qpos'].shape == (4, 9)
+    assert arrays['state__articulations_panda'].shape == (4, 31)
+    assert arrays['obs__rgb_base_camera'][:, 0, 0, 0].tolist() == [0, 1, 2, 3]
+    assert arrays['state__native_success'][1:].tolist() == [False, False, True]
+    assert not arrays['state__native_terminated'].any()
+    assert not arrays['truncated'].any()
+    assert arrays['sim_time_ns'].tolist() == [0, 50000000, 100000000, 150000000]
     assert result['initial_state_max_abs_error'] == 0
-    assert {key: value.shape for (key, value) in arrays.items() if key.startswith('state__')} == {'state__actors_cube': (3, 13), 'state__actors_goal_region': (3, 13), 'state__actors_table-workspace': (3, 13), 'state__articulations_panda': (3, 31)}
+    assert {key: value.shape for (key, value) in arrays.items() if key.startswith('state__') and not key.startswith('state__native_')} == {'state__actors_cube': (4, 13), 'state__actors_goal_region': (4, 13), 'state__actors_table-workspace': (4, 13), 'state__articulations_panda': (4, 31)}
     for (category, values) in initial.items():
         for (key, value) in values.items():
             assert env.restores[0][category][key].tobytes() == value.tobytes()
@@ -90,7 +91,7 @@ def test_replay_restores_once_submits_exact_prefix_and_retains_terminal_observat
 
 
 @pytest.mark.parametrize('family_module', ['tests.generation.test_generation_source_replay_pullcube_joint', 'tests.generation.test_generation_source_replay_pokecube_pose', 'tests.generation.test_generation_source_replay_pushcube_pose', 'tests.generation.test_generation_source_replay_pullcube_pose', 'tests.generation.test_generation_source_replay_pullcube_pos', 'tests.generation.test_generation_source_replay_pokecube_joint', 'tests.generation.test_generation_source_replay_pusht_pose', 'tests.generation.test_generation_source_replay_pushcube_joint', 'tests.generation.test_generation_source_replay_pushcube_pos', 'tests.generation.test_generation_source_replay_pusht_pos', 'tests.generation.test_generation_source_replay_liftpeg_joint', 'tests.generation.test_generation_source_replay_rollball_pose'], ids=['generation_source_replay_pullcube_joint', 'generation_source_replay_pokecube_pose', 'generation_source_replay_pushcube_pose', 'generation_source_replay_pullcube_pose', 'generation_source_replay_pullcube_pos', 'generation_source_replay_pokecube_joint', 'generation_source_replay_pusht_pose', 'generation_source_replay_pushcube_joint', 'generation_source_replay_pushcube_pos', 'generation_source_replay_pusht_pos', 'generation_source_replay_liftpeg_joint', 'generation_source_replay_rollball_pose'])
-@pytest.mark.parametrize('kind, reason', [('initial', 'initial_state_success'), ('terminated', 'native_terminated'), ('truncated', 'native_horizon'), ('exhausted', 'source_actions_exhausted_without_native_success')])
+@pytest.mark.parametrize('kind, reason', [('initial', 'initial_state_success'), ('terminated', 'source_actions_exhausted_without_native_success'), ('truncated', 'source_actions_exhausted_without_native_success'), ('exhausted', 'source_actions_exhausted_without_native_success')])
 def test_historical_source_success_cannot_override_current_native_failure_family_4(tmp_path, kind, reason, family_module):
     family = importlib.import_module(family_module)
     CandidateStop = family.CandidateStop
@@ -106,7 +107,7 @@ def test_historical_source_success_cannot_override_current_native_failure_family
     with pytest.raises(CandidateStop, match=reason):
         runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
     assert len(env.restores) == 1
-    assert len(env.commands) == (0 if kind == 'initial' else 3 if kind == 'exhausted' else 1)
+    assert len(env.commands) == (0 if kind == 'initial' else len(actions))
 
 
 @pytest.mark.parametrize('family_module', ['tests.generation.test_generation_source_replay_pullcube_joint', 'tests.generation.test_generation_source_replay_pokecube_pose', 'tests.generation.test_generation_source_replay_pushcube_pose', 'tests.generation.test_generation_source_replay_pullcube_pose', 'tests.generation.test_generation_source_replay_pullcube_pos', 'tests.generation.test_generation_source_replay_pokecube_joint', 'tests.generation.test_generation_source_replay_pusht_pose', 'tests.generation.test_generation_source_replay_pushcube_joint', 'tests.generation.test_generation_source_replay_pushcube_pos', 'tests.generation.test_generation_source_replay_pusht_pos', 'tests.generation.test_generation_source_replay_liftpeg_joint', 'tests.generation.test_generation_source_replay_rollball_pose'], ids=['generation_source_replay_pullcube_joint', 'generation_source_replay_pokecube_pose', 'generation_source_replay_pushcube_pose', 'generation_source_replay_pullcube_pose', 'generation_source_replay_pullcube_pos', 'generation_source_replay_pokecube_joint', 'generation_source_replay_pusht_pose', 'generation_source_replay_pushcube_joint', 'generation_source_replay_pushcube_pos', 'generation_source_replay_pusht_pos', 'generation_source_replay_liftpeg_joint', 'generation_source_replay_rollball_pose'])
@@ -267,7 +268,7 @@ def test_native_success_on_horizon_retains_complete_terminal_observation_family_
     env.step = step
     (arrays, _) = runtime.run_episode(env, np.zeros((50, 8), np.float32), initial, episode, buffer(), capture=capture)
     assert arrays['obs__qpos'].shape[0] == 51
-    assert arrays['terminated'][-1] and (not arrays['truncated'][-1])
+    assert arrays['state__native_success'][1:][-1] and arrays['state__native_truncated'][-1] and not arrays['state__native_terminated'][-1]
 
 
 @pytest.mark.parametrize('family_module', ['tests.generation.test_generation_source_replay_pullcube_joint', 'tests.generation.test_generation_source_replay_pullcube_pos'], ids=['generation_source_replay_pullcube_joint', 'generation_source_replay_pullcube_pos'])
@@ -296,7 +297,7 @@ def test_source_binding_is_checked_fresh_and_cannot_change_after_freeze_family_1
 
 
 @pytest.mark.parametrize('family_module', ['tests.generation.test_generation_source_replay_pokecube_pose', 'tests.generation.test_generation_source_replay_pokecube_joint'], ids=['generation_source_replay_pokecube_pose', 'generation_source_replay_pokecube_joint'])
-def test_replay_restores_once_submits_exact_prefix_and_retains_terminal_observation_family_14(tmp_path, family_module):
+def test_replay_restores_once_submits_all_source_actions_and_retains_terminal_observation_family_14(tmp_path, family_module):
     family = importlib.import_module(family_module)
     ReplayEnv = family.ReplayEnv
     buffer = family.buffer
@@ -307,18 +308,19 @@ def test_replay_restores_once_submits_exact_prefix_and_retains_terminal_observat
     source = family.source
     (fixed, episode, expected) = episode_fixture(tmp_path)
     (actions, initial) = source.load_episode(fixed, episode)
-    env = ReplayEnv(initial)
+    env = ReplayEnv(initial, success_at=len(actions))
     (arrays, result) = runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
     assert env.resets == [episode['seed']] and len(env.restores) == 1
-    assert np.asarray(env.commands).tobytes() == expected[:2].tobytes()
-    assert arrays['command__environment_action'].tobytes() == expected[:2].tobytes()
+    assert np.asarray(env.commands).tobytes() == expected.tobytes()
+    assert arrays['command__environment_action'].tobytes() == expected.tobytes()
     assert actions.tobytes() == expected.tobytes()
-    assert arrays['obs__qpos'].shape == (3, 9)
-    assert arrays['state__articulations_panda'].shape == (3, 31)
-    assert arrays['obs__rgb_base_camera'][:, 0, 0, 0].tolist() == [0, 1, 2]
-    assert arrays['terminated'].tolist() == [False, True]
-    assert arrays['truncated'].tolist() == [False, False]
-    assert arrays['sim_time_ns'].tolist() == [0, 50000000, 100000000]
+    assert arrays['obs__qpos'].shape == (4, 9)
+    assert arrays['state__articulations_panda'].shape == (4, 31)
+    assert arrays['obs__rgb_base_camera'][:, 0, 0, 0].tolist() == [0, 1, 2, 3]
+    assert arrays['state__native_success'][1:].tolist() == [False, False, True]
+    assert not arrays['state__native_terminated'].any()
+    assert not arrays['truncated'].any()
+    assert arrays['sim_time_ns'].tolist() == [0, 50000000, 100000000, 150000000]
     assert result['initial_state_max_abs_error'] == 0
 
 
@@ -373,7 +375,7 @@ def test_rotation_inside_component_box_is_not_preprojected_by_adapter_family_17(
     (_, initial) = source.load_episode(fixed, episode)
     raw = np.array([[0.2, -0.3, 0.4, 0.8, 0.8, 0.2, 0.5]], np.float32)
     assert np.max(np.abs(raw[0])) < 1 and np.linalg.norm(raw[0, 3:6]) > 1
-    env = ReplayEnv(initial, success_at=1)
+    env = ReplayEnv(initial, success_at=len(raw))
     (arrays, result) = runtime.run_episode(env, raw, initial, episode, buffer(), capture=capture)
     assert env.commands[0].tobytes() == arrays['command__environment_action'][0].tobytes() == raw[0].tobytes()
     assert result['rotation_radial_projection_transitions'] == result['out_of_range_transitions'] == 1
@@ -418,7 +420,7 @@ def test_native_success_on_horizon_retains_complete_terminal_observation_family_
     env.step = step
     (arrays, _) = runtime.run_episode(env, np.zeros((50, 7), np.float32), initial, episode, buffer(), capture=capture)
     assert arrays['obs__qpos'].shape[0] == 51
-    assert arrays['terminated'][-1] and (not arrays['truncated'][-1])
+    assert arrays['state__native_success'][1:][-1] and arrays['state__native_truncated'][-1] and not arrays['state__native_terminated'][-1]
 
 
 @pytest.mark.parametrize('family_module', ['tests.generation.test_generation_source_replay_pushcube_pose', 'tests.generation.test_generation_source_replay_pushcube_joint', 'tests.generation.test_generation_source_replay_pushcube_pos'], ids=['generation_source_replay_pushcube_pose', 'generation_source_replay_pushcube_joint', 'generation_source_replay_pushcube_pos'])
@@ -443,9 +445,9 @@ def test_xy_alignment_does_not_override_native_cube_height_failure_family_20(tmp
             return (obs, reward, terminated, truncated, {'success': bool(cube[2] < 0.025)})
     env = HeightEnv(initial)
     (arrays, _) = runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
-    assert len(env.commands) == 2
-    assert arrays['command__environment_action'].tobytes() == expected[:2].tobytes()
-    assert arrays['terminated'].tolist() == [False, True]
+    assert len(env.commands) == len(actions)
+    assert arrays['command__environment_action'].tobytes() == expected.tobytes()
+    assert arrays['state__native_success'][1:].tolist() == [False, True, True]
     assert arrays['state__actors_cube'][1, 2] > 0.025
     assert arrays['state__actors_cube'][2, 2] < 0.025
 
@@ -583,7 +585,7 @@ def test_native_success_on_horizon_retains_complete_terminal_observation_family_
     env.step = step
     (arrays, _) = runtime.run_episode(env, np.zeros((50, 4), np.float32), initial, episode, buffer(), capture=capture)
     assert arrays['obs__qpos'].shape[0] == 51
-    assert arrays['terminated'][-1] and (not arrays['truncated'][-1])
+    assert arrays['state__native_success'][1:][-1] and arrays['state__native_truncated'][-1] and not arrays['state__native_terminated'][-1]
 
 
 @pytest.mark.parametrize('family_module', ['tests.generation.test_generation_source_replay_pusht_pose', 'tests.generation.test_generation_source_replay_pusht_pos', 'tests.generation.test_generation_source_replay_rollball_pose'], ids=['generation_source_replay_pusht_pose', 'generation_source_replay_pusht_pos', 'generation_source_replay_rollball_pose'])
@@ -605,7 +607,7 @@ def test_loader_preserves_raw_values_and_native_singleton_state_batch_family_27(
 
 
 @pytest.mark.parametrize('family_module', ['tests.generation.test_generation_source_replay_pusht_pose', 'tests.generation.test_generation_source_replay_pusht_pos'], ids=['generation_source_replay_pusht_pose', 'generation_source_replay_pusht_pos'])
-def test_replay_restores_once_submits_exact_prefix_and_retains_terminal_observation_family_28(tmp_path, family_module):
+def test_replay_restores_once_submits_all_source_actions_and_retains_terminal_observation_family_28(tmp_path, family_module):
     family = importlib.import_module(family_module)
     ReplayEnv = family.ReplayEnv
     buffer = family.buffer
@@ -616,22 +618,23 @@ def test_replay_restores_once_submits_exact_prefix_and_retains_terminal_observat
     source = family.source
     (fixed, episode, expected) = episode_fixture(tmp_path)
     (actions, initial) = source.load_episode(fixed, episode)
-    env = ReplayEnv(initial)
+    env = ReplayEnv(initial, success_at=len(actions))
     (arrays, result) = runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
     assert env.resets == [episode['seed']] and len(env.restores) == 1
-    assert np.asarray(env.commands).tobytes() == expected[:2].tobytes()
-    assert arrays['command__environment_action'].tobytes() == expected[:2].tobytes()
+    assert np.asarray(env.commands).tobytes() == expected.tobytes()
+    assert arrays['command__environment_action'].tobytes() == expected.tobytes()
     assert actions.tobytes() == expected.tobytes()
-    assert arrays['obs__qpos'].shape == (3, 7)
-    assert arrays['state__articulations_panda_stick'].shape == (3, 27)
-    assert arrays['obs__rgb_base_camera'][:, 0, 0, 0].tolist() == [0, 1, 2]
-    assert arrays['terminated'].tolist() == [False, True]
-    assert arrays['truncated'].tolist() == [False, False]
-    assert arrays['sim_time_ns'].tolist() == [0, 50000000, 100000000]
+    assert arrays['obs__qpos'].shape == (4, 7)
+    assert arrays['state__articulations_panda_stick'].shape == (4, 27)
+    assert arrays['obs__rgb_base_camera'][:, 0, 0, 0].tolist() == [0, 1, 2, 3]
+    assert arrays['state__native_success'][1:].tolist() == [False, False, True]
+    assert not arrays['state__native_terminated'].any()
+    assert not arrays['truncated'].any()
+    assert arrays['sim_time_ns'].tolist() == [0, 50000000, 100000000, 150000000]
     assert result['initial_state_max_abs_error'] == 0
     assert result['unsaved_task_attributes_unchanged']
     assert result['fixed_goal_reset_max_abs_error'] == {'goal_Tee': 0.0, 'goal_ee': 0.0}
-    assert {key: value.shape for (key, value) in arrays.items() if key.startswith('state__')} == {'state__actors_Tee': (3, 13), 'state__actors_goal_Tee': (3, 13), 'state__actors_goal_ee': (3, 13), 'state__actors_table-workspace': (3, 13), 'state__articulations_panda_stick': (3, 27)}
+    assert {key: value.shape for (key, value) in arrays.items() if key.startswith('state__') and not key.startswith('state__native_')} == {'state__actors_Tee': (4, 13), 'state__actors_goal_Tee': (4, 13), 'state__actors_goal_ee': (4, 13), 'state__actors_table-workspace': (4, 13), 'state__articulations_panda_stick': (4, 27)}
     assert arrays['state__articulations_panda_stick'][0, :7].tobytes() == initial['articulations']['panda_stick'][0, :7].tobytes()
     assert env.state['articulations']['panda_stick'][0, :7].tobytes() == initial['articulations']['panda_stick'][0, :7].tobytes()
 
@@ -673,7 +676,7 @@ def test_source_goal_rounding_is_preserved_but_incompatible_goals_fail_before_re
     source = family.source
     (fixed, episode, _) = episode_fixture(tmp_path)
     (actions, initial) = source.load_episode(fixed, episode)
-    env = ReplayEnv(initial, success_at=1)
+    env = ReplayEnv(initial, success_at=len(actions))
     env.state['actors']['goal_Tee'][0, 0] += delta
     if accepted:
         (arrays, result) = runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
@@ -698,11 +701,11 @@ def test_only_native_success_applies_without_end_zone_or_robot_static_requiremen
     source = family.source
     (fixed, episode, _) = episode_fixture(tmp_path)
     (actions, initial) = source.load_episode(fixed, episode)
-    env = ReplayEnv(initial, success_at=1)
+    env = ReplayEnv(initial, success_at=len(actions))
     env.ee_end_zone = False
     env.agent = SimpleNamespace(is_static=lambda *args: False)
     (arrays, _) = runtime.run_episode(env, actions, initial, episode, buffer(), capture=capture)
-    assert len(env.commands) == 1 and arrays['terminated'].tolist() == [True]
+    assert len(env.commands) == len(actions) and arrays['state__native_success'][-1]
     assert arrays['obs__qvel'][-1].any()
 
 

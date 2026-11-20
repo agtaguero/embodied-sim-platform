@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from ..native import CandidateStop
+from .common import ManiSkillTrajectory
 
 
 def verify_initialization_modules(assets, label):
@@ -83,14 +84,32 @@ def make_environment(gym, *, task_id, robot_id, mode, horizon):
         sensor_configs={'width': 128, 'height': 128, 'shader_pack': 'minimal'}, max_episode_steps=horizon)
 
 
+class PpoTrajectory(ManiSkillTrajectory):
+    def retain_through_last_success(self):
+        """Apply v3.0.1 process_rl_trajectories after the complete evaluation rollout."""
+        self.rollout_steps = self.steps
+        self.success_at_horizon = self.success_at_end
+        if self.first_success_step is None:
+            raise CandidateStop('native_horizon')
+        last = next(i for i in range(self.steps, 0, -1) if self.frames[i]['state__native_success'])
+        del self.frames[last + 1:]
+        del self.times[last + 1:]
+        for transitions in (self.commands, self.rewards, self.terminated, self.truncated):
+            del transitions[last:]
+        self.success_at_end = True
+
+    def outcome(self):
+        return {**super().outcome(), 'rollout_steps': self.rollout_steps,
+                'success_at_horizon': self.success_at_horizon, 'last_success_step': self.steps}
+
+
 def policy_rollout(recording, obs, policy, torch, buffer, *, policy_state, command):
-    try:
-        while True:
-            buffer.check()
-            policy_state(obs)
-            with torch.no_grad():
-                action = policy.actor_mean(obs)
-            obs, _, _, _, _ = recording.step(command(action))
-    except CandidateStop as exc:
-        if not exc.success:
-            raise
+    while True:
+        buffer.check()
+        policy_state(obs)
+        with torch.no_grad():
+            action = policy.actor_mean(obs)
+        obs, _, _, truncated, _ = recording.step(command(action))
+        if bool(truncated):
+            break
+    buffer.retain_through_last_success()

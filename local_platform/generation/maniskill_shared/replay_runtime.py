@@ -12,8 +12,9 @@ import os
 from pathlib import Path
 
 import numpy as np
-from ..native import CandidateStop, EpisodeBuffer, array, scalar, generation_loop
+from ..native import CandidateStop, array, scalar, generation_loop
 from ..source_replay import selected_episode
+from .common import ManiSkillTrajectory, replay_initial_frame
 
 class StructuralReplayError(RuntimeError):
     """A recorded execution error stops this provider's entire native batch."""
@@ -56,8 +57,9 @@ def run_episode(env, actions, initial, episode, buffer, *, capture, layout, hori
     obs = native.get_obs()
     if bool(scalar(native.evaluate()['success'])):
         raise CandidateStop('initial_state_success')
-    buffer.reset(capture(env, obs))
+    buffer.reset(replay_initial_frame(env, obs, initial, capture))
     out_of_range, rotation_projected = 0, 0
+    success = False
     for raw in actions:
         buffer.check()
         if buffer.steps >= horizon:
@@ -76,17 +78,15 @@ def run_episode(env, actions, initial, episode, buffer, *, capture, layout, hori
         obs, reward, terminated, truncated, info = env.step(command)
         success = bool(scalar(info['success']))
         terminated, truncated = bool(scalar(terminated)), bool(scalar(truncated))
-        buffer.append({'command__environment_action': recorded}, capture(env, obs), float(scalar(reward)),
-                      terminated or success, truncated and not success,
+        buffer.record(recorded, capture(env, obs), float(scalar(reward)),
+                      terminated, truncated, success,
                       round((buffer.steps + 1) * float(native.control_timestep) * 1e9))
-        if success:
-            return buffer.finish(), {**({'rotation_radial_projection_transitions': rotation_projected}
-                                        if mode == 'pd_ee_delta_pose' else {}),
-                                     'out_of_range_transitions': out_of_range,
-                                     'initial_state_max_abs_error': max_error, **task_metrics}
-        if terminated or truncated:
-            raise CandidateStop('native_terminated' if terminated else 'native_horizon')
-    raise CandidateStop('source_actions_exhausted_without_native_success')
+    if not success:
+        raise CandidateStop('source_actions_exhausted_without_native_success')
+    return buffer.finish(), {**({'rotation_radial_projection_transitions': rotation_projected}
+                                if mode == 'pd_ee_delta_pose' else {}),
+                             'out_of_range_transitions': out_of_range,
+                             'initial_state_max_abs_error': max_error, **task_metrics}
 
 
 def profile(native, assets, binding, layout):
@@ -167,7 +167,7 @@ def generate(spec, output_dir, emit, *, binding, verify_source, verify_assets, l
     def candidate(index, seed, deadline, remaining_bytes):
         episode = selected_episode(spec, index)
         actions, initial = load_episode(source, episode)
-        buffer = EpisodeBuffer(min(int(request['max_steps']), binding['horizon']), remaining_bytes, deadline)
+        buffer = ManiSkillTrajectory(min(int(request['max_steps']), binding['horizon']), remaining_bytes, deadline)
         env = None
         try:
             env = gym.make(binding['task_id'], num_envs=1, robot_uids=binding['robot_id'], obs_mode='rgb',
@@ -180,6 +180,7 @@ def generate(spec, output_dir, emit, *, binding, verify_source, verify_assets, l
             quality = {'native_success': True, 'native_success_definition': parameters['profile']['native_success_definition'],
                        'steps': buffer.steps, 'complete_episode': True, 'finite': True,
                        'reward_available': True, 'initial_state_success': False}
+            quality.update(buffer.outcome())
             return arrays, profile(native, assets), quality, provenance(source, episode, actions, replay, binding)
         finally:
             if env is not None:

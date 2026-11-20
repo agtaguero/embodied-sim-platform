@@ -1,7 +1,7 @@
 """Shape-checked PPO observations and unmodified raw actor commands."""
 import numpy as np
 
-from ..native import CandidateStop, array, scalar
+from ..native import array, scalar
 from .common import RecordingEnv
 
 
@@ -42,20 +42,7 @@ class RawPolicyRecordingEnv(RecordingEnv):
         if (command.dtype != np.float32 or command.shape != tuple(space.shape)
                 or self.dimension is not None and command.shape != (self.dimension,)):
             raise ValueError(f'{self.label} raw command shape/dtype differs from its controller')
-        obs, reward, terminated, truncated, info = self.env.step(command.copy())
-        self.last_info = info
-        self.success = bool(scalar(info.get('success', False)))
-        if self.reject_success_and_failure and self.success and bool(scalar(info.get('fail', False))):
+        result = self.record_command(command)
+        if self.reject_success_and_failure and self.success and bool(scalar(self.last_info.get('fail', False))):
             raise ValueError(f'{self.label} native success and failure cannot both be true')
-        terminated, truncated = bool(scalar(terminated)), bool(scalar(truncated))
-        timestep = float(self.unwrapped.control_timestep)
-        self.buffer.append({'command__environment_action': command}, self.capture(self.env, obs),
-                           float(scalar(reward)), terminated or self.success, truncated and not self.success,
-                           round((self.buffer.steps + 1) * timestep * 1_000_000_000))
-        if self.success:
-            raise CandidateStop('native_success', success=True)
-        if terminated or truncated:
-            raise CandidateStop('native_terminated' if terminated else 'native_horizon')
-        if self.buffer.steps >= self.buffer.max_steps:
-            raise CandidateStop('step_budget')
-        return obs, reward, terminated, truncated, info
+        return result

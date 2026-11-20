@@ -8,8 +8,7 @@ import numpy as np
 import pytest
 
 from local_platform.generation import catalog
-from local_platform.generation.native import CandidateStop, EpisodeBuffer
-from local_platform.generation.maniskill_shared.common import RecordingEnv
+from local_platform.generation.maniskill_shared.common import ManiSkillTrajectory, RecordingEnv
 from local_platform.generation.native_so100 import profile, validate_controller
 from local_platform.generation.native_so100.assets import JOINTS, ROOTS, SOURCES, asset_identity, verify_assets
 
@@ -95,12 +94,11 @@ def test_recording_retains_real_sixth_angle_and_terminal_frame():
     def step(action):
         applied.append(action.copy());return frame(1),1.,False,False,{'success':True}
     env.step=step
-    data=EpisodeBuffer(10,100000,time.monotonic()+30)
+    data=ManiSkillTrajectory(10,100000,time.monotonic()+30)
     record=RecordingEnv(env,data,42,capture=lambda env,obs:obs);record.reset(seed=42)
     action=np.array([.2,-1.4,1.3,.6,2.1,-.8]);action[4]=1.8
-    with pytest.raises(CandidateStop) as stop:
-        record.step(action)
-    assert stop.value.success
+    record.step(action)
+    assert record.success
     out=data.finish();assert out['obs__qpos'].shape==(2,6)
     np.testing.assert_array_equal(out['command__environment_action'],applied)
     assert out['command__environment_action'][0,-1]==np.float32(-.8)

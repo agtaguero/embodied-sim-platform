@@ -7,8 +7,8 @@ import numpy as np
 
 from ..maniskill_shared import ppo_recording
 from ..maniskill_shared.common import _runtime_paths, observation_frame
-from ..maniskill_shared.ppo_runtime import installed_assets_only, make_environment, policy_rollout, prepare_runtime
-from ..native import EpisodeBuffer, generation_loop, scalar
+from ..maniskill_shared.ppo_runtime import PpoTrajectory, installed_assets_only, make_environment, policy_rollout, prepare_runtime
+from ..native import generation_loop, scalar
 from .assets import MODES, PARAMETERS, REVISION, verify_assets
 from .policy import load_policy
 from .validation import CAMERAS, JOINTS, recording_quality, validate_native
@@ -91,8 +91,8 @@ def profile(native, assets, mode):
             'calls for goal x=rand-.5+2.5, y=rand*2-1, z=0; no warmup or initial state replacement'),
         native_robot_physics='floating root; disable self collision; original nonroot link gravity disabled; root gravity enabled',
         native_reward='unchanged native normalized_dense reward divided by 3',
-        end_condition='first native success with complete terminal frame; native failure terminates rejected candidate; otherwise native horizon 200 or request budget',
-        official_evaluation_difference='platform stops at first native success or failure; official evaluation uses ignore_terminations',
+        end_condition='run the full evaluation horizon and retain transitions through the last native success',
+
         official_demonstration_commit=MODES[mode]['official_demonstration_commit'],
         initialization_dependency_versions={key: value['version'] for key, value in assets['initialization_dependencies'].items()},
         compatibility_scope=COMPATIBILITY)
@@ -115,7 +115,7 @@ def generate(spec, output_dir, emit):
 
     def candidate(index, seed, deadline, remaining_bytes):
         env = None
-        buffer = EpisodeBuffer(min(int(request['max_steps']), HORIZON), remaining_bytes, deadline)
+        buffer = PpoTrajectory(min(int(request['max_steps']), HORIZON), remaining_bytes, deadline)
         try:
             env = make_environment(gym, task_id='AnymalC-Reach-v1', robot_id='anymal_c', mode=mode, horizon=HORIZON)
             native = env.unwrapped
@@ -146,6 +146,7 @@ def generate(spec, output_dir, emit):
                 seed_scope={'environment': True, 'python': True, 'numpy': True, 'torch': True},
                 initialization='native reset(seed), initial full state recorded in state__ fields',
                 compatibility_scope=COMPATIBILITY)
+            quality.update(buffer.outcome())
             return arrays, profile(native, assets, mode), quality, provenance
         finally:
             if env is not None:

@@ -7,8 +7,8 @@ from ..maniskill_shared import ppo_recording
 from ..maniskill_shared.common import _runtime_paths, observation_frame
 from ..maniskill_shared.ppo_panda import panda_profile, validate_ee, validate_joint
 from ..maniskill_shared.ppo_recording import RawPolicyRecordingEnv
-from ..maniskill_shared.ppo_runtime import installed_assets_only, make_environment, policy_rollout, prepare_runtime
-from ..native import EpisodeBuffer, generation_loop
+from ..maniskill_shared.ppo_runtime import PpoTrajectory, installed_assets_only, make_environment, policy_rollout, prepare_runtime
+from ..native import generation_loop
 from .assets import MODES, PARAMETERS, REVISION, verify_assets
 from .policy import load_policy
 
@@ -88,7 +88,7 @@ def generate(spec, output_dir, emit):
 
     def candidate(index, seed, deadline, remaining_bytes):
         env = None
-        buffer = EpisodeBuffer(min(int(request['max_steps']), HORIZON), remaining_bytes, deadline)
+        buffer = PpoTrajectory(min(int(request['max_steps']), HORIZON), remaining_bytes, deadline)
         try:
             env = make_environment(gym, task_id='PokeCube-v1', robot_id='panda', mode=mode, horizon=HORIZON)
             native = env.unwrapped
@@ -115,7 +115,8 @@ def generate(spec, output_dir, emit):
                 horizon=HORIZON, reward_mode='normalized_dense', native_environments=1,
                 seed_scope={'environment': True, 'python': True, 'numpy': True, 'torch': True},
                 initialization='native reset(seed), initial full state recorded in state__ fields',
-                compatibility_scope='current v3.0.1 native compatibility; first-success episodes, not historical 1024-env evaluation')
+                compatibility_scope='current v3.0.1 native compatibility; complete single-environment evaluation, published through last native success')
+            quality.update(buffer.outcome())
             return buffer.finish(), profile(native, assets, mode), quality, provenance
         finally:
             if env is not None:

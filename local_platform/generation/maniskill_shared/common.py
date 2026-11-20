@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 import numpy as np
 
-from ..native import CandidateStop, array, numeric_tree, scalar
+from ..native import CandidateStop, EpisodeBuffer, array, numeric_tree, scalar
 
 
 def native_state_arrays(state):
@@ -48,6 +48,27 @@ def observation_frame(env, obs):
                   native_state_arrays(native.get_state_dict()).items()})
     return frame
 
+class ManiSkillTrajectory(EpisodeBuffer):
+    """Keep native Gym signals on the resulting state independently of the dataset boundary."""
+
+    def reset(self, frame):
+        self.first_success_step = None
+        self.success_at_end = False
+        super().reset(dict(frame, state__native_success=False, state__native_terminated=False,
+                           state__native_truncated=False))
+
+    def record(self, action, frame, reward, terminated, truncated, success, time_ns):
+        frame = dict(frame, state__native_success=success, state__native_terminated=terminated,
+                     state__native_truncated=truncated)
+        super().append({"command__environment_action": action}, frame, reward, False, False, time_ns)
+        self.success_at_end = success
+        if success and self.first_success_step is None:
+            self.first_success_step = self.steps
+
+    def outcome(self):
+        return {"first_success_step": self.first_success_step, "success_at_end": self.success_at_end}
+
+
 class RecordingEnv:
     """A minimal Gym proxy passed to the official solver (not its unwrapped env)."""
     def __init__(self, env, buffer, seed, capture=observation_frame):
@@ -84,22 +105,27 @@ class RecordingEnv:
         space = self.env.unwrapped.single_action_space
         if np.any(command < np.asarray(space.low) - 1e-5) or np.any(command > np.asarray(space.high) + 1e-5):
             raise CandidateStop("command_out_of_bounds")
-        obs, reward, terminated, truncated, info = self.env.step(command)
+        return self.record_command(command)
+
+    def record_command(self, command):
+        obs, reward, terminated, truncated, info = self.env.step(command.copy())
         self.last_info = info
         self.success = bool(scalar(info.get("success", False)))
-        terminated, truncated = bool(scalar(terminated)), bool(scalar(truncated))
-        timestep = float(self.unwrapped.control_timestep)
-        self.buffer.append({"command__environment_action": command}, self.capture(self.env, obs),
-                           float(scalar(reward)), terminated or self.success,
-                           truncated and not self.success,
-                           round((self.buffer.steps + 1) * timestep * 1_000_000_000))
-        if self.success:
-            raise CandidateStop("native_success", success=True)
-        if terminated or truncated:
-            raise CandidateStop("native_terminated" if terminated else "native_horizon")
-        if self.buffer.steps >= self.buffer.max_steps:
-            raise CandidateStop("step_budget")
+        self.buffer.record(command,
+                           self.capture(self.env, obs), float(scalar(reward)),
+                           bool(scalar(terminated)), bool(scalar(truncated)), self.success,
+                           round((self.buffer.steps + 1) * float(self.unwrapped.control_timestep) * 1e9))
         return obs, reward, terminated, truncated, info
+
+def replay_initial_frame(env, obs, initial, capture=observation_frame):
+    """RecordEpisode writes the source state verbatim after restoring the simulator."""
+    frame = capture(env, obs)
+    for name, value in native_state_arrays(initial).items():
+        key = "state__" + name
+        if key in frame:
+            frame[key] = value
+    return frame
+
 
 def _runtime_paths(execution):
     project = execution.get("project_root")

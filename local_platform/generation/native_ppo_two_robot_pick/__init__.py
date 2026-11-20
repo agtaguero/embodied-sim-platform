@@ -7,8 +7,8 @@ import numpy as np
 
 from ..maniskill_shared import ppo_recording
 from ..maniskill_shared.common import _runtime_paths, observation_frame
-from ..maniskill_shared.ppo_runtime import installed_assets_only, make_environment, policy_rollout, prepare_runtime
-from ..native import EpisodeBuffer, generation_loop
+from ..maniskill_shared.ppo_runtime import PpoTrajectory, installed_assets_only, make_environment, policy_rollout, prepare_runtime
+from ..native import generation_loop
 from .assets import MODES, PARAMETERS, REVISION, verify_assets
 from .policy import load_policy
 from .validation import AGENT_KEYS, ARM_JOINTS, CAMERAS, FINGER_JOINTS, ROBOT_UIDS, recording_quality, validate_native
@@ -98,8 +98,8 @@ def profile(native, assets, mode):
             'fingers reset .04; roots[0,-.75,0]/[0,+.75,0], yaw+pi/2/-pi/2 from original transforms3d; '
             'cube xy[-.05,.05]x[-.2,-.1], z.02/random z rotation; goal xy[-.05,.05]x[.1,.2], z[.02,.32]'),
         native_reward='unchanged native normalized_dense multi-stage reward divided by 21',
-        end_condition='first native success with complete terminal frame; otherwise native horizon 100 or request budget',
-        official_evaluation_difference='platform stops at first native success; official script evaluates 100 steps with ignore_terminations',
+        end_condition='run the full evaluation horizon and retain transitions through the last native success',
+
         official_demonstration_commit=MODES[mode]['official_demonstration_commit'],
         initialization_dependency_versions={key: value['version'] for key, value in assets['initialization_dependencies'].items()},
         camera_compatibility='all three cameras are recorded from current 3.0.1; historical MultiAgent did not prefix wrist cameras',
@@ -125,7 +125,7 @@ def generate(spec, output_dir, emit):
 
     def candidate(index, seed, deadline, remaining_bytes):
         env = None
-        buffer = EpisodeBuffer(min(int(request['max_steps']), HORIZON), remaining_bytes, deadline)
+        buffer = PpoTrajectory(min(int(request['max_steps']), HORIZON), remaining_bytes, deadline)
         try:
             env = make_environment(gym, task_id='TwoRobotPickCube-v1', robot_id=ROBOT_UIDS, mode=mode, horizon=HORIZON)
             native = env.unwrapped
@@ -153,7 +153,8 @@ def generate(spec, output_dir, emit):
                 agent_keys=list(AGENT_KEYS), horizon=HORIZON, reward_mode='normalized_dense', native_environments=1,
                 seed_scope={'environment': True, 'python': True, 'numpy': True, 'torch': True},
                 initialization='native reset(seed), initial full state recorded in state__ fields',
-                compatibility_scope='current v3.0.1 native compatibility; first-success episodes, not historical 1024-env evaluation')
+                compatibility_scope='current v3.0.1 native compatibility; complete single-environment evaluation, published through last native success')
+            quality.update(buffer.outcome())
             return arrays, profile(native, assets, mode), quality, provenance
         finally:
             if env is not None:

@@ -7,8 +7,8 @@ from contextlib import nullcontext
 from ..maniskill_shared import ppo_recording
 from ..maniskill_shared.common import _runtime_paths, observation_frame
 from ..maniskill_shared.ppo_recording import RawPolicyRecordingEnv
-from ..maniskill_shared.ppo_runtime import installed_assets_only, make_environment, policy_rollout, prepare_runtime
-from ..native import EpisodeBuffer, generation_loop
+from ..maniskill_shared.ppo_runtime import PpoTrajectory, installed_assets_only, make_environment, policy_rollout, prepare_runtime
+from ..native import generation_loop
 from .assets import MODES, PARAMETERS, REVISION, verify_assets
 from .historical_ik import REVISION as CONTROLLER_REVISION
 from .historical_ik import bind_position_ik, load_compute_ik
@@ -87,8 +87,8 @@ def profile(native, assets, mode):
             'z0.021 and random z rotation; original transforms3d.euler.euler2quat for goal and EE marker'),
         native_reward='unchanged normalized_dense pose/reach reward; success sets dense reward to 3, normalized by 3',
         official_success_docstring_note='official prose mentions EE end-zone; executable evaluate uses only pixel coverage',
-        end_condition='first native success with complete terminal frame; otherwise native horizon 100 or request budget',
-        official_evaluation_difference='platform stops at first native success; official script evaluates 100 steps with ignore_terminations',
+        end_condition='run the full evaluation horizon and retain transitions through the last native success',
+
         official_demonstration_commit=MODES[mode]['official_demonstration_commit'],
         ik_dependency_versions={name: value['version'] for name, value in assets['ik_dependencies'].items()},
         compatibility_scope=('ManiSkill3.0.1 task/physics/reset with explicitly bound official baab60e position IK; '
@@ -115,7 +115,7 @@ def generate(spec, output_dir, emit):
 
     def candidate(index, seed, deadline, remaining_bytes):
         env = None
-        buffer = EpisodeBuffer(min(int(request['max_steps']), HORIZON), remaining_bytes, deadline)
+        buffer = PpoTrajectory(min(int(request['max_steps']), HORIZON), remaining_bytes, deadline)
         try:
             env = make_environment(gym, task_id='PushT-v1', robot_id='panda_stick', mode=mode, horizon=HORIZON)
             native = env.unwrapped
@@ -145,11 +145,12 @@ def generate(spec, output_dir, emit):
                 horizon=HORIZON, reward_mode='normalized_dense', native_environments=1,
                 seed_scope={'environment': True, 'python': True, 'numpy': True, 'torch': True},
                 initialization='native reset(seed), initial full state recorded in state__ fields',
-                compatibility_scope='current v3.0.1 native compatibility; first-success episodes, not historical 1024-env evaluation')
+                compatibility_scope='current v3.0.1 native compatibility; complete single-environment evaluation, published through last native success')
             if mode == 'pd_ee_delta_pos':
                 provenance.update(position_controller=assets['position_controller'],
                     controller_binding='per-environment official historical position-only IK; no package or class patch',
                     compatibility_scope=profile(native, assets, mode)['compatibility_scope'])
+            quality.update(buffer.outcome())
             return buffer.finish(), profile(native, assets, mode), quality, provenance
         finally:
             if env is not None:

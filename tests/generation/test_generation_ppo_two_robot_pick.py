@@ -14,7 +14,8 @@ import pytest
 from tests.generation.ppo_native_types import CONTROLLERS, native_controller_types as native_controller_types
 
 from local_platform.generation import catalog, native_ppo_two_robot_pick as provider, provider_registry
-from local_platform.generation.native import CandidateStop, EpisodeBuffer
+from local_platform.generation.maniskill_shared.common import ManiSkillTrajectory
+from local_platform.generation.native import CandidateStop
 from local_platform.generation.native_ppo_two_robot_pick import assets, policy
 from local_platform.generation.native_ppo_two_robot_pick.validation import (
     ARM_JOINTS, FINGER_JOINTS, AGENT_KEYS, CAMERAS, ROBOT_UIDS, validate_native, recording_quality)
@@ -167,13 +168,12 @@ def recording_fixture(tmp_path, official_action, terminal=2):
 def test_exact_original_flatten_mapping_and_complete_dual_terminal_state(tmp_path, official_action):
     env, _ = recording_fixture(tmp_path, official_action)
     raw = np.linspace(-4, 5, 16, dtype=np.float32)[None]
-    buffer = EpisodeBuffer(100, 5000000, float('inf'))
+    buffer = ManiSkillTrajectory(100, 5000000, float('inf'))
     recording = provider.RawPolicyRecordingEnv(env, buffer, 42, capture=provider.capture)
     recording.reset(seed=42)
     recording.step(provider.raw_command(raw, MODE))
-    with pytest.raises(CandidateStop) as stopped:
-        recording.step(provider.raw_command(raw, MODE))
-    assert stopped.value.success and stopped.value.reason == 'native_success'
+    recording.step(provider.raw_command(raw, MODE))
+    assert recording.success
     data = buffer.finish()
     np.testing.assert_array_equal(data['command__environment_action'], np.repeat(raw, 2, axis=0))
     for command in env.unwrapped.observed:
@@ -187,7 +187,7 @@ def test_exact_original_flatten_mapping_and_complete_dual_terminal_state(tmp_pat
         assert data[f'state__articulations_panda_wristcam-agent-{i}'].shape == (3, 31)
     assert all(data['obs__rgb_' + name].shape == (3, 128, 128, 3) for name in CAMERAS)
     assert set(recording_quality(data, 2)) == set(CAMERAS)
-    assert buffer.terminated == [False, True] and buffer.truncated == [False, False]
+    assert not data['state__native_terminated'].any() and data['state__native_truncated'].tolist() == [False, False, True]
     with pytest.raises(CandidateStop, match='episode_already_completed'):
         recording.step(raw[0])
     assert len(env.unwrapped.observed) == 2

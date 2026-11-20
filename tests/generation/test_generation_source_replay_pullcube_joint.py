@@ -8,7 +8,8 @@ import numpy as np
 import pytest
 
 from local_platform.generation import catalog, provider_registry, source_replay
-from local_platform.generation.native import CandidateStop, EpisodeBuffer
+from local_platform.generation.maniskill_shared.common import ManiSkillTrajectory
+from local_platform.generation.native import CandidateStop
 from local_platform.generation.source_replay_pullcube_joint import runtime, source
 
 
@@ -72,7 +73,7 @@ def capture(env, obs):
 
 
 def buffer(max_steps=50):
-    return EpisodeBuffer(max_steps, 10**7, time.monotonic() + 60)
+    return ManiSkillTrajectory(max_steps, 10**7, time.monotonic() + 60)
 
 
 def test_source_identity_keeps_task_episode_archive_family_separate_from_exact_mode():
