@@ -44,4 +44,4 @@ def mount_frontend(app):
             raise HTTPException(404, "接口不存在")
         if not (dist / "index.html").exists():
             return JSONResponse({"detail": "前端尚未构建，请执行 scripts/setup/setup_local.sh", "api_docs": "/docs"}, status_code=503)
-        return FileResponse(dist / "index.html")
+        return FileResponse(dist / "index.html", headers={"Cache-Control": "no-cache"})

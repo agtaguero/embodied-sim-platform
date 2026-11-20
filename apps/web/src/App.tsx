@@ -190,18 +190,20 @@ export default function App() {
     setSelectedRun((current) => (current?.id === selectedId ? current : null))
     setRunError('')
     let disposed = false,
-      polling = false,
+      timer = 0,
       cursor = 0
+    const controller = new AbortController()
     setLogs([])
     setLogError('')
     const poll = async () => {
-      if (polling) return
-      polling = true
+      const options = { signal: controller.signal }
       const results = await Promise.allSettled([
-        api<Run>(`/runs/${encodeURIComponent(selectedId)}`),
-        api<{ lines: LogLine[]; cursor: number }>(`/runs/${encodeURIComponent(selectedId)}/logs?cursor=${cursor}`),
+        api<Run>(`/runs/${encodeURIComponent(selectedId)}`, options),
+        api<{ lines: LogLine[]; cursor: number }>(
+          `/runs/${encodeURIComponent(selectedId)}/logs?cursor=${cursor}`,
+          options,
+        ),
       ])
-      polling = false
       if (disposed || deletedRunIds.current.has(selectedId)) return
       if (results[0].status === 'fulfilled') {
         setSelectedRun(results[0].value)
@@ -213,12 +215,16 @@ export default function App() {
         setLogs((current) => [...current, ...(incoming.lines || [])].slice(-1000))
         setLogError('')
       } else setLogError(results[1].reason instanceof Error ? results[1].reason.message : '日志暂时不可用')
+      const run = results[0].status === 'fulfilled' ? results[0].value : null
+      const logsDrained = results[1].status === 'fulfilled' && !results[1].value.lines?.length
+      if (run?.source_kind === 'robocasa_serial_native' && !isActive(run) && logsDrained) return
+      timer = window.setTimeout(() => void poll(), 2000)
     }
     void poll()
-    const timer = window.setInterval(() => void poll(), 2000)
     return () => {
       disposed = true
-      window.clearInterval(timer)
+      controller.abort()
+      window.clearTimeout(timer)
     }
   }, [selectedId])
 
@@ -676,6 +682,7 @@ export default function App() {
                           <RunDetail
                             key={selectedRun.id}
                             run={selectedRun}
+                            entryTab={route.params.get('tab')}
                             logs={logs}
                             logError={logError}
                             benchmarks={benchmarks}

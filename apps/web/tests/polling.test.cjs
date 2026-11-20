@@ -19,7 +19,7 @@ const SHALLOW = new Set([
   'ModelVersionCatalog', 'NativeEvaluationsPanel', 'NativeModelBindings',
   'NativeValidationWorkbench', 'OfficialAcquisitionPanel', 'Pagination', 'PretrainedInstallPanel',
   'ProtocolComparisonPanel', 'ProtocolPlanEditor', 'ProtocolPlansPanel', 'PublishedDatasetLinker',
-  'ResourceCenter', 'RolloutStatus', 'RunMedia', 'RuntimeInspectionNotice',
+  'ResourceCenter', 'RolloutStatus', 'RoboCasaObservations', 'RunMedia', 'RuntimeInspectionNotice',
 ])
 
 function harness(entry, initialProps = {}, hookOptions, componentName) {
@@ -582,6 +582,35 @@ test('unchecked ManiSkill capabilities remain blocked without claiming detected 
   assert.match(text(h.tree).replace(/\s+/g, ' '), /此视觉观测需要/)
   assert.ok(nodes(h.tree).filter(node => node?.type === 'button' && node.props.type === 'submit').every(button => button.props.disabled))
   assert.equal(h.requests.length, 0)
+  h.unmount()
+})
+
+test('RoboCasa history follows live progress, drains terminal events, and releases outstanding reads on navigation', async () => {
+  const h = harness('App.tsx', {routeHash:'#/runs/history?run=casa&tab=trajectory'})
+  const run = {id:'casa', source_kind:'robocasa_serial_native', benchmark_id:'robocasa', task_id:'task',
+    status:'running', episodes:50, completed_episodes:2, native_attempt_path:'/robocasa-serial-executions/e/streams/s/attempts/casa'}
+  const runs = () => find(h, '/runs/casa')
+  find(h, '/overview')[0].resolve({benchmarks:[], runs:[], system:{}, summary:{}})
+  runs()[0].resolve(run)
+  find(h, '/runs/casa/logs?cursor=0')[0].resolve({lines:[],cursor:0}); await h.flush()
+  const detail = () => nodes(h.tree).find(node => node?.type?.name === 'RunDetail')
+  assert.equal(detail().props.entryTab, 'trajectory')
+  assert.equal(detail().props.run.completed_episodes, 2)
+  await h.advance(2000)
+  const cancelled = {...run, status:'cancelled', completed_episodes:3}
+  runs()[1].resolve(cancelled)
+  find(h, '/runs/casa/logs?cursor=0')[1].resolve({lines:[{message:'stopped'}],cursor:2}); await h.flush()
+  assert.equal(detail().props.run.completed_episodes, 3)
+  assert.equal(detail().props.logs.at(-1).message, 'stopped')
+  await h.advance(2000)
+  runs()[2].resolve(cancelled)
+  find(h, '/runs/casa/logs?cursor=2')[0].resolve({lines:[],cursor:2}); await h.flush()
+  await h.advance(20000)
+  assert.equal(runs().length, 3)
+  h.route('#/runs/history?run=other'); await h.flush()
+  const other = find(h, '/runs/other')[0]
+  h.route('#/overview/home'); await h.flush()
+  assert.equal(other.init.signal.aborted, true)
   h.unmount()
 })
 

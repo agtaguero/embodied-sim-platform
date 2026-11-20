@@ -30,31 +30,49 @@ def _directories(parts, parent=None):
         os.close(fd)
 
 
-def _tasks(native, run):
-    with os.fdopen(os.open("request.json", _READ, dir_fd=native), "rb") as request:
-        info = os.fstat(request.fileno())
-        if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= 4 * 1024**2:
-            return []
-        spec = json.loads(request.read(info.st_size))
+def _read_record(directory, name, limit):
+    with os.fdopen(os.open(name, _READ, dir_fd=directory), "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or not 0 < info.st_size <= limit:
+            raise ValueError("Invalid native evidence file")
+        data = stream.read(info.st_size + 1)
+        if len(data) != info.st_size:
+            raise ValueError("Native evidence changed while being read")
+        return json.loads(data)
+
+
+@contextmanager
+def _native(directory, run):
+    path = Path(directory).absolute()
+    if run.get("source_kind") != "robocasa_serial_native" or path.name != run.get("id") or ".." in path.parts:
+        raise ValueError("Invalid native attempt")
+    with _directories((*path.parts, "native")) as native:
+        yield native
+
+
+def _request(native, run):
+    spec = _read_record(native, "request.json", 4 * 1024**2)
     owner = spec.get("ownership")
     if not isinstance(owner, dict) or not all(owner.get(key) and owner[key] == run.get(field) for key, field in (
         ("run_id", "id"), ("execution_id", "robocasa_serial_execution_id"), ("stream_id", "robocasa_serial_stream_id"),
     )):
-        return []
+        raise ValueError("Native request ownership mismatch")
     config = spec["configuration"]
     tasks = config["tasks"]
     if (config.get("split") != "pretrain" or config.get("eval_seed") != run.get("seed")
             or not isinstance(tasks, list) or not 1 <= len(tasks) <= 50):
-        return []
+        raise ValueError("Invalid native task configuration")
     seen = set()
     for task in tasks:
         name, episodes = task["task_id"], task["episodes"]
         if not isinstance(name, str) or not _TASK.fullmatch(name) or name in seen:
-            return []
+            raise ValueError("Invalid native task identifier")
         if type(episodes) is not int or not 1 <= episodes <= 50:
-            return []
+            raise ValueError("Invalid native episode count")
         seen.add(name)
-    return tasks if sum(task["episodes"] for task in tasks) == run.get("episodes") else []
+    if sum(task["episodes"] for task in tasks) != run.get("episodes"):
+        raise ValueError("Native request episode count mismatch")
+    return spec
 
 
 def _finalized_mp4(fd):
@@ -84,12 +102,9 @@ def _finalized_mp4(fd):
 
 
 def _rollouts(directory, run, *, task_filter=None, episode_filter=None):
-    path = Path(directory).absolute()
-    if run.get("source_kind") != "robocasa_serial_native" or path.name != run.get("id") or ".." in path.parts:
-        return
-    with _directories((*path.parts, "native")) as native:
+    with _native(directory, run) as native:
         offset = 0
-        for task in _tasks(native, run):
+        for task in _request(native, run)["configuration"]["tasks"]:
             name, count = task["task_id"], task["episodes"]
             start, offset = offset, offset + count
             if task_filter is not None and task_filter != name:

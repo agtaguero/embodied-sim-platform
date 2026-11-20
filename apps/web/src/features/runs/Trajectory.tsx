@@ -3,7 +3,17 @@ import { Activity } from 'lucide-react'
 import type { RunResult } from '../../shared/api'
 import { Empty } from '../../shared/EmptyState'
 
-export function Trajectory({ result }: { result?: RunResult | null }) {
+export function Trajectory({
+  result,
+  title = '数值观测随控制步变化',
+  description = '首回合观测，最多显示前 6 个分量；各维度独立缩放，仅展示执行器记录的数据。',
+  labels,
+}: {
+  result?: RunResult | null
+  title?: string
+  description?: string
+  labels?: string[]
+}) {
   const points = useMemo(() => (result?.trajectory || []).filter((p) => p.values?.length), [result])
   if (result?.trajectory_error)
     return (
@@ -30,8 +40,8 @@ export function Trajectory({ result }: { result?: RunResult | null }) {
     <div className="trajectory-view">
       <div className="chart-heading">
         <div>
-          <strong>数值观测随控制步变化</strong>
-          <p>首回合观测，最多显示前 6 个分量；各维度独立缩放，仅展示执行器记录的数据。</p>
+          <strong>{title}</strong>
+          <p>{description}</p>
         </div>
         <span className="count-badge">{points.length} 个采样点</span>
       </div>
@@ -57,15 +67,25 @@ export function Trajectory({ result }: { result?: RunResult | null }) {
           if (!values.length) return null
           const min = Math.min(...values),
             max = Math.max(...values)
-          const data = points
+          const coordinates = points
             .filter((p) => Number.isFinite(p.values[c]))
-            .map(
-              (p) =>
-                `${pad + ((p.step - minStep) / (maxStep - minStep || 1)) * (width - pad * 2)},${max === min ? height / 2 : height - pad - ((p.values[c] - min) / (max - min)) * (height - pad * 2)}`,
-            )
-            .join(' ')
+            .map((p) => [
+              pad + ((p.step - minStep) / (maxStep - minStep || 1)) * (width - pad * 2),
+              max === min ? height / 2 : height - pad - ((p.values[c] - min) / (max - min)) * (height - pad * 2),
+            ])
+          if (coordinates.length === 1) {
+            const [x, y] = coordinates[0]
+            return <circle key={c} cx={x} cy={y} r={3} fill={colors[c]} />
+          }
           return (
-            <polyline key={c} points={data} stroke={colors[c]} fill="none" strokeWidth="2" strokeLinejoin="round" />
+            <polyline
+              key={c}
+              points={coordinates.join(' ')}
+              stroke={colors[c]}
+              fill="none"
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
           )
         })}
         <text x={pad} y={height - 5} fontSize="11" fill="#8b93a3">
@@ -79,7 +99,7 @@ export function Trajectory({ result }: { result?: RunResult | null }) {
         {Array.from({ length: channels }, (_, c) => (
           <span key={c}>
             <i style={{ backgroundColor: colors[c] }} />
-            观测 [{c}]
+            {labels?.[c] || `观测 [${c}]`}
           </span>
         ))}
       </div>

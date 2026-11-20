@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 
@@ -49,6 +50,8 @@ def run(request, output, lease_fds):
 
 
 def main():
+    # Match the locked evaluator's CLI when invoking its eval_env as a module.
+    logging.basicConfig(level=logging.INFO)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--request", type=Path, required=True)
     parser.add_argument("--identity", required=True)

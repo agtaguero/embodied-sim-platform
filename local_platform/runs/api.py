@@ -10,6 +10,7 @@ from local_platform.runs.media_api import MAX_PREVIEW_BYTES, VIDEO_NAME, artifac
 from .models import RunCreate
 from .presentation import native_attempt_path, present_native_run, present_run
 from .robocasa_evidence import robocasa_video_response
+from .robocasa_observations import observations
 
 
 def mount_runs_api(app, manager):
@@ -77,6 +78,16 @@ def mount_runs_api(app, manager):
             data = {"mode": run.get("capture_mode", "none"), "status": "error",
                     "frame_count": 0, "clips": [], "error": f"媒体记录不可用：{exc}"}
         return JSONResponse(data, headers={"Cache-Control": "no-store"})
+
+
+    @app.get("/api/runs/{run_id}/observations")
+    def native_observations(run_id: str, sequence_index: int | None = Query(default=None, ge=0),
+                            include_preview: bool = False):
+        run = manager.store.get(run_id)
+        if run.get("source_kind") != "robocasa_serial_native":
+            raise HTTPException(404, "本次运行没有 RoboCasa 原生观测")
+        data = observations(manager.directory / "runs" / run_id, run, sequence_index, include_preview=include_preview)
+        return JSONResponse(data, headers={"Cache-Control": "private, no-store"})
 
 
     @app.get("/api/runs/{run_id}/artifacts/{name}")

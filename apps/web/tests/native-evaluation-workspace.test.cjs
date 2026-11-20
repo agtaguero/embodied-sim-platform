@@ -340,6 +340,21 @@ test('RoboCasa uses the serial pretrain default and current model qualification'
   h.unmount()
 })
 
+test('RoboCasa task detail opens evidence in history for its selected attempt', async () => {
+  const h = start('robocasa', {execution:'e'})
+  h.requests[0].resolve({id:'e', name:'test2', plan_id:'p', classification:'complete', requested_cases:50,
+    streams:[{stream_id:'s', configuration_id:'task', status:'running', requested_cases:50, run_id:'r', evaluated_cases:2}]})
+  await h.flush()
+  find(h, '/robocasa-serial-executions/e/streams/s/attempts/r')[0].resolve({
+    run_id:'r', status:'running', phase:'running', result:null,
+  }); await h.flush()
+  for (const [tab, label] of [['preview','实时预览'], ['logs','运行日志'], ['results','回合明细'], ['trajectory','观测轨迹']]) {
+    const link = nodes(h.tree).find(node => node?.type === 'a' && text(node) === label)
+    assert.equal(link.props.href, '#/runs/history?run=r&tab=' + tab)
+  }
+  h.unmount()
+})
+
 test('RoboCasa evidence pages tasks and binds the exact native video', async () => {
   const cases=Array.from({length:26},(_,i)=>({case_id:`case/${i}`,task_id:`Task${i}`,split:'pretrain',episode_index:0,success:i%2===0,video:{size_bytes:99}}))
   const result={benchmark_id:'robocasa',status:'completed',completed_cases:26,execution_errors:0,metrics:{success:.5},video_decode_verified:false,cases}

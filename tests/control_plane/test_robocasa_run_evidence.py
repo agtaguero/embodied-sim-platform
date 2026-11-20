@@ -1,10 +1,16 @@
 import json
+import base64
+import io
+from types import SimpleNamespace
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from PIL import Image
 
+from local_platform.runs.api import mount_runs_api
 from local_platform.runs.robocasa_evidence import robocasa_episodes, robocasa_video_response
+from local_platform.runs.robocasa_observations import observations
 
 
 def box(kind, payload):
@@ -19,7 +25,7 @@ VIDEO = box(b"ftyp", b"isom") + box(b"mdat", b"encoded frames") + box(b"moov", b
 def trial(tmp_path):
     run = {"id": "r", "status": "running", "source_kind": "robocasa_serial_native",
            "episodes": 3, "seed": 7, "robocasa_serial_execution_id": "e", "robocasa_serial_stream_id": "s"}
-    root = tmp_path / run["id"]
+    root = tmp_path / "runs" / run["id"]
     native = root / "native"
     native.mkdir(parents=True)
     (native / "request.json").write_text(json.dumps({
@@ -31,6 +37,92 @@ def trial(tmp_path):
         path.mkdir(parents=True, exist_ok=True)
         return path
     return root, run, outputs
+
+
+def sampled_trial(trial):
+    root, run, _ = trial
+    request = root / "native/request.json"
+    spec = json.loads(request.read_text())
+    spec["native_identity"] = {"observation_schema": "robocasa-live-observations.v1"}
+    for task in spec["configuration"]["tasks"]:
+        task["max_steps"] = 200
+    request.write_text(json.dumps(spec))
+    image = io.BytesIO()
+    Image.new("RGB", (256, 256), (200, 160, 40)).save(image, "JPEG")
+    folder = root / "native/observations"
+    folder.mkdir()
+    frame = {"schema": "robocasa-observation-preview.v1", "task_id": "B", "episode_index": 0,
+             "step": 5, "camera": "video.robot0_agentview_left",
+             "jpeg_base64": base64.b64encode(image.getvalue()).decode()}
+    (folder / "latest.json").write_text(json.dumps(frame))
+    for name in ("A", "B"):
+        (folder / name).mkdir()
+        (folder / name / "episode-0000.json").write_text(json.dumps({
+            "schema": "robocasa-observation-trajectory.v1", "task_id": name, "episode_index": 0,
+            "source": "state.end_effector_position_relative", "frame": "robot_base", "units": "m",
+            "points": [{"step": 0, "values": [1, 2, 3]}, {"step": 5, "values": [1, 2, 4]}],
+        }))
+    return root, run, folder, image.getvalue()
+
+
+def test_sampled_snapshot_api_returns_owned_pixels_and_task_local_trajectory(trial):
+    root, run, _, jpeg = sampled_trial(trial)
+    app = FastAPI()
+    mount_runs_api(app, SimpleNamespace(directory=root.parent.parent,
+                                       store=SimpleNamespace(get=lambda _: run)))
+    url = f"/api/runs/{run['id']}/observations"
+    with TestClient(app) as client:
+        response = client.get(url, params={"include_preview": "true"})
+        data = response.json()
+        assert response.headers["cache-control"] == "private, no-store"
+        assert data["status"] == data["preview_status"] == "available"
+        assert data["sequence_index"] == 2 and data["preview"]["episode_index"] == 0
+        assert data["task_id"] == data["preview"]["task_id"] == "B"
+        assert base64.b64decode(data["preview_url"].removeprefix("data:image/jpeg;base64,")) == jpeg
+        prior = client.get(url, params={"sequence_index": 0}).json()
+        assert prior["task_id"] == "A" and prior["preview_url"] is None
+        assert prior["frame"] == "robot_base" and prior["units"] == "m"
+        assert prior["points"][-1] == {"step": 5, "values": [1, 2, 4]}
+        assert client.get(url, params={"sequence_index": 1}).json()["status"] == "unrecorded"
+        assert client.get(url, params={"sequence_index": 3}).json()["status"] == "out_of_range"
+        run["source_kind"] = "protocol_cases"
+        assert client.get(url).status_code == 404
+
+
+@pytest.mark.parametrize("status", ["running", "cancelled", "succeeded"])
+def test_legacy_attempt_never_claims_step_samples(trial, status):
+    root, run, _ = trial
+    run["status"] = status
+    data = observations(root, run, include_preview=True)
+    assert data["status"] == data["preview_status"] == "unrecorded"
+    assert data["points"] == [] and data["preview_url"] is None
+    (root / "native/request.json").unlink()
+    data = observations(root, run)
+    assert data["status"] == ("waiting" if status == "running" else "unrecorded")
+
+
+def test_observation_files_are_bounded_and_bound_to_the_requested_attempt(trial):
+    root, run, folder, _ = sampled_trial(trial)
+    path = folder / "B/episode-0000.json"
+    saved = json.loads(path.read_text())
+    for bad in (dict(saved, task_id="A"), dict(saved, points=[{"step": 201, "values": [1, 2, 3]}]),
+                dict(saved, points=[{"step": 0, "values": [1, float("nan"), 3]}])):
+        path.write_text(json.dumps(bad))
+        data = observations(root, run, 2, include_preview=True)
+        assert data["status"] == "invalid" and not data["points"]
+        assert data["preview_status"] == "available"
+    path.unlink()
+    path.symlink_to(folder / "A/episode-0000.json")
+    assert observations(root, run, 2)["status"] == "invalid"
+    # Independent channels: loss of the camera does not mask a saved trajectory.
+    path.unlink()
+    path.write_text(json.dumps(saved))
+    (folder / "latest.json").write_bytes(b" " * (256 * 1024 + 1))
+    data = observations(root, run, include_preview=True)
+    assert data["status"] == "available" and data["task_id"] == "B"
+    assert data["preview_status"] == "invalid" and data["preview_url"] is None
+    wrong = observations(root, {**run, "robocasa_serial_stream_id": "elsewhere"}, 0, include_preview=True)
+    assert wrong["status"] == "invalid" and not wrong["points"] and wrong["preview_url"] is None
 
 
 @pytest.mark.parametrize("status", ["running", "cancelled", "failed"])

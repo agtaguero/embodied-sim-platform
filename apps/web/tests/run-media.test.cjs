@@ -87,3 +87,83 @@ test('native run history shows retained RoboCasa episodes and separates simulato
   assert.equal(nodes(media.tree).find(node => node?.type === 'video').props.src, episodes[1].video_url)
   media.unmount()
 })
+
+const robocasaPath = '/robocasa-serial-executions/e/streams/s/attempts/r'
+const observedRun = {...run('r', 'robocasa_serial_native', 'running'), native_attempt_path: robocasaPath}
+const missingObservations = {
+  run_id: 'r', status: 'unrecorded', reason: '本次运行没有记录控制步轨迹。', available: false,
+  sequence_index: null, points: [], preview_status: 'unrecorded', preview: null, preview_url: null,
+}
+
+test('RoboCasa history opens the requested evidence tab and unmounts it when changing tabs', async () => {
+  const h = harness('RunDetail.tsx', {
+    run: observedRun, entryTab:'preview', logs:[], logError:'', benchmarks:[], onCancel(){}, onDelete(){}, onClose(){},
+  }, undefined, 'RunDetail')
+  assert.equal(child(h, 'RoboCasaObservations').props.mode, 'preview')
+  for (const tab of ['实时预览', '运行日志', '回合明细', '观测轨迹']) assert.ok(button(h, tab))
+  button(h, '观测轨迹').props.onClick(); await h.flush()
+  assert.equal(child(h, 'RoboCasaObservations').props.mode, 'trajectory')
+  button(h, '回合明细').props.onClick(); await h.flush()
+  assert.equal(child(h, 'RoboCasaObservations'), undefined)
+  assert.equal(child(h, 'NativeRunCases').props.path, robocasaPath)
+  h.update({entryTab:'logs'})
+  assert.equal(child(h, 'NativeAttemptLogs').props.path, robocasaPath)
+  h.unmount()
+})
+
+test('RoboCasa preview distinguishes the last completed replay from a step frame and stops polling on cancellation', async () => {
+  const value = {...observedRun, native_episodes:[0,1].map(episode_index => ({
+    task_id:'CloseBlenderLid', episode_index, video_url:'/recorded/' + episode_index,
+  }))}
+  const h = harness('RoboCasaObservations.tsx', {run:value, mode:'preview'})
+  const url = '/runs/r/observations?include_preview=true'
+  find(h, url)[0].resolve(missingObservations); await h.flush()
+  assert.match(text(h.tree), /没有保存控制步相机采样帧.*最近已完成回合的录像/)
+  assert.equal(nodes(h.tree).find(n=>n?.type==='video').props.src, '/recorded/1')
+  assert.equal(nodes(h.tree).find(n=>n?.type==='img'), undefined)
+  await h.advance(2000)
+  const snapshot = {...missingObservations, preview_status:'available', preview_url:'data:image/jpeg;base64,dGVzdA==',
+    preview:{task_id:'CloseBlenderLid', episode_index:1, step:23, camera:'video.robot0_agentview_left'}}
+  find(h, url)[1].resolve(snapshot); await h.flush()
+  assert.match(text(h.tree), /实时采样帧.*回合\s+2.*控制步\s+23/)
+  assert.equal(nodes(h.tree).find(n=>n?.type==='img').props.src, snapshot.preview_url)
+  assert.equal(nodes(h.tree).find(n=>n?.type==='video'), undefined)
+  await h.advance(2000)
+  const stale = find(h, url)[2]
+  h.update({run:{...value,status:'cancelled'}})
+  assert.equal(stale.init.signal.aborted, true)
+  find(h, url)[3].resolve(snapshot); await h.flush()
+  stale.resolve(missingObservations); await h.flush()
+  assert.match(text(h.tree), /最后保存的采样帧/)
+  await h.advance(6000)
+  assert.equal(find(h, url).length, 4)
+  h.unmount()
+})
+
+test('RoboCasa trajectory selects a protocol episode, rejects stale samples and never requests a frame', async () => {
+  const h = harness('RoboCasaObservations.tsx', {run:observedRun, mode:'trajectory'})
+  const latest = '/runs/r/observations'
+  const points = [{step:0, values:[0.22,-0.31,0.44]}]
+  const sample = {...missingObservations, sequence_index:0, task_id:'CloseBlenderLid', episode_index:0,
+    available:true, status:'available', reason:null, points}
+  find(h, latest)[0].resolve(sample); await h.flush()
+  assert.equal(child(h, 'Trajectory').props.result.trajectory, points)
+  assert.match(text(h.tree), /X\s+0\.2200\s+m.*Y\s+-0\.3100\s+m.*Z\s+0\.4400\s+m/)
+  await h.advance(2000)
+  const stale = find(h, latest)[1]
+  const input = () => nodes(h.tree).find(n=>n?.type==='input')
+  input().props.onChange({target:{value:'2'}}); await h.flush()
+  assert.equal(stale.init.signal.aborted, true)
+  assert.equal(child(h, 'Trajectory'), undefined)
+  find(h, latest + '?sequence_index=1')[0].resolve({...missingObservations, sequence_index:1}); await h.flush()
+  stale.resolve(sample); await h.flush()
+  assert.match(text(h.tree), /没有记录控制步轨迹/)
+  assert.equal(child(h, 'Trajectory'), undefined)
+  input().props.onChange({target:{value:'3'}}); await h.flush()
+  assert.equal(input().props['aria-invalid'], true)
+  assert.equal(h.requests.length, 3)
+  button(h, '跟随最新采样回合').props.onClick(); await h.flush()
+  assert.equal(h.requests.at(-1).url, latest)
+  h.unmount()
+  assert.equal(h.requests.at(-1).init.signal.aborted, true)
+})

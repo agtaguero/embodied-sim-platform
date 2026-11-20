@@ -1,8 +1,8 @@
 """Call the locked RoboCasa evaluator through its policy endpoint.
 
 The original eval_env owns reset, preprocessing, chunk consumption, success,
-statistics and video recording. A passive reset observer records initial-state
-identity; this module never implements an episode loop.
+statistics and video recording. Passive observers record initial-state identity
+and sample existing camera and end-effector observations.
 """
 import hashlib
 import importlib.util
@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from ..evaluation_protocols import digest, get_protocol
+from .observations import SCHEMA as OBSERVATION_SCHEMA, SampledObservations
 
 
 def load_evaluator(source):
@@ -162,6 +163,7 @@ def inspect_sequence(source_path, task_ids, split, seed):
     # The original evaluator passes only split/seed, preserving Gym defaults.
     return source, {"schema": "robocasa-official-sequence-runtime.v2", "runtime": runtime,
                     "assets": asset_identity(Path(__file__).resolve().parents[2]),
+                    "observation_schema": OBSERVATION_SCHEMA,
                     "tasks": tasks, "split": split, "gym_kwargs": {"split": split, "seed": seed},
                     "constructor": "unchanged upstream Gym defaults except split and seed"}
 
@@ -192,23 +194,30 @@ def evaluate(source_path, evaluator_source, configurations, policy, output, *, s
     evaluator = load_evaluator(evaluator_source)
     client = PolicyClient(policy)
     evaluator._websocket_client_policy = SimpleNamespace(WebsocketClientPolicy=lambda *_: client)
-    # Keep the original Gym object and return its exact reset result. Record
-    # state only after native reset; retain ownership for exception cleanup.
+    # Return the original Gym results. Never request an extra reset, step or render.
     owned, states = [], []
     def make(*args, **kwargs):
         env = gym.make(*args, **kwargs)
         owned.append(env)
-        reset = env.reset
+        reset, step = env.reset, env.step
         def observed_reset(*reset_args, **reset_kwargs):
             result = reset(*reset_args, **reset_kwargs)
-            states.append({'episode_index': len(states), **initial_state(env)})
+            index = len(states)
+            states.append({'episode_index': index, **initial_state(env)})
+            observations.reset(result[0], index)
+            return result
+        def observed_step(*step_args, **step_kwargs):
+            result = step(*step_args, **step_kwargs)
+            observations.advance(result[0], result[4]["success"])
             return result
         env.reset = observed_reset
+        env.step = observed_step
         return env
     evaluator.gym = SimpleNamespace(make=make)
     np.random.seed(seed)  # eval_main seeds once before all tasks, never per reset.
     tasks = []
-    for row in configurations:
+    for row, task in zip(configurations, identity["tasks"], strict=True):
+        observations = SampledObservations(output, row["task_id"], task["horizon"])
         owned.clear()
         states.clear()
         try:

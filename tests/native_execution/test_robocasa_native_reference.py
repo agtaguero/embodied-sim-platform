@@ -133,6 +133,77 @@ def test_original_loop_owns_success_chunking_reset_and_video(locked, tmp_path):
         reference.evaluate(source, source, [{'task_id': 'TaskA', 'episodes': 2}], policy, tmp_path)
 
 
+def test_observations_visible_before_completion_and_scoped_to_task_episode(locked, tmp_path, monkeypatch):
+    import base64
+    from io import BytesIO
+    import json
+    from PIL import Image
+    from local_platform.robocasa_execution.observations import CAMERA, POSITION
+
+    source, policy, environments, _, videos, make = locked
+    folder = tmp_path / "observations"
+
+    def native_make(*args, **kwargs):
+        env = make(*args, **kwargs)
+        observation = env.observation
+
+        def sampled():
+            obs = observation()
+            obs[POSITION] = np.array([env.resets, env.steps, -env.steps], dtype=np.float32)
+            obs[CAMERA][:] = [env.resets * 50, env.steps * 15, 90]
+            return obs
+
+        env.observation = sampled
+        return env
+
+    monkeypatch.setattr(native, "_load", lambda *_: SimpleNamespace(make=native_make))
+    original = policy.predict_native
+    live = []
+
+    def predict(inputs):
+        preview = json.loads((folder / "latest.json").read_text())
+        task, index, step = preview["task_id"], preview["episode_index"], preview["step"]
+        live.append((task, index, step))
+        assert preview["camera"] == CAMERA
+        image = Image.open(BytesIO(base64.b64decode(preview["jpeg_base64"], validate=True)))
+        assert image.format == "JPEG" and image.size == (256, 256)
+        np.testing.assert_allclose(image.getpixel((128, 128)), [(index + 1) * 50, step * 15, 90], atol=2)
+        trace = json.loads((folder / task / f"episode-{index:04d}.json").read_text())
+        assert trace["points"][-1] == {"step": step, "values": [index + 1, step, -step]}
+        return original(inputs)
+
+    policy.predict_native = predict
+    tasks = ["TaskA", "TaskB"]
+    result = reference.evaluate(source, source, [{"task_id": task, "episodes": 2} for task in tasks], policy, tmp_path)
+    assert result["successes"] == len(videos) == 4
+    assert result["runtime_identities"]["observation_schema"] == "robocasa-live-observations.v1"
+    assert [env.resets for env in environments] == [2, 2]
+    assert live == [(task, episode, step) for task in tasks for episode in range(2) for step in (0, 5)]
+    for task in tasks:
+        for index in range(2):
+            trace = json.loads((folder / task / f"episode-{index:04d}.json").read_text())
+            assert (trace["task_id"], trace["episode_index"]) == (task, index)
+            assert (trace["source"], trace["frame"], trace["units"]) == (POSITION, "robot_base", "m")
+            assert trace["points"] == [{"step": step, "values": [index + 1, step, -step]} for step in (0, 5, 6)]
+
+
+def test_horizon_sample_is_retained_and_camera_failure_keeps_bounded_trajectory(tmp_path, caplog):
+    import json
+    from local_platform.robocasa_execution.observations import MAX_POINTS, POSITION, SampledObservations
+
+    horizon = 2000
+    recorder = SampledObservations(tmp_path, "TaskA", horizon)
+    recorder.reset({POSITION: [0, 0, 0]}, 0)  # Missing camera, valid real state.
+    for step in range(1, horizon + 1):
+        recorder.advance({POSITION: [step, 0, 0]}, False)
+    points = json.loads((tmp_path / "observations/TaskA/episode-0000.json").read_text())["points"]
+    assert 2 < len(points) <= MAX_POINTS
+    assert points[-1] == {"step": horizon, "values": [horizon, 0, 0]}
+    assert [point["step"] for point in points] == list(range(0, horizon, recorder.stride)) + [horizon]
+    assert caplog.text.count("write_preview stopped") == 1
+    assert not (tmp_path / "observations/latest.json").exists()
+
+
 def test_original_exception_stays_an_execution_error_and_closes_environment(locked, tmp_path, monkeypatch):
     source, policy, environments, _, videos, make = locked
     def failing(*args, **kwargs):
@@ -143,6 +214,9 @@ def test_original_exception_stays_an_execution_error_and_closes_environment(lock
         reference.evaluate(source, source, [{'task_id': 'TaskA', 'episodes': 1}], policy, tmp_path)
     assert environments[0].closes == 1 and not videos
     assert not list(tmp_path.rglob('stats.json'))
+    import json
+    trace = json.loads((tmp_path / "observations/TaskA/episode-0000.json").read_text())
+    assert [point["step"] for point in trace["points"]] == [0]
 
 
 def test_original_chunking_never_consumes_unused_nonfinite_tail(locked, tmp_path):

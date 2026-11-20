@@ -1407,6 +1407,20 @@ export default function NativeEvaluationsPanel({
                         尝试 {runId} · {names[attempt.data.phase] || attempt.data.phase} ·{' '}
                         <a href={workspaceHref('runs', 'history', { run: runId })}>查看运行记录</a>
                       </p>
+                      {benchmark === 'robocasa' && (
+                        <nav className="native-eval-actions" aria-label="运行证据">
+                          {[
+                            ['preview', '实时预览'],
+                            ['logs', '运行日志'],
+                            ['results', '回合明细'],
+                            ['trajectory', '观测轨迹'],
+                          ].map(([tab, title]) => (
+                            <a key={tab} href={workspaceHref('runs', 'history', { run: runId, tab })}>
+                              {title}
+                            </a>
+                          ))}
+                        </nav>
+                      )}
                       <NativeAttemptLogs
                         key={attemptPath}
                         path={attemptPath}

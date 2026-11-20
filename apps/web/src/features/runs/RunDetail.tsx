@@ -1,6 +1,18 @@
 import { useEffect, useState } from 'react'
-import { Activity, ArrowDownToLine, ChevronRight, Database, Square, Terminal, Trash2, X, XCircle } from 'lucide-react'
+import {
+  Activity,
+  ArrowDownToLine,
+  ChevronRight,
+  Database,
+  Square,
+  Terminal,
+  Trash2,
+  Video,
+  X,
+  XCircle,
+} from 'lucide-react'
 import RunMedia from './RunMedia'
+import RoboCasaObservations from './RoboCasaObservations'
 import { NativeAttemptLogs, NativeEvidence } from '../evaluation/NativeEvaluationsPanel'
 import type { Benchmark, LogLine, Run } from '../../shared/api'
 import { formatTime, isModelEvaluation, completedCount, isActive, Status } from './run-presentation'
@@ -55,6 +67,7 @@ export function NativeRunCases({ run, path }: { run: Run; path: string }) {
 
 export function RunDetail({
   run,
+  entryTab,
   logs,
   logError,
   benchmarks,
@@ -63,6 +76,7 @@ export function RunDetail({
   onClose,
 }: {
   run: Run
+  entryTab?: string | null
   logs: LogLine[]
   logError: string
   benchmarks: Benchmark[]
@@ -71,8 +85,22 @@ export function RunDetail({
   onClose: () => void
 }) {
   const nativePath = run.native_attempt_path
-  const initialView = nativePath ? 'results' : 'logs'
-  const [view, setView] = useState<'logs' | 'results' | 'trajectory' | 'events'>(initialView)
+  const observations = !!nativePath && run.source_kind === 'robocasa_serial_native'
+  const tabs = nativePath
+    ? [
+        ...(observations ? [{ id: 'preview', name: '实时预览', icon: Video }] : []),
+        { id: 'logs', name: '运行日志', icon: Terminal },
+        { id: 'results', name: observations ? '回合明细' : '回合与录像', icon: Database },
+        ...(observations ? [{ id: 'trajectory', name: '观测轨迹', icon: Activity }] : []),
+        { id: 'events', name: '平台事件', icon: Activity },
+      ]
+    : [
+        { id: 'logs', name: '运行日志', icon: Terminal },
+        { id: 'results', name: '回合明细', icon: Database },
+        { id: 'trajectory', name: '观测轨迹', icon: Activity },
+      ]
+  const initialView = tabs.find((tab) => tab.id === entryTab)?.id ?? (nativePath ? 'results' : 'logs')
+  const [view, setView] = useState(initialView)
   const [stopping, setStopping] = useState(false)
   useEffect(() => {
     setView(initialView)
@@ -208,23 +236,12 @@ export function RunDetail({
         </div>
       )}
       <div className="detail-tabs" role="tablist" aria-label="运行详情视图">
-        {(nativePath
-          ? [
-              { id: 'results', name: '回合与录像', icon: Database },
-              { id: 'logs', name: '运行日志', icon: Terminal },
-              { id: 'events', name: '平台事件', icon: Activity },
-            ]
-          : [
-              { id: 'logs', name: '运行日志', icon: Terminal },
-              { id: 'results', name: '回合明细', icon: Database },
-              { id: 'trajectory', name: '观测轨迹', icon: Activity },
-            ]
-        ).map((item) => (
+        {tabs.map((item) => (
           <button
             key={item.id}
             role="tab"
             aria-selected={view === item.id}
-            onClick={() => setView(item.id as typeof view)}
+            onClick={() => setView(item.id)}
             className={view === item.id ? 'active' : ''}
           >
             <item.icon size={15} />
@@ -289,7 +306,10 @@ export function RunDetail({
           </div>
         )}
         {view === 'results' && (nativePath ? <NativeRunCases run={run} path={nativePath} /> : <Results run={run} />)}
-        {view === 'trajectory' && <Trajectory result={run.result} />}
+        {observations && (view === 'preview' || view === 'trajectory') && (
+          <RoboCasaObservations key={run.id + view} run={run} mode={view} />
+        )}
+        {!nativePath && view === 'trajectory' && <Trajectory result={run.result} />}
       </div>
     </>
   )

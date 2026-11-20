@@ -4499,3 +4499,26 @@ h1 {
   font-weight: 600;
   color: var(--text);
 }
+
+.robocasa-preview {
+  margin: 12px 0;
+}
+
+.robocasa-preview img,
+.robocasa-preview video {
+  display: block;
+  width: 100%;
+  height: min(52vh, 450px);
+  object-fit: contain;
+  background: #101828;
+  border-radius: 8px;
+}
+
+.robocasa-preview figcaption {
+  margin-block: 8px;
+  color: var(--text-muted);
+}
+
+.robocasa-episode-input {
+  width: 9rem;
+}
