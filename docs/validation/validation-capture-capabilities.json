@@ -3,65 +3,64 @@
   "recipes": {
     "maniskill.PushCube-v1.capture.v1": {
       "status": "passed",
-      "identity_sha256": "a0013398e5e33716412589ab7d09f44a97043f7d83a5b1427b03fd786484def3",
-      "accepted_episodes": 20,
+      "acceptance_policy": "generation-positive-success.v1",
+      "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
+      "target_reached": true,
+      "quantity_shortfall": null,
+      "identity_sha256": "af4cf218bc62dc10b4544c57956ed471661d3bc7f950f524d11a1357dd699b67",
+      "capture_code_sha256": "1fe0fb762ee973fc8c7a6d3835ac3863c020f29035341904a5d7057450a5e220",
+      "accepted_episodes": 10,
       "hardware_validated": [],
-      "scope": "Automated EXTERNAL_DEVICE_INPUT protocol/native execution; not physical hardware or human operator acceptance",
+      "scope": "Automated external-input native PushCube capture and independent readback after the shared ManiSkill adapter update.",
       "small_batch": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/ms-push-formal2-v3/report.json",
-        "sha256": "6df5ee1721b0e227ad7ada18e54651cea9a7023fd46ad88b9cb545bec36182b7"
+        "path": ".local-data/validation/maniskill-push-capture-20261120/diagnostic-2/report.json",
+        "sha256": "d360a6f92a32238de34d38647b2f5a5bf6eeeaaa505db9050c0a295bb89fb5f4"
       },
       "formal_batch": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/ms-push-formal20-v3/report.json",
-        "sha256": "4aef291db0f6eb245b4e1cf8a59591c665bcac0a851a661792f7e4a81223dfcf"
+        "path": ".local-data/validation/maniskill-push-capture-20261120/formal-10/report.json",
+        "sha256": "abb08443bfaf38dd55171f1772757ec149f77a0b39be82fea298f5f5f2c44fb4"
       },
       "independent_audit": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/ms-push-formal20-v3-predicate-audit.json",
-        "sha256": "b253c4dace8af6fd445c16b0664998b95e92c0e45b6c3d9dd407c3e8fb4ad46c"
+        "path": ".local-data/validation/maniskill-push-capture-20261120/formal-10/independent-audit.json",
+        "sha256": "40ac2e30ae562399ff4395968bae53272e525e6f405a0a744d1d8011bbf024c0"
+      },
+      "predicate_readback": {
+        "path": ".local-data/validation/maniskill-push-capture-20261120/measured-readback.json",
+        "sha256": "9c2d637cc2eda933a3f4e8e726434ef583e05eb2dc10f71a2c42dec55d76890b"
       },
       "source_bindings": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/native-capture-source-bindings-d51ade6-v1.json",
-        "sha256": "371b679aa7e76b82939d20279d6ee21a186ae9ac4b993a451efa6aa8c59fec5d"
+        "path": ".local-data/validation/maniskill-push-capture-20261120/maniskill-baseline.json",
+        "sha256": "71fd0eb8e469d03ccbd17f432b45350626c76a09921702ca2d16b74c7875e433"
       }
     },
     "maniskill.PickCube-v1.capture.v1": {
       "status": "passed",
-      "identity_sha256": "4673f8b94f30e58cc3c4ae573cc0a0e6b31e37ff4e08bc3e2e20422a8b55e61e",
-      "capture_code_sha256": "6b14a5d90acf021e935c47519ef177bf7af2fb32a7fa30bdcadd11fa21f2ab31",
-      "accepted_episodes": 10,
-      "hardware_validated": [],
       "acceptance_policy": "generation-positive-success.v1",
-      "formal_target_episodes": 10,
       "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
       "target_reached": true,
       "quantity_shortfall": null,
-      "scope": "Automated EXTERNAL_DEVICE_INPUT native PickCube capture and independent measured trajectory readback. Hardware and human-operated demonstrations were not tested.",
+      "identity_sha256": "81db0697ef4da24d4f151b8047df7e3a22811d45e93396c678807a0d16f63ad2",
+      "capture_code_sha256": "1fe0fb762ee973fc8c7a6d3835ac3863c020f29035341904a5d7057450a5e220",
+      "accepted_episodes": 10,
+      "hardware_validated": [],
+      "scope": "Automated external-input native capture. Independently verified seeded raw observations, commands, native predicates and the live recording digest.",
       "small_batch": {
-        "path": ".local-data/validation/capture-pickcube-20261120/selected-small-2/report.json",
-        "sha256": "3102deabc4c8b947ea4f8ae9b54f3d6d2948bb5e644c71e4190093ca9ca481dd"
+        "path": ".local-data/validation/pickcube-keyboard-admission-20261120/small-2/report.json",
+        "sha256": "1ff4c2ed6b60893afb939189a1b47a2c3ead881fcbd3d82b4237205bcc609e83"
       },
       "formal_batch": {
-        "path": ".local-data/validation/capture-pickcube-20261120/independent-formal-10/report.json",
-        "sha256": "f681216e9f026902892e97035f53b7ad4de16138fc148bfc159630114ea5cc64"
+        "path": ".local-data/validation/pickcube-keyboard-admission-20261120/formal-10/report.json",
+        "sha256": "da54dcc588cb36e1d4b6a3e26709fa66776c89782d57397328fbadc574915849"
       },
       "independent_audit": {
-        "path": ".local-data/validation/capture-pickcube-20261120/independent-formal-10/independent-audit.json",
-        "sha256": "dec92b5f52dbe9ea3b6025dd7ba1c71d14f3b7493fde875252a16a9512540ac3"
-      },
-      "predicate_readback": {
-        "path": ".local-data/validation/capture-pickcube-20261120/measured-readback.json",
-        "sha256": "1da20ac2230e7ee010fc9719c21bf68e3473782d3f7b967426c8c45b94d7acdb"
+        "path": ".local-data/validation/pickcube-keyboard-admission-20261120/independent-audit.json",
+        "sha256": "236e94d36f6d6bfc8c1522eb09df6a9870b7f138bc61b5a5cd9bf6e4735de7c5"
       },
       "source_bindings": {
-        "path": ".local-data/validation/capture-pickcube-20261120/maniskill-baseline.json",
-        "sha256": "617ff4d3d3672a8d480fe6a6fc9b20bc4e8c3057ef31001fed3c8ae8fad0a9c8"
-      },
-      "earlier_batch": {
-        "path": ".local-data/validation/capture-pickcube-20261120/selected-formal-10/report.json",
-        "sha256": "e0225091c1417da9e1b01909d6f85fc870461e7cd6eea70431e8023cadd3a445",
-        "accepted_episodes": 6,
-        "target_episodes": 10,
-        "stop_reason": "Seed 58 initialized in native success. The worker rejected creation and the serial batch stopped."
+        "path": ".local-data/validation/pickcube-keyboard-admission-20261120/source-bindings.json",
+        "sha256": "9716fa0e4339dea4a348c588c036a326599a60858074818432361e4130e3b75e"
       }
     },
     "robotwin.stack_blocks_two.clean.capture.v1": {

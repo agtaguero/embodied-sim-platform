@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Gamepad2, Keyboard, LoaderCircle, Play, Save, Square } from 'lucide-react'
 import { api, fetchApi } from '../../shared/api'
 import { workspaceHref } from '../../shared/workspace-navigation'
@@ -34,6 +34,9 @@ type Capture = {
   steps: number
   sequence?: number
   physics_steps?: number
+  native_success?: boolean
+  episode_complete?: boolean
+  request?: { recipe_id?: string; seed?: number }
   robot_object_contact_steps?: number
   mode?: 'initial_state' | 'keyboard_control'
   frame_jpeg?: string
@@ -53,18 +56,30 @@ type Capture = {
   recovery_directory?: string
   quality?: {
     native_success: boolean
+    rgb_valid?: boolean
     reason?: string
     keyboard_steps?: number
     settle_steps?: number
-    predicate?: {
-      checks: Record<string, boolean>
-      final_distance_m: number
-      consecutive_success_steps: number
-      required_consecutive_success_steps: number
-    }
+    goal_distance_m?: number
+    grasped_frames?: number
+    peak_grasped_lift_m?: number
+    predicate?:
+      | {
+          checks: Record<string, boolean>
+          final_distance_m: number
+          consecutive_success_steps: number
+          required_consecutive_success_steps: number
+        }
+      | {
+          is_grasped: boolean
+          is_obj_placed: boolean
+          is_robot_static: boolean
+          success: boolean
+        }
   }
 }
 const terminal = new Set(['saved', 'rejected', 'cancelled', 'expired', 'failed', 'interrupted'])
+const pickCubeRecipe = 'maniskill.PickCube-v1.capture.v1'
 const labels: Record<string, string> = {
   running: '采集中',
   saved: '已保存',
@@ -149,6 +164,10 @@ export default function CaptureCenter({
   const choice = options?.items.find((item) => item.id === selected)
   const controlValues = useRef({ arm, gripper, angularAxis })
   controlValues.current = { arm, gripper, angularAxis }
+  const selectGripper = useCallback((value: number) => {
+    controlValues.current.gripper = value
+    setGripper(value)
+  }, [])
   const rotation = useRef(0)
   const [device, setDevice] = useState('keyboard_mouse')
   const [split, setSplit] = useState('TRAIN')
@@ -170,8 +189,11 @@ export default function CaptureCenter({
   const pointer = useRef<number[] | null>(null)
   const operation = useRef<'finish' | 'cancel' | null>(null)
   const isComposed = !!instance
+  const pickCube = selected === pickCubeRecipe
+  const pickCubeSession = !!session && (session.request?.recipe_id ?? selected) === pickCubeRecipe
   const running = !!session && !terminal.has(session.status)
   const composedControl = isComposed && session?.mode === 'keyboard_control' && running
+  const movementEnabled = running && !busy && !session.episode_complete
   latest.current = session
 
   useEffect(() => {
@@ -206,7 +228,7 @@ export default function CaptureCenter({
     }
   }, [isComposed, initialRecipe])
   useEffect(() => {
-    if (isComposed && !composedControl) return
+    if (!running || (isComposed && !composedControl)) return
     const release = () => {
       keys.current.clear()
       pointer.current = null
@@ -219,9 +241,12 @@ export default function CaptureCenter({
         event.target instanceof HTMLTextAreaElement
       )
         return
-      if (event.code === 'Space' || event.code in directionKeys) {
+      if (pickCube && device === 'keyboard_mouse' && (event.code === 'KeyG' || event.code === 'KeyF')) {
         event.preventDefault()
-        if (!composedControl || !event.repeat) keys.current.add(event.code)
+        selectGripper(event.code === 'KeyG' ? -1 : 1)
+      } else if (event.code === 'Space' || event.code in directionKeys) {
+        event.preventDefault()
+        if ((!composedControl && !pickCube) || !event.repeat) keys.current.add(event.code)
       }
     }
     const up = (event: KeyboardEvent) => {
@@ -237,7 +262,7 @@ export default function CaptureCenter({
       window.removeEventListener('blur', release)
       document.removeEventListener('visibilitychange', release)
     }
-  }, [isComposed, composedControl])
+  }, [isComposed, composedControl, running, pickCube, device, selectGripper])
 
   useEffect(() => {
     if (!session?.id || terminal.has(session.status)) return
@@ -281,13 +306,11 @@ export default function CaptureCenter({
           velocity = [-axis(1), -axis(0), -axis(3)]
           if (pad.buttons[4]?.pressed) {
             requestedGripper = -1
-            controlValues.current.gripper = -1
-            setGripper(-1)
+            selectGripper(-1)
           }
           if (pad.buttons[5]?.pressed) {
             requestedGripper = 1
-            controlValues.current.gripper = 1
-            setGripper(1)
+            selectGripper(1)
           }
         }
       } else if ((!isComposed || composedControl) && document.hasFocus() && !document.hidden) {
@@ -303,6 +326,7 @@ export default function CaptureCenter({
           (keys.current.has('Space') && (!composedControl || velocity.some((v) => v !== 0)))
       }
       const action = operation.current
+      if (latest.current?.episode_complete) deadman = false
       if (!action && !deadman && Date.now() - lastHeartbeat < 750) return
       flight = true
       try {
@@ -370,7 +394,7 @@ export default function CaptureCenter({
       pointer.current = null
       rotation.current = 0
     }
-  }, [session?.id, session?.status, device, isComposed, composedControl])
+  }, [session?.id, session?.status, device, isComposed, composedControl, selectGripper])
 
   const create = async (mode?: 'keyboard_control') => {
     const recipe = choice && (choice.available || choice.preflight_required === true) ? choice : null
@@ -381,6 +405,7 @@ export default function CaptureCenter({
     pointer.current = null
     operation.current = null
     rotation.current = 0
+    if (pickCube) selectGripper(1)
     setInitialState(null)
     setReopenMatch(null)
     setSession(null)
@@ -441,16 +466,24 @@ export default function CaptureCenter({
         ['Y −', [0, -0.06, 0]],
         ['升高 Q', [0, 0, 0.06]],
         ['降低 E', [0, 0, -0.06]],
+        ...(pickCube
+          ? [
+              ['闭合夹爪', [0, 0, 0], -1],
+              ['张开夹爪', [0, 0, 0], 1],
+            ]
+          : []),
         ...(!isComposed ? [['保持 / 等待稳定', [0, 0, 0]]] : []),
-      ].map(([label, vector]) => (
+      ].map(([label, vector, grip]) => (
         <button
           className="button secondary"
           key={String(label)}
-          disabled={!running || busy}
+          disabled={!movementEnabled}
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId)
+            if (typeof grip === 'number') selectGripper(grip)
             pointer.current = vector as number[]
           }}
+          onClick={typeof grip === 'number' ? () => selectGripper(grip) : undefined}
           onPointerUp={() => {
             pointer.current = null
           }}
@@ -468,7 +501,7 @@ export default function CaptureCenter({
   )
   if (instance) {
     const quality = session?.quality
-    const predicate = quality?.predicate
+    const predicate = quality?.predicate && 'checks' in quality.predicate ? quality.predicate : undefined
     const missingChecks = Object.entries(predicate?.checks ?? {})
       .filter(([, passed]) => !passed)
       .map(([name]) => successChecks[name] ?? name)
@@ -630,6 +663,8 @@ export default function CaptureCenter({
       </section>
     )
   }
+  const finalPickCube = session?.quality?.predicate
+  const pickCubeResult = finalPickCube && 'is_grasped' in finalPickCube ? finalPickCube : undefined
   return (
     <section className="section-panel capture-panel">
       <div className="section-heading">
@@ -657,7 +692,7 @@ export default function CaptureCenter({
                 setSelected(e.target.value)
                 const item = options?.items.find((x) => x.id === e.target.value)
                 setArm(item?.controls.arms[0] || 'single')
-                setGripper(1)
+                selectGripper(1)
               }}
             >
               {options?.items.map((item) => (
@@ -733,11 +768,55 @@ export default function CaptureCenter({
               <p>按任务要求移动物体；保持启用可推进零速度控制，让物体停稳后保存。</p>
             </div>
           )}
-          {initialState && session && selected === 'maniskill.PickCube-v1.capture.v1' && (
+          {initialState && pickCubeSession && (
             <details>
               <summary>查看第 0 步初态</summary>
               <InitialPositions state={initialState} />
             </details>
+          )}
+          {pickCubeSession && session && (
+            <>
+              {session.state && <InitialPositions state={session.state} moving />}
+              <dl className="registry-metadata" aria-label="PickCube 原生反馈">
+                <dt>场景种子</dt>
+                <dd>{session.request?.seed ?? seed}</dd>
+                {[
+                  ['抓住物块', pickCubeResult?.is_grasped ?? session.state?.state__is_grasped],
+                  ['物块到达目标', pickCubeResult?.is_obj_placed ?? session.state?.state__is_obj_placed],
+                  ['机械臂静止', pickCubeResult?.is_robot_static ?? session.state?.state__is_robot_static],
+                  [
+                    '原生任务成功',
+                    session.quality?.native_success ?? session.state?.state__success ?? session.native_success,
+                  ],
+                ].map(
+                  ([name, value]) =>
+                    typeof value === 'boolean' && (
+                      <Fragment key={String(name)}>
+                        <dt>{String(name)}</dt>
+                        <dd>{value ? '是' : '否'}</dd>
+                      </Fragment>
+                    ),
+                )}
+                {session.quality?.goal_distance_m !== undefined && (
+                  <>
+                    <dt>物块到目标距离</dt>
+                    <dd>{session.quality.goal_distance_m.toFixed(4)} m</dd>
+                  </>
+                )}
+                {session.quality?.grasped_frames !== undefined && (
+                  <>
+                    <dt>抓住物块的帧数</dt>
+                    <dd>{session.quality.grasped_frames}</dd>
+                  </>
+                )}
+                {session.quality?.peak_grasped_lift_m !== undefined && (
+                  <>
+                    <dt>抓持期间最大抬升</dt>
+                    <dd>{session.quality.peak_grasped_lift_m.toFixed(4)} m</dd>
+                  </>
+                )}
+              </dl>
+            </>
           )}
           <div className="capture-metrics">
             <span>
@@ -758,6 +837,12 @@ export default function CaptureCenter({
           ) : (
             <>
               <p>按住空格启用，W/S 沿 X，A/D 沿 Y，Q/E 升降。也可按住下方按钮移动；松开立即停止。</p>
+              {pickCube && (
+                <p>
+                  按 G 选择闭合夹爪，F
+                  选择张开，按住空格执行。也可按住夹爪按钮原地抓放。移动和保持时会沿用所选夹爪目标。
+                </p>
+              )}
               {directionButtons}
             </>
           )}
@@ -784,7 +869,7 @@ export default function CaptureCenter({
                 </select>
               </label>
               <label className="field">
-                夹爪：{gripper < 0 ? '闭合' : gripper > 0 ? '张开' : '中间'}
+                夹爪目标：{gripper < 0 ? '闭合' : gripper > 0 ? '张开' : '中间'}
                 <input
                   aria-label="夹爪目标"
                   type="range"
@@ -793,7 +878,7 @@ export default function CaptureCenter({
                   step="0.1"
                   value={gripper}
                   disabled={!running || busy}
-                  onChange={(e) => setGripper(Number(e.target.value))}
+                  onChange={(e) => selectGripper(Number(e.target.value))}
                 />
               </label>
               <p className="capture-note">
@@ -852,7 +937,11 @@ export default function CaptureCenter({
           )}
           {running && (
             <div className="capture-actions">
-              <button className="button primary" disabled={busy || !session.steps} onClick={() => end('finish')}>
+              <button
+                className="button primary"
+                disabled={busy || (!pickCube && !session.steps)}
+                onClick={() => end('finish')}
+              >
                 <Save size={16} />
                 结束并校验保存
               </button>
@@ -861,6 +950,11 @@ export default function CaptureCenter({
                 取消并清理
               </button>
             </div>
+          )}
+          {running && pickCube && session.episode_complete && (
+            <p className="capture-note" role="status">
+              原生回合已结束，可校验保存或取消。
+            </p>
           )}
           <p className="capture-note">
             每个有效输入只执行一个有界控制周期；RoboTwin 为 15 个物理子步。断联 {options?.lease_seconds || 8}{' '}
@@ -871,11 +965,20 @@ export default function CaptureCenter({
       </div>
       {session?.dataset_id && (
         <p className="capture-result" role="status">
-          已发布数据集 {session.dataset_id}。可在“数据集”检查、下载与回放。是否可用于示范扩增由对应来源适配器另行校验。
+          已发布数据集 {session.dataset_id} ·{' '}
+          <a href={workspaceHref('data', 'datasets', { dataset_id: session.dataset_id })}>查看已保存的数据集</a>
         </p>
       )}
       {session?.status === 'rejected' && (
-        <p className="capture-note">本次示范未达到原生成功条件，未发布数据集。请根据原生任务成功条件重新采集。</p>
+        <p className="capture-note" role="status">
+          {session.quality?.reason === 'empty_trajectory'
+            ? rejectionReasons.empty_trajectory
+            : session.quality?.rgb_valid === false
+              ? '原生相机帧未通过 RGB 校验。'
+              : pickCubeSession
+                ? 'PickCube 要求物块进入目标范围且机械臂静止。'
+                : '本次示范未达到原生成功条件。'}
+        </p>
       )}
       {session?.recovery_directory && (
         <p className="capture-note">

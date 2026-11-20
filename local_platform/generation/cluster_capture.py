@@ -266,6 +266,8 @@ def publish(service, record, episode_path):
         'spec': spec, 'episode_path': episode_path,
         'capture_attempt_id': original.attempt['attempt_id'], 'capture_artifacts_sha256': original.manifest['sha256'],
         'families': generation._families(), 'aliases': generation._family_aliases()}
+    if 'recording_receipt' in record:
+        document['recording_receipt'] = record['recording_receipt']
     inputs = stage_tree(record['directory'] / 'output', 'capture')
     inputs['publication.json'] = canonical(document)
     verified = RemoteWorkerRunner(cluster).run('capture_publication', spec['id'], 'capture.publish',
@@ -275,6 +277,10 @@ def publish(service, record, episode_path):
     value, manifest = verified.result, verified.result['manifest']
     expected = {'id': 'dataset-' + spec['id'], 'capture_id': spec['id'], 'task_id': spec['recipe']['task_id'],
                 'capture_code_sha256': spec['capture_code_sha256'], 'execution': spec['recipe']['execution']}
+    receipt = record.get('recording_receipt')
+    if receipt:
+        expected.update(recording_sha256=receipt['recording_sha256'], source_episode_sha256=receipt['episode_sha256'],
+                        seed=spec['request']['seed'], recipe_identity_sha256=spec['recipe']['identity_sha256'])
     if (any(manifest.get(key) != item for key, item in expected.items())
             or value.get('capture_attempt_id') != original.attempt['attempt_id']
             or value.get('capture_artifacts_sha256') != original.manifest['sha256']):
@@ -290,21 +296,23 @@ def publish(service, record, episode_path):
             original.assert_current()
             verified.assert_current()
             with generation.lock:
-                families = generation._merge_families(value['families'])
                 aliases = generation._merge_aliases(value['aliases'])
-                if generation.dataset_assets is not None:
-                    generation.dataset_assets.reserve_families(families)
                 destination = generation.datasets / manifest['id']
                 if destination.exists():
                     if read_manifest(destination) != manifest:
                         raise ValueError('Existing capture dataset differs from sealed publication')
                     verified.verify_tree(value['dataset_prefix'], destination)
-                atomic_json(generation.root / 'source-families.json', families)
-                atomic_json(generation.root / 'source-family-aliases.json', aliases)
                 with verified.handle.executor.store.lock:
                     service._assert_current(record)
                     original.assert_current()
                     verified.assert_current()
+                    if receipt:
+                        service._journal_publication(record, manifest['episodes'][0]['sha256'])
+                    if generation.dataset_assets is not None:
+                        generation.dataset_assets.reserve_families(value['families'])
+                    families = generation._merge_families(value['families'])
+                    atomic_json(generation.root / 'source-families.json', families)
+                    atomic_json(generation.root / 'source-family-aliases.json', aliases)
                     if not destination.exists():
                         destination.parent.mkdir(parents=True, exist_ok=True)
                         staging.rename(destination)

@@ -21,6 +21,7 @@ from fastapi import Header, HTTPException
 from .capture_models import CapturePacket, CaptureRequest, PROTOCOL, parse_packet
 from .capture_catalog import get_catalog as capture_catalog, controls
 from .capture_identity import code_identity as scoped_identity
+from .pickcube_publication import clear_linked_receipt, is_pickcube, journal_publication, recover_publication, verify_recording
 from local_platform.data_assets.dataset import atomic_json, publish_dataset, read_episode, read_json, source_fingerprint, write_episode
 from local_platform.native.content import canonical
 from local_platform.native.serde import now
@@ -74,6 +75,10 @@ class CaptureService:
             return record.setdefault("end_lock", threading.RLock())
 
     @staticmethod
+    def _journal_publication(record, published_index_sha256):
+        journal_publication(record["directory"], record["spec"], record["recording_receipt"], published_index_sha256)
+
+    @staticmethod
     def _publication_committed(record, manifest):
         # Called under the same guard as _end: a successful promotion wins the
         # terminal decision before cancellation can report a different outcome.
@@ -86,7 +91,8 @@ class CaptureService:
         self._assert_owner()
         for path in self.root.glob("cap-*/session.json"):
             saved = read_json(path)
-            if saved.get("status") not in TERMINAL:
+            active = saved.get("status") not in TERMINAL
+            if active:
                 if saved.get('cluster_attempt_id'):
                     cluster = getattr(self.manager, 'cluster_execution', None)
                     if cluster is None:
@@ -95,6 +101,10 @@ class CaptureService:
                     attempt = cluster.executor.wait(saved['cluster_attempt_id'], timeout=30)
                     if not attempt['cleanup_complete']:
                         raise RuntimeError('远程采集尚未确认退出，保留恢复记录')
+            handled = False
+            if active or saved.get("status") == "saved":
+                handled = recover_publication(self, path, saved)
+            if active and not handled:
                 saved.update(status="interrupted", reason="control_plane_restarted", ended_at=now())
                 self._assert_owner()
                 atomic_json(path, saved)
@@ -244,6 +254,9 @@ class CaptureService:
                 pass
 
     def _receive(self, record, timeout=10, *, preserve_output=False):
+        if preserve_output and is_pickcube(record.get('spec', {})):
+            from local_platform.cluster_execution.session import CAPTURE_FINISH_TIMEOUT_SECONDS
+            timeout = CAPTURE_FINISH_TIMEOUT_SECONDS
         try:
             result = record["responses"].get(timeout=timeout)
         except queue.Empty as exc:
@@ -331,8 +344,13 @@ class CaptureService:
                                 self._end(record, "rejected", "operator_finished")
                                 return self._public(record)
                             record["finish_quality"] = result["quality"]
-                        self._publish(record, result["episode_path"])
+                            if is_pickcube(record.get("spec", {})):
+                                record["recording_receipt"] = {key: result[key] for key in
+                                    ("quality", "recording_sha256", "episode_sha256")}
+                        manifest = self._publish(record, result["episode_path"])
                         self._end(record, "saved", "operator_finished")
+                        if record.get("recording_receipt") and manifest:
+                            clear_linked_receipt(self.generation, record["directory"], manifest)
                     else:
                         # Cancel can interrupt the worker wait. Once its reply
                         # is accepted, publish the entire view before cleanup.
@@ -372,6 +390,8 @@ class CaptureService:
         if metadata["provenance"].get("capture_code_sha256") != code_identity(spec["recipe"]):
             raise HTTPException(409, "采集实现身份已改变")
         fingerprint = source_fingerprint(metadata, arrays)
+        evidence = (verify_recording(spec, metadata, arrays, record['recording_receipt'], fingerprint)
+                    if is_pickcube(spec) else {})
         generation = self.generation
         with generation.lock:
             aliases = generation._family_aliases()
@@ -387,17 +407,23 @@ class CaptureService:
                         "task_id": spec["recipe"]["task_id"], "recipe_id": spec["recipe"]["id"], "generation_id": None,
                         "target_episodes": 1, "split": split, "quality_origin": "native_teleoperation",
                         "format_verified": True, "native_success_verified": True, "device": spec["request"]["device"],
-                        "capture_code_sha256": spec["capture_code_sha256"], "execution": spec["recipe"]["execution"]}
+                        "capture_code_sha256": spec["capture_code_sha256"], "execution": spec["recipe"]["execution"], **evidence}
             # The Pod-only normalization helper has no controller session. Real
             # sessions arbitrate publication with cancel/close/watchdog cleanup.
             with self._end_guard(record) if record.get("owned") else nullcontext():
                 self._assert_current(record)
+                if evidence and record.get("owned"):
+                    self._journal_publication(record, read_json(publication / path)["sha256"])
                 atomic_json(generation.root / "source-families.json", families)
                 atomic_json(generation.root / "source-family-aliases.json", aliases)
                 manifest = publish_dataset(publication, generation.datasets, manifest, [path], max_bytes=spec["request"]["max_bytes"])
                 if record.get("owned"):
                     self._publication_committed(record, manifest)
-                return manifest
+        if evidence and "summary" in record:
+            # Managed asset registration is recoverable after the immutable
+            # dataset is visible. The Pod's normalization helper has no asset store.
+            generation._link_dataset(manifest)
+        return manifest
 
     def _end(self, record, status, reason, *, preserve_output=False):
         # create, HTTP commands, close and watchdog may run on different threads.

@@ -16,7 +16,23 @@ Portable 使用 `portable.panda_push_cube.mujoco.capture.v1`，旧自动合成�
 在 ManiSkill 任务页点击“打开 PickCube 键鼠采集”。
 工作台自动选中 Panda 的 `PickCube-v1` 采集配方，按指定 seed 预检并开始。首帧来自这一次原生 reset；
 零控制步时可核对实测末端、方块及目标位置。目标位置来自原生状态，未必出现在 RGB 中。
-采集会话的实时状态与输入合同见下文。
+若所选 seed 的初态已经满足任务成功判据，系统会拒绝开录。
+按住空格启用键鼠，W/S、A/D、Q/E 分别沿世界坐标 X、Y、Z 平移。F 选择张开夹爪，G 选择闭合；
+保持空格时，Panda 会持续执行选中的夹爪目标。也可按住屏幕上的「闭合夹爪」或「张开夹爪」按钮。
+每次打开新会话，夹爪目标从张开开始。先让夹爪从方块上方下降，闭合后看「抓住物块」反馈，再抬升并移向目标。
+停止平移，保持夹爪目标，等待「物块到达目标」和「机械臂静止」同时成立，再点击「结束并校验保存」。
+PickCube 用原生 `evaluate()["success"]` 决定是否接收。当前 Panda 任务要求方块距目标不超过 2.5 cm，
+且七个手臂关节的最大绝对速度不超过 0.2 rad/s。抓握反馈单独记录，可以核对夹爪何时确实抓住方块。
+提前结束可查看未达标的反馈，中途取消会释放会话；两者都不发布示范。
+
+成功后点击「查看已保存的数据集」下载原生包。解包后的 `manifest.json` 记录 seed 和采集时的轨迹摘要。
+T 个动作对应 T+1 组观测：第 0 组来自指定 seed 的 reset，第 i 个动作把第 i 组推进到第 i+1 组。
+动作含设备请求、实际四维环境动作及关节驱动目标。每帧含原生 RGB、关节本体感觉、夹爪与目标观测、
+相机参数、SAPIEN 状态和任务判据。原始字段到归档数组的映射在 episode 的
+`profile.raw_observation_fields` 和 `profile.native_state_fields`。
+从工程根目录运行 `PYTHONPATH=. .venv/bin/python scripts/validation/audit_pickcube_demonstration.py <解包目录>`
+可核对全部数组的采集摘要、设备到引擎的动作转换以及每一步的任务状态。
+[PickCube 键鼠抓取、下载与重放验收记录](../validation/validation-pickcube-demonstrations-20261120.json)
 
 首次使用自建推块任务时，在任务概览点击“检查并采样实例”，填写实例名称与种子并完成原生采样。
 在资源工作台打开用 `composed_panda_push_v1` 任务采样并保存的**任务实例**，选择要查看的固定版本，

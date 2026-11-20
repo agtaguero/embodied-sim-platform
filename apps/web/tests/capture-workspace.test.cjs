@@ -107,6 +107,91 @@ test('ManiSkill direct entry selects the requested PickCube and retains its step
   h.unmount()
 })
 
+test('PickCube records the chosen seed and controls the latched gripper without queuing held actions', async () => {
+  const recipe = 'maniskill.PickCube-v1.capture.v1'
+  const h = await start(choice({id:recipe,task_id:'PickCube-v1',available:true}))
+  numbers(h)[0].props.onChange({target:{value:'73'}}); await h.flush()
+  button(h,'开始采集').props.onClick(); await h.flush()
+  const create = find(h,'/capture-sessions')[0]
+  assert.equal(JSON.parse(create.init.body).seed,73)
+  const path = '/capture-sessions/pick-demo'
+  const state = {state__is_grasped:false,state__is_obj_placed:false,state__is_robot_static:true,state__success:false}
+  const view = {id:'pick-demo',status:'running',steps:0,sequence:0,native_success:false,state,request:{seed:73,recipe_id:recipe}}
+  create.resolve({...view,token:'capture-token'}); await h.flush()
+  find(h,path+'/heartbeat')[0].resolve(view); await h.flush()
+  assert.match(text(h.tree),/场景种子\s+73\s+抓住物块\s+否\s+物块到达目标\s+否\s+机械臂静止\s+是\s+原生任务成功\s+否/)
+  const input = () => find(h,path+'/input')
+  const check = (n,xyz,grip) => {
+    assert.equal(input().length,n)
+    assert.deepEqual(JSON.parse(input()[n-1].init.body),{protocol:'local-capture-input.v2',sequence:n,
+      deadman:true,velocity_m_s:xyz,arm:'single',frame:'world',gripper:grip,angular_velocity_rad_s:[0,0,0]})
+  }
+  const acknowledge = async (n, patch={}) => {
+    input()[n-1].resolve({...view,steps:n,sequence:n,...patch}); await h.flush()
+  }
+  const pointer = {pointerId:1,currentTarget:{setPointerCapture(){}}}
+  button(h,'闭合夹爪').props.onPointerDown(pointer)
+  await h.interval(); check(1,[0,0,0],-1)
+  button(h,'闭合夹爪').props.onPointerUp()
+  await h.interval(); await acknowledge(1); await h.interval()
+  assert.equal(input().length,1)
+  h.key('keydown','Space'); h.key('keydown','KeyQ')
+  await h.interval(); check(2,[0,0,0.06],-1)
+  h.emit('blur'); await acknowledge(2)
+  h.key('keydown','Space',true); h.key('keydown','KeyQ',true); await h.interval()
+  assert.equal(input().length,2)
+  h.key('keyup','KeyQ'); h.key('keyup','Space')
+  h.key('keydown','KeyF'); await h.interval(); assert.equal(input().length,2)
+  button(h,'保持 / 等待稳定').props.onPointerDown(pointer)
+  await h.interval(); check(3,[0,0,0],1)
+  await acknowledge(3); button(h,'保持 / 等待稳定').props.onPointerUp()
+  h.key('keydown','KeyG'); h.key('keydown','Space')
+  await h.interval(); check(4,[0,0,0],-1)
+  const finalState = {state__is_grasped:true,state__is_obj_placed:true,state__is_robot_static:true,state__success:true}
+  await acknowledge(4,{episode_complete:true,native_success:true,state:finalState})
+  await h.interval(); await h.interval()
+  assert.equal(input().length,4)
+  assert.equal(button(h,'闭合夹爪').props.disabled,true)
+  assert.match(text(h.tree),/抓住物块\s+是.*物块到达目标\s+是.*原生任务成功\s+是/)
+  button(h,'结束并校验保存').props.onClick(); await h.interval()
+  find(h,path+'/finish')[0].resolve({...view,status:'saved',steps:4,sequence:4,state:undefined,
+    quality:{native_success:true,rgb_valid:true,goal_distance_m:0.0123,grasped_frames:2,peak_grasped_lift_m:0.053,
+      predicate:{is_grasped:false,is_obj_placed:true,is_robot_static:true,success:true}},dataset_id:'pick A'}); await h.flush()
+  assert.match(text(h.tree),/抓住物块\s+否.*物块到达目标\s+是.*原生任务成功\s+是.*0.0123\s+m.*抓住物块的帧数\s+2.*0.0530\s+m/)
+  const link = nodes(h.tree).find(n => n?.type==='a' && text(n).includes('查看已保存的数据集'))
+  assert.equal(link.props.href,'#/data/datasets?dataset_id=pick+A')
+  button(h,'开始采集').props.onClick(); await h.flush()
+  find(h,'/capture-sessions')[1].resolve({...view,id:'again',token:'new-token'}); await h.flush()
+  find(h,'/capture-sessions/again/heartbeat')[0].resolve({...view,id:'again'}); await h.flush()
+  button(h,'X +').props.onPointerDown(pointer); await h.interval()
+  assert.equal(JSON.parse(find(h,'/capture-sessions/again/input')[0].init.body).gripper,1)
+  h.unmount()
+})
+
+test('PickCube finish refusal and explicit cancellation create no dataset link', async () => {
+  for (const [action, reason] of [['finish','empty_trajectory'],['finish','native_task_failure'],['cancel',undefined]]) {
+    const h=await start(choice({id:'maniskill.PickCube-v1.capture.v1',available:true}))
+    button(h,'开始采集').props.onClick(); await h.flush()
+    const view={id:'pick-end',status:'running',steps:0,sequence:0,state:{}}
+    find(h,'/capture-sessions')[0].resolve({...view,token:'owned'}); await h.flush()
+    find(h,'/capture-sessions/pick-end/heartbeat')[0].resolve(view); await h.flush()
+    if (reason==='native_task_failure') {
+      h.key('keydown','Space'); await h.interval(); h.key('keyup','Space')
+      find(h,'/capture-sessions/pick-end/input')[0].resolve({...view,steps:1,sequence:1}); await h.flush()
+    }
+    const end = button(h,action==='finish'?'结束并校验保存':'取消并清理')
+    assert.equal(end.props.disabled,false)
+    end.props.onClick(); await h.interval()
+    const req=find(h,'/capture-sessions/pick-end/'+action)[0]
+    assert.equal(req.init.headers['X-Capture-Token'],'owned')
+    req.resolve({...view,status:action==='finish'?'rejected':'cancelled',
+      quality:action==='finish'?{native_success:false,rgb_valid:true,reason}:undefined}); await h.flush()
+    assert.match(text(h.tree),reason==='empty_trajectory'?/尚无有效键鼠控制步/:action==='finish'?/物块进入目标范围且机械臂静止/:/已取消/)
+    assert.doesNotMatch(text(h.tree),/查看已保存的数据集/)
+    h.unmount()
+  }
+})
+
 const instance = {kind:'instance',resource_id:'my-push',version_id:'saved-version',content_sha256:'c'.repeat(64)}
 const openComposed = '/capture-sessions/composed-initial-state'
 const composedView = (id, rgb) => ({

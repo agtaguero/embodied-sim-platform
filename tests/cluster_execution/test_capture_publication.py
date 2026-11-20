@@ -150,8 +150,8 @@ def test_long_finish_does_not_block_another_capture_heartbeat(tmp_path):
     assert service.sessions[identifiers[0]]['summary']['status'] == 'rejected'
 
 
-@pytest.mark.parametrize('cancel_before_promotion', [True, False])
-def test_capture_cancel_and_publication_share_terminal_decision(tmp_path, monkeypatch, cancel_before_promotion):
+@pytest.mark.parametrize('decision', ['cancel_before_promotion', 'cancel_after_promotion', 'lost_fence'])
+def test_capture_cancel_and_publication_share_terminal_decision(tmp_path, monkeypatch, decision):
     """Succeeded Pod fences do not replace the controller session's cancel fence."""
     blocked, resume, cancel_started = threading.Event(), threading.Event(), threading.Event()
     identifier, token = 'cap-' + '3' * 32, 'capture-secret'
@@ -159,15 +159,15 @@ def test_capture_cancel_and_publication_share_terminal_decision(tmp_path, monkey
     cluster = SimpleNamespace(profile_for=lambda *a, **kw: profile,
         executor=SimpleNamespace(store=SimpleNamespace(get=lambda _: {
             'state': 'succeeded', 'cleanup_complete': True, 'result_sha256': 'freeze-proof'})))
-    linked, cleaned, outcomes = [], [], []
+    linked, cleaned, outcomes, reservations = [], [], [], []
     root = tmp_path / 'generation'; root.mkdir()
     def link(manifest):
-        if not cancel_before_promotion:
+        if decision == 'cancel_after_promotion':
             blocked.set()
             assert resume.wait(3)
         linked.append(manifest['id'])
     generation = SimpleNamespace(root=root, datasets=root / 'datasets', lock=threading.RLock(),
-        dataset_assets=None, _families=lambda: {}, _family_aliases=lambda: {},
+        dataset_assets=SimpleNamespace(reserve_families=reservations.append), _families=lambda: {}, _family_aliases=lambda: {},
         _merge_families=lambda value: value, _merge_aliases=lambda value: value, _link_dataset=link)
     service = local.CaptureService(SimpleNamespace(directory=tmp_path, cluster_execution=cluster,
         compute_lock=SimpleNamespace(assert_owner=lambda: None)), generation)
@@ -184,12 +184,18 @@ def test_capture_cancel_and_publication_share_terminal_decision(tmp_path, monkey
     original = SimpleNamespace(assert_current=lambda: None, copy_tree=original_copy,
         attempt={'attempt_id': 'capture-succeeded'}, manifest={'sha256': 'sealed-capture'})
     def publication_copy(prefix, destination):
-        if cancel_before_promotion:
+        if decision != 'cancel_after_promotion':
             blocked.set()
             assert resume.wait(3)
         destination.mkdir()
         (destination / 'dataset.json').write_bytes(canonical(manifest))
-    publication = SimpleNamespace(assert_current=lambda: None, copy_tree=publication_copy,
+    checks = 0
+    def check_current():
+        nonlocal checks
+        checks += 1
+        if decision == 'lost_fence' and checks == 2:
+            raise RuntimeError('Remote attempt superseded before publication')
+    publication = SimpleNamespace(assert_current=check_current, copy_tree=publication_copy,
         handle=SimpleNamespace(cleanup_inputs=lambda: cleaned.append(True),
             executor=SimpleNamespace(store=SimpleNamespace(lock=threading.RLock()))), result={
             'manifest': manifest, 'families': {}, 'aliases': {}, 'dataset_prefix': 'datasets/final',
@@ -220,11 +226,11 @@ def test_capture_cancel_and_publication_share_terminal_decision(tmp_path, monkey
     cancel_thread = None
     try:
         assert blocked.wait(2)
-        if cancel_before_promotion:
+        if decision == 'cancel_before_promotion':
             cancel()
             assert cancelled[0]['status'] == 'cancelled'
             assert 'quality' not in cancelled[0]
-        else:
+        elif decision == 'cancel_after_promotion':
             cancel_thread = threading.Thread(target=cancel); cancel_thread.start()
             assert cancel_started.wait(1)
             cancel_thread.join(.05)
@@ -236,13 +242,15 @@ def test_capture_cancel_and_publication_share_terminal_decision(tmp_path, monkey
             cancel_thread.join(3)
     assert not finish_thread.is_alive() and (cancel_thread is None or not cancel_thread.is_alive())
     assert cleaned == [True] and not list(root.glob('.capture-publication-*'))
-    if cancel_before_promotion:
-        assert errors and not finished and record['summary']['status'] == 'cancelled'
+    if decision != 'cancel_after_promotion':
+        status = 'cancelled' if decision == 'cancel_before_promotion' else 'failed'
+        assert errors and not finished and record['summary']['status'] == status
         assert 'quality' not in service.get(identifier, token)
         assert 'quality' not in json.loads((directory / 'session.json').read_text())
         assert not (generation.datasets / manifest['id']).exists()
         assert not (root / 'source-families.json').exists()
-        assert not linked and outcomes == ['cancelled']
+        assert not (root / 'source-family-aliases.json').exists()
+        assert not linked and not reservations and outcomes == [status]
     else:
         assert not errors and finished[0]['status'] == cancelled[0]['status'] == 'saved'
         assert finished[0]['quality'] == cancelled[0]['quality'] == {'accepted': True}

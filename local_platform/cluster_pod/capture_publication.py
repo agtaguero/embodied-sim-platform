@@ -28,7 +28,8 @@ def run_publication(invocation, context):
     service.generation = generation
     service._assert_current = lambda _: context.check()
     service._recipe = lambda _: spec['recipe']
-    manifest = service._publish({'spec': spec, 'directory': directory}, value['episode_path'])
+    record = {'spec': spec, 'directory': directory, 'recording_receipt': value.get('recording_receipt')}
+    manifest = service._publish(record, value['episode_path'])
     context.check()
     return {'status': 'succeeded', 'cleanup_complete': True, 'manifest': manifest,
         'families': read_json(root / 'source-families.json'), 'aliases': read_json(root / 'source-family-aliases.json'),

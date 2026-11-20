@@ -1,0 +1,467 @@
+{
+  "schema_version": "pickcube-demonstrations-validation.v1",
+  "date": "2026-11-20",
+  "scope": "Authenticated browser keyboard translation and mouse gripper events. Chromium driven by Playwright, local SAPIEN GPU rendering and PhysX CPU dynamics.",
+  "browser": "158.0.8127.36",
+  "browser_workspace_flow": [
+    "#/evaluation/maniskill",
+    "#/capture/live?recipe=maniskill.PickCube-v1.capture.v1",
+    "#/data/datasets?dataset_id=dataset-cap-69b99c8c5b844ddcbad44250d355d907"
+  ],
+  "seed": 42,
+  "runtime": {
+    "python": "3.12.14",
+    "versions": {
+      "mani-skill": "3.0.1",
+      "mplib": "0.1.1",
+      "numpy": "1.26.4",
+      "sapien": "3.0.3",
+      "scipy": "1.15.3",
+      "torch": "2.9.0+cu128"
+    }
+  },
+  "recipe": "maniskill.PickCube-v1.capture.v1",
+  "recipe_identity_sha256": "81db0697ef4da24d4f151b8047df7e3a22811d45e93396c678807a0d16f63ad2",
+  "worker_sha256": "1fe0fb762ee973fc8c7a6d3835ac3863c020f29035341904a5d7057450a5e220",
+  "dataset": {
+    "id": "dataset-cap-69b99c8c5b844ddcbad44250d355d907",
+    "candidate_id": "capture-episode",
+    "manifest_sha256": "878d97a8b94003a2bc3c9f0740119ffeba6fc4189fc8f387ffd7a75c4230690d",
+    "episode_sha256": "d15ba4b05beaab32ebcc2a8aa996c99bb07bbad9dcc9e969f481803f3a9ba5d4",
+    "npz_sha256": "3a11aa1e59d2429900da98acd77cbd4b23346ae334e3127087e1704fe2dc5af8",
+    "recording_sha256": "15ffc8f9df4abd2cba2f143e998d7b7dd5ee2d88ab1c65f85b1f5061aa1a3f99",
+    "submitted_native_episode_sha256": "2857799eec0184cda4833fa6febf40f7ca42089f1f0fb48d27babf67dcca2b30",
+    "zip_sha256": "c3e2cc79285d934f3e366708fd3f8d76564e0ff8c83bb1cb181d9713728c9cd8",
+    "zip_bytes": 21143010,
+    "managed_binding": {
+      "asset_id": "data-asset-2bc2b2d376c4455aa79718aa3ef50fd2",
+      "dataset_id": "dataset-cap-69b99c8c5b844ddcbad44250d355d907",
+      "manifest_sha256": "878d97a8b94003a2bc3c9f0740119ffeba6fc4189fc8f387ffd7a75c4230690d",
+      "status": "LINKED",
+      "version_id": "data-version-db7589de2417451ba64dcb5fc3ec4d80"
+    }
+  },
+  "quality": {
+    "accepted": true,
+    "complete_episode": true,
+    "finite": true,
+    "goal_distance_m": 0.024747556075453758,
+    "grasped_frames": 421,
+    "initial_state_success": false,
+    "native_success": true,
+    "native_success_definition": "current native PickCube evaluate()[success]: is_obj_placed and is_robot_static",
+    "peak_grasped_lift_m": 0.22047141194343567,
+    "physics_steps": 3355,
+    "predicate": {
+      "is_grasped": true,
+      "is_obj_placed": true,
+      "is_robot_static": true,
+      "success": true
+    },
+    "reason": "success",
+    "reset_count": 1,
+    "rgb_frames_per_camera": 672,
+    "rgb_valid": true,
+    "steps": 671
+  },
+  "reset": {
+    "object_m": [
+      0.07645385712385178,
+      0.0830007866024971,
+      0.019999999552965164
+    ],
+    "goal_m": [
+      0.02017907053232193,
+      -0.048685502260923386,
+      0.25809240341186523
+    ],
+    "tcp_m": [
+      0.012009174562990665,
+      0.014067091979086399,
+      0.184018075466156
+    ],
+    "qpos": [
+      0.00993428286164999,
+      0.3899337947368622,
+      0.012953770346939564,
+      -1.9330347776412964,
+      -0.0046830675564706326,
+      2.3515117168426514,
+      0.8169824481010437,
+      0.03999999910593033,
+      0.03999999910593033
+    ],
+    "initial_rgb_sha256": {
+      "obs__rgb_base_camera": "0daf9258b63814790846d255804a7638137b26c485c412d629f54d3dec00f7a5"
+    }
+  },
+  "terminal": {
+    "object_m": [
+      0.003400736954063177,
+      -0.04416558891534805,
+      0.24047140777111053
+    ],
+    "goal_m": [
+      0.02017907053232193,
+      -0.048685502260923386,
+      0.25809240341186523
+    ],
+    "tcp_m": [
+      0.0023773200809955597,
+      -0.04456648603081703,
+      0.24743425846099854
+    ],
+    "distance_m": 0.024747556075453758,
+    "initial_distance_m": 0.2778418958187103,
+    "lift_height_m": 0.22047141194343567,
+    "max_abs_arm_velocity_rad_s": 0.04733939468860626,
+    "grasped_frames": 421,
+    "first_grasped_frame": 251,
+    "goal_radius_m": 0.025,
+    "static_velocity_threshold_rad_s": 0.2
+  },
+  "operator_evidence": {
+    "waypoints": [
+      {
+        "label": "reset",
+        "steps": 0,
+        "object_m": [
+          0.07645385712385178,
+          0.0830007866024971,
+          0.019999999552965164
+        ],
+        "tcp_m": [
+          0.012009174562990665,
+          0.014067091979086399,
+          0.184018075466156
+        ],
+        "grasped": false,
+        "success": false
+      },
+      {
+        "label": "above cube",
+        "steps": 250,
+        "object_m": [
+          0.07645351439714432,
+          0.08300042152404785,
+          0.019999966025352478
+        ],
+        "tcp_m": [
+          0.07483626902103424,
+          0.08228758722543716,
+          0.027142435312271118
+        ],
+        "grasped": false,
+        "success": false
+      },
+      {
+        "label": "gripper closed",
+        "steps": 275,
+        "object_m": [
+          0.07657969743013382,
+          0.08232481777667999,
+          0.020122220739722252
+        ],
+        "tcp_m": [
+          0.07479570060968399,
+          0.08214157074689865,
+          0.02692263573408127
+        ],
+        "grasped": true,
+        "success": false
+      },
+      {
+        "label": "lift",
+        "steps": 398,
+        "object_m": [
+          0.06544121354818344,
+          0.0834767147898674,
+          0.14073805510997772
+        ],
+        "tcp_m": [
+          0.06389927864074707,
+          0.08325684070587158,
+          0.1476108878850937
+        ],
+        "grasped": true,
+        "success": false
+      },
+      {
+        "label": "at goal",
+        "steps": 671,
+        "object_m": [
+          0.003400736954063177,
+          -0.04416558891534805,
+          0.24047140777111053
+        ],
+        "tcp_m": [
+          0.0023773200809955597,
+          -0.04456648603081703,
+          0.24743425846099854
+        ],
+        "grasped": true,
+        "success": true
+      },
+      {
+        "label": "native terminal",
+        "steps": 671,
+        "object_m": [
+          0.003400736954063177,
+          -0.04416558891534805,
+          0.24047140777111053
+        ],
+        "tcp_m": [
+          0.0023773200809955597,
+          -0.04456648603081703,
+          0.24743425846099854
+        ],
+        "grasped": true,
+        "success": true
+      }
+    ],
+    "release_observation": {
+      "steps": 275,
+      "physics_steps": 1375,
+      "heartbeats": 2,
+      "jpeg_sha256": "184b81942f453371495405f57cf8d46566bc50a61527196912d3d1b22d7bf68f"
+    },
+    "runtime_method": "HUMAN_TELEOPERATION",
+    "device": "keyboard_mouse",
+    "sensor_routes": {
+      "obs__rgb_base_camera": {
+        "frames_exact_to_download": 672,
+        "first_sha256": "0daf9258b63814790846d255804a7638137b26c485c412d629f54d3dec00f7a5",
+        "last_sha256": "1ed7a242f1ebf26005e1f680489a28ec19edded6f7bfa5939cc3e6300d301c43",
+        "unique_rgb": 672
+      }
+    },
+    "session_non_image_fields_exact_each_frame": 23,
+    "browser_jpeg_frames_exact_to_dataset_jpeg_encoding": 672,
+    "device_packets_exact": 671,
+    "recorded_fields": [
+      "command__arm_joint_position_target",
+      "command__device_angular_velocity_world_rad_s",
+      "command__device_arm",
+      "command__device_deadman",
+      "command__device_gripper_normalized",
+      "command__device_sequence",
+      "command__device_velocity_world_m_s",
+      "command__drive_position_target",
+      "command__drive_velocity_target",
+      "command__ee_target_world_wxyz",
+      "command__environment_action",
+      "command__gripper_joint_position_target",
+      "obs__extra_goal_pos",
+      "obs__extra_is_grasped",
+      "obs__extra_tcp_pose",
+      "obs__qpos",
+      "obs__qvel",
+      "obs__rgb_base_camera",
+      "obs__sensor_param_base_camera_cam2world_gl",
+      "obs__sensor_param_base_camera_extrinsic_cv",
+      "obs__sensor_param_base_camera_intrinsic_cv",
+      "rewards",
+      "sim_time_ns",
+      "state__actors_cube",
+      "state__actors_goal_site",
+      "state__actors_table-workspace",
+      "state__articulations_panda",
+      "state__controller_root_pose_world_wxyz",
+      "state__drive_position_target",
+      "state__drive_velocity_target",
+      "state__elapsed_steps",
+      "state__goal_pose_world_wxyz",
+      "state__is_grasped",
+      "state__is_obj_placed",
+      "state__is_robot_static",
+      "state__object_pose_world_wxyz",
+      "state__success",
+      "state__tcp_pose_world_wxyz",
+      "terminated",
+      "truncated"
+    ]
+  },
+  "lifecycle": [
+    {
+      "case": "rejected",
+      "status": "rejected",
+      "reason": "operator_finished",
+      "native_success": false,
+      "steps": 5,
+      "new_datasets": 0,
+      "new_data_assets": 0,
+      "lease_state": "completed",
+      "cleanup_verified": true,
+      "staging_removed": true,
+      "capture_id": "cap-4f77f45650da444eaa540e5c1e068ee4"
+    },
+    {
+      "case": "cancelled",
+      "status": "cancelled",
+      "reason": "operator_cancelled",
+      "native_success": null,
+      "steps": 5,
+      "new_datasets": 0,
+      "new_data_assets": 0,
+      "lease_state": "cancelled",
+      "cleanup_verified": true,
+      "staging_removed": true,
+      "capture_id": "cap-18bc93f34c594d48a09b158095dfb514"
+    },
+    {
+      "case": "saved",
+      "status": "saved",
+      "reason": "operator_finished",
+      "native_success": true,
+      "steps": 671,
+      "new_datasets": 1,
+      "new_data_assets": 1,
+      "lease_state": "completed",
+      "cleanup_verified": true,
+      "staging_removed": true,
+      "capture_id": "cap-69b99c8c5b844ddcbad44250d355d907"
+    },
+    {
+      "case": "finish while grasped and lifted below target",
+      "capture_id": "cap-2b29e561497b4dc186fd9ede2a14e551",
+      "status": "rejected",
+      "steps": 398,
+      "predicate": {
+        "is_grasped": true,
+        "is_obj_placed": false,
+        "is_robot_static": true,
+        "success": false
+      },
+      "peak_grasped_lift_m": 0.12073805928230286,
+      "goal_distance_m": 0.18244877457618713,
+      "new_datasets": 0,
+      "new_data_assets": 0,
+      "lease_state": "completed",
+      "cleanup_verified": true,
+      "staging_removed": true
+    },
+    {
+      "case": "finish before the first control step",
+      "capture_id": "cap-eec5f226a16349f493e12afadb2f309b",
+      "status": "rejected",
+      "reason": "empty_trajectory",
+      "steps": 0,
+      "new_datasets": 0,
+      "new_data_assets": 0,
+      "lease_state": "completed",
+      "cleanup_verified": true,
+      "staging_removed": true
+    }
+  ],
+  "independent_native_replay": {
+    "path": "Fresh normal PickCube-v1 seed-42 Gym reset, direct step of archived 4-component environment actions, independent raw observation traversal, contact readback and native evaluate.",
+    "runtime": {
+      "python": "3.12.14",
+      "torch": "2.9.0+cu128",
+      "backend": "SAPIEN PhysX CPU + allocated GPU renderer"
+    },
+    "simulation_backend": "physx_cpu",
+    "action_count": 671,
+    "observation_count": 672,
+    "native_final_success": true,
+    "reward_max_abs_error": 0.0,
+    "joint_target_max_abs_error_rad": 0.0,
+    "gripper_target_max_abs_error_m": 0.0,
+    "max_contact_force_per_finger_N": [
+      35.35306167602539,
+      35.335201263427734
+    ],
+    "force_threshold_per_finger_N": 0.5,
+    "native_grasp_force_axis_cone_degrees": 85,
+    "num_frames_with_force_on_both_fingers": 421,
+    "measurement_fields_compared": 23,
+    "measurements_bitwise_equal_all_frames": [
+      "obs__qpos",
+      "obs__qvel",
+      "obs__extra_is_grasped",
+      "obs__extra_tcp_pose",
+      "obs__extra_goal_pos",
+      "obs__sensor_param_base_camera_extrinsic_cv",
+      "obs__sensor_param_base_camera_cam2world_gl",
+      "obs__sensor_param_base_camera_intrinsic_cv",
+      "state__actors_table-workspace",
+      "state__actors_cube",
+      "state__actors_goal_site",
+      "state__articulations_panda",
+      "state__tcp_pose_world_wxyz",
+      "state__controller_root_pose_world_wxyz",
+      "state__object_pose_world_wxyz",
+      "state__goal_pose_world_wxyz",
+      "state__is_grasped",
+      "state__is_obj_placed",
+      "state__is_robot_static",
+      "state__success",
+      "state__elapsed_steps",
+      "state__drive_position_target",
+      "state__drive_velocity_target"
+    ],
+    "measurement_differences": {},
+    "rgb_comparison": {
+      "obs__rgb_base_camera": {
+        "identical_frames": 672,
+        "max_abs_error": 0.0,
+        "differing_pixel_samples": 0,
+        "max_differing_pixels_per_frame": 0
+      }
+    }
+  },
+  "raw_observation_routes": {
+    "agent/qpos": "obs__qpos",
+    "agent/qvel": "obs__qvel",
+    "extra/is_grasped": "obs__extra_is_grasped",
+    "extra/tcp_pose": "obs__extra_tcp_pose",
+    "extra/goal_pos": "obs__extra_goal_pos",
+    "sensor_param/base_camera/extrinsic_cv": "obs__sensor_param_base_camera_extrinsic_cv",
+    "sensor_param/base_camera/cam2world_gl": "obs__sensor_param_base_camera_cam2world_gl",
+    "sensor_param/base_camera/intrinsic_cv": "obs__sensor_param_base_camera_intrinsic_cv",
+    "sensor_data/base_camera/rgb": "obs__rgb_base_camera"
+  },
+  "strict_admission": {
+    "status": "passed",
+    "identity_sha256": "81db0697ef4da24d4f151b8047df7e3a22811d45e93396c678807a0d16f63ad2",
+    "accepted_episodes": 10
+  },
+  "artifacts": {
+    "relative_to": ".local-data/validation/pickcube-demonstrations-20261120",
+    "files_sha256": {
+      "dataset.zip": "c3e2cc79285d934f3e366708fd3f8d76564e0ff8c83bb1cb181d9713728c9cd8",
+      "native-readback.json": "9ae0b39beba873101eb26257556457314a8f89798ed08a16b7f6318f31dacceb",
+      "pickcube-native-frames.png": "c02d8e5f0d9ba03e5703d9768949c11193aaa6369e9a160e5454df89b9d50f1a"
+    }
+  },
+  "final_web_build_checks": {
+    "browser_reopened_dataset_and_downloaded_zip": "dataset-cap-69b99c8c5b844ddcbad44250d355d907",
+    "download_members_match_api_archive_byte_for_byte": true,
+    "zip_sha256_from_browser_click": "c3e2cc79285d934f3e366708fd3f8d76564e0ff8c83bb1cb181d9713728c9cd8",
+    "final_bundle": [
+      "/assets/index-B5UvJb53.js"
+    ],
+    "saved_result_component_test": {
+      "dataset_id": "dataset-cap-69b99c8c5b844ddcbad44250d355d907",
+      "method": "Final CaptureCenter component harness rendered with the actual recorded finish response, separate from the live browser capture.",
+      "displayed_grasped_frames": 421,
+      "displayed_peak_grasped_lift_m": "0.2205",
+      "displayed_goal_distance_m": "0.0247",
+      "dataset_link_matches": true
+    }
+  },
+  "independent_archive_audit": {
+    "dataset_id": "dataset-cap-69b99c8c5b844ddcbad44250d355d907",
+    "seed": 42,
+    "recording_sha256": "15ffc8f9df4abd2cba2f143e998d7b7dd5ee2d88ab1c65f85b1f5061aa1a3f99",
+    "steps": 671,
+    "observations": 672,
+    "raw_observation_fields": 9,
+    "native_state_fields": 4,
+    "grasped_frames": 421,
+    "peak_grasped_lift_m": 0.22047141194343567,
+    "final_distance_m": 0.024747556075453758,
+    "final_arm_speed_rad_s": 0.04733939468860626
+  },
+  "active_leases_after_replay": 0
+}
