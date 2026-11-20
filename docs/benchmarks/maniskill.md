@@ -67,6 +67,9 @@ PPO 先执行到配方时限，再按官方发布脚本保留到最后一次成�
 初态的三个占位值为假。LeRobot 中分别读取 `next.privileged_state.native_success`、
 `next.privileged_state.native_terminated` 和 `next.privileged_state.native_truncated`。
 平台的 `terminated`、`truncated` 保留数据集回合边界语义，历史数据按原格式读取。
+修复后 60 个配方完成同种子逐帧对照和 LeRobot 读回。PushT 位置控制源回放 v1 在官方
+单环境重放全部 888 条源演示后末步成功数为 0。逐任务结果及历史 IK 诊断见
+[修复后验收矩阵](../validation/validation-maniskill-full-trajectories-20261120.md)。
 
 PushT 的 pd_ee_delta_pos v2 需要固定官方历史位置 IK 实现，不直接换成当前六维 DLS。
 源文件从 `.runtimes/sources/maniskill-pusht-controller/` 读取，准备工具为
