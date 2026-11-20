@@ -76,11 +76,18 @@ def audit(dataset, directory, *, published_batch=False):
     visited = set()
 
     def check(name, reference, platform, *, first_index=0):
-        if len(reference) != len(platform):
-            raise ValueError(f'Different trajectory lengths in {name}')
         visited.add(name)
         for i, (r, p) in enumerate(zip(reference, platform)):
             compare(fields, name, i+first_index, r, p)
+        if len(reference) != len(platform):
+            common = min(len(reference), len(platform))
+            unmatched = abs(len(reference)-len(platform))
+            summary = fields.setdefault(name, {'frames': 0, 'different_frames': 0})
+            summary.update(reference_frames=len(reference), platform_frames=len(platform),
+                           unmatched_frames=unmatched, first_unmatched_frame=first_index+common,
+                           extra_frames_in='reference' if len(reference)>len(platform) else 'platform')
+            summary['different_frames'] += unmatched
+            summary.setdefault('first_frame', first_index+common)
 
     with h5py.File(output, 'r') as h:
         g = h['traj_'+str(accepted[0]['episode_id'])]
@@ -115,6 +122,7 @@ def audit(dataset, directory, *, published_batch=False):
                 return
             check(name, obj[:], arrays[name])
         g.visititems(visit)
+        reference_steps = len(g['actions'])
         final_success = bool(g['success'][-1])
     unchecked = set(arrays) - visited - {'sim_time_ns','terminated','truncated'}
     if unchecked:
@@ -124,7 +132,7 @@ def audit(dataset, directory, *, published_batch=False):
                 seed=provenance['seed'], reference_num_envs=width, published_script_num_envs=preset['reference_num_envs'],
                 source_batch_start=first, source_batch_size=len(selected_batch),
                 source_seed=selected['episode_seed'], source_state_actor_aliases=aliases,
-                steps=metadata['T'], fields=fields)
+                steps=metadata['T'], official_steps=reference_steps, fields=fields)
 
 
 if __name__ == '__main__':

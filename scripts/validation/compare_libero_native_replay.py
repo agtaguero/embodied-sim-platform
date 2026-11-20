@@ -72,6 +72,7 @@ def audit(dataset, temporary):
         renderer = inspect_current(env, device)
         first_success = None
         final_success = False
+        success_at_platform_end = None
         steps = metadata['T']
         if not np.array_equal(actions[:steps], arrays['command__environment_action']):
             raise ValueError('Source prefix differs from platform action sequence')
@@ -87,6 +88,8 @@ def audit(dataset, temporary):
                 break
             obs, reward, done, _ = env.step(actions[frame])
             final_success = bool(done)
+            if frame + 1 == steps:
+                success_at_platform_end = final_success
             if done and first_success is None:
                 first_success = frame + 1
             if frame < steps:
@@ -97,6 +100,7 @@ def audit(dataset, temporary):
                     dataset_sha256=manifest['sha256'], source_sha256=source['source']['sha256'],
                     seed=provenance['seed'], source_episode=provenance['source_episode'], renderer=renderer,
                     platform_steps=steps, source_steps=len(actions), official_first_success_step=first_success,
+                    official_success_at_platform_end=success_at_platform_end,
                     official_final_success=final_success, fields=fields)
     finally:
         env.close()

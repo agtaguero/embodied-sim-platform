@@ -118,7 +118,14 @@ OpenCabinet/OpenFridge 的生成、运行绑定与来源检查集中在
 
 信号列省略官方名称的共同前缀 `stage_`。OpenCabinet 与 OpenFridge 的第 3 段还设置 `pad_zero=[0,150]`。固定版本的开门接口在判断是否跳过第二扇门时取了返回二元组的长度，平台专用校验按实际调用检查四个 skip 判定均为假。CloseCabinet 与 CloseFridge 的关门接口按门数量可以跳过后两段。验收要分开记录 skip 判定、有效源区间和实际执行的控制步数。CoffeeServeMug 和 CoffeeSetupMug 的切分字段相同，各自的官方源包、回合指令和最终任务谓词仍须独立核对。OpenElectricKettleLid 以按钮为参考，CloseElectricKettleLid 以盖子为参考。单阶段按钮任务直接使用整条有效源。
 
+### 官方发布清单和场景版本
+
+本次逐项核对 `2ce1aecd` 的发布注册表与 `b89c3b5e` 的任务模板。60 个有 pretrain MG 发布路径的任务均有模板。模板目录另有 5 个名称，即 OpenSingleDoor、CloseSingleDoor、OpenDoubleDoor、CloseDoubleDoor、PnPOvenToCounter。教程的 64/65 是支持范围说明，固定版的 MG 数据发布清单仍是 60 个任务。其中 17 个任务还分别登记了 5×5 和 5×1 场景版本，合计 34 条额外路径。上游 `env_utils.py` 列出两组布局与风格组合。固定版官方 Box 下载表逐项匹配了 350 份仿真人工源和 60 份常规 MG；这 34 条额外路径均缺下载键。相机共训练选项也可由 `get_ds_meta` 推导出目录，固定版下载表未提供相应归档。场景版本的文件内容与实际采集随机状态均未确认。[固定版模板目录](https://github.com/robocasa-benchmark/mimicgen/tree/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/exps/templates/robocasa) · [场景组合](https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/utils/env_utils.py) · [官方归档下载表](https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/models/assets/box_links/box_links_ds.json)
+
+人工演示按任务和 split 计数。仿真 pretrain 有 300 份，target 有 50 份，另有 6 份 real。平台的 12 个动作源回放配方分别绑定一份 pretrain 发布包。MimicGen 对人类演示的子任务切分和轨迹扩增另行登记。[官方数据注册表](https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/utils/dataset_registry.py)
+
 ### MG60 新增的 17 个 PickPlace 配方
+
 
 以下任务在官方 pretrain 注册表同时有 human_path 和 mg_path。平台将环境名 PickPlace 对应到官方模板名 PnP，并按任务绑定各自的源、标注接口和原生成功判据。各项从公开发布顺序的前十条人工演示构建常规生成输入，原始 HDF5 的 demo 顺序与 100_demos 掩码均未确认。
 
@@ -163,4 +170,10 @@ OpenCabinet/OpenFridge 的生成、运行绑定与来源检查集中在
 ```sh
 .venv/bin/python scripts/validation/compare_released_source_replay.py "$DATASET" "$RELEASE_REPORT"
 .runtimes/envs/generation-robocasa/bin/python scripts/validation/compare_robocasa_native_replay.py "$DATASET" "$NATIVE_REPORT"
+```
+
+独立的 RoboCasa v2.1 导出从已验收回合取动作和动作前的 MuJoCo 状态，从同一源回合取场景 XML 与指令。官方转换器重新渲染腕、左和右三路 256×256 图像。LeRobot 0.3.3 逐帧读回，核对动作排列、状态、奖励、结束标签、指令和三路已编码视频。输出目录须为新目录。图像写入器使用分配的 CPU 线程；CloseDrawer 的 Parquet 和三份视频与官方默认写入并发产生的文件逐字节相同。
+
+```bash
+.runtimes/envs/generation-robocasa-mimicgen/bin/python scripts/validation/validate_robocasa_replay_export.py "$DATASET" "$NEW_DIRECTORY" "$EXPORT_REPORT"
 ```

@@ -22,4 +22,6 @@
 当前未登记三类原生合成方法；这是平台接入范围，不代表已证明上游没有这些能力。
 统一状态见[工程状态](../status.md)。
 
+固定版本 `eddb5690` 有两条可以执行公开动作的调试路径。Google Robot 脚本选 Fractal 的 7 个回合索引，移除首步并用首个保留观测的工具位姿初始化；WidowX 脚本选 Bridge 的第 1 号回合，用手腕位姿初始化。两个脚本都在 `GraspSingleDummy-v0` 中运行。该场景把机器人置于远离台面的坐标以避免接触，输出对应的关节位置 NPY 和真机/仿真并排录像。调试结果支持核对动作、机器人运动及成像，没有对应任务原生成功回合。常规策略评测另存 5 fps 视频和动作可视化 PNG。此前的评测成功记录不计入训练数据合成验收。[Google Robot 动作回放](https://github.com/simpler-env/SimplerEnv/blob/eddb5690749a1e34267807c0f7b5eede323918d7/simpler_env/utils/debug/google_robot_test_dataset_inference_rollout_gt_traj_in_sim.py) · [WidowX 动作回放](https://github.com/simpler-env/SimplerEnv/blob/eddb5690749a1e34267807c0f7b5eede323918d7/simpler_env/utils/debug/widowx_test_dataset_inference_rollout_gt_traj_in_sim.py) · [评测记录器](https://github.com/simpler-env/SimplerEnv/blob/eddb5690749a1e34267807c0f7b5eede323918d7/simpler_env/evaluation/maniskill2_evaluator.py)
+
 2026-11-18 停跑验收使用 Octo-base。完整 744 个调用入队，试跑开放一个 GPU 槽位。Google 抓罐在 seed 0 的 19 个已结束回合中取得 3 次原生成功，第 3 次后整批取消。3 段成功录像均完整解码，队列、活动及等待租约归零。本次逐一对照了上游脚本展开值和两种机器人的 248 个初始化配置；完整 2,880 回合成绩待全量评测。
