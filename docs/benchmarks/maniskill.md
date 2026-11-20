@@ -118,6 +118,10 @@ PegInsertionSide 的 RL 源保存单环境物体名 `peg_0` 与 `box_with_hole_0
 .runtimes/envs/generation-maniskill/bin/python scripts/validation/compare_maniskill_public_replay.py "$DATASET" "$REPORT" --gpu "$JOB_GPU_UUID"
 ```
 
+2026-11-20，新增的 31 个配方各生成一个成功回合，工作台用 LeRobot 0.4.4 导出并读回全部 3,299 个动作步。独立官方单环境回放的所有对照字段逐帧零容差一致。11 个 CPU 模仿学习预设分别用 10 个进程回放同一批源演示，选中回合也逐帧一致。[逐配方参考结果](../validation/validation-synthesis-maniskill-comparisons-20261120.json)
+
+PushT 的两个 GPU 预设在官方批宽下均保留了工作台选中的成功回合，动作序列完全一致。RGB 批次保存 235/256 个源回合，选中回合的 101 个观测帧中有 94 帧图像不同，100 步中有 35 步奖励不同。state 配置使用 1,024 个环境处理全部 719 个不同源回合，保存 694 个。选中回合的 101 帧策略状态均有差异，42 步奖励和 21 步原生成功、终止信号有差异。两个回合在官方批回放末步均成功。[逐字段计数与首个差异](../validation/validation-synthesis-maniskill-comparisons-20261120.json)
+
 PushT 的 pd_ee_delta_pos v2 需要固定官方历史位置 IK 实现，不直接换成当前六维 DLS。
 源文件从 `.runtimes/sources/maniskill-pusht-controller/` 读取，准备工具为
 `scripts/setup/prepare_pusht_position_controller.py`；只绑定任务实例，不修改已安装的公共控制器。

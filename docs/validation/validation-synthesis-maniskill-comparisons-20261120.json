@@ -1,0 +1,788 @@
+{
+  "benchmark": "maniskill",
+  "comparison_order": "reference versus platform, zero tolerance",
+  "first_difference_columns": [
+    "field",
+    "frame",
+    "coordinate",
+    "reference_value",
+    "platform_value"
+  ],
+  "reports": [
+    {
+      "reason": "The official unforced singleton replay accepted 0/888 source episodes. The upstream 32-environment diagnostic accepted 5/888, with 2/5 reproducible in the historical singleton IK diagnostic.",
+      "recipe": "maniskill.PushT-v1.panda_stick.source_replay.pd_ee_delta_pos.v1"
+    },
+    {
+      "official": {
+        "fields_examined": 14,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 43,
+        "source_episode": "traj_42",
+        "official_steps": 215,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "recipe": "maniskill.DrawTriangle-v1.panda_stick.source_replay.motionplanning.pd_joint_pos.v1",
+      "files_sha256": {
+        "official-native": "9c37da915e53850eea47e4c1ca5064e3a78ca6cae8dd5fc454cf409895880bf9"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 14,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 43,
+        "source_episode": "traj_42",
+        "official_steps": 215,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "published_width": {
+        "fields_examined": 14,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 43,
+        "source_episode": "traj_42",
+        "official_steps": 215,
+        "official_final_success": true,
+        "reference_num_envs": 10,
+        "source_batch_size": 10,
+        "source_batch_accepted": 10
+      },
+      "recipe": "maniskill.DrawTriangle-v1.panda_stick.source_replay.motionplanning.pd_ee_delta_pos.il_rgb.v1",
+      "files_sha256": {
+        "official-native": "752b96955e22f6734e1ccf5743604c5821da4ae395e0e74a2c8cd261b9ec73a8",
+        "official-batch": "4cc332262d883c6686767107aaf4193e5bbc5e064ab6c9c5ae1c3adfa3e70682"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 15,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 1738360773,
+        "source_episode": "traj_42",
+        "official_steps": 20,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "recipe": "maniskill.LiftPegUpright-v1.panda.source_replay.rl.pd_ee_delta_pose.v1",
+      "files_sha256": {
+        "official-native": "9b1f3f2e116f1c7d217426d787714b53a8fb4bf2491d8f6954146b417d670c02"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 20,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 56,
+        "source_episode": "traj_42",
+        "official_steps": 141,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "recipe": "maniskill.PegInsertionSide-v1.panda_wristcam.source_replay.motionplanning.pd_joint_pos.v1",
+      "files_sha256": {
+        "official-native": "5089f4286db282cf10185bde74000c5cc99c0db9055e976ee0101eed98b0720d"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 10,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 56,
+        "source_episode": "traj_42",
+        "official_steps": 141,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "published_width": {
+        "fields_examined": 10,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 56,
+        "source_episode": "traj_42",
+        "official_steps": 141,
+        "official_final_success": true,
+        "reference_num_envs": 10,
+        "source_batch_size": 10,
+        "source_batch_accepted": 10
+      },
+      "recipe": "maniskill.PegInsertionSide-v1.panda_wristcam.source_replay.motionplanning.pd_ee_delta_pose.il_state.v1",
+      "files_sha256": {
+        "official-native": "b16928c297ebb62c8985f62eee161ecebbd6c57d241ea0c6060e0527d93cf2e9",
+        "official-batch": "be80c37486ef6e08405d6e4935facdaea0b1d0811b0c6ab0bcb2fd9a3ff9cf5c"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 20,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 56,
+        "source_episode": "traj_42",
+        "official_steps": 141,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "published_width": {
+        "fields_examined": 20,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 56,
+        "source_episode": "traj_42",
+        "official_steps": 141,
+        "official_final_success": true,
+        "reference_num_envs": 10,
+        "source_batch_size": 10,
+        "source_batch_accepted": 10
+      },
+      "recipe": "maniskill.PegInsertionSide-v1.panda_wristcam.source_replay.motionplanning.pd_ee_delta_pose.il_rgb.v1",
+      "files_sha256": {
+        "official-native": "38e3bb11f5735b5fee820e2d15594a9c57eaa4102ef715ddee1772d928742b19",
+        "official-batch": "6a3db67db7883374a5e85b94bda81ca37649eec0743a6a881238efc4708f658f"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 20,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 1930590470,
+        "source_seed": 200427519,
+        "source_episode": "traj_43",
+        "official_steps": 50,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "recipe": "maniskill.PegInsertionSide-v1.panda_wristcam.source_replay.rl.pd_joint_delta_pos.v1",
+      "files_sha256": {
+        "official-native": "53a882b50eb0e2699242c2444ee82154e8e050d7f1c2c2d61f6b4b18588cd4f1"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 18,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 42,
+        "source_episode": "traj_42",
+        "official_steps": 89,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "recipe": "maniskill.PickCube-v1.panda.source_replay.motionplanning.pd_joint_pos.v1",
+      "files_sha256": {
+        "official-native": "eaef34a3a8e6c01a6635f64feb891045b3daf45fe2693b667654f1237e848505"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 10,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 42,
+        "source_episode": "traj_42",
+        "official_steps": 89,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "published_width": {
+        "fields_examined": 10,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 42,
+        "source_episode": "traj_42",
+        "official_steps": 89,
+        "official_final_success": true,
+        "reference_num_envs": 10,
+        "source_batch_size": 10,
+        "source_batch_accepted": 10
+      },
+      "recipe": "maniskill.PickCube-v1.panda.source_replay.motionplanning.pd_ee_delta_pos.il_state.v1",
+      "files_sha256": {
+        "official-native": "8027ce0bbf7ae5efb8f5e0e9d36584ecc1f7c5fbc9ce9a49dcba088009f94c54",
+        "official-batch": "6fd50daffb7e46ada4668d16f1db22baa30988533f265c7d824ef63fbe038354"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 18,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 42,
+        "source_episode": "traj_42",
+        "official_steps": 89,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "published_width": {
+        "fields_examined": 18,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 42,
+        "source_episode": "traj_42",
+        "official_steps": 89,
+        "official_final_success": true,
+        "reference_num_envs": 10,
+        "source_batch_size": 10,
+        "source_batch_accepted": 10
+      },
+      "recipe": "maniskill.PickCube-v1.panda.source_replay.motionplanning.pd_ee_delta_pos.il_rgb.v1",
+      "files_sha256": {
+        "official-native": "e828e1eca8c847253d7fd6857363df623967057322842f6b4e30cfe5bad5b48f",
+        "official-batch": "15b24764213cdac5ed41a7da701574d086647bb7998d0b986ee51b622ab4bb52"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 18,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 1738360773,
+        "source_episode": "traj_42",
+        "official_steps": 50,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "recipe": "maniskill.PickCube-v1.panda.source_replay.rl.pd_ee_delta_pos.v1",
+      "files_sha256": {
+        "official-native": "7b5724ba7cb5af4afbc62160f5b16653cbb2e9401be291ef965098cf373f50e2"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 18,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 1738360773,
+        "source_episode": "traj_42",
+        "official_steps": 50,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "recipe": "maniskill.PickCube-v1.panda.source_replay.rl.pd_ee_delta_pose.v1",
+      "files_sha256": {
+        "official-native": "6bfb798fb5e5787ff755c309d1d4fbb28d8236efad4ff6f26c0c32a7dfe4d1d9"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 18,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 1930590470,
+        "source_seed": 670758101,
+        "source_episode": "traj_44",
+        "official_steps": 50,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "recipe": "maniskill.PickCube-v1.panda.source_replay.rl.pd_joint_delta_pos.v1",
+      "files_sha256": {
+        "official-native": "7e211f440a39a3d60c6952f6968d690bcf925cb2707b4a226b583c053c120360"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 18,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 2,
+        "source_episode": "traj_2",
+        "official_steps": 82,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "recipe": "maniskill.PickCube-v1.panda.source_replay.teleop.pd_joint_pos.v1",
+      "files_sha256": {
+        "official-native": "c103915bf0681348bfe317b48a4ff804f742775741580ac6b367102bf4312cb2"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 20,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 77,
+        "source_episode": "traj_42",
+        "official_steps": 195,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "recipe": "maniskill.PlugCharger-v1.panda_wristcam.source_replay.motionplanning.pd_joint_pos.v1",
+      "files_sha256": {
+        "official-native": "e08882c70c2ff746fe22846fb77900a7a25c5b6aaf5cc16d27759e31add33723"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 16,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 48,
+        "source_episode": "traj_42",
+        "official_steps": 244,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "recipe": "maniskill.PullCubeTool-v1.panda.source_replay.motionplanning.pd_joint_pos.v1",
+      "files_sha256": {
+        "official-native": "2d166cf0577f5d008c9a2571146d247e1d1bcf2ad1e8f1aebd5833ece3666aed"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 16,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 44,
+        "source_episode": "traj_42",
+        "official_steps": 69,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "recipe": "maniskill.PushCube-v1.panda.source_replay.motionplanning.pd_joint_pos.v1",
+      "files_sha256": {
+        "official-native": "f4bb2baae24f996a9b47f702839ec46bf6881d6f6b5ff14bb23ba2ea20f9670a"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 10,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 44,
+        "source_episode": "traj_42",
+        "official_steps": 69,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "published_width": {
+        "fields_examined": 10,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 44,
+        "source_episode": "traj_42",
+        "official_steps": 69,
+        "official_final_success": true,
+        "reference_num_envs": 10,
+        "source_batch_size": 10,
+        "source_batch_accepted": 10
+      },
+      "recipe": "maniskill.PushCube-v1.panda.source_replay.motionplanning.pd_ee_delta_pos.il_state.v1",
+      "files_sha256": {
+        "official-native": "165e24638f6fab5dfee4c9a75e87ad558412779b82e72e80a4a76e9f6c00d547",
+        "official-batch": "6673d73a0716a87edaae399844a4b9fef9dfd7555fa43263c32de044fea88e5a"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 16,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 44,
+        "source_episode": "traj_42",
+        "official_steps": 69,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "published_width": {
+        "fields_examined": 16,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 44,
+        "source_episode": "traj_42",
+        "official_steps": 69,
+        "official_final_success": true,
+        "reference_num_envs": 10,
+        "source_batch_size": 10,
+        "source_batch_accepted": 10
+      },
+      "recipe": "maniskill.PushCube-v1.panda.source_replay.motionplanning.pd_ee_delta_pos.il_rgb.v1",
+      "files_sha256": {
+        "official-native": "ac0a0c854dd113742617f1476fe90808815388270a76f38d8bcff0d5acffc904",
+        "official-batch": "1f0036e356630789d419f0060d65c6b98c41fc7c034b2e75451b7ae960469f21"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 16,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 1930590470,
+        "source_seed": 394529278,
+        "source_episode": "traj_61",
+        "official_steps": 37,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "recipe": "maniskill.RollBall-v1.panda.source_replay.rl.pd_ee_delta_pos.v1",
+      "files_sha256": {
+        "official-native": "e7b4ef13507640b4104ae4d20828367f6cf15521247a4fdacf053069a6eb6dbb"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 20,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 43,
+        "source_episode": "traj_42",
+        "official_steps": 109,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "recipe": "maniskill.StackCube-v1.panda_wristcam.source_replay.motionplanning.pd_joint_pos.v1",
+      "files_sha256": {
+        "official-native": "2194bf8988eacf0007fcda3e937a6078aee243c54277a5ed494e78f7860da7ca"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 10,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 43,
+        "source_episode": "traj_42",
+        "official_steps": 109,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "published_width": {
+        "fields_examined": 10,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 43,
+        "source_episode": "traj_42",
+        "official_steps": 109,
+        "official_final_success": true,
+        "reference_num_envs": 10,
+        "source_batch_size": 10,
+        "source_batch_accepted": 10
+      },
+      "recipe": "maniskill.StackCube-v1.panda_wristcam.source_replay.motionplanning.pd_ee_delta_pos.il_state.v1",
+      "files_sha256": {
+        "official-native": "42e5cbb4bbef3955a89e7945a26f436e74a511df9b6434e090a32d6e533c798d",
+        "official-batch": "7afb20c5a756688b2cdf7c22ed73139c12bf623343027995e4ddfb487410f2ad"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 20,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 43,
+        "source_episode": "traj_42",
+        "official_steps": 109,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "published_width": {
+        "fields_examined": 20,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 43,
+        "source_episode": "traj_42",
+        "official_steps": 109,
+        "official_final_success": true,
+        "reference_num_envs": 10,
+        "source_batch_size": 10,
+        "source_batch_accepted": 10
+      },
+      "recipe": "maniskill.StackCube-v1.panda_wristcam.source_replay.motionplanning.pd_ee_delta_pos.il_rgb.v1",
+      "files_sha256": {
+        "official-native": "a3476087fdbb246ba149672982a964f2147a854b376645db03c28df3cf758ead",
+        "official-batch": "8ea3779df677b274db26de85e51e27579550943f782f388107161390f373eed2"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 20,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 1230118302,
+        "source_episode": "traj_46",
+        "official_steps": 50,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "recipe": "maniskill.StackCube-v1.panda_wristcam.source_replay.rl.pd_ee_delta_pos.v1",
+      "files_sha256": {
+        "official-native": "05bce948dcf082965c01d44111c8c030b04bd32d6b7e17907822821ce2160c33"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 20,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 1930590470,
+        "source_seed": 670758101,
+        "source_episode": "traj_44",
+        "official_steps": 31,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "recipe": "maniskill.StackCube-v1.panda_wristcam.source_replay.rl.pd_ee_delta_pose.v1",
+      "files_sha256": {
+        "official-native": "0c71a4957275bfb98ff9ff640bc75e73c9c385534a9207a73f8898694a677567"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 20,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 2803297958,
+        "source_seed": 1286522499,
+        "source_episode": "traj_52",
+        "official_steps": 49,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "recipe": "maniskill.StackCube-v1.panda_wristcam.source_replay.rl.pd_joint_delta_pos.v1",
+      "files_sha256": {
+        "official-native": "b84f4a3e95624108bd975d3133cec617b7b212a108d451f0f6d7af06f74c15cc"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 21,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 49,
+        "source_episode": "traj_42",
+        "official_steps": 179,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "recipe": "maniskill.StackPyramid-v1.panda_wristcam.source_replay.motionplanning.pd_joint_pos.v1",
+      "files_sha256": {
+        "official-native": "5f2c774b1e0c7479406ed27adbbee42b67f4b252df7edc8f4ef0879e71d14e69"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 11,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 49,
+        "source_episode": "traj_42",
+        "official_steps": 179,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "published_width": {
+        "fields_examined": 11,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 49,
+        "source_episode": "traj_42",
+        "official_steps": 179,
+        "official_final_success": true,
+        "reference_num_envs": 10,
+        "source_batch_size": 10,
+        "source_batch_accepted": 10
+      },
+      "recipe": "maniskill.StackPyramid-v1.panda_wristcam.source_replay.motionplanning.pd_ee_delta_pose.il_state.v1",
+      "files_sha256": {
+        "official-native": "59388742795386fd5d73cabb698a3623baf13d50bcdd758f6916fbf65d52959a",
+        "official-batch": "12d1a1549b33dd3a5b90f0d99f5aeff1a4e30dfa251a2399f20215d0dceac82a"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 21,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 49,
+        "source_episode": "traj_42",
+        "official_steps": 179,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "published_width": {
+        "fields_examined": 21,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 49,
+        "source_episode": "traj_42",
+        "official_steps": 179,
+        "official_final_success": true,
+        "reference_num_envs": 10,
+        "source_batch_size": 10,
+        "source_batch_accepted": 10
+      },
+      "recipe": "maniskill.StackPyramid-v1.panda_wristcam.source_replay.motionplanning.pd_ee_delta_pose.il_rgb.v1",
+      "files_sha256": {
+        "official-native": "5a4d3fc3d0e2fab809ada77b8335c9d1b32e1c18eee4392b9ea93945f5aaef94",
+        "official-batch": "b6a10a55c7d1914ef457bca781da3416d157df87666506f07a0e1afb66202bd7"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 17,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 963307921,
+        "source_episode": "traj_49",
+        "official_steps": 100,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "published_width": {
+        "fields_examined": 17,
+        "differing_frames_by_field": {
+          "obs__agent_qpos": 100,
+          "obs__agent_qvel": 100,
+          "obs__extra_tcp_pose": 101,
+          "obs__rgb_base_camera": 94,
+          "rewards": 35,
+          "state__actors_Tee": 100,
+          "state__articulations_panda_stick": 100
+        },
+        "first_difference": [
+          "obs__extra_tcp_pose",
+          0,
+          [
+            0
+          ],
+          -0.3232297897338867,
+          -0.3232288956642151
+        ],
+        "seed": 3844042475,
+        "source_seed": 963307921,
+        "source_episode": "traj_49",
+        "official_steps": 100,
+        "official_final_success": true,
+        "reference_num_envs": 256,
+        "source_batch_size": 256,
+        "source_batch_accepted": 235
+      },
+      "recipe": "maniskill.PushT-v1.panda_stick.source_replay.rl.pd_ee_delta_pos.il_rgb.v1",
+      "files_sha256": {
+        "official-native": "18d5403459cb61da22c73bebdefc4def4f90e564affcf7c58104823b4a54a9e4",
+        "official-batch": "ee54d3115c36494a210046bdf9198a1603a5401c6757033559dab41ce81882f8"
+      }
+    },
+    {
+      "official": {
+        "fields_examined": 11,
+        "differing_frames_by_field": {},
+        "first_difference": null,
+        "seed": 3844042475,
+        "source_seed": 1187281619,
+        "source_episode": "traj_67",
+        "official_steps": 100,
+        "official_final_success": true,
+        "reference_num_envs": 1,
+        "source_batch_size": 1
+      },
+      "published_width": {
+        "fields_examined": 11,
+        "differing_frames_by_field": {
+          "obs__policy_state": 101,
+          "rewards": 42,
+          "state__actors_Tee": 100,
+          "state__articulations_panda_stick": 100,
+          "state__native_success": 21,
+          "state__native_terminated": 21
+        },
+        "first_difference": [
+          "obs__policy_state",
+          0,
+          [
+            14
+          ],
+          -0.3091869354248047,
+          -0.3091864287853241
+        ],
+        "seed": 3844042475,
+        "source_seed": 1187281619,
+        "source_episode": "traj_67",
+        "official_steps": 100,
+        "official_final_success": true,
+        "reference_num_envs": 1024,
+        "source_batch_size": 719,
+        "source_batch_accepted": 694
+      },
+      "recipe": "maniskill.PushT-v1.panda_stick.source_replay.rl.pd_ee_delta_pose.il_state.v1",
+      "files_sha256": {
+        "official-native": "3bf07fa189fe4394da7209117521dd2bced0d5911869b0e43aa03a89571d481d",
+        "official-batch": "c7a22cab59354e6cd6d2e9ec057cb8b02dd24719922dd390c12284727b86dcbe"
+      }
+    }
+  ]
+}
