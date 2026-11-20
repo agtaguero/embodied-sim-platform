@@ -67,6 +67,7 @@ type CatalogStatus = {
   checked_at: string | null
   error: string | null
   refreshing: boolean
+  declared_only?: boolean
   cached?: boolean
   stale?: boolean
 }
@@ -365,6 +366,7 @@ export default function GenerationCenter({
             checking={checkingCatalog}
             catalogError={catalogError}
             historical={!!(catalog.data?.catalog_status.cached || catalog.data?.catalog_status.stale)}
+            declaredOnly={catalog.data?.catalog_status.declared_only === true}
             checkedAt={catalog.data?.catalog_status.checked_at || null}
             refreshing={catalog.refreshing || checkingCatalog}
             onRefresh={() => void catalog.refresh('/generation-recipes?background=true&refresh=true')}
@@ -537,6 +539,7 @@ function GenerationForm({
   checking,
   catalogError,
   historical,
+  declaredOnly,
   checkedAt,
   refreshing,
   onRefresh,
@@ -551,6 +554,7 @@ function GenerationForm({
   checking: boolean
   catalogError: string
   historical?: boolean
+  declaredOnly?: boolean
   checkedAt: string | null
   refreshing: boolean
   onRefresh: () => void
@@ -596,61 +600,15 @@ function GenerationForm({
     (recipe?.validation_accepted_episodes !== undefined && recipe?.validation_target_episodes !== undefined
       ? `已验证 ${recipe.validation_accepted_episodes} / ${recipe.validation_target_episodes} 条成功轨迹，数量目标未达成。`
       : '已有合格成功轨迹，数量目标尚未达成。')
-  const officialMimicGen =
-    method === 'DEMO_AUGMENT' &&
-    [
-      'PickPlaceCounterToSink',
-      'OpenDrawer',
-      'CloseDrawer',
-      'CloseFridgeDrawer',
-      'OpenFridgeDrawer',
-      'SlideDishwasherRack',
-      'SlideOvenRack',
-      'SlideToasterOvenRack',
-      'OpenOven',
-      'CloseOven',
-      'OpenToasterOvenDoor',
-      'CloseToasterOvenDoor',
-      'OpenDishwasher',
-      'CloseDishwasher',
-      'OpenMicrowave',
-      'CloseMicrowave',
-      'OpenStandMixerHead',
-      'CloseStandMixerHead',
-      'OpenElectricKettleLid',
-      'CloseElectricKettleLid',
-      'TurnOnElectricKettle',
-      'TurnOnSinkFaucet',
-      'TurnOffSinkFaucet',
-      'AdjustWaterTemperature',
-      'TurnSinkSpout',
-      'TurnOnToaster',
-      'AdjustToasterOvenTemperature',
-      'TurnOnToasterOven',
-      'TurnOnMicrowave',
-      'TurnOffMicrowave',
-      'TurnOnStove',
-      'TurnOffStove',
-      'PreheatOven',
-      'OpenBlenderLid',
-      'CloseBlenderLid',
-      'TurnOnBlender',
-      'CoffeeServeMug',
-      'CoffeeSetupMug',
-      'StartCoffeeMachine',
-      'CloseCabinet',
-      'CloseFridge',
-      'OpenCabinet',
-      'OpenFridge',
-    ].some((task) => recipe?.id === `robocasa.${task}.mimicgen.v1`) &&
-    recipe?.source_kind === 'official'
+  const officialMimicGen = method === 'DEMO_AUGMENT' && recipe?.source_kind === 'official'
   const requiresSource =
     (method === 'DEMO_AUGMENT' && !officialMimicGen) ||
     (method === 'SOURCE_REPLAY' && recipe?.source_kind === 'dataset')
   const sourceCount =
     recipe?.source_kind === 'dataset'
       ? datasets.find((item) => item.id === source)?.accepted_episodes || 0
-      : recipe?.source_episode_count || 0
+      : recipe?.source_episode_count
+  const candidateLimit = method === 'SOURCE_REPLAY' ? (sourceCount ?? 10000) : 10000
   useEffect(() => {
     if (navigation?.entrypoint.kind !== 'recipe' || entryApplied.current) return
     const id = navigation.entrypoint.recipe_id
@@ -702,12 +660,13 @@ function GenerationForm({
     (dataset) => dataset.status === 'READY' && dataset.task_id === recipe?.task_id && dataset.split !== 'TEST',
   )
   const valid =
-    eligible &&
+    recipe &&
+    (eligible || declaredOnly) &&
     [target, candidates, seconds, steps, seed].every(Number.isInteger) &&
     target >= 1 &&
     target <= 1000 &&
     candidates >= target &&
-    candidates <= (method === 'SOURCE_REPLAY' ? sourceCount : 10000) &&
+    candidates <= candidateLimit &&
     seconds >= 10 &&
     seconds <= 86400 &&
     steps >= 1 &&
@@ -784,31 +743,35 @@ function GenerationForm({
   const recipeNote = recipe && (
     <div className={`generation-recipe-note ${eligible ? (quantityShortfall ? 'partial' : '') : 'unavailable'}`}>
       <strong>
-        {validation
-          ? eligible
-            ? historical
-              ? '上次检查依赖就绪，提交前将重新核验'
-              : '依赖已检查，可提交原生验收'
-            : '原生验收依赖尚未就绪'
-          : !recipe.available
-            ? '此组合暂不可提交'
-            : quantityShortfall
+        {declaredOnly
+          ? '配方已登记，当前资格待实时预检'
+          : validation
+            ? eligible
               ? historical
-                ? '上次检查此组合按部分成功准入（数量未达标）'
-                : '此组合按部分成功准入（数量未达标）'
-              : historical
-                ? '上次检查此组合已通过生成验收'
-                : '此组合已通过生成验收'}
+                ? '上次检查依赖就绪，提交前将重新核验'
+                : '依赖已检查，可提交原生验收'
+              : '原生验收依赖尚未就绪'
+            : !recipe.available
+              ? '此组合暂不可提交'
+              : quantityShortfall
+                ? historical
+                  ? '上次检查此组合按部分成功准入（数量未达标）'
+                  : '此组合按部分成功准入（数量未达标）'
+                : historical
+                  ? '上次检查此组合已通过生成验收'
+                  : '此组合已通过生成验收'}
       </strong>
       {!validation && recipe.available && quantityShortfall && <p>{quantityNote}</p>}
       <p>
-        {validation
-          ? eligible
-            ? recipe.description
-            : recipe.dependency_reason || '请刷新配方完成依赖检查'
-          : recipe.available
-            ? recipe.description
-            : recipe.reason}
+        {declaredOnly
+          ? recipe.description
+          : validation
+            ? eligible
+              ? recipe.description
+              : recipe.dependency_reason || '请刷新配方完成依赖检查'
+            : recipe.available
+              ? recipe.description
+              : recipe.reason}
       </p>
       <small>
         {Array.isArray(recipe.robot_id) ? recipe.robot_id.join(' + ') : recipe.robot_id} · {recipe.control_mode} ·{' '}
@@ -1072,14 +1035,16 @@ function GenerationForm({
                 )}
                 {officialMimicGen && (
                   <p className="generation-wide">
-                    使用配方固定的 {sourceCount} 条官方源示范，通过官方 MimicGen
-                    生成新场景轨迹。整个源池及其原示范始终保持同一 TRAIN/DEV 划分。
+                    使用配方固定的
+                    {sourceCount === undefined ? '官方源示范（数量在预检时核对）' : ` ${sourceCount} 条官方源示范`}
+                    ，通过官方 MimicGen 生成新场景轨迹。整个源池及其原示范始终保持同一 TRAIN/DEV 划分。
                   </p>
                 )}
                 {method === 'SOURCE_REPLAY' && (
                   <p className="generation-wide">
-                    {recipe?.source_kind === 'dataset' ? '所选数据集' : '官方源'}包含 {sourceCount}{' '}
-                    条示范。种子决定源轨迹的选择起点；候选不重复，场景不扩增。同一源轨迹始终保持同一数据划分。
+                    {recipe?.source_kind === 'dataset' ? '所选数据集' : '官方源'}
+                    {sourceCount === undefined ? '示范数量在预检时核对。' : `包含 ${sourceCount} 条示范。`}
+                    种子决定源轨迹的选择起点；候选不重复，场景不扩增。同一源轨迹始终保持同一数据划分。
                   </p>
                 )}
               </div>
@@ -1102,7 +1067,7 @@ function GenerationForm({
                   <input
                     type="number"
                     min={target}
-                    max={method === 'SOURCE_REPLAY' ? sourceCount : 10000}
+                    max={candidateLimit}
                     value={candidates}
                     disabled={busy}
                     onChange={(event) => setCandidates(Number(event.target.value))}
@@ -1376,7 +1341,7 @@ export function DatasetDetail({
                   })}
                 </select>
               </label>
-              {detail && (
+              {detail && detail.image_keys.length > 0 && (
                 <label>
                   相机
                   <select
@@ -1393,6 +1358,7 @@ export function DatasetDetail({
                 </label>
               )}
             </div>
+            {detail && detail.image_keys.length === 0 && <p>本轨迹记录了 {detail.frames} 帧非图像观测。</p>}
             {imageUrl && (
               <div className="generation-player">
                 <img

@@ -49,7 +49,11 @@ export function dataReturnTarget(params: URLSearchParams): { href: string; label
       const label = (
         { create: '新建生成', tasks: '生成任务', datasets: '数据集', sources: '来源管理' } as Record<string, string>
       )[route.view]
-      if (label) return { href: workspaceHref('data', route.view, Object.fromEntries(route.params)), label }
+      if (label)
+        return {
+          href: workspaceHref('data', route.view, Object.fromEntries(route.params)),
+          label: route.view === 'create' && route.params.get('method') === 'choose' ? '任务目录' : label,
+        }
     }
   }
   const view = params.get('return_view') || ''

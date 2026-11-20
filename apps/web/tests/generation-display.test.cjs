@@ -93,8 +93,35 @@ for (const task of ['PickPlaceCounterToSink', 'OpenDrawer', 'CloseDrawer', 'Clos
   request.resolve({id:'plan',status:'BLOCKED',blocked_reasons:['test only']})
   await pending;h.unmount()
 })
+test('both official pool modes use backend source metadata for newly registered tasks', () => {
+  for (const [suffix, count] of [['mimicgen.v1',10], ['mimicgen.public.v1',100]]) {
+    const task='PickPlaceCounterToOven'
+    const selected={...officialMimicgen,id:`robocasa.${task}.${suffix}`,task_id:task,source_episode_count:count}
+    const h=mimicgenForm(selected)
+    assert.match(text(h.tree), new RegExp('固定的\\s+'+count+'\\s+条官方源示范'))
+    assert.doesNotMatch(text(h.tree), /源示范数据集/)
+    assert.equal(actionButton(h,'下一步').props.disabled,false)
+    h.unmount()
+  }
+})
+test('a declared replay can request authoritative preflight without claiming admission', async () => {
+  const replay={...recipe,method:'SOURCE_REPLAY',source_kind:'official',available:false}
+  const h=harness('GenerationCenter.tsx',{...props,declaredOnly:true,recipes:[replay]},undefined,'GenerationForm')
+  toParameters(h,replay)
+  assert.match(text(h.tree),/当前资格待实时预检/)
+  assert.match(text(h.tree),/示范数量在预检时核对/)
+  assert.equal(actionButton(h,'下一步').props.disabled,false)
+  next(h)
+  const pending=actionButton(h,'检查并冻结计划').props.onClick()
+  const request=find(h,'/generation-plans')[0]
+  request.resolve({id:'denied',status:'BLOCKED',reasons:['当前验收证据缺失']})
+  await pending; await h.flush()
+  assert.match(text(h.tree),/当前验收证据缺失/)
+  assert.equal(actionButton(h,'下一步').props.disabled,true)
+  h.unmount()
+})
 test('other augmentation recipes still require a published source dataset', () => {
-  for (const selected of [{...officialMimicgen,id:'other.official.augmentation'}, {...officialMimicgen,source_kind:'dataset'}]) {
+  for (const selected of [{...officialMimicgen,id:'other.augmentation',source_kind:undefined}, {...officialMimicgen,source_kind:'dataset'}]) {
     const h=mimicgenForm(selected)
     assert.match(text(h.tree),/源示范数据集/)
     assert.equal(actionButton(h,'下一步').props.disabled,true)

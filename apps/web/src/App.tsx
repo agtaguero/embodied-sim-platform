@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { api } from './shared/api'
 import { usePolledResource } from './shared/usePolledResource'
+import { dataReturnParams } from './features/data/data-workspace-state'
 import type { GenerationDestination, GenerationNavigation } from './features/generation/generation-navigation'
 import RuntimeInspectionNotice from './features/runs/RuntimeInspectionNotice'
 import ExecutionCapacityPanel from './features/runs/ExecutionCapacityPanel'
@@ -235,7 +236,7 @@ export default function App() {
     const kind = target.entrypoint.kind
     const next: WorkspaceSection = 'data'
     const nextView = kind === 'official_source' ? 'sources' : kind === 'dataset_import' ? 'import' : 'recipes'
-    navigate(next, nextView, { context: JSON.stringify(target) })
+    navigate(next, nextView, { ...dataReturnParams(route), context: JSON.stringify(target) })
   }
   const selectRun = (run: Run) => {
     setSelectedRun(run)
