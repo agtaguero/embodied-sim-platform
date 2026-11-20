@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Gamepad2, Keyboard, LoaderCircle, Play, Save, Square } from 'lucide-react'
 import { api, fetchApi } from '../../shared/api'
+import { workspaceHref } from '../../shared/workspace-navigation'
 import type { Reference } from '../resources/ResourceCenter'
 import './capture.css'
 
@@ -50,7 +51,18 @@ type Capture = {
   dataset_id?: string
   reason?: string
   recovery_directory?: string
-  quality?: { native_success: boolean; goal_distance_m: number }
+  quality?: {
+    native_success: boolean
+    reason?: string
+    keyboard_steps?: number
+    settle_steps?: number
+    predicate?: {
+      checks: Record<string, boolean>
+      final_distance_m: number
+      consecutive_success_steps: number
+      required_consecutive_success_steps: number
+    }
+  }
 }
 const terminal = new Set(['saved', 'rejected', 'cancelled', 'expired', 'failed', 'interrupted'])
 const labels: Record<string, string> = {
@@ -61,6 +73,22 @@ const labels: Record<string, string> = {
   expired: '预算或连接租约已到期',
   failed: '采集失败',
   interrupted: '服务重启后已停止',
+}
+const rejectionReasons: Record<string, string> = {
+  empty_trajectory: '尚无有效键鼠控制步',
+  native_task_failure: '任务原生成功条件未满足',
+  step_budget: '剩余控制步不足以完成稳定性校验',
+  byte_budget: '剩余录制容量不足以完成稳定性校验',
+  invalid_rgb: '采集的相机帧未通过 RGB 校验',
+  publication_failed: '示范数据集发布失败',
+}
+const successChecks: Record<string, string> = {
+  near_goal: '物块到达目标',
+  displaced_toward_goal: '物块朝目标产生足够位移',
+  height_preserved: '物块高度保持在允许范围',
+  low_velocity: '物块速度降至阈值内',
+  physically_supported: '物块保持物理支撑',
+  robot_contact_observed: '检测到机械臂与物块接触',
 }
 const directionKeys: Record<string, number[]> = {
   KeyW: [1, 0, 0],
@@ -439,6 +467,12 @@ export default function CaptureCenter({
     </div>
   )
   if (instance) {
+    const quality = session?.quality
+    const predicate = quality?.predicate
+    const missingChecks = Object.entries(predicate?.checks ?? {})
+      .filter(([, passed]) => !passed)
+      .map(([name]) => successChecks[name] ?? name)
+    const reason = session?.status === 'rejected' ? quality?.reason || session.reason : session?.reason
     return (
       <section className="section-panel capture-panel" aria-label="推块实例首帧">
         <div className="section-heading">
@@ -446,10 +480,18 @@ export default function CaptureCenter({
         </div>
         <div className="capture-actions">
           {running ? (
-            <button className="button secondary" disabled={busy} onClick={() => end('cancel')}>
-              <Square size={15} />
-              {composedControl ? '停止键鼠操控' : '关闭初态预览'}
-            </button>
+            <>
+              {composedControl && (
+                <button className="button primary" disabled={busy} onClick={() => end('finish')}>
+                  <Save size={16} />
+                  结束并校验保存
+                </button>
+              )}
+              <button className="button secondary" disabled={busy} onClick={() => end('cancel')}>
+                <Square size={15} />
+                {composedControl ? '停止键鼠操控' : '关闭初态预览'}
+              </button>
+            </>
           ) : (
             <>
               <button className="button secondary" disabled={busy} onClick={() => void create()}>
@@ -535,10 +577,55 @@ export default function CaptureCenter({
           </div>
         )}
         {session && !running && (
-          <p role="status">
-            {labels[session.status] || session.status}
-            {session.reason && ` · ${session.reason}`}
-          </p>
+          <>
+            <p role="status">
+              {labels[session.status] || session.status}
+              {reason && reason !== 'operator_finished' && ` · ${rejectionReasons[reason] ?? reason}`}
+            </p>
+            {quality && (
+              <dl className="registry-metadata" aria-label="示范校验结果">
+                <dt>原生任务成功</dt>
+                <dd>{quality.native_success ? '是' : '否'}</dd>
+                {quality.keyboard_steps !== undefined && (
+                  <>
+                    <dt>键鼠控制步</dt>
+                    <dd>{quality.keyboard_steps}</dd>
+                  </>
+                )}
+                {quality.settle_steps !== undefined && (
+                  <>
+                    <dt>稳定性校验步</dt>
+                    <dd>{quality.settle_steps}</dd>
+                  </>
+                )}
+                {predicate && (
+                  <>
+                    <dt>物块到目标距离</dt>
+                    <dd>{predicate.final_distance_m.toFixed(4)} m</dd>
+                    <dt>连续达标步数</dt>
+                    <dd>
+                      {predicate.consecutive_success_steps} / {predicate.required_consecutive_success_steps}
+                    </dd>
+                    {missingChecks.length > 0 && (
+                      <>
+                        <dt>未满足条件</dt>
+                        <dd>{missingChecks.join('、')}</dd>
+                      </>
+                    )}
+                  </>
+                )}
+              </dl>
+            )}
+            {session.status === 'saved' && session.dataset_id && (
+              <p className="capture-result">
+                数据集 {session.dataset_id} ·{' '}
+                <a href={workspaceHref('data', 'datasets', { dataset_id: session.dataset_id })}>查看已保存的数据集</a>
+              </p>
+            )}
+            {session.recovery_directory && (
+              <p className="capture-note">完整采集候选已保留在 {session.recovery_directory}，可用于发布恢复。</p>
+            )}
+          </>
         )}
       </section>
     )

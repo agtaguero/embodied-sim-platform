@@ -191,7 +191,7 @@ def test_view_lifecycle_exact_source_and_release(tmp_path, monkeypatch, mode):
                 assert client.post(path + '/heartbeat', headers=headers).json()['physics_steps'] == 10
             else:
                 assert client.post(path + '/input', json=packet, headers=headers).status_code == 409
-            assert client.post(path + '/finish', headers=headers).status_code == 409
+                assert client.post(path + '/finish', headers=headers).status_code == 409
             assert resources.repository.external_incoming([instance['version_id']])
             assert client.post(path + '/cancel', headers=headers).json()['status'] == 'cancelled'
             assert releases == ['cancelled']

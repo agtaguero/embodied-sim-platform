@@ -223,6 +223,7 @@ def test_capture_cancel_and_publication_share_terminal_decision(tmp_path, monkey
         if cancel_before_promotion:
             cancel()
             assert cancelled[0]['status'] == 'cancelled'
+            assert 'quality' not in cancelled[0]
         else:
             cancel_thread = threading.Thread(target=cancel); cancel_thread.start()
             assert cancel_started.wait(1)
@@ -237,10 +238,13 @@ def test_capture_cancel_and_publication_share_terminal_decision(tmp_path, monkey
     assert cleaned == [True] and not list(root.glob('.capture-publication-*'))
     if cancel_before_promotion:
         assert errors and not finished and record['summary']['status'] == 'cancelled'
+        assert 'quality' not in service.get(identifier, token)
+        assert 'quality' not in json.loads((directory / 'session.json').read_text())
         assert not (generation.datasets / manifest['id']).exists()
         assert not (root / 'source-families.json').exists()
         assert not linked and outcomes == ['cancelled']
     else:
         assert not errors and finished[0]['status'] == cancelled[0]['status'] == 'saved'
+        assert finished[0]['quality'] == cancelled[0]['quality'] == {'accepted': True}
         assert linked == [manifest['id']] and outcomes == ['completed']
         assert (generation.datasets / manifest['id']).exists()

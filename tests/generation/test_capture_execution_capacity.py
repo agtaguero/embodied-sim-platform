@@ -364,3 +364,64 @@ def test_slow_second_start_accepts_first_sessions_heartbeat(capture, monkeypatch
         finally:
             release.set()
         assert second.result(timeout=3)["status"] == "running"
+
+
+@pytest.mark.parametrize('operation', ['step', 'heartbeat'])
+@pytest.mark.parametrize('at_final_check', [False, True], ids=['awaiting-reply', 'committing-reply'])
+def test_cancel_cannot_resurrect_a_worker_reply(capture, monkeypatch, operation, at_final_check):
+    from concurrent.futures import ThreadPoolExecutor
+    service, _, _ = capture
+    session = create(service)
+    identifier, token = session['id'], session['token']
+    record = service.sessions[identifier]
+    arrived, blocked, resume = threading.Event(), threading.Event(), threading.Event()
+    receive, check = service._receive, service._assert_current
+    steps = int(operation == 'step')
+
+    def pause():
+        blocked.set()
+        assert resume.wait(5)
+
+    def worker_reply(record, **kwargs):
+        result = receive(record, **kwargs)
+        arrived.set()
+        if not at_final_check:
+            pause()
+        return dict(result, steps=steps, frame_jpeg='fixture-live-frame')
+
+    def final_check(record):
+        check(record)
+        if arrived.is_set() and at_final_check:
+            pause()
+
+    monkeypatch.setattr(service, '_receive', worker_reply)
+    monkeypatch.setattr(service, '_assert_current', final_check)
+    packet = {'sequence': 1, 'deadman': True, 'velocity_m_s': [.05, 0., 0.]} if steps else None
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        inflight = pool.submit(service.command, identifier, token, operation, packet)
+        guard = service._end_guard(record)
+        try:
+            assert blocked.wait(5)
+            # If the reply hasn't claimed the terminal guard yet, cancel first.
+            # Otherwise let the command return and cancel immediately afterward.
+            if guard.acquire(blocking=False):
+                try:
+                    service.command(identifier, token, 'cancel')
+                finally:
+                    guard.release()
+                    resume.set()
+            else:
+                resume.set()
+                service.command(identifier, token, 'cancel')
+            if at_final_check:
+                assert inflight.result(timeout=5)['status'] == 'running'
+            else:
+                with pytest.raises(module.HTTPException):
+                    inflight.result(timeout=5)
+        finally:
+            resume.set()
+    cached = service.get(identifier, token)
+    persisted = read_json(record['directory'] / 'session.json')
+    assert persisted['status'] == cached['status'] == 'cancelled'
+    assert persisted['steps'] == cached['steps'] == (steps if at_final_check else 0)
+    assert 'frame_jpeg' not in cached

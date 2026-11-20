@@ -230,7 +230,8 @@ def run_capture(invocation, context):
             raise ValueError("Composed capture requires its bound instance and asset package")
         _json(request_path, frozen["payload"])
         command = [sys.executable, "-u", "-m", "local_platform.composed_capture.worker",
-                   "--spec", str(request_path), "--package", str(package)]
+                   "--spec", str(request_path), "--package", str(package),
+                   "--output-dir", str(context.output / "capture")]
     else:
         if set(invocation) == {"spec_file"}:
             request = read_frozen_document(invocation["spec_file"], context, "cluster-capture-spec.v1")

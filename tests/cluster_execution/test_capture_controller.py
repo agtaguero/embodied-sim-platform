@@ -37,12 +37,13 @@ def transport(handle):
     return result
 
 
-def test_lost_capture_response_cancels_and_never_retries(monkeypatch):
+@pytest.mark.parametrize(('operation', 'timeout'), [('step', 35), ('finish', 65)])
+def test_lost_capture_response_cancels_and_never_retries(monkeypatch, operation, timeout):
     handle, requests = Handle(), []
     capture = transport(handle)
     class Client:
         def __init__(self, **kwargs):
-            assert kwargs == {'timeout': 35, 'trust_env': False, 'follow_redirects': False}
+            assert kwargs == {'timeout': timeout, 'trust_env': False, 'follow_redirects': False}
         def __enter__(self):
             return self
         def __exit__(self, *_):
@@ -52,12 +53,12 @@ def test_lost_capture_response_cancels_and_never_retries(monkeypatch):
             raise httpx.ReadTimeout('Acknowledgement lost after physics may have advanced')
     monkeypatch.setattr(httpx, 'Client', Client)
     with pytest.raises(httpx.ReadTimeout):
-        capture.command('step', {'deadman': True})
+        capture.command(operation, {'deadman': True})
     assert capture.sequence == 1 and capture.failed and handle.cancelled == 1
     assert len(requests) == 1
     assert requests[0][1]['json']['sequence'] == 1
     with pytest.raises(AttemptFenced):
-        capture.command('step', {'deadman': True})
+        capture.command(operation, {'deadman': True})
     assert len(requests) == 1
 
 

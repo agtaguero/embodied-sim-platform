@@ -7,6 +7,7 @@ import queue
 import secrets
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 from typing import Literal
@@ -27,6 +28,8 @@ from local_platform.native.supervised_process import SupervisedProcess
 from local_platform.native.worker_identity import worker_code_identity
 from local_platform.resources.models import Reference
 from local_platform.resources.service import reference
+from .promotion import promote_candidate, recovered_demonstration
+from .recording import DEFAULT_MAX_BYTES
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKER = 'local_platform.composed_capture.worker'
@@ -39,6 +42,7 @@ class InitialStateRequest(BaseModel):
     instance: Reference
     mode: Literal['initial_state', 'keyboard_control'] = 'initial_state'
     max_wall_seconds: int = Field(default=300, ge=10, le=600)
+    max_bytes: int = Field(default=DEFAULT_MAX_BYTES, ge=1024**2, le=DEFAULT_MAX_BYTES)
 
 
 def stage_instance(tasks, request, capture_id, package):
@@ -64,7 +68,7 @@ def stage_instance(tasks, request, capture_id, package):
             node['entrypoint'] = str(Path(node['entrypoint']).relative_to(package))
     payload = {'composition': composition, 'task': task, 'scene': reference(scene),
                'instance': reference(instance), 'snapshot': snapshot, 'mode': request['mode'],
-               'max_wall_seconds': request['max_wall_seconds'],
+               'max_wall_seconds': request['max_wall_seconds'], 'max_bytes': request['max_bytes'], 'capture_id': capture_id,
                'implementation_sha256': worker_code_identity(WORKER)}
     if len(canonical(payload)) > 8 * 1024**2:
         raise HTTPException(413, '组合实例查看请求超过 8 MiB')
@@ -106,9 +110,14 @@ class ComposedCaptureService(AdmissionCaptureService):
         cluster = getattr(self.manager, 'cluster_execution', None)
         for path in self.root.glob('cap-*/session.json'):
             saved = read_json(path)
-            if (saved.get('mode') in COMPOSED_MODES and saved.get('cluster_submission')
-                    and saved['status'] not in TERMINAL):
+            if saved.get('mode') not in COMPOSED_MODES or saved['status'] in TERMINAL:
+                continue
+            if saved.get('cluster_submission'):
                 SubmissionReceipt(cluster, saved['id'], saved.get('cluster_attempt_id')).release('interrupted')
+            recovered = recovered_demonstration(self.generation, saved)
+            if recovered:
+                atomic_json(path, dict(saved, **recovered))
+            elif saved.get('cluster_submission'):
                 atomic_json(path, dict(saved, status='interrupted', reason='control_plane_restarted', ended_at=now()))
         super()._recover()
         # Entries can outlive shutdown between native reclamation and unpin.
@@ -128,12 +137,48 @@ class ComposedCaptureService(AdmissionCaptureService):
                 mode = record['summary'].get('mode')
                 if mode == 'initial_state':
                     raise HTTPException(409, '此会话仅查看保存的初态，可续租或取消')
-                if mode == 'keyboard_control':
-                    if operation == 'finish':
-                        raise HTTPException(409, '自建推块键鼠会话支持关闭，尚未接入轨迹发布')
+                if mode == 'keyboard_control' and operation == 'step':
                     if not isinstance(packet, dict) or packet.get('protocol', 'local-capture-input.v1') != 'local-capture-input.v1':
                         raise HTTPException(422, '自建推块键鼠控制需要 v1 世界系平移输入')
         return super().command(capture_id, token, operation, packet)
+
+    def _receive(self, record, timeout=10, *, preserve_output=False):
+        finish = preserve_output and record['summary'].get('mode') == 'keyboard_control'
+        result = super()._receive(record, 60 if finish else timeout, preserve_output=preserve_output)
+        if finish:
+            quality = result['quality']
+            if (quality.get('accepted') is True) != bool(result.get('episode_path')):
+                raise ValueError('Candidate receipt and quality decision disagree')
+            with self._end_guard(record):
+                self._assert_current(record)
+                record['view'] = {k: result[k] for k in record['view'] if k in result}
+                record['summary']['steps'] = quality['steps']
+                if result.get('episode_path'):
+                    record['manifest_sha256'] = result['manifest_sha256']
+                    record['recording_sha256'] = result['recording_sha256']
+        return result
+
+    def _fetch_remote_output(self, record, verified):
+        if record['summary'].get('mode') != 'keyboard_control':
+            return super()._fetch_remote_output(record, verified)
+        # The immutable scene files already occupy output/files. Import only
+        # the Pod's authenticated episode and its separately sealed dataset.
+        output = record['directory'] / 'output'
+        with tempfile.TemporaryDirectory(dir=record['directory']) as temporary:
+            stage = Path(temporary)
+            for name in ('episodes', 'sealed'):
+                verified.copy_tree('capture/' + name, stage / name)
+            with self._end_guard(record):
+                self._assert_current(record)
+                verified.assert_current()
+                for name in ('episodes', 'sealed'):
+                    (stage / name).rename(output / name)
+                record['sealed_attempt'] = verified
+
+    def _publish(self, record, path):
+        if record['summary'].get('mode') != 'keyboard_control':
+            return super()._publish(record, path)
+        return promote_candidate(self, record, path)
 
     def create_initial_state(self, request):
         with self.creating:
@@ -248,7 +293,8 @@ class ComposedCaptureService(AdmissionCaptureService):
         directory = record['directory']
         return SupervisedProcess(
             [self.composed_tasks.python, '-u', '-m', WORKER,
-             '--spec', str(directory / 'output' / 'spec.json'), '--package', str(package)],
+             '--spec', str(directory / 'output' / 'spec.json'), '--package', str(package),
+             '--output-dir', str(directory / 'output')],
             cwd=directory, env=environment, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL, text=True, bufsize=1, start_new_session=True,
             receipt_path=directory / 'process-cleanup.json', pass_fds=lease.pass_fds,

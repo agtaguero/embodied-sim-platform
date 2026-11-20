@@ -10,6 +10,10 @@ import threading
 import time
 
 
+# Finish may encode an entire episode after the last control step.
+CAPTURE_FINISH_TIMEOUT_SECONDS = 60
+
+
 class SessionConflict(RuntimeError):
     pass
 
@@ -117,22 +121,36 @@ class CaptureSession:
             try:
                 self.process.stdin.write(payload)
                 self.process.stdin.flush()
-                response = self._receive(self.timeout)
-                if response.get("terminal") or operation == "finish":
-                    self.terminal = True
-                    reap(self.process)
+                response = self._receive(CAPTURE_FINISH_TIMEOUT_SECONDS if operation == "finish" else self.timeout)
+                with self.close_lock:
+                    if self.terminal:
+                        raise SessionConflict("Capture session has ended")
+                    if response.get("terminal") or operation == "finish":
+                        reap(self.process)
+                        self.terminal = True
+                    self.last_contact = time.monotonic()
                 return {"session_id": self.session_id, "sequence": self.sequence, "response": response}
             except BaseException:
                 self.close("ambiguous_command")
                 raise
 
     def check_lifetime(self):
-        if time.monotonic() >= self.deadline or time.monotonic() - self.last_contact >= self.idle_seconds:
-            self.close("capture_deadline_or_disconnect")
-            raise TimeoutError("Capture session deadline or client heartbeat expired")
-        if self.failure or self.process.poll() is not None:
-            self.close(self.failure or "capture_process_exited")
-            raise RuntimeError("Capture process is unavailable")
+        # The active command owns its stdout reply (which can arrive just before
+        # the child exits); _receive enforces its timeout and wall deadline.
+        if not self.lock.acquire(blocking=False):
+            return
+        try:
+            if self.terminal:
+                return
+            now = time.monotonic()
+            if now >= self.deadline or now - self.last_contact >= self.idle_seconds:
+                self.close("capture_deadline_or_disconnect")
+                raise TimeoutError("Capture session deadline or client heartbeat expired")
+            if self.failure or self.process.poll() is not None:
+                self.close(self.failure or "capture_process_exited")
+                raise RuntimeError("Capture process is unavailable")
+        finally:
+            self.lock.release()
 
     def close(self, reason="cancelled"):
         # Cancellation must interrupt an in-flight response wait, not queue

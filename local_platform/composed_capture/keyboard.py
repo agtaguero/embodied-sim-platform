@@ -20,7 +20,7 @@ class KeyboardController:
         self.renderer.update_scene(self.runtime.data, camera=self.camera)
         return Image.fromarray(self.renderer.render())
 
-    def advance(self, velocity):
+    def advance(self, velocity=None):
         runtime = self.runtime
         np = runtime.np
         q = runtime.data.ctrl[runtime.actuators].copy()
@@ -30,9 +30,12 @@ class KeyboardController:
         scratch.qpos[:] = runtime.data.qpos
         scratch.qpos[runtime.qadr] = q
         runtime.mj.mj_kinematics(runtime.model, scratch)
-        target = runtime.tcp(scratch) + np.asarray(velocity) * runtime.dt
-        reference = runtime.ik(target, q)
-        joints = np.clip(q + np.clip(reference-q, -.06, .06), runtime.limits[:, 0], runtime.limits[:, 1])
+        target = runtime.tcp(scratch)
+        joints = q
+        if velocity is not None:
+            target = target + np.asarray(velocity) * runtime.dt
+            reference = runtime.ik(target, q)
+            joints = np.clip(q + np.clip(reference-q, -.06, .06), runtime.limits[:, 0], runtime.limits[:, 1])
         # From the first write onward, failure cannot be retried as an input error.
         try:
             runtime._command(joints)
@@ -40,7 +43,7 @@ class KeyboardController:
             for _ in range(runtime.p['control_substeps']):
                 runtime._step(1)
                 contact |= runtime.contacts()['robot_object']
-            return contact
+            return target, contact
         except Exception as exc:
             raise RuntimeError('Native control failed after writing the arm command: ' + str(exc)) from exc
 

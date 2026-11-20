@@ -77,7 +77,7 @@ class CaptureService:
     def _publication_committed(record, manifest):
         # Called under the same guard as _end: a successful promotion wins the
         # terminal decision before cancellation can report a different outcome.
-        record["summary"]["dataset_id"] = manifest["id"]
+        record["summary"].update(dataset_id=manifest["id"], quality=record["finish_quality"])
         record["ending"] = ("saved", "operator_finished", False)
 
     def _recover(self):
@@ -317,21 +317,30 @@ class CaptureService:
                         response = record['remote_capture'].command(operation, packet)
                         if operation == 'finish' and response.get('ok') and response.get('episode_path'):
                             verified = record['remote_capture'].handle.wait(timeout=60)
-                            verified.copy_tree('capture', record['directory'] / 'output')
+                            self._fetch_remote_output(record, verified)
                         record['responses'].put(response)
                     else:
                         record["process"].stdin.write(json.dumps({"operation": operation, "input": packet}) + "\n")
                         record["process"].stdin.flush()
                     result = self._receive(record, preserve_output=operation == "finish")
-                    self._assert_current(record)
                     if operation == "finish":
-                        record["summary"]["quality"] = result["quality"]
-                        if result.get("episode_path"):
-                            record["summary"]["dataset_id"] = self._publish(record, result["episode_path"])["id"]
-                        self._end(record, "saved" if result.get("episode_path") else "rejected", "operator_finished")
+                        with self._end_guard(record):
+                            self._assert_current(record)
+                            if not result.get("episode_path"):
+                                record["summary"]["quality"] = result["quality"]
+                                self._end(record, "rejected", "operator_finished")
+                                return self._public(record)
+                            record["finish_quality"] = result["quality"]
+                        self._publish(record, result["episode_path"])
+                        self._end(record, "saved", "operator_finished")
                     else:
-                        record["view"] = result
-                        record["summary"]["steps"] = result["steps"]
+                        # Cancel can interrupt the worker wait. Once its reply
+                        # is accepted, publish the entire view before cleanup.
+                        with self._end_guard(record):
+                            self._assert_current(record)
+                            record["view"] = result
+                            record["summary"]["steps"] = result["steps"]
+                            return self._public(record)
                     return self._public(record)
                 except HTTPException:
                     # Recoverable input errors leave the native process responsive;
@@ -345,6 +354,9 @@ class CaptureService:
                     raise HTTPException(500, "采集已停止：" + str(exc)[:300]) from exc
             finally:
                 record["command_active"] = False
+
+    def _fetch_remote_output(self, record, verified):
+        verified.copy_tree('capture', record['directory'] / 'output')
 
     def _publish(self, record, path):
         self._assert_current(record)
@@ -418,6 +430,7 @@ class CaptureService:
             atomic_json(record["directory"] / "session.json", summary)
             record["summary"] = summary
             record["owned"] = False
+            record.pop("finish_quality", None)
             record["execution_lease"] = None
             if not summary.get("recovery_directory"):
                 shutil.rmtree(output, ignore_errors=True)

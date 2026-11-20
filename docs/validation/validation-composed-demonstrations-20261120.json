@@ -1,0 +1,339 @@
+{
+  "schema_version": "composed-demonstrations-validation.v1",
+  "date": "2026-11-20",
+  "scope": "Local Chromium authenticated workspace on NVIDIA EGL, MuJoCo Panda. The key presses were driven by Playwright.",
+  "browser": "158.0.8127.36",
+  "engine": {
+    "mujoco": "3.16.0",
+    "numpy": "2.2.6",
+    "python": "3.10.12",
+    "python_implementation": "CPython"
+  },
+  "asset_files": 80,
+  "instance": {
+    "kind": "instance",
+    "resource_id": "res_799c04a4b0c347f38eccd9f1c75be740",
+    "version_id": "ver_ca33209c23664bcfb55a0cef5d79a6e2",
+    "content_sha256": "5cb84d67f306b178f91648020631da9fbf18d59b712892bb0c57e19267dede75"
+  },
+  "seed": 42,
+  "dataset": {
+    "id": "dataset-cap-80ea81d9809740db838bba35c25146b8",
+    "candidate_id": "capture-episode",
+    "workspace_link": "#/data/datasets?dataset_id=dataset-cap-80ea81d9809740db838bba35c25146b8",
+    "manifest_sha256": "03e5b1e93f6c76c4631cbee4f87944a5728aeaa2285b56128a60614b4bba9789",
+    "episode_sha256": "5796c0205bec6513a368a7ef0e5bcb6177283a5058a81c8efb3f958f084f9152",
+    "npz_sha256": "dc9e5a005390e1ef5811b205d5fc93611a6b98fb5bb153a68512a2188af28826",
+    "export_zip_sha256": "c5f719b2f9fe8c8549461b398b08af690de0e7b323598bc1b761e0efa4a4fdc0",
+    "export_zip_bytes": 5342129,
+    "archive": "dataset.zip",
+    "managed_data_asset_binding": {
+      "asset_id": "data-asset-487ceb1890af4da0a7a2ad2d25a62462",
+      "dataset_id": "dataset-cap-80ea81d9809740db838bba35c25146b8",
+      "manifest_sha256": "03e5b1e93f6c76c4631cbee4f87944a5728aeaa2285b56128a60614b4bba9789",
+      "status": "LINKED",
+      "version_id": "data-version-c1a3352993b54a648721e1339aae0b3e"
+    }
+  },
+  "source": {
+    "snapshot_sha256": "03c9a9c3d5b9ea7955a1f97318446d5b6a5d7b1fddd38ccfc2243f04d80345c6",
+    "model_identity_sha256": "0825a3b0294c6ae1bc7493b41f5e0952c8ccbdda0d9812f4c88682a0824f0330",
+    "runtime_identity_sha256": "7bdd52c7f7c7d0f0b7bde30fb74d9baf298ca0b42b30aad4124d55983f20956d",
+    "rgb_sha256": "ae55ae9fe553ac2cac9dcb220e8985af01d23e29708bb0d34a97f99e3d73b9dc",
+    "rgb_width": 320,
+    "rgb_height": 240,
+    "camera": "free"
+  },
+  "worker_sha256": "fbe2eef290c1c0dad05cb66ff89aac17dce46c9645bb4a60c976678c0cb30538",
+  "initial_object_m": [
+    0.39999992072231605,
+    -0.09000007771353642,
+    0.024978479199880672
+  ],
+  "goal_m": [
+    0.56,
+    -0.09,
+    0.025
+  ],
+  "final_object_m": [
+    0.5592410709985872,
+    -0.08776949585375508,
+    0.024978479199841603
+  ],
+  "quality": {
+    "accepted": true,
+    "complete_episode": true,
+    "finite": true,
+    "goal_distance_m": 0.0023561801969375533,
+    "keyboard_steps": 292,
+    "native_success": true,
+    "physics_steps": 2970,
+    "predicate": {
+      "checks": {
+        "displaced_toward_goal": true,
+        "height_preserved": true,
+        "low_velocity": true,
+        "near_goal": true,
+        "physically_supported": true,
+        "robot_contact_observed": true
+      },
+      "consecutive_success_steps": 5,
+      "displacement_toward_goal_m": 0.1592411513596669,
+      "final_distance_m": 0.0023561801969375533,
+      "height_error_m": 3.906944212594965e-14,
+      "linear_speed_m_s": 1.0359923421041807e-10,
+      "required_consecutive_success_steps": 5,
+      "robot_contact_control_steps": 144
+    },
+    "reason": "success",
+    "rgb_frames_per_camera": 298,
+    "rgb_valid": true,
+    "robot_object_contact_steps": 144,
+    "settle_steps": 5,
+    "steps": 297
+  },
+  "independent_native_checks": {
+    "clock_step_ns": 20000000,
+    "initial_absolute_time_s": 1.0000000000000007,
+    "final_absolute_time_s": 6.939999999999458,
+    "force_threshold_N": 0.001,
+    "peak_robot_cube_normal_force_N": 0.9210759553506782,
+    "force_windows": 144,
+    "first_force_window": 119,
+    "physical_steps_per_control_window": 10,
+    "success_parameters": {
+      "goal_node_id": "goal",
+      "height_tolerance_m": 0.015,
+      "max_linear_speed_m_s": 0.03,
+      "min_displacement_m": 0.05,
+      "object_node_id": "cube",
+      "tolerance_m": 0.035
+    },
+    "checks_at_final": {
+      "near_goal": true,
+      "displaced_toward_goal": true,
+      "height_preserved": true,
+      "low_velocity": true,
+      "physically_supported": true,
+      "robot_contact_observed": true
+    },
+    "consecutive_qualified_settles": 5
+  },
+  "readback": {
+    "public_api_png_frames_verified": 298,
+    "browser_recorded_states_and_jpegs_verified": 293,
+    "terminal_state_in_finish_response_verified": true,
+    "browser_motion_packets_verified": 292,
+    "field_shapes": {
+      "state__goal_position_m": [
+        298,
+        3
+      ],
+      "state__joint_positions": [
+        298,
+        7
+      ],
+      "state__joint_velocities": [
+        298,
+        7
+      ],
+      "state__object_angular_velocity_rad_s": [
+        298,
+        3
+      ],
+      "state__object_linear_velocity_m_s": [
+        298,
+        3
+      ],
+      "state__object_position_m": [
+        298,
+        3
+      ],
+      "state__object_quaternion": [
+        298,
+        4
+      ],
+      "state__simulation_seconds": [
+        298
+      ],
+      "state__tcp_position_m": [
+        298,
+        3
+      ],
+      "state__contacts_object_supported": [
+        298
+      ],
+      "state__contacts_robot_object": [
+        298
+      ],
+      "obs__rgb_overview": [
+        298,
+        240,
+        320,
+        3
+      ],
+      "command__device_velocity_world_m_s": [
+        297,
+        3
+      ],
+      "command__device_sequence": [
+        297
+      ],
+      "command__device_deadman": [
+        297
+      ],
+      "command__phase": [
+        297
+      ],
+      "command__joint_position_targets": [
+        297,
+        7
+      ],
+      "command__actuator_controls": [
+        297,
+        8
+      ],
+      "command__tcp_target_m": [
+        297,
+        3
+      ],
+      "command__robot_object_contact": [
+        297
+      ],
+      "rewards": [
+        297
+      ],
+      "terminated": [
+        297
+      ],
+      "truncated": [
+        297
+      ],
+      "sim_time_ns": [
+        298
+      ]
+    },
+    "preview_api_T": 297,
+    "unique_rgb_overview_frames": 298,
+    "public_dataset_bytes_exact_to_every_png": true
+  },
+  "native_replay": {
+    "paths": [
+      "recompute IK from recorded device velocities and explicit settle windows",
+      "apply recorded MuJoCo actuator controls and advance each physics step"
+    ],
+    "initial_integration_state_values": 161,
+    "all_recorded_measurement_fields_bitwise_equal_each_path": true,
+    "command_target_and_force_window_bitwise_equal": true,
+    "mjSTATE_INTEGRATION_equal_between_replays_all_frames": 298,
+    "mjSTATE_INTEGRATION_stream_sha256_between_replays": "14d1426d2493f5362e088ac814d55f56519e5f98cd66adc73f2588997cf1dd64",
+    "exact_measurement_frames_per_path": 298,
+    "rgb_repeatability_on_independent_processes": {
+      "device": {
+        "identical_frames": 281,
+        "total_frames": 298,
+        "different_pixel_samples_across_all_frames": 31,
+        "different_pixel_samples_per_frame_max": 5,
+        "total_pixel_samples": 22886400,
+        "max_channel_difference_uint8": 1
+      },
+      "actuator": {
+        "identical_frames": 280,
+        "total_frames": 298,
+        "different_pixel_samples_across_all_frames": 34,
+        "different_pixel_samples_per_frame_max": 5,
+        "total_pixel_samples": 22886400,
+        "max_channel_difference_uint8": 1
+      }
+    }
+  },
+  "lifecycle": [
+    {
+      "case": "rejected",
+      "capture_id": "cap-4e5f279a48084d16b241c48534c6945f",
+      "status": "rejected",
+      "reason": "native_task_failure",
+      "recorded_steps": 29,
+      "dataset_count_after": 1,
+      "data_asset_index_after": 1,
+      "composed_capture_pins_after": 0,
+      "lease": {
+        "state": "completed",
+        "cleanup_verified": 1
+      },
+      "staging_removed": true,
+      "new_datasets": 0,
+      "new_data_assets": 0,
+      "keyboard_steps": 4,
+      "bounded_settle_steps": 25,
+      "unmet_native_checks": [
+        "near_goal",
+        "displaced_toward_goal",
+        "robot_contact_observed"
+      ]
+    },
+    {
+      "case": "cancelled",
+      "capture_id": "cap-c0ed66cb34aa4b3a865432a4adb007c4",
+      "status": "cancelled",
+      "reason": "operator_cancelled",
+      "recorded_steps": 5,
+      "dataset_count_after": 1,
+      "data_asset_index_after": 1,
+      "composed_capture_pins_after": 0,
+      "lease": {
+        "state": "cancelled",
+        "cleanup_verified": 1
+      },
+      "staging_removed": true,
+      "new_datasets": 0,
+      "new_data_assets": 0
+    },
+    {
+      "case": "saved",
+      "capture_id": "cap-80ea81d9809740db838bba35c25146b8",
+      "status": "saved",
+      "reason": "success",
+      "recorded_steps": 297,
+      "dataset_count_after": 2,
+      "data_asset_index_after": 2,
+      "composed_capture_pins_after": 0,
+      "lease": {
+        "state": "completed",
+        "cleanup_verified": 1
+      },
+      "staging_removed": true,
+      "new_datasets": 1,
+      "new_data_assets": 1
+    }
+  ],
+  "dataset_index_before_final_browser_run": {
+    "datasets": 1,
+    "data_assets": 1,
+    "origin": "One isolated preliminary browser demonstration with the same native worker before the final HTTP lifecycle update."
+  },
+  "active_leases_after_replay": 0,
+  "input_sequence": [
+    "Space + E lowers the TCP",
+    "Space + W pushes the cube to x = 0.55436 m",
+    "Space + Q raises the TCP",
+    "release Space and Q",
+    "finish in the authenticated browser"
+  ],
+  "manual_input_provenance": "The browser delivered Playwright-generated keyboard events via the human teleoperation input channel.",
+  "replay_assets": {
+    "snapshot_and_composition": "native-replay-spec.json",
+    "input_mjcf_package": "mujoco-menagerie-b0655057a9df/franka_emika_panda",
+    "package_entrypoint": "panda.xml",
+    "asset_file_hashes": "composition.nodes[robot].asset.data.files"
+  },
+  "local_artifacts": {
+    "relative_to": ".local-data/validation/composed-demonstrations-20261120",
+    "files_sha256": {
+      "dataset.zip": "c5f719b2f9fe8c8549461b398b08af690de0e7b323598bc1b761e0efa4a4fdc0",
+      "frame-readback.json": "aca1773e705ad4a740d6895cd5ac17dece6307e621430e897a7518836c31ee24",
+      "native-replay-spec.json": "d6d4e723432f5fcfddc1c9928c0292ba11ee72d73630defa2952d9c877b71725",
+      "native-push-frames.png": "027468fe8349ae5c82dedf6d98ea04cd12b33ce058254973ed05d5f8c89303a5"
+    }
+  }
+}

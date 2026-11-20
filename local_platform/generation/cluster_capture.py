@@ -18,6 +18,7 @@ from local_platform.native.content import canonical
 from local_platform.native.serde import now
 from local_platform.cluster_execution.models import AttemptFenced, ClusterExecutionError
 from local_platform.cluster_execution.runner import RemoteWorkerRunner
+from local_platform.cluster_execution.session import CAPTURE_FINISH_TIMEOUT_SECONDS
 
 
 class CaptureAllocation:
@@ -92,7 +93,8 @@ class CaptureTransport:
             payload['input'] = packet
         token = self.handle.executor.store.worker_token(self.handle.attempt_id)
         try:
-            with httpx.Client(timeout=35, trust_env=False, follow_redirects=False) as client:
+            timeout = CAPTURE_FINISH_TIMEOUT_SECONDS + 5 if operation == 'finish' else 35
+            with httpx.Client(timeout=timeout, trust_env=False, follow_redirects=False) as client:
                 response = client.post(self._endpoint(), json=payload, headers={'Authorization': 'Bearer ' + token})
             if len(response.content) > 4 * 1024**2:
                 raise ValueError('Capture response exceeds its transport budget')

@@ -9,11 +9,14 @@ from local_platform.cluster_execution.session import CaptureSession, SessionConf
 
 
 SCRIPT = """import sys,json,time
+from pathlib import Path
 print(json.dumps({'ok':True,'steps':0}),flush=True)
 steps=0
 for line in sys.stdin:
  item=json.loads(line)
  if item.get('input',{}).get('delay'): time.sleep(5)
+ if item['operation']=='finish' and Path('finish-delay').is_file():
+  time.sleep(float(Path('finish-delay').read_text()))
  if item['operation']=='step': steps+=1
  print(json.dumps({'ok':True,'steps':steps}),flush=True)
  if item['operation']=='finish': break
@@ -64,6 +67,57 @@ def test_deadman_expiry_ends_capture_without_synthetic_steps(tmp_path):
         value.check_lifetime()
     assert value.sequence == 0
     assert value.process.poll() is not None
+
+
+def test_monitor_preserves_a_slow_finish_and_the_exited_childs_pending_reply(tmp_path, monkeypatch):
+    (tmp_path / "finish-delay").write_text("0.3")
+    value = session(tmp_path)
+    waiting, consume = threading.Event(), threading.Event()
+    result = []
+    receive = value._receive
+
+    def hold_reply(timeout):
+        waiting.set()
+        assert consume.wait(5)
+        return receive(timeout)
+
+    monkeypatch.setattr(value, "_receive", hold_reply)
+    thread = threading.Thread(target=lambda: result.append(value.command(packet(1, "finish"))))
+    thread.start()
+    try:
+        assert waiting.wait(2)
+        value.last_contact -= value.idle_seconds + 1
+        value.check_lifetime()
+        value.process.wait(timeout=2)
+        value.last_contact = time.monotonic()
+        value.check_lifetime()
+        consume.set()
+        thread.join(timeout=2)
+        value.check_lifetime()
+        assert result[0]["response"] == {"ok": True, "steps": 0}
+        assert value.terminal and value.failure is None
+    finally:
+        consume.set()
+        thread.join(timeout=2)
+        value.close()
+
+
+def test_finish_has_its_own_response_timeout_and_obeys_the_session_deadline(tmp_path):
+    (tmp_path / "finish-delay").write_text("0.3")
+    value = session(tmp_path)
+    try:
+        assert value.command(packet(1, "finish"))["response"]["ok"]
+    finally:
+        value.close()
+
+    value = session(tmp_path)
+    try:
+        value.deadline = time.monotonic() + .1
+        with pytest.raises(TimeoutError, match="ambiguous"):
+            value.command(packet(1, "finish"))
+        assert value.terminal and value.process.poll() is not None
+    finally:
+        value.close()
 
 
 def test_cancel_interrupts_inflight_wait_without_waiting_for_timeout(tmp_path):

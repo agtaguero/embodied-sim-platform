@@ -77,7 +77,8 @@ def test_pod_runs_fixed_worker_with_bound_payload_and_asset_tree(staged, monkeyp
     assert json.loads(request_path.read_bytes()) == payload
     args, kwargs = setup.call_args
     assert args == ([sys.executable, '-u', '-m', 'local_platform.composed_capture.worker',
-                     '--spec', str(request_path), '--package', invocation['asset_package']],)
+                     '--spec', str(request_path), '--package', invocation['asset_package'],
+                     '--output-dir', str(context.output / 'capture')],)
     assert kwargs['cwd'] == context.runtime_root and kwargs['session_id'] == session.session_id
     assert 'SIM_PLATFORM_WORKER_TOKEN' not in kwargs['environment']
     assert kwargs['environment']['CUDA_VISIBLE_DEVICES'] == 'allocated'

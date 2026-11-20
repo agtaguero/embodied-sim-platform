@@ -160,7 +160,7 @@ async function openControl() {
   create.resolve(view); await h.flush()
   find(h,'/capture-sessions/control/heartbeat')[0].resolve(view); await h.flush()
   assert.equal(button(h,'保持 / 等待稳定'), undefined)
-  assert.equal(button(h,'结束并校验保存'), undefined)
+  assert.equal(button(h,'结束并校验保存').props.disabled,false)
   return {h,view}
 }
 
@@ -240,5 +240,58 @@ test('a pending stop releases the form even when the in-flight control window ex
   find(h,'/capture-sessions/control/input')[0].resolve({...view,status:'expired'})
   await h.flush()
   assert.equal(button(h,'开始键鼠操控').props.disabled, false)
+  h.unmount()
+})
+
+test('composed finish waits for the final movement and links only the dataset returned by the service', async () => {
+  const {h,view} = await openControl()
+  const path = '/capture-sessions/control'
+  button(h,'X +').props.onPointerDown({pointerId:2,currentTarget:{setPointerCapture(){}}}); await h.interval()
+  const step = find(h,path+'/input')[0]
+  button(h,'结束并校验保存').props.onClick(); await h.flush(); await h.interval()
+  assert.equal(find(h,path+'/finish').length,0)
+  assert.equal(button(h,'停止键鼠操控').props.disabled,true)
+  step.resolve({...view,sequence:1,steps:1}); await h.flush(); await h.interval()
+  const finish = find(h,path+'/finish')[0]
+  assert.equal(finish.init.headers['X-Capture-Token'],'owner-token')
+  await h.interval()
+  assert.equal(find(h,path+'/input').length,1)
+  assert.equal(find(h,path+'/finish').length,1)
+  finish.resolve({...view,status:'saved',dataset_id:'saved A',reason:'operator_finished',
+    quality:{accepted:true,native_success:true,keyboard_steps:1,settle_steps:5,
+      predicate:{checks:{near_goal:true},final_distance_m:0.004,consecutive_success_steps:5,required_consecutive_success_steps:5}}})
+  await h.flush()
+  assert.match(text(h.tree),/原生任务成功\s+是.*键鼠控制步\s+1.*稳定性校验步\s+5/)
+  assert.match(text(h.tree),/0.0040\s+m/)
+  const link = nodes(h.tree).find(n => n?.type==='a' && text(n).includes('查看已保存的数据集'))
+  assert.equal(link.props.href,'#/data/datasets?dataset_id=saved+A')
+  assert.equal(find(h,path+'/cancel').length,0)
+  h.unmount()
+})
+
+test('composed rejected finish shows the measured failed conditions and empty captures can be retried', async () => {
+  for (const [reason, message] of [['empty_trajectory','尚无有效键鼠控制步'],['native_task_failure','任务原生成功条件未满足']]) {
+    const {h,view} = await openControl()
+    button(h,'结束并校验保存').props.onClick(); await h.interval()
+    find(h,'/capture-sessions/control/finish')[0].resolve({...view,status:'rejected',reason:'operator_finished',
+      quality:{accepted:false,native_success:false,reason,predicate:{checks:{near_goal:false,physically_supported:true},
+        final_distance_m:0.22,consecutive_success_steps:0,required_consecutive_success_steps:5}}})
+    await h.flush()
+    assert.ok(text(h.tree).includes(message))
+    assert.match(text(h.tree),/原生任务成功\s+否.*未满足条件\s+物块到达目标/)
+    assert.doesNotMatch(text(h.tree),/查看已保存的数据集|物块保持物理支撑/)
+    assert.equal(button(h,'开始键鼠操控').props.disabled,false)
+    h.unmount()
+  }
+})
+
+test('publication failures retain native quality and identify the recovery location', async () => {
+  const {h,view} = await openControl()
+  button(h,'结束并校验保存').props.onClick(); await h.interval()
+  find(h,'/capture-sessions/control/finish')[0].resolve({...view,status:'failed',reason:'publication_failed',
+    quality:{accepted:true,native_success:true,reason:'success'},recovery_directory:'candidate-42'})
+  await h.flush()
+  assert.match(text(h.tree),/示范数据集发布失败.*原生任务成功\s+是.*candidate-42/)
+  assert.doesNotMatch(text(h.tree),/查看已保存的数据集/)
   h.unmount()
 })

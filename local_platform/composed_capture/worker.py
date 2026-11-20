@@ -16,6 +16,7 @@ from local_platform.composed_tasks import worker as task_worker
 from local_platform.composed_tasks.contract import validate_task
 from local_platform.composed_tasks.runtime import NativePushRuntime, digest
 from local_platform.composed_capture.keyboard import KeyboardController
+from local_platform.composed_capture.recording import DemonstrationRecorder, MAX_SETTLE_WINDOWS, STABLE_WINDOWS
 from local_platform.generation.capture_input import CaptureLimit, worker_packet
 from local_platform.native.content import safe_path
 from local_platform.native.worker_identity import verify_worker_request
@@ -31,11 +32,13 @@ def _jpeg(rgb):
 
 
 class ComposedInitialState:
-    def __init__(self, payload, package):
+    def __init__(self, payload, package, *, deadline=None):
         import mujoco as mj
         import numpy as np
         from PIL import Image
 
+        if deadline is None:
+            deadline = time.monotonic() + payload.get('max_wall_seconds', 300)
         verify_worker_request(payload, MODULE)
         mode = payload.get('mode', 'initial_state')
         if mode not in ('initial_state', 'keyboard_control'):
@@ -84,9 +87,12 @@ class ComposedInitialState:
                        'rgb_sha256': hashlib.sha256(rgb.tobytes()).hexdigest(), 'camera': camera,
                        'rgb_width': rgb.width, 'rgb_height': rgb.height},
         }
+        self.recorder = None
         if self.controller:
+            self.recorder = DemonstrationRecorder(payload, self.runtime, self.frame['source'], rgb, deadline)
             self.frame.update(control_dt_seconds=self.runtime.dt, control_substeps=self.runtime.p['control_substeps'],
-                              robot_object_contact_steps=0)
+                              robot_object_contact_steps=0, predicate=self.recorder.predicate,
+                              buffer_bytes=self.recorder.buffer.nbytes)
 
     def view(self):
         return self.frame
@@ -99,32 +105,58 @@ class ComposedInitialState:
             return self.view()
         if packet.sequence != self.frame['sequence'] + 1:
             raise ValueError('控制序列必须连续递增，重复包必须与原包一致')
-        next_frame = dict(self.frame, sequence=packet.sequence)
         if packet.deadman and any(packet.velocity_m_s):
-            if self.frame['steps'] >= self.runtime.task['data']['max_steps']:
-                raise CaptureLimit('step_budget')
-            contact = self.controller.advance(packet.velocity_m_s)
-            try:
-                next_frame.update(steps=self.frame['steps'] + 1,
-                                  physics_steps=self.frame['physics_steps'] + self.frame['control_substeps'],
-                                  robot_object_contact_steps=self.frame['robot_object_contact_steps'] + int(contact),
-                                  state=self.runtime.observation(), frame_jpeg=_jpeg(self.controller.image()))
-            except Exception as exc:
-                raise RuntimeError('Native observation failed after advancing physics: ' + str(exc)) from exc
-        self.last_packet, self.frame = packet, next_frame
+            self._advance(packet)
+        self.last_packet, self.frame = packet, dict(self.frame, sequence=packet.sequence)
         return self.view()
+
+    def _advance(self, packet):
+        self.recorder.reserve()
+        target, contact = self.controller.advance(packet.velocity_m_s if packet else None)
+        try:
+            state, rgb = self.runtime.observation(), self.controller.image()
+            self.recorder.append(packet, target, contact, state, rgb)
+            self.frame = dict(self.frame, steps=self.recorder.buffer.steps,
+                              physics_steps=self.recorder.buffer.steps * self.frame['control_substeps'],
+                              robot_object_contact_steps=self.recorder.contact_steps, predicate=self.recorder.predicate,
+                              buffer_bytes=self.recorder.buffer.nbytes, state=state, frame_jpeg=_jpeg(rgb))
+        except Exception as exc:
+            raise RuntimeError('Native observation failed after advancing physics: ' + str(exc)) from exc
+
+    def finish(self, directory):
+        if self.recorder is None:
+            raise ValueError('初态查看不能保存示范')
+        buffer = self.recorder.buffer
+        if buffer.steps == 0:
+            reason = 'empty_trajectory'
+        elif buffer.max_steps - buffer.steps < STABLE_WINDOWS:
+            reason = 'step_budget'
+        else:
+            reason = 'native_task_failure'
+            for _ in range(min(MAX_SETTLE_WINDOWS, buffer.max_steps - buffer.steps)):
+                try:
+                    self._advance(None)
+                except CaptureLimit as exc:
+                    if str(exc) != 'byte_budget':
+                        raise
+                    reason = 'byte_budget'
+                    break
+                if self.recorder.predicate['consecutive_success_steps'] >= STABLE_WINDOWS:
+                    break
+        return {**self.view(), **self.recorder.write(directory, reason)}
 
     def close(self):
         if self.controller:
             self.controller.close()
             self.controller = None
-        self.runtime = None
+        self.runtime = self.recorder = None
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--spec', type=Path, required=True)
     parser.add_argument('--package', type=Path, required=True)
+    parser.add_argument('--output-dir', type=Path)
     args = parser.parse_args()
 
     def reply(value):
@@ -140,9 +172,10 @@ def main():
         payload = json.loads(raw)
         deadline = time.monotonic() + payload['max_wall_seconds']
         package = args.package.resolve(strict=True)
+        output = args.output_dir.resolve() if args.output_dir else None
         os.chdir(package)
         configure_worker('egl')
-        session = ComposedInitialState(payload, package)
+        session = ComposedInitialState(payload, package, deadline=deadline)
         reply({'ok': True, **session.view()})
         while True:
             remaining = deadline - time.monotonic()
@@ -161,6 +194,19 @@ def main():
                     frame = session.view()
                 elif message.get('operation') == 'step':
                     frame = session.step(message['input'])
+                elif message.get('operation') == 'finish':
+                    if session.recorder is None or output is None:
+                        raise ValueError('该会话不能保存示范')
+                    try:
+                        frame = session.finish(output)
+                        if frame['episode_path']:
+                            from local_platform.composed_capture.publication import seal_candidate
+                            frame.update(seal_candidate(output, frame['episode_path'], payload, session.view()['source'],
+                                                        frame['quality'], frame['recording_sha256']))
+                    except CaptureLimit:
+                        raise
+                    except Exception as exc:
+                        raise RuntimeError('Native demonstration finalization failed: ' + str(exc)) from exc
                 else:
                     raise ValueError('Unknown composed capture operation')
             except CaptureLimit as exc:
@@ -170,6 +216,8 @@ def main():
                 reply({'ok': False, 'reason': str(exc)})
                 continue
             reply({'ok': True, **frame})
+            if message.get('operation') == 'finish':
+                break
     except Exception as exc:
         reply({'ok': False, 'terminal': True, 'reason': str(exc)[:1000]})
     finally:
