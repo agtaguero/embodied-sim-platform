@@ -4,7 +4,7 @@
 //
 //   npm --prefix apps/web run build && npm --prefix apps/web run smoke
 //
-// Playwright and its Chromium are supplied by the runner, never by `npm install`.
+// The CI bootstrap installs the project's locked Chromium headless shell.
 // Set PLAYWRIGHT_CHROMIUM to a browser binary when the runner keeps it elsewhere,
 // and PYTHON to the control-plane interpreter (default: <root>/.venv/bin/python).
 'use strict'
@@ -16,15 +16,7 @@ const path = require('node:path')
 
 const root = path.resolve(__dirname, '../../..')
 const timeoutMs = 30000
-
-function playwright() {
-  try {
-    return require('playwright')
-  } catch {
-    console.error('smoke: Playwright is not available; install it with a Chromium on the runner (not via npm install).')
-    process.exit(2)
-  }
-}
+process.env.PLAYWRIGHT_BROWSERS_PATH ||= path.join(root, '.cache/ms-playwright')
 
 function startServer(data, token) {
   const python = process.env.PYTHON || path.join(root, '.venv/bin/python')
@@ -175,7 +167,7 @@ async function main() {
     console.error('smoke: build the frontend first (npm --prefix apps/web run build).')
     process.exit(2)
   }
-  const { chromium } = playwright()
+  const { chromium } = require('playwright')
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'sim-platform-smoke-'))
   const token = crypto.randomBytes(32).toString('base64url')
   const { server, ready, log } = startServer(data, token)

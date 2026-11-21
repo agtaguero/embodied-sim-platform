@@ -45,6 +45,19 @@ def fixtures():
         raise RuntimeError('Missing Panda model in fixed menagerie checkout')
 
 
+def browser():
+    supplied = os.environ.get('PLAYWRIGHT_CHROMIUM')
+    if supplied:
+        if not Path(supplied).is_file() or not os.access(supplied, os.X_OK):
+            raise ValueError(f'PLAYWRIGHT_CHROMIUM is not executable: {supplied}')
+        return
+    env = dict(os.environ)
+    env.setdefault('PLAYWRIGHT_BROWSERS_PATH', str(ROOT / '.cache/ms-playwright'))
+    node = Path(env.get('SIM_PLATFORM_NODE_BIN_DIR', ROOT / '.runtimes/tools/node/bin')) / 'node'
+    subprocess.run([node, ROOT / 'apps/web/node_modules/playwright/cli.js', 'install', 'chromium', '--only-shell'],
+                   env=env, cwd=ROOT, check=True)
+
+
 def sources():
     run(UV, 'python', 'install', '3.10.12', '3.11.16', '3.12.14')
     released = config(ROOT / 'config/generation/robocasa-mimicgen.json')['sources']
@@ -198,7 +211,7 @@ def ppo_models(task=None):
 def phase_actions():
     from scripts.setup.trajectory_materials import public_trajectories, robocasa_archives, robocasa_trajectories
     actions = {fn.__name__.replace('_', '-'): fn for fn in
-               (sources, fixtures, pusht_inputs, isaaclab, robodojo, benchmark_assets, generation_libero,
+               (sources, fixtures, browser, pusht_inputs, isaaclab, robodojo, benchmark_assets, generation_libero,
                 generation_maniskill, generation_robocasa, lerobot, octo, robocasa_model, robodojo_model,
                 robotwin_model, ppo_models, public_trajectories, robocasa_archives, robocasa_trajectories)}
     for benchmark in ('libero', 'simpler', 'robocasa', 'robotwin'):

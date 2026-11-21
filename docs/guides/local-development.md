@@ -60,8 +60,9 @@ npm --prefix apps/web run format:check
 npm --prefix apps/web run build && npm --prefix apps/web run smoke
 ```
 
-Playwright 与 Chromium 由运行环境提供（`npm install` 不下载浏览器）；浏览器在其他位置时设置
-`PLAYWRIGHT_CHROMIUM`，控制面解释器默认 `.venv/bin/python`，可用 `PYTHON` 指定。
+首次运行页面冒烟前，执行 `./scripts/setup/setup_local.sh --only browser` 安装锁定的 Playwright 浏览器。
+`--profile ci` 包含此步骤。要复用现有浏览器，可用 `PLAYWRIGHT_CHROMIUM` 指定可执行文件。
+控制面解释器默认 `.venv/bin/python`，可用 `PYTHON` 指定。
 
 后端修改运行相关 pytest，跨模块/主线集成运行完整回归；前端修改执行完整测试及构建。
 纯文档修改检查差异、链接和命令适用性。不要为低影响改动添加只复述实现的测试。

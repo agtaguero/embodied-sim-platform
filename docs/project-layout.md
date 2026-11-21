@@ -16,7 +16,7 @@
 
 ## CI 使用的缓存
 
-[软件回归工作流](../.github/workflows/regression.yml)在空 runner 上运行 `--profile ci`。远程缓存按操作系统、体系和锁文件生成键。它复用本次构建写入的以下四类内容：
+[软件回归工作流](../.github/workflows/regression.yml)在空 runner 上运行 `--profile ci`。远程缓存按操作系统、体系和锁文件生成键，并复用以下内容：
 
 | 路径 | 用途 |
 | --- | --- |
@@ -24,6 +24,7 @@
 | `.cache/downloads/mujoco-menagerie-b0655057a9df/` | 组合任务回归用的固定 Panda XML 和网格 |
 | `.cache/uv/` | 锁定控制面 Python 依赖的下载和解包缓存 |
 | `.cache/npm/_cacache/` | 前端 npm 锁文件对应的下载内容 |
+| `.cache/ms-playwright/` | 页面冒烟使用的锁定 Chromium 无头浏览器 |
 
 开发机上现有的目录不会自动上传到 GitHub。初次 CI 直接从发布方获取材料。原生 wheelhouse、HF 权重缓存、官方轨迹归档、渲染与 GPU 编译缓存服务于本机或原生验收。worker 镜像的构建上下文通过 `.dockerignore` 排除私有运行目录和字节码。
 

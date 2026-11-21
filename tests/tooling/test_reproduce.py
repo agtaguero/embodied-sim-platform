@@ -29,7 +29,7 @@ def test_plan_in_a_checkout_without_installed_tools(tmp_path):
     for phase in phases:
         assert all(phases.index(dep) < phases.index(phase) for dep in reproduce.PHASES[phase])
     assert {'fixtures', 'benchmarks', 'models', 'generation', 'trajectories', 'reference-clients', 'benchmark-assets'} <= set(phases)
-    assert plan('--profile', 'ci') == ['local', 'fixtures']
+    assert plan('--profile', 'ci') == ['local', 'fixtures', 'browser']
     assert plan('--only', 'pusht-inputs') == ['local', 'pusht-inputs']
     for folder in ('.runtimes', '.venv', '.cache', '.models', '.local-data'):
         assert not (root / folder).exists()

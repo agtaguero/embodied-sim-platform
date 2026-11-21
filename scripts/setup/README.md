@@ -14,7 +14,7 @@
 | 所需内容 | 命令 |
 | --- | --- |
 | 控制面、锁定的 Python 依赖、前端构建 | `./scripts/setup/setup_local.sh` |
-| 软件回归环境及固定版本 Panda 模型 | `./scripts/setup/setup_local.sh --profile ci` |
+| 软件回归环境、固定 Panda 模型与页面冒烟用 Chromium | `./scripts/setup/setup_local.sh --profile ci` |
 | PushT 官方轨迹、两个控制模式、收集版本控制器及三组 PPO 权重 | `./scripts/setup/setup_local.sh --only pusht-inputs` |
 | 全部登记的模型及各自依赖 | `./scripts/setup/setup_local.sh --only models` |
 | 全部登记的轨迹及其原生转换环境 | `./scripts/setup/setup_local.sh --only trajectories` |

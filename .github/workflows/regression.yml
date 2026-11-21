@@ -22,11 +22,13 @@ jobs:
             .cache/downloads/mujoco-menagerie-b0655057a9df
             .cache/uv
             .cache/npm/_cacache
+            .cache/ms-playwright
           key: regression-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/setup/bootstrap_tools.py', 'scripts/setup/native_materials.py', 'config/requirements/local.lock.txt', 'apps/web/package-lock.json') }}
       - run: ./scripts/setup/setup_local.sh --profile ci
       - run: echo "$PWD/.runtimes/tools/node/bin" >> "$GITHUB_PATH"
       - run: ./scripts/dev/static_checks.sh
       - run: npm --prefix apps/web test
+      - run: npm --prefix apps/web run smoke
       - run: npm --prefix apps/web run lint && npm --prefix apps/web run format:check
       - name: Run software regression with the pinned Panda model
         run: |

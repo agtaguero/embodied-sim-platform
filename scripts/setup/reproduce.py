@@ -14,6 +14,7 @@ from scripts.setup.runtime_installation import installation_environment
 PHASES = {
     'local': (),
     'fixtures': ('local',),
+    'browser': ('local',),
     'pusht-inputs': ('local',),
     'sources': ('local',),
     'libero': ('local',),
@@ -49,8 +50,8 @@ PHASES = {
     'trajectories': ('public-trajectories', 'robocasa-trajectories'),
 }
 GROUPS = {'benchmarks', 'generation', 'models', 'reference-clients', 'trajectories'}
-PROFILES = {'local': ('local',), 'ci': ('fixtures',),
-            'full': ('fixtures', 'sources', 'benchmarks', 'generation', 'models',
+PROFILES = {'local': ('local',), 'ci': ('fixtures', 'browser'),
+            'full': ('fixtures', 'browser', 'sources', 'benchmarks', 'generation', 'models',
                      'reference-clients', 'trajectories', 'benchmark-assets')}
 
 
