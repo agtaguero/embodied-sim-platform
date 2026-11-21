@@ -154,7 +154,7 @@ export function DatasetOperations({ id, onDeleted }: { id: string; onDeleted: ()
               <label>
                 格式
                 <select disabled={busy} value={format} onChange={(event) => setFormat(event.target.value)}>
-                  <option value="native_hdf5">原样 HDF5，完整数据合同</option>
+                  <option value="native_hdf5">原样 HDF5（完整数据合同）</option>
                   <option value="robomimic_hdf5" disabled={!options.robomimic_hdf5.supported}>
                     robomimic 离线 HDF5，显式动作映射
                   </option>

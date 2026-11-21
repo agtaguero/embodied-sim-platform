@@ -184,7 +184,7 @@ export function RolloutStatus({
                 src={`data:image/png;base64,${preview.agentview_png_base64}`}
                 alt={`Rollout 第${preview.frame}帧场景相机`}
               />
-              <figcaption>场景相机，原生显示方向</figcaption>
+              <figcaption>场景相机（原生显示方向）</figcaption>
             </figure>
             <figure>
               <img
@@ -193,7 +193,7 @@ export function RolloutStatus({
                 src={`data:image/png;base64,${preview.wrist_png_base64}`}
                 alt={`Rollout 第${preview.frame}帧腕部相机`}
               />
-              <figcaption>腕部相机，原生显示方向</figcaption>
+              <figcaption>腕部相机（原生显示方向）</figcaption>
             </figure>
           </div>
         </div>

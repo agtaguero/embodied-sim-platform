@@ -418,7 +418,7 @@ function ResourceForm({
       >
         <option value="">请选择已登记的版本</option>
         {!options.some((item) => item.version_id === referenceId) && referenceId && (
-          <option value={referenceId}>原引用版本，{referenceId}</option>
+          <option value={referenceId}>原引用版本：{referenceId}</option>
         )}
         {options.map((item) => (
           <option key={item.version_id} value={item.version_id}>
@@ -498,7 +498,7 @@ function ResourceForm({
               disabled={busy}
             >
               <option value="custom">自定义</option>
-              <option value="official">声明官方来源，尚未核实</option>
+              <option value="official">声明官方来源（尚未核实）</option>
             </select>
           </label>
           <label>

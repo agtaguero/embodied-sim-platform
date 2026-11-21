@@ -1207,7 +1207,7 @@ export default function SceneEditor({
                     <option value="">直接使用资产原生格式</option>
                     {selected.adaptation &&
                       !matching.some((item) => item.version_id === selected.adaptation?.version_id) && (
-                        <option value={selected.adaptation.version_id}>原引用，{selected.adaptation.version_id}</option>
+                        <option value={selected.adaptation.version_id}>原引用：{selected.adaptation.version_id}</option>
                       )}
                     {matching.map((item) => (
                       <option key={item.version_id} value={item.version_id}>
@@ -1471,7 +1471,7 @@ export default function SceneEditor({
           </fieldset>
         </div>
         <details className="scene-advanced">
-          <summary>高级场景 JSON，随机化、约束及完整配置</summary>
+          <summary>高级场景 JSON：随机化、约束及完整配置</summary>
           <p>
             JSON 与可视化表单共享同一份草稿。编辑后请应用；删除节点时表单会同步删除关联随机化/约束，手动 JSON
             不允许悬挂引用。

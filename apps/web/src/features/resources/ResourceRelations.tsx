@@ -257,7 +257,7 @@ export default function ResourceRelations({ resource, busy, onOpen, onTrial }: P
         </div>
       )}
       <details>
-        <summary>验证与作业引用，{external.length}</summary>
+        <summary>验证与作业引用（{external.length}）</summary>
         {external.map((item) => (
           <div className="resource-relation-card" key={`${item.owner_kind}-${item.owner_id}`}>
             <span>{externalNames[item.owner_kind] || item.owner_kind}</span>

@@ -334,7 +334,7 @@ export function NativeEvidence({
             <div className="native-eval-videos">
               <figure>
                 <video controls preload="none" src={`/api${path}/cases/${encode(row.case_id)}/videos/agentview_left`} />
-                <figcaption>原始 evaluator 左侧相机录像，agentview_left / 20 fps</figcaption>
+                <figcaption>原始 evaluator 左侧相机录像（agentview_left / 20 fps）</figcaption>
               </figure>
             </div>
           </article>
@@ -368,7 +368,7 @@ export function NativeEvidence({
             <div className="native-eval-videos">
               <figure>
                 <video controls preload="none" src={`/api${path}/cases/${encode(row.case_id)}/videos/head_camera`} />
-                <figcaption>原生头部相机录像，head_camera / 10 fps</figcaption>
+                <figcaption>原生头部相机录像（head_camera / 10 fps）</figcaption>
               </figure>
             </div>
           </article>

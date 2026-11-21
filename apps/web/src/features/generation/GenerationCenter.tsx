@@ -902,8 +902,8 @@ function GenerationForm({
                     disabled={busy}
                     onChange={(event) => setPurpose(event.target.value as GenerationPurpose)}
                   >
-                    <option value="DATASET">数据生成，使用已验收能力</option>
-                    <option value="NATIVE_VALIDATION">原生验收，验证当前运行身份</option>
+                    <option value="DATASET">数据生成（使用已验收能力）</option>
+                    <option value="NATIVE_VALIDATION">原生验收（验证当前运行身份）</option>
                   </select>
                 </label>
               </div>
@@ -1035,8 +1035,8 @@ function GenerationForm({
                     disabled={busy || requiresSource}
                     onChange={(event) => setSplit(event.target.value as 'TRAIN' | 'DEV')}
                   >
-                    <option value="TRAIN">TRAIN，训练</option>
-                    <option value="DEV">DEV，开发验证</option>
+                    <option value="TRAIN">训练（TRAIN）</option>
+                    <option value="DEV">开发验证（DEV）</option>
                   </select>
                   <small>{requiresSource ? '派生数据继承源示范的划分。' : '同源派生数据保持同一划分。'}</small>
                 </label>

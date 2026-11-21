@@ -624,7 +624,7 @@ function DatasetComposition({
           {selected.length > 0 && (
             <div className="registry-table-wrap">
               <table className="registry-table">
-                <caption>待组合选择，{selected.length} 项</caption>
+                <caption>待组合选择（{selected.length} 项）</caption>
                 <thead>
                   <tr>
                     <th>托管批次</th>
@@ -1112,7 +1112,7 @@ function RegistrationForm({
               />
               <SplitField label="来源声明的划分" value={declaredSplit} onChange={setDeclaredSplit} disabled={busy} />
               <details className="registry-wide">
-                <summary>文件清单，{files.length} 项（可选）</summary>
+                <summary>文件清单（{files.length} 项，可选）</summary>
                 <p>只记录文件描述。路径应为数据包内相对路径；未核实的摘要和大小可以留空。</p>
                 {files.map((file, index) => (
                   <fieldset key={index} className="registry-form">
@@ -1937,7 +1937,7 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
                           </>
                         )}
                         <details>
-                          <summary>固定文件清单，{descriptor.files.length} 项</summary>
+                          <summary>固定文件清单（{descriptor.files.length} 项）</summary>
                           <div className="registry-file-list">
                             {descriptor.files.map((file, index) => (
                               <div key={index}>

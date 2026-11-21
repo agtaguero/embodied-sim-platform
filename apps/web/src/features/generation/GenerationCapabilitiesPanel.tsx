@@ -367,7 +367,7 @@ export default function GenerationCapabilitiesPanel({
                             </details>
                             {!!operation.evidence?.length && (
                               <details>
-                                <summary>来源与证据，{operation.evidence.length}</summary>
+                                <summary>来源与证据（{operation.evidence.length}）</summary>
                                 <ul>
                                   {operation.evidence.map((value, index) => (
                                     <li key={index}>{evidenceText(value)}</li>

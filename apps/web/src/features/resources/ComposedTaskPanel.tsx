@@ -211,7 +211,7 @@ function TrialReport({ trial }: { trial: Trial }) {
         <small>下载保留服务端原始整数和完整执行证据。</small>
       </div>
       <details>
-        <summary>完整报告，初态、来源、绑定与轨迹</summary>
+        <summary>完整报告：初态、来源、绑定与轨迹</summary>
         <pre>{pretty(trial)}</pre>
         <small>超出 JavaScript 安全整数范围的数值以下载文件为准。</small>
       </details>
@@ -536,7 +536,7 @@ export default function ComposedTaskPanel({
                   的刚体；其他命名需在高级配置中明确填写。此处引用的是已保存的场景版本，请先保存场景编辑器中的修改。
                 </p>
                 <details>
-                  <summary>高级配置，关节、执行器、TCP 与成功判据</summary>
+                  <summary>高级配置：关节、执行器、TCP 与成功判据</summary>
                   <p>
                     参数从当前服务的 Panda 预设载入。模型内部名称使用资产原始名称；场景节点 ID
                     由上方选择固定。错误的映射或模型加载会显示失败原因。

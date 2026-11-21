@@ -20,9 +20,9 @@ import { Empty } from '../../shared/EmptyState'
 import { shown } from '../../shared/display'
 
 export const generationRuntimeNames: Record<string, string> = {
-  'generation-maniskill': 'ManiSkill，数据合成',
-  'generation-mujoco': 'MuJoCo，数据合成',
-  'generation-isaacsim': 'Isaac Sim，数据合成',
+  'generation-maniskill': 'ManiSkill 数据合成',
+  'generation-mujoco': 'MuJoCo 数据合成',
+  'generation-isaacsim': 'Isaac Sim 数据合成',
 }
 
 export function SystemPanel({
@@ -255,11 +255,12 @@ export function SystemPanel({
                     {id in generationRuntimeNames && (
                       <p className="runtime-reason">修改解释器后需重新验收对应生成配方。</p>
                     )}
-                    {matching.find((x) => !x.backend.available && x.backend.reason) && (
-                      <p className="runtime-reason">
-                        {matching.find((x) => !x.backend.available && x.backend.reason)?.backend.reason}
-                      </p>
-                    )}
+                    {!(system.runtime_inspection && !system.runtime_inspection.checked_at) &&
+                      matching.find((x) => !x.backend.available && x.backend.reason) && (
+                        <p className="runtime-reason">
+                          {matching.find((x) => !x.backend.available && x.backend.reason)?.backend.reason}
+                        </p>
+                      )}
                   </fieldset>
                 )
               })}
