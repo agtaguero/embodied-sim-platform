@@ -95,3 +95,16 @@ def test_batch_retry_rolls_back_all_new_attempts(maniskill_native_service_fixtur
         facade.retry_failed(value["id"], {"wall_seconds": 200})
     assert manager.queue.qsize() == before
     assert [s["run_id"] for s in facade.get(value["id"])["streams"]] == [s["run_id"] for s in value["streams"]]
+
+
+def test_retry_rechecks_one_remote_snapshot_after_preflight(maniskill_native_service_fixture, monkeypatch):
+    manager, facade, raw, *_ = maniskill_native_service_fixture
+    value = failed_execution(maniskill_native_service_fixture)
+    before = manager.queue.qsize()
+    # Both failed streams were initially free. Remote work appears on the second
+    # while the verifier has released the lifecycle lock.
+    snapshots = iter([set(), {value["streams"][1]["stream_id"]}])
+    monkeypatch.setattr(raw, "_remote_active_streams", lambda: next(snapshots))
+    with pytest.raises(HTTPException, match="预检期间配置尝试已变化"):
+        facade.retry_failed(value["id"], {})
+    assert manager.queue.qsize() == before

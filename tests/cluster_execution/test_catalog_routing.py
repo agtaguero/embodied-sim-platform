@@ -166,3 +166,31 @@ def test_native_catalog_failure_is_cached_instead_of_starting_a_job_per_request(
         assert len(rig.calls) == 2
     finally:
         rig.manager.store.db.close()
+
+
+def test_public_options_keep_plans_and_capacity_when_image_catalog_fails(tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from local_platform.cluster_execution.models import ClusterUnavailable
+    from local_platform.evaluation.lifecycle import bind_evaluation_lifecycle
+    from local_platform.evaluation_protocols import get_protocol
+    from local_platform.maniskill_execution.api import mount_maniskill_execution_api
+    rig = native_catalog_rig(tmp_path, monkeypatch)
+    rig.failure = ClusterUnavailable("Pod is still pending")
+    try:
+        _, plans, wrapped = bind_evaluation_lifecycle(rig.manager, rig.service.plans, maniskill_execution=rig.service)
+        protocol = get_protocol("maniskill-ppo-readme-example.v1")
+        plan = plans.create({"name": "PPO", "selection": {"protocol_id": protocol["id"], "expected_sha256": protocol["sha256"]}})
+        app = FastAPI()
+        mount_maniskill_execution_api(app, wrapped["maniskill_execution"])
+        with TestClient(app) as client:
+            base = "/api/maniskill-executions"
+            deferred = client.get(base + "/options?defer_models=true").json()
+            assert deferred["models"]["deferred"] and not rig.calls
+            combined = client.get(base + "/options").json()
+            assert combined["plans"] == deferred["plans"] and combined["plans"]["items"][0]["id"] == plan["id"]
+            assert combined["capacity"] and "Pod is still pending" in combined["models"]["error"]
+            assert client.get(base + "/model-options").json() == combined["models"]
+            assert len(rig.calls) == 1
+    finally:
+        rig.manager.store.db.close()

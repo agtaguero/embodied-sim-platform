@@ -252,6 +252,7 @@ def test_matching_queues_supported_robot_streams_with_one_selected_policy(fixtur
             with pytest.raises(HTTPException) as exc:
                 service.enqueue(value["id"], stream["stream_id"], {})
             assert exc.value.status_code == 409
+    assert service.list()["items"] == [{k: v for k, v in detail.items() if k != "streams"}]
 
 
 def test_matching_loads_deployment_policy_without_octo(tmp_path, monkeypatch):

@@ -47,6 +47,7 @@ class AttemptStore:
         self.lock = threading.RLock()
         self.db = sqlite3.connect(self.path, isolation_level=None, check_same_thread=False, timeout=10)
         self.db.row_factory = sqlite3.Row
+        self._active_runs_key, self._active_runs = None, frozenset()
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.executescript("""
@@ -68,6 +69,8 @@ class AttemptStore:
                 ON remote_attempts(scope,run_id) WHERE cleanup_complete=0;
             CREATE INDEX IF NOT EXISTS remote_attempt_by_run
                 ON remote_attempts(scope,run_id,fencing_token DESC);
+            CREATE INDEX IF NOT EXISTS remote_attempt_by_input
+                ON remote_attempts(json_extract(envelope,'$.payload.input_subdirectory'),cleanup_complete);
             CREATE TABLE IF NOT EXISTS remote_pods(
                 attempt_id TEXT NOT NULL REFERENCES remote_attempts(attempt_id),
                 uid TEXT NOT NULL, name TEXT NOT NULL, node TEXT,
@@ -153,8 +156,16 @@ class AttemptStore:
 
     def unreclaimed_run_ids(self, scope):
         with self.lock:
-            return {row[0] for row in self.db.execute(
-                "SELECT DISTINCT run_id FROM remote_attempts WHERE scope=? AND cleanup_complete=0", (scope,))}
+            # This connection is the sole ledger writer. Admission must see committed
+            # changes immediately, including when an earlier transaction rolled back.
+            key = (scope, self.db.total_changes)
+            if not self.db.in_transaction and key == self._active_runs_key:
+                return self._active_runs
+            runs = frozenset(row[0] for row in self.db.execute(
+                "SELECT run_id FROM remote_attempts WHERE scope=? AND cleanup_complete=0", (scope,)))
+            if not self.db.in_transaction:
+                self._active_runs_key, self._active_runs = key, runs
+            return runs
 
     def create(self, *, scope, run_id, namespace, request, retry=False):
         """Idempotent submission; a retry needs explicit intent and proved cleanup."""

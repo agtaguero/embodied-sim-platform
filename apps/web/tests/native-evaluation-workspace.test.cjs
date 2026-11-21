@@ -17,6 +17,21 @@ function start(benchmark='maniskill', values={plan:'p'}) {
 const options = {plans:{items:[{id:'p',name:'固定PPO方案',protocol_id:'maniskill-ppo-readme-example.v1',archived:false}],total:1}}
 const preview = {requested_cases:2,classification:'custom'}
 
+test('a pending or unavailable policy catalog leaves the plan usable', async () => {
+  const h=start()
+  const plans=find(h,'/maniskill-executions/options?offset=0&limit=25&defer_models=true')[0]
+  const models=find(h,'/maniskill-executions/model-options')[0]
+  plans.resolve({...options,models:{items:[],deferred:true}})
+  await h.flush()
+  assert.match(text(h.tree),/固定PPO方案/)
+  assert.match(text(h.tree),/正在读取策略目录/)
+  models.resolve({items:[],error:'目标镜像的策略目录不可用'})
+  await h.flush()
+  assert.match(text(h.tree),/目标镜像的策略目录不可用/)
+  assert.equal(button(h,'核验安装与方案').props.disabled,false)
+  h.unmount()
+})
+
 test('zero-case execution failure does not inherit ManiSkill metric semantics', () => {
   // Initialization failures use a common result envelope without benchmark_id.
   const result={status:'failed',completed_cases:0,execution_errors:1,metrics:{},
@@ -124,10 +139,10 @@ test('ManiSkill uses exact plan bindings and offers no unrelated asset/model sel
 
 test('global refresh invalidates the input preview before another create',async()=>{
   const h=await checked();assert.equal(button(h,'冻结并创建任务').props.disabled,false)
-  const previous=find(h,'/maniskill-executions/options?offset=0&limit=25').length
+  const previous=find(h,'/maniskill-executions/options?offset=0&limit=25&defer_models=true').length
   h.update({refreshToken:1});await h.flush()
   assert.equal(button(h,'冻结并创建任务').props.disabled,true)
-  assert.equal(find(h,'/maniskill-executions/options?offset=0&limit=25').length,previous+1)
+  assert.equal(find(h,'/maniskill-executions/options?offset=0&limit=25&defer_models=true').length,previous+1)
   h.unmount()
 })
 
@@ -163,10 +178,10 @@ test('ManiSkill evidence keeps distinct success meanings and a case-bound video'
   h.unmount()
 })
 
-const listPath='/maniskill-executions?offset=0&limit=25', optionsPath='/maniskill-executions/options?offset=0&limit=25'
+const listPath='/maniskill-executions?offset=0&limit=25', optionsPath='/maniskill-executions/options?offset=0&limit=25&defer_models=true'
 test('overview loads configuration options and the task list side by side',async()=>{
   const h=start('maniskill',{})
-  assert.equal(h.requests.map(r=>r.url).join(' '),optionsPath+' '+listPath)
+  assert.deepEqual([...h.requests].map(r=>r.url),[optionsPath,'/maniskill-executions/model-options',listPath])
   find(h,optionsPath)[0].resolve(options);find(h,listPath)[0].resolve({items:[],total:0});await h.flush()
   assert.ok(nodes(h.tree).find(n=>n?.props?.['aria-label']==='新建评测任务'))
   assert.ok(nodes(h.tree).find(n=>n?.props?.['aria-label']==='任务与进度'))

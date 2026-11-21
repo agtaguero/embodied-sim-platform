@@ -368,6 +368,7 @@ def test_visual_model_coverage_and_one_queue_item_per_supported_task(fixture, mo
     detail = service.enqueue_pending(detail["id"], {})
     assert [s["task_id"] for s in detail["streams"] if s["status"] == "queued"] == ["PushCube-v1", "PickCube-v1"]
     assert sum(s["status"] == "unsupported" for s in detail["streams"]) == 5
+    assert service.list()["items"] == [{k: v for k, v in detail.items() if k != "streams"}]
     assert not detail["metrics"]
     assert all(manager.store.get(s["run_id"])["episodes"] == 100 for s in detail["streams"] if s["run_id"])
     service.cancel(detail["id"])

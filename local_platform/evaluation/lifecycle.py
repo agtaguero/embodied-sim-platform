@@ -23,6 +23,8 @@ KINDS = {"protocol_execution": "protocol_executions", "robodojo_execution": "rob
          "libero_execution": "libero_executions"}
 PLAN_KINDS = {"plan", "task_set"}
 TERMINAL = {"succeeded", "failed", "cancelled"}
+# Bump when the derived native header, stream fields or result metrics change.
+NATIVE_LIST_VERSION = 1
 
 
 @dataclass(frozen=True)
@@ -231,7 +233,7 @@ class ExecutionRecordsFacade(_Facade):
         self.lifecycle.plans._page(offset, limit, 100)
         where, args = f"NOT EXISTS(SELECT 1 FROM {TABLE} d WHERE d.kind=? AND d.id=e.id)", [self.kind]
         if plan_id is not None:
-            where += " AND " + ("e.plan_id" if self.kind == "protocol_execution" else "json_extract(e.document,'$.plan_id')") + "=?"
+            where += " AND e.plan_id=?"
             args.append(plan_id)
         with self.service.store.lock:
             total = self.service.store.db.execute(f"SELECT COUNT(*) FROM {self.table} e WHERE " + where, args).fetchone()[0]
@@ -247,6 +249,42 @@ class ExecutionRecordsFacade(_Facade):
 
 
 class ExecutionFacade(ExecutionRecordsFacade):
+    def __init__(self, lifecycle, service, kind):
+        super().__init__(lifecycle, service, kind)
+        ns = service.namespace
+        db = service.store.db
+        with service.store.lock, db:
+            db.execute("""CREATE TABLE IF NOT EXISTS native_list_versions
+                       (namespace TEXT PRIMARY KEY, version INTEGER NOT NULL)""")
+            version = db.execute("SELECT version FROM native_list_versions WHERE namespace=?", (ns,)).fetchone()
+            if version is None or version[0] != NATIVE_LIST_VERSION:
+                db.execute(f"DELETE FROM {ns}_list_results")
+                db.execute(f"DELETE FROM {ns}_list_definitions")
+                db.execute("INSERT OR REPLACE INTO native_list_versions VALUES(?,?)", (ns, NATIVE_LIST_VERSION))
+
+    def model_options(self):
+        cluster = self.lifecycle.manager.cluster_execution
+        if not self.service.image_policy_catalog or cluster is None:
+            return {"items": self.service.models()}
+        try:
+            return {"items": cluster.native_models(self.service)}
+        except HTTPException as error:
+            if error.status_code != 503:
+                raise
+            return {"items": [], "error": error.detail}
+
+    def options(self, *, offset=0, limit=50, defer_models=False):
+        raw = self.service
+        if not raw.image_policy_catalog or (not defer_models and self.lifecycle.manager.cluster_execution is None):
+            return raw.options(offset=offset, limit=limit)
+        page = raw.plans.list(offset=offset, limit=limit, archived=False, protocol_ids=raw.protocol_ids)
+        plans = [{"id": row["id"], "name": row["name"], "protocol_id": row["plan"]["protocol"]["id"],
+                  "archived": row["archived"]} for row in page["items"]]
+        return {"plans": {**page, "items": plans}, "protocol_ids": sorted(raw.protocol_ids),
+                "execution_profile": raw.profile, "retry_rule": raw.retry_rule, **raw.disclosure,
+                "capacity": raw.manager.compute_lock.snapshot(),
+                "models": {"items": [], "deferred": True} if defer_models else self.model_options()}
+
     def preview(self, payload):
         with self.lifecycle.lock:
             self.lifecycle.assert_available("plan", payload["plan_id"])
@@ -327,13 +365,14 @@ class ExecutionFacade(ExecutionRecordsFacade):
         """Commit the reviewed attempt set atomically after one full preflight."""
         preflight.check(self.service._load(value["id"]))
         streams = []
+        remote_streams = self.service._remote_active_streams()
         for stream in value["streams"]:
             expected = attempts.get(stream["stream_id"])
             if expected is None:
                 continue
             latest = self.service._latest(stream["stream_id"])
             if (latest is None or latest["run_id"] != expected
-                    or latest["status"] not in {"failed", "cancelled"} or self.service._active(latest)):
+                    or latest["status"] not in {"failed", "cancelled"} or self.service._active(latest, remote_streams)):
                 raise HTTPException(409, "预检期间配置尝试已变化，请刷新后重新选择重试")
             self.service.assert_stopped(expected)
             streams.append(stream)

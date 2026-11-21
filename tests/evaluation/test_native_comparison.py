@@ -340,3 +340,23 @@ def test_changed_result_invalidates_the_list_projection(fixture):
         f.manager.store.db.execute("UPDATE maniskill_attempt_state SET result=? WHERE run_id=?", (json.dumps(changed), run_id))
     with pytest.raises(HTTPException, match="结果摘要"):
         f.service.list()
+
+
+@pytest.mark.parametrize("fixture", ["maniskill"], indirect=True)
+def test_old_list_version_rebuilds_only_derived_rows(fixture):
+    f = fixture
+    value = f.create()
+    run_id, _ = f.attempt(value)
+    expected = f.service.list()
+    db = f.manager.store.db
+    with db:
+        db.execute("DELETE FROM native_list_versions WHERE namespace=?", (f.namespace,))
+        db.execute("UPDATE maniskill_list_definitions SET document='{}'")
+        db.execute("UPDATE maniskill_list_results SET document='{}'")
+    reopened = type(f.service)(f.lifecycle, f.raw, "maniskill_execution")
+    assert reopened.list() == expected
+    assert f.raw._load(value["id"])["id"] == value["id"]
+    assert db.execute("SELECT count(*) FROM maniskill_list_results WHERE run_id=?", (run_id,)).fetchone()[0] == 1
+    before = db.total_changes
+    type(f.service)(f.lifecycle, f.raw, "maniskill_execution")
+    assert db.total_changes == before

@@ -149,6 +149,39 @@ def test_nested_pvc_data_roots_keep_controller_and_worker_paths_aligned(rig):
     assert repr(mounts["outputs"]["subPath"]) in spec["initContainers"][0]["command"][-1]
 
 
+def test_bundle_index_and_active_runs_survive_reopen_and_rollback(rig):
+    attempt = submit(rig, payload={"input_subdirectory": "bundles/frozen"})
+    store = rig.store
+    store.db.execute("DROP INDEX remote_attempt_by_input")
+    store.close()
+    store = AttemptStore(store.directory)
+    try:
+        for unreclaimed in (False, True):
+            statements = []
+            store.db.set_trace_callback(statements.append)
+            assert store.references_input_bundle("bundles/frozen", unreclaimed_only=unreclaimed)
+            store.db.set_trace_callback(None)
+            assert "USING INDEX remote_attempt_by_input" in store.db.execute(
+                "EXPLAIN QUERY PLAN " + statements[0]).fetchone()[-1]
+        queries = []
+        store.db.set_trace_callback(queries.append)
+        for _ in range(3):
+            assert store.unreclaimed_run_ids("tests") == {"run-1"}
+        assert len(queries) == 1
+        with pytest.raises(ValueError):
+            with store.transaction():
+                store.db.execute("UPDATE remote_attempts SET cleanup_complete=1 WHERE attempt_id=?", (attempt["attempt_id"],))
+                assert not store.unreclaimed_run_ids("tests")
+                raise ValueError("rollback")
+        assert store.unreclaimed_run_ids("tests") == {"run-1"}
+        store.db.execute("UPDATE remote_attempts SET cleanup_complete=1 WHERE attempt_id=?", (attempt["attempt_id"],))
+        assert not store.unreclaimed_run_ids("tests")
+        assert store.references_input_bundle("bundles/frozen")
+        assert not store.references_input_bundle("bundles/frozen", unreclaimed_only=True)
+    finally:
+        store.close()
+
+
 def test_failed_external_revalidation_revokes_worker_admission_but_keeps_history(rig):
     from dataclasses import replace
     rig.config.profiles[rig.profile.id] = replace(rig.profile,

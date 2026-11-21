@@ -104,6 +104,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
         if (dependency === 'react/jsx-runtime') return {jsx: (type, props) => ({type, props}), jsxs: (type, props) => ({type, props}), Fragment: 'fragment'}
         if (dependency === './DeleteEvaluationDialog') return load('DeleteEvaluationDialog.tsx')
         if (dependency === './protocol-comparison-state') return load('protocol-comparison-state.ts')
+        if (dependency === './protocol-plan-status') return load('protocol-plan-status.ts')
         if (dependency === './source-datasets') return load('source-datasets.ts')
         if (dependency === './api') return {...load('api.ts'), api}
         if (dependency === './workspace-navigation') return load('workspace-navigation.ts')

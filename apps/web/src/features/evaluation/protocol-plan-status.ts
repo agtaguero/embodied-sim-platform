@@ -7,6 +7,7 @@ export type ProtocolInfo = {
   view: ProtocolExecutionView | null
   canCreatePlan: boolean
   modelScope: string
+  recordingLabel?: string
   reason: string
 }
 
@@ -43,6 +44,7 @@ const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
     label: '平台默认协议',
     view: 'maniskill',
     modelScope: '从已安装的视觉模型中选择，按机器人与任务声明覆盖范围。',
+    recordingLabel: '视觉策略输入的 RGB 相机画面',
     reason:
       '每任务独立初始化策略 seed 7、环境 seed 0，串行执行 100 个完整回合。按原生 success_once 计分，七个任务完整覆盖后等权平均。',
   },
@@ -52,6 +54,7 @@ const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
     label: '官方调用示例',
     view: 'maniskill',
     modelScope: '固定 PushCube / Panda / 关节增量 PPO 权重；state 观测，无图像输入。',
+    recordingLabel: '原生渲染录像（策略仅使用 state）',
     reason:
       '锁定 v3.0.1 README 的单环境、1000步、seed 1 示例，即20个原生回合。不是通用榜单协议；输入资格、执行结果及案例证据须分别核验。',
   },
@@ -61,6 +64,7 @@ const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
     label: '自定义验证范围',
     view: 'maniskill',
     modelScope: '11个任务、26组任务/机器人/原生控制模式专属权重，不能互换。',
+    recordingLabel: '原生渲染录像（策略仅使用 state）',
     reason:
       '每组20回合，步数按任务原生上限计算，共520回合。这是平台自定义范围，不能作为官方默认或成绩；各组合的执行结果和案例证据见具体任务。',
   },

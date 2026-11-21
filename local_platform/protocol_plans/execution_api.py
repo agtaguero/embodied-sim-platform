@@ -10,8 +10,12 @@ def mount_native_execution_api(app, service, *, namespace, create_schema, budget
     router = APIRouter(prefix=f"/api/{namespace}-executions", tags=[f"{namespace}-execution"], route_class=BoundedRoute)
 
     @router.get("/options")
-    def options(offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100)):
-        return service.options(offset=offset, limit=limit)
+    def options(offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100), defer_models: bool = False):
+        return service.options(offset=offset, limit=limit, defer_models=defer_models)
+
+    @router.get("/model-options")
+    def model_options():
+        return service.model_options()
 
     @router.post("/preview")
     def preview(spec: create_schema):

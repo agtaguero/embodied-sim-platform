@@ -4,6 +4,7 @@ import { api } from '../../shared/api'
 import type { NativeEvaluationResult } from '../../shared/native-results'
 import { workspaceHref } from '../../shared/workspace-navigation'
 import { comparisonSourceForView } from './protocol-comparison-state'
+import { protocolInfo } from './protocol-plan-status'
 import './NativeEvaluationsPanel.css'
 
 type Benchmark = 'libero' | 'robodojo' | 'maniskill' | 'simpler' | 'robotwin' | 'robocasa'
@@ -148,6 +149,8 @@ type Execution = {
 type Options = {
   plans: Page<{ id: string; name: string; protocol_id: string; archived: boolean }>
   models?: {
+    deferred?: boolean
+    error?: string
     items: {
       id: string | null
       name: string
@@ -437,13 +440,7 @@ export function NativeEvidence({
             <div className="native-eval-videos">
               <figure>
                 <video controls preload="none" src={`/api${path}/cases/${encode(row.case_id)}/videos/native_render`} />
-                <figcaption>
-                  {protocolId === 'maniskill-visual-default.v1'
-                    ? '视觉策略输入的 RGB 相机画面'
-                    : protocolId === 'maniskill-ppo-readme-example.v1' || protocolId === 'maniskill-ppo-checkpoints.v1'
-                      ? '原生渲染录像（策略仅使用 state）'
-                      : '原生录像'}
-                </figcaption>
+                <figcaption>{protocolInfo(protocolId || '').recordingLabel ?? '原生录像'}</figcaption>
               </figure>
             </div>
           </article>
@@ -718,12 +715,26 @@ export default function NativeEvaluationsPanel({
   const [attemptOffset, setAttemptOffset] = useState(0)
   useEffect(() => setPreview(null), [refreshToken])
   const stamp = `${refreshToken}:${revision}`
-  const options = useResource<Options>(
-    `${base}/options?offset=${planOffset}&limit=${pageSize}`,
+  const imageModels = benchmark === 'maniskill' || benchmark === 'simpler'
+  const planOptions = useResource<Options>(
+    `${base}/options?offset=${planOffset}&limit=${pageSize}${imageModels ? '&defer_models=true' : ''}`,
     active && !id,
     stamp,
     hasValidatingModels,
   )
+  const deferred = !!planOptions.data?.models?.deferred
+  const modelOptions = useResource<NonNullable<Options['models']>>(
+    `${base}/model-options`,
+    active && !id && imageModels,
+    stamp,
+  )
+  const options = {
+    ...planOptions,
+    data:
+      deferred && planOptions.data
+        ? { ...planOptions.data, models: modelOptions.error ? undefined : (modelOptions.data ?? undefined) }
+        : planOptions.data,
+  }
   const records = useResource<Page<Omit<Execution, 'streams'>>>(
     `${base}?offset=${listOffset}&limit=${pageSize}`,
     active && !id,
@@ -865,6 +876,8 @@ export default function NativeEvaluationsPanel({
   const issues = [
     error,
     options.error,
+    deferred && modelOptions.error,
+    options.data?.models?.error,
     offPagePlan.error,
     records.error,
     detail.error,
@@ -918,6 +931,7 @@ export default function NativeEvaluationsPanel({
               中{config.instructions}
             </p>
             {options.loading && !options.data && <p role="status">正在读取方案和模型资格…</p>}
+            {deferred && modelOptions.loading && !modelOptions.data && <p role="status">正在读取策略目录…</p>}
             <div className="native-eval-form">
               <label>
                 任务名称
