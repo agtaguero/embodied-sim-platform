@@ -16,9 +16,26 @@ import sys
 import time
 from urllib.parse import urlsplit
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from local_platform.vla.artifacts import digest, validate_installation, validate_release_contract
 
 HUB_ENDPOINT = "https://huggingface.co"
 COSMOS_REPOSITORY = "nvidia/Cosmos-Reason2-2B"
+# The 18 inference files at the two revisions in source.json, including the offline Hub ref.
+RELEASE_FILES_SHA256 = "926ad768b96be59bd133d6625fb627df8539fee22a26a4e8f2e248a8ea78345e"
+
+
+def verify_existing(checkpoint):
+    if not (checkpoint / "installation.json").is_file():
+        return False
+    try:
+        _, inventory = validate_installation(checkpoint, "groot17-libero10")
+    except (OSError, ValueError):
+        return False  # A partial installation resumes through the upstream installer.
+    if inventory != RELEASE_FILES_SHA256:
+        return False
+    validate_installation(checkpoint, "groot17-libero10", verify_bytes=True)
+    return True
 
 
 def sha256(path: Path) -> str:
@@ -61,7 +78,7 @@ def download_public_tensor(project: Path, root: Path, repository: str, revision:
         "--min-split-size=4M", "--max-concurrent-downloads=1", "--file-allocation=none",
         "--auto-file-renaming=false", "--allow-overwrite=false", "--check-integrity=true",
         f"--checksum=sha-256={expected}", "--timeout=120", "--connect-timeout=60",
-        "--max-tries=0", "--retry-wait=5", "--summary-interval=0", "--quiet=true",
+        "--max-tries=6", "--retry-wait=5", "--summary-interval=0", "--quiet=true",
         "--dir", str(staging), "--out", partial.name,
         f"https://huggingface.co/{repository}/resolve/{revision}/{entry.rfilename}"]
     print(f"Downloading {entry.rfilename}: {entry.size} bytes, official SHA256 {expected}", flush=True)
@@ -258,6 +275,11 @@ def main() -> int:
         parser.error("--cosmos-aria2 requires aria2c")
     project = args.project_dir.resolve()
     spec = json.loads((project / "config/runtime-specs/policy-groot17/source.json").read_text())
+    root = project / ".models/groot17-libero10"
+    checkpoint = root / spec["checkpoint_subfolder"]
+    if verify_existing(checkpoint):
+        print("Verified the installed GR00T and Cosmos release files offline.", flush=True)
+        return 0
     cache = project / ".cache/hf-groot17"
     os.environ["HUGGINGFACE_HUB_CACHE"] = str(cache)
     os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
@@ -270,8 +292,6 @@ def main() -> int:
     from huggingface_hub import HfApi, hf_hub_download, snapshot_download
     from huggingface_hub.errors import GatedRepoError, HfHubHTTPError
 
-    root = project / ".models/groot17-libero10"
-    checkpoint = root / spec["checkpoint_subfolder"]
     print(f"Fetching {spec['checkpoint_repo']} @ {spec['checkpoint_revision']} (inference files only)", flush=True)
     info = HfApi().model_info(spec["checkpoint_repo"], revision=spec["checkpoint_revision"],
                              files_metadata=True, token=False)
@@ -359,6 +379,9 @@ def main() -> int:
     installation["files"] = records + dependency_records
     installation["dependencies"] = [{"repository": repository, "revision": dependency.sha,
                                       "snapshot_path": str(snapshot.relative_to(checkpoint))}]
+    validate_release_contract(installation, "groot17-libero10")
+    if digest(sorted(installation["files"], key=lambda entry: entry["path"])) != RELEASE_FILES_SHA256:
+        raise ValueError("GR00T and Cosmos inference files differ from the fixed releases")
     write_json(manifest_path, installation)
     print(f"Verified Cosmos dependency at {dependency.sha}. Offline inference assets are complete.", flush=True)
     return 0

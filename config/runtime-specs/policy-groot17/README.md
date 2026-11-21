@@ -54,6 +54,11 @@ The adapter sets `HF_HUB_OFFLINE=1` and uses `HUGGINGFACE_HUB_CACHE`, leaving
 download. Missing gated assets are an explicit installation failure and never
 select a random policy or another model.
 
+On repeat installation, the setup command checks the 18 installed inference files
+against the released inventory and hashes their contents before contacting the Hub.
+A complete installation can therefore be verified offline. Downloading missing
+Cosmos files still requires the operator's authorized Hub account.
+
 The environment supplies raw RGB cameras. The adapter rotates both cameras by
 180 degrees, converts xyzw quaternion to axis-angle, and supplies the official
 `LIBERO_PANDA` modality layout. Native checkpoint processing handles its own

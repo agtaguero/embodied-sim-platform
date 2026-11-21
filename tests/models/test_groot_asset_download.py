@@ -3,6 +3,7 @@ import fcntl
 import hashlib
 import importlib.util
 import io
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -19,6 +20,25 @@ REVISION = "a" * 40
 SECRET = "hf_this_token_must_never_reach_aria2"
 SIGNED_URL = "https://cas-bridge.xethub.hf.co/object?X-Amz-Signature=private-signed-value"
 CONTENT = b"real-test-tensor-content"
+
+
+def test_existing_release_needs_matching_inventory_and_real_bytes(tmp_path, monkeypatch):
+    from local_platform.vla import artifacts
+    entry = {"path": "tensor", "sha256": hashlib.sha256(CONTENT).hexdigest(), "size_bytes": len(CONTENT)}
+    release = {"repository": "test", "revision": REVISION, "source_revision": REVISION}
+    monkeypatch.setattr(artifacts, "expected_installation", lambda key: {**release, "files": {"tensor"}})
+    monkeypatch.setattr(assets, "RELEASE_FILES_SHA256", artifacts.digest([entry]))
+    assert not assets.verify_existing(tmp_path)
+    (tmp_path / "tensor").write_bytes(CONTENT)
+    manifest = {**release, "algorithm": "groot17-libero10", "files": [entry]}
+    (tmp_path / "installation.json").write_text(json.dumps(manifest))
+    assert assets.verify_existing(tmp_path)
+    (tmp_path / "tensor").write_bytes(b"x" * len(CONTENT))
+    with pytest.raises(ValueError, match="content changed"):
+        assets.verify_existing(tmp_path)
+    entry["sha256"] = hashlib.sha256((tmp_path / "tensor").read_bytes()).hexdigest()
+    (tmp_path / "installation.json").write_text(json.dumps(manifest))
+    assert not assets.verify_existing(tmp_path)
 
 
 @pytest.fixture

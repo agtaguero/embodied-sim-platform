@@ -4,6 +4,7 @@ import io
 import json
 import shutil
 import subprocess
+import sys
 from urllib.error import HTTPError
 
 import pytest
@@ -34,6 +35,23 @@ def test_plan_in_a_checkout_without_installed_tools(tmp_path):
     for folder in ('.runtimes', '.venv', '.cache', '.models', '.local-data'):
         assert not (root / folder).exists()
     assert not list(root.rglob('__pycache__'))
+
+
+def test_only_cosmos_phase_receives_the_existing_login_path(tmp_path, monkeypatch):
+    token = tmp_path / "huggingface/token"
+    token.parent.mkdir()
+    token.touch()
+    monkeypatch.delenv("HF_HOME", raising=False)
+    monkeypatch.delenv("HF_TOKEN_PATH", raising=False)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["setup_local", "--only", "cosmos"])
+    monkeypatch.setattr(reproduce, "installation_environment", lambda root: {})
+    calls = []
+    def run(cmd, *, cwd, env):
+        calls.append(env.get("HF_TOKEN_PATH"))
+        return subprocess.CompletedProcess(cmd, 0)
+    monkeypatch.setattr(reproduce.subprocess, "run", run)
+    assert reproduce.main() == 0 and calls == [None, None, str(token)]
 
 
 def test_mesa_reuses_host_driver_and_verifies_new_install(monkeypatch):

@@ -94,7 +94,14 @@ def main():
             continue  # Aggregate phase, all installations ran as dependencies.
         cmd = [ROOT / 'scripts/setup/setup_local.sh'] if phase == 'local' else [
             ROOT / '.venv/bin/python', ROOT / 'scripts/setup/native_materials.py', phase]
-        if subprocess.run(cmd, cwd=ROOT, env=env).returncode:
+        phase_env = env
+        if phase == 'cosmos' and not env.get('HF_TOKEN_PATH'):
+            # Keep local Hub login discoverable after the runtime HOME switches.
+            user_cache = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache')
+            hub = Path(os.environ.get('HF_HOME') or user_cache / 'huggingface').expanduser()
+            if (hub / 'token').is_file():
+                phase_env = dict(env, HF_TOKEN_PATH=str((hub / 'token').absolute()))
+        if subprocess.run(cmd, cwd=ROOT, env=phase_env).returncode:
             failed.append(phase)
     if failed:
         print('Incomplete phases: ' + ', '.join(failed), file=sys.stderr)

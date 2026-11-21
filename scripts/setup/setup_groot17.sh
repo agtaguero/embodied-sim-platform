@@ -2,13 +2,17 @@
 set -euo pipefail
 source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../lib/project_root.sh"
 project_dir="$(sim_platform_root "${BASH_SOURCE[0]}")"
+mode="${1:---all}"
+if [[ "$mode" == --cosmos && -z "${HF_TOKEN_PATH:-}" ]]; then
+  caller_token="${HF_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/huggingface}/token"
+  if [[ -f "$caller_token" ]]; then export HF_TOKEN_PATH="$caller_token"; fi
+fi
 source "$project_dir/scripts/lib/runtime_paths.sh"
 sim_platform_runtime_paths "$project_dir"
 uv_bin="${UV_BIN:-$project_dir/.runtimes/tools/bin/uv}"
 runtime_dir="$(sim_platform_env_dir "$project_dir" "policy-groot17")"
 source_dir="$(sim_platform_source_dir "$project_dir" "groot17-source")"
 revision="dac54b313160c201c450f97df0fd74ebd379c892"
-mode="${1:---all}"
 case "$mode" in --all|--environment-only|--assets-only|--cosmos) ;; *) echo 'Usage: setup_groot17.sh [--all|--environment-only|--assets-only|--cosmos]' >&2; exit 1 ;; esac
 export UV_LOCK_TIMEOUT="${UV_LOCK_TIMEOUT:-7200}"
 export UV_HTTP_TIMEOUT="${UV_HTTP_TIMEOUT:-120}"
