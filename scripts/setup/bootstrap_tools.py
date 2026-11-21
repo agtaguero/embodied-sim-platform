@@ -133,7 +133,7 @@ def checkout(repository, revision, target, *, submodules=False, sparse=None):
             if sparse:
                 git('sparse-checkout', 'init', '--cone')
                 git('sparse-checkout', 'set', sparse)
-            git('fetch', '--depth=1', '--filter=blob:none', 'origin', revision)
+            git('fetch', '--depth=1', *(['--filter=blob:none'] if sparse else []), 'origin', revision)
             git('checkout', '--quiet', '--detach', revision)
             if submodules:
                 git('submodule', 'update', '--init', '--recursive', '--depth=1')

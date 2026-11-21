@@ -27,6 +27,7 @@ def test_simultaneous_fixed_checkouts_reuse_the_published_source(tmp_path, monke
     def concurrent_fetch(args, **kwargs):
         result = run(args, **kwargs)
         if 'fetch' in args:
+            assert '--depth=1' in args and '--filter=blob:none' not in args
             barrier.wait(timeout=10)
         return result
     monkeypatch.setattr(subprocess, 'run', concurrent_fetch)
