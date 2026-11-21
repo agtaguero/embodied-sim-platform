@@ -29,11 +29,29 @@ def test_plan_in_a_checkout_without_installed_tools(tmp_path):
     for phase in phases:
         assert all(phases.index(dep) < phases.index(phase) for dep in reproduce.PHASES[phase])
     assert {'fixtures', 'benchmarks', 'models', 'generation', 'trajectories', 'reference-clients', 'benchmark-assets'} <= set(phases)
-    assert plan('--profile', 'ci') == ['local', 'fixtures', 'browser']
+    assert plan('--profile', 'ci') == ['local', 'mesa', 'fixtures', 'browser']
     assert plan('--only', 'pusht-inputs') == ['local', 'pusht-inputs']
     for folder in ('.runtimes', '.venv', '.cache', '.models', '.local-data'):
         assert not (root / folder).exists()
     assert not list(root.rglob('__pycache__'))
+
+
+def test_mesa_reuses_host_driver_and_verifies_new_install(monkeypatch):
+    calls = []
+    def probe():
+        calls.append('probe')
+        if len(calls) == 1:
+            raise ValueError('missing vendor')
+    monkeypatch.setattr(native_materials, 'driver_configuration', probe)
+    monkeypatch.setattr(native_materials.platform, 'freedesktop_os_release', lambda: {'ID': 'ubuntu'})
+    monkeypatch.setattr(native_materials.os, 'geteuid', lambda: 0)
+    monkeypatch.setattr(native_materials, 'run', lambda *args: calls.append(args))
+    native_materials.mesa()
+    assert calls[0] == calls[-1] == 'probe'
+    assert calls[1] == ('/usr/bin/apt-get', 'update')
+    assert calls[2][:2] == ('/usr/bin/apt-get', 'install') and 'libegl-mesa0' in calls[2]
+    native_materials.mesa()
+    assert calls[3:] == ['probe', 'probe']
 
 
 @pytest.mark.parametrize('code', [200, 206, 416])

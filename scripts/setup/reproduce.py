@@ -13,6 +13,7 @@ from scripts.setup.runtime_installation import installation_environment
 # Each phase owns its prerequisites. A single phase can be replayed after an interruption.
 PHASES = {
     'local': (),
+    'mesa': ('local',),
     'fixtures': ('local',),
     'browser': ('local',),
     'pusht-inputs': ('local',),
@@ -25,9 +26,9 @@ PHASES = {
     'robodojo': ('local',),
     'isaaclab': ('local',),
     'benchmarks': ('libero', 'maniskill', 'robocasa', 'simpler', 'robotwin', 'robodojo', 'isaaclab'),
-    'generation-libero': ('libero',),
+    'generation-libero': ('libero', 'mesa'),
     'generation-maniskill': ('maniskill',),
-    'generation-robocasa': ('sources', 'robocasa'),
+    'generation-robocasa': ('sources', 'robocasa', 'mesa'),
     'lerobot': ('local',),
     'generation': ('generation-libero', 'generation-maniskill', 'generation-robocasa', 'lerobot'),
     'benchmark-assets': ('maniskill',),
@@ -50,8 +51,8 @@ PHASES = {
     'trajectories': ('public-trajectories', 'robocasa-trajectories'),
 }
 GROUPS = {'benchmarks', 'generation', 'models', 'reference-clients', 'trajectories'}
-PROFILES = {'local': ('local',), 'ci': ('fixtures', 'browser'),
-            'full': ('fixtures', 'browser', 'sources', 'benchmarks', 'generation', 'models',
+PROFILES = {'local': ('local',), 'ci': ('mesa', 'fixtures', 'browser'),
+            'full': ('mesa', 'fixtures', 'browser', 'sources', 'benchmarks', 'generation', 'models',
                      'reference-clients', 'trajectories', 'benchmark-assets')}
 
 

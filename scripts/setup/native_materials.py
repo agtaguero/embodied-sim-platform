@@ -5,11 +5,13 @@ import argparse
 import json
 import os
 from pathlib import Path
+import platform
 import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from local_platform.native.software_egl_driver import driver_configuration
 from scripts.setup.bootstrap_tools import checkout, download
 from scripts.setup.runtime_installation import materialize_runtime
 
@@ -36,6 +38,23 @@ def runtime(name, version):
     if not python.is_file():
         run(UV, 'venv', '--python', version, ENVS / name)
     return python
+
+
+def mesa():
+    try:
+        driver_configuration()
+        return
+    except (ValueError, OSError) as exc:
+        if platform.freedesktop_os_release().get('ID') not in {'debian', 'ubuntu'}:
+            raise RuntimeError('Install the Mesa EGL vendor and software DRI driver for this distribution') from exc
+    apt = ['/usr/bin/apt-get']
+    if os.geteuid() != 0:
+        if not os.access('/usr/bin/sudo', os.X_OK):
+            raise RuntimeError('Mesa EGL installation requires sudo or preinstalled libegl1, libegl-mesa0, libgl1-mesa-dri and libopengl0')
+        apt.insert(0, '/usr/bin/sudo')
+    run(*apt, 'update')
+    run(*apt, 'install', '-y', '--no-install-recommends', 'libegl1', 'libegl-mesa0', 'libgl1-mesa-dri', 'libopengl0')
+    driver_configuration()
 
 
 def fixtures():
@@ -211,7 +230,7 @@ def ppo_models(task=None):
 def phase_actions():
     from scripts.setup.trajectory_materials import public_trajectories, robocasa_archives, robocasa_trajectories
     actions = {fn.__name__.replace('_', '-'): fn for fn in
-               (sources, fixtures, browser, pusht_inputs, isaaclab, robodojo, benchmark_assets, generation_libero,
+               (sources, mesa, fixtures, browser, pusht_inputs, isaaclab, robodojo, benchmark_assets, generation_libero,
                 generation_maniskill, generation_robocasa, lerobot, octo, robocasa_model, robodojo_model,
                 robotwin_model, ppo_models, public_trajectories, robocasa_archives, robocasa_trajectories)}
     for benchmark in ('libero', 'simpler', 'robocasa', 'robotwin'):
