@@ -270,7 +270,7 @@ def test_display_context_covers_all_registered_repository_inputs(tmp_path):
 def test_display_context_checks_small_code_gate_config_and_root_without_native(tmp_path, monkeypatch):
     from local_platform.generation import catalog
     paths = ['local_platform/benchmarks/catalog.py', 'local_platform/generation_control/display.py',
-             'local_platform/generation/unit.py', 'docs/validation/validation-generation-capabilities.json',
+             'local_platform/generation/unit.py', 'config/generation/capability-gate.json',
              'config/generation/registry.json']
     for name in paths:
         path=tmp_path/name; path.parent.mkdir(parents=True, exist_ok=True); path.write_text('{}')
@@ -384,3 +384,33 @@ def test_settings_invalidation_during_key_read_cannot_restore_previous_display(t
         key_release.set(); scan_release.set()
     assert settled(cache)['items'][0]['id'] == 'B'
     cache.close()
+
+
+def test_ordinary_display_polls_reuse_context_but_refresh_reads_fresh(tmp_path):
+    calls = []
+    hint = ['settings-a']
+    clock = [0.]
+    def key():
+        calls.append(hint[0])
+        return context(hint[0])
+    cache = display.DurableCatalogDisplay(lambda _: value(), key, tmp_path/'cache',
+        clock=lambda: clock[0], context_hint=lambda: hint[0])
+    try:
+        cache.read()
+        wait_ready = time.monotonic() + 3
+        while cache.read()['catalog_status']['refreshing']:
+            assert time.monotonic() < wait_ready
+            time.sleep(.01)
+        count = len(calls)
+        cache.read()
+        clock[0] += 4
+        cache.read()
+        assert len(calls) == count
+        hint[0] = 'settings-b'
+        cache.read()
+        assert 'settings-b' in calls
+        count = len(calls)
+        cache.read(refresh=True)
+        assert len(calls) > count
+    finally:
+        cache.close()

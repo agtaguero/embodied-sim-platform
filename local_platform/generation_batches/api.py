@@ -7,6 +7,11 @@ from .models import BatchRequest
 
 
 def mount_generation_batches_api(app, service):
+    @app.get("/api/generation-tasks")
+    def tasks(kind: Literal["all", "generation", "batch"] = "all", q: str = Query("", max_length=200),
+              page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100)):
+        return service.task_page(kind, q, page, page_size)
+
     @app.get("/api/generation-batches/options")
     def options(page: int = Query(default=1, ge=1), page_size: int = Query(default=50, ge=1, le=100),
                 kind: Literal["generation"] | None = None, q: str = Query(default="", max_length=200)):

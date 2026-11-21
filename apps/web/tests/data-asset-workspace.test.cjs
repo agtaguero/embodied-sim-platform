@@ -4,7 +4,7 @@ let source = fs.readFileSync(path.join(__dirname, 'polling.test.cjs'), 'utf8')
 source = source.slice(0, source.indexOf("test('"))
 source = source.replace("if (dependency === './api')", `if (dependency === './data-asset-browser') return load('data-asset-browser.ts')
         if (dependency === './DatasetOperations') return {DatasetRetention: function DatasetRetention(){}}
-        if (dependency === './GenerationCenter') return {DatasetDetail: function DatasetDetail(){}}
+        if (dependency === './DatasetDetail') return {DatasetDetail: function DatasetDetail(){}}
         if (dependency === './RolloutStatus') return {RolloutStatus: function RolloutStatus(){}}
         if (dependency === './PublishedDatasetLinker') return {default: function PublishedDatasetLinker(){}, ManagedDatasetStatus: function ManagedDatasetStatus(){}}
         if (dependency === './api')`)

@@ -43,12 +43,15 @@ class BatchService:
         self.directory = Path(manager.directory) / "generation-batches"
         self.directory.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(self.directory / "batches.sqlite3", check_same_thread=False, timeout=10)
+        self.db.create_function("casefold", 1, str.casefold, deterministic=True)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS batches(
                 id TEXT PRIMARY KEY,created_at TEXT NOT NULL,frozen TEXT NOT NULL,state TEXT NOT NULL);
+            CREATE INDEX IF NOT EXISTS batch_history ON batches(created_at DESC, id DESC,
+                json_extract(frozen,'$.name'), json_extract(state,'$.status'), json_extract(state,'$.archived'));
             CREATE TABLE IF NOT EXISTS claims(
                 kind TEXT NOT NULL,plan_id TEXT NOT NULL,batch_id TEXT NOT NULL REFERENCES batches(id),
                 PRIMARY KEY(kind,plan_id));
@@ -308,7 +311,7 @@ class BatchService:
             actions.insert(0, "resume")
         return actions
 
-    def get(self, identifier):
+    def get(self, identifier, *, include_capacity=True):
         with self.gate.lock:
             frozen, state = self._load(identifier)
             members, units, families = [], {}, set()
@@ -336,21 +339,59 @@ class BatchService:
                 "members": members, "totals": {"by_unit": list(units.values()), "unique_source_families": len(families),
                     "attempted_candidates": sum(item["attempted_candidates"] for item in members), "outcomes": outcomes},
                 "available_actions": self._actions(frozen, state), "budget_notes": BUDGET_NOTES,
-                "capacity": self.manager.compute_lock.snapshot()}
+                **({"capacity": self.manager.compute_lock.snapshot()} if include_capacity else {})}
 
     def list(self, *, page=1, page_size=20, status=None, archived=None, q=""):
+        where = " WHERE 1=1"
+        args = []
+        for field, value in (('status', status), ('archived', archived)):
+            if value is not None:
+                where += f" AND json_extract(state,'$.{field}')=?"
+                args.append(value)
+        if q:
+            where += " AND instr(casefold(json_extract(frozen,'$.name') || ' ' || id), ?)>0"
+            args.append(q.casefold())
         with self.gate.lock:
-            items = []
-            for row in self.db.execute("SELECT id,frozen,state FROM batches ORDER BY created_at DESC,id DESC"):
-                frozen, state = json.loads(row["frozen"]), json.loads(row["state"])
-                if status is not None and state["status"] != status or archived is not None and state["archived"] != archived:
-                    continue
-                if q.casefold() not in (frozen["name"] + " " + frozen["id"]).casefold():
-                    continue
-                items.append(row["id"])
-            result = self._page(items, page, page_size)
-            result["items"] = [self.get(identifier) for identifier in result["items"]]
+            result = self._history_page('SELECT id,created_at FROM batches' + where, args, page, page_size)
+            capacity = self.manager.compute_lock.snapshot() if result['items'] else None
+            result['items'] = [dict(self.get(row['id'], include_capacity=False), capacity=capacity) for row in result['items']]
             return result
+
+    def _history_page(self, query, args, page, page_size):
+        if type(page) is not int or page < 1 or type(page_size) is not int or not 1 <= page_size <= 100:
+            raise HTTPException(422, "分页参数无效")
+        total = self.db.execute('SELECT COUNT(*) FROM (' + query + ')', args).fetchone()[0]
+        pages = max(1, (total + page_size - 1) // page_size)
+        page = min(page, pages)
+        rows = self.db.execute(query + ' ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?',
+                               (*args, page_size, (page - 1) * page_size)).fetchall()
+        return dict(items=rows, total=total, pages=pages, page=page, page_size=page_size)
+
+    def task_page(self, kind, q, page, page_size):
+        sources, args = [], []
+        if kind != 'batch':
+            jobs = {row['id']: row for row in self.adapters.generation.job_summaries()}
+            sources.append("""SELECT json_extract(value,'$.id') id, json_extract(value,'$.recipe_id') name,
+                json_extract(value,'$.created_at') created_at,'generation' kind FROM json_each(?)""")
+            args.append(json.dumps(list(jobs.values())))
+        if kind != 'generation':
+            sources.append("SELECT id,json_extract(frozen,'$.name') name,created_at,'batch' kind FROM batches")
+        query = 'SELECT * FROM (' + ' UNION ALL '.join(sources) + ')'
+        if q.strip():
+            query += " WHERE instr(casefold(name || ' ' || id),?)>0"
+            args.append(q.strip().casefold())
+        with self.gate.lock:
+            result = self._history_page(query, args, page, page_size)
+            items = []
+            for row in result['items']:
+                if row['kind'] == 'generation':
+                    items.append(dict(jobs[row['id']], kind='generation'))
+                else:
+                    batch = self.get(row['id'], include_capacity=False)
+                    items.append({**dict(row), 'status': batch['status'], 'archived': batch['archived'],
+                        'units': batch['totals']['by_unit'],
+                        'outputs': [out for member in batch['members'] for out in member['outputs']]})
+            return dict(result, items=items)
 
     def _validate_members(self, identifier, frozen):
         for member in frozen["members"]:

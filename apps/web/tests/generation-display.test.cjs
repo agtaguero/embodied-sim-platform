@@ -211,9 +211,10 @@ test('exact data versions resolve by id and reject an asset mismatch without lat
 test('unified generation history paginates and exact detail only reads its selected job', async () => {
   const h=harness('GenerationTasksPanel.tsx',{refreshToken:0,routeHash:'#/data/tasks?kind=generation'})
   const jobs=Array.from({length:23},(_,index)=>({id:'job-'+index,recipe_id:'recipe-'+index,status:'succeeded',requested_episodes:1,accepted_episodes:1,created_at:'2026-11-03T00:00:00Z'}))
-  h.requests[0].resolve({items:jobs});await h.flush()
+  h.requests[0].resolve({items:jobs.slice(0,20).map(x=>({...x,kind:'generation'})),page:1,total:23});await h.flush()
   assert.equal(nodes(h.tree).filter(n=>n?.type==='tr').length,21)
   nodes(h.tree).find(n=>n?.type?.name==='Pagination').props.onPageChange(2);await h.flush()
+  h.requests[1].resolve({items:jobs.slice(20).map(x=>({...x,kind:'generation'})),page:2,total:23});await h.flush()
   assert.equal(nodes(h.tree).filter(n=>n?.type==='tr').length,4);assert.match(h.hash,/list_page=2/)
   const link=nodes(h.tree).find(n=>n?.type==='a'&&n.props.className==='generation-task')
   assert.match(link.props.href,/job_id=/);assert.match(link.props.href,/list_page=2/)

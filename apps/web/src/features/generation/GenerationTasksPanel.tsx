@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react'
-import { api } from '../../shared/api'
+import { usePolledResource } from '../../shared/usePolledResource'
 import Pagination from '../../shared/Pagination'
 import { useWorkspaceRoute, workspaceHref, navigateWorkspace } from '../../shared/workspace-navigation'
 import { dataReturnParams } from '../data/data-workspace-state'
@@ -15,9 +14,9 @@ type Row = {
   outputs: { dataset_id?: string; version_id?: string }[]
   archived?: boolean
 }
-type Source = { items: Row[]; loading: boolean; error: string }
 type Page<T> = { items: T[]; total: number; page: number; pages: number; page_size: number }
 type Generation = {
+  kind: 'generation'
   id: string
   recipe_id: string
   status: string
@@ -27,13 +26,14 @@ type Generation = {
   dataset_id?: string
 }
 type Batch = {
+  kind: 'batch'
   id: string
   name: string
   status: string
   created_at: string
   archived: boolean
-  totals: { by_unit: { unit: string; target: number; produced: number }[] }
-  members: { outputs: { dataset_id?: string; asset_version_id?: string }[] }[]
+  units: { unit: string; target: number; produced: number }[]
+  outputs: { dataset_id?: string; asset_version_id?: string }[]
 }
 const kinds: Kind[] = ['generation', 'batch']
 const kindLabels: Record<string, string> = { all: '全部任务', generation: '配方生成', batch: '生成批次' }
@@ -59,112 +59,41 @@ const unitLabels: Record<string, string> = {
   complete_rollouts: '完整模型回合',
   replayed_episodes: '重放轨迹',
 }
-const active = (row: Row) => ['queued', 'running', 'RUNNING', 'CANCELLING'].includes(row.status)
-const emptySource = (): Source => ({ items: [], loading: true, error: '' })
+const active = (page: Page<Generation | Batch>) =>
+  page.items.some((row) => ['queued', 'running', 'RUNNING', 'CANCELLING'].includes(row.status))
 
-/** Traversal is bounded and rejects shifting/incomplete snapshots instead of
- * presenting a first page or partially read source as its full history. */
-export async function loadAllTaskPages<T extends { id: string }>(path: string, signal: AbortSignal): Promise<T[]> {
-  const rows: T[] = [],
-    ids = new Set<string>()
-  let total = -1,
-    pages = 1
-  for (let page = 1; page <= pages; page++) {
-    if (signal.aborted) throw new Error('读取已取消')
-    const result = await api<Page<T>>(`${path}?page=${page}&page_size=100`, { signal })
-    if (signal.aborted) throw new Error('读取已取消')
-    if (
-      result.page !== page ||
-      result.page_size !== 100 ||
-      !Number.isSafeInteger(result.total) ||
-      result.total < 0 ||
-      result.pages !== Math.max(1, Math.ceil(result.total / 100)) ||
-      result.pages > 200 ||
-      (total >= 0 && total !== result.total)
-    )
-      throw new Error('任务分页总数已变化或超出读取范围，请刷新重试')
-    total = result.total
-    pages = result.pages
-    for (const row of result.items) {
-      if (ids.has(row.id)) throw new Error('任务分页发生变化，请刷新重试')
-      ids.add(row.id)
-      rows.push(row)
-    }
-  }
-  if (rows.length !== total) throw new Error('任务列表尚未完整读取，请刷新重试')
-  return rows
-}
-async function loadSource(kind: Kind, signal: AbortSignal): Promise<Row[]> {
-  if (kind === 'generation') {
-    const value = await api<{ items: Generation[] }>('/generations', { signal })
-    return value.items.map((item) => ({
+function present(item: Generation | Batch): Row {
+  if (item.kind === 'generation')
+    return {
       ...item,
-      kind,
       name: item.recipe_id,
       quantity: `${item.accepted_episodes || 0} / ${item.requested_episodes} 合格轨迹`,
       outputs: item.dataset_id ? [{ dataset_id: item.dataset_id }] : [],
-    }))
-  }
-  return (await loadAllTaskPages<Batch>('/generation-batches', signal)).map((item) => ({
+    }
+  return {
     ...item,
-    kind,
-    quantity: item.totals.by_unit
+    quantity: item.units
       .map((unit) => `${unit.produced} / ${unit.target} ${unitLabels[unit.unit] || unit.unit}`)
       .join('；'),
-    outputs: item.members.flatMap((member) =>
-      member.outputs.map((output) => ({ dataset_id: output.dataset_id, version_id: output.asset_version_id })),
-    ),
-  }))
+    outputs: item.outputs.map((output) => ({ dataset_id: output.dataset_id, version_id: output.asset_version_id })),
+  }
 }
 
 export default function GenerationTasksPanel({ refreshToken = 0 }: { refreshToken?: number }) {
   const route = useWorkspaceRoute(),
     requestedKind = route.params.get('kind') || 'all'
   const kind = kinds.includes(requestedKind as Kind) ? (requestedKind as Kind) : 'all'
-  const [sources, setSources] = useState<Record<Kind, Source>>({ generation: emptySource(), batch: emptySource() })
-  const [revision, setRevision] = useState(0)
   const query = route.params.get('q') || ''
-  const requestedPage = Math.max(1, Math.trunc(Number(route.params.get('list_page'))) || 1),
-    pageSize = 20
-  useEffect(() => {
-    const controller = new AbortController()
-    let timer = 0
-    const selectedKinds = kind === 'all' ? kinds : [kind]
-    setSources({ generation: emptySource(), batch: emptySource() })
-    const load = async () => {
-      let hasActive = false
-      await Promise.all(
-        selectedKinds.map(async (source) => {
-          try {
-            const items = await loadSource(source, controller.signal)
-            if (controller.signal.aborted) return
-            hasActive ||= items.some(active)
-            setSources((previous) => ({ ...previous, [source]: { items, loading: false, error: '' } }))
-          } catch (error) {
-            if (!controller.signal.aborted)
-              setSources((previous) => ({
-                ...previous,
-                [source]: { items: [], loading: false, error: error instanceof Error ? error.message : '请求失败' },
-              }))
-          }
-        }),
-      )
-      if (!controller.signal.aborted && hasActive) timer = window.setTimeout(() => void load(), 10000)
-    }
-    void load()
-    return () => {
-      controller.abort()
-      window.clearTimeout(timer)
-    }
-  }, [refreshToken, revision, kind])
-  const selectedKinds = kind === 'all' ? kinds : [kind]
-  const allRows = selectedKinds.flatMap((source) => sources[source].items)
-  const rows = allRows
-    .filter((item) => `${item.name} ${item.id}`.toLowerCase().includes(query.trim().toLowerCase()))
-    .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
-  const page = Math.min(requestedPage, Math.max(1, Math.ceil(rows.length / pageSize)))
-  const loading = selectedKinds.some((source) => sources[source].loading),
-    errors = selectedKinds.filter((source) => sources[source].error)
+  const requestedPage = Math.max(1, Math.trunc(Number(route.params.get('list_page'))) || 1)
+  const pageSize = 20
+  const params = new URLSearchParams({ kind, q: query, page: String(requestedPage), page_size: String(pageSize) })
+  const { data, loading, error, refresh } = usePolledResource<Page<Generation | Batch>>(`/generation-tasks?${params}`, {
+    refreshToken,
+    intervalMs: 10000,
+    pollWhile: active,
+  })
+  const rows = data?.items.map(present) || []
+  const page = data?.page || requestedPage
   const href = (item: Row) =>
     workspaceHref('data', 'tasks', {
       ...Object.fromEntries(route.params),
@@ -217,17 +146,17 @@ export default function GenerationTasksPanel({ refreshToken = 0 }: { refreshToke
           />
         </label>
         {loading && <p role="status">正在读取任务记录及分页…</p>}
-        {errors.map((source) => (
-          <p key={source} role="alert" className="generation-error">
-            {kindLabels[source]}读取失败：{sources[source].error}。该类型未计入当前列表。
-            <button className="text-button" onClick={() => setRevision((value) => value + 1)}>
+        {error && (
+          <p role="alert" className="generation-error">
+            生成任务读取失败：{error}。
+            <button className="text-button" onClick={() => void refresh()}>
               重试
             </button>
           </p>
-        ))}
-        {!loading && (
+        )}
+        {!loading && data && (
           <p>
-            {errors.length ? '已读取类型' : '当前范围'}共 {allRows.length} 条记录{query && `，匹配 ${rows.length} 条`}。
+            当前范围共 {data.total} 条{query ? '匹配记录' : '记录'}。
           </p>
         )}
         <div className="generation-table-scroll">
@@ -242,7 +171,7 @@ export default function GenerationTasksPanel({ refreshToken = 0 }: { refreshToke
               </tr>
             </thead>
             <tbody>
-              {rows.slice((page - 1) * pageSize, page * pageSize).map((item) => (
+              {rows.map((item) => (
                 <tr key={`${item.kind}:${item.id}`}>
                   <td>
                     <a className="generation-task" href={href(item)}>
@@ -279,10 +208,10 @@ export default function GenerationTasksPanel({ refreshToken = 0 }: { refreshToke
             </tbody>
           </table>
         </div>
-        {!loading && !rows.length && !errors.length && <p className="generation-empty">没有匹配的生成任务。</p>}
+        {!loading && !rows.length && !error && <p className="generation-empty">没有匹配的生成任务。</p>}
         <Pagination
           page={page}
-          total={rows.length}
+          total={data?.total || 0}
           pageSize={pageSize}
           onPageChange={(value) =>
             navigateWorkspace('data', 'tasks', { ...Object.fromEntries(route.params), list_page: String(value) })

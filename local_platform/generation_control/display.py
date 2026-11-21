@@ -132,7 +132,7 @@ def display_context(config, data_root, *, root=ROOT):
     from local_platform.generation import catalog, provider_registry as providers
     root = Path(root)
     paths = {root / 'local_platform/benchmarks/catalog.py', root / 'local_platform/generation_control/display.py',
-             root / 'docs/validation/validation-generation-capabilities.json'}
+             root / 'config/generation/capability-gate.json'}
     paths.update((root / 'local_platform/generation').rglob('*.py'))
     paths.update((root / 'config/generation').rglob('*.json'))
     paths.update((root / 'config/runtime-specs').rglob('*.json'))
@@ -625,9 +625,11 @@ class DisplayStore:
 
 
 class DurableCatalogDisplay:
-    def __init__(self, loader, context, directory, *, ttl_seconds=60., clock=time.monotonic, invalidated=None):
+    def __init__(self, loader, context, directory, *, ttl_seconds=60., clock=time.monotonic, invalidated=None, context_hint=None):
         self._loader, self._context = loader, context
         self._invalidated = invalidated
+        self._context_hint = context_hint
+        self._observed_hint = self._hint_until = None
         self._store = DisplayStore(directory)
         self._ttl, self._clock = ttl_seconds, clock
         self._lock = threading.Lock()
@@ -639,6 +641,7 @@ class DurableCatalogDisplay:
 
     def _reset(self, key):
         self._epoch += 1
+        self._observed_hint = self._hint_until = None
         self._key = key
         self._value = self._checked_at = self._last_attempt = None
         self._error = self._storage_error = None
@@ -668,15 +671,22 @@ class DurableCatalogDisplay:
         return result
 
     def read(self, *, refresh=False):
-        # Context remains exact and synchronous. Only one caller restores a new
-        # key; concurrent reads can report loading without waiting for its disk.
+        # Display polls can reuse a recent key. Explicit refresh and the strict
+        # execution path check the current context. Only one caller restores a new key.
         for _ in range(3):
             with self._lock:
                 if self._closed:
                     return self._snapshot()
                 observed_epoch = self._epoch
             try:
-                context = self._context()
+                hint = self._context_hint() if self._context_hint else None
+                with self._lock:
+                    reuse = (self._context_hint is not None and not refresh and self._key is not None
+                             and self._observed_hint == hint and self._hint_until is not None
+                             and self._clock() < self._hint_until and observed_epoch == self._epoch)
+                    context = self._last_context if reuse else None
+                if not reuse:
+                    context = self._context()
                 key, error = digest(context), None
             except Exception as exc:
                 context, key, error = None, None, str(exc)[:1000] or type(exc).__name__
@@ -692,6 +702,9 @@ class DurableCatalogDisplay:
                 elif self._key != key:
                     self._reset(key)
                     restore = self._restoring = (self._epoch, key)
+                if not error and not reuse and self._context_hint is not None:
+                    self._last_context, self._observed_hint = context, hint
+                    self._hint_until = self._clock() + 10
                 epoch = self._epoch
             if restore is not None:
                 saved = self._store.read(key)
@@ -802,8 +815,13 @@ class DisplayGenerationService(GenerationService):
         self._strict_reads = StrictCatalogReads(CatalogProcessLoader(strict=True), context) if native else None
         loader = (CatalogProcessLoader(timeout_seconds=DISPLAY_SCAN_TIMEOUT_SECONDS) if native
                   else display_loader or (lambda config: self.catalog()))
-        self.display = DurableCatalogDisplay(loader, context,
-            Path(manager.directory) / 'catalog-display',
+        def hint():
+            from local_platform.generation.catalog import runtime_root
+            root = Path(manager.directory)
+            dirs = (root / 'generation/native-validations', root / 'generation/native-validation-records')
+            return (digest(manager.config()), str(runtime_root()), *(file_stamp(p) if p.is_dir() else None for p in dirs))
+        self.display = DurableCatalogDisplay(loader, context, context_hint=hint,
+            directory=Path(manager.directory) / 'catalog-display',
             invalidated=self._strict_reads.invalidate if native else None)
         self._cloud_display = False
         self._cloud_display_lock = threading.Lock()

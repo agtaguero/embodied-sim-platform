@@ -19,39 +19,29 @@ const batch = (id='b') => ({id,name:'Batch',status:'COMPLETE',created_at:'2026-1
 const tasks = (kind='all') => harness('GenerationTasksPanel.tsx',{refreshToken:0,routeHash:`#/data/tasks?kind=${kind}`})
 const posts = h => h.requests.filter(r=>r.init.method==='POST')
 
-test('unified tasks reads every page and preserves independent quantities and data destinations', async () => {
+const history = (kind='all', page=1, q='') => '/generation-tasks?' + new URLSearchParams({kind,q,page:String(page),page_size:'20'})
+const jobPage = (items, total=items.length, current=1) => ({items:items.map(x=>({...x,kind:'generation'})),total,page:current,pages:Math.max(1,Math.ceil(total/20)),page_size:20})
+
+test('unified tasks reads one server page even for long histories and preserves units',async()=>{
  const h=tasks()
- find(h,'/generations')[0].resolve({items:[job('j')]})
- find(h,'/generation-batches?page=1&page_size=100')[0].resolve(page(Array.from({length:100},(_,i)=>batch('p'+i)),101))
+ const item=batch()
+ h.requests[0].resolve({items:[{...item,kind:'batch',units:item.totals.by_unit,outputs:[]},{...job('j'),kind:'generation'}],total:25001,page:1})
  await h.flush()
- assert.equal(find(h,'/generation-batches?page=2&page_size=100').length,1)
- find(h,'/generation-batches?page=2&page_size=100')[0].resolve(page([batch('p100')],101,2)); await h.flush()
- assert.match(text(h.tree),/共 102 条记录/); assert.match(text(h.tree),/1 \/ 1 成功示范；2 \/ 2 完整模型回合/)
- const pagination=nodes(h.tree).find(n=>n?.type?.name==='Pagination');assert.equal(pagination.props.total,102)
- assert.equal(posts(h).length,0);h.unmount()
+ assert.equal(h.requests.length,1);assert.match(text(h.tree),/25001/);assert.match(text(h.tree),/完整模型回合/)
+ h.unmount()
 })
-
-test('failed/inconsistent page never advertises a partial source as the complete total',async()=>{
- const h=tasks('batch')
- find(h,'/generation-batches?page=1&page_size=100')[0].resolve(page(Array.from({length:100},(_,i)=>batch('p'+i)),101));await h.flush()
- find(h,'/generation-batches?page=2&page_size=100')[0].resolve(page([batch('p0')],101,2));await h.flush()
- assert.match(text(h.tree),/任务分页发生变化.*该类型未计入当前列表/);assert.doesNotMatch(text(h.tree),/共 100 条记录/)
- button(h,'重试').props.onClick();await h.flush();find(h,'/generation-batches?page=1&page_size=100')[1].resolve(page([batch()]));await h.flush()
- assert.match(text(h.tree),/共 1 条记录/);h.unmount()
+test('history errors retry the same filtered page',async()=>{
+ const h=tasks('batch');h.requests[0].reject(new Error('failed'));await h.flush()
+ assert.match(text(h.tree),/failed/);button(h,'重试').props.onClick();await h.flush()
+ assert.equal(h.requests[1].url,history('batch'));h.unmount()
 })
-
-test('switching task type aborts old traversal and global refresh updates terminal lists',async()=>{
- const h=tasks('batch'),old=find(h,'/generation-batches?page=1&page_size=100')[0]
+test('switching history kinds cancels old reads and terminal histories stop polling',async()=>{
+ const h=tasks('batch'), old=h.requests[0]
  h.route('#/data/tasks?kind=generation');assert.equal(old.init.signal.aborted,true)
- old.resolve(page([batch('stale')]));find(h,'/generations')[0].resolve({items:[job('j')]});await h.flush()
- assert.doesNotMatch(text(h.tree),/stale/);h.update({refreshToken:1});assert.equal(find(h,'/generations').length,2)
- find(h,'/generations')[1].resolve({items:[]});await h.flush();assert.match(text(h.tree),/没有匹配/);h.unmount()
-})
-
-test('active task polling stops on leave and terminal sources do not idle poll',async()=>{
- const h=tasks('generation');find(h,'/generations')[0].resolve({items:[{...job('j'),status:'running'}]});await h.flush();await h.advance(10000)
- assert.equal(find(h,'/generations').length,2);find(h,'/generations')[1].resolve({items:[job('j')]});await h.flush();await h.advance(30000)
- assert.equal(find(h,'/generations').length,2);h.unmount()
+ old.resolve(jobPage([job('stale')]));h.requests[1].resolve(jobPage([{...job('j'),status:'running'}]))
+ await h.flush();assert.doesNotMatch(text(h.tree),/stale/);await h.advance(10000)
+ h.requests[2].resolve(jobPage([job('j')]));await h.flush();await h.advance(30000)
+ assert.equal(h.requests.length,3);h.update({refreshToken:1});assert.equal(h.requests.length,4);h.unmount()
 })
 
 test('batch creation separates plan selection from budget confirmation, preserving chosen identities',async()=>{
@@ -81,7 +71,7 @@ test('ordinary job terminal refresh and on-demand logs preserve exact run and da
 })
 
 test('dataset detail refresh clears stale content and never infers import from failed generation',async()=>{
- const h=harness('GenerationCenter.tsx',{id:'d',refreshToken:0,onClose(){},onDeleted(){}},undefined,'DatasetDetail')
+ const h=harness('DatasetDetail.tsx',{id:'d',refreshToken:0,onClose(){},onDeleted(){}},undefined,'DatasetDetail')
  const data={id:'d',task_id:'task',status:'REJECTED',accepted_episodes:0,target_episodes:1,episodes:[],split:'TRAIN',native_success_verified:false}
  find(h,'/datasets/d')[0].resolve(data);await h.flush();assert.match(text(h.tree),/原生成功未验证/);assert.doesNotMatch(text(h.tree),/导入示范/)
  h.update({refreshToken:1});assert.equal(find(h,'/datasets/d').length,2);h.update({id:'next'});assert.equal(find(h,'/datasets/d')[1].init.signal.aborted,true)
@@ -92,12 +82,13 @@ test('dataset detail refresh clears stale content and never infers import from f
 test('task search is URL-backed, resets pagination and survives detail return with its selected page',async()=>{
  const h=tasks('generation')
  const jobs=Array.from({length:23},(_,i)=>({...job('j'+i),recipe_id:'Keep '+i})).concat({...job('exclude'),recipe_id:'Other'})
- find(h,'/generations')[0].resolve({items:jobs});await h.flush()
+ find(h,history('generation'))[0].resolve(jobPage(jobs.slice(0,20),24));await h.flush()
  nodes(h.tree).find(n=>n?.type?.name==='Pagination').props.onPageChange(2);await h.flush()
- control(h,'搜索生成任务').props.onChange({target:{value:'Keep'}});await h.flush()
+ control(h,'搜索生成任务').props.onChange({target:{value:'Keep'}});await h.flush();find(h,history('generation',1,'Keep'))[0].resolve(jobPage(jobs.slice(0,20),23));await h.flush()
  let params=new URLSearchParams(h.hash.split('?')[1]);assert.equal(params.get('q'),'Keep');assert.equal(params.get('list_page'),'1');assert.equal(params.get('kind'),'generation')
  assert.equal(nodes(h.tree).find(n=>n?.type?.name==='Pagination').props.total,23)
  nodes(h.tree).find(n=>n?.type?.name==='Pagination').props.onPageChange(2);await h.flush()
+ find(h,history('generation',2,'Keep'))[0].resolve(jobPage(jobs.slice(20,23),23,2));await h.flush()
  const link=nodes(h.tree).find(n=>n?.type==='a'&&n.props.className==='generation-task'),detailHash=link.props.href
  params=new URLSearchParams(detailHash.split('?')[1]);assert.equal(params.get('q'),'Keep');assert.equal(params.get('list_page'),'2');assert.equal(params.get('return_to'),h.hash)
  h.unmount()
@@ -105,7 +96,7 @@ test('task search is URL-backed, resets pagination and survives detail return wi
  const id=params.get('job_id');find(detail,'/generations/'+id)[0].resolve(jobs.find(item=>item.id===id));await detail.flush()
  button(detail,'返回生成任务').props.onClick();await detail.flush()
  const back=detail.hash;params=new URLSearchParams(back.split('?')[1]);assert.equal(params.get('q'),'Keep');assert.equal(params.get('list_page'),'2');assert.equal(params.has('job_id'),false);detail.unmount()
- const restored=harness('GenerationTasksPanel.tsx',{routeHash:back,refreshToken:0});find(restored,'/generations')[0].resolve({items:jobs});await restored.flush()
+ const restored=harness('GenerationTasksPanel.tsx',{routeHash:back,refreshToken:0});find(restored,history('generation',2,'Keep'))[0].resolve(jobPage(jobs.slice(20,23),23,2));await restored.flush()
  assert.equal(control(restored,'搜索生成任务').props.value,'Keep');const paging=nodes(restored.tree).find(n=>n?.type?.name==='Pagination');assert.equal(paging.props.page,2);assert.equal(paging.props.total,23);restored.unmount()
 })
 

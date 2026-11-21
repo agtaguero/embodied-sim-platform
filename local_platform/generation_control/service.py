@@ -78,6 +78,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         self._catalog_snapshot = CatalogSnapshot(self.catalog)
         self.root = Path(manager.directory) / "generation"
         self.datasets = Path(manager.directory) / "datasets"
+        self._job_options = ReadCache(max_entries=4096)
         self._source_options = ReadCache(max_entries=4096)
         for folder in (self.root / "plans", self.root / "jobs", self.root / "keys", self.datasets):
             folder.mkdir(parents=True, exist_ok=True)
@@ -330,6 +331,19 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         with self.lock:
             values = [read_json(path) for path in (self.root / "jobs").glob("*.json")]
         return {"items": sorted(values, key=lambda v: v["created_at"], reverse=True)}
+
+    def job_summaries(self):
+        fields = ('id', 'recipe_id', 'status', 'created_at', 'accepted_episodes', 'requested_episodes', 'dataset_id')
+        rows = []
+        for path in (self.root / 'jobs').glob('*.json'):
+            def summary():
+                job = read_json(path)
+                return {key: job.get(key) for key in fields}
+            try:
+                rows.append(self._job_options.get((path, file_stamp(path)), summary))
+            except FileNotFoundError:
+                continue
+        return rows
 
     def _update(self, job_id, **changes):
         with self.lock:

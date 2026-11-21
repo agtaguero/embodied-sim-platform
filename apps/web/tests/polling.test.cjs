@@ -14,7 +14,7 @@ const tick = () => new Promise(resolve => setImmediate(resolve))
 // unmapped import fails instead of silently becoming an empty component.
 const SHALLOW = new Set([
   'AccessGate', 'BenchmarkContext', 'CaptureCenter', 'DataAssetCenter', 'DataImportPanel',
-  'DatasetOperations', 'ExecutionCapacityPanel', 'ExternalModelRegistry', 'GenerationBatchWorkbench',
+  'DatasetDetail', 'DatasetOperations', 'ExecutionCapacityPanel', 'ExternalModelRegistry', 'GenerationBatchWorkbench',
   'GenerationCapabilitiesPanel', 'GenerationCenter', 'GenerationTasksPanel', 'ModelCenter',
   'ModelVersionCatalog', 'NativeEvaluationsPanel', 'NativeModelBindings',
   'NativeValidationWorkbench', 'OfficialAcquisitionPanel', 'Pagination', 'PretrainedInstallPanel',

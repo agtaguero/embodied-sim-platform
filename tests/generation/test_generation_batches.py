@@ -583,3 +583,23 @@ def test_cluster_batch_uses_remote_dispatch_budget_independently_of_local_cpu(en
     monkeypatch.setattr(env.service.adapters, 'observe', lambda _, entry: {**entry['observation'], 'settled': False})
     env.service.tick(value["id"])
     assert len(calls) == 2
+
+
+def test_unified_history_applies_search_and_paging_before_hydration(env, monkeypatch):
+    first = batch(env, [ref(plan(env, seed=55))], name='MiXeD case')
+    job = env.gen.submit(plan(env, seed=56)['id'])
+    expected = {('batch', first['id']), ('generation', job['id'])}
+    hydrate = []
+    original = env.service.get
+    def read(identifier, **options):
+        hydrate.append(identifier)
+        return original(identifier, **options)
+    monkeypatch.setattr(env.service, 'get', read)
+    path = '/api/generation-tasks?page_size=1'
+    pages = [env.client.get(path + '&page=' + str(page)).json() for page in (1, 2)]
+    assert all(result['total'] == 2 and len(result['items']) == 1 for result in pages)
+    assert {(row['kind'], row['id']) for result in pages for row in result['items']} == expected
+    assert hydrate == [first['id']]
+    filtered = env.client.get(path + '&kind=batch&q=mixed&page=900').json()
+    assert (filtered['page'], filtered['total']) == (1, 1)
+    assert filtered['items'][0]['units'][0]['target'] == first['totals']['by_unit'][0]['target']
