@@ -22,7 +22,7 @@ case "$runtime_name" in
   isaacsim-6.2)
     runtime_dir="$(sim_platform_env_dir "$project_dir" "isaacsim-6.2")"
     [[ -x "$runtime_dir/bin/python" ]] || "$uv_bin" venv --python 3.12 "$runtime_dir"
-    UV_PROJECT_ENVIRONMENT="$runtime_dir" "$uv_bin" sync --project "$project_dir/config/runtime-specs/isaacsim62" --python "$runtime_dir/bin/python"
+    UV_PROJECT_ENVIRONMENT="$runtime_dir" "$uv_bin" sync --locked --project "$project_dir/config/runtime-specs/isaacsim62" --python "$runtime_dir/bin/python"
     ;;
   maniskill)
     shift

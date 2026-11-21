@@ -59,7 +59,10 @@ if [[ "$assets_only" -eq 0 ]]; then
         "$uv_bin" pip install --python "$runtime_dir/bin/python" --find-links "$cached_wheels" 'torch==2.9.0+cu128'
       fi
     else
-      "$uv_bin" pip install --python "$runtime_dir/bin/python" --index-url https://download.pytorch.org/whl/cu128 'torch==2.9.0+cu128'
+      # Only the CUDA build of torch needs the PyTorch release index. The NVIDIA
+      # dependencies are published on PyPI and can reuse the normal uv cache.
+      "$uv_bin" pip install --python "$runtime_dir/bin/python" --index-url https://pypi.org/simple \
+        --find-links https://download.pytorch.org/whl/cu128/torch/ 'torch==2.9.0+cu128'
     fi
   else
     "$uv_bin" pip install --python "$runtime_dir/bin/python" --index-url https://download.pytorch.org/whl/cpu 'torch==2.7.1+cpu'
