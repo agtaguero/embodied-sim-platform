@@ -308,6 +308,29 @@ def test_capture_requires_accepted_recipe_and_available_compute(setup):
     assert client.post("/api/capture-sessions", json={"recipe_id": "other"}).status_code == 422
 
 
+def test_shutdown_while_selecting_recipe_creates_no_session_or_lease(setup, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    service, _, client, recipes = setup
+    entered, release = Event(), Event()
+
+    def selected(_identifier):
+        entered.set()
+        assert release.wait(5)
+        return {"items": recipes}
+
+    monkeypatch.setattr(service, "recipe_catalog", selected)
+    with ThreadPoolExecutor(2) as pool:
+        request = pool.submit(client.post, "/api/capture-sessions", json={"recipe_id": recipes[0]["id"]})
+        try:
+            assert entered.wait(3)
+            pool.submit(service.close).result(timeout=2)
+        finally:
+            release.set()
+        assert request.result(timeout=3).status_code == 409
+    assert not service.sessions and not service.manager.compute_lock.snapshot()["active_count"]
+
+
 def test_process_capture_publishes_independent_native_teleoperation_dataset(setup):
     service, generation, client, _ = setup
     capture, headers = create(client)
