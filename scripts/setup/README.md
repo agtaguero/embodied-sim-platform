@@ -11,6 +11,8 @@
 
 全量安装需要可访问 PyPI、GitHub、Hugging Face、PyTorch、NVIDIA 及各基准的资产源，需预留数百 GiB 磁盘。GPU 基准依赖宿主 NVIDIA 驱动、C/C++ 编译器及 EGL。RoboTwin 构建 cuRobo 时优先使用已配置的 CUDA 工具链，缺少 `nvcc` 时会把固定的 NVIDIA 编译组件安装到 `.runtimes/tools/cuda-12.8.1`。编译默认同时运行两个作业，可用 `MAX_JOBS` 调整。受限文件需要发布方授权，ManiSkill 的 `AssemblingKits-v1` 源站状态见[工程状态](../../docs/status.md)。
 
+ManiSkill、RoboTwin、RoboDojo 和 Isaac 的安装阶段默认最多同时下载四个 Python 包，HTTP 读取超时为 120 秒。可通过 `UV_CONCURRENT_DOWNLOADS` 和 `UV_HTTP_TIMEOUT` 调整。登记了大小与 SHA-256 的轨迹原包在连接提前结束时从已收到的字节继续下载，整包校验通过后才导入。
+
 软件回归、LIBERO 源回放和 RoboCasa 轨迹转换共用 Mesa 软件 EGL。安装入口会检查驱动，在 Ubuntu 和 Debian 上通过系统 apt 补齐缺少的运行库，普通用户需要 sudo 权限。其他发行版需预装 Mesa EGL 和软件 DRI 驱动。已有可用驱动的主机直接复用。
 
 已有 ManiSkill 官方 ZIP 时，将原名文件放在 `.cache/downloads/maniskill/originals/`，或将 `SIM_PLATFORM_MANISKILL_ARCHIVE_DIR` 指向其所在目录。全量安装优先按登记的 SHA-256 检查原包，在临时目录解压成功后才发布资产，并保留原包。例如，已有 `assembling_kits_v1.zip` 和 ManiSkill 环境时，可以单独执行 `./scripts/setup/setup_maniskill.sh --assets-only --assets AssemblingKits-v1`。
@@ -24,6 +26,8 @@
 | 控制面、锁定的 Python 依赖、前端构建 | `./scripts/setup/setup_local.sh` |
 | 软件回归环境、固定 Panda 模型与页面冒烟用 Chromium | `./scripts/setup/setup_local.sh --profile ci` |
 | PushT 官方轨迹、两个控制模式、收集版本控制器及三组 PPO 权重 | `./scripts/setup/setup_local.sh --only pusht-inputs` |
+| Isaac Sim 6.2 与基于它的 Isaac Lab 环境 | `./scripts/setup/setup_local.sh --only isaaclab` |
+| 独立的 MuJoCo/Gymnasium 和 robosuite 环境 | `./scripts/setup/setup_local.sh --only cpu --only robosuite` |
 | 全部登记的模型及各自依赖 | `./scripts/setup/setup_local.sh --only models` |
 | 全部登记的轨迹及其原生转换环境 | `./scripts/setup/setup_local.sh --only trajectories` |
 | 仅下载 RoboCasa 的登记源包 | `./scripts/setup/setup_local.sh --only robocasa-archives` |

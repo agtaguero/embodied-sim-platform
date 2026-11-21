@@ -17,7 +17,7 @@ case "$runtime_name" in
   robosuite)
     runtime_dir="$(sim_platform_env_dir "$project_dir" "robosuite")"
     [[ -x "$runtime_dir/bin/python" ]] || "$uv_bin" venv --python 3.11 "$runtime_dir"
-    "$uv_bin" pip install --python "$runtime_dir/bin/python" 'numpy==2.2.5' 'mujoco==3.3.1' 'robosuite==1.5.2'
+    "$uv_bin" pip install --python "$runtime_dir/bin/python" 'numpy==1.26.4' 'mujoco==3.3.1' 'robosuite==1.5.2'
     ;;
   isaacsim-6.2)
     runtime_dir="$(sim_platform_env_dir "$project_dir" "isaacsim-6.2")"

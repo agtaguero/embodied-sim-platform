@@ -18,13 +18,16 @@ PHASES = {
     'browser': ('local',),
     'pusht-inputs': ('local',),
     'sources': ('local',),
+    'cpu': ('local',),
+    'robosuite': ('local',),
     'libero': ('local',),
     'maniskill': ('local',),
     'robocasa': ('local',),
     'simpler': ('local',),
     'robotwin': ('local',),
     'robodojo': ('local',),
-    'isaaclab': ('local',),
+    'isaacsim-6.2': ('local',),
+    'isaaclab': ('isaacsim-6.2',),
     'benchmarks': ('libero', 'maniskill', 'robocasa', 'simpler', 'robotwin', 'robodojo', 'isaaclab'),
     'generation-libero': ('libero', 'mesa'),
     'generation-maniskill': ('maniskill',),
@@ -52,7 +55,7 @@ PHASES = {
 }
 GROUPS = {'benchmarks', 'generation', 'models', 'reference-clients', 'trajectories'}
 PROFILES = {'local': ('local',), 'ci': ('mesa', 'fixtures', 'browser'),
-            'full': ('mesa', 'fixtures', 'browser', 'sources', 'benchmarks', 'generation', 'models',
+            'full': ('mesa', 'fixtures', 'browser', 'sources', 'cpu', 'robosuite', 'benchmarks', 'generation', 'models',
                      'reference-clients', 'trajectories', 'benchmark-assets')}
 
 
@@ -94,13 +97,17 @@ def main():
             continue  # Aggregate phase, all installations ran as dependencies.
         cmd = [ROOT / 'scripts/setup/setup_local.sh'] if phase == 'local' else [
             ROOT / '.venv/bin/python', ROOT / 'scripts/setup/native_materials.py', phase]
-        phase_env = env
+        phase_env = env.copy()
+        if phase in {'maniskill', 'robotwin', 'robodojo', 'isaacsim-6.2', 'isaaclab'}:
+            # Concurrent multi-GiB CUDA and Kit transfers can stall the release servers.
+            phase_env.setdefault('UV_HTTP_TIMEOUT', '120')
+            phase_env.setdefault('UV_CONCURRENT_DOWNLOADS', '4')
         if phase == 'cosmos' and not env.get('HF_TOKEN_PATH'):
             # Keep local Hub login discoverable after the runtime HOME switches.
             user_cache = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache')
             hub = Path(os.environ.get('HF_HOME') or user_cache / 'huggingface').expanduser()
             if (hub / 'token').is_file():
-                phase_env = dict(env, HF_TOKEN_PATH=str((hub / 'token').absolute()))
+                phase_env['HF_TOKEN_PATH'] = str((hub / 'token').absolute())
         if subprocess.run(cmd, cwd=ROOT, env=phase_env).returncode:
             failed.append(phase)
     if failed:

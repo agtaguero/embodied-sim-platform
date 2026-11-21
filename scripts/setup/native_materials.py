@@ -128,11 +128,6 @@ def robodojo():
         ROOT / '.runtimes/assets/robodojo' / revision, '--initialize-native')
 
 
-def isaaclab():
-    for name in ('cpu', 'robosuite', 'isaacsim-6.2', 'isaaclab'):
-        run(SETUP / 'setup_runtimes.sh', name)
-
-
 def benchmark_assets():
     run(SETUP / 'setup_maniskill.sh', '--assets-only', '--assets', 'all')
 
@@ -243,9 +238,11 @@ def ppo_models(task=None):
 def phase_actions():
     from scripts.setup.trajectory_materials import public_trajectories, robocasa_archives, robocasa_trajectories
     actions = {fn.__name__.replace('_', '-'): fn for fn in
-               (sources, mesa, fixtures, browser, pusht_inputs, isaaclab, robodojo, benchmark_assets, generation_libero,
+               (sources, mesa, fixtures, browser, pusht_inputs, robodojo, benchmark_assets, generation_libero,
                 generation_maniskill, generation_robocasa, lerobot, octo, robocasa_model, robodojo_model,
                 robotwin_model, ppo_models, public_trajectories, robocasa_archives, robocasa_trajectories)}
+    for name in ('cpu', 'robosuite', 'isaacsim-6.2', 'isaaclab'):
+        actions[name] = lambda name=name: run(SETUP / 'setup_runtimes.sh', name)
     for benchmark in ('libero', 'simpler', 'robocasa', 'robotwin'):
         actions[benchmark] = lambda name=benchmark: run(SETUP / f'setup_{name}.sh',
             *(['assets'] if name in ('robocasa', 'robotwin') else []))

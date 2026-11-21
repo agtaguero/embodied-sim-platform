@@ -32,9 +32,25 @@ def test_plan_in_a_checkout_without_installed_tools(tmp_path):
     assert {'fixtures', 'benchmarks', 'models', 'generation', 'trajectories', 'reference-clients', 'benchmark-assets'} <= set(phases)
     assert plan('--profile', 'ci') == ['local', 'mesa', 'fixtures', 'browser']
     assert plan('--only', 'pusht-inputs') == ['local', 'pusht-inputs']
+    assert plan('--only', 'isaaclab') == ['local', 'isaacsim-6.2', 'isaaclab']
+    assert {'cpu', 'robosuite'} <= set(phases)
     for folder in ('.runtimes', '.venv', '.cache', '.models', '.local-data'):
         assert not (root / folder).exists()
     assert not list(root.rglob('__pycache__'))
+
+
+@pytest.mark.parametrize('user_values', [{}, {'UV_HTTP_TIMEOUT': '200', 'UV_CONCURRENT_DOWNLOADS': '2'}])
+def test_large_gpu_downloads_preserve_caller_limits(monkeypatch, user_values):
+    monkeypatch.setattr(reproduce, 'installation_environment', lambda root: user_values.copy())
+    monkeypatch.setattr(sys, 'argv', ['setup_local', '--only', 'robodojo', '--only', 'fixtures'])
+    limits = []
+    def run(cmd, *, cwd, env):
+        limits.append((env.get('UV_HTTP_TIMEOUT'), env.get('UV_CONCURRENT_DOWNLOADS')))
+        return subprocess.CompletedProcess(cmd, 0)
+    monkeypatch.setattr(subprocess, 'run', run)
+    assert reproduce.main() == 0
+    supplied = (user_values.get('UV_HTTP_TIMEOUT'), user_values.get('UV_CONCURRENT_DOWNLOADS'))
+    assert limits == [supplied, supplied if user_values else ('120', '4'), supplied]
 
 
 def test_only_cosmos_phase_receives_the_existing_login_path(tmp_path, monkeypatch):
