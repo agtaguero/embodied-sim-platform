@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from local_platform.generation.native_ppo_pusht.historical_ik import (
+from local_platform.generation.maniskill_shared.pusht_position_ik import (
     SOURCES, SOURCE_DIRECTORY, source_identity,
 )
 

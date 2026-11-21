@@ -14,5 +14,5 @@
       "upstream_path": "mani_skill/agents/controllers/utils/kinematics.py"
     }
   },
-  "scope": "PushT pd_ee_delta_pos.v2 only: exact official historical position-only IK called after unchanged3.0.1 native clipping/scaling; task/reset/physics/horizon remain3.0.1. No full historical runtime or policy-performance equivalence claim."
+  "scope": "PushT PPO pd_ee_delta_pos.v2 and source replay pd_ee_delta_pos.v1 release 1.1.0: official historical position-only IK after native clipping/scaling, with ManiSkill 3.0.1 task, reset, physics and horizon."
 }

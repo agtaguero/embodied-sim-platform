@@ -2,6 +2,7 @@
 import importlib as importlib
 from pathlib import Path
 from ..maniskill_shared import replay_assets
+from ..maniskill_shared.pusht_position_ik import source_identity as position_controller_identity
 from .source import PROFILE, registry, definition
 
 DEPENDENCIES = PROFILE['assets']['dependencies']
@@ -18,9 +19,13 @@ def dependency_identity(site, *, fresh=False):
 
 
 def asset_identity(runtime_root, package_asset_root, *, fresh=False):
-    return replay_assets.asset_identity(runtime_root, package_asset_root, binding=PROFILE,
+    assets = replay_assets.asset_identity(runtime_root, package_asset_root, binding=PROFILE,
         registry=registry, definition=definition, robot_identity=robot_asset_identity,
         dependency_reader=dependency_identity, fresh=fresh)
+    controller = position_controller_identity(runtime_root, fresh=fresh)
+    if controller['revision'] != definition()['source_metadata_binding']['commit_info']['commit_id']:
+        raise ValueError('PushT position controller and demonstration revisions differ')
+    return {**assets, 'position_controller': controller}
 
 
 def verify_assets(expected):

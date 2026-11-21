@@ -18,7 +18,9 @@
     "local_platform/generation/maniskill_shared/replay_task_state.py",
     "config/generation/maniskill-replay-profiles/source_replay_pusht_pos.json",
     "local_platform/generation/source_replay_maniskill_layouts.py",
-    "local_platform/generation/maniskill_shared/__init__.py"
+    "local_platform/generation/maniskill_shared/__init__.py",
+    "local_platform/generation/maniskill_shared/ppo_assets.py",
+    "local_platform/generation/maniskill_shared/pusht_position_ik.py"
   ],
   "resource_mode": "gpu",
   "catalog": {

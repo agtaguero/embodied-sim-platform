@@ -94,8 +94,8 @@
           "frame": "root_translation",
           "translation_mapping": "native componentwise clip to [-1,1], then scale by +0.1 metres",
           "gripper": false,
-          "ik": "official GPU delta Jacobian Levenberg-Marquardt solve; damping0.0001, alpha1; use_target=False",
-          "orientation_handling": "native PDEEPosController appends zero angular delta internally for direct GPU delta IK; relative to instantaneous EE pose, no adapter orientation target or guarantee of fixed physical orientation",
+          "ik": "official baab60e position-only GPU IK, translational Jacobian pseudoinverse",
+          "orientation_handling": "position-only solve using the three scaled translation deltas",
           "applied_at": "one native env.step per transition"
         }
       },
@@ -127,10 +127,11 @@
       "raw_action_recording": true,
       "recording_clipping": false,
       "action_conversion": false,
-      "native_ik": "GPU delta Levenberg-Marquardt, lambda1e-4, alpha1; no adapter IK",
+      "native_ik": "official baab60e position-only GPU IK, translational Jacobian pseudoinverse",
       "horizon": 100,
       "reward_mode": "normalized_dense",
-      "compatibility_scope": "current ManiSkill 3.0.1 complete source replay; not historical physics equivalence"
+      "compatibility_scope": "ManiSkill 3.0.1 task, physics and reset with the collection revision position IK",
+      "position_controller_revision": "baab60ede2e89167c1b7aaed41a9aa8e690a9d1e"
     },
     "replay_metrics": {
       "initial_state_max_abs_error": "initial_state_max_abs_error",

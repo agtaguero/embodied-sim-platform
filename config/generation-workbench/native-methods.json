@@ -13,7 +13,7 @@
         },
         {
           "path": "config/runtime-specs/maniskill/pusht-position-controller.json",
-          "sha256": "005fc4abf87a7ff3315d11480603d23472cca01c2f2178382eec8718d0216d2f"
+          "sha256": "aadfb15f919f387ee7ff64571881a61405c1e0947f669d2010aff00bef98306f"
         }
       ],
       "methods": {
@@ -31,9 +31,11 @@
         },
         "replay": {
           "status": "documented",
-          "note": "官方 replay_trajectory 支持源轨迹重放；平台仅开放有固定示范源及动作绑定的任务。",
+          "note": "官方 replay_trajectory 支持源轨迹重放；平台仅开放有固定示范源及动作绑定的任务。 PushT 原始位置控制源回放 1.1.0 使用采集提交 baab60e 的官方位置 IK，任务、重置和物理使用 3.0.1。",
           "evidence": [
-            3
+            3,
+            5,
+            6
           ]
         },
         "augmentation": {

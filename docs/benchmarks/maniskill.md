@@ -67,8 +67,7 @@ PPO 先执行到配方时限，再按官方发布脚本保留到最后一次成�
 初态的三个占位值为假。LeRobot 中分别读取 `next.privileged_state.native_success`、
 `next.privileged_state.native_terminated` 和 `next.privileged_state.native_truncated`。
 平台的 `terminated`、`truncated` 保留数据集回合边界语义，历史数据按原格式读取。
-修复后 60 个配方完成同种子逐帧对照和 LeRobot 读回。PushT 位置控制源回放 v1 在官方
-单环境重放全部 888 条源演示后末步成功数为 0。逐任务结果及历史 IK 诊断见
+2026-11-20 验收时 60 个配方完成同种子逐帧对照和 LeRobot 读回。PushT 位置控制源回放 v1 使用 3.0.1 默认 IK 单环境重放全部 888 条源演示，末步成功数为 0。当天的逐任务结果及历史 IK 诊断见
 [修复后验收矩阵](../validation/validation-maniskill-full-trajectories-20261120.md)。
 
 ### 官方配方覆盖核查
@@ -98,7 +97,7 @@ PickCube 的规划和遥操作演示控制模式相同，来自两份独立源�
 未找到对应 PegInsertionSide PPO 权重。AnymalC-Spin-v1、UnitreeG1PlaceAppleInBowl-v1
 和 UnitreeG1TransportBox-v1 也有训练命令，该固定发布仓库未提供对应权重。上述 18 项
 原始回放入口按已发布轨迹计数。
-PushT 位置控制回放 v1 已登记，其成功筛选卡点另见验收矩阵。
+PushT 位置控制回放 v1 的 1.1.0 版本已通过工作台普通生成准入。
 
 官方 IL 基线还列出 13 个派生数据配置（6 个 state、7 个 RGB）。其中规划源重放会转换
 到指定末端控制模式，PushT 的两项使用 `--use-env-states`。这些配置复用上述公开源，
@@ -122,9 +121,28 @@ PegInsertionSide 的 RL 源保存单环境物体名 `peg_0` 与 `box_with_hole_0
 
 PushT 的两个 GPU 预设在官方批宽下均保留了工作台选中的成功回合，动作序列完全一致。RGB 批次保存 235/256 个源回合，选中回合的 101 个观测帧中有 94 帧图像不同，100 步中有 35 步奖励不同。state 配置使用 1,024 个环境处理全部 719 个不同源回合，保存 694 个。选中回合的 101 帧策略状态均有差异，42 步奖励和 21 步原生成功、终止信号有差异。两个回合在官方批回放末步均成功。[逐字段计数与首个差异](../validation/validation-synthesis-maniskill-comparisons-20261120.json)
 
-PushT 的 pd_ee_delta_pos v2 需要固定官方历史位置 IK 实现，不直接换成当前六维 DLS。
+PushT 的 PPO 位置控制 v2 和原始位置控制源回放 v1（配方版本 1.1.0）使用演示采集提交的三维位置 IK。
 源文件从 `.runtimes/sources/maniskill-pusht-controller/` 读取，准备工具为
 `scripts/setup/prepare_pusht_position_controller.py`；只绑定任务实例，不修改已安装的公共控制器。
+
+#### 旧 PushT 位置源回放复验（2026-11-21）
+
+配方 ID 为 `maniskill.PushT-v1.panda_stick.source_replay.pd_ee_delta_pos.v1`。演示元数据指向 `baab60ede2e89167c1b7aaed41a9aa8e690a9d1e`。该版本用平移雅可比伪逆计算关节增量。原配方使用 3.0.1 默认六维阻尼求解，位置动作相同也会得到不同关节目标。旧对照中 `traj_50` 在第 27 步首次成功，到第 97 步末步失败，平台与默认官方回放的 13 个字段逐帧相同。
+
+1.1.0 在单环境重置并恢复源初态后，对该机器人实例绑定经过 SHA-256 核对的采集版本位置 IK。任务、物理和成功判定使用 ManiSkill 3.0.1，完整执行演示的原始动作，以末步原生成功为准。
+
+| 正式工作台验收项 | 结果 |
+|---|---|
+| 原生任务 `gen-00f54aa94cb04b5a9b58` | 配方种子 130 选择 `traj_155`，源初态种子 1254460376。1 个候选、1 个成功回合。第 28 步首次成功，第 60 步末步成功 |
+| 独立官方单环境回放 | 相同源、初态及采集版本位置 IK。60 步动作、奖励与 3 项原生逐步信号，61 帧 RGB、关节位置/速度与 5 项场景状态，共 13 个字段逐帧零差异 |
+| LeRobot v3 | 数据集 `dataset-gen-00f54aa94cb04b5a9b58`，官方读取器 0.4.4 读回 1 回合、60 条训练转移，覆盖当前与下一帧相机图像。工作台下载 ZIP 通过 CRC 检查 |
+| 普通生成 | 登记新执行身份后，从正式工作台冻结普通 `DATASET` 计划 `gplan-59c0b2d541dc45379a8e`，状态 `READY`，开始生成按钮可用 |
+
+位置 IK 提取到共享目录后，3 个 PushT PPO 配方的执行身份也更新。正式工作台分别为关节位置（`gen-e4ce427b485d4c7f930b`）、末端位姿（`gen-6afb798e9dc048d5a527`）和末端位置（`gen-6fae1fd890614e08b148`）各重新生成一个成功回合，均通过 LeRobot 读回和新身份登记。
+
+正式目录扫描逐项对照上次验收的 454 个配方，仅本项新增普通生成资格。ManiSkill 为 92/92，全平台为 394/454。
+
+验收种子选自历史诊断中末步成功的源。此次实跑覆盖一个回合，888 条源在修复后的总体成功率尚未测量。
 
 部分 ManiSkill 环境检查、PPO 评测/合成支持独占 GPU 租约，其他入口不能据此推断可并行。
 当前准入须按[重测安排](../status.md)重新建立。

@@ -543,15 +543,17 @@ def recipe_definitions():
         if provider in {"maniskill_source_replay_pokecube_joint", "maniskill_source_replay_pokecube_pose", "maniskill_source_replay_rollball_pose", "maniskill_source_replay_pusht_pose", "maniskill_source_replay_pusht_pos", "maniskill_source_replay_pullcube_pose", "maniskill_source_replay_pullcube_pos", "maniskill_source_replay_pullcube_joint", "maniskill_source_replay_pushcube_pos", "maniskill_source_replay_pushcube_joint", "maniskill_source_replay_pushcube_pose", "maniskill_source_replay_liftpeg_joint"}:
             recipe_id = source["recipe_id"]
             recipe_name += " · " + source["control_mode"]
+        historical_pusht = provider == "maniskill_source_replay_pusht_pos"
         if provider == "robocasa_registry_source_replay":
             recipe_id = f"robocasa.{source['task_id']}.source_replay.registry.v1"
         add({"id": recipe_id,
              "name": recipe_name, "benchmark_id": benchmark,
              "task_id": source["task_id"], "backend_id": "sapien" if benchmark == "maniskill" else "mujoco",
-             "method": "SOURCE_REPLAY", "provider": provider, "release": "1.0.0",
+             "method": "SOURCE_REPLAY", "provider": provider, "release": "1.1.0" if historical_pusht else "1.0.0",
              "robot_id": source["robot_id"], "control_mode": source["control_mode"],
              "sampling_preset": "fixed_source_episode", "official_source_id": source["id"],
-             "description": "固定摘要的官方示范：仅恢复初始状态一次、执行原始动作并重新记录 RGB/T+1 状态和原生成功判定；有限源重放，不是新场景扩增。"},
+             "description": "固定摘要的官方示范：仅恢复初始状态一次、执行原始动作并重新记录 RGB/T+1 状态和原生成功判定；有限源重放，不是新场景扩增。"
+                + (" 位置控制使用示范采集提交 baab60e 的官方三维位置 IK，任务与物理使用 ManiSkill 3.0.1。" if historical_pusht else "")},
             "maniskill_ppo_pusht_ee" if provider in {"maniskill_source_replay_pusht_pose", "maniskill_source_replay_pusht_pos"} else
             "maniskill_ppo_ee" if provider in {"maniskill_source_replay_pokecube_pose", "maniskill_source_replay_rollball_pose", "maniskill_source_replay_pullcube_pose", "maniskill_source_replay_pullcube_pos", "maniskill_source_replay_pushcube_pos", "maniskill_source_replay_pushcube_pose"} else
             "maniskill_replay" if benchmark == "maniskill" else "robocasa_replay" if benchmark == "robocasa" else "libero_replay")

@@ -9,7 +9,8 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 
-from local_platform.generation.native_ppo_pusht import assets, historical_ik as ik
+from local_platform.generation.maniskill_shared import pusht_position_ik as ik
+from local_platform.generation.native_ppo_pusht import assets
 from scripts.setup import prepare_pusht_position_controller as installer
 
 

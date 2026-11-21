@@ -63,4 +63,6 @@ TRAIN/DEV 划分仍由同一预检、冻结计划、作业调度、候选质检�
 
 2026-11-20 已逐项核对四个模块的 454 个登记配方。其中 393 个具有当前身份下的原生验收证据，60 个 RoboCasa 可选源池按约定仅检查输入，1 个 ManiSkill PushT 原始回放配方卡在成功筛选。逐任务结果、独立官方对照和 LeRobot 读回见[数据合成验收记录](../validation/validation-synthesis-acceptance-20261120.md)。
 
+2026-11-21，旧 PushT 位置控制源回放使用采集版本的官方位置 IK 完成工作台原生验收、LeRobot 读回与普通计划准入。复验覆盖 1 个回合。[PushT 逐帧复验记录](../benchmarks/maniskill.md#旧-pusht-位置源回放复验2026-11-21)
+
 当前安排见[工程状态](../status.md)；GPU 验收仍需协调资源。

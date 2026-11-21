@@ -1,4 +1,6 @@
 import copy
+from contextlib import contextmanager
+import sys
 from pathlib import Path
 import time
 from types import SimpleNamespace
@@ -115,6 +117,48 @@ def buffer(max_steps=100):
     return ManiSkillTrajectory(max_steps, 10**7, time.monotonic() + 60)
 
 
+
+@pytest.mark.parametrize('final_success', [True, False])
+def test_generation_binds_controller_after_restore_and_releases_it(tmp_path, monkeypatch, final_success):
+    fixed, episode, actions = episode_fixture(tmp_path)
+    _, initial = source.load_episode(fixed, episode)
+    env = ReplayEnv(initial, success_at=len(actions) if final_success else 1)
+    binding, solver = object(), object()
+    events = []
+
+    @contextmanager
+    def bound(native, actual, torch, impl):
+        assert native is env and actual is binding and impl is solver
+        assert len(env.restores) == 1 and not env.commands
+        events.append('bound')
+        try:
+            yield
+        finally:
+            events.append('released')
+
+    def generate(spec, directory, emit, *, run_episode, **kwargs):
+        return run_episode(env, actions, initial, episode, buffer())
+
+    def record_frame(native_env, obs):
+        assert events == ['bound']
+        return capture(native_env, obs)
+
+    original = runtime.run_episode
+    monkeypatch.setattr(runtime, 'run_episode', lambda *args, **kwargs: original(*args, capture=record_frame, **kwargs))
+    monkeypatch.setitem(sys.modules, 'torch', SimpleNamespace())
+    monkeypatch.setattr(runtime, 'load_compute_ik', lambda actual, torch: solver if actual is binding else None)
+    monkeypatch.setattr(runtime, 'bind_position_ik', bound)
+    monkeypatch.setattr(runtime.replay_runtime, 'generate', generate)
+    spec = {'execution': {'pusht_pos_replay_assets': {'position_controller': binding}}}
+    if final_success:
+        runtime.generate(spec, tmp_path, None)
+    else:
+        with pytest.raises(CandidateStop, match='source_actions_exhausted_without_native_success'):
+            runtime.generate(spec, tmp_path, None)
+    assert events == ['bound', 'released']
+    assert len(env.commands) == len(actions)
+
+
 def test_request_cannot_extend_native_horizon(tmp_path):
     fixed, episode, _ = episode_fixture(tmp_path)
     _, initial = source.load_episode(fixed, episode)
@@ -170,6 +214,7 @@ def test_catalog_routes_new_mode_without_changing_existing_replay(monkeypatch):
     monkeypatch.setattr(catalog, '_evidence', lambda: {})
     monkeypatch.setattr(maniskill, 'missing_assets', lambda *args: [])
     new = catalog.get_catalog(recipe_ids=[source.RECIPE_ID])['items'][0]
+    assert new['release'] == '1.1.0' and 'baab60e' in new['description']
     assert new['provider'] == source.PROVIDER and new['control_mode'] == source.MODE
     assert new['name'] == 'PushT-v1 · 官方示范重放 · pd_ee_delta_pos'
     assert new['method'] == 'SOURCE_REPLAY' and new['source_episode_count'] == 888
@@ -293,9 +338,10 @@ def test_profile_describes_native_position_mapping_and_pusht_boundaries():
     assert len(command['units']) == 3 and not command['recording_clipping'] and not command['action_conversion']
     assert not command['gripper']
     assert command['frame'] == 'root_translation' and 'rotation_mapping' not in command
-    assert 'damping0.0001' in command['ik']
-    assert 'native PDEEPosController appends zero angular delta' in command['orientation_handling']
-    assert 'no adapter orientation target' in command['orientation_handling']
+    assert 'translational Jacobian pseudoinverse' in command['ik']
+    assert 'three scaled translation deltas' in command['orientation_handling']
+    assert runtime.PROFILE['runtime']['provenance']['position_controller_revision'] == (
+        source.definition()['source_metadata_binding']['commit_info']['commit_id'])
     assert 'policy_state' not in profile['observation_fields']
     assert len(profile['observation_fields']['qpos']['joint_order']) == 7
     assert profile['state_fields_layout']['articulations/panda_stick'] == 27
