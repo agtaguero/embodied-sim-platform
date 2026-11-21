@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -67,6 +68,19 @@ def test_plan_in_a_checkout_without_installed_tools(tmp_path):
     for folder in ('.runtimes', '.venv', '.cache', '.models', '.local-data'):
         assert not (root / folder).exists()
     assert not list(root.rglob('__pycache__'))
+
+
+def test_bootstrap_can_execute_each_registered_shell_installer(monkeypatch):
+    calls = []
+    monkeypatch.setattr(native_materials, 'run', lambda executable, *args: calls.append(executable))
+    actions = native_materials.phase_actions()
+    for phase in ('benchmark-assets', 'cpu', 'robosuite', 'isaacsim-6.2', 'isaaclab', 'maniskill',
+                  'libero', 'simpler', 'robocasa', 'robotwin', 'pi05', 'oft', 'groot17', 'cosmos',
+                  'octo', 'generation-libero', 'robocasa-reference'):
+        actions[phase]()
+    for program in calls:
+        if program.suffix == '.sh':
+            assert os.access(program, os.X_OK), program
 
 
 @pytest.mark.parametrize('user_values', [{}, {'UV_HTTP_TIMEOUT': '200', 'UV_CONCURRENT_DOWNLOADS': '2'}])
