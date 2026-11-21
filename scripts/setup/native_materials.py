@@ -73,8 +73,21 @@ def browser():
     env = dict(os.environ)
     env.setdefault('PLAYWRIGHT_BROWSERS_PATH', str(ROOT / '.cache/ms-playwright'))
     node = Path(env.get('SIM_PLATFORM_NODE_BIN_DIR', ROOT / '.runtimes/tools/node/bin')) / 'node'
-    subprocess.run([node, ROOT / 'apps/web/node_modules/playwright/cli.js', 'install', 'chromium', '--only-shell'],
-                   env=env, cwd=ROOT, check=True)
+    app = ROOT / 'apps/web'
+    cli = [node, app / 'node_modules/playwright/cli.js']
+    subprocess.run([*cli, 'install', 'chromium', '--only-shell'], env=env, cwd=app, check=True)
+    launch = [node, '-e', "require('playwright').chromium.launch().then(browser => browser.close())"
+              ".catch(error => { console.error(error.message); process.exitCode = 1 })"]
+    probe = subprocess.run(launch, env=env, cwd=app, capture_output=True, text=True)
+    if probe.returncode == 0:
+        return
+    missing_libraries = ('Host system is missing dependencies' in probe.stderr
+                         or 'error while loading shared libraries' in probe.stderr)
+    if not missing_libraries or platform.freedesktop_os_release().get('ID') not in {'ubuntu', 'debian'}:
+        raise RuntimeError(probe.stderr.strip() or f'Chromium exited with status {probe.returncode}')
+    print(probe.stderr, file=sys.stderr, flush=True)
+    subprocess.run([*cli, 'install-deps', 'chromium-headless-shell'], env=env, cwd=app, check=True)
+    subprocess.run(launch, env=env, cwd=app, check=True)
 
 
 def sources():

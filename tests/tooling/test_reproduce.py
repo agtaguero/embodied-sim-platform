@@ -54,6 +54,27 @@ def test_mesa_reuses_host_driver_and_verifies_new_install(monkeypatch):
     assert calls[3:] == ['probe', 'probe']
 
 
+@pytest.mark.parametrize('error', ['', 'error while loading shared libraries: libnss3.so', 'browser launch denied'])
+def test_browser_installs_host_packages_only_for_missing_libraries(monkeypatch, error):
+    monkeypatch.delenv('PLAYWRIGHT_CHROMIUM', raising=False)
+    monkeypatch.setattr(native_materials.platform, 'freedesktop_os_release', lambda: {'ID': 'ubuntu'})
+    commands = []
+    def run(cmd, **kwargs):
+        commands.append(cmd)
+        return subprocess.CompletedProcess(cmd, int(bool(error)) if kwargs.get('capture_output') else 0, stderr=error)
+    monkeypatch.setattr(native_materials.subprocess, 'run', run)
+    if error == 'browser launch denied':
+        with pytest.raises(RuntimeError, match=error):
+            native_materials.browser()
+    else:
+        native_materials.browser()
+    assert commands[0][-3:] == ['install', 'chromium', '--only-shell'] and commands[1][1] == '-e'
+    if error.startswith('error while loading shared libraries'):
+        assert commands[2][-2:] == ['install-deps', 'chromium-headless-shell'] and commands[3] == commands[1]
+    else:
+        assert len(commands) == 2
+
+
 @pytest.mark.parametrize('code', [200, 206, 416])
 def test_download_resumes_or_restarts_before_publishing(tmp_path, monkeypatch, code):
     content = b'official bytes'
