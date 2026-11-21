@@ -130,7 +130,10 @@ export default function NativeModelBindings({
       </div>
       {resource.data && !bindings.length && <p>此基准尚无登记的固定模型组合。</p>}
       <footer>
-        <a className="button secondary" href={workspaceHref('evaluation', 'protocols', { page: 'new', protocol: benchmark.protocol })}>
+        <a
+          className="button secondary"
+          href={workspaceHref('evaluation', 'protocols', { page: 'new', protocol: benchmark.protocol })}
+        >
           创建固定评测方案
         </a>
         <a className="button primary" href={workspaceHref('evaluation', benchmark.id)}>

@@ -217,7 +217,15 @@ export function NativeExecutionProgress({
   )
 }
 
-export function NativeEvidence({ result, path, protocolId }: { result: NativeEvaluationResult; path: string; protocolId?: string }) {
+export function NativeEvidence({
+  result,
+  path,
+  protocolId,
+}: {
+  result: NativeEvaluationResult
+  path: string
+  protocolId?: string
+}) {
   const [caseOffset, setCaseOffset] = useState(0)
   useEffect(() => setCaseOffset(0), [path])
   if ('completed_cases' in result && result.cases.length === 0 && result.status !== 'completed')
@@ -903,8 +911,11 @@ export default function NativeEvaluationsPanel({
               <span className="native-eval-step-hint">选择方案 → 核验 → 冻结</span>
             </header>
             <p>
-              先在<a href={workspaceHref('evaluation', 'protocols', { page: 'new', protocol: config.protocols[0] })}>评测方案</a>中
-              {config.instructions}
+              先在
+              <a href={workspaceHref('evaluation', 'protocols', { page: 'new', protocol: config.protocols[0] })}>
+                评测方案
+              </a>
+              中{config.instructions}
             </p>
             {options.loading && !options.data && <p role="status">正在读取方案和模型资格…</p>}
             <div className="native-eval-form">
