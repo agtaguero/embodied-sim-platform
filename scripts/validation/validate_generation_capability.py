@@ -14,14 +14,13 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
-import signal
-import subprocess
 import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from local_platform.execution_capacity import ExecutionCapacity
+from local_platform.worker_resources import reap_process
 from local_platform.generation.acceptance import (MIN_FORMAL_EPISODES,
     admission_evidence_fields, validation_scope)
 
@@ -34,18 +33,7 @@ class ValidationManager:
     def config(self):
         return {}
 
-    @staticmethod
-    def terminate(process):
-        if process.poll() is not None:
-            return
-        try:
-            os.killpg(process.pid, signal.SIGTERM)
-            process.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            os.killpg(process.pid, signal.SIGKILL)
-            process.wait(timeout=10)
-        except ProcessLookupError:
-            pass
+    terminate = staticmethod(reap_process)
 
 
 def check_dataset(directory, *, allow_partial=False):

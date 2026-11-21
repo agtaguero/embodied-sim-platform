@@ -33,7 +33,7 @@ TASKS = ('PushCube-v1', 'PickCube-v1', 'stack_blocks_two', 'portable_panda_push_
 def policy_identity():
     files = {name: hashlib.sha256((Path(__file__).parent / name).read_bytes()).hexdigest()
             for name in ('validate_capture_batch.py', 'validate_native_capture.py',
-                         'validate_data_capture.py', 'audit_native_capture.py', 'audit_portable_capture.py')}
+                         'validate_data_capture.py', 'validate_generation_capability.py', 'audit_native_capture.py', 'audit_portable_capture.py')}
     files['acceptance.py'] = hashlib.sha256((ROOT / 'local_platform/generation/acceptance.py').read_bytes()).hexdigest()
     files['capture_admission.py'] = hashlib.sha256((ROOT / 'local_platform/generation/capture_admission.py').read_bytes()).hexdigest()
     return files
@@ -79,6 +79,7 @@ def main():
     parser.add_argument('--max-wall-seconds', type=int, default=2400)
     parser.add_argument('--max-bytes', type=int, default=2 * 1024**3)
     args = parser.parse_args()
+    args.directory = args.directory.resolve()
     if args.directory.exists() or not 0 <= args.seed_start <= 2**31 - args.count:
         raise ValueError('Use a fresh batch directory and valid distinct seeds')
     if not 630 <= args.max_wall_seconds <= 7200 or not 128 * 1024**2 <= args.max_bytes <= 8 * 1024**3:

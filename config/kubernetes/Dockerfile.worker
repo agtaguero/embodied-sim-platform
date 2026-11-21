@@ -9,6 +9,7 @@ COPY local_platform /app/local_platform
 COPY config /app/config
 COPY contracts /app/contracts
 COPY scripts /app/scripts
+COPY docs/validation/validation-capture-capabilities.json /app/docs/validation/validation-capture-capabilities.json
 ENV PYTHONPATH=/app PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 SIM_PLATFORM_RUNTIME_ROOT=/app
-RUN python -c 'import local_platform.cluster_pod.handlers'
+RUN python -c 'import json, local_platform.cluster_pod.handlers; from local_platform.generation.capture_catalog import EVIDENCE; assert json.loads(EVIDENCE.read_text())["schema_version"] == "capture-capability-evidence.v1"'
 ENTRYPOINT ["python", "-m", "local_platform.cluster_pod"]

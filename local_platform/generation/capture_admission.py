@@ -37,21 +37,13 @@ def _local_declarations():
 
     items = []
     for source, _runtime in recipe_definitions():
-        if source.get('method') != 'SCRIPT_PLANNER':
-            continue
-        if (source.get('provider') == 'maniskill_motionplanning'
-                and source.get('task_id') in {'PushCube-v1', 'PickCube-v1'}
-                and source.get('robot_id') == 'panda'):
-            backend = 'maniskill'
-        elif (source.get('provider') == 'robotwin_expert' and source.get('task_id') == 'stack_blocks_two'
-                and source.get('robotwin_task_config') == 'clean' and source.get('robot_id') == 'aloha-agilex'):
-            backend = 'robotwin'
-        else:
+        backend = capture_catalog.capture_backend(source)
+        if backend is None:
             continue
         items.append({'id': source['id'].replace('.script.', '.capture.'),
                       'task_id': source['task_id'], 'backend_id': source['backend_id'],
                       'capture_backend': backend, 'upstream_recipe_id': source['id']})
-    items.append({'id': 'portable.panda_push_cube.mujoco.capture.v1', 'task_id': TASK_ID,
+    items.append({'id': capture_catalog.PORTABLE_ID, 'task_id': TASK_ID,
                   'backend_id': 'mujoco', 'capture_backend': 'portable'})
     return [dict(item, available=False, validation_status='unverified', preflight_required=True,
                  reason='当前采集依赖与验收尚未实时检查；开始时将重新核验',

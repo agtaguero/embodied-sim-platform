@@ -217,12 +217,14 @@ def audit_candidate(report_path, dataset_path=None, *, expected_seed=None, expec
     rgb = arrays['obs__rgb_overview']
     require(rgb.dtype == np.uint8 and rgb.shape == (121, 120, 160, 3)
             and all(frame.std() > 1 for frame in rgb) and not np.array_equal(rgb[0], rgb[-1]), 'Invalid T+1 RGB')
-    plan = read_json(data / 'generation/plans' / (report['source_augmentation_plan_id'] + '.json'))
-    require(plan['sha256'] == digest({k: v for k, v in plan.items() if k != 'sha256'})
-            and plan['sha256'] == report['source_augmentation_plan_sha256'] and plan['status'] == 'READY'
-            and plan['source']['dataset_id'] == manifest['id']
-            and plan['source']['manifest']['sha256'] == manifest['sha256']
-            and Path(plan['source']['directory']).resolve() == directory, 'Augmentation readiness source binding differs')
+    # Historical campaigns also froze a now-retired augmentation plan.
+    if report['recipe_id'] != 'portable.panda_push_cube.mujoco.capture.v1' or 'source_augmentation_plan_id' in report:
+        plan = read_json(data / 'generation/plans' / (report['source_augmentation_plan_id'] + '.json'))
+        require(plan['sha256'] == digest({k: v for k, v in plan.items() if k != 'sha256'})
+                and plan['sha256'] == report['source_augmentation_plan_sha256'] and plan['status'] == 'READY'
+                and plan['source']['dataset_id'] == manifest['id']
+                and plan['source']['manifest']['sha256'] == manifest['sha256']
+                and Path(plan['source']['directory']).resolve() == directory, 'Augmentation readiness source binding differs')
     cancelled = read_json(data / 'capture' / report['cancelled_capture_id'] / 'session.json')
     require(cancelled['status'] == 'cancelled' and not (data / 'capture' / report['cancelled_capture_id'] / 'output').exists(),
             'Cancellation did not clean its unpublished output')
@@ -240,7 +242,7 @@ def audit_candidate(report_path, dataset_path=None, *, expected_seed=None, expec
             'limitations': ['Model XML and reset IK are shared reviewed inputs; no production engine state/step methods used.',
                             'Stored clock and actual replay clock checked; capture per-frame physical time is enforced by frozen runtime guards, not separately sampled in the dataset.',
                             'RGB is decoded and checked, not independently rerendered.',
-                            'Augmentation READY is a plan check, not an executed augmentation or hardware acceptance.']}
+                            'Capture uses automated external inputs; physical input devices require separate qualification.']}
 
 
 def audit_batch(directory, expected_count, *, allow_partial=False):

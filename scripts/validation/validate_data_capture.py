@@ -35,6 +35,8 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--expected-renderer", choices=("nvidia", "llvmpipe"), default="nvidia")
     args = parser.parse_args()
+    args.data_dir = args.data_dir.resolve()
+    args.report = args.report.resolve()
     if args.data_dir.exists() or args.report.exists():
         raise ValueError("Validation requires new isolated data and report paths")
     args.data_dir.mkdir(parents=True)

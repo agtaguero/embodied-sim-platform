@@ -1,0 +1,16 @@
+.git
+.env
+.env.*
+.aws
+.codex
+.cache
+.local-data
+.models
+.runtimes
+.venv
+**/__pycache__
+**/*.py[cod]
+**/node_modules
+**/dist
+.pytest_cache
+.ruff_cache

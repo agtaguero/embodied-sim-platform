@@ -11,6 +11,20 @@ from .capture_identity import code_identity, code_sources as code_sources
 ROOT = Path(__file__).resolve().parents[2]
 EVIDENCE = ROOT / 'docs/validation/validation-capture-capabilities.json'
 
+PORTABLE_ID = 'portable.panda_push_cube.mujoco.capture.v1'
+
+
+def capture_backend(source):
+    if source.get('method') == 'SCRIPT_PLANNER':
+        if (source.get('provider') == 'maniskill_motionplanning'
+                and source.get('task_id') in {'PushCube-v1', 'PickCube-v1'} and source.get('robot_id') == 'panda'):
+            return 'maniskill'
+        if (source.get('provider') == 'robotwin_expert' and source.get('task_id') == 'stack_blocks_two'
+                and source.get('robotwin_task_config') == 'clean' and source.get('robot_id') == 'aloha-agilex'):
+            return 'robotwin'
+    return None
+
+
 def controls(backend):
     return {'protocol': 'local-capture-input.v1' if backend == 'portable' else 'local-capture-input.v2',
             'arms': ['left', 'right'] if backend == 'robotwin' else ['single'], 'frames': ['world'],
@@ -27,7 +41,7 @@ def portable_recipe(config=None):
     runtime = _runtime(config or {}, 'generation-mujoco', ('numpy', 'mujoco'), None)
     execution = {key: value for key, value in runtime.items() if key not in {'available', 'reason'}}
     execution['code_sha256'] = code_identity('portable')
-    recipe = {'id': 'portable.panda_push_cube.mujoco.capture.v1',
+    recipe = {'id': PORTABLE_ID,
               'task_id': TASK_ID, 'benchmark_id': 'portable', 'backend_id': 'mujoco',
               'robot_id': ROBOT_ID, 'control_mode': 'joint_position',
               'capture_backend': 'portable', 'capture_schema': 'native-capture.v1', 'resource_mode': 'gpu',
@@ -55,13 +69,8 @@ def get_catalog(generation, config=None, *, include_portable=True):
         evidence = {}
     items = []
     for source in generation['items']:
-        if source.get('method') != 'SCRIPT_PLANNER':
-            continue
-        if source.get('provider') == 'maniskill_motionplanning' and source.get('task_id') in {'PushCube-v1', 'PickCube-v1'} and source.get('robot_id') == 'panda':
-            backend = 'maniskill'
-        elif source.get('provider') == 'robotwin_expert' and source.get('task_id') == 'stack_blocks_two' and source.get('robotwin_task_config') == 'clean' and source.get('robot_id') == 'aloha-agilex':
-            backend = 'robotwin'
-        else:
+        backend = capture_backend(source)
+        if backend is None:
             continue
         code = code_identity(backend)
         execution = dict(source['execution'], code_sha256=code)

@@ -116,33 +116,17 @@ class CaptureTransport:
 
 def capture_route(recipe_id):
     """Select a profile from declarations; admission is checked in that image."""
-    if recipe_id == 'portable.panda_push_cube.mujoco.capture.v1':
-        return 'capture.portable'
-    from local_platform.generation.catalog import recipe_definitions
-    source_id = recipe_id.replace('.capture.', '.script.')
-    source = next((value for value, _runtime in recipe_definitions() if value['id'] == source_id), None)
-    if source and source.get('provider') == 'maniskill_motionplanning':
-        return 'capture.maniskill'
-    if source and source.get('provider') == 'robotwin_expert':
-        return 'capture.robotwin'
+    from .capture_admission import _local_declarations
+    for row in _local_declarations():
+        if row['id'] == recipe_id:
+            return 'capture.' + row['capture_backend']
     raise HTTPException(422, '该任务没有固定的云端录制运行时路由')
 
 
 def catalog(service):
     """Presentation-only target-image options; creation always performs a new freeze."""
-    from local_platform.generation.catalog import recipe_definitions
-    declarations = [{'id': 'portable.panda_push_cube.mujoco.capture.v1', 'task_id': 'panda_push_cube',
-                     'backend_id': 'mujoco', 'capture_backend': 'portable'}]
-    for recipe, _runtime in recipe_definitions():
-        backend = None
-        if (recipe.get('provider') == 'maniskill_motionplanning' and recipe.get('task_id') in {'PushCube-v1', 'PickCube-v1'}
-                and recipe.get('robot_id') == 'panda'):
-            backend = 'maniskill'
-        elif (recipe.get('provider') == 'robotwin_expert' and recipe.get('task_id') == 'stack_blocks_two'
-                and recipe.get('robotwin_task_config') == 'clean' and recipe.get('robot_id') == 'aloha-agilex'):
-            backend = 'robotwin'
-        if backend:
-            declarations.append({**recipe, 'id': recipe['id'].replace('.script.', '.capture.'), 'capture_backend': backend})
+    from .capture_admission import _local_declarations
+    declarations = _local_declarations()
     cluster = service.manager.cluster_execution
     profiles = cluster.executor.configuration.profiles
     key = canonical({'profiles': {name: profile.sha256 for name, profile in profiles.items()},
@@ -153,7 +137,7 @@ def catalog(service):
             return deepcopy(cached['value'])
         groups = {}
         for row in declarations:
-            groups.setdefault(capture_route(row['id']), []).append(row)
+            groups.setdefault('capture.' + row['capture_backend'], []).append(row)
         items = []
         for route, declared in groups.items():
             try:
