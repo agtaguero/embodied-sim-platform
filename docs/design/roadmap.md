@@ -98,8 +98,8 @@ CI 尚未启用；需要时配置工作流与权限。控制面可安装包在�
   完整任务验证；外部模型镜像及固定 host 配置尚待部署方提供。
 - **家族总表**：`config/runtime-specs/robocasa/tasks.json`（365 个任务）被 36 个 MimicGen provider 共同绑定，
   修改任一任务条目会使全部失效；上游目录少变，按需拆分。
-- **历史准入记录**：`config/generation/capability-gate.json` 现有条目的 `report` 等字段仍是旧机器绝对路径，
-  且指纹已随本轮身份更新失效；重测后整体替换，不回写旧记录。
+- 部分历史准入记录的 `report` 保留原机器的绝对路径，仅标识当时的证据。现行目录使用
+  `config/generation/capability-gate.json` 中与当前执行身份匹配的记录。迁移剩余配方时，用新运行的相对路径和摘要登记。
 
 2026-11-19 复审遗留（目录读取预算、比较活跃判定和提交清理三项已修复，见[工程状态](../status.md)）：
 

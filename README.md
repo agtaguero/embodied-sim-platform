@@ -31,8 +31,8 @@ React 前端、FastAPI 控制面、SQLite 持久化；仿真与模型在各自�
 | 官方文件获取、托管数据组合与导出 | [数据资产](docs/guides/data-assets.md)、[LeRobot v3](docs/lerobot-export.md) |
 | 键鼠、浏览器手柄及外部输入采集 | [示范采集](docs/guides/data-capture.md) |
 
-ManiSkill 的 61 个配方、RoboCasa MG60 的 60 个配方和 RoboTwin 的 100 个配方已取得原生成功回合。
-各协议的逐项读回结果、当前模型身份与待验收范围见[工程状态](docs/status.md)。
+最近一次正式目录扫描中，ManiSkill 的 92 个配方全部取得普通生成资格。
+RoboCasa MG60 的 60 个配方和 RoboTwin 的 100 个配方均有原生成功回合。逐项读回结果、当前模型身份与待验收范围见[工程状态](docs/status.md)。
 
 ## 开发
 
