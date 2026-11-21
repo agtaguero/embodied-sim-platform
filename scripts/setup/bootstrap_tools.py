@@ -120,6 +120,18 @@ def wheel(package, version, checksum, cache, offline=False):
     return download(item['url'], cache / item['filename'], checksum)
 
 
+def _fetch_source(repository, stage, revision, sparse):
+    args = ['-C', stage, 'fetch', '--depth=1', *(['--filter=blob:none'] if sparse else []), 'origin', revision]
+    result = subprocess.run(['git', *args], stderr=subprocess.PIPE, text=True)
+    sys.stderr.write(result.stderr)
+    if (result.returncode and str(repository).startswith('https://github.com/')
+            and 'RPC failed' in result.stderr and 'early EOF' in result.stderr):
+        print('GitHub source transfer ended early. Retrying the pinned fetch once with HTTP/1.1.', file=sys.stderr)
+        subprocess.run(['git', '-c', 'http.version=HTTP/1.1', *args], check=True)
+    else:
+        result.check_returncode()
+
+
 def checkout(repository, revision, target, *, submodules=False, sparse=None):
     """Existing checkouts are verified in place; new ones publish at a fixed commit."""
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -133,7 +145,7 @@ def checkout(repository, revision, target, *, submodules=False, sparse=None):
             if sparse:
                 git('sparse-checkout', 'init', '--cone')
                 git('sparse-checkout', 'set', sparse)
-            git('fetch', '--depth=1', *(['--filter=blob:none'] if sparse else []), 'origin', revision)
+            _fetch_source(repository, stage, revision, sparse)
             git('checkout', '--quiet', '--detach', revision)
             if submodules:
                 git('submodule', 'update', '--init', '--recursive', '--depth=1')

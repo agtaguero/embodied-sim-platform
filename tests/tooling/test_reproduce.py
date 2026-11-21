@@ -15,6 +15,23 @@ import pytest
 from scripts.setup import bootstrap_tools, native_materials, reproduce
 
 
+@pytest.mark.parametrize('diagnostic,retry', [('RPC failed\nfatal: early EOF', True), ('Authentication failed', False)])
+def test_github_fetch_retries_only_a_truncated_release_transfer(tmp_path, monkeypatch, diagnostic, retry):
+    commands = []
+    def run(args, **kwargs):
+        commands.append(args)
+        return subprocess.CompletedProcess(args, 128 if len(commands) == 1 else 0, stderr=diagnostic)
+    monkeypatch.setattr(subprocess, 'run', run)
+    args = ('https://github.com/octo-models/octo.git', tmp_path, 'a' * 40, None)
+    if retry:
+        bootstrap_tools._fetch_source(*args)
+        assert commands[1] == ['git', '-c', 'http.version=HTTP/1.1', *commands[0][1:]]
+    else:
+        with pytest.raises(subprocess.CalledProcessError):
+            bootstrap_tools._fetch_source(*args)
+        assert len(commands) == 1
+
+
 def test_simultaneous_fixed_checkouts_reuse_the_published_source(tmp_path, monkeypatch):
     upstream, target = tmp_path / 'upstream', tmp_path / 'shared checkout'
     subprocess.run(['git', 'init', '-q', upstream], check=True)
