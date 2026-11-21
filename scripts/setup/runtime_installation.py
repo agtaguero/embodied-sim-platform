@@ -36,9 +36,8 @@ def installation_environment(root):
 def project_uv(root, environment):
     uv = environment.get("UV_BIN") or environment.get("UV") or str(root / ".runtimes/tools/bin/uv")
     if not Path(uv).is_file() or not os.access(uv, os.X_OK):
-        raise RuntimeError(f"Project uv is missing: {uv}. Copy an existing executable into "
-                           ".runtimes/tools/bin/uv or explicitly set UV_BIN; prepare Python under "
-                           ".runtimes/python before setup. No tools are downloaded automatically.")
+        raise RuntimeError(f"Project uv is missing: {uv}. Run scripts/setup/setup_local.sh "
+                           "to install the project toolchain or set UV_BIN.")
     return uv
 
 

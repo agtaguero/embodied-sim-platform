@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create a complete independent LIBERO generation environment, entirely offline."""
+"""Create a complete independent LIBERO generation environment, from the pinned h5py release."""
 import argparse
 import hashlib
 import json
@@ -8,6 +8,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts.setup.bootstrap_tools import wheel
 from scripts.setup.runtime_installation import installation_environment, materialize_runtime, project_uv
 
 # Fixed official manylinux CPython 3.10 wheel, also used by the control plane.
@@ -17,8 +18,10 @@ H5PY_WHEEL_SHA256 = "77b19a40788e3e362b54af4dcf9e6fde59ca016db2c61360aa30b47c7b7
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runtime-root", type=Path, default=Path(__file__).resolve().parents[2])
-    parser.add_argument("--h5py-wheel", type=Path, required=True)
+    parser.add_argument("--h5py-wheel", type=Path)
     args = parser.parse_args()
+    if args.h5py_wheel is None:
+        args.h5py_wheel = wheel("h5py", "3.11.0", H5PY_WHEEL_SHA256, args.runtime_root / ".cache/wheels/bootstrap")
     if hashlib.sha256(args.h5py_wheel.read_bytes()).hexdigest() != H5PY_WHEEL_SHA256:
         parser.error("The offline h5py wheel differs from its fixed digest")
     root = args.runtime_root.resolve()

@@ -110,7 +110,8 @@ def download_archive(destination, name):
     if archive.is_file() and archive.stat().st_size == size and sha256(archive) == checksum:
         return archive
     if not shutil.which("aria2c"):
-        raise RuntimeError("Install aria2 or provide the checksum-verified archives in the asset directory")
+        from scripts.setup.bootstrap_tools import download
+        return download(f"https://huggingface.co/datasets/TianxingChen/RoboTwin2.0/resolve/{REVISION}/{name}", archive, checksum)
     old = list((destination / ".cache/huggingface/download").glob(f"*.{checksum}.incomplete"))
     if not archive.exists() and len(old) == 1:
         old[0].replace(archive)

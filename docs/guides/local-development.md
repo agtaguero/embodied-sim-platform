@@ -5,7 +5,7 @@
 
 ## 安装与启动
 
-需要 Python 3 和 Node.js 22 或更新版本，在工程根执行：
+在 Linux x86-64 的新克隆中执行以下命令，脚本会安装项目私有 Node.js 和 Python 工具链：
 
 ```bash
 ./scripts/setup/setup_local.sh
@@ -24,7 +24,7 @@ HTTP 验收脚本统一支持 `--auth-token-file <目标实例的令牌文件>`�
 `SIM_PLATFORM_AUTH_TOKEN`，再读取 `SIM_PLATFORM_DATA`（默认 `.local-data/platform/`）下的
 `auth-token`。隔离实例或远端验收须选择对应实例的凭据；令牌不作为命令行明文参数或报告字段。
 JSON、媒体下载和 Range 请求使用同一认证入口；验收客户端不跟随 HTTP 重定向。
-原生环境、源码与模型安装见[运行环境](runtime-layout.md)和[基准目录](../benchmarks/benchmarks.md)。
+需要基准源码、原生环境、资产、模型和轨迹时，使用[一键安装入口](../../scripts/setup/README.md)。
 使用固定规格，安装结果不等于任务验收通过；任务请求只选择已登记的入口。
 
 控制面启动的子进程只继承白名单内的环境变量：路径、语言区域、临时目录、设备与渲染、代理与证书、

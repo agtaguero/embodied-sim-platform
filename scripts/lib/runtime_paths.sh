@@ -79,7 +79,7 @@ sim_platform_runtime_paths() {
 
 sim_platform_require_uv() {
   if [[ ! -x "$1" ]]; then
-    echo "Project uv is missing: $1. Copy an existing uv executable into .runtimes/tools/bin/uv, or explicitly set UV_BIN (UV for OFT). Prepare Python under .runtimes/python before setup; no tools or Python are downloaded automatically." >&2
+    echo "Project uv is missing: $1. Run scripts/setup/setup_local.sh to install it, or set UV_BIN." >&2
     return 1
   fi
 }
@@ -87,7 +87,7 @@ sim_platform_require_uv() {
 sim_platform_node_path() {
   local node_bin="${SIM_PLATFORM_NODE_BIN_DIR:-$1/.runtimes/tools/node/bin}"
   if [[ ! -x "$node_bin/node" || ! -x "$node_bin/npm" ]]; then
-    echo "Project Node.js/npm is missing: $node_bin. Copy an existing Node.js 22+ distribution into .runtimes/tools/node, or explicitly set SIM_PLATFORM_NODE_BIN_DIR." >&2
+    echo "Project Node.js/npm is missing: $node_bin. Run scripts/setup/setup_local.sh to install it, or set SIM_PLATFORM_NODE_BIN_DIR." >&2
     return 1
   fi
   export PATH="$node_bin:$PATH"

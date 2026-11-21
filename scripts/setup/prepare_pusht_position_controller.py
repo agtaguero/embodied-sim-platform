@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Install two pinned official source files from an existing local download cache.
+"""Install two pinned official source files from the fixed upstream revision.
 
-No network access, package modification or source-code rewriting occurs.
+A supplied source directory supports offline installation.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from local_platform.generation.maniskill_shared.pusht_position_ik import (
-    SOURCES, SOURCE_DIRECTORY, source_identity,
+    REVISION, SOURCES, SOURCE_DIRECTORY, source_identity,
 )
 
 
@@ -53,9 +53,18 @@ def install(source_directory, runtime_root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--source-directory', type=Path, required=True)
+    parser.add_argument('--source-directory', type=Path)
     parser.add_argument('--runtime-root', type=Path, default=ROOT)
     args = parser.parse_args()
+    if args.source_directory is None:
+        if (args.runtime_root / SOURCE_DIRECTORY).is_dir():
+            print(source_identity(args.runtime_root, fresh=True))
+            return
+        from scripts.setup.bootstrap_tools import download
+        args.source_directory = args.runtime_root / '.cache/downloads/maniskill-controller' / REVISION
+        for name, entry in SOURCES.items():
+            url = f"https://raw.githubusercontent.com/mani-skill/ManiSkill/{REVISION}/{entry['upstream_path']}"
+            download(url, args.source_directory / name, entry['sha256'])
     print(install(args.source_directory, args.runtime_root))
 
 

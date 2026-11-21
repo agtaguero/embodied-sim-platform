@@ -25,10 +25,11 @@ case "$runtime_name" in
     UV_PROJECT_ENVIRONMENT="$runtime_dir" "$uv_bin" sync --project "$project_dir/config/runtime-specs/isaacsim62" --python "$runtime_dir/bin/python"
     ;;
   maniskill)
-    runtime_dir="$(sim_platform_env_dir "$project_dir" "maniskill")"
-    [[ -x "$runtime_dir/bin/python" ]] || "$uv_bin" venv --python 3.12 "$runtime_dir"
-    "$uv_bin" pip install --python "$runtime_dir/bin/python" --index-url https://download.pytorch.org/whl/cpu 'torch==2.7.1'
-    "$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$project_dir/config/runtime-specs/maniskill/requirements.txt"
+    shift
+    if [[ $# -eq 0 && ! -x "$(sim_platform_env_dir "$project_dir" maniskill)/bin/python" ]]; then
+      set -- --cpu
+    fi
+    exec "$project_dir/scripts/setup/setup_maniskill.sh" "$@"
     ;;
   libero)
     exec "$project_dir/scripts/setup/setup_libero.sh"

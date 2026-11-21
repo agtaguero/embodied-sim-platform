@@ -22,11 +22,11 @@
 URL 或文件清单。下面从工程根目录执行；worktree 复用主工程运行材料时，传入主工程路径：
 
 ```bash
-python3 scripts/setup/setup_robocasa_pi05.py --project-root /home/byd/Projects/sim-platform
-python3 scripts/setup/setup_robocasa_pi05.py --project-root /home/byd/Projects/sim-platform \
+python3 scripts/setup/setup_robocasa_pi05.py --project-root "$PWD"
+python3 scripts/setup/setup_robocasa_pi05.py --project-root "$PWD" \
   --execute --max-seconds 3600
 # 从已完成的共享缓存离线校验并安装：
-python3 scripts/setup/setup_robocasa_pi05.py --project-root /home/byd/Projects/sim-platform \
+python3 scripts/setup/setup_robocasa_pi05.py --project-root "$PWD" \
   --execute --offline --max-seconds 3600
 # 只准备缓存：增加 --download-only
 ```

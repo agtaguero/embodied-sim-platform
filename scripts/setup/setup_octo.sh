@@ -10,7 +10,14 @@ sim_platform_require_uv "$uv_bin"
 source_dir="$(sim_platform_source_dir "$project_dir" policy-octo-source)"
 runtime_dir="$(sim_platform_env_dir "$project_dir" policy-octo)"
 python_base="$project_dir/.runtimes/python/cpython-3.10.12-linux-x86_64-gnu/bin/python3.10"
-[[ -d "$source_dir/.git" && -x "$python_base" ]] || { echo 'Prepare the pinned Octo source and project Python 3.10.12 first.' >&2; exit 1; }
+"$project_dir/.venv/bin/python" - "$project_dir" "$source_dir" <<'PYSOURCE'
+import json, sys
+from pathlib import Path
+from scripts.setup.bootstrap_tools import checkout
+source = json.loads((Path(sys.argv[1]) / 'config/runtime-specs/policy-octo/source.json').read_text())
+checkout(source['repository'], source['revision'], Path(sys.argv[2]))
+PYSOURCE
+[[ -x "$python_base" ]] || "$uv_bin" python install 3.10.12
 [[ "$(git -C "$source_dir" rev-parse HEAD)" == '653c54acde686fde619855f2eac0dd6edad7116b' ]] || { echo 'Octo source revision differs.' >&2; exit 1; }
 git -C "$source_dir" diff --quiet HEAD -- || { echo 'Octo tracked source has modifications.' >&2; exit 1; }
 [[ -x "$runtime_dir/bin/python" ]] || "$uv_bin" venv --python "$python_base" "$runtime_dir"

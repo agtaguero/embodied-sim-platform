@@ -11,13 +11,12 @@ Python 位置由 `local_platform/runtime_paths.py` 统一生成，shell 使用
 ## 安装入口
 
 ```bash
-./scripts/setup/setup_benchmarks.sh all
-# 或单独安装已登记基准：
-./scripts/setup/setup_benchmarks.sh libero
-./scripts/setup/setup_benchmarks.sh maniskill
+./scripts/setup/setup_local.sh --profile full
+# 单独安装一项及其依赖
+./scripts/setup/setup_local.sh --only maniskill
 ```
 
-其他专用安装脚本位于 `scripts/setup/`；先阅读对应脚本和配置，不能假定所有脚本支持 `--help`。
+可选阶段、宿主要求和本机绑定提案见[安装指南](../../scripts/setup/README.md)。
 使用项目缓存及固定版本，缺包时再访问明确来源；保留有效 Python 安装材料。
 设置页可绑定已登记环境的解释器/源码路径，运行请求不能提交任意命令或模块。
 LeRobot 使用[独立 CPU 导出环境](../lerobot-export.md)。

@@ -12,10 +12,11 @@ runtime_dir="$(sim_platform_env_dir "$project_dir" "libero")"
 [[ -x "$runtime_dir/bin/python" ]] || { echo 'Install the independent LIBERO runtime first.' >&2; exit 1; }
 # egl-probe's source distribution needs a native compiler and CMake. Reuse the
 # cached standalone tool payload, never another virtual environment's packages.
-"$project_dir/.venv/bin/python" - "$project_dir" <<'PYTOOLS'
+"$project_dir/.venv/bin/python" - "$project_dir" "${1:-}" <<'PYTOOLS'
 import hashlib
 from pathlib import Path, PurePosixPath
 import shutil
+from scripts.setup.bootstrap_tools import wheel as release_wheel
 import sys
 import tempfile
 import zipfile
@@ -23,9 +24,9 @@ root = Path(sys.argv[1])
 target = root / '.runtimes/tools/cmake-4.0.2'
 if not target.exists():
     wheels = sorted((root / '.cache/wheels').glob('*/cmake-4.0.2-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl'))
-    if not wheels:
-        raise SystemExit('Cached CMake 4.0.2 wheel is required to build egl-probe.')
-    wheel = wheels[0]
+    wheel = wheels[0] if wheels else release_wheel('cmake', '4.0.2',
+        '9d123ea46c0dffe057fcfeaf448f623d6f79211cdd2b32fe779a86833fd3f4d9',
+        root / '.cache/wheels/bootstrap', offline=sys.argv[2] == '--offline')
     if hashlib.sha256(wheel.read_bytes()).hexdigest() != '9d123ea46c0dffe057fcfeaf448f623d6f79211cdd2b32fe779a86833fd3f4d9':
         raise ValueError('Cached CMake wheel differs from its locked checksum')
     with tempfile.TemporaryDirectory(dir=target.parent, prefix='cmake-install-') as temporary:

@@ -7,13 +7,14 @@ source "$project_dir/scripts/lib/runtime_paths.sh"
 sim_platform_runtime_paths "$project_dir"
 selection="${1:-all}"
 case "$selection" in
-  all) benchmarks=(libero simpler maniskill robocasa robotwin) ;;
-  robocasa|libero|robotwin|maniskill|simpler) benchmarks=("$selection") ;;
-  *) echo 'Usage: setup_benchmarks.sh [all|robocasa|libero|robotwin|maniskill|simpler]' >&2; exit 2 ;;
+  all) benchmarks=(libero simpler maniskill robocasa robotwin robodojo) ;;
+  robocasa|libero|robotwin|maniskill|simpler|robodojo) benchmarks=("$selection") ;;
+  *) echo 'Usage: setup_benchmarks.sh [all|robocasa|libero|robotwin|maniskill|simpler|robodojo]' >&2; exit 2 ;;
 esac
 failed=()
 for benchmark in "${benchmarks[@]}"; do
   case "$benchmark" in
+    robodojo) install_command=("$project_dir/.venv/bin/python" "$project_dir/scripts/setup/native_materials.py" robodojo) ;;
     robocasa|robotwin) install_command=("$project_dir/scripts/setup/setup_$benchmark.sh" assets) ;;
     maniskill) install_command=("$project_dir/scripts/setup/setup_maniskill.sh" --cuda --assets all) ;;
     *) install_command=("$project_dir/scripts/setup/setup_$benchmark.sh") ;;

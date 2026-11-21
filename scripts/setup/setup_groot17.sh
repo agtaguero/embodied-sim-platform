@@ -36,7 +36,7 @@ assert torch.version.cuda == "12.8", torch.version.cuda
 assert not torch.cuda.is_initialized(), "Import check unexpectedly initialized CUDA"
 print("GR00T official imports, gRPC stubs and exact CUDA builds verified; no model or forward pass loaded")
 PY
-  "$uv_bin" pip freeze --python "$runtime_dir/bin/python" > "$project_dir/config/runtime-specs/policy-groot17/installed-packages.txt"
+  "$uv_bin" pip freeze --python "$runtime_dir/bin/python" > "$runtime_dir/installed-packages.txt"
 fi
 if [[ "$mode" != --environment-only ]]; then
   asset_python="${GROOT_ASSET_PYTHON:-$runtime_dir/bin/python}"

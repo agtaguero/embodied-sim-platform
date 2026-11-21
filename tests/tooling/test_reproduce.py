@@ -1,0 +1,76 @@
+"""Cold installation plans, resumable material acquisition and source contracts."""
+import hashlib
+import io
+import json
+import shutil
+import subprocess
+from urllib.error import HTTPError
+
+import pytest
+
+from scripts.setup import bootstrap_tools, native_materials, reproduce
+
+
+def test_plan_in_a_checkout_without_installed_tools(tmp_path):
+    src = reproduce.ROOT
+    root = tmp_path / 'new clone'
+    for name in ('.sim-platform-root', 'scripts/setup/setup_local.sh', 'scripts/setup/reproduce.py',
+                 'scripts/setup/runtime_installation.py', 'scripts/lib/project_root.sh', 'scripts/lib/runtime_paths.sh'):
+        target = root / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(src / name, target)
+    def plan(*args):
+        output = subprocess.check_output(['bash', root / 'scripts/setup/setup_local.sh', '--plan', *args],
+                                         cwd=tmp_path, text=True, env={'PATH': '/usr/bin:/bin'})
+        return json.loads(output)['phases']
+    phases = plan('--profile', 'full')
+    assert len(phases) == len(set(phases))
+    assert set(native_materials.phase_actions()) == set(reproduce.PHASES) - reproduce.GROUPS - {'local'}
+    for phase in phases:
+        assert all(phases.index(dep) < phases.index(phase) for dep in reproduce.PHASES[phase])
+    assert {'fixtures', 'benchmarks', 'models', 'generation', 'trajectories', 'reference-clients', 'benchmark-assets'} <= set(phases)
+    assert plan('--profile', 'ci') == ['local', 'fixtures']
+    assert plan('--only', 'pusht-inputs') == ['local', 'pusht-inputs']
+    for folder in ('.runtimes', '.venv', '.cache', '.models', '.local-data'):
+        assert not (root / folder).exists()
+    assert not list(root.rglob('__pycache__'))
+
+
+@pytest.mark.parametrize('code', [200, 206, 416])
+def test_download_resumes_or_restarts_before_publishing(tmp_path, monkeypatch, code):
+    content = b'official bytes'
+    partial = tmp_path / '.model.partial'
+    partial.write_bytes(content[:5])
+    target = tmp_path / 'model'
+    requests = []
+    def open_response(request, timeout):
+        requests.append(request.get_header('Range'))
+        if code == 416 and len(requests) == 1:
+            raise HTTPError(request.full_url, 416, 'Invalid range', {}, None)
+        response = io.BytesIO(content[5:] if code == 206 else content)
+        response.status = 206 if code == 206 else 200
+        response.headers = {'Content-Range': 'bytes 5-13/14'} if code == 206 else {}
+        return response
+    monkeypatch.setattr(bootstrap_tools, 'urlopen', open_response)
+    checksum = hashlib.sha256(content).hexdigest()
+    assert bootstrap_tools.download('https://example.invalid/model', target, checksum).read_bytes() == content
+    assert not partial.exists()
+    assert bootstrap_tools.download('https://example.invalid/model', target, checksum, offline=True) == target
+    assert requests == (['bytes=5-', None] if code == 416 else ['bytes=5-'])
+    target.write_bytes(b'different')
+    with pytest.raises(ValueError, match='Existing file differs'):
+        bootstrap_tools.download('https://example.invalid/model', target, checksum)
+    assert target.read_bytes() == b'different'
+
+
+def test_mimicgen_uses_each_tasks_registered_archive_converter():
+    from scripts.setup.prepare_mimicgen_task_inputs import TASKS
+    from scripts.setup.robocasa_materials import converter
+    from scripts.setup.trajectory_materials import robocasa_tasks
+    rows = list(robocasa_tasks())
+    assert {r['task_id'] for r in rows} | {'OpenDrawer', 'CloseDrawer', 'PickPlaceCounterToSink'} == set(TASKS)
+    for task in rows:
+        module = converter(task)
+        assert callable(module.prepare_input) and callable(module.build_index)
+        if task['task_id'] == 'TurnOnBlender':
+            assert module.SOURCE_IDS['TurnOnBlender'] == task['source']['id']

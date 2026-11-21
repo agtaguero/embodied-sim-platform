@@ -11,7 +11,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 INSTALLERS = {
-    "setup_local.sh": [], "setup_runtimes.sh": ["cpu"],
+    "setup_runtimes.sh": ["cpu"],
     "setup_libero.sh": [], "setup_simpler.sh": [], "setup_octo.sh": [], "setup_robocasa.sh": [],
     "setup_robotwin.sh": [], "setup_maniskill.sh": [], "setup_pi05.sh": [],
     "setup_oft.sh": [], "setup_oft_converter.sh": [], "setup_groot17.sh": [], "setup_isaaclab.sh": [],
@@ -66,6 +66,8 @@ def workspace(tmp_path, script):
     for name in ("project_root.sh", "runtime_paths.sh"):
         shutil.copyfile(ROOT / "scripts/lib" / name, root / "scripts/lib" / name)
     shutil.copyfile(ROOT / "scripts/setup" / script, root / "scripts/setup" / script)
+    if script == "setup_local.sh":
+        shutil.copyfile(ROOT / "scripts/setup/bootstrap_tools.py", root / "scripts/setup/bootstrap_tools.py")
     if script == "setup_oft_converter.sh":
         shutil.copyfile(ROOT / "scripts/setup/runtime_installation.py", root / "scripts/setup/runtime_installation.py")
     return root
@@ -128,14 +130,14 @@ with open(os.environ['CALL_LOG'],'a') as stream:
     subprocess.run(["bash", str(root / "scripts/setup/setup_local.sh")], cwd=tmp_path,
                    env=env, text=True, capture_output=True, check=True, timeout=10)
     rows = [json.loads(line) for line in log.read_text().splitlines()]
-    assert [row["argv"][1] for row in rows] == ["venv", "pip", "ci", "run"]
+    assert [row["argv"][1] for row in rows] == ["--version", "venv", "pip", "ci", "run"]
     assert all(Path(row["argv"][0]).is_relative_to(root / ".runtimes/tools") for row in rows)
     for row in rows:
         values = row["env"]
         assert values["PYTHONPATH"] == str(root)
         assert values["PYTHONNOUSERSITE"] == "1"
-        assert values["UV_PYTHON_DOWNLOADS"] == "never"
-        assert values["UV_MANAGED_PYTHON"] == "false"
+        assert values["UV_PYTHON_DOWNLOADS"] == "automatic"
+        assert values["UV_MANAGED_PYTHON"] == "true"
         assert values["UV_LINK_MODE"] == "copy"
         assert values["HF_HUB_CACHE"] is None
         assert values["UV_PYTHON_INSTALL_DIR"] == str(root / ".runtimes/python")

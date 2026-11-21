@@ -55,7 +55,7 @@ bash "$ROOT/scripts/setup/setup_oft_converter.sh"
   "$ROOT/config/runtime-specs/policy-oft/convert_components.py" "$CHECKPOINT"
 "$RUNTIME/bin/python" "$ROOT/config/runtime-specs/policy-oft/validate_runtime.py" \
   --source "$SOURCE" --checkpoint "$CHECKPOINT" \
-  --output "$ROOT/config/runtime-specs/policy-oft/runtime-validation.json"
+  --output "$RUNTIME/runtime-validation.json"
 "$RUNTIME/bin/python" "$ROOT/config/runtime-specs/policy-oft/install_weights.py" "$CHECKPOINT" --manifest
-"$UV" pip freeze --python "$RUNTIME/bin/python" > "$ROOT/config/runtime-specs/policy-oft/installed-packages.txt"
+"$UV" pip freeze --python "$RUNTIME/bin/python" > "$RUNTIME/installed-packages.txt"
 echo "OFT inference files verified. Runtime registration requires a genuine policy inference test."

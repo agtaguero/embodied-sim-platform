@@ -8,7 +8,7 @@ sim_platform_runtime_paths "$project_dir"
 runtime_dir="$(sim_platform_env_dir "$project_dir" "maniskill")"
 uv_bin="${UV_BIN:-$project_dir/.runtimes/tools/bin/uv}"
 export UV_HTTP_TIMEOUT="${UV_HTTP_TIMEOUT:-120}"
-torch_variant=cu128
+torch_variant=""
 asset_selection=""
 assets_only=0
 ppo_evaluation=0
@@ -30,6 +30,18 @@ while (($#)); do
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
+if [[ -z "$torch_variant" && -x "$runtime_dir/bin/python" ]]; then
+  torch_variant="$("$runtime_dir/bin/python" - <<'PYTORCH'
+from importlib.metadata import PackageNotFoundError, version
+try:
+    installed = version('torch')
+except PackageNotFoundError:
+    installed = ''
+print('cpu' if installed.endswith('+cpu') else 'cu128')
+PYTORCH
+)"
+fi
+torch_variant="${torch_variant:-cu128}"
 if [[ "$assets_only" -eq 0 ]]; then
   sim_platform_require_uv "$uv_bin"
   [[ -x "$runtime_dir/bin/python" ]] || "$uv_bin" venv --python 3.12 "$runtime_dir"

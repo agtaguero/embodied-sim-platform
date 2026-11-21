@@ -5,7 +5,6 @@ project_dir="$(sim_platform_root "${BASH_SOURCE[0]}")"
 source "$project_dir/scripts/lib/runtime_paths.sh"
 sim_platform_runtime_paths "$project_dir"
 export PYTHONDONTWRITEBYTECODE=1
-export IMAGEIO_FFMPEG_EXE="$project_dir/.runtimes/tools/bin/ffmpeg"
 uv_bin="${UV_BIN:-$project_dir/.runtimes/tools/bin/uv}"
 sim_platform_require_uv "$uv_bin"
 runtime_dir="$(sim_platform_env_dir "$project_dir" "robocasa")"
@@ -29,10 +28,13 @@ cd "$project_dir"
 import importlib.metadata as metadata
 import sys
 import tempfile
+import os
+import imageio_ffmpeg
 import imageio.v2 as imageio
 import numpy as np
 from pathlib import Path
 source = Path(sys.argv[1])
+os.environ.setdefault('IMAGEIO_FFMPEG_EXE', imageio_ffmpeg.get_ffmpeg_exe())
 sys.path.insert(0, str(source / 'packages/openpi-client/src'))
 from openpi_client import image_tools, websocket_client_policy
 import tyro

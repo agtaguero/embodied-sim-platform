@@ -11,6 +11,7 @@ import importlib
 import json
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -18,8 +19,10 @@ from local_platform.generation.catalog import MIMICGEN_TASK_BINDINGS
 
 DRAWERS = ("OpenDrawer", "CloseDrawer")
 DYNAMIC_DOORS = ("OpenCabinet", "OpenFridge")
+COUNTER_TO_SINK = "PickPlaceCounterToSink"
 PICK_PLACE = tuple(task for task, _, _ in MIMICGEN_TASK_BINDINGS if task.startswith("PickPlace"))
-TASKS = DRAWERS + DYNAMIC_DOORS + PICK_PLACE
+TASKS = (*DRAWERS, COUNTER_TO_SINK, *(path.stem for path in sorted(
+    (ROOT / 'config/generation/robocasa-mimicgen-tasks').glob('*.json'))))
 
 
 def compare_demonstrations(original, candidate, *, prepared=False):
@@ -54,7 +57,8 @@ def compare_demonstrations(original, candidate, *, prepared=False):
         compare(left["data"], right["data"])
 
 
-def prepare(runtime_root, task_id, destination, *, asset_manifest_sha256=None, source_archive=None):
+def prepare(runtime_root, task_id, destination, *, asset_manifest_sha256=None, source_archive=None,
+            installed_assets=None):
     from local_platform.data_assets.dataset import atomic_json
     from local_platform.generation import software_egl
     from local_platform.generation.robocasa_shared.source_repositories import frozen_sources
@@ -70,24 +74,33 @@ def prepare(runtime_root, task_id, destination, *, asset_manifest_sha256=None, s
     if (".." in destination.parts or not destination.is_relative_to(parent) or destination == parent
             or any(p.is_symlink() for p in (destination, *destination.parents))):
         raise ValueError("Use a new directory under runtime .local-data/generation-inputs")
-    if destination.exists():
+    if destination.exists() and installed_assets is None:
         raise FileExistsError(destination)
+    selection = dict(task_id=task_id)
     if task_id in DRAWERS:
         from local_platform.generation.robocasa_mimicgen_drawers.runtime import task_binding
         from local_platform.generation.robocasa_mimicgen_drawers.source import prepare_input
         definition, task = task_binding(task_id)
         repositories = definition["sources"]
         asset_definition = definition
+    elif task_id == COUNTER_TO_SINK:
+        from local_platform.generation.robocasa_mimicgen_source import prepare_input
+        task = asset_definition = json.loads((ROOT / 'config/generation/robocasa-mimicgen.json').read_text())
+        repositories = task['sources']
+        selection = dict(source_id=task['source_id'])
     else:
         if task_id in DYNAMIC_DOORS:
             from local_platform.generation.robocasa_mimicgen_open_multi_door.runtime import task_binding
+        elif task_id in ("CloseCabinet", "CloseFridge"):
+            from local_platform.generation.robocasa_mimicgen_multi_door_runtime import task_binding
         else:
             from local_platform.generation.robocasa_mimicgen_tasks_runtime import task_binding
-        from local_platform.generation.robocasa_mimicgen_tasks_source import prepare_input
+        from scripts.setup.robocasa_materials import converter
         definition, task = task_binding(task_id)
+        prepare_input = converter(definition).prepare_input
         repositories = task["sources"]
         asset_definition = task
-    assets = robocasa_assets.identity(
+    assets = installed_assets or robocasa_assets.identity(
         root, expected_manifest_sha256=asset_manifest_sha256 or asset_definition["assets_manifest_sha256"],
         fresh=True)
     paths = {name: Path(source["path"]) for name, source in frozen_sources(root, repositories).items()}
@@ -99,7 +112,7 @@ def prepare(runtime_root, task_id, destination, *, asset_manifest_sha256=None, s
         from local_platform.generation.source_replay import checked_file
         checked_file(Path(source_archive), definition["source"], fresh=True)
         install_source(task_id, root, source_archive)
-    else:
+    elif installed_assets is None:
         old_provenance = root / task["input_provenance"]
         old = json.loads(old_provenance.read_text())
         original = Path(old["hdf5_path"])
@@ -109,19 +122,42 @@ def prepare(runtime_root, task_id, destination, *, asset_manifest_sha256=None, s
             raise ValueError("Original frozen HDF5 differs; investigate before rebuilding")
     # Existing converters rehash selected source bytes and perform the official
     # bitwise action round trip. They refuse existing destinations themselves.
-    source = prepare_input(root, task_id=task_id, output_directory=destination / "input")
+    record = destination / 'input/provenance.json'
+    if installed_assets is not None and record.is_file():
+        source = json.loads(record.read_text())
+        if (source.get('hdf5_path') != str(destination / 'input/source.hdf5')
+                or source.get('provenance_path') != str(record)
+                or file_hash(source['hdf5_path']) != source['sha256']):
+            raise ValueError('Interrupted preparation has different input bytes: ' + task_id)
+    else:
+        source = prepare_input(root, **selection, output_directory=destination / "input")
     if original is not None:
         compare_demonstrations(original, source["hdf5_path"])
+    prepared = destination / "prepared.hdf5"
+    receipt = destination / "binding-update.json"
+    if installed_assets is not None and receipt.is_file():
+        previous = json.loads(receipt.read_text())
+        update = previous['binding_update']
+        if (previous['task_id'] != task_id or previous['assets_manifest_sha256'] != assets['manifest_sha256']
+                or update['input_provenance_sha256'] != file_hash(record)
+                or update['input_sha256'] != source['sha256'] or update['prepared']['sha256'] != file_hash(prepared)):
+            raise ValueError('Prepared task receipt differs from installed bytes: ' + task_id)
+        return previous
     software_egl.configure(software_egl.identity(fresh=True))
     for name, path in paths.items():
         module = importlib.import_module(name)
         if Path(module.__file__).resolve() != (path / name / "__init__.py").resolve():
             raise ValueError("Imported official module differs: " + name)
     from mimicgen.scripts.prepare_src_dataset import prepare_src_dataset
-    prepared = destination / "prepared.hdf5"
-    prepare_src_dataset(dataset_path=source["hdf5_path"], env_interface_name=task["prepared"]["interface_name"],
-                        env_interface_type="robosuite", filter_key=None, n=10, output_path=str(prepared))
-    compare_demonstrations(source["hdf5_path"], prepared, prepared=True)
+    if prepared.exists():
+        compare_demonstrations(source["hdf5_path"], prepared, prepared=True)
+    else:
+        with TemporaryDirectory(dir=destination) as stage:
+            candidate = Path(stage) / "prepared.hdf5"
+            prepare_src_dataset(dataset_path=source["hdf5_path"], env_interface_name=task["prepared"]["interface_name"],
+                                env_interface_type="robosuite", filter_key=None, n=10, output_path=str(candidate))
+            compare_demonstrations(source["hdf5_path"], candidate, prepared=True)
+            candidate.rename(prepared)
     if file_hash(source["hdf5_path"]) != source["sha256"]:
         raise ValueError("Official preparation modified its source")
     if any(file_hash(p) != sha for p, sha in preserved.items()):
@@ -136,19 +172,41 @@ def prepare(runtime_root, task_id, destination, *, asset_manifest_sha256=None, s
                   assets_manifest_sha256=assets["manifest_sha256"])
     if source_archive is not None:
         result["published_archive_sha256"] = definition["source"]["sha256"]
-    atomic_json(destination / "binding-update.json", result)
+    atomic_json(receipt, result)
     return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("task", choices=TASKS)
+    parser.add_argument("task", choices=TASKS, nargs="?")
     parser.add_argument("--runtime-root", type=Path, required=True)
-    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--output-dir", type=Path)
+    parser.add_argument("--from-installed", action="store_true",
+                        help="Build local candidates from the released sources, with no previous run directory")
     parser.add_argument("--asset-manifest-sha256", help="Explicit reviewed asset pin when replacing a stale binding")
     parser.add_argument("--source-archive", type=Path,
                         help="Rebuild a registered PickPlace task directly from its pinned public human tar")
     args = parser.parse_args()
+    if args.from_installed:
+        from local_platform import robocasa_assets
+        from local_platform.generation.source_replay import file_hash
+        from scripts.setup.robocasa_materials import install_task
+        from scripts.setup.trajectory_materials import robocasa_tasks
+        if args.output_dir or args.source_archive or args.asset_manifest_sha256:
+            parser.error("--from-installed uses registered archives and its own output directory")
+        root = args.runtime_root.resolve()
+        entries = {row['task_id']: row for row in robocasa_tasks()}
+        assets = robocasa_assets.identity(root, expected_manifest_sha256=file_hash(root / robocasa_assets.MANIFEST), fresh=True)
+        for task_id in (args.task,) if args.task else TASKS:
+            if task_id in entries:
+                row = entries[task_id]
+                install_task(root, row, root / '.cache/downloads/registered-sources' / row['source']['sha256'])
+            destination = root / '.local-data/generation-inputs/reproduced' / task_id
+            result = prepare(root, task_id, destination, installed_assets=assets)
+            print(task_id, result['binding_update']['prepared']['sha256'], flush=True)
+        return
+    if not args.task or not args.output_dir:
+        parser.error("supply a task and --output-dir or use --from-installed")
     print(json.dumps(prepare(args.runtime_root, args.task, args.output_dir,
                              asset_manifest_sha256=args.asset_manifest_sha256,
                              source_archive=args.source_archive), ensure_ascii=False, indent=2))

@@ -12,7 +12,14 @@ React 前端、FastAPI 控制面、SQLite 持久化；仿真与模型在各自�
 
 默认地址为 http://127.0.0.1:8080，API 字段见服务的 `/docs`。
 `SIM_PLATFORM_PORT` 设置端口，`SIM_PLATFORM_DATA` 设置实例数据目录，默认 `.local-data/platform/`。
-原生环境与模型需另外安装，见[本地开发](docs/guides/local-development.md)和[运行环境](docs/guides/runtime-layout.md)。
+首次克隆到 Linux x86-64 后，安装入口会准备项目私有的 uv、Node.js 和 Python。
+要安装原生基准、第三方源码、资产、权重及登记的公开轨迹，运行：
+
+```bash
+./scripts/setup/setup_local.sh --profile full
+```
+
+可先加 `--plan` 查看阶段与依赖。宿主要求、分项安装、下载失败后的续跑和原生验收边界见[安装指南](scripts/setup/README.md)。
 
 ## 当前范围
 
@@ -24,9 +31,8 @@ React 前端、FastAPI 控制面、SQLite 持久化；仿真与模型在各自�
 | 官方文件获取、托管数据组合与导出 | [数据资产](docs/guides/data-assets.md)、[LeRobot v3](docs/lerobot-export.md) |
 | 键鼠、浏览器手柄及外部输入采集 | [示范采集](docs/guides/data-capture.md) |
 
-**当前处于结构重构后的全面重测准备阶段。** 功能接入不等于当前身份已验收；
-历史运行数据已退役，旧报告不能作为本版准入或成绩。当前限制和待办统一见
-[工程状态](docs/status.md)与[后续工作](docs/design/roadmap.md)。
+ManiSkill 的 61 个配方、RoboCasa MG60 的 60 个配方和 RoboTwin 的 100 个配方已取得原生成功回合。
+各协议的逐项读回结果、当前模型身份与待验收范围见[工程状态](docs/status.md)。
 
 ## 开发
 

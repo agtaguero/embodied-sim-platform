@@ -1,7 +1,25 @@
-# 安装与环境准备
+# 从新克隆安装
 
-`setup_local.sh` 安装控制面依赖并构建前端，`setup_benchmarks.sh` 分发各 Benchmark 的安装。
-其余 `setup_*.sh` 分别准备原生环境、模型或协议生成环境。安装目标、版本和参数保持不变。
+在 Linux x86-64 上准备 Bash、Git、系统 Python 3.10 或更新版本、GNU tar/xz 和 HTTPS 根证书。从仓库根目录运行：
 
-例如：从项目根执行 `./scripts/setup/setup_local.sh`，或从任意目录使用脚本的绝对路径。
-这些脚本可能安装依赖、下载源码或资产，不要将无参数执行当作检查。
+```bash
+./scripts/setup/setup_local.sh --profile full --plan
+./scripts/setup/setup_local.sh --profile full
+```
+
+第一条命令只列出阶段。第二条从发布方下载并校验项目工具链，创建控制面环境、构建前端，然后安装六个基准、独立生成与模型环境、固定提交的第三方源码、仿真资产、策略权重和已登记的公开轨迹。轨迹范围由 [config/generation](../../config/generation) 定义。权重、基准与资产的版本和下载规则见[运行规格](../../config/runtime-specs)。
+
+全量安装需要可访问 PyPI、GitHub、Hugging Face、PyTorch、NVIDIA 及各基准的资产源，需预留数百 GiB 磁盘。GPU 基准依赖宿主 NVIDIA 驱动、CUDA 编译工具链、C/C++ 编译器及 EGL。RoboCasa 的离线示范转换还需要 Mesa 软件 EGL。须按对应发布方要求取得受限文件的访问权。ManiSkill 的 `AssemblingKits-v1` 有已知上游可用性问题，当前状态见[工程状态](../../docs/status.md)。
+
+| 所需内容 | 命令 |
+| --- | --- |
+| 控制面、锁定的 Python 依赖、前端构建 | `./scripts/setup/setup_local.sh` |
+| 软件回归环境及固定版本 Panda 模型 | `./scripts/setup/setup_local.sh --profile ci` |
+| PushT 官方轨迹、两个控制模式、收集版本控制器及三组 PPO 权重 | `./scripts/setup/setup_local.sh --only pusht-inputs` |
+| 全部登记的模型及各自依赖 | `./scripts/setup/setup_local.sh --only models` |
+| 全部登记的轨迹及其原生转换环境 | `./scripts/setup/setup_local.sh --only trajectories` |
+| 仅下载 RoboCasa 的登记源包 | `./scripts/setup/setup_local.sh --only robocasa-archives` |
+
+`--only` 可重复指定，入口会按依赖顺序安装。失败的阶段会使命令返回非零，并在末尾列出。其他独立阶段继续执行。修复对应的网络或宿主依赖后可重跑同一命令，已校验的下载保存在项目内。控制面可通过 `./scripts/run_local.sh` 启动。
+
+运行环境、源码、权重、官方轨迹和下载缓存分别放在 `.runtimes/envs/`、`.runtimes/sources/`、`.models/`、`.local-data/source-replay/` 和 `.cache/`。RoboCasa 从公开示范生成本机 HDF5 与绑定提案，保存到 `.local-data/generation-inputs/reproduced/<任务>/binding-update.json`。原生环境路径、驱动、模型或输入身份变更后，需在目标机重新冻结并验收。各配方的发行材料和物理执行条件见[运行环境](../../docs/guides/runtime-layout.md)与[数据合成](../../docs/guides/data-generation.md)。
