@@ -24,7 +24,7 @@ function toParameters(h, selected=recipe) {
 
 test('persisted recipes render immediately while their source list loads independently', async () => {
   const h = harness('GenerationCenter.tsx', {view:'generations',refreshToken:0,showNotice(){}})
-  find(h, '/generation-recipes?background=true')[0].resolve({items:[recipe],coverage:[],catalog_status:{state:'ready',cached:true,stale:true,refreshing:true,error:null,checked_at:props.checkedAt}})
+  find(h, '/generation-recipes?background=true')[0].resolve({items:[recipe],coverage:[],catalog_revision:'old',catalog_status:{state:'ready',cached:true,stale:true,refreshing:true,error:null,checked_at:props.checkedAt}})
   await h.flush()
   assert.equal(form(h).props.recipes.length,1)
   assert.equal(form(h).props.historical,true)
@@ -32,7 +32,20 @@ test('persisted recipes render immediately while their source list loads indepen
   assert.equal(find(h,'/generations').length,0)
   assert.equal(find(h,'/datasets').length,0)
   await h.advance(2000)
-  assert.equal(find(h,'/generation-recipes?background=true').length,2)
+  const url = '/generation-recipes?background=true&known_revision=old'
+  assert.equal(find(h,'/generation-recipes?background=true').length,1)
+  const rows = form(h).props.recipes
+  find(h,url)[0].resolve({unchanged:true,catalog_revision:'old',catalog_status:{state:'ready',refreshing:true,stale:true}})
+  await h.flush()
+  assert.equal(form(h).props.recipes,rows)
+  assert.equal(form(h).props.checking,true)
+  await h.advance(2000)
+  find(h,url)[1].resolve({catalog_revision:'new',items:[{...recipe,id:'new'}],coverage:[],catalog_status:{state:'ready',refreshing:false}})
+  await h.flush()
+  assert.equal(form(h).props.recipes[0].id,'new')
+  assert.equal(form(h).props.checking,false)
+  await h.advance(2000)
+  assert.equal(find(h,url).length,2)
   h.unmount()
 })
 

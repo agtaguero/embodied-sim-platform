@@ -98,8 +98,13 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         value = self.recipe_catalog()
         return {"items": value} if isinstance(value, list) else value
 
-    def catalog_snapshot(self, *, refresh=False):
-        return self._catalog_snapshot.read(refresh=refresh)
+    def catalog_snapshot(self, *, refresh=False, known_revision=None):
+        value = self._catalog_snapshot.read(refresh=refresh)
+        status = value["catalog_status"]
+        revision = status["checked_at"] or "empty"
+        if known_revision == revision:
+            return {"catalog_status": status, "catalog_revision": revision, "unchanged": True}
+        return {**value, "catalog_revision": revision}
 
     def _current_recipe(self, recipe_id):
         # Plans/submissions always resolve freshly; presentation snapshots must

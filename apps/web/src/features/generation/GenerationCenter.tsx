@@ -12,7 +12,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { api } from '../../shared/api'
-import { usePolledResource } from '../../shared/usePolledResource'
+import { catalogPath, catalogPending, useGenerationCatalog } from './generation-catalog'
 import './generation.css'
 import GenerationCapabilitiesPanel from './GenerationCapabilitiesPanel'
 import GenerationBatchWorkbench from './GenerationBatchWorkbench'
@@ -70,7 +70,6 @@ type CatalogStatus = {
   stale?: boolean
 }
 type Catalog = { items: Recipe[]; coverage: Coverage[]; catalog_status: CatalogStatus }
-const catalogPending = (value: Catalog) => value.catalog_status.state === 'loading' || value.catalog_status.refreshing
 type GenerationPurpose = 'DATASET' | 'NATIVE_VALIDATION'
 type GenerationRequest = {
   recipe_id: string
@@ -174,12 +173,7 @@ export default function GenerationCenter({
     })
   const openDataset = (id: string) =>
     navigateWorkspace('data', 'datasets', { ...dataReturnParams(route), dataset_id: id })
-  const catalog = usePolledResource<Catalog>('/generation-recipes?background=true', {
-    enabled: page === 'recipes',
-    intervalMs: 2000,
-    refreshToken,
-    pollWhile: catalogPending,
-  })
+  const catalog = useGenerationCatalog<Catalog>(refreshToken, page === 'recipes')
   const checkingCatalog = catalog.loading || (!catalog.error && !!(catalog.data && catalogPending(catalog.data)))
   const catalogError = catalog.error || catalog.data?.catalog_status.error || ''
   useEffect(() => {
@@ -320,7 +314,7 @@ export default function GenerationCenter({
             declaredOnly={catalog.data?.catalog_status.declared_only === true}
             checkedAt={catalog.data?.catalog_status.checked_at || null}
             refreshing={catalog.refreshing || checkingCatalog}
-            onRefresh={() => void catalog.refresh('/generation-recipes?background=true&refresh=true')}
+            onRefresh={() => void catalog.refresh(catalogPath + '&refresh=true')}
             onCreated={(job) => navigateWorkspace('data', 'jobs', { job_id: job.id })}
             showNotice={showNotice}
           />

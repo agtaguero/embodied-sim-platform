@@ -18,8 +18,10 @@ UPLOAD_WRITE_BYTES = 4 * 1024**2
 
 def mount_generation_api(app, service):
     @app.get("/api/generation-recipes")
-    def recipes(background: bool = False, refresh: bool = False):
-        return service.catalog_snapshot(refresh=refresh) if background else service.catalog()
+    def recipes(background: bool = False, refresh: bool = False, known_revision: str | None = None):
+        if background:
+            return service.catalog_snapshot(refresh=refresh, known_revision=known_revision)
+        return service.catalog()
 
     @app.post("/api/generation-plans", status_code=201)
     def create_plan(spec: GenerationRequest, idempotency_key: str | None = Header(default=None)):

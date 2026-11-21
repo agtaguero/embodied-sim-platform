@@ -6,18 +6,19 @@ type Options<T> = {
   intervalMs?: number
   refreshToken?: number
   pollWhile?: (value: T) => boolean
+  read?: (path: string, signal: AbortSignal, previous?: T) => Promise<T>
 }
 
 /** One request at a time; schedule from completion, and ignore disposed responses. */
 export function usePolledResource<T>(
   path: string,
-  { enabled = true, intervalMs = 0, refreshToken = 0, pollWhile }: Options<T> = {},
+  { enabled = true, intervalMs = 0, refreshToken = 0, pollWhile, read }: Options<T> = {},
 ) {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(enabled)
   const [refreshing, setRefreshing] = useState(false)
-  const loaded = useRef(false)
+  const lastResponse = useRef<T | undefined>(undefined)
   const resourcePath = useRef(path)
   const refreshRef = useRef<(requestPath?: string) => Promise<void>>(async () => {})
   const refresh = useCallback((requestPath?: string) => refreshRef.current(requestPath), [])
@@ -25,7 +26,7 @@ export function usePolledResource<T>(
   useEffect(() => {
     if (resourcePath.current !== path) {
       resourcePath.current = path
-      loaded.current = false
+      lastResponse.current = undefined
       setData(null)
       setError('')
     }
@@ -51,15 +52,18 @@ export function usePolledResource<T>(
       if (pending) return pending
       window.clearTimeout(timer)
       controller = new AbortController()
-      setLoading(!loaded.current)
+      setLoading(lastResponse.current === undefined)
       setRefreshing(true)
       pending = (async () => {
         // Resources with a completion predicate stop on errors until explicitly retried.
         let again = !pollWhile
         try {
-          const value = await api<T>(requestPath, { signal: controller!.signal })
+          const signal = controller!.signal
+          const value = read
+            ? await read(requestPath, signal, lastResponse.current)
+            : await api<T>(requestPath, { signal })
           if (disposed || queuedPath !== null) return
-          loaded.current = true
+          lastResponse.current = value
           setData(value)
           setError('')
           again = !pollWhile || pollWhile(value)
@@ -105,7 +109,7 @@ export function usePolledResource<T>(
       window.clearTimeout(timer)
       settle([...refreshWaiters])
     }
-  }, [path, enabled, intervalMs, refreshToken, pollWhile])
+  }, [path, enabled, intervalMs, refreshToken, pollWhile, read])
 
   return { data, setData, error, loading, refreshing, refresh }
 }

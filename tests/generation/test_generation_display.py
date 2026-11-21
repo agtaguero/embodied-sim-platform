@@ -103,7 +103,7 @@ def test_restart_returns_history_while_slow_singleflight_refreshes(tmp_path):
             assert first['items'] == original['items']
             assert first['coverage'] == expected_coverage
             assert first['catalog_status'] == dict(state='ready', checked_at=original['catalog_status']['checked_at'],
-                error=None, refreshing=False, cached=True, stale=True, storage_error=None)
+                error=None, refreshing=False, cached=True, stale=True, storage_error=None, checked_recipe_count=1)
             assert not entered.is_set()
             cache.read(refresh=True)
             assert entered.wait(1)
@@ -333,7 +333,7 @@ def test_native_snapshot_exposes_only_unchecked_definitions_until_scan_finishes(
     service = display.DisplayGenerationService(manager, lambda: pytest.fail('Full catalog read'),
         recipe_resolver=lambda name: None, display_loader=display._native_catalog_loader)
     empty = {'schema_version': 'generation-catalog.v1', 'items': [], 'coverage': [],
-        'catalog_status': {'state': state, 'refreshing': state == 'loading',
+        'catalog_status': {'state': state, 'refreshing': state == 'loading', 'checked_recipe_count': 0,
             'checked_at': None, 'error': 'scan failed' if state == 'error' else None}}
     monkeypatch.setattr(service.display, 'read', lambda **kwargs: deepcopy(empty))
     try:
@@ -349,7 +349,7 @@ def test_native_snapshot_exposes_only_unchecked_definitions_until_scan_finishes(
         assert not (tmp_path/'catalog-display/last-success.json').exists()
         # A checked result is returned intact, never mixed with declarations.
         checked = display.projection(value())
-        checked['catalog_status'] = {'state': 'ready', 'refreshing': False}
+        checked['catalog_status'] = {'state': 'ready', 'refreshing': False, 'checked_recipe_count': len(checked['items'])}
         monkeypatch.setattr(service.display, 'read', lambda **kwargs: deepcopy(checked))
         assert service.catalog_snapshot() == checked
     finally:
@@ -413,4 +413,36 @@ def test_ordinary_display_polls_reuse_context_but_refresh_reads_fresh(tmp_path):
         cache.read(refresh=True)
         assert len(calls) > count
     finally:
+        cache.close()
+
+
+def test_conditional_catalog_skips_row_copy_and_observes_publication_and_invalidation(tmp_path, monkeypatch):
+    entered, release = threading.Event(), threading.Event()
+
+    def scan(_config):
+        entered.set()
+        release.wait(5)
+        return value('loaded')
+
+    cache = display.DurableCatalogDisplay(scan, lambda: {'config': {}}, tmp_path)
+    try:
+        first = cache.read()
+        assert entered.wait(2)
+        pending = cache.read(known_revision=first['catalog_revision'])
+        assert pending['unchanged'] and pending['catalog_status']['refreshing']
+        assert 'items' not in pending and 'coverage' not in pending
+        release.set()
+        ready = settled(cache)
+        revision = ready['catalog_revision']
+        assert cache.read(known_revision=first['catalog_revision'])['items'] == ready['items']
+        with monkeypatch.context() as patch:
+            patch.setattr(display, 'deepcopy', lambda value: pytest.fail('Copied catalog for an unchanged revision'))
+            same = cache.read(known_revision=revision)
+        assert same['unchanged'] and not same['catalog_status']['refreshing']
+        cache.invalidate()
+        restored = cache.read(known_revision=revision)
+        assert restored['catalog_revision'] != revision
+        assert restored['items'] == ready['items']
+    finally:
+        release.set()
         cache.close()

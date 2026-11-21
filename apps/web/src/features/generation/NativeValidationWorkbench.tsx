@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { needsDataset, useSourceDatasets } from './source-datasets'
 import { api } from '../../shared/api'
-import { usePolledResource } from '../../shared/usePolledResource'
+import { catalogPath, catalogPending, useGenerationCatalog } from './generation-catalog'
 import { useDataDraft } from '../data/data-workspace-state'
 import { workspaceHref } from '../../shared/workspace-navigation'
 import './GenerationBatchWorkbench.css'
@@ -65,8 +65,6 @@ type BatchBody = {
 }
 type Group = { body: BatchBody; key: string; id?: string; attempted?: boolean; error?: string }
 type Submission = { signature: string; groups: Group[] }
-const catalogPath = '/generation-recipes?background=true'
-const pendingCatalog = (value: Catalog) => value.catalog_status.state === 'loading' || value.catalog_status.refreshing
 const fail = (error: unknown) => (error instanceof Error ? error.message : '请求失败')
 const methods: Record<string, string> = {
   SCRIPT_PLANNER: '专家脚本／规划',
@@ -104,7 +102,7 @@ function groupsFor(name: string, plans: Plan[]): Group[] {
 }
 
 export default function NativeValidationWorkbench({ refreshToken = 0 }: { refreshToken?: number }) {
-  const catalog = usePolledResource<Catalog>(catalogPath, { refreshToken, intervalMs: 2000, pollWhile: pendingCatalog })
+  const catalog = useGenerationCatalog<Catalog>(refreshToken)
   const [selection, setSelection] = useDataDraft<string[]>('native-validation:selection', [])
   const [sources, setSources] = useDataDraft<Record<string, string>>('native-validation:sources', {})
   const [budget, setBudget] = useDataDraft<Budget>('native-validation:budget', {
@@ -154,7 +152,7 @@ export default function NativeValidationWorkbench({ refreshToken = 0 }: { refres
     refreshToken,
   )
   const catalogError = catalog.error || catalog.data?.catalog_status.error
-  const checking = catalog.loading || catalog.refreshing || !!(catalog.data && pendingCatalog(catalog.data))
+  const checking = catalog.loading || catalog.refreshing || !!(catalog.data && catalogPending(catalog.data))
   const missingCatalog = !recipes.length
   const checked = prepared?.signature === signature ? prepared.items : []
   const plans = checked.filter((item) => item.plan?.status === 'READY').map((item) => item.plan!)

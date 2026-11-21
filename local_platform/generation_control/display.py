@@ -636,11 +636,13 @@ class DurableCatalogDisplay:
         self._key = self._value = self._checked_at = self._last_attempt = None
         self._error = self._storage_error = None
         self._epoch = 0
+        self._revision = uuid.uuid4().hex
         self._restoring = None
         self._closed = self._running = self._cached = False
 
     def _reset(self, key):
         self._epoch += 1
+        self._revision = uuid.uuid4().hex
         self._observed_hint = self._hint_until = None
         self._key = key
         self._value = self._checked_at = self._last_attempt = None
@@ -654,11 +656,15 @@ class DurableCatalogDisplay:
         if self._invalidated is not None:
             self._invalidated()
 
-    def _snapshot(self):
+    def _snapshot(self, known_revision=None):
         """Caller holds _lock; this method performs no storage or context I/O."""
         expired = self._last_attempt is None or self._clock() - self._last_attempt >= self._ttl
-        result = deepcopy(self._value) if self._value is not None else {
-            'schema_version': 'generation-catalog.v1', 'items': [], 'coverage': []}
+        if known_revision == self._revision:
+            result = {'unchanged': True}
+        else:
+            result = deepcopy(self._value) if self._value is not None else {
+                'schema_version': 'generation-catalog.v1', 'items': [], 'coverage': []}
+        result['catalog_revision'] = self._revision
         message = '生成能力目录服务已停止' if self._closed else self._error
         refreshing = (self._running or self._restoring is not None) and not self._closed
         result['catalog_status'] = {
@@ -667,16 +673,17 @@ class DurableCatalogDisplay:
             'refreshing': refreshing, 'cached': self._cached,
             'stale': self._cached or expired or bool(message) or refreshing,
             'storage_error': self._storage_error,
+            'checked_recipe_count': len(self._value['items']) if self._value is not None else 0,
         }
         return result
 
-    def read(self, *, refresh=False):
+    def read(self, *, refresh=False, known_revision=None):
         # Display polls can reuse a recent key. Explicit refresh and the strict
         # execution path check the current context. Only one caller restores a new key.
         for _ in range(3):
             with self._lock:
                 if self._closed:
-                    return self._snapshot()
+                    return self._snapshot(known_revision)
                 observed_epoch = self._epoch
             try:
                 hint = self._context_hint() if self._context_hint else None
@@ -693,7 +700,7 @@ class DurableCatalogDisplay:
             restore = None
             with self._lock:
                 if self._closed:
-                    return self._snapshot()
+                    return self._snapshot(known_revision)
                 if observed_epoch != self._epoch:
                     continue
                 if error:
@@ -710,16 +717,17 @@ class DurableCatalogDisplay:
                 saved = self._store.read(key)
                 with self._lock:
                     if self._closed:
-                        return self._snapshot()
+                        return self._snapshot(known_revision)
                     if self._restoring != restore or self._epoch != epoch:
                         continue
                     self._restoring = None
                     if saved is not None:
                         self._value, self._checked_at = saved
+                        self._revision = uuid.uuid4().hex
                         self._cached = True
             with self._lock:
                 if self._closed:
-                    return self._snapshot()
+                    return self._snapshot(known_revision)
                 if self._epoch != epoch:
                     continue
                 # TTL only marks the snapshot stale; subsequent scans require an
@@ -734,10 +742,10 @@ class DurableCatalogDisplay:
                                          daemon=True, name='generation-catalog-display').start()
                     except RuntimeError as exc:
                         self._running, self._error = False, str(exc)
-                return self._snapshot()
+                return self._snapshot(known_revision)
         return {'schema_version': 'generation-catalog.v1', 'items': [], 'coverage': [],
                 'catalog_status': {'state': 'error', 'checked_at': None, 'error': '目录配置正在变化，请重试',
-                    'refreshing': False, 'cached': False, 'stale': True, 'storage_error': None}}
+                    'refreshing': False, 'cached': False, 'stale': True, 'storage_error': None, 'checked_recipe_count': 0}}
 
     def _matches(self, epoch, key):
         return not self._closed and epoch == self._epoch and key == self._key
@@ -764,6 +772,7 @@ class DurableCatalogDisplay:
                 self._running = False
                 return
             self._value, self._cached = value, False
+            self._revision = uuid.uuid4().hex
             self._checked_at = checked_at = datetime.now(timezone.utc).isoformat()
             self._storage_error = None
 
@@ -795,6 +804,7 @@ class DurableCatalogDisplay:
     def stop(self):
         with self._lock:
             self._closed = True
+            self._revision = uuid.uuid4().hex
             self._epoch += 1
             self._restoring = None
         if isinstance(self._loader, CatalogProcessLoader):
@@ -847,10 +857,14 @@ class DisplayGenerationService(GenerationService):
         self._select_display()
         return self._strict_reads.read() if self._strict_reads is not None else super().catalog()
 
-    def catalog_snapshot(self, *, refresh=False):
+    def catalog_snapshot(self, *, refresh=False, known_revision=None):
         self._select_display()
-        result = self.display.read(refresh=refresh)
-        if self._strict_reads is not None and not self.stop.is_set() and not result['items']:
+        result = self.display.read(refresh=refresh, known_revision=known_revision)
+        status = result['catalog_status']
+        if self._strict_reads is not None and not self.stop.is_set() and status['checked_recipe_count'] == 0:
+            status['declared_only'] = True
+            if result.get('unchanged'):
+                return result
             # Definitions let the validation workbench select a recipe while a
             # full scan is pending or failed. They contain no execution identity
             # or admission evidence and are never persisted as a checked scan.
@@ -860,7 +874,6 @@ class DisplayGenerationService(GenerationService):
                 reason='依赖与原生验收尚未检查，请执行实时预检')
                 for recipe, _ in recipe_definitions()]})
             result['items'] = declared['items']
-            result['catalog_status']['declared_only'] = True
         return result
 
     def close(self):

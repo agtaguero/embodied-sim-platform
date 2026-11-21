@@ -236,6 +236,11 @@ def test_default_http_stays_strict_and_background_projection_is_opt_in(tmp_path,
             assert first["catalog_status"]["state"] in {"loading", "ready"}
             ready = settled(service._catalog_snapshot)
             assert "execution" not in ready["items"][0]
+            path = "/api/generation-recipes?background=true"
+            checked = client.get(path).json()
+            repeat = client.get(path, params={"background": True, "known_revision": checked["catalog_revision"]}).json()
+            assert repeat == {"catalog_status": checked["catalog_status"],
+                              "catalog_revision": checked["catalog_revision"], "unchanged": True}
             recipes[0]["identity_sha256"] = "new"
             again = client.get("/api/generation-recipes").json()
             assert again["items"][0]["identity_sha256"] == "new"
