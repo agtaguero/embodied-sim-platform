@@ -7,7 +7,7 @@ source "$ROOT/scripts/lib/runtime_paths.sh"
 sim_platform_runtime_paths "$ROOT"
 UV="${UV:-${UV_BIN:-$ROOT/.runtimes/tools/bin/uv}}"
 sim_platform_require_uv "$UV"
-OFT_PYTHON="${OFT_PYTHON:-$ROOT/.runtimes/python/cpython-3.10.12-linux-x86_64-gnu/bin/python3.10}"
+base_python="${OFT_PYTHON:-$UV_PYTHON_INSTALL_DIR/cpython-3.10.12-linux-x86_64-gnu/bin/python3.10}"
 OFT_CONVERTER_PYTHON="$ROOT/.runtimes/envs/oft-converter/bin/python"
 RUNTIME="$(sim_platform_env_dir "$ROOT" "policy-oft")"
 SOURCE="$(sim_platform_source_dir "$ROOT" "oft-source")"
@@ -34,7 +34,8 @@ mkdir -p "$ROOT/.runtimes/envs" "$ROOT/.runtimes/sources" "$ROOT/.runtimes/overl
 checkout https://github.com/moojink/openvla-oft.git "$SOURCE" e4287e94541f459edc4feabc4e181f537cd569a8
 checkout https://github.com/moojink/transformers-openvla-oft.git "$TRANSFORMERS_SOURCE" bc339d9ad707454c0c115970db43c260067c61ab
 if [[ ! -x "$RUNTIME/bin/python" ]]; then
-  "$UV" venv --python "$OFT_PYTHON" "$RUNTIME"
+  if [[ ! -x "$base_python" && -z "${OFT_PYTHON:-}" ]]; then "$UV" python install 3.10.12; fi
+  "$UV" venv --python "$base_python" "$RUNTIME"
 fi
 "$RUNTIME/bin/python" -c 'import sys; assert sys.version_info[:2] == (3,10), "OFT requires Python 3.10"'
 "$UV" pip install --python "$RUNTIME/bin/python" \

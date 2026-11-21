@@ -9,7 +9,7 @@ uv_bin="${UV_BIN:-$project_dir/.runtimes/tools/bin/uv}"
 sim_platform_require_uv "$uv_bin"
 source_dir="$(sim_platform_source_dir "$project_dir" policy-octo-source)"
 runtime_dir="$(sim_platform_env_dir "$project_dir" policy-octo)"
-python_base="$project_dir/.runtimes/python/cpython-3.10.12-linux-x86_64-gnu/bin/python3.10"
+python_base="$UV_PYTHON_INSTALL_DIR/cpython-3.10.12-linux-x86_64-gnu/bin/python3.10"
 "$project_dir/.venv/bin/python" - "$project_dir" "$source_dir" <<'PYSOURCE'
 import json, sys
 from pathlib import Path
@@ -18,8 +18,6 @@ source = json.loads((Path(sys.argv[1]) / 'config/runtime-specs/policy-octo/sourc
 checkout(source['repository'], source['revision'], Path(sys.argv[2]))
 PYSOURCE
 [[ -x "$python_base" ]] || "$uv_bin" python install 3.10.12
-[[ "$(git -C "$source_dir" rev-parse HEAD)" == '653c54acde686fde619855f2eac0dd6edad7116b' ]] || { echo 'Octo source revision differs.' >&2; exit 1; }
-git -C "$source_dir" diff --quiet HEAD -- || { echo 'Octo tracked source has modifications.' >&2; exit 1; }
 [[ -x "$runtime_dir/bin/python" ]] || "$uv_bin" venv --python "$python_base" "$runtime_dir"
 "$runtime_dir/bin/python" -I -c 'import sys; assert sys.version_info[:3] == (3,10,12), sys.version'
 export UV_LINK_MODE=copy

@@ -274,7 +274,8 @@ def test_oft_converter_uses_independent_cpu_environment_and_offline_first(tmp_pa
     specification = root / 'config/runtime-specs/policy-oft'
     specification.mkdir(parents=True)
     shutil.copyfile(ROOT / 'config/runtime-specs/policy-oft/converter-requirements.txt', specification / 'converter-requirements.txt')
-    base = root / '.runtimes/python/cpython-3.12.14-linux-x86_64-gnu/bin/python3.12'
+    python_root = tmp_path / 'retained Python' if offline_available else root / '.runtimes/python'
+    base = python_root / 'cpython-3.12.14-linux-x86_64-gnu/bin/python3.12'
     executable(base, '#!/bin/sh\nexec "' + sys.executable + '" "$@"\n')
     log = tmp_path / 'converter-calls.jsonl'
     recorder = '''#!/usr/bin/python3
@@ -291,6 +292,8 @@ if '--offline' in args and os.environ['OFFLINE_AVAILABLE']=='0':
 '''
     executable(root / '.runtimes/tools/bin/uv', recorder)
     env = environment(tmp_path)
+    if offline_available:
+        env['UV_PYTHON_INSTALL_DIR'] = str(python_root)
     env.update(CALL_LOG=str(log), OFFLINE_AVAILABLE=str(int(offline_available)),
                OFT_CONVERTER_OFFLINE_ONLY=str(int(offline_only)))
     result = subprocess.run(['bash', str(root / 'scripts/setup/setup_oft_converter.sh')],

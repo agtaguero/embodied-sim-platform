@@ -8,9 +8,12 @@ sim_platform_runtime_paths "$project_dir"
 uv_bin="${UV_BIN:-${UV:-$project_dir/.runtimes/tools/bin/uv}}"
 sim_platform_require_uv "$uv_bin"
 runtime_dir="$(sim_platform_env_dir "$project_dir" "oft-converter")"
-base_python="${OFT_CONVERTER_BASE_PYTHON:-$project_dir/.runtimes/python/cpython-3.12.14-linux-x86_64-gnu/bin/python3.12}"
+base_python="${OFT_CONVERTER_BASE_PYTHON:-$UV_PYTHON_INSTALL_DIR/cpython-3.12.14-linux-x86_64-gnu/bin/python3.12}"
 requirements="$project_dir/config/runtime-specs/policy-oft/converter-requirements.txt"
 export UV_LINK_MODE=copy
+if [[ ! -x "$base_python" && -z "${OFT_CONVERTER_BASE_PYTHON:-}" && "${OFT_CONVERTER_OFFLINE_ONLY:-0}" != 1 ]]; then
+  "$uv_bin" python install 3.12.14
+fi
 [[ -x "$base_python" ]] || { echo "Missing project converter Python: $base_python" >&2; exit 1; }
 if [[ ! -x "$runtime_dir/bin/python" ]]; then
   "$uv_bin" venv --python "$base_python" "$runtime_dir"
