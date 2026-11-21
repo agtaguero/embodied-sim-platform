@@ -44,6 +44,7 @@ fi
 torch_variant="${torch_variant:-cu128}"
 if [[ "$assets_only" -eq 0 ]]; then
   sim_platform_require_uv "$uv_bin"
+  python3 -B "$project_dir/scripts/setup/native_materials.py" maniskill-host
   [[ -x "$runtime_dir/bin/python" ]] || "$uv_bin" venv --python 3.12 "$runtime_dir"
   # The existing lock contains CPU torch; filter that one line so CUDA is not
   # silently replaced while installing the remaining pinned packages.

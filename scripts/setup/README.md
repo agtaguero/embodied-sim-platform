@@ -11,6 +11,8 @@
 
 全量安装需要可访问 PyPI、GitHub、Hugging Face、PyTorch、NVIDIA 及各基准的资产源，需预留数百 GiB 磁盘。GPU 基准依赖宿主 NVIDIA 驱动、C/C++ 编译器及 EGL。RoboTwin 构建 cuRobo 时优先使用已配置的 CUDA 工具链，缺少 `nvcc` 时会把固定的 NVIDIA 编译组件安装到 `.runtimes/tools/cuda-12.8.1`。编译默认同时运行两个作业，可用 `MAX_JOBS` 调整。受限文件需要发布方授权，ManiSkill 的 `AssemblingKits-v1` 源站状态见[工程状态](../../docs/status.md)。
 
+ManiSkill 在下载 Python 包前检查 OpenCV 注册任务所需的 OpenGL 和 GLib 运行库。Ubuntu 和 Debian 缺库时安装器会使用 root 或 sudo 安装 `libgl1` 和 `libglib2.0-0`。
+
 ManiSkill、RoboTwin、RoboDojo 和 Isaac 的安装阶段默认最多同时下载四个 Python 包，HTTP 读取超时为 120 秒。可通过 `UV_CONCURRENT_DOWNLOADS` 和 `UV_HTTP_TIMEOUT` 调整。登记了大小与 SHA-256 的轨迹原包在连接提前结束时从已收到的字节继续下载，整包校验通过后才导入。
 
 软件回归、LIBERO 源回放和 RoboCasa 轨迹转换共用 Mesa 软件 EGL。安装入口会检查驱动，在 Ubuntu 和 Debian 上通过系统 apt 补齐缺少的运行库，普通用户需要 sudo 权限。其他发行版需预装 Mesa EGL 和软件 DRI 驱动。已有可用驱动的主机直接复用。

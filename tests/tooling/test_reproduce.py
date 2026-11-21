@@ -150,6 +150,24 @@ def test_mesa_reuses_host_driver_and_verifies_new_install(monkeypatch):
     assert calls[3:] == ['probe', 'probe']
 
 
+def test_maniskill_installs_opencv_host_libraries_before_using_them(monkeypatch):
+    installed = []
+    loaded = []
+    def load(library):
+        loaded.append(library)
+        if library == 'libgthread-2.0.so.0' and not installed:
+            raise OSError(library)
+    monkeypatch.setattr(native_materials.ctypes, 'CDLL', load)
+    monkeypatch.setattr(native_materials.platform, 'freedesktop_os_release', lambda: {'ID': 'ubuntu'})
+    monkeypatch.setattr(native_materials.os, 'geteuid', lambda: 0)
+    monkeypatch.setattr(native_materials, 'run', lambda *args: installed.append(args))
+    native_materials.maniskill_host()
+    native_materials.maniskill_host()
+    assert installed == [('/usr/bin/apt-get', 'update'),
+                         ('/usr/bin/apt-get', 'install', '-y', '--no-install-recommends', 'libgl1', 'libglib2.0-0')]
+    assert loaded == ['libGL.so.1', 'libgthread-2.0.so.0'] * 3
+
+
 @pytest.mark.parametrize('error', ['', 'error while loading shared libraries: libnss3.so', 'browser launch denied'])
 def test_browser_installs_host_packages_only_for_missing_libraries(monkeypatch, error):
     monkeypatch.delenv('PLAYWRIGHT_CHROMIUM', raising=False)

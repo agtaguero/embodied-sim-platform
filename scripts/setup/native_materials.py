@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import ctypes
 import json
 import os
 from pathlib import Path
@@ -40,21 +41,33 @@ def runtime(name, version):
     return python
 
 
-def mesa():
+def ensure_host_packages(probe, packages):
     try:
-        driver_configuration()
+        probe()
         return
     except (ValueError, OSError) as exc:
         if platform.freedesktop_os_release().get('ID') not in {'debian', 'ubuntu'}:
-            raise RuntimeError('Install the Mesa EGL vendor and software DRI driver for this distribution') from exc
+            raise RuntimeError(f'Install the system libraries for {", ".join(packages)}: {exc}') from exc
     apt = ['/usr/bin/apt-get']
     if os.geteuid() != 0:
         if not os.access('/usr/bin/sudo', os.X_OK):
-            raise RuntimeError('Mesa EGL installation requires sudo or preinstalled libegl1, libegl-mesa0, libgl1-mesa-dri and libopengl0')
+            raise RuntimeError(f'Install {", ".join(packages)} as root or make sudo available')
         apt.insert(0, '/usr/bin/sudo')
     run(*apt, 'update')
-    run(*apt, 'install', '-y', '--no-install-recommends', 'libegl1', 'libegl-mesa0', 'libgl1-mesa-dri', 'libopengl0')
-    driver_configuration()
+    run(*apt, 'install', '-y', '--no-install-recommends', *packages)
+    probe()
+
+
+def mesa():
+    ensure_host_packages(driver_configuration, ('libegl1', 'libegl-mesa0', 'libgl1-mesa-dri', 'libopengl0'))
+
+
+def maniskill_host():
+    def probe():
+        # Registering ManiSkill's digital twins imports the published OpenCV wheel.
+        ctypes.CDLL('libGL.so.1')
+        ctypes.CDLL('libgthread-2.0.so.0')
+    ensure_host_packages(probe, ('libgl1', 'libglib2.0-0'))
 
 
 def fixtures():
@@ -256,7 +269,7 @@ def phase_actions():
 
 
 if __name__ == '__main__':
-    actions = phase_actions()
+    actions = {**phase_actions(), 'maniskill-host': maniskill_host}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('phase', choices=actions)
     actions[parser.parse_args().phase]()
