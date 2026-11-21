@@ -19,20 +19,15 @@ export HF_HUB_DISABLE_XET=1
 export UV_HTTP_TIMEOUT=120
 export UV_CONCURRENT_DOWNLOADS=2
 
-checkout() {
-  local repository="$1" destination="$2" revision="$3"
-  if [[ ! -d "$destination" ]]; then
-    git clone --filter=blob:none --no-checkout "$repository" "$destination"
-    git -C "$destination" fetch origin "$revision"
-    git -C "$destination" checkout --detach "$revision"
-  fi
-  [[ "$(git -C "$destination" rev-parse HEAD)" == "$revision" ]]
-  [[ -z "$(git -C "$destination" status --porcelain --untracked-files=no)" ]]
-}
-
 mkdir -p "$ROOT/.runtimes/envs" "$ROOT/.runtimes/sources" "$ROOT/.runtimes/overlays" "$CHECKPOINT"
-checkout https://github.com/moojink/openvla-oft.git "$SOURCE" e4287e94541f459edc4feabc4e181f537cd569a8
-checkout https://github.com/moojink/transformers-openvla-oft.git "$TRANSFORMERS_SOURCE" bc339d9ad707454c0c115970db43c260067c61ab
+python3 -B - "$ROOT" "$SOURCE" "$TRANSFORMERS_SOURCE" <<'PY'
+from pathlib import Path
+import sys
+sys.path.insert(0, sys.argv[1])
+from scripts.setup.bootstrap_tools import checkout
+checkout('https://github.com/moojink/openvla-oft.git', 'e4287e94541f459edc4feabc4e181f537cd569a8', Path(sys.argv[2]))
+checkout('https://github.com/moojink/transformers-openvla-oft.git', 'bc339d9ad707454c0c115970db43c260067c61ab', Path(sys.argv[3]))
+PY
 if [[ ! -x "$RUNTIME/bin/python" ]]; then
   if [[ ! -x "$base_python" && -z "${OFT_PYTHON:-}" ]]; then "$UV" python install 3.10.12; fi
   "$UV" venv --python "$base_python" "$RUNTIME"

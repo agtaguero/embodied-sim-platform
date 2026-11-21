@@ -137,7 +137,9 @@ def checkout(repository, revision, target, *, submodules=False, sparse=None):
             git('checkout', '--quiet', '--detach', revision)
             if submodules:
                 git('submodule', 'update', '--init', '--recursive', '--depth=1')
-            stage.rename(target)
+            with directory_lock(target.parent):
+                if not target.exists():
+                    stage.rename(target)
     head = subprocess.check_output(['git', '-C', target, 'rev-parse', 'HEAD'], text=True).strip()
     if head != revision:
         raise ValueError(f'Existing source has revision {head}, expected {revision}: {target}')

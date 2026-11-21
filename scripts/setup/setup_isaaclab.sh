@@ -10,27 +10,23 @@ uv_bin="${UV_BIN:-$project_dir/.runtimes/tools/bin/uv}"
 runtime_dir="$(sim_platform_env_dir "$project_dir" "isaaclab")"
 base_dir="$(sim_platform_env_dir "$project_dir" "isaacsim-6.2")"
 source_dir="$(sim_platform_source_dir "$project_dir" "isaaclab-source")"
-revision="4b081ff69eee56bb65137b762f2d265eb92ec36e"
 sim_platform_require_uv "$uv_bin"
 if [[ ! -x "$base_dir/bin/python" ]]; then
   echo 'First install the pinned base with scripts/setup/setup_runtimes.sh isaacsim-6.2.' >&2
   exit 1
 fi
-"$base_dir/bin/python" - <<'PY'
-import importlib.metadata as m, sys
+"$base_dir/bin/python" - "$project_dir" "$source_dir" <<'PY'
+import importlib.metadata as m, json, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+sys.path.insert(0, str(root))
+from scripts.setup.bootstrap_tools import checkout
 assert sys.version_info[:2] == (3, 12), 'The base must use Python 3.12'
 for name, version in {'isaacsim':'6.2.0.0','newton':'1.6.1','torch':'2.11.0'}.items():
     assert m.version(name) == version, f'{name} must be {version}'
+spec = json.loads((root / 'config/runtime-specs/isaaclab/source.json').read_text())
+checkout(spec['repository'], spec['revision'], Path(sys.argv[2]))
 PY
-if [[ ! -d "$source_dir" ]]; then
-  git clone --filter=blob:none --no-checkout --single-branch --branch release/3.0.0 \
-    https://github.com/isaac-sim/IsaacLab.git "$source_dir"
-  git -C "$source_dir" checkout --detach "$revision"
-fi
-if [[ "$(git -C "$source_dir" rev-parse HEAD)" != "$revision" || -n "$(git -C "$source_dir" status --porcelain --untracked-files=no)" ]]; then
-  echo 'Existing Isaac Lab source differs from its frozen revision; refusing to reset it.' >&2
-  exit 1
-fi
 if [[ ! -x "$runtime_dir/bin/python" ]]; then
   "$uv_bin" venv --python "$base_dir/bin/python" "$runtime_dir"
 fi

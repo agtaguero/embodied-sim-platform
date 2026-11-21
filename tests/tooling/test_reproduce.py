@@ -1,15 +1,45 @@
 """Cold installation plans, resumable material acquisition and source contracts."""
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import io
 import json
 import shutil
 import subprocess
 import sys
+from threading import Barrier
 from urllib.error import HTTPError
 
 import pytest
 
 from scripts.setup import bootstrap_tools, native_materials, reproduce
+
+
+def test_simultaneous_fixed_checkouts_reuse_the_published_source(tmp_path, monkeypatch):
+    upstream, target = tmp_path / 'upstream', tmp_path / 'shared checkout'
+    subprocess.run(['git', 'init', '-q', upstream], check=True)
+    (upstream / 'source').write_text('release')
+    subprocess.run(['git', '-C', upstream, 'add', 'source'], check=True)
+    subprocess.run(['git', '-C', upstream, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                    '-c', 'commit.gpgsign=false', 'commit', '-qm', 'release'], check=True)
+    revision = subprocess.check_output(['git', '-C', upstream, 'rev-parse', 'HEAD'], text=True).strip()
+    barrier, run = Barrier(2), subprocess.run
+    def concurrent_fetch(args, **kwargs):
+        result = run(args, **kwargs)
+        if 'fetch' in args:
+            barrier.wait(timeout=10)
+        return result
+    monkeypatch.setattr(subprocess, 'run', concurrent_fetch)
+    def install():
+        bootstrap_tools.checkout(upstream.as_uri(), revision, target)
+    with ThreadPoolExecutor(2) as pool:
+        calls = [pool.submit(install) for _ in range(2)]
+        for call in calls:
+            call.result()
+    assert (target / 'source').read_text() == 'release'
+    (target / 'source').write_text('local edit')
+    with pytest.raises(subprocess.CalledProcessError):
+        install()
+    assert (target / 'source').read_text() == 'local edit'
 
 
 def test_plan_in_a_checkout_without_installed_tools(tmp_path):
