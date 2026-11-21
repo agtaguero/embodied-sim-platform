@@ -90,6 +90,6 @@ if [[ "$torch_variant" == cu128 && "$assets_only" -eq 0 ]]; then
   "$runtime_dir/bin/python" -m local_platform.runners.maniskill --gpu-libraries
 fi
 if [[ -n "$asset_selection" ]]; then
-  "$runtime_dir/bin/python" -m local_platform.runners.maniskill --assets "$asset_selection"
+  "$runtime_dir/bin/python" -m scripts.setup.maniskill_archives "$asset_selection"
 fi
 "$runtime_dir/bin/python" -c 'from local_platform.runners.maniskill import runtime_status; import json,sys; s=runtime_status(sys.executable); print(json.dumps(s,ensure_ascii=False,indent=2)); sys.exit(0 if s["available"] else 1)'

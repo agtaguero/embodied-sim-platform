@@ -42,8 +42,9 @@ uses NVIDIA's documented upstream 2.8.3 wheel for Python 3.12 and torch 2.9.
 `prepare_environment.py` obtains these three wheels from the pinned official
 `uv.lock`, verifies every full-file SHA256, and can reuse verified wheels in
 `.cache/wheels/groot17`, with incomplete wheel downloads under
-`.cache/downloads/groot17-wheels`. Missing wheels use at most eight HTTPS connections.
-Their exact URL/hash identities are recorded in `pinned-wheels.json`; the
+`.cache/downloads/groot17-wheels` when using aria2. The standard-library downloader
+resumes a partial file in the wheelhouse when aria2 is unavailable. Both read the
+committed URL, digest and byte length from `pinned-wheels.json`. The
 resolved installed package list is recorded separately. The final import check
 requires the full CUDA build versions above and does not load a model or allocate
 a GPU context.

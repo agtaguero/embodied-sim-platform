@@ -2,25 +2,33 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import importlib.metadata
 import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import time
 import tomllib
 from urllib.parse import unquote, urlsplit
 
-PINNED = {"torch": "2.9.0+cu128", "torchvision": "0.24.0+cu128", "flash-attn": "2.8.3"}
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from scripts.setup.bootstrap_tools import download, sha256
 
 
-def sha256(path):
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(8 * 1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
+def official_wheels(project, lock):
+    wheels = json.loads((project / "config/runtime-specs/policy-groot17/pinned-wheels.json").read_text())
+    if [entry["package"] for entry in wheels] != ["torch", "torchvision", "flash-attn"]:
+        raise ValueError("Incomplete GR00T wheel specification")
+    for entry in wheels:
+        name = entry["package"]
+        matches = [wheel for package in lock["package"]
+                   if package["name"] == name and package["version"] == entry["version"]
+                   for wheel in package.get("wheels", []) if wheel.get("url") == entry["url"]]
+        if (len(matches) != 1 or matches[0]["hash"] != "sha256:" + entry["sha256"]
+                or matches[0].get("size", entry["size_bytes"]) != entry["size_bytes"]):
+            raise ValueError(f"Released {name} wheel differs from the official source lock")
+    return wheels
 
 
 def main():
@@ -45,28 +53,17 @@ def main():
     stage = project / ".cache/downloads/groot17-wheels"
     wheelhouse.mkdir(parents=True, exist_ok=True)
     stage.mkdir(parents=True, exist_ok=True)
-    selected = []
-    for name, version in PINNED.items():
-        candidates = [wheel for package in lock["package"]
-            if package["name"] == name and package["version"] == version
-            for wheel in package.get("wheels", [])
-            if "url" in wheel and "cp312" in wheel["url"] and "x86_64" in wheel["url"]
-            and ("manylinux" in wheel["url"] or "linux_x86_64" in wheel["url"])]
-        if len(candidates) != 1:
-            raise ValueError(f"Expected exactly one official CPython 3.12 Linux wheel for {name}")
-        wheel = candidates[0]
+    wheels = official_wheels(project, lock)
+    for wheel in wheels:
+        name, version, expected = wheel["package"], wheel["version"], wheel["sha256"]
         filename = unquote(urlsplit(wheel["url"]).path.rsplit("/", 1)[-1])
-        expected = wheel["hash"].removeprefix("sha256:")
         path = wheelhouse / filename
-        if path.is_file() and sha256(path) != expected:
-            raise ValueError(f"Existing local {name} wheel does not match the official SHA256")
-        if not path.is_file():
-            if not shutil.which("aria2c"):
-                # uv enforces the same lock hash when the ranged downloader is absent.
-                subprocess.run([str(args.uv), "pip", "install", "--python", str(runtime),
-                    "--no-deps", wheel["url"] + "#sha256=" + expected], check=True)
-                selected.append({"package": name, "version": version, "url": wheel["url"], "sha256": expected})
-                continue
+        if path.is_file():
+            if sha256(path) != expected:
+                raise ValueError(f"Existing local {name} wheel does not match the official SHA256")
+        elif not shutil.which("aria2c"):
+            download(wheel["url"], path, expected)
+        else:
             partial = stage / filename
             command = ["aria2c", "--continue=true", f"--max-connection-per-server={args.connections}",
                 f"--split={args.connections}", "--min-split-size=4M", "--max-concurrent-downloads=1",
@@ -87,13 +84,12 @@ def main():
             if sha256(partial) != expected:
                 raise ValueError(f"Official {name} wheel hash mismatch")
             partial.replace(path)
+        if path.stat().st_size != wheel["size_bytes"]:
+            raise ValueError(f"Official {name} wheel size mismatch")
         subprocess.run([str(args.uv), "pip", "install", "--python", str(runtime), "--no-deps", str(path)], check=True)
-        selected.append({"package": name, "version": version, "url": wheel["url"],
-                         "sha256": expected, "size_bytes": path.stat().st_size})
-    for name, version in PINNED.items():
-        if importlib.metadata.version(name) != version:
-            raise ValueError(f"Installed {name} differs from its exact official build")
-    (project / "config/runtime-specs/policy-groot17/pinned-wheels.json").write_text(json.dumps(selected, indent=2) + "\n")
+    for wheel in wheels:
+        if importlib.metadata.version(wheel["package"]) != wheel["version"]:
+            raise ValueError(f"Installed {wheel['package']} differs from its exact official build")
     print("Exact official CUDA wheels installed; no models loaded or GPU context allocated.", flush=True)
 
 

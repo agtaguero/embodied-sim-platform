@@ -13,6 +13,8 @@
 
 软件回归、LIBERO 源回放和 RoboCasa 轨迹转换共用 Mesa 软件 EGL。安装入口会检查驱动，在 Ubuntu 和 Debian 上通过系统 apt 补齐缺少的运行库，普通用户需要 sudo 权限。其他发行版需预装 Mesa EGL 和软件 DRI 驱动。已有可用驱动的主机直接复用。
 
+已有 ManiSkill 官方 ZIP 时，将原名文件放在 `.cache/downloads/maniskill/originals/`，或将 `SIM_PLATFORM_MANISKILL_ARCHIVE_DIR` 指向其所在目录。全量安装优先按登记的 SHA-256 检查原包，在临时目录解压成功后才发布资产，并保留原包。例如，已有 `assembling_kits_v1.zip` 和 ManiSkill 环境时，可以单独执行 `./scripts/setup/setup_maniskill.sh --assets-only --assets AssemblingKits-v1`。
+
 浏览器阶段下载锁定的 Chromium 并实际启动它。Ubuntu 和 Debian 精简镜像缺少浏览器共享库时，脚本调用 Playwright 的系统依赖安装器，完成后再次启动验证。
 
 | 所需内容 | 命令 |
