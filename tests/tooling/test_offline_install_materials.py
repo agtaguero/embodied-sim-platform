@@ -7,12 +7,13 @@ import runpy
 import shutil
 import subprocess
 import sys
+import tarfile
 from urllib.parse import unquote, urlsplit
 import zipfile
 
 import pytest
 
-from scripts.setup import maniskill_archives
+from scripts.setup import cuda_build, maniskill_archives
 
 
 def test_groot_wheels_survive_repeat_without_downloader_or_lock_edits(tmp_path, monkeypatch):
@@ -65,6 +66,40 @@ class Source:
     checksum: str
     output_dir: Path
     target_path: str
+
+
+def test_cuda_compiler_install_is_atomic_and_reusable(tmp_path, monkeypatch):
+    import os
+    from concurrent.futures import ThreadPoolExecutor
+
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    access = os.access
+    monkeypatch.setattr(os, "access", lambda path, mode: str(path) != "/usr/local/cuda/bin/nvcc" and access(path, mode))
+    release = tmp_path / "release"
+    (release / "bin").mkdir(parents=True)
+    binary = release / "bin/nvcc"
+    binary.write_text("#!/bin/sh\nexit 0\n")
+    binary.chmod(0o755)
+    (release / "lib").mkdir()
+    archive = tmp_path / "release.tar.xz"
+    with tarfile.open(archive, "w:xz") as packed:
+        packed.add(release, arcname="toolkit-archive")
+    calls = []
+    def download(url, dest, checksum):
+        calls.append(url)
+        if len(calls) == 2:
+            raise OSError("interrupted download")
+        return archive
+    monkeypatch.setattr(cuda_build, "download", download)
+    with pytest.raises(OSError, match="interrupted"):
+        cuda_build.compiler(tmp_path)
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(cuda_build.compiler, [tmp_path, tmp_path]))
+    assert results[0] == results[1] and (results[0] / "lib64").is_dir()
+    assert len(calls) == 5
+    assert cuda_build.compiler(tmp_path, results[0]) == results[0]
+    with pytest.raises(ValueError, match="Missing nvcc"):
+        cuda_build.compiler(tmp_path, tmp_path / "missing-toolkit")
 
 
 def test_maniskill_preserves_original_and_publishes_only_verified_assets(tmp_path):

@@ -5,10 +5,14 @@ The catalog contains all 50 tasks from the pinned official `env_cfg/eval/all_tas
 from the official source. `source.json` records the exact RoboTwin, cuRobo and
 runtime asset revisions. No demonstration datasets or policy weights are needed.
 
-Use `ROBOTWIN_CUDA_HOME=/usr/local/cuda-12.8 scripts/setup/setup_robotwin.sh geometry`
+Use `scripts/setup/setup_robotwin.sh geometry`
 for the five clean tasks constructed from geometric primitives, or replace
 `geometry` with `assets` to download all objects and background textures.
-Installation needs a CUDA toolkit, NVIDIA GPU access, Git, uv and aria2. It creates
+Installation needs NVIDIA GPU access, a host C++ compiler, Git and the project uv.
+Set `ROBOTWIN_CUDA_HOME` to select an existing CUDA toolkit. On Linux x86-64
+the installer can also fetch nvcc, CCCL and the CUDA runtime into project tools
+using the hashes in [NVIDIA's 12.8.1 release manifest](https://developer.download.nvidia.com/compute/cuda/redist/redistrib_12.8.1.json).
+It creates
 an independent Python 3.11 environment under `.runtimes/envs/robotwin`, installs the
 exact versions in `requirements.lock`, and compiles pinned cuRobo 0.7.8 against
 PyTorch 2.7.1. This tested stack uses PyTorch 2.7.1+cu126; it does not claim to be

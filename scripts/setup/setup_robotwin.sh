@@ -28,12 +28,7 @@ if [[ ! -d "$curobo_dir/.git" ]]; then
   git -C "$curobo_dir" checkout --detach "$curobo_revision"
 fi
 [[ "$(git -C "$curobo_dir" rev-parse HEAD)" == "$curobo_revision" ]] || { echo 'cuRobo source revision mismatch.' >&2; exit 1; }
-if [[ -n "${ROBOTWIN_CUDA_HOME:-}" ]]; then
-  export CUDA_HOME="$ROBOTWIN_CUDA_HOME"
-  export PATH="$CUDA_HOME/bin:$PATH"
-fi
-[[ -x "${CUDA_HOME:-/usr/local/cuda}/bin/nvcc" ]] || { echo 'cuRobo requires a CUDA toolkit; set ROBOTWIN_CUDA_HOME.' >&2; exit 1; }
-"$uv_bin" pip install --python "$runtime_dir/bin/python" --no-deps --no-build-isolation --editable "$curobo_dir"
+python3 -B -m scripts.setup.cuda_build --root "$project_dir" --uv "$uv_bin" --python "$runtime_dir/bin/python" --source "$curobo_dir"
 if [[ "${1:-}" == assets ]]; then
   "$runtime_dir/bin/python" "$project_dir/config/runtime-specs/robotwin/download_assets.py" "$source_dir/assets"
 elif [[ "${1:-}" == geometry ]]; then

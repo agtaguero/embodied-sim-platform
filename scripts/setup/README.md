@@ -9,7 +9,7 @@
 
 第一条命令只列出阶段。第二条从发布方下载并校验项目工具链，创建控制面环境、构建前端，然后安装六个基准、独立生成与模型环境、固定提交的第三方源码、仿真资产、策略权重和已登记的公开轨迹。轨迹范围由 [config/generation](../../config/generation) 定义。权重、基准与资产的版本和下载规则见[运行规格](../../config/runtime-specs)。
 
-全量安装需要可访问 PyPI、GitHub、Hugging Face、PyTorch、NVIDIA 及各基准的资产源，需预留数百 GiB 磁盘。GPU 基准依赖宿主 NVIDIA 驱动、CUDA 编译工具链、C/C++ 编译器及 EGL。须按对应发布方要求取得受限文件的访问权。ManiSkill 的 `AssemblingKits-v1` 有已知上游可用性问题，当前状态见[工程状态](../../docs/status.md)。
+全量安装需要可访问 PyPI、GitHub、Hugging Face、PyTorch、NVIDIA 及各基准的资产源，需预留数百 GiB 磁盘。GPU 基准依赖宿主 NVIDIA 驱动、C/C++ 编译器及 EGL。RoboTwin 构建 cuRobo 时优先使用已配置的 CUDA 工具链，缺少 `nvcc` 时会把固定的 NVIDIA 编译组件安装到 `.runtimes/tools/cuda-12.8.1`。编译默认同时运行两个作业，可用 `MAX_JOBS` 调整。受限文件需要发布方授权，ManiSkill 的 `AssemblingKits-v1` 源站状态见[工程状态](../../docs/status.md)。
 
 软件回归、LIBERO 源回放和 RoboCasa 轨迹转换共用 Mesa 软件 EGL。安装入口会检查驱动，在 Ubuntu 和 Debian 上通过系统 apt 补齐缺少的运行库，普通用户需要 sudo 权限。其他发行版需预装 Mesa EGL 和软件 DRI 驱动。已有可用驱动的主机直接复用。
 
