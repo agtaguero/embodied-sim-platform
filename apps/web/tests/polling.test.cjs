@@ -104,6 +104,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
         if (dependency === 'react/jsx-runtime') return {jsx: (type, props) => ({type, props}), jsxs: (type, props) => ({type, props}), Fragment: 'fragment'}
         if (dependency === './DeleteEvaluationDialog') return load('DeleteEvaluationDialog.tsx')
         if (dependency === './protocol-comparison-state') return load('protocol-comparison-state.ts')
+        if (dependency === './source-datasets') return load('source-datasets.ts')
         if (dependency === './api') return {...load('api.ts'), api}
         if (dependency === './workspace-navigation') return load('workspace-navigation.ts')
         if (dependency === './data-workspace-state') return load('data-workspace-state.tsx')
@@ -168,12 +169,9 @@ const ready = (items = []) => ({items, coverage: [], catalog_status: {state: 're
 const loading = () => ({...ready(), catalog_status: {state: 'loading', checked_at: null, error: null, refreshing: true}})
 const generation = () => harness('GenerationCenter.tsx', {view: 'generations', refreshToken: 0, showNotice() {}})
 
-test('recipe page reads only its catalog and source datasets while jobs remain unmounted', async () => {
+test('recipe page reads only its catalog before a source recipe is selected', async () => {
   const h = generation()
-  assert.deepEqual(h.requests.map(r => r.url), [catalogUrl, '/datasets'])
-  find(h, '/datasets')[0].resolve({items: [{id: 'source-now'}]})
-  await h.flush()
-  assert.equal(form(h).props.datasets[0].id, 'source-now')
+  assert.deepEqual(h.requests.map(r => r.url), [catalogUrl])
   assert.equal(form(h).props.checking, true)
   assert.doesNotMatch(text(h.tree), /生成作业|还没有生成作业/)
   h.unmount()
@@ -196,7 +194,6 @@ test('datasets page delegates refresh to its independent asset browser', async (
 test('catalog loading polls until ready then stops without requesting jobs', async () => {
   const h = generation()
   find(h, catalogUrl)[0].resolve(loading())
-  find(h, '/datasets')[0].resolve({items: []})
   await h.flush(); await h.advance(2000)
   assert.equal(find(h, catalogUrl).length, 2)
   find(h, catalogUrl)[1].resolve(ready([{id: 'checked'}])); await h.flush()

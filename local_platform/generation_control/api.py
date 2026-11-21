@@ -65,6 +65,11 @@ def mount_generation_api(app, service):
     def datasets():
         return service.list_dataset_views()
 
+    @app.get("/api/generation-source-datasets")
+    def generation_sources(task_id: str = Query(min_length=1), page: int = Query(1, ge=1),
+                           page_size: int = Query(100, ge=1, le=100)):
+        return service.source_datasets(task_id, page, page_size)
+
     @app.post("/api/datasets/import", status_code=201)
     async def import_dataset(request: Request):
         content_type = request.headers.get("content-type", "").split(";", 1)[0]

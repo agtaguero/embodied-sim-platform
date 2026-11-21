@@ -669,3 +669,32 @@ def test_close_releases_every_lease_even_when_one_helper_still_holds_its_own(set
     assert set(service.capacity_leases) == {'held'} and service.threads == []
     service.close()
     assert released == [('free', 'interrupted'), ('held', 'interrupted')] and not service.capacity_leases
+
+
+def test_source_options_filter_page_cache_and_recheck_changed_manifests(setup, monkeypatch):
+    from local_platform.data_assets.dataset import DATASET_SCHEMA
+    from local_platform.native.content import digest
+
+    service, client, _ = setup
+    def write(name, task, split):
+        manifest = dict(schema_version=DATASET_SCHEMA, id=name, task_id=task, split=split, status='READY',
+                        created_at=name, accepted_episodes=1, episodes=[{}], execution={'private': 'details'})
+        directory = service.datasets / name
+        directory.mkdir(exist_ok=True)
+        atomic_json(directory / 'manifest.json', dict(manifest, sha256=digest(manifest)))
+    for name, task, split in [('a', 'pick', 'TRAIN'), ('b', 'pick', 'DEV'), ('c', 'pick', 'TEST'), ('d', 'other', 'TRAIN')]:
+        write(name, task, split)
+    reads = []
+    original = module.read_manifest
+    def read(path):
+        reads.append(path.name)
+        return original(path)
+    monkeypatch.setattr(module, 'read_manifest', read)
+    path = '/api/generation-source-datasets?task_id=pick&page_size=1'
+    page = client.get(path).json()
+    assert page == {'items': [dict(id='b', task_id='pick', split='DEV', accepted_episodes=1, created_at='b')], 'pages': 2}
+    assert client.get(path + '&page=2').json()['items'][0]['id'] == 'a'
+    assert len(reads) == 4
+    write('b', 'other', 'DEV')
+    assert client.get(path).json()['pages'] == 1
+    assert len(reads) == 5

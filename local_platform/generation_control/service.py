@@ -20,6 +20,7 @@ import zipfile
 from fastapi import HTTPException
 
 from local_platform.worker_resources import DispatchPool
+from local_platform.read_cache import ReadCache, file_stamp
 from local_platform.generation.provider_registry import resource_mode as provider_resource_mode
 from local_platform.data_assets.dataset import MAX_BYTES, atomic_json, export_dataset, iter_episodes, publish_dataset, read_episode, read_json, read_manifest, source_fingerprint, write_episode
 from local_platform.native.content import canonical, digest, file_digest, safe_path
@@ -77,6 +78,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         self._catalog_snapshot = CatalogSnapshot(self.catalog)
         self.root = Path(manager.directory) / "generation"
         self.datasets = Path(manager.directory) / "datasets"
+        self._source_options = ReadCache(max_entries=4096)
         for folder in (self.root / "plans", self.root / "jobs", self.root / "keys", self.datasets):
             folder.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
@@ -1142,6 +1144,27 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
 
     def list_dataset_views(self):
         return {"items": [{**value, **self._dataset_binding(value)} for value in self.list_datasets()["items"]]}
+
+    def source_datasets(self, task_id, page, page_size):
+        def option(path):
+            manifest = read_manifest(path.parent)
+            if manifest['status'] == 'READY' and manifest['split'] in {'TRAIN', 'DEV'}:
+                return {key: manifest[key] for key in ('id', 'task_id', 'split', 'accepted_episodes', 'created_at')}
+            return None
+
+        rows = []
+        for path in self.datasets.glob('*/manifest.json'):
+            if path.parent.name.startswith('.'):
+                continue
+            try:
+                row = self._source_options.get((path, file_stamp(path)), lambda: option(path))
+            except FileNotFoundError:
+                continue  # Concurrent removal.
+            if row and row['task_id'] == task_id:
+                rows.append(row)
+        rows.sort(key=lambda row: (row['created_at'], row['id']), reverse=True)
+        start = (page - 1) * page_size
+        return {'items': rows[start:start + page_size], 'pages': (len(rows) + page_size - 1) // page_size}
 
     def download(self, dataset_id):
         with self._export_lease(dataset_id) as directory:

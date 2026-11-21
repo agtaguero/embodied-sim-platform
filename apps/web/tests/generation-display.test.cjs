@@ -30,7 +30,7 @@ test('persisted recipes render immediately while their source list loads indepen
   assert.equal(form(h).props.historical,true)
   assert.equal(form(h).props.checking,true)
   assert.equal(find(h,'/generations').length,0)
-  find(h,'/datasets')[0].resolve({items:[]}); await h.flush()
+  assert.equal(find(h,'/datasets').length,0)
   await h.advance(2000)
   assert.equal(find(h,'/generation-recipes?background=true').length,2)
   h.unmount()
@@ -120,12 +120,15 @@ test('a declared replay can request authoritative preflight without claiming adm
   assert.equal(actionButton(h,'下一步').props.disabled,true)
   h.unmount()
 })
-test('other augmentation recipes still require a published source dataset', () => {
+test('other augmentation recipes still require a published source dataset', async () => {
   for (const selected of [{...officialMimicgen,id:'other.augmentation',source_kind:undefined}, {...officialMimicgen,source_kind:'dataset'}]) {
     const h=mimicgenForm(selected)
     assert.match(text(h.tree),/源示范数据集/)
     assert.equal(actionButton(h,'下一步').props.disabled,true)
-    assert.equal(h.requests.length,0)
+    assert.equal(h.requests.length,1)
+    assert.equal(h.requests[0].url,'/generation-source-datasets?task_id=PickPlaceCounterToSink&page=1')
+    h.requests[0].resolve({items:[],pages:1}); await h.flush(); await h.advance(12000)
+    assert.equal(h.requests.length,1)
     h.unmount()
   }
 })

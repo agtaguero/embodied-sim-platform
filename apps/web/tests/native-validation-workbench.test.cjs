@@ -14,8 +14,12 @@ const recipe=(id='r',extra={})=>({id,name:id,benchmark_id:'maniskill',task_id:'p
 const catalog=items=>({items,catalog_status:{state:'ready',refreshing:false}})
 const start=async(items=[recipe()],datasets=[])=>{
  const h=harness('NativeValidationWorkbench.tsx',{refreshToken:0})
- find(h,catalogUrl)[0].resolve(catalog(items));find(h,'/datasets')[0].resolve({items:datasets});await h.flush()
- button(h,'选择全部筛选结果').props.onClick();await h.flush();return h
+ find(h,catalogUrl)[0].resolve(catalog(items));await h.flush()
+ button(h,'选择全部筛选结果').props.onClick();await h.flush()
+ const options=find(h,'/generation-source-datasets?task_id=pick&page=1')
+ assert.equal(find(h,'/datasets').length,0)
+ if(options.length){options[0].resolve({items:datasets,pages:1});await h.flush()}
+ return h
 }
 const planFor=(request,index)=>({id:'plan-'+index,sha256:'a'.repeat(64),status:'READY',reasons:[],request:JSON.parse(request.init.body)})
 const preflight=async(h,count)=>{
@@ -31,7 +35,7 @@ for(const state of ['loading','error'])test(`unchecked recipe definitions allow 
  const h=harness('NativeValidationWorkbench.tsx',{refreshToken:0})
  find(h,catalogUrl)[0].resolve({items:[recipe('official',{dependencies_ready:undefined,method:'SOURCE_REPLAY',source_kind:'official'})],
   catalog_status:{state,refreshing:state==='loading',declared_only:true,stale:true,error:state==='error'?'scan failed':undefined}})
- find(h,'/datasets')[0].resolve({items:[]});await h.flush()
+ await h.flush()
  assert.match(text(h.tree),/当前仅显示配方定义/);assert.doesNotMatch(text(h.tree),/当前显示历史快照/)
  assert.equal(button(h,'选择全部筛选结果').props.disabled,false)
  button(h,'选择全部筛选结果').props.onClick();await h.flush()
@@ -46,7 +50,7 @@ for(const state of ['loading','error'])test(`unchecked recipe definitions allow 
 test('empty loading catalog cannot preflight or select recipes',async()=>{
  const h=harness('NativeValidationWorkbench.tsx',{refreshToken:0})
  find(h,catalogUrl)[0].resolve({items:[],catalog_status:{state:'loading',refreshing:true}})
- find(h,'/datasets')[0].resolve({items:[]});await h.flush()
+ await h.flush()
  assert.equal(button(h,'选择全部筛选结果').props.disabled,true)
  assert.equal(button(h,'预检并冻结所选计划').props.disabled,true)
  assert.equal(find(h,'/generation-plans').length,0);h.unmount()

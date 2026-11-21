@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { needsDataset, useSourceDatasets } from './source-datasets'
 import { api } from '../../shared/api'
 import { usePolledResource } from '../../shared/usePolledResource'
 import { useDataDraft } from '../data/data-workspace-state'
@@ -29,7 +30,6 @@ type Catalog = {
     error?: string
   }
 }
-type Dataset = { id: string; task_id: string; status: string; split: string; accepted_episodes: number }
 type Budget = {
   target: number
   candidates: number
@@ -74,8 +74,6 @@ const methods: Record<string, string> = {
   SOURCE_REPLAY: '示范回放',
   DEMO_AUGMENT: '原生示范扩增',
 }
-const datasetSource = (recipe: Recipe) =>
-  recipe.source_kind === 'dataset' || (recipe.method === 'DEMO_AUGMENT' && recipe.source_kind !== 'official')
 const mib = (bytes: number) => `${(bytes / 1024 ** 2).toFixed(1)} MiB`
 
 function groupsFor(name: string, plans: Plan[]): Group[] {
@@ -107,7 +105,6 @@ function groupsFor(name: string, plans: Plan[]): Group[] {
 
 export default function NativeValidationWorkbench({ refreshToken = 0 }: { refreshToken?: number }) {
   const catalog = usePolledResource<Catalog>(catalogPath, { refreshToken, intervalMs: 2000, pollWhile: pendingCatalog })
-  const datasets = usePolledResource<{ items: Dataset[] }>('/datasets', { refreshToken })
   const [selection, setSelection] = useDataDraft<string[]>('native-validation:selection', [])
   const [sources, setSources] = useDataDraft<Record<string, string>>('native-validation:sources', {})
   const [budget, setBudget] = useDataDraft<Budget>('native-validation:budget', {
@@ -152,6 +149,10 @@ export default function NativeValidationWorkbench({ refreshToken = 0 }: { refres
   const pages = Math.max(1, Math.ceil(matches.length / 12)),
     visiblePage = Math.min(page, pages)
   const selected = new Set(selection)
+  const datasets = useSourceDatasets(
+    recipes.filter((item) => selected.has(item.id) && needsDataset(item)).map((item) => item.task_id),
+    refreshToken,
+  )
   const catalogError = catalog.error || catalog.data?.catalog_status.error
   const checking = catalog.loading || catalog.refreshing || !!(catalog.data && pendingCatalog(catalog.data))
   const missingCatalog = !recipes.length
@@ -180,10 +181,7 @@ export default function NativeValidationWorkbench({ refreshToken = 0 }: { refres
   const ready = configured && checked.length === selection.length && plans.length === selection.length
   const previewGroups = ready ? groupsFor(name, plans) : []
   const ambiguous = frozen.some((group) => group.attempted && !group.id)
-  const sourceChoices = (recipe: Recipe) =>
-    (datasets.data?.items || []).filter(
-      (item) => item.status === 'READY' && item.task_id === recipe.task_id && ['TRAIN', 'DEV'].includes(item.split),
-    )
+  const sourceChoices = (recipe: Recipe) => datasets.items.filter((item) => item.task_id === recipe.task_id)
   const saveResults = (items: Checked[], sent: string) => setPrepared({ signature: sent, items: [...items] })
   const preflight = async () => {
     if (!configured || pending.current || frozen.length || missingCatalog) return
@@ -201,7 +199,7 @@ export default function NativeValidationWorkbench({ refreshToken = 0 }: { refres
         let result: Checked = { recipe_id: id }
         if (!recipe) result.error = '当前目录中已不存在此配方'
         else {
-          const needsSource = datasetSource(recipe),
+          const needsSource = needsDataset(recipe),
             source = sourceChoices(recipe).find((item) => item.id === sources[id])
           const sourceCount = needsSource ? source?.accepted_episodes : recipe.source_episode_count
           if (needsSource && !source) result.error = '请选择同任务的有效源数据集'
@@ -448,7 +446,7 @@ export default function NativeValidationWorkbench({ refreshToken = 0 }: { refres
                 <p className={recipe.dependencies_ready ? '' : 'gb-reasons'}>
                   {recipe.dependencies_ready ? '依赖就绪，尚需本次原生验收' : recipe.dependency_reason || '依赖待检查'}
                 </p>
-                {selected.has(recipe.id) && datasetSource(recipe) && (
+                {selected.has(recipe.id) && needsDataset(recipe) && (
                   <label>
                     源数据集
                     <select

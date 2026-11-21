@@ -24,6 +24,7 @@ import type { GenerationDestination, GenerationNavigation } from './generation-n
 import { navigateWorkspace, useWorkspaceRoute, workspaceHref } from '../../shared/workspace-navigation'
 import { DataReturnLink, dataReturnParams, useDataDraft } from '../data/data-workspace-state'
 import '../data/data-workspace.css'
+import { needsDataset, useSourceDatasets } from './source-datasets'
 import GenerationTasksPanel from './GenerationTasksPanel'
 import './generation-workspace.css'
 
@@ -218,11 +219,6 @@ export default function GenerationCenter({
     refreshToken,
     pollWhile: catalogPending,
   })
-  const datasetResource = usePolledResource<{ items: Dataset[] }>('/datasets', {
-    enabled: page === 'recipes',
-    intervalMs: 4000,
-    refreshToken: refreshToken + revision,
-  })
   const checkingCatalog = catalog.loading || (!catalog.error && !!(catalog.data && catalogPending(catalog.data)))
   const catalogError = catalog.error || catalog.data?.catalog_status.error || ''
   useEffect(() => {
@@ -351,18 +347,12 @@ export default function GenerationCenter({
               查看生成任务
             </a>
           </nav>
-          {datasetResource.error && (
-            <ResourceError
-              text={`源数据集读取失败：${datasetResource.error}`}
-              onRetry={() => void datasetResource.refresh()}
-            />
-          )}
           <GenerationForm
             key={navigation?.entrypoint.kind === 'recipe' ? navigation.requestId : 'manual'}
             taskIndex={<GenerationCapabilitiesPanel refreshToken={refreshToken} onOpen={onOpenDestination} />}
             navigation={navigation?.entrypoint.kind === 'recipe' ? navigation : null}
             recipes={catalog.data?.items || []}
-            datasets={datasetResource.data?.items || []}
+            refreshToken={refreshToken + revision}
             checking={checkingCatalog}
             catalogError={catalogError}
             historical={!!(catalog.data?.catalog_status.cached || catalog.data?.catalog_status.stale)}
@@ -535,7 +525,7 @@ const wizardSteps = ['选择任务', '生成方式与参数', '预检与冻结',
 function GenerationForm({
   taskIndex,
   recipes,
-  datasets,
+  refreshToken,
   checking,
   catalogError,
   historical,
@@ -550,7 +540,7 @@ function GenerationForm({
   taskIndex: ReactNode
   navigation: GenerationNavigation | null
   recipes: Recipe[]
-  datasets: Dataset[]
+  refreshToken: number
   checking: boolean
   catalogError: string
   historical?: boolean
@@ -601,12 +591,12 @@ function GenerationForm({
       ? `已验证 ${recipe.validation_accepted_episodes} / ${recipe.validation_target_episodes} 条成功轨迹，数量目标未达成。`
       : '已有合格成功轨迹，数量目标尚未达成。')
   const officialMimicGen = method === 'DEMO_AUGMENT' && recipe?.source_kind === 'official'
-  const requiresSource =
-    (method === 'DEMO_AUGMENT' && !officialMimicGen) ||
-    (method === 'SOURCE_REPLAY' && recipe?.source_kind === 'dataset')
+  const requiresSource = needsDataset(recipe)
+  const datasetResource = useSourceDatasets(recipe && requiresSource ? [recipe.task_id] : [], refreshToken)
+  const sources = datasetResource.items
   const sourceCount =
     recipe?.source_kind === 'dataset'
-      ? datasets.find((item) => item.id === source)?.accepted_episodes || 0
+      ? sources.find((item) => item.id === source)?.accepted_episodes || 0
       : recipe?.source_episode_count
   const candidateLimit = method === 'SOURCE_REPLAY' ? (sourceCount ?? 10000) : 10000
   useEffect(() => {
@@ -646,9 +636,9 @@ function GenerationForm({
     }
   }, [benchmark, task, method, recipeId, source, target, candidates, seconds, steps, seed, capacity, split, purpose])
   useEffect(() => {
-    const parent = datasets.find((item) => item.id === source)
+    const parent = sources.find((item) => item.id === source)
     if (requiresSource && parent && ['TRAIN', 'DEV'].includes(parent.split)) setSplit(parent.split as 'TRAIN' | 'DEV')
-  }, [source, requiresSource, datasets, setSplit])
+  }, [source, requiresSource, sources, setSplit])
   useEffect(() => {
     const count = sourceCount
     if (method === 'SOURCE_REPLAY' && count) {
@@ -656,9 +646,6 @@ function GenerationForm({
       setTarget((value) => Math.min(value, count))
     }
   }, [method, recipeId, sourceCount, setCandidates, setTarget])
-  const sources = datasets.filter(
-    (dataset) => dataset.status === 'READY' && dataset.task_id === recipe?.task_id && dataset.split !== 'TEST',
-  )
   const valid =
     recipe &&
     (eligible || declaredOnly) &&
@@ -1020,6 +1007,12 @@ function GenerationForm({
                     ))}
                   </select>
                 </label>
+                {requiresSource && datasetResource.error && (
+                  <ResourceError
+                    text={`源数据集读取失败：${datasetResource.error}`}
+                    onRetry={datasetResource.refresh}
+                  />
+                )}
                 {requiresSource && (
                   <label className="generation-wide">
                     源示范数据集
