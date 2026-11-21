@@ -348,7 +348,7 @@ export default function ProtocolPlanEditor({
                 {catalog.map((item) => (
                   <option key={item.id} value={item.id} disabled={!protocolInfo(item.id).canCreatePlan}>
                     {protocolInfo(item.id).title || item.name}
-                    {!protocolInfo(item.id).canCreatePlan ? ' · 仅历史查阅' : ''}
+                    {!protocolInfo(item.id).canCreatePlan ? '，仅历史查阅' : ''}
                   </option>
                 ))}
               </select>
@@ -444,9 +444,9 @@ export default function ProtocolPlanEditor({
               </button>
               <span>
                 {coverage === 'complete'
-                  ? `完整目录 · ${configurations.length} 个配置`
-                  : `协议子集 · 已选 ${selected.length} 个配置`}{' '}
-                · {adjust ? '已开启参数调整' : '沿用协议参数'}
+                  ? `完整目录，${configurations.length} 个配置`
+                  : `协议子集，已选 ${selected.length} 个配置`}{' '}
+                / {adjust ? '已开启参数调整' : '沿用协议参数'}
               </span>
             </div>
             {scopeTab === 'range' && (
@@ -563,8 +563,8 @@ export default function ProtocolPlanEditor({
                             <small>
                               {Object.entries(item.groups)
                                 .map(([key, value]) => `${groupNames[key] || key}：${value}`)
-                                .join(' · ')}{' '}
-                              · {item.robot_id} · {displayValue(item.max_steps)} 步
+                                .join(' / ')}{' '}
+                              / {item.robot_id} / {displayValue(item.max_steps)} 步
                             </small>
                           </span>
                         </label>
@@ -667,7 +667,7 @@ export default function ProtocolPlanEditor({
           <div className="protocol-step-panel protocol-preview" aria-label="草稿确认预览">
             <h4>确认本次草稿</h4>
             <p>
-              <strong>协议性质：{info.label}</strong> · 覆盖范围：{coverageLabel(preview.plan)} · 参数：
+              <strong>协议性质：{info.label}</strong>，覆盖范围：{coverageLabel(preview.plan)}，参数：
               {preview.plan.deviations.length ? '包含自定义条件' : '沿用协议'}
             </p>
             <div className="protocol-metrics">
@@ -683,7 +683,7 @@ export default function ProtocolPlanEditor({
               ))}
             </div>
             <p>
-              {preview.plan.requested_base_tasks} 个基础任务 · {preview.plan.selected_configurations}{' '}
+              {preview.plan.requested_base_tasks} 个基础任务，{preview.plan.selected_configurations}{' '}
               个配置。此处仅规划案例；保存后到执行页绑定模型、检查实时资格。
             </p>
             {!!preview.plan.incomplete_aggregation_groups.length && (

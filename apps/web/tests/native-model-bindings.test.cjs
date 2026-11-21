@@ -45,6 +45,6 @@ test('shared Octo weights retain both task bindings instead of deduplicating mea
   const h=start({benchmarkId:'simpler'})
   h.requests[0].resolve(options([{...binding,id:'octo-small',configuration_id:'a'},
     {...binding,id:'octo-small',configuration_id:'b',task_id:'task-two'}]));await h.flush()
-  assert.match(text(h.tree),/1\s+个固定检查点 ·\s+2\s+项登记/)
+  assert.match(text(h.tree),/1\s+个固定检查点，\s*2\s+项登记/)
   assert.match(text(h.tree),/task-one/);assert.match(text(h.tree),/task-two/);h.unmount()
 })

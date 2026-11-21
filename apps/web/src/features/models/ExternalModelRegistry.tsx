@@ -88,7 +88,7 @@ function Descriptor({ value, hash }: { value: ModelDescriptor; hash: string }) {
         </div>
       </dl>
       <p>
-        <span>声明目标</span> {value.targets.join(' · ')}
+        <span>声明目标</span> {value.targets.join(' / ')}
       </p>
       <p>
         <span>服务方声明的权重 SHA256</span>
@@ -192,7 +192,7 @@ export default function ExternalModelRegistry({
         <div>
           <h2>
             <Boxes size={19} />
-            {algorithm.name} · 外部模型接入
+            {algorithm.name}，外部模型接入
           </h2>
           <p>按来源建立版本分组，登记固定版本，再连接推理部署。</p>
         </div>
@@ -400,7 +400,7 @@ function FamilyDetail({
               </h3>
               <p>{value.description || '暂无说明'}</p>
               <small className="mono">
-                {value.id} · 修订 {value.revision}
+                {value.id}，修订 {value.revision}
               </small>
             </div>
             <div className="external-actions">
@@ -500,10 +500,10 @@ function FamilyDetail({
                       >
                         <span>
                           <strong>
-                            v{version.version} · {version.name}
+                            v{version.version} / {version.name}
                           </strong>
                           <small>
-                            {version.descriptor.algorithm} · {version.descriptor.release_id}
+                            {version.descriptor.algorithm} / {version.descriptor.release_id}
                           </small>
                         </span>
                         <span className={`badge status-${version.status === 'READY' ? 'succeeded' : 'queued'}`}>
@@ -600,7 +600,7 @@ function CreateVersion({
       {discovery && (
         <>
           <p className="external-note">
-            已读取声明 · 尚未进行 I/O 检查。保存后版本内容不可修改；新权重或新发布需另建版本。
+            已读取声明，尚未进行 I/O 检查。保存后版本内容不可修改；新权重或新发布需另建版本。
           </p>
           <details>
             <summary>查看服务声明与校验摘要</summary>
@@ -726,23 +726,23 @@ function VersionDetail({
           <div className="external-heading">
             <div>
               <h3>
-                {value.family_name} / v{value.version} · {value.name}
+                {value.family_name} / v{value.version} / {value.name}
               </h3>
               <code>{value.id}</code>
             </div>
             <span className={`badge status-${value.status === 'READY' ? 'succeeded' : 'queued'}`}>
-              {value.status === 'READY' ? 'READY · 仅 I/O 准入' : 'UNVERIFIED · 待检查'}
+              {value.status === 'READY' ? 'READY，仅 I/O 准入' : 'UNVERIFIED，待检查'}
             </span>
           </div>
           <p className="external-note">
-            已接入目标：{value.supported_targets.join(' · ') || '无'}。I/O 检查不代表任务成功率，也不代表服务当前在线。
+            已接入目标：{value.supported_targets.join(' / ') || '无'}。I/O 检查不代表任务成功率，也不代表服务当前在线。
           </p>
           <details>
             <summary>查看固定版本声明与校验摘要</summary>
             <Descriptor value={value.descriptor} hash={value.content_sha256} />
           </details>
           {value.unsupported_targets.length > 0 && (
-            <p className="external-note">尚未接入的声明目标：{value.unsupported_targets.join(' · ')}</p>
+            <p className="external-note">尚未接入的声明目标：{value.unsupported_targets.join(' / ')}</p>
           )}
           {value.status === 'READY' && !version.error && (
             <button className="button secondary" onClick={() => onSelect(id)}>
@@ -840,11 +840,11 @@ function VersionDetail({
                         <span>
                           <strong>
                             修订 {deployment.revision}
-                            {deployment.id === value.deployment?.id ? ' · 当前部署' : ' · 历史部署'}
+                            {deployment.id === value.deployment?.id ? '，当前部署' : '，历史部署'}
                           </strong>
                           <code>{deployment.endpoint_url}</code>
                           <small>
-                            鉴权变量：{deployment.auth_env_var || '未设置'} · {time(deployment.created_at)}
+                            鉴权变量：{deployment.auth_env_var || '未设置'} / {time(deployment.created_at)}
                           </small>
                           <small>{deployment.id}</small>
                         </span>
@@ -914,7 +914,7 @@ function VersionDetail({
                         </span>
                         <span className={`badge status-${checkClasses[check.status]}`}>
                           {checkNames[check.status]}
-                          {check.cleanup_pending ? ' · 等待资源释放' : ''}
+                          {check.cleanup_pending ? '，等待资源释放' : ''}
                         </span>
                       </button>
                     ))}
@@ -958,7 +958,7 @@ function CheckDetail({
       ) : (
         <>
           <div className="external-heading">
-            <h4>检查详情 · {checkNames[value.status]}</h4>
+            <h4>检查详情，{checkNames[value.status]}</h4>
             {checkActive(value) && (
               <button
                 className="button secondary"
@@ -979,7 +979,7 @@ function CheckDetail({
             <code>{value.id}</code>
           </p>
           <p className="external-note">
-            开始 {time(value.started_at)} · 结束 {time(value.finished_at)}
+            开始 {time(value.started_at)}，结束 {time(value.finished_at)}
             <br />
             检查仅覆盖真实观测、协议调用与动作输出，未评估原生任务成功。
           </p>

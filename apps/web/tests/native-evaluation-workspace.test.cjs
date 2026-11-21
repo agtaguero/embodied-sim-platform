@@ -60,7 +60,7 @@ test('execution progress separates configuration completion, task results, and c
   assert.match(text(h.tree),/排队中\s+1/)
   assert.match(text(h.tree),/执行失败\s+1/)
   assert.match(text(h.tree),/尚未开始\s+1/)
-  assert.match(text(h.tree),/cleanup · 策略 RNG 2 · 正在清理/)
+  assert.match(text(h.tree),/cleanup \/ 策略 RNG 2 \/ 正在清理/)
   assert.match(text(h.tree),/配置完成不等于任务成功/)
   assert.equal(nodes(h.tree).find(n=>n?.type==='progress').props.value,1)
   h.unmount()

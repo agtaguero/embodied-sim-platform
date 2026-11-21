@@ -9,17 +9,17 @@
   min-width: 0;
 }
 .generation-batch-workbench h3 {
-  font-size: 14px;
+  font-size: var(--font-size-2);
   color: var(--text-strong);
   margin: 0 0 12px;
 }
 .generation-batch-workbench h4 {
-  font-size: 13px;
+  font-size: var(--font-size-2);
   margin: 0 0 8px;
   color: var(--text-secondary);
 }
 .generation-batch-workbench h5 {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   margin: 8px 0;
 }
 .generation-batch-workbench p {
@@ -28,7 +28,7 @@
 .generation-batch-workbench code {
   overflow-wrap: anywhere;
   word-break: break-word;
-  font-size: 12px;
+  font-size: var(--font-size-1);
 }
 .generation-batch-workbench a {
   color: var(--accent);
@@ -54,9 +54,9 @@
 }
 .gb-note {
   padding: 12px 14px;
-  border: 1px solid var(--border);
+  border: 0.5px solid var(--border);
   background: var(--accent-soft);
-  border-radius: 7px;
+  border-radius: var(--radius-2);
   color: var(--text-secondary);
 }
 .gb-note a {
@@ -78,17 +78,17 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-secondary);
 }
 .generation-batch-workbench input:not([type='checkbox']),
 .generation-batch-workbench select {
   width: 100%;
   padding: 9px 10px;
-  border: 1px solid var(--border);
-  background: #fff;
+  border: 0.5px solid var(--border);
+  background: var(--surface);
   color: var(--text-secondary);
-  border-radius: 6px;
+  border-radius: var(--radius-2);
   font: inherit;
   min-height: 38px;
 }
@@ -107,11 +107,11 @@
 }
 .gb-option,
 .gb-member {
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   padding: 15px;
   min-width: 0;
-  background: #fff;
+  background: var(--surface);
 }
 .gb-option.is-selected {
   border-color: var(--accent-border);
@@ -154,20 +154,20 @@
   margin-bottom: 9px;
 }
 .gb-tags span {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   padding: 1px 7px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-1);
   background: var(--surface-subtle);
 }
 .gb-reasons {
-  color: #9a563d;
+  color: var(--warning-text);
   overflow-wrap: anywhere;
 }
 .gb-pagination {
   margin-top: 15px;
   padding-top: 12px;
-  border-top: 1px solid var(--border);
+  border-top: 0.5px solid var(--border);
 }
 .gb-selected {
   list-style: none;
@@ -183,8 +183,8 @@
   gap: 12px;
   padding: 12px;
   background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   min-width: 0;
 }
 .gb-selected > li > div:first-child {
@@ -215,15 +215,15 @@
 }
 .gb-budget-grid small {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--font-size-1);
 }
 .gb-budget-fields > .generation-actions {
   margin-top: 16px;
 }
 .gb-preview {
   padding: 14px;
-  border: 1px solid #ecd9c7;
-  border-radius: 7px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   background: var(--surface-subtle);
 }
 .gb-preview.is-ready {
@@ -244,9 +244,9 @@
   min-width: 0;
   text-align: left;
   padding: 13px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: #fff;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
+  background: var(--surface);
   color: var(--text-secondary);
   cursor: pointer;
   font: inherit;
@@ -256,7 +256,7 @@
   border-color: var(--accent-border);
 }
 .gb-history-item strong {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-secondary);
 }
 .gb-history-item small {
@@ -264,7 +264,7 @@
 }
 .gb-detail {
   padding-top: 22px;
-  border-top: 1px solid var(--border);
+  border-top: 0.5px solid var(--border);
 }
 .gb-metrics {
   display: grid;
@@ -274,7 +274,7 @@
 }
 .gb-metrics > div {
   padding: 11px 13px;
-  border-radius: 6px;
+  border-radius: var(--radius-2);
   background: var(--surface-subtle);
   min-width: 0;
 }
@@ -283,14 +283,15 @@
   display: block;
 }
 .gb-metrics strong {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   overflow-wrap: anywhere;
   color: var(--text-secondary);
 }
 .gb-production {
-  border-left: 3px solid var(--accent-border);
-  padding-left: 13px;
-  margin: 15px 0;
+  margin: 16px 0;
+  padding: 12px;
+  border-radius: var(--radius-2);
+  background: var(--surface-subtle);
 }
 .gb-members {
   display: grid;
@@ -315,7 +316,7 @@
 .gb-outputs {
   margin-top: 15px;
   padding-top: 9px;
-  border-top: 1px solid var(--border);
+  border-top: 0.5px solid var(--border);
 }
 .gb-outputs > div {
   padding: 9px 0;

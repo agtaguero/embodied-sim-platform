@@ -43,8 +43,8 @@ export function resourceDependencies(resource: Resource): Edge[] {
   if (resource.kind === 'instance') add(resource.data.task, '所属任务')
   if (resource.kind === 'scene' && Array.isArray(resource.data.objects))
     for (const node of resource.data.objects) {
-      add(node.asset, `场景节点 ${node.node_id} · 资产`)
-      add(node.adaptation, `场景节点 ${node.node_id} · 引擎适配`)
+      add(node.asset, `场景节点 ${node.node_id}，资产`)
+      add(node.adaptation, `场景节点 ${node.node_id}，引擎适配`)
     }
   if (resource.derived_from) add(resource.derived_from, '派生来源')
   return edges
@@ -98,7 +98,7 @@ export function ResourceReferenceLink({
         </p>
       ) : (
         <button type="button" className="text-button" disabled={busy || !resource} onClick={() => onOpen(reference)}>
-          {resource ? `${resource.name} · v${resource.revision}` : '正在读取固定版本…'}
+          {resource ? `${resource.name} / v${resource.revision}` : '正在读取固定版本…'}
         </button>
       )}
     </div>
@@ -179,13 +179,13 @@ export default function ResourceRelations({ resource, busy, onOpen, onTrial }: P
           {chain.map((parent) => (
             <span key={parent.version_id}>
               <button className="text-button" disabled={busy} onClick={() => onOpen(asRef(parent))}>
-                {names[parent.kind]}：{parent.name} · v{parent.revision}
+                {names[parent.kind]}：{parent.name} / v{parent.revision}
               </button>
               <span aria-hidden="true"> → </span>
             </span>
           ))}
           <strong>
-            {names[resource.kind]}：{resource.name} · v{resource.revision}
+            {names[resource.kind]}：{resource.name} / v{resource.revision}
           </strong>
         </nav>
       )}
@@ -228,7 +228,7 @@ export default function ResourceRelations({ resource, busy, onOpen, onTrial }: P
           <ResourceReferenceLink
             key={`${usage.source.version_id}-${index}`}
             reference={usage.source}
-            label={`${names[usage.source.kind]} · ${usage.path === 'derived_from' ? '派生副本' : '固定引用当前版本'}`}
+            label={`${names[usage.source.kind]} / ${usage.path === 'derived_from' ? '派生副本' : '固定引用当前版本'}`}
             busy={busy}
             onOpen={onOpen}
           />
@@ -237,7 +237,7 @@ export default function ResourceRelations({ resource, busy, onOpen, onTrial }: P
       {pages > 1 && (
         <div className="registry-pagination">
           <span>
-            第 {page} / {pages} 页 · {incoming.length} 项
+            第 {page} / {pages} 页，{incoming.length} 项
           </span>
           <button
             className="button secondary"
@@ -256,7 +256,7 @@ export default function ResourceRelations({ resource, busy, onOpen, onTrial }: P
         </div>
       )}
       <details>
-        <summary>验证与作业引用 · {external.length}</summary>
+        <summary>验证与作业引用，{external.length}</summary>
         {external.map((item) => (
           <div className="resource-relation-card" key={`${item.owner_kind}-${item.owner_id}`}>
             <span>{externalNames[item.owner_kind] || item.owner_kind}</span>

@@ -71,7 +71,7 @@ function Dependencies({ summary }: { summary: AssetCapabilitySummary }) {
     <div className="asset-capability-dependencies">
       <strong>本机依赖</strong>
       <p className={files.missing || files.unsafe ? 'asset-capability-problem' : ''}>
-        文件声明 {files.declared} · 缺失 {files.missing} · 不安全 {files.unsafe}
+        文件声明 {files.declared}，缺失 {files.missing}，不安全 {files.unsafe}
       </p>
       <p>
         已查看 {files.examined} 项，其中存在但未核验字节 {files.present_unverified} 项。
@@ -86,7 +86,7 @@ function Dependencies({ summary }: { summary: AssetCapabilitySummary }) {
               ? '存在，未验证可运行'
               : '未知'}
         </span>{' '}
-        · 运行依赖：未知
+        ，运行依赖：未知
       </p>
       <small>
         {interpreter.reason}
@@ -117,7 +117,7 @@ function Limitations({ items }: { items: string[] }) {
 function EngineLabel({ summary }: { summary: AssetCapabilitySummary }) {
   return (
     <span className="asset-capability-engine">
-      {summary.engine || '引擎未声明'} {summary.engine_version || '版本未声明'} ·{' '}
+      {summary.engine || '引擎未声明'} {summary.engine_version || '版本未声明'} /{' '}
       {summary.resource.kind === 'asset' ? '历史检查引擎' : `${methodName(summary.method)}（声明）`}
     </span>
   )
@@ -151,7 +151,7 @@ export function AssetCapabilityDetails({ summary, onOpenReference, busy }: Summa
       <Limitations items={summary.limitations} />
       {summary.resource.kind === 'asset' && (
         <section className="asset-capability-adaptations" aria-label="关联引擎适配">
-          <strong>固定源版本的引擎适配 · {summary.adaptations.total}</strong>
+          <strong>固定源版本的引擎适配，{summary.adaptations.total}</strong>
           {summary.adaptations.items.length ? (
             summary.adaptations.items.map((adaptation) => (
               <details key={adaptation.resource.version_id}>
@@ -251,7 +251,7 @@ export default function AssetCapabilityCard({
             <span className="registry-chip">{typeName}</span>
             {format && <span className="registry-chip">{format.toUpperCase()}</span>}
             <span className="registry-chip">
-              {resource.source.origin === 'official' ? '官方来源声明 · 未核实' : '自定义'}
+              {resource.source.origin === 'official' ? '官方来源声明，未核实' : '自定义'}
             </span>
             {resource.tags.map((tag) => (
               <span className="registry-chip" key={tag}>
@@ -292,7 +292,7 @@ export default function AssetCapabilityCard({
                 ))}
             </div>
             <StageList summary={summary} />
-            <p className="asset-capability-history-note">历史检查结果 · 执行前复核环境与文件</p>
+            <p className="asset-capability-history-note">历史检查结果，执行前复核环境与文件</p>
             <div className="asset-capability-dependency-line">
               <span
                 className={
@@ -301,8 +301,8 @@ export default function AssetCapabilityCard({
                     : ''
                 }
               >
-                已查看文件：缺失 {summary.dependencies.files.missing} · 不安全 {summary.dependencies.files.unsafe}
-                {summary.dependencies.files.truncated && ' · 尚有未查看项'}
+                已查看文件：缺失 {summary.dependencies.files.missing}，不安全 {summary.dependencies.files.unsafe}
+                {summary.dependencies.files.truncated && '，尚有未查看项'}
               </span>
               <span className={summary.dependencies.interpreter.status === 'missing' ? 'asset-capability-problem' : ''}>
                 解释器
@@ -311,7 +311,7 @@ export default function AssetCapabilityCard({
                   : summary.dependencies.interpreter.status === 'present_unverified'
                     ? '存在未验证'
                     : '未知'}{' '}
-                · 运行依赖未知
+                ，运行依赖未知
               </span>
             </div>
             <details className="asset-capability-expand">

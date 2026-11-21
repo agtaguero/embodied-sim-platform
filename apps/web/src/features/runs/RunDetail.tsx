@@ -31,7 +31,7 @@ function RetainedEpisodes({ episodes }: { episodes: NonNullable<Run['native_epis
         <select value={index} onChange={(event) => setSelected(Number(event.target.value))}>
           {episodes.map((episode, i) => (
             <option key={`${episode.task_id}:${episode.episode_index}`} value={i}>
-              {episode.task_id} · 回合 {episode.episode_index + 1} · {episode.success ? '成功' : '未成功'}
+              {episode.task_id}，回合 {episode.episode_index + 1} / {episode.success ? '成功' : '未成功'}
             </option>
           ))}
         </select>
@@ -46,7 +46,7 @@ function RetainedEpisodes({ episodes }: { episodes: NonNullable<Run['native_epis
               aria-label={`回合 ${row.episode_index + 1} 原生录像`}
             />
             <figcaption>
-              {row.task_id} · 回合 {row.episode_index + 1} · 原生录像
+              {row.task_id}，回合 {row.episode_index + 1}，原生录像
             </figcaption>
           </figure>
         </div>
@@ -252,9 +252,9 @@ export function RunDetail({
         <span className="detail-disclaimer">
           {isModelEvaluation(run)
             ? nativePath || ['libero', 'maniskill', 'simpler', 'robocasa', 'robotwin'].includes(run.benchmark_id)
-              ? 'VLA 模型评测 · 原生任务判定'
-              : '固定协议评测 · 连续控制基线'
-            : '环境验证 · 非模型评分'}
+              ? 'VLA 模型评测，原生任务判定'
+              : '固定协议评测，连续控制基线'
+            : '环境验证，非模型评分'}
         </span>
       </div>
       <div className="detail-body" role="tabpanel">

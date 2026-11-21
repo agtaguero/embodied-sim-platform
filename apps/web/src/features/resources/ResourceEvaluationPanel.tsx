@@ -87,10 +87,10 @@ type Props = {
   showNotice: (message: string, error?: boolean) => void
 }
 const views = [
-  ['before_png_base64', '模型评测初始真实场景', '场景 · 初始'],
-  ['after_png_base64', '模型评测结束真实场景', '场景 · 结束'],
-  ['before_wrist_png_base64', '模型评测初始真实腕部视角', '腕部 · 初始'],
-  ['after_wrist_png_base64', '模型评测结束真实腕部视角', '腕部 · 结束'],
+  ['before_png_base64', '模型评测初始真实场景', '场景，初始'],
+  ['after_png_base64', '模型评测结束真实场景', '场景，结束'],
+  ['before_wrist_png_base64', '模型评测初始真实腕部视角', '腕部，初始'],
+  ['after_wrist_png_base64', '模型评测结束真实腕部视角', '腕部，结束'],
 ] as const
 const failure = (error: unknown) => (error instanceof Error ? error.message : '请求失败')
 const active = (batch: Batch | null) =>
@@ -276,7 +276,7 @@ export default function ResourceEvaluationPanel({ resource, busy, onBusy, showNo
                 <option value="">选择当前实例的计划</option>
                 {history.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.id} · {item.archived ? '已归档' : item.status}
+                    {item.id} / {item.archived ? '已归档' : item.status}
                   </option>
                 ))}
               </select>
@@ -333,7 +333,7 @@ export default function ResourceEvaluationPanel({ resource, busy, onBusy, showNo
               }}
             >
               <fieldset disabled={busy || !!plan}>
-                <legend>固定任务 · {current.task_name}</legend>
+                <legend>固定任务，{current.task_name}</legend>
                 <div className="registry-form">
                   <label>
                     评测模型
@@ -440,9 +440,9 @@ export default function ResourceEvaluationPanel({ resource, busy, onBusy, showNo
             </form>
             {plan && (
               <div className="resource-generation-result">
-                <h4>评测计划 · {plan.archived ? '已归档' : plan.status === 'READY' ? '可执行' : '被阻止'}</h4>
+                <h4>评测计划，{plan.archived ? '已归档' : plan.status === 'READY' ? '可执行' : '被阻止'}</h4>
                 <code>{plan.id}</code>
-                <p>固定案例数：{plan.planned_episodes} · 自定义场景 · 非官方成绩</p>
+                <p>固定案例数：{plan.planned_episodes}，自定义场景，非官方成绩</p>
                 {plan.conditions?.length ? (
                   <ul>
                     {plan.conditions.map((condition, index) => (
@@ -512,8 +512,8 @@ export default function ResourceEvaluationPanel({ resource, busy, onBusy, showNo
             <h4>案例执行进度</h4>
             <code>{batch.id}</code>
             <p>
-              结束 {batch.finished_tasks} / {batch.planned_tasks} · 排队 {batch.queued_tasks} · 运行{' '}
-              {batch.running_tasks} · 异常 {batch.failed_tasks} · 取消 {batch.cancelled_tasks}
+              结束 {batch.finished_tasks} / {batch.planned_tasks}，排队 {batch.queued_tasks}，运行 {batch.running_tasks}
+              ，异常 {batch.failed_tasks}，取消 {batch.cancelled_tasks}
             </p>
             <p>
               完整案例成功率：

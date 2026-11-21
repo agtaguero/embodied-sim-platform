@@ -92,7 +92,7 @@ export default function DataImportPanel({
         </label>
         {file && (
           <p>
-            {file.name} · {(file.size / 1024 ** 2).toFixed(1)} MiB
+            {file.name} / {(file.size / 1024 ** 2).toFixed(1)} MiB
           </p>
         )}
         {error && (

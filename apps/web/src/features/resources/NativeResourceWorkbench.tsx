@@ -159,7 +159,7 @@ export function NativeResourceWorkbench({
           <FlaskConical size={18} />
           原生配置试运行
         </h3>
-        <span className="registry-chip">MuJoCo · Portable Panda</span>
+        <span className="registry-chip">MuJoCo / Portable Panda</span>
       </div>
       <div className="registry-panel-body">
         <p className="registry-section-note">
@@ -229,11 +229,11 @@ export function NativeResourceWorkbench({
           )}
           {mode !== 'template' && (
             <div className="native-workbench-step">
-              <h4>{selected?.kind === 'instance' ? '3 · 从保存初态试运行' : '2 · 校验与原生采样'}</h4>
+              <h4>{selected?.kind === 'instance' ? '3，从保存初态试运行' : '2，校验与原生采样'}</h4>
               {selected && ['task', 'instance'].includes(selected.kind) ? (
                 <>
                   <p className="native-selection">
-                    当前{selected.kind === 'task' ? '任务' : '实例'}：<strong>{selected.name}</strong> · v
+                    当前{selected.kind === 'task' ? '任务' : '实例'}：<strong>{selected.name}</strong> / v
                     {selected.revision}
                     <code>{selected.version_id}</code>
                   </p>
@@ -263,7 +263,7 @@ export function NativeResourceWorkbench({
                       </button>
                       {validated && validated.task.version_id === selected.version_id && (
                         <p className="native-feedback" role="status">
-                          配置校验通过 · 尚未运行物理（native_checked=false）。场景版本：
+                          配置校验通过，尚未运行物理（native_checked=false）。场景版本：
                           <code>{validated.scene.version_id}</code>
                         </p>
                       )}
@@ -336,7 +336,7 @@ export function NativeResourceWorkbench({
                           onTrial(value.trial_id)
                           showNotice(
                             value.status === 'completed'
-                              ? `执行完成 · ${value.result?.task_result === 'success' ? '任务成功' : '任务未成功'}`
+                              ? `执行完成，${value.result?.task_result === 'success' ? '任务成功' : '任务未成功'}`
                               : `${statusName(value.status)}：${value.error || '请查看记录'}`,
                             value.status !== 'completed',
                           )
@@ -489,7 +489,7 @@ function TrialDetail({ trial }: { trial: Trial }) {
       </dl>
       {quality && (
         <>
-          <h4>成功判据 · 必须全部满足</h4>
+          <h4>成功判据，必须全部满足</h4>
           <div className="registry-table-wrap">
             <table className="registry-table">
               <thead>

@@ -20,9 +20,9 @@ import { number } from './run-presentation'
 import { Empty } from '../../shared/EmptyState'
 
 export const generationRuntimeNames: Record<string, string> = {
-  'generation-maniskill': 'ManiSkill · 数据合成',
-  'generation-mujoco': 'MuJoCo · 数据合成',
-  'generation-isaacsim': 'Isaac Sim · 数据合成',
+  'generation-maniskill': 'ManiSkill，数据合成',
+  'generation-mujoco': 'MuJoCo，数据合成',
+  'generation-isaacsim': 'Isaac Sim，数据合成',
 }
 
 export function SystemPanel({
@@ -148,7 +148,7 @@ export function SystemPanel({
                 {system.runtime_inspection && !system.runtime_inspection.checked_at
                   ? 'GPU 信息尚未检查'
                   : system.gpus
-                      ?.map((g) => `${g.name}${g.memory_total_mb ? ` · ${number(g.memory_total_mb / 1024)} GB` : ''}`)
+                      ?.map((g) => `${g.name}${g.memory_total_mb ? ` / ${number(g.memory_total_mb / 1024)} GB` : ''}`)
                       .join(' / ') || '未检测到可用 GPU'}
               </small>
             </div>

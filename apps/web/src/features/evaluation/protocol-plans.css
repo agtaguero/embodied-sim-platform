@@ -1,17 +1,17 @@
 .protocol-workspace {
-  color: #344258;
-  font-size: 13px;
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
   line-height: 1.65;
 }
 .protocol-workspace h2 {
-  font-size: 19px;
+  font-size: var(--font-size-3);
   line-height: 1.5;
   margin: 0 0 5px;
-  color: #2e3a50;
+  color: var(--text);
 }
 .protocol-workspace h3 {
-  font-size: 16px;
-  color: #344258;
+  font-size: var(--font-size-2);
+  color: var(--text-muted);
 }
 .protocol-workspace p {
   margin: 6px 0;
@@ -20,7 +20,7 @@
   display: none !important;
 }
 .protocol-workspace .button {
-  font-size: 13px;
+  font-size: var(--font-size-2);
   padding: 9px 13px;
 }
 .pp-toolbar,
@@ -35,13 +35,13 @@
 }
 .pp-toolbar p,
 .pp-detail-heading p {
-  color: #667389;
+  color: var(--text-muted);
 }
 .pp-list-controls {
   justify-content: flex-start;
-  background: white;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  background: var(--surface);
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-3);
   padding: 14px;
 }
 .pp-list-controls nav,
@@ -57,9 +57,9 @@
 .pp-detail-tabs button {
   font: inherit;
   padding: 8px 13px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: white;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
+  background: var(--surface);
   color: var(--text-secondary);
   cursor: pointer;
 }
@@ -79,28 +79,28 @@
   max-width: 100%;
   min-width: 0;
   padding: 9px 10px;
-  border: 1px solid #ced7e5;
-  border-radius: 6px;
-  background: white;
-  color: #344258;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
+  background: var(--surface);
+  color: var(--text-muted);
   font: inherit;
 }
 .pp-table-scroll {
   overflow: auto;
   max-height: 440px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: white;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
+  background: var(--surface);
 }
 .protocol-workspace table {
   width: 100%;
   border-collapse: collapse;
   text-align: left;
-  font-size: 12px;
+  font-size: var(--font-size-1);
 }
 .protocol-workspace th {
   background: var(--surface-subtle);
-  color: #647189;
+  color: var(--text-muted);
   font-weight: 600;
   position: sticky;
   top: 0;
@@ -108,7 +108,7 @@
 .protocol-workspace th,
 .protocol-workspace td {
   padding: 13px 15px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 0.5px solid var(--border);
   vertical-align: top;
 }
 .protocol-workspace td {
@@ -119,32 +119,32 @@
   display: block;
   color: var(--text-muted);
   margin-top: 5px;
-  font-size: 12px;
+  font-size: var(--font-size-1);
 }
 .pp-record-name {
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--font-size-2);
   text-align: left;
   color: var(--accent-text);
 }
 .pp-status {
   display: inline-block;
   padding: 4px 8px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  color: #667389;
-  font-size: 12px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
   white-space: nowrap;
 }
 .pp-status.current {
   background: var(--surface-muted);
-  color: #3b7353;
+  color: var(--success-text);
   border-color: var(--border);
 }
 .pp-status.restricted {
   background: var(--surface-subtle);
-  color: #8e692c;
-  border-color: #efdfc0;
+  color: var(--warning-text);
+  border-color: var(--border);
 }
 .pp-pagination {
   display: flex;
@@ -153,57 +153,57 @@
   justify-content: flex-end;
   flex-wrap: wrap;
   margin-top: 16px;
-  color: #637087;
+  color: var(--text-muted);
 }
 .pp-empty {
-  background: white;
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  background: var(--surface);
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-3);
   padding: 60px 24px;
   text-align: center;
-  color: #637087;
+  color: var(--text-muted);
 }
 .pp-empty h3 {
   margin: 0 0 10px;
 }
 .pp-loading {
   padding: 26px 0;
-  color: #667389;
+  color: var(--text-muted);
 }
 .pp-notice,
 .pp-note,
 .protocol-note {
-  color: #637087;
+  color: var(--text-muted);
   line-height: 1.8;
 }
 .pp-notice {
   padding: 10px 14px;
-  border-radius: 7px;
+  border-radius: var(--radius-2);
   background: var(--surface-muted);
-  color: #3d7656;
+  color: var(--success-text);
   margin-bottom: 15px !important;
 }
 .pp-warning {
   padding: 11px 14px;
-  border: 1px solid #e7d8bd;
+  border: 0.5px solid var(--border);
   background: var(--surface-subtle);
-  color: #87632b;
-  border-radius: 7px;
+  color: var(--warning-text);
+  border-radius: var(--radius-2);
 }
 .pp-error,
 .protocol-editor .registry-error {
   padding: 11px 14px;
   background: var(--surface-subtle);
-  color: #a2483a;
-  border: 1px solid #f0d0c9;
-  border-radius: 7px;
+  color: var(--danger-text);
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   overflow-wrap: anywhere;
 }
 .pp-detail,
 .protocol-editor {
-  background: white;
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  background: var(--surface);
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-3);
   padding: 24px;
   min-width: 0;
 }
@@ -215,7 +215,7 @@
   margin: 6px 0;
 }
 .pp-kicker {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--accent);
 }
 .pp-actions,
@@ -228,7 +228,7 @@
 }
 .pp-detail-tabs {
   padding: 16px 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 0.5px solid var(--border);
   margin-bottom: 20px;
 }
 .pp-metrics,
@@ -241,18 +241,18 @@
 .pp-metrics > div,
 .protocol-metrics > div {
   padding: 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-2);
   background: var(--surface-subtle);
 }
 .pp-metrics span,
 .protocol-metrics span {
-  font-size: 12px;
-  color: #647189;
+  font-size: var(--font-size-1);
+  color: var(--text-muted);
 }
 .pp-metrics strong,
 .protocol-metrics strong {
   display: block;
-  font-size: 23px;
+  font-size: var(--font-size-3);
   line-height: 1.5;
   margin-top: 4px;
 }
@@ -265,18 +265,18 @@
 }
 .pp-facts dt,
 .protocol-defaults dt {
-  font-size: 12px;
-  color: #647189;
+  font-size: var(--font-size-1);
+  color: var(--text-muted);
   margin-bottom: 5px;
 }
 .pp-facts dd,
 .protocol-defaults dd {
   margin: 0;
   overflow-wrap: anywhere;
-  font-size: 13px;
+  font-size: var(--font-size-2);
 }
 .pp-identities code {
-  font-size: 12px;
+  font-size: var(--font-size-1);
 }
 .protocol-workspace details {
   margin: 16px 0;
@@ -309,12 +309,12 @@
 .protocol-steps button {
   width: 100%;
   text-align: left;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   padding: 12px;
   font: inherit;
   background: var(--surface-subtle);
-  color: #637087;
+  color: var(--text-muted);
   cursor: pointer;
 }
 .protocol-steps button.active,
@@ -324,7 +324,7 @@
   background: var(--accent-soft);
 }
 .protocol-step-panel {
-  border-top: 1px solid var(--border);
+  border-top: 0.5px solid var(--border);
   padding-top: 18px;
 }
 .protocol-form {
@@ -340,7 +340,7 @@
   min-width: 0;
 }
 .protocol-editor label small {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
@@ -357,8 +357,8 @@
 .protocol-choices {
   max-height: 300px;
   overflow: auto;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   padding: 6px 12px;
 }
 .protocol-choices label {
@@ -375,7 +375,7 @@
 .protocol-choices small {
   display: block;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--font-size-1);
 }
 .protocol-scope-options {
   display: flex;
@@ -410,15 +410,15 @@
 .protocol-editor .protocol-defaults {
   background: var(--surface-subtle);
   padding: 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-2);
 }
 .protocol-editor .protocol-overrides {
   background: var(--surface-subtle);
   padding: 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-2);
 }
 .protocol-preview {
-  border-top: 1px solid var(--border);
+  border-top: 0.5px solid var(--border);
   margin-top: 20px;
   padding-top: 18px;
 }
@@ -464,7 +464,7 @@
   }
   .protocol-steps button {
     padding: 9px 6px;
-    font-size: 12px;
+    font-size: var(--font-size-1);
   }
   .pp-actions .button,
   .protocol-actions .button {
@@ -483,7 +483,7 @@
   margin-bottom: 12px;
 }
 .protocol-editor .section-heading h2 {
-  font-size: 19px;
+  font-size: var(--font-size-3);
 }
 .protocol-editor legend.sr-only {
   position: absolute;

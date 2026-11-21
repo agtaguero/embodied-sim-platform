@@ -43,7 +43,8 @@ export function RunTable({
                 <button className="run-name" onClick={() => onSelect(run)}>
                   {benchmarks.find((b) => b.id === run.benchmark_id)?.name || run.benchmark_id}
                   <small>
-                    {isModelEvaluation(run) ? '模型评测' : '环境检查'} · {run.task_id} <span>· {run.id.slice(-8)}</span>
+                    {isModelEvaluation(run) ? '模型评测' : '环境检查'} / {run.task_id}{' '}
+                    <span> / {run.id.slice(-8)}</span>
                   </small>
                 </button>
               </td>

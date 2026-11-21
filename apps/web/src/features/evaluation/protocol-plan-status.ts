@@ -13,7 +13,7 @@ export type ProtocolInfo = {
 
 const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
   'libero-vla-default.v1': {
-    title: 'LIBERO · 四套件 40×50',
+    title: 'LIBERO 四套件 40×50',
     benchmark: 'LIBERO',
     label: '已确认 VLA 默认协议',
     view: 'libero',
@@ -22,24 +22,24 @@ const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
       '40任务×50回合，共2000例；初态0–49，256×256相机，10步零位移/夹爪−1预热。Spatial/Object/Goal/Long上限220/280/300/520步，成功即停止。全局/策略seed=7、环境seed=0；每套件独立随机流，套件间可并行，内部串行。完整结果按四套件等权平均。',
   },
   'robotwin-serial-native.v4': {
-    title: 'RoboTwin · Easy / Hard v4',
+    title: 'RoboTwin Easy / Hard v4',
     benchmark: 'RoboTwin',
     label: '官方原生流程',
     view: 'robotwin',
-    modelScope: 'π0.5 · Aloha-AgileX 双臂专属版本，使用独立 checkpoint 与真实前向资格。',
+    modelScope: 'π0.5 Aloha-AgileX 双臂专属版本，使用独立 checkpoint 与真实前向资格。',
     reason:
       '直接运行锁定原生 evaluator。不同任务与档位可并行，各配置内部串行。官方参考50任务×100次×两条件，共10000例；自定义次数也改变原生指令生成数量。中断重试从该配置首例开始，不能复用LIBERO单臂模型资格。',
   },
   'robocasa-pretrain-default.v4': {
-    title: 'RoboCasa · pretrain 50×50',
+    title: 'RoboCasa pretrain 50×50',
     benchmark: 'RoboCasa',
     label: '原生同划分评测',
     view: 'robocasa',
-    modelScope: 'π0.5 · RoboCasa PandaOmron 专属 pretrain checkpoint 与真实前向资格。',
+    modelScope: 'π0.5 RoboCasa PandaOmron 专属 pretrain checkpoint 与真实前向资格。',
     reason: '默认 seed 7，50 个任务按固定顺序各运行 50 回合。三个任务组分别报告成功率，总分按 50 个任务等权计算。',
   },
   'maniskill-visual-default.v1': {
-    title: 'ManiSkill · 七任务视觉评测 7×100',
+    title: 'ManiSkill 七任务视觉评测 7×100',
     benchmark: 'ManiSkill',
     label: '平台默认协议',
     view: 'maniskill',
@@ -49,7 +49,7 @@ const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
       '每任务独立初始化策略 seed 7、环境 seed 0，串行执行 100 个完整回合。按原生 success_once 计分，七个任务完整覆盖后等权平均。',
   },
   'maniskill-ppo-readme-example.v1': {
-    title: 'ManiSkill · 官方 PPO 调用示例',
+    title: 'ManiSkill 官方 PPO 调用示例',
     benchmark: 'ManiSkill',
     label: '官方调用示例',
     view: 'maniskill',
@@ -59,7 +59,7 @@ const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
       '锁定 v3.0.1 README 的单环境、1000步、seed 1 示例，即20个原生回合。不是通用榜单协议；输入资格、执行结果及案例证据须分别核验。',
   },
   'maniskill-ppo-checkpoints.v1': {
-    title: 'ManiSkill · 固定 PPO 权重自定义验证',
+    title: 'ManiSkill 固定 PPO 权重自定义验证',
     benchmark: 'ManiSkill',
     label: '自定义验证范围',
     view: 'maniskill',
@@ -69,7 +69,7 @@ const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
       '每组20回合，步数按任务原生上限计算，共520回合。这是平台自定义范围，不能作为官方默认或成绩；各组合的执行结果和案例证据见具体任务。',
   },
   'simpler-visual-matching.v1': {
-    title: 'SimplerEnv · Visual Matching',
+    title: 'SimplerEnv Visual Matching',
     benchmark: 'Simpler',
     label: '平台默认方案',
     view: 'simpler',
@@ -78,7 +78,7 @@ const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
       '每模型覆盖 Google Robot 2,592 回合和 WidowX 288 回合，按任务、原生配置及策略种子调度。各机器人分别按任务统计种子均值。',
   },
   'simpler-octo-bridge.v1': {
-    title: 'Simpler · Octo 1.0 Bridge 原生脚本',
+    title: 'Simpler Octo 1.0 Bridge 原生脚本',
     benchmark: 'Simpler',
     label: '官方脚本范围',
     view: 'simpler',
@@ -89,21 +89,21 @@ const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
 }
 
 const historical: Record<string, { title: string; benchmark: string }> = {
-  'robodojo-simulation42.v1': { title: 'RoboDojo · 逐种子绑定权重', benchmark: 'RoboDojo' },
-  'robotwin-serial-native.v3': { title: 'RoboTwin · 历史串行 v3', benchmark: 'RoboTwin' },
-  'libero-benchmark-default.v2': { title: 'LIBERO · 历史原生 metric v2', benchmark: 'LIBERO' },
-  'libero-benchmark-default.v1': { title: 'LIBERO · 历史串行基准 v1', benchmark: 'LIBERO' },
-  'libero-full130-reference.v1': { title: 'LIBERO · 历史逐案例参考 v1', benchmark: 'LIBERO' },
-  'libero-full130-platform-adapter.v2': { title: 'LIBERO · 历史平台适配 v2', benchmark: 'LIBERO' },
-  'robocasa-target50-pretrain.v3': { title: 'RoboCasa · pretrain v3', benchmark: 'RoboCasa' },
-  'robocasa-target50-target.v3': { title: 'RoboCasa · target v3', benchmark: 'RoboCasa' },
-  'robocasa-target50-pretrain.v2': { title: 'RoboCasa · 历史逐案例执行 pretrain v2', benchmark: 'RoboCasa' },
-  'robocasa-target50-target.v2': { title: 'RoboCasa · 历史逐案例执行 target v2', benchmark: 'RoboCasa' },
-  'robotwin-easy-hard.v2': { title: 'RoboTwin · 历史平台候选执行 v2', benchmark: 'RoboTwin' },
-  'libero-full130-platform-adapter.v1': { title: 'LIBERO · 平台实验适配协议 v1', benchmark: 'LIBERO' },
-  'robotwin-easy-hard.v1': { title: 'RoboTwin · Easy / Hard v1', benchmark: 'RoboTwin' },
-  'robocasa-target50-pretrain.v1': { title: 'RoboCasa · pretrain v1', benchmark: 'RoboCasa' },
-  'robocasa-target50-target.v1': { title: 'RoboCasa · target v1', benchmark: 'RoboCasa' },
+  'robodojo-simulation42.v1': { title: 'RoboDojo 逐种子绑定权重', benchmark: 'RoboDojo' },
+  'robotwin-serial-native.v3': { title: 'RoboTwin 历史串行 v3', benchmark: 'RoboTwin' },
+  'libero-benchmark-default.v2': { title: 'LIBERO 历史原生 metric v2', benchmark: 'LIBERO' },
+  'libero-benchmark-default.v1': { title: 'LIBERO 历史串行基准 v1', benchmark: 'LIBERO' },
+  'libero-full130-reference.v1': { title: 'LIBERO 历史逐案例参考 v1', benchmark: 'LIBERO' },
+  'libero-full130-platform-adapter.v2': { title: 'LIBERO 历史平台适配 v2', benchmark: 'LIBERO' },
+  'robocasa-target50-pretrain.v3': { title: 'RoboCasa pretrain v3', benchmark: 'RoboCasa' },
+  'robocasa-target50-target.v3': { title: 'RoboCasa target v3', benchmark: 'RoboCasa' },
+  'robocasa-target50-pretrain.v2': { title: 'RoboCasa 历史逐案例执行 pretrain v2', benchmark: 'RoboCasa' },
+  'robocasa-target50-target.v2': { title: 'RoboCasa 历史逐案例执行 target v2', benchmark: 'RoboCasa' },
+  'robotwin-easy-hard.v2': { title: 'RoboTwin 历史平台候选执行 v2', benchmark: 'RoboTwin' },
+  'libero-full130-platform-adapter.v1': { title: 'LIBERO 平台实验适配协议 v1', benchmark: 'LIBERO' },
+  'robotwin-easy-hard.v1': { title: 'RoboTwin Easy / Hard v1', benchmark: 'RoboTwin' },
+  'robocasa-target50-pretrain.v1': { title: 'RoboCasa pretrain v1', benchmark: 'RoboCasa' },
+  'robocasa-target50-target.v1': { title: 'RoboCasa target v1', benchmark: 'RoboCasa' },
 }
 
 /** Exact protocol IDs define navigation capability, never runtime admission. */
@@ -111,7 +111,7 @@ export function protocolInfo(id: string): ProtocolInfo {
   if (Object.prototype.hasOwnProperty.call(protocols, id)) return { ...protocols[id], canCreatePlan: true }
   if (id === 'robodojo-simulation42.v2')
     return {
-      title: 'RoboDojo · 42 基础任务',
+      title: 'RoboDojo 42 基础任务',
       benchmark: 'RoboDojo',
       label: '平台默认协议',
       view: 'robodojo',

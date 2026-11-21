@@ -83,7 +83,7 @@ function groupsFor(name: string, plans: Plan[]): Group[] {
       group = {
         key: '',
         body: {
-          name: `${name.trim()} · ${groups.length + 1}`,
+          name: `${name.trim()} / ${groups.length + 1}`,
           members: [],
           max_inflight: null,
           max_elapsed_seconds: 60,
@@ -415,7 +415,7 @@ export default function NativeValidationWorkbench({ refreshToken = 0 }: { refres
               清空选择
             </button>
             <span role="status">
-              目录 {recipes.length} 项 · 筛选 {matches.length} 项 · 已选 {selection.length} 项
+              目录 {recipes.length} 项，筛选 {matches.length} 项，已选 {selection.length} 项
             </span>
           </div>
           <p>选择包含尚未就绪的配方，预检会逐项列出缺项。回放保持源划分，候选数不超过源轨迹数，不计为新增独立示范。</p>
@@ -437,7 +437,7 @@ export default function NativeValidationWorkbench({ refreshToken = 0 }: { refres
                   {recipe.name}
                 </label>
                 <p>
-                  {recipe.benchmark_id} · {methods[recipe.method] || recipe.method} · {recipe.backend_id}
+                  {recipe.benchmark_id} / {methods[recipe.method] || recipe.method} / {recipe.backend_id}
                 </p>
                 <p>机器人：{Array.isArray(recipe.robot_id) ? recipe.robot_id.join('、') : recipe.robot_id}</p>
                 <code>{recipe.id}</code>
@@ -456,7 +456,7 @@ export default function NativeValidationWorkbench({ refreshToken = 0 }: { refres
                       <option value="">选择同任务源示范</option>
                       {sourceChoices(recipe).map((source) => (
                         <option key={source.id} value={source.id}>
-                          {source.id} · {source.split} · {source.accepted_episodes} 条
+                          {source.id} / {source.split} / {source.accepted_episodes} 条
                         </option>
                       ))}
                     </select>
@@ -555,7 +555,7 @@ export default function NativeValidationWorkbench({ refreshToken = 0 }: { refres
           {checked.length > 0 && (
             <>
               <p role="status">
-                已检查 {checked.length} / {selection.length} 项 · 就绪 {plans.length} · 未就绪{' '}
+                已检查 {checked.length} / {selection.length} 项，就绪 {plans.length}，未就绪{' '}
                 {checked.length - plans.length}
               </p>
               <details open={!ready}>
@@ -566,7 +566,7 @@ export default function NativeValidationWorkbench({ refreshToken = 0 }: { refres
                       <code>{item.recipe_id}</code>：
                       {item.error ||
                         (item.plan?.status === 'READY' ? '计划已冻结' : item.plan?.reasons.join('；') || '预检未通过')}
-                      {item.plan && <small> · {item.plan.id}</small>}
+                      {item.plan && <small> / {item.plan.id}</small>}
                     </li>
                   ))}
                 </ul>
@@ -585,8 +585,8 @@ export default function NativeValidationWorkbench({ refreshToken = 0 }: { refres
           <ol className="nv-results">
             {(frozen.length ? frozen : previewGroups).map((group, index) => (
               <li key={index}>
-                <strong>{group.body.name}</strong> · {group.body.members.length} 项 · 时间{' '}
-                {group.body.max_elapsed_seconds} 秒 · 输出 {mib(group.body.max_reserved_output_bytes)}
+                <strong>{group.body.name}</strong> / {group.body.members.length} 项，时间{' '}
+                {group.body.max_elapsed_seconds} 秒，输出 {mib(group.body.max_reserved_output_bytes)}
                 {group.id ? (
                   <p>
                     <a

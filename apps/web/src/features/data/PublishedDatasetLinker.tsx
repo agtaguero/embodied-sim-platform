@@ -100,7 +100,7 @@ export default function PublishedDatasetLinker({ busy, onBusy, onLinked, showNot
                 <option value="">选择已发布的数据集</option>
                 {items.map((item) => (
                   <option value={item.id} key={item.id}>
-                    {readableDatasetName(item)} · {item.accepted_episodes} 条 · {item.id}
+                    {readableDatasetName(item)} / {item.accepted_episodes} 条，{item.id}
                   </option>
                 ))}
               </select>

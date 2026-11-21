@@ -6,13 +6,13 @@
 }
 .generation-view-tabs a,
 .generation-view-tabs button {
-  color: #697389;
+  color: var(--text-muted);
   background: var(--surface-subtle);
-  border: 1px solid var(--border);
+  border: 0.5px solid var(--border);
   padding: 8px 13px;
-  border-radius: 6px;
+  border-radius: var(--radius-2);
   text-decoration: none;
-  font-size: 12px;
+  font-size: var(--font-size-1);
 }
 .generation-view-tabs .is-active,
 .generation-view-tabs [aria-pressed='true'] {
@@ -30,18 +30,18 @@
 .generation-task-search input {
   max-width: 100%;
   padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
 }
 .generation-advanced {
-  border: 1px solid var(--border);
+  border: 0.5px solid var(--border);
   padding: 12px 16px;
-  border-radius: 7px;
+  border-radius: var(--radius-2);
   margin: 12px 0 20px;
 }
 .generation-advanced > summary {
   cursor: pointer;
-  color: #697389;
+  color: var(--text-muted);
 }
 .generation-advanced[open] > summary {
   margin-bottom: 16px;
@@ -53,11 +53,11 @@
   margin: 14px 0;
 }
 .generation-stepper button {
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   padding: 9px 14px;
-  background: #fff;
-  color: #677187;
+  background: var(--surface);
+  color: var(--text-muted);
 }
 .generation-stepper button[aria-current='step'] {
   background: var(--accent-soft);
@@ -74,14 +74,14 @@
 .generation-detail-select select {
   max-width: 100%;
   padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
 }
 .generation-form-grid > .generation-advanced {
   grid-column: 1/-1;
 }
 .generation-body > h3 {
-  font-size: 13px;
+  font-size: var(--font-size-2);
   color: var(--text-secondary);
   margin: 22px 0 12px;
 }
@@ -94,7 +94,7 @@
 /* New-generation wizard */
 .generation-entry-links {
   margin-bottom: 14px;
-  font-size: 13px;
+  font-size: var(--font-size-1);
   color: var(--text-muted);
 }
 .wizard-steps {
@@ -104,7 +104,7 @@
   margin: 0;
   padding: 16px 20px;
   list-style: none;
-  border-bottom: 1px solid var(--divider);
+  border-bottom: 0.5px solid var(--divider);
 }
 .wizard-steps li {
   position: relative;
@@ -116,7 +116,7 @@
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  border: 1px solid transparent;
+  border: 0.5px solid transparent;
   border-radius: var(--radius);
   background: transparent;
   color: var(--text-muted);
@@ -148,17 +148,17 @@
   flex: none;
   display: grid;
   place-items: center;
-  border: 1px solid var(--border-strong);
+  border: 0.5px solid var(--border-strong);
   border-radius: 50%;
   background: var(--surface);
   font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--font-size-2);
+  font-weight: 600;
 }
 .wizard-steps li.current .wizard-step-index {
   border-color: var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-solid);
 }
 .wizard-steps li.done .wizard-step-index {
   border-color: var(--success-border);
@@ -169,27 +169,27 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  font-size: 14px;
+  font-size: var(--font-size-2);
   font-weight: 600;
   line-height: 1.35;
 }
 .wizard-step-label small {
-  font-size: 11px;
+  font-size: var(--font-size-1);
   font-weight: 500;
   color: var(--text-muted);
 }
 .generation-wizard .generation-body > h3 {
   margin: 4px 0 0;
-  font-size: 14px;
+  font-size: var(--font-size-2);
 }
 .generation-catalog-status {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-muted);
 }
 .generation-task-methods {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--font-size-2);
   color: var(--text-secondary);
 }
 .generation-wizard-context {
@@ -199,15 +199,15 @@
   gap: 4px 12px;
   margin: 0;
   padding: 12px 14px;
-  border: 1px solid var(--border);
+  border: 0.5px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-subtle);
 }
 .generation-wizard-context strong {
-  font-size: 15px;
+  font-size: var(--font-size-2);
 }
 .generation-wizard-context span {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-muted);
 }
 .generation-wizard-context .text-button {
@@ -224,16 +224,13 @@
   align-items: flex-start;
   gap: 6px;
   padding: 14px 16px;
-  border: 1px solid var(--border);
+  border: 0.5px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
 }
 .generation-method-cards button:hover:not(:disabled) {
   border-color: var(--border-strong);
@@ -247,16 +244,16 @@
   opacity: 0.55;
 }
 .generation-method-cards strong {
-  font-size: 14px;
-  font-weight: 700;
+  font-size: var(--font-size-2);
+  font-weight: 600;
 }
 .generation-method-cards span {
-  font-size: 12.5px;
+  font-size: var(--font-size-1);
   line-height: 1.6;
   color: var(--text-secondary);
 }
 .generation-method-cards small {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-muted);
 }
 .generation-method-cards button[aria-pressed='true'] small {
@@ -268,7 +265,7 @@
   gap: 14px 24px;
   margin: 0;
   padding: 14px 16px;
-  border: 1px solid var(--border);
+  border: 0.5px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-subtle);
 }
@@ -276,7 +273,7 @@
   min-width: 0;
 }
 .generation-summary dt {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-muted);
 }
 .generation-summary dd {
@@ -298,7 +295,7 @@
   gap: 10px;
   margin-top: 4px;
   padding-top: 16px;
-  border-top: 1px solid var(--divider);
+  border-top: 0.5px solid var(--divider);
 }
 .wizard-footer > .button.secondary:first-child {
   margin-right: auto;

@@ -1,0 +1,92 @@
+/*
+ * Design tokens. Every colour in the workbench comes from Radix Colors and is
+ * used by its scale step: 1–2 backgrounds, 3–5 component states
+ * (normal/hover/active), 6–8 borders (subtle/interactive/hover), 9–10 solid
+ * fills, 11–12 text. Components reference the semantic names below.
+ */
+@import '@radix-ui/colors/slate.css';
+@import '@radix-ui/colors/slate-alpha.css';
+@import '@radix-ui/colors/indigo.css';
+@import '@radix-ui/colors/indigo-alpha.css';
+@import '@radix-ui/colors/green.css';
+@import '@radix-ui/colors/amber.css';
+@import '@radix-ui/colors/red.css';
+@import '@radix-ui/colors/orange.css';
+@import '@radix-ui/colors/teal.css';
+@import '@radix-ui/colors/violet.css';
+@import '@radix-ui/colors/crimson.css';
+@import '@radix-ui/colors/black-alpha.css';
+@import '@radix-ui/colors/white-alpha.css';
+
+:root {
+  /* Surfaces */
+  --bg: var(--slate-1);
+  --surface: white;
+  --surface-subtle: var(--slate-2);
+  --surface-muted: var(--slate-3);
+  --surface-hover: var(--slate-4);
+  --surface-active: var(--slate-5);
+  /* Borders are 0.5px hairlines. */
+  --border: var(--slate-6);
+  --divider: var(--slate-6);
+  --border-strong: var(--slate-7);
+  --border-hover: var(--slate-8);
+  /* Text */
+  --text: var(--slate-12);
+  --text-strong: var(--slate-12);
+  --text-secondary: var(--slate-11);
+  --text-muted: var(--slate-11);
+  --text-faint: var(--slate-9);
+  --on-solid: white;
+  /* Accent */
+  --accent: var(--indigo-9);
+  --accent-hover: var(--indigo-10);
+  --accent-soft: var(--indigo-3);
+  --accent-soft-hover: var(--indigo-4);
+  --accent-soft-active: var(--indigo-5);
+  --accent-border: var(--indigo-7);
+  --accent-text: var(--indigo-11);
+  --focus: var(--indigo-8);
+  /* Status */
+  --success: var(--green-9);
+  --success-text: var(--green-11);
+  --success-soft: var(--green-3);
+  --success-border: var(--green-6);
+  --warning: var(--amber-9);
+  --warning-text: var(--amber-11);
+  --warning-soft: var(--amber-3);
+  --warning-border: var(--amber-6);
+  --danger: var(--red-9);
+  --danger-hover: var(--red-10);
+  --danger-text: var(--red-11);
+  --danger-soft: var(--red-3);
+  --danger-border: var(--red-6);
+  --info-text: var(--indigo-11);
+  /* Media and log surfaces use the Radix slate dark scale (steps 1, 2, 3, 6, 11, 12). */
+  --console: #111113;
+  --console-raised: #18191b;
+  --console-hover: #212225;
+  --console-border: #363a3f;
+  --console-text: #edeef0;
+  --console-muted: #b0b4ba;
+  --scrim: var(--black-a6);
+  /* Type: three sizes only. */
+  --font-size-1: 12px;
+  --font-size-2: 14px;
+  --font-size-3: 20px;
+  --font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  /* Radii nest concentrically: inner = outer − inset. */
+  --radius-1: 4px;
+  --radius-2: 6px;
+  --radius-3: 8px;
+  --radius-4: 12px;
+  --radius-sm: var(--radius-2);
+  --radius: var(--radius-2);
+  --radius-lg: var(--radius-3);
+  /* Only floating layers (dialogs, toasts, popovers) carry a shadow. */
+  --shadow-overlay: 0 0 0 0.5px var(--slate-a6), 0 12px 32px -8px var(--black-a3);
+  --focus-ring: 0 0 0 2px var(--indigo-a5);
+  --ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
+  --duration: 250ms;
+  --sidebar-width: 232px;
+}

@@ -319,7 +319,7 @@ export default function ProtocolPlansPanel({
                         <td>
                           {coverageLabel(record.plan)}
                           <small>
-                            {count(record.plan.requested_base_tasks)} 任务 · {count(record.plan.requested_cases)} 案例
+                            {count(record.plan.requested_base_tasks)} 任务，{count(record.plan.requested_cases)} 案例
                           </small>
                         </td>
                         <td>
@@ -363,7 +363,7 @@ export default function ProtocolPlansPanel({
               上一页
             </button>
             <span>
-              共 {list.data?.total ?? 0} 条 · 第 {Math.floor(offset / size) + 1} 页
+              共 {list.data?.total ?? 0} 条，第 {Math.floor(offset / size) + 1} 页
             </span>
             <button
               className="button secondary"
@@ -494,10 +494,10 @@ function ProtocolPlanDetails({
     <article className="pp-detail" aria-label="固定方案详情">
       <div className="pp-detail-heading">
         <div>
-          <span className="pp-kicker">{kind === 'plan' ? '已保存方案 · 只读快照' : '可复用任务集 · 只读快照'}</span>
+          <span className="pp-kicker">{kind === 'plan' ? '已保存方案，只读快照' : '可复用任务集，只读快照'}</span>
           <h2>{record.name}</h2>
           <p>
-            {info.title} · {time(record.created_at)}
+            {info.title} / {time(record.created_at)}
           </p>
         </div>
         <span className={`pp-status ${availability.canExecute ? 'current' : 'restricted'}`}>
@@ -600,7 +600,7 @@ function ProtocolPlanDetails({
             <div>
               <dt>参数设置</dt>
               <dd>
-                {record.plan.deviations.length ? `已调整 · ${record.plan.deviations.length} 处差异` : '沿用协议参数'}
+                {record.plan.deviations.length ? `已调整，${record.plan.deviations.length} 处差异` : '沿用协议参数'}
               </dd>
             </div>
             <div>

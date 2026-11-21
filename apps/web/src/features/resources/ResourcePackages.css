@@ -3,8 +3,8 @@
   flex-direction: column;
   gap: 12px;
   padding: 15px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   background: var(--surface-subtle);
   min-width: 0;
 }
@@ -24,7 +24,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--font-size-2);
   color: var(--accent-text);
   overflow-wrap: anywhere;
 }
@@ -32,8 +32,8 @@
   flex-shrink: 0;
 }
 .resource-package-result {
-  font-size: 13px;
-  color: #24704d;
+  font-size: var(--font-size-1);
+  color: var(--success-text);
   overflow-wrap: anywhere;
 }
 .resource-package-import-controls {

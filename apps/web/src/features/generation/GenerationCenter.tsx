@@ -337,11 +337,11 @@ export default function GenerationCenter({
               <div className="section-heading">
                 <div>
                   <h2>
-                    {selected.purpose === 'NATIVE_VALIDATION' ? '原生验收' : '生成任务'} ·{' '}
+                    {selected.purpose === 'NATIVE_VALIDATION' ? '原生验收' : '生成任务'} /{' '}
                     {labels[selected.status] || selected.status}
                   </h2>
                   <p>
-                    {selected.recipe_id} · {selected.id}
+                    {selected.recipe_id} / {selected.id}
                   </p>
                 </div>
               </div>
@@ -366,7 +366,7 @@ export default function GenerationCenter({
                         {selected.native_validation ? (
                           <p role="status">
                             已登记 {selected.native_validation.accepted_episodes} /{' '}
-                            {selected.native_validation.target_episodes} 条成功轨迹证据 ·{' '}
+                            {selected.native_validation.target_episodes} 条成功轨迹证据，
                             {date(selected.native_validation.recorded_at)}。当前能力仍以配方重新检查为准。
                           </p>
                         ) : (
@@ -384,12 +384,12 @@ export default function GenerationCenter({
                       </div>
                     )}
                     <p>
-                      合格轨迹 {selected.accepted_episodes || 0} / {selected.requested_episodes} · 尝试{' '}
-                      {selected.attempted_candidates || 0} · 未接纳 {selected.rejected_candidates || 0}
+                      合格轨迹 {selected.accepted_episodes || 0} / {selected.requested_episodes}，尝试{' '}
+                      {selected.attempted_candidates || 0}，未接纳 {selected.rejected_candidates || 0}
                     </p>
                     <p>
-                      任务失败 {selected.task_failed_candidates ?? '未分类'} · 执行异常{' '}
-                      {selected.execution_error_candidates ?? '未分类'} · 未判定／预算停止{' '}
+                      任务失败 {selected.task_failed_candidates ?? '未分类'}，执行异常{' '}
+                      {selected.execution_error_candidates ?? '未分类'}，未判定／预算停止{' '}
                       {selected.unevaluated_candidates ?? '未分类'}
                     </p>
                     <progress
@@ -716,7 +716,7 @@ function GenerationForm({
               : recipe.reason}
       </p>
       <small>
-        {Array.isArray(recipe.robot_id) ? recipe.robot_id.join(' + ') : recipe.robot_id} · {recipe.control_mode} ·{' '}
+        {Array.isArray(recipe.robot_id) ? recipe.robot_id.join(' + ') : recipe.robot_id} / {recipe.control_mode} /{' '}
         {recipe.sampling_preset}
       </small>
     </div>
@@ -726,7 +726,7 @@ function GenerationForm({
       <div>
         <dt>任务</dt>
         <dd>
-          {benchmark} · {task}
+          {benchmark} / {task}
         </dd>
       </div>
       <div>
@@ -736,7 +736,7 @@ function GenerationForm({
       <div>
         <dt>生成方式</dt>
         <dd>
-          {methodName} · {recipe.name} · {recipe.backend_id}
+          {methodName} / {recipe.name} / {recipe.backend_id}
         </dd>
       </div>
       {requiresSource && (
@@ -748,7 +748,7 @@ function GenerationForm({
       <div>
         <dt>产量与预算</dt>
         <dd>
-          目标 {target} 条 · 最多 {candidates} 个候选 · {seconds} 秒
+          目标 {target} 条，最多 {candidates} 个候选，{seconds} 秒
         </dd>
       </div>
       <div>
@@ -758,7 +758,7 @@ function GenerationForm({
       <div>
         <dt>高级设置</dt>
         <dd>
-          每条 {steps} 步 · {capacity} MiB · seed {seed}
+          每条 {steps} 步，{capacity} MiB / seed {seed}
         </dd>
       </div>
     </dl>
@@ -879,7 +879,7 @@ function GenerationForm({
                     .map((item) => ({ ...item, count: taskRecipes.filter((row) => row.method === item.id).length }))
                     .filter((item) => item.count)
                     .map((item) => `${item.name} ${item.count} 项`)
-                    .join(' · ')}
+                    .join(' / ')}
                 </p>
               )}
               {!tasks.length && !checking && !catalogError && (
@@ -906,8 +906,8 @@ function GenerationForm({
                     disabled={busy}
                     onChange={(event) => setPurpose(event.target.value as GenerationPurpose)}
                   >
-                    <option value="DATASET">数据生成 · 使用已验收能力</option>
-                    <option value="NATIVE_VALIDATION">原生验收 · 验证当前运行身份</option>
+                    <option value="DATASET">数据生成，使用已验收能力</option>
+                    <option value="NATIVE_VALIDATION">原生验收，验证当前运行身份</option>
                   </select>
                 </label>
               </div>
@@ -956,7 +956,7 @@ function GenerationForm({
                     )}
                     {choices.map((item) => (
                       <option key={item.id} value={item.id}>
-                        {item.name} · {item.backend_id}
+                        {item.name} / {item.backend_id}
                         {!item.available ? '（待就绪）' : ''}
                       </option>
                     ))}
@@ -975,7 +975,7 @@ function GenerationForm({
                       <option value="">选择同任务的合格源示范…</option>
                       {sources.map((dataset) => (
                         <option key={dataset.id} value={dataset.id}>
-                          {dataset.id} · {dataset.accepted_episodes} 条 · {dataset.split}
+                          {dataset.id} / {dataset.accepted_episodes} 条，{dataset.split}
                         </option>
                       ))}
                     </select>
@@ -1039,15 +1039,15 @@ function GenerationForm({
                     disabled={busy || requiresSource}
                     onChange={(event) => setSplit(event.target.value as 'TRAIN' | 'DEV')}
                   >
-                    <option value="TRAIN">TRAIN · 训练</option>
-                    <option value="DEV">DEV · 开发验证</option>
+                    <option value="TRAIN">TRAIN，训练</option>
+                    <option value="DEV">DEV，开发验证</option>
                   </select>
                   <small>{requiresSource ? '派生数据继承源示范的划分。' : '同源派生数据保持同一划分。'}</small>
                 </label>
               </div>
               <details className="generation-advanced">
                 <summary>
-                  高级预算与随机种子 · 每条 {steps} 步 / {capacity} MiB / seed {seed}
+                  高级预算与随机种子，每条 {steps} 步 / {capacity} MiB / seed {seed}
                 </summary>
                 <div className="generation-form-grid">
                   <label>

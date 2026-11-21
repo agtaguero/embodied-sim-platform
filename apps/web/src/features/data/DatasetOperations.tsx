@@ -154,12 +154,12 @@ export function DatasetOperations({ id, onDeleted }: { id: string; onDeleted: ()
               <label>
                 格式
                 <select disabled={busy} value={format} onChange={(event) => setFormat(event.target.value)}>
-                  <option value="native_hdf5">原样 HDF5 · 完整数据合同</option>
+                  <option value="native_hdf5">原样 HDF5，完整数据合同</option>
                   <option value="robomimic_hdf5" disabled={!options.robomimic_hdf5.supported}>
-                    robomimic 离线 HDF5 · 显式动作映射
+                    robomimic 离线 HDF5，显式动作映射
                   </option>
                   <option value="lerobot_v3" disabled={!options.lerobot_v3.supported}>
-                    LeRobot v3 · 官方读回验证
+                    LeRobot v3，官方读回验证
                   </option>
                 </select>
               </label>
@@ -392,7 +392,7 @@ export function DatasetRetention({ onSelect }: { onSelect: (id: string) => void 
                   <button className="text-button" onClick={() => onSelect(item.dataset_id)}>
                     {item.dataset_id}
                   </button>{' '}
-                  · {item.candidate ? '可进入单版本删除预览' : item.reasons.join('；')}
+                  / {item.candidate ? '可进入单版本删除预览' : item.reasons.join('；')}
                 </li>
               ))}
             </ul>

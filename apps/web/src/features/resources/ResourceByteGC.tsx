@@ -101,7 +101,7 @@ export function ResourceByteGC({
         {selected && (
           <div>
             <p role="status">
-              {labels[selected.status]} · {selected.file_count} 个文件 · 可回收 {size(selected.byte_count)} · 已回收{' '}
+              {labels[selected.status]} / {selected.file_count} 个文件，可回收 {size(selected.byte_count)}，已回收{' '}
               {size(selected.removed_bytes)}
             </p>
             <p>
@@ -174,7 +174,7 @@ export function ResourceByteGC({
             deletions.map((item) => (
               <details key={item.id}>
                 <summary>
-                  {item.resource.name} · {new Date(item.created_at).toLocaleString()}
+                  {item.resource.name} / {new Date(item.created_at).toLocaleString()}
                 </summary>
                 <p style={{ overflowWrap: 'anywhere' }}>
                   资源：{item.resource.resource_id}
@@ -185,7 +185,7 @@ export function ResourceByteGC({
                 </p>
                 {item.resource.data.files?.map((file) => (
                   <p key={file.path} style={{ overflowWrap: 'anywhere' }}>
-                    {file.path} · {size(file.size_bytes)}
+                    {file.path} / {size(file.size_bytes)}
                     <br />
                     {file.sha256}
                   </p>
@@ -210,7 +210,7 @@ export function ResourceByteGC({
                     setError('')
                   }}
                 >
-                  {new Date(item.created_at).toLocaleString()} · {labels[item.status]} · {size(item.removed_bytes)}
+                  {new Date(item.created_at).toLocaleString()} / {labels[item.status]} / {size(item.removed_bytes)}
                 </button>
               </p>
             ))

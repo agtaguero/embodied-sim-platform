@@ -6,7 +6,7 @@
 .native-workbench h4,
 .native-history h4 {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--font-size-2);
   color: var(--text-strong);
 }
 .native-workbench-grid {
@@ -40,27 +40,28 @@
 }
 .native-workbench-step ul {
   padding-left: 20px;
-  font-size: 13px;
-  color: #68748a;
+  font-size: var(--font-size-1);
+  color: var(--text-muted);
 }
 .native-selection {
   width: 100%;
-  border-left: 3px solid var(--accent-border);
-  padding-left: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-2);
+  background: var(--surface-subtle);
   overflow-wrap: anywhere;
 }
 .native-selection code {
   display: block;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   margin-top: 4px;
 }
 .native-feedback {
-  border: 1px solid var(--border);
+  border: 0.5px solid var(--border);
   background: var(--surface-subtle);
-  color: #39694c;
-  border-radius: 6px;
+  color: var(--success-text);
+  border-radius: var(--radius-2);
   padding: 10px;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   overflow-wrap: anywhere;
 }
 .native-feedback code {
@@ -71,7 +72,7 @@
   gap: 9px;
   align-items: center;
   padding: 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-2);
   background: var(--accent-soft);
   color: var(--accent-text);
 }
@@ -93,20 +94,20 @@
   min-width: 0;
 }
 .native-trial-list {
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   overflow: hidden;
 }
 .native-trial-list code {
   display: block;
   overflow-wrap: anywhere;
-  font-size: 12px;
+  font-size: var(--font-size-1);
 }
 .native-history .registry-pagination {
   padding: 13px 0;
 }
 .native-history .registry-pagination label {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   flex-direction: row;
   align-items: center;
   gap: 6px;
@@ -128,18 +129,18 @@
 }
 .native-outcomes > div {
   background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  border-radius: 7px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 .native-success {
-  color: #32714e;
+  color: var(--success-text);
 }
 .native-unsuccessful {
-  color: #945d32;
+  color: var(--warning-text);
 }
 .native-images {
   display: grid;
@@ -153,11 +154,11 @@
 .native-images img {
   display: block;
   width: 100%;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
 }
 .native-images figcaption {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-muted);
   margin-top: 5px;
 }
@@ -171,11 +172,11 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
-  border-top: 1px solid var(--border);
+  border-top: 0.5px solid var(--border);
   padding-top: 16px;
 }
 .native-trial-delete p {
-  font-size: 13px;
+  font-size: var(--font-size-2);
   color: var(--text-secondary);
 }
 @media (max-width: 1150px) {
@@ -184,7 +185,7 @@
     grid-template-columns: 1fr;
   }
   .native-workbench-step + .native-workbench-step {
-    border-top: 1px solid var(--border);
+    border-top: 0.5px solid var(--border);
     padding-top: 18px;
   }
   .native-trial-list {
@@ -207,6 +208,6 @@
   }
   .native-pending {
     align-items: flex-start;
-    font-size: 12px;
+    font-size: var(--font-size-1);
   }
 }

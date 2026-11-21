@@ -279,13 +279,13 @@ export default function AssetThumbnail({ name, preview, reason }: Props) {
     <span ref={host} className="asset-thumbnail" aria-label={`${name}的静态缩略图`}>
       {result && 'image' in result ? (
         <>
-          <img src={result.image} width={WIDTH} height={HEIGHT} alt={`${name} · ${caption}静态预览`} decoding="async" />
+          <img src={result.image} width={WIDTH} height={HEIGHT} alt={`${name} / ${caption}静态预览`} decoding="async" />
           <span
             className="asset-thumbnail-caption"
             title="仅展示可视几何；不代表引擎加载、物理或任务验证通过。原生无限平面沿详细预览约定以有限方片显示。"
           >
             {caption}
-            {result.partial ? ' · 几何不完整' : ''}
+            {result.partial ? '，几何不完整' : ''}
           </span>
         </>
       ) : (

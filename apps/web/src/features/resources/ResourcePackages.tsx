@@ -242,7 +242,7 @@ export function ResourcePackageImport({
         </div>
         {file && (
           <p className="registry-section-note">
-            已选择 {file.name} · {size(file.size)}
+            已选择 {file.name} / {size(file.size)}
           </p>
         )}
         {error && (

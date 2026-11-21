@@ -85,7 +85,7 @@ export default function NativeModelBindings({
       )}
       {resource.data && (
         <p>
-          {new Set(bindings.map((item) => item.id)).size} 个固定检查点 · {bindings.length} 项登记
+          {new Set(bindings.map((item) => item.id)).size} 个固定检查点，{bindings.length} 项登记
         </p>
       )}
       <div className="native-model-grid">

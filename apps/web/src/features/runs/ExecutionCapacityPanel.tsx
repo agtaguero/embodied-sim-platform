@@ -160,7 +160,7 @@ function CapacityLeases({ active, waiting }: { active: CapacityTask[]; waiting: 
         <div>
           <h2 id="capacity-leases-title">资源租约</h2>
           <p>
-            活动 {active.length} · 等待 {waiting.length}
+            活动 {active.length}，等待 {waiting.length}
           </p>
         </div>
       </div>
@@ -184,10 +184,10 @@ function CapacityLeases({ active, waiting }: { active: CapacityTask[]; waiting: 
                   </td>
                   <td>{leaseMode(task)}</td>
                   <td className="mono">
-                    {task.cpu_slots} CPU · RAM {formatMemory(task.memory_mib)} · 存储{' '}
+                    {task.cpu_slots} CPU / RAM {formatMemory(task.memory_mib)}，存储{' '}
                     {formatMemory(task.ephemeral_storage_mib)}
                     {task.mode === 'gpu' &&
-                      ` · 显存 ${queued && task.gpu_memory_policy === 'whole_device' ? '整卡' : formatMemory(task.gpu_memory_mib)}`}
+                      `，显存 ${queued && task.gpu_memory_policy === 'whole_device' ? '整卡' : formatMemory(task.gpu_memory_mib)}`}
                   </td>
                   <td>
                     {queued ? (
@@ -381,7 +381,7 @@ export default function ExecutionCapacityPanel({ refreshToken = 0 }: { refreshTo
         </h2>
         <p className="capacity-updated">
           {updatedAt ? `最近读取 ${updatedAt.toLocaleTimeString('zh-CN', { hour12: false })}` : '尚未取得容量状态'}
-          {busy || paused ? ' · 活动、等待或资源暂停期间每 5 秒刷新' : ' · 可手动刷新查看新任务'}
+          {busy || paused ? '，活动、等待或资源暂停期间每 5 秒刷新' : '，可手动刷新查看新任务'}
         </p>
         {loading && <LoaderCircle size={14} className="spin" aria-label="正在刷新容量" />}
       </div>
@@ -426,7 +426,7 @@ export default function ExecutionCapacityPanel({ refreshToken = 0 }: { refreshTo
             value={snapshot?.cpu_used ?? '—'}
             total={String(snapshot?.cpu_slots ?? '—')}
             pct={percent(snapshot?.cpu_used, snapshot?.cpu_slots)}
-            note={snapshot ? `剩余 ${snapshot.cpu_available} 个${exclusiveActive ? ' · 排他占用中' : ''}` : '—'}
+            note={snapshot ? `剩余 ${snapshot.cpu_available} 个${exclusiveActive ? '，排他占用中' : ''}` : '—'}
           />
           <CapacityStat
             label="内存预留"

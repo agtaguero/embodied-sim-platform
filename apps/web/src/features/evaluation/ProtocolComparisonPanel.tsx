@@ -223,7 +223,7 @@ function GroupTable({ groups }: { groups: GroupSummary[] }) {
               <td>
                 固定分母 {count(group.progress.denominator)}
                 <small>
-                  正常完成 {count(group.progress.completed_cases)} · 覆盖 {percent(group.progress.coverage)}
+                  正常完成 {count(group.progress.completed_cases)}，覆盖 {percent(group.progress.coverage)}
                 </small>
               </td>
               <td>
@@ -235,12 +235,12 @@ function GroupTable({ groups }: { groups: GroupSummary[] }) {
                 </small>
               </td>
               <td>
-                异常 {count(group.counts.failed || 0)} · 取消 {count(group.counts.cancelled || 0)}
+                异常 {count(group.counts.failed || 0)}，取消 {count(group.counts.cancelled || 0)}
                 <small>
-                  排队 {count(group.counts.queued || 0)} · 执行中 {count(group.counts.running || 0)}
+                  排队 {count(group.counts.queued || 0)}，执行中 {count(group.counts.running || 0)}
                 </small>
                 <small>
-                  阻塞 {count(group.counts.BLOCKED || 0)} · 尚未发起 {count(group.counts.READY || 0)}
+                  阻塞 {count(group.counts.BLOCKED || 0)}，尚未发起 {count(group.counts.READY || 0)}
                 </small>
               </td>
             </tr>
@@ -257,7 +257,7 @@ function AttemptHistory({ attempts }: { attempts: Attempt[] }) {
   return (
     <>
       <strong>
-        {attempts.length} 次尝试 · {retries} 次重试
+        {attempts.length} 次尝试，{retries} 次重试
       </strong>
       {!!attempts.length && (
         <details>
@@ -267,7 +267,7 @@ function AttemptHistory({ attempts }: { attempts: Attempt[] }) {
               <ol>
                 {group.attempts.map((attempt, index) => (
                   <li key={attempt.ordinal}>
-                    第 {show(attempt.attempt ?? index + 1)} 次 ·{' '}
+                    第 {show(attempt.attempt ?? index + 1)} 次，
                     {statuses[String(attempt.status)] || show(attempt.status)}
                     {attempt.outcome != null && (
                       <small>
@@ -360,9 +360,9 @@ function CaseTable({
   const items = page?.key === requestKey ? page.data.items : []
   return (
     <section className="pc-case-section" aria-label={`${execution.model_name} 比较案例`} aria-busy={loading}>
-      <h5>{execution.model_name} · 全部冻结案例</h5>
+      <h5>{execution.model_name}，全部冻结案例</h5>
       <p>
-        <code>{execution.id}</code> · 保留 {count(execution.case_count)} 个案例，固定有效分母{' '}
+        <code>{execution.id}</code>，保留 {count(execution.case_count)} 个案例，固定有效分母{' '}
         {count(execution.progress.denominator)}。每页读取 {casePageSize} 个案例。
       </p>
       {loading && <p role="status">正在读取第 {Math.floor(offset / casePageSize) + 1} 页比较案例…</p>}
@@ -464,10 +464,10 @@ function CaseTable({
                       Object.entries(item.result?.videos || {}).map(([camera, video]) => (
                         <p key={camera}>
                           <a href={video.url} target="_blank" rel="noreferrer">
-                            查看案例录像 · {camera}
+                            查看案例录像，{camera}
                           </a>
                           <small>
-                            {count(video.size_bytes)} 字节 · SHA256 <code>{video.sha256 || '未记录'}</code>
+                            {count(video.size_bytes)} 字节，SHA256 <code>{video.sha256 || '未记录'}</code>
                           </small>
                         </p>
                       ))}
@@ -536,8 +536,8 @@ function Report({
     <div className="pc-report tw-card" aria-label="协议执行比较报告">
       <div className="pc-heading">
         <div>
-          <h3>2 · 比较汇总</h3>
-          <p>冻结快照 · {new Date(report.created_at).toLocaleString('zh-CN')}</p>
+          <h3>2. 比较汇总</h3>
+          <p>冻结快照，{new Date(report.created_at).toLocaleString('zh-CN')}</p>
         </div>
         {expired ? (
           <button className="button secondary" disabled>
@@ -625,9 +625,9 @@ function Report({
               </div>
             </dl>
             <p className="pc-muted">
-              正常任务失败 {count(item.task_failures)} · 未形成有效结果{' '}
-              {count(Math.max(0, item.progress.denominator - item.progress.completed_cases))} · 取消{' '}
-              {count(item.counts.cancelled || 0)} · 阻塞 {count(item.counts.BLOCKED || 0)}
+              正常任务失败 {count(item.task_failures)}，未形成有效结果{' '}
+              {count(Math.max(0, item.progress.denominator - item.progress.completed_cases))}，取消{' '}
+              {count(item.counts.cancelled || 0)}，阻塞 {count(item.counts.BLOCKED || 0)}
             </p>
             <button className="text-button" onClick={() => onNavigate({ area: 'cases', evidence: item.id })}>
               查看案例证据
@@ -648,7 +648,7 @@ function Report({
                 执行 <code>{item.id}</code>
               </p>
               <p>
-                {classifications[item.classification] || item.classification} ·{' '}
+                {classifications[item.classification] || item.classification} /{' '}
                 {scopes[item.comparison_scope] || item.comparison_scope}
                 <br />
                 <code>{item.protocol.id}</code>
@@ -662,8 +662,8 @@ function Report({
                 ))}
               </dl>
               <p>
-                已结束 {count(item.progress.finished_cases)} · 排队 {count(item.counts.queued || 0)} · 执行中{' '}
-                {count(item.counts.running || 0)} · 尚未发起 {count(item.counts.READY || 0)}
+                已结束 {count(item.progress.finished_cases)}，排队 {count(item.counts.queued || 0)}，执行中{' '}
+                {count(item.counts.running || 0)}，尚未发起 {count(item.counts.READY || 0)}
               </p>
               <pre>
                 {pretty({
@@ -729,7 +729,7 @@ function Report({
           报告 SHA256：<code>{report.sha256}</code>
         </p>
         <p>
-          条件证据：{report.conditions_complete ? '完整' : '不完整'} · 条件一致：{report.same_conditions ? '是' : '否'}
+          条件证据：{report.conditions_complete ? '完整' : '不完整'}，条件一致：{report.same_conditions ? '是' : '否'}
         </p>
         {!report.conditions_complete && <pre>{pretty(report.condition_issues)}</pre>}
         {!!report.differences.length && (
@@ -771,7 +771,7 @@ function Report({
       </p>
       <div className="pc-evidence">
         <div className="pc-heading">
-          <h3>3 · 按需查看案例证据</h3>
+          <h3>3. 按需查看案例证据</h3>
           {area === 'cases' && (
             <button className="text-button" onClick={() => onNavigate({ area: undefined, evidence: undefined })}>
               收起案例证据
@@ -1056,11 +1056,11 @@ export default function ProtocolComparisonPanel({
           <h2 className="sr-only">结果对比</h2>
           <p>选择执行记录 → 比较汇总 → 按需查看案例证据</p>
         </div>
-        <span className="badge status-queued">历史快照 · 非官方成绩</span>
+        <span className="badge status-queued">历史快照，非官方成绩</span>
       </div>
       <div className="tw-card">
         <div className="pc-heading">
-          <h3>1 · 选择执行记录</h3>
+          <h3>1. 选择执行记录</h3>
           {reportId && (
             <button className="text-button" onClick={() => setPickerExpanded((value) => !value)}>
               {showPicker ? '收起选择' : '调整选择'}
@@ -1191,7 +1191,7 @@ export default function ProtocolComparisonPanel({
                         <td>
                           {item.plan_name}
                           <small>
-                            成功 {count(item.progress.successes)} / 固定分母 {count(item.progress.denominator)} · 覆盖{' '}
+                            成功 {count(item.progress.successes)} / 固定分母 {count(item.progress.denominator)}，覆盖{' '}
                             {percent(item.progress.coverage)}
                           </small>
                         </td>
@@ -1210,9 +1210,9 @@ export default function ProtocolComparisonPanel({
                               执行 <code>{item.id}</code>
                             </p>
                             <p>
-                              {classifications[item.classification] || item.classification} · {item.protocol.id}
+                              {classifications[item.classification] || item.classification} / {item.protocol.id}
                               <br />
-                              图像捕获{item.capture ? '开启' : '关闭'} · 参考种子{' '}
+                              图像捕获{item.capture ? '开启' : '关闭'}，参考种子{' '}
                               {item.reference_seed == null ? '沿用方案' : item.reference_seed}
                             </p>
                           </details>
@@ -1267,7 +1267,7 @@ export default function ProtocolComparisonPanel({
                     <li key={id}>
                       <span>
                         {item
-                          ? `${item.model_name} · ${item.plan_name}`
+                          ? `${item.model_name} / ${item.plan_name}`
                           : selectionLoading
                             ? '正在恢复指定执行…'
                             : '指定执行无法恢复'}

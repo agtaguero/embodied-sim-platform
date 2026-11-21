@@ -4,8 +4,8 @@
 }
 .generation-body {
   padding: 0 22px 22px;
-  color: #687187;
-  font-size: 12px;
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
   line-height: 1.8;
 }
 .generation-body > progress {
@@ -24,20 +24,20 @@
   flex-direction: column;
   gap: 7px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-1);
 }
 .generation-form-grid select,
 .generation-form-grid input {
   width: 100%;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   padding: 10px;
-  background: #fff;
+  background: var(--surface);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-1);
 }
 .generation-form-grid small {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-muted);
 }
 .generation-wide {
@@ -46,23 +46,23 @@
 .generation-recipe-note {
   padding: 12px 15px;
   background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   margin: 16px 0;
   color: var(--success-text);
 }
 .generation-recipe-note.unavailable,
 .generation-recipe-note.partial {
   background: var(--surface-subtle);
-  border-color: #ede2cc;
+  border-color: var(--border);
   color: var(--warning-text);
 }
 .generation-recipe-note p {
   margin: 4px 0;
-  font-size: 12px;
+  font-size: var(--font-size-1);
 }
 .generation-recipe-note small {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   overflow-wrap: anywhere;
 }
 .generation-actions {
@@ -72,7 +72,7 @@
   flex-wrap: wrap;
 }
 .generation-plan-status {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-muted);
 }
 .generation-table-scroll {
@@ -82,7 +82,7 @@
   width: 100%;
   border-collapse: collapse;
   text-align: left;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   line-height: 1.7;
 }
 .generation-table th {
@@ -94,10 +94,10 @@
 .generation-table td,
 .generation-table th {
   padding: 13px 18px;
-  border-top: 1px solid var(--border);
+  border-top: 0.5px solid var(--border);
 }
 .generation-table td {
-  color: #697389;
+  color: var(--text-muted);
 }
 .generation-table tr.selected td {
   background: var(--accent-soft);
@@ -110,7 +110,7 @@
   color: var(--text-secondary);
   padding: 0;
   max-width: 330px;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   overflow-wrap: anywhere;
 }
 .generation-task:hover {
@@ -118,7 +118,7 @@
 }
 .generation-task small {
   display: block;
-  font-size: 11px;
+  font-size: var(--font-size-1);
   color: var(--text-muted);
   margin-top: 3px;
 }
@@ -126,26 +126,26 @@
   padding: 28px 20px;
   text-align: center;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--font-size-1);
   line-height: 1.8;
 }
 .generation-error {
-  color: #b25555;
+  color: var(--danger-text);
   background: var(--surface-subtle);
-  border: 1px solid #f1ded7;
-  border-radius: 6px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   padding: 10px 12px;
   margin-bottom: 12px;
   overflow-wrap: anywhere;
 }
 .generation-logs {
-  background: #1d2535;
-  color: #b8c8d9;
-  border-radius: 7px;
+  background: var(--console);
+  color: var(--console-text);
+  border-radius: var(--radius-2);
   padding: 16px;
   overflow: auto;
   max-height: 270px;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.8;
@@ -165,8 +165,8 @@
   width: 100%;
   height: 400px;
   object-fit: contain;
-  background: #151c27;
-  border-radius: 7px;
+  background: var(--console);
+  border-radius: var(--radius-2);
   margin-bottom: 14px;
 }
 .generation-player input[type='range'] {
@@ -176,13 +176,13 @@
 }
 .generation-player small {
   display: block;
-  color: #959db0;
-  font-size: 12px;
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
   margin-top: 8px;
 }
 .generation-metadata {
   margin-top: 20px;
-  border-top: 1px solid var(--border);
+  border-top: 0.5px solid var(--border);
   padding-top: 14px;
 }
 .generation-metadata summary {
@@ -194,7 +194,7 @@
   max-height: 350px;
   overflow: auto;
   padding: 16px;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -242,8 +242,8 @@
 }
 .generation-data-operations fieldset {
   margin: 16px 0;
-  border: 1px solid var(--border, var(--border));
-  border-radius: 6px;
+  border: 0.5px solid var(--border, var(--border));
+  border-radius: var(--radius-2);
 }
 .generation-observation-choice {
   display: flex;

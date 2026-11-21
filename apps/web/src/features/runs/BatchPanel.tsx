@@ -114,8 +114,8 @@ export function BatchPanel({
             >
               {items.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {benchmarks.find((b) => b.id === item.benchmark_id)?.name || item.benchmark_id} ·{' '}
-                  {item.suite || '全部任务'} · {item.id.slice(-8)}
+                  {benchmarks.find((b) => b.id === item.benchmark_id)?.name || item.benchmark_id} /{' '}
+                  {item.suite || '全部任务'} / {item.id.slice(-8)}
                 </option>
               ))}
             </select>

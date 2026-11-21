@@ -103,8 +103,8 @@ export default function RoboCasaObservations({ run, mode }: { run: Run; mode: 'p
               onError={() => setFailedImageUrl(previewUrl)}
             />
             <figcaption>
-              {active ? '实时采样帧' : '最后保存的采样帧'} · {frame.task_id} · 回合 {frame.episode_index + 1} · 控制步{' '}
-              {frame.step} · {frame.camera}
+              {active ? '实时采样帧' : '最后保存的采样帧'} / {frame.task_id}，回合 {frame.episode_index + 1}，控制步{' '}
+              {frame.step} / {frame.camera}
             </figcaption>
             {failedImageUrl === previewUrl && <p role="alert">采样帧暂时不可读取。</p>}
           </figure>
@@ -120,7 +120,7 @@ export default function RoboCasaObservations({ run, mode }: { run: Run; mode: 'p
       {mode === 'preview' && !previewUrl && recording && (
         <figure className="robocasa-preview">
           <figcaption>
-            最近已完成回合的录像 · {recording.task} · 回合 {recording.episode + 1}
+            最近已完成回合的录像，{recording.task}，回合 {recording.episode + 1}
           </figcaption>
           <video controls preload="metadata" src={recording.url} aria-label="最近已完成回合的录像" />
         </figure>
@@ -130,8 +130,8 @@ export default function RoboCasaObservations({ run, mode }: { run: Run; mode: 'p
         (current.available && lastPoint ? (
           <>
             <p>
-              {current.task_id} · 回合 {(current.episode_index ?? current.sequence_index ?? 0) + 1} · 已采样至控制步{' '}
-              {lastPoint.step} · X {lastPoint.values[0].toFixed(4)} m · Y {lastPoint.values[1].toFixed(4)} m · Z{' '}
+              {current.task_id}，回合 {(current.episode_index ?? current.sequence_index ?? 0) + 1}，已采样至控制步{' '}
+              {lastPoint.step} / X {lastPoint.values[0].toFixed(4)} m / Y {lastPoint.values[1].toFixed(4)} m / Z{' '}
               {lastPoint.values[2].toFixed(4)} m
             </p>
             <Trajectory

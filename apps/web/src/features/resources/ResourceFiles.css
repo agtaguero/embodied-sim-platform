@@ -1,5 +1,5 @@
 .resource-files {
-  border-top: 1px solid var(--border);
+  border-top: 0.5px solid var(--border);
   padding-top: 20px;
   display: flex;
   flex-direction: column;
@@ -20,12 +20,12 @@
   min-width: 0;
 }
 .resource-file-inputs input {
-  font-size: 12px !important;
+  font-size: var(--font-size-1) !important;
 }
 .resource-files-summary {
-  font-size: 13px;
+  font-size: var(--font-size-2);
   background: var(--surface-subtle);
-  border-radius: 7px;
+  border-radius: var(--radius-2);
   padding: 12px;
   overflow-wrap: anywhere;
 }
@@ -45,26 +45,26 @@
   margin: 3px 0 3px 5px;
 }
 .resource-file-status {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   white-space: nowrap;
 }
 .resource-file-status.available,
 .resource-file-status.passed {
-  color: #24704d;
+  color: var(--success-text);
 }
 .resource-file-status.missing,
 .resource-file-status.unsupported {
-  color: #8a6a30;
+  color: var(--warning-text);
 }
 .resource-file-status.corrupt,
 .resource-file-status.failed {
-  color: #a13f39;
+  color: var(--danger-text);
 }
 .resource-files-progress {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--font-size-2);
   color: var(--accent-text);
   overflow-wrap: anywhere;
 }
@@ -78,17 +78,17 @@
 }
 .resource-check-history h4 {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--font-size-2);
 }
 .resource-check-history h5 {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   margin: 13px 0 0;
-  color: #68748a;
+  color: var(--text-muted);
 }
 .resource-check-history > details {
-  border: 1px solid var(--border);
+  border: 0.5px solid var(--border);
   padding: 12px;
-  border-radius: 7px;
+  border-radius: var(--radius-2);
 }
 .resource-check-history .registry-metadata {
   margin-top: 14px;
@@ -99,20 +99,20 @@
   gap: 12px;
   background: var(--surface-subtle);
   padding: 15px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   min-width: 0;
 }
 .resource-upload-form h4 {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--font-size-2);
 }
 .resource-upload-form p {
-  font-size: 13px;
-  color: #68748a;
+  font-size: var(--font-size-1);
+  color: var(--text-muted);
 }
 .resource-upload-form .registry-error {
-  color: #a13f39;
+  color: var(--danger-text);
 }
 @media (max-width: 620px) {
   .resource-file-inputs {

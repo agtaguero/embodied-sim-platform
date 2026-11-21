@@ -463,9 +463,9 @@ function DatasetComposition({
                         value={item.latest_version.id}
                         disabled={item.latest_version.archived}
                       >
-                        {item.name} · v{item.latest_version.version} ·{' '}
+                        {item.name} / v{item.latest_version.version} /{' '}
                         {item.latest_version.descriptor.scope.task_ids.join('、') || '任务未声明'}
-                        {available !== 'AVAILABLE' ? ` · ${statusNames[available] || available}` : ''}
+                        {available !== 'AVAILABLE' ? ` / ${statusNames[available] || available}` : ''}
                       </option>
                     )
                   })}
@@ -565,7 +565,7 @@ function DatasetComposition({
                 {scope === 'episodes' && (
                   <fieldset className="registry-composition-episodes">
                     <legend>
-                      选择轨迹 · 已选 {episodeIds.length} / {dataset.episodes.length}
+                      选择轨迹，已选 {episodeIds.length} / {dataset.episodes.length}
                     </legend>
                     <div className="registry-actions">
                       <button
@@ -596,8 +596,8 @@ function DatasetComposition({
                               }
                             />
                             <span>
-                              轨迹 {index + 1} · <code>{id || '缺少轨迹 ID'}</code>
-                              {episode.T || episode.steps ? ` · ${episode.T || episode.steps} 步` : ''}
+                              轨迹 {index + 1} / <code>{id || '缺少轨迹 ID'}</code>
+                              {episode.T || episode.steps ? ` / ${episode.T || episode.steps} 步` : ''}
                             </span>
                           </label>
                         )
@@ -613,7 +613,7 @@ function DatasetComposition({
                     onClick={add}
                   >
                     <Plus size={14} />
-                    加入组合 · {scope === 'all' ? dataset.episodes.length : episodeIds.length} 条
+                    加入组合，{scope === 'all' ? dataset.episodes.length : episodeIds.length} 条
                   </button>
                   <small>允许重复加入；相同内容的轨迹发布时只保留一份。</small>
                 </div>
@@ -623,7 +623,7 @@ function DatasetComposition({
           {selected.length > 0 && (
             <div className="registry-table-wrap">
               <table className="registry-table">
-                <caption>待组合选择 · {selected.length} 项</caption>
+                <caption>待组合选择，{selected.length} 项</caption>
                 <thead>
                   <tr>
                     <th>托管批次</th>
@@ -635,7 +635,7 @@ function DatasetComposition({
                   {selected.map((item) => (
                     <tr key={item.key}>
                       <td>
-                        {item.name} · v{item.version}
+                        {item.name} / v{item.version}
                         <br />
                         <small>{item.datasetId}</small>
                       </td>
@@ -646,7 +646,7 @@ function DatasetComposition({
                             <pre>{item.selection.episode_ids.join('\n')}</pre>
                           </details>
                         ) : (
-                          `整批 · ${item.count} 条轨迹`
+                          `整批，${item.count} 条轨迹`
                         )}
                       </td>
                       <td>
@@ -687,7 +687,7 @@ function DatasetComposition({
           <div className="registry-composition-preview">
             <strong>
               <CheckCircle2 size={17} />
-              {preview.compatible ? '兼容检查通过 · 原生成功已核验' : '兼容检查未通过'}
+              {preview.compatible ? '兼容检查通过，原生成功已核验' : '兼容检查未通过'}
             </strong>
             <dl className="registry-composition-counts">
               <div>
@@ -1024,7 +1024,7 @@ function RegistrationForm({
                   <option value="">请选择</option>
                   {sources.map((item) => (
                     <option key={item.id} value={item.id}>
-                      {item.name} · {item.benchmark_id}
+                      {item.name} / {item.benchmark_id}
                     </option>
                   ))}
                 </select>
@@ -1040,7 +1040,7 @@ function RegistrationForm({
                     <dd>{source.source_url}</dd>
                     <dt>声明范围</dt>
                     <dd>
-                      {source.task_ids.length} 个任务 · {source.robot_ids.join('、') || '本体未声明'} ·{' '}
+                      {source.task_ids.length} 个任务，{source.robot_ids.join('、') || '本体未声明'} /{' '}
                       {source.files.length} 项文件描述
                     </dd>
                   </dl>
@@ -1111,7 +1111,7 @@ function RegistrationForm({
               />
               <SplitField label="来源声明的划分" value={declaredSplit} onChange={setDeclaredSplit} disabled={busy} />
               <details className="registry-wide">
-                <summary>文件清单 · {files.length} 项（可选）</summary>
+                <summary>文件清单，{files.length} 项（可选）</summary>
                 <p>只记录文件描述。路径应为数据包内相对路径；未核实的摘要和大小可以留空。</p>
                 {files.map((file, index) => (
                   <fieldset key={index} className="registry-form">
@@ -1271,7 +1271,7 @@ function DerivationForm({
                   setParents(event.target.checked ? [...parents, item.id] : parents.filter((id) => id !== item.id))
                 }
               />
-              v{item.version} · {item.id}
+              v{item.version} / {item.id}
             </label>
           ))}
         </div>
@@ -1359,7 +1359,7 @@ function DatasetCards({
             </dd>
           </dl>
           <p className="registry-card-note">
-            {row.publication ? publicationNames[row.publication] || row.publication : '来源见数据清单'} ·{' '}
+            {row.publication ? publicationNames[row.publication] || row.publication : '来源见数据清单'} /{' '}
             {row.kind === 'source' ? '登记信息不等于已获取轨迹' : row.quality}
           </p>
           <small className="registry-card-id">{row.datasetId || row.versionId}</small>
@@ -1697,7 +1697,7 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
                       tab: 'versions',
                     })}
                   >
-                    查看来源与版本 · v{row.version}
+                    查看来源与版本，v{row.version}
                   </a>
                 ))
             )}
@@ -1783,7 +1783,7 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
           )}
           <div className="registry-pagination">
             <span>
-              {total} 项 · 第 {currentPage} / {pages} 页
+              {total} 项，第 {currentPage} / {pages} 页
             </span>
             <div className="registry-actions">
               <button
@@ -1831,8 +1831,8 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
                     </option>
                     {asset.versions?.map((item) => (
                       <option key={item.id} value={item.id}>
-                        v{item.version} · {date(item.created_at)}
-                        {item.archived ? ' · 已归档' : ''}
+                        v{item.version} / {date(item.created_at)}
+                        {item.archived ? '，已归档' : ''}
                       </option>
                     ))}
                   </select>
@@ -1882,7 +1882,7 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
                           <dt>上次文件检查</dt>
                           <dd>
                             {statusNames[version.availability] || version.availability}
-                            {version.archived ? ' · 已归档' : ''} ·{' '}
+                            {version.archived ? '，已归档' : ''} /{' '}
                             {version.last_checked_at ? date(version.last_checked_at) : '检查时间未记录'}
                           </dd>
                         </dl>
@@ -1953,13 +1953,13 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
                           </>
                         )}
                         <details>
-                          <summary>固定文件清单 · {descriptor.files.length} 项</summary>
+                          <summary>固定文件清单，{descriptor.files.length} 项</summary>
                           <div className="registry-file-list">
                             {descriptor.files.map((file, index) => (
                               <div key={index}>
                                 <strong>{file.path}</strong>
                                 <span>
-                                  {file.format} · {file.size_bytes?.toLocaleString() ?? '未声明'} 字节
+                                  {file.format} / {file.size_bytes?.toLocaleString() ?? '未声明'} 字节
                                 </span>
                                 <code>{file.sha256 || '未声明摘要'}</code>
                               </div>
@@ -1985,7 +1985,7 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
                           </dd>
                           <dt>发布者 / 版本</dt>
                           <dd>
-                            {descriptor.publication.publisher || '未声明'} ·{' '}
+                            {descriptor.publication.publisher || '未声明'} /{' '}
                             {descriptor.publication.release_revision || '未声明'}
                           </dd>
                           <dt>来源地址</dt>
@@ -2005,7 +2005,7 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
                                     } as Record<string, string>
                                   )[parent.relation] || parent.relation}
                                 </strong>{' '}
-                                ·{' '}
+                                /{' '}
                                 {(
                                   {
                                     verified: '关联已核对',
@@ -2055,7 +2055,7 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
                                 >
                                   {id}
                                 </a>{' '}
-                                · 登记关系
+                                ，登记关系
                               </li>
                             ))}
                           </ul>
@@ -2159,7 +2159,7 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
                             tab: 'overview',
                           })}
                         >
-                          v{item.version} · {date(item.created_at)}
+                          v{item.version} / {date(item.created_at)}
                         </a>
                       ))}
                     </div>

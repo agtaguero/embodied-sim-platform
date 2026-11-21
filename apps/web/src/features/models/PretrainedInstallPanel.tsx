@@ -75,7 +75,7 @@ export default function PretrainedInstallPanel({
     <section className="model-install-panel" aria-label="公开检查点安装与验证">
       <div className="model-install-heading">
         <div>
-          <h2>{name} · 安装与验证</h2>
+          <h2>{name}，安装与验证</h2>
           <p>公开检查点 → LIBERO 单臂前向检查 → 固定模型版本</p>
         </div>
         <span className="model-install-scope">LIBERO 单臂</span>
@@ -95,7 +95,7 @@ export default function PretrainedInstallPanel({
           <div className="model-install-steps">
             <article aria-label="安装状态">
               <div className="model-install-heading">
-                <h3>1 · 本机安装</h3>
+                <h3>1，本机安装</h3>
                 <strong>
                   {installed ? '权重完整' : item.installation_status === 'INVALID' ? '安装校验失败' : '权重未完整安装'}
                 </strong>
@@ -135,7 +135,7 @@ export default function PretrainedInstallPanel({
             </article>
             <article aria-label="前向验证状态">
               <div className="model-install-heading">
-                <h3>2 · 前向验证</h3>
+                <h3>2，前向验证</h3>
                 <strong role="status">{validationLabel(item)}</strong>
               </div>
               <p className="model-install-note">
@@ -204,7 +204,7 @@ export default function PretrainedInstallPanel({
           </div>
           <div className="model-install-result">
             <div>
-              <h3>3 · 使用固定版本</h3>
+              <h3>3，使用固定版本</h3>
               <p>
                 {selected
                   ? `当前已通过检查的 LIBERO 版本：${selected.id.slice(0, 8)}`
@@ -235,7 +235,7 @@ export default function PretrainedInstallPanel({
           {adaptations.map((model) => (
             <div key={model.id}>
               <span>
-                {modelVersionScope(model).label} · {model.id.slice(0, 8)}
+                {modelVersionScope(model).label} / {model.id.slice(0, 8)}
               </span>
               <button className="text-button" disabled={unavailable || !!busy} onClick={() => onSelect(model.id)}>
                 查看固定版本

@@ -561,7 +561,7 @@ function SceneViewport({
         )}
       </div>
       <p className="registry-section-note">
-        Z 向上 · 米 ·
+        Z 向上，米，
         拖动空白旋转视图，右键平移，滚轮缩放。黄色线框标记仅表示未编译节点的原点。相机与灯光辅助线表示草稿配置；视口采用编辑照明。编译几何显示短步检查前的初态。
       </p>
     </div>
@@ -950,12 +950,12 @@ export default function SceneEditor({
       <div className="registry-panel-header">
         <div>
           <h3>
-            <Box size={17} /> 场景组合 · {resource.name}
+            <Box size={17} /> 场景组合，{resource.name}
           </h3>
-          <small>当前固定版本 v{resource.revision} · 编辑草稿保存为新版本</small>
+          <small>当前固定版本 v{resource.revision}，编辑草稿保存为新版本</small>
         </div>
         <span className={`registry-chip ${dirty ? 'pending' : ''}`} role="status">
-          {dirty ? '草稿已修改 · 未原生验证' : report ? '已保存版本 · 检查状态见下方' : '已保存版本 · 未原生验证'}
+          {dirty ? '草稿已修改，未原生验证' : report ? '已保存版本，检查状态见下方' : '已保存版本，未原生验证'}
         </span>
       </div>
       <div className="registry-panel-body">
@@ -991,7 +991,7 @@ export default function SceneEditor({
                 <option value="">选择资产</option>
                 {assets.map((item) => (
                   <option value={item.resource_id} key={item.resource_id}>
-                    {item.name} · {String(item.data.format)}
+                    {item.name} / {String(item.data.format)}
                   </option>
                 ))}
               </select>
@@ -1007,7 +1007,7 @@ export default function SceneEditor({
                 <option value="">选择版本</option>
                 {assetVersions.map((item) => (
                   <option key={item.version_id} value={item.version_id}>
-                    v{item.revision} · {item.version_id}
+                    v{item.revision} / {item.version_id}
                   </option>
                 ))}
               </select>
@@ -1043,7 +1043,7 @@ export default function SceneEditor({
             >
               替换选中节点资产
             </button>
-            <h4>场景节点 · {draft.objects.length}</h4>
+            <h4>场景节点，{draft.objects.length}</h4>
             <div className="scene-node-list" aria-label="场景节点树">
               {draft.objects.map((node) => (
                 <button
@@ -1055,8 +1055,8 @@ export default function SceneEditor({
                 >
                   <strong>{node.node_id}</strong>
                   <small>
-                    {node.roles.join(' · ') || '未指定角色'}
-                    {uncompiled.some((item) => item.node_id === node.node_id) ? ' · 未编译' : ''}
+                    {node.roles.join(' / ') || '未指定角色'}
+                    {uncompiled.some((item) => item.node_id === node.node_id) ? '，未编译' : ''}
                   </small>
                 </button>
               ))}
@@ -1138,7 +1138,7 @@ export default function SceneEditor({
             {geometryLoading && <p role="status">正在读取真实编译几何…</p>}
             {selected && (
               <fieldset className="scene-properties" disabled={locked || advancedDirty}>
-                <legend>节点属性 · {selected.node_id}</legend>
+                <legend>节点属性，{selected.node_id}</legend>
                 {onOpenReference && (
                   <>
                     <ResourceReferenceLink
@@ -1205,13 +1205,11 @@ export default function SceneEditor({
                     <option value="">直接使用资产原生格式</option>
                     {selected.adaptation &&
                       !matching.some((item) => item.version_id === selected.adaptation?.version_id) && (
-                        <option value={selected.adaptation.version_id}>
-                          原引用 · {selected.adaptation.version_id}
-                        </option>
+                        <option value={selected.adaptation.version_id}>原引用，{selected.adaptation.version_id}</option>
                       )}
                     {matching.map((item) => (
                       <option key={item.version_id} value={item.version_id}>
-                        {item.name} · v{item.revision}
+                        {item.name} / v{item.revision}
                       </option>
                     ))}
                   </select>
@@ -1240,7 +1238,7 @@ export default function SceneEditor({
         </div>
         <div className="scene-settings">
           <fieldset disabled={locked || advancedDirty}>
-            <legend>相机 · {draft.cameras.length}</legend>
+            <legend>相机，{draft.cameras.length}</legend>
             {draft.cameras.map((camera, index) => (
               <div className="scene-setting-item" key={index}>
                 <label>
@@ -1326,7 +1324,7 @@ export default function SceneEditor({
             </button>
           </fieldset>
           <fieldset disabled={locked || advancedDirty}>
-            <legend>灯光 · {draft.lights.length}</legend>
+            <legend>灯光，{draft.lights.length}</legend>
             {draft.lights.map((light, index) => (
               <div className="scene-setting-item" key={index}>
                 <label>
@@ -1471,7 +1469,7 @@ export default function SceneEditor({
           </fieldset>
         </div>
         <details className="scene-advanced">
-          <summary>高级场景 JSON · 随机化、约束及完整配置</summary>
+          <summary>高级场景 JSON，随机化、约束及完整配置</summary>
           <p>
             JSON 与可视化表单共享同一份草稿。编辑后请应用；删除节点时表单会同步删除关联随机化/约束，手动 JSON
             不允许悬挂引用。
@@ -1578,8 +1576,8 @@ export default function SceneEditor({
             >
               {reports.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {new Date(item.created_at).toLocaleString('zh-CN')} · 加载{stage(item.engine_load.status)} · 物理
-                  {stage(item.physics.status)} · {item.id}
+                  {new Date(item.created_at).toLocaleString('zh-CN')}，加载{stage(item.engine_load.status)}，物理
+                  {stage(item.physics.status)} / {item.id}
                 </option>
               ))}
             </select>
@@ -1611,7 +1609,7 @@ export default function SceneEditor({
                 <span>短步物理</span>
                 <strong>{stage(report.physics.status)}</strong>
                 <small>
-                  {report.physics.completed_steps ?? 0} / {report.physics.requested_steps ?? 10} 步 · 有限值{' '}
+                  {report.physics.completed_steps ?? 0} / {report.physics.requested_steps ?? 10} 步，有限值{' '}
                   {report.physics.finite === true ? '是' : report.physics.finite === false ? '否' : '未检查'}
                 </small>
               </div>

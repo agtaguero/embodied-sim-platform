@@ -613,7 +613,7 @@ export default function CaptureCenter({
           <>
             <p role="status">
               {labels[session.status] || session.status}
-              {reason && reason !== 'operator_finished' && ` · ${rejectionReasons[reason] ?? reason}`}
+              {reason && reason !== 'operator_finished' && ` / ${rejectionReasons[reason] ?? reason}`}
             </p>
             {quality && (
               <dl className="registry-metadata" aria-label="示范校验结果">
@@ -651,7 +651,7 @@ export default function CaptureCenter({
             )}
             {session.status === 'saved' && session.dataset_id && (
               <p className="capture-result">
-                数据集 {session.dataset_id} ·{' '}
+                数据集 {session.dataset_id} /{' '}
                 <a href={workspaceHref('data', 'datasets', { dataset_id: session.dataset_id })}>查看已保存的数据集</a>
               </p>
             )}
@@ -697,7 +697,7 @@ export default function CaptureCenter({
             >
               {options?.items.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.task_id} · {item.capture_backend}
+                  {item.task_id} / {item.capture_backend}
                   {item.available ? '' : item.preflight_required ? '（待预检）' : '（待验收）'}
                 </option>
               ))}
@@ -745,14 +745,14 @@ export default function CaptureCenter({
       )}
       {!available && options && (
         <p className="capture-note">
-          {preflightRequired && <strong>待预检 · </strong>}
+          {preflightRequired && <strong>待预检，</strong>}
           {choice?.reason ||
             (preflightRequired ? '当前依赖与采集验收尚未检查；开始时将重新核验。' : '当前任务尚未通过独立采集验收。')}
         </p>
       )}
       {available && (choice?.validation_status === 'validated_partial' || choice?.validation_quantity_shortfall) && (
         <p className="capture-note">
-          <strong>部分成功准入（数量未达标）</strong> ·{' '}
+          <strong>部分成功准入（数量未达标）</strong> /{' '}
           {choice?.validation_note ||
             `已验证 ${choice?.validation_accepted_episodes ?? '未记录'} / ${choice?.validation_target_episodes ?? '未记录'} 条成功轨迹。`}
         </p>
@@ -965,7 +965,7 @@ export default function CaptureCenter({
       </div>
       {session?.dataset_id && (
         <p className="capture-result" role="status">
-          已发布数据集 {session.dataset_id} ·{' '}
+          已发布数据集 {session.dataset_id} /{' '}
           <a href={workspaceHref('data', 'datasets', { dataset_id: session.dataset_id })}>查看已保存的数据集</a>
         </p>
       )}

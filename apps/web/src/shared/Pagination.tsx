@@ -18,7 +18,7 @@ export default function Pagination({
   return (
     <nav className="pagination" aria-label="记录分页">
       <span aria-live="polite">
-        共 {total} 条{total > 0 && ` · 第 ${(current - 1) * pageSize + 1}–${Math.min(current * pageSize, total)} 条`}
+        共 {total} 条{total > 0 && `，第 ${(current - 1) * pageSize + 1}–${Math.min(current * pageSize, total)} 条`}
       </span>
       <div className="pagination-controls">
         {onPageSizeChange && (

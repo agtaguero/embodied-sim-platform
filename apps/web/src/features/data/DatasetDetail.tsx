@@ -152,7 +152,7 @@ export function DatasetDetail({
                 {dataset.native_success_verified
                   ? '原生成功已验证'
                   : dataset.format_verified
-                    ? '格式已核验 · 原生成功未验证'
+                    ? '格式已核验，原生成功未验证'
                     : '原生成功未验证'}
               </span>
             </div>
@@ -172,7 +172,7 @@ export function DatasetDetail({
                     const key = episode.id || episode.episode_id || episode.candidate_id || String(index)
                     return (
                       <option key={key} value={key}>
-                        轨迹 {index + 1} · {key}
+                        轨迹 {index + 1} / {key}
                       </option>
                     )
                   })}

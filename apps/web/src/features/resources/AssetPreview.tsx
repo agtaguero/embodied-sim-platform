@@ -696,7 +696,7 @@ function PreviewViewport({ source }: { source: PreviewSource }) {
         )}
       </div>
       <p className="asset-viewer-help">
-        拖动旋转 · 滚轮 / 双指缩放 · 右键 / 双指拖动平移。
+        拖动旋转，滚轮 / 双指缩放，右键 / 双指拖动平移。
         {source.kind === 'native'
           ? '右手 Z 向上；碰撞几何按 contype / conaffinity 区分。显示编译初态，不播放物理步进。无限平面以 4 m 方片示意。'
           : 'glTF 右手 Y 向上；显示默认场景与材质，不执行动画或物理。'}
@@ -865,8 +865,8 @@ export default function AssetPreview({ resource, busy, onBusy, showNotice }: Pro
               >
                 {reports.map((report) => (
                   <option key={report.id} value={report.id}>
-                    {new Date(report.created_at).toLocaleString('zh-CN', { hour12: false })} · 加载
-                    {stage(report.engine_load.status)} · 物理{stage(report.physics.status)}
+                    {new Date(report.created_at).toLocaleString('zh-CN', { hour12: false })}，加载
+                    {stage(report.engine_load.status)}，物理{stage(report.physics.status)}
                   </option>
                 ))}
               </select>
@@ -885,7 +885,7 @@ export default function AssetPreview({ resource, busy, onBusy, showNotice }: Pro
                   <span>短步物理</span>
                   <strong className={`asset-stage-${selected.physics.status}`}>{stage(selected.physics.status)}</strong>
                   <small>
-                    {selected.physics.completed_steps ?? 0} / {selected.physics.requested_steps ?? 10} 步 · 有限值{' '}
+                    {selected.physics.completed_steps ?? 0} / {selected.physics.requested_steps ?? 10} 步，有限值{' '}
                     {selected.physics.finite === true ? '是' : selected.physics.finite === false ? '否' : '未检查'}
                   </small>
                 </div>

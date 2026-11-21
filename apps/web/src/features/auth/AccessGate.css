@@ -14,7 +14,7 @@
   gap: 40px;
   padding: 56px 64px;
   background: var(--bg);
-  border-right: 1px solid var(--border);
+  border-right: 0.5px solid var(--border);
 }
 .access-brand {
   display: flex;
@@ -24,11 +24,11 @@
 .access-brand .brand-mark {
   width: 40px;
   height: 40px;
-  border-radius: 11px;
+  border-radius: var(--radius-3);
 }
 .access-brand strong {
-  font-size: 20px;
-  font-weight: 700;
+  font-size: var(--font-size-3);
+  font-weight: 600;
   letter-spacing: 0.02em;
 }
 .access-headline {
@@ -39,12 +39,12 @@
   gap: 14px;
 }
 .access-headline h1 {
-  font-size: 40px;
+  font-size: var(--font-size-3);
   line-height: 1.2;
   letter-spacing: -0.02em;
 }
 .access-headline p {
-  font-size: 17px;
+  font-size: var(--font-size-2);
   color: var(--text-secondary);
 }
 .access-features {
@@ -75,8 +75,8 @@
   flex: none;
   display: grid;
   place-items: center;
-  border: 1px solid var(--border);
-  border-radius: 9px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   background: var(--surface);
   color: var(--accent);
 }
@@ -95,8 +95,8 @@
   gap: 20px;
 }
 .access-card h2 {
-  font-size: 26px;
-  font-weight: 700;
+  font-size: var(--font-size-3);
+  font-weight: 600;
 }
 .access-card p {
   margin: 6px 0 0;
@@ -105,17 +105,17 @@
 }
 .access-card code {
   padding: 1px 5px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-1);
   background: var(--surface-muted);
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: var(--font-size-1);
 }
 .access-field {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--font-size-2);
   font-weight: 600;
   color: var(--text-strong);
 }
@@ -125,7 +125,7 @@
   align-items: center;
   gap: 4px;
   padding: 0 4px 0 12px;
-  border: 1px solid var(--border-strong);
+  border: 0.5px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--surface);
 }
@@ -141,7 +141,7 @@
   outline: none;
   background: transparent;
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: var(--font-size-2);
   font-weight: 400;
 }
 .access-input input:focus {
@@ -155,7 +155,7 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-muted) !important;
 }
 .access-note svg {
@@ -173,10 +173,10 @@
     padding: 32px 20px;
     gap: 24px;
     border-right: 0;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 0.5px solid var(--border);
   }
   .access-headline h1 {
-    font-size: 30px;
+    font-size: var(--font-size-3);
   }
   .access-features {
     display: none;

@@ -211,7 +211,7 @@ export default function GenerationCapabilitiesPanel({
               <option value="">全部目录</option>
               {index.data?.benchmarks.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.name} · {item.total_tasks} 个任务{item.deferred ? ' · 用户暂缓' : ''}
+                  {item.name} / {item.total_tasks} 个任务{item.deferred ? '，用户暂缓' : ''}
                 </option>
               ))}
             </select>
@@ -244,9 +244,9 @@ export default function GenerationCapabilitiesPanel({
             : status?.state === 'ready'
               ? '已读取当前索引快照'
               : '能力目录尚未就绪'}
-          {status?.checked_at && ` · 检查时间 ${new Date(status.checked_at).toLocaleString('zh-CN')}`}
-          {(status?.cached || status?.stale) && ' · 历史快照，执行资格需重新核验'}
-          {route && ' · 筛选匹配任务，仍保留三类原生方法对照'}
+          {status?.checked_at && `，检查时间 ${new Date(status.checked_at).toLocaleString('zh-CN')}`}
+          {(status?.cached || status?.stale) && '，历史快照，执行资格需重新核验'}
+          {route && '，筛选匹配任务，仍保留三类原生方法对照'}
         </div>
         {!!metadataErrors.length && (
           <div className="generation-error" role="alert">
@@ -265,7 +265,7 @@ export default function GenerationCapabilitiesPanel({
             {index.data.scope_decisions.map((decision) => (
               <p key={decision.benchmark_id}>
                 <strong>
-                  {decision.benchmark_id} · {decision.state === 'user_deferred' ? '用户暂缓' : '当前纳入范围'}
+                  {decision.benchmark_id} / {decision.state === 'user_deferred' ? '用户暂缓' : '当前纳入范围'}
                 </strong>
                 {decision.decided_on && `（${decision.decided_on}）`}：{decision.reason}
               </p>
@@ -295,7 +295,7 @@ export default function GenerationCapabilitiesPanel({
                           <dt>平台接入</dt>
                           <dd>
                             {method.integrated_recipe_count
-                              ? `${method.integrated_task_count} 个任务 · ${method.integrated_recipe_count} 项配方`
+                              ? `${method.integrated_task_count} 个任务，${method.integrated_recipe_count} 项配方`
                               : '尚未接入'}
                           </dd>
                           <dt>当前验证</dt>
@@ -324,8 +324,8 @@ export default function GenerationCapabilitiesPanel({
                             <ul>
                               {method.bindings.map((binding) => (
                                 <li key={binding.id}>
-                                  {binding.task_id} ·{' '}
-                                  {Array.isArray(binding.robot_id) ? binding.robot_id.join(' + ') : binding.robot_id} ·{' '}
+                                  {binding.task_id} /{' '}
+                                  {Array.isArray(binding.robot_id) ? binding.robot_id.join(' + ') : binding.robot_id} /{' '}
                                   {binding.control_mode}
                                   <small>{verificationLabels[verification(binding.current_verification)]}</small>
                                 </li>
@@ -370,7 +370,7 @@ export default function GenerationCapabilitiesPanel({
               )}
               {index.data?.items.map((task) => (
                 <option key={task.id} value={task.id}>
-                  {task.task_name} · {task.benchmark_id} / {task.task_id}
+                  {task.task_name} / {task.benchmark_id} / {task.task_id}
                 </option>
               ))}
             </select>
@@ -394,7 +394,7 @@ export default function GenerationCapabilitiesPanel({
                   <div>
                     <h3>{task.task_name}</h3>
                     <p>
-                      {task.benchmark_id} · <code>{task.task_id}</code>
+                      {task.benchmark_id} / <code>{task.task_id}</code>
                     </p>
                   </div>
                   <span>
@@ -429,12 +429,12 @@ export default function GenerationCapabilitiesPanel({
                               {operation.reason || '目录未提供详细限制；执行前需要重新核验。'}
                             </p>
                             <p>
-                              {kinds[operation.kind] || '目录登记操作'} ·{' '}
+                              {kinds[operation.kind] || '目录登记操作'} /{' '}
                               {operation.creates_new_demonstration ? '新增示范须验收' : '不计为新增示范'}
                             </p>
                             <p>
-                              官方：{officialStatuses[operation.official_support] || '尚未核实'} · 接入：
-                              {operation.platform_integrated ? '已接入' : '待核对'} · 验证：
+                              官方：{officialStatuses[operation.official_support] || '尚未核实'}，接入：
+                              {operation.platform_integrated ? '已接入' : '待核对'}，验证：
                               {verificationLabels[verification(operation.current_verification || 'unknown')]}
                             </p>
                             {operation.official_note && <p>{operation.official_note}</p>}
@@ -458,7 +458,7 @@ export default function GenerationCapabilitiesPanel({
                             </details>
                             {!!operation.evidence?.length && (
                               <details>
-                                <summary>来源与证据 · {operation.evidence.length}</summary>
+                                <summary>来源与证据，{operation.evidence.length}</summary>
                                 <ul>
                                   {operation.evidence.map((value, index) => (
                                     <li key={index}>{evidenceText(value)}</li>

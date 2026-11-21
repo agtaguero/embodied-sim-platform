@@ -24,17 +24,15 @@
 .native-eval-eyebrow {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--font-size-2);
 }
 .native-eval-note {
   margin: 0;
-  padding: 12px 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--accent-border);
-  border-radius: var(--radius);
-  color: var(--text-secondary);
-  line-height: 1.7;
+  padding: 8px 12px;
+  border-radius: var(--radius-2);
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
 }
 .native-eval-empty {
   grid-column: 1 / -1;
@@ -43,14 +41,14 @@
   text-align: center;
   color: var(--text-muted);
   background: var(--surface);
-  border: 1px dashed var(--border-strong);
+  border: 0.5px dashed var(--border-strong);
   border-radius: var(--radius-lg);
 }
 .native-eval-card {
   min-width: 0;
   padding: 20px;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 0.5px solid var(--border);
   border-radius: var(--radius-lg);
 }
 .native-eval-split {
@@ -74,15 +72,15 @@
   gap: 8px 12px;
   margin: -4px 0 4px;
   padding-bottom: 12px;
-  border-bottom: 1px solid var(--divider);
+  border-bottom: 0.5px solid var(--divider);
 }
 .native-eval-card-head h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-2);
 }
 .native-eval-step-hint,
 .native-eval-count {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-muted);
 }
 .native-eval-task-list {
@@ -124,7 +122,7 @@
   overflow-wrap: anywhere;
 }
 .native-eval-task-main small {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-muted);
 }
 .native-eval-task .badge {
@@ -135,7 +133,7 @@
 }
 .native-eval-tasks > .native-eval-progress-note {
   margin-bottom: 0;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-muted);
 }
 
@@ -169,8 +167,8 @@
   width: 100%;
   min-width: 0;
   padding: 9px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border: 0.5px solid var(--border-strong);
+  border-radius: var(--radius-2);
   box-sizing: border-box;
 }
 .native-eval-budget {
@@ -180,8 +178,8 @@
 .native-eval-progress {
   margin: 16px 0;
   padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-3);
   background: var(--surface-subtle);
   overflow-wrap: anywhere;
 }
@@ -205,12 +203,12 @@
 }
 .native-eval-progress .native-eval-progress-note {
   margin-bottom: 0;
-  color: #667085;
-  font-size: 13px;
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
 }
 .native-eval-stream {
   min-width: 0;
-  border-top: 1px solid var(--border);
+  border-top: 0.5px solid var(--border);
   padding-top: 16px;
 }
 .native-eval-case code {
@@ -218,7 +216,7 @@
 }
 .native-eval-case {
   margin-top: 20px;
-  border-top: 1px solid var(--border);
+  border-top: 0.5px solid var(--border);
   padding-top: 16px;
 }
 .native-eval-videos {
@@ -236,13 +234,13 @@
   max-height: 360px;
   object-fit: contain;
   aspect-ratio: 4 / 3;
-  background: #101828;
-  border-radius: 8px;
+  background: var(--console);
+  border-radius: var(--radius-2);
 }
 .native-eval-videos figcaption {
   padding-top: 6px;
-  color: #667085;
-  font-size: 13px;
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
 }
 .native-eval-log-panel {
   display: grid;
@@ -258,10 +256,10 @@
   overflow: auto;
   margin: 0;
   padding: 14px;
-  border-radius: 8px;
-  background: #101828;
-  color: #eef2f6;
-  font: 12px/1.6 monospace;
+  border-radius: var(--radius-2);
+  background: var(--console);
+  color: var(--console-text);
+  font: var(--font-size-1) / 1.6 var(--font-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

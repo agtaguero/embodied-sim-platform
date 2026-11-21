@@ -118,7 +118,7 @@ test('attempt history counts retries and shows each attempt reason', () => {
   ]
   const h = harness('ProtocolComparisonPanel.tsx', {attempts}, undefined, 'AttemptHistory')
   const rendered = text(h.tree)
-  assert.match(rendered, /3\s*次尝试 ·\s*2\s*次重试/)
+  assert.match(rendered, /3\s*次尝试，\s*2\s*次重试/)
   for (const value of ['超时恢复', '执行异常', 'r1', 'r3']) assert.ok(rendered.includes(value), value)
   assert.doesNotMatch(rendered, /候选/); h.unmount()
 })

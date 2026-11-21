@@ -11,7 +11,7 @@ type Benchmark = 'libero' | 'robodojo' | 'maniskill' | 'simpler' | 'robotwin' | 
 const benchmarks = {
   libero: {
     label: 'LIBERO',
-    eyebrow: 'Panda · 双相机与本体状态 · 四套件 40×50',
+    eyebrow: 'Panda，双相机与本体状态，四套件 40×50',
     protocols: ['libero-vla-default.v1'],
     instructions: '选择 LIBERO 四套件 40×50 方案，并按 checkpoint 支持的套件选择任务范围。',
     disclosure:
@@ -19,7 +19,7 @@ const benchmarks = {
   },
   robocasa: {
     label: 'RoboCasa',
-    eyebrow: 'π0.5 · PandaOmron · 原始 evaluator',
+    eyebrow: 'π0.5 / PandaOmron，原始 evaluator',
     protocols: ['robocasa-pretrain-default.v4'],
     instructions: '选择 RoboCasa pretrain 方案和已验证模型。',
     disclosure:
@@ -27,7 +27,7 @@ const benchmarks = {
   },
   robotwin: {
     label: 'RoboTwin',
-    eyebrow: 'π0.5 · Aloha-AgileX 双臂 · 原生串行 evaluator',
+    eyebrow: 'π0.5 / Aloha-AgileX 双臂，原生串行 evaluator',
     protocols: ['robotwin-serial-native.v4'],
     instructions: '选择 RoboTwin Easy / Hard v4 方案及任务、条件和次数。',
     disclosure:
@@ -35,7 +35,7 @@ const benchmarks = {
   },
   robodojo: {
     label: 'RoboDojo',
-    eyebrow: 'arx_x5 双臂 · Pi05',
+    eyebrow: 'arx_x5 双臂，Pi05',
     protocols: ['robodojo-simulation42.v2'],
     instructions: '选择一个检查点，使用同一组权重评测三个布局种子。',
     disclosure:
@@ -43,7 +43,7 @@ const benchmarks = {
   },
   maniskill: {
     label: 'ManiSkill',
-    eyebrow: '原生 RGB · 七个官方任务 · 每任务 100 回合',
+    eyebrow: '原生 RGB，七个官方任务，每任务 100 回合',
     protocols: ['maniskill-visual-default.v1', 'maniskill-ppo-readme-example.v1', 'maniskill-ppo-checkpoints.v1'],
     instructions: '选择七任务视觉方案和已安装的兼容模型。PPO 示例与固定权重方案可单独选择。',
     disclosure:
@@ -51,7 +51,7 @@ const benchmarks = {
   },
   simpler: {
     label: 'Simpler',
-    eyebrow: 'Visual Matching · Google Robot / WidowX',
+    eyebrow: 'Visual Matching / Google Robot / WidowX',
     protocols: ['simpler-visual-matching.v1', 'simpler-octo-bridge.v1'],
     instructions: '默认方案选择待评模型，按模型支持的机器人执行。旧版 Octo Bridge 方案使用已冻结的权重。',
     disclosure:
@@ -209,7 +209,7 @@ export function NativeExecutionProgress({
         <p>
           当前配置：
           {active
-            .map((row) => `${row.configuration_id} · ${seedLabel} ${row.eval_seed} · ${names[row.phase] || row.phase}`)
+            .map((row) => `${row.configuration_id} / ${seedLabel} ${row.eval_seed} / ${names[row.phase] || row.phase}`)
             .join('；')}
         </p>
       )}
@@ -235,7 +235,7 @@ export function NativeEvidence({
     return (
       <>
         <p>
-          原生结果：{names[result.status] || result.status} · 完整回合 {result.completed_cases} · 执行异常{' '}
+          原生结果：{names[result.status] || result.status}，完整回合 {result.completed_cases}，执行异常{' '}
           {result.execution_errors} 次
         </p>
         <p className="native-eval-note">此次尚未产出完整原生案例结果或录像，暂无成功率。执行异常不计入任务失败。</p>
@@ -246,7 +246,7 @@ export function NativeEvidence({
     return (
       <>
         <p>
-          原生结果：{names[result.status] || result.status} · 完整回合 {result.completed_cases} · 执行异常{' '}
+          原生结果：{names[result.status] || result.status}，完整回合 {result.completed_cases}，执行异常{' '}
           {result.execution_errors} 次
         </p>
         <p>选定案例成功率：{metric(result.metrics.success)}</p>
@@ -258,7 +258,7 @@ export function NativeEvidence({
         </p>
         {result.suites.map((row) => (
           <p key={row.suite}>
-            {row.suite} · 选定 {row.task_ids.length} 任务 · 任务成功率均值{' '}
+            {row.suite}，选定 {row.task_ids.length} 任务，任务成功率均值{' '}
             {metric(row.success_rates.reduce((sum, value) => sum + value, 0) / row.success_rates.length)}
           </p>
         ))}
@@ -269,11 +269,11 @@ export function NativeEvidence({
         {result.cases.slice(caseOffset, caseOffset + pageSize).map((row) => (
           <article className="native-eval-case" key={row.case_id}>
             <h4>
-              {row.task_id} · 初态 {row.episode_index} · {row.success ? '任务成功' : '任务失败'}
+              {row.task_id}，初态 {row.episode_index} / {row.success ? '任务成功' : '任务失败'}
             </h4>
             <p>
-              {row.suite} · 评分步数 {row.steps}
-              {row.first_success_step !== null && ` · 首次成功步 ${row.first_success_step}`}
+              {row.suite}，评分步数 {row.steps}
+              {row.first_success_step !== null && `，首次成功步 ${row.first_success_step}`}
             </p>
             <details>
               <summary>保存初态摘要</summary>
@@ -284,8 +284,8 @@ export function NativeEvidence({
                 <figure>
                   <video controls preload="none" src={`/api${path}/cases/${encode(row.case_id)}/videos/agentview`} />
                   <figcaption>
-                    原生 agentview · {result.metric_scope === 'selected_suite_tasks' ? '256×256' : '128×128'} · 20 fps
-                    {row.media?.partial ? ' · 不完整录像' : ''}
+                    原生 agentview / {result.metric_scope === 'selected_suite_tasks' ? '256×256' : '128×128'} / 20 fps
+                    {row.media?.partial ? '，不完整录像' : ''}
                   </figcaption>
                 </figure>
               </div>
@@ -303,7 +303,7 @@ export function NativeEvidence({
     return (
       <>
         <p>
-          原生结果：{names[result.status] || result.status} · 完整回合 {result.completed_cases} · 执行异常{' '}
+          原生结果：{names[result.status] || result.status}，完整回合 {result.completed_cases}，执行异常{' '}
           {result.execution_errors} 次
         </p>
         <p>原生成功率：{metric(result.metrics.success)}</p>
@@ -312,7 +312,7 @@ export function NativeEvidence({
             <summary>逐任务成功率</summary>
             {Object.entries(result.task_success).map(([task, rate]) => (
               <p key={task}>
-                {task} · {metric(rate)}
+                {task} / {metric(rate)}
               </p>
             ))}
           </details>
@@ -327,13 +327,13 @@ export function NativeEvidence({
         {result.cases.slice(caseOffset, caseOffset + pageSize).map((row) => (
           <article className="native-eval-case" key={row.case_id}>
             <h4>
-              {row.task_id} · 回合 {row.episode_index + 1} · {row.success ? '任务成功' : '任务失败'}
+              {row.task_id}，回合 {row.episode_index + 1} / {row.success ? '任务成功' : '任务失败'}
             </h4>
             <p>原生场景划分：{row.split}</p>
             <div className="native-eval-videos">
               <figure>
                 <video controls preload="none" src={`/api${path}/cases/${encode(row.case_id)}/videos/agentview_left`} />
-                <figcaption>原始 evaluator 左侧相机录像 · agentview_left · 20 fps</figcaption>
+                <figcaption>原始 evaluator 左侧相机录像，agentview_left / 20 fps</figcaption>
               </figure>
             </div>
           </article>
@@ -344,11 +344,11 @@ export function NativeEvidence({
     return (
       <>
         <p>
-          原生结果：{names[result.status] || result.status} · 完整回合 {result.completed_cases} · 执行异常{' '}
+          原生结果：{names[result.status] || result.status}，完整回合 {result.completed_cases}，执行异常{' '}
           {result.execution_errors} 次
         </p>
         <p>
-          原生成功率：{metric(result.metrics.success)} · 原生排除的策略尝试 {result.excluded_rollouts || 0} 次
+          原生成功率：{metric(result.metrics.success)}，原生排除的策略尝试 {result.excluded_rollouts || 0} 次
         </p>
         <p className="native-eval-note">
           采用原生成功判定与episode索引。零返回动作异常按上游规则排除；已返回动作后的原生rollout异常按上游规则计失败。未完成调用不提供汇总成绩。
@@ -358,16 +358,16 @@ export function NativeEvidence({
         {result.cases.map((row) => (
           <article className="native-eval-case" key={row.case_id}>
             <h4>
-              案例 {row.episode_index + 1} · {row.success ? '任务成功' : '任务失败'}
+              案例 {row.episode_index + 1} / {row.success ? '任务成功' : '任务失败'}
             </h4>
             <p>
-              原生 seed {row.seed} · 原生动作计数 {row.native_action_counter} / {row.native_step_limit}
+              原生 seed {row.seed}，原生动作计数 {row.native_action_counter} / {row.native_step_limit}
             </p>
             <p>{row.instruction}</p>
             <div className="native-eval-videos">
               <figure>
                 <video controls preload="none" src={`/api${path}/cases/${encode(row.case_id)}/videos/head_camera`} />
-                <figcaption>原生头部相机录像 · head_camera · 10 fps</figcaption>
+                <figcaption>原生头部相机录像，head_camera / 10 fps</figcaption>
               </figure>
             </div>
           </article>
@@ -378,7 +378,7 @@ export function NativeEvidence({
     return (
       <>
         <p>
-          原生结果：{names[result.status] || result.status} · 完整回合 {result.completed_cases} · 执行异常{' '}
+          原生结果：{names[result.status] || result.status}，完整回合 {result.completed_cases}，执行异常{' '}
           {result.execution_errors} 次
         </p>
         <p>原生成功率：{metric(result.metrics.success)}</p>
@@ -392,7 +392,7 @@ export function NativeEvidence({
         {result.cases.map((row) => (
           <article className="native-eval-case" key={row.case_id}>
             <h4>
-              案例 {row.episode_index + 1} · {row.success ? '任务成功' : '任务失败'}
+              案例 {row.episode_index + 1} / {row.success ? '任务成功' : '任务失败'}
             </h4>
             <p>
               {row.object_xy ? `物体初始 XY (${row.object_xy.join(', ')})` : `原生 episode ID ${row.native_episode_id}`}
@@ -404,7 +404,7 @@ export function NativeEvidence({
                   preload="none"
                   src={`/api${path}/cases/${encode(row.case_id)}/videos/${encode(row.camera || '3rd_view_camera')}`}
                 />
-                <figcaption>原生 RGB · {row.camera || '3rd_view_camera'}</figcaption>
+                <figcaption>原生 RGB / {row.camera || '3rd_view_camera'}</figcaption>
               </figure>
             </div>
           </article>
@@ -415,11 +415,11 @@ export function NativeEvidence({
     return (
       <>
         <p>
-          原生结果：{names[result.status] || result.status} · 完整回合 {result.completed_cases} · 执行异常{' '}
+          原生结果：{names[result.status] || result.status}，完整回合 {result.completed_cases}，执行异常{' '}
           {result.execution_errors} 次
         </p>
         <p>
-          回合内曾成功（success_once）：{metric(result.metrics.success_once)} · 回合结束成功（success_at_end）：
+          回合内曾成功（success_once）：{metric(result.metrics.success_once)}，回合结束成功（success_at_end）：
           {metric(result.metrics.success_at_end)}
         </p>
         <p className="native-eval-note">
@@ -432,10 +432,10 @@ export function NativeEvidence({
           <article className="native-eval-case" key={row.case_id}>
             <h4>案例 {row.episode_index + 1}</h4>
             <p>
-              原生 episode seed {row.native_episode_seed} · {row.steps} 步 · 回报 {row.return}
+              原生 episode seed {row.native_episode_seed} / {row.steps} 步，回报 {row.return}
             </p>
             <p>
-              回合内曾成功：{row.success_once ? '是' : '否'} · 回合结束成功：{row.success_at_end ? '是' : '否'}
+              回合内曾成功：{row.success_once ? '是' : '否'}，回合结束成功：{row.success_at_end ? '是' : '否'}
             </p>
             <div className="native-eval-videos">
               <figure>
@@ -450,7 +450,7 @@ export function NativeEvidence({
   return (
     <>
       <p>
-        原生结果：{names[result.status] || result.status} · 执行异常 {result.execution_errors.count}次（与任务失败分开）
+        原生结果：{names[result.status] || result.status}，执行异常 {result.execution_errors.count}次（与任务失败分开）
       </p>
       {result.cases.some((row) => Object.keys(row.videos).length > 0) && !result.video_decode_validated && (
         <p className="native-eval-note">录像已按案例登记；此结果未登记完整解码验证。</p>
@@ -469,10 +469,10 @@ export function NativeEvidence({
       {result.cases.map((row) => (
         <article className="native-eval-case" key={row.case_id}>
           <h4>
-            案例 {row.episode_index + 1} · {row.success ? '任务成功' : '任务失败'}
+            案例 {row.episode_index + 1} / {row.success ? '任务成功' : '任务失败'}
           </h4>
           <p>
-            原生布局索引 {row.layout_id} · 原生得分 {row.score}
+            原生布局索引 {row.layout_id}，原生得分 {row.score}
           </p>
           <div className="native-eval-videos">
             {Object.keys(row.videos).map((camera) => (
@@ -571,7 +571,7 @@ export function NativeAttemptLogs({
             ) : (
               <>
                 <p>
-                  {log.data.truncated ? '仅显示尾部' : '当前全部日志'} · 已读取 {log.data.tail_bytes} /{' '}
+                  {log.data.truncated ? '仅显示尾部' : '当前全部日志'}，已读取 {log.data.tail_bytes} /{' '}
                   {log.data.size_bytes} 字节
                 </p>
                 <pre className="native-eval-log">
@@ -607,7 +607,7 @@ function Pagination({
         上一页
       </button>
       <span>
-        第 {Math.floor(offset / pageSize) + 1} 页 · 共 {total} 项
+        第 {Math.floor(offset / pageSize) + 1} 页，共 {total} 项
       </span>
       <button
         className="button secondary"
@@ -888,7 +888,7 @@ export default function NativeEvaluationsPanel({
     <section className="native-eval-workspace" aria-label={`${config.label}评测`}>
       <header className="native-eval-heading">
         <div>
-          <p className="native-eval-eyebrow">原生评测 · {config.eyebrow}</p>
+          <p className="native-eval-eyebrow">原生评测，{config.eyebrow}</p>
           <h2 className="sr-only">{config.label} 任务</h2>
         </div>
         {benchmark === 'maniskill' && !id && (
@@ -962,7 +962,7 @@ export default function NativeEvaluationsPanel({
                       .filter((row) => row.status === 'INSTALLED')
                       .map((row) => (
                         <option key={row.id} value={row.id || ''}>
-                          {row.name} · {(row.robots || row.tasks)?.join('、')}
+                          {row.name} / {(row.robots || row.tasks)?.join('、')}
                         </option>
                       ))}
                   </select>
@@ -976,7 +976,7 @@ export default function NativeEvaluationsPanel({
                     {options.data?.models?.items.map((row) => (
                       <option key={row.id || 'uninstalled'} value={row.id || ''} disabled={row.status !== 'READY'}>
                         {row.name}
-                        {row.id ? ` · ${row.id.slice(0, 8)}` : ''} ·{' '}
+                        {row.id ? ` / ${row.id.slice(0, 8)}` : ''} /{' '}
                         {row.status === 'READY'
                           ? benchmark === 'libero'
                             ? '待当前身份核验'
@@ -1007,7 +1007,7 @@ export default function NativeEvaluationsPanel({
                   已安装资产范围
                   <select disabled={!!busy} value={asset} onChange={(e) => setAsset(e.target.value)}>
                     <option value="assets">完整官方资产</option>
-                    <option value="assets-stack-bowls-seed0">stack_bowls · seed 0 最小组件</option>
+                    <option value="assets-stack-bowls-seed0">stack_bowls / seed 0 最小组件</option>
                   </select>
                 </label>
               )}
@@ -1027,12 +1027,12 @@ export default function NativeEvaluationsPanel({
                   <div key={row.id || 'uninstalled'}>
                     <p>
                       {row.name}
-                      {row.id && <> · {row.id.slice(0, 8)}</>}
+                      {row.id && <> / {row.id.slice(0, 8)}</>}
                     </p>
                     <p role="status">
                       {row.status === 'READY' ? '前向验证通过' : row.status === 'VALIDATING' ? '验证中' : '需要验证'}
                       {row.status === 'VALIDATING' && row.validation_stage && (
-                        <> · {validationStages[row.validation_stage] || row.validation_stage}</>
+                        <> / {validationStages[row.validation_stage] || row.validation_stage}</>
                       )}
                     </p>
                     {row.error && <p role="alert">{row.error}</p>}
@@ -1101,7 +1101,7 @@ export default function NativeEvaluationsPanel({
             </div>
             {validPreview && (
               <p role="status">
-                当前输入核验通过：{validPreview.count}例 ·{' '}
+                当前输入核验通过：{validPreview.count}例，
                 {validPreview.classification === 'custom'
                   ? '自定义方案'
                   : visualPlan
@@ -1137,13 +1137,13 @@ export default function NativeEvaluationsPanel({
                         <span className="native-eval-task-main">
                           <strong>{row.name}</strong>
                           <small>
-                            {row.requested_cases}例 ·{' '}
+                            {row.requested_cases}例，
                             {row.classification === 'custom'
                               ? '自定义方案'
                               : row.protocol_id === 'robodojo-simulation42.v2'
                                 ? 'RoboDojo 默认方案'
                                 : '官方参考方案'}
-                            {row.created_at && <> · {new Date(row.created_at).toLocaleString()}</>}
+                            {row.created_at && <> / {new Date(row.created_at).toLocaleString()}</>}
                           </small>
                         </span>
                         <span className={`badge ${state.tone}`}>{state.label}</span>
@@ -1176,7 +1176,7 @@ export default function NativeEvaluationsPanel({
                 <h3>{detail.data.name}</h3>
                 {detail.data.checkpoint_id && detail.data.model_id && (
                   <p>
-                    注册模型 <code>{detail.data.model_id}</code> · 上游检查点 <code>{detail.data.checkpoint_id}</code>
+                    注册模型 <code>{detail.data.model_id}</code>，上游检查点 <code>{detail.data.checkpoint_id}</code>
                   </p>
                 )}
                 <p>
@@ -1191,25 +1191,25 @@ export default function NativeEvaluationsPanel({
                           : detail.data.protocol_id === 'robodojo-simulation42.v2'
                             ? 'RoboDojo 默认方案'
                             : '官方参考方案'}{' '}
-                  · {detail.data.requested_cases}例
+                  / {detail.data.requested_cases}例
                 </p>
                 {detail.data.protocol_id === 'maniskill-visual-default.v1' && (
                   <p>
                     {detail.data.default_score_complete
-                      ? `平台七任务均值 · 回合内曾成功 ${metric(detail.data.metrics?.success_once)} · 回合结束成功 ${metric(detail.data.metrics?.success_at_end)} · 原生回报 ${detail.data.metrics?.return?.toFixed(3)}`
+                      ? `平台七任务均值，回合内曾成功 ${metric(detail.data.metrics?.success_once)}，回合结束成功 ${metric(detail.data.metrics?.success_at_end)}，原生回报 ${detail.data.metrics?.return?.toFixed(3)}`
                       : '完整七任务均值待全部 700 回合完成后发布。'}
                   </p>
                 )}
                 {detail.data.protocol_id === 'robocasa-pretrain-default.v4' && (
                   <p>
                     {detail.data.default_score_complete
-                      ? `atomic_seen：${metric(detail.data.metrics?.atomic_seen)} · composite_seen：${metric(detail.data.metrics?.composite_seen)} · composite_unseen：${metric(detail.data.metrics?.composite_unseen)} · 50 任务总体成功率：${metric(detail.data.metrics?.success)}`
+                      ? `atomic_seen：${metric(detail.data.metrics?.atomic_seen)} / composite_seen：${metric(detail.data.metrics?.composite_seen)} / composite_unseen：${metric(detail.data.metrics?.composite_unseen)} / 50 任务总体成功率：${metric(detail.data.metrics?.success)}`
                       : '完整默认成绩待 50 个任务全部完成后发布。'}
                   </p>
                 )}
                 {detail.data.protocol_id === 'robotwin-serial-native.v4' && (
                   <p>
-                    Easy：{metric(detail.data.metrics?.easy, 2)} · Hard：{metric(detail.data.metrics?.hard, 2)} ·
+                    Easy：{metric(detail.data.metrics?.easy, 2)} / Hard：{metric(detail.data.metrics?.hard, 2)}，
                     两档均值：
                     {metric(detail.data.metrics?.success, 2)}
                   </p>
@@ -1227,9 +1227,9 @@ export default function NativeEvaluationsPanel({
                     {Object.keys(report.tasks).length ? (
                       Object.entries(report.tasks).map(([task, score]) => (
                         <p key={task}>
-                          {task} ·{' '}
+                          {task} /{' '}
                           {score.mean_success === null ? '等待其余种子' : `三个种子平均 ${metric(score.mean_success)}`}{' '}
-                          ·{' '}
+                          /{' '}
                           {Object.entries(score.seeds)
                             .map(([seed, rate]) => `seed ${seed} ${metric(rate)}`)
                             .join(' / ')}
@@ -1245,24 +1245,24 @@ export default function NativeEvaluationsPanel({
                     <section>
                       <p>
                         五维等权成功率 {metric(detail.data.scores.success_rate.mean)} ±{' '}
-                        {metric(detail.data.scores.success_rate.std)} · 进度分{' '}
+                        {metric(detail.data.scores.success_rate.std)}，进度分{' '}
                         {detail.data.scores.progress_score.mean.toFixed(2)} ±{' '}
                         {detail.data.scores.progress_score.std.toFixed(2)}
                       </p>
                       {Object.entries(detail.data.scores.dimensions).map(([dim, row]) => (
                         <p key={dim}>
-                          {dim} · 成功率 {metric(row.success_rate.mean)} ± {metric(row.success_rate.std)} · 进度分{' '}
+                          {dim}，成功率 {metric(row.success_rate.mean)} ± {metric(row.success_rate.std)}，进度分{' '}
                           {row.progress_score.mean.toFixed(2)} ± {row.progress_score.std.toFixed(2)}
                         </p>
                       ))}
                       {Object.entries(detail.data.scores.seeds).map(([seed, row]) => (
                         <details key={seed}>
                           <summary>
-                            seed {seed} · 成功率 {metric(row.success_rate)} · 进度分 {row.progress_score.toFixed(2)}
+                            seed {seed}，成功率 {metric(row.success_rate)}，进度分 {row.progress_score.toFixed(2)}
                           </summary>
                           {Object.entries(row.dimensions).map(([dim, metrics]) => (
                             <p key={dim}>
-                              {dim} · {metric(metrics.success_rate)} · {metrics.progress_score.toFixed(2)} 分
+                              {dim} / {metric(metrics.success_rate)} / {metrics.progress_score.toFixed(2)} 分
                             </p>
                           ))}
                         </details>
@@ -1279,7 +1279,7 @@ export default function NativeEvaluationsPanel({
                   <a href={workspaceHref('evaluation', 'protocols', { plan: detail.data.plan_id })}>
                     查看锁定协议、条件和方案差异
                   </a>{' '}
-                  ·{' '}
+                  /{' '}
                   <a
                     href={workspaceHref('evaluation', 'comparisons', {
                       plan: detail.data.plan_id,
@@ -1353,26 +1353,26 @@ export default function NativeEvaluationsPanel({
                             : row.configuration_id}
                       </h4>
                       <p>
-                        {row.robot && `${row.robot} · ${row.task_id} · `}
-                        {benchmark === 'simpler' ? '策略 RNG' : 'seed'} {row.eval_seed} · {row.requested_cases}例
-                        {benchmark === 'robodojo' && ` / 原生 ${row.native_cases}例`} ·{' '}
+                        {row.robot && `${row.robot} / ${row.task_id} / `}
+                        {benchmark === 'simpler' ? '策略 RNG' : 'seed'} {row.eval_seed} / {row.requested_cases}例
+                        {benchmark === 'robodojo' && ` / 原生 ${row.native_cases}例`} /{' '}
                         {benchmark === 'robocasa' ? '逐任务使用原生步数上限' : `步数上限 ${row.max_steps}`}
                       </p>
                       {benchmark === 'libero' && (
                         <p>
-                          {row.task_ids?.length} 任务 · 每任务 {row.episodes_per_task} 次 ·{' '}
+                          {row.task_ids?.length} 任务，每任务 {row.episodes_per_task} 次，
                           {row.use_mp ? `最多 ${row.num_procs} 个并行环境` : '单环境串行'}
                         </p>
                       )}
                       <p role="status">
-                        {names[row.status] || row.status} · {names[row.phase] || row.phase}
+                        {names[row.status] || row.status} / {names[row.phase] || row.phase}
                       </p>
                       <p>
                         已记录 {row.evaluated_cases}例
                         {row.metrics
                           ? benchmark === 'simpler' || qualifiedModel
-                            ? ` · 原生成功率 ${metric(row.metrics.success)} · 执行异常 ${row.execution_errors ?? 0}次`
-                            : ` · 回合内曾成功 ${metric(row.metrics.success_once)} · 回合结束成功 ${metric(row.metrics.success_at_end)} · 执行异常 ${row.execution_errors ?? 0}次`
+                            ? `，原生成功率 ${metric(row.metrics.success)}，执行异常 ${row.execution_errors ?? 0}次`
+                            : `，回合内曾成功 ${metric(row.metrics.success_once)}，回合结束成功 ${metric(row.metrics.success_at_end)}，执行异常 ${row.execution_errors ?? 0}次`
                           : `：成功 ${row.successes}，任务失败 ${row.task_failures}`}
                       </p>
                       {row.error && <p className="alert error">{row.error}</p>}
@@ -1405,7 +1405,7 @@ export default function NativeEvaluationsPanel({
               </article>
               {stream && (
                 <article className="native-eval-card">
-                  <h3>{sequence ? '完整选定任务序列' : stream.configuration_id} · 尝试与案例证据</h3>
+                  <h3>{sequence ? '完整选定任务序列' : stream.configuration_id}，尝试与案例证据</h3>
                   <div className="native-eval-actions">
                     {history.data?.items.map((row) => (
                       <button
@@ -1414,7 +1414,7 @@ export default function NativeEvaluationsPanel({
                         aria-pressed={runId === row.run_id}
                         onClick={() => onNavigate({ attempt: row.run_id })}
                       >
-                        {names[row.status] || row.status} · {new Date(row.created_at).toLocaleString()}
+                        {names[row.status] || row.status} / {new Date(row.created_at).toLocaleString()}
                       </button>
                     ))}
                   </div>
@@ -1429,7 +1429,7 @@ export default function NativeEvaluationsPanel({
                   {attempt.data && !attempt.data.run_deleted && (
                     <>
                       <p>
-                        尝试 {runId} · {names[attempt.data.phase] || attempt.data.phase} ·{' '}
+                        尝试 {runId} / {names[attempt.data.phase] || attempt.data.phase} /{' '}
                         <a href={workspaceHref('runs', 'history', { run: runId })}>查看运行记录</a>
                       </p>
                       {benchmark === 'robocasa' && (

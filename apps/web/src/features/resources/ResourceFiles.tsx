@@ -251,7 +251,7 @@ export function ResourceFiles({
         </button>
       </div>
       <p className="registry-section-note">
-        操作固定为 v{resource.revision} · <code>{resource.version_id}</code>
+        操作固定为 v{resource.revision} / <code>{resource.version_id}</code>
         。文件上传核对大小和摘要；静态检查读取入口文档及依赖声明，不代表引擎加载、3D 预览或执行通过。
       </p>
       {error && (
@@ -271,7 +271,7 @@ export function ResourceFiles({
         status && (
           <>
             <p className="resource-files-summary">
-              {status.complete ? '声明文件已齐全' : '声明文件尚未齐全'} ·{' '}
+              {status.complete ? '声明文件已齐全' : '声明文件尚未齐全'} /{' '}
               {status.files.filter((file) => file.status === 'available').length} / {status.files.length} 个可读回
               <br />
               入口：<code>{status.entrypoint || '未声明'}</code>
@@ -357,16 +357,16 @@ export function ResourceFiles({
         )
       )}
       <div className="resource-check-history">
-        <h4>最近静态检查 · {checks.length} 次</h4>
+        <h4>最近静态检查，{checks.length} 次</h4>
         {!checks.length ? (
           <p className="registry-section-note">暂无检查记录；上传完成后可主动检查。</p>
         ) : (
           checks.map((check, index) => (
             <details key={check.id} open={index === 0}>
               <summary>
-                <span className={`resource-file-status ${check.status}`}>{checkLabel[check.status]}</span> ·{' '}
+                <span className={`resource-file-status ${check.status}`}>{checkLabel[check.status]}</span> /{' '}
                 {new Date(check.created_at).toLocaleString('zh-CN', { hour12: false })}
-                {index === 0 ? ' · 最近一次' : ''}
+                {index === 0 ? '，最近一次' : ''}
               </summary>
               <dl className="registry-metadata">
                 <dt>文件完整性</dt>

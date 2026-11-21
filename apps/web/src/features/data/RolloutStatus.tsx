@@ -113,13 +113,13 @@ export function RolloutStatus({
     <section className="registry-section">
       <h3>历史模型 rollout</h3>
       <p>
-        {names[report.outcome] || report.outcome} · {report.steps} 个动作 / {report.frames} 个观测 · 策略 seed{' '}
+        {names[report.outcome] || report.outcome} / {report.steps} 个动作 / {report.frames} 个观测，策略 seed{' '}
         {report.policy_seed}
       </p>
       <p>
         上次文件检查（
         {version.last_checked_at ? new Date(version.last_checked_at).toLocaleString('zh-CN') : '时间未记录'}）：
-        {version.availability} · 完整性 {version.integrity} · 格式 {version.readability}
+        {version.availability}，完整性 {version.integrity}，格式 {version.readability}
       </p>
       <p>
         保存双相机、机器人状态、原始与执行动作、物理判据和 integration
@@ -130,7 +130,7 @@ export function RolloutStatus({
           <a className="button secondary" href={`/api/data-asset-versions/${version.id}/rollout-download`} download>
             下载完整数据集 ZIP
           </a>{' '}
-          · 打包时独立核验全部文件，临时副本在下载结束或断开后清理。
+          ，打包时独立核验全部文件，临时副本在下载结束或断开后清理。
         </p>
       )}
       <div className="generation-actions">
@@ -174,7 +174,7 @@ export function RolloutStatus({
       {preview && (
         <div>
           <p>
-            第 {preview.frame} / {report.steps} 帧 · 原数组保存模型输入方向；以下展示经 180° 逆转回原生相机方向。
+            第 {preview.frame} / {report.steps} 帧，原数组保存模型输入方向；以下展示经 180° 逆转回原生相机方向。
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
             <figure>
@@ -184,7 +184,7 @@ export function RolloutStatus({
                 src={`data:image/png;base64,${preview.agentview_png_base64}`}
                 alt={`Rollout 第${preview.frame}帧场景相机`}
               />
-              <figcaption>场景相机 · 原生显示方向</figcaption>
+              <figcaption>场景相机，原生显示方向</figcaption>
             </figure>
             <figure>
               <img
@@ -193,7 +193,7 @@ export function RolloutStatus({
                 src={`data:image/png;base64,${preview.wrist_png_base64}`}
                 alt={`Rollout 第${preview.frame}帧腕部相机`}
               />
-              <figcaption>腕部相机 · 原生显示方向</figcaption>
+              <figcaption>腕部相机，原生显示方向</figcaption>
             </figure>
           </div>
         </div>
@@ -225,7 +225,7 @@ export function RolloutStatus({
             <a href={`/api/data-asset-versions/${version.id}/rollout-files/${file.path}`} download>
               {file.path}
             </a>{' '}
-            · {mib(file.size_bytes || 0)}
+            / {mib(file.size_bytes || 0)}
           </div>
         ))}
       </details>

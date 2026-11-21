@@ -210,7 +210,7 @@ function TrialReport({ trial }: { trial: Trial }) {
         <small>下载保留服务端原始整数和完整执行证据。</small>
       </div>
       <details>
-        <summary>完整报告 · 初态、来源、绑定与轨迹</summary>
+        <summary>完整报告，初态、来源、绑定与轨迹</summary>
         <pre>{pretty(trial)}</pre>
         <small>超出 JavaScript 安全整数范围的数值以下载文件为准。</small>
       </details>
@@ -307,8 +307,8 @@ export default function ComposedTaskPanel({
       setCreationDirty(false)
       setError('')
       setValidation(null)
-      setName(`${resource.name} · Panda 推物任务`)
-      setInstanceName(`${resource.name} · 原生初态`)
+      setName(`${resource.name} / Panda 推物任务`)
+      setInstanceName(`${resource.name}，原生初态`)
       if (resource.kind === 'scene') {
         const choices = Array.isArray(resource.data.objects) ? (resource.data.objects as SceneNode[]) : []
         const find = (role: string) =>
@@ -428,7 +428,7 @@ export default function ComposedTaskPanel({
         {nodes.map((node) => (
           <option key={node.node_id} value={node.node_id}>
             {node.node_id}
-            {node.roles?.length ? ` · ${node.roles.join(', ')}` : ''}
+            {node.roles?.length ? ` / ${node.roles.join(', ')}` : ''}
           </option>
         ))}
       </select>
@@ -442,7 +442,7 @@ export default function ComposedTaskPanel({
           <FlaskConical size={18} />
           组合场景任务
         </h3>
-        <span className="registry-chip">真实资产 · Panda 七关节</span>
+        <span className="registry-chip">真实资产，Panda 七关节</span>
       </div>
       <div className="registry-panel-body">
         {mode !== 'history' && resource && (
@@ -453,7 +453,7 @@ export default function ComposedTaskPanel({
             </p>
             <p className="composed-selection">
               当前{resource.kind === 'scene' ? '场景' : resource.kind === 'task' ? '任务' : '实例'}：
-              <strong>{resource.name}</strong> · v{resource.revision}
+              <strong>{resource.name}</strong> / v{resource.revision}
               <code>{resource.version_id}</code>
             </p>
             {error && (
@@ -500,7 +500,7 @@ export default function ComposedTaskPanel({
                   })
                 }}
               >
-                <h4>1 · 从当前场景创建任务</h4>
+                <h4>1，从当前场景创建任务</h4>
                 <div className="registry-form">
                   <label>
                     任务名称
@@ -535,7 +535,7 @@ export default function ComposedTaskPanel({
                   的刚体；其他命名需在高级配置中明确填写。此处引用的是已保存的场景版本，请先保存场景编辑器中的修改。
                 </p>
                 <details>
-                  <summary>高级配置 · 关节、执行器、TCP 与成功判据</summary>
+                  <summary>高级配置，关节、执行器、TCP 与成功判据</summary>
                   <p>
                     参数从当前服务的 Panda 预设载入。模型内部名称使用资产原始名称；场景节点 ID
                     由上方选择固定。错误的映射或模型加载会显示失败原因。
@@ -598,7 +598,7 @@ export default function ComposedTaskPanel({
                   </p>
                 ) : (
                   <>
-                    <h4>{resource.kind === 'task' ? '2 · 检查配置并采样真实初态' : '3 · 恢复保存初态并试运行'}</h4>
+                    <h4>{resource.kind === 'task' ? '2，检查配置并采样真实初态' : '3，恢复保存初态并试运行'}</h4>
                     <details>
                       <summary>查看此任务的固定绑定与判据</summary>
                       <pre>{pretty(taskData)}</pre>
@@ -640,7 +640,7 @@ export default function ComposedTaskPanel({
                               {validation.result.status === 'configuration_supported'
                                 ? '配置支持检查通过'
                                 : '配置不受支持'}{' '}
-                              ·{' '}
+                              /{' '}
                               {validation.result.native_checked
                                 ? '包含原生检查'
                                 : '尚未运行物理（native_checked=false）'}
@@ -714,7 +714,7 @@ export default function ComposedTaskPanel({
                       <>
                         {sampled?.version === resource.version_id && (
                           <div className="composed-feedback" role="status">
-                            <p>已保存真实初态 · seed {sampled.seed}</p>
+                            <p>已保存真实初态，seed {sampled.seed}</p>
                             <details>
                               <summary>本次原生采样证据</summary>
                               <pre>{pretty(sampled.evidence)}</pre>
@@ -740,7 +740,7 @@ export default function ComposedTaskPanel({
                               setTick((current) => current + 1)
                               onChanged()
                               showNotice(
-                                `${statusName(value.status)} · ${taskResultName(value)}${value.error ? `：${message(value.error)}` : ''}`,
+                                `${statusName(value.status)} / ${taskResultName(value)}${value.error ? `：${message(value.error)}` : ''}`,
                                 value.status !== 'completed',
                               )
                             })
@@ -865,7 +865,7 @@ export default function ComposedTaskPanel({
                 )}
                 <div className="registry-pagination">
                   <span>
-                    第 {page} / {Math.max(1, Math.ceil((history?.total || 0) / 5))} 页 · 共 {history?.total || 0} 条
+                    第 {page} / {Math.max(1, Math.ceil((history?.total || 0) / 5))} 页，共 {history?.total || 0} 条
                   </span>
                   <div className="registry-actions">
                     <button

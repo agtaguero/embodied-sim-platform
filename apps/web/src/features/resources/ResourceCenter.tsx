@@ -417,11 +417,11 @@ function ResourceForm({
       >
         <option value="">请选择已登记的版本</option>
         {!options.some((item) => item.version_id === referenceId) && referenceId && (
-          <option value={referenceId}>原引用版本 · {referenceId}</option>
+          <option value={referenceId}>原引用版本，{referenceId}</option>
         )}
         {options.map((item) => (
           <option key={item.version_id} value={item.version_id}>
-            {item.name} · v{item.revision} · {item.version_id}
+            {item.name} / v{item.revision} / {item.version_id}
           </option>
         ))}
       </select>
@@ -497,7 +497,7 @@ function ResourceForm({
               disabled={busy}
             >
               <option value="custom">自定义</option>
-              <option value="official">声明官方来源 · 尚未核实</option>
+              <option value="official">声明官方来源，尚未核实</option>
             </select>
           </label>
           <label>
@@ -984,7 +984,7 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
     setComparison(null)
     setCompareId('')
     setDeleteName('')
-    setCopyName(`${item.name} · 副本`)
+    setCopyName(`${item.name}，副本`)
     openReference(refOf(item))
   }
   const selectNativeResource = (item: Resource) => {
@@ -1191,7 +1191,7 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
         )
           throw new Error('指定资源版本不存在或内容摘要不匹配；未替换为其他版本。')
         setVersions(value.items)
-        setCopyName(`${exact.name} · 副本`)
+        setCopyName(`${exact.name}，副本`)
         if (!versionId) pinVersion(exact)
       })
       .catch((err) => {
@@ -1534,7 +1534,7 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
                             ? `${Array.isArray(item.data.objects) ? item.data.objects.length : 0} 个资产节点`
                             : item.kind === 'task'
                               ? `任务模板：${String(item.data.template_id || '未指定')}`
-                              : `固定初态 · seed ${String(item.data.seed ?? '—')}`}
+                              : `固定初态，seed ${String(item.data.seed ?? '—')}`}
                         </small>
                       </button>
                     ),
@@ -1594,7 +1594,7 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
                   >
                     {versions.map((item) => (
                       <option key={item.version_id} value={item.version_id}>
-                        v{item.revision} · {date(item.created_at)}
+                        v{item.revision} / {date(item.created_at)}
                       </option>
                     ))}
                   </select>
@@ -1627,7 +1627,7 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
                     <>
                       {selected.description && <p>{selected.description}</p>}
                       <p>
-                        {kindName(selected.kind)} · v{selected.revision} ·{' '}
+                        {kindName(selected.kind)} / v{selected.revision} /{' '}
                         {selected.validation?.reason || '已登记；原生能力需查看对应检查记录'}
                       </p>
                       <div className="registry-actions">

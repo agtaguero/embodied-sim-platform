@@ -113,14 +113,14 @@ export function Results({ run }: { run: Run }) {
         <div className="evaluation-result-context">
           <ShieldCheck size={19} />
           <div>
-            <strong>{vlaEvaluation ? `VLA 模型评测 · ${run.benchmark_id}` : '固定协议模型评测 · 连续控制基线'}</strong>
+            <strong>{vlaEvaluation ? `VLA 模型评测，${run.benchmark_id}` : '固定协议模型评测，连续控制基线'}</strong>
             <p>
               {vlaEvaluation
                 ? `成功由原生任务条件判定；最多 ${run.max_steps} 次控制命令。结果覆盖当前任务与案例，适配模式和实际模拟时长见执行来源。`
                 : `成功定义为存活至 ${run.max_steps} 个控制步；采用平台协议，不等同于官方 success 指标。`}
             </p>
             <code>
-              模型 {run.model_id || String(result.model_identity?.model_id || '身份见来源记录')} · {run.task_id}
+              模型 {run.model_id || String(result.model_identity?.model_id || '身份见来源记录')} / {run.task_id}
             </code>
           </div>
           <span className={`coverage-badge ${coverage >= 1 ? 'complete' : ''}`}>

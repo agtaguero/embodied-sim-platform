@@ -53,7 +53,7 @@ export default function ModelVersionCatalog({
               {!selected && <option value="">请选择版本</option>}
               {models.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {modelVersionScope(item).label} · {item.name} · {item.id.slice(0, 8)}
+                  {modelVersionScope(item).label} / {item.name} / {item.id.slice(0, 8)}
                 </option>
               ))}
             </select>
@@ -86,9 +86,9 @@ export default function ModelVersionCatalog({
                 <strong>{item.name}</strong>
                 <span>
                   {item.model_kind === 'external_policy_v2'
-                    ? `${item.family_name} / v${item.version} · 外部服务`
+                    ? `${item.family_name} / v${item.version}，外部服务`
                     : '本地权重'}{' '}
-                  · {item.id.slice(0, 8)}
+                  / {item.id.slice(0, 8)}
                 </span>
                 <small>{modelAdmissionLabel(item)}</small>
               </button>
@@ -107,7 +107,7 @@ export default function ModelVersionCatalog({
             <div className="model-version-heading">
               <div>
                 <span>
-                  {scope.label} · {selected.id.slice(0, 8)}
+                  {scope.label} / {selected.id.slice(0, 8)}
                 </span>
                 <h2>{selected.name}</h2>
               </div>
@@ -126,7 +126,7 @@ export default function ModelVersionCatalog({
                 <dt>版本来源</dt>
                 <dd>
                   {selected.model_kind === 'external_policy_v2'
-                    ? `${selected.family_name} / v${selected.version} · 外部服务`
+                    ? `${selected.family_name} / v${selected.version}，外部服务`
                     : '本地固定权重'}
                 </dd>
               </div>
@@ -182,7 +182,7 @@ export default function ModelVersionCatalog({
                   <div>
                     <dt>当前部署</dt>
                     <dd>
-                      修订 {selected.deployment.revision} · {selected.deployment.endpoint_url}
+                      修订 {selected.deployment.revision} / {selected.deployment.endpoint_url}
                     </dd>
                   </div>
                 )}

@@ -11,7 +11,7 @@
   min-width: 0;
 }
 .external-body legend {
-  font-size: 14px;
+  font-size: var(--font-size-2);
   font-weight: 650;
   margin-bottom: 14px;
 }
@@ -19,7 +19,7 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   font-weight: 550;
   color: var(--text-secondary);
 }
@@ -27,25 +27,25 @@
   min-width: 0;
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: #fff;
-  color: #253345;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
+  background: var(--surface);
+  color: var(--text);
   font: inherit;
 }
 .external-body input:focus {
-  outline: 2px solid #a8c4f2;
+  outline: 2px solid var(--accent-border);
   outline-offset: 1px;
 }
 .external-body label small,
 .external-note {
-  font-size: 12px;
-  color: #68778b;
+  font-size: var(--font-size-1);
+  color: var(--text-muted);
   font-weight: 400;
   line-height: 1.7;
 }
 .external-body code {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   overflow-wrap: anywhere;
 }
 .external-body pre {
@@ -53,10 +53,10 @@
   overflow-wrap: anywhere;
   max-height: 440px;
   overflow: auto;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   background: var(--surface-subtle);
   padding: 14px;
-  border-radius: 7px;
+  border-radius: var(--radius-2);
 }
 .external-body h3,
 .external-body h4 {
@@ -66,10 +66,10 @@
   gap: 10px;
 }
 .external-body h3 {
-  font-size: 16px;
+  font-size: var(--font-size-2);
 }
 .external-body h4 {
-  font-size: 14px;
+  font-size: var(--font-size-2);
 }
 .external-body p {
   line-height: 1.7;
@@ -82,9 +82,9 @@
 }
 .external-card {
   padding: 18px;
-  border: 1px solid var(--border);
+  border: 0.5px solid var(--border);
   background: var(--surface-subtle);
-  border-radius: 9px;
+  border-radius: var(--radius-2);
   margin: 16px 0;
 }
 .external-card form > fieldset > .button {
@@ -118,7 +118,7 @@
 }
 .external-heading p {
   margin: 8px 0;
-  font-size: 13px;
+  font-size: var(--font-size-2);
 }
 .external-actions {
   justify-content: flex-start;
@@ -132,11 +132,11 @@
 .external-family-list > button,
 .external-version-list > button,
 .external-check-list > button {
-  background: #fff;
-  color: #36475c;
-  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  border: 0.5px solid var(--border);
   padding: 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-2);
   text-align: left;
   display: flex;
   justify-content: space-between;
@@ -147,12 +147,12 @@
 .external-family-list > button:hover,
 .external-version-list > button:hover,
 .external-check-list > button:hover {
-  border-color: #9ebcf1;
+  border-color: var(--accent-border);
 }
 .external-body button.selected,
 .external-deployments > label.selected {
   background: var(--surface-subtle);
-  border-color: #7ca5e4;
+  border-color: var(--focus);
 }
 .external-body button > span:first-child {
   min-width: 0;
@@ -161,7 +161,7 @@
 .external-version-list strong,
 .external-check-list strong,
 .external-deployments strong {
-  font-size: 13px;
+  font-size: var(--font-size-2);
   overflow-wrap: anywhere;
 }
 .external-family-list small,
@@ -171,20 +171,20 @@
 .external-deployments code {
   display: block;
   margin-top: 5px;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
 .external-family-detail,
 .external-version-detail {
   margin-top: 22px;
-  border-top: 1px solid var(--border);
+  border-top: 0.5px solid var(--border);
   padding-top: 4px;
 }
 .external-version-detail {
   padding: 18px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
 }
 .external-descriptor dl {
   display: grid;
@@ -193,25 +193,25 @@
   margin: 18px 0;
 }
 .external-descriptor dt {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-muted);
   margin-bottom: 5px;
 }
 .external-descriptor dd {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   font-weight: 550;
   margin: 0;
   overflow-wrap: anywhere;
   line-height: 1.6;
 }
 .external-descriptor p {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   margin: 10px 0;
 }
 .external-descriptor p > span {
-  color: #68778b;
+  color: var(--text-muted);
   display: block;
-  font-size: 12px;
+  font-size: var(--font-size-1);
 }
 .external-descriptor code {
   display: block;
@@ -224,8 +224,8 @@
 .external-deployments > label {
   flex-direction: row;
   padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   align-items: flex-start;
   cursor: pointer;
 }
@@ -233,12 +233,12 @@
   margin: 3px 5px 0 0;
 }
 .external-error {
-  color: #b13b41;
+  color: var(--danger-text);
   background: var(--surface-subtle);
-  border: 1px solid #f3d8da;
+  border: 0.5px solid var(--border);
   padding: 12px;
-  border-radius: 7px;
-  font-size: 12px;
+  border-radius: var(--radius-2);
+  font-size: var(--font-size-1);
   overflow-wrap: anywhere;
 }
 .external-empty {
@@ -246,13 +246,13 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--font-size-1);
   color: var(--text-muted);
   padding: 24px 12px;
 }
 .external-body details summary {
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   margin-top: 12px;
   color: var(--text-secondary);
 }

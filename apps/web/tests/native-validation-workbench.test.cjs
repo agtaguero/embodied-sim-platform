@@ -94,7 +94,7 @@ test('fresh backend dependency refusal and missing dataset source block batch cr
  assert.equal(find(h,'/generation-plans').length,2)
  const absent=find(h,'/generation-plans')[1]
  absent.resolve({...planFor(absent,1),status:'BLOCKED',reasons:['机器人资产缺失']});await h.flush()
- assert.match(text(h.tree),/已检查 3 \/ 3 项 · 就绪 1 · 未就绪 2/)
+ assert.match(text(h.tree),/已检查 3 \/ 3 项，就绪 1\s*，未就绪 2/)
  assert.match(text(h.tree),/机器人资产缺失/);assert.match(text(h.tree),/请选择同任务的有效源数据集/)
  assert.equal(button(h,'核对并保存全部批次').props.disabled,true);h.unmount()
 })
@@ -178,7 +178,7 @@ test('newly installed official source reaches fresh preflight despite stale miss
  const h=await start([recipe('installed',{method:'SOURCE_REPLAY',source_kind:'official',source_episode_count:0,dependencies_ready:false,dependency_reason:'官方示范尚未准备'})])
  await preflight(h,1)
  assert.equal(JSON.parse(find(h,'/generation-plans')[0].init.body).max_candidates,10)
- assert.match(text(h.tree),/已检查 1 \/ 1 项 · 就绪 1 · 未就绪 0/)
+ assert.match(text(h.tree),/已检查 1 \/ 1 项，就绪 1\s*，未就绪 0/)
  assert.equal(button(h,'核对并保存全部批次').props.disabled,false);h.unmount()
 })
 

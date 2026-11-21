@@ -1,10 +1,10 @@
 .model-install-panel {
   padding: 24px;
-  border: 1px solid var(--border);
-  background: #fff;
-  border-radius: 12px;
-  color: #34435a;
-  font-size: 14px;
+  border: 0.5px solid var(--border);
+  background: var(--surface);
+  border-radius: var(--radius-3);
+  color: var(--text-muted);
+  font-size: var(--font-size-2);
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -16,11 +16,11 @@
   flex-wrap: wrap;
 }
 .model-install-heading h2 {
-  font-size: 19px;
+  font-size: var(--font-size-3);
   margin: 0 0 8px;
 }
 .model-install-panel h3 {
-  font-size: 16px;
+  font-size: var(--font-size-2);
   margin: 0;
 }
 .model-install-panel p {
@@ -29,11 +29,11 @@
 }
 .model-install-note,
 .model-install-heading p {
-  color: #65758d;
+  color: var(--text-muted);
 }
 .model-install-scope {
   padding: 6px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-2);
   background: var(--accent-soft);
   color: var(--accent);
 }
@@ -44,13 +44,13 @@
   margin-top: 20px;
 }
 .model-install-steps > article {
-  border: 1px solid var(--border);
-  border-radius: 9px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   padding: 20px;
   min-width: 0;
 }
 .model-install-steps .model-install-heading strong {
-  font-size: 13px;
+  font-size: var(--font-size-2);
   color: var(--text-secondary);
 }
 .model-install-panel details {
@@ -64,10 +64,10 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   padding: 12px;
-  border: 1px solid var(--border);
+  border: 0.5px solid var(--border);
   background: var(--surface-subtle);
-  border-radius: 6px;
-  font-size: 13px;
+  border-radius: var(--radius-2);
+  font-size: var(--font-size-2);
 }
 .model-install-actions {
   display: flex;
@@ -80,7 +80,7 @@
   display: flex;
   gap: 6px;
   align-items: center;
-  color: #66768c;
+  color: var(--text-muted);
 }
 .model-install-panel .button {
   gap: 6px;
@@ -96,7 +96,7 @@
   gap: 18px;
   padding: 20px;
   background: var(--surface-subtle);
-  border-radius: 9px;
+  border-radius: var(--radius-2);
   margin-top: 18px;
 }
 .model-install-result p {
@@ -105,15 +105,15 @@
 .model-install-warning {
   padding: 12px;
   background: var(--surface-subtle);
-  border: 1px solid #ecd7b5;
-  border-radius: 7px;
-  color: #865e28;
+  border: 0.5px solid var(--warning-border);
+  border-radius: var(--radius-2);
+  color: var(--warning-text);
 }
 .model-install-error {
-  color: #a33845;
+  color: var(--danger-text);
 }
 .model-install-adaptations {
-  border-top: 1px solid var(--border);
+  border-top: 0.5px solid var(--border);
   padding-top: 18px;
 }
 .model-install-adaptations > div {

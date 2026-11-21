@@ -91,7 +91,7 @@ export const taskName = (id: string) => id.replace(/[_]+/g, ' ') || '任务未�
 export function readableDatasetName(dataset: PublishedDataset) {
   return dataset.name && !/^(dataset-|ds-|gen-|import-)/i.test(dataset.name)
     ? dataset.name
-    : `${dataset.task_name || taskName(dataset.task_id)} · ${dataset.source_archive_sha256 ? '导入数据' : dataset.recipe_id || dataset.generation_id ? '生成数据' : '轨迹数据'}`
+    : `${dataset.task_name || taskName(dataset.task_id)} / ${dataset.source_archive_sha256 ? '导入数据' : dataset.recipe_id || dataset.generation_id ? '生成数据' : '轨迹数据'}`
 }
 export const versionDatasetId = (version: BrowseVersion) =>
   (version.managed_binding || version.managed_dataset)?.dataset_id
@@ -110,10 +110,10 @@ export function assetRow(asset: BrowseAsset, version: BrowseVersion, dataset?: P
     versionId: version.id,
     version: version.version,
     datasetId: versionDatasetId(version),
-    title: automatic ? `${task} · ${method}` : asset.name,
+    title: automatic ? `${task} / ${method}` : asset.name,
     task,
     benchmark: scope.benchmark_id || '',
-    method: kind === 'rollout' ? method : [method, version.descriptor.process.method_id].filter(Boolean).join(' · '),
+    method: kind === 'rollout' ? method : [method, version.descriptor.process.method_id].filter(Boolean).join(' / '),
     kind,
     count:
       kind === 'rollout'

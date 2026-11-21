@@ -3,7 +3,7 @@
   flex-direction: column;
   align-items: stretch;
   gap: 13px;
-  border-top: 1px solid var(--border);
+  border-top: 0.5px solid var(--border);
   padding-top: 18px;
   min-width: 0;
 }
@@ -18,7 +18,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 14px;
+  font-size: var(--font-size-2);
   color: var(--text-strong);
 }
 .asset-preview > .button {
@@ -32,7 +32,7 @@
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 12px;
+  font-size: var(--font-size-1);
 }
 .asset-preview label {
   min-width: 0;
@@ -49,31 +49,31 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
-  background: #f4f6fa;
-  border: 1px solid #e1e6ef;
-  border-radius: 7px;
+  background: var(--surface-subtle);
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   padding: 11px;
 }
 .asset-inspection-stages span,
 .asset-inspection-stages small {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--font-size-1);
 }
 .asset-inspection-stages strong {
-  font-size: 13px;
-  color: #637087;
+  font-size: var(--font-size-1);
+  color: var(--text-muted);
 }
 .asset-inspection-stages .asset-stage-passed {
-  color: #26774b;
+  color: var(--success-text);
 }
 .asset-inspection-stages .asset-stage-failed {
-  color: #b24545;
+  color: var(--danger-text);
 }
 .asset-model-facts {
   display: grid;
   grid-template-columns: 92px minmax(0, 1fr);
   gap: 6px 12px;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   margin: 0;
 }
 .asset-model-facts dt {
@@ -85,23 +85,23 @@
 }
 .asset-preview-warning {
   padding: 10px 12px;
-  border: 1px solid #ead8b4;
-  border-radius: 6px;
+  border: 0.5px solid var(--warning-border);
+  border-radius: var(--radius-2);
   background: var(--surface-subtle);
-  color: #825f2f;
-  font-size: 12px;
+  color: var(--warning-text);
+  font-size: var(--font-size-1);
   overflow-wrap: anywhere;
 }
 .asset-preview-limits {
   padding-left: 20px;
   margin: 0;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--font-size-1);
   line-height: 1.6;
 }
 .asset-viewer {
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   overflow: hidden;
   min-width: 0;
   background: var(--surface-subtle);
@@ -116,14 +116,14 @@
 .asset-viewer-toolbar .button {
   padding: 6px 9px;
   min-height: 31px;
-  font-size: 12px;
+  font-size: var(--font-size-1);
 }
 .asset-viewer-toolbar label {
   display: flex;
   flex-direction: row;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   white-space: nowrap;
 }
 .asset-viewer-toolbar input[type='checkbox'] {
@@ -135,13 +135,13 @@
   width: 66px;
   padding: 4px;
   min-height: 29px;
-  font-size: 12px;
+  font-size: var(--font-size-1);
 }
 .asset-viewer-stage {
   position: relative;
   height: 370px;
   min-height: 270px;
-  background: #f1f4f9;
+  background: var(--surface-muted);
 }
 .asset-viewer-canvas {
   height: 100%;
@@ -165,21 +165,21 @@
   justify-content: center;
   gap: 8px;
   padding: 24px;
-  font-size: 13px;
+  font-size: var(--font-size-2);
   overflow-wrap: anywhere;
 }
 .asset-viewer .asset-viewer-help {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-muted);
   line-height: 1.7;
   padding: 10px 12px;
-  border-top: 1px solid var(--border);
+  border-top: 0.5px solid var(--border);
 }
 .asset-preview details {
   min-width: 0;
 }
 .asset-preview details p {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   overflow-wrap: anywhere;
   margin-top: 8px;
 }
@@ -205,6 +205,6 @@
     align-items: flex-start;
   }
   .asset-preview select {
-    font-size: 12px;
+    font-size: var(--font-size-1);
   }
 }

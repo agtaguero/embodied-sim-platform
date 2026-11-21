@@ -6,16 +6,17 @@
 .composed-task-panel h4 {
   margin: 0;
   color: var(--text-strong);
-  font-size: 14px;
+  font-size: var(--font-size-2);
 }
 .composed-task-panel .composed-selection {
-  border-left: 3px solid var(--accent);
-  padding-left: 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-2);
+  background: var(--surface-subtle);
   overflow-wrap: anywhere;
 }
 .composed-selection code {
   display: block;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   margin-top: 4px;
 }
 .composed-task-form {
@@ -33,7 +34,7 @@
 .composed-task-form textarea {
   min-height: 230px;
   font-family: monospace;
-  font-size: 12px;
+  font-size: var(--font-size-1);
 }
 .composed-task-form details > .button {
   margin-top: 12px;
@@ -44,11 +45,11 @@
 .composed-feedback {
   width: 100%;
   padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   background: var(--surface-subtle);
-  color: #39694c;
-  font-size: 13px;
+  color: var(--success-text);
+  font-size: var(--font-size-1);
   overflow-wrap: anywhere;
 }
 .composed-feedback details {
@@ -61,13 +62,13 @@
   padding: 12px;
   background: var(--accent-soft);
   color: var(--accent-text);
-  border-radius: 6px;
+  border-radius: var(--radius-2);
 }
 .composed-pending svg {
   flex-shrink: 0;
 }
 .composed-history {
-  border-top: 1px solid var(--border);
+  border-top: 0.5px solid var(--border);
   padding-top: 18px;
   display: flex;
   flex-direction: column;
@@ -89,13 +90,13 @@
   min-width: 0;
 }
 .composed-trial-list {
-  border: 1px solid var(--border);
-  border-radius: 7px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   overflow: hidden;
 }
 .composed-trial-list code {
   display: block;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   overflow-wrap: anywhere;
   margin-top: 5px;
 }
@@ -118,14 +119,14 @@
   gap: 5px;
   padding: 12px;
   background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  border-radius: 7px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
 }
 .composed-success {
-  color: #32714e;
+  color: var(--success-text);
 }
 .composed-incomplete {
-  color: #945d32;
+  color: var(--warning-text);
 }
 .composed-images {
   display: grid;
@@ -139,12 +140,12 @@
 .composed-images img {
   display: block;
   width: 100%;
-  border: 1px solid var(--border);
-  border-radius: 7px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
 }
 .composed-images figcaption {
   margin-top: 6px;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-muted);
 }
 .composed-task-panel a.button {
@@ -154,7 +155,7 @@
 }
 .composed-delete {
   margin-top: 20px;
-  border-top: 1px solid var(--border);
+  border-top: 0.5px solid var(--border);
   padding-top: 14px;
 }
 .composed-delete .button {
@@ -184,7 +185,7 @@
     align-items: flex-start;
   }
   .composed-pending {
-    font-size: 12px;
+    font-size: var(--font-size-1);
     align-items: flex-start;
   }
 }

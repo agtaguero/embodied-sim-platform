@@ -7,10 +7,10 @@
 }
 .protocol-comparison h4 {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--font-size-2);
 }
 .protocol-comparison h5 {
-  font-size: 14px;
+  font-size: var(--font-size-2);
   margin: 0 0 10px;
 }
 .pc-heading {
@@ -24,36 +24,36 @@
   min-width: 0;
 }
 .pc-heading p {
-  color: #68768a;
+  color: var(--text-muted);
   margin: 0;
 }
 .pc-heading .badge {
   white-space: normal;
 }
 .pc-muted {
-  color: #67758a;
+  color: var(--text-muted);
 }
 .pc-error {
-  color: #a8313d;
+  color: var(--danger-text);
 }
 .pc-warning,
 .pc-notice,
 .pc-empty {
   padding: 12px 14px;
-  border-radius: 7px;
+  border-radius: var(--radius-2);
   background: var(--surface-subtle);
-  border: 1px solid #e7d8bd;
-  color: #87632b;
+  border: 0.5px solid var(--border);
+  color: var(--warning-text);
 }
 .pc-notice {
   background: var(--surface-subtle);
-  border-color: #caddeb;
-  color: #315c7e;
+  border-color: var(--border);
+  color: var(--accent-text);
 }
 .pc-empty {
   background: var(--surface-subtle);
   border-color: var(--border);
-  color: #67758a;
+  color: var(--text-muted);
 }
 .pc-picker-controls {
   display: flex;
@@ -71,8 +71,8 @@
   min-width: 170px;
 }
 .pc-selected {
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   padding: 16px;
   background: var(--surface-subtle);
   margin-top: 16px;
@@ -87,7 +87,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  border-top: 1px solid var(--border);
+  border-top: 0.5px solid var(--border);
   padding: 10px 0;
 }
 .pc-selected li > span {
@@ -98,11 +98,11 @@
 }
 .protocol-comparison small {
   display: block;
-  color: #65748a;
-  font-size: 12px;
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
 }
 .protocol-comparison small.pc-error {
-  color: #a8313d;
+  color: var(--danger-text);
 }
 .pc-report {
   margin-top: 22px;
@@ -115,18 +115,18 @@
   margin-top: 18px;
 }
 .pc-summary {
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-3);
   padding: 18px;
   min-width: 0;
-  background: #fff;
+  background: var(--surface);
 }
 .protocol-comparison .pc-metrics {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 .pc-metrics dd {
-  font-size: 21px;
+  font-size: var(--font-size-3);
 }
 .pc-stat-list {
   margin: 12px 0;
@@ -138,16 +138,16 @@
   margin: 5px 0;
 }
 .pc-stat-list dt {
-  color: #65748a;
+  color: var(--text-muted);
 }
 .pc-stat-list dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
 .pc-pairwise {
-  border: 1px solid #dae4f1;
+  border: 0.5px solid var(--border);
   background: var(--surface-subtle);
-  border-radius: 8px;
+  border-radius: var(--radius-2);
   padding: 15px;
   margin-top: 18px;
 }
@@ -157,7 +157,7 @@
 }
 .pc-evidence {
   margin-top: 24px;
-  border-top: 1px solid var(--border);
+  border-top: 0.5px solid var(--border);
   padding-top: 22px;
 }
 .pc-case-section {
@@ -181,7 +181,7 @@
 .protocol-comparison td {
   padding: 12px;
   vertical-align: top;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 0.5px solid var(--border);
   line-height: 1.65;
 }
 .protocol-comparison th {
@@ -213,10 +213,10 @@
   max-height: 260px;
   overflow: auto;
   background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  border-radius: 5px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   padding: 10px;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   line-height: 1.6;
   margin: 9px 0;
 }

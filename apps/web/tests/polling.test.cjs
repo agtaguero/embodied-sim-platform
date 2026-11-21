@@ -418,7 +418,7 @@ test('an overview error does not replace independent data-page error handling', 
   await h.flush()
   assert.equal(nodes(h.tree).some(node => node?.props?.role === 'alert'), false)
   assert.doesNotMatch(text(h.tree), /本地服务连接异常/)
-  assert.match(text(h.tree), /本地工作空间/)
+  assert.match(text(h.tree), /本机运行/)
   assert.ok(nodes(h.tree).some(node => node?.type?.name === 'GenerationCenter'))
   h.unmount()
 })
@@ -501,7 +501,6 @@ test('unchecked runtime display offers a deliberate check without claiming missi
   let checked = 0
   const h = harness('RuntimeInspectionNotice.tsx', {status: {state: 'unchecked', checked_at: null}, busy: false, onCheck: () => checked++})
   assert.match(text(h.tree), /运行环境尚未检查/)
-  assert.match(text(h.tree), /未知不代表未安装/)
   const button = nodes(h.tree).find(node => node?.type === 'button')
   assert.equal(button.props.disabled, false); assert.equal(checked, 0)
   button.props.onClick(); assert.equal(checked, 1)
@@ -514,8 +513,7 @@ test('a failed runtime recheck displays the last checked time and stale scope', 
   assert.match(text(h.tree), /环境检查未完成/)
   assert.match(text(h.tree), /renderer failed/)
   assert.match(text(h.tree), /2026/)
-  assert.match(text(h.tree), /展示保留结果/)
-  assert.match(text(h.tree), /提交运行时仍会校验/)
+  assert.match(text(h.tree), /显示保留结果/)
   h.unmount()
 })
 
@@ -545,8 +543,8 @@ test('unchecked task and backend choices explain the check requirement without r
   const launches = () => nodes(h.tree).filter(node => node?.type === 'button' && node.props.type === 'submit')
   assert.equal(launches().length, 2)
   assert.ok(launches().every(button => button.props.disabled))
-  assert.match(text(h.tree).replace(/\s+/g, ' '), /Task · 尚未检查/)
-  assert.match(text(h.tree).replace(/\s+/g, ' '), /MuJoCo · 尚未检查/)
+  assert.match(text(h.tree).replace(/\s+/g, ' '), /Task\s*（尚未检查）/)
+  assert.match(text(h.tree).replace(/\s+/g, ' '), /MuJoCo\s*（尚未检查）/)
   assert.match(text(h.tree).replace(/\s+/g, ' '), /所选范围尚未检查/)
   assert.doesNotMatch(text(h.tree).replace(/\s+/g, ' '), /待配置|未就绪|未准备完成/)
   h.update({benchmarks: [{...benchmark, runtime_inspection: {state: 'error', checked_at: null}}]})
@@ -566,13 +564,13 @@ test('unchecked task and backend choices explain the check requirement without r
 test('unchecked ManiSkill capabilities remain blocked without claiming detected GPU failures', async () => {
   const benchmark = {id: 'maniskill', name: 'ManiSkill', tasks: [{id: 'task', name: 'Task', available: false, default_observation_mode: 'rgb'}], backends: [{id: 'sapien', name: 'SAPIEN', available: false, capabilities: {cuda_available: false, render_device_available: false, gpu_physics_available: false}}], policies: [{id: 'zero', name: 'Zero'}], runtime_inspection: {state: 'unchecked', checked_at: null}}
   const h = harness('App.tsx', {benchmarks: [benchmark], selected: 'maniskill', setSelected() {}, onCreated() {}, onBatchCreated() {}, showNotice() {}, disabled: false}, undefined, 'CreateRunPanel')
-  assert.match(text(h.tree).replace(/\s+/g, ' '), /PhysX CUDA · 尚未检查/)
+  assert.match(text(h.tree).replace(/\s+/g, ' '), /PhysX CUDA\s*（尚未检查）/)
   assert.doesNotMatch(text(h.tree).replace(/\s+/g, ' '), /未就绪|渲染设备不可用|此视觉观测需要/)
   const cuda = nodes(h.tree).find(node => node?.type === 'option' && node.props.value === 'physx_cuda')
   assert.equal(cuda.props.disabled, true)
   assert.ok(nodes(h.tree).filter(node => node?.type === 'button' && node.props.type === 'submit').every(button => button.props.disabled))
   h.update({benchmarks: [{...benchmark, runtime_inspection: {state: 'checked', checked_at: '2026-10-26T10:20:30Z'}}]})
-  assert.match(text(h.tree).replace(/\s+/g, ' '), /PhysX CUDA · 未就绪/)
+  assert.match(text(h.tree).replace(/\s+/g, ' '), /PhysX CUDA\s*（未就绪）/)
   // The empty backend choice defaults to PhysX CUDA, so its detected failure is reported first.
   assert.match(text(h.tree).replace(/\s+/g, ' '), /CUDA 物理依赖尚未就绪/)
   const device = nodes(h.tree).find(node => node?.type === 'select' && nodes(node).some(option => option?.props?.value === 'physx_cuda'))

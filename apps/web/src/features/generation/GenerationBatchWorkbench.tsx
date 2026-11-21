@@ -178,7 +178,7 @@ function Pagination({
   return (
     <nav className="gb-pagination" aria-label={`${label}分页`}>
       <span aria-live="polite">
-        共 {data.total} 项 · 第 {data.page} / {data.pages} 页
+        共 {data.total} 项，第 {data.page} / {data.pages} 页
       </span>
       <div className="generation-actions">
         <button
@@ -218,9 +218,9 @@ function PlanIdentity({ item, onBatch }: { item: PlanOption; onBatch: (id: strin
         SHA-256 <code>{item.expected_sha256 || '不可读取'}</code>
       </p>
       <p>
-        目标 {item.target_episodes ?? '不可读取'} · {unitLabel(item.target_unit) || '计量单位不可读取'}
+        目标 {item.target_episodes ?? '不可读取'} / {unitLabel(item.target_unit) || '计量单位不可读取'}
         <br />
-        首次输出预留 {typeof item.initial_output_bytes === 'number' ? mib(item.initial_output_bytes) : '不可读取'} ·
+        首次输出预留 {typeof item.initial_output_bytes === 'number' ? mib(item.initial_output_bytes) : '不可读取'}，
         子计划时间上限 {typeof item.initial_wall_seconds === 'number' ? `${item.initial_wall_seconds} 秒` : '不可读取'}
       </p>
       <details>
@@ -765,7 +765,7 @@ export default function GenerationBatchWorkbench({
                         </strong>
                         <code>{item.plan_id}</code>
                         <span>
-                          {item.target_episodes} · {unitLabel(item.target_unit)}
+                          {item.target_episodes} / {unitLabel(item.target_unit)}
                         </span>
                         <details>
                           <summary>已选计划身份和输入</summary>
@@ -925,8 +925,8 @@ export default function GenerationBatchWorkbench({
                       ))}
                     </ul>
                     <p>
-                      首次输出预留 {mib(currentPreview.budgets.initial_output_bytes || 0)} · 冻结上限{' '}
-                      {mib(currentPreview.budgets.max_reserved_output_bytes)} · 最多{' '}
+                      首次输出预留 {mib(currentPreview.budgets.initial_output_bytes || 0)}，冻结上限{' '}
+                      {mib(currentPreview.budgets.max_reserved_output_bytes)}，最多{' '}
                       {currentPreview.budgets.max_dispatches} 次派发
                     </p>
                     <ul>
@@ -1036,7 +1036,7 @@ export default function GenerationBatchWorkbench({
                     >
                       <strong>{item.name}</strong>
                       <span>
-                        {statusLabel(item.status)} · {item.archived ? '已归档' : '未归档'}
+                        {statusLabel(item.status)} / {item.archived ? '已归档' : '未归档'}
                       </span>
                       <code>{item.id}</code>
                       <small>{date(item.created_at)}</small>
@@ -1089,8 +1089,8 @@ export default function GenerationBatchWorkbench({
             {detail && (
               <>
                 <h4>
-                  {detail.name} · {statusLabel(detail.status)}
-                  {detail.archived ? ' · 已归档' : ''}
+                  {detail.name} / {statusLabel(detail.status)}
+                  {detail.archived ? '，已归档' : ''}
                 </h4>
                 <p>
                   冻结摘要 <code>{detail.plan_sha256}</code>
@@ -1149,11 +1149,11 @@ export default function GenerationBatchWorkbench({
                         {detail.capacity.cpu_slots === null
                           ? '当前不可用'
                           : `${detail.capacity.cpu_slots} 个 CPU 槽位`}{' '}
-                        · 活动 {detail.capacity.active_count} · 等待 {detail.capacity.waiting_count}
+                        ，活动 {detail.capacity.active_count}，等待 {detail.capacity.waiting_count}
                         {detail.capacity.status === 'draining'
-                          ? ' · 正在停止接单'
+                          ? '，正在停止接单'
                           : detail.capacity.status === 'paused'
-                            ? ' · 资源保护已暂停执行，网页仍可使用'
+                            ? '，资源保护已暂停执行，网页仍可使用'
                             : ''}
                         。模型、合成和其他任务共享统一资源池。
                       </p>
@@ -1171,19 +1171,19 @@ export default function GenerationBatchWorkbench({
                         return (
                           <p key={route}>
                             <strong>
-                              {routes[route]} · {unitLabel(items[0].target_unit)}
+                              {routes[route]} / {unitLabel(items[0].target_unit)}
                             </strong>
-                            ：{produced} / {target} · 缺口 {items.reduce((sum, member) => sum + member.shortfall, 0)}
+                            ：{produced} / {target}，缺口 {items.reduce((sum, member) => sum + member.shortfall, 0)}
                           </p>
                         )
                       })}
                       <p>
-                        尝试 {detail.totals.attempted_candidates} · 唯一来源家族 {detail.totals.unique_source_families}
+                        尝试 {detail.totals.attempted_candidates}，唯一来源家族 {detail.totals.unique_source_families}
                       </p>
                       <p>
-                        任务成功 {detail.totals.outcomes.SUCCESS || 0} · 正常任务失败{' '}
-                        {detail.totals.outcomes.TASK_FAILURE || 0} · 执行异常{' '}
-                        {detail.totals.outcomes.EXECUTION_ERROR || 0} · 未判定／预算停止{' '}
+                        任务成功 {detail.totals.outcomes.SUCCESS || 0}，正常任务失败{' '}
+                        {detail.totals.outcomes.TASK_FAILURE || 0}，执行异常{' '}
+                        {detail.totals.outcomes.EXECUTION_ERROR || 0}，未判定／预算停止{' '}
                         {detail.totals.outcomes.NOT_EVALUATED || 0}
                       </p>
                     </div>
@@ -1229,7 +1229,7 @@ export default function GenerationBatchWorkbench({
                       >
                         {detail.members.map((member, index) => (
                           <option key={keyOf(member)} value={index}>
-                            {index + 1}. {member.name} · {statusLabel(member.status)}
+                            {index + 1}. {member.name} / {statusLabel(member.status)}
                           </option>
                         ))}
                       </select>
@@ -1244,10 +1244,10 @@ export default function GenerationBatchWorkbench({
                           <article className="gb-member" key={keyOf(member)}>
                             <div className="gb-heading">
                               <h4>
-                                成员 {memberIndex + 1} · {member.name}
+                                成员 {memberIndex + 1} / {member.name}
                               </h4>
                               <span>
-                                {statusLabel(member.status)} · {member.settled ? '无待收尾进程' : '尚未完成收尾'}
+                                {statusLabel(member.status)} / {member.settled ? '无待收尾进程' : '尚未完成收尾'}
                               </span>
                             </div>
                             <p>
@@ -1256,7 +1256,7 @@ export default function GenerationBatchWorkbench({
                             <p>
                               {unitLabel(member.target_unit)}：
                               {member.kind === 'model' ? member.published_episodes : member.accepted_episodes} /{' '}
-                              {member.target_episodes} · 缺口 {member.shortfall} · 尝试 {member.attempted_candidates}
+                              {member.target_episodes}，缺口 {member.shortfall}，尝试 {member.attempted_candidates}
                             </p>
                             {member.reason && <p className="gb-reasons">{member.reason}</p>}
                             <details>
@@ -1278,7 +1278,7 @@ export default function GenerationBatchWorkbench({
                                         <code>{job.id}</code>
                                       </a>
                                       <span>
-                                        {statusLabel(job.status)} · 成功 {job.accepted_episodes ?? 0} · 尝试{' '}
+                                        {statusLabel(job.status)}，成功 {job.accepted_episodes ?? 0}，尝试{' '}
                                         {job.attempted_candidates ?? 0}
                                       </span>
                                       {job.retry_of && (
@@ -1298,8 +1298,8 @@ export default function GenerationBatchWorkbench({
                                   {member.attempts.slice((recordPage - 1) * 10, recordPage * 10).map((attempt) => (
                                     <li key={attempt.id}>
                                       <span>
-                                        候选 {attempt.ordinal + 1} · {statusLabel(attempt.status)}
-                                        {attempt.outcome ? ` · ${statusLabel(attempt.outcome)}` : ''}
+                                        候选 {attempt.ordinal + 1} / {statusLabel(attempt.status)}
+                                        {attempt.outcome ? ` / ${statusLabel(attempt.outcome)}` : ''}
                                       </span>
                                       <code>{attempt.id}</code>
                                       <span>

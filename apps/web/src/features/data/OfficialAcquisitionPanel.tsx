@@ -156,9 +156,9 @@ export default function OfficialAcquisitionPanel({ version, onChanged }: { versi
         校验的本机缓存。原文件与轨迹格式分别检查；本操作不产生原生任务成功证明。
       </p>
       <p>
-        固定原文件：{mb(version.descriptor.files[0]?.size_bytes || 0)} ·{' '}
+        固定原文件：{mb(version.descriptor.files[0]?.size_bytes || 0)} /{' '}
         {version.descriptor.files[0]?.format.toUpperCase()}
-        {version.descriptor.files[0]?.format === 'tar' && ' · 当前支持归档结构检查，轨迹内容适配待接入'}
+        {version.descriptor.files[0]?.format === 'tar' && '，当前支持归档结构检查，轨迹内容适配待接入'}
       </p>
       {loading && <p role="status">正在读取获取记录…</p>}
       {!operation && !loading && (
@@ -265,7 +265,7 @@ export default function OfficialAcquisitionPanel({ version, onChanged }: { versi
       {report && (
         <>
           <strong>
-            上次完成的检查 · {report.checked_at ? new Date(report.checked_at).toLocaleString('zh-CN') : '时间未记录'}
+            上次完成的检查，{report.checked_at ? new Date(report.checked_at).toLocaleString('zh-CN') : '时间未记录'}
           </strong>
           <p>本次查询未重新核验文件；可按需发起独立检查。</p>
           <dl className="registry-metadata">
@@ -276,7 +276,7 @@ export default function OfficialAcquisitionPanel({ version, onChanged }: { versi
             <dt>轨迹格式</dt>
             <dd>
               {checks[report.readability] || report.readability}
-              {report.episodes != null && ` · ${report.episodes} 条轨迹`}
+              {report.episodes != null && ` / ${report.episodes} 条轨迹`}
             </dd>
             <dt>任务结果</dt>
             <dd>本次未验证</dd>

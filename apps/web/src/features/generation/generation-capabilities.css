@@ -3,22 +3,20 @@
 }
 .capability-content {
   padding: 0 22px 22px;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-secondary);
   line-height: 1.7;
 }
 .capability-notice {
   padding: 12px 14px;
-  border: 1px solid var(--accent-border);
-  border-radius: 8px;
+  border: 0.5px solid var(--accent-border);
+  border-radius: var(--radius-2);
   background: var(--accent-soft);
   margin: 0 0 18px;
 }
 .capability-filters {
   display: grid;
-  grid-template-columns:
-    minmax(180px, 2fr) minmax(130px, 1fr) minmax(130px, 1fr)
-    auto;
+  grid-template-columns: minmax(180px, 2fr) minmax(130px, 1fr) minmax(130px, 1fr) auto;
   gap: 12px;
   align-items: end;
 }
@@ -33,9 +31,9 @@
   width: 100%;
   min-width: 0;
   padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: white;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
+  background: var(--surface);
   color: var(--text-secondary);
   font: inherit;
 }
@@ -45,16 +43,16 @@
   flex-wrap: wrap;
   gap: 6px;
   margin: 14px 0;
-  color: #7b8495;
-  font-size: 12px;
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
 }
 .capability-tasks {
   display: grid;
   gap: 18px;
 }
 .capability-task {
-  border: 1px solid var(--border);
-  border-radius: 9px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
   overflow: hidden;
   min-width: 0;
 }
@@ -67,7 +65,7 @@
   gap: 15px;
 }
 .capability-task h3 {
-  font-size: 14px;
+  font-size: var(--font-size-2);
   color: var(--text-strong);
   margin: 0;
 }
@@ -76,14 +74,14 @@
 }
 .capability-task header > span {
   text-align: right;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   flex-shrink: 0;
   max-width: 35%;
   color: var(--accent);
 }
 .capability-task small {
   display: block;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   overflow-wrap: anywhere;
 }
 .capability-task code,
@@ -99,28 +97,27 @@
 .capability-route {
   padding: 14px;
   min-width: 0;
-  border-top: 1px solid var(--border);
-  border-right: 1px solid var(--border);
+  border-top: 0.5px solid var(--border);
+  border-right: 0.5px solid var(--border);
 }
 .capability-route:last-child {
   border-right: 0;
 }
 .capability-route.is-filtered {
   background: var(--accent-soft);
-  box-shadow: inset 0 3px var(--accent);
 }
 .capability-route h4 {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-secondary);
 }
 .capability-route-description {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-muted);
   margin: 4px 0 12px;
 }
 .capability-operation {
-  border-top: 1px dashed var(--border);
+  border-top: 0.5px dashed var(--border);
   padding-top: 12px;
   margin-top: 12px;
   display: flex;
@@ -129,14 +126,14 @@
   gap: 8px;
 }
 .capability-operation > strong {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-secondary);
   overflow-wrap: anywhere;
 }
 .capability-status {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   padding: 3px 7px;
-  border-radius: 5px;
+  border-radius: var(--radius-2);
   background: var(--surface-muted);
   color: var(--text-muted);
   max-width: 100%;
@@ -144,11 +141,11 @@
 }
 .capability-status.available {
   background: var(--surface-muted);
-  color: #3e775a;
+  color: var(--success-text);
 }
 .capability-status.blocked {
-  background: #fff3df;
-  color: #927038;
+  background: var(--surface-muted);
+  color: var(--warning-text);
 }
 .capability-status.user_deferred {
   background: var(--accent-soft);
@@ -156,14 +153,14 @@
 }
 .capability-operation > p {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--font-size-1);
 }
 .capability-operation dl {
   display: grid;
   grid-template-columns: 54px minmax(0, 1fr);
   gap: 5px;
   margin: 0;
-  font-size: 12px;
+  font-size: var(--font-size-1);
   align-self: stretch;
 }
 .capability-operation dt {
@@ -174,7 +171,7 @@
   min-width: 0;
 }
 .capability-operation details {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   width: 100%;
   overflow-wrap: anywhere;
 }
@@ -188,25 +185,25 @@
   margin: 6px 0;
 }
 .capability-operation .text-button {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   margin-top: 4px;
   white-space: normal;
   text-align: left;
 }
 .capability-notes {
   margin-top: 16px;
-  font-size: 12px;
+  font-size: var(--font-size-1);
 }
 .capability-notes li {
   overflow-wrap: anywhere;
 }
 .generation-entry-notice {
   padding: 12px 16px;
-  border: 1px solid var(--accent-border);
-  border-radius: 8px;
+  border: 0.5px solid var(--accent-border);
+  border-radius: var(--radius-2);
   background: var(--accent-soft);
   color: var(--accent-text);
-  font-size: 12px;
+  font-size: var(--font-size-1);
   line-height: 1.8;
   overflow-wrap: anywhere;
 }
@@ -270,10 +267,16 @@
 }
 
 .capability-scope {
-  padding: 0 12px;
-  border-left: 3px solid var(--accent-border);
-  font-size: 12px;
   margin-bottom: 16px;
+
+  padding: 8px 12px;
+
+  border-radius: var(--radius-2);
+
+  background: var(--surface-subtle);
+
+  font-size: var(--font-size-1);
+
   overflow-wrap: anywhere;
 }
 .capability-scope p {
@@ -291,7 +294,7 @@
 }
 .native-method-matrix h3 {
   color: var(--text-strong);
-  font-size: 14px;
+  font-size: var(--font-size-2);
   margin: 0 0 6px;
 }
 .native-benchmark-grid {
@@ -302,20 +305,20 @@
 .native-benchmark-grid article {
   min-width: 0;
   padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
 }
 .native-benchmark-grid h4 {
   margin: 0;
   color: var(--text-strong);
-  font-size: 13px;
+  font-size: var(--font-size-2);
 }
 .native-version {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   overflow-wrap: anywhere;
 }
 .native-method-summary {
-  border-top: 1px solid var(--border);
+  border-top: 0.5px solid var(--border);
   padding-top: 12px;
   margin-top: 12px;
   min-width: 0;
@@ -336,7 +339,7 @@
   margin: 8px 0;
 }
 .native-method-summary details {
-  font-size: 12px;
+  font-size: var(--font-size-1);
 }
 .native-method-summary summary {
   cursor: pointer;

@@ -277,7 +277,7 @@ export function CreateRunPanel({
             {filteredTasks.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.name}
-                {unchecked ? ' · 尚未检查' : taskAvailability(item).available === false ? ' · 待配置' : ''}
+                {unchecked ? '（尚未检查）' : taskAvailability(item).available === false ? '（待配置）' : ''}
               </option>
             ))}
           </select>
@@ -289,7 +289,7 @@ export function CreateRunPanel({
               ? '运行环境尚未检查，请先检查运行环境'
               : selectedTaskAvailability?.available === false
                 ? selectedTaskAvailability.reason || '任务资产尚未准备完成'
-                : `任务已就绪 · 默认时长 ${selectedPreset?.max_episode_steps || selectedTask.max_episode_steps || 200} 步`}
+                : `任务已就绪，默认时长 ${selectedPreset?.max_episode_steps || selectedTask.max_episode_steps || 200} 步`}
           </div>
         )}
         <label className="field">
@@ -299,7 +299,7 @@ export function CreateRunPanel({
             {benchmark?.backends.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.name}
-                {unchecked ? ' · 尚未检查' : item.available ? '' : ' · 待配置'}
+                {unchecked ? '（尚未检查）' : item.available ? '' : '（待配置）'}
               </option>
             ))}
           </select>
@@ -341,7 +341,7 @@ export function CreateRunPanel({
               <option value="">原生便捷预设</option>
               {selectedTask?.protocol_presets?.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.name} · {item.max_episode_steps} 步
+                  {item.name}（{item.max_episode_steps} 步）
                 </option>
               ))}
             </select>
@@ -353,7 +353,7 @@ export function CreateRunPanel({
             <label className="field">
               机器人
               <select value={robot} onChange={(event) => setRobot(event.target.value)}>
-                <option value="">任务原生默认{defaultRobotLabel ? ` · ${defaultRobotLabel}` : ''}</option>
+                <option value="">任务原生默认{defaultRobotLabel ? ` / ${defaultRobotLabel}` : ''}</option>
                 {selectedTask?.supported_robots
                   ?.filter((value): value is string => typeof value === 'string')
                   .map((value) => (
@@ -403,7 +403,7 @@ export function CreateRunPanel({
                 <option value="">默认：PhysX CUDA</option>
                 <option value="physx_cpu">PhysX CPU</option>
                 <option value="physx_cuda" disabled={gpuPhysicsUnavailable}>
-                  PhysX CUDA{unchecked ? ' · 尚未检查' : gpuPhysicsUnavailable ? ' · 未就绪' : ''}
+                  PhysX CUDA{unchecked ? '（尚未检查）' : gpuPhysicsUnavailable ? '（未就绪）' : ''}
                 </option>
               </select>
             </label>
@@ -515,7 +515,7 @@ export function CreateRunPanel({
             disabled={!batchReady || !!submitting}
           >
             {submitting === 'batch' ? <LoaderCircle size={16} className="spin" /> : <Layers3 size={16} />}运行
-            {suite ? '所选套件' : '全部任务'} · {suiteTasks.length} 个{selected === 'simpler' ? '入口' : '任务'}
+            {suite ? '所选套件' : '全部任务'} / {suiteTasks.length} 个{selected === 'simpler' ? '入口' : '任务'}
           </button>
           <p>
             {batchStepOverride ? `整套每回合最多 ${steps} 步` : '整套使用各任务原生步数上限'}

@@ -49,7 +49,7 @@ export function DeleteRunDialog({
       <p className="delete-run-task">
         {run.task_id}
         <small>
-          {formatTime(run.created_at)} · {run.id}
+          {formatTime(run.created_at)} / {run.id}
         </small>
       </p>
       <p id="delete-run-description">

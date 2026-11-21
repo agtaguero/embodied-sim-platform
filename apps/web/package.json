@@ -13,6 +13,7 @@
     "format:check": "prettier --check src scripts vite.config.ts eslint.config.js"
   },
   "dependencies": {
+    "@radix-ui/colors": "3.0.0",
     "lucide-react": "^0.468.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

@@ -1,10 +1,10 @@
 .registry-center {
-  color: var(--text-strong);
-  font-size: 14px;
-  line-height: 1.6;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
+  color: var(--text);
+  font-size: var(--font-size-2);
+  line-height: 1.5;
 }
 .registry-center * {
   box-sizing: border-box;
@@ -14,14 +14,10 @@
 .registry-center p {
   margin: 0;
 }
-.registry-center h2 {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--text);
-}
+.registry-center h2,
 .registry-center h3 {
-  font-size: 16px;
-  font-weight: 700;
+  font-size: var(--font-size-2);
+  font-weight: 600;
   color: var(--text);
 }
 .registry-heading,
@@ -29,7 +25,7 @@
 .registry-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 .registry-heading {
@@ -40,156 +36,141 @@
   min-width: 240px;
 }
 .registry-heading p {
-  color: #68748a;
-  margin-top: 5px;
-}
-.registry-center .button {
-  font-size: 13px;
-  min-height: 38px;
-  gap: 7px;
-}
-.registry-center .text-button {
-  font-size: 13px;
-  line-height: 1.6;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
 }
 .registry-notice {
   display: flex;
-  gap: 10px;
   align-items: flex-start;
-  border: 1px solid #e8dfc8;
-  background: var(--surface-subtle);
-  padding: 13px 16px;
-  border-radius: 8px;
-  color: #7b6444;
-  font-size: 13px;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-2);
+  background: var(--warning-soft);
+  color: var(--warning-text);
+  font-size: var(--font-size-1);
 }
 .registry-notice svg {
   flex-shrink: 0;
-  margin-top: 3px;
+  margin-top: 2px;
 }
 .registry-error {
-  border: 1px solid #f0cfcc;
-  background: var(--surface-subtle);
-  border-radius: 7px;
-  padding: 12px 15px;
-  color: #a13f39;
+  padding: 8px 12px;
+  border-radius: var(--radius-2);
+  background: var(--danger-soft);
+  color: var(--danger-text);
   overflow-wrap: anywhere;
 }
 .registry-toolbar {
-  background: var(--surface);
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
   align-items: end;
+  padding: 12px 16px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-3);
+  background: var(--surface);
 }
 .registry-toolbar label {
   flex: 1;
   min-width: 150px;
-  max-width: 300px;
+  max-width: 280px;
 }
 .registry-center label {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  color: var(--text-strong);
-  font-size: 13px;
-  font-weight: 600;
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
+  font-weight: 500;
 }
 .registry-center input,
 .registry-center select,
 .registry-center textarea {
-  font: inherit;
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1.5;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
-  padding: 8px 12px;
-  min-height: 40px;
   width: 100%;
   max-width: 100%;
-}
-.registry-center input:focus-visible,
-.registry-center select:focus-visible,
-.registry-center textarea:focus-visible,
-.registry-center button:focus-visible,
-.registry-center summary:focus-visible {
-  outline: 3px solid #a5b8ec;
-  outline-offset: 2px;
+  font-weight: 400;
 }
 .registry-center textarea {
-  resize: vertical;
   min-height: 88px;
+  resize: vertical;
 }
 .registry-center input[type='checkbox'] {
-  width: 17px;
-  height: 17px;
-  min-height: 17px;
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
   accent-color: var(--accent);
 }
-.registry-center input:disabled,
-.registry-center select:disabled,
-.registry-center textarea:disabled {
-  background: var(--surface-subtle);
-  color: var(--text-muted);
-}
 .registry-center small {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-muted);
-  line-height: 1.65;
 }
+/* Segmented control: 8px outer radius, 2px inset, 6px items. */
 .registry-tabs {
-  display: flex;
-  gap: 7px;
+  display: inline-flex;
   flex-wrap: wrap;
+  gap: 2px;
+  align-self: flex-start;
+  padding: 2px;
+  border-radius: var(--radius-3);
+  background: var(--surface-muted);
 }
 .registry-tabs button {
-  padding: 9px 15px;
-  border: 1px solid var(--border);
-  background: #fff;
-  border-radius: 7px;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-2);
+  background: transparent;
+  color: var(--text-muted);
   font: inherit;
-  font-size: 13px;
-  color: var(--text-secondary);
+  font-weight: 500;
+}
+.registry-tabs button:hover:not([aria-pressed='true']) {
+  color: var(--text);
 }
 .registry-tabs button[aria-pressed='true'] {
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  border-color: var(--accent-border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 0 0 0.5px var(--border);
 }
 .registry-panel {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
   min-width: 0;
+  overflow: hidden;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-3);
+  background: var(--surface);
 }
 .registry-panel-header {
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--divider);
   display: flex;
   justify-content: space-between;
-  gap: 12px;
   align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 16px;
+  border-bottom: 0.5px solid var(--divider);
+}
+.registry-panel-header > span {
+  font-size: var(--font-size-1);
+  color: var(--text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .registry-panel-body {
-  padding: 20px;
   display: flex;
   flex-direction: column;
   gap: 16px;
+  padding: 16px;
+}
+.registry-panel-body > .registry-tabs {
+  margin-bottom: 4px;
 }
 .registry-item {
   display: block;
   width: 100%;
-  padding: 15px 18px;
+  padding: 12px 16px;
   border: 0;
-  border-bottom: 1px solid var(--border);
-  background: #fff;
-  text-align: left;
-  font: inherit;
+  border-bottom: 0.5px solid var(--divider);
+  background: var(--surface);
   color: inherit;
+  font: inherit;
+  text-align: left;
 }
 .registry-item:last-child {
   border-bottom: 0;
@@ -199,170 +180,175 @@
 }
 .registry-item[aria-pressed='true'] {
   background: var(--accent-soft);
-  box-shadow: inset 3px 0 var(--accent);
 }
 .registry-item-title {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 10px;
+  gap: 12px;
 }
 .registry-item-title strong {
-  font-size: 14px;
-  color: var(--text-strong);
+  font-weight: 500;
+  color: var(--text);
   overflow-wrap: anywhere;
 }
 .registry-item p,
 .registry-item small {
   display: block;
-  margin-top: 5px;
+  margin-top: 2px;
   overflow-wrap: anywhere;
 }
 .registry-item p {
-  color: #68738a;
-  font-size: 12px;
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
 }
 .registry-chips {
   display: flex;
-  gap: 6px;
   flex-wrap: wrap;
-  margin-top: 9px;
+  gap: 4px;
+  margin-top: 8px;
 }
 .registry-chip {
   display: inline-flex;
   align-items: center;
-  border-radius: 4px;
-  padding: 3px 7px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-1);
   background: var(--surface-muted);
-  color: var(--text-secondary);
-  font-size: 12px;
-  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
+  font-weight: 500;
 }
 .registry-chip.official {
-  background: var(--surface-subtle);
-  color: #436795;
-  border-color: #cedff1;
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 .registry-chip.pending {
-  background: #fff7e8;
-  color: #8a6a30;
-  border-color: #eee0bd;
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+.registry-chip.verified {
+  background: var(--success-soft);
+  color: var(--success-text);
 }
 .registry-metadata {
   display: grid;
-  grid-template-columns: 110px minmax(0, 1fr);
-  gap: 10px 14px;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 8px 16px;
   margin: 0;
-  font-size: 13px;
 }
 .registry-metadata dt {
   color: var(--text-muted);
 }
 .registry-metadata dd {
   margin: 0;
+  color: var(--text);
   overflow-wrap: anywhere;
-  color: var(--text-strong);
 }
 .registry-metadata code {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   overflow-wrap: anywhere;
 }
 .registry-center pre {
+  max-height: 300px;
+  margin: 8px 0 0;
+  overflow: auto;
+  padding: 12px;
+  border-radius: var(--radius-2);
+  background: var(--surface-subtle);
+  color: var(--text);
+  font-size: var(--font-size-1);
+  line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-word;
-  max-height: 300px;
-  overflow: auto;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface-subtle);
-  padding: 12px;
-  font-size: 12px;
-  line-height: 1.7;
-  color: var(--text-secondary);
-  margin: 8px 0 0;
 }
 .registry-center details > summary {
   cursor: pointer;
-  color: var(--text-secondary);
-  font-size: 13px;
+  color: var(--text-muted);
+}
+.registry-center details > summary:hover {
+  color: var(--text);
 }
 .registry-center details > p {
-  margin: 10px 0;
-  font-size: 13px;
-  color: #68748a;
+  margin: 8px 0;
+  font-size: var(--font-size-1);
+  color: var(--text-muted);
 }
 .registry-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 15px;
+  gap: 16px;
   align-items: start;
 }
 .registry-form .registry-wide {
   grid-column: 1/-1;
 }
 .registry-form fieldset {
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
   min-width: 0;
+  padding: 12px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
 }
 .registry-form fieldset > legend {
-  font-size: 13px;
-  padding: 0 6px;
-  color: var(--text-secondary);
+  padding: 0 4px;
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
+  font-weight: 500;
 }
 .registry-checks {
   display: flex;
-  gap: 10px 16px;
   flex-wrap: wrap;
+  gap: 8px 16px;
 }
 .registry-checks label {
-  display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 7px;
-  font-size: 13px;
+  gap: 8px;
+  color: var(--text);
+  font-size: var(--font-size-2);
+  font-weight: 400;
 }
 .registry-empty {
-  padding: 35px 22px;
+  padding: 32px 16px;
   text-align: center;
   color: var(--text-muted);
 }
 .registry-empty svg {
-  margin-bottom: 9px;
-  color: var(--info-text);
+  margin-bottom: 8px;
+  color: var(--text-faint);
 }
 .registry-empty strong {
   display: block;
-  font-size: 15px;
-  color: #626e86;
-  margin-bottom: 6px;
+  margin-bottom: 2px;
+  font-weight: 500;
+  color: var(--text);
 }
 .registry-empty p {
-  font-size: 13px;
-  line-height: 1.8;
+  font-size: var(--font-size-1);
 }
 .registry-loading {
-  padding: 25px;
   display: flex;
   justify-content: center;
-  gap: 9px;
-  color: var(--info-text);
+  gap: 8px;
+  padding: 24px;
+  color: var(--text-muted);
 }
 .registry-pagination {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 14px 18px;
-  border-top: 1px solid var(--border);
-  font-size: 12px;
   flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 0.5px solid var(--divider);
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
+  font-variant-numeric: tabular-nums;
 }
 .registry-pagination .button {
-  min-height: 32px;
-  padding: 5px 10px;
-  font-size: 12px;
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: var(--font-size-1);
 }
 .registry-table-wrap {
   overflow: auto;
@@ -370,20 +356,20 @@
 .registry-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
-  line-height: 1.8;
+  font-size: var(--font-size-1);
 }
 .registry-table th,
 .registry-table td {
-  padding: 9px 10px;
-  border: 1px solid var(--border);
+  padding: 8px 12px;
+  border-bottom: 0.5px solid var(--divider);
   text-align: left;
   vertical-align: top;
   overflow-wrap: anywhere;
 }
 .registry-table th {
   background: var(--surface-subtle);
-  color: var(--text-secondary);
+  color: var(--text-muted);
+  font-weight: 500;
 }
 .registry-table code {
   white-space: pre-wrap;
@@ -391,41 +377,42 @@
 }
 .registry-file-input {
   max-width: 100%;
-  font-size: 12px !important;
+  font-size: var(--font-size-1) !important;
 }
 .registry-section-note {
-  font-size: 13px;
-  color: #6a778e;
+  font-size: var(--font-size-1);
+  color: var(--text-muted);
 }
 .registry-center a {
-  color: #5c64ac;
-  text-decoration: underline;
+  color: var(--accent-text);
   overflow-wrap: anywhere;
 }
+.registry-center a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.registry-center a.button {
+  color: inherit;
+  text-decoration: none;
+}
+.registry-center a.button.primary {
+  color: var(--on-solid);
+}
 .registry-delete {
-  border: 1px solid #ead7d3;
-  border-radius: 7px;
-  padding: 12px;
-  background: var(--surface-subtle);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-2);
+  background: var(--danger-soft);
 }
 .registry-delete p {
-  font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--danger-text);
 }
 .registry-count {
-  font-size: 12px;
+  font-size: var(--font-size-1);
   color: var(--text-muted);
   white-space: nowrap;
-}
-.registry-center .registry-form-actions {
-  padding-top: 4px;
-}
-.registry-center button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
 }
 .registry-panel-header .registry-actions {
   justify-content: flex-end;
@@ -446,17 +433,12 @@
   .registry-form .registry-wide {
     grid-column: auto;
   }
-  .registry-panel-header,
-  .registry-panel-body {
-    padding: 15px;
-  }
   .registry-toolbar label {
     min-width: 100%;
     max-width: none;
   }
   .registry-metadata {
     grid-template-columns: 88px minmax(0, 1fr);
-    gap: 9px;
   }
   .registry-heading {
     align-items: flex-start;
@@ -464,22 +446,8 @@
   .registry-heading > div:first-child {
     min-width: 100%;
   }
-  .registry-tabs button {
-    flex: 1;
-    padding: 9px 10px;
-    white-space: nowrap;
-  }
   .registry-panel-header {
     flex-wrap: wrap;
-  }
-  .registry-heading h2 {
-    font-size: 19px;
-  }
-  .registry-notice {
-    padding: 12px;
-  }
-  .registry-center {
-    gap: 16px;
   }
 }
 .registry-composition-form,
@@ -488,14 +456,15 @@
 .registry-composition-result {
   display: flex;
   flex-direction: column;
-  gap: 15px;
+  gap: 16px;
   min-width: 0;
 }
-.registry-composition-picker {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-subtle);
+.registry-composition-picker,
+.registry-composition-preview,
+.registry-composition-result {
   padding: 16px;
+  border-radius: var(--radius-2);
+  background: var(--surface-subtle);
 }
 .registry-composition-picker > .registry-actions {
   align-items: flex-end;
@@ -508,53 +477,43 @@
   margin-top: 0;
 }
 .registry-composition-episodes {
+  min-width: 0;
   margin: 0;
   padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  min-width: 0;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
 }
 .registry-composition-episodes legend {
-  font-size: 13px;
-  color: var(--text-secondary);
-  padding: 0 6px;
+  padding: 0 4px;
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
+  font-weight: 500;
 }
 .registry-composition-episodes > .registry-checks {
-  margin-top: 10px;
   display: flex;
   flex-direction: column;
   flex-wrap: nowrap;
-  max-height: 240px;
-  overflow: auto;
   gap: 0;
+  max-height: 240px;
+  margin-top: 8px;
+  overflow: auto;
 }
 .registry-composition-episodes .registry-checks label {
-  padding: 8px 3px;
   align-items: flex-start;
+  padding: 8px 4px;
 }
 .registry-composition-episodes input {
   flex-shrink: 0;
   margin-top: 3px;
 }
 .registry-composition-episodes code {
+  font-size: var(--font-size-1);
   overflow-wrap: anywhere;
-  font-size: 12px;
 }
 .registry-composition-form caption {
-  text-align: left;
   padding: 0 0 8px;
   font-weight: 600;
-}
-.registry-chip.verified {
-  background: var(--surface-muted);
-  border-color: var(--border);
-  color: #3c7655;
-}
-.registry-composition-preview {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-subtle);
-  padding: 17px;
+  text-align: left;
 }
 .registry-composition-preview > strong,
 .registry-composition-result > strong {
@@ -563,47 +522,37 @@
   gap: 8px;
 }
 .registry-composition-preview > strong {
-  color: #3c7655;
+  color: var(--success-text);
 }
 .registry-composition-counts {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: 8px;
   margin: 0;
 }
 .registry-composition-counts > div {
-  background: #fff;
-  border: 1px solid var(--border);
   padding: 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-2);
+  background: var(--surface);
 }
 .registry-composition-counts dt {
-  color: var(--text-secondary);
-  font-size: 12px;
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
 }
 .registry-composition-counts dd {
-  margin: 5px 0 0;
-  font-size: 23px;
-  line-height: 1.3;
-  font-weight: 650;
-  color: var(--text-strong);
-}
-.registry-composition-result {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-subtle);
-  padding: 17px;
+  margin: 2px 0 0;
+  font-size: var(--font-size-3);
+  font-weight: 600;
+  line-height: 28px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 .registry-composition-result.failed {
-  border-color: #f0cfcc;
-  background: var(--surface-subtle);
+  background: var(--danger-soft);
 }
 .registry-composition-result code,
 .registry-composition-result small {
   overflow-wrap: anywhere;
-}
-.registry-composition-result a.button {
-  text-decoration: none;
 }
 .registry-composition-result .registry-error {
   margin: 0;
@@ -621,39 +570,39 @@
     min-width: 100%;
   }
 }
-
 .registry-dataset-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 16px;
 }
 .registry-dataset-card {
-  min-width: 0;
-  text-align: left;
-  padding: 18px;
-  border: 1px solid var(--border);
-  background: #fff;
-  border-radius: 10px;
-  color: inherit;
-  font: inherit;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-3);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
 }
 .registry-dataset-card:hover {
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
+  border-color: var(--border-hover);
 }
 .registry-dataset-card strong {
-  color: #334058;
+  font-weight: 500;
+  color: var(--text);
   overflow-wrap: anywhere;
 }
 .registry-dataset-card dl {
-  margin: 0;
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr);
-  gap: 6px 12px;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: var(--font-size-1);
 }
 .registry-dataset-card dt {
   color: var(--text-muted);
@@ -663,57 +612,43 @@
   overflow-wrap: anywhere;
 }
 .registry-card-note {
-  font-size: 12px;
-  color: #6a758b;
+  font-size: var(--font-size-1);
+  color: var(--text-muted);
 }
 .registry-card-id {
-  overflow-wrap: anywhere;
-  border-top: 1px solid var(--border);
-  padding-top: 9px;
   margin-top: auto;
+  padding-top: 8px;
+  border-top: 0.5px solid var(--divider);
+  overflow-wrap: anywhere;
 }
 .registry-file-list {
-  max-height: 340px;
-  overflow: auto;
-  margin-top: 12px;
   display: grid;
-  gap: 10px;
+  gap: 4px;
+  max-height: 340px;
+  margin-top: 12px;
+  overflow: auto;
 }
 .registry-file-list > div {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 10px;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: var(--radius-2);
   background: var(--surface-subtle);
   overflow-wrap: anywhere;
 }
 .registry-lineage {
-  margin: 0;
-  padding-left: 20px;
   display: grid;
   gap: 12px;
+  margin: 0;
+  padding-left: 20px;
 }
 .registry-lineage p {
   color: var(--text-muted);
-  font-size: 12px;
-}
-.registry-panel-body > .registry-tabs {
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--border);
-}
-.registry-center input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
-.registry-center select {
-  height: 40px;
-  padding-top: 0;
-  padding-bottom: 0;
+  font-size: var(--font-size-1);
 }
 .registry-center label > input[type='checkbox'],
 .registry-center label > input[type='radio'] {
   width: auto;
   min-height: 0;
-}
-.registry-panel-header > span {
-  font-size: 13px;
-  color: var(--text-muted);
-  white-space: nowrap;
 }

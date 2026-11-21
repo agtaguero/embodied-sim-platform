@@ -177,13 +177,13 @@ export default function GenerationTasksPanel({ refreshToken = 0 }: { refreshToke
                     <a className="generation-task" href={href(item)}>
                       {item.name}
                       <small>
-                        {kindLabels[item.kind]} · {item.id}
+                        {kindLabels[item.kind]} / {item.id}
                       </small>
                     </a>
                   </td>
                   <td>
                     {statusLabels[item.status] || item.status}
-                    {item.archived && <small> · 已归档</small>}
+                    {item.archived && <small>，已归档</small>}
                   </td>
                   <td>{item.quantity || '—'}</td>
                   <td>{new Date(item.created_at).toLocaleString('zh-CN')}</td>

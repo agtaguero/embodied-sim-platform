@@ -325,7 +325,7 @@ for (const state of ['unverified', 'stale', 'unknown']) test(`native method matr
   h.requests[0].resolve({schema_version:'generation-route-index.v1',catalog_status:{state:'ready',refreshing:false},total:0,page:1,page_size:10,benchmarks:[],items:[],notes:[],native_methods_reviewed_on:'2026-11-10',native_methods:[{id:'maniskill',version:'3.0.1',methods:[method('expert','documented',3)]},{id:'simpler',version:'fixed-source',methods:[method('replay','debug_only',0)]},{id:'robodojo',version:'fixed-eval-only',methods:[method('augmentation','not_provided',0)]}]})
   await h.flush()
   assert.match(text(h.tree),/官方提供、平台接入与当前验证/)
-  assert.match(text(h.tree),/3 个任务 · 3 项配方/)
+  assert.match(text(h.tree),/3 个任务，3 项配方/)
   assert.match(text(h.tree),/仅调试用途/)
   assert.match(text(h.tree),/该版本未提供/)
   assert.match(text(h.tree),/尚未接入/)

@@ -2,8 +2,8 @@
   display: inline-flex;
   align-items: center;
   margin-bottom: 16px;
-  color: var(--primary, #2563eb);
-  font-size: 13px;
+  color: var(--accent-text);
+  font-size: var(--font-size-2);
 }
 .data-workspace-actions {
   display: flex;
@@ -20,12 +20,12 @@
 }
 .data-workspace .data-version-choice a {
   padding: 10px 14px;
-  border: 1px solid var(--border, var(--border));
-  border-radius: 6px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
 }
 .data-draft-note {
-  font-size: 12px;
-  color: var(--text-secondary, #64748b);
+  font-size: var(--font-size-1);
+  color: var(--text-secondary);
   margin: 8px 0 16px;
 }
 
@@ -35,14 +35,14 @@
 .data-route-picker label {
   display: grid;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--font-size-2);
   font-weight: 600;
 }
 .data-route-picker select {
   width: 100%;
   min-height: 40px;
   padding: 8px 12px;
-  border: 1px solid var(--border, var(--border));
-  border-radius: 6px;
-  background: white;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-2);
+  background: var(--surface);
 }
