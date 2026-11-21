@@ -903,7 +903,7 @@ export default function NativeEvaluationsPanel({
               className="button secondary"
               onClick={() => onNavigate({ execution: undefined, stream: undefined, attempt: undefined })}
             >
-              <ArrowLeft size={15} aria-hidden="true" />
+              <ArrowLeft size={16} aria-hidden="true" />
               返回任务总览
             </button>
           )}

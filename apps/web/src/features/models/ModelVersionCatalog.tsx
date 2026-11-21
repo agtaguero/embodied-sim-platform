@@ -66,7 +66,7 @@ export default function ModelVersionCatalog({
           </p>
         ) : !models.length ? (
           <div className="model-version-empty">
-            <FileCheck2 size={25} />
+            <FileCheck2 size={20} />
             <strong>尚无可用的固定版本</strong>
             <button className="button secondary" onClick={onInstall}>
               查看安装与验证

@@ -206,7 +206,7 @@ export default function OfficialAcquisitionPanel({ version, onChanged }: { versi
               }
               onClick={() => void command('acquire')}
             >
-              <Download size={15} />
+              <Download size={16} />
               获取并检查官方原文件
             </button>
           </div>
@@ -304,7 +304,7 @@ export default function OfficialAcquisitionPanel({ version, onChanged }: { versi
           href={`/api/data-asset-versions/${encodeURIComponent(version.id)}/official-file`}
           download={version.official_binding.file_name}
         >
-          <Download size={15} />
+          <Download size={16} />
           读回官方原文件
         </a>
       )}

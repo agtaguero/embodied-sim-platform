@@ -4,6 +4,7 @@ import { api } from '../../shared/api'
 import Pagination from '../../shared/Pagination'
 import type { Batch, Benchmark, Run } from '../../shared/api'
 import { number, isActive, Status } from './run-presentation'
+import { workspaceHref } from '../../shared/workspace-navigation'
 
 export function BatchPanel({
   benchmarks,
@@ -86,13 +87,13 @@ export function BatchPanel({
   return (
     <section className="section-panel batch-panel">
       <div className="section-heading">
-        <div>
-          <h2>
-            <Layers3 size={18} />
-            整套环境运行 <span className="count-badge">{items.length}</span>
-          </h2>
-          <p>查看任务覆盖、原生环境结果与中断情况</p>
-        </div>
+        <h2>
+          <Layers3 size={16} />
+          整套环境运行 <span className="count-badge">{items.length}</span>
+        </h2>
+        <a className="text-button" href={workspaceHref('system', 'checks')}>
+          新建环境检查
+        </a>
       </div>
       {error && (
         <div className="batch-error" role="alert">
@@ -100,7 +101,7 @@ export function BatchPanel({
         </div>
       )}
       {!items.length ? (
-        <div className="batch-empty">在总览选择 Benchmark 与套件后，可提交整套环境检查。</div>
+        <div className="batch-empty">暂无检查批次</div>
       ) : (
         <div className="batch-body">
           <label className="field">

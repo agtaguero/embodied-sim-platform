@@ -152,7 +152,7 @@ export function LogoutButton({ onError }: { onError: (message: string) => void }
       disabled={busy}
       onClick={() => void logout()}
     >
-      <LogOut size={15} />
+      <LogOut size={16} />
     </button>
   )
 }

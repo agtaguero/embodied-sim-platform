@@ -521,25 +521,25 @@ export default function CaptureCenter({
                 </button>
               )}
               <button className="button secondary" disabled={busy} onClick={() => end('cancel')}>
-                <Square size={15} />
+                <Square size={16} />
                 {composedControl ? '停止键鼠操控' : '关闭初态预览'}
               </button>
             </>
           ) : (
             <>
               <button className="button secondary" disabled={busy} onClick={() => void create()}>
-                <Play size={15} />
+                <Play size={16} />
                 打开保存的初态
               </button>
               <button className="button primary" disabled={busy} onClick={() => void create('keyboard_control')}>
-                <Keyboard size={15} />
+                <Keyboard size={16} />
                 开始键鼠操控
               </button>
             </>
           )}
           {busy && (
             <span role="status">
-              <LoaderCircle size={15} className="spin" />
+              <LoaderCircle size={16} className="spin" />
               正在处理…
             </span>
           )}
@@ -670,7 +670,7 @@ export default function CaptureCenter({
       <div className="section-heading">
         <div>
           <h2>
-            <Keyboard size={19} />
+            <Keyboard size={16} />
             人工示范采集
           </h2>
         </div>
@@ -941,7 +941,7 @@ export default function CaptureCenter({
                 结束并校验保存
               </button>
               <button className="button secondary" disabled={busy} onClick={() => end('cancel')}>
-                <Square size={15} />
+                <Square size={16} />
                 取消并清理
               </button>
             </div>

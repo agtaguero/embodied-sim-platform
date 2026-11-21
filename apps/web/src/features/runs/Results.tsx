@@ -104,7 +104,7 @@ export function Results({ run }: { run: Run }) {
     <div className="results-view">
       {evaluation && (
         <div className="evaluation-result-context">
-          <ShieldCheck size={19} />
+          <ShieldCheck size={16} />
           <div>
             <strong>{vlaEvaluation ? `VLA 模型评测，${run.benchmark_id}` : '固定协议模型评测，连续控制基线'}</strong>
             <p>

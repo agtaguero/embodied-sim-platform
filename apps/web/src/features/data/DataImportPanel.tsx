@@ -103,7 +103,7 @@ export default function DataImportPanel({
         )}
         <div className="registry-actions">
           <button className="button primary" disabled={!file || busy} onClick={() => void upload()}>
-            {busy ? <LoaderCircle size={15} className="spin" /> : <Upload size={15} />}{' '}
+            {busy ? <LoaderCircle size={16} className="spin" /> : <Upload size={16} />}{' '}
             {busy ? '正在导入并检查…' : '确认导入'}
           </button>
         </div>

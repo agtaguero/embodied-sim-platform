@@ -261,7 +261,7 @@ export function ResourceFiles({
       )}
       {progress && (
         <p className="resource-files-progress" role="status">
-          <LoaderCircle size={15} className="spin" />
+          <LoaderCircle size={16} className="spin" />
           {progress}
         </p>
       )}
@@ -349,7 +349,7 @@ export function ResourceFiles({
                   })
                 }
               >
-                <FileCheck2 size={15} />
+                <FileCheck2 size={16} />
                 运行文件静态检查
               </button>
             </div>

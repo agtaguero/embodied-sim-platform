@@ -11,7 +11,6 @@ import {
   RefreshCw,
   Save,
   Settings2,
-  ShieldCheck,
   Terminal,
 } from 'lucide-react'
 import { api } from '../../shared/api'
@@ -102,13 +101,10 @@ export function SystemPanel({
     <div className="system-grid">
       <section className="section-panel hardware-panel">
         <div className="section-heading">
-          <div>
-            <h2>
-              <Gauge size={18} />
-              硬件与系统
-            </h2>
-            <p>本机服务的最近硬件快照</p>
-          </div>
+          <h2>
+            <Gauge size={16} />
+            硬件与系统
+          </h2>
           <span className="badge status-succeeded">
             <span className="status-dot" />
             {system.runtime_inspection && !system.runtime_inspection.checked_at ? '基础信息' : '已检测'}
@@ -117,7 +113,7 @@ export function SystemPanel({
         <div className="hardware-list">
           <div>
             <span className="hardware-icon blue">
-              <Cpu size={20} />
+              <Cpu size={16} />
             </span>
             <div>
               <strong>CPU</strong>
@@ -129,7 +125,7 @@ export function SystemPanel({
           </div>
           <div>
             <span className="hardware-icon purple">
-              <HardDrive size={20} />
+              <HardDrive size={16} />
             </span>
             <div>
               <strong>系统内存</strong>
@@ -141,7 +137,7 @@ export function SystemPanel({
           </div>
           <div>
             <span className="hardware-icon green">
-              <Layers3 size={20} />
+              <Layers3 size={16} />
             </span>
             <div>
               <strong>GPU</strong>
@@ -167,35 +163,28 @@ export function SystemPanel({
           </div>
           <div>
             <span className="hardware-icon orange">
-              <Terminal size={20} />
+              <Terminal size={16} />
             </span>
             <div>
               <strong>控制面 Python</strong>
-              <small>各仿真器使用独立的运行时环境</small>
+              <small>各仿真器使用独立环境</small>
             </div>
             <b className="python-version">{system.python_version || '—'}</b>
           </div>
         </div>
         {system.gpu_error && (
           <div className="hardware-note">
-            <CircleHelp size={15} />
+            <CircleHelp size={16} />
             <span>{system.gpu_error}</span>
           </div>
         )}
-        <div className="system-info-card">
-          <ShieldCheck size={18} />
-          <p>环境就绪状态按已配置的解释器与依赖检测。真实运行结果以 Worker 日志为准。</p>
-        </div>
       </section>
       <section className="section-panel runtime-panel">
         <div className="section-heading">
-          <div>
-            <h2>
-              <Settings2 size={18} />
-              运行时配置
-            </h2>
-            <p>独立解释器，隔离各引擎依赖</p>
-          </div>
+          <h2>
+            <Settings2 size={16} />
+            运行时配置
+          </h2>
           {dirty && <span className="unsaved-label">有未保存更改</span>}
         </div>
         {error ? (
@@ -208,7 +197,7 @@ export function SystemPanel({
           </div>
         ) : !settings ? (
           <div className="inline-loading">
-            <LoaderCircle size={18} className="spin" />
+            <LoaderCircle size={16} className="spin" />
             读取运行时配置…
           </div>
         ) : (
@@ -289,7 +278,7 @@ export function SystemPanel({
                   )}
                 </span>
                 <button type="submit" className="button primary" disabled={saving || !dirty}>
-                  {saving ? <LoaderCircle size={15} className="spin" /> : <Save size={15} />}{' '}
+                  {saving ? <LoaderCircle size={16} className="spin" /> : <Save size={16} />}{' '}
                   {saving ? '保存并检测中…' : '保存并检查'}
                 </button>
               </div>

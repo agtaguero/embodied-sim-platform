@@ -672,7 +672,7 @@ function DatasetComposition({
           )}
           <div className="registry-actions">
             <button type="submit" className="button secondary" disabled={locked || !name.trim() || !selected.length}>
-              {requesting ? <LoaderCircle size={15} className="spin" /> : <CheckCircle2 size={15} />}检查兼容性与去重
+              {requesting ? <LoaderCircle size={16} className="spin" /> : <CheckCircle2 size={16} />}检查兼容性与去重
             </button>
             <span className="registry-section-note">
               {selected.length ? '修改名称或组合内容后需重新检查。' : '加入至少一个批次或一条轨迹后可预览。'}
@@ -687,7 +687,7 @@ function DatasetComposition({
         {preview && (
           <div className="registry-composition-preview">
             <strong>
-              <CheckCircle2 size={17} />
+              <CheckCircle2 size={16} />
               {preview.compatible ? '兼容检查通过，原生成功已核验' : '兼容检查未通过'}
             </strong>
             <dl className="registry-composition-counts">
@@ -740,7 +740,7 @@ function DatasetComposition({
                 disabled={locked || !preview.compatible || !!operation}
                 onClick={() => void publish()}
               >
-                <GitBranch size={15} />
+                <GitBranch size={16} />
                 发布组合数据集
               </button>
             </div>
@@ -765,7 +765,7 @@ function DatasetComposition({
                 <p className="registry-error">{operation.error}</p>
                 <div>
                   <button className="button secondary" disabled={busy || requesting} onClick={() => void recover()}>
-                    {requesting ? <LoaderCircle size={15} className="spin" /> : <RefreshCw size={15} />}恢复发布
+                    {requesting ? <LoaderCircle size={16} className="spin" /> : <RefreshCw size={16} />}恢复发布
                   </button>
                 </div>
               </>
@@ -964,7 +964,7 @@ function RegistrationForm({
       <div className="registry-panel-header">
         <h3>登记数据资产</h3>
         <button className="text-button" disabled={busy} onClick={onClose} aria-label="关闭数据登记表单">
-          <X size={17} />
+          <X size={16} />
         </button>
       </div>
       <div className="registry-panel-body">
@@ -1187,7 +1187,7 @@ function RegistrationForm({
           <p className="registry-section-note">计划用途和划分不会覆盖来源声明；冲突或同源划分风险由服务端校验。</p>
           <div className="registry-actions registry-wide">
             <button type="submit" className="button primary" disabled={busy}>
-              {busy ? <LoaderCircle size={15} className="spin" /> : <Plus size={15} />}保存登记
+              {busy ? <LoaderCircle size={16} className="spin" /> : <Plus size={16} />}保存登记
             </button>
             <button type="button" className="button secondary" disabled={busy} onClick={onClose}>
               取消
@@ -1310,7 +1310,7 @@ function DerivationForm({
       <SplitField label="平台计划划分" value={split} onChange={setSplit} disabled={busy} />
       <div className="registry-wide">
         <button type="submit" className="button primary" disabled={busy}>
-          {busy ? <LoaderCircle size={15} className="spin" /> : <GitBranch size={15} />}登记派生版本
+          {busy ? <LoaderCircle size={16} className="spin" /> : <GitBranch size={16} />}登记派生版本
         </button>
       </div>
     </form>
@@ -1746,7 +1746,7 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
           )}
           {loading ? (
             <div className="registry-loading" role="status">
-              <LoaderCircle size={17} className="spin" />
+              <LoaderCircle size={16} className="spin" />
               正在读取{title}…
             </div>
           ) : rows.length ? (
@@ -1761,7 +1761,7 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
             />
           ) : (
             <div className="registry-empty">
-              <Database size={27} />
+              <Database size={20} />
               <strong>暂无匹配的{isDatasets ? '数据集' : '来源'}</strong>
             </div>
           )}
@@ -2069,7 +2069,7 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
                             })
                           }
                         >
-                          <GitBranch size={15} />
+                          <GitBranch size={16} />
                           登记派生说明
                         </button>
                       </>

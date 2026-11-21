@@ -52,7 +52,7 @@ export function RunTable({
               <td>
                 <div className="run-row-actions">
                   <button className="icon-button" aria-label={`查看运行 ${run.id}`} onClick={() => onSelect(run)}>
-                    <ArrowUpRight size={17} />
+                    <ArrowUpRight size={16} />
                   </button>
                   {onDelete && (
                     <button
@@ -62,7 +62,7 @@ export function RunTable({
                       aria-label={`删除运行 ${run.id}`}
                       onClick={() => onDelete(run)}
                     >
-                      <Trash2 size={15} />
+                      <Trash2 size={16} />
                     </button>
                   )}
                 </div>

@@ -199,8 +199,12 @@
   overflow-wrap: anywhere;
 }
 .registry-item p {
+  display: -webkit-box;
+  overflow: hidden;
   color: var(--text-muted);
   font-size: var(--font-size-1);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 .registry-chips {
   display: flex;

@@ -119,7 +119,7 @@ export function ResourcePackageExport({ resource, busy, onBusy, showNotice }: Tr
     <section className="resource-package" aria-label="完整资源包导出">
       <div className="resource-package-heading">
         <h3>
-          <Package size={17} />
+          <Package size={16} />
           完整资源包
         </h3>
         <button type="button" className="button secondary" disabled={busy} onClick={() => void download()}>
@@ -142,7 +142,7 @@ export function ResourcePackageExport({ resource, busy, onBusy, showNotice }: Tr
       )}
       {progress && (
         <p className="resource-package-progress" role="status">
-          <LoaderCircle size={15} className="spin" />
+          <LoaderCircle size={16} className="spin" />
           {progress}
         </p>
       )}
@@ -211,7 +211,7 @@ export function ResourcePackageImport({
     <section className="registry-panel" aria-label="完整资源包导入">
       <div className="registry-panel-header">
         <h3>导入完整资源包</h3>
-        <Package size={18} />
+        <Package size={16} />
       </div>
       <div className="registry-panel-body">
         <p className="registry-section-note">
@@ -253,7 +253,7 @@ export function ResourcePackageImport({
         )}
         {progress && (
           <p className="resource-package-progress" role="status">
-            <LoaderCircle size={15} className="spin" />
+            <LoaderCircle size={16} className="spin" />
             {progress}
           </p>
         )}

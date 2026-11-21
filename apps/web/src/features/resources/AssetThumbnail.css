@@ -4,9 +4,9 @@
   width: 100%;
   aspect-ratio: 1;
   overflow: hidden;
-  background: var(--surface-muted);
   border: 0.5px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-2);
+  background: var(--surface-subtle);
 }
 .asset-thumbnail > img {
   display: block;
@@ -27,9 +27,9 @@
   text-align: center;
 }
 .asset-thumbnail-placeholder strong {
+  color: var(--text-muted);
   font-size: var(--font-size-1);
-  font-weight: 600;
-  color: var(--text-secondary);
+  font-weight: 500;
 }
 .asset-thumbnail-placeholder span {
   max-width: 100%;
@@ -47,11 +47,9 @@
   left: 4px;
   max-width: calc(100% - 8px);
   box-sizing: border-box;
-  padding: 2px 4px;
-  border: 0.5px solid var(--border);
+  padding: 0 4px;
   border-radius: var(--radius-1);
-  color: var(--text-secondary);
   background: var(--white-a11);
+  color: var(--text-muted);
   font-size: var(--font-size-1);
-  line-height: 1.4;
 }

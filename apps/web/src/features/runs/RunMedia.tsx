@@ -84,7 +84,7 @@ export default function RunMedia({ run }: { run: Run }) {
     return (
       <div className="media-empty">
         <span className="media-empty-icon">
-          <Camera size={28} />
+          <Camera size={20} />
         </span>
         <strong>本次运行未启用画面采集</strong>
         <p>创建新运行时选择“实时预览”或“视频录制＋预览”，即可查看引擎输出的真实画面。历史任务不会补生成视频。</p>
@@ -113,7 +113,7 @@ export default function RunMedia({ run }: { run: Run }) {
       <div className="media-heading">
         <div>
           <h3>
-            <Video size={17} />
+            <Video size={16} />
             仿真画面与回放
           </h3>
           <p>直接读取本次运行的原生渲染帧与录制文件</p>
@@ -130,13 +130,13 @@ export default function RunMedia({ run }: { run: Run }) {
             aria-label="刷新画面采集状态"
             onClick={() => setRetry((current) => current + 1)}
           >
-            <RefreshCw size={15} />
+            <RefreshCw size={16} />
           </button>
         </div>
       </div>
       {(error || media?.error) && (frame || clips.length > 0) && (
         <div className="media-warning" role="alert">
-          <XCircle size={15} />
+          <XCircle size={16} />
           <span>{error || media?.error}。已保存的文件仍可查看。</span>
         </div>
       )}
@@ -181,7 +181,7 @@ export default function RunMedia({ run }: { run: Run }) {
                 />
                 {videoError && (
                   <div className="media-playback-error" role="alert">
-                    <XCircle size={17} />
+                    <XCircle size={16} />
                     <span>浏览器无法播放该视频。可下载原文件检查或使用支持该编码的播放器。</span>
                   </div>
                 )}
@@ -197,7 +197,7 @@ export default function RunMedia({ run }: { run: Run }) {
                 />
                 {frameError && (
                   <div className="media-stage-empty">
-                    <XCircle size={26} />
+                    <XCircle size={20} />
                     <strong>预览帧暂时不可用</strong>
                     <p>后续帧到达时会自动重试，也可刷新采集状态。</p>
                   </div>
@@ -221,7 +221,7 @@ export default function RunMedia({ run }: { run: Run }) {
             ) : (
               <div className="media-stage-empty">
                 {active && !error && state !== 'error' ? (
-                  <LoaderCircle size={29} className="spin" />
+                  <LoaderCircle size={20} className="spin" />
                 ) : (
                   <Camera size={31} />
                 )}
@@ -277,7 +277,7 @@ export default function RunMedia({ run }: { run: Run }) {
         {clips.length > 0 && (
           <aside className="clip-panel">
             <div className="clip-panel-heading">
-              <Film size={15} />
+              <Film size={16} />
               <strong>回合录像</strong>
               <span>{clips.length}</span>
             </div>

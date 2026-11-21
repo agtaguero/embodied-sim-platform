@@ -692,7 +692,7 @@ export default function ExecutionCapacityPanel({ refreshToken = 0 }: { refreshTo
                 type="submit"
                 disabled={!ready || busy || loading || saving || !dirty || !configuration}
               >
-                {saving ? <LoaderCircle size={15} className="spin" /> : <Save size={15} />}{' '}
+                {saving ? <LoaderCircle size={16} className="spin" /> : <Save size={16} />}{' '}
                 {saving ? '保存中…' : '保存容量'}
               </button>
             </div>

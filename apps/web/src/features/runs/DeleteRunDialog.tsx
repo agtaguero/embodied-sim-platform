@@ -43,7 +43,7 @@ export function DeleteRunDialog({
       }}
     >
       <h2 id="delete-run-title">
-        <Trash2 size={19} />
+        <Trash2 size={16} />
         删除运行及本地数据
       </h2>
       <p className="delete-run-task">

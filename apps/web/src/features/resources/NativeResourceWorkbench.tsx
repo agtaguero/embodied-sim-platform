@@ -157,7 +157,7 @@ export function NativeResourceWorkbench({
     <section className="registry-panel native-workbench" aria-label="原生配置试运行">
       <div className="registry-panel-header">
         <h3>
-          <FlaskConical size={18} />
+          <FlaskConical size={16} />
           原生配置试运行
         </h3>
         <span className="registry-chip">MuJoCo / Portable Panda</span>
@@ -206,7 +206,7 @@ export function NativeResourceWorkbench({
                   />
                 </label>
                 <button className="button secondary" disabled={busy || !templates?.items.length}>
-                  <Plus size={15} />
+                  <Plus size={16} />
                   创建 Panda 模板
                 </button>
               </form>
@@ -259,7 +259,7 @@ export function NativeResourceWorkbench({
                           })
                         }
                       >
-                        <ShieldCheck size={15} />
+                        <ShieldCheck size={16} />
                         校验所选任务版本
                       </button>
                       {validated && validated.task.version_id === selected.version_id && (
@@ -317,7 +317,7 @@ export function NativeResourceWorkbench({
                           改变布局。网页支持 JavaScript 安全整数范围内的 seed。
                         </small>
                         <button className="button primary" disabled={busy}>
-                          <Plus size={15} />
+                          <Plus size={16} />
                           原生采样并保存实例
                         </button>
                       </form>
@@ -378,7 +378,7 @@ export function NativeResourceWorkbench({
                         每次都恢复此实例保存的初态。本机采样资格、模型和代码身份由执行器再次核对；手写、复制或仅导入元数据的实例需重新采样。
                       </p>
                       <button className="button primary" disabled={busy || stepLimit === null}>
-                        <Play size={15} />
+                        <Play size={16} />
                         开始原生试运行
                       </button>
                     </form>

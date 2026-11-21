@@ -160,7 +160,7 @@ export function RunDetail({
             导出记录
           </button>
           <button className="icon-button" aria-label="关闭运行详情" onClick={onClose}>
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
       </div>
@@ -245,7 +245,7 @@ export function RunDetail({
             onClick={() => setView(item.id)}
             className={view === item.id ? 'active' : ''}
           >
-            <item.icon size={15} />
+            <item.icon size={16} />
             {shown(item.name)}
             {item.id === 'logs' && isActive(run) && <span className="live-dot" />}
           </button>

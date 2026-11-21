@@ -460,7 +460,7 @@ export default function GenerationCenter({
 function ResourceError({ text, onRetry }: { text: string; onRetry: () => void }) {
   return (
     <div className="alert error" role="alert">
-      <XCircle size={18} />
+      <XCircle size={16} />
       <span>{text}</span>
       <button className="text-button" onClick={onRetry}>
         重试
@@ -1090,7 +1090,7 @@ function GenerationForm({
               {recipeNote}
               <div className="generation-actions">
                 <button className="button secondary" disabled={!valid || busy} onClick={() => void check()}>
-                  {busy ? <LoaderCircle size={15} className="spin" /> : <CheckCircle2 size={15} />}检查并冻结计划
+                  {busy ? <LoaderCircle size={16} className="spin" /> : <CheckCircle2 size={16} />}检查并冻结计划
                 </button>
                 {plan && (
                   <span className={`generation-plan-status ${plan.status === 'READY' ? 'ready' : 'blocked'}`}>
@@ -1112,7 +1112,7 @@ function GenerationForm({
           <div className="wizard-footer">
             {current > 1 && (
               <button className="button secondary" disabled={busy} onClick={() => setStep(current - 1)}>
-                <ArrowLeft size={15} />
+                <ArrowLeft size={16} />
                 上一步
               </button>
             )}
@@ -1123,7 +1123,7 @@ function GenerationForm({
                 onClick={() => setStep(current + 1)}
               >
                 下一步
-                <ArrowRight size={15} />
+                <ArrowRight size={16} />
               </button>
             ) : (
               plan && (

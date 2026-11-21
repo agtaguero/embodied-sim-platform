@@ -440,7 +440,7 @@ export default function ComposedTaskPanel({
     <section className="registry-panel composed-task-panel" aria-label="组合场景任务">
       <div className="registry-panel-header">
         <h3>
-          <FlaskConical size={18} />
+          <FlaskConical size={16} />
           组合场景任务
         </h3>
         <span className="registry-chip">真实资产，Panda 七关节</span>
@@ -578,7 +578,7 @@ export default function ComposedTaskPanel({
                   </button>
                 </details>
                 <button className="button primary" disabled={busy || !capabilities || nodes.length < 3}>
-                  <Plus size={15} />
+                  <Plus size={16} />
                   基于当前场景创建任务
                 </button>
               </form>
@@ -586,7 +586,7 @@ export default function ComposedTaskPanel({
               <div className="composed-task-form">
                 {taskLoading ? (
                   <p role="status">
-                    <LoaderCircle size={15} className="spin" />
+                    <LoaderCircle size={16} className="spin" />
                     正在读取固定任务版本…
                   </p>
                 ) : taskError ? (
@@ -625,7 +625,7 @@ export default function ComposedTaskPanel({
                             })
                           }
                         >
-                          <ShieldCheck size={15} />
+                          <ShieldCheck size={16} />
                           检查配置支持范围
                         </button>
                         {validation?.version === resource.version_id && (
@@ -706,7 +706,7 @@ export default function ComposedTaskPanel({
                             采样会解析固定资产版本、检查模型绑定并运行初态稳定步骤。保存的是实际物理状态；缺失资产、无效模型或越界绑定会阻止采样。
                           </p>
                           <button className="button primary" disabled={busy}>
-                            <Plus size={15} />
+                            <Plus size={16} />
                             原生采样并保存组合实例
                           </button>
                         </form>
@@ -778,7 +778,7 @@ export default function ComposedTaskPanel({
                             每次执行都恢复本实例保存的物理初态，并再次核对资源、模型和运行身份。任务成功与执行状态会分别记录。
                           </p>
                           <button className="button primary" disabled={busy || !trialLimit}>
-                            <Play size={15} />
+                            <Play size={16} />
                             恢复初态并试运行
                           </button>
                         </form>

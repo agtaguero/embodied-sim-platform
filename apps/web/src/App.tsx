@@ -420,7 +420,7 @@ export default function App() {
       <div className="main-shell">
         <header className="topbar">
           <button className="icon-button mobile-menu" aria-label="打开导航" onClick={() => setMobileNav(true)}>
-            <Menu size={18} />
+            <Menu size={16} />
           </button>
           <span className="topbar-title">{section === 'overview' ? '工作台' : workspaceSections[section].name}</span>
         </header>
@@ -461,7 +461,7 @@ export default function App() {
           )}
           {overviewEnabled && connectionError && (
             <div className="alert error" role="alert">
-              <XCircle size={18} />
+              <XCircle size={16} />
               <div>
                 <strong>无法更新工作台数据</strong>
                 <p>
@@ -476,7 +476,7 @@ export default function App() {
           <Suspense
             fallback={
               <div className="loading-surface">
-                <LoaderCircle size={26} className="spin" />
+                <LoaderCircle size={20} className="spin" />
                 <strong>正在加载页面</strong>
               </div>
             }
@@ -502,7 +502,7 @@ export default function App() {
               )
             ) : loading && !overview ? (
               <div className="loading-surface">
-                <LoaderCircle size={26} className="spin" />
+                <LoaderCircle size={20} className="spin" />
                 <strong>正在读取工作台</strong>
               </div>
             ) : !overview ? (
@@ -732,7 +732,7 @@ export default function App() {
       )}
       {notice && (
         <div className={`toast ${notice.error ? 'toast-error' : ''}`} role={notice.error ? 'alert' : 'status'}>
-          {notice.error ? <XCircle size={19} /> : <CheckCircle2 size={19} />}
+          {notice.error ? <XCircle size={16} /> : <CheckCircle2 size={16} />}
           <span>{notice.message}</span>
           <button className="icon-button" aria-label="关闭提示" onClick={() => setNotice(null)}>
             <X size={16} />

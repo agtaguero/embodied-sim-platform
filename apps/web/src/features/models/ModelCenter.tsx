@@ -240,7 +240,7 @@ export default function ModelCenter({
       <div hidden={view !== 'models'}>
         {error && modelTab !== 'native' && (
           <div className="alert error" role="alert">
-            <XCircle size={17} />
+            <XCircle size={16} />
             <div>
               <strong>部分模型数据暂时不可用</strong>
               <p>{error}</p>

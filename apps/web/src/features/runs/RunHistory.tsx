@@ -97,7 +97,7 @@ export function RunHistory({
       )}
       {!data && !error && (
         <div className="history-loading" role="status">
-          <LoaderCircle size={18} className="spin" />
+          <LoaderCircle size={16} className="spin" />
           正在加载运行记录…
         </div>
       )}

@@ -437,7 +437,7 @@ function ResourceForm({
       <div className="registry-panel-header">
         <h3>{base ? `登记「${shown(base.name)}」的新版本` : `登记${kindName(kind)}`}</h3>
         <button type="button" className="text-button" onClick={onClose} disabled={busy} aria-label="关闭登记表单">
-          <X size={17} />
+          <X size={16} />
         </button>
       </div>
       <div className="registry-panel-body">
@@ -682,7 +682,7 @@ function ResourceForm({
                   disabled={busy || loading || !referenceId}
                   onClick={addSceneObject}
                 >
-                  <Plus size={15} />
+                  <Plus size={16} />
                   将资产加入对象配置
                 </button>
               </div>
@@ -840,7 +840,7 @@ function ResourceForm({
           )}
           <div className="registry-actions registry-wide registry-form-actions">
             <button type="submit" className="button primary" disabled={busy || loading}>
-              {busy ? <LoaderCircle size={15} className="spin" /> : <Plus size={15} />}保存{base ? '新版本' : '登记'}
+              {busy ? <LoaderCircle size={16} className="spin" /> : <Plus size={16} />}保存{base ? '新版本' : '登记'}
             </button>
             <button type="button" className="button secondary" onClick={onClose} disabled={busy}>
               取消
@@ -1383,10 +1383,10 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
             <h3>从资产到可复用的任务</h3>
             <div className="resource-flow" aria-label="资产场景任务实例流程">
               {[
-                ['assets', '1', '资产', '机器人、操作物体与环境，可用于多个场景'],
-                ['scenes', '2', '场景', '组合资产并安排布局，同一场景可用于多个任务'],
-                ['tasks', '3', '任务', '绑定场景与成功判据，一个任务可采样多个实例'],
-                ['instances', '4', '固定实例', '保存实际初态，供试运行、模型评测和数据生成复用'],
+                ['assets', '1', '资产', '机器人、物体与环境'],
+                ['scenes', '2', '场景', '资产组合与布局'],
+                ['tasks', '3', '任务', '场景与成功判据'],
+                ['instances', '4', '固定实例', '保存的实际初态'],
               ].map(([destination, number, title, description]) => (
                 <button key={destination} onClick={() => go(destination)} disabled={busy}>
                   <span>{number}</span>
@@ -1403,7 +1403,6 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
                 导入已有资源包
               </button>
             </div>
-            <p>选择入口只打开页面。创建模板、原生采样和试运行均需单独发起。</p>
           </div>
         </section>
       )}
@@ -1547,7 +1546,7 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
               </>
             ) : (
               <div className="registry-empty">
-                <Box size={26} />
+                <Box size={20} />
                 <strong>暂无匹配的{kindName(kind)}</strong>
               </div>
             )}
@@ -2110,7 +2109,7 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
           <section className="registry-panel">
             <div className="registry-panel-header">
               <h3>导入元数据依赖包 JSON（不含文件）</h3>
-              <Upload size={18} />
+              <Upload size={16} />
             </div>
             <div className="registry-panel-body">
               <p className="registry-section-note">

@@ -165,7 +165,7 @@ export default function PretrainedInstallPanel({
               {validating ? (
                 <div className="model-install-actions">
                   <span>
-                    <LoaderCircle size={15} className="spin" />
+                    <LoaderCircle size={16} className="spin" />
                     状态自动更新
                   </span>
                   {item.model_id && (
@@ -186,7 +186,7 @@ export default function PretrainedInstallPanel({
                     disabled={!installed || !!busy || unavailable}
                     onClick={() => void onValidate(item)}
                   >
-                    {busy === item.key ? <LoaderCircle size={15} className="spin" /> : <ShieldCheck size={15} />}{' '}
+                    {busy === item.key ? <LoaderCircle size={16} className="spin" /> : <ShieldCheck size={16} />}{' '}
                     {item.model_id ? '重新验证当前安装' : '验证当前安装'}
                   </button>
                   {!installed && <span>先完成安装并刷新状态</span>}

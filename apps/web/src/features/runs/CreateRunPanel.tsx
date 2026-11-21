@@ -217,12 +217,9 @@ export function CreateRunPanel({
     <aside className="create-panel section-panel" id="create-run">
       <div className="create-heading">
         <span className="create-icon">
-          <Plus size={20} />
+          <Plus size={16} />
         </span>
-        <div>
-          <h2>创建环境运行</h2>
-          <p>选择单个任务或完整套件</p>
-        </div>
+        <h2>创建环境运行</h2>
       </div>
       <form onSubmit={(event) => void submit(event)}>
         <div className="form-section-label">
@@ -283,14 +280,12 @@ export function CreateRunPanel({
             ))}
           </select>
         </label>
-        {selectedTask && (
+        {selectedTask && !unchecked && (
           <div className={`backend-hint ${selectedTaskAvailability?.available === false ? 'warning' : ''}`}>
             <span className="status-dot" />
-            {unchecked
-              ? '运行环境尚未检查，请先检查运行环境'
-              : selectedTaskAvailability?.available === false
-                ? selectedTaskAvailability.reason || '任务资产尚未准备完成'
-                : `任务已就绪，默认时长 ${selectedPreset?.max_episode_steps || selectedTask.max_episode_steps || 200} 步`}
+            {selectedTaskAvailability?.available === false
+              ? selectedTaskAvailability.reason || '任务资产尚未准备完成'
+              : `任务已就绪，默认时长 ${selectedPreset?.max_episode_steps || selectedTask.max_episode_steps || 200} 步`}
           </div>
         )}
         <label className="field">
@@ -305,10 +300,10 @@ export function CreateRunPanel({
             ))}
           </select>
         </label>
-        {selectedBackend && !selectedBackend.available && (
+        {selectedBackend && !selectedBackend.available && !unchecked && (
           <div className="backend-hint warning">
             <span className="status-dot" />
-            {unchecked ? '运行环境尚未检查，请先检查运行环境' : selectedBackend.reason || '运行时尚未就绪'}
+            {selectedBackend.reason || '运行时尚未就绪'}
           </div>
         )}
         {selected === 'robotwin' && (
@@ -490,10 +485,10 @@ export function CreateRunPanel({
             </option>
           </select>
         </label>
-        {(hardwareIssue || observationIssue) && (
+        {(hardwareIssue || observationIssue) && !unchecked && (
           <div className="backend-hint warning">
             <span className="status-dot" />
-            {unchecked ? '运行环境尚未检查，请先检查运行环境' : hardwareIssue || observationIssue}
+            {hardwareIssue || observationIssue}
           </div>
         )}
         <button className="button primary launch-button" type="submit" value="single" disabled={!ready || !!submitting}>
@@ -520,14 +515,13 @@ export function CreateRunPanel({
           </button>
           <p>
             {batchStepOverride ? `整套每回合最多 ${steps} 步` : '整套使用各任务原生步数上限'}
-            ，机器人与控制模式使用各任务默认值，任务搜索不改变整套范围。
+            ，其余参数取各任务默认值，搜索不影响整套范围。
             {selected === 'simpler' && 'SimplerEnv 整套使用原生默认预设，别名与场景入口可能覆盖同一任务。'}
-            单机依次运行，结果属于环境检查。
           </p>
           {!batchReady && blockedSuiteTasks.length > 0 && (
             <p className="batch-blocked">
               {unchecked
-                ? '所选范围尚未检查，请先检查运行环境后确认可提交任务。'
+                ? '所选范围尚未检查运行环境'
                 : `所选范围有 ${blockedSuiteTasks.length} 个任务未就绪，需全部就绪后提交。`}
             </p>
           )}

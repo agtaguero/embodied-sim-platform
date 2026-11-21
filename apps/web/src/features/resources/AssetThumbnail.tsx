@@ -299,7 +299,7 @@ export default function AssetThumbnail({ name, preview, reason }: Props) {
                   ? '正在读取真实几何…'
                   : '等待进入可见区域'}
           </strong>
-          <span>{detail}</span>
+          {result && 'error' in result && <span>{detail}</span>}
         </span>
       )}
     </span>

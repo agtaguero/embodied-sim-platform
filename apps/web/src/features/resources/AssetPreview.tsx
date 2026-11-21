@@ -685,7 +685,7 @@ function PreviewViewport({ source }: { source: PreviewSource }) {
         <div ref={host} className="asset-viewer-canvas" />
         {loading && (
           <p className="asset-viewer-overlay" role="status">
-            <LoaderCircle size={18} className="spin" />
+            <LoaderCircle size={16} className="spin" />
             正在加载三维预览…
           </p>
         )}
@@ -811,7 +811,7 @@ export default function AssetPreview({ resource, busy, onBusy, showNotice }: Pro
     <section className="asset-preview" aria-label="资产交互预览与原生检查">
       <div className="asset-preview-heading">
         <h4>
-          <Box size={17} />
+          <Box size={16} />
           资产预览与原生检查
         </h4>
         <span className="registry-chip">{native ? 'MuJoCo' : visual ? 'GLB 可视化' : '支持范围'}</span>
@@ -830,11 +830,11 @@ export default function AssetPreview({ resource, busy, onBusy, showNotice }: Pro
             onClick={() => void run()}
           >
             {operation ? (
-              <LoaderCircle size={15} className="spin" />
+              <LoaderCircle size={16} className="spin" />
             ) : native ? (
-              <FlaskConical size={15} />
+              <FlaskConical size={16} />
             ) : (
-              <Box size={15} />
+              <Box size={16} />
             )}{' '}
             {native ? '加载资产并检查 10 步物理' : '加载 GLB 交互预览'}
           </button>

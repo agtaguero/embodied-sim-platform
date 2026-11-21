@@ -192,7 +192,7 @@ export default function ExternalModelRegistry({
       <div className="section-heading">
         <div>
           <h2>
-            <Boxes size={19} />
+            <Boxes size={16} />
             {shown(algorithm.name)}，外部模型接入
           </h2>
           <p>按来源建立版本分组，登记固定版本，再连接推理部署。</p>
@@ -876,7 +876,7 @@ function VersionDetail({
               }
               onClick={submitCheck}
             >
-              <ShieldCheck size={15} />
+              <ShieldCheck size={16} />
               {busy === '提交 I/O 检查' ? '提交中…' : '检查所选部署的真实 I/O'}
             </button>
             <button className="button secondary" onClick={refresh}>

@@ -951,7 +951,7 @@ export default function SceneEditor({
       <div className="registry-panel-header">
         <div>
           <h3>
-            <Box size={17} /> 场景组合，{shown(resource.name)}
+            <Box size={16} /> 场景组合，{shown(resource.name)}
           </h3>
           <small>当前固定版本 v{resource.revision}，编辑草稿保存为新版本</small>
         </div>
@@ -1534,7 +1534,7 @@ export default function SceneEditor({
             disabled={locked || !dirty || advancedDirty}
             onClick={() => void saveOrPreview(true, false)}
           >
-            <Save size={15} />
+            <Save size={16} />
             保存新版本
           </button>
           <button
@@ -1543,7 +1543,7 @@ export default function SceneEditor({
             disabled={locked || !dirty || advancedDirty}
             onClick={() => void saveOrPreview(true, true)}
           >
-            <FlaskConical size={15} />
+            <FlaskConical size={16} />
             保存并原生预览
           </button>
           <button
@@ -1552,7 +1552,7 @@ export default function SceneEditor({
             disabled={locked || dirty || historyLoading}
             onClick={() => void saveOrPreview(false, true)}
           >
-            <FlaskConical size={15} />
+            <FlaskConical size={16} />
             原生预览当前版本
           </button>
         </div>
@@ -1561,7 +1561,7 @@ export default function SceneEditor({
         </small>
         {operation && (
           <p className="native-pending" role="status">
-            <LoaderCircle size={15} className="spin" />
+            <LoaderCircle size={16} className="spin" />
             {operation}…
           </p>
         )}

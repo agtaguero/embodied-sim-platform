@@ -250,7 +250,7 @@ export default function AssetCapabilityCard({
             <strong>{shown(resource.name)}</strong>
             <small>v{resource.revision}</small>
           </span>
-          <span className="asset-capability-description">{resource.description || '暂无说明'}</span>
+          {resource.description && <span className="asset-capability-description">{resource.description}</span>}
           <span className="registry-chips">
             <span className="registry-chip">{typeName}</span>
             {format && <span className="registry-chip">{format.toUpperCase()}</span>}
@@ -296,30 +296,28 @@ export default function AssetCapabilityCard({
                 ))}
             </div>
             <StageList summary={summary} />
-            <p className="asset-capability-history-note">历史检查结果，执行前复核环境与文件</p>
-            <div className="asset-capability-dependency-line">
-              <span
-                className={
-                  summary.dependencies.files.missing || summary.dependencies.files.unsafe
-                    ? 'asset-capability-problem'
-                    : ''
-                }
-              >
-                已查看文件：缺失 {summary.dependencies.files.missing}，不安全 {summary.dependencies.files.unsafe}
-                {summary.dependencies.files.truncated && '，尚有未查看项'}
-              </span>
-              <span className={summary.dependencies.interpreter.status === 'missing' ? 'asset-capability-problem' : ''}>
-                解释器
+            {(!!summary.dependencies.files.missing ||
+              !!summary.dependencies.files.unsafe ||
+              summary.dependencies.interpreter.status === 'missing') && (
+              <p className="asset-capability-dependency-line asset-capability-problem">
+                {!!(summary.dependencies.files.missing || summary.dependencies.files.unsafe) &&
+                  `文件缺失 ${summary.dependencies.files.missing}，不安全 ${summary.dependencies.files.unsafe}`}
+                {summary.dependencies.interpreter.status === 'missing' && ' 解释器缺失'}
+              </p>
+            )}
+            <details className="asset-capability-expand">
+              <summary>能力、限制与历史证据</summary>
+              <p className="asset-capability-history-note">
+                历史检查结果，执行前复核环境与文件。已查看文件：缺失 {summary.dependencies.files.missing}，不安全{' '}
+                {summary.dependencies.files.unsafe}
+                {summary.dependencies.files.truncated && '，尚有未查看项'}；解释器
                 {summary.dependencies.interpreter.status === 'missing'
                   ? '缺失'
                   : summary.dependencies.interpreter.status === 'present_unverified'
                     ? '存在未验证'
-                    : '未知'}{' '}
-                ，运行依赖未知
-              </span>
-            </div>
-            <details className="asset-capability-expand">
-              <summary>能力、限制与历史证据</summary>
+                    : '未知'}
+                ，运行依赖未知。
+              </p>
               <AssetCapabilityDetails summary={summary} busy={busy} onOpenReference={onOpenReference} />
             </details>
           </>

@@ -10,27 +10,32 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  border: 0.5px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
   overflow: hidden;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-3);
+  background: var(--surface);
 }
 .asset-capability-card.selected {
-  border-color: var(--accent);
-  box-shadow: var(--focus-ring);
+  border-color: var(--focus);
 }
 .asset-capability-select {
   display: flex;
   flex-direction: column;
   gap: 12px;
   width: 100%;
-  padding: 0 0 14px;
+  padding: 0 0 12px;
   border: 0;
-  text-align: left;
   background: var(--surface);
   color: inherit;
   font: inherit;
+  text-align: left;
   cursor: pointer;
+}
+.asset-capability-select .asset-thumbnail {
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-bottom: 0.5px solid var(--divider);
+  border-radius: 0;
 }
 .asset-capability-select:hover {
   background: var(--surface-subtle);
@@ -55,7 +60,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   padding: 0 16px;
 }
 .asset-capability-title {
@@ -71,17 +76,14 @@
   color: var(--text);
 }
 .asset-capability-title small {
-  white-space: nowrap;
   flex-shrink: 0;
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 .asset-capability-description {
-  font-size: var(--font-size-2);
-  color: var(--text-secondary);
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
   overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 .asset-capability-heading .registry-chips {
   margin-top: 2px;
@@ -106,11 +108,13 @@
   color: var(--text-muted);
 }
 .asset-capability-engine {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-1);
   background: var(--surface-muted);
-  border-radius: var(--radius-sm);
-  padding: 1px 7px;
-  color: var(--text-strong);
+  color: var(--text);
   font-size: var(--font-size-1);
   overflow-wrap: anywhere;
 }
@@ -138,7 +142,7 @@
 }
 .asset-capability-status {
   display: inline-block;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
@@ -172,7 +176,12 @@
   padding-top: 10px;
 }
 .asset-capability-expand > summary {
-  font-size: var(--font-size-1) !important;
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
+}
+.asset-capability-expand > .asset-capability-history-note {
+  margin-top: 8px;
 }
 .asset-capability-details {
   display: flex;

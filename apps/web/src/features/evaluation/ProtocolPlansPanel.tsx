@@ -514,7 +514,7 @@ function ProtocolPlanDetails({
         {kind === 'plan' && availability.canExecute && availability.view && (
           <a className="button primary" href={workspaceHref('evaluation', availability.view, { plan: record.id })}>
             选择模型并检查执行资格
-            <ArrowRight size={15} />
+            <ArrowRight size={16} />
           </a>
         )}
         {!record.deleted && (
@@ -523,7 +523,7 @@ function ProtocolPlanDetails({
             disabled={busy || !info.canCreatePlan}
             onClick={onCopy}
           >
-            <Copy size={15} />
+            <Copy size={16} />
             {kind === 'plan' ? '复制并调整' : '用此任务集新建方案'}
           </button>
         )}

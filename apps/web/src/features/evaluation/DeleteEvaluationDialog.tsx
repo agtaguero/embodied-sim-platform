@@ -75,7 +75,7 @@ export default function DeleteEvaluationDialog({
       }}
     >
       <h2 id="delete-evaluation-title">
-        <Trash2 size={19} />
+        <Trash2 size={16} />
         删除{target.kind}
       </h2>
       <p className="delete-run-task">
