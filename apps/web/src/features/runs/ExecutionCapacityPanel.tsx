@@ -3,6 +3,7 @@ import { fetchApi } from '../../shared/api'
 import { LoaderCircle, Microchip, Save } from 'lucide-react'
 import './ExecutionCapacityPanel.css'
 import { parseCapacityDraft, type CapacityConfiguration, type CapacityDraft } from './executionCapacityConfig'
+import { shown } from '../../shared/display'
 
 type CapacityTask = {
   id: string
@@ -381,7 +382,7 @@ export default function ExecutionCapacityPanel({ refreshToken = 0 }: { refreshTo
         </h2>
         <p className="capacity-updated">
           {updatedAt ? `最近读取 ${updatedAt.toLocaleTimeString('zh-CN', { hour12: false })}` : '尚未取得容量状态'}
-          {busy || paused ? '，活动、等待或资源暂停期间每 5 秒刷新' : '，可手动刷新查看新任务'}
+          {busy || paused ? '，每 5 秒刷新' : ''}
         </p>
         {loading && <LoaderCircle size={14} className="spin" aria-label="正在刷新容量" />}
       </div>
@@ -469,7 +470,7 @@ export default function ExecutionCapacityPanel({ refreshToken = 0 }: { refreshTo
                     </span>
                     <span className="capacity-gpu-name">
                       <strong>GPU {device.index}</strong>
-                      <small>{device.name}</small>
+                      <small>{shown(device.name)}</small>
                     </span>
                     <span className={`badge ${task ? 'status-running' : 'status-queued'}`}>
                       {task ? '已分配' : '空闲'}
@@ -499,17 +500,15 @@ export default function ExecutionCapacityPanel({ refreshToken = 0 }: { refreshTo
           </div>
         )}
         {snapshot?.gpu_discovery_error && (
-          <p className="capacity-message" role="status">
-            GPU 探测结果：{snapshot.gpu_discovery_error}
+          <p className="capacity-message error" role="status">
+            GPU 探测失败：{snapshot.gpu_discovery_error}
           </p>
         )}
         {hasTaskStatus && snapshot && <CapacityLeases active={snapshot.active} waiting={snapshot.waiting} />}
         <section className="section-panel capacity-budget-panel" aria-labelledby="capacity-budget-title">
           <div className="section-heading">
-            <div>
-              <h2 id="capacity-budget-title">执行预算</h2>
-              <p>自动发现当前机器或容器的资源，按任务预留 CPU、RAM、显存和临时存储</p>
-            </div>
+            <h2 id="capacity-budget-title">执行预算</h2>
+            {dirty && <span className="unsaved-label">有未保存更改</span>}
           </div>
           <form onSubmit={(event) => void save(event)}>
             <fieldset
@@ -517,7 +516,7 @@ export default function ExecutionCapacityPanel({ refreshToken = 0 }: { refreshTo
               disabled={!ready || busy || saving || loading}
               aria-describedby="capacity-budget-help"
             >
-              <legend>本机执行预算{dirty && <span className="unsaved-label">有未保存更改</span>}</legend>
+              <legend className="sr-only">本机执行预算</legend>
               <div className="capacity-options">
                 <label>
                   <span>自动发现 CPU</span>
@@ -663,12 +662,15 @@ export default function ExecutionCapacityPanel({ refreshToken = 0 }: { refreshTo
                 </label>
               </div>
             </fieldset>
-            <p id="capacity-budget-help" className="capacity-help">
-              每个任务同时预留 CPU、RAM、临时存储和所需整卡 GPU。原生 CPU 自动预算按 GPU 池数量均分；无 GPU 时每任务一个
-              CPU。自动内存预算按任务 CPU 占比划分，属于调度预算，并非模型实测峰值；可信执行 profile
-              和模型最低需求不能被这里的较小配置覆盖。GPU 空闲显存门槛仅检查启动条件。RAM
-              与临时存储在本机采用合作式记账，不强制限制进程使用量，也不保证不会 OOM；当前面板显示单机或单个容器的资源。
-            </p>
+            <details id="capacity-budget-help" className="capacity-help">
+              <summary>预算规则</summary>
+              <p>
+                每个任务同时预留 CPU、RAM、临时存储和所需整卡 GPU。原生 CPU 自动预算按 GPU 池数量均分；无 GPU
+                时每任务一个 CPU。自动内存预算按任务 CPU 占比划分，属于调度预算，并非模型实测峰值；可信执行 profile
+                和模型最低需求不能被这里的较小配置覆盖。GPU 空闲显存门槛仅检查启动条件。RAM
+                与临时存储在本机采用合作式记账，不强制限制进程使用量，也不保证不会 OOM。
+              </p>
+            </details>
             {dirty && !configuration && (
               <p className="capacity-message error" role="alert">
                 CPU、RAM、临时存储和最低显存预算须为正整数，每任务预算不能超过手动总预算；显存门槛可为 0，GPU
@@ -683,9 +685,7 @@ export default function ExecutionCapacityPanel({ refreshToken = 0 }: { refreshTo
                     ? '有活动或等待任务时无法修改，请等待队列空闲。'
                     : !ready
                       ? '容量状态可用后才能修改。'
-                      : dirty
-                        ? '刷新状态会保留尚未保存的选择。'
-                        : '队列空闲时可调整预算。'}
+                      : null}
               </p>
               <button
                 className="button primary"

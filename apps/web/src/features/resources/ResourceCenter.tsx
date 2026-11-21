@@ -19,6 +19,7 @@ import { assetTypes, capabilityKey } from './asset-capabilities'
 import type { AssetCapabilityPage, AssetCapabilitySummary, AssetType } from './asset-capabilities'
 import { loadAllResourcePages } from './resource-pages'
 import type { ResourcePageResult } from './resource-pages'
+import { shown } from '../../shared/display'
 
 const AssetPreview = lazy(() => import('./AssetPreview'))
 const CaptureCenter = lazy(() => import('../generation/CaptureCenter'))
@@ -421,7 +422,7 @@ function ResourceForm({
         )}
         {options.map((item) => (
           <option key={item.version_id} value={item.version_id}>
-            {item.name} / v{item.revision} / {item.version_id}
+            {shown(item.name)} / v{item.revision} / {item.version_id}
           </option>
         ))}
       </select>
@@ -434,7 +435,7 @@ function ResourceForm({
       aria-label={`${base ? '登记新版本' : '创建'}${kindName(kind)}`}
     >
       <div className="registry-panel-header">
-        <h3>{base ? `登记「${base.name}」的新版本` : `登记${kindName(kind)}`}</h3>
+        <h3>{base ? `登记「${shown(base.name)}」的新版本` : `登记${kindName(kind)}`}</h3>
         <button type="button" className="text-button" onClick={onClose} disabled={busy} aria-label="关闭登记表单">
           <X size={17} />
         </button>
@@ -1416,77 +1417,80 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
       )}
       {listing && (
         <>
-          <div className="resource-library-heading">
-            <h3 className="sr-only">{kindName(kind)}库</h3>
-            <div className="registry-actions">
-              {kind === 'task' && (
-                <button className="button secondary" disabled={busy} onClick={() => go('tasks', { start: 'template' })}>
-                  从模板开始
-                </button>
-              )}
-              {kind === 'task' && (
-                <button className="button primary" disabled={busy} onClick={() => go('scenes')}>
-                  选择场景创建任务
-                </button>
-              )}
-              {kind === 'instance' && (
-                <button className="button primary" disabled={busy} onClick={() => go('tasks')}>
-                  选择任务采样实例
-                </button>
-              )}
-              <button className="button secondary" disabled={busy} onClick={() => openForm(null)}>
-                <Plus size={16} />
-                {['task', 'instance'].includes(kind) ? '高级元数据登记' : `登记${kindName(kind)}`}
-              </button>
-            </div>
-          </div>
-          <form
-            className="registry-toolbar"
-            onSubmit={(event) => {
-              event.preventDefault()
-              if (!busy) {
-                setFilters({ query, tag })
-                setPage(1)
-              }
-            }}
-          >
-            <label>
-              搜索名称与说明
-              <input value={query} onChange={(event) => setQuery(event.target.value)} disabled={busy} />
-            </label>
-            <label>
-              标签
-              <input value={tag} onChange={(event) => setTag(event.target.value)} disabled={busy} />
-            </label>
-            {kind === 'asset' && (
-              <label>
-                资产类型
-                <select
-                  aria-label="筛选资产类型"
-                  value={assetType}
-                  disabled={busy}
-                  onChange={(event) => {
-                    setAssetType(event.target.value as AssetType | '')
-                    setPage(1)
-                  }}
-                >
-                  <option value="">全部类型</option>
-                  {Object.entries(assetTypes).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <button className="button secondary" disabled={busy}>
-              查询
-            </button>
-          </form>
           <section className="registry-panel" aria-label={`${kindName(kind)}列表`}>
-            <div className="registry-panel-header">
-              <h3>{kinds.find((item) => item.id === kind)?.description}</h3>
-              <span>{list?.total ?? '—'} 条登记</span>
+            <h3 className="sr-only">{kindName(kind)}库</h3>
+            <div className="registry-panel-header resource-library-header">
+              <form
+                className="resource-library-filters"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  if (!busy) {
+                    setFilters({ query, tag })
+                    setPage(1)
+                  }
+                }}
+              >
+                <input
+                  aria-label="搜索名称与说明"
+                  placeholder="搜索名称与说明"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  disabled={busy}
+                />
+                <input
+                  aria-label="标签"
+                  placeholder="标签"
+                  value={tag}
+                  onChange={(event) => setTag(event.target.value)}
+                  disabled={busy}
+                />
+                {kind === 'asset' && (
+                  <select
+                    aria-label="筛选资产类型"
+                    value={assetType}
+                    disabled={busy}
+                    onChange={(event) => {
+                      setAssetType(event.target.value as AssetType | '')
+                      setPage(1)
+                    }}
+                  >
+                    <option value="">全部类型</option>
+                    {Object.entries(assetTypes).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <button className="button secondary" disabled={busy}>
+                  查询
+                </button>
+              </form>
+              <div className="registry-actions">
+                {kind === 'task' && (
+                  <button
+                    className="button secondary"
+                    disabled={busy}
+                    onClick={() => go('tasks', { start: 'template' })}
+                  >
+                    从模板开始
+                  </button>
+                )}
+                <button className="button secondary" disabled={busy} onClick={() => openForm(null)}>
+                  <Plus size={16} />
+                  {['task', 'instance'].includes(kind) ? '登记元数据' : `登记${kindName(kind)}`}
+                </button>
+                {kind === 'task' && (
+                  <button className="button primary" disabled={busy} onClick={() => go('scenes')}>
+                    选择场景创建任务
+                  </button>
+                )}
+                {kind === 'instance' && (
+                  <button className="button primary" disabled={busy} onClick={() => go('tasks')}>
+                    选择任务采样实例
+                  </button>
+                )}
+              </div>
             </div>
             {loading ? (
               <p className="registry-loading" role="status">
@@ -1525,7 +1529,7 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
                         onClick={() => choose(item)}
                       >
                         <div className="registry-item-title">
-                          <strong>{item.name}</strong>
+                          <strong>{shown(item.name)}</strong>
                           <small>v{item.revision}</small>
                         </div>
                         <p>{item.description || kinds.find((value) => value.id === item.kind)?.description}</p>
@@ -1545,12 +1549,11 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
               <div className="registry-empty">
                 <Box size={26} />
                 <strong>暂无匹配的{kindName(kind)}</strong>
-                <p>登记资源或从模板开始。</p>
               </div>
             )}
             <div className="registry-pagination">
               <span>
-                第 {page} / {Math.max(1, list?.total_pages || 1)} 页
+                共 {list?.total ?? '—'} 条，第 {page} / {Math.max(1, list?.total_pages || 1)} 页
               </span>
               <div className="registry-actions">
                 <button

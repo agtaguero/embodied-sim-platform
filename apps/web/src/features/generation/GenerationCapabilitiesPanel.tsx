@@ -6,6 +6,7 @@ import type { GenerationDestination, GenerationEntrypoint } from './generation-n
 import './generation-capabilities.css'
 import { navigateWorkspace, useWorkspaceRoute } from '../../shared/workspace-navigation'
 import { useDataDraft } from '../data/data-workspace-state'
+import { shown } from '../../shared/display'
 
 type RouteId = 'expert' | 'replay' | 'augmentation'
 type OfficialStatus = 'unknown' | 'documented' | 'not_found' | 'not_provided' | 'debug_only'
@@ -173,22 +174,15 @@ export default function GenerationCapabilitiesPanel({
   return (
     <section className="section-panel generation-capabilities" aria-label="三类原生方法能力索引">
       <div className="section-heading">
-        <div>
-          <h2>
-            任务级三类原生方法能力索引 <span className="count-badge">{index.data?.total ?? '—'}</span>
-          </h2>
-          <p>同一任务下比较原生专家、回放和扩增，再定位已有表单。</p>
-        </div>
+        <h2>
+          方法能力索引 <span className="count-badge">{index.data?.total ?? '—'}</span>
+        </h2>
         <button className="text-button" disabled={index.refreshing} onClick={() => void index.refresh()}>
           <RefreshCw size={14} className={index.refreshing ? 'spin' : ''} />
           刷新索引
         </button>
       </div>
       <div className="capability-content">
-        <p className="capability-notice">
-          这是只读能力索引。可配置仍需在冻结与执行前复核；未确认不代表官方不支持。官方专家策略（含
-          PPO）归入专家方法；示范回放不计为新增独立示范。
-        </p>
         <form
           className="capability-filters"
           onSubmit={(event) => {
@@ -196,42 +190,40 @@ export default function GenerationCapabilitiesPanel({
             change({ q: query.trim(), catalog_page: '1', task_key: undefined })
           }}
         >
-          <label>
-            搜索任务
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="任务名称或 ID" />
-          </label>
-          <label>
-            任务目录
-            <select
-              value={benchmark}
-              onChange={(event) => {
-                change({ benchmark_id: event.target.value, catalog_page: '1', task_key: undefined })
-              }}
-            >
-              <option value="">全部目录</option>
-              {index.data?.benchmarks.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name} / {item.total_tasks} 个任务{item.deferred ? '，用户暂缓' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            筛选路线
-            <select
-              value={route}
-              onChange={(event) => {
-                change({ route: event.target.value, catalog_page: '1', task_key: undefined })
-              }}
-            >
-              <option value="">全部路线</option>
-              {routes.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <input
+            aria-label="搜索任务"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="搜索任务名称或 ID"
+          />
+          <select
+            aria-label="任务目录"
+            value={benchmark}
+            onChange={(event) => {
+              change({ benchmark_id: event.target.value, catalog_page: '1', task_key: undefined })
+            }}
+          >
+            <option value="">全部目录</option>
+            {index.data?.benchmarks.map((item) => (
+              <option key={item.id} value={item.id}>
+                {shown(item.name)} / {item.total_tasks} 个任务{item.deferred ? '，用户暂缓' : ''}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="筛选路线"
+            value={route}
+            onChange={(event) => {
+              change({ route: event.target.value, catalog_page: '1', task_key: undefined })
+            }}
+          >
+            <option value="">全部路线</option>
+            {routes.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
+          </select>
           <button className="button secondary" type="submit">
             <Search size={14} />
             查询
@@ -260,86 +252,6 @@ export default function GenerationCapabilitiesPanel({
             </ul>
           </div>
         )}
-        {!!index.data?.scope_decisions?.length && (
-          <div className="capability-scope">
-            {index.data.scope_decisions.map((decision) => (
-              <p key={decision.benchmark_id}>
-                <strong>
-                  {decision.benchmark_id} / {decision.state === 'user_deferred' ? '用户暂缓' : '当前纳入范围'}
-                </strong>
-                {decision.decided_on && `（${decision.decided_on}）`}：{decision.reason}
-              </p>
-            ))}
-          </div>
-        )}
-        {!!index.data?.native_methods?.length && (
-          <section className="native-method-matrix" aria-label="六基准原生方法支持状态">
-            <h3>官方提供、平台接入与当前验证</h3>
-            <p>
-              按锁定版本核实（{index.data.native_methods_reviewed_on || '日期待确认'}
-              ）。接入不等于验收通过；数量以任务／机器人／控制模式配方为单位。执行前仍须预检。
-            </p>
-            <div className="native-benchmark-grid">
-              {index.data.native_methods
-                .filter((item) => !benchmark || item.id === benchmark)
-                .map((item) => (
-                  <article key={item.id}>
-                    <h4>{item.id}</h4>
-                    <p className="native-version">锁定版本：{item.version}</p>
-                    {item.methods.map((method) => (
-                      <div className="native-method-summary" key={method.route}>
-                        <strong>{routes.find((route) => route.id === method.route)?.label}</strong>
-                        <dl>
-                          <dt>官方提供</dt>
-                          <dd>{officialStatuses[method.official.status]}</dd>
-                          <dt>平台接入</dt>
-                          <dd>
-                            {method.integrated_recipe_count
-                              ? `${method.integrated_task_count} 个任务，${method.integrated_recipe_count} 项配方`
-                              : '尚未接入'}
-                          </dd>
-                          <dt>当前验证</dt>
-                          <dd>
-                            {method.integrated_recipe_count === 0
-                              ? '无接入项'
-                              : ['stale', 'unknown'].includes(verification(method.verification_state))
-                                ? verificationLabels[verification(method.verification_state)]
-                                : `${method.verified_recipe_count} / ${method.integrated_recipe_count} 项通过`}
-                          </dd>
-                        </dl>
-                        <p>{method.official.note}</p>
-                        <details>
-                          <summary>锁定来源与接入范围</summary>
-                          <ul>
-                            {method.official.evidence.map((source) => (
-                              <li key={source.path}>
-                                <a href={source.url} target="_blank" rel="noreferrer">
-                                  {source.path}
-                                </a>
-                                <small>SHA-256：{source.sha256}</small>
-                              </li>
-                            ))}
-                          </ul>
-                          {!!method.bindings.length && (
-                            <ul>
-                              {method.bindings.map((binding) => (
-                                <li key={binding.id}>
-                                  {binding.task_id} /{' '}
-                                  {Array.isArray(binding.robot_id) ? binding.robot_id.join(' + ') : binding.robot_id} /{' '}
-                                  {binding.control_mode}
-                                  <small>{verificationLabels[verification(binding.current_verification)]}</small>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </details>
-                      </div>
-                    ))}
-                  </article>
-                ))}
-            </div>
-          </section>
-        )}
         {error && (
           <div className="generation-error" role="alert">
             能力索引读取失败：{error}。{index.data?.items.length ? '当前保留上次读取的内容。' : ''}
@@ -354,17 +266,17 @@ export default function GenerationCapabilitiesPanel({
           </p>
         )}
         {!index.loading && !isPending && !error && !index.data?.items.length && (
-          <p className="generation-empty">没有匹配的任务。可调整搜索或目录筛选；目录缺项不表示官方不支持。</p>
+          <p className="generation-empty">没有匹配的任务</p>
         )}
         <div className="data-route-picker">
           <label>
-            选择要比较路线的任务
+            对照任务
             <select
               aria-label="选择路线任务"
               value={selectedId}
               onChange={(event) => change({ task_key: event.target.value })}
             >
-              <option value="">请选择任务，不会自动选取第一项</option>
+              <option value="">选择任务</option>
               {selectedId && !index.data?.items.some((task) => task.id === selectedId) && (
                 <option value={selectedId}>所选任务不在本页：{selectedId}</option>
               )}
@@ -378,9 +290,6 @@ export default function GenerationCapabilitiesPanel({
         </div>
         {!!index.data && index.data.total > 0 && (
           <Pagination page={page} total={index.data.total} pageSize={pageSize} onPageChange={setPage} />
-        )}
-        {!selectedId && (
-          <p className="generation-empty">先选择任务目录，再选择具体任务。此处只展开当前任务的原生专家、回放和扩增。</p>
         )}
         {selectedId && !isPending && !index.data?.items.some((task) => task.id === selectedId) && (
           <p role="status">指定任务不在当前结果页。请调整筛选或分页；没有替换为其他任务。</p>
@@ -494,6 +403,89 @@ export default function GenerationCapabilitiesPanel({
               </article>
             ))}
         </div>
+        <details className="capability-overview">
+          <summary>六基准原生方法支持状态</summary>
+          {!!index.data?.scope_decisions?.length && (
+            <div className="capability-scope">
+              {index.data.scope_decisions.map((decision) => (
+                <p key={decision.benchmark_id}>
+                  <strong>
+                    {decision.benchmark_id} / {decision.state === 'user_deferred' ? '用户暂缓' : '当前纳入范围'}
+                  </strong>
+                  {decision.decided_on && `（${decision.decided_on}）`}：{decision.reason}
+                </p>
+              ))}
+            </div>
+          )}
+          {!!index.data?.native_methods?.length && (
+            <section className="native-method-matrix" aria-label="六基准原生方法支持状态">
+              <h3>官方提供、平台接入与当前验证</h3>
+              <p>
+                按锁定版本核实（{index.data.native_methods_reviewed_on || '日期待确认'}
+                ），接入不等于验收通过。
+              </p>
+              <div className="native-benchmark-grid">
+                {index.data.native_methods
+                  .filter((item) => !benchmark || item.id === benchmark)
+                  .map((item) => (
+                    <article key={item.id}>
+                      <h4>{item.id}</h4>
+                      <p className="native-version">锁定版本：{item.version}</p>
+                      {item.methods.map((method) => (
+                        <div className="native-method-summary" key={method.route}>
+                          <strong>{routes.find((route) => route.id === method.route)?.label}</strong>
+                          <dl>
+                            <dt>官方提供</dt>
+                            <dd>{officialStatuses[method.official.status]}</dd>
+                            <dt>平台接入</dt>
+                            <dd>
+                              {method.integrated_recipe_count
+                                ? `${method.integrated_task_count} 个任务，${method.integrated_recipe_count} 项配方`
+                                : '尚未接入'}
+                            </dd>
+                            <dt>当前验证</dt>
+                            <dd>
+                              {method.integrated_recipe_count === 0
+                                ? '无接入项'
+                                : ['stale', 'unknown'].includes(verification(method.verification_state))
+                                  ? verificationLabels[verification(method.verification_state)]
+                                  : `${method.verified_recipe_count} / ${method.integrated_recipe_count} 项通过`}
+                            </dd>
+                          </dl>
+                          <p>{method.official.note}</p>
+                          <details>
+                            <summary>锁定来源与接入范围</summary>
+                            <ul>
+                              {method.official.evidence.map((source) => (
+                                <li key={source.path}>
+                                  <a href={source.url} target="_blank" rel="noreferrer">
+                                    {source.path}
+                                  </a>
+                                  <small>SHA-256：{source.sha256}</small>
+                                </li>
+                              ))}
+                            </ul>
+                            {!!method.bindings.length && (
+                              <ul>
+                                {method.bindings.map((binding) => (
+                                  <li key={binding.id}>
+                                    {binding.task_id} /{' '}
+                                    {Array.isArray(binding.robot_id) ? binding.robot_id.join(' + ') : binding.robot_id}{' '}
+                                    / {binding.control_mode}
+                                    <small>{verificationLabels[verification(binding.current_verification)]}</small>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </details>
+                        </div>
+                      ))}
+                    </article>
+                  ))}
+              </div>
+            </section>
+          )}
+        </details>
         {!!index.data?.notes?.length && (
           <details className="capability-notes">
             <summary>目录范围与限制</summary>

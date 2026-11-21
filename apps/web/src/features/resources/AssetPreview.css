@@ -87,7 +87,7 @@
   padding: 10px 12px;
   border: 0.5px solid var(--warning-border);
   border-radius: var(--radius-2);
-  background: var(--surface-subtle);
+  background: var(--warning-soft);
   color: var(--warning-text);
   font-size: var(--font-size-1);
   overflow-wrap: anywhere;

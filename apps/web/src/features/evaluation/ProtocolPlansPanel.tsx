@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Copy, Plus, RefreshCw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Copy, Plus } from 'lucide-react'
 import { api } from '../../shared/api'
 import DeleteEvaluationDialog, { DeletedEvaluationNotice, type EvaluationDeleteTarget } from './DeleteEvaluationDialog'
 import { navigateWorkspace, registerWorkspaceGuard, workspaceHref } from '../../shared/workspace-navigation'
@@ -9,6 +9,7 @@ import { protocolInfo, planAvailability } from './protocol-plan-status'
 import { coverageLabel, displayValue, parameterFields, recordEndpoint } from './protocol-plan-types'
 import type { Page, PlanCase, PlanSource, ProtocolSummary, RecordKind, SavedPlan } from './protocol-plan-types'
 import './protocol-plans.css'
+import { shown } from '../../shared/display'
 
 const size = 12
 const failure = (error: unknown) => (error instanceof Error ? error.message : '请求失败，请重试')
@@ -193,27 +194,21 @@ export default function ProtocolPlansPanel({
   }
   return (
     <section className="protocol-workspace" aria-label="评测方案工作区">
-      <div className="pp-toolbar">
-        <div>
-          {page === 'list' ? (
-            <>
-              <h2>方案与任务集</h2>
-              <p>方案固定一次评测的协议、范围和参数；任务集用于复用这些选择。</p>
-            </>
-          ) : (
-            <button className="text-button" onClick={back}>
-              <ArrowLeft size={16} />
-              返回{kind === 'task_set' ? '任务集' : '方案列表'}
+      <h2 className="sr-only">方案与任务集</h2>
+      {page !== 'list' && (
+        <div className="pp-toolbar">
+          <button className="text-button" onClick={back}>
+            <ArrowLeft size={16} />
+            返回{kind === 'task_set' ? '任务集' : '方案列表'}
+          </button>
+          {page !== 'new' && (
+            <button className="button primary" onClick={() => go({ page: 'new' })}>
+              <Plus size={16} />
+              新建评测方案
             </button>
           )}
         </div>
-        {page !== 'new' && (
-          <button className="button primary" onClick={() => go({ page: 'new' })}>
-            <Plus size={16} />
-            新建评测方案
-          </button>
-        )}
-      </div>
+      )}
       {notice && page !== 'new' && (
         <p className="pp-notice" role="status">
           {notice}
@@ -251,12 +246,9 @@ export default function ProtocolPlansPanel({
                 <option value="all">全部</option>
               </select>
             </label>
-            <button
-              className="button secondary"
-              aria-label="刷新方案列表"
-              onClick={() => setRevision((old) => old + 1)}
-            >
-              <RefreshCw size={15} />
+            <button className="button primary" onClick={() => go({ page: 'new' })}>
+              <Plus size={16} />
+              新建评测方案
             </button>
           </div>
           {list.error ? (
@@ -278,11 +270,6 @@ export default function ProtocolPlansPanel({
                       ? '尚无评测方案'
                       : '尚无可复用任务集'}
               </h3>
-              <p>
-                {kind === 'plan'
-                  ? '选择协议和评测范围，确认后保存为固定方案。'
-                  : '新建时将选择保存为任务集，之后可复用到新的评测方案。'}
-              </p>
               {offset > 0 && (
                 <button className="button secondary" onClick={() => go({ kind, filter })}>
                   返回第一页
@@ -312,7 +299,7 @@ export default function ProtocolPlansPanel({
                             className="text-button pp-record-name"
                             onClick={() => go(kind === 'plan' ? { plan: record.id } : { set: record.id })}
                           >
-                            {record.name}
+                            {shown(record.name)}
                           </button>
                           <small>{info.title}</small>
                         </td>
@@ -339,7 +326,7 @@ export default function ProtocolPlansPanel({
                           {!record.deleted && (
                             <button
                               className="text-button delete-run-button"
-                              aria-label={`删除${kind === 'plan' ? '方案' : '任务集'} ${record.name}`}
+                              aria-label={`删除${kind === 'plan' ? '方案' : '任务集'} ${shown(record.name)}`}
                               disabled={busy}
                               onClick={() => askDelete(record)}
                             >
@@ -495,7 +482,7 @@ function ProtocolPlanDetails({
       <div className="pp-detail-heading">
         <div>
           <span className="pp-kicker">{kind === 'plan' ? '已保存方案，只读快照' : '可复用任务集，只读快照'}</span>
-          <h2>{record.name}</h2>
+          <h2>{shown(record.name)}</h2>
           <p>
             {info.title} / {time(record.created_at)}
           </p>

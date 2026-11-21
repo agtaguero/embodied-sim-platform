@@ -24,6 +24,7 @@ import '../data/data-workspace.css'
 import { needsDataset, useSourceDatasets } from './source-datasets'
 import GenerationTasksPanel from './GenerationTasksPanel'
 import './generation-workspace.css'
+import { shown } from '../../shared/display'
 
 type Recipe = {
   id: string
@@ -736,7 +737,7 @@ function GenerationForm({
       <div>
         <dt>生成方式</dt>
         <dd>
-          {methodName} / {recipe.name} / {recipe.backend_id}
+          {methodName} / {shown(recipe.name)} / {recipe.backend_id}
         </dd>
       </div>
       {requiresSource && (
@@ -767,13 +768,10 @@ function GenerationForm({
     <>
       <section id="generation-recipe-entry" className="section-panel generation-entry-target generation-wizard">
         <div className="section-heading">
-          <div>
-            <h2>
-              <FlaskConical size={18} />
-              新建数据合成
-            </h2>
-            <p>从任务出发选择原生生成方式；预检冻结计划后提交，执行前重新核验依赖。配置草稿在本次页面会话内保留。</p>
-          </div>
+          <h2>
+            <FlaskConical size={16} />
+            新建数据合成
+          </h2>
           <button className="text-button" disabled={refreshing} onClick={refreshRecipes}>
             <RefreshCw size={14} className={refreshing ? 'spin' : ''} />
             刷新配方
@@ -792,10 +790,7 @@ function GenerationForm({
                   onClick={() => setStep(number)}
                 >
                   <span className="wizard-step-index">{state === 'done' ? <Check size={14} /> : number}</span>
-                  <span className="wizard-step-label">
-                    <small>步骤 {number}</small>
-                    {label}
-                  </span>
+                  <span className="wizard-step-label">{label}</span>
                 </button>
               </li>
             )
@@ -815,7 +810,8 @@ function GenerationForm({
               : checkedAt
                 ? `${historical ? '历史展示快照，上次检查' : '配方检查时间'}：${date(checkedAt)}。`
                 : '配方尚未完成检查。'}
-            {checkedAt && checking && ` 上次检查：${date(checkedAt)}。`} 冻结计划和执行前会再次核验。
+            {checkedAt && checking && ` 上次检查：${date(checkedAt)}。`}
+            {(checking || historical) && ' 冻结计划和执行前会再次核验。'}
           </p>
           {catalogError && <ResourceError text={`配方检查失败：${catalogError}`} onRetry={refreshRecipes} />}
           {current === 1 && (
@@ -878,7 +874,7 @@ function GenerationForm({
                   {generationMethods
                     .map((item) => ({ ...item, count: taskRecipes.filter((row) => row.method === item.id).length }))
                     .filter((item) => item.count)
-                    .map((item) => `${item.name} ${item.count} 项`)
+                    .map((item) => `${shown(item.name)} ${item.count} 项`)
                     .join(' / ')}
                 </p>
               )}
@@ -932,7 +928,7 @@ function GenerationForm({
                         setEntryNotice('')
                       }}
                     >
-                      <strong>{item.name}</strong>
+                      <strong>{shown(item.name)}</strong>
                       <span>{item.text}</span>
                       <small>{count ? `${count} 项配方` : '该任务未接入'}</small>
                     </button>
@@ -956,7 +952,7 @@ function GenerationForm({
                     )}
                     {choices.map((item) => (
                       <option key={item.id} value={item.id}>
-                        {item.name} / {item.backend_id}
+                        {shown(item.name)} / {item.backend_id}
                         {!item.available ? '（待就绪）' : ''}
                       </option>
                     ))}

@@ -1,6 +1,7 @@
 import { useRegistryResource } from './external-models'
 import { workspaceHref } from '../../shared/workspace-navigation'
 import './NativeModelBindings.css'
+import { shown } from '../../shared/display'
 
 const benchmarks = [
   {
@@ -69,7 +70,7 @@ export default function NativeModelBindings({
             aria-pressed={item.id === benchmark.id}
             onClick={() => onBenchmark(item.id)}
           >
-            {item.name}
+            {shown(item.name)}
           </button>
         ))}
       </nav>
@@ -137,7 +138,7 @@ export default function NativeModelBindings({
           创建固定评测方案
         </a>
         <a className="button primary" href={workspaceHref('evaluation', benchmark.id)}>
-          进入 {benchmark.name} 原生评测
+          进入 {shown(benchmark.name)} 原生评测
         </a>
         <p>在方案中查看版本、任务范围、观测与动作约束；完整验收状态以对应新执行的证据为准。</p>
       </footer>

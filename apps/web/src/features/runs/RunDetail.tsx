@@ -18,6 +18,7 @@ import type { Benchmark, LogLine, Run } from '../../shared/api'
 import { formatTime, isModelEvaluation, completedCount, isActive, Status } from './run-presentation'
 import { EpisodeOverview, Results } from './Results'
 import { Trajectory } from './Trajectory'
+import { shown } from '../../shared/display'
 
 function RetainedEpisodes({ episodes }: { episodes: NonNullable<Run['native_episodes']> }) {
   const [selected, setSelected] = useState(0)
@@ -245,7 +246,7 @@ export function RunDetail({
             className={view === item.id ? 'active' : ''}
           >
             <item.icon size={15} />
-            {item.name}
+            {shown(item.name)}
             {item.id === 'logs' && isActive(run) && <span className="live-dot" />}
           </button>
         ))}

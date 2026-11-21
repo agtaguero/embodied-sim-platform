@@ -39,6 +39,7 @@ import { BatchPanel } from './features/runs/BatchPanel'
 import { RunTable } from './features/runs/RunTable'
 import { RunDetail } from './features/runs/RunDetail'
 import { SystemPanel } from './features/runs/SystemPanel'
+import { shown } from './shared/display'
 
 // Each workspace section is its own chunk, fetched on first visit.
 const ModelCenter = lazy(() => import('./features/models/ModelCenter'))
@@ -371,7 +372,7 @@ export default function App() {
                   }}
                 >
                   <item.icon size={16} />
-                  <span>{item.name}</span>
+                  <span>{shown(item.name)}</span>
                 </a>
                 {section === item.section && secondaryNav(item.section)}
               </div>
@@ -395,7 +396,7 @@ export default function App() {
                   }}
                 >
                   <item.icon size={16} />
-                  <span>{item.name}</span>
+                  <span>{shown(item.name)}</span>
                   {item.section === 'runs' && active > 0 && <span className="nav-count">{active}</span>}
                 </a>
                 {section === item.section &&
@@ -505,7 +506,7 @@ export default function App() {
                 <strong>正在读取工作台</strong>
               </div>
             ) : !overview ? (
-              <Empty icon={Workflow} title="等待本地服务连接" text="数据连接成功后，将显示真实环境、模型与运行记录。" />
+              <Empty icon={Workflow} title="等待本地服务连接" />
             ) : (
               <>
                 {section === 'overview' && (
@@ -531,7 +532,7 @@ export default function App() {
                           {inspectionPending
                             ? '运行环境尚未检查'
                             : blockedBenchmarks.length
-                              ? `${blockedBenchmarks[0].name}${blockedBenchmarks.length > 1 ? ` 等 ${blockedBenchmarks.length} 个` : ''} 需配置`
+                              ? `${shown(blockedBenchmarks[0].name)}${blockedBenchmarks.length > 1 ? ` 等 ${blockedBenchmarks.length} 个` : ''} 需配置`
                               : '全部就绪'}
                         </span>
                       </div>
@@ -542,7 +543,7 @@ export default function App() {
                           {inspectionPending || !system.gpus
                             ? '尚未检查'
                             : system.gpus.length
-                              ? `${system.gpus[0].name}${system.gpus.length > 1 ? ` 等 ${system.gpus.length} 张` : ''}`
+                              ? `${shown(system.gpus[0].name)}${system.gpus.length > 1 ? ` 等 ${system.gpus.length} 张` : ''}`
                               : '未检测到 GPU'}
                         </span>
                       </div>
@@ -556,7 +557,7 @@ export default function App() {
                               <span className="module-icon">
                                 <item.icon size={16} />
                               </span>
-                              {item.name}
+                              {shown(item.name)}
                               <ArrowRight size={14} />
                             </a>
                             <nav className="module-card-links" aria-label={`${item.name}入口`}>
@@ -620,7 +621,7 @@ export default function App() {
                                   )}
                                 </span>
                                 <span className="readiness-text">
-                                  <strong>{benchmark.name}</strong>
+                                  <strong>{shown(benchmark.name)}</strong>
                                   {item.detail && <small>{item.detail}</small>}
                                 </span>
                                 <span className={`readiness-label ${item.state}`}>{item.label}</span>

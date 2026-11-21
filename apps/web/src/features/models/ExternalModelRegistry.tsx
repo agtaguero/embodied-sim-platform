@@ -24,6 +24,7 @@ import type {
   RegistryPage,
 } from './external-models'
 import './external-models.css'
+import { shown } from '../../shared/display'
 
 type ServiceConnection = { endpoint: string; auth: string }
 const size = 10
@@ -187,12 +188,12 @@ export default function ExternalModelRegistry({
     if (resource.data && page > Math.max(1, resource.data.pages)) setPage(Math.max(1, resource.data.pages))
   }, [resource.data, page])
   return (
-    <section className="section-panel external-model-registry" aria-label={`${algorithm.name} 外部模型接入`}>
+    <section className="section-panel external-model-registry" aria-label={`${shown(algorithm.name)} 外部模型接入`}>
       <div className="section-heading">
         <div>
           <h2>
             <Boxes size={19} />
-            {algorithm.name}，外部模型接入
+            {shown(algorithm.name)}，外部模型接入
           </h2>
           <p>按来源建立版本分组，登记固定版本，再连接推理部署。</p>
         </div>
@@ -307,7 +308,7 @@ export default function ExternalModelRegistry({
                       onClick={() => setFamilyId(family.id)}
                     >
                       <span>
-                        <strong>{family.name}</strong>
+                        <strong>{shown(family.name)}</strong>
                         <small>{family.archived ? '已归档' : '查看此算法的固定版本'}</small>
                       </span>
                       <ChevronRight size={16} />
@@ -395,7 +396,7 @@ function FamilyDetail({
           <div className="external-heading">
             <div>
               <h3>
-                {value.name}
+                {shown(value.name)}
                 {value.archived && <span className="badge status-cancelled">已归档</span>}
               </h3>
               <p>{value.description || '暂无说明'}</p>
@@ -500,7 +501,7 @@ function FamilyDetail({
                       >
                         <span>
                           <strong>
-                            v{version.version} / {version.name}
+                            v{version.version} / {shown(version.name)}
                           </strong>
                           <small>
                             {version.descriptor.algorithm} / {version.descriptor.release_id}
@@ -726,7 +727,7 @@ function VersionDetail({
           <div className="external-heading">
             <div>
               <h3>
-                {value.family_name} / v{value.version} / {value.name}
+                {value.family_name} / v{value.version} / {shown(value.name)}
               </h3>
               <code>{value.id}</code>
             </div>

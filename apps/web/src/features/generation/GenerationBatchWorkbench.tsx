@@ -4,6 +4,7 @@ import { navigateWorkspace, useWorkspaceRoute, workspaceHref } from '../../share
 import { dataReturnParams, useDataDraft } from '../data/data-workspace-state'
 import './GenerationBatchWorkbench.css'
 import ListPagination from '../../shared/Pagination'
+import { shown } from '../../shared/display'
 
 type Kind = 'generation' | 'model'
 type Input = { kind: string; id: string; version_id?: string; sha256?: string }
@@ -550,7 +551,7 @@ export default function GenerationBatchWorkbench({
         })
         if (!mounted.current || sequence !== sequences.current.draft) return
         refreshLists()
-        showNotice(`批次 ${value.name} 已冻结，尚未启动`)
+        showNotice(`批次 ${shown(value.name)} 已冻结，尚未启动`)
         if (selectedSequence === sequences.current.selection) selectBatch(value.id, value)
       }
     } catch (error) {
@@ -761,7 +762,7 @@ export default function GenerationBatchWorkbench({
                     <li key={keyOf(item)}>
                       <div>
                         <strong>
-                          {index + 1}. {item.name}
+                          {index + 1}. {shown(item.name)}
                         </strong>
                         <code>{item.plan_id}</code>
                         <span>
@@ -1034,7 +1035,7 @@ export default function GenerationBatchWorkbench({
                       aria-pressed={selectedId === item.id}
                       onClick={() => selectBatch(item.id)}
                     >
-                      <strong>{item.name}</strong>
+                      <strong>{shown(item.name)}</strong>
                       <span>
                         {statusLabel(item.status)} / {item.archived ? '已归档' : '未归档'}
                       </span>
@@ -1089,7 +1090,7 @@ export default function GenerationBatchWorkbench({
             {detail && (
               <>
                 <h4>
-                  {detail.name} / {statusLabel(detail.status)}
+                  {shown(detail.name)} / {statusLabel(detail.status)}
                   {detail.archived ? '，已归档' : ''}
                 </h4>
                 <p>
@@ -1229,7 +1230,7 @@ export default function GenerationBatchWorkbench({
                       >
                         {detail.members.map((member, index) => (
                           <option key={keyOf(member)} value={index}>
-                            {index + 1}. {member.name} / {statusLabel(member.status)}
+                            {index + 1}. {shown(member.name)} / {statusLabel(member.status)}
                           </option>
                         ))}
                       </select>
@@ -1244,7 +1245,7 @@ export default function GenerationBatchWorkbench({
                           <article className="gb-member" key={keyOf(member)}>
                             <div className="gb-heading">
                               <h4>
-                                成员 {memberIndex + 1} / {member.name}
+                                成员 {memberIndex + 1} / {shown(member.name)}
                               </h4>
                               <span>
                                 {statusLabel(member.status)} / {member.settled ? '无待收尾进程' : '尚未完成收尾'}

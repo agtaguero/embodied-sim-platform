@@ -21,14 +21,7 @@ export function Trajectory({
         {result.trajectory_error}
       </p>
     )
-  if (!points.length)
-    return (
-      <Empty
-        icon={Activity}
-        title="暂无观测轨迹"
-        text="执行器提供数值观测记录后，可在这里查看轨迹变化；不生成模拟曲线。"
-      />
-    )
+  if (!points.length) return <Empty icon={Activity} title="暂无观测轨迹" />
   const channels = Math.min(6, Math.max(...points.map((p) => p.values.length)))
   const colors = ['#2b50e0', '#f79009', '#12b76a', '#7a5af8', '#e31b54', '#667085']
   const width = 900,

@@ -5,13 +5,6 @@
   color: var(--accent-text);
   font-size: var(--font-size-2);
 }
-.data-workspace-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-  margin: 12px 0 20px;
-}
 .data-workspace .data-version-choice {
   display: flex;
   flex-wrap: wrap;
@@ -19,30 +12,46 @@
   margin: 16px 0;
 }
 .data-workspace .data-version-choice a {
-  padding: 10px 14px;
+  padding: 8px 12px;
   border: 0.5px solid var(--border);
   border-radius: var(--radius-2);
 }
 .data-draft-note {
-  font-size: var(--font-size-1);
-  color: var(--text-secondary);
   margin: 8px 0 16px;
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
 }
 
 .data-route-picker {
-  margin: 18px 0;
+  margin: 16px 0;
 }
 .data-route-picker label {
   display: grid;
-  gap: 8px;
-  font-size: var(--font-size-2);
-  font-weight: 600;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
+  font-weight: 500;
 }
 .data-route-picker select {
   width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 0.5px solid var(--border);
-  border-radius: var(--radius-2);
   background: var(--surface);
+}
+.data-toolbar {
+  align-items: center;
+}
+.data-toolbar > input {
+  width: 220px;
+}
+.data-toolbar > select {
+  width: 160px;
+}
+.data-toolbar-actions {
+  margin-left: auto;
+}
+.data-workspace-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 16px;
 }

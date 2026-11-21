@@ -1,17 +1,18 @@
 .protocol-workspace {
-  color: var(--text-muted);
-  font-size: var(--font-size-1);
-  line-height: 1.65;
+  color: var(--text);
+  font-size: var(--font-size-2);
+  line-height: 1.5;
 }
 .protocol-workspace h2 {
-  font-size: var(--font-size-3);
-  line-height: 1.5;
-  margin: 0 0 5px;
+  margin: 0 0 4px;
   color: var(--text);
+  font-size: var(--font-size-2);
+  font-weight: 600;
 }
 .protocol-workspace h3 {
+  color: var(--text);
   font-size: var(--font-size-2);
-  color: var(--text-muted);
+  font-weight: 600;
 }
 .protocol-workspace p {
   margin: 6px 0;
@@ -19,18 +20,14 @@
 .protocol-workspace [hidden] {
   display: none !important;
 }
-.protocol-workspace .button {
-  font-size: var(--font-size-2);
-  padding: 9px 13px;
-}
 .pp-toolbar,
 .pp-list-controls,
 .pp-detail-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 18px;
+  gap: 12px;
+  margin-bottom: 16px;
   flex-wrap: wrap;
 }
 .pp-toolbar p,
@@ -39,51 +36,55 @@
 }
 .pp-list-controls {
   justify-content: flex-start;
-  background: var(--surface);
+  padding: 8px 16px;
   border: 0.5px solid var(--border);
   border-radius: var(--radius-3);
-  padding: 14px;
+  background: var(--surface);
 }
 .pp-list-controls nav,
 .pp-detail-tabs {
-  display: flex;
-  gap: 7px;
+  display: inline-flex;
   flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-3);
+  background: var(--surface-muted);
 }
 .pp-list-controls nav {
   margin-right: auto;
 }
 .pp-list-controls nav button,
 .pp-detail-tabs button {
-  font: inherit;
-  padding: 8px 13px;
-  border: 0.5px solid var(--border);
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
   border-radius: var(--radius-2);
-  background: var(--surface);
-  color: var(--text-secondary);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-weight: 500;
   cursor: pointer;
 }
 .pp-list-controls nav button[aria-pressed='true'],
 .pp-detail-tabs button[aria-pressed='true'] {
-  background: var(--accent-soft);
-  color: var(--accent);
-  border-color: var(--accent-border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 0 0 0.5px var(--border);
 }
 .pp-list-controls label {
   display: flex;
-  gap: 10px;
   align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
+  font-weight: 500;
 }
 .protocol-workspace select,
 .protocol-workspace input:not([type='checkbox']):not([type='radio']) {
   max-width: 100%;
   min-width: 0;
-  padding: 9px 10px;
-  border: 0.5px solid var(--border);
-  border-radius: var(--radius-2);
   background: var(--surface);
-  color: var(--text-muted);
-  font: inherit;
+  color: var(--text);
 }
 .pp-table-scroll {
   overflow: auto;
@@ -137,14 +138,12 @@
   white-space: nowrap;
 }
 .pp-status.current {
-  background: var(--surface-muted);
+  background: var(--success-soft);
   color: var(--success-text);
-  border-color: var(--border);
 }
 .pp-status.restricted {
-  background: var(--surface-subtle);
+  background: var(--warning-soft);
   color: var(--warning-text);
-  border-color: var(--border);
 }
 .pp-pagination {
   display: flex;
@@ -179,23 +178,21 @@
 .pp-notice {
   padding: 10px 14px;
   border-radius: var(--radius-2);
-  background: var(--surface-muted);
+  background: var(--success-soft);
   color: var(--success-text);
   margin-bottom: 15px !important;
 }
 .pp-warning {
   padding: 11px 14px;
-  border: 0.5px solid var(--border);
-  background: var(--surface-subtle);
+  background: var(--warning-soft);
   color: var(--warning-text);
   border-radius: var(--radius-2);
 }
 .pp-error,
 .protocol-editor .registry-error {
   padding: 11px 14px;
-  background: var(--surface-subtle);
+  background: var(--danger-soft);
   color: var(--danger-text);
-  border: 0.5px solid var(--border);
   border-radius: var(--radius-2);
   overflow-wrap: anywhere;
 }

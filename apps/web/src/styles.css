@@ -26,11 +26,16 @@ body {
   margin: 0;
   background: var(--bg);
 }
-button,
+button {
+  font: inherit;
+}
+/* Controls keep the body size even inside 12px field labels. */
 input,
 select,
 textarea {
-  font: inherit;
+  font-family: inherit;
+  font-size: var(--font-size-2);
+  line-height: inherit;
 }
 button {
   cursor: pointer;
@@ -243,10 +248,12 @@ select {
   color: var(--text);
 }
 .sidebar-identity small {
-  padding-left: 12px;
   font-size: var(--font-size-1);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+}
+.sidebar-identity:has(.connection-dot) small {
+  padding-left: 12px;
 }
 .connection-dot {
   flex: none;

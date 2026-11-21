@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../shared/api'
+import { shown } from '../../shared/display'
 
 type GCFile = { path: string; size_bytes: number; sha256: string }
 type Deletion = {
@@ -134,7 +135,7 @@ export function ResourceByteGC({
               </div>
               {selected.retained.map((item) => (
                 <p key={item.name} style={{ overflowWrap: 'anywhere' }}>
-                  {item.name}：{item.reason}
+                  {shown(item.name)}：{item.reason}
                 </p>
               ))}
             </details>
@@ -174,7 +175,7 @@ export function ResourceByteGC({
             deletions.map((item) => (
               <details key={item.id}>
                 <summary>
-                  {item.resource.name} / {new Date(item.created_at).toLocaleString()}
+                  {shown(item.resource.name)} / {new Date(item.created_at).toLocaleString()}
                 </summary>
                 <p style={{ overflowWrap: 'anywhere' }}>
                   资源：{item.resource.resource_id}

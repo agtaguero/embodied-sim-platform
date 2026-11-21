@@ -33,6 +33,25 @@
   justify-content: flex-end;
   gap: 12px;
 }
+.resource-library-header {
+  flex-wrap: wrap;
+  padding: 8px 16px;
+}
+.resource-library-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.resource-library-filters input {
+  width: 200px;
+}
+.resource-library-filters input + input {
+  width: 140px;
+}
+.resource-library-filters select {
+  width: 140px;
+}
 .resource-flow {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

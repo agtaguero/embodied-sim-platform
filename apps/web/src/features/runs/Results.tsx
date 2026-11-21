@@ -90,14 +90,7 @@ export function EpisodeOverview({ run, onDetails }: { run: Run; onDetails: () =>
 
 export function Results({ run }: { run: Run }) {
   const result = run.result
-  if (!result?.episodes?.length)
-    return (
-      <Empty
-        icon={Database}
-        title="暂无回合结果"
-        text="运行完成并生成结果后，将显示每个回合的真实奖励、步数与终止原因。"
-      />
-    )
+  if (!result?.episodes?.length) return <Empty icon={Database} title="暂无回合结果" />
   const episodes = result.episodes
   const totalSteps = episodes.reduce((sum, episode) => sum + episode.steps, 0)
   const meanReward = episodes.reduce((sum, episode) => sum + episode.reward, 0) / episodes.length

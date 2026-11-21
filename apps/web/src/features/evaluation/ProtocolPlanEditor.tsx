@@ -11,6 +11,7 @@ import {
   recordEndpoint,
 } from './protocol-plan-types'
 import type { PlanSummary, Protocol, ProtocolSummary, RecordKind, SavedPlan } from './protocol-plan-types'
+import { shown } from '../../shared/display'
 
 type Props = {
   catalog: ProtocolSummary[]
@@ -304,7 +305,7 @@ export default function ProtocolPlanEditor({
       {origin && (
         <div className="protocol-note" aria-label="草稿来源">
           <strong>
-            来源{initialSourceKind.current === 'task_set' ? '任务集' : '固定方案'}：{origin.name}
+            来源{initialSourceKind.current === 'task_set' ? '任务集' : '固定方案'}：{shown(origin.name)}
           </strong>
           <p>来源记录保持只读，本次保存会生成独立的新记录。</p>
           <code>{origin.id}</code>

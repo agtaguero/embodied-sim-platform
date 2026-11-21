@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import { api } from '../../shared/api'
 import type { Reference, Resource } from './ResourceCenter'
 import { sameReference } from '../generation/generation-navigation'
+import { shown } from '../../shared/display'
 
 type Edge = { reference: Reference; label: string }
 type Usage = { source: Reference; path: string }
@@ -98,7 +99,7 @@ export function ResourceReferenceLink({
         </p>
       ) : (
         <button type="button" className="text-button" disabled={busy || !resource} onClick={() => onOpen(reference)}>
-          {resource ? `${resource.name} / v${resource.revision}` : '正在读取固定版本…'}
+          {resource ? `${shown(resource.name)} / v${resource.revision}` : '正在读取固定版本…'}
         </button>
       )}
     </div>
@@ -179,13 +180,13 @@ export default function ResourceRelations({ resource, busy, onOpen, onTrial }: P
           {chain.map((parent) => (
             <span key={parent.version_id}>
               <button className="text-button" disabled={busy} onClick={() => onOpen(asRef(parent))}>
-                {names[parent.kind]}：{parent.name} / v{parent.revision}
+                {names[parent.kind]}：{shown(parent.name)} / v{parent.revision}
               </button>
               <span aria-hidden="true"> → </span>
             </span>
           ))}
           <strong>
-            {names[resource.kind]}：{resource.name} / v{resource.revision}
+            {names[resource.kind]}：{shown(resource.name)} / v{resource.revision}
           </strong>
         </nav>
       )}

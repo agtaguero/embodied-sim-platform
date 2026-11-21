@@ -11,6 +11,7 @@ import type {
   NativeOptions,
   Run,
 } from '../../shared/api'
+import { shown } from '../../shared/display'
 
 export function CreateRunPanel({
   benchmarks,
@@ -238,7 +239,7 @@ export function CreateRunPanel({
             {!benchmarks.length && <option value="">暂无目录</option>}
             {benchmarks.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.name}
+                {shown(item.name)}
               </option>
             ))}
           </select>
@@ -276,7 +277,7 @@ export function CreateRunPanel({
             {!filteredTasks.length && <option value="">没有匹配任务</option>}
             {filteredTasks.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.name}
+                {shown(item.name)}
                 {unchecked ? '（尚未检查）' : taskAvailability(item).available === false ? '（待配置）' : ''}
               </option>
             ))}
@@ -298,7 +299,7 @@ export function CreateRunPanel({
             {!benchmark?.backends.length && <option value="">暂无后端</option>}
             {benchmark?.backends.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.name}
+                {shown(item.name)}
                 {unchecked ? '（尚未检查）' : item.available ? '' : '（待配置）'}
               </option>
             ))}
@@ -341,7 +342,7 @@ export function CreateRunPanel({
               <option value="">原生便捷预设</option>
               {selectedTask?.protocol_presets?.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.name}（{item.max_episode_steps} 步）
+                  {shown(item.name)}（{item.max_episode_steps} 步）
                 </option>
               ))}
             </select>
@@ -419,7 +420,7 @@ export function CreateRunPanel({
             {!benchmark?.policies.length && <option value="">暂无策略</option>}
             {benchmark?.policies.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.name}
+                {shown(item.name)}
               </option>
             ))}
           </select>

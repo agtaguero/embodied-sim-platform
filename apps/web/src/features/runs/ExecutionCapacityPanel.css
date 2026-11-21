@@ -113,7 +113,7 @@
   color: var(--text-muted);
 }
 .capacity-budget-panel form {
-  padding: 0 20px 20px;
+  padding: 0 16px 16px;
 }
 .capacity-budget {
   border: 0;
@@ -129,67 +129,67 @@
   color: var(--text-strong);
 }
 .capacity-budget .unsaved-label {
-  display: inline-block;
-  margin-left: 12px;
   font-size: var(--font-size-1);
   color: var(--warning-text);
 }
 .capacity-options {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px 24px;
 }
 .capacity-options label {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 8px;
-  padding: 12px 14px;
-  border: 0.5px solid var(--border);
-  border-radius: var(--radius);
+  gap: 6px;
   min-width: 0;
 }
 .capacity-options input,
 .capacity-options select {
   width: 100%;
   min-width: 0;
-  height: 38px;
-  padding: 0 10px;
-  border: 0.5px solid var(--border-strong);
-  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
 }
 .capacity-options label:has(> input[type='checkbox']) {
-  flex-direction: row;
+  flex-direction: row-reverse;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
+  gap: 8px;
+  align-self: end;
+  min-height: 32px;
   cursor: pointer;
 }
 .capacity-options input[type='checkbox'] {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   margin: 0;
 }
 .capacity-options .capacity-gpu-input {
   grid-column: 1/-1;
 }
 .capacity-options label > span {
-  font-size: var(--font-size-2);
-  font-weight: 600;
-  color: var(--text-strong);
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
+  font-weight: 500;
 }
 .capacity-budget:disabled label {
   cursor: not-allowed;
   opacity: 0.65;
 }
 .capacity-help {
-  margin: 12px 0 16px;
+  margin: 16px 0;
   font-size: var(--font-size-1);
-  line-height: 1.8;
   color: var(--text-muted);
   overflow-wrap: anywhere;
+}
+.capacity-help > summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+.capacity-help > p {
+  margin-top: 8px;
 }
 .capacity-save-row {
   display: flex;
@@ -201,30 +201,24 @@
 .capacity-save-row p {
   margin: 0;
   font-size: var(--font-size-1);
-  line-height: 1.8;
   color: var(--text-muted);
 }
 .capacity-message {
   margin: 0;
-  padding: 10px 12px;
-  border: 0.5px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  font-size: var(--font-size-2);
-  line-height: 1.7;
-  color: var(--text-secondary);
+  padding: 8px 12px;
+  border-radius: var(--radius-2);
+  background: var(--surface-subtle);
+  color: var(--text-muted);
   overflow-wrap: anywhere;
 }
 form > .capacity-message {
   margin: 14px 0 0;
 }
 .capacity-message.error {
-  border-color: var(--warning-border);
   background: var(--warning-soft);
   color: var(--warning-text);
 }
 .capacity-message.success {
-  border-color: var(--success-border);
   background: var(--success-soft);
   color: var(--success-text);
 }

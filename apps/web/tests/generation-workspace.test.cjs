@@ -27,7 +27,7 @@ test('unified tasks reads one server page even for long histories and preserves 
  const item=batch()
  h.requests[0].resolve({items:[{...item,kind:'batch',units:item.totals.by_unit,outputs:[]},{...job('j'),kind:'generation'}],total:25001,page:1})
  await h.flush()
- assert.equal(h.requests.length,1);assert.match(text(h.tree),/25001/);assert.match(text(h.tree),/完整模型回合/)
+ assert.equal(h.requests.length,1);assert.ok(nodes(h.tree).some(n=>n?.type?.name==='Pagination'&&n.props.total===25001));assert.match(text(h.tree),/完整模型回合/)
  h.unmount()
 })
 test('history errors retry the same filtered page',async()=>{

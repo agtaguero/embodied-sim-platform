@@ -3,6 +3,7 @@ import { FlaskConical, LoaderCircle, Play, Plus, RefreshCw, ShieldCheck, Trash2 
 import { api } from '../../shared/api'
 import type { Resource, Reference } from './ResourceCenter'
 import './NativeResourceWorkbench.css'
+import { shown } from '../../shared/display'
 
 type RuntimeIdentity = { sha256: string; versions: Record<string, string>; sources: Record<string, string> }
 type TrialResult = {
@@ -233,7 +234,7 @@ export function NativeResourceWorkbench({
               {selected && ['task', 'instance'].includes(selected.kind) ? (
                 <>
                   <p className="native-selection">
-                    当前{selected.kind === 'task' ? '任务' : '实例'}：<strong>{selected.name}</strong> / v
+                    当前{selected.kind === 'task' ? '任务' : '实例'}：<strong>{shown(selected.name)}</strong> / v
                     {selected.revision}
                     <code>{selected.version_id}</code>
                   </p>
@@ -503,7 +504,7 @@ function TrialDetail({ trial }: { trial: Trial }) {
               <tbody>
                 {checks.map((check) => (
                   <tr key={check.name}>
-                    <td>{check.name}</td>
+                    <td>{shown(check.name)}</td>
                     <td>
                       {typeof check.value === 'number' ? check.value.toFixed(6) : (check.value ?? '缺失')} {check.unit}
                     </td>

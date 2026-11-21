@@ -1051,13 +1051,7 @@ export default function ProtocolComparisonPanel({
   if (!active) return null
   return (
     <section className="protocol-comparison task-workspace" aria-label="协议执行结果比较">
-      <div className="tw-toolbar">
-        <div>
-          <h2 className="sr-only">结果对比</h2>
-          <p>选择执行记录 → 比较汇总 → 按需查看案例证据</p>
-        </div>
-        <span className="badge status-queued">历史快照，非官方成绩</span>
-      </div>
+      <h2 className="sr-only">结果对比</h2>
       <div className="tw-card">
         <div className="pc-heading">
           <h3>1. 选择执行记录</h3>
@@ -1070,8 +1064,7 @@ export default function ProtocolComparisonPanel({
         {!showPicker && (
           <div className="pc-heading">
             <p className="pc-muted">
-              报告固定包含 {selectedIds.length || visibleSnapshot?.execution_ids.length || '指定'}{' '}
-              份执行。调整选择后需主动生成新报告；当前快照保持不变。
+              报告固定包含 {selectedIds.length || visibleSnapshot?.execution_ids.length || '指定'} 份执行
             </p>
             <button
               className="button secondary"
@@ -1090,7 +1083,6 @@ export default function ProtocolComparisonPanel({
         )}
         {!showPicker && reportLoading && <p role="status">正在恢复指定比较快照…</p>}
         <div aria-label="比较记录选择区" hidden={!showPicker}>
-          <p className="pc-muted">选择 2–4 份冻结执行。历史模型无需处于 READY 状态，不启动执行或探测运行环境。</p>
           <div className="pc-picker-controls">
             <label>
               执行来源
@@ -1133,14 +1125,11 @@ export default function ProtocolComparisonPanel({
               刷新可选执行
             </button>
           </div>
-          <p className="pc-muted">同条件差值只描述当前冻结执行；不代表官方成绩、模型路径等价或完整原生验收通过。</p>
           {route.historical && (
             <p className="pc-warning">此来源已退役，仅可读取已有历史报告。请选择新版原生来源创建对比。</p>
           )}
           {route.scope === 'all' && (
-            <p className="pc-muted">
-              跨方案记录可能采用不同协议、案例范围、初态、种子或捕获条件。只有条件证据齐全且一致、结果完整时才计算差值。
-            </p>
+            <p className="pc-muted">跨方案记录的条件可能不同，仅在条件一致且结果完整时计算差值。</p>
           )}
           {route.error && (
             <p className="tw-error" role="alert">
@@ -1230,7 +1219,7 @@ export default function ProtocolComparisonPanel({
               disabled={!route.offset || listLoading}
               onClick={() => navigate({ offset: String(Math.max(0, route.offset - choicePageSize)) })}
             >
-              上一页可选执行
+              上一页
             </button>
             <span>
               {listLoading
@@ -1242,7 +1231,7 @@ export default function ProtocolComparisonPanel({
               disabled={route.offset + choicePageSize >= listed.total || listLoading}
               onClick={() => navigate({ offset: String(route.offset + choicePageSize) })}
             >
-              下一页可选执行
+              下一页
             </button>
           </div>
           <div className="pc-selected" aria-label="已选比较执行">
@@ -1293,11 +1282,8 @@ export default function ProtocolComparisonPanel({
                 })}
               </ol>
             ) : (
-              <p className="pc-muted">请勾选至少两份执行。</p>
+              <p className="pc-muted">选择 2–4 份冻结执行</p>
             )}
-            <p className="pc-muted">
-              翻页和切换记录范围保留选择；切换方案或来源清空选择与报告。选择与快照保存在链接中，可刷新或后退恢复。
-            </p>
           </div>
           <div className="tw-actions">
             <button
@@ -1319,8 +1305,9 @@ export default function ProtocolComparisonPanel({
                 ? '正在读取并核对执行结果…'
                 : selectedIds.length < 2
                   ? `还需选择 ${2 - selectedIds.length} 份执行`
-                  : '仅在主动生成时创建新快照'}
+                  : '差值仅描述所选冻结执行'}
             </span>
+            <span className="pc-muted">不代表官方成绩</span>
           </div>
           {reportError && (
             <p className="tw-error" role="alert">

@@ -3,14 +3,14 @@
   gap: 20px;
 }
 .generation-body {
-  padding: 0 22px 22px;
-  color: var(--text-muted);
-  font-size: var(--font-size-1);
-  line-height: 1.8;
+  padding: 0 16px 16px;
+  color: var(--text);
+  font-size: var(--font-size-2);
+  line-height: 1.5;
 }
 .generation-body > progress {
   width: 100%;
-  height: 9px;
+  height: 6px;
   accent-color: var(--accent);
 }
 .generation-form-grid {
@@ -22,19 +22,16 @@
 .generation-form-grid > label {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  color: var(--text-secondary);
+  gap: 6px;
+  color: var(--text-muted);
   font-size: var(--font-size-1);
+  font-weight: 500;
 }
 .generation-form-grid select,
 .generation-form-grid input {
   width: 100%;
-  border: 0.5px solid var(--border);
-  border-radius: var(--radius-2);
-  padding: 10px;
   background: var(--surface);
   color: var(--text-secondary);
-  font-size: var(--font-size-1);
 }
 .generation-form-grid small {
   font-size: var(--font-size-1);
@@ -45,16 +42,14 @@
 }
 .generation-recipe-note {
   padding: 12px 15px;
-  background: var(--surface-subtle);
-  border: 0.5px solid var(--border);
+  background: var(--success-soft);
   border-radius: var(--radius-2);
   margin: 16px 0;
   color: var(--success-text);
 }
 .generation-recipe-note.unavailable,
 .generation-recipe-note.partial {
-  background: var(--surface-subtle);
-  border-color: var(--border);
+  background: var(--warning-soft);
   color: var(--warning-text);
 }
 .generation-recipe-note p {
@@ -68,7 +63,7 @@
 .generation-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 .generation-plan-status {
@@ -82,60 +77,60 @@
   width: 100%;
   border-collapse: collapse;
   text-align: left;
-  font-size: var(--font-size-1);
-  line-height: 1.7;
+  font-size: var(--font-size-2);
 }
 .generation-table th {
-  font-weight: 500;
+  height: 36px;
   color: var(--text-muted);
   background: var(--surface-subtle);
+  font-size: var(--font-size-1);
+  font-weight: 500;
   white-space: nowrap;
 }
 .generation-table td,
 .generation-table th {
-  padding: 13px 18px;
-  border-top: 0.5px solid var(--border);
+  padding: 8px 12px;
+  border-bottom: 0.5px solid var(--divider);
 }
 .generation-table td {
-  color: var(--text-muted);
+  color: var(--text);
 }
 .generation-table tr.selected td {
   background: var(--accent-soft);
 }
 .generation-task {
   display: block;
-  background: none;
-  border: 0;
-  text-align: left;
-  color: var(--text-secondary);
-  padding: 0;
   max-width: 330px;
-  font-size: var(--font-size-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: var(--font-size-2);
+  font-weight: 500;
+  text-align: left;
   overflow-wrap: anywhere;
 }
 .generation-task:hover {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .generation-task small {
   display: block;
-  font-size: var(--font-size-1);
+  margin-top: 2px;
   color: var(--text-muted);
-  margin-top: 3px;
+  font-size: var(--font-size-1);
+  font-weight: 400;
 }
 .generation-empty {
-  padding: 28px 20px;
-  text-align: center;
+  padding: 32px 16px;
   color: var(--text-muted);
-  font-size: var(--font-size-1);
-  line-height: 1.8;
+  text-align: center;
 }
 .generation-error {
-  color: var(--danger-text);
-  background: var(--surface-subtle);
-  border: 0.5px solid var(--border);
-  border-radius: var(--radius-2);
-  padding: 10px 12px;
   margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-2);
+  background: var(--danger-soft);
+  color: var(--danger-text);
   overflow-wrap: anywhere;
 }
 .generation-logs {

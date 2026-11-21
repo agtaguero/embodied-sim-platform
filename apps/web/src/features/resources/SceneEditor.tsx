@@ -9,6 +9,7 @@ import type { Geometry, Inspection } from './AssetPreview'
 import type { Reference, Resource } from './ResourceCenter'
 import './SceneEditor.css'
 import { ResourceReferenceLink } from './ResourceRelations'
+import { shown } from '../../shared/display'
 
 type Pose = { position: number[]; quaternion: number[] }
 type Node = Pose & {
@@ -950,7 +951,7 @@ export default function SceneEditor({
       <div className="registry-panel-header">
         <div>
           <h3>
-            <Box size={17} /> 场景组合，{resource.name}
+            <Box size={17} /> 场景组合，{shown(resource.name)}
           </h3>
           <small>当前固定版本 v{resource.revision}，编辑草稿保存为新版本</small>
         </div>
@@ -991,7 +992,7 @@ export default function SceneEditor({
                 <option value="">选择资产</option>
                 {assets.map((item) => (
                   <option value={item.resource_id} key={item.resource_id}>
-                    {item.name} / {String(item.data.format)}
+                    {shown(item.name)} / {String(item.data.format)}
                   </option>
                 ))}
               </select>
@@ -1209,7 +1210,7 @@ export default function SceneEditor({
                       )}
                     {matching.map((item) => (
                       <option key={item.version_id} value={item.version_id}>
-                        {item.name} / v{item.revision}
+                        {shown(item.name)} / v{item.revision}
                       </option>
                     ))}
                   </select>
@@ -1290,7 +1291,7 @@ export default function SceneEditor({
                 />
                 <button
                   className="button secondary"
-                  aria-label={`删除相机 ${camera.name}`}
+                  aria-label={`删除相机 ${shown(camera.name)}`}
                   onClick={() => change({ ...draft, cameras: draft.cameras.filter((_, i) => i !== index) })}
                 >
                   <Trash2 size={14} />
@@ -1375,7 +1376,7 @@ export default function SceneEditor({
                 />
                 <button
                   className="button secondary"
-                  aria-label={`删除灯光 ${light.name}`}
+                  aria-label={`删除灯光 ${shown(light.name)}`}
                   onClick={() => change({ ...draft, lights: draft.lights.filter((_, i) => i !== index) })}
                 >
                   <Trash2 size={14} />

@@ -4,6 +4,7 @@ import { LoaderCircle, Upload } from 'lucide-react'
 import type { GenerationNavigation } from '../generation/generation-navigation'
 import { dataReturnParams } from './data-workspace-state'
 import { navigateWorkspace, useWorkspaceRoute, workspaceHref } from '../../shared/workspace-navigation'
+import { shown } from '../../shared/display'
 
 export default function DataImportPanel({
   navigation,
@@ -92,7 +93,7 @@ export default function DataImportPanel({
         </label>
         {file && (
           <p>
-            {file.name} / {(file.size / 1024 ** 2).toFixed(1)} MiB
+            {shown(file.name)} / {(file.size / 1024 ** 2).toFixed(1)} MiB
           </p>
         )}
         {error && (

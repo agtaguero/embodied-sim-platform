@@ -6,6 +6,7 @@ import { workspaceHref } from '../../shared/workspace-navigation'
 import { comparisonSourceForView } from './protocol-comparison-state'
 import { protocolInfo } from './protocol-plan-status'
 import './NativeEvaluationsPanel.css'
+import { shown } from '../../shared/display'
 
 type Benchmark = 'libero' | 'robodojo' | 'maniskill' | 'simpler' | 'robotwin' | 'robocasa'
 const benchmarks = {
@@ -886,30 +887,28 @@ export default function NativeEvaluationsPanel({
   ].filter(Boolean)
   return (
     <section className="native-eval-workspace" aria-label={`${config.label}评测`}>
-      <header className="native-eval-heading">
-        <div>
-          <p className="native-eval-eyebrow">原生评测，{config.eyebrow}</p>
-          <h2 className="sr-only">{config.label} 任务</h2>
-        </div>
-        {benchmark === 'maniskill' && !id && (
-          <a
-            className="button secondary"
-            href={workspaceHref('capture', 'live', { recipe: 'maniskill.PickCube-v1.capture.v1' })}
-          >
-            打开 PickCube 键鼠采集
-          </a>
-        )}
-        {id && (
-          <button
-            className="button secondary"
-            onClick={() => onNavigate({ execution: undefined, stream: undefined, attempt: undefined })}
-          >
-            <ArrowLeft size={15} aria-hidden="true" />
-            返回任务总览
-          </button>
-        )}
-      </header>
-      <p className="native-eval-note">{config.disclosure}</p>
+      <h2 className="sr-only">{config.label} 任务</h2>
+      {((benchmark === 'maniskill' && !id) || id) && (
+        <header className="native-eval-heading">
+          {benchmark === 'maniskill' && !id && (
+            <a
+              className="button secondary"
+              href={workspaceHref('capture', 'live', { recipe: 'maniskill.PickCube-v1.capture.v1' })}
+            >
+              打开 PickCube 键鼠采集
+            </a>
+          )}
+          {id && (
+            <button
+              className="button secondary"
+              onClick={() => onNavigate({ execution: undefined, stream: undefined, attempt: undefined })}
+            >
+              <ArrowLeft size={15} aria-hidden="true" />
+              返回任务总览
+            </button>
+          )}
+        </header>
+      )}
       {issues.map((issue, i) => (
         <p key={i} className="alert error" role="alert">
           {issue}
@@ -921,15 +920,13 @@ export default function NativeEvaluationsPanel({
           <article className="native-eval-card native-eval-config" aria-label="新建评测任务">
             <header className="native-eval-card-head">
               <h3>新建评测任务</h3>
-              <span className="native-eval-step-hint">选择方案 → 核验 → 冻结</span>
-            </header>
-            <p>
-              先在
-              <a href={workspaceHref('evaluation', 'protocols', { page: 'new', protocol: config.protocols[0] })}>
-                评测方案
+              <a
+                className="text-button"
+                href={workspaceHref('evaluation', 'protocols', { page: 'new', protocol: config.protocols[0] })}
+              >
+                新建评测方案
               </a>
-              中{config.instructions}
-            </p>
+            </header>
             {options.loading && !options.data && <p role="status">正在读取方案和模型资格…</p>}
             {deferred && modelOptions.loading && !modelOptions.data && <p role="status">正在读取策略目录…</p>}
             <div className="native-eval-form">
@@ -948,7 +945,7 @@ export default function NativeEvaluationsPanel({
                     .filter((row) => config.protocols.includes(row.protocol_id) && !row.archived)
                     .map((row) => (
                       <option key={row.id} value={row.id}>
-                        {row.name}
+                        {shown(row.name)}
                       </option>
                     ))}
                 </select>
@@ -962,7 +959,7 @@ export default function NativeEvaluationsPanel({
                       .filter((row) => row.status === 'INSTALLED')
                       .map((row) => (
                         <option key={row.id} value={row.id || ''}>
-                          {row.name} / {(row.robots || row.tasks)?.join('、')}
+                          {shown(row.name)} / {(row.robots || row.tasks)?.join('、')}
                         </option>
                       ))}
                   </select>
@@ -975,7 +972,7 @@ export default function NativeEvaluationsPanel({
                     <option value="">{benchmark === 'libero' ? '选择已有前向记录' : '选择当前前向资格'}</option>
                     {options.data?.models?.items.map((row) => (
                       <option key={row.id || 'uninstalled'} value={row.id || ''} disabled={row.status !== 'READY'}>
-                        {row.name}
+                        {shown(row.name)}
                         {row.id ? ` / ${row.id.slice(0, 8)}` : ''} /{' '}
                         {row.status === 'READY'
                           ? benchmark === 'libero'
@@ -996,7 +993,7 @@ export default function NativeEvaluationsPanel({
                     <option value="">选择三个种子共用的权重</option>
                     {options.data?.models?.items.map((row) => (
                       <option key={row.id} value={row.id || ''}>
-                        {row.name}
+                        {shown(row.name)}
                       </option>
                     ))}
                   </select>
@@ -1022,11 +1019,10 @@ export default function NativeEvaluationsPanel({
             )}
             {serialModel && (
               <div className="native-eval-note">
-                <p>前向资格只确认三相机输入与模型推理；原生闭环及完整方案另行验证。</p>
                 {options.data?.models?.items.map((row) => (
                   <div key={row.id || 'uninstalled'}>
                     <p>
-                      {row.name}
+                      {shown(row.name)}
                       {row.id && <> / {row.id.slice(0, 8)}</>}
                     </p>
                     <p role="status">
@@ -1068,9 +1064,9 @@ export default function NativeEvaluationsPanel({
             )}
             {benchmark === 'libero' && (
               <div className="native-eval-note">
-                <p>
-                  前向资格不代表原生闭环通过；预检将重新核对当前权重、代码和独立环境身份。仅接收兼容的Panda七维动作、两路真实相机和本体状态。
-                </p>
+                {selectedModel?.supported_suites && (
+                  <p>该 checkpoint 支持的套件：{selectedModel.supported_suites.join('、')}</p>
+                )}
                 <p>
                   <a
                     href={workspaceHref('evaluation', 'models', {
@@ -1082,11 +1078,14 @@ export default function NativeEvaluationsPanel({
                     前往模型页验证当前版本
                   </a>
                 </p>
-                {selectedModel?.supported_suites && (
-                  <p>该checkpoint的任务套件：{selectedModel.supported_suites.join('、')}</p>
-                )}
               </div>
             )}
+            <details className="native-eval-protocol">
+              <summary>协议说明</summary>
+              <p>{config.eyebrow}</p>
+              <p>{config.instructions}</p>
+              <p>{config.disclosure}</p>
+            </details>
             <div className="native-eval-actions">
               <button
                 className="button secondary"
@@ -1135,7 +1134,7 @@ export default function NativeEvaluationsPanel({
                         }
                       >
                         <span className="native-eval-task-main">
-                          <strong>{row.name}</strong>
+                          <strong>{shown(row.name)}</strong>
                           <small>
                             {row.requested_cases}例，
                             {row.classification === 'custom'
@@ -1153,9 +1152,7 @@ export default function NativeEvaluationsPanel({
                 })}
               </ul>
             )}
-            {records.data?.total === 0 && (
-              <p className="native-eval-empty">尚无新任务。在左侧绑定固定方案后开始原生验证。</p>
-            )}
+            {records.data?.total === 0 && <p className="native-eval-empty">暂无评测任务</p>}
             {records.data && (
               <Pagination
                 offset={listOffset}
@@ -1164,7 +1161,6 @@ export default function NativeEvaluationsPanel({
                 onChange={setListOffset}
               />
             )}
-            <p className="native-eval-progress-note">点击任务查看各配置进度、尝试与案例证据。</p>
           </section>
         </div>
       ) : (
@@ -1173,7 +1169,7 @@ export default function NativeEvaluationsPanel({
           {detail.data && (
             <>
               <article className="native-eval-card">
-                <h3>{detail.data.name}</h3>
+                <h3>{shown(detail.data.name)}</h3>
                 {detail.data.checkpoint_id && detail.data.model_id && (
                   <p>
                     注册模型 <code>{detail.data.model_id}</code>，上游检查点 <code>{detail.data.checkpoint_id}</code>

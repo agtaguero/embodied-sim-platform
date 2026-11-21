@@ -77,20 +77,16 @@
 .gb-budget-grid label {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
+  color: var(--text-muted);
   font-size: var(--font-size-1);
-  color: var(--text-secondary);
+  font-weight: 500;
 }
 .generation-batch-workbench input:not([type='checkbox']),
 .generation-batch-workbench select {
   width: 100%;
-  padding: 9px 10px;
-  border: 0.5px solid var(--border);
   background: var(--surface);
-  color: var(--text-secondary);
-  border-radius: var(--radius-2);
-  font: inherit;
-  min-height: 38px;
+  color: var(--text);
 }
 .generation-batch-workbench input:focus-visible,
 .generation-batch-workbench select:focus-visible,

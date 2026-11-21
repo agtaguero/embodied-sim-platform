@@ -1,113 +1,45 @@
 .access-gate {
   min-height: 100vh;
-  max-width: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  background: var(--surface);
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: var(--bg);
 }
-.access-intro {
-  flex: 1 1 520px;
+.access-panel {
+  width: 100%;
+  max-width: 360px;
+}
+.access-card {
   display: flex;
   flex-direction: column;
-  gap: 40px;
-  padding: 56px 64px;
-  background: var(--bg);
-  border-right: 0.5px solid var(--border);
+  gap: 16px;
+  padding: 24px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-4);
+  background: var(--surface);
 }
 .access-brand {
   display: flex;
   align-items: center;
-  gap: 12px;
-}
-.access-brand .brand-mark {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-3);
-}
-.access-brand strong {
-  font-size: var(--font-size-3);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-.access-headline {
-  max-width: 520px;
-  margin-top: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.access-headline h1 {
-  font-size: var(--font-size-3);
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-}
-.access-headline p {
-  font-size: var(--font-size-2);
-  color: var(--text-secondary);
-}
-.access-features {
-  max-width: 520px;
-  margin: 0 0 auto;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-.access-features li {
-  display: flex;
-  gap: 14px;
-}
-.access-features li > span:last-child {
-  display: flex;
-  flex-direction: column;
-  color: var(--text-secondary);
-}
-.access-features strong {
-  font-weight: 600;
+  gap: 8px;
   color: var(--text);
 }
-.access-feature-icon {
-  width: 36px;
-  height: 36px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border: 0.5px solid var(--border);
-  border-radius: var(--radius-2);
-  background: var(--surface);
-  color: var(--accent);
-}
-.access-panel {
-  flex: 1 1 440px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 56px 32px;
-}
-.access-card {
-  width: 100%;
-  max-width: 380px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-.access-card h2 {
-  font-size: var(--font-size-3);
+.access-brand strong {
   font-weight: 600;
 }
+.access-card h1 {
+  margin-top: 8px;
+}
 .access-card p {
-  margin: 6px 0 0;
-  line-height: 1.7;
-  color: var(--text-secondary);
+  margin-top: 4px;
+  font-size: var(--font-size-1);
+  color: var(--text-muted);
 }
 .access-card code {
-  padding: 1px 5px;
-  border: 0.5px solid var(--border);
+  padding: 0 4px;
   border-radius: var(--radius-1);
   background: var(--surface-muted);
+  color: var(--text);
   font-family: var(--font-mono);
   font-size: var(--font-size-1);
 }
@@ -115,73 +47,39 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: var(--font-size-2);
-  font-weight: 600;
-  color: var(--text-strong);
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
+  font-weight: 500;
 }
+/* The reveal button sits 2px inside the 32px field: 6px − 2px = 4px corners. */
 .access-input {
-  height: 44px;
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 4px 0 12px;
-  border: 0.5px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-.access-input:focus-within {
-  border-color: var(--accent);
-  box-shadow: var(--focus-ring);
 }
 .access-input input {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
+  width: 100%;
+  padding-right: 36px;
   font-family: var(--font-mono);
-  font-size: var(--font-size-2);
-  font-weight: 400;
 }
-.access-input input:focus {
-  border: 0 !important;
-  box-shadow: none;
+.access-input .icon-button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  border-radius: var(--radius-1);
 }
 .access-card > .button {
-  min-height: 44px;
-}
-.access-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: var(--font-size-1);
-  color: var(--text-muted) !important;
-}
-.access-note svg {
-  flex: none;
-  margin-top: 3px;
+  width: 100%;
 }
 .access-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-2);
+  background: var(--danger-soft);
   color: var(--danger-text) !important;
 }
 .access-error .text-button {
-  margin-left: 8px;
-}
-@media (max-width: 760px) {
-  .access-intro {
-    padding: 32px 20px;
-    gap: 24px;
-    border-right: 0;
-    border-bottom: 0.5px solid var(--border);
-  }
-  .access-headline h1 {
-    font-size: var(--font-size-3);
-  }
-  .access-features {
-    display: none;
-  }
-  .access-panel {
-    padding: 32px 20px;
-  }
+  margin-left: auto;
+  color: var(--danger-text);
 }

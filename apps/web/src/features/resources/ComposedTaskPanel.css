@@ -45,9 +45,8 @@
 .composed-feedback {
   width: 100%;
   padding: 12px;
-  border: 0.5px solid var(--border);
   border-radius: var(--radius-2);
-  background: var(--surface-subtle);
+  background: var(--success-soft);
   color: var(--success-text);
   font-size: var(--font-size-1);
   overflow-wrap: anywhere;

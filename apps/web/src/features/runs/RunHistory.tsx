@@ -57,10 +57,7 @@ export function RunHistory({
   return (
     <section className="section-panel run-history" aria-label="运行记录列表">
       <div className="section-heading runs-heading">
-        <div>
-          <h2>运行记录 {data && <span className="count-badge">{data.total}</span>}</h2>
-          <p>按创建时间倒序排列；删除已结束的运行会同时清理本地数据。</p>
-        </div>
+        <h2>运行记录 {data && <span className="count-badge">{data.total}</span>}</h2>
         <div className="table-filters">
           <label className="sr-only" htmlFor="run-status-filter">
             按运行状态筛选
@@ -115,17 +112,9 @@ export function RunHistory({
               onDelete={onDelete}
             />
           ) : status !== 'all' || query.trim() ? (
-            <Empty
-              icon={Search}
-              title="没有匹配的运行记录"
-              text="尝试其他关键词或运行状态。搜索范围包含全部历史记录。"
-            />
+            <Empty icon={Search} title="没有匹配的运行记录" />
           ) : (
-            <Empty
-              icon={Workflow}
-              title="还没有运行记录"
-              text="创建环境检查或模型评测后，可在这里查看和管理运行数据。"
-            />
+            <Empty icon={Workflow} title="还没有运行记录" />
           )}
           <Pagination
             page={data.page}

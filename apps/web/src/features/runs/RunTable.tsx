@@ -16,14 +16,7 @@ export function RunTable({
   onSelect: (run: Run) => void
   onDelete?: (run: Run) => void
 }) {
-  if (!runs.length)
-    return (
-      <Empty
-        icon={Workflow}
-        title="还没有运行记录"
-        text="选择一个已就绪的 Benchmark，创建环境检查，或到模型中心发起固定协议评测。"
-      />
-    )
+  if (!runs.length) return <Empty icon={Workflow} title="还没有运行记录" />
   return (
     <div className="table-scroll">
       <table className="run-table">

@@ -4,6 +4,7 @@ import { MODEL_ALGORITHMS, isSingleArmModel } from './external-models'
 import type { ModelAlgorithm } from './external-models'
 import { modelVersionScope } from './model-version-scope'
 import './pretrained-install.css'
+import { shown } from '../../shared/display'
 
 const installers: Record<ModelAlgorithm, string> = {
   'pi05-libero': 'bash scripts/setup/setup_pi05.sh',
@@ -100,7 +101,7 @@ export default function PretrainedInstallPanel({
                   {installed ? '权重完整' : item.installation_status === 'INVALID' ? '安装校验失败' : '权重未完整安装'}
                 </strong>
               </div>
-              <p>{item.name}</p>
+              <p>{shown(item.name)}</p>
               <p className="model-install-note">
                 权重文件占用{' '}
                 {Number.isFinite(item.installed_bytes)

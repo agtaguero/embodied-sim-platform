@@ -142,9 +142,6 @@
 .scene-settings .scene-vector {
   gap: 5px;
 }
-.scene-settings input {
-  padding: 7px;
-}
 .scene-advanced textarea {
   font-family: monospace;
   font-size: var(--font-size-1);

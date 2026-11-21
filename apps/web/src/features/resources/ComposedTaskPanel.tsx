@@ -3,6 +3,7 @@ import { Download, FlaskConical, LoaderCircle, Play, Plus, RefreshCw, ShieldChec
 import { api } from '../../shared/api'
 import type { Reference, Resource } from './ResourceCenter'
 import './ComposedTaskPanel.css'
+import { shown } from '../../shared/display'
 
 type Parameters = Record<string, unknown>
 type TaskData = {
@@ -453,7 +454,7 @@ export default function ComposedTaskPanel({
             </p>
             <p className="composed-selection">
               当前{resource.kind === 'scene' ? '场景' : resource.kind === 'task' ? '任务' : '实例'}：
-              <strong>{resource.name}</strong> / v{resource.revision}
+              <strong>{shown(resource.name)}</strong> / v{resource.revision}
               <code>{resource.version_id}</code>
             </p>
             {error && (

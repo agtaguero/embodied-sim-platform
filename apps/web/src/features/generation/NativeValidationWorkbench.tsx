@@ -5,6 +5,7 @@ import { catalogPath, catalogPending, useGenerationCatalog } from './generation-
 import { useDataDraft } from '../data/data-workspace-state'
 import { workspaceHref } from '../../shared/workspace-navigation'
 import './GenerationBatchWorkbench.css'
+import { shown } from '../../shared/display'
 
 type Recipe = {
   id: string
@@ -434,7 +435,7 @@ export default function NativeValidationWorkbench({ refreshToken = 0 }: { refres
                       )
                     }
                   />
-                  {recipe.name}
+                  {shown(recipe.name)}
                 </label>
                 <p>
                   {recipe.benchmark_id} / {methods[recipe.method] || recipe.method} / {recipe.backend_id}
@@ -585,7 +586,7 @@ export default function NativeValidationWorkbench({ refreshToken = 0 }: { refres
           <ol className="nv-results">
             {(frozen.length ? frozen : previewGroups).map((group, index) => (
               <li key={index}>
-                <strong>{group.body.name}</strong> / {group.body.members.length} 项，时间{' '}
+                <strong>{shown(group.body.name)}</strong> / {group.body.members.length} 项，时间{' '}
                 {group.body.max_elapsed_seconds} 秒，输出 {mib(group.body.max_reserved_output_bytes)}
                 {group.id ? (
                   <p>

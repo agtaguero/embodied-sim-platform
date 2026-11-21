@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { LoaderCircle, Trash2 } from 'lucide-react'
 import { api } from '../../shared/api'
+import { shown } from '../../shared/display'
 
 export type EvaluationDeleteTarget = {
   id: string
@@ -78,7 +79,7 @@ export default function DeleteEvaluationDialog({
         删除{target.kind}
       </h2>
       <p className="delete-run-task">
-        {target.name}
+        {shown(target.name)}
         <small>{target.id}</small>
       </p>
       <p id="delete-evaluation-description">

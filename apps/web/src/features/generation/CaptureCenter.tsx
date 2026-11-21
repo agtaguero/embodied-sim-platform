@@ -673,7 +673,6 @@ export default function CaptureCenter({
             <Keyboard size={19} />
             人工示范采集
           </h2>
-          <p>开始前核验原生任务，记录真实相机、状态和控制命令；完成原生成功校验后保存。</p>
         </div>
         {session && <span className="capture-status">{labels[session.status] || session.status}</span>}
       </div>
@@ -745,14 +744,13 @@ export default function CaptureCenter({
       )}
       {!available && options && (
         <p className="capture-note">
-          {preflightRequired && <strong>待预检，</strong>}
-          {choice?.reason ||
-            (preflightRequired ? '当前依赖与采集验收尚未检查；开始时将重新核验。' : '当前任务尚未通过独立采集验收。')}
+          {preflightRequired && <strong>待预检：</strong>}
+          {choice?.reason || (preflightRequired ? '开始时核验依赖与采集验收' : '当前任务尚未通过独立采集验收')}
         </p>
       )}
       {available && (choice?.validation_status === 'validated_partial' || choice?.validation_quantity_shortfall) && (
         <p className="capture-note">
-          <strong>部分成功准入（数量未达标）</strong> /{' '}
+          <strong>部分成功准入（数量未达标）：</strong>
           {choice?.validation_note ||
             `已验证 ${choice?.validation_accepted_episodes ?? '未记录'} / ${choice?.validation_target_episodes ?? '未记录'} 条成功轨迹。`}
         </p>
@@ -881,9 +879,6 @@ export default function CaptureCenter({
                   onChange={(e) => selectGripper(Number(e.target.value))}
                 />
               </label>
-              <p className="capture-note">
-                夹爪目标在按住启用或“保持”时执行。手柄肩键 4 闭合、5 张开。每包只控制当前手臂。
-              </p>
             </>
           )}
           {choice?.controls.angular_velocity_supported ? (
@@ -956,16 +951,22 @@ export default function CaptureCenter({
               原生回合已结束，可校验保存或取消。
             </p>
           )}
-          <p className="capture-note">
-            每个有效输入只执行一个有界控制周期；RoboTwin 为 15 个物理子步。断联 {options?.lease_seconds || 8}{' '}
-            秒、预算耗尽或离开本页会停止并清理未发布数据。坐标系为原生世界坐标，右手 Z 向上。Portable
-            任务采用简化碰撞体。
-          </p>
+          <details className="capture-protocol">
+            <summary>控制说明</summary>
+            {choice?.controls.gripper_supported && (
+              <p>夹爪目标在按住启用或“保持”时执行。手柄肩键 4 闭合、5 张开。每包只控制当前手臂。</p>
+            )}
+            <p>
+              每个有效输入只执行一个有界控制周期；RoboTwin 为 15 个物理子步。断联 {options?.lease_seconds || 8}{' '}
+              秒、预算耗尽或离开本页会停止并清理未发布数据。坐标系为原生世界坐标，右手 Z 向上。Portable
+              任务采用简化碰撞体。
+            </p>
+          </details>
         </div>
       </div>
       {session?.dataset_id && (
         <p className="capture-result" role="status">
-          已发布数据集 {session.dataset_id} /{' '}
+          已发布数据集 {session.dataset_id}{' '}
           <a href={workspaceHref('data', 'datasets', { dataset_id: session.dataset_id })}>查看已保存的数据集</a>
         </p>
       )}

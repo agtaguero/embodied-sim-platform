@@ -2,6 +2,7 @@ import { usePolledResource } from '../../shared/usePolledResource'
 import Pagination from '../../shared/Pagination'
 import { useWorkspaceRoute, workspaceHref, navigateWorkspace } from '../../shared/workspace-navigation'
 import { dataReturnParams } from '../data/data-workspace-state'
+import { shown } from '../../shared/display'
 
 type Kind = 'generation' | 'batch'
 type Row = {
@@ -104,20 +105,7 @@ export default function GenerationTasksPanel({ refreshToken = 0 }: { refreshToke
   return (
     <section className="section-panel generation-section" aria-label="统一生成任务">
       <div className="section-heading">
-        <div>
-          <h2 className="sr-only">生成任务</h2>
-          <p>按类型查看原生生成和批次记录。批次与其成员分别保留，不合并计量单位。</p>
-        </div>
-        <div className="generation-actions">
-          <a className="button secondary" href={workspaceHref('data', 'create')}>
-            新建生成
-          </a>
-        </div>
-      </div>
-      <div className="generation-body">
-        {requestedKind === 'model' && (
-          <p role="alert">模型采集已退役。已有 rollout 保留在数据集中；以下列出当前原生生成任务。</p>
-        )}
+        <h2 className="sr-only">生成任务</h2>
         <nav className="generation-view-tabs" aria-label="生成任务类型">
           {['all', ...kinds].map((value) => (
             <a
@@ -130,9 +118,10 @@ export default function GenerationTasksPanel({ refreshToken = 0 }: { refreshToke
             </a>
           ))}
         </nav>
-        <label className="generation-task-search">
-          搜索任务名称或 ID
+        <div className="generation-actions">
           <input
+            className="generation-task-search"
+            placeholder="搜索名称或 ID"
             aria-label="搜索生成任务"
             value={query}
             onChange={(event) =>
@@ -144,19 +133,20 @@ export default function GenerationTasksPanel({ refreshToken = 0 }: { refreshToke
               )
             }
           />
-        </label>
-        {loading && <p role="status">正在读取任务记录及分页…</p>}
+          <a className="button primary" href={workspaceHref('data', 'create')}>
+            新建生成
+          </a>
+        </div>
+      </div>
+      <div className="generation-body">
+        {requestedKind === 'model' && <p role="alert">模型采集已退役，已有 rollout 保留在数据集中。</p>}
+        {loading && <p role="status">正在读取任务记录…</p>}
         {error && (
           <p role="alert" className="generation-error">
             生成任务读取失败：{error}。
             <button className="text-button" onClick={() => void refresh()}>
               重试
             </button>
-          </p>
-        )}
-        {!loading && data && (
-          <p>
-            当前范围共 {data.total} 条{query ? '匹配记录' : '记录'}。
           </p>
         )}
         <div className="generation-table-scroll">
@@ -175,7 +165,7 @@ export default function GenerationTasksPanel({ refreshToken = 0 }: { refreshToke
                 <tr key={`${item.kind}:${item.id}`}>
                   <td>
                     <a className="generation-task" href={href(item)}>
-                      {item.name}
+                      {shown(item.name)}
                       <small>
                         {kindLabels[item.kind]} / {item.id}
                       </small>

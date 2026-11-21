@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BrainCircuit, RefreshCw, XCircle } from 'lucide-react'
+import { BrainCircuit, XCircle } from 'lucide-react'
 import { api } from '../../shared/api'
 import ExternalModelRegistry from './ExternalModelRegistry'
 import ModelVersionCatalog from './ModelVersionCatalog'
@@ -19,6 +19,7 @@ import ProtocolComparisonPanel from '../evaluation/ProtocolComparisonPanel'
 import { useWorkspaceRoute, navigateWorkspace } from '../../shared/workspace-navigation'
 import '../evaluation/evaluation-workspace.css'
 import type { Benchmark, Model, PretrainedModel } from '../../shared/api'
+import { shown } from '../../shared/display'
 
 type ModelTab = 'versions' | 'install' | 'external' | 'native'
 const readModelTab = (params: URLSearchParams): ModelTab =>
@@ -250,11 +251,11 @@ export default function ModelCenter({
           </div>
         )}
         {modelTab !== 'native' && (
-          <nav className="model-algorithm-picker" aria-label="三个待评测算法">
+          <nav className="model-algorithm-picker" aria-label="评测模型">
             {MODEL_ALGORITHMS.map((item) => (
               <button key={item.id} aria-pressed={item.id === algorithmId} onClick={() => selectAlgorithm(item.id)}>
-                <BrainCircuit size={20} />
-                <strong>{item.name}</strong>
+                <BrainCircuit size={16} />
+                <strong>{shown(item.name)}</strong>
                 <span>
                   {loading ? '读取中…' : `${models.filter((value) => value.algorithm === item.id).length} 个固定版本`}
                 </span>
@@ -275,9 +276,6 @@ export default function ModelCenter({
               {label}
             </button>
           ))}
-          <button className="model-refresh" onClick={refresh} aria-label="刷新模型目录">
-            <RefreshCw size={15} />
-          </button>
         </nav>
         {modelTab === 'native' && (
           <NativeModelBindings

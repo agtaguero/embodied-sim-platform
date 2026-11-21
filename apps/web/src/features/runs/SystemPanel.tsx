@@ -18,6 +18,7 @@ import { api } from '../../shared/api'
 import type { Benchmark, Settings, SystemInfo } from '../../shared/api'
 import { number } from './run-presentation'
 import { Empty } from '../../shared/EmptyState'
+import { shown } from '../../shared/display'
 
 export const generationRuntimeNames: Record<string, string> = {
   'generation-maniskill': 'ManiSkill，数据合成',
@@ -148,7 +149,10 @@ export function SystemPanel({
                 {system.runtime_inspection && !system.runtime_inspection.checked_at
                   ? 'GPU 信息尚未检查'
                   : system.gpus
-                      ?.map((g) => `${g.name}${g.memory_total_mb ? ` / ${number(g.memory_total_mb / 1024)} GB` : ''}`)
+                      ?.map(
+                        (g) =>
+                          `${shown(g.name)}${g.memory_total_mb ? ` / ${number(g.memory_total_mb / 1024)} GB` : ''}`,
+                      )
                       .join(' / ') || '未检测到可用 GPU'}
               </small>
             </div>
@@ -270,9 +274,7 @@ export function SystemPanel({
                   </fieldset>
                 )
               })}
-              {!entries.length && (
-                <Empty icon={Settings2} title="暂无运行时配置" text="服务未返回可配置的运行时，请检查后端配置。" />
-              )}
+              {!entries.length && <Empty icon={Settings2} title="暂无运行时配置" text="请检查后端配置" />}
             </div>
             {entries.length > 0 && (
               <div className="settings-actions">

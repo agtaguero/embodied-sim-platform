@@ -17,6 +17,7 @@ import OfficialAcquisitionPanel from './OfficialAcquisitionPanel'
 import { RolloutStatus } from './RolloutStatus'
 import type { RolloutVersion } from './RolloutStatus'
 import type { GenerationNavigation } from '../generation/generation-navigation'
+import { shown } from '../../shared/display'
 
 type Purpose = 'PRETRAIN' | 'FINETUNE' | 'VALIDATION' | 'EVALUATION' | 'OTHER'
 type Split = 'TRAIN' | 'DEV' | 'TEST' | ''
@@ -463,7 +464,7 @@ function DatasetComposition({
                         value={item.latest_version.id}
                         disabled={item.latest_version.archived}
                       >
-                        {item.name} / v{item.latest_version.version} /{' '}
+                        {shown(item.name)} / v{item.latest_version.version} /{' '}
                         {item.latest_version.descriptor.scope.task_ids.join('、') || '任务未声明'}
                         {available !== 'AVAILABLE' ? ` / ${statusNames[available] || available}` : ''}
                       </option>
@@ -635,7 +636,7 @@ function DatasetComposition({
                   {selected.map((item) => (
                     <tr key={item.key}>
                       <td>
-                        {item.name} / v{item.version}
+                        {shown(item.name)} / v{item.version}
                         <br />
                         <small>{item.datasetId}</small>
                       </td>
@@ -654,7 +655,7 @@ function DatasetComposition({
                           type="button"
                           className="text-button"
                           disabled={locked}
-                          aria-label={`移除 ${item.name} 的第 ${selected.indexOf(item) + 1} 项选择`}
+                          aria-label={`移除 ${shown(item.name)} 的第 ${selected.indexOf(item) + 1} 项选择`}
                           onClick={() => {
                             setSelected((previous) => previous.filter((value) => value.key !== item.key))
                             invalidate()
@@ -1024,7 +1025,7 @@ function RegistrationForm({
                   <option value="">请选择</option>
                   {sources.map((item) => (
                     <option key={item.id} value={item.id}>
-                      {item.name} / {item.benchmark_id}
+                      {shown(item.name)} / {item.benchmark_id}
                     </option>
                   ))}
                 </select>
@@ -1561,53 +1562,12 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
   return (
     <div className="registry-center data-workspace">
       <DataReturnLink />
-      <div className="registry-heading">
-        <div>
-          <h2 className="sr-only">{title}</h2>
-          <p>
-            {isDatasets
-              ? '统一查看已生成、已导入和历史模型回合数据；每个固定版本保留自己的来源与验证结果。'
-              : '登记官方与用户来源，获取原始文件或导入已有数据。来源登记与已产出的轨迹分开管理。'}
-          </p>
-        </div>
-      </div>
-      {detail || datasetId || action ? (
+      <h2 className="sr-only">{title}</h2>
+      {(detail || datasetId || action) && (
         <div className="registry-actions">
           <button className="text-button" disabled={busy} onClick={browse}>
             ← 返回{title}列表
           </button>
-        </div>
-      ) : (
-        <div className="data-workspace-actions">
-          {isDatasets ? (
-            <>
-              <button className="button secondary" onClick={() => selectAction('retention')}>
-                数据保留策略
-              </button>
-              <button className="button secondary" onClick={() => selectAction('compose')}>
-                组合数据集
-              </button>
-              <button className="button secondary" onClick={() => selectAction('link')}>
-                关联已发布数据
-              </button>
-              <a
-                className="button secondary"
-                href={workspaceHref('data', 'sources', { ...dataReturnParams(route), action: 'import' })}
-              >
-                导入数据
-              </a>
-            </>
-          ) : (
-            <>
-              <button className="button secondary" onClick={() => selectAction('register')}>
-                <Plus size={16} />
-                登记来源
-              </button>
-              <button className="button secondary" onClick={() => selectAction('import')}>
-                导入数据
-              </button>
-            </>
-          )}
         </div>
       )}
       {action === 'retention' && (
@@ -1623,9 +1583,7 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
       {action === 'import' && <DataImportPanel navigation={navigation} showNotice={showNotice} />}
       {action === 'compose' && (
         <>
-          <p className="registry-section-note">
-            组合支持原生成功已核验、任务与格式兼容的托管轨迹。历史模型回合可独立查看和下载，目前不支持加入此组合。
-          </p>
+          <p className="registry-section-note">仅可组合原生成功已核验、任务与格式兼容的托管轨迹，不含历史模型回合。</p>
           <DatasetComposition
             busy={busy}
             revision={revision + refreshToken}
@@ -1716,39 +1674,70 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
       )}
       {!detail && !datasetId && !action && (
         <>
-          <div className="registry-toolbar">
-            <label>
-              搜索任务、名称或 ID
-              <input
-                value={query}
-                onChange={(event) => filter({ q: event.target.value, list_page: 1 })}
-                placeholder="搜索数据与来源"
-              />
-            </label>
-            <label>
-              Benchmark
-              <select value={benchmark} onChange={(event) => filter({ benchmark: event.target.value, list_page: 1 })}>
-                <option value="">全部范围</option>
-                {[...new Set([...benchmarks, benchmark].filter(Boolean))].sort().map((id) => (
-                  <option key={id} value={id}>
-                    {benchmarkName(id)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {isDatasets ? '数据类型' : '来源类型'}
-              <select value={kind} onChange={(event) => filter({ type: event.target.value, list_page: 1 })}>
-                <option value="">全部类型</option>
-                {Object.entries(
-                  isDatasets ? { managed: '生成 / 导入轨迹', rollout: '历史模型回合' } : publicationNames,
-                ).map(([id, name]) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <div className="registry-toolbar data-toolbar">
+            <input
+              aria-label="搜索任务、名称或 ID"
+              value={query}
+              onChange={(event) => filter({ q: event.target.value, list_page: 1 })}
+              placeholder="搜索任务、名称或 ID"
+            />
+            <select
+              aria-label="Benchmark"
+              value={benchmark}
+              onChange={(event) => filter({ benchmark: event.target.value, list_page: 1 })}
+            >
+              <option value="">全部 Benchmark</option>
+              {[...new Set([...benchmarks, benchmark].filter(Boolean))].sort().map((id) => (
+                <option key={id} value={id}>
+                  {benchmarkName(id)}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label={isDatasets ? '数据类型' : '来源类型'}
+              value={kind}
+              onChange={(event) => filter({ type: event.target.value, list_page: 1 })}
+            >
+              <option value="">全部类型</option>
+              {Object.entries(
+                isDatasets ? { managed: '生成 / 导入轨迹', rollout: '历史模型回合' } : publicationNames,
+              ).map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <div className="registry-actions data-toolbar-actions">
+              {isDatasets ? (
+                <>
+                  <button className="button secondary" onClick={() => selectAction('retention')}>
+                    数据保留策略
+                  </button>
+                  <button className="button secondary" onClick={() => selectAction('compose')}>
+                    组合数据集
+                  </button>
+                  <button className="button secondary" onClick={() => selectAction('link')}>
+                    关联已发布数据
+                  </button>
+                  <a
+                    className="button secondary"
+                    href={workspaceHref('data', 'sources', { ...dataReturnParams(route), action: 'import' })}
+                  >
+                    导入数据
+                  </a>
+                </>
+              ) : (
+                <>
+                  <button className="button secondary" onClick={() => selectAction('register')}>
+                    <Plus size={16} />
+                    登记来源
+                  </button>
+                  <button className="button secondary" onClick={() => selectAction('import')}>
+                    导入数据
+                  </button>
+                </>
+              )}
+            </div>
           </div>
           {error && (
             <p className="registry-error" role="alert">
@@ -1773,17 +1762,12 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
           ) : (
             <div className="registry-empty">
               <Database size={27} />
-              <strong>暂无匹配的{title}</strong>
-              <p>
-                {isDatasets
-                  ? '原生生成或导入后的实际产物会显示在这里；已有历史模型回合继续保留。仅登记来源不会生成轨迹。'
-                  : '登记官方或用户来源后，可查看固定版本并获取原文件。'}
-              </p>
+              <strong>暂无匹配的{isDatasets ? '数据集' : '来源'}</strong>
             </div>
           )}
           <div className="registry-pagination">
             <span>
-              {total} 项，第 {currentPage} / {pages} 页
+              共 {total} 项，第 {currentPage} / {pages} 页
             </span>
             <div className="registry-actions">
               <button

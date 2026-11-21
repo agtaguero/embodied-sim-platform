@@ -1,6 +1,7 @@
 import { ArrowRight, FileCheck2, LoaderCircle } from 'lucide-react'
 import type { Benchmark, Model } from '../../shared/api'
 import { modelVersionScope, modelExecutionHref, modelAdmissionLabel } from './model-version-scope'
+import { shown } from '../../shared/display'
 
 const benchmarkNames: Record<string, string> = {
   libero: 'LIBERO',
@@ -53,7 +54,7 @@ export default function ModelVersionCatalog({
               {!selected && <option value="">请选择版本</option>}
               {models.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {modelVersionScope(item).label} / {item.name} / {item.id.slice(0, 8)}
+                  {modelVersionScope(item).label} / {shown(item.name)} / {item.id.slice(0, 8)}
                 </option>
               ))}
             </select>
@@ -66,8 +67,7 @@ export default function ModelVersionCatalog({
         ) : !models.length ? (
           <div className="model-version-empty">
             <FileCheck2 size={25} />
-            <strong>尚无通过检查的固定版本</strong>
-            <p>公开权重完成前向验证，或外部部署通过 I/O 检查后，即可在此选择。</p>
+            <strong>尚无可用的固定版本</strong>
             <button className="button secondary" onClick={onInstall}>
               查看安装与验证
             </button>
@@ -83,7 +83,7 @@ export default function ModelVersionCatalog({
                 onClick={() => onSelect(item.id)}
               >
                 <span className="model-version-profile">{itemScope.label}</span>
-                <strong>{item.name}</strong>
+                <strong>{shown(item.name)}</strong>
                 <span>
                   {item.model_kind === 'external_policy_v2'
                     ? `${item.family_name} / v${item.version}，外部服务`
@@ -109,7 +109,7 @@ export default function ModelVersionCatalog({
                 <span>
                   {scope.label} / {selected.id.slice(0, 8)}
                 </span>
-                <h2>{selected.name}</h2>
+                <h2>{shown(selected.name)}</h2>
               </div>
               <span className="model-admission-status">{modelAdmissionLabel(selected)}</span>
             </div>
@@ -211,7 +211,7 @@ export default function ModelVersionCatalog({
             </details>
           </>
         ) : (
-          !loading && <p className="model-version-placeholder">选择左侧固定版本，查看适用范围与下一步操作。</p>
+          !loading && <p className="model-version-placeholder">未选择版本</p>
         )}
       </div>
     </section>

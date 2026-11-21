@@ -1,38 +1,36 @@
 .capture-panel {
-  padding: 0 24px 24px;
+  padding: 0 16px 16px;
 }
 .capture-setup {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 14px;
-  margin: 20px 0;
+  gap: 12px;
+  margin: 16px 0;
 }
 .capture-setup .field {
   flex: 1 1 150px;
+  margin-bottom: 0;
 }
 .capture-setup input,
 .capture-setup select {
   width: 100%;
-  height: 40px;
-  padding: 0 12px;
-  border: 0.5px solid var(--border-strong);
-  border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
 }
 .capture-layout {
   display: grid;
   grid-template-columns: minmax(240px, 1.2fr) minmax(260px, 1fr);
+  align-items: start;
   gap: 24px;
-  margin: 24px 0;
+  margin: 16px 0;
 }
 .capture-view {
   display: flex;
   flex-direction: column;
   overflow: hidden;
   border: 0.5px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-3);
   background: var(--surface);
 }
 .capture-view img {
@@ -47,23 +45,25 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 16px;
+  padding: 8px 12px;
   border-top: 0.5px solid var(--divider);
-  font-size: var(--font-size-2);
-  color: var(--text-secondary);
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
+  font-variant-numeric: tabular-nums;
 }
 .capture-controls h3 {
-  margin: 0 0 12px;
+  margin: 0 0 8px;
+  font-size: var(--font-size-2);
+  font-weight: 600;
 }
 .capture-controls p {
-  font-size: var(--font-size-2);
-  line-height: 1.7;
+  margin: 0 0 8px;
 }
 .capture-directions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 9px;
-  margin: 18px 0;
+  gap: 8px;
+  margin: 16px 0;
 }
 .capture-directions button {
   touch-action: none;
@@ -75,45 +75,55 @@
 .capture-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 20px;
+  gap: 8px;
+  margin-top: 16px;
 }
 .capture-note {
   color: var(--text-muted);
   font-size: var(--font-size-1);
-  line-height: 1.7;
 }
 .capture-status {
-  padding: 2px 10px;
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-1);
   background: var(--accent-soft);
   color: var(--accent-text);
   font-size: var(--font-size-1);
-  font-weight: 600;
+  font-weight: 500;
 }
 .capture-result {
-  padding: 12px 14px;
-  border: 0.5px solid var(--success-border);
-  border-radius: var(--radius);
+  padding: 8px 12px;
+  border-radius: var(--radius-2);
   background: var(--success-soft);
   color: var(--success-text);
   overflow-wrap: anywhere;
 }
 .capture-protocol {
-  border-top: 0.5px solid var(--border);
-  padding-top: 18px;
-  font-size: var(--font-size-2);
-  line-height: 1.7;
+  padding-top: 12px;
+  border-top: 0.5px solid var(--divider);
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
 }
 .capture-protocol summary {
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 500;
+}
+.capture-protocol p {
+  margin: 8px 0 0;
+}
+.capture-controls .capture-protocol {
+  margin-top: 16px;
+  padding-top: 0;
+  border-top: 0;
 }
 .capture-protocol pre {
-  padding: 14px;
+  padding: 12px;
   overflow: auto;
-  border-radius: var(--radius);
-  background: var(--surface-muted);
+  border-radius: var(--radius-2);
+  background: var(--surface-subtle);
+  color: var(--text);
   font-family: var(--font-mono);
 }
 @media (max-width: 850px) {
@@ -122,7 +132,7 @@
   }
 }
 .capture-panel > .section-heading {
-  padding: 20px 0 0;
+  padding: 12px 0 0;
 }
 /* Before the first frame the camera stage is the same dark surface as the video. */
 .capture-view > .empty-state {
@@ -139,7 +149,6 @@
   color: var(--console-muted);
 }
 .capture-metrics b {
-  font-family: var(--font-mono);
   font-weight: 600;
   color: var(--text);
 }

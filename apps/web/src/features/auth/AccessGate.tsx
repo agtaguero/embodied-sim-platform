@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Box, BrainCircuit, Eye, EyeOff, FlaskConical, LockKeyhole, LogOut } from 'lucide-react'
+import { Box, Eye, EyeOff, LogOut } from 'lucide-react'
 import { api, AUTH_REQUIRED_EVENT } from '../../shared/api'
 import './AccessGate.css'
 
@@ -55,55 +55,20 @@ export default function AccessGate({ children }: { children: ReactNode }) {
   if (access === 'ready') return <>{children}</>
   return (
     <main className="access-gate">
-      <section className="access-intro" aria-label="产品介绍">
-        <div className="access-brand">
-          <span className="brand-mark">
-            <Box size={22} strokeWidth={1.8} />
-          </span>
-          <strong>SimLab</strong>
-        </div>
-        <div className="access-headline">
-          <h1>具身仿真工作台</h1>
-          <p>在本机或集群上用固定版本管理资产、评测模型、合成数据，每一次运行都可以追溯和复现。</p>
-        </div>
-        <ul className="access-features">
-          <li>
-            <span className="access-feature-icon">
-              <Box size={18} />
-            </span>
-            <span>
-              <strong>资产与场景</strong>
-              <span>机器人、物体、场景和任务按版本组织，引用关系清楚。</span>
-            </span>
-          </li>
-          <li>
-            <span className="access-feature-icon">
-              <BrainCircuit size={18} />
-            </span>
-            <span>
-              <strong>模型评测</strong>
-              <span>六个基准的原生评测流程，结果按方案冻结、逐任务对比。</span>
-            </span>
-          </li>
-          <li>
-            <span className="access-feature-icon">
-              <FlaskConical size={18} />
-            </span>
-            <span>
-              <strong>数据合成</strong>
-              <span>官方专家、回放与扩增生成轨迹，导出 HDF5 与 LeRobot。</span>
-            </span>
-          </li>
-        </ul>
-      </section>
       <section className="access-panel">
         <form className="access-card" onSubmit={(event) => void submit(event)} aria-label="平台登录">
+          <div className="access-brand">
+            <span className="brand-mark">
+              <Box size={14} strokeWidth={2} />
+            </span>
+            <strong>SimLab</strong>
+          </div>
           <div>
-            <h2>登录</h2>
+            <h1>登录</h1>
             {access === 'checking' && <p role="status">正在检查登录状态…</p>}
             {access === 'required' && (
               <p>
-                输入平台访问令牌。令牌由部署方提供，或位于数据根目录的 <code>auth-token</code> 文件。
+                使用部署方提供的令牌，或数据根目录下 <code>auth-token</code> 文件中的令牌。
               </p>
             )}
           </div>
@@ -145,7 +110,7 @@ export default function AccessGate({ children }: { children: ReactNode }) {
                     aria-pressed={showToken}
                     onClick={() => setShowToken((value) => !value)}
                   >
-                    {showToken ? <EyeOff size={18} /> : <Eye size={18} />}
+                    {showToken ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </span>
               </label>
@@ -157,10 +122,6 @@ export default function AccessGate({ children }: { children: ReactNode }) {
               <button className="button primary" type="submit" disabled={busy || !token}>
                 {busy ? '正在登录…' : '登录'}
               </button>
-              <p className="access-note">
-                <LockKeyhole size={14} aria-hidden="true" />
-                令牌只用于换取 12 小时的会话，不会保存在浏览器中；更换令牌会让所有会话失效。
-              </p>
             </>
           )}
         </form>

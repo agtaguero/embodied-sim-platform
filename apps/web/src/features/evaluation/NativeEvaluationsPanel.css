@@ -1,30 +1,26 @@
 .native-eval-workspace {
   display: grid;
-  gap: 18px;
+  gap: 16px;
   min-width: 0;
-  line-height: 1.65;
 }
 .native-eval-heading,
 .native-eval-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 .native-eval-heading {
-  justify-content: space-between;
+  justify-content: flex-end;
 }
 .native-eval-heading h2,
 .native-eval-card h3,
 .native-eval-stream h4,
 .native-eval-case h4 {
   margin: 0 0 8px;
-  overflow-wrap: anywhere;
-}
-.native-eval-eyebrow {
-  margin: 0;
-  color: var(--text-secondary);
   font-size: var(--font-size-2);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .native-eval-note {
   margin: 0;
@@ -34,70 +30,79 @@
   color: var(--text-muted);
   font-size: var(--font-size-1);
 }
+.native-eval-note > p,
+.native-eval-note > div > p {
+  margin: 0 0 4px;
+}
+.native-eval-note > div {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
 .native-eval-empty {
   grid-column: 1 / -1;
   margin: 0;
-  padding: 40px 20px;
-  text-align: center;
+  padding: 32px 16px;
+  border-radius: var(--radius-2);
+  background: var(--surface-subtle);
   color: var(--text-muted);
-  background: var(--surface);
-  border: 0.5px dashed var(--border-strong);
-  border-radius: var(--radius-lg);
+  text-align: center;
 }
 .native-eval-card {
   min-width: 0;
-  padding: 20px;
-  background: var(--surface);
+  padding: 16px;
   border: 0.5px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-3);
+  background: var(--surface);
 }
 .native-eval-split {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   align-items: start;
-  gap: 20px;
+  gap: 16px;
 }
 .native-eval-config > .native-eval-actions {
-  margin-top: 18px;
+  margin-top: 16px;
 }
 .native-eval-tasks {
   position: sticky;
-  top: 16px;
+  top: 24px;
 }
 .native-eval-card-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 12px;
-  margin: -4px 0 4px;
-  padding-bottom: 12px;
+  min-height: 48px;
+  margin: -16px -16px 16px;
+  padding: 10px 16px;
   border-bottom: 0.5px solid var(--divider);
 }
 .native-eval-card-head h3 {
   margin: 0;
-  font-size: var(--font-size-2);
 }
-.native-eval-step-hint,
 .native-eval-count {
   font-size: var(--font-size-1);
   color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 .native-eval-task-list {
-  list-style: none;
-  margin: 8px -8px;
-  padding: 0;
   display: grid;
   gap: 2px;
+  margin: -8px -8px 8px;
+  padding: 0;
+  list-style: none;
 }
+/* Rows sit 8px inside the 8px card corner, so they use the 4px step. */
 .native-eval-task {
   width: 100%;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 8px;
+  padding: 8px;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-1);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -105,11 +110,7 @@
   cursor: pointer;
 }
 .native-eval-task:hover {
-  background: var(--surface-subtle);
-}
-.native-eval-task:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  background: var(--surface-hover);
 }
 .native-eval-task-main {
   flex: 1;
@@ -118,7 +119,7 @@
   flex-direction: column;
 }
 .native-eval-task-main strong {
-  font-weight: 600;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 .native-eval-task-main small {
@@ -128,15 +129,6 @@
 .native-eval-task .badge {
   flex: none;
 }
-.native-eval-tasks .native-eval-empty {
-  padding: 28px 16px;
-}
-.native-eval-tasks > .native-eval-progress-note {
-  margin-bottom: 0;
-  font-size: var(--font-size-1);
-  color: var(--text-muted);
-}
-
 .native-eval-workspace p,
 .native-eval-workspace button,
 .native-eval-workspace label {
@@ -149,44 +141,58 @@
 .native-eval-form,
 .native-eval-grid {
   display: grid;
-  gap: 16px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
 }
 .native-eval-form {
-  margin: 18px 0;
+  margin: 0 0 16px;
 }
 .native-eval-form label,
 .native-eval-budget {
   display: grid;
   gap: 6px;
   min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
+  font-weight: 500;
 }
 .native-eval-form input,
 .native-eval-form select,
 .native-eval-budget input {
   width: 100%;
   min-width: 0;
-  padding: 9px 10px;
-  border: 0.5px solid var(--border-strong);
-  border-radius: var(--radius-2);
-  box-sizing: border-box;
+  font-weight: 400;
 }
 .native-eval-budget {
   max-width: 300px;
   margin: 16px 0;
 }
+.native-eval-protocol {
+  margin-top: 16px;
+  font-size: var(--font-size-1);
+  color: var(--text-muted);
+}
+.native-eval-protocol > summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+.native-eval-protocol > summary:hover {
+  color: var(--text);
+}
+.native-eval-protocol > p {
+  margin: 8px 0 0;
+}
 .native-eval-progress {
   margin: 16px 0;
-  padding: 16px;
-  border: 0.5px solid var(--border);
-  border-radius: var(--radius-3);
+  padding: 12px 16px;
+  border-radius: var(--radius-2);
   background: var(--surface-subtle);
   overflow-wrap: anywhere;
 }
 .native-eval-progress progress {
   display: block;
   width: 100%;
-  height: 8px;
+  height: 6px;
   margin: 12px 0;
   accent-color: var(--accent);
 }
@@ -194,12 +200,14 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px 20px;
-  list-style: none;
   margin: 0;
   padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
 }
 .native-eval-progress li strong {
   margin-left: 4px;
+  font-weight: 600;
 }
 .native-eval-progress .native-eval-progress-note {
   margin-bottom: 0;
@@ -208,16 +216,16 @@
 }
 .native-eval-stream {
   min-width: 0;
-  border-top: 0.5px solid var(--border);
   padding-top: 16px;
+  border-top: 0.5px solid var(--divider);
 }
 .native-eval-case code {
   overflow-wrap: anywhere;
 }
 .native-eval-case {
-  margin-top: 20px;
-  border-top: 0.5px solid var(--border);
+  margin-top: 16px;
   padding-top: 16px;
+  border-top: 0.5px solid var(--divider);
 }
 .native-eval-videos {
   display: grid;
@@ -232,10 +240,10 @@
   display: block;
   width: 100%;
   max-height: 360px;
-  object-fit: contain;
   aspect-ratio: 4 / 3;
-  background: var(--console);
+  object-fit: contain;
   border-radius: var(--radius-2);
+  background: var(--console);
 }
 .native-eval-videos figcaption {
   padding-top: 6px;
@@ -255,7 +263,7 @@
   max-height: 340px;
   overflow: auto;
   margin: 0;
-  padding: 14px;
+  padding: 12px 16px;
   border-radius: var(--radius-2);
   background: var(--console);
   color: var(--console-text);
@@ -272,9 +280,6 @@
   }
 }
 @media (max-width: 600px) {
-  .native-eval-card {
-    padding: 14px;
-  }
   .native-eval-actions .button {
     white-space: normal;
   }
