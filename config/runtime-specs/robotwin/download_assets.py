@@ -3,6 +3,7 @@ import json
 import hashlib
 import fcntl
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import os
 from pathlib import Path
 import re
 import shutil
@@ -107,11 +108,16 @@ def _download_attempt(command, archive, name, size):
 def download_archive(destination, name):
     size, checksum = ARCHIVES[name]
     archive = destination / name
+    original = original_directory() / name
+    if original != archive and original.is_file():
+        if original.stat().st_size != size or sha256(original) != checksum:
+            raise ValueError(f"Retained RoboTwin archive differs from the release: {original}")
+        return original
     if archive.is_file() and archive.stat().st_size == size and sha256(archive) == checksum:
         return archive
     if not shutil.which("aria2c"):
         from scripts.setup.bootstrap_tools import download
-        return download(f"https://huggingface.co/datasets/TianxingChen/RoboTwin2.0/resolve/{REVISION}/{name}", archive, checksum)
+        return download(f"https://huggingface.co/datasets/TianxingChen/RoboTwin2.0/resolve/{REVISION}/{name}", archive, checksum, size=size)
     old = list((destination / ".cache/huggingface/download").glob(f"*.{checksum}.incomplete"))
     if not archive.exists() and len(old) == 1:
         old[0].replace(archive)
@@ -153,7 +159,6 @@ def install_archive(destination, name):
                         raise ValueError(f"Unsafe archive member: {info.filename}")
                 zipped.extractall(destination)
             stamp.write_text(REVISION + "\n")
-            Path(archive).unlink()
             print(f"{name}: official size/SHA256 verified, ZIP extracted, completion recorded", flush=True)
         if name == "embodiments.zip":
             # Native setup resolves checked-in asset templates to this checkout.
@@ -169,11 +174,17 @@ def write_status(destination):
         "revision": REVISION, "archives": ARCHIVES, "completed": completed}, indent=2) + "\n")
 
 
+def original_directory():
+    default = Path(__file__).resolve().parents[3] / ".cache/downloads/robotwin" / REVISION
+    return Path(os.environ.get("SIM_PLATFORM_ROBOTWIN_ARCHIVE_DIR", default))
+
+
 def download(destination, geometry_only=False):
     destination = Path(destination).resolve()
     destination.mkdir(parents=True, exist_ok=True)
     from download_metadata import download as download_metadata
-    download_metadata(destination)
+    objects = original_directory() / "objects.zip"
+    download_metadata(destination, objects if objects.is_file() else destination / "objects.zip")
     # Robot configuration is ready before either larger archive finishes.
     install_archive(destination, "embodiments.zip")
     write_status(destination)

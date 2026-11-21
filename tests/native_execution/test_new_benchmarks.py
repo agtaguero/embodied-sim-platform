@@ -283,6 +283,7 @@ def test_robotwin_archive_lock_serializes_verification_and_install(monkeypatch, 
     module = importlib.util.module_from_spec(definition)
     definition.loader.exec_module(module)
     archive = tmp_path / "objects.zip"
+    monkeypatch.setenv("SIM_PLATFORM_ROBOTWIN_ARCHIVE_DIR", str(tmp_path / "retained"))
     with ZipFile(archive, "w") as output:
         output.writestr("objects/example.json", '{"native_asset": true}')
     monkeypatch.setattr(module, "ARCHIVES", {"objects.zip": (archive.stat().st_size, hashlib.sha256(archive.read_bytes()).hexdigest())})
@@ -290,7 +291,7 @@ def test_robotwin_archive_lock_serializes_verification_and_install(monkeypatch, 
     original = module.download_archive
     def observed_download(*args):
         calls.append(args)
-        assert not (tmp_path / "objects.zip.revision").exists()
+        assert not (args[0] / "objects.zip.revision").exists()
         return original(*args)
     monkeypatch.setattr(module, "download_archive", observed_download)
     with ThreadPoolExecutor(max_workers=2) as executor:
@@ -300,7 +301,34 @@ def test_robotwin_archive_lock_serializes_verification_and_install(monkeypatch, 
     assert len(calls) == 1
     assert json.loads((tmp_path / "objects/example.json").read_text()) == {"native_asset": True}
     assert (tmp_path / "objects.zip.revision").read_text().strip() == module.REVISION
-    assert not archive.exists()
+    assert hashlib.sha256(archive.read_bytes()).hexdigest() == module.ARCHIVES["objects.zip"][1]
+    retained = tmp_path / "retained"
+    retained.mkdir()
+    archive.rename(retained / archive.name)
+    other = tmp_path / "second installation"
+    other.mkdir()
+    module.install_archive(other, "objects.zip")
+    assert (other / "objects/example.json").read_bytes() == (tmp_path / "objects/example.json").read_bytes()
+    (retained / archive.name).write_bytes(b"wrong")
+    with pytest.raises(ValueError, match="differs from the release"):
+        original(other, archive.name)
+
+
+def test_robotwin_reads_catalog_members_from_an_offline_objects_archive(tmp_path, monkeypatch):
+    import hashlib
+    from zipfile import ZipFile
+    spec = importlib.util.spec_from_file_location("robotwin_metadata", ROOT / "config/runtime-specs/robotwin/download_metadata.py")
+    metadata = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(metadata)
+    original = tmp_path / "objects.zip"
+    with ZipFile(original, "w") as archive:
+        archive.writestr("objects/same.json", b"[]")
+    monkeypatch.setattr(metadata, "FILES", {"objects/same.json": hashlib.sha256(b"[]").hexdigest()})
+    monkeypatch.setattr(metadata.RemoteArchive, "size", original.stat().st_size)
+    monkeypatch.setattr(metadata.RemoteArchive, "__init__", lambda self: pytest.fail("unexpected network access"))
+    destination = tmp_path / "new installation"
+    metadata.download(destination, original)
+    assert (destination / "objects/same.json").read_bytes() == b"[]"
 
 
 def test_robotwin_pending_acceptance_requires_exact_extracted_asset_markers(tmp_path):
@@ -360,6 +388,7 @@ def test_robotwin_stalled_download_stops_gracefully_and_redacts_diagnostics(monk
 def test_robotwin_reconnect_is_bounded_preserves_resume_and_verifies_hash(monkeypatch, tmp_path, outcome):
     import hashlib
     module = _robotwin_downloader_module()
+    monkeypatch.setenv("SIM_PLATFORM_ROBOTWIN_ARCHIVE_DIR", str(tmp_path / "retained"))
     payload = b"complete official archive"
     monkeypatch.setattr(module, "ARCHIVES", {"objects.zip": (len(payload), hashlib.sha256(payload).hexdigest())})
     monkeypatch.setattr(module.shutil, "which", lambda name: "/usr/bin/aria2c")

@@ -48,13 +48,16 @@ class RemoteArchive(io.RawIOBase):
                 time.sleep(2)
 
 
-def download(destination):
+def download(destination, original=None):
     destination = Path(destination).resolve()
     pending = [name for name, checksum in FILES.items() if not (destination / name).is_file()
                or hashlib.sha256((destination / name).read_bytes()).hexdigest() != checksum]
     if not pending: return
     entries = []
-    with zipfile.ZipFile(RemoteArchive()) as archive:
+    original = Path(original) if original is not None else destination / "objects.zip"
+    complete = (original.is_file() and original.stat().st_size == RemoteArchive.size
+                and not original.with_name(original.name + ".aria2").exists())
+    with zipfile.ZipFile(original if complete else RemoteArchive()) as archive:
         for name in pending:
             info = archive.getinfo(name)
             data = archive.read(info)  # zipfile also verifies the entry CRC.

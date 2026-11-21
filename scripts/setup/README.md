@@ -17,6 +17,8 @@ ManiSkill、RoboTwin、RoboDojo 和 Isaac 的安装阶段默认最多同时下�
 
 已有 ManiSkill 官方 ZIP 时，将原名文件放在 `.cache/downloads/maniskill/originals/`，或将 `SIM_PLATFORM_MANISKILL_ARCHIVE_DIR` 指向其所在目录。全量安装优先按登记的 SHA-256 检查原包，在临时目录解压成功后才发布资产，并保留原包。例如，已有 `assembling_kits_v1.zip` 和 ManiSkill 环境时，可以单独执行 `./scripts/setup/setup_maniskill.sh --assets-only --assets AssemblingKits-v1`。
 
+已有 RoboTwin 官方 ZIP 时，把 `SIM_PLATFORM_ROBOTWIN_ARCHIVE_DIR` 指向其所在目录。安装器校验并复用原包，可从完整的 `objects.zip` 直接读取物体目录。新下载的 ZIP 保存在 RoboTwin 源码的 `assets/` 中，详见[RoboTwin 安装说明](../../config/runtime-specs/robotwin/README.md)。迁移 RoboDojo 资产时复制发行清单内的文件。安装器会从 `*_tmp.yml` 为当前路径生成机器人配置。
+
 下载 Cosmos 前须由有权访问的账号在本机完成 Hugging Face 登录。安装入口在 Cosmos 阶段识别调用用户的 Hub 登录路径，也支持显式设置 `HF_TOKEN_PATH`。已有完整 GR00T/Cosmos 安装时，入口按发行清单校验 18 个推理文件，可离线复用。
 
 浏览器阶段下载锁定的 Chromium 并实际启动它。Ubuntu 和 Debian 精简镜像缺少浏览器共享库时，脚本调用 Playwright 的系统依赖安装器，完成后再次启动验证。

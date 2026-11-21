@@ -29,7 +29,10 @@ from the official asset templates with this checkout's absolute path.
 object and background archives concurrently with 16 resumable HTTP connections
 each. Per-archive file locks cover download, complete SHA256 and byte-size
 verification, extraction and completion recording, preventing competing writers.
-Downloads are automatically verified and extracted when complete.
+The installer retains completed ZIPs in the upstream checkout's `assets/` directory.
+To reuse official ZIPs in another clone, set `SIM_PLATFORM_ROBOTWIN_ARCHIVE_DIR`
+to their directory or place them in `.cache/downloads/robotwin/3dc3b798668feb99ac61cc9086d84cbcc3d79186/`.
+The installer verifies each archive and can read the two catalog files from a complete local objects ZIP.
 Connections below 16 KiB/s are retried; 180 seconds without an archive write
 triggers a graceful aria2 stop and reconnection from the saved control file.
 There are at most eight attempts per archive. Diagnostic errors are retained
