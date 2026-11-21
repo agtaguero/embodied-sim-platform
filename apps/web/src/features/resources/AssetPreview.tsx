@@ -494,7 +494,7 @@ function PreviewViewport({ source }: { source: PreviewSource }) {
           )
         renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false })
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-        renderer.setClearColor(0xf1f4f9)
+        renderer.setClearColor(0xf0f0f3) // Radix slate-3
         renderer.outputColorSpace = THREE.SRGBColorSpace
         renderer.domElement.setAttribute('aria-label', '资产三维画布')
         renderer.domElement.setAttribute('role', 'img')
@@ -506,7 +506,8 @@ function PreviewViewport({ source }: { source: PreviewSource }) {
         controls = new OrbitControls(camera, renderer.domElement)
         controls.enableDamping = false
         controls.screenSpacePanning = true
-        scene.add(new THREE.HemisphereLight(0xffffff, 0x65738e, 2.4))
+        // Radix slate-11 ground light.
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x60646c, 2.4))
         const keyLight = new THREE.DirectionalLight(0xffffff, 3)
         keyLight.position.set(5, 4, 8)
         scene.add(keyLight)

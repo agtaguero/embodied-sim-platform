@@ -131,7 +131,8 @@ async function renderThumbnail(preview: Preview, signal: AbortSignal): Promise<T
     if (bounds.isEmpty()) bounds.copy(allBounds)
     validateBounds(bounds)
     scene.add(content)
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x65738e, 2.4))
+    // Radix slate-11 ground light.
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x60646c, 2.4))
     const keyLight = new THREE.DirectionalLight(0xffffff, 3)
     keyLight.position.set(5, 4, 8)
     scene.add(keyLight)
@@ -157,7 +158,7 @@ async function renderThumbnail(preview: Preview, signal: AbortSignal): Promise<T
     }
     renderer.setPixelRatio(1)
     renderer.setSize(WIDTH, HEIGHT)
-    renderer.setClearColor(0xf1f4f9)
+    renderer.setClearColor(0xf0f0f3) // Radix slate-3
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.render(scene, camera)
     if (renderer.getContext().isContextLost()) throw new Error('WebGL 上下文已丢失，无法生成缩略图')

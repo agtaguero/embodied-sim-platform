@@ -65,6 +65,18 @@ h3,
 p {
   margin: 0;
 }
+/* Headings below the page title and <small> never leave the three-size scale. */
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-size: var(--font-size-2);
+  font-weight: 600;
+}
+small {
+  font-size: var(--font-size-1);
+}
 svg {
   flex-shrink: 0;
 }
@@ -1166,6 +1178,15 @@ h1 {
   max-height: 300px;
   min-height: 160px;
   margin: 16px 0 4px;
+}
+.chart-axis {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 8px;
+  padding: 0 3%;
+  color: var(--text-muted);
+  font-size: var(--font-size-1);
+  font-variant-numeric: tabular-nums;
 }
 .chart-legend {
   display: flex;

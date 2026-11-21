@@ -23,7 +23,7 @@
   display: block;
   height: 6px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: 3px;
   background: var(--divider);
 }
 .capacity-bar > span {

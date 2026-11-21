@@ -303,7 +303,7 @@ function SceneViewport({
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true })
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-      renderer.setClearColor(0xf0f3f8)
+      renderer.setClearColor(0xf0f0f3) // Radix slate-3
       renderer.outputColorSpace = THREE.SRGBColorSpace
       renderer.domElement.setAttribute('aria-label', '场景组合三维画布')
       renderer.domElement.setAttribute('role', 'img')
@@ -317,11 +317,12 @@ function SceneViewport({
       gizmo = new TransformControls(camera, renderer.domElement)
       gizmo.setSize(0.8)
       gizmo.setSpace('world')
-      scene.add(roots, markers, gizmo.getHelper(), new THREE.HemisphereLight(0xffffff, 0x748094, 2.4))
+      scene.add(roots, markers, gizmo.getHelper(), new THREE.HemisphereLight(0xffffff, 0x80838d, 2.4)) // Radix slate-10 ground
       const key = new THREE.DirectionalLight(0xffffff, 3)
       key.position.set(3, -3, 5)
       scene.add(key)
-      const grid = new THREE.GridHelper(4, 40, 0xaab6c8, 0xd8dee7)
+      // Radix slate-8 centre line, slate-6 grid.
+      const grid = new THREE.GridHelper(4, 40, 0xb9bbc6, 0xd9d9e0)
       grid.rotateX(Math.PI / 2)
       grid.position.z = -0.002
       scene.add(grid)
@@ -357,7 +358,7 @@ function SceneViewport({
         const q = object.quaternion.clone().normalize()
         latest.current.onPose(id, { position: object.position.toArray(), quaternion: [q.w, q.x, q.y, q.z] })
       })
-      const selectBox = new THREE.BoxHelper(roots, 0x8260bd)
+      const selectBox = new THREE.BoxHelper(roots, 0x3e63dd) // Radix indigo-9
       selectBox.visible = false
       scene.add(selectBox)
       const update = () => {
@@ -396,7 +397,7 @@ function SceneViewport({
                 const axes = new THREE.AxesHelper(0.13)
                 const marker = new THREE.Mesh(
                   new THREE.OctahedronGeometry(0.035),
-                  new THREE.MeshBasicMaterial({ color: 0xc18a35, wireframe: true }),
+                  new THREE.MeshBasicMaterial({ color: 0xf76b15, wireframe: true }), // Radix orange-9
                 )
                 group.add(axes, marker)
               }

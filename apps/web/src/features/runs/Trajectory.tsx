@@ -23,7 +23,15 @@ export function Trajectory({
     )
   if (!points.length) return <Empty icon={Activity} title="暂无观测轨迹" />
   const channels = Math.min(6, Math.max(...points.map((p) => p.values.length)))
-  const colors = ['#2b50e0', '#f79009', '#12b76a', '#7a5af8', '#e31b54', '#667085']
+  // Radix Colors step 9 (solid) of six distinguishable hues.
+  const colors = [
+    'var(--indigo-9)',
+    'var(--orange-9)',
+    'var(--teal-9)',
+    'var(--violet-9)',
+    'var(--crimson-9)',
+    'var(--slate-9)',
+  ]
   const width = 900,
     height = 230,
     pad = 28
@@ -51,7 +59,7 @@ export function Trajectory({
             y1={pad + (i * (height - 2 * pad)) / 4}
             x2={width - pad}
             y2={pad + (i * (height - 2 * pad)) / 4}
-            stroke="#edf0f5"
+            style={{ stroke: 'var(--border)' }}
             strokeDasharray="4 4"
           />
         ))}
@@ -68,26 +76,24 @@ export function Trajectory({
             ])
           if (coordinates.length === 1) {
             const [x, y] = coordinates[0]
-            return <circle key={c} cx={x} cy={y} r={3} fill={colors[c]} />
+            return <circle key={c} cx={x} cy={y} r={3} style={{ fill: colors[c] }} />
           }
           return (
             <polyline
               key={c}
               points={coordinates.join(' ')}
-              stroke={colors[c]}
+              style={{ stroke: colors[c] }}
               fill="none"
               strokeWidth="2"
               strokeLinejoin="round"
             />
           )
         })}
-        <text x={pad} y={height - 5} fontSize="11" fill="#8b93a3">
-          step {minStep}
-        </text>
-        <text x={width - pad} y={height - 5} fontSize="11" textAnchor="end" fill="#8b93a3">
-          step {maxStep}
-        </text>
       </svg>
+      <div className="chart-axis">
+        <span>step {minStep}</span>
+        <span>step {maxStep}</span>
+      </div>
       <div className="chart-legend">
         {Array.from({ length: channels }, (_, c) => (
           <span key={c}>
