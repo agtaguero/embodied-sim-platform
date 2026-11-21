@@ -28,6 +28,8 @@
 
 开发机上现有的目录不会自动上传到 GitHub。初次 CI 直接从发布方获取材料。原生 wheelhouse、HF 权重缓存、官方轨迹归档、渲染与 GPU 编译缓存服务于本机或原生验收。worker 镜像的构建上下文通过 `.dockerignore` 排除私有运行目录和字节码。
 
+2026-11-21 抽查发现，`.cache/wheels/robotwin/` 内的 Torch 2.7.1 Linux CPython 3.11 wheel 为 1,615,874,770 字节，PyPI 同名文件为 821,174,704 字节，两者摘要不同。需要复现发行字节时按发布方 SHA-256 选取文件。该目录属于本机安装材料，软件 CI 的缓存范围见上表。[PyPI 发行文件](https://pypi.org/project/torch/2.7.1/#files)
+
 ## 数据根
 
 当前默认实例为 `.local-data/platform/`，可通过 `SIM_PLATFORM_DATA` 指定独立目录。

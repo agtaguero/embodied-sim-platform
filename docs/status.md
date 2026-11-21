@@ -2,18 +2,36 @@
 
 更新于 2026-11-21。未完成事项见[后续工作](design/roadmap.md)。
 
+## 本轮复现与请求开销
+
+生成历史在服务端分页，父数据集查询由选中的配方触发。在 531 份本机数据集清单的复测中，全量历史为 19,633,633 字节，读取和编码耗时 6,372.7 毫秒。
+按 PushT 查询候选父数据集时，只返回同任务的 18 项摘要，共 2,703 字节，首次 357.5 毫秒，缓存命中 4.1 毫秒。
+Chromium 实测后台检查期间，连续三次目录请求原来各传 454 行、348,017 字节。修复后首次传 348,096 字节，后两次各传 253 字节的版本和状态。目录发布新版本后，配方页和原生验收页都能取得新内容。
+
+新克隆通过[统一安装入口](../scripts/setup/README.md)获取工具链、基准源码、模型、资产和公开轨迹。下表记录本机原生验证和实际复用的材料。
+
+| 项目 | 本轮实测 |
+| --- | --- |
+| ManiSkill / PushT | 公开轨迹原包 35,715,188 字节断点续传成功。并发安装均读回位置控制 888 回合、位姿控制 719 回合，三组 PPO 权重和元数据摘要匹配。新建环境复用已校验的 Torch 发行包，从上游取得 PhysX，在 RTX 4090 上读回 31 维状态，随后通过平台 worker 完成两步控制。 |
+| LIBERO / Simpler / RoboCasa | LIBERO 在固定源码的 LIBERO-10 首个任务预热 10 步，读回两路 256×256 图像。Simpler 从上游取得源码与子模块，抓罐场景完成一步并读回两路图像。RoboCasa 复用已有官方资产，`OpenDrawer` 完成一步 12 维动作并读回 64×64 RGB。 |
+| robosuite / Isaac Lab | 独立 robosuite 环境使用 NumPy 1.26.4 和 mink 0.0.5，Panda `Lift` 完成重置和一步动作。Isaac Lab 在新克隆中使用固定 Isaac Sim 6.2 基座、独立环境和五份已核对摘要的资产，Cartpole 完成两步控制、四个 GPU 物理步。 |
+| RoboTwin | 项目级 CUDA 12.8.1 实际编译并运行 GPU 内核，固定 cuRobo 源码的五个扩展均重新编译、加载。219,847,741 字节的机器人原包续传后摘要匹配。隔离克隆从原包恢复六份机器人配置，本机原生环境在 `stack_blocks_two` 完成两步控制、100 个物理步。 |
+| RoboDojo | 新环境安装固定源码和三个子模块，核对已有发行材料的 15,365 个资产文件（41,269,513,111 字节），并为克隆路径重新生成机器人配置。Torch 2.7.0+cu128 在 RTX 4090 上完成计算。 |
+| GR00T / Cosmos / Octo / OFT | GR00T 与 Cosmos 共 18 份文件（11,803,904,498 字节）按两个上游提交核对，离线通过正式模型前向和租约回收。Octo 的源码拉取在连接中断后自动恢复至固定提交，新环境核对了 Small、Base 和 T5 的 19 份已有发行文件。OFT 的独立 CPU 转换器在新克隆使用共享 Python 安装成功。 |
+
+本轮后端回归 9,272 项通过，默认环境跳过的 LIBERO 指标文件在专用环境中另有 2 项通过。前端通过 382 项测试、生产构建、lint、格式检查和 29 个 Chromium 页面冒烟。62 份跟踪 Markdown 的相对链接均可解析。
+
 ## 已有实现
 
-- 配方页只在选中需要本机父数据集的配方时请求同任务的摘要。生成历史在服务端分页。
-  新克隆的工具链、基准源码、权重、资产和轨迹共用[安装入口](../scripts/setup/README.md)，CPU CI 另外获取固定 Panda 测试资产。
 - 切换到演示采集时的位置 IK 后，PushT 位置控制源回放通过原生、LeRobot 读回和普通生成准入，三个受影响的 PPO 配方也已重验。该次正式扫描中，ManiSkill 为 92/92，全平台为 394/454。逐项证据见[ManiSkill 验收](benchmarks/maniskill.md)。
 - 便携 Panda 采集入口在当前身份下以程序输入完成 2 个诊断场景、10 个正式场景和独立审计，物理输入设备仍待实测。资格记录见[采集验收](validation/validation-capture-capabilities.json)。
+- ManiSkill 和 Simpler 的评测页并行读取方案、策略目录和历史，目标镜像目录故障时仍可浏览方案、容量与历史。旧数据库的列表摘要按版本从封存证据重建。批量重试在预检前后分别取得远程活跃快照，历史输入包引用使用 SQLite 索引。采集在选定配方的预检过程中关闭时，经回归验证会拒绝创建会话和领取租约。
 
 - 2026-11-19 复审修复三项。ManiSkill/Simpler 的策略目录可经 `native_catalog.<source>` 使用同镜像 CPU profile，
   每次读取最多等待 Pod 启动预算加 60 秒，超时即取消 Job；失败与成功结果同样缓存，每分钟最多启动一个目录 Job。
   原生评测比较与详情、列表、重试共用流活跃判定，旧尝试仍待远程回收时比较不再显示已完成。
   提交失败后的输入清理出错时保留原始错误，无法确认回执引用时保留暂存输入。
-  其余复审项见[后续工作](design/roadmap.md)，验证范围见[本轮验收](validation/validation-review-catalog-activity-20261119.json)。
+  当时的验证范围见[本轮验收](validation/validation-review-catalog-activity-20261119.json)。
 - 2026-11-19 已修复远程 Job 回执丢失后的恢复与重试、本机采集并发、资源传输清理和评测模型身份等十项审查问题。
   25 条默认 Simpler 执行的分页读取由 18,677 次 SQL 查询降至 3 次。
   RoboTwin 与 RoboCasa 在隔离实例完成新资格的真实前向、单配置冻结和入队。
@@ -104,7 +122,7 @@
 | 项目 | 当前边界 |
 | --- | --- |
 | 模型与六基准评测 | LIBERO π0.5 已完成本轮四套件验收；其他兼容模型及其余基准仍须在新身份下验证前向、参考流程、完整预算与媒体读回，不发布旧成绩 |
-| ManiSkill 资产 | `AssemblingKits-v1` 的官方源站 TLS 连接失败（[上游 #1489](https://github.com/mani-skill/ManiSkill/issues/1489)）；本轮未找到可按官方 SHA-256 验证的完整镜像，按用户决定暂缓补齐。保持未就绪，取得原包后须校验摘要并完成原生运行验证 |
+| ManiSkill 资产 | `AssemblingKits-v1` 的官方源站 TLS 连接失败，仍缺少校验通过的原包。安装入口已支持同摘要原包离线恢复，真实 YCB 原包已验证。取得 AssemblingKits 原包后需完成该任务的原生运行。[安装说明](../scripts/setup/README.md) · [上游问题](https://github.com/mani-skill/ManiSkill/issues/1489) |
 | 原生合成 | RoboTwin 的 50 个任务、100 个配方各完成一个成功回合的原生验收，详见[逐任务矩阵](validation/validation-robotwin-recipe-matrix-20261119.md)。RoboCasa MG60 的 60 个配方均已取得原生成功回合并通过工作台 LeRobot 读回。新增 17 项 PickPlace 还通过 RoboCasa 官方 v2.1 三路视频读回，详见[MG60 逐任务验收](validation/validation-robocasa-mg60-20261120.md)。原有 43 项的逐帧差异见[43 项实跑验收](validation/validation-robocasa-mimicgen-recipes-20261119.md)，任务清单与输入准备见[RoboCasa 数据合成](benchmarks/robocasa.md)。其余基准仍按配方验收 |
 | LeRobot | 独立 0.4.4 CPU 环境已对 PickCube 成功轨迹和 RoboTwin 的 100 个配方完成官方写入及读回。其余配方仍需绑定自身新证据 |
 | Simpler / RoboDojo | 历史跨进程严格数值对照存在差异；同实例通信对照不能代替跨进程复现，须用新输入重新定位 |
