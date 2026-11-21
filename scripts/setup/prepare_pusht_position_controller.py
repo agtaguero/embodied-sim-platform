@@ -19,6 +19,7 @@ if str(ROOT) not in sys.path:
 from local_platform.generation.maniskill_shared.pusht_position_ik import (
     REVISION, SOURCES, SOURCE_DIRECTORY, source_identity,
 )
+from scripts.setup.bootstrap_tools import directory_lock
 
 
 def install(source_directory, runtime_root):
@@ -45,9 +46,9 @@ def install(source_directory, runtime_root):
             shutil.copyfile(source / name, copied)
             if hashlib.sha256(copied.read_bytes()).hexdigest() != expected['sha256']:
                 raise ValueError('Controller cache changed during copy')
-        if target.exists() or target.is_symlink():
-            raise ValueError('Controller destination appeared during installation')
-        stage.rename(target)
+        with directory_lock(target.parent):
+            if not target.exists() and not target.is_symlink():
+                stage.rename(target)
     return source_identity(root, fresh=True)
 
 

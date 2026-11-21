@@ -198,3 +198,24 @@ def test_offline_source_install_checks_all_inputs_before_creating_destination(so
     with pytest.raises(ValueError, match='differs from fixed official source'):
         installer.install(source, destination)
     assert not destination.exists()
+
+
+def test_concurrent_source_install_reuses_published_controller(sources, tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    monkeypatch.setattr(installer, 'SOURCES', ik.SOURCES)
+    _, binding = sources
+    source = Path(binding['files']['kinematics.py']['path']).parent
+    target = tmp_path / 'shared-runtime'
+    copied = Barrier(2)
+    copy = installer.shutil.copyfile
+    def stage(src, dst):
+        result = copy(src, dst)
+        if src.name == 'kinematics.py':
+            copied.wait(timeout=5)
+        return result
+    monkeypatch.setattr(installer.shutil, 'copyfile', stage)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        installs = [pool.submit(installer.install, source, target) for _ in range(2)]
+        assert [job.result() for job in installs] == [ik.source_identity(target, fresh=True)] * 2

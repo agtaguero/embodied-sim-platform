@@ -139,10 +139,10 @@ def benchmark_assets():
 
 def pusht_inputs():
     from scripts.setup.prepare_maniskill_public_replays import prepare
+    from scripts.setup.trajectory_materials import archive
     row = next(row for row in config(ROOT / 'config/generation/maniskill-public-replays.json')['sources']
                if row['task_id'] == 'PushT-v1')
-    archive = row['archive']
-    path = download(archive['url'], CACHE / 'registered-sources' / archive['sha256'], archive['sha256'])
+    path = archive(row['archive'])
     run(PYTHON, SETUP / 'prepare_pusht_position_controller.py')
     prepare(ROOT, path, row['task_id'])
     ppo_models(row['task_id'])

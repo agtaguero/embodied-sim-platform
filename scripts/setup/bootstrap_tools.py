@@ -1,13 +1,17 @@
 """Install the pinned Linux x86-64 toolchain in a fresh checkout using the standard library."""
 import argparse
+from contextlib import contextmanager
 import fcntl
 import hashlib
+from http.client import IncompleteRead
 import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
@@ -30,12 +34,53 @@ def sha256(path):
     return value.hexdigest()
 
 
-def download(url, target, checksum, *, offline=False):
+@contextmanager
+def directory_lock(directory):
+    descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(descriptor)
+
+
+def _transfer(url, partial, offset, size):
+    headers = {'Range': f'bytes={offset}-'} if offset else {}
+    try:
+        response = urlopen(Request(url, headers=headers), timeout=120)
+    except HTTPError as error:
+        if not offset or error.code != 416:
+            raise
+        error.close()
+        response = urlopen(Request(url), timeout=120)
+        offset = 0
+    with response as source:
+        if getattr(source, 'status', None) == 206:
+            match = re.fullmatch(r'bytes (\d+)-(\d+)/(\d+)', source.headers.get('Content-Range', ''))
+            if not match or int(match[1]) != offset or not offset <= int(match[2]) < int(match[3]):
+                raise ValueError(f'Unexpected response range for {partial.name}')
+            if size is not None and int(match[3]) != size:
+                raise ValueError(f'Upstream size differs from the release for {partial.name}')
+            size = int(match[3])
+        else:
+            offset = 0  # A 200 response to Range restarts the transfer.
+            if size is None and source.headers.get('Content-Length') is not None:
+                size = int(source.headers['Content-Length'])
+        with partial.open('ab' if offset else 'wb') as dest:
+            try:
+                shutil.copyfileobj(source, dest, 1024 * 1024)
+            except (ConnectionError, TimeoutError, IncompleteRead) as exc:
+                if isinstance(exc, IncompleteRead):
+                    dest.write(exc.partial)
+                if size is None or dest.tell() <= offset:
+                    raise
+            return dest.tell(), size
+
+
+def download(url, target, checksum, *, offline=False, size=None):
     """Publish only verified bytes. Distinct callers can reuse the same download."""
     target.parent.mkdir(parents=True, exist_ok=True)
-    lock = os.open(target.parent, os.O_RDONLY)
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with directory_lock(target.parent):
         if target.exists():
             if sha256(target) == checksum:
                 return target
@@ -47,29 +92,18 @@ def download(url, target, checksum, *, offline=False):
         if offset and sha256(partial) == checksum:
             partial.replace(target)
             return target
-        headers = {'Range': f'bytes={offset}-'} if offset else {}
-        try:
-            response = urlopen(Request(url, headers=headers), timeout=120)
-        except HTTPError as error:
-            if not offset or error.code != 416:
-                raise
-            error.close()
-            # A complete partial already matched above. An oversized or corrupt
-            # partial cannot be resumed and must be fetched from the beginning.
-            response = urlopen(Request(url), timeout=120)
-            offset = 0
-        with response as source:
-            append = bool(offset and source.status == 206)
-            if append and not source.headers.get('Content-Range', '').startswith(f'bytes {offset}-'):
-                raise ValueError(f'Unexpected resume offset for {target.name}')
-            with partial.open('ab' if append else 'wb') as dest:
-                shutil.copyfileobj(source, dest, 1024 * 1024)
+        while True:
+            received, size = _transfer(url, partial, offset, size)
+            if size is None or received >= size:
+                break
+            if received <= offset:
+                raise OSError(f'Download stopped at {received} of {size} bytes for {target.name}')
+            print(f'Resuming {target.name} at {received} of {size} bytes', file=sys.stderr, flush=True)
+            offset = received
         if sha256(partial) != checksum:
             partial.unlink()
             raise ValueError(f'SHA256 mismatch for {target.name} from {url}')
         partial.replace(target)
-    finally:
-        os.close(lock)
     return target
 
 

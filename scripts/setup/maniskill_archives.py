@@ -1,5 +1,4 @@
 """Use operator-supplied official ZIPs before asking ManiSkill for missing assets."""
-import fcntl
 import os
 from dataclasses import replace
 from pathlib import Path
@@ -7,6 +6,7 @@ import tempfile
 from urllib.parse import unquote, urlsplit
 
 from local_platform.runners import maniskill
+from scripts.setup.bootstrap_tools import directory_lock
 
 
 def install_original(item, source, originals, asset_root, unpack):
@@ -21,9 +21,7 @@ def install_original(item, source, originals, asset_root, unpack):
         raise ValueError(f"ManiSkill source differs from the registered archive for {item['id']}")
     target = asset_root / item["path"]
     target.parent.mkdir(parents=True, exist_ok=True)
-    lock = os.open(target.parent, os.O_RDONLY)
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with directory_lock(target.parent):
         if maniskill._asset_present(target):
             return
         with tempfile.TemporaryDirectory(dir=target.parent) as directory:
@@ -48,8 +46,6 @@ def install_original(item, source, originals, asset_root, unpack):
                 raise
             target.with_name(target.name + ".sim-platform-incomplete").unlink(missing_ok=True)
         print(f"Installed verified local ManiSkill archive: {filename}", flush=True)
-    finally:
-        os.close(lock)
 
 
 def install(selection):

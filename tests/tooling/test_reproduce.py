@@ -120,6 +120,41 @@ def test_download_resumes_or_restarts_before_publishing(tmp_path, monkeypatch, c
     assert target.read_bytes() == b'different'
 
 
+@pytest.mark.parametrize('declared_size', [None, 14])
+def test_interrupted_archive_finishes_in_ranges(tmp_path, monkeypatch, declared_size):
+    content = b'official bytes'
+    target = tmp_path / 'archive'
+    responses = [(200, {} if declared_size else {'Content-Length': '14'}, content[:5]),
+                 (206, {'Content-Range': 'bytes 5-8/14'}, content[5:9]),
+                 (206, {'Content-Range': 'bytes 9-13/14'}, content[9:])]
+    ranges = []
+    def fetch(request, timeout):
+        assert not target.exists()
+        ranges.append(request.get_header('Range'))
+        status, headers, data = responses.pop(0)
+        response = io.BytesIO(data)
+        response.status, response.headers = status, headers
+        return response
+    monkeypatch.setattr(bootstrap_tools, 'urlopen', fetch)
+    assert bootstrap_tools.download('https://example.invalid/archive', target,
+        hashlib.sha256(content).hexdigest(), size=declared_size).read_bytes() == content
+    assert ranges == [None, 'bytes=5-', 'bytes=9-']
+
+
+def test_range_without_progress_keeps_partial_and_stops(tmp_path, monkeypatch):
+    partial = tmp_path / '.archive.partial'
+    partial.write_bytes(b'part')
+    def fetch(request, timeout):
+        assert request.get_header('Range') == 'bytes=4-'
+        response = io.BytesIO()
+        response.status, response.headers = 206, {'Content-Range': 'bytes 4-9/10'}
+        return response
+    monkeypatch.setattr(bootstrap_tools, 'urlopen', fetch)
+    with pytest.raises(OSError, match='stopped at 4 of 10'):
+        bootstrap_tools.download('https://example.invalid/archive', tmp_path / 'archive', '0' * 64, size=10)
+    assert partial.read_bytes() == b'part' and not (tmp_path / 'archive').exists()
+
+
 def test_mimicgen_uses_each_tasks_registered_archive_converter():
     from scripts.setup.prepare_mimicgen_task_inputs import TASKS
     from scripts.setup.robocasa_materials import converter

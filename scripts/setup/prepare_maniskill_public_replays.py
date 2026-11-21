@@ -12,6 +12,14 @@ sys.path.insert(0, str(ROOT))
 
 from local_platform.data_assets.source_integrity import checked_file
 from local_platform.generation.maniskill_public_sources import bindings, source_identity
+from scripts.setup.bootstrap_tools import directory_lock
+
+
+def prepare_profile(root, archive_path, prepare_source):
+    parent = root / '.local-data/source-replay'
+    parent.mkdir(parents=True, exist_ok=True)
+    with directory_lock(parent):
+        return prepare_source(root, archive_path=archive_path)
 
 
 def prepare(root, archive_path, task):
@@ -25,7 +33,7 @@ def prepare(root, archive_path, task):
         from local_platform.generation.source_replay_pusht_pos.source import prepare as prepare_position
         from local_platform.generation.source_replay_pusht_pose.source import prepare as prepare_pose
         for prepare_existing in (prepare_position, prepare_pose):
-            prepare_existing(root, archive_path=archive_path)
+            prepare_profile(root, archive_path, prepare_existing)
     with zipfile.ZipFile(archive_path) as archive:
         for source in sources:
             if source['archive'] != sources[0]['archive']:

@@ -8,26 +8,26 @@ REGISTRY = ROOT / 'config/generation'
 
 
 @lru_cache(maxsize=256)
-def cached_archive(url, sha):
-    return download(url, CACHE / 'registered-sources' / sha, sha)
+def cached_archive(url, sha, size):
+    return download(url, CACHE / 'registered-sources' / sha, sha, size=size)
 
 
 def archive(spec):
-    return cached_archive(spec['url'], spec['sha256'])
+    return cached_archive(spec['url'], spec['sha256'], spec['size_bytes'])
 
 
 def public_trajectories():
     from local_platform.generation.maniskill_shared.replay_source import ReplaySource
     from local_platform.generation.libero_registry_prepare import apply_plan, make_plan
     from local_platform.generation.libero_registry_sources import definitions
-    from scripts.setup.prepare_maniskill_public_replays import prepare
+    from scripts.setup.prepare_maniskill_public_replays import prepare, prepare_profile
 
     for name in ('official-sources', 'libero-suite-sources'):
         for row in config(REGISTRY / (name + '.json'))['sources']:
             run(PYTHON, SETUP / 'prepare_generation_sources.py', row['id'], '--archive', archive(row))
     for path in sorted((REGISTRY / 'maniskill-replay-profiles').glob('*.json')):
         replay = ReplaySource(path.stem)
-        replay.prepare(ROOT, archive_path=archive(replay.registry()['source']['archive']))
+        prepare_profile(ROOT, archive(replay.registry()['source']['archive']), replay.prepare)
     by_task = {row['task_id']: row['archive'] for row in config(REGISTRY / 'maniskill-public-replays.json')['sources']}
     for task, spec in by_task.items():
         prepare(ROOT, archive(spec), task)
