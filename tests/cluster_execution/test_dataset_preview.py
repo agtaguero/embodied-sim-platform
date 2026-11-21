@@ -36,6 +36,11 @@ def test_preview_worker_decodes_exact_recorded_frame(dataset, tmp_path):
     result = run_preview(invocation, SimpleNamespace(output=output, check=lambda: None))
     rgb = np.asarray(Image.open(output / result['preview_file']))
     assert rgb.shape == (8, 8, 3) and np.all(rgb[:, :, 1] == 120)
+    chunk = dict(invocation, operation='frames', index=0, count=3)
+    assert run_preview(chunk, SimpleNamespace(output=output, check=lambda: None))['count'] == 3
+    np.testing.assert_array_equal(np.asarray(Image.open(output / 'frame-1.png')), rgb)
+    with pytest.raises(ValueError, match='segment size'):
+        run_preview(dict(chunk, count=17), SimpleNamespace(output=output, check=lambda: None))
     array = dataset / 'episodes/candidate-000000.npz'
     array.write_bytes(b'corrupted')
     with pytest.raises(Exception, match='完整性校验'):
@@ -61,9 +66,9 @@ def test_cloud_preview_never_decodes_arrays_on_controller_and_invalidates_cache(
             assert set(kwargs['inputs']) == {'dataset/manifest.json', 'dataset/episodes/candidate-000000.json',
                                              'dataset/episodes/candidate-000000.npz'}
             calls.append(invocation['operation'])
-            return SimpleNamespace(result={'preview': {'frames': 3, 'image_keys': ['obs__rgb']}},
+            return SimpleNamespace(result={'preview': {'frames': 3, 'image_keys': ['obs__rgb']}, 'start': 0, 'count': 3},
                 path=lambda _: frame, assert_current=lambda: None,
-                manifest={'files': [{'path': 'preview.png', 'size_bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()}]},
+                manifest={'files': [{'path': f'frame-{i}.png', 'size_bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()} for i in range(3)]},
                 handle=SimpleNamespace(cleanup_inputs=lambda: None))
     monkeypatch.setattr(runner, 'RemoteWorkerRunner', Runner)
     monkeypatch.setattr(module, 'read_episode', lambda *a, **kw: pytest.fail('Controller decoded NPZ'))
@@ -71,12 +76,14 @@ def test_cloud_preview_never_decodes_arrays_on_controller_and_invalidates_cache(
     assert preview.details('dataset', 'candidate-000000')['frames'] == 3
     assert preview.frame('dataset', 'candidate-000000', 1, 'obs__rgb') == raw
     assert preview.frame('dataset', 'candidate-000000', 1, 'obs__rgb') == raw
-    assert calls == ['metadata', 'frame']
+    for index in (0, 2):
+        assert preview.frame('dataset', 'candidate-000000', index, 'obs__rgb') == raw
+    assert calls == ['metadata', 'frames']
     array = dataset / 'episodes/candidate-000000.npz'; before = array.stat()
     data = array.read_bytes(); array.write_bytes(data[:-1] + bytes([data[-1] ^ 1]))
     os.utime(array, ns=(before.st_atime_ns, before.st_mtime_ns))
     preview.frame('dataset', 'candidate-000000', 1, 'obs__rgb')
-    assert calls == ['metadata', 'frame', 'frame']
+    assert calls == ['metadata', 'frames', 'frames']
     profile.sha256 = 'new-image-profile'
     preview.frame('dataset', 'candidate-000000', 1, 'obs__rgb')
-    assert calls == ['metadata', 'frame', 'frame', 'frame']
+    assert calls == ['metadata', 'frames', 'frames', 'frames']
