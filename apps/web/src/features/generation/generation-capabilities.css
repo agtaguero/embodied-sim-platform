@@ -16,7 +16,9 @@
 }
 .capability-filters {
   display: grid;
-  grid-template-columns: minmax(180px, 2fr) minmax(130px, 1fr) minmax(130px, 1fr) auto;
+  grid-template-columns:
+    minmax(180px, 2fr) minmax(130px, 1fr) minmax(130px, 1fr)
+    auto;
   gap: 12px;
   align-items: end;
 }

@@ -159,12 +159,6 @@
   color: var(--accent-text);
   border-color: var(--accent-border);
 }
-.registry-layout {
-  display: grid;
-  grid-template-columns: minmax(250px, 0.9fr) minmax(350px, 1.5fr);
-  gap: 20px;
-  align-items: start;
-}
 .registry-panel {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -370,12 +364,6 @@
   padding: 5px 10px;
   font-size: 12px;
 }
-.registry-divider {
-  border: 0;
-  border-top: 1px solid var(--border);
-  width: 100%;
-  margin: 1px 0;
-}
 .registry-table-wrap {
   overflow: auto;
 }
@@ -432,16 +420,6 @@
   color: var(--text-muted);
   white-space: nowrap;
 }
-.registry-ref-list {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-.registry-ref-list button {
-  text-align: left;
-  justify-content: flex-start;
-  overflow-wrap: anywhere;
-}
 .registry-center .registry-form-actions {
   padding-top: 4px;
 }
@@ -456,9 +434,6 @@
   scroll-margin-top: 24px;
 }
 @media (max-width: 1100px) {
-  .registry-layout {
-    grid-template-columns: 1fr;
-  }
   .registry-list {
     max-height: 420px;
     overflow: auto;

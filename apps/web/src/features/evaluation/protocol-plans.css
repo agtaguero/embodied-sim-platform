@@ -172,8 +172,7 @@
 }
 .pp-notice,
 .pp-note,
-.protocol-note,
-.protocol-editor .protocol-source {
+.protocol-note {
   color: #637087;
   line-height: 1.8;
 }
@@ -184,8 +183,7 @@
   color: #3d7656;
   margin-bottom: 15px !important;
 }
-.pp-warning,
-.protocol-editor .registry-warning {
+.pp-warning {
   padding: 11px 14px;
   border: 1px solid #e7d8bd;
   background: var(--surface-subtle);

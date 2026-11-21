@@ -320,20 +320,6 @@
 .gb-outputs > div {
   padding: 9px 0;
 }
-.gb-rollout {
-  border-top: 1px solid var(--border);
-  padding-top: 20px;
-}
-.gb-rollout img {
-  max-width: 100%;
-  height: auto;
-}
-.gb-rollout figure {
-  margin: 10px 0;
-}
-.gb-rollout h3 {
-  overflow-wrap: anywhere;
-}
 .gb-sr-only {
   position: absolute;
   width: 1px;
@@ -389,9 +375,6 @@
   }
   .gb-pagination {
     align-items: flex-start;
-  }
-  .gb-rollout .generation-actions > label {
-    width: 100%;
   }
 }
 

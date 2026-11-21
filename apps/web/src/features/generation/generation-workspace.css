@@ -46,10 +46,6 @@
 .generation-advanced[open] > summary {
   margin-bottom: 16px;
 }
-.generation-stage-heading {
-  grid-column: 1/-1;
-  margin: 6px 0 0;
-}
 .generation-stepper {
   display: flex;
   gap: 12px;
@@ -80,15 +76,6 @@
   padding: 8px;
   border: 1px solid var(--border);
   border-radius: 6px;
-}
-.generation-detail-region {
-  margin-top: 16px;
-}
-.generation-detail-region pre {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  max-height: 320px;
-  overflow: auto;
 }
 .generation-form-grid > .generation-advanced {
   grid-column: 1/-1;

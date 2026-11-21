@@ -1,8 +1,3 @@
-.generation-validation {
-  display: block;
-  font-size: 12px;
-  color: var(--text-muted);
-}
 .generation-center {
   display: grid;
   gap: 20px;
@@ -155,19 +150,6 @@
   overflow-wrap: anywhere;
   line-height: 1.8;
 }
-.generation-upload {
-  cursor: pointer;
-}
-.generation-upload input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-.generation-upload:focus-within {
-  outline: 2px solid var(--accent-border);
-  outline-offset: 3px;
-}
 .generation-dataset-summary {
   display: flex;
   gap: 18px;
@@ -271,42 +253,4 @@
 }
 .generation-observation-choice input {
   width: auto;
-}
-
-.model-collection-form {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding-top: 8px;
-}
-.model-collection-form textarea {
-  width: 100%;
-  min-height: 72px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 10px;
-  background: #fff;
-  color: var(--text-secondary);
-  font: inherit;
-  resize: vertical;
-}
-.model-collection-history {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  margin: 18px 0;
-}
-.model-collection-history select {
-  max-width: 100%;
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: #fff;
-  color: var(--text-secondary);
-}
-@media (max-width: 620px) {
-  .model-collection-form {
-    grid-template-columns: 1fr;
-  }
-  .model-collection-form .generation-wide {
-    grid-column: auto;
-  }
 }

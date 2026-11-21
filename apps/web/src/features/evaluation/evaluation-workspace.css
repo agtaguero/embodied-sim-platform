@@ -22,50 +22,14 @@
   background: var(--accent-soft);
   color: var(--accent-text);
 }
-.evaluation-model-choice {
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-  padding: 0 22px 20px;
-}
-.evaluation-model-choice label {
-  display: grid;
-  gap: 8px;
-  min-width: 200px;
-}
-.evaluation-model-choice select {
-  max-width: 100%;
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: white;
-}
-.evaluation-single-workspace .evaluation-launch {
-  padding: 0 22px 22px;
-}
-.evaluation-protocol-execution > p {
-  padding: 0 22px 22px;
-}
 .evaluation-workspace > div > .protocol-comparison {
   padding: 24px;
   background: #fff;
   border: 1px solid var(--border);
   border-radius: 12px;
 }
-.evaluation-workspace .protocol-plans,
-.evaluation-workspace .composed-evaluations,
-.evaluation-workspace .robotwin-evaluations,
-.evaluation-workspace .robocasa-evaluations {
+.evaluation-workspace .protocol-plans {
   margin-top: 0;
-}
-@media (max-width: 640px) {
-  .evaluation-model-choice {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .evaluation-model-choice label {
-    min-width: 0;
-  }
 }
 
 /* Version selection is the primary model workflow; evidence stays on demand. */

@@ -286,7 +286,3 @@
     align-items: flex-start;
   }
 }
-
-.current-algorithm-version .pretrained-grid {
-  grid-template-columns: minmax(0, 1fr);
-}

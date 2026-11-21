@@ -178,22 +178,6 @@
   font-size: 13px;
   color: var(--text-secondary);
 }
-.native-external-ref {
-  padding: 10px;
-  border: 1px solid #e9dec4;
-  border-radius: 6px;
-  background: var(--surface-subtle);
-  overflow-wrap: anywhere;
-}
-.native-external-ref code {
-  font-size: 12px;
-}
-.native-external-ref .button {
-  margin-top: 7px;
-}
-.native-external-ref p {
-  overflow-wrap: anywhere;
-}
 @media (max-width: 1150px) {
   .native-workbench-grid,
   .native-history-layout {
