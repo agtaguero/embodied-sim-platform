@@ -1,0 +1,281 @@
+{
+  "schema_version": "native-ui-repair-acceptance.v1",
+  "date": "2026-11-22",
+  "reviewed_base": "1aa0409cfca5042349404223b9aafd4ca6fc242c",
+  "implementation_commit": "8f85534f6ae9ab8df16320f75eef26742c347af6",
+  "environment": {
+    "browser": "Chromium 151.0.7922.34",
+    "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+    "assets": "Existing project environments, native sources, weights, trajectories and cached Playwright browser. Business traffic stayed on loopback.",
+    "data_scope": "The runs used an isolated application database. Retained demonstrations, exports, readbacks and image digests are referenced by repository-relative paths."
+  },
+  "panda": {
+    "existing_snapshot_worker_sha256": "899248453c67587513b5875096d18f2ac07e19c89ba002eb3820dce1964e53cf",
+    "existing_instance": "ver_a5574e4d51484d04bb01b8966f1b7e0c",
+    "existing_instance_restored": true,
+    "identical_observations_with_and_without_render": 121,
+    "default_trial_png": {
+      "final_png_base64": {
+        "bytes": 6551,
+        "sha256": "87f7e1b37034520c72d04c248d05009e4aa326a4231a24d5d323e483e8e18085"
+      },
+      "initial_png_base64": {
+        "bytes": 6672,
+        "sha256": "f679e504b19c3cf0b4b865b514343dcd2bf14e55e2a5d924a2a3ae629eb7f0ab"
+      }
+    },
+    "original_and_edited_scene_native_success": [
+      true,
+      true
+    ],
+    "short_trial_native_success": false,
+    "standalone_with_resource_pool": {
+      "path": ".local-data/validation/native-ui-repairs-20261122/panda/summary.json",
+      "sha256": "0d438a2cde57f4c20dcf1666205c5505aa298b0f3f2215a67c11e59e3b7b3347"
+    },
+    "existing_instance_replay": {
+      "path": ".local-data/validation/native-ui-repairs-20261122/panda/existing-instance-replay.json",
+      "sha256": "2b7e30b8e0bf27d80e38fa8e91b5d847ef7919f56ff707a0dea2ad36e99b44c8"
+    }
+  },
+  "maniskill_capture": {
+    "formal_input": "External input protocol against the current native worker. Both formal batches passed independent readback before admission.",
+    "browser_input": "Ordinary authenticated UI, preflight, keyboard acknowledgement and live camera. Automated world-frame input continued the same keyboard_mouse session to native success, then the UI saved the episode. The downloaded archive was independently verified.",
+    "tasks": {
+      "PickCube-v1": {
+        "execution_sha256": "924765acaa0cd80b9beff4bec1e1e1cd33cf10e2769fbb69b69a68ae37ff719e",
+        "capture_code_sha256": "f7d72f60b9c42ebc87824fff161c4081356767e1db5d1c57838cb9e6a71659a9",
+        "diagnostic_episodes": 2,
+        "formal_episodes": 10,
+        "formal_seeds": [
+          62,
+          63,
+          64,
+          65,
+          66,
+          67,
+          68,
+          69,
+          70,
+          71
+        ],
+        "independently_audited_episodes": 10,
+        "predicate_readback_episodes": 12,
+        "browser": {
+          "device": "keyboard_mouse",
+          "seed": 62,
+          "initial_frame_px": [
+            128,
+            128
+          ],
+          "acknowledged_keyboard_steps": 1,
+          "transitions": 270,
+          "status": "saved",
+          "native_success": true,
+          "download": {
+            "path": ".local-data/validation/native-ui-repairs-20261122/browser/PickCube-v1.zip",
+            "sha256": "fb4465de4dc41f0deaa498a0b7e1b09933a4e99e9a41744674e6cdb1163575df"
+          }
+        }
+      },
+      "PushCube-v1": {
+        "execution_sha256": "d162a9d34979b0109412ca6ec519f791ab33e0761ea63469eb3c60844bf75214",
+        "capture_code_sha256": "f7d72f60b9c42ebc87824fff161c4081356767e1db5d1c57838cb9e6a71659a9",
+        "diagnostic_episodes": 2,
+        "formal_episodes": 10,
+        "formal_seeds": [
+          100,
+          101,
+          102,
+          103,
+          104,
+          105,
+          106,
+          107,
+          108,
+          109
+        ],
+        "independently_audited_episodes": 10,
+        "predicate_readback_episodes": 12,
+        "browser": {
+          "device": "keyboard_mouse",
+          "seed": 100,
+          "initial_frame_px": [
+            128,
+            128
+          ],
+          "acknowledged_keyboard_steps": 1,
+          "transitions": 255,
+          "status": "saved",
+          "native_success": true,
+          "download": {
+            "path": ".local-data/validation/native-ui-repairs-20261122/browser/PushCube-v1.zip",
+            "sha256": "b38301b58ff392f17aaad370f7bf65558622e2a032c567afab681519e6333444"
+          }
+        }
+      }
+    },
+    "browser_readback": {
+      "path": ".local-data/validation/native-ui-repairs-20261122/browser/native-readback.json",
+      "sha256": "1c08fb2e1e1a230eaedee581f032341da3f235a462bb1f91bc4844366f3339d8"
+    }
+  },
+  "workbench": {
+    "literal_resource_name": "光栅 · 工位C",
+    "literal_name_round_trip": "Register, open detail, copy card title, query that text and reopen the matching resource.",
+    "recipe_error_fixture": "Offline response with one long unbroken path. Two select indicators rendered. Both edges of each control passed hit testing and retry and next were exercised.",
+    "mobile_layout": [
+      {
+        "viewport": 360,
+        "controls": {
+          "catalog": {
+            "width": 294,
+            "visible_width": 294,
+            "edge_hit_tests": 2,
+            "indicator": "image"
+          },
+          "task": {
+            "width": 294,
+            "visible_width": 294,
+            "edge_hit_tests": 2,
+            "indicator": "image"
+          },
+          "retry": {
+            "width": 28,
+            "visible_width": 28,
+            "edge_hit_tests": 2
+          },
+          "next": {
+            "width": 90,
+            "visible_width": 90,
+            "edge_hit_tests": 2
+          }
+        }
+      },
+      {
+        "viewport": 390,
+        "controls": {
+          "catalog": {
+            "width": 324,
+            "visible_width": 324,
+            "edge_hit_tests": 2,
+            "indicator": "image"
+          },
+          "task": {
+            "width": 324,
+            "visible_width": 324,
+            "edge_hit_tests": 2,
+            "indicator": "image"
+          },
+          "retry": {
+            "width": 28,
+            "visible_width": 28,
+            "edge_hit_tests": 2
+          },
+          "next": {
+            "width": 90,
+            "visible_width": 90,
+            "edge_hit_tests": 2
+          }
+        }
+      }
+    ],
+    "views": 29,
+    "viewport_widths_css_px": [
+      360,
+      390,
+      768,
+      1440
+    ],
+    "route_viewport_checks": 116,
+    "page_errors": [],
+    "horizontal_overflows": [],
+    "unauthenticated_and_logout_http": {
+      "bad": 401,
+      "afterLogout": 401
+    },
+    "recipe_wizard_response_bytes": [
+      348096,
+      253,
+      253,
+      253
+    ],
+    "unfiltered_dataset_requests": 0,
+    "cold_catalog": {
+      "rows": 454,
+      "first_response_bytes": 348096,
+      "ready_response_bytes": 433225,
+      "elapsed_seconds": 927
+    },
+    "system_check": {
+      "id": "1ec50c4f9b3e434c",
+      "episodes": 1,
+      "status": "succeeded",
+      "task": "PushCube-v1",
+      "max_steps": 4
+    },
+    "portable_keyboard_cancelled": true,
+    "after_native_validation": {
+      "checked_recipes": 454,
+      "unchanged_response_bytes": 264,
+      "active_leases": 0,
+      "waiting_leases": 0
+    }
+  },
+  "generation": {
+    "recipe": "maniskill.PickCube-v1.panda.source_replay.motionplanning.pd_ee_delta_pos.il_state.v1",
+    "plan": "gplan-751e307d01824603ab29",
+    "job": "gen-d3b55144cbe3404781d2",
+    "episodes": 1,
+    "frames": 89,
+    "lerobot_v3_bytes": 115233,
+    "export_verified": true,
+    "download": {
+      "path": ".local-data/validation/native-ui-repairs-20261122/browser/lerobot-v3.zip",
+      "sha256": "57e3b1ab920b5aea04fbbe92b22cd42f54def8d70dabbffcb615f240e3466c57"
+    }
+  },
+  "evaluation": {
+    "protocol": "maniskill-ppo-readme-example.v1",
+    "episodes_per_run": [
+      1,
+      1
+    ],
+    "run_ids": [
+      "2ba385af0b0e443d",
+      "24881f9226704758"
+    ],
+    "same_conditions": true,
+    "canonical_report_id": "pcr-e6e8e665935d1b203ec9df1670dcffb4f9cb9facfb9530f3afe41d32ee2471d9",
+    "download": {
+      "path": ".local-data/validation/native-ui-repairs-20261122/browser/comparison.json",
+      "sha256": "067b2f72aa13fe9b647ca5aeed5781c3ccf4dd60145d44121b86b20356cda01d"
+    },
+    "browser_download": {
+      "path": ".local-data/validation/native-ui-repairs-20261122/browser/comparison-ui.json",
+      "sha256": "f73a5cea80308aaf1d9ca959967c9655c7dbe7db96df43c0375afbbfc31d9847"
+    }
+  },
+  "coverage_limits": [
+    "Local Chromium and native runtimes. Keyboard acknowledgement was automated. Physical gamepads, real robots and a deployed Kubernetes cluster require separate acceptance.",
+    "One generation episode and two single-episode PPO runs exercise the product workflow."
+  ],
+  "regression": {
+    "frontend_tests_passed": 382,
+    "production_build": "passed",
+    "frontend_lint": "passed",
+    "frontend_format": "passed",
+    "libero_dedicated_tests_passed": 2,
+    "static_checks": [
+      "ruff",
+      "Markdown links",
+      "validation evidence index"
+    ],
+    "build_notice": "Vite reported AssetPreview above its 500 kB chunk threshold.",
+    "backend_passed": 9276,
+    "backend_default_skipped": 1,
+    "backend_warnings": 3,
+    "backend_seconds": 1102.56,
+    "default_skip": "LIBERO official metric reference, executed separately in the locked native environment."
+  }
+}
