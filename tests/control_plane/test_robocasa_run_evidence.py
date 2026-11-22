@@ -200,3 +200,29 @@ def test_stream_range_is_bound_to_the_checked_file(trial):
     assert response.status_code == 206
     assert response.content == VIDEO[:8]
     assert response.headers["content-type"] == "video/mp4"
+
+
+def test_list_reuses_settled_rollouts_until_an_entry_changes(trial, monkeypatch):
+    from local_platform.runs import robocasa_evidence
+    root, run, outputs = trial
+    run["status"] = "failed"
+    first = outputs("A")
+    (first / "rollout_0_success.mp4").write_bytes(VIDEO)
+    checks = []
+    original = robocasa_evidence._finalized_mp4
+    monkeypatch.setattr(robocasa_evidence, "_finalized_mp4", lambda fd: checks.append(fd) or original(fd))
+
+    def listed():
+        return [(row["task_id"], row["episode_index"]) for row in robocasa_episodes(root, run)]
+
+    assert listed() == listed() == [("A", 0)] and len(checks) == 2  # Entries written just now are rescanned.
+    monkeypatch.setattr(robocasa_evidence, "_SETTLED_NS", 0)
+    assert listed() == listed() == [("A", 0)] and len(checks) == 3
+    pending = first / "rollout_1_failure.mp4"
+    pending.write_bytes(VIDEO[:-1])
+    assert listed() == [("A", 0)] and len(checks) == 5
+    pending.write_bytes(VIDEO)
+    assert listed() == [("A", 0), ("A", 1)] and len(checks) == 7
+    assert robocasa_episodes(root, {**run, "robocasa_serial_stream_id": "other"}) == []
+    (root / "native/request.json").unlink()
+    assert listed() == []

@@ -1,19 +1,27 @@
 """Read completed native RoboCasa rollouts before the sequence report is published."""
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import stat
+import time
 from contextlib import contextmanager
 
 from starlette.responses import FileResponse
 
+from local_platform.read_cache import ReadCache
 
 _DIR = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 _READ = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
 _TIMESTAMP = re.compile(r"[0-9]{4}(?:-[0-9]{2}){4}")
 _TASK = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,127}")
 _CLIP = re.compile(r"rollout_(0|[1-9][0-9]?)_(success|failure)\.mp4")
+# Run-list polls repeat this scan for every retained attempt. Reuse a result
+# until the request, the attempt directories or any clip entry changes.
+_EPISODES = ReadCache(max_entries=512, max_loaders=None)
+_SETTLED_NS = 2_000_000_000
+_OWNER_FIELDS = ("id", "source_kind", "episodes", "seed", "robocasa_serial_execution_id", "robocasa_serial_stream_id")
 
 
 @contextmanager
@@ -135,12 +143,48 @@ def _rollouts(directory, run, *, task_filter=None, episode_filter=None):
                 continue
 
 
-def robocasa_episodes(directory, run):
+def _lstat(path, times):
+    try:
+        info = os.lstat(path)
+    except OSError as exc:
+        return type(exc).__name__
+    times.append(max(info.st_mtime_ns, info.st_ctime_ns))
+    return info.st_mode, info.st_ino, info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def _tree(path, depth, times):
+    """lstat each entry below evals_1.5/pretrain: task, timestamp and clip levels."""
+    try:
+        with os.scandir(path) as listing:
+            entries = sorted(listing, key=lambda entry: entry.name)
+    except OSError as exc:
+        return type(exc).__name__
+    return [(entry.name, _lstat(entry.path, times),
+             _tree(entry.path, depth - 1, times) if depth > 1 and entry.is_dir(follow_symlinks=False) else None)
+            for entry in entries]
+
+
+def _scan(directory, run):
     try:
         return [row for row, _ in _rollouts(directory, run)]
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         # Missing request and partial worker output are expected during start/cancel.
         return []
+
+
+def robocasa_episodes(directory, run):
+    attempt = Path(directory).absolute()
+    native, times = attempt / "native", []
+    evaluations = native / "evals_1.5"
+    stamp = [str(attempt), [run.get(field) for field in _OWNER_FIELDS],
+             *(_lstat(path, times) for path in (attempt, native, native / "request.json", evaluations, evaluations / "pretrain")),
+             _tree(evaluations / "pretrain", 3, times)]
+    # A rewrite within one filesystem timestamp tick keeps its stamp (for example
+    # the muxer patching mdat on close). Only reuse entries that have settled.
+    if not times or max(times) > time.time_ns() - _SETTLED_NS:
+        return _scan(directory, run)
+    key = hashlib.sha256(repr(stamp).encode()).hexdigest()
+    return [dict(row) for row in _EPISODES.get(key, lambda: _scan(directory, run))]
 
 
 class _PinnedVideo(FileResponse):
