@@ -16,6 +16,7 @@ import uuid
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from local_platform.cluster_execution.session import CAPTURE_FINISH_TIMEOUT_SECONDS
 from local_platform.data_assets.dataset import atomic_json, read_json
 from local_platform.execution_capacity import CapacityUnavailable
 from local_platform.generation.capture import TERMINAL
@@ -144,7 +145,11 @@ class ComposedCaptureService(AdmissionCaptureService):
 
     def _receive(self, record, timeout=10, *, preserve_output=False):
         finish = preserve_output and record['summary'].get('mode') == 'keyboard_control'
-        result = super()._receive(record, 60 if finish else timeout, preserve_output=preserve_output)
+        # Same budget as the Pod session. At the 160 MiB request cap, a synthetic
+        # compressed write, two hashed readbacks and the seal copy took 9.4 s on a
+        # 4-core host (2026-11-22); settle windows render before that.
+        result = super()._receive(record, CAPTURE_FINISH_TIMEOUT_SECONDS if finish else timeout,
+                                  preserve_output=preserve_output)
         if finish:
             quality = result['quality']
             if (quality.get('accepted') is True) != bool(result.get('episode_path')):
