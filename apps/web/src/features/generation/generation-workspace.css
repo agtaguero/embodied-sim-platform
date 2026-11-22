@@ -292,8 +292,15 @@
 }
 .generation-wizard .generation-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   padding-top: 18px;
+}
+.generation-wizard .alert > span {
+  overflow-wrap: anywhere;
+}
+.generation-wizard .alert > .text-button {
+  flex-shrink: 0;
 }
 .generation-wizard .generation-body > p,
 .generation-wizard .generation-advanced {

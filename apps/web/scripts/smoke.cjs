@@ -186,6 +186,77 @@ async function checkResourceName(page) {
   await card.getByRole('button').first().click()
 }
 
+async function checkRecipeControls(page) {
+  const path = '**/api/generation-recipes?**'
+  let catalog
+  await page.route(path, async (route) => {
+    if (!catalog) {
+      const response = await route.fetch()
+      assert.ok(response.ok())
+      catalog = await response.json()
+    }
+    const retry = new URL(route.request().url()).searchParams.has('refresh')
+    await route.fulfill({
+      json: {
+        ...catalog,
+        catalog_status: {
+          ...catalog.catalog_status,
+          state: retry ? 'ready' : 'error',
+          refreshing: false,
+          error: retry ? null : '/cache/' + 'a'.repeat(250),
+        },
+      },
+    })
+  })
+  try {
+    await page.evaluate(() => (window.location.hash = '#/data/create'))
+    const form = page.locator('#generation-recipe-entry')
+    const alert = form.getByRole('alert')
+    const benchmark = form
+      .locator('label')
+      .filter({ hasText: /^任务目录/ })
+      .locator('select')
+    const task = form.getByLabel('目标任务')
+    await alert.waitFor()
+    await benchmark.selectOption('maniskill')
+    await task.selectOption('PickCube-v1')
+    const next = form.getByRole('button', { name: '下一步', exact: true })
+    const retry = alert.getByRole('button', { name: '重试' })
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 840 })
+      for (const select of [benchmark, task]) {
+        assert.ok(
+          await select.evaluate(
+            (el) => getComputedStyle(el).backgroundImage !== 'none' || getComputedStyle(el).appearance !== 'none',
+          ),
+        )
+      }
+      for (const control of [benchmark, task, retry, next]) {
+        await control.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }))
+        const bounds = await control.evaluate((el) => {
+          const rect = el.getBoundingClientRect()
+          const panel = el.closest('#generation-recipe-entry').getBoundingClientRect()
+          return {
+            width: el.clientWidth,
+            height: el.clientHeight,
+            inside: rect.left >= panel.left && rect.right <= panel.right && rect.right <= window.innerWidth,
+          }
+        })
+        assert.ok(bounds.inside, `${width}px: clipped ${await control.evaluate((el) => el.outerHTML.slice(0, 120))}`)
+        for (const x of [2, bounds.width - 2]) {
+          await control.click({ trial: true, position: { x, y: bounds.height / 2 } })
+        }
+      }
+    }
+    await retry.click()
+    await alert.waitFor({ state: 'hidden' })
+    await next.click()
+    await form.getByLabel('执行用途').waitFor()
+  } finally {
+    await page.unroute(path)
+  }
+}
+
 async function main() {
   if (!fs.existsSync(path.join(root, 'apps/web/dist/index.html'))) {
     console.error('smoke: build the frontend first (npm --prefix apps/web run build).')
@@ -248,7 +319,9 @@ async function main() {
     }
     location = 'resource name round trip'
     await checkResourceName(page)
-    console.log(`smoke: ${views.length} views and resource search checked`)
+    location = 'recipe controls'
+    await checkRecipeControls(page)
+    console.log(`smoke: ${views.length} views, resource search and mobile recipe controls checked`)
   } catch (error) {
     failures.push(`${location}: ${String(error && error.stack ? error.stack : error)}`)
   } finally {

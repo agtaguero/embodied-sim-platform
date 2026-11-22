@@ -30,7 +30,7 @@
 .generation-form-grid select,
 .generation-form-grid input {
   width: 100%;
-  background: var(--surface);
+  background-color: var(--surface);
   color: var(--text-secondary);
 }
 .generation-form-grid small {
@@ -204,7 +204,7 @@
 }
 @media (max-width: 600px) {
   .generation-form-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .generation-wide {
     grid-column: auto;
