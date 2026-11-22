@@ -29,11 +29,16 @@ class SampledObservations:
         self.episode_index = episode_index
         self.step = 0
         self.points = []
+        self.succeeded = False
         self.capture(observation)
 
     def advance(self, observation, success):
         self.step += 1
-        if self.step % self.stride == 0 or success or self.step == self.horizon:
+        # Readers accept MAX_POINTS samples within the horizon. Keep the first
+        # success only and ignore steps the evaluator takes past the horizon.
+        first_success = success and not self.succeeded
+        self.succeeded = self.succeeded or success
+        if self.step <= self.horizon and (self.step % self.stride == 0 or first_success or self.step == self.horizon):
             self.capture(observation)
 
     def capture(self, observation):

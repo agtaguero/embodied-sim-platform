@@ -324,3 +324,23 @@ def test_evaluation_assets_verify_current_bytes_against_shared_manifest(tmp_path
     with pytest.raises(ValueError, match='content SHA256 changed'):
         reference.asset_identity(tmp_path)
     assert hashlib.sha256((tmp_path / robocasa_assets.MANIFEST).read_bytes()).hexdigest() == manifest['manifest_sha256']
+
+
+@pytest.mark.parametrize("horizon,first_success", [(990, 401), (1980, 1001), (9, 6)])
+def test_trajectory_after_success_and_past_horizon_stays_readable(tmp_path, horizon, first_success):
+    import json
+    from local_platform.robocasa_execution.observations import MAX_POINTS, POSITION, SampledObservations
+    from local_platform.runs.robocasa_evidence import _directories
+    from local_platform.runs.robocasa_observations import _points
+
+    recorder = SampledObservations(tmp_path, "TaskA", horizon)
+    recorder.reset({POSITION: [0, 0, 0]}, 0)
+    for step in range(1, horizon + 8):  # Success holds; the evaluator finishes its last chunk.
+        recorder.advance({POSITION: [step, 0, 0]}, step >= first_success)
+    steps = [point["step"] for point in
+             json.loads((tmp_path / "observations/TaskA/episode-0000.json").read_text())["points"]]
+    assert len(steps) <= MAX_POINTS and first_success in steps and steps[-1] == horizon
+    assert [step for step in steps if step > first_success and step % recorder.stride] == ([horizon] if horizon % recorder.stride else [])
+    with _directories((str(tmp_path / "observations"),)) as folder:
+        read = _points(folder, {"task_id": "TaskA", "max_steps": horizon}, 0, {})
+    assert [point["step"] for point in read["points"]] == steps
