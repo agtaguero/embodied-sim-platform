@@ -90,6 +90,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         recipe_resolver=lambda recipe_id: resolve_generation_recipe(manager.config(), recipe_id, data_root=manager.directory),
         display_loader=generation_catalog, batch_gate=batch_gate)
     resources = ResourceService(manager.directory)
+    from local_platform.benchmark_resources.service import BenchmarkResources
+    from local_platform.benchmark_resources.api import mount_benchmark_resources_api
+    benchmark_resources = BenchmarkResources(manager)
     resource_execution = ResourceExecutionService(resources, manager.directory, capacity=manager.compute_lock)
     resource_files = ResourceFileService(resources, manager.directory, blob_root=os.environ.get("SIM_PLATFORM_RESOURCE_BLOBS"))
     resource_packages = ResourcePackageService(resource_files)
@@ -182,6 +185,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.generation = generation
     app.state.capture = capture
     app.state.resources = resources
+    app.state.benchmark_resources = benchmark_resources
     app.state.resource_execution = resource_execution
     app.state.resource_files = resource_files
     app.state.resource_packages = resource_packages
@@ -221,6 +225,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     mount_libero_execution_api(app, libero_execution)
     mount_composed_evaluations_api(app, composed_evaluations)
     mount_resource_api(app, resources)
+    mount_benchmark_resources_api(app, benchmark_resources)
     mount_resource_execution_api(app, resource_execution)
     mount_resource_files_api(app, resource_files)
     mount_resource_packages_api(app, resource_packages)

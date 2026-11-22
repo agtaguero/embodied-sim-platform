@@ -21,6 +21,7 @@ export function CreateRunPanel({
   onBatchCreated,
   showNotice,
   disabled,
+  requestedTask = '',
 }: {
   benchmarks: Benchmark[]
   selected: string
@@ -29,6 +30,7 @@ export function CreateRunPanel({
   onBatchCreated: (batch: Batch) => Promise<void>
   showNotice: (message: string, error?: boolean) => void
   disabled: boolean
+  requestedTask?: string
 }) {
   const benchmark = benchmarks.find((item) => item.id === selected)
   const unchecked = !!benchmark?.runtime_inspection && !benchmark.runtime_inspection.checked_at
@@ -104,6 +106,14 @@ export function CreateRunPanel({
     setPolicy(benchmark?.policies[0]?.id || '')
   })
   useEffect(() => resetChoices(), [selected, benchmark?.id])
+  const requestedTaskAvailable = !!benchmark?.tasks.some((item) => item.id === requestedTask)
+  useEffect(() => {
+    if (requestedTask && requestedTaskAvailable) {
+      setSuite('')
+      setTaskSearch('')
+      setTask(requestedTask)
+    }
+  }, [requestedTask, selected, requestedTaskAvailable])
   useEffect(() => {
     setRobot('')
     setControlMode('')

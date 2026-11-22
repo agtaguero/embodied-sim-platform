@@ -1,0 +1,232 @@
+{
+  "schema_version": "benchmark-resources-validation.v1",
+  "date": "2026-11-22",
+  "base_commit": "5d2e7feb9ab5d25a8ad64ac05e5af4aefe7ff19e",
+  "scope": "Read-only projections of pinned Benchmark task catalogs and installed model files; browser geometry previews, explicit source dependencies and existing execution entry points. No native worker or qualification protocol changed.",
+  "catalogs": [
+    {
+      "benchmark": "libero",
+      "task_configurations": 130,
+      "model_entries": 118,
+      "manifest_sha256": "ac4522152fd5261e69a147dbc6669da466e34e6f06a1ad762a8aa28c855f0700"
+    },
+    {
+      "benchmark": "robotwin",
+      "task_configurations": 50,
+      "model_entries": 1363,
+      "manifest_sha256": "db8db12b329660e4a03bb57fe62bd097c81cd879e7bc786aa366e5045f8978b9"
+    },
+    {
+      "benchmark": "robocasa",
+      "task_configurations": 365,
+      "model_entries": 4217,
+      "manifest_sha256": "0b3e87d56d2c5ec71d2e10ccf792275c950ba82396b5821d70756736822ec9a7"
+    },
+    {
+      "benchmark": "maniskill",
+      "task_configurations": 62,
+      "model_entries": 735,
+      "manifest_sha256": "3e52902db7ed5c80d5b3a99873580d38a5d2c796b60975586a7aecd72bbd64dd"
+    },
+    {
+      "benchmark": "simpler",
+      "task_configurations": 72,
+      "model_entries": 93,
+      "manifest_sha256": "24ee35e9a087cd31722b946709ce974bb06e6470b3be58e2a996a3ba38fae7ad"
+    },
+    {
+      "benchmark": "robodojo",
+      "task_configurations": 54,
+      "model_entries": 825,
+      "manifest_sha256": "50c3316c20dac14bf083176a94fbd4a2226b425d56120f662f47101f5d83456d"
+    }
+  ],
+  "browser_visual_samples": [
+    {
+      "benchmark": "libero",
+      "asset_id": "6b4cfee1f1847cf60d011d4a756ef470",
+      "path": "stable_hope_objects/alphabet_soup/alphabet_soup.xml",
+      "sha256": "09a230f3cc5cbb437190adb9d2212ad20edfb5904bda8094a5db7acb2595afc3",
+      "files": 3,
+      "bytes": 2640966,
+      "rendered_meshes": 1,
+      "rendered_vertices": 41577
+    },
+    {
+      "benchmark": "robotwin",
+      "asset_id": "adb6285337e0d4b80d152ffeff45c88a",
+      "path": "001_bottle/visual/base13.glb",
+      "sha256": "bcf7da24d20a2d2b4b79ca6b7bf9de175ea649d53461dc820d857437df116cb7",
+      "files": 1,
+      "bytes": 2062028,
+      "rendered_meshes": 1,
+      "rendered_vertices": 10587
+    },
+    {
+      "benchmark": "robocasa",
+      "asset_id": "0b792994a8f295470825167724d75589",
+      "path": "electric_kettles/ElectricKettle003/model.xml",
+      "sha256": "8740f3edc85ed762dbbea0e1567fd3ad87f3a77e1f49bce508bd806649491fc7",
+      "files": 7,
+      "bytes": 2708581,
+      "rendered_meshes": 5,
+      "rendered_vertices": 84024
+    },
+    {
+      "benchmark": "maniskill",
+      "asset_id": "7e20b0495a57d62120d13148049a4750",
+      "path": "robots/panda/panda_v2.urdf",
+      "sha256": "524c6986dbbabe244e05801f262862205e880834d01459b06ee273016d0579ba",
+      "files": 20,
+      "bytes": 10500013,
+      "rendered_meshes": 24,
+      "rendered_vertices": 399383
+    },
+    {
+      "benchmark": "simpler",
+      "asset_id": "1ab7ce9e7654bcd8cce951f141eaa9ab",
+      "path": "custom/models/baked_opened_coke_can/textured.glb",
+      "sha256": "e28c5fa75636a0ee2e312067dab9e483d34d2c32d0aa2708001bab66af6ab6f7",
+      "files": 1,
+      "bytes": 1937368,
+      "rendered_meshes": 1,
+      "rendered_vertices": 73103
+    },
+    {
+      "benchmark": "robodojo",
+      "asset_id": "4085da0bab2f72a8f2ec80bbfed00082",
+      "path": "RoboDojo/Rigid/bowl/00010/object.usdz",
+      "sha256": "cc8ad8ca44c288f8887f0b344ddee3fc01d90aa5bd4da9e433caba6cb3909ba5",
+      "files": 1,
+      "bytes": 21789731,
+      "rendered_meshes": 2,
+      "rendered_vertices": 1698150
+    }
+  ],
+  "native_scene_samples": [
+    {
+      "benchmark": "libero",
+      "task": "LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket",
+      "run_id": "c5adc78c826a4720",
+      "status": "succeeded",
+      "frames": 2,
+      "image": true,
+      "preview_sha256": "b8ab4b3e74a97d15f85737596b7265a83db306e044f29eaa2a62b51f96752012",
+      "preview_bytes": 35916,
+      "seed": 42,
+      "episodes": 1,
+      "max_steps": 1,
+      "capture_mode": "preview"
+    },
+    {
+      "benchmark": "maniskill",
+      "task": "PickCube-v1",
+      "run_id": "9b6d927e23174c8b",
+      "status": "succeeded",
+      "frames": 2,
+      "image": true,
+      "error": null,
+      "seconds": 8.06,
+      "preview_sha256": "20c1341bc5109922912f71ccb67738e3f00f52705be6e4fbf9cac43cff828fc0",
+      "preview_bytes": 55019,
+      "seed": 42,
+      "episodes": 1,
+      "max_steps": 1,
+      "capture_mode": "preview"
+    },
+    {
+      "benchmark": "simpler",
+      "task": "google_robot_pick_coke_can",
+      "run_id": "e2a9309c5d5a4b78",
+      "status": "succeeded",
+      "frames": 2,
+      "image": true,
+      "error": null,
+      "seconds": 4.04,
+      "preview_sha256": "57d5d7d3e20e34b1122d29037faa5301baed1cb7eeecfd94daf580250558dc2b",
+      "preview_bytes": 27903,
+      "seed": 42,
+      "episodes": 1,
+      "max_steps": 1,
+      "capture_mode": "preview"
+    },
+    {
+      "benchmark": "robocasa",
+      "task": "OpenDrawer",
+      "run_id": "3a322219cf1e43ce",
+      "status": "succeeded",
+      "frames": 2,
+      "image": true,
+      "error": null,
+      "seconds": 12.31,
+      "preview_sha256": "34644286f1bcd053477663f15b930b984d660ccef1f258f65bba02386668aa6f",
+      "preview_bytes": 43522,
+      "seed": 42,
+      "episodes": 1,
+      "max_steps": 1,
+      "capture_mode": "preview"
+    },
+    {
+      "benchmark": "robotwin",
+      "task": "stack_blocks_two",
+      "run_id": "eebe2533a24b4a03",
+      "status": "succeeded",
+      "frames": 2,
+      "image": true,
+      "error": null,
+      "seconds": 22.22,
+      "preview_sha256": "6c6723b7416809bf57c774be6f4a4ce354322baa8a8755a5866e7c415f330fca",
+      "preview_bytes": 11069,
+      "seed": 42,
+      "episodes": 1,
+      "max_steps": 1,
+      "capture_mode": "preview"
+    }
+  ],
+  "verification": {
+    "full_pytest": {
+      "passed": 9315,
+      "skipped_modules": 1,
+      "seconds": 810.16,
+      "command": "SIM_PLATFORM_DATA=/tmp/sim-platform-benchmark-regression-data .venv/bin/python -m pytest -q tests --basetemp=/tmp/sim-platform-benchmark-regression-pytest",
+      "skipped_reason": "The control-plane environment has no Torch; tests/native_execution/test_libero_metric_reference.py requires the dedicated LIBERO environment."
+    },
+    "dedicated_libero_metric": {
+      "passed": 2,
+      "seconds": 1.28,
+      "command": ".runtimes/envs/libero/bin/python -m pytest -q --noconftest tests/native_execution/test_libero_metric_reference.py --basetemp=/tmp/sim-platform-benchmark-libero-metric",
+      "note": "The standalone CPU/synthetic reference test needs no project conftest. The ordinary dedicated-environment invocation cannot import the unrelated control-plane FastAPI fixture."
+    },
+    "final_resource_api_tests": {
+      "passed": 10,
+      "note": "Includes the malformed USDZ response test added after the full run began."
+    },
+    "frontend": "All 30 frontend test files, production build, hooks lint and formatting check passed. Five new lifecycle tests also passed directly. Existing large shared Three.js bundle warning remains.",
+    "static": "Ruff, Markdown links, validation naming/size and git diff checks passed.",
+    "browser": "Actual file rendering for all six Benchmarks; search, source declaration and reverse task links; exact task environment-check navigation; no browser console errors in the checked flow."
+  },
+  "boundaries": [
+    "733 task configurations include aliases and variants, not 733 independent tasks. 7351 model entries are file entry points, not certified physical assets.",
+    "Static file geometry is not a native reset. USD layer/material semantics and unsupported MJCF features remain subject to the native engine. The Simpler sample GLB explicitly declares a black base color and no emissive factor; file preview preserves that declaration.",
+    "Dynamic model categories are candidate pools. No task-name guessing or automatic import into the editable resource registry.",
+    "RoboDojo task scenes remain behind its existing native evaluation flow; this change validates a real USDZ asset but does not add an Isaac environment-check worker.",
+    "Native scene samples exercise one task per supported environment-check Benchmark, not full catalog qualification or policy scores."
+  ],
+  "cleanup": {
+    "file_manifest": ".local-data/maintenance/benchmark-resource-browser-20261122-cleanup.json",
+    "storage_snapshot_gib_rounded": {
+      ".cache": 204,
+      ".local-data": 163,
+      ".runtimes": 221
+    },
+    "retained_main_groups": {
+      ".cache": "uv caches 118G + dedicated profiles, wheels 31G, ov 10G, downloads 2.4G, HF 3.1G and tool/runtime caches; retain installation and rebuild materials.",
+      ".local-data": "source-replay 104G, platform 44G, validation 15G, generation-inputs 483M, runtime-home 192M and small maintenance/bindings; retain official sources and referenced data.",
+      ".runtimes": "envs 133G, sources 44G, assets 42G, tools 2.5G, python 495M, overlays 17M; retain installed execution environments."
+    },
+    "status": "completed",
+    "removed_files": 71241,
+    "removed_logical_bytes": 1128453762,
+    "note": "Verification server stopped with no active/waiting leases. Media and source hashes recorded above before removal. The file-level manifest is local maintenance data; installed official inputs, runtimes and current production data are retained."
+  }
+}

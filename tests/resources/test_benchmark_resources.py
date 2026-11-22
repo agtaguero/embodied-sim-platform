@@ -1,0 +1,191 @@
+"""Official browsing is isolated from editable resources and native admission."""
+import hashlib
+import json
+from types import SimpleNamespace
+
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
+import pytest
+
+from local_platform.benchmark_resources.api import mount_benchmark_resources_api
+from local_platform.benchmark_resources.catalog import BENCHMARKS, ROOT
+from local_platform.benchmark_resources.files import visual_bundle, read_file
+from local_platform.benchmark_resources.service import BenchmarkResources
+
+
+def write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data if isinstance(data, bytes) else data.encode())
+
+
+@pytest.fixture
+def browser(tmp_path, monkeypatch):
+    monkeypatch.delenv('MS_ASSET_DIR', raising=False)
+    for benchmark in BENCHMARKS:
+        for name in ('tasks.json', 'source.json'):
+            source = ROOT / 'config/runtime-specs' / benchmark / name
+            if source.exists():
+                write(tmp_path / source.relative_to(ROOT), source.read_bytes())
+    source = tmp_path / '.runtimes/sources/libero-source/libero/libero'
+    bddl = b'(define (problem demo) (:objects target - cup) (:fixtures table - table))'
+    tasks = {'source': {'repository': 'https://example.com/official', 'revision': 'pinned'}, 'tasks': [
+        {'id': 'do-not-infer-bottle', 'name': 'Move a cup', 'suite': 'suite', 'bddl_file': 'tasks/cup.bddl',
+         'bddl_sha256': hashlib.sha256(bddl).hexdigest(), 'max_episode_steps': 50}]}
+    write(tmp_path / 'config/runtime-specs/libero/tasks.json', json.dumps(tasks))
+    write(source / 'tasks/cup.bddl', bddl)
+    write(source / 'assets/cup/model.xml', '<mujoco><asset><mesh file="../shared/cup.obj" name="cup"/></asset><worldbody><geom type="mesh" mesh="cup"/></worldbody></mujoco>')
+    write(source / 'assets/shared/cup.obj', 'v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n')
+    write(source / 'assets/bottle/model.xml', '<mujoco><worldbody><geom type="sphere" size=".1"/></worldbody></mujoco>')
+    calls = []
+    manager = SimpleNamespace(config=lambda: {}, directory=tmp_path / 'data',
+        store=SimpleNamespace(page=lambda *args: {'items': []}),
+        submit=lambda spec, key: calls.append((spec, key)) or {'id': 'admitted-run', 'status': 'queued'})
+    service = BenchmarkResources(manager, project=tmp_path)
+    app = FastAPI()
+    mount_benchmark_resources_api(app, service)
+    with TestClient(app) as client:
+        yield client, service, tmp_path, source, calls
+
+
+def test_all_six_catalogs_and_missing_installations_still_show_tasks(browser):
+    client, service, _, _, _ = browser
+    summary = client.get('/api/benchmark-resources').json()
+    assert [item['id'] for item in summary['items']] == list(BENCHMARKS)
+    for item in summary['items']:
+        response = client.get('/api/benchmark-resources/' + item['id'])
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert result['total'] == item['task_count']
+        assert all(row['read_only'] for row in result['items'])
+        assert result['manifest_sha256'] == item['manifest_sha256']
+    assert not (service.manager.directory / 'resources.sqlite3').exists()
+    assert client.get('/api/benchmark-resources/unknown').status_code == 404
+
+
+def test_dependencies_are_from_checked_declarations_and_reverse_linked(browser):
+    client, service, _, source, _ = browser
+    task = service.catalog('libero')['tasks'][0]
+    result = client.get(f"/api/benchmark-resources/libero/task/{task['id']}").json()
+    assert any(row['path'] == 'cup/model.xml' for row in result['related'])
+    assert all('bottle' not in row['path'] for row in result['related'])
+    cup = next(row for row in result['related'] if row['path'] == 'cup/model.xml')
+    reverse = client.get(f"/api/benchmark-resources/libero/asset/{cup['id']}").json()
+    assert reverse['related'][0]['id'] == task['id']
+    assert 'task=do-not-infer-bottle' in result['links'][1]['href']
+    write(source / 'tasks/cup.bddl', '(:objects target - bottle)')
+    service.catalog('libero', refresh=True)
+    result = service.detail('libero', 'task', task['id'])
+    assert result['warnings'] and not result['related']
+
+
+def test_visual_files_are_exact_dependencies_read_only_and_digest_bound(browser):
+    client, service, _, source, _ = browser
+    cup = next(row for row in service.catalog('libero')['assets'] if row['path'] == 'cup/model.xml')
+    base = f"/api/benchmark-resources/libero/assets/{cup['id']}"
+    result = client.get(base + '/bundle')
+    assert result.status_code == 200, result.text
+    bundle = result.json()
+    assert {row['path'] for row in bundle['files']} == {'cup/model.xml', 'shared/cup.obj'}
+    mesh = next(row for row in bundle['files'] if row['path'].endswith('.obj'))
+    response = client.get(mesh['url'])
+    assert hashlib.sha256(response.content).hexdigest() == mesh['sha256']
+    assert client.get(base + '/file', params={'path': 'bottle/model.xml', 'sha256': mesh['sha256']}).status_code == 404
+    assert client.get(base + '/file', params={'path': '../../settings.json', 'sha256': mesh['sha256']}).status_code == 404
+    for method in ('post', 'put', 'patch'):
+        assert getattr(client, method)(f"/api/benchmark-resources/libero/asset/{cup['id']}", json={}).status_code == 405
+    assert client.delete(f"/api/benchmark-resources/libero/asset/{cup['id']}").status_code == 405
+    write(source / 'assets/shared/cup.obj', 'v 4 5 6\n')
+    assert client.get(mesh['url']).status_code == 409
+
+
+def test_symlink_and_external_reference_do_not_expose_host_files(browser):
+    _, service, project, source, _ = browser
+    outside = project / 'private.obj'
+    write(outside, 'private')
+    (source / 'assets/shared/cup.obj').unlink()
+    (source / 'assets/shared/cup.obj').symlink_to(outside)
+    cup = next(row for row in service.catalog('libero')['assets'] if row['path'] == 'cup/model.xml')
+    with pytest.raises(OSError):
+        service.bundle('libero', cup['id'])
+    write(source / 'assets/cup/model.xml', '<!DOCTYPE x [<!ENTITY y SYSTEM "file:///etc/passwd">]><mujoco/>')
+    with pytest.raises(ValueError, match='外部实体'):
+        service.bundle('libero', cup['id'])
+    with pytest.raises(ValueError):
+        read_file(source / 'assets', '../private.obj')
+
+
+def test_explicit_refresh_updates_inventory_and_search_pages(browser):
+    client, service, _, source, _ = browser
+    before = service.listing('libero', 'asset')['total']
+    write(source / 'assets/new/model.xml', '<mujoco><worldbody/></mujoco>')
+    response = client.get('/api/benchmark-resources/libero', params={'kind': 'asset', 'refresh': 'true', 'query': 'new/', 'page_size': 1}).json()
+    assert response['total'] == 1 and response['items'][0]['path'] == 'new/model.xml'
+    assert service.listing('libero', 'asset')['total'] == before + 1
+    assert client.get('/api/benchmark-resources/libero?page_size=10000').status_code == 422
+
+
+def test_preview_uses_existing_admission_and_idempotency_not_a_new_worker(browser):
+    client, service, _, _, calls = browser
+    task = service.catalog('libero')['tasks'][0]
+    path = f"/api/benchmark-resources/libero/tasks/{task['id']}/previews"
+    assert client.get(path).json() == {'items': []}
+    assert client.post(path, json={'seed': 42}).status_code == 422
+    result = client.post(path, json={'seed': 7}, headers={'Idempotency-Key': 'preview-once'})
+    assert result.status_code == 202, result.text
+    spec, key = calls[0]
+    assert (spec.benchmark_id, spec.task_id, spec.max_steps, spec.episodes, spec.capture_mode, spec.policy_id) == ('libero', task['native_id'], 1, 1, 'preview', 'zero')
+    assert spec.seed == 7 and key == 'preview-once' and spec.max_wall_seconds == 120
+    assert client.post(path, json={'seed': 7, 'path': '/etc/passwd'}, headers={'Idempotency-Key': 'bad'}).status_code == 422
+    task = service.catalog('robodojo')['tasks'][0]
+    with pytest.raises(HTTPException, match='RoboDojo'):
+        service.start_preview('robodojo', task['id'], 0, 'key')
+
+
+def test_urdf_dependency_namespace_and_budget(tmp_path):
+    write(tmp_path / 'robot/model.urdf', '<robot><link><visual><geometry><mesh filename="package://robot/part.obj"/></geometry></visual></link></robot>')
+    write(tmp_path / 'robot/part.obj', 'v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n')
+    asset = {'path': 'robot/model.urdf', 'format': 'urdf'}
+    result = visual_bundle(tmp_path, asset, '/asset')
+    assert len(result['files']) == 2
+    write(tmp_path / 'robot/model.urdf', '<robot><mesh filename="https://example.com/a.obj"/></robot>')
+    with pytest.raises(ValueError, match='相对路径'):
+        visual_bundle(tmp_path, asset, '/asset')
+
+
+def test_robocasa_relations_use_class_literals_and_inherited_categories(browser):
+    _, service, project, _, _ = browser
+    source = project / '.runtimes/sources/robocasa-source'
+    write(source / 'robocasa/environments/kitchen/atomic/example.py', '''
+class Base(Kitchen):
+    def references(self):
+        return dict(id=FixtureType.TOASTER_OVEN)
+class AdjustToasterOvenTemperature(Base):
+    def objects(self):
+        return dict(obj_groups=['bread', 'plate'])
+''')
+    for path in ('fixtures/toaster_oven/a/model.xml', 'objects/bread/b/model.xml', 'objects/unrelated/c/model.xml'):
+        write(source / 'robocasa/models/assets' / path, '<mujoco><worldbody/></mujoco>')
+    catalog = service.catalog('robocasa')
+    task = next(row for row in catalog['tasks'] if row['native_id'] == 'AdjustToasterOvenTemperature')
+    detail = service.detail('robocasa', 'task', task['id'])
+    assert {row['path'] for row in detail['related']} == {'toaster_oven/a/model.xml', 'bread/b/model.xml'}
+    assert detail['evidence'][0]['path'].endswith('example.py')
+    assert not detail['evidence'][0]['pinned']
+
+
+def test_invalid_xml_is_a_reported_preview_error(browser):
+    client, service, _, source, _ = browser
+    cup = next(row for row in service.catalog('libero')['assets'] if row['path'] == 'cup/model.xml')
+    write(source / 'assets/cup/model.xml', '<mujoco><worldbody>')
+    response = client.get(f"/api/benchmark-resources/libero/assets/{cup['id']}/bundle")
+    assert response.status_code == 422
+    assert '实际文件暂不能预览' in response.json()['detail']
+
+
+def test_invalid_usdz_is_a_reported_preview_error(browser):
+    client, service, _, source, _ = browser
+    write(source / 'assets/broken.usdz', b'not a ZIP file')
+    asset = next(row for row in service.catalog('libero')['assets'] if row['path'] == 'broken.usdz')
+    response = client.get(f"/api/benchmark-resources/libero/assets/{asset['id']}/bundle")
+    assert response.status_code == 422
+    assert '实际文件暂不能预览' in response.json()['detail']

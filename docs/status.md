@@ -2,6 +2,18 @@
 
 更新于 2026-11-22。未完成事项见[后续工作](design/roadmap.md)。
 
+## 2026-11-22 Benchmark 资源浏览
+
+资产工作台新增六个 Benchmark 的只读目录，本机发现 733 个任务配置和 7,351 个模型文件入口。
+支持搜索、资产包筛选、任务与模型双向关联、真实几何预览及原生执行入口跳转。
+任务配置数包含别名和变体，动态资产池与固定引用分别说明；安装缺失不隐藏固定任务清单。
+
+浏览器逐个验证了六个 Benchmark 的实际模型，覆盖 MJCF、MuJoCo mesh、GLB、URDF 和 USDZ。
+LIBERO、RoboTwin、RoboCasa、ManiSkill、SimplerEnv 各完成一次 1 步原生场景预览并读回两帧，
+RoboDojo 的任务场景仍使用现有原生评测入口。这些检查不授予任务或模型评测资格。
+操作方法见[资源指南](guides/resources.md#benchmark-自带资源)，范围和回归结果见
+[本轮验收](validation/validation-benchmark-resources-20261122.json)。
+
 ## 2026-11-22 配方校验耗时
 
 在同机、同一套本地资产和相同计时探针下，454 项配方的空缓存校验由 15 分 27.6 秒降至 12 分 40.2 秒。

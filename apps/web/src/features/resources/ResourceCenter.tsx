@@ -23,6 +23,7 @@ import type { ResourcePageResult } from './resource-pages'
 const AssetPreview = lazy(() => import('./AssetPreview'))
 const CaptureCenter = lazy(() => import('../generation/CaptureCenter'))
 const SceneEditor = lazy(() => import('./SceneEditor'))
+const BenchmarkResourceBrowser = lazy(() => import('./BenchmarkResourceBrowser'))
 
 export type Kind = 'asset' | 'adaptation' | 'scene' | 'task' | 'instance'
 export type Reference = { kind: Kind; resource_id: string; version_id: string; content_sha256: string }
@@ -1335,6 +1336,12 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
       navigateWorkspace('resources', 'trials', { trial: id, type: 'composed' })
     },
   }
+  if (view === 'benchmarks')
+    return (
+      <Suspense fallback={<p role="status">正在加载 Benchmark 资源…</p>}>
+        <BenchmarkResourceBrowser refreshToken={refreshToken} />
+      </Suspense>
+    )
   return (
     <div className="registry-center resource-workspace">
       {error && (
@@ -1395,6 +1402,9 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
               ))}
             </div>
             <div className="registry-actions">
+              <button className="button secondary" onClick={() => go('benchmarks')}>
+                浏览 Benchmark 官方任务与资产
+              </button>
               <button className="button primary" onClick={() => go('tasks', { start: 'template' })}>
                 从 Panda 模板开始
               </button>
@@ -1415,6 +1425,15 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
       )}
       {listing && (
         <>
+          <div className="registry-actions">
+            <button
+              className="button secondary"
+              onClick={() => go('benchmarks', { kind: kind === 'task' ? 'task' : 'asset' })}
+            >
+              浏览 Benchmark 官方{kind === 'task' ? '任务' : '资产'}
+            </button>
+            <span className="registry-section-note">当前列表为已登记的自建资源</span>
+          </div>
           <section className="registry-panel" aria-label={`${kindName(kind)}列表`}>
             <h3 className="sr-only">{kindName(kind)}库</h3>
             <div className="registry-panel-header resource-library-header">

@@ -1,0 +1,157 @@
+"""Bounded, descriptor-relative reads of a catalog model's visual dependencies."""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import os
+from pathlib import PurePosixPath
+import posixpath
+import shlex
+import stat
+import struct
+from urllib.parse import urlencode
+import xml.etree.ElementTree as ET
+import zipfile
+
+from fastapi import HTTPException
+
+from .catalog import FILE_FORMATS
+
+MAX_FILE = 32 * 1024**2
+MAX_BUNDLE = 128 * 1024**2
+MAX_FILES = 512
+
+
+def checked_path(value):
+    path = PurePosixPath(value)
+    if not value or path.is_absolute() or '\\' in value or any(p in {'..', '.'} for p in value.split('/')):
+        raise ValueError('资产文件路径不在固定资源范围内')
+    if path.suffix.lower() not in FILE_FORMATS:
+        raise ValueError('文件类型不属于视觉资产')
+    return path
+
+
+def read_file(root, relative):
+    parts = checked_path(relative).parts
+    descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        for part in parts[:-1]:
+            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=descriptor)
+            os.close(descriptor)
+            descriptor = child
+        fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=descriptor)
+        with os.fdopen(fd, 'rb') as stream:
+            before = os.fstat(stream.fileno())
+            if not stat.S_ISREG(before.st_mode) or before.st_size > MAX_FILE:
+                raise ValueError('视觉预览只读取不超过 32 MiB 的普通文件')
+            raw = stream.read(MAX_FILE + 1)
+            after = os.fstat(stream.fileno())
+            if len(raw) != before.st_size or any(getattr(before, key) != getattr(after, key)
+                    for key in ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns')):
+                raise ValueError('读取期间资产文件已变化')
+            return raw
+    finally:
+        os.close(descriptor)
+
+
+def dependency(entry, value, directory=''):
+    if not value or ':' in value or value.startswith('/') or '\\' in value:
+        raise ValueError('视觉依赖必须为安装资产内的相对路径：' + value[:120])
+    path = posixpath.normpath(posixpath.join(posixpath.dirname(entry), directory, value))
+    checked_path(path)
+    return path
+
+
+def xml_document(raw):
+    if len(raw) > 4 * 1024**2 or b'<!DOCTYPE' in raw.upper() or b'<!ENTITY' in raw.upper():
+        raise ValueError('模型 XML 超限或包含外部实体')
+    return ET.fromstring(raw)
+
+
+def xml_dependencies(entry, document):
+    compiler = document.find('compiler')
+    settings = compiler.attrib if compiler is not None else {}
+    result = []
+    for element in document.iter():
+        value = element.get('file') or element.get('filename')
+        if not value:
+            continue
+        directory = settings.get('meshdir', '') if element.tag == 'mesh' else settings.get('texturedir', '') if element.tag == 'texture' else ''
+        if value.startswith('package://'):
+            package, _, suffix = value.removeprefix('package://').partition('/')
+            ancestors = list(PurePosixPath(entry).parents)
+            parent = next((p for p in ancestors if p.name == package), None)
+            if parent is None:
+                raise ValueError('URDF package 引用未在当前资产包中解析：' + package)
+            target = (parent / suffix).as_posix()
+            checked_path(target)
+        else:
+            target = dependency(entry, value, directory)
+        result.append(target)
+    return result
+
+
+def visual_bundle(root, asset, base_url):
+    files, pending, total = {}, [asset['path']], 0
+    while pending:
+        entry = pending.pop()
+        if entry in files:
+            continue
+        if len(files) >= MAX_FILES:
+            raise ValueError('模型依赖超过 512 个文件')
+        raw = read_file(root, entry)
+        total += len(raw)
+        if total > MAX_BUNDLE:
+            raise ValueError('模型视觉依赖超过 128 MiB')
+        suffix = PurePosixPath(entry).suffix.lower()
+        refs = []
+        if suffix in {'.xml', '.urdf'}:
+            refs = xml_dependencies(entry, xml_document(raw))
+        elif suffix == '.dae':
+            document = xml_document(raw)
+            for image in document.iter('{http://www.collada.org/2005/11/COLLADASchema}image'):
+                value = image.find('{http://www.collada.org/2005/11/COLLADASchema}init_from')
+                if value is not None and value.text:
+                    refs.append(dependency(entry, value.text.strip()))
+        elif suffix in {'.obj', '.mtl'}:
+            for line in raw.decode('utf-8').splitlines():
+                fields = shlex.split(line, comments=True)
+                if fields and (fields[0] == 'mtllib' or fields[0].lower().startswith('map_')) and len(fields) > 1:
+                    refs.append(dependency(entry, fields[-1]))
+        elif suffix == '.glb':
+            if len(raw) < 20 or raw[:4] != b'glTF' or struct.unpack_from('<I', raw, 4)[0] != 2:
+                raise ValueError('GLB 文件头无效')
+            length = struct.unpack_from('<I', raw, 12)[0]
+            if struct.unpack_from('<I', raw, 8)[0] != len(raw) or raw[16:20] != b'JSON' or 20 + length > len(raw):
+                raise ValueError('GLB 声明长度或 JSON chunk 无效')
+            document = json.loads(raw[20:20 + length])
+            for item in document.get('buffers', []) + document.get('images', []):
+                if item.get('uri'):
+                    refs.append(dependency(entry, item['uri']))
+            if document.get('animations') or len(document.get('nodes', [])) > 8192:
+                raise ValueError('当前只读预览不加载动画或超过 8192 个节点的 GLB')
+            if sum(item.get('count', 0) for item in document.get('accessors', [])) > 4000000:
+                raise ValueError('GLB accessor 超过预览预算')
+        elif suffix == '.usdz':
+            with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                infos = archive.infolist()
+                if len(infos) > 512 or sum(i.file_size for i in infos) > MAX_BUNDLE:
+                    raise ValueError('USDZ 解包文件数量或体积超过预览预算')
+                if any(i.file_size > MAX_FILE or i.flag_bits & 1 or
+                       i.filename.startswith('/') or '..' in PurePosixPath(i.filename).parts for i in infos):
+                    raise ValueError('USDZ 包含超限、加密或越界文件')
+        sha = hashlib.sha256(raw).hexdigest()
+        files[entry] = {'path': entry, 'size_bytes': len(raw), 'sha256': sha,
+                        'url': base_url + '?' + urlencode({'path': entry, 'sha256': sha})}
+        pending.extend(refs)
+    return {'entrypoint': asset['path'], 'format': asset['format'], 'files': list(files.values()),
+            'total_bytes': total, 'scope': 'file_visual_geometry',
+            'limitations': ['展示实际文件的静态视觉几何；机器人关节为文件零位，未执行任务 reset 或物理仿真',
+                            '预览不授予原生执行资格；任务中的物体选择、缩放和初态以原生运行结果为准']}
+
+
+def file_error(exc):
+    if isinstance(exc, HTTPException):
+        return exc
+    return HTTPException(422, '实际文件暂不能预览：' + str(exc)[:350])

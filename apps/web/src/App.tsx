@@ -702,6 +702,7 @@ export default function App() {
                         <CreateRunPanel
                           benchmarks={benchmarks}
                           selected={selectedBenchmark}
+                          requestedTask={route.params.get('task') || ''}
                           setSelected={setSelectedBenchmark}
                           onCreated={onCreated}
                           onBatchCreated={onBatchCreated}

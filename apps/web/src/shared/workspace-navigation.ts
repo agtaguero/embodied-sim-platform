@@ -6,6 +6,7 @@ export const workspaceSections = {
     name: '资产与场景',
     views: {
       overview: '关系总览',
+      benchmarks: 'Benchmark 资源',
       assets: '资产库',
       scenes: '场景模板',
       tasks: '任务定义',
