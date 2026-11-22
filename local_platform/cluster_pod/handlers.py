@@ -23,7 +23,7 @@ CLI_MODULES = MappingProxyType({
     "dataset.inspect": "local_platform.data_assets.dataset_inspection",
     "cli.dataset_transfer": "local_platform.cluster_pod.dataset_transfer",
     "cli.resource_inspection": "local_platform.asset_inspection.worker",
-    "cli.resource_execution": "local_platform.resource_execution.worker",
+    "cli.resource_execution": "local_platform.resource_execution.entrypoint",
     "cli.resource_evaluation": "local_platform.resource_evaluation.worker",
     "cli.scene_composition": "local_platform.scene_composition.worker",
     "cli.composed_tasks": "local_platform.composed_tasks.worker",

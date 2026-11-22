@@ -96,6 +96,9 @@ def service_worker(tmp_path, monkeypatch, family):
     observed = []
     def popen(command, **kwargs):
         assert '-m' in command
+        if family == 'resource_execution':
+            from local_platform.cluster_pod.handlers import CLI_MODULES
+            assert command[command.index('-m') + 1] == CLI_MODULES['cli.resource_execution'] == 'local_platform.resource_execution.entrypoint'
         observed.append(json.loads(Path(command[-2]).read_text()))
         assert kwargs['env']['SIM_PLATFORM_CPU_SLOTS'] == '1'
         assert kwargs['env']['CUDA_VISIBLE_DEVICES'] == ''
@@ -135,3 +138,23 @@ def test_resource_service_freezes_portable_worker(tmp_path, monkeypatch):
         assert instance._run_worker({'operation': 'sample'}) == {'ok': True}
         assert observed == [{'operation': 'sample', 'implementation_sha256':
                              worker_code_identity('local_platform.resource_execution.worker')}]
+
+
+@pytest.mark.parametrize('render', [True, False])
+def test_saved_state_launcher_selects_software_device_only_for_images(tmp_path, monkeypatch, render):
+    from local_platform.generation import software_egl
+    from local_platform.resource_execution import entrypoint, worker
+
+    events = []
+    monkeypatch.setattr(worker, '_configure_service_limits', lambda: events.append('limits'))
+    monkeypatch.setattr(software_egl, 'configure_device', lambda: events.append('mesa'))
+    def simulate(request):
+        events.append('physics')
+        return {'render': request['render']}
+
+    monkeypatch.setattr(worker, 'execute', simulate)
+    request, result = tmp_path / 'request.json', tmp_path / 'result.json'
+    request.write_text(json.dumps({'render': render}))
+    assert entrypoint.main([str(request), str(result)]) == 0
+    assert events == (['limits', 'mesa', 'physics'] if render else ['limits', 'physics'])
+    assert json.loads(result.read_text()) == {'render': render}

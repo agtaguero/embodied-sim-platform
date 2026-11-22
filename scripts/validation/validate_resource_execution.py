@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+from contextlib import closing
 import hashlib
 import json
 from pathlib import Path
@@ -14,13 +15,15 @@ sys.path.insert(0, str(ROOT))
 
 from local_platform.resource_execution.service import ResourceExecutionService
 from local_platform.resources.service import ResourceService, content, digest, reference
+from scripts.validation.resource_pool import diagnostic_pool
 
 
 def run(directory):
     directory.mkdir(parents=True, exist_ok=False)
-    resources = ResourceService(directory / "data")
-    try:
-        service = ResourceExecutionService(resources, directory / "data")
+    data = directory / "data"
+    with (diagnostic_pool(data) as capacity,
+          closing(ResourceService(data)) as resources,
+          closing(ResourceExecutionService(resources, data, capacity=capacity)) as service):
         created = service.create_template("原生闭环验收")
         sample = service.sample(reference(created["task"]), 7, "保存初态")
         instance = reference(sample["instance"])
@@ -73,8 +76,6 @@ def run(directory):
                    "limitations": service.templates()["items"][0]["limitations"]}
         (directory / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2))
         return summary
-    finally:
-        resources.close()
 
 
 if __name__ == "__main__":

@@ -143,7 +143,7 @@ class ResourceExecutionService:
                         if self.stop.is_set():
                             raise RuntimeError('Resource execution service is stopping')
                         lease.assert_current()
-                        process = SupervisedProcess([self.python, "-m", "local_platform.resource_execution.worker",
+                        process = SupervisedProcess([self.python, "-m", "local_platform.resource_execution.entrypoint",
                                                    str(request_path), str(result_path)], cwd=ROOT, env=env,
                                                    receipt_path=self.directory / ("cleanup-" + uuid4().hex + ".json"), discard_receipt=True,
                                                    started=lambda child: self.processes.__setitem__(lease.id, child),
