@@ -1,0 +1,542 @@
+{
+  "schema_version": "benchmark-scene-workflow-validation.v1",
+  "date": "2026-11-22",
+  "base_commit": "79bf496852ad91136fb3f77900bb6e901ed5a11b",
+  "scope": "Immutable Benchmark asset references, explicit rigid MJCF derivation, scene editor selection and composed Panda task creation. Existing native execution contracts and worker code remain unchanged.",
+  "source_sha256": {
+    "local_platform/benchmark_resources/rigid.py": "dc1e193de8992a8eed233f0ecc501fd5402c4148a1b28840aa5652f595ce3232",
+    "local_platform/benchmark_resources/workflow.py": "763e46d256c8ad2b93c8b04f0f68286677e296a02946812467003ca45beac468",
+    "local_platform/benchmark_resources/workflow_api.py": "960deef4cb348788b5d6c8b754425fe139f6c02fad964a408c41138db83286a5",
+    "local_platform/benchmark_resources/files.py": "97c4f512a01c691ccf78913cb87362cdbd5d3d49d0a3986f4eeea5f9c5262a71",
+    "local_platform/app/factory.py": "507a182452f9843271c2cca45fcbd09bbd52c5f9cf7d5f3561dbaac913dfa4a0",
+    "apps/web/src/features/resources/BenchmarkReferencePanel.tsx": "360e5ed4e82d9d78c06a60b18dbd2dbd94683c45c6d2d979aa6299ace83e7a84",
+    "apps/web/src/features/resources/BenchmarkAssetPicker.tsx": "b2af1ee6f3a01161ba69b657480f743dda288306b3a7588407b7c6397104f888",
+    "apps/web/src/features/resources/SceneEditor.tsx": "f1b91371878c9802a3f98be4ce105d7bf4fd2f5f0c295f7a978f19ca69185098",
+    "apps/web/src/features/resources/BenchmarkResourceBrowser.tsx": "2af759e704992f8d7164824deb02ef9f0e63c38ece774955ba6a9455ad1b11f0"
+  },
+  "reference_readback": [
+    {
+      "benchmark": "libero",
+      "format": "xml",
+      "files": 3,
+      "bytes": 4714240,
+      "complete": true,
+      "native_checked": false,
+      "can_add_to_scene": true,
+      "can_create_task": true,
+      "snapshot_sha256": "6fd1db7b8b1df0daffda4e54bd9eddf13a86ecf9e3aaea0b59919f762f7f0a72"
+    },
+    {
+      "benchmark": "robotwin",
+      "format": "glb",
+      "files": 1,
+      "bytes": 2062028,
+      "complete": true,
+      "native_checked": false,
+      "can_add_to_scene": false,
+      "can_create_task": false,
+      "snapshot_sha256": "4798f7bfc5259ca19dffd7bb3e2096e63ee8c357320bd5018c0290c370110932"
+    },
+    {
+      "benchmark": "robocasa",
+      "format": "xml",
+      "files": 7,
+      "bytes": 2708581,
+      "complete": true,
+      "native_checked": false,
+      "can_add_to_scene": true,
+      "can_create_task": false,
+      "snapshot_sha256": "0f731c2677581a5d22556e27b7d65e14aac4c17d8b346ccc9322ef52dcaba081"
+    },
+    {
+      "benchmark": "maniskill",
+      "format": "urdf",
+      "files": 20,
+      "bytes": 10500013,
+      "complete": true,
+      "native_checked": false,
+      "can_add_to_scene": true,
+      "can_create_task": false,
+      "snapshot_sha256": "7e7d69e0f037a2910cbc278fa0cfd48c8b345601864070fbc86fbfe6f1e5bba9"
+    },
+    {
+      "benchmark": "simpler",
+      "format": "glb",
+      "files": 1,
+      "bytes": 1937368,
+      "complete": true,
+      "native_checked": false,
+      "can_add_to_scene": false,
+      "can_create_task": false,
+      "snapshot_sha256": "790e37be2132cdeb6080342754650e0a3b56d56c052daa342a1f7126a4c4aa5f"
+    },
+    {
+      "benchmark": "robodojo",
+      "format": "usdz",
+      "files": 1,
+      "bytes": 21789731,
+      "complete": true,
+      "native_checked": false,
+      "can_add_to_scene": false,
+      "can_create_task": false,
+      "snapshot_sha256": "cc918c95228017722df810c99388d6d6b918bed5abcca6f0ea91a1e6ef451589"
+    }
+  ],
+  "native_trials": [
+    {
+      "name": "butter",
+      "trial_id": "ct-f6dca9e5a1794283a1eb98a70c8dc050",
+      "task": {
+        "kind": "task",
+        "resource_id": "res_4ababb3c968d462bb07ba36a4ec5804f",
+        "version_id": "ver_2cfa554e86be4737addbb3548e958a40",
+        "content_sha256": "b535dc93d261b8824cbc9b8738cafc981ff856fcc9225acb82820d26584bedd0"
+      },
+      "asset": {
+        "kind": "asset",
+        "resource_id": "res_benchmark_3d6f97e049996a6c93eb6c5d4e12af0d998f9821017e95b3cb94a8252d82ff11",
+        "version_id": "ver_3cfa55a82e3343a7ab10ea39803991f3",
+        "content_sha256": "3d6f97e049996a6c93eb6c5d4e12af0d998f9821017e95b3cb94a8252d82ff11"
+      },
+      "snapshot_sha256": "c2d4d34821f461e73ea53f1cf595633c75b69c89e4bfae489d6f4001957c0deb",
+      "status": "completed",
+      "success": true,
+      "predicate": {
+        "checks": {
+          "displaced_toward_goal": true,
+          "height_preserved": true,
+          "low_velocity": true,
+          "near_goal": true,
+          "physically_supported": true,
+          "robot_contact_observed": true
+        },
+        "consecutive_success_steps": 5,
+        "displacement_toward_goal_m": 0.17000335568676087,
+        "final_distance_m": 0.015866420476115896,
+        "height_error_m": 5.782353762473491e-14,
+        "linear_speed_m_s": 1.1724275708060664e-10,
+        "required_consecutive_success_steps": 5,
+        "robot_contact_control_steps": 171
+      },
+      "error": null,
+      "control_steps": 294,
+      "runtime_identity_sha256": "7bdd52c7f7c7d0f0b7bde30fb74d9baf298ca0b42b30aad4124d55983f20956d",
+      "model_identity_sha256": "af2a9bf7cc9e807cfbd49a5910d3c1e1e708dd05e09cc1df18aa3ad0f2c17275",
+      "render_sha256": {
+        "after_png_base64": "8fc1652d93a98db0758f4ae137c157385b7021b1664cab1b76bc4c9b3050793b",
+        "before_png_base64": "08f70f1467cefa9dee54c6ff19cd7a4d62dadeef7dc60f38d387c590e750a2ac"
+      }
+    },
+    {
+      "name": "alphabet_soup",
+      "trial_id": "ct-87b3061417664cff91fd63faa48de2a5",
+      "task": {
+        "kind": "task",
+        "resource_id": "res_df78e146ecaf4fa4844f08053d4e2b28",
+        "version_id": "ver_ee69565547a44a3691f5900b334cd171",
+        "content_sha256": "7743973dffe51ad0268edda777c7779e2aad6f5b6d1519e018b9f6e726cb587a"
+      },
+      "asset": {
+        "kind": "asset",
+        "resource_id": "res_benchmark_b062e0cd07ee5048c5a4948a7420a390edae37b1464237ed3e2419322ccee509",
+        "version_id": "ver_dadc7d377d7f444a96bfe4017d04c1a7",
+        "content_sha256": "b062e0cd07ee5048c5a4948a7420a390edae37b1464237ed3e2419322ccee509"
+      },
+      "snapshot_sha256": "bf6e03b0b8d68f94567ee2d251a21640f29f2b59024834b70cd83afd91d3b3e2",
+      "status": "completed",
+      "success": true,
+      "predicate": {
+        "checks": {
+          "displaced_toward_goal": true,
+          "height_preserved": true,
+          "low_velocity": true,
+          "near_goal": true,
+          "physically_supported": true,
+          "robot_contact_observed": true
+        },
+        "consecutive_success_steps": 5,
+        "displacement_toward_goal_m": 0.15697154834118293,
+        "final_distance_m": 0.006139000035500801,
+        "height_error_m": 4.667100039768002e-14,
+        "linear_speed_m_s": 1.613099589783536e-10,
+        "required_consecutive_success_steps": 5,
+        "robot_contact_control_steps": 160
+      },
+      "error": null,
+      "control_steps": 293,
+      "runtime_identity_sha256": "7bdd52c7f7c7d0f0b7bde30fb74d9baf298ca0b42b30aad4124d55983f20956d",
+      "model_identity_sha256": "ac8eb1ed9bf05fa9dea76109cac16aa8e6cfc197b5606c7989ff4f9bd9722673",
+      "render_sha256": {
+        "after_png_base64": "a03d134d7779bb69a436986cd9a2332f17a7f35d15c1debf71812fbdecee303f",
+        "before_png_base64": "8e521abe852d86cff25f44361be404dbf6983ee38907523131877e5d7d91f312"
+      }
+    },
+    {
+      "name": "cream_cheese",
+      "trial_id": "ct-619ba359d55443a9bf2d624ba74c6c7e",
+      "task": {
+        "kind": "task",
+        "resource_id": "res_31c62ee7b68e43d0bdfb75c024966066",
+        "version_id": "ver_60f4b70ea41f4c2fb0700582a9b0cd4f",
+        "content_sha256": "1579916ac8542082c4e8bf0d42e630407f4fbef4a2e9ab925c9bf65a19829291"
+      },
+      "asset": {
+        "kind": "asset",
+        "resource_id": "res_benchmark_c15ad43e24e83fe6d86bc63e7fcf72a46a5e63da7e306144afab684d4c361162",
+        "version_id": "ver_38fe713dde734461a0246ae1e1ecb43b",
+        "content_sha256": "c15ad43e24e83fe6d86bc63e7fcf72a46a5e63da7e306144afab684d4c361162"
+      },
+      "snapshot_sha256": "f940886da24a0173306c554d4bda7d4d0f75302c9ac86b2135558588030f16d2",
+      "status": "completed",
+      "success": true,
+      "predicate": {
+        "checks": {
+          "displaced_toward_goal": true,
+          "height_preserved": true,
+          "low_velocity": true,
+          "near_goal": true,
+          "physically_supported": true,
+          "robot_contact_observed": true
+        },
+        "consecutive_success_steps": 5,
+        "displacement_toward_goal_m": 0.1723451262831944,
+        "final_distance_m": 0.022126897113739333,
+        "height_error_m": 7.636946630640296e-14,
+        "linear_speed_m_s": 1.590259198359636e-10,
+        "required_consecutive_success_steps": 5,
+        "robot_contact_control_steps": 174
+      },
+      "error": null,
+      "control_steps": 294,
+      "runtime_identity_sha256": "7bdd52c7f7c7d0f0b7bde30fb74d9baf298ca0b42b30aad4124d55983f20956d",
+      "model_identity_sha256": "5205fe25503e804a3b85f91cb8c91dac7c6321e7d58ceff4430e291ae83156f8",
+      "render_sha256": {
+        "after_png_base64": "81e2f2356568a1a90c0f6b39c05c7dc424a4df6700c419bf14f277c2df65bf22",
+        "before_png_base64": "1dbceb65ac76a1af61924a62dc9bdd974c104ba147388d69dad3d4df79df3e4a"
+      }
+    }
+  ],
+  "browser_trials": [
+    {
+      "id": "ct-f79725dfa3eb4d138b9c7469b783b341",
+      "status": "completed",
+      "instance": {
+        "content_sha256": "bbafec6bf40c6b9fe1b0e877596d659f0ffcb7ebbb3f6cb666bd4ec218e93e3c",
+        "kind": "instance",
+        "resource_id": "res_2d5ed601e48b401c9ddbde828e9e32fb",
+        "version_id": "ver_7e562bac5e924f3c961e76be24ae5454"
+      },
+      "task": {
+        "content_sha256": "fa93259151449ebb4b0f7585f7fdd274f5789753f0242612231cc4673b8bc9b0",
+        "kind": "task",
+        "resource_id": "res_c25df3ce400c453c981f00159795a43b",
+        "version_id": "ver_be8515b6539e4133a3df49fd1634703f"
+      },
+      "scene": {
+        "content_sha256": "b02861ff04db3e8c6d1505d3cde74c1e7acda5b3a5bc34b3ce875b25eb301823",
+        "kind": "scene",
+        "resource_id": "res_ef21f6e0235441e7811d7a69928c9095",
+        "version_id": "ver_16b9f895662142de9c7b5aa5fb686f6c"
+      },
+      "success": true,
+      "control_steps": 294,
+      "predicate": {
+        "checks": {
+          "displaced_toward_goal": true,
+          "height_preserved": true,
+          "low_velocity": true,
+          "near_goal": true,
+          "physically_supported": true,
+          "robot_contact_observed": true
+        },
+        "consecutive_success_steps": 5,
+        "displacement_toward_goal_m": 0.17000335568676087,
+        "final_distance_m": 0.015866420476115896,
+        "height_error_m": 5.782353762473491e-14,
+        "linear_speed_m_s": 1.1724275708060664e-10,
+        "required_consecutive_success_steps": 5,
+        "robot_contact_control_steps": 171
+      },
+      "model_identity_sha256": "c258c5afa477adcbec95300c35c49491d97c094196796fb9ebb33be1cdfdd765",
+      "runtime_identity_sha256": "7bdd52c7f7c7d0f0b7bde30fb74d9baf298ca0b42b30aad4124d55983f20956d",
+      "images": {
+        "after_png_base64": "8fc1652d93a98db0758f4ae137c157385b7021b1664cab1b76bc4c9b3050793b",
+        "before_png_base64": "08f70f1467cefa9dee54c6ff19cd7a4d62dadeef7dc60f38d387c590e750a2ac"
+      }
+    },
+    {
+      "id": "ct-2eb431394a904da5b5540e6f65b1b176",
+      "status": "completed",
+      "instance": {
+        "content_sha256": "0486aae04d5c29c0c98f439790ae3e6b23376f82ab707e704662aa4736a67919",
+        "kind": "instance",
+        "resource_id": "res_7168df47a3df4502898f5b286655b605",
+        "version_id": "ver_70b39e6da34544359d6eccbb5d0955ea"
+      },
+      "task": {
+        "content_sha256": "5f5973c3b5137e1e962c92737c496e142f1053834781a1248c969997fadbeae5",
+        "kind": "task",
+        "resource_id": "res_7b18c0c7655445cdb5a56bf09630dbfe",
+        "version_id": "ver_c11b687e9cfd4964a647cc704cb16ad3"
+      },
+      "scene": {
+        "content_sha256": "2286cd63e39419b5d80133b43d5e9ea9055936360dbdbcff9e3bc55ac1baef52",
+        "kind": "scene",
+        "resource_id": "res_ef21f6e0235441e7811d7a69928c9095",
+        "version_id": "ver_9be5f1668b134126b2d69611af55ae1d"
+      },
+      "success": true,
+      "control_steps": 293,
+      "predicate": {
+        "checks": {
+          "displaced_toward_goal": true,
+          "height_preserved": true,
+          "low_velocity": true,
+          "near_goal": true,
+          "physically_supported": true,
+          "robot_contact_observed": true
+        },
+        "consecutive_success_steps": 5,
+        "displacement_toward_goal_m": 0.15697154834118293,
+        "final_distance_m": 0.006139000035500801,
+        "height_error_m": 4.667100039768002e-14,
+        "linear_speed_m_s": 1.613099589783536e-10,
+        "required_consecutive_success_steps": 5,
+        "robot_contact_control_steps": 160
+      },
+      "model_identity_sha256": "681e48d2cb119bbfb78949baba4344c88b99e08fd9927554bab50db7c8467521",
+      "runtime_identity_sha256": "7bdd52c7f7c7d0f0b7bde30fb74d9baf298ca0b42b30aad4124d55983f20956d",
+      "images": {
+        "after_png_base64": "a03d134d7779bb69a436986cd9a2332f17a7f35d15c1debf71812fbdecee303f",
+        "before_png_base64": "8e521abe852d86cff25f44361be404dbf6983ee38907523131877e5d7d91f312"
+      }
+    }
+  ],
+  "browser_flow": [
+    "Official butter asset -> create scene and task -> sample fixed state -> trial succeeded in 294 control steps",
+    "Open saved scene -> search alphabet_soup -> add fixed asset to draft -> replace original object -> save scene v2 and native preview passed",
+    "Create a new task from scene v2 -> sample -> trial succeeded in 293 control steps; original task remains bound to scene v1"
+  ],
+  "software_checks": {
+    "frontend_build": "passed; existing shared Three.js chunk-size advisory",
+    "frontend_tests": "31 test files passed, including three new reference and picker lifecycle tests",
+    "frontend_lint": "passed",
+    "frontend_format": "passed",
+    "static_checks": "passed",
+    "libero_metric_reference": "2 passed in installed LIBERO environment; synthetic CPU metric regression",
+    "full_pytest": {
+      "passed": 9326,
+      "skipped": 1,
+      "warnings": 3,
+      "seconds": 782.99,
+      "skip_note": "Control-plane environment lacks Torch; the LIBERO metric module was separately run in its installed environment (2 passed)."
+    }
+  },
+  "limitations": [
+    "Only supported standalone rigid MJCF models can create a Panda push task automatically. Articulated or transformed nested bodies require explicit adaptation.",
+    "GLB, USD and other formats can be snapshotted but are not enabled for native MuJoCo scene insertion.",
+    "File presence and conversion do not grant execution qualification. Every task must sample its actual fixed inputs.",
+    "This is configuration-trial evidence for the named inputs, not public Benchmark scores or general cross-engine qualification."
+  ],
+  "retained_demo": {
+    "url": "http://127.0.0.1:8080/#/resources/trials?trial=ct-2eb431394a904da5b5540e6f65b1b176&type=composed",
+    "data_root": ".local-data/platform",
+    "screenshot": "benchmark-composed-task-success.jpg"
+  },
+  "cleanup": {
+    "status": "completed",
+    "temporary_native_reports": "Summarized above; temporary raw reports are not promised as retained artifacts. UI-created demo records and images remain in the platform.",
+    "files_removed": 80401,
+    "logical_bytes_removed": 1758353713,
+    "manifest": ".local-data/maintenance/benchmark-scene-workflow-20261122-cleanup.jsonl.gz",
+    "manifest_sha256": "969a14bee545a4cbcbff667865bc015f91ae42bb7b367b549f8da31818d083d1",
+    "manifest_bytes": 1334051,
+    "storage_after": [
+      {
+        "size": "168K",
+        "path": ".cache/maniskill"
+      },
+      {
+        "size": "1.3M",
+        "path": ".cache/robotwin"
+      },
+      {
+        "size": "33M",
+        "path": ".cache/uv-protobuf"
+      },
+      {
+        "size": "3.1M",
+        "path": ".cache/mesa_shader_cache"
+      },
+      {
+        "size": "10G",
+        "path": ".cache/ov"
+      },
+      {
+        "size": "47M",
+        "path": ".cache/nvidia"
+      },
+      {
+        "size": "2.7M",
+        "path": ".cache/robocasa"
+      },
+      {
+        "size": "17G",
+        "path": ".cache/uv-robotwin"
+      },
+      {
+        "size": "22M",
+        "path": ".cache/uv-review-fixes-20261117"
+      },
+      {
+        "size": "584K",
+        "path": ".cache/jax"
+      },
+      {
+        "size": "566M",
+        "path": ".cache/retired-native-synthesis-20261113"
+      },
+      {
+        "size": "726M",
+        "path": ".cache/uv-simpler"
+      },
+      {
+        "size": "7.9M",
+        "path": ".cache/warp"
+      },
+      {
+        "size": "118G",
+        "path": ".cache/uv"
+      },
+      {
+        "size": "3.1G",
+        "path": ".cache/huggingface"
+      },
+      {
+        "size": "31G",
+        "path": ".cache/wheels"
+      },
+      {
+        "size": "4.4G",
+        "path": ".cache/uv-groot17-offline"
+      },
+      {
+        "size": "4.0K",
+        "path": ".cache/robodojo-pi05"
+      },
+      {
+        "size": "840M",
+        "path": ".cache/conda"
+      },
+      {
+        "size": "15G",
+        "path": ".cache/uv-robodojo-pi05"
+      },
+      {
+        "size": "2.4G",
+        "path": ".cache/downloads"
+      },
+      {
+        "size": "267M",
+        "path": ".cache/ms-playwright"
+      },
+      {
+        "size": "39M",
+        "path": ".cache/pip"
+      },
+      {
+        "size": "932K",
+        "path": ".cache/matplotlib"
+      },
+      {
+        "size": "77M",
+        "path": ".cache/npm"
+      },
+      {
+        "size": "156K",
+        "path": ".cache/torch"
+      },
+      {
+        "size": "2.0G",
+        "path": ".cache/isaacsim-6.2"
+      },
+      {
+        "size": "204G",
+        "path": ".cache"
+      },
+      {
+        "size": "44G",
+        "path": ".local-data/platform"
+      },
+      {
+        "size": "15G",
+        "path": ".local-data/validation"
+      },
+      {
+        "size": "88K",
+        "path": ".local-data/model-bindings"
+      },
+      {
+        "size": "980K",
+        "path": ".local-data/vla-fixtures"
+      },
+      {
+        "size": "83M",
+        "path": ".local-data/maintenance"
+      },
+      {
+        "size": "483M",
+        "path": ".local-data/generation-inputs"
+      },
+      {
+        "size": "200K",
+        "path": ".local-data/logs"
+      },
+      {
+        "size": "192M",
+        "path": ".local-data/runtime-home"
+      },
+      {
+        "size": "4.0K",
+        "path": ".local-data/worktrees"
+      },
+      {
+        "size": "104G",
+        "path": ".local-data/source-replay"
+      },
+      {
+        "size": "163G",
+        "path": ".local-data"
+      },
+      {
+        "size": "42G",
+        "path": ".runtimes/assets"
+      },
+      {
+        "size": "17M",
+        "path": ".runtimes/overlays"
+      },
+      {
+        "size": "2.5G",
+        "path": ".runtimes/tools"
+      },
+      {
+        "size": "133G",
+        "path": ".runtimes/envs"
+      },
+      {
+        "size": "44G",
+        "path": ".runtimes/sources"
+      },
+      {
+        "size": "495M",
+        "path": ".runtimes/python"
+      },
+      {
+        "size": "221G",
+        "path": ".runtimes"
+      }
+    ],
+    "storage_assessment": "Existing official sources, runtime environments, installation caches, source replay and active platform data are retained intentionally; no .models inventory or deletion. Live demo records remain available."
+  }
+}

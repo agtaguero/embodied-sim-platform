@@ -16,6 +16,7 @@ import { api } from '../../shared/api'
 import { navigateWorkspace, useWorkspaceRoute, workspaceHref } from '../../shared/workspace-navigation'
 import type { BenchmarkVisualBundle } from './benchmark-visuals'
 import './BenchmarkResourceBrowser.css'
+import BenchmarkReferencePanel from './BenchmarkReferencePanel'
 
 const BenchmarkPreview = lazy(() => import('./BenchmarkPreview'))
 type Entry = {
@@ -295,6 +296,9 @@ function ResourceDetail({ detail }: { detail: Detail }) {
           ))}
         </div>
       </header>
+      {detail.kind === 'asset' && (
+        <BenchmarkReferencePanel key={detail.id} benchmark={detail.benchmark} identifier={detail.id} />
+      )}
       {detail.kind === 'asset' ? (
         <section className="benchmark-section">
           <div className="benchmark-section-heading">

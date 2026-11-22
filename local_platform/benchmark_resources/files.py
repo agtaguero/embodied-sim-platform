@@ -92,7 +92,7 @@ def xml_dependencies(entry, document):
     return result
 
 
-def visual_bundle(root, asset, base_url):
+def visual_bundle(root, asset, base_url, *, obj_materials=True):
     files, pending, total = {}, [asset['path']], 0
     while pending:
         entry = pending.pop()
@@ -114,7 +114,7 @@ def visual_bundle(root, asset, base_url):
                 value = image.find('{http://www.collada.org/2005/11/COLLADASchema}init_from')
                 if value is not None and value.text:
                     refs.append(dependency(entry, value.text.strip()))
-        elif suffix in {'.obj', '.mtl'}:
+        elif obj_materials and suffix in {'.obj', '.mtl'}:
             for line in raw.decode('utf-8').splitlines():
                 fields = shlex.split(line, comments=True)
                 if fields and (fields[0] == 'mtllib' or fields[0].lower().startswith('map_')) and len(fields) > 1:

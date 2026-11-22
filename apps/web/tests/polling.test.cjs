@@ -13,7 +13,7 @@ const tick = () => new Promise(resolve => setImmediate(resolve))
 // Child components these tests render shallowly, as named placeholders. Any other
 // unmapped import fails instead of silently becoming an empty component.
 const SHALLOW = new Set([
-  'BenchmarkResourceBrowser', 'BenchmarkPreview',
+  'BenchmarkResourceBrowser', 'BenchmarkPreview', 'BenchmarkReferencePanel', 'BenchmarkAssetPicker',
   'AccessGate', 'BenchmarkContext', 'CaptureCenter', 'DataAssetCenter', 'DataImportPanel',
   'DatasetDetail', 'DatasetOperations', 'ExecutionCapacityPanel', 'ExternalModelRegistry', 'GenerationBatchWorkbench',
   'GenerationCapabilitiesPanel', 'GenerationCenter', 'GenerationTasksPanel', 'ModelCenter',

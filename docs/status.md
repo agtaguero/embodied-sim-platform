@@ -2,6 +2,15 @@
 
 更新于 2026-11-22。未完成事项见[后续工作](design/roadmap.md)。
 
+## 2026-11-22 Benchmark 资产组合任务
+
+官方模型可保存为含完整依赖的固定资源引用，场景编辑器可直接搜索并加入兼容资产。
+独立 MJCF 刚体可生成保留原件的派生版本，并一键创建完整 Panda 场景及推物任务，接入已有原生采样、
+固定实例和试运行报告。LIBERO 的 butter、alphabet_soup、cream_cheese 均通过真实接触推物试运行。
+GLB/USD 等仍限于引用和预览，关节物体与跨引擎任务需另行适配；不代表官方 Benchmark 评测资格。
+操作和边界见[资源指南](guides/resources.md#从-benchmark-资产组合新任务)，
+输入、页面链路和验证结果见[验收记录](validation/validation-benchmark-scene-workflow-20261122.json)。
+
 ## 2026-11-22 Benchmark 资源浏览
 
 资产工作台新增六个 Benchmark 的只读目录，本机发现 733 个任务配置和 7,351 个模型文件入口。

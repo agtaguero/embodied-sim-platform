@@ -9,6 +9,7 @@ import type { Geometry, Inspection } from './AssetPreview'
 import type { Reference, Resource } from './ResourceCenter'
 import './SceneEditor.css'
 import { ResourceReferenceLink } from './ResourceRelations'
+import BenchmarkAssetPicker from './BenchmarkAssetPicker'
 
 type Pose = { position: number[]; quaternion: number[] }
 type Node = Pose & {
@@ -671,6 +672,7 @@ export default function SceneEditor({
     [seed, setSeed] = useState('42')
   const [capabilities, setCapabilities] = useState<unknown>(null),
     [capabilityError, setCapabilityError] = useState('')
+  const [benchmarkPicker, setBenchmarkPicker] = useState(false)
   const [advanced, setAdvanced] = useState(pretty(draft)),
     [advancedDirty, setAdvancedDirty] = useState(false)
   const alive = useRef(true),
@@ -976,6 +978,44 @@ export default function SceneEditor({
           <p className="registry-notice" role="status">
             {notice}
           </p>
+        )}
+        <button
+          className="button secondary"
+          disabled={locked || advancedDirty}
+          onClick={() => setBenchmarkPicker((value) => !value)}
+        >
+          {benchmarkPicker ? '收起 Benchmark 资产选择' : '从 Benchmark 引用资产'}
+        </button>
+        {benchmarkPicker && (
+          <BenchmarkAssetPicker
+            disabled={locked || advancedDirty}
+            onBusy={onBusy}
+            onReferenced={(result) => {
+              if (!result.can_add_to_scene) return
+              const nodeId = uniqueName('benchmark_object')
+              const object = result.asset.data.asset_type === 'object'
+              setAssets((items) =>
+                items.some((item) => item.resource_id === result.asset.resource_id) ? items : [...items, result.asset],
+              )
+              change({
+                ...draft,
+                objects: [
+                  ...draft.objects,
+                  {
+                    node_id: nodeId,
+                    asset: refOf(result.asset),
+                    adaptation: null,
+                    position: [0.4, 0, object ? result.placement_height_m + 0.001 : 0],
+                    quaternion: [1, 0, 0, 0],
+                    roles: object ? ['object'] : [],
+                    parameters: {},
+                  },
+                ],
+              })
+              setSelectedId(nodeId)
+              setNotice('已加入固定 Benchmark 资产。请调整位置、保存场景新版本并重新原生检查；已有任务仍引用旧版本。')
+            }}
+          />
         )}
         <div className="scene-edit-layout">
           <aside className="scene-library">

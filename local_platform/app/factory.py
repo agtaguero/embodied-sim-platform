@@ -100,6 +100,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     asset_capabilities = AssetCapabilityService(resource_files, asset_inspection)
     scene_composition = SceneCompositionService(resource_files, manager.directory, capacity=manager.compute_lock)
     composed_tasks = ComposedTaskService(resource_files, manager.directory, capacity=manager.compute_lock)
+    from local_platform.benchmark_resources.workflow import BenchmarkWorkflow
+    from local_platform.benchmark_resources.workflow_api import mount_benchmark_workflow_api
+    benchmark_workflow = BenchmarkWorkflow(benchmark_resources, resource_files, composed_tasks)
     capture = ComposedCaptureService(manager, generation, composed_tasks=composed_tasks,
         catalog=lambda: capture_admission_catalog(generation.catalog(), manager.config()),
         recipe_catalog=lambda identifier: selected_catalog(identifier, manager.config(), data_root=manager.directory))
@@ -186,6 +189,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.capture = capture
     app.state.resources = resources
     app.state.benchmark_resources = benchmark_resources
+    app.state.benchmark_workflow = benchmark_workflow
     app.state.resource_execution = resource_execution
     app.state.resource_files = resource_files
     app.state.resource_packages = resource_packages
@@ -226,6 +230,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     mount_composed_evaluations_api(app, composed_evaluations)
     mount_resource_api(app, resources)
     mount_benchmark_resources_api(app, benchmark_resources)
+    mount_benchmark_workflow_api(app, benchmark_workflow)
     mount_resource_execution_api(app, resource_execution)
     mount_resource_files_api(app, resource_files)
     mount_resource_packages_api(app, resource_packages)
