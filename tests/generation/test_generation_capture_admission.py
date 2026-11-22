@@ -1,9 +1,21 @@
 from copy import deepcopy
+import json
 
 import pytest
 
 from local_platform.generation import capture_admission as admission
 from local_platform.generation.acceptance import admission_evidence_fields
+
+
+def test_published_maniskill_capture_evidence_matches_current_worker_sources():
+    from local_platform.generation.capture_catalog import EVIDENCE
+    from local_platform.generation.capture_identity import code_identity
+
+    recipes = json.loads(EVIDENCE.read_text())['recipes']
+    current = code_identity('maniskill')
+    for task in ['PickCube-v1', 'PushCube-v1']:
+        entry = recipes[f'maniskill.{task}.capture.v1']
+        assert entry['capture_code_sha256'] == current, f'Requalify native capture for {task}'
 
 
 def catalog_fixture(monkeypatch, *, entry, dependencies=True, legacy_available=False):

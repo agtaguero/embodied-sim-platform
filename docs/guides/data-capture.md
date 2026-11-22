@@ -36,6 +36,9 @@ T 个动作对应 T+1 组观测：第 0 组来自指定 seed 的 reset，第 i �
 `profile.raw_observation_fields` 和 `profile.native_state_fields`。
 从工程根目录运行 `PYTHONPATH=. .venv/bin/python scripts/validation/audit_pickcube_demonstration.py <解包目录>`
 可核对全部数组的采集摘要、设备到引擎的动作转换以及每一步的任务状态。
+核对 PickCube 或 PushCube 的键鼠归档时，也可运行
+`PYTHONPATH=. .venv/bin/python scripts/validation/audit_native_capture.py --method HUMAN_TELEOPERATION --dataset <解包目录> --report <新报告路径>`
+检查输入来源、动作序号、原生观测、时间与关节控制。
 [PickCube 键鼠抓取、下载与重放验收记录](../validation/validation-pickcube-demonstrations-20261120.json)
 
 首次使用自建推块任务时，在任务概览点击“检查并采样实例”，填写实例名称与种子并完成原生采样。

@@ -13,7 +13,7 @@ def matrix(q):
                      [2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)]])
 
 
-def audit(directory):
+def audit(directory, *, expected_method='EXTERNAL_DEVICE_INPUT'):
     manifest=read_manifest(directory)
     assert manifest['quality_origin']=='native_teleoperation'
     assert manifest['native_success_verified'] is True
@@ -21,7 +21,7 @@ def audit(directory):
     for metadata,arrays in iter_episodes(directory):
         t=metadata['T'];profile=metadata['profile'];p=metadata['provenance']
         assert p['input_protocol']=='local-capture-input.v2' and p['reset_count']==1
-        assert p['method']=='EXTERNAL_DEVICE_INPUT' and p['task_expert_executed'] is False
+        assert p['method']==expected_method and p['task_expert_executed'] is False
         assert metadata['quality']['accepted'] and metadata['quality']['native_success']
         assert metadata['source_family_id'] and metadata['split']==manifest['split']
         assert np.all(np.diff(arrays['command__device_sequence'])>0)
@@ -95,8 +95,13 @@ def audit(directory):
 
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--dataset',required=True,type=Path);parser.add_argument('--report',required=True,type=Path)
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--dataset', required=True, type=Path)
+    parser.add_argument('--report', required=True, type=Path)
+    parser.add_argument('--method', choices=['EXTERNAL_DEVICE_INPUT', 'HUMAN_TELEOPERATION'], default='EXTERNAL_DEVICE_INPUT')
     args=parser.parse_args()
     if args.report.exists():raise ValueError('Audit report already exists')
-    result=audit(args.dataset);atomic_json(args.report,result);print(result)
+    result = audit(args.dataset, expected_method=args.method)
+    atomic_json(args.report, result)
+    print(result)
 if __name__=='__main__':main()
