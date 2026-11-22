@@ -1,0 +1,317 @@
+{
+  "date": "2026-11-22",
+  "baseline_commit": "056473dbe8869b93ca272f8b8a884743ee1b91fd",
+  "implementation_commit": "a3498496bc99b0d38425e841cd0379fbc8c0238f",
+  "real_entry_commit": "668049b6477c3ccd71d782c66df9e6a0005d3dfe",
+  "stock_http_measurements": {
+    "cold": {
+      "wall_seconds": 651.837,
+      "first_response_seconds": 0.318,
+      "first_response_bytes": 348096,
+      "first_checked": 0,
+      "ready_count": 454,
+      "public_result_equal_to_baseline": true,
+      "public_sha256": "0ae93c7b26681db87a27d05057a666a6ccdb67791a109daae4c404b3d0505ac1"
+    },
+    "incremental": {
+      "wall_seconds": 1.632,
+      "first_response_seconds": 0.201,
+      "first_response_bytes": 433031,
+      "first_checked": 453,
+      "ready_count": 454,
+      "public_result_equal_to_baseline": true,
+      "public_sha256": "83c5b98a290b0e965d31c22a2bd8f70598fba06bed037d82dc3bfc326958b7ec"
+    }
+  },
+  "local_worker_entry": "Full HTTP acceptance also used the stock child command without PYTHONPATH. The earlier product-path timing added only per-reader instrumentation. An import originally preceded checkout bootstrap in the script entry; the real cold/insert/restart/strict checks ran again after the ordering fix.",
+  "scope": "Local generation recipe catalog, real installed runtimes, sources, assets and native acceptance. HTTP plan freeze, submission and one worker execution.",
+  "measurement": {
+    "order": [
+      "baseline cold",
+      "baseline insert",
+      "optimized cold",
+      "optimized insert",
+      "optimized service restart"
+    ],
+    "conditions": "Same checkout content for execution inputs, same physical runtime root, default runtime settings and installed data. Each revision started with an empty isolated service data root. Scans ran serially. The OS page cache was left in place. No remote sources or packages were fetched.",
+    "start_and_end": "Monotonic time from the first catalog_snapshot call through ready and refreshing=false, polling with known_revision. The isolated display child ran the normal catalog loader. CatalogReads.apply counted recipes. Linux /proc/self/io supplied scan-process read counts. The service lifecycle was also exercised through the HTTP API.",
+    "input_change": {
+      "recipe_id": "maniskill.PickCube-v1.panda.source_replay.motionplanning.pd_ee_delta_pos.il_state.v1",
+      "job_id": "gen-82fd4906c27c4f54b457",
+      "operation": "Copy existing native record, dataset manifest, retained export and metadata into the isolated root. Publish its recipe index last."
+    }
+  },
+  "baseline_findings": {
+    "invalidation": "The old display combined all local receipts and repository code into one key. It discarded all checked rows on a single index change.",
+    "heaviest_cold_readers_seconds": {
+      "generation.libero_registry_sources:source_identity": 388.224,
+      "generation.robocasa_mimicgen_runtime:execution_binding": 221.423,
+      "generation.robotwin_generation_assets:asset_identity": 97.073,
+      "generation.catalog_identity_cache:robocasa_source_identity": 77.493
+    },
+    "verified_file_path_counts": {
+      "hash_calls": 357249,
+      "distinct_paths": 45320,
+      "once_per_distinct_path_bytes": 112770796061,
+      "physx_hash_calls": 49
+    },
+    "local_records": "Indices, their immutable job receipts, dataset manifests, export metadata and archive revisions contribute to the evidence binding. A current local index takes precedence over the checked-in gate."
+  },
+  "measurements_before": {
+    "cold": {
+      "wall_seconds": 927.638,
+      "first_response_seconds": 0.252,
+      "first_response_checked": 0,
+      "rows_returned": 454,
+      "rows_rechecked": 454,
+      "distinct_rows_rechecked": 454,
+      "scan_logical_read_bytes": 266909983512,
+      "scan_storage_read_bytes": 138295103488,
+      "source_hash_calls": 357249,
+      "source_hash_distinct_paths": 45320,
+      "source_hash_bytes": 207442460490,
+      "catalog_sha256": "0ae93c7b26681db87a27d05057a666a6ccdb67791a109daae4c404b3d0505ac1"
+    },
+    "incremental": {
+      "wall_seconds": 877.84,
+      "first_response_seconds": 0.172,
+      "first_response_checked": 0,
+      "rows_returned": 454,
+      "rows_rechecked": 454,
+      "distinct_rows_rechecked": 454,
+      "scan_logical_read_bytes": 266901021591,
+      "scan_storage_read_bytes": 138362183680,
+      "source_hash_calls": 357249,
+      "source_hash_distinct_paths": 45320,
+      "source_hash_bytes": 207442460490,
+      "catalog_sha256": "83c5b98a290b0e965d31c22a2bd8f70598fba06bed037d82dc3bfc326958b7ec"
+    },
+    "on_insert_changed_ids": [
+      "maniskill.PickCube-v1.panda.source_replay.motionplanning.pd_ee_delta_pos.il_state.v1"
+    ]
+  },
+  "measurements_after": {
+    "cold": {
+      "wall_seconds": 760.164,
+      "first_response_seconds": 0.239,
+      "first_response_checked": 0,
+      "rows_returned": 454,
+      "rows_rechecked": 454,
+      "distinct_rows_rechecked": 454,
+      "scan_logical_read_bytes": 172227716723,
+      "scan_storage_read_bytes": 134419685376,
+      "source_hash_calls": 45320,
+      "source_hash_distinct_paths": 45320,
+      "source_hash_bytes": 112770796061,
+      "catalog_sha256": "0ae93c7b26681db87a27d05057a666a6ccdb67791a109daae4c404b3d0505ac1"
+    },
+    "incremental": {
+      "wall_seconds": 1.564,
+      "first_response_seconds": 0.193,
+      "first_response_checked": 453,
+      "rows_returned": 454,
+      "rows_rechecked": 1,
+      "distinct_rows_rechecked": 1,
+      "scan_logical_read_bytes": 455325995,
+      "scan_storage_read_bytes": 0,
+      "source_hash_calls": 365,
+      "source_hash_distinct_paths": 365,
+      "source_hash_bytes": 359677328,
+      "catalog_sha256": "83c5b98a290b0e965d31c22a2bd8f70598fba06bed037d82dc3bfc326958b7ec",
+      "rechecked_ids": [
+        "maniskill.PickCube-v1.panda.source_replay.motionplanning.pd_ee_delta_pos.il_state.v1"
+      ]
+    },
+    "on_insert_changed_ids": [
+      "maniskill.PickCube-v1.panda.source_replay.motionplanning.pd_ee_delta_pos.il_state.v1"
+    ],
+    "restart": {
+      "seconds": 0.184,
+      "checked": 454,
+      "scans": 0,
+      "snapshot_equal": true
+    },
+    "warm_poll": {
+      "bytes": 262,
+      "status": {
+        "state": "ready",
+        "checked_at": "2026-11-22T03:38:39.806805+00:00",
+        "error": null,
+        "refreshing": false,
+        "cached": true,
+        "stale": true,
+        "storage_error": null,
+        "checked_recipe_count": 454
+      }
+    }
+  },
+  "cold_wall_reduction_percent": 18.05,
+  "incremental_wall_reduction_percent": 99.82,
+  "row_and_coverage_comparison": {
+    "cold": {
+      "changed_rows": [],
+      "coverage_equal": true
+    },
+    "incremental": {
+      "changed_rows": [],
+      "coverage_equal": true
+    }
+  },
+  "installed_records_audit": {
+    "read_records": 394,
+    "qualified": 394,
+    "by_benchmark": {
+      "maniskill": 92,
+      "robotwin": 100,
+      "libero": 130,
+      "robocasa": 72
+    },
+    "rows": 454
+  },
+  "strict_http_and_worker": {
+    "warm": {
+      "checked": 454,
+      "cached": true,
+      "full_bytes": 433302,
+      "unchanged_bytes": 262
+    },
+    "initial_plan": "READY",
+    "damaged": {
+      "submission_http": 409,
+      "new_plan": "BLOCKED",
+      "jobs": 0,
+      "display": {
+        "first_checked": 453,
+        "ready_checked": 454,
+        "target_available": false,
+        "unrelated_changed": 0,
+        "seconds": 1.686
+      }
+    },
+    "restored": {
+      "first_checked": 453,
+      "ready_checked": 454,
+      "target_available": true,
+      "unrelated_changed": 0,
+      "seconds": 1.697
+    },
+    "real_job": {
+      "id": "gen-4d5dc3ddddbe4591a61c",
+      "status": "succeeded",
+      "reason": null,
+      "dataset": "dataset-gen-4d5dc3ddddbe4591a61c",
+      "progress": null,
+      "accepted_episodes": 1,
+      "dataset_manifest_sha256": "3362d3452ac72fb624f77a41de70021df049a15c21af97f2aac73241c207b88c"
+    },
+    "retained_archive": {
+      "independent_copy": true,
+      "size_bytes": 115229,
+      "restored_sha256": "dfeed60060f4b1538877d7977d2d1c3afc19f75b22df080bbe7efa7942904903"
+    }
+  },
+  "execution_identity_inventory": {
+    "provider_count": 97,
+    "capture_backends": [
+      "portable",
+      "maniskill",
+      "robotwin"
+    ],
+    "worker_and_export": true,
+    "changed_identity_inputs": {}
+  },
+  "regression": {
+    "backend_passed": 9288,
+    "backend_default_skipped": 1,
+    "backend_run": "9288 passed, 1 skipped, 3 warnings in 738.06s (0:12:18)",
+    "libero_official_metric": "2 passed, 15 warnings in 2.62s",
+    "frontend_test_files": 29,
+    "frontend_tests_passed": 382,
+    "frontend_production_build": "passed",
+    "frontend_lint_and_format": "passed",
+    "frontend_build_notice": "Vite reports the existing AssetPreview bundle above its 500 kB chunk warning threshold.",
+    "static_checks": [
+      "ruff",
+      "Markdown links",
+      "validation evidence metadata"
+    ],
+    "browser_smoke": "smoke: 29 views, resource search and mobile recipe controls checked",
+    "run_times_seconds": {
+      "comparison": 70.606,
+      "live-catalog": 654.619,
+      "http": 9.471,
+      "backend-full": 739.097,
+      "libero-reference": 3.349,
+      "browser-smoke": 26.364
+    }
+  },
+  "coverage_limits": "Real timings are from one local machine and one added PickCube receipt. A cold cache still reads previously unverified unique sources. Shared configuration or code changes and an explicit refresh of unchanged evidence perform a full dependency scan. No new physical robot or deployed Kubernetes run was part of this measurement.",
+  "cleanup": {
+    "scope": "Isolated benchmarks, native acceptance and regression temporary files. The detached baseline checkout was removed with git worktree remove. Installed inputs, caches and original evidence were retained.",
+    "inventory": ".local-data/maintenance/recipe-catalog-performance-20261122-files.jsonl.gz",
+    "inventory_sha256": "7bd187eb5441e98579aaee257e8add4da195f6e306aa6e9f3a7bd307523cdf29",
+    "file_entries": 151055,
+    "logical_bytes_listed": 2417401925,
+    "storage_after_gib": {
+      ".cache": {
+        "total_gib": 203.187,
+        "children_gib": {
+          "uv": 117.109,
+          "wheels": 30.887,
+          "uv-robotwin": 16.051,
+          "uv-robodojo-pi05": 14.891,
+          "ov": 9.939,
+          "uv-groot17-offline": 4.394,
+          "huggingface": 3.051,
+          "downloads": 2.346,
+          "isaacsim-6.2": 1.953,
+          "conda": 0.82,
+          "uv-simpler": 0.709,
+          "retired-native-synthesis-20261113": 0.552,
+          "ms-playwright": 0.26,
+          "npm": 0.074,
+          "nvidia": 0.045,
+          "pip": 0.037,
+          "uv-protobuf": 0.032,
+          "uv-review-fixes-20261117": 0.021,
+          "warp": 0.008,
+          "mesa_shader_cache": 0.003,
+          "robocasa": 0.003,
+          "robotwin": 0.001,
+          "jax": 0.001,
+          "matplotlib": 0.001,
+          "maniskill": 0.0,
+          "robodojo-pi05": 0.0,
+          "torch": 0.0
+        }
+      },
+      ".local-data": {
+        "total_gib": 162.724,
+        "children_gib": {
+          "source-replay": 103.868,
+          "platform": 43.386,
+          "validation": 14.757,
+          "generation-inputs": 0.471,
+          "runtime-home": 0.187,
+          "maintenance": 0.055,
+          "vla-fixtures": 0.001,
+          "model-bindings": 0.0,
+          "logs": 0.0,
+          "worktrees": 0.0
+        }
+      },
+      ".runtimes": {
+        "total_gib": 221.082,
+        "children_gib": {
+          "envs": 133.611,
+          "sources": 43.051,
+          "assets": 41.469,
+          "tools": 2.453,
+          "python": 0.483,
+          "overlays": 0.016
+        }
+      }
+    },
+    "storage_assessment": "Package caches and wheels, installed simulator environments and sources, prepared official trajectories, platform artifacts and earlier validation evidence were retained. Each tree was measured independently using allocated disk blocks. The benchmark and test directories were removed."
+  }
+}
