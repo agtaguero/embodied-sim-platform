@@ -453,6 +453,9 @@ class CaptureService:
             if preserve_output and (output / "episodes/capture-episode.json").is_file():
                 summary["recovery_directory"] = str(output)
                 summary["recovery_note"] = "完整候选已保留；修复发布失败原因后仍需重新执行身份、来源和数据完整性校验"
+                if record.get("finish_quality") is not None:
+                    # The worker accepted this candidate; keep its measured evidence with the recovery.
+                    summary["quality"] = record["finish_quality"]
             atomic_json(record["directory"] / "session.json", summary)
             record["summary"] = summary
             record["owned"] = False

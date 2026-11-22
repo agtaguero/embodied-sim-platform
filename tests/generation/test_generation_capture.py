@@ -448,9 +448,11 @@ def test_recipe_changes_before_publication_fail_closed(setup):
     failed = client.get(route, headers=headers).json()
     assert failed["recovery_directory"].endswith("/output")
     metadata, _ = read_episode(failed["recovery_directory"], "episodes/capture-episode.json")
-    assert metadata["quality"]["accepted"]
+    assert metadata["quality"]["accepted"] and failed["quality"] == metadata["quality"]
     recovered = CaptureService(service.manager, generation)
-    assert recovered.get(capture["id"], capture["token"])["recovery_directory"] == failed["recovery_directory"]
+    restored = recovered.get(capture["id"], capture["token"])
+    assert restored["recovery_directory"] == failed["recovery_directory"]
+    assert restored["quality"] == failed["quality"]
     assert (service.root / capture["id"] / "output/episodes/capture-episode.json").is_file()
 
 
