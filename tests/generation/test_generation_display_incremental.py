@@ -285,3 +285,51 @@ def test_scan_hashes_shared_bytes_once_and_detects_changes_before_publication(tm
         path.write_bytes(b'new')
         os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
     assert retained_alias(path) == hashlib.sha256(b'new').hexdigest() and len(calls) == 2
+
+
+def test_partial_scan_after_restart_keeps_the_restored_snapshot_age(recipes):
+    data, _, calls, context, save = recipes
+    before = save()
+    index = index_path(data, 'second')
+    index.parent.mkdir(parents=True)
+    index.write_text('{}')
+    cache = display.DurableCatalogDisplay(LocalScan(), context, data / 'catalog-display')
+    try:
+        partial = settled(cache)
+        assert calls[-1] == ['second'] and partial['items'][1]['available']
+        status = partial['catalog_status']
+        assert status['state'] == 'ready' and status['cached'] and status['stale']
+        assert status['checked_at'] == before['catalog_status']['checked_at']
+    finally:
+        cache.close()
+    restored = display.DurableCatalogDisplay(LocalScan(), context, data / 'catalog-display')
+    try:
+        status = settled(restored)['catalog_status']
+        assert status['cached'] and status['checked_at'] == before['catalog_status']['checked_at']
+        assert calls[-1] == ['second']
+        restored.read(refresh=True)
+        fresh = settled(restored)['catalog_status']
+        assert calls[-1] == ['first', 'second', 'third']
+        assert not fresh['cached'] and not fresh['stale'] and fresh['checked_at'] > status['checked_at']
+    finally:
+        restored.close()
+
+
+def test_live_partial_scan_keeps_the_ttl_of_the_rows_it_did_not_recheck(recipes):
+    data, _, calls, context, _ = recipes
+    clock = [0.]
+    cache = display.DurableCatalogDisplay(LocalScan(), context, data / 'catalog-display',
+                                          ttl_seconds=60., clock=lambda: clock[0])
+    try:
+        full = settled(cache)['catalog_status']
+        clock[0] = 30.
+        index = index_path(data, 'second')
+        index.parent.mkdir(parents=True)
+        index.write_text('{}')
+        partial = settled(cache)['catalog_status']
+        assert calls == [['first', 'second', 'third'], ['second']]
+        assert not partial['cached'] and not partial['stale'] and partial['checked_at'] == full['checked_at']
+        clock[0] = 60.
+        assert cache.read()['catalog_status']['stale']
+    finally:
+        cache.close()

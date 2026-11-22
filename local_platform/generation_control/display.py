@@ -938,13 +938,23 @@ class DurableCatalogDisplay:
             if error is not None:
                 self._running = False
                 return
-            self._value, self._cached = value, False
-            self._pending = None
+            self._value = value
             self._revision = uuid.uuid4().hex
-            self._checked_at = checked_at = datetime.now(timezone.utc).isoformat()
+            if pending is None:
+                self._cached = False
+                self._checked_at = datetime.now(timezone.utc).isoformat()
+            else:
+                # Rows outside the changed evidence keep the base snapshot's check:
+                # report its time and TTL, and keep a restored base marked cached.
+                attempted = self._verified.get('attempted')
+                self._cached = attempted is None
+                if attempted is not None:
+                    self._last_attempt = attempted
+            self._pending = None
+            checked_at = self._checked_at
             if 'recipe_evidence' in context:
-                self._verified = dict(key=key, recipe_evidence=context['recipe_evidence'],
-                                      catalog=value, checked_at=checked_at)
+                self._verified = dict(key=key, recipe_evidence=context['recipe_evidence'], catalog=value,
+                                      checked_at=checked_at, attempted=None if self._cached else self._last_attempt)
             self._storage_error = None
 
         def publish(replace):
