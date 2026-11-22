@@ -220,7 +220,7 @@ def test_invalid_persistent_input_is_ignored(tmp_path, kind):
     store.write(key, display.projection(value()), checked)
     path=tmp_path/'cache/last-success.json'; record=json.loads(path.read_text())
     if kind == 'truncated': path.write_text('{')
-    elif kind == 'oversized': path.write_bytes(b'x' * (display.MAX_BYTES + 1))
+    elif kind == 'oversized': path.write_bytes(b'x' * (display.MAX_STORE_BYTES + 1))
     else:
         if kind == 'schema': record['schema_version'] = 'other'
         elif kind == 'checksum': record['sha256'] = 'wrong'
@@ -264,26 +264,27 @@ def test_disk_failure_does_not_discard_successful_memory_display(tmp_path, monke
 
 def test_display_context_covers_all_registered_repository_inputs(tmp_path):
     context = display.display_context({}, tmp_path)
-    assert len(context['code_and_evidence_sha256']) == 64
+    assert len(context['code_sha256']) == 64
+    assert all(len(value) == 64 for value in context['recipe_evidence'].values())
 
 
 def test_display_context_checks_small_code_gate_config_and_root_without_native(tmp_path, monkeypatch):
     from local_platform.generation import catalog
     paths = ['local_platform/benchmarks/catalog.py', 'local_platform/generation_control/display.py',
-             'local_platform/generation/unit.py', 'config/generation/capability-gate.json',
+             'local_platform/read_cache.py', 'local_platform/generation/unit.py', 'config/generation/capability-gate.json',
              'config/generation/registry.json']
     for name in paths:
         path=tmp_path/name; path.parent.mkdir(parents=True, exist_ok=True); path.write_text('{}')
     monkeypatch.setattr(catalog, 'runtime_root', lambda: tmp_path/'runtime')
     monkeypatch.setattr(catalog, 'probe', lambda *a, **kw: pytest.fail('Display key probed native packages'))
     hashed = []
-    original_hash = display._binding_hash
+    original_hash = display._binding_bytes
 
     def tracked_hash(path, stamp):
         hashed.append(path)
         return original_hash(path, stamp)
 
-    monkeypatch.setattr(display, '_binding_hash', tracked_hash)
+    monkeypatch.setattr(display, '_binding_bytes', tracked_hash)
     before = display.display_context({}, tmp_path/'data', root=tmp_path)
     assert len(hashed) == len(paths)
     hashed.clear()

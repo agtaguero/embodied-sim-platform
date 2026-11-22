@@ -24,7 +24,10 @@ def public_catalog(value):
     from .catalog import recipe_definitions
     from local_platform.native.content import digest
     from .acceptance import evidence_meets_minimum
-    declarations = {item["id"]: item for item, _ in recipe_definitions()}
+    # Disk and child-process snapshots already contain the public fields.
+    # Only raw provider rows need the registry to derive their bindings.
+    declarations = ({recipe["id"]: recipe for recipe, _ in recipe_definitions()}
+                    if any("provider" in item for item in value["items"]) else {})
     items = []
     for item in value["items"]:
         public = {key: deepcopy(item[key]) for key in PUBLIC_FIELDS if key in item}

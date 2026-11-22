@@ -36,6 +36,8 @@ from local_platform.generation_control.service import GenerationService
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = 'generation-display-cache.v1'
 MAX_BYTES = 4 * 1024**2
+# The persisted envelope also holds one small evidence digest per recipe.
+MAX_STORE_BYTES = MAX_BYTES + 1024**2
 MAX_BINDING_BYTES = 128 * 1024**2
 _BINDING_HASHES = ReadCache(max_entries=1024, max_loaders=None)
 SCAN_PROTOCOL = 'generation-display-scan.v1'
@@ -113,14 +115,32 @@ def strict_catalog(value):
     return value
 
 
-def _binding_hash(path, stamp):
+def _binding_bytes(path, stamp):
     # Display polls share a digest only while the same file and timestamps
     # remain in place. Selected-recipe verification uses its own strict reader.
     with path.open('rb') as stream:
         raw = stream.read(stamp[2] + 1)
     if len(raw) != stamp[2] or path.is_symlink() or file_stamp(path) != stamp:
         raise ValueError('Catalog display binding changed during reading')
-    return hashlib.sha256(raw).hexdigest()
+    return raw
+
+
+def _binding_hash(path, stamp):
+    return hashlib.sha256(_binding_bytes(path, stamp)).hexdigest()
+
+
+def _gate_bindings(path, stamp):
+    from local_platform.generation.native_validation import index_name
+    raw = _binding_bytes(path, stamp)
+    try:
+        gate = json.loads(raw)
+    except ValueError:
+        gate = None
+    if (isinstance(gate, dict) and gate.get('schema_version') == 'generation-capability-evidence.v1'
+            and isinstance(gate.get('recipes'), dict)):
+        header = {k: v for k, v in gate.items() if k != 'recipes'}
+        return digest(header), {index_name(key): digest(value) for key, value in gate['recipes'].items()}
+    return hashlib.sha256(raw).hexdigest(), {}
 
 
 def display_context(config, data_root, *, root=ROOT):
@@ -132,6 +152,7 @@ def display_context(config, data_root, *, root=ROOT):
     from local_platform.generation import catalog, provider_registry as providers
     root = Path(root)
     paths = {root / 'local_platform/benchmarks/catalog.py', root / 'local_platform/generation_control/display.py',
+             root / 'local_platform/read_cache.py',
              root / 'config/generation/capability-gate.json'}
     paths.update((root / 'local_platform/generation').rglob('*.py'))
     paths.update((root / 'config/generation').rglob('*.json'))
@@ -143,6 +164,7 @@ def display_context(config, data_root, *, root=ROOT):
             paths.update(providers._files(providers._source(root, source)))
         paths.update(providers._files(providers._module_source(registration['module'], root)))
     hashes, size = {}, 0
+    gate = root / 'config/generation/capability-gate.json'
     for path in sorted(paths):
         if path.is_symlink() or not path.is_file():
             raise ValueError('Catalog display binding is not a regular repository file')
@@ -150,13 +172,23 @@ def display_context(config, data_root, *, root=ROOT):
         size += stamp[2]
         if size > MAX_BINDING_BYTES:
             raise ValueError('Catalog display binding exceeds its byte budget')
-        hashes[path.relative_to(root).as_posix()] = _BINDING_HASHES.get(
-            (path, stamp), lambda: _binding_hash(path, stamp))
+        name = path.relative_to(root).as_posix()
+        if path == gate:
+            hashes[name], gate_recipes = _BINDING_HASHES.get((path, stamp), lambda: _gate_bindings(path, stamp))
+        else:
+            hashes[name] = _BINDING_HASHES.get((path, stamp), lambda: _binding_hash(path, stamp))
     from local_platform.generation.native_validation import evidence_context
-    hashes['local_native_validation'] = digest(evidence_context(data_root))
     return {'schema': SCHEMA, 'config': deepcopy(config),
             'runtime_root': str(catalog.runtime_root().resolve()),
-            'data_root': str(Path(data_root).absolute()), 'code_and_evidence_sha256': digest(hashes)}
+            'data_root': str(Path(data_root).absolute()), 'code_sha256': digest(hashes),
+            # Local indices (including broken records) take precedence over the checked-in gate.
+            'recipe_evidence': {**gate_recipes, **evidence_context(data_root)}}
+
+
+def _scan_context(context):
+    # The child reconstructs the receipt map locally and verifies the full key.
+    # Keep even a catalog with thousands of receipts within the request budget.
+    return {key: value for key, value in context.items() if key != 'recipe_evidence'}
 
 
 def _strict_json(raw):
@@ -259,8 +291,11 @@ class CatalogProcessLoader:
         # No executable, module or arbitrary code arrives through the request.
         return [sys.executable, '-B', str(Path(__file__).resolve()), '--catalog-worker']
 
-    def load(self, context, key):
-        request = encoded({'protocol': self._protocol, 'key': key, 'context': context})
+    def load(self, context, key, *, recipe_indices=None):
+        message = {'protocol': self._protocol, 'key': key, 'context': _scan_context(context)}
+        if recipe_indices is not None:
+            message['recipe_indices'] = recipe_indices
+        request = encoded(message)
         limit = MAX_STRICT_SCAN_BYTES if self._protocol == STRICT_SCAN_PROTOCOL else MAX_BYTES
         if len(request) > MAX_SCAN_INPUT:
             raise ValueError('Catalog scan input exceeds its byte budget')
@@ -418,36 +453,120 @@ def _advisory_mimicgen_assets():
         assets.identity = original
 
 
+@contextmanager
+def _advisory_file_hashes():
+    """Read a shared official source, renderer or robot file once per display scan."""
+    from local_platform.data_assets import source_integrity
+    from local_platform.generation import source_replay
+    original, replay_original = source_integrity.file_hash, source_replay.file_hash
+    checksums = ReadCache(max_entries=65536, max_loaders=None)
+    observed = {}
+    active = True
+
+    def checksum(path):
+        # Provider modules may import this function while the child is scanning.
+        if not active:
+            return original(path)
+        path = Path(path)
+        before = file_stamp(path)
+        if path not in observed and len(observed) >= checksums.max_entries:
+            return original(path)
+        if observed.setdefault(path, before) != before:
+            raise ValueError(f'Official file changed during catalog scan: {path}')
+
+        def read():
+            value = original(path)
+            if file_stamp(path) != before:
+                raise ValueError(f'Official file changed during catalog scan: {path}')
+            return value
+
+        return checksums.get((path, before), read)
+
+    source_integrity.file_hash = source_replay.file_hash = checksum
+    try:
+        yield
+        if any(file_stamp(path) != stamp for path, stamp in observed.items()):
+            raise ValueError('Official file changed before catalog publication')
+    finally:
+        active = False
+        source_integrity.file_hash, source_replay.file_hash = original, replay_original
+        observed.clear()
+        checksums = None
+
+
+def _changed_recipes(context, catalog, previous):
+    from local_platform.generation.native_validation import index_name
+    current = context['recipe_evidence']
+    changed = {name for name in previous.keys() | current.keys() if previous.get(name) != current.get(name)}
+    return [row['id'] for row in catalog['items'] if index_name(row['id']) in changed]
+
+
+def _unchecked_recipes(ids=None):
+    from local_platform.generation.catalog import recipe_definitions
+    return projection({'items': [dict(recipe, available=False, validation_status='unverified',
+        reason='依赖与原生验收尚未检查，请执行实时预检')
+        for recipe, _ in recipe_definitions() if ids is None or recipe['id'] in ids]})['items']
+
+
+def _replace_recipes(catalog, rows, selected):
+    from local_platform.generation.catalog import catalog_coverage
+    updates = {row['id']: row for row in rows}
+    if updates.keys() != set(selected):
+        raise ValueError('Incremental catalog result differs from the requested recipes')
+    items = [updates.get(row['id'], row) for row in catalog['items']]
+    return {**catalog, 'items': items, 'coverage': catalog_coverage(items)}
+
+
+def _advisory_catalog(context, indices=None):
+    from local_platform.generation.catalog import recipe_definitions
+    from local_platform.generation.catalog_identity_cache import display_hints
+    options = {'parallel_display': True} if indices is None else {}
+    if indices is not None:
+        # Indices reference the exact, source-bound declaration order. Even
+        # thousands of long recipe IDs fit inside the request budget this way.
+        recipes = recipe_definitions()
+        if (not isinstance(indices, list) or not 1 <= len(indices) <= 4096
+                or any(type(i) is not int or not 0 <= i < len(recipes) for i in indices)
+                or indices != sorted(set(indices))):
+            raise ValueError('Invalid incremental catalog selection')
+        options['recipe_ids'] = [recipes[i][0]['id'] for i in indices]
+
+    with display_hints(), _advisory_mimicgen_assets(), _advisory_file_hashes():
+        return projection(_native_catalog_loader(context['config'], refresh=True,
+                                                  data_root=context['data_root'], **options))
+
+
 def _catalog_worker():
-    """Read-only full catalog entry; no server/Manager/SQLite initialization."""
+    """Read the bound catalog or a selected advisory subset in an isolated child."""
     try:
         raw = sys.stdin.buffer.read(MAX_SCAN_INPUT + 1)
         if len(raw) > MAX_SCAN_INPUT:
             raise ValueError('Catalog scan request exceeds its byte budget')
         request = _strict_json(raw)
-        if (not isinstance(request, dict) or set(request) != {'protocol','key','context'}
-                or request['protocol'] not in {SCAN_PROTOCOL, STRICT_SCAN_PROTOCOL}):
+        if not isinstance(request, dict) or request.get('protocol') not in (SCAN_PROTOCOL, STRICT_SCAN_PROTOCOL):
+            raise ValueError('Invalid catalog scan request')
+        fields = {'protocol', 'key', 'context'}
+        if request['protocol'] == SCAN_PROTOCOL and isinstance(request.get('recipe_indices'), list):
+            fields.add('recipe_indices')
+        if set(request) != fields:
             raise ValueError('Invalid catalog scan request')
         context = request['context']
-        if (not isinstance(context, dict) or set(context) != {'schema','config','runtime_root','data_root','code_and_evidence_sha256'}
+        if (not isinstance(context, dict) or set(context) != {'schema','config','runtime_root','data_root','code_sha256'}
                 or not isinstance(context['config'], dict)
                 or not isinstance(context['runtime_root'], str) or not Path(context['runtime_root']).is_absolute()
-                or not isinstance(context['data_root'], str) or not Path(context['data_root']).is_absolute()
-                or request['key'] != digest(context)):
+                or not isinstance(context['data_root'], str) or not Path(context['data_root']).is_absolute()):
             raise ValueError('Invalid catalog scan context')
         # Both ends bind exact source/evidence/config/root. Parent also checks
         # its epoch/key again before updating memory or publishing to disk.
-        if display_context(context['config'], context['data_root']) != context:
+        current = display_context(context['config'], context['data_root'])
+        if _scan_context(current) != context or digest(current) != request['key']:
             raise ValueError('Catalog scan context changed before loading')
         strict = request['protocol'] == STRICT_SCAN_PROTOCOL
         if strict:
-            loaded = _native_catalog_loader(context['config'], refresh=True, data_root=context['data_root'])
+            value = strict_catalog(_native_catalog_loader(context['config'], refresh=True, data_root=context['data_root']))
         else:
-            from local_platform.generation.catalog_identity_cache import display_hints
-            with display_hints(), _advisory_mimicgen_assets():
-                loaded = _native_catalog_loader(context['config'], refresh=True, data_root=context['data_root'])
-        value = strict_catalog(loaded) if strict else projection(loaded)
-        if display_context(context['config'], context['data_root']) != context:
+            value = _advisory_catalog(current, request.get('recipe_indices'))
+        if display_context(context['config'], context['data_root']) != current:
             raise ValueError('Catalog scan context changed during loading')
         raw = encoded({'protocol': request['protocol'], 'key': request['key'], 'catalog': value})
         if len(raw) > (MAX_STRICT_SCAN_BYTES if strict else MAX_BYTES):
@@ -564,17 +683,34 @@ class DisplayStore:
             os.close(fd)
 
     def read(self, key):
+        record = self._read(key=key)
+        if record is not None:
+            return record['catalog'], record['checked_at']
+
+    def restore(self, context, key):
+        """Read once for either an exact match or a change confined to receipts."""
+        return self._read(key=key, context=context)
+
+    def _read(self, *, key=None, context=None):
         try:
             with self._directory() as directory:
                 fd = os.open('last-success.json', os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
                 with os.fdopen(fd, 'rb') as stream:
                     metadata = os.fstat(stream.fileno())
-                    if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > MAX_BYTES:
+                    if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > MAX_STORE_BYTES:
                         return None
-                    raw = stream.read(MAX_BYTES + 1)
-                if len(raw) > MAX_BYTES:
+                    raw = stream.read(MAX_STORE_BYTES + 1)
+                if len(raw) > MAX_STORE_BYTES:
                     return None
                 record = json.loads(raw)
+                prior = context is not None and record['key'] != key
+                if prior:
+                    previous = record['recipe_evidence']
+                    if not isinstance(previous, dict):
+                        return None
+                    key = digest({**context, 'recipe_evidence': previous})
+                elif context is not None and record.get('recipe_evidence') != context['recipe_evidence']:
+                    return None
                 if (record['schema_version'] != SCHEMA or record['key'] != key
                         or record['sha256'] != digest(record['catalog'])):
                     return None
@@ -584,16 +720,22 @@ class DisplayStore:
                 value = projection(record['catalog'])
                 if value != record['catalog']:
                     return None
-                return value, record['checked_at']
+                if prior:
+                    from local_platform.generation.catalog import recipe_definitions
+                    if [row['id'] for row in value['items']] != [recipe['id'] for recipe, _ in recipe_definitions()]:
+                        return None
+                return record
         except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
             return None
 
-    def write(self, key, catalog, checked_at, *, publish=None):
+    def write(self, key, catalog, checked_at, *, publish=None, recipe_evidence=None):
         catalog = projection(catalog)
         record = dict(schema_version=SCHEMA, key=key, checked_at=checked_at,
                       catalog=catalog, sha256=digest(catalog))
+        if recipe_evidence is not None:
+            record['recipe_evidence'] = recipe_evidence
         raw = encoded(record)
-        if len(raw) > MAX_BYTES:
+        if len(raw) > MAX_STORE_BYTES:
             raise ValueError('Catalog display file exceeds its byte budget')
         with self._directory(create=True) as directory:
             # Refuse existing links/special files; replacement never writes into them.
@@ -634,6 +776,8 @@ class DurableCatalogDisplay:
         self._ttl, self._clock = ttl_seconds, clock
         self._lock = threading.Lock()
         self._key = self._value = self._checked_at = self._last_attempt = None
+        self._pending = None
+        self._verified = None
         self._error = self._storage_error = None
         self._epoch = 0
         self._revision = uuid.uuid4().hex
@@ -646,6 +790,7 @@ class DurableCatalogDisplay:
         self._observed_hint = self._hint_until = None
         self._key = key
         self._value = self._checked_at = self._last_attempt = None
+        self._pending = None
         self._error = self._storage_error = None
         self._cached = False
         self._restoring = None
@@ -668,12 +813,12 @@ class DurableCatalogDisplay:
         message = '生成能力目录服务已停止' if self._closed else self._error
         refreshing = (self._running or self._restoring is not None) and not self._closed
         result['catalog_status'] = {
-            'state': 'error' if message else 'ready' if self._value is not None else 'loading',
+            'state': 'error' if message else 'ready' if self._value is not None and self._pending is None else 'loading',
             'checked_at': self._checked_at, 'error': message,
             'refreshing': refreshing, 'cached': self._cached,
             'stale': self._cached or expired or bool(message) or refreshing,
             'storage_error': self._storage_error,
-            'checked_recipe_count': len(self._value['items']) if self._value is not None else 0,
+            'checked_recipe_count': len(self._value['items']) - len(self._pending or ()) if self._value is not None else 0,
         }
         return result
 
@@ -691,10 +836,12 @@ class DurableCatalogDisplay:
                     reuse = (self._context_hint is not None and not refresh and self._key is not None
                              and self._observed_hint == hint and self._hint_until is not None
                              and self._clock() < self._hint_until and observed_epoch == self._epoch)
-                    context = self._last_context if reuse else None
+                    if reuse:
+                        context, key = self._last_context, self._key
                 if not reuse:
                     context = self._context()
-                key, error = digest(context), None
+                    key = digest(context)
+                error = None
             except Exception as exc:
                 context, key, error = None, None, str(exc)[:1000] or type(exc).__name__
             restore = None
@@ -709,20 +856,35 @@ class DurableCatalogDisplay:
                 elif self._key != key:
                     self._reset(key)
                     restore = self._restoring = (self._epoch, key)
+                    verified = self._verified
                 if not error and not reuse and self._context_hint is not None:
                     self._last_context, self._observed_hint = context, hint
                     self._hint_until = self._clock() + 10
                 epoch = self._epoch
             if restore is not None:
-                saved = self._store.read(key)
+                pending = None
+                if 'recipe_evidence' in context:
+                    if verified is None or digest({**context, 'recipe_evidence': verified['recipe_evidence']}) != verified['key']:
+                        verified = self._store.restore(context, key)
+                    saved = None
+                    if verified is not None:
+                        catalog = verified['catalog']
+                        if verified['key'] != key:
+                            pending = set(_changed_recipes(context, catalog, verified['recipe_evidence']))
+                            catalog = _replace_recipes(catalog, _unchecked_recipes(pending), pending)
+                        saved = catalog, verified['checked_at']
+                else:
+                    saved = self._store.read(key)
                 with self._lock:
                     if self._closed:
                         return self._snapshot(known_revision)
                     if self._restoring != restore or self._epoch != epoch:
                         continue
                     self._restoring = None
+                    self._verified = verified
                     if saved is not None:
                         self._value, self._checked_at = saved
+                        self._pending = pending
                         self._revision = uuid.uuid4().hex
                         self._cached = True
             with self._lock:
@@ -733,12 +895,12 @@ class DurableCatalogDisplay:
                 # TTL only marks the snapshot stale; subsequent scans require an
                 # explicit refresh so ordinary reads do not repeatedly scan assets.
                 if (not error and not self._running and self._restoring is None
-                        and (refresh or self._value is None and self._last_attempt is None)):
+                        and (refresh or (self._value is None or self._pending is not None) and self._last_attempt is None)):
                     self._running = True
                     self._last_attempt = self._clock()
                     self._error = None
                     try:
-                        threading.Thread(target=self._refresh, args=(epoch, key, context),
+                        threading.Thread(target=self._refresh, args=(epoch, key, context, self._pending, self._value),
                                          daemon=True, name='generation-catalog-display').start()
                     except RuntimeError as exc:
                         self._running, self._error = False, str(exc)
@@ -750,11 +912,16 @@ class DurableCatalogDisplay:
     def _matches(self, epoch, key):
         return not self._closed and epoch == self._epoch and key == self._key
 
-    def _refresh(self, epoch, key, context):
+    def _refresh(self, epoch, key, context, pending, prior):
         try:
-            loaded = (self._loader.load(deepcopy(context), key)
-                      if isinstance(self._loader, CatalogProcessLoader)
-                      else self._loader(deepcopy(context['config'])))
+            if pending is not None and isinstance(self._loader, CatalogProcessLoader):
+                indices = [i for i, row in enumerate(prior['items']) if row['id'] in pending]
+                updates = self._loader.load(context, key, recipe_indices=indices)['items'] if indices else []
+                loaded = _replace_recipes(prior, updates, pending)
+            elif isinstance(self._loader, CatalogProcessLoader):
+                loaded = self._loader.load(deepcopy(context), key)
+            else:
+                loaded = self._loader(deepcopy(context['config']))
             value, error = projection(loaded), None
         except BaseException as exc:
             value, error = None, str(exc)[:1000] or type(exc).__name__
@@ -772,8 +939,12 @@ class DurableCatalogDisplay:
                 self._running = False
                 return
             self._value, self._cached = value, False
+            self._pending = None
             self._revision = uuid.uuid4().hex
             self._checked_at = checked_at = datetime.now(timezone.utc).isoformat()
+            if 'recipe_evidence' in context:
+                self._verified = dict(key=key, recipe_evidence=context['recipe_evidence'],
+                                      catalog=value, checked_at=checked_at)
             self._storage_error = None
 
         def publish(replace):
@@ -790,7 +961,8 @@ class DurableCatalogDisplay:
                 return True
 
         try:
-            self._store.write(key, value, checked_at, publish=publish)
+            options = {'recipe_evidence': context['recipe_evidence']} if 'recipe_evidence' in context else {}
+            self._store.write(key, value, checked_at, publish=publish, **options)
         except (OSError, ValueError) as exc:
             with self._lock:
                 if self._matches(epoch, key):
@@ -868,12 +1040,7 @@ class DisplayGenerationService(GenerationService):
             # Definitions let the validation workbench select a recipe while a
             # full scan is pending or failed. They contain no execution identity
             # or admission evidence and are never persisted as a checked scan.
-            from local_platform.generation.catalog import recipe_definitions
-            declared = projection({'items': [dict(recipe, available=False,
-                validation_status='unverified',
-                reason='依赖与原生验收尚未检查，请执行实时预检')
-                for recipe, _ in recipe_definitions()]})
-            result['items'] = declared['items']
+            result['items'] = _unchecked_recipes()
         return result
 
     def close(self):

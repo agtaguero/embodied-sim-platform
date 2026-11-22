@@ -7,6 +7,7 @@ evidence matching its implementation and runtime is required for admission.
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 import functools
 import hashlib
 import json
@@ -227,7 +228,7 @@ def resolve_recipe(config, recipe_id, *, data_root=None):
     return next((item for item in value["items"] if item["id"] == recipe_id), None)
 
 
-def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None):
+def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None, parallel_display=False):
     """Read all capabilities by default, or freshly validate a selected subset.
 
     Filtering happens before runtime, provider and asset/source validation. The
@@ -244,6 +245,19 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None):
     if refresh:
         probe.cache_clear()
         catalog_cache.CACHE.clear()
+    if parallel_display and recipe_ids is None:
+        # Keep each benchmark's runtime probes, shared assets and providers in
+        # one request. Two independent reads can overlap hashing and storage IO.
+        recipes = recipe_definitions()
+        groups = {}
+        for recipe, _ in recipes:
+            groups.setdefault(recipe['benchmark_id'], []).append(recipe['id'])
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            jobs = [pool.submit(copy_context().run, get_catalog, config, recipe_ids=ids, data_root=data_root)
+                    for ids in sorted(groups.values(), key=len, reverse=True)]
+            rows = {row['id']: row for job in jobs for row in job.result()['items']}
+        items = [rows[recipe['id']] for recipe, _ in recipes]
+        return {'items': items, 'coverage': catalog_coverage(items), 'schema_version': 'generation-catalog.v1'}
     definitions = {
         "maniskill": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "mplib"), None),
         "maniskill_replay": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "mplib", "h5py"), None),
@@ -348,6 +362,10 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None):
     if recipe_ids is not None and recipe_ids - known_recipe_ids:
         raise ValueError("Unknown generation recipe: " + ", ".join(sorted(recipe_ids - known_recipe_ids)))
 
+    return {"items": items, "coverage": catalog_coverage(items), "schema_version": "generation-catalog.v1"}
+
+
+def catalog_coverage(items):
     coverage = []
     for benchmark in ACTIVE_BENCHMARKS:
         tasks = manifest(benchmark)["tasks"]
@@ -362,7 +380,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None):
                          "implemented_source_replay_tasks": len({item["task_id"] for item in recipes if item["method"] == "SOURCE_REPLAY"}),
                          "validated_source_replay_tasks": len({item["task_id"] for item in available if item["method"] == "SOURCE_REPLAY"}),
                          "remaining_reason": "原生方法须逐任务核实并验收；任务可评测不表示可合成，本版不提供跨引擎合成。"})
-    return {"items": items, "coverage": coverage, "schema_version": "generation-catalog.v1"}
+    return coverage
 
 
 def recipe_definitions():

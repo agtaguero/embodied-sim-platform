@@ -15,44 +15,66 @@ from .acceptance import NATIVE_POLICY, evidence_meets_minimum
 from .export_identity import verify_code_identity
 from local_platform.data_assets.dataset import atomic_json, iter_episodes, read_json, read_manifest
 from local_platform.native.content import digest, file_digest, safe_path
+from local_platform.read_cache import ReadCache, file_stamp
+
+
+_DISPLAY_RECEIPTS = ReadCache(max_entries=2048, max_bytes=4 * 1024**2,
+    weight=lambda entry: len(entry[0]) + sum(len(name.encode()) for name in entry[1]), max_loaders=None)
+
+
+def index_name(recipe_id):
+    return hashlib.sha256(recipe_id.encode()).hexdigest() + '.json'
 
 
 def index_path(data_root, recipe_id):
-    name = hashlib.sha256(recipe_id.encode()).hexdigest() + '.json'
-    return safe_path(Path(data_root) / 'generation/native-validations', name)
+    return safe_path(Path(data_root) / 'generation/native-validations', index_name(recipe_id))
+
+
+def _display_receipt(path, *, index):
+    stamp = file_stamp(path)
+
+    def load():
+        value = read_json(path)
+        references = (value['job_id'],) if index else (value['dataset_id'], value['export']['id'])
+        if not all(isinstance(name, str) for name in references):
+            raise ValueError('Invalid native validation artifact reference')
+        if file_stamp(path) != stamp:
+            raise ValueError('Native validation record changed while reading')
+        return digest(value), references
+
+    return _DISPLAY_RECEIPTS.get((path, stamp, index), load)
 
 
 def evidence_context(data_root):
-    """Small index bytes invalidate display snapshots; payloads are checked by the loader."""
-    directory = Path(data_root) / 'generation/native-validations'
+    """Fingerprint each index, its record and its retained artifacts for display."""
+    root = Path(data_root)
+    directory = root / 'generation/native-validations'
     result = {}
     for path in sorted(directory.glob('*.json')):
-        path = safe_path(directory, path.name)
-        result[path.name] = file_digest(path)
+        artifacts = {}
         try:
-            index = read_json(path)
-            record_path = safe_path(Path(data_root) / 'generation/native-validation-records', index['job_id'] + '.json')
-            result[path.name + ':record'] = file_digest(record_path)
-            record = read_json(record_path)
-            for label, artifact in (
-                ('dataset', safe_path(Path(data_root) / 'datasets', record['dataset_id'] + '/manifest.json')),
-                ('export', safe_path(Path(data_root) / 'generation/exports', record['export']['id'] + '.zip')),
-                ('export_metadata', safe_path(Path(data_root) / 'generation/exports', record['export']['id'] + '.json')),
+            artifacts['index'], (job,) = _display_receipt(safe_path(directory, path.name), index=True)
+            record = safe_path(root / 'generation/native-validation-records', job + '.json')
+            artifacts['record'], (dataset, export) = _display_receipt(record, index=False)
+            for label, parent, name in (
+                ('dataset', 'datasets', dataset + '/manifest.json'),
+                ('export', 'generation/exports', export + '.zip'),
+                ('export_metadata', 'generation/exports', export + '.json'),
             ):
-                info = artifact.stat()
-                result[path.name + ':' + label] = (info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+                artifacts[label] = file_stamp(safe_path(root / parent, name))
         except (OSError, ValueError, KeyError, TypeError):
-            result[path.name + ':missing_or_invalid'] = True
+            artifacts['missing_or_invalid'] = True
+        result[path.name] = digest(artifacts)
     return result
 
 
 def read_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None):
     """None means absent; an invalid local record must not revive a legacy gate."""
     root = Path(data_root) / 'generation'
-    path = index_path(data_root, recipe_id) if job_id is None else safe_path(root / 'native-validation-records', job_id + '.json')
-    if not path.exists():
-        return None
     try:
+        path = index_path(data_root, recipe_id) if job_id is None else safe_path(root / 'native-validation-records', job_id + '.json')
+        if not path.exists():
+            return None
         index = read_json(path) if job_id is None else {'job_id':job_id}
         record = read_json(safe_path(root / 'native-validation-records', index['job_id'] + '.json'))
         if not isinstance(record, dict):
@@ -75,7 +97,7 @@ def read_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None):
                 or manifest.get('plan_sha256') != record['plan_sha256']
                 or digest(metadata) != export['metadata_sha256']
                 or metadata.get('verification') != export['verification']
-                or file_digest(archive) != export['sha256']):
+                or not archive.is_file() or file_digest(archive) != export['sha256']):
             return {}
         return record
     except (OSError, ValueError, KeyError, TypeError):

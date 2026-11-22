@@ -18,7 +18,7 @@ from tests.generation.test_generation_display import settled, value
 
 def context():
     return {'schema':display.SCHEMA, 'config':{'runtimes':{'sample':{'python':'relative/python','source_path':''}}},
-            'runtime_root':'/normalized/runtime', 'data_root':'/not-created/data', 'code_and_evidence_sha256':'unit'}
+            'runtime_root':'/normalized/runtime', 'data_root':'/not-created/data', 'code_sha256':'unit'}
 
 
 PREFIX = 'import json,sys,os,time,signal\nr=json.loads(sys.stdin.buffer.read())\n'
@@ -186,7 +186,7 @@ def test_worker_exact_context_refresh_and_public_projection_only(monkeypatch):
     monkeypatch.setattr(display,'_native_catalog_loader',catalog)
     monkeypatch.setattr(display,'display_context',lambda cfg,data:c if cfg==c['config'] and data==c['data_root'] else {})
     code,out,err=worker(monkeypatch,display.encoded({'protocol':display.SCAN_PROTOCOL,'key':display.digest(c),'context':c}))
-    assert code==0 and not err and calls==[(c['config'],{'refresh':True,'data_root':c['data_root']})]
+    assert code==0 and not err and calls==[(c['config'],{'refresh':True,'data_root':c['data_root'],'parallel_display':True})]
     assert json.loads(out)=={'protocol':display.SCAN_PROTOCOL,'key':display.digest(c),'catalog':display.projection(value('worker'))}
     assert b'execution' not in out and b'large-index' not in out
     assert not Path(c['data_root']).exists()
