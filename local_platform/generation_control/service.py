@@ -21,6 +21,7 @@ from fastapi import HTTPException
 
 from local_platform.worker_resources import DispatchPool
 from local_platform.read_cache import ReadCache, file_stamp
+from local_platform.generation.provider_registry import registration as provider_registration
 from local_platform.generation.provider_registry import resource_mode as provider_resource_mode
 from local_platform.data_assets.dataset import MAX_BYTES, atomic_json, export_dataset, iter_episodes, publish_dataset, read_episode, read_json, read_manifest, source_fingerprint, write_episode
 from local_platform.native.content import canonical, digest, file_digest, safe_path
@@ -36,6 +37,15 @@ from local_platform.native.supervised_process import SupervisedProcess
 
 TERMINAL = {"succeeded", "partial", "failed", "cancelled", "interrupted"}
 WORKER_SCRIPT = ROOT / "local_platform/generation/worker.py"
+
+
+def _official_ppo_horizon(recipe):
+    """Official PPO keeps the complete native horizon before trimming to its last success."""
+    provider = recipe.get("provider")
+    if recipe.get("method") != "POLICY_ROLLOUT" or not str(provider).startswith("maniskill_official_ppo"):
+        return None
+    from local_platform.generation.maniskill_shared.profiles import ppo_profile
+    return int(ppo_profile(provider_registration(provider)["module"])["horizon"])
 
 
 def _official_mimicgen_lineage(recipe):
@@ -408,6 +418,9 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             execution = recipe.get("execution", {})
             if not isinstance(execution.get("python"), str) or not Path(execution.get("python", "")).is_absolute():
                 reasons.append("生成运行时没有冻结的 Python 解释器")
+            horizon = _official_ppo_horizon(recipe)
+            if horizon is not None and request["max_steps"] < horizon:
+                reasons.append(f"官方 PPO 先完整执行 {horizon} 步原生时域再截取到最后一次成功，max_steps 不能少于 {horizon}")
             source = None
             method = str(recipe.get("method", "")).upper()
             dataset_replay = method == "SOURCE_REPLAY" and recipe.get("source_kind") == "dataset"

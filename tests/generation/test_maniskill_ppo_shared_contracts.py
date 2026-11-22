@@ -1,6 +1,8 @@
 """PPO sharing preserves robot assets and rejects lookalike native controllers."""
 from importlib import import_module
+from pathlib import Path
 import struct
+import sys
 from types import SimpleNamespace as NS
 
 import numpy as np
@@ -80,3 +82,21 @@ def test_scene_verification_uses_the_selected_robot_urdf(tmp_path, module_name, 
         file_identity=ppo_assets._file, regular=ppo_assets._regular)
     assert urdf.name == expected_urdf and identity['path'] == str(gpu)
     assert np.isfinite(identity['size_bytes'])
+
+
+OFFICIAL_PPO_PROVIDERS = sorted(path.stem for path in
+    (Path(__file__).resolve().parents[2] / 'local_platform/generation/providers').glob('maniskill_official_ppo*.json'))
+
+
+@pytest.mark.parametrize('provider', OFFICIAL_PPO_PROVIDERS)
+def test_plan_blocks_a_step_budget_shorter_than_the_native_ppo_horizon(provider, tmp_path, execution_capacity):
+    from local_platform.generation.provider_registry import registration
+    from local_platform.generation_control.service import GenerationService
+    horizon = import_module('local_platform.generation.' + registration(provider)['module']).HORIZON
+    recipe = {'id': 'unit-ppo', 'available': True, 'identity_sha256': 'fixed', 'method': 'POLICY_ROLLOUT',
+              'provider': provider, 'execution': {'python': sys.executable}}
+    service = GenerationService(NS(directory=tmp_path, compute_lock=execution_capacity),
+                                lambda: {'items': [recipe], 'coverage': []})
+    short = service.create_plan({'recipe_id': 'unit-ppo', 'max_steps': horizon - 1})
+    assert short['status'] == 'BLOCKED' and f'max_steps 不能少于 {horizon}' in short['reasons'][0]
+    assert service.create_plan({'recipe_id': 'unit-ppo', 'max_steps': horizon})['status'] == 'READY'
