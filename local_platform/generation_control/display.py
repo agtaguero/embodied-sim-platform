@@ -20,7 +20,6 @@ import stat
 import threading
 import time
 import uuid
-from local_platform.native.environment import allowed_environment
 
 # A fixed absolute script entry preserves the parent's cwd (relative runtime
 # settings) while importing this exact checkout, not a different cwd checkout.
@@ -28,6 +27,7 @@ if __name__ == '__main__' and not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     __package__ = 'local_platform.generation_control'
 
+from local_platform.native.environment import allowed_environment
 from local_platform.read_cache import ReadCache, file_stamp
 from local_platform.generation.catalog import get_catalog as _native_catalog_loader
 from local_platform.generation.catalog_snapshot import public_catalog

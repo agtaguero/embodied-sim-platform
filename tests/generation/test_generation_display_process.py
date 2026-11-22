@@ -225,6 +225,21 @@ def test_fixed_absolute_entry_and_only_native_function_object_is_isolated(tmp_pa
     a.close();b.close();loader.close()
 
 
+def test_real_catalog_entry_loads_its_checkout_without_pythonpath(tmp_path, monkeypatch):
+    from local_platform.generation.catalog import recipe_definitions
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv('PYTHONPATH', raising=False)
+    monkeypatch.setenv('SIM_PLATFORM_RUNTIME_ROOT', str(tmp_path / 'empty-install'))
+    ctx = display.display_context({}, tmp_path / 'data')
+    loader = display.CatalogProcessLoader()
+    try:
+        result = loader.load(ctx, display.digest(ctx), recipe_indices=[0])
+    finally:
+        loader.close()
+    assert [row['id'] for row in result['items']] == [recipe_definitions()[0][0]['id']]
+    assert not result['items'][0]['available']
+
+
 def test_real_child_holding_gil_does_not_stall_parent_cached_reads(tmp_path,monkeypatch):
     ready=tmp_path/'ready';ctx=context()
     directory=tmp_path/'cache'
