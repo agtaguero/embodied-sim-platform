@@ -55,7 +55,9 @@ YCB、SO100 等任务按实际机器人、相机、资产和来源配置，不�
 末步成功和对照卡点见[完整验收矩阵](../validation/validation-maniskill-synthesis-matrix-20261120.md)。
 
 当前运动规划录到官方求解器返回，源回放执行所选演示的全部动作，两者均检查末步原生成功。
+运动规划的 `max_steps` 是录制上限，求解器轨迹超过时该候选以 `step_budget` 拒绝。
 PPO 先执行到配方时限，再按官方发布脚本保留到最后一次成功，整段从未成功时排除。
+因此 PPO 生成计划的 `max_steps` 不能小于该时限，否则计划直接阻止。
 `rollout_steps` 和 `success_at_horizon` 记录裁切前步数和时限末步状态。参见
 [ManiSkill 3.0.1 官方 PPO 演示后处理](https://github.com/haosulab/ManiSkill/blob/v3.0.1/scripts/data_generation/process_rl_trajectories.py)。
 质量记录中的 `first_success_step` 从 1 起算，

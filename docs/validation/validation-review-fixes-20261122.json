@@ -1,0 +1,61 @@
+{
+  "schema_version": "software-review-fixes-validation.v1",
+  "date": "2026-11-22",
+  "base_commit": "8eb8fe87892caf918bc6a3530d49f3318fdfb20e",
+  "reviewed_range": "4143ef6de022a30ce465ce5d1b09298689f1abed..8eb8fe87892caf918bc6a3530d49f3318fdfb20e",
+  "code_commits": [
+    "9939306c5d009f7fe34a9bdf2123cd955ae3a339",
+    "d4b528cb345cfd12dfc7c3316f9863b4a877152a",
+    "797d261e13099a5f9f5b3cfe39a93579595d8532",
+    "322e5708f352e73df2dbe3cc4054d0232d74426e",
+    "823ad8bb1e20dab5033d28db97277ad5c3908273",
+    "20576bc569823339b3887a5c08938ff5bbcd1b45"
+  ],
+  "scope": [
+    {
+      "id": "R1",
+      "fix": "Official PPO rollouts run the complete native horizon before trimming to the last success, so max_steps below the horizon stopped every candidate with step_budget. Plan creation reads the horizon from the provider's PPO profile and blocks such plans. Provider sources are unchanged, so recipe identities and native evidence stay valid.",
+      "unchanged": "Motion-planner max_steps remains a recording cap; a solver trajectory longer than it is rejected as step_budget, matching the official collection that records to the solver return."
+    },
+    {
+      "id": "R2",
+      "fix": "A partial catalog scan after an evidence change keeps the base snapshot's checked_at. A base restored from disk stays cached until an explicit full refresh; a base scanned by this process keeps its own attempt time, so the TTL counts from the oldest check."
+    },
+    {
+      "id": "R3",
+      "fix": "The RoboCasa live observation writer samples only the first success and ignores steps past the horizon, which bounds each trajectory to the reader's 200 points and step limit."
+    },
+    {
+      "id": "R4",
+      "decision": "The composed keyboard finish keeps 60 s and now uses CAPTURE_FINISH_TIMEOUT_SECONDS. The request caps max_bytes at 160 MiB. At that cap, a synthetic compressed write, two hashed readbacks and the seal copy took 9.4 s with rendered-like frames (4.9 s with incompressible frames) on a 4-core host.",
+      "not_measured": "Settle-window rendering in the real worker; composed task assets are not installed in this container."
+    },
+    {
+      "id": "R5",
+      "fix": "When publication fails and the complete candidate is retained for recovery, the terminal session summary keeps the worker-measured quality."
+    },
+    {
+      "id": "R6",
+      "fix": "Run-list projection reuses a RoboCasa retained-rollout scan while an lstat stamp of the attempt, request, eval directories and every clip entry is unchanged. Entries modified within 2 s are always rescanned. 20 attempts with 50 clips each: 13.6 ms per list page uncached, 4.3 ms cached."
+    }
+  ],
+  "verification": {
+    "regression_before_fix": "With the new tests copied onto the base commit, 19 failed at the intended assertions: 12 PPO plans were READY instead of BLOCKED, 2 partial scans reported a new checked_at, 3 RoboCasa trajectories recorded steps past the horizon, the failed publication summary had no quality, and no rollout reuse existed.",
+    "per_fix_targeted": {
+      "R1": "tests/generation/test_generation_service.py, test_generation_batches.py, test_maniskill_ppo_shared_contracts.py, test_generation_ppo.py: 126 passed",
+      "R2": "tests/generation/test_generation_display.py, test_generation_display_incremental.py, test_generation_display_process.py: 92 passed",
+      "R3": "tests/native_execution -k robocasa: passed; 7 reference-loop tests skipped because the locked evaluator is not installed",
+      "R4": "tests/cluster_execution/test_composed_capture.py, test_composed_capture_promotion.py, tests/generation/test_generation_capture.py: 44 passed",
+      "R5": "tests/generation/test_generation_capture.py, test_pickcube_capture_recovery.py, tests/cluster_execution/test_composed_capture_promotion.py: 53 passed",
+      "R6": "tests/control_plane/test_robocasa_run_evidence.py and the RoboCasa serial service tests: 24 passed"
+    },
+    "environment_failure": "tests/cluster_execution/test_executor.py::test_bundle_index_and_active_runs_survive_reopen_and_rollback expects 'USING INDEX' in an SQLite query plan; SQLite 3.53.1 in this container reports 'USING COVERING INDEX'. It fails the same way on the base commit.",
+    "static_checks": "ruff, Markdown links and validation metadata passed"
+  },
+  "not_covered": [
+    "No GPU in this container: PPO native rollouts were not rerun. Provider sources are unchanged, so their recorded native evidence still applies.",
+    "The locked RoboCasa evaluator is not installed, so its reference-loop tests are skipped; the writer change was checked against the run reader directly.",
+    "The frontend was not changed and frontend checks were not run."
+  ],
+  "cleanup": "The base-commit worktree, pytest base directories and isolated data and cache directories were in the session scratchpad and were removed after the runs."
+}
