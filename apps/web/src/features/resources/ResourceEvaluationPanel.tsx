@@ -4,7 +4,6 @@ import { api } from '../../shared/api'
 import { isSingleArmModel } from '../models/external-models'
 import type { ModelOptionIdentity } from '../models/external-models'
 import type { Reference, Resource } from './ResourceCenter'
-import { shown } from '../../shared/display'
 
 type InstanceOption = {
   instance: Reference
@@ -424,7 +423,7 @@ export default function ResourceEvaluationPanel({ resource, busy, onBusy, showNo
                         }
                       />
                       <span>
-                        {shown(item.name)}
+                        {item.name}
                         <small>物理初态种子 {item.seed_text}</small>
                       </span>
                     </label>

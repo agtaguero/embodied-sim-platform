@@ -3,7 +3,6 @@ import { Download, LoaderCircle, Package, Upload } from 'lucide-react'
 import { api, fetchApi } from '../../shared/api'
 import type { Resource } from './ResourceCenter'
 import './ResourcePackages.css'
-import { shown } from '../../shared/display'
 
 const PACKAGE_LIMIT = 1024 * 1024 * 1024 + 16 * 1024 * 1024
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : '资源包操作失败')
@@ -195,7 +194,7 @@ export function ResourcePackageImport({
       setFile(null)
       if (inputRef.current) inputRef.current.value = ''
       onImported(root)
-      const note = `完整资源包已导入：新增 ${imported.imported_versions} 个版本，复用 ${imported.existing_versions} 个版本，核对 ${imported.blob_count} 个文件内容（${size(imported.byte_count)}）。已打开「${shown(root.name)}」v${root.revision}。`
+      const note = `完整资源包已导入：新增 ${imported.imported_versions} 个版本，复用 ${imported.existing_versions} 个版本，核对 ${imported.blob_count} 个文件内容（${size(imported.byte_count)}）。已打开「${root.name}」v${root.revision}。`
       setResult(note)
       showNotice(note)
     } catch (err) {
@@ -243,7 +242,7 @@ export function ResourcePackageImport({
         </div>
         {file && (
           <p className="registry-section-note">
-            已选择 {shown(file.name)} / {size(file.size)}
+            已选择 {file.name} / {size(file.size)}
           </p>
         )}
         {error && (

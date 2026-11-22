@@ -234,7 +234,7 @@ export function NativeResourceWorkbench({
               {selected && ['task', 'instance'].includes(selected.kind) ? (
                 <>
                   <p className="native-selection">
-                    当前{selected.kind === 'task' ? '任务' : '实例'}：<strong>{shown(selected.name)}</strong> / v
+                    当前{selected.kind === 'task' ? '任务' : '实例'}：<strong>{selected.name}</strong> / v
                     {selected.revision}
                     <code>{selected.version_id}</code>
                   </p>

@@ -4,7 +4,6 @@ import { assetTypes } from './asset-capabilities'
 import type { AssetCapabilitySummary, CapabilityStage } from './asset-capabilities'
 import type { Reference, Resource } from './ResourceCenter'
 import './AssetCapabilityCard.css'
-import { shown } from '../../shared/display'
 
 const AssetThumbnail = lazy(() => import('./AssetThumbnail'))
 type SummaryProps = {
@@ -158,7 +157,7 @@ export function AssetCapabilityDetails({ summary, onOpenReference, busy }: Summa
               <details key={adaptation.resource.version_id}>
                 <summary>
                   <EngineLabel summary={adaptation} />
-                  <span>{shown(adaptation.name)}</span>
+                  <span>{adaptation.name}</span>
                 </summary>
                 <div className="asset-capability-adaptation-body">
                   <div className="asset-capability-source">
@@ -215,10 +214,7 @@ export default function AssetCapabilityCard({
   const typeName = assetTypes[assetType as keyof typeof assetTypes] || '类型未知'
   const format = summary?.format || (resource.kind === 'asset' ? String(resource.data.format || '') : '')
   return (
-    <article
-      className={`asset-capability-card${selected ? ' selected' : ''}`}
-      aria-label={`${shown(resource.name)}能力卡片`}
-    >
+    <article className={`asset-capability-card${selected ? ' selected' : ''}`} aria-label={`${resource.name}能力卡片`}>
       <button
         type="button"
         className="asset-capability-select"
@@ -247,7 +243,7 @@ export default function AssetCapabilityCard({
         </Suspense>
         <span className="asset-capability-heading">
           <span className="asset-capability-title">
-            <strong>{shown(resource.name)}</strong>
+            <strong>{resource.name}</strong>
             <small>v{resource.revision}</small>
           </span>
           {resource.description && <span className="asset-capability-description">{resource.description}</span>}

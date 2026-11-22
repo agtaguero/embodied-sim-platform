@@ -19,7 +19,6 @@ import { assetTypes, capabilityKey } from './asset-capabilities'
 import type { AssetCapabilityPage, AssetCapabilitySummary, AssetType } from './asset-capabilities'
 import { loadAllResourcePages } from './resource-pages'
 import type { ResourcePageResult } from './resource-pages'
-import { shown } from '../../shared/display'
 
 const AssetPreview = lazy(() => import('./AssetPreview'))
 const CaptureCenter = lazy(() => import('../generation/CaptureCenter'))
@@ -422,7 +421,7 @@ function ResourceForm({
         )}
         {options.map((item) => (
           <option key={item.version_id} value={item.version_id}>
-            {shown(item.name)} / v{item.revision} / {item.version_id}
+            {item.name} / v{item.revision} / {item.version_id}
           </option>
         ))}
       </select>
@@ -435,7 +434,7 @@ function ResourceForm({
       aria-label={`${base ? '登记新版本' : '创建'}${kindName(kind)}`}
     >
       <div className="registry-panel-header">
-        <h3>{base ? `登记「${shown(base.name)}」的新版本` : `登记${kindName(kind)}`}</h3>
+        <h3>{base ? `登记「${base.name}」的新版本` : `登记${kindName(kind)}`}</h3>
         <button type="button" className="text-button" onClick={onClose} disabled={busy} aria-label="关闭登记表单">
           <X size={16} />
         </button>
@@ -1528,7 +1527,7 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
                         onClick={() => choose(item)}
                       >
                         <div className="registry-item-title">
-                          <strong>{shown(item.name)}</strong>
+                          <strong>{item.name}</strong>
                           <small>v{item.revision}</small>
                         </div>
                         <p>{item.description || kinds.find((value) => value.id === item.kind)?.description}</p>

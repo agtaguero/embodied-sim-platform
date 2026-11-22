@@ -8,6 +8,7 @@
 // Set PLAYWRIGHT_CHROMIUM to a browser binary when the runner keeps it elsewhere,
 // and PYTHON to the control-plane interpreter (default: <root>/.venv/bin/python).
 'use strict'
+const assert = require('node:assert/strict')
 const { spawn } = require('node:child_process')
 const crypto = require('node:crypto')
 const fs = require('node:fs')
@@ -162,6 +163,29 @@ async function waitForWorkspace(page, href, waitForIdle) {
   await waitForIdle(href)
 }
 
+async function checkResourceName(page) {
+  await page.evaluate(() => (window.location.hash = '#/resources/assets'))
+  await page.getByRole('button', { name: '登记资产', exact: true }).click()
+  const name = '光栅 · 工位C'
+  await page.getByLabel('名称', { exact: true }).fill(name)
+  await page.getByRole('button', { name: '保存登记' }).click()
+  await page.getByRole('region', { name: '资源详情' }).getByRole('heading', { name, exact: true }).waitFor()
+  await page.getByRole('button', { name: /返回资产库/ }).click()
+  const card = page.getByRole('article', { name: name + '能力卡片', exact: true })
+  const displayed = await card.locator('.asset-capability-title strong').innerText()
+  assert.equal(displayed, name)
+  await page.getByLabel('搜索名称与说明').fill(displayed)
+  const [response] = await Promise.all([
+    page.waitForResponse((r) => new URL(r.url()).searchParams.get('query') === displayed),
+    page.getByRole('button', { name: '查询', exact: true }).click(),
+  ])
+  assert.deepEqual(
+    (await response.json()).items.map((item) => item.name),
+    [name],
+  )
+  await card.getByRole('button').first().click()
+}
+
 async function main() {
   if (!fs.existsSync(path.join(root, 'apps/web/dist/index.html'))) {
     console.error('smoke: build the frontend first (npm --prefix apps/web run build).')
@@ -222,7 +246,9 @@ async function main() {
       if (view.label && heading !== view.label) failures.push(`${view.href}: heading "${heading}" != "${view.label}"`)
       console.log(`ok ${view.href} ${heading}`)
     }
-    console.log(`smoke: ${views.length} views checked`)
+    location = 'resource name round trip'
+    await checkResourceName(page)
+    console.log(`smoke: ${views.length} views and resource search checked`)
   } catch (error) {
     failures.push(`${location}: ${String(error && error.stack ? error.stack : error)}`)
   } finally {
