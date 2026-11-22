@@ -49,7 +49,21 @@
       "R5": "tests/generation/test_generation_capture.py, test_pickcube_capture_recovery.py, tests/cluster_execution/test_composed_capture_promotion.py: 53 passed",
       "R6": "tests/control_plane/test_robocasa_run_evidence.py and the RoboCasa serial service tests: 24 passed"
     },
-    "environment_failure": "tests/cluster_execution/test_executor.py::test_bundle_index_and_active_runs_survive_reopen_and_rollback expects 'USING INDEX' in an SQLite query plan; SQLite 3.53.1 in this container reports 'USING COVERING INDEX'. It fails the same way on the base commit.",
+    "full_pytest": {
+      "status": "passed_except_environment",
+      "commit": "fafe8363c9213f012b39c69160ffd5fa8e994292",
+      "passed": 9211,
+      "skipped": 94,
+      "failed": 2,
+      "seconds": 766.83,
+      "command": "PYTHONDONTWRITEBYTECODE=1 SIM_PLATFORM_DATA=<scratch>/data XDG_CACHE_HOME=<scratch>/cache .venv/bin/python -m pytest -q -rs -p no:cacheprovider tests --basetemp=<scratch>/pytest",
+      "environment_failures": [
+        "tests/cluster_execution/test_executor.py::test_bundle_index_and_active_runs_survive_reopen_and_rollback expects 'USING INDEX' in an SQLite query plan; SQLite 3.53.1 in this container reports 'USING COVERING INDEX'.",
+        "tests/resources/test_resource_execution.py::test_native_api_restore_persistence_and_reference_protection (marked egl and native) needs a Mesa EGL vendor file this container lacks."
+      ],
+      "environment_failures_on_base_commit": "Both fail the same way on 8eb8fe87.",
+      "skip_reasons": "Read-only Menagerie Panda sources, pinned ManiSkill, RoboTwin, LIBERO, OpenPI and LeRobot checkouts, and the locked RoboCasa evaluator are not installed in this container."
+    },
     "static_checks": "ruff, Markdown links and validation metadata passed"
   },
   "not_covered": [
