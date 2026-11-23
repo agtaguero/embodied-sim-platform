@@ -1,0 +1,60 @@
+images:
+  control: ""
+  web: ""
+replicas:
+  api: 2
+  orchestrator: 2
+  web: 2
+clusterConfigMap: sim-platform-cluster-config
+secrets:
+  apiDatabase: sim-platform-api-database
+  controllerDatabase: sim-platform-controller-database
+  apiObjects: sim-platform-api-objects
+  controllerObjects: sim-platform-controller-objects
+  signing: sim-platform-attempt-signing
+  access: sim-platform-access
+workerServiceAccount: sim-platform-worker
+# Optional namespace quota for worker Pods of explicitly named batch PriorityClasses.
+workerQuota:
+  priorityClasses: []
+  hard: {}
+namespaceQuota: {}
+allowedHosts: ""
+allowHttpObjectStore: false
+runtimeUser: 1000
+runtimeGroup: 1000
+cacheSize: 4Gi
+resources:
+  api:
+    requests: {cpu: 1, memory: 1Gi, ephemeral-storage: 4Gi}
+    limits: {cpu: 1, memory: 1Gi, ephemeral-storage: 4Gi}
+  orchestrator:
+    requests: {cpu: 1, memory: 1Gi, ephemeral-storage: 4Gi}
+    limits: {cpu: 1, memory: 1Gi, ephemeral-storage: 4Gi}
+  web:
+    requests: {cpu: 100m, memory: 128Mi, ephemeral-storage: 32Mi}
+    limits: {cpu: 100m, memory: 128Mi, ephemeral-storage: 32Mi}
+ingress:
+  enabled: false
+  className: ""
+  host: ""
+  tlsSecret: ""
+callbackTLS:
+  # Existing TLS Secret for <release>-callbacks.<namespace>.svc. The worker trust bundle is set in clusterConfiguration.
+  secretName: ""
+networkPolicy:
+  enabled: false
+  dnsPeers:
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+      podSelector: {matchLabels: {k8s-app: kube-dns}}
+  objectPeers: []
+  objectPort: 443
+  databasePeers: []
+  databasePort: 5432
+  kubernetesPeers: []
+  kubernetesPort: 443
+  ingressPeers: []
+  monitoringPeers: []
+  capturePort: 8081
+# Supply a complete trusted object-backed cluster configuration or reference the existing ConfigMap.
+clusterConfiguration: {}

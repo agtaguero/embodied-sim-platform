@@ -74,6 +74,14 @@ def validate_envelope(value):
     expected = {"schema", "scope", "run_id", "attempt_id", "fencing_token", "profile_id",
                 "profile_sha256", "image_digest", "handler", "payload", "requirements",
                 "callback_url", "deadline_seconds", "request_sha256"}
+    if isinstance(value, dict) and "profile_snapshot" in value:
+        from .configuration import ClusterProfile
+        profile = ClusterProfile.from_dict(value["profile_snapshot"])
+        if (not profile.policy or profile.sha256 != value.get("profile_sha256") or profile.id != value.get("profile_id")
+                or profile.image != value.get("image_digest") or value.get("handler") not in profile.handlers
+                or profile.resources.to_dict() != value.get("requirements") or profile.wall_seconds != value.get("deadline_seconds")):
+            raise ValueError("Worker envelope differs from the frozen profile")
+        expected.add("profile_snapshot")
     if not isinstance(value, dict) or set(value) != expected or value["schema"] != SCHEMA:
         raise ValueError("Unsupported cluster execution envelope")
     for name in ("scope", "run_id", "attempt_id", "profile_id"):

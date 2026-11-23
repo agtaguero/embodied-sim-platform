@@ -1,0 +1,55 @@
+ARG PYTHON_IMAGE
+ARG EXPORT_PYTHON_IMAGE=${PYTHON_IMAGE}
+FROM ${PYTHON_IMAGE} AS runtime
+ARG PYTHON_IMAGE
+WORKDIR /app
+COPY config/requirements/local.lock.txt /opt/requirements/local.lock.txt
+RUN python -c 'import os,re; assert re.fullmatch(r".+@sha256:[0-9a-f]{64}",os.environ["PYTHON_IMAGE"])' \
+ && python -m venv /app/.venv
+RUN --mount=type=cache,id=sim-platform-wheels,target=/root/.cache/pip /app/.venv/bin/python -m pip install --only-binary=:all: --require-hashes -r /opt/requirements/local.lock.txt
+ENV PATH=/app/.venv/bin:$PATH PYTHONPATH=/app PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 SIM_PLATFORM_RUNTIME_ROOT=/app
+
+FROM scratch AS source
+COPY local_platform /app/local_platform
+COPY config /app/config
+COPY contracts /app/contracts
+COPY scripts /app/scripts
+COPY docs/validation /app/docs/validation
+
+FROM runtime AS control
+COPY config/requirements/postgres.lock.txt config/requirements/artifacts.lock.txt /opt/requirements/
+RUN --mount=type=cache,id=sim-platform-wheels,target=/root/.cache/pip python -m pip install --only-binary=:all: --require-hashes -r /opt/requirements/postgres.lock.txt -r /opt/requirements/artifacts.lock.txt
+COPY --from=source /app /app
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
+RUN python -c 'import local_platform.app.split_api, local_platform.app.orchestrator, psycopg, boto3'
+USER 1000:1000
+CMD ["python","-m","uvicorn","local_platform.app.split_api:create_api","--factory","--host","0.0.0.0","--port","8080"]
+
+FROM runtime AS cpu-resource
+COPY --from=source /app /app
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
+RUN python -c 'import local_platform.cluster_pod.handlers, local_platform.asset_inspection.service'
+USER 1000:1000
+ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
+
+FROM ${EXPORT_PYTHON_IMAGE} AS export-reader
+ARG EXPORT_PYTHON_IMAGE
+COPY config/requirements/lerobot-export.lock.txt /opt/export.lock
+RUN python -c 'import os,re,sys; assert sys.version_info[:2]==(3,11); assert re.fullmatch(r".+@sha256:[0-9a-f]{64}",os.environ["EXPORT_PYTHON_IMAGE"])' \
+ && python -m venv --copies /app/.runtimes/envs/lerobot-export \
+ && /app/.runtimes/envs/lerobot-export/bin/python -m pip install --no-cache-dir --no-deps --require-hashes --extra-index-url https://download.pytorch.org/whl/cpu -r /opt/export.lock
+
+FROM runtime AS cpu-data
+COPY --from=export-reader /usr/local/lib/libpython3.11.so.1.0 /usr/local/lib/
+COPY --from=export-reader /usr/local/lib/python3.11 /usr/local/lib/python3.11
+COPY --from=export-reader /app/.runtimes/envs/lerobot-export /app/.runtimes/envs/lerobot-export
+RUN ldconfig \
+ && /app/.runtimes/envs/lerobot-export/bin/python -c 'from importlib.metadata import version; from lerobot.datasets.lerobot_dataset import LeRobotDataset; assert version("lerobot")== "0.4.4"'
+COPY --from=source /app /app
+ARG SOURCE_COMMIT
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
+RUN python -c 'import local_platform.cluster_pod.handlers'
+USER 1000:1000
+ENTRYPOINT ["python","-m","local_platform.cluster_pod"]

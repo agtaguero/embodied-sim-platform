@@ -1,0 +1,19 @@
+{{- range $role := list "api" "web" }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $.Release.Name }}-{{ $role }}
+spec:
+  selector: {app.kubernetes.io/instance: {{ $.Release.Name }}, app.kubernetes.io/component: {{ $role }}}
+  ports: [{name: http, port: 80, targetPort: http}]
+{{- end }}
+{{- if .Values.callbackTLS.secretName }}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: {{ .Release.Name }}-callbacks}
+spec:
+  selector: {app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: web}
+  ports: [{name: https, port: 443, targetPort: callbacks}]
+{{- end }}

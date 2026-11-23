@@ -1,0 +1,30 @@
+{{- with .Values.workerQuota.hard }}
+{{- if empty $.Values.workerQuota.priorityClasses }}
+{{- fail "Set workerQuota.priorityClasses when configuring a worker resource quota" }}
+{{- end }}
+{{- range $resource, $_ := . }}
+{{- if not (has $resource (list "pods" "cpu" "memory" "requests.cpu" "requests.memory" "limits.cpu" "limits.memory")) }}
+{{- fail (printf "Resource %s requires a namespace quota outside the PriorityClass scope" $resource) }}
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: ResourceQuota
+metadata: {name: {{ $.Release.Name }}-batch}
+spec:
+  scopeSelector:
+    matchExpressions:
+      - scopeName: PriorityClass
+        operator: In
+        values: {{ $.Values.workerQuota.priorityClasses | toJson }}
+  hard:
+    {{- . | toYaml | nindent 4 }}
+{{- end }}
+{{- with .Values.namespaceQuota }}
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata: {name: {{ $.Release.Name }}-namespace}
+spec:
+  hard:
+    {{- . | toYaml | nindent 4 }}
+{{- end }}

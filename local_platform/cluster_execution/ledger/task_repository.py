@@ -141,6 +141,7 @@ class TaskRepository:
         reserve = current_reservation()
         if reserve is None:
             seconds = self._quota(project)
+            seconds = min(seconds, request.get("profile_snapshot", {}).get("budgets", {}).get("queue_wait_seconds", seconds))
             deadline = self.db.execute("SELECT clock_timestamp()+make_interval(secs=>%s)", (seconds,)).fetchone()[0]
             self._count(project, 1)
         else:
@@ -231,6 +232,8 @@ class TaskRepository:
         if self.db.execute("SELECT 1 FROM publications WHERE task_id=%s", (row["id"],)).fetchone():
             raise AttemptConflict("RESULT_ALREADY_COMMITTED")
         seconds = self._quota(row["project_id"])
+        budget = json.loads(row["spec"]).get("profile_snapshot", {}).get("budgets", {})
+        seconds = min(seconds, budget.get("queue_wait_seconds", seconds))
         self._count(row["project_id"], 1)
         row = self.db.execute(
             "SELECT * FROM requeue_terminal_task(%s,%s,%s)", (row["id"], row["revision"], seconds)

@@ -1,4 +1,4 @@
-"""Give a pre-provisioned API database role only the split entry point's privileges."""
+"""Grant application privileges to pre-provisioned split-service roles."""
 
 from __future__ import annotations
 
@@ -79,11 +79,48 @@ def grant_api_role(credential, role):
             db.execute(sql.SQL("GRANT " + privilege + " TO {}").format(sql.Identifier(role)))
 
 
+def grant_controller_role(credential, role):
+    principal = sql.Identifier(role)
+    with closing(connect(credential)) as db, db.transaction():
+        require_schema(db)
+        for name in ("sim_platform", *("sim_" + domain for domain in DOMAIN_FILES)):
+            schema = sql.Identifier(name)
+            db.execute(sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(schema, principal))
+            db.execute(sql.SQL("GRANT SELECT ON ALL TABLES IN SCHEMA {} TO {}").format(schema, principal))
+            db.execute(sql.SQL("GRANT USAGE ON ALL SEQUENCES IN SCHEMA {} TO {}").format(schema, principal))
+            if name != "sim_platform":
+                db.execute(sql.SQL("GRANT INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA {} TO {}").format(schema, principal))
+        tables = (
+            "remote_runs remote_attempts remote_pods remote_model_qualifications remote_external_validations "
+            "tasks task_attempts queue_limits submissions task_events outbox worker_leases observed_pods "
+            "reclamation_evidence result_candidates artifact_manifests publications execution_intents execution_pools "
+            "business_work business_events input_reservations domain_documents generation_plans generation_jobs "
+            "artifact_series artifact_uploads artifact_upload_files artifact_upload_parts artifact_revisions artifact_gc "
+            "domain_artifact_paths generation_log_heads generation_log_lines cluster_observations capture_requests capture_commands"
+        )
+        names = sql.SQL(",").join(sql.Identifier("sim_platform", name) for name in tables.split())
+        db.execute(sql.SQL("GRANT INSERT,UPDATE,DELETE ON {} TO {}").format(names, principal))
+        for privilege in (
+            "UPDATE(singleton) ON domain_authority",
+            "UPDATE(holder,epoch,expires_at) ON controller_leases",
+            "EXECUTE ON FUNCTION expire_business_source(uuid),release_input_reservation(uuid),requeue_terminal_task(uuid,bigint,integer)",
+            "EXECUTE ON FUNCTION stage_public_input(text,text),consume_public_input(uuid,text,text,text),release_public_input(uuid)",
+            "EXECUTE ON FUNCTION bind_domain_artifact(text,text,uuid,bigint,text,text,uuid,bigint),retire_resource_blob(text,text,uuid,bigint)",
+            "EXECUTE ON FUNCTION inherit_generation_member(text,text,text,text)",
+        ):
+            db.execute(sql.SQL("GRANT " + privilege + " TO {}").format(principal))
+
+
 if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--credential-file", required=True, type=Path)
-    parser.add_argument("--api-role", required=True)
+    role = parser.add_mutually_exclusive_group(required=True)
+    role.add_argument("--api-role")
+    role.add_argument("--controller-role")
     args = parser.parse_args()
-    grant_api_role(args.credential_file, args.api_role)
+    if args.api_role:
+        grant_api_role(args.credential_file, args.api_role)
+    else:
+        grant_controller_role(args.credential_file, args.controller_role)

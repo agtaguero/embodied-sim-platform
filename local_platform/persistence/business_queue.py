@@ -192,7 +192,7 @@ class BusinessQueue:
                 (parent, scope, source),
             ).fetchone()
 
-    def _reserve(self, lane, source):
+    def _reserve(self, lane, source, queue_wait_seconds=None):
         parent = current_work()
         with admission_errors(), self.store.unit_of_work():
             if parent is None and (lane == "domain:generation" or lane.startswith("task:")):
@@ -212,6 +212,11 @@ class BusinessQueue:
                 deadline = self.db.execute(
                     "SELECT clock_timestamp()+make_interval(secs=>business_slots('default',1))"
                 ).fetchone()[0]
+            if queue_wait_seconds is not None:
+                deadline = self.db.execute(
+                    "SELECT least(%s::timestamptz, coalesce(%s::timestamptz,clock_timestamp())+make_interval(secs=>%s))",
+                    (deadline, item["enqueued_at"] if item and item["charged"] else None, queue_wait_seconds),
+                ).fetchone()[0]
             reservation = self.db.execute(
                 """INSERT INTO input_reservations(project_id,lane,source_id,parent_work_id,deadline_at,uses_parent_slot)
                 VALUES('default',%s,%s,%s,%s,%s) ON CONFLICT(project_id,lane,source_id) DO NOTHING RETURNING id""",
@@ -222,8 +227,8 @@ class BusinessQueue:
             return reservation[0]
 
     @contextmanager
-    def reserve(self, lane, source):
-        reservation = self._reserve(lane, source)
+    def reserve(self, lane, source, *, queue_wait_seconds=None):
+        reservation = self._reserve(lane, source, queue_wait_seconds)
         token = _reservation.set(reservation)
         try:
             yield

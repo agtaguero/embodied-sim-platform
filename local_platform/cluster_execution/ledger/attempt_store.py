@@ -173,7 +173,8 @@ class PostgresAttemptStore(AttemptStore):
             request=json.loads(task["spec"]),
             retry=bool(prior),
         )
-        work.tasks.bind(task["id"], attempt, startup_seconds=self.startup_seconds)
+        budget = attempt["envelope"].get("profile_snapshot", {}).get("budgets", {})
+        work.tasks.bind(task["id"], attempt, startup_seconds=budget.get("startup_seconds", self.startup_seconds))
         work.intents.ensure(attempt, "CREATE_JOB")
         work.scheduler.charged(task)
         return self.get(attempt["attempt_id"])
@@ -421,7 +422,8 @@ class PostgresAttemptStore(AttemptStore):
                     raise AttemptFenced("RUN_DEADLINE")
                 work.leases.check(attempt, hashlib.sha256(token.encode()).hexdigest())
                 task = work.tasks.transition(
-                    task["id"], "FINALIZING", "CANDIDATE_ACCEPTED", finalize_seconds=self.finalize_seconds
+                    task["id"], "FINALIZING", "CANDIDATE_ACCEPTED",
+                    finalize_seconds=attempt["envelope"].get("profile_snapshot", {}).get("budgets", {}).get("finalize_seconds", self.finalize_seconds)
                 )
                 work.publications.candidate(task, attempt, exit_seconds=self.exit_seconds)
                 work.leases.stop(attempt_id, "FINISHED")

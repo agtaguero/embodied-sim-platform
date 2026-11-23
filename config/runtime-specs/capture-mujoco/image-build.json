@@ -1,0 +1,24 @@
+{
+  "schema": "sim-platform-runtime-build.v1",
+  "base_image": "docker.io/library/python@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370",
+  "system_packages": {
+    "lock": "debian-bookworm-amd64-graphics.lock.json",
+    "lock_sha256": "d98060e5eb37aa130b386311c132bc72f35e7a7a06b31e210344d93268e7f26e"
+  },
+  "runtimes": [
+    {
+      "name": "capture-mujoco",
+      "catalog_id": "generation-mujoco",
+      "python": "/usr/local/bin/python3.10",
+      "version": "3.10",
+      "lock": "linux-amd64-cp310.lock.txt",
+      "lock_sha256": "e2c615ab8067f5e705d6443025457a4600a51c835535b12ac99c8b790d73f565",
+      "imports": [
+        "mujoco",
+        "numpy",
+        "PIL"
+      ]
+    }
+  ],
+  "sources": []
+}

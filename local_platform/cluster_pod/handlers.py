@@ -388,12 +388,13 @@ def native_preflight(invocation, context):
 
 
 def generation_freeze(invocation, context):
+    from .catalog_worker import image_runtimes
     if set(invocation) != {"recipe_id"}:
         raise ValueError("Generation image inspection accepts only a fixed recipe identity")
     from local_platform.generation.catalog import resolve_recipe
     from local_platform.generation.worker import code_identity
     context.check()
-    recipe = resolve_recipe({}, invocation["recipe_id"], data_root=context.output)
+    recipe = resolve_recipe(image_runtimes(context), invocation["recipe_id"], data_root=context.output)
     if recipe is None:
         raise ValueError("Recipe is not registered in this image")
     context.check()
@@ -404,6 +405,7 @@ def generation_freeze(invocation, context):
 
 
 def capture_freeze(invocation, context):
+    from .catalog_worker import image_runtimes
     if set(invocation) != {"recipe_id"}:
         raise ValueError("Capture image inspection accepts only a fixed recipe identity")
     from local_platform.generation.catalog import get_catalog
@@ -412,8 +414,9 @@ def capture_freeze(invocation, context):
     from local_platform.generation.worker import code_identity
     identifier = invocation["recipe_id"]
     generation_ids = [] if identifier.startswith("portable.") else [identifier.replace(".capture.", ".script.")]
-    generation = get_catalog({}, recipe_ids=generation_ids, data_root=context.output)
-    recipe = next((row for row in capture_catalog(generation, {})["items"] if row["id"] == identifier), None)
+    settings = image_runtimes(context)
+    generation = get_catalog(settings, recipe_ids=generation_ids, data_root=context.output)
+    recipe = next((row for row in capture_catalog(generation, settings)["items"] if row["id"] == identifier), None)
     if not recipe or recipe.get("available") is not True:
         raise ValueError("Target image capture qualification is unavailable: " + str((recipe or {}).get("reason", identifier)))
     context.check()
@@ -425,6 +428,7 @@ def capture_freeze(invocation, context):
 
 
 def capture_catalog(invocation, context):
+    from .catalog_worker import image_runtimes
     if (set(invocation) != {"recipe_ids"} or not isinstance(invocation["recipe_ids"], list)
             or not 1 <= len(invocation["recipe_ids"]) <= 16
             or any(not isinstance(value, str) for value in invocation["recipe_ids"])):
@@ -434,8 +438,9 @@ def capture_catalog(invocation, context):
     identifiers = invocation["recipe_ids"]
     generation_ids = [value.replace(".capture.", ".script.") for value in identifiers if not value.startswith("portable.")]
     context.check()
-    generation = get_catalog({}, recipe_ids=generation_ids, data_root=context.output)
-    items = [row for row in admitted_catalog(generation, {})["items"] if row["id"] in identifiers]
+    settings = image_runtimes(context)
+    generation = get_catalog(settings, recipe_ids=generation_ids, data_root=context.output)
+    items = [row for row in admitted_catalog(generation, settings)["items"] if row["id"] in identifiers]
     context.check()
     return {"status": "succeeded", "cleanup_complete": True, "items": items,
             "cluster": {"image_digest": context.envelope["image_digest"], "profile_sha256": context.envelope["profile_sha256"]}}

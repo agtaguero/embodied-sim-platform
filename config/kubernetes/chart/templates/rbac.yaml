@@ -1,0 +1,40 @@
+{{- range $role := list "api" "orchestrator" "web" }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: {{ $.Release.Name }}-{{ $role }}}
+automountServiceAccountToken: {{ eq $role "orchestrator" }}
+{{- end }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: {{ .Values.workerServiceAccount }}}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: {{ .Release.Name }}-execution}
+rules:
+  - {apiGroups: [batch], resources: [jobs], verbs: [get, list, watch, create, patch, delete]}
+  - {apiGroups: [""], resources: [pods], verbs: [get, list, watch, patch, delete]}
+  - {apiGroups: [""], resources: [secrets, configmaps], verbs: [get, create, patch, delete]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: {{ .Release.Name }}-execution}
+subjects: [{kind: ServiceAccount, name: {{ .Release.Name }}-orchestrator, namespace: {{ .Release.Namespace }}}]
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ .Release.Name }}-execution}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: {{ .Release.Namespace }}-{{ .Release.Name }}-placement}
+rules:
+  - {apiGroups: [""], resources: [nodes], verbs: [list, get]}
+  - {apiGroups: [scheduling.k8s.io], resources: [priorityclasses], verbs: [get]}
+  - {apiGroups: [node.k8s.io], resources: [runtimeclasses], verbs: [get]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: {{ .Release.Namespace }}-{{ .Release.Name }}-placement}
+subjects: [{kind: ServiceAccount, name: {{ .Release.Name }}-orchestrator, namespace: {{ .Release.Namespace }}}]
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ .Release.Namespace }}-{{ .Release.Name }}-placement}

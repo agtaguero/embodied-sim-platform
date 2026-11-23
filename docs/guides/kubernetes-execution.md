@@ -229,3 +229,77 @@ CPU 容器闭环不授予 GPU、模型、生成或导出资格。路径、镜像
 Kubernetes 允许 Job 程序重复启动，且 GPU requests/limits 有独立约束；设计依据见
 [Job 文档](https://kubernetes.io/docs/concepts/workloads/controllers/job/) 和
 [GPU 调度文档](https://kubernetes.io/docs/tasks/manage-gpus/scheduling-gpus/)。
+
+## 固定能力镜像与 profile v2
+
+从已提交源码构建镜像。构建器从指定 Git 提交提取源码、配置和依赖锁，写出包含源提交、基础镜像及 OCI manifest digest 的本地回执。Web 使用锁定的 npm 依赖，数据镜像另装 Python 3.11 与官方 LeRobot 0.4.4 导出环境。控制面和 CPU 资源镜像使用 Python 3.10。以下命令需要将环境变量设为部署方实际读回的固定镜像引用。
+
+```bash
+python3 scripts/dev/build_capability_image.py control --commit HEAD \
+  --python-image "$SIM_PYTHON_BASE" --receipt /tmp/control-image-receipt.json
+python3 scripts/dev/build_capability_image.py cpu-resource --commit HEAD \
+  --python-image "$SIM_PYTHON_BASE" --receipt /tmp/resource-image-receipt.json
+python3 scripts/dev/build_capability_image.py cpu-data --commit HEAD \
+  --python-image "$SIM_PYTHON_BASE" --export-python-image "$SIM_EXPORT_BASE" --receipt /tmp/data-image-receipt.json
+python3 scripts/dev/build_capability_image.py web --commit HEAD \
+  --node-image "$SIM_NODE_BASE" --web-image "$SIM_NGINX_BASE" --receipt /tmp/web-image-receipt.json
+```
+
+原生镜像使用 `native --native-build <材料清单> --receipt <新文件>`。清单的 `schema` 为
+`sim-platform-runtime-build.v1`，`base_image` 固定系统图形库、CUDA 和各所需解释器。
+`runtimes` 为每个模拟器或策略指定 `name`、镜像内的 `python`、主次版本 `version`、
+相对于清单的依赖锁 `lock`、`lock_sha256` 和需实际导入的 `imports`。构建器在镜像内创建独立环境，
+安装带 SHA-256 的固定 wheel，检查依赖和导入。`sources` 中的每项列出 `family`、
+官方源的本地 Git `checkout`、安装目录 `name` 和固定提交内需归档的 `paths`。
+来源提交取自仓库 `config/runtime-specs/<family>/source.json`；权重及完整数据版本由已封存的对象引用提供。
+
+`component` 可选用注册的子模块或策略版本，`destination` 可指定父仓库内的
+gitlink 路径。构建仅装入选定源码的 Git 对象，并验证原提交与干净索引。
+设置 `catalog_id` 后，worker 的配方查询和冻结会使用该镜像解释器。
+手动 MuJoCo 采集镜像的输入已经固定。可执行以下命令产生本地 OCI 回执。
+
+```bash
+python3 scripts/dev/build_capability_image.py native --commit HEAD \
+  --native-build config/runtime-specs/capture-mujoco/image-build.json \
+  --receipt /tmp/capture-image-receipt.json
+```
+
+在管理员集群配置的 `profiles` 中，v2 项使用 `schema: sim-platform-profile.v2` 和
+`topology: single-worker`。`budgets` 分别声明 `queue_wait_seconds`、`startup_seconds`、
+`wall_seconds`、`termination_seconds` 和 `finalize_seconds`。全局与项目等待上限同样生效。
+`identity` 声明工作进程的 `run_as_user`、`run_as_group` 和 `fs_group`。
+`placement` 支持 Kubernetes 原名的 `nodeSelector`、`tolerations`、`affinity`、
+`priorityClassName` 和 `runtimeClassName`。每个 v2 profile 必须指定已建立且启用 `preemptionPolicy: Never` 的 PriorityClass。
+可用 `workerQuota.priorityClasses` 与 `workerQuota.hard` 限制批处理 Pod 数、CPU 与内存。
+临时存储和设备扩展资源的总额度使用 `namespaceQuota`，作用于整个命名空间。
+编排器读回所引用的类别，核对实际 Pod 的调度字段。worker 启动前验证冻结快照、handler、镜像摘要和资源向量。
+旧 attempt 的 v1 身份按原摘要核验。新镜像与 profile 的正式模型资格通过原预检和验收流程建立。
+
+对象存储部署使用 [Helm chart](../../config/kubernetes/chart/Chart.yaml)。值文件须提供真实的 control/Web
+镜像摘要、允许的 API Host，以及本环境的数据库、版本化对象存储和认证 Secret 名称。
+API 使用受限数据库角色，编排器另外挂载 attempt 签名密钥。PostgreSQL Secret 的字段名为
+`connection`，对象存储 Secret 为 `storage.json`，签名密钥为 `key`，平台令牌为 `token`。
+配置可由 `clusterConfiguration` 随 chart 渲染，或由 `clusterConfigMap` 引用已审核的
+`cluster.json`。worker 的身份与 `workerServiceAccount` 一致。先在独占命名空间渲染。
+
+```bash
+helm lint --strict config/kubernetes/chart -f "$SIM_CHART_VALUES"
+helm template sim-platform config/kubernetes/chart --namespace "$SIM_TEST_NAMESPACE" -f "$SIM_CHART_VALUES"
+```
+
+Web Service 提供静态页面并将同源的 `/api/` 转到 API Service。启用公共 Ingress 后，
+它直接将该前缀转到 API Service。设置 `callbackTLS.secretName` 可为集群内 worker
+提供独立 TLS Service，将证书 DNS 名 `<release>-callbacks.<namespace>.svc` 加入
+`allowedHosts`，将证书信任链写入 cluster 配置指定的回调 CA ConfigMap。
+worker 使用 `https://<release>-callbacks.<namespace>.svc/internal/v1` 回调。
+每个副本的暂存及缓存目录使用独立 emptyDir。
+
+启用 `networkPolicy.enabled` 时，指定实际 DNS、PostgreSQL、对象存储和 Kubernetes
+端点的 peer 与端口。公共 Ingress 控制器和监控采集器分别列入对应 peer。
+worker 的工作负载标签需含本 release 的 `app.kubernetes.io/instance`。策略允许
+worker 访问存储与 TLS 回调服务，也允许编排器按当前 Pod 身份访问内部采集端口。
+
+数据库迁移由离线管理角色执行。预先创建两个独立的应用登录角色，分别执行
+`python -m local_platform.persistence.access --credential-file "$SIM_MIGRATION_DSN" --api-role "$SIM_API_ROLE"`
+和 `python -m local_platform.persistence.access --credential-file "$SIM_MIGRATION_DSN" --controller-role "$SIM_CONTROLLER_ROLE"`。
+将这两个角色各自的连接文件挂载到对应 Deployment。冻结、切换权威库和升级 schema 使用离线管理角色。

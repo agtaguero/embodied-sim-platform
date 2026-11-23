@@ -194,6 +194,12 @@ class KubernetesClient:
         except (httpx.HTTPError, ValueError) as exc:
             raise KubernetesTransportUnavailable("Kubernetes watch stream was interrupted or invalid") from exc
 
+    def get_priority_class(self, name):
+        return self._request("GET", "/apis/scheduling.k8s.io/v1/priorityclasses/" + quote(name, safe=""), missing=True)
+
+    def get_runtime_class(self, name):
+        return self._request("GET", "/apis/node.k8s.io/v1/runtimeclasses/" + quote(name, safe=""), missing=True)
+
     def list_nodes(self, *, label_selector=None):
         return self._list("/api/v1/nodes", label_selector)
 

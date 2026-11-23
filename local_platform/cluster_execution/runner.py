@@ -316,7 +316,7 @@ class RemoteWorkerRunner:
                 if expected != spec:
                     raise AttemptFenced("Recovered business invocation differs from its frozen request")
                 return self._bound_handle(retained["id"], spec["payload"]["input_subdirectory"])
-        with queue.reserve("task:" + scope, run_id) if queue is not None else nullcontext():
+        with queue.reserve("task:" + scope, run_id, queue_wait_seconds=profile.budget("queue_wait_seconds", None)) if queue is not None else nullcontext():
             if self.object_backed:
                 from .artifact_store.bundles import freeze_inputs
                 payload = freeze_inputs(self.executor.artifacts, inputs, invocation,

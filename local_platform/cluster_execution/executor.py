@@ -81,7 +81,12 @@ class ClusterExecutor(AttemptProtocol):
         self.store.close()
 
     def _attempt_profile(self, attempt):
-        profile = self._profile(attempt["envelope"]["profile_id"])
+        snapshot = attempt["envelope"].get("profile_snapshot")
+        if snapshot:
+            from .configuration import ClusterProfile
+            profile = ClusterProfile.from_dict(snapshot)
+        else:
+            profile = self._profile(attempt["envelope"]["profile_id"])
         if profile.sha256 != attempt["envelope"]["profile_sha256"]:
             raise AttemptFenced("Frozen execution profile changed; this attempt cannot start")
         return profile
@@ -110,6 +115,8 @@ class ClusterExecutor(AttemptProtocol):
         profile, envelope = self._attempt_profile(attempt), attempt["envelope"]
         secret_name, config_name = self._names(attempt)
         config = self.configuration
+        startup = profile.budget("startup_seconds", config.startup_seconds)
+        termination = profile.budget("termination_seconds", config.termination_seconds)
         requirements = Resources.from_dict(envelope["requirements"])
         mounts, volume_specs = [], []
         from .artifacts import OBJECT_SCHEMA
@@ -174,7 +181,7 @@ class ClusterExecutor(AttemptProtocol):
             {"name": "PYTHONDONTWRITEBYTECODE", "value": "1"},
             {"name": "PYTHONUNBUFFERED", "value": "1"}]
         if internal_callbacks(envelope["callback_url"]):
-            environment.append({"name": "SIM_PLATFORM_BOOTSTRAP_WAIT_SECONDS", "value": str(config.startup_seconds)})
+            environment.append({"name": "SIM_PLATFORM_BOOTSTRAP_WAIT_SECONDS", "value": str(startup)})
         if config.callback_ca_config_map:
             volume_specs.append({"name": "callback-ca", "configMap": {"name": config.callback_ca_config_map,
                                  "items": [{"key": "ca.crt", "path": "ca.crt"}]}})
@@ -186,7 +193,7 @@ class ClusterExecutor(AttemptProtocol):
             environment.extend(({"name": "NVIDIA_VISIBLE_DEVICES", "value": "void"},
                                 {"name": "CUDA_VISIBLE_DEVICES", "value": ""}))
         pod_spec = {"restartPolicy": "Never", "automountServiceAccountToken": False,
-            "serviceAccountName": profile.service_account, "terminationGracePeriodSeconds": config.termination_seconds,
+            "serviceAccountName": profile.service_account, "terminationGracePeriodSeconds": termination,
             "containers": [{"name": "worker", "image": profile.image, "imagePullPolicy": "IfNotPresent",
                 "terminationMessagePolicy": "FallbackToLogsOnError",
                 "command": list(profile.command), "env": environment, "resources": _resources(envelope),
@@ -222,7 +229,10 @@ class ClusterExecutor(AttemptProtocol):
                                                        {"name": "CUDA_VISIBLE_DEVICES", "value": ""}],
                 "volumeMounts": [{"name": output_volume.name, "mountPath": "/attempt-volume"}],
                 "securityContext": {"allowPrivilegeEscalation": False, "capabilities": {"drop": ["ALL"]}}}]
-        if profile.gpu_class:
+        if profile.policy:
+            from .profile_v2 import effective_placement
+            pod_spec.update(effective_placement(profile))
+        elif profile.gpu_class:
             pod_spec["nodeSelector"] = dict(profile.gpu_class.node_selector)
         security = {key: value for key, value in (("runAsUser", profile.run_as_user),
                     ("runAsGroup", profile.run_as_group), ("fsGroup", profile.fs_group)) if value is not None}
@@ -232,7 +242,7 @@ class ClusterExecutor(AttemptProtocol):
         metadata["finalizers"] = [JOB_FINALIZER]
         return {"apiVersion": "batch/v1", "kind": "Job", "metadata": metadata,
             "spec": {"parallelism": 1, "completions": 1, "backoffLimit": 0,
-                     "activeDeadlineSeconds": profile.wall_seconds + config.startup_seconds,
+                     "activeDeadlineSeconds": profile.wall_seconds + startup + (termination if profile.policy else 0),
                      "template": {"metadata": {"labels": metadata["labels"], "annotations": metadata["annotations"],
                                                 "finalizers": [POD_FINALIZER]}, "spec": pod_spec}}}
 
@@ -264,6 +274,17 @@ class ClusterExecutor(AttemptProtocol):
             self._verify_object(attempt, existing, manifest["metadata"]["name"])
             if existing.get("immutable") is not True or existing.get("data") != manifest["data"]:
                 raise AttemptFenced("Kubernetes immutable request or worker credential changed")
+
+    def _validate_placement(self, profile):
+        self._validate_gpu_nodes(profile)
+        if profile.policy:
+            placement = profile.policy["placement"]
+            priority = placement.get("priorityClassName")
+            runtime = placement.get("runtimeClassName")
+            if priority and (self.client.get_priority_class(priority) or {}).get("preemptionPolicy") != "Never":
+                raise ClusterUnavailable("Batch PriorityClass must exist with preemptionPolicy Never")
+            if runtime and self.client.get_runtime_class(runtime) is None:
+                raise ClusterUnavailable("Trusted RuntimeClass is absent")
 
     def _validate_gpu_nodes(self, profile):
         gpu = profile.gpu_class
@@ -305,7 +326,7 @@ class ClusterExecutor(AttemptProtocol):
                 return attempt
             try:
                 self.store.freeze_manifest(attempt["attempt_id"], self._manifest(attempt))
-                self._validate_gpu_nodes(self._attempt_profile(attempt))
+                self._validate_placement(self._attempt_profile(attempt))
                 attempt = self.store.submission_started(attempt["attempt_id"])
                 self._ensure_inputs(attempt)
                 job = self.client.get_job(attempt["job_name"])
@@ -387,6 +408,11 @@ class ClusterExecutor(AttemptProtocol):
             for volume in volumes:
                 if "sizeLimit" in volume.get("emptyDir", {}):
                     volume["emptyDir"]["sizeLimit"] = str(_quantity(volume["emptyDir"]["sizeLimit"]))
+        if attempt["envelope"].get("profile_snapshot"):
+            from .profile_v2 import verify_placement
+            verify_placement(actual, desired)
+            # Kubernetes normally appends two default NoExecute eviction tolerations.
+            desired.pop("tolerations", None)
         if not _contains(actual, desired):
             raise AttemptFenced("Worker Pod image, command, storage or device contract changed")
         if (actual.get("hostPID") or actual.get("hostIPC") or actual.get("hostNetwork")
@@ -419,7 +445,7 @@ class ClusterExecutor(AttemptProtocol):
             # asynchronous Running status update. The assigned Pod UID, immutable
             # spec and measured cgroup bounds establish its startup authority.
             self._validate_pod_spec(attempt, pod)
-            self._validate_gpu_nodes(self._attempt_profile(attempt))
+            self._validate_placement(self._attempt_profile(attempt))
             self.store.observe_pod(attempt_id, pod, eligible=True)
             return super().start_worker(attempt_id, fencing_token=fencing_token, pod_uid=pod_uid,
                                         token=token, evidence=evidence)
@@ -436,7 +462,7 @@ class ClusterExecutor(AttemptProtocol):
         if eligible:
             try:
                 self._validate_pod_spec(attempt, pod)
-                self._validate_gpu_nodes(self._attempt_profile(attempt))
+                self._validate_placement(self._attempt_profile(attempt))
             except (AttemptFenced, ClusterUnavailable):
                 self.store.observe_pod(attempt["attempt_id"], pod)
                 raise
@@ -453,7 +479,7 @@ class ClusterExecutor(AttemptProtocol):
                 self._verify_object(attempt, job, attempt["job_name"])
                 attempt = self.store.bind_job(attempt_id, job["metadata"]["uid"])
                 self._delete_object(attempt, "Job", attempt["job_name"], attempt["job_uid"], self.client.delete_job,
-                                       grace_seconds=self.configuration.termination_seconds)
+                                       grace_seconds=self._manifest(attempt)["spec"]["template"]["spec"]["terminationGracePeriodSeconds"])
             # DELETE only requests reclamation; never marks it complete.
             return self.store.get(attempt_id)
 
@@ -478,7 +504,7 @@ class ClusterExecutor(AttemptProtocol):
             if job is not None:
                 self._remove_finalizer("job", job, JOB_FINALIZER)
                 self._delete_object(attempt, "Job", attempt["job_name"], attempt["job_uid"], self.client.delete_job,
-                                       grace_seconds=self.configuration.termination_seconds)
+                                       grace_seconds=self._manifest(attempt)["spec"]["template"]["spec"]["terminationGracePeriodSeconds"])
             self._cleanup_inputs(attempt)
         except KubernetesTransportUnavailable as exc:
             if not defer_gc_transport_errors:
@@ -562,7 +588,7 @@ class ClusterExecutor(AttemptProtocol):
                     # resources, but the start CAS can never let it execute.
                     if attempt["pod_uid"] and attempt["pod_uid"] != pod["metadata"]["uid"]:
                         self._delete_object(attempt, "Pod", pod["metadata"]["name"], pod["metadata"]["uid"], self.client.delete_pod,
-                                               grace_seconds=self.configuration.termination_seconds)
+                                               grace_seconds=self._manifest(attempt)["spec"]["template"]["spec"]["terminationGracePeriodSeconds"])
             recorded = self.store.pods(attempt_id)
             missing_live = {row["uid"] for row in recorded if not row["terminal"]} - {pod["metadata"]["uid"] for pod in pods}
             if missing_live:
@@ -571,7 +597,7 @@ class ClusterExecutor(AttemptProtocol):
             should_stop = attempt['state']=='cancelling' or (stop_after_complete and stop_after_complete(attempt_id))
             if should_stop and not job["metadata"].get("deletionTimestamp"):
                 self._delete_object(attempt, "Job", attempt["job_name"], attempt["job_uid"], self.client.delete_job,
-                                       grace_seconds=self.configuration.termination_seconds)
+                                       grace_seconds=self._manifest(attempt)["spec"]["template"]["spec"]["terminationGracePeriodSeconds"])
             terminal_conditions = any(condition.get("status") == "True" and condition.get("type") in {"Complete", "Failed"}
                                       for condition in job.get("status", {}).get("conditions", []))
             # The foreground-deletion finalizer is removed by the Kubernetes

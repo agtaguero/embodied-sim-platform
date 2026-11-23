@@ -56,7 +56,7 @@ class SchedulingRepository:
             LEFT JOIN remote_attempts a ON a.attempt_id=t.current_attempt_id
             LEFT JOIN execution_intents stop ON stop.attempt_id=t.current_attempt_id AND stop.operation='STOP_ATTEMPT'
             WHERE CASE t.status
-            WHEN 'CANCELLING' THEN stop.created_at+make_interval(secs=>%s)<=clock_timestamp() AND a.cleanup_complete=0
+            WHEN 'CANCELLING' THEN stop.created_at+make_interval(secs=>coalesce((t.spec::jsonb #>> '{profile_snapshot,budgets,termination_seconds}')::int,%s))<=clock_timestamp() AND a.cleanup_complete=0
             WHEN 'QUEUED' THEN t.queue_deadline_at <= clock_timestamp()
             WHEN 'STARTING' THEN t.startup_deadline_at <= clock_timestamp()
             WHEN 'RUNNING' THEN t.run_deadline_at <= clock_timestamp() OR l.expires_at <= clock_timestamp()
@@ -69,7 +69,7 @@ class SchedulingRepository:
     def deadline(self, task_id, grace=60):
         return self.db.execute(
             """SELECT CASE
-            WHEN t.status='CANCELLING' AND a.cleanup_complete=0 AND stop.created_at+make_interval(secs=>%s)<=clock_timestamp() THEN 'STOP_UNCONFIRMED'
+            WHEN t.status='CANCELLING' AND a.cleanup_complete=0 AND stop.created_at+make_interval(secs=>coalesce((t.spec::jsonb #>> '{profile_snapshot,budgets,termination_seconds}')::int,%s))<=clock_timestamp() THEN 'STOP_UNCONFIRMED'
             WHEN t.status='STARTING' AND t.startup_deadline_at<=clock_timestamp() THEN 'STARTUP_DEADLINE'
             WHEN t.status='RUNNING' AND t.run_deadline_at<=clock_timestamp() THEN 'RUN_DEADLINE'
             WHEN t.status='RUNNING' AND l.state='ACTIVE' AND l.expires_at<=clock_timestamp() THEN 'LEASE_EXPIRED'

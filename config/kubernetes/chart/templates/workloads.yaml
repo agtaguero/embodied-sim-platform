@@ -1,0 +1,122 @@
+{{- range $role := list "api" "orchestrator" "web" }}
+{{- $web := eq $role "web" }}
+{{- $api := eq $role "api" }}
+{{- $v := $.Values }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $.Release.Name }}-{{ $role }}
+spec:
+  replicas: {{ index $v.replicas $role }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app.kubernetes.io/instance: {{ $.Release.Name }}, app.kubernetes.io/component: {{ $role }}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/instance: {{ $.Release.Name }}, app.kubernetes.io/component: {{ $role }}}
+      {{- if $web }}
+      annotations: {checksum/web-config: {{ include (print $.Template.BasePath "/web-proxy.yaml") $ | sha256sum }}}
+      {{- else if $v.clusterConfiguration }}
+      annotations: {checksum/cluster-config: {{ include (print $.Template.BasePath "/config.yaml") $ | sha256sum }}}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ $.Release.Name }}-{{ $role }}
+      automountServiceAccountToken: {{ eq $role "orchestrator" }}
+      terminationGracePeriodSeconds: 120
+      securityContext: {runAsNonRoot: true, runAsUser: {{ $v.runtimeUser }}, runAsGroup: {{ $v.runtimeGroup }}, fsGroup: {{ $v.runtimeGroup }}, seccompProfile: {type: RuntimeDefault}}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels: {app.kubernetes.io/instance: {{ $.Release.Name }}, app.kubernetes.io/component: {{ $role }}}
+      containers:
+        - name: {{ $role }}
+          image: {{ include "sim.image" (ternary $v.images.web $v.images.control $web) | quote }}
+          imagePullPolicy: IfNotPresent
+          {{- if $api }}
+          command: [python, -m, uvicorn, local_platform.app.split_api:create_api, --factory, --host, "0.0.0.0", --port, "8080"]
+          {{- else if not $web }}
+          command: [python, -m, local_platform.app.orchestrator]
+          {{- end }}
+          ports:
+            - {name: http, containerPort: 8080}
+            {{- if and $web $v.callbackTLS.secretName }}
+            - {name: callbacks, containerPort: 8443}
+            {{- end }}
+          livenessProbe: {httpGet: {path: {{ ternary "/" "/livez" $web }}, port: http, httpHeaders: [{name: Host, value: localhost}]}, periodSeconds: 10}
+          readinessProbe: {httpGet: {path: {{ ternary "/" "/readyz" $web }}, port: http, httpHeaders: [{name: Host, value: localhost}]}, periodSeconds: 5}
+          startupProbe: {httpGet: {path: {{ ternary "/" "/livez" $web }}, port: http, httpHeaders: [{name: Host, value: localhost}]}, periodSeconds: 5, failureThreshold: 36}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources:
+            {{- index $v.resources $role | toYaml | nindent 12 }}
+          volumeMounts:
+            - {name: scratch, mountPath: /tmp}
+            {{- if $web }}
+            - {name: proxy, mountPath: /etc/sim-platform/web, readOnly: true}
+            {{- if $v.callbackTLS.secretName }}
+            - {name: callbacks, mountPath: /run/sim-callback-tls, readOnly: true}
+            {{- end }}
+            {{- end }}
+            {{- if not $web }}
+            - {name: cache, mountPath: /state}
+            - {name: config, mountPath: /etc/sim-platform, readOnly: true}
+            - {name: database, mountPath: /run/sim-db, readOnly: true}
+            - {name: objects, mountPath: /run/sim-objects, readOnly: true}
+            {{- if not $api }}
+            - {name: signing, mountPath: /run/sim-signing, readOnly: true}
+            {{- end }}
+          env:
+            - {name: SIM_PLATFORM_EXECUTION_BACKEND, value: kubernetes}
+            - {name: SIM_PLATFORM_DOMAIN_BACKEND, value: postgresql}
+            - {name: SIM_PLATFORM_DATA, value: /state/platform}
+            - {name: SIM_PLATFORM_RUNTIME_HOME, value: /state/home}
+            - {name: XDG_CACHE_HOME, value: /state/cache}
+            - {name: SIM_PLATFORM_CLUSTER_CONFIG, value: /etc/sim-platform/cluster.json}
+            - {name: SIM_PLATFORM_DATABASE_CREDENTIAL_FILE, value: /run/sim-db/connection}
+            - {name: SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE, value: /run/sim-objects/storage.json}
+            {{- if $v.allowHttpObjectStore }}
+            - {name: SIM_PLATFORM_ARTIFACT_ALLOW_HTTP, value: "1"}
+            {{- end }}
+            {{- if $api }}
+            - name: SIM_PLATFORM_AUTH_TOKEN
+              valueFrom: {secretKeyRef: {name: {{ $v.secrets.access }}, key: token}}
+            - {name: SIM_PLATFORM_ALLOWED_HOSTS, value: {{ required "Set allowedHosts to the API service and client hostnames" $v.allowedHosts | quote }}}
+            {{- else }}
+            - {name: SIM_PLATFORM_ATTEMPT_CREDENTIAL_FILE, value: /run/sim-signing/key}
+            - {name: SIM_PLATFORM_ORCHESTRATOR_PROBE_PORT, value: "8080"}
+            {{- end }}
+            {{- end }}
+      volumes:
+        - {name: scratch, emptyDir: {sizeLimit: {{ ternary "32Mi" $v.cacheSize $web }}}}
+        {{- if $web }}
+        - {name: proxy, configMap: {name: {{ $.Release.Name }}-web-proxy}}
+        {{- if $v.callbackTLS.secretName }}
+        - {name: callbacks, secret: {secretName: {{ $v.callbackTLS.secretName }}, defaultMode: 288}}
+        {{- end }}
+        {{- end }}
+        {{- if not $web }}
+        - {name: cache, emptyDir: {sizeLimit: {{ $v.cacheSize }}}}
+        - {name: config, configMap: {name: {{ $v.clusterConfigMap }}}}
+        - {name: database, secret: {secretName: {{ ternary $v.secrets.apiDatabase $v.secrets.controllerDatabase $api }}, defaultMode: 288}}
+        - {name: objects, secret: {secretName: {{ ternary $v.secrets.apiObjects $v.secrets.controllerObjects $api }}, defaultMode: 288}}
+        {{- if not $api }}
+        - {name: signing, secret: {secretName: {{ $v.secrets.signing }}, defaultMode: 288}}
+        {{- end }}
+        {{- end }}
+{{- if gt (int (index $v.replicas $role)) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: {{ $.Release.Name }}-{{ $role }}}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app.kubernetes.io/instance: {{ $.Release.Name }}, app.kubernetes.io/component: {{ $role }}}
+{{- end }}
+{{- end }}

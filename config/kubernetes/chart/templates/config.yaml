@@ -1,0 +1,23 @@
+{{- with .Values.clusterConfiguration }}
+{{- if or (ne .namespace $.Release.Namespace) (ne .artifact_backend "s3") (ne .schema "sim-platform-cluster.v1") }}
+{{- fail "The embedded cluster configuration must use object storage in the release namespace" }}
+{{- end }}
+{{- if not (hasSuffix "/internal/v1" .callback_url) }}
+{{- fail "Use the internal callback service URL ending in /internal/v1" }}
+{{- end }}
+{{- range .profiles }}
+{{- $image := include "sim.image" .image }}
+{{- if and (eq (.schema | default "") "sim-platform-profile.v2") (empty .placement.priorityClassName) }}
+{{- fail "A v2 worker requires an existing non-preempting batch PriorityClass" }}
+{{- end }}
+{{- if ne .service_account $.Values.workerServiceAccount }}
+{{- fail "Profiles must reference this release's worker ServiceAccount" }}
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: {{ $.Values.clusterConfigMap }}}
+data:
+  cluster.json: |
+    {{- . | mustToPrettyJson | nindent 4 }}
+{{- end }}

@@ -96,9 +96,17 @@ class ClusterProfile:
     qualification: dict = field(default_factory=dict)
     external_host: dict | None = None
     model_artifact: dict | None = None
+    policy: dict | None = None
 
     def __post_init__(self):
         identifier(self.id, "profile")
+        if self.policy is not None:
+            from . import profile_v2
+            profile_v2.fields(self.policy, {"budgets","topology","placement"}, {"budgets","topology","placement"})
+            profile_v2.validate(self.policy["topology"], self.policy["budgets"], self.policy["placement"],
+                                {"run_as_user":self.run_as_user,"run_as_group":self.run_as_group,"fs_group":self.fs_group})
+            if self.wall_seconds != self.policy["budgets"]["wall_seconds"]:
+                raise ValueError("Inconsistent frozen wall budget")
         if not re.fullmatch(r"[^\s@]+@sha256:[0-9a-f]{64}", self.image):
             raise ValueError("Cluster profile image must be pinned by sha256 digest")
         if not self.handlers or len(set(self.handlers)) != len(self.handlers):
@@ -161,12 +169,64 @@ class ClusterProfile:
         if self.gpu_class and self.resources.gpu_memory_mib > self.gpu_class.memory_mib:
             raise ValueError("Profile VRAM requirement exceeds its GPU allocation class")
 
-    @property
-    def sha256(self):
+    @classmethod
+    def from_dict(cls, value):
+        from . import profile_v2
+
+        row = dict(value)
+        schema = row.pop("schema", None)
+        if row.pop("policy", None) is not None:
+            raise ValueError("Use an explicit profile schema for placement and budgets")
+        if schema is not None:
+            if schema != profile_v2.SCHEMA:
+                raise ValueError("Unknown cluster profile schema")
+            required = {"id","image","handlers","resources","topology","budgets","placement","identity"}
+            profile_v2.fields(row, required, required | {"command","service_account","gpu_class","qualification",
+                                                          "external_host","model_artifact"})
+            topology, budgets, placement, identity = (row.pop(k) for k in ("topology","budgets","placement","identity"))
+            profile_v2.validate(topology, budgets, placement, identity)
+            row.update(identity, wall_seconds=budgets["wall_seconds"],
+                       policy={"topology":topology, "budgets":budgets, "placement":placement})
+            if row.get("gpu_class") is not None:
+                gpu = dict(row["gpu_class"])
+                gpu.setdefault("name", row["id"])
+                gpu_labels = {"nvidia.com/gpu.product": gpu["product"], "execution.sim-platform.io/gpu-sharing":"exclusive"}
+                pool = {**gpu_labels, **gpu.get("node_selector", {})}
+                if any(key in pool and pool[key] != val for key,val in placement.get("nodeSelector", {}).items()):
+                    raise ValueError("GPU selection conflicts with placement")
+                gpu["node_selector"] = {**pool, **placement.get("nodeSelector", {})}
+                row["gpu_class"] = gpu
+        row["resources"] = Resources.from_dict(row["resources"])
+        if not isinstance(row["handlers"], (list,tuple)):
+            raise ValueError("Profile handlers must be an array")
+        row["handlers"] = tuple(row["handlers"])
+        if "command" in row:
+            if not isinstance(row["command"], (list,tuple)):
+                raise ValueError("Profile command must be an argument array")
+            row["command"] = tuple(row["command"])
+        if row.get("gpu_class") is not None:
+            row["gpu_class"] = GPUClass(**row["gpu_class"])
+        return cls(**row)
+
+    def snapshot(self):
         fields = asdict(self)
+        policy = fields.pop("policy")
         if fields["model_artifact"] is None:
             fields.pop("model_artifact")
-        return document_digest(fields)
+        if policy is not None:
+            from .profile_v2 import SCHEMA
+            fields.pop("wall_seconds")
+            fields["schema"] = SCHEMA
+            fields["identity"] = {key: fields.pop(key) for key in ("run_as_user","run_as_group","fs_group")}
+            fields.update(policy)
+        return fields
+
+    def budget(self, key, default):
+        return self.policy["budgets"][key] if self.policy else default
+
+    @property
+    def sha256(self):
+        return document_digest(self.snapshot())
 
 
 @dataclass(frozen=True)
@@ -262,14 +322,7 @@ class ClusterConfiguration:
         fields.pop("schema")
         profiles = {}
         for row in fields.pop("profiles"):
-            row = dict(row)
-            row["resources"] = Resources.from_dict(row["resources"])
-            row["handlers"] = tuple(row["handlers"])
-            if "command" in row:
-                row["command"] = tuple(row["command"])
-            if row.get("gpu_class") is not None:
-                row["gpu_class"] = GPUClass(**row["gpu_class"])
-            profile = ClusterProfile(**row)
+            profile = ClusterProfile.from_dict(row)
             if profile.id in profiles:
                 raise ValueError("Duplicate trusted cluster profile")
             profiles[profile.id] = profile

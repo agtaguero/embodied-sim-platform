@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: {{ .Release.Name }}-web-proxy}
+data:
+  api.location: |
+    location ^~ /api/ {
+        proxy_pass http://{{ .Release.Name }}-api.{{ .Release.Namespace }}.svc;
+        proxy_set_header Host $host;
+        proxy_http_version 1.1;
+        proxy_buffering off;
+        proxy_request_buffering off;
+        proxy_read_timeout 300s;
+        client_max_body_size 0;
+    }
+  {{- if .Values.callbackTLS.secretName }}
+  callbacks.server: |
+    server {
+        listen 8443 ssl;
+        ssl_certificate /run/sim-callback-tls/tls.crt;
+        ssl_certificate_key /run/sim-callback-tls/tls.key;
+        location ^~ /internal/v1/ {
+            proxy_pass http://{{ .Release.Name }}-api.{{ .Release.Namespace }}.svc;
+            proxy_set_header Host $host;
+            proxy_http_version 1.1;
+            proxy_buffering off;
+        }
+        location / { return 404; }
+    }
+  {{- end }}

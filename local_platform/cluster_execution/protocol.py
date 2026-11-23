@@ -80,7 +80,8 @@ class AttemptProtocol:
             if "external_settings" in invocation and invocation["external_settings"] != settings:
                 raise ValueError("Requests cannot replace image-owned managed evaluation host settings")
             invocation["external_settings"] = settings
-        return {"profile_id": profile.id, "profile_sha256": profile.sha256, "image_digest": profile.image,
+        return {**({"profile_snapshot": profile.snapshot()} if profile.policy else {}),
+                   "profile_id": profile.id, "profile_sha256": profile.sha256, "image_digest": profile.image,
                    "handler": handler, "payload": payload, "requirements": profile.resources.to_dict(),
                    "callback_url": self.configuration.callback_url.rstrip("/"), "deadline_seconds": profile.wall_seconds}
 

@@ -1,0 +1,77 @@
+{{- $p := .Values.networkPolicy }}
+{{- if $p.enabled }}
+{{- if or (empty $p.dnsPeers) (empty $p.objectPeers) (empty $p.databasePeers) (empty $p.kubernetesPeers) (empty .Values.callbackTLS.secretName) }}
+{{- fail "Set the tested DNS, object, database and Kubernetes peers and callback TLS secret for network policies" }}
+{{- end }}
+{{- if and .Values.ingress.enabled (empty $p.ingressPeers) }}
+{{- fail "Specify the ingress controller peers when enabling public ingress and network policies" }}
+{{- end }}
+{{- if and .Values.clusterConfiguration (ne (index (default dict .Values.clusterConfiguration.labels) "app.kubernetes.io/instance") .Release.Name) }}
+{{- fail "The worker configuration must label its Pods with this release's app.kubernetes.io/instance" }}
+{{- end }}
+{{- range $role := list "worker" "api" "orchestrator" "web" }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: {{ $.Release.Name }}-{{ $role }}}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+      {{- if ne $role "worker" }}
+      app.kubernetes.io/component: {{ $role }}
+      {{- end }}
+    {{- if eq $role "worker" }}
+    matchExpressions: [{key: execution.sim-platform.io/attempt, operator: Exists}]
+    {{- end }}
+  policyTypes: [Ingress, Egress]
+  ingress: {{ if and (eq $role "orchestrator") (empty $p.monitoringPeers) }}[]{{ end }}
+    {{- if eq $role "worker" }}
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/instance: {{ $.Release.Name }}, app.kubernetes.io/component: orchestrator}}}]
+      ports: [{port: {{ $p.capturePort }}, protocol: TCP}]
+    {{- else if eq $role "web" }}
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/instance: {{ $.Release.Name }}}, matchExpressions: [{key: execution.sim-platform.io/attempt, operator: Exists}]}}]
+      ports: [{port: 8443, protocol: TCP}]
+    {{- else if eq $role "api" }}
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/instance: {{ $.Release.Name }}, app.kubernetes.io/component: web}}}]
+      ports: [{port: 8080, protocol: TCP}]
+    {{- end }}
+    {{- if and (or (eq $role "web") (eq $role "api")) $p.ingressPeers }}
+    - from:
+        {{- $p.ingressPeers | toYaml | nindent 8 }}
+      ports: [{port: 8080, protocol: TCP}]
+    {{- end }}
+    {{- if and (eq $role "orchestrator") $p.monitoringPeers }}
+    - from:
+        {{- $p.monitoringPeers | toYaml | nindent 8 }}
+      ports: [{port: 8080, protocol: TCP}]
+    {{- end }}
+  egress:
+    - to:
+        {{- $p.dnsPeers | toYaml | nindent 8 }}
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+    {{- if ne $role "web" }}
+    - to:
+        {{- $p.objectPeers | toYaml | nindent 8 }}
+      ports: [{port: {{ $p.objectPort }}, protocol: TCP}]
+    {{- end }}
+    {{- if or (eq $role "api") (eq $role "orchestrator") }}
+    - to:
+        {{- $p.databasePeers | toYaml | nindent 8 }}
+      ports: [{port: {{ $p.databasePort }}, protocol: TCP}]
+    {{- end }}
+    {{- if eq $role "orchestrator" }}
+    - to:
+        {{- $p.kubernetesPeers | toYaml | nindent 8 }}
+      ports: [{port: {{ $p.kubernetesPort }}, protocol: TCP}]
+    - to: [{podSelector: {matchLabels: {app.kubernetes.io/instance: {{ $.Release.Name }}}, matchExpressions: [{key: execution.sim-platform.io/attempt, operator: Exists}]}}]
+      ports: [{port: {{ $p.capturePort }}, protocol: TCP}]
+    {{- else if eq $role "worker" }}
+    - to: [{podSelector: {matchLabels: {app.kubernetes.io/instance: {{ $.Release.Name }}, app.kubernetes.io/component: web}}}]
+      ports: [{port: 8443, protocol: TCP}]
+    {{- else if eq $role "web" }}
+    - to: [{podSelector: {matchLabels: {app.kubernetes.io/instance: {{ $.Release.Name }}, app.kubernetes.io/component: api}}}]
+      ports: [{port: 8080, protocol: TCP}]
+    {{- end }}
+{{- end }}
+{{- end }}
