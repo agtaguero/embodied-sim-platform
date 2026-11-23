@@ -1,0 +1,81 @@
+{
+  "schema_version": "kubernetes-e08-orchestrator-ha-validation.v1",
+  "date": "2026-11-23",
+  "branch": "codex/k8s-e08-orchestrator-ha",
+  "source_commit": "6b05d1573f46a9a65c24f9c067f08678cfd9a1cb",
+  "base_main": "1730d355511bd3d5f29d07182e9addee2d89e685",
+  "database_schema": 10,
+  "environment": "One physical workstation, two kind CPU nodes, independent PostgreSQL 16, a fresh versioned SeaweedFS bucket, two real API processes and two real orchestrator processes. The worker image was built for the earlier E06 CPU integration.",
+  "worker_image_digest": "sha256:9a0a4809e9df3b6ac11886c5e78848c301c65e5c263fac66ac5c0ec2c71e0ada",
+  "checks": [
+    {
+      "command": ".venv/bin/python -B -m pytest -p no:cacheprovider -q -rs tests",
+      "result": "9401 passed, 1 dedicated LIBERO environment skip, 3 warnings in 996.99s"
+    },
+    {
+      "command": ".runtimes/envs/libero/bin/python -B -m pytest --noconftest -p no:cacheprovider -q -rs tests/native_execution/test_libero_metric_reference.py",
+      "result": "2 passed, 14 warnings in 12.52s"
+    },
+    {
+      "command": "bash scripts/dev/static_checks.sh",
+      "result": "Python lint passed, 63 Markdown files checked with zero broken links, validation metadata passed"
+    },
+    {
+      "entry_points": [
+        "python -m uvicorn local_platform.app.split_api:create_api --factory",
+        "python -m local_platform.app.orchestrator",
+        "python -m local_platform.cluster_pod"
+      ],
+      "faults": [
+        "SIGSTOP current primary until the standby campaigns",
+        "SIGCONT previous primary",
+        "cancel a different running worker through the public API"
+      ],
+      "result": "Passed three independent real kind runs, including the exact source commit above"
+    }
+  ],
+  "software_database_faults": [
+    "The real database rejected writes with the earlier epoch after expiry, including a transaction delayed on the row lock. A transport fault after Kubernetes CREATE recovered the existing intent before new work was admitted.",
+    "A scripted Kubernetes watch exercised HTTP 410, duplicate events, changed UIDs and bounded-buffer overflow. A simulated HTTP 429 was retried without depending on another event.",
+    "The original Pod's sealed capture finish was recovered with its durable command and sequence through normal artifact verification. The Kubernetes observation in that regression was simulated."
+  ],
+  "live_observations": {
+    "primary_epoch": 1,
+    "standby_epoch": 2,
+    "old_process_exit": 1,
+    "heartbeat_advanced": true,
+    "worker_lease_rows": 1,
+    "original_attempt_count": 1,
+    "standby_watch": {
+      "jobs": {
+        "relists": 5,
+        "disconnects": 4,
+        "objects": 0
+      },
+      "pods": {
+        "relists": 5,
+        "disconnects": 4,
+        "objects": 0
+      }
+    },
+    "publications": 1,
+    "termination_proofs": 2,
+    "success_task": "c23ca002-f69e-4a12-a2f4-5654151bfd1b",
+    "attempt": "attempt-6e1dbe460d654d82938eaadf1472d1c2",
+    "pod_uid": "53f4e4d9-65d3-4aaa-be30-b96b8c89b0c1",
+    "sealed_files": 4,
+    "manifest_sha256": "9cdc05c92ea1b2c5d599d313b4477e488d6708de0d6ce1307952dd67e095b57d",
+    "download_sha256": "ca74e8c073ccdb98252976869dfd057f10f3f574f2bba55260ac1928d81375b0",
+    "published_http": 200,
+    "download_redirect": 307,
+    "download_http": 200,
+    "second_task_status": "CANCELLED"
+  },
+  "diagnostics": [
+    "Two warnings in the first focused PostgreSQL/watch run exposed a missing watch selector in the simulated API fixture. The corrected fixture and full software suite passed.",
+    "Normal streamed disconnects were observed on live kind. HTTP 410 and controlled rate limiting were injected in the software suite."
+  ],
+  "outside_this_verification": [
+    "Target GPU device-plugin, physical multi-node failure domains, production database and storage failover, production release and native benchmark scores."
+  ]
+}

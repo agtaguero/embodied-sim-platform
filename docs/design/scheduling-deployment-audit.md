@@ -81,7 +81,7 @@ PVC 部署按 attempt 暂存输入，以只读方式挂载，输出隔离到 `at
 | --- | --- |
 | 本机 RAM/CPU/临时空间为合作式记账 | 不创建每任务 cgroup/cpuset/文件系统配额；其他数据根、外部进程及超过预算的 worker 不受同一池强制约束，实际仍可能 OOM/磁盘耗尽 |
 | CPU requests 与 limits 不同 | 本机发现只见 cgroup 上限；容器部署须给 limits/cpuset 或显式配置 CPU 总预算 |
-| 控制面副本 | PostgreSQL 和版本化 S3 部署可由多个 API 接收原领域请求，独立编排器消费持久队列。编排器主备单活需独立核验 |
+| 控制面副本 | 多个 API 共享 PostgreSQL 任务与版本化 S3。独立编排器以数据库 epoch 单活消费持久队列。单物理机 kind CPU 已实测换主时原 Pod 续租且仅发布一次。目标集群故障域仍待验收。见 [E08 记录](../validation/validation-kubernetes-e08-20261123.json) |
 | 目标镜像与输入部署 | 必须提供锁定 runtime、模型/官方源与共享 PVC；不把主机绝对路径或 inode/stat 改写成远程身份，需新资格与新计划 |
 | 模型预算证据 | 自动预算不是经验证最低内存；管理员 profile 须覆盖同时存在的策略、模拟器和 host，缺少可信云端 profile 时拒绝提交 |
 | 排队容量 | PostgreSQL 将 Run、生成、模型检查、资产作业、批次、远程调用和输入暂存计入同一全局及项目等待额度，开发默认分别为 512 和 256 |

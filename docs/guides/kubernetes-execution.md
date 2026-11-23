@@ -89,7 +89,7 @@ capture；这些单阶段 handler 便于同镜像调用，不产生完整模型�
 
 ## 独立 API 与编排器
 
-独立入口共用已完成迁移的 PostgreSQL 权威库。API 提供任务提交、状态、取消、Run 历史与日志查询，以及内部 worker 回调。单实例入口继续支持现有领域工作流。切换入口前排空旧控制器；同库的新旧编排器争用同一个数据库调度锁。
+独立入口共用已完成迁移的 PostgreSQL 权威库。API 提供任务提交、状态、取消、Run 历史与日志查询，以及内部 worker 回调。切换入口前排空旧控制器。数据库兼容锁防止旧调度进程与新协议同时领取任务。
 
 管理员使用迁移身份为预置的 API 数据库角色授予所需权限。API 只挂该角色的连接文件、所有 API 副本共用的平台认证 Secret、TLS 证书和公开的 profile 配置。API ServiceAccount 关闭自动挂载。编排器单独挂运行库连接文件、attempt 签发密钥及自己的 ServiceAccount；业务 Pod 只获得当前 attempt 的令牌。
 
@@ -104,6 +104,14 @@ API 的配置使用 `SIM_PLATFORM_DATABASE_CREDENTIAL_FILE`、`SIM_PLATFORM_AUTH
 ```bash
 python -m local_platform.app.orchestrator
 ```
+
+schema 10 为编排器提供数据库时钟驱动的租约。同库可启动多个独立编排器，主实例按
+`SIM_PLATFORM_CONTROLLER_LEASE_SECONDS` 续租（默认 15 秒），备实例等待上一任租期结束。
+换主后先对账已有的创建、停止、清理和发布意图，再领取新任务。数据库对旧 epoch 的写入返回
+`P0410`，失去租约的进程退出，由 Deployment 重启。worker 仍使用原 attempt、fence 和 Pod UID 续租。
+设置 `SIM_PLATFORM_ORCHESTRATOR_PROBE_PORT` 后可读取编排器的 `/livez` 与 `/readyz`。
+主备均报告角色与 epoch，主实例另外报告 Job、Pod 的重列、断流及当前观察数。watch 从分页
+list 的 resourceVersion 开始，过期、断线和事件缓冲溢出会重新对账。传输和限流重试保留原意图。
 
 将 `callback_url` 配为 API Service 的 HTTPS 地址并以 `/internal/v1` 结尾。私有签发机构可通过 `callback_ca_config_map` 指定含 `ca.crt` 的 ConfigMap。外部入口仅转发公开的 `/api` 路径。worker 在 `/internal/v1/attempts/{attempt_id}/grant` 提交启动证据，获得授权后才执行冻结的调用；心跳和候选结果分别提交给同一前缀的 `/heartbeat`、`/complete`。API 只有在编排器登记了通过所有权、Pod 规格、资源和 profile 检查的有效观察后才发放执行租约。等待首次观察时返回 HTTP 425 和 `POD_NOT_VERIFIED`。
 
