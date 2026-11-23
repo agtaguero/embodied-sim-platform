@@ -58,10 +58,10 @@ def recipes(tmp_path, monkeypatch):
         return {'items': items, 'coverage': catalog.catalog_coverage(items)}
 
     monkeypatch.setattr(display, '_native_catalog_loader', scan)
-    def save():
+    def save(*, refresh=False):
         cache = display.DurableCatalogDisplay(LocalScan(), context, data / 'catalog-display')
         try:
-            cache.read(refresh=True)
+            cache.read(refresh=refresh)
             result = settled(cache)
             assert result['catalog_status']['state'] == 'ready', result['catalog_status']
             return result
@@ -92,7 +92,7 @@ def test_changed_receipts_merge_in_order_and_recount_unique_tasks(recipes):
     index.unlink()
     save()
     assert calls[-1] == ['second']  # Now its checked-in gate must be re-evaluated.
-    save()
+    save(refresh=True)
     assert calls[-1] == ['first', 'second', 'third']  # Explicit same-key dependency refresh.
 
 
@@ -313,6 +313,53 @@ def test_partial_scan_after_restart_keeps_the_restored_snapshot_age(recipes):
         assert not fresh['cached'] and not fresh['stale'] and fresh['checked_at'] > status['checked_at']
     finally:
         restored.close()
+
+
+def test_explicit_refresh_of_changed_restored_recipes_checks_all_rows(recipes):
+    data, _, calls, context, save = recipes
+    before = save()
+    index = index_path(data, 'second')
+    index.parent.mkdir(parents=True)
+    index.write_text('{}')
+    restored = display.DurableCatalogDisplay(LocalScan(), context, data / 'catalog-display')
+    try:
+        restored.read(refresh=True)
+        fresh = settled(restored)['catalog_status']
+        assert calls == [['first', 'second', 'third']] * 2
+        assert not fresh['cached'] and not fresh['stale']
+        assert fresh['checked_at'] > before['catalog_status']['checked_at']
+    finally:
+        restored.close()
+
+
+def test_full_refresh_requested_during_an_incremental_scan_runs_once(recipes):
+    data, _, calls, context, save = recipes
+    before = save()
+    changed = index_path(data, 'first')
+    changed.parent.mkdir(parents=True)
+    changed.write_text('{}')
+    started, release = threading.Event(), threading.Event()
+
+    class PausedScan(LocalScan):
+        def load(self, context, key, *, recipe_indices=None):
+            if recipe_indices is not None:
+                started.set()
+                assert release.wait(5)
+            return super().load(context, key, recipe_indices=recipe_indices)
+
+    cache = display.DurableCatalogDisplay(PausedScan(), context, data / 'catalog-display')
+    try:
+        cache.read()
+        assert started.wait(5)
+        cache.read(refresh=True)
+        cache.read(refresh=True)
+        release.set()
+        status = settled(cache)['catalog_status']
+        assert calls == [['first', 'second', 'third'], ['first'], ['first', 'second', 'third']]
+        assert not status['cached'] and status['checked_at'] > before['catalog_status']['checked_at']
+    finally:
+        release.set()
+        cache.close()
 
 
 def test_live_partial_scan_keeps_the_ttl_of_the_rows_it_did_not_recheck(recipes):

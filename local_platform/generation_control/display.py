@@ -777,6 +777,7 @@ class DurableCatalogDisplay:
         self._lock = threading.Lock()
         self._key = self._value = self._checked_at = self._last_attempt = None
         self._pending = None
+        self._full_requested = False
         self._verified = None
         self._error = self._storage_error = None
         self._epoch = 0
@@ -791,6 +792,7 @@ class DurableCatalogDisplay:
         self._key = key
         self._value = self._checked_at = self._last_attempt = None
         self._pending = None
+        self._full_requested = False
         self._error = self._storage_error = None
         self._cached = False
         self._restoring = None
@@ -894,13 +896,17 @@ class DurableCatalogDisplay:
                     continue
                 # TTL only marks the snapshot stale; subsequent scans require an
                 # explicit refresh so ordinary reads do not repeatedly scan assets.
+                if refresh and not error:
+                    self._full_requested = True
                 if (not error and not self._running and self._restoring is None
-                        and (refresh or (self._value is None or self._pending is not None) and self._last_attempt is None)):
+                        and (self._full_requested or (self._value is None or self._pending is not None) and self._last_attempt is None)):
+                    pending = None if self._full_requested else self._pending
+                    self._full_requested = False
                     self._running = True
                     self._last_attempt = self._clock()
                     self._error = None
                     try:
-                        threading.Thread(target=self._refresh, args=(epoch, key, context, self._pending, self._value),
+                        threading.Thread(target=self._run_refresh, args=(epoch, key, context, pending, self._value),
                                          daemon=True, name='generation-catalog-display').start()
                     except RuntimeError as exc:
                         self._running, self._error = False, str(exc)
@@ -911,6 +917,26 @@ class DurableCatalogDisplay:
 
     def _matches(self, epoch, key):
         return not self._closed and epoch == self._epoch and key == self._key
+
+    def _run_refresh(self, epoch, key, context, pending, prior):
+        try:
+            while True:
+                self._refresh(epoch, key, context, pending, prior)
+                with self._lock:
+                    current = self._matches(epoch, key)
+                    if pending is None or not self._full_requested or not current:
+                        if current:
+                            self._full_requested = False
+                        self._running = False
+                        return
+                    # An explicit refresh arrived during incremental work. The
+                    # same loader completes one full scan for all such callers.
+                    pending = None
+                    self._full_requested = False
+        except BaseException:
+            with self._lock:
+                self._running = False
+            raise
 
     def _refresh(self, epoch, key, context, pending, prior):
         try:
@@ -931,12 +957,10 @@ class DurableCatalogDisplay:
             matches = False
         with self._lock:
             if not self._matches(epoch, key) or not matches:
-                self._running = False
                 return
             self._last_attempt = self._clock()
             self._error = error
             if error is not None:
-                self._running = False
                 return
             self._value = value
             self._revision = uuid.uuid4().hex
@@ -977,12 +1001,6 @@ class DurableCatalogDisplay:
             with self._lock:
                 if self._matches(epoch, key):
                     self._storage_error = str(exc)[:1000]
-        finally:
-            with self._lock:
-                # Keep one worker through persistence; a new key will start its
-                # own refresh on the next read after this worker exits.
-                self._running = False
-
     def stop(self):
         with self._lock:
             self._closed = True
