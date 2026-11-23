@@ -1,0 +1,69 @@
+{
+  "schema_version": "kubernetes-e06-artifacts-validation.v1",
+  "date": "2026-11-23",
+  "baseline_commit": "d1b7d05830bb52d6cd1efeedc04fd650c795c606",
+  "branch": "codex/k8s-e06-object-execution",
+  "implementation_commits": [
+    "cdd56f77de730bc0c34dca2b703543f1c22e514c",
+    "d5a5ba33dbfda43f1b038187bcad1958f5438531",
+    "26825e99e6d4024272d52146b46520730cc440be"
+  ],
+  "environment": "Isolated PostgreSQL 16, versioned SeaweedFS 4.53 S3 buckets, per-instance private caches, separate API and orchestration processes. Live execution used one physical machine with two kind container nodes and CPU-only worker Pods.",
+  "commands": [
+    {
+      "command": ".venv/bin/python -B -m pytest -p no:cacheprovider -q -rs tests",
+      "result": "9388 passed, 1 skipped, 3 warnings in 742.88s"
+    },
+    {
+      "command": ".runtimes/envs/libero/bin/python -B -m pytest --noconftest -p no:cacheprovider -q -rs tests/native_execution/test_libero_metric_reference.py",
+      "result": "2 passed, 14 warnings in 1.08s. The default interpreter skipped this native module"
+    },
+    {
+      "command": "bash scripts/dev/test_postgres.sh",
+      "result": "47 passed, 1 warning in 68.07s in a newly initialized PostgreSQL database, with the isolated S3 test service configured"
+    }
+  ],
+  "storage_verification": [
+    "HTTP upload receipts and conditional revisions, multipart resume, injected lost responses before and after multipart completion, full SHA-256 and length checks, and delayed garbage collection by exact version. These are software fault injections against real storage.",
+    "Historical path mappings read the frozen bytes from an empty cache. Qualification identity and snapshot checksums remain fixed. New versioned uploads prevent a lossy return to SQLite.",
+    "Independent API instances expose committed revisions. The worker init container stages task and model revisions. The main container enforces a read-only input mount and uploads sealed output to its private candidate."
+  ],
+  "live_kind": {
+    "source_commit": "26825e99e6d4024272d52146b46520730cc440be",
+    "worker_image_digest": "sha256:9a0a4809e9df3b6ac11886c5e78848c301c65e5c263fac66ac5c0ec2c71e0ada",
+    "method": [
+      "Loaded a source-built CPU worker image into both kind nodes and compared image digests.",
+      "Started isolated TLS API and orchestrator processes. Submitted system.resource_probe using RemoteWorkerRunner.begin, inspected the live Pod specification and init-container termination, and stopped the orchestrator while the Pod was running.",
+      "Observed FINALIZING with a hidden candidate, restarted the orchestrator with an empty private cache, restarted the API on a separate empty cache, downloaded the immutable result, and verified version ID, SHA-256 and Pod UID.",
+      "Submitted and cancelled a second running task through /api/v2/tasks. Queried publications and reclamation_evidence in the test database."
+    ],
+    "model_fixture": {
+      "content": "Synthetic 34-byte marker, one immutable revision, no model weights",
+      "layout_version": 1,
+      "worker_mount_root": "/inputs/model",
+      "content_sha256": "3e449611088f6770a1d44f0917c16374293c26b321a6be6b03875169cc91aff8",
+      "provenance_and_manifest_verified": true
+    },
+    "init_exit": 0,
+    "data_pvc_count": 0,
+    "candidate_http": 404,
+    "committed_manifest_http": 200,
+    "download_http": [
+      307,
+      200
+    ],
+    "output_file_count": 4,
+    "verified_download_sha256": "97cb202e4f8c16ff6de916eb70ae03a302218dfb25285540d833a1d019d841dc",
+    "publication_rows": 1,
+    "termination_proofs": 2,
+    "second_task_status": "CANCELLED"
+  },
+  "observed_failures": [
+    "An initial test fixture lacked the artifact backend setting on a legacy PVC configuration. The adapter now retains the existing PVC default. The affected regression suite was rerun.",
+    "The first disposable storage Pod failed readiness because its scratch image lacked a writable temporary directory. The repeated drill used a Pod-private temporary volume."
+  ],
+  "not_covered": [
+    "Target-cluster GPU, real model weights and target-image runtime qualification, physical multi-node execution, production shared or object storage, and production recovery.",
+    "Legacy business file HTTP routes on independent API caches are tracked in E07."
+  ]
+}

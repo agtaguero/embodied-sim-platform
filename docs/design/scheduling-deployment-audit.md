@@ -111,3 +111,5 @@ E04 在单物理机 kind 上以独立 HTTPS API、编排器及真实 CPU Pod 验
 E05 的远端执行已使用 PostgreSQL 持久意图、分阶段期限和按项目及资源池的准入。单物理机 kind 实测了短时断连后原 attempt 继续、失租 worker 自停，以及同键重试只创建一个新 attempt。命令、Pod 终止与发布记录见[E05 远端执行验证](../validation/validation-kubernetes-e05-execution-20261123.json)。
 
 E05 业务队列在隔离 PostgreSQL 上验证了原生多 stream 原子接单、各业务与 v2 任务共用额度、暂存超期及原 attempt 接管。原业务 ID、HTTP 响应、控制器重启与回归范围见[E05 业务队列验证](../validation/validation-kubernetes-e05-business-20261123.json)。
+
+E06 已在版本化 S3 上验证可续传上传、精确版本回读、固定模型输入和 worker 候选发布。单物理机 kind 的 CPU Pod 通过 init 容器把输入放入私有卷，主容器以只读方式访问。编排器重启后，同一 attempt 的输出可从空缓存 API 下载。模型试件仅含合成标记。记录见 [E06 对象存储验证](../validation/validation-kubernetes-e06-artifacts-20261123.json)。
