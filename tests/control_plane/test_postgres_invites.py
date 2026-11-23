@@ -79,6 +79,39 @@ def test_verified_subject_is_pinned_and_each_request_obeys_current_membership(po
             db.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(role)))
 
 
+@pytest.mark.parametrize("allowed", [False, True])
+def test_invited_session_reports_the_enrolled_resource_create_route(postgres_credentials, tmp_path, allowed):
+    import asyncio
+    import json
+    from pathlib import Path
+    import httpx
+    from local_platform.identity.directory import invite
+    from local_platform.identity.gateway import create_gateway
+
+    owner = postgres_credentials[0]
+    activate(owner, empty=True)
+    issuer, origin = "https://issuer.test/oidc", "https://a.workstation.test"
+    invite(owner, issuer, "tester@example.test", ["team-a"])
+    config = json.loads((Path(__file__).resolve().parents[2] / "config/kubernetes/invited-projects.example.json").read_bytes())
+    token = tmp_path / "token"
+    token.write_text(uuid4().hex)
+    project = dict(config["projects"][0], origin=origin, upstream="http://127.0.0.1:1",
+                   authority_id=str(uuid4()), token_file=str(token))
+    if allowed:
+        config["routes"].append({"name": "register-resource", "methods": ["POST"], "pattern": "/api/resources"})
+    path = tmp_path / "gateway.json"
+    path.write_text(json.dumps(dict(config, issuer=issuer, projects=[project], directory_credential_file=str(owner))))
+    app = create_gateway(path)
+
+    async def session():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app, client=None), base_url=origin) as api:
+            return await api.get("/api/auth/session", headers={"x-forwarded-user": "test-subject", "x-forwarded-email": "tester@example.test"})
+
+    reply = asyncio.run(session())
+    assert reply.status_code == 200 and reply.json()["project"] == "team-a"
+    assert reply.json()["can_register_resources"] is allowed
+
+
 def test_project_gateway_preserves_the_allowed_async_import_receipt(postgres_credentials, tmp_path):
     import asyncio
     from http.server import BaseHTTPRequestHandler, HTTPServer

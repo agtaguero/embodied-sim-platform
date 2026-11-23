@@ -26,7 +26,7 @@ import { dataReturnParams } from './features/data/data-workspace-state'
 import type { GenerationDestination, GenerationNavigation } from './features/generation/generation-navigation'
 import RuntimeInspectionNotice from './features/runs/RuntimeInspectionNotice'
 import ExecutionCapacityPanel from './features/runs/ExecutionCapacityPanel'
-import { LogoutButton, ProjectSelector } from './features/auth/AccessGate'
+import { LogoutButton, ProjectSelector, useResourceRegistrationAllowed } from './features/auth/AccessGate'
 import { navigateWorkspace, useWorkspaceRoute, workspaceHref, workspaceSections } from './shared/workspace-navigation'
 import type { WorkspaceSection } from './shared/workspace-navigation'
 import type { Batch, Benchmark, LogLine, Overview, Run, SystemInfo } from './shared/api'
@@ -111,6 +111,7 @@ function readGenerationContext(value: string | null): GenerationDestination | nu
 
 export default function App() {
   const route = useWorkspaceRoute()
+  const canRegisterResources = useResourceRegistrationAllowed()
   const { section, view } = route
   const visitedEvaluation = useRef(section === 'evaluation')
   if (section === 'evaluation') visitedEvaluation.current = true
@@ -489,7 +490,7 @@ export default function App() {
             }
           >
             {invalidGenerationContext ? null : section === 'resources' ? (
-              <ResourceCenter showNotice={showNotice} refreshToken={modelsRefreshToken} />
+              <ResourceCenter showNotice={showNotice} refreshToken={modelsRefreshToken} canRegisterResources={canRegisterResources} />
             ) : section === 'data' ? (
               ['sources', 'datasets'].includes(view) ? (
                 <DataAssetCenter

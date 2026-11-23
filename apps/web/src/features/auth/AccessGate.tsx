@@ -9,6 +9,7 @@ type Session = {
   authenticated: boolean
   mode?: 'oidc'
   project?: string
+  can_register_resources?: boolean
   projects?: { id: string; name: string; origin: string }[]
 }
 const IdentityContext = createContext<Session | null>(null)
@@ -143,6 +144,11 @@ export default function AccessGate({ children }: { children: ReactNode }) {
       </section>
     </main>
   )
+}
+
+export function useResourceRegistrationAllowed() {
+  const session = useContext(IdentityContext)
+  return session?.mode !== 'oidc' || session.can_register_resources !== false
 }
 
 export function ProjectSelector() {

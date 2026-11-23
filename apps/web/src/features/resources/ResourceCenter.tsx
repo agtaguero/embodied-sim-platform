@@ -57,7 +57,7 @@ type ResourcePage = ResourcePageResult<Resource>
 type Usage = { source: Reference; path: string }
 type ExternalUsage = { owner_kind: string; owner_id: string; version_id: string }
 type Change = { path: string; before: unknown; after: unknown }
-type Props = { showNotice: (message: string, error?: boolean) => void; refreshToken?: number }
+type Props = { showNotice: (message: string, error?: boolean) => void; refreshToken?: number; canRegisterResources?: boolean }
 const kinds: { id: Kind; name: string; description: string }[] = [
   { id: 'asset', name: '资产', description: '机器人、物体与环境的来源和文件清单' },
   { id: 'adaptation', name: '引擎适配', description: '资产对应的引擎版本与转换记录' },
@@ -892,7 +892,7 @@ type FormState = {
   panel?: string
 }
 
-export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) {
+export default function ResourceCenter({ showNotice, refreshToken = 0, canRegisterResources = true }: Props) {
   const route = useWorkspaceRoute()
   const view = route.section === 'resources' ? route.view : 'overview'
   const kind = viewKinds[view] || 'asset'
@@ -1493,10 +1493,11 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
                     从模板开始
                   </button>
                 )}
-                <button className="button secondary" disabled={busy} onClick={() => openForm(null)}>
+                <button className="button secondary" disabled={busy || !canRegisterResources} onClick={() => openForm(null)}>
                   <Plus size={16} />
                   {['task', 'instance'].includes(kind) ? '登记元数据' : `登记${kindName(kind)}`}
                 </button>
+                {!canRegisterResources && <small>当前受邀项目未开放新资源登记。</small>}
                 {kind === 'task' && (
                   <button className="button primary" disabled={busy} onClick={() => go('scenes')}>
                     选择场景创建任务
@@ -1662,18 +1663,19 @@ export default function ResourceCenter({ showNotice, refreshToken = 0 }: Props) 
                           <>
                             <button
                               className="button primary"
-                              disabled={busy}
+                              disabled={busy || !canRegisterResources}
                               onClick={() => startFromAsset(selected, 'scene')}
                             >
                               用此资产创建场景
                             </button>
                             <button
                               className="button secondary"
-                              disabled={busy}
+                              disabled={busy || !canRegisterResources}
                               onClick={() => startFromAsset(selected, 'adaptation')}
                             >
                               登记此资产的引擎适配
                             </button>
+                            {!canRegisterResources && <small>当前受邀项目未开放新资源登记。</small>}
                           </>
                         )}
                         {selected.kind === 'scene' && (

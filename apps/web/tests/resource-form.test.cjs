@@ -118,3 +118,11 @@ test('ResourceCenter forwards shell refresh without replacing the form key', asy
   assert.equal(form().key,before.key)
   h.unmount()
 })
+
+test('an invited project that disallows new resource registration shows the reason on the list', () => {
+  const h = harness('ResourceCenter.tsx',{routeHash:'#/resources/assets',canRegisterResources:false,showNotice(){}})
+  assert.equal(button(h,'登记资产').props.disabled,true)
+  assert.match(text(h.tree),/当前受邀项目未开放新资源登记/)
+  assert.equal(button(h,'查询').props.disabled,false)
+  h.unmount()
+})

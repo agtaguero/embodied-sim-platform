@@ -200,6 +200,7 @@ async def chunks(stream):
 
 def create_gateway(configuration):
     issuer, credential, projects, routes = settings(configuration)
+    can_register_resources = any("POST" in r.methods and r.pattern.fullmatch("/api/resources") for r in routes)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -263,6 +264,7 @@ def create_gateway(configuration):
                 "authenticated": True,
                 "mode": "oidc",
                 "project": project.id,
+                "can_register_resources": can_register_resources,
                 "projects": [
                     {"id": p.id, "name": p.name, "origin": p.origin} for p in projects.values() if p.id in member_of
                 ],
