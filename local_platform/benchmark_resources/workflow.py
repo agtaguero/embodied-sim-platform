@@ -12,6 +12,7 @@ from ..resources.service import content, digest, reference
 from ..resource_execution.template import ASSETS, CAMERAS, LIGHTS
 from ..composed_tasks.contract import default_task_data, validate_task
 from .files import visual_bundle
+from .component_source import asset_version
 from .rigid import CONVERSION, rigid_object
 
 PANDA_REVISION = 'b0655057a9df2abe39ea7fc989914ba6f248301c'
@@ -42,6 +43,9 @@ class BenchmarkWorkflow:
         manifest = {'benchmark': benchmark, 'asset_id': identifier, 'source': catalog['source'],
                     'entrypoint': bundle['entrypoint'], 'format': item['format'], 'asset_type': item['asset_type'],
                     'files': snapshot_files(bundle), 'conversion': CONVERSION}
+        version = asset_version(self.browser.project, benchmark, root, catalog['source'], manifest['files'], blobs)
+        if version is not None:
+            manifest['asset_upstream_version'] = version
         converted, height, reason = None, .08, '当前场景执行器只支持 MuJoCo MJCF / URDF；此格式可保存引用并继续预览'
         compatible = item['format'] in {'xml', 'urdf'}
         if compatible:
@@ -65,7 +69,7 @@ class BenchmarkWorkflow:
                 'placement_height_m': height, 'reason': reason, 'native_checked': False,
                 'conversion': CONVERSION if converted is not None else None}
 
-    def _save(self, value):
+    def _save(self, value, *, require_existing=False):
         value = ResourceContent.model_validate(value).model_dump(mode='json')
         identifier = 'res_benchmark_' + digest(value)
         versions = self.resources.repository.versions(identifier)
@@ -74,6 +78,8 @@ class BenchmarkWorkflow:
             if existing is None:
                 raise HTTPException(409, '固定引用身份冲突')
             return self.resources.get(identifier, existing['version_id'])
+        if require_existing:
+            raise HTTPException(409, '历史引用尚未登记，请重新检查当前资产来源')
         return self.resources._create(value, identifier)
 
     @contextmanager
@@ -117,8 +123,11 @@ class BenchmarkWorkflow:
 
     def create(self, benchmark, identifier, snapshot_sha256, create_task=False, name=None):
         item, manifest, blobs, converted, height, reason, compatible = self._prepare(benchmark, identifier)
+        legacy = False
         if digest(manifest) != snapshot_sha256:
-            raise HTTPException(409, '官方资产、依赖或适配规则已变化，请重新检查引用')
+            if manifest.pop('asset_upstream_version', None) is None or digest(manifest) != snapshot_sha256:
+                raise HTTPException(409, '官方资产、依赖或适配规则已变化，请重新检查引用')
+            legacy = True
         if create_task and converted is None:
             raise HTTPException(422, reason)
         if create_task and not (self.panda_root / 'panda.xml').is_file():
@@ -128,7 +137,7 @@ class BenchmarkWorkflow:
             'description': 'Benchmark 官方资产的不可变文件快照；引用不修改官方安装，执行能力由原生检查确定。',
             'tags': ['benchmark-reference', benchmark],
             'source': {'origin': 'official', 'uri': f"benchmark://{benchmark}/assets/{identifier}",
-                       'upstream_version': str(source.get('revision', source.get('version', 'installed')))[:240],
+                       'upstream_version': manifest.get('asset_upstream_version') or str(source.get('revision', source.get('version', 'installed')))[:240],
                        'license': str(source['license'])[:500] if source.get('license') else None},
             'data': {'asset_type': item['asset_type'] if item['asset_type'] in {'robot', 'gripper', 'object', 'furniture', 'environment', 'material'} else 'object',
                      'format': 'mjcf' if item['format'] == 'xml' else item['format'] if item['format'] in {'urdf', 'glb'} else 'other',
@@ -140,7 +149,7 @@ class BenchmarkWorkflow:
         robot_value, robot_blobs = self._robot() if create_task else (None, {})
         all_blobs = [*blobs.values(), *robot_blobs.values(), *([converted] if converted is not None else [])]
         with self._publication(all_blobs):
-            original = self._save(value)
+            original = self._save(value, require_existing=legacy)
             asset = original
             if converted is not None:
                 derived = deepcopy(value)
@@ -150,7 +159,7 @@ class BenchmarkWorkflow:
                 derived['data']['declared_properties']['conversion'] = CONVERSION
                 converted_blobs = {**blobs, manifest['entrypoint']: converted}
                 derived['data']['files'] = declarations(converted_blobs)
-                asset = self._save(derived)
+                asset = self._save(derived, require_existing=legacy)
             result = {'original': original, 'asset': asset, 'snapshot_sha256': snapshot_sha256,
                       'can_add_to_scene': compatible, 'native_checked': False, 'reason': reason,
                       'placement_height_m': height}

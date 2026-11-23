@@ -1,6 +1,9 @@
 """Fixed Benchmark references, atomic graphs and the existing native trial path."""
 from copy import deepcopy
+import hashlib
+import json
 from pathlib import Path
+import subprocess
 import xml.etree.ElementTree as ET
 
 from fastapi import FastAPI, HTTPException
@@ -79,6 +82,68 @@ def plan_and_create(client, identifier, **options):
     response = client.post(base + '/references', json={'snapshot_sha256': plan.json()['snapshot_sha256'], **options})
     assert response.status_code == 201, response.text
     return plan.json(), response.json()
+
+
+@pytest.mark.parametrize("benchmark", ["robodojo", "simpler"])
+def test_component_revision_follows_selected_files_and_replays_existing_reference(workflow, benchmark):
+    from local_platform.robodojo.artifacts import canonical
+    from local_platform.resources.service import digest
+
+    client, service, _, _ = workflow
+    project = service.browser.project
+    source = project / ".runtimes/sources" / (benchmark + "-source")
+    spec = project / "config/runtime-specs" / benchmark
+    raw = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"
+    if benchmark == "robodojo":
+        revision = json.loads((spec / "source.json").read_bytes())["asset_revision"]
+        root = project / "installed" / revision
+        asset = root / "Assets/Object/piece.obj"
+        write(asset, raw)
+        source.mkdir(parents=True)
+        (source / "Assets").symlink_to(root / "Assets", target_is_directory=True)
+        inventory = [{"path":"Assets/Object/piece.obj", "size_bytes":len(raw), "lfs_sha256":hashlib.sha256(raw).hexdigest(),
+                      "git_blob_sha1":"a" * 40}]
+        write(root / "assets.inventory.json", json.dumps(inventory))
+        write(spec / "asset-source.json", json.dumps({"revision":revision, "components":{"assets":{
+            "file_count":1, "total_bytes":len(raw), "inventory_sha256":hashlib.sha256(canonical(inventory)).hexdigest()}}}))
+    else:
+        native = source / "ManiSkill2_real2sim"
+        asset = native / "data/piece.obj"
+        write(asset, raw)
+        for args in (["init","-q"], ["add","data/piece.obj"],
+                     ["-c","user.name=fixture","-c","user.email=fixture@example.invalid","commit","-qm","fixture"]):
+            subprocess.run(["git","-C",str(native),*args], check=True)
+        revision = subprocess.check_output(["git","-C",str(native),"rev-parse","HEAD"],text=True).strip()
+        spec_file = spec / "tasks.json"
+        manifest = json.loads(spec_file.read_bytes())
+        manifest["source"]["native_revision"] = revision
+        write(spec_file, json.dumps(manifest))
+    catalog = service.browser.catalog(benchmark, refresh=True)
+    asset_id = next(row["id"] for row in catalog["assets"] if row["path"] == "piece.obj")
+    base = f"/api/benchmark-resources/{benchmark}/assets/{asset_id}"
+    plan = client.get(base + "/reference-plan").json()
+    response = client.post(base + "/references", json={"snapshot_sha256":plan["snapshot_sha256"]})
+    assert response.status_code == 201, response.text
+    original = response.json()["original"]
+    assert original["source"]["upstream_version"] == revision
+    old_value = content(original)
+    old_manifest = old_value["data"]["declared_properties"]["benchmark_reference"]
+    old_manifest.pop("asset_upstream_version")
+    old_value["source"]["upstream_version"] = catalog["source"]["revision"]
+    old_request = {"snapshot_sha256":digest(old_manifest)}
+    assert client.post(base + "/references", json=old_request).status_code == 409
+    with service.resources.repository.transaction():
+        old = service._save(old_value)
+    replayed = client.post(base + "/references", json=old_request)
+    assert replayed.status_code == 201, replayed.text
+    assert reference(replayed.json()["original"]) == reference(old)
+    assert reference(original) != reference(old)
+    write(asset, raw + b"# edited after planning\n")
+    assert client.post(base + "/references", json=old_request).status_code == 409
+    assert client.post(base + "/references", json={"snapshot_sha256":plan["snapshot_sha256"]}).status_code == 409
+    new_plan = client.get(base + "/reference-plan").json()
+    amended = client.post(base + "/references", json={"snapshot_sha256":new_plan["snapshot_sha256"]}).json()["original"]
+    assert amended["source"]["upstream_version"].startswith("installed-snapshot:")
 
 
 def test_reference_freezes_original_and_derived_bytes_and_reuses_identity(workflow):
