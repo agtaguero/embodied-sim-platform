@@ -7,7 +7,7 @@
 
 | 主题 | 文档 |
 | --- | --- |
-| 开发约定 | [Git 工作流](version-control.md)、[工程目录与清理](project-layout.md)、[本地开发](guides/local-development.md) |
+| 开发约定 | [Git 工作流](version-control.md)、[工程目录与清理](project-layout.md)、[本地开发](guides/local-development.md)、[代码审计问题](design/code-review-findings.md) |
 | 安装与资源 | [新克隆安装](../scripts/setup/README.md)、[运行环境](guides/runtime-layout.md)、[执行容量](guides/local-execution-capacity.md)、[Kubernetes 执行](guides/kubernetes-execution.md)、[部署差距](design/scheduling-deployment-audit.md) |
 | 资产与任务 | [资源管理](guides/resources.md) |
 | 模型与评测 | [模型评测](guides/model-evaluation.md)、[已确认默认协议](benchmarks/default-evaluation-protocols.md)、[原生策略 I/O](guides/generic-policy-io.md)、[结果对比](guides/protocol-result-comparison.md) |
