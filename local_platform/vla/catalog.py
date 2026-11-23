@@ -1,5 +1,6 @@
 """Fixed local model installations. Never accept executable paths from requests."""
 from pathlib import Path
+import os
 from local_platform.runtime_paths import runtime_python, runtime_source
 from local_platform.integration.native_profile import IO_PROFILE
 
@@ -22,9 +23,27 @@ MODELS = {
 }
 
 
+def frozen_model_root():
+    location = os.environ.get("SIM_PLATFORM_FROZEN_MODEL_ROOT")
+    if not location:
+        return None
+    root=Path(location)
+    if not root.is_absolute() or root.resolve()!=root or not root.is_dir() or not os.statvfs(root).f_flag & os.ST_RDONLY:
+        raise ValueError("Frozen VLA assets require their canonical read-only Pod mount")
+    return root
+
+
+def observation_fixture(project):
+    model_root = frozen_model_root()
+    directory = model_root/"fixtures" if model_root else Path(project)/".local-data/vla-fixtures"
+    return directory/"libero10-task0-init0.npz"
+
+
 def paths(key):
     definition = MODELS[key]
-    return {"checkpoint_dir": ROOT / ".models" / definition["checkpoint"],
+    model_root = frozen_model_root()
+    checkpoints = model_root/"checkpoints" if model_root else ROOT/".models"
+    return {"checkpoint_dir": checkpoints / definition["checkpoint"],
             "source_path": runtime_source(ROOT, definition["source"]),
             "python": runtime_python(ROOT, definition["runtime"])}
 

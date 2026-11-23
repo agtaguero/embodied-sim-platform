@@ -10,7 +10,7 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from ..artifacts import MAX_FILES, OBJECT_SCHEMA, bundle_inputs, ordinary, relative, file_identity
+from ..artifacts import MAX_FILES, OBJECT_SCHEMA, bundle_inputs, digest, ordinary, relative, file_identity
 from ..models import MAX_DOCUMENT_BYTES, validate_envelope
 from .storage import MIB
 
@@ -56,28 +56,38 @@ def receive_file(row, target, deadline):
 
 
 def stage(envelope, control, root):
-    from .materialize import verify_tree
-
     payload = envelope["payload"]
     if payload["schema"] != OBJECT_SCHEMA or payload["input_subdirectory"] != "bundle":
         raise ValueError("Initializer requires an immutable input revision")
     deadline = time.monotonic() + control.bootstrap_wait
     root = ordinary(root, ".")
-    destination = ordinary(root, "bundle", exists=False)
     limit = envelope["requirements"]["ephemeral_storage_mib"] * MIB
+    used = _stage_area(
+        control, root, "bundle", payload["artifact_ref"], payload["artifact_manifest_sha256"], payload, limit, deadline
+    )
+    model = payload.get("model_inputs")
+    if model:
+        _stage_area(control, root, "model", model["ref"], model["sha256"], payload, limit - used, deadline)
+
+
+def _stage_area(control, root, area, ref, checksum, payload, limit, deadline):
+    from .materialize import verify_tree
+
+    destination = ordinary(root, area, exists=False)
     with tempfile.TemporaryDirectory(dir=root, prefix=".stage-") as tmp:
         directory = Path(tmp) / "bundle"
         directory.mkdir()
-        (directory / "files").mkdir()
+        if area == "bundle":
+            (directory / "files").mkdir()
         offset = total = 0
         entries = {}
         while True:
             if time.monotonic() >= deadline:
                 raise TimeoutError("Input staging deadline expired")
-            page = control.call("stage-inputs", offset=offset)
+            page = control.call("stage-inputs", offset=offset, area=area)
             if (
-                page["ref"] != payload["artifact_ref"]
-                or page["manifest_sha256"] != payload["artifact_manifest_sha256"]
+                page["ref"] != ref
+                or page["manifest_sha256"] != checksum
                 or not 1 <= page["file_count"] <= MAX_FILES
                 or not page["files"]
             ):
@@ -107,13 +117,22 @@ def stage(envelope, control, root):
                 break
             if page["next_offset"] != offset:
                 raise ValueError("Input grant pagination changed")
-        content, _ = bundle_inputs(payload, directory)
-        if content["sha256"] != payload["input_manifest_sha256"]:
-            raise ValueError("Portable manifest differs from the frozen input inventory")
+        if area == "bundle":
+            content, _ = bundle_inputs(payload, directory)
+            if content["sha256"] != payload["input_manifest_sha256"]:
+                raise ValueError("Portable manifest differs from the frozen input inventory")
+        else:
+            inventory = [{k: row[k] for k in ("path", "size_bytes", "sha256")} for row in entries.values()]
+            if (
+                digest(inventory) != payload["model_inputs"]["content_sha256"]
+                or total != payload["model_inputs"]["size_bytes"]
+            ):
+                raise ValueError("Staged model layout differs from the frozen administrator inventory")
         if destination.exists():
             verify_tree(destination, entries.values())
         else:
             directory.rename(destination)
+        return total
 
 
 def upload_outputs(control, context, output, manifest, descriptor):

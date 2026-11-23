@@ -49,10 +49,10 @@ def freeze_inputs(store, inputs, invocation, *, storage_mib):
     }
 
 
-def validate_bundle(store, payload, storage_mib):
+def validate_bundle(store, payload, storage_mib, model_artifact=None):
     if (
         not isinstance(payload, dict)
-        or set(payload)
+        or set(payload) - {"model_inputs"}
         != {
             "schema",
             "artifact_ref",
@@ -90,4 +90,16 @@ def validate_bundle(store, payload, storage_mib):
         or size >= storage_mib * MIB
     ):
         raise ValueError("Portable input inventory, descriptor or storage budget differs from the revision")
-    return revision
+    bound = None
+    if model_artifact is not None:
+        model = store.resolve("default", model_artifact["ref"])
+        if model["sha256"] != model_artifact["sha256"] or not model["files"]:
+            raise ValueError("Model asset differs from the administrator's immutable revision")
+        content = [{k: f[k] for k in ("path", "sha256", "size_bytes")} for f in model["files"]]
+        model_bytes = sum(f["size_bytes"] for f in content)
+        if size + model_bytes >= storage_mib * MIB:
+            raise ValueError("Frozen model and task inputs exceed the Pod storage budget")
+        bound = {**model_artifact, "content_sha256": digest(content), "size_bytes": model_bytes}
+    if "model_inputs" in payload and (bound is None or payload["model_inputs"] != bound):
+        raise ValueError("The task cannot replace administrator-owned model input identities")
+    return {**payload, "model_inputs": bound} if bound else payload

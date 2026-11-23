@@ -12,7 +12,7 @@ from fastapi import HTTPException
 from local_platform.native.leases import execution_pass_fds as _execution_pass_fds, reap_execution as _reap_execution
 from local_platform.native.serde import atomic_json, bounded_json, digest, now
 from .artifacts import IncompleteInstallationError, validate_installation, verify_source, file_sha256
-from .catalog import MODELS, ROOT, paths, owns_model
+from .catalog import observation_fixture, MODELS, ROOT, paths, owns_model
 from .source_identity import implementation_sources
 from local_platform.integration.native_profile import IO_PROFILE, protocol
 from local_platform.native.environment import allowed_environment
@@ -101,7 +101,7 @@ class PretrainedControl:
                 installation, weights = validate_installation(locations["checkpoint_dir"], key)
                 verify_source(locations["source_path"], installation["source_revision"])
                 runtime = runtime_identity(key)
-                fixture = ROOT / ".local-data/vla-fixtures/libero10-task0-init0.npz"
+                fixture = observation_fixture(ROOT)
                 if not fixture.is_file():
                     raise ValueError("真实 LIBERO 输入样本尚未生成")
             except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:

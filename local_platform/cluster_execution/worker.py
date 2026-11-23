@@ -203,6 +203,7 @@ class Context:
     stop: threading.Event
     deadline: float
     log_bytes: int = 8 * MIB
+    model_mount: dict | None = None
     _report: dict = field(default_factory=dict)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -250,7 +251,7 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
     payload = envelope["payload"]
     allowed = {"schema","inputs","input_subdirectory","invocation"}
     if payload.get("schema") == OBJECT_SCHEMA:
-        allowed.update(("artifact_ref","artifact_manifest_sha256","input_manifest_sha256"))
+        allowed.update(("artifact_ref","artifact_manifest_sha256","input_manifest_sha256","model_inputs"))
     if (set(payload) - allowed
             or payload.get("schema") not in {PAYLOAD_SCHEMA, BUNDLE_SCHEMA, OBJECT_SCHEMA} or not isinstance(payload.get("invocation"), dict)):
         raise ValueError("A new portable payload is required; historical plans cannot be relocated")
@@ -289,10 +290,18 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
         inputs = localize_inputs(manifest, files)
         if output.resolve().is_relative_to(inputs.root.resolve()) or inputs.root.resolve().is_relative_to(output.resolve()):
             raise ValueError("Input and output mounts must not overlap")
+        if payload.get("model_inputs"):
+            model_root = ordinary(input_root,"model")
+            if not model_root.is_dir() or not os.statvfs(model_root).f_flag & os.ST_RDONLY:
+                raise ValueError("Frozen model assets require a read-only Pod mount")
+            context.model_mount = {**payload["model_inputs"],"mount_root":str(model_root),"layout_version":1}
+            environment["SIM_PLATFORM_FROZEN_MODEL_ROOT"] = str(model_root)
         invocation = resolve_references(payload["invocation"], inputs, output, runtime_root)
+        localization={**inputs.provenance,"image_digest":envelope["image_digest"],"request_sha256":envelope["request_sha256"]}
+        if context.model_mount is not None:
+            localization["model_mount"]=context.model_mount
         with (output / "localization.json").open("xb") as stream:
-            stream.write(canonical({**inputs.provenance, "image_digest": envelope["image_digest"],
-                                    "request_sha256": envelope["request_sha256"]}))
+            stream.write(canonical(localization))
         # Fixed in-process handlers (native probes/qualification) also spawn
         # trusted children. They see the Pod allocation and no callback secret.
         os.environ.clear()

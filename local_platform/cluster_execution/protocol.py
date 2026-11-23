@@ -40,7 +40,7 @@ class AttemptProtocol:
             from .artifact_store.bundles import validate_bundle
             if self.configuration.artifact_backend != "s3" or self.artifacts is None:
                 raise ValueError("The selected deployment has no worker object backend")
-            validate_bundle(self.artifacts, payload, profile.resources.ephemeral_storage_mib)
+            payload = validate_bundle(self.artifacts, payload, profile.resources.ephemeral_storage_mib,profile.model_artifact)
         if handler == "service.model_qualification":
             payload = json.loads(canonical_json(payload))
             invocation = payload.get("invocation", {})

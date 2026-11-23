@@ -10,6 +10,7 @@ from copy import deepcopy
 import hashlib
 import json
 import os
+import sys
 from pathlib import Path
 import re
 import threading
@@ -154,6 +155,13 @@ def _runtime_settings(settings, context):
     result = {}
     for key in ("binding_path", "model_python", "native_python", "native_source"):
         value = settings[key]
+        if key=="binding_path" and value.startswith("$model/"):
+            from local_platform.cluster_execution.artifacts import ordinary
+            mount = getattr(context,"model_mount",None)
+            if not mount:
+                raise AttemptFenced("Native binding requires its frozen model mount")
+            result[key]=str(ordinary(mount["mount_root"],value[7:]))
+            continue
         path = Path(value)
         if not path.is_absolute():
             path = context.runtime_root / path
@@ -175,13 +183,30 @@ def _inventory(paths, context):
             continue
         if not path.is_absolute() or ".." in path.parts:
             raise ValueError("Qualification inventory contains a noncanonical image location")
+        mount = getattr(context,"model_mount",None)
+        if mount and not (path.is_relative_to(context.runtime_root) or path.is_relative_to(mount["mount_root"])
+                          or path==Path(sys.executable)):
+            raise AttemptFenced("Object-backed qualification input is outside its image and frozen model mount")
         records.append({"path": str(path), **_file_identity(path)})
     if not records or len(records) > 20000:
         raise ValueError("Qualification requires a bounded nonempty content inventory")
     return records
 
 
+def _model_mount(context):
+    from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
+    if context.envelope.get("payload",{}).get("schema") != OBJECT_SCHEMA:
+        return None
+    fixed = context.envelope["payload"].get("model_inputs")
+    mount = getattr(context,"model_mount",None)
+    if (not fixed or not mount or mount.get("layout_version")!=1 or any(mount.get(k)!=v for k,v in fixed.items())
+            or not os.statvfs(mount["mount_root"]).f_flag & os.ST_RDONLY):
+        raise AttemptFenced("Object-backed model execution requires newly frozen read-only model inputs")
+    return mount
+
+
 def run_qualification(invocation, context):
+    model_mount = _model_mount(context)
     if set(invocation) - {"kind", "model_id", "algorithm", "name", "settings"}:
         raise ValueError("Unknown fixed qualification request field")
     kind, model_id = invocation.get("kind"), _identifier(invocation.get("model_id"))
@@ -224,15 +249,14 @@ def run_qualification(invocation, context):
     manifest = None
     if kind == "vla":
         from local_platform.models.control import ModelControl
-        from local_platform.vla.catalog import paths, ROOT
+        from local_platform.vla.catalog import paths, ROOT, observation_fixture
         from local_platform.vla.control import implementation_sources
         manifest = _read(folder / "manifest.json")
         binding = ModelControl.pretrained_binding(models, model_id, verify_weights=True)
         locations = paths(model["algorithm"])
         installation = _read(locations["checkpoint_dir"] / "installation.json")
         inputs = [locations["python"], locations["checkpoint_dir"] / "installation.json",
-                  ROOT / ".local-data/vla-fixtures/libero10-task0-init0.npz",
-                  ROOT / ".local-data/vla-fixtures/libero10-task0-init0.json"]
+                  observation_fixture(ROOT), observation_fixture(ROOT).with_suffix(".json")]
         inputs += [locations["checkpoint_dir"] / row["path"] for row in installation["files"]]
         inputs += [ROOT / name for name in implementation_sources(model["algorithm"])]
     else:
@@ -251,6 +275,8 @@ def run_qualification(invocation, context):
         "image_digest": context.envelope["image_digest"], "real_model_forward": True,
         "native_control_verified": False, "model": portable_model, "manifest": manifest, "binding": binding,
         "input_content": content, "input_content_sha256": _digest(content)}
+    if model_mount is not None:
+        proof["model_mount"] = model_mount
     proof["qualification_sha256"] = _digest(proof)
     _write(context.output / "cluster-qualification.json", proof)
     return {"status": "succeeded", "cleanup_complete": True, "qualification": proof}
@@ -271,6 +297,8 @@ def _validate_proof(proof, profile_sha256, image_digest, model_id=None):
 
 
 def verify_proof(proof, context):
+    if proof.get("model_mount") != _model_mount(context):
+        raise AttemptFenced("Qualification belongs to a different model object or read-only mount layout")
     _validate_proof(proof, context.envelope["profile_sha256"], context.envelope["image_digest"])
     from local_platform.vla.resources import minimum_model_vram
     minimum = minimum_model_vram(proof["model"])

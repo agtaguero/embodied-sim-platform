@@ -14,6 +14,7 @@ from .transfers import Transfers
 
 
 class InputPage(WorkerCallback):
+    area: Literal["bundle", "model"] = "bundle"
     offset: int = Field(default=0, ge=0, strict=True)
 
 
@@ -29,14 +30,21 @@ class Transfer(WorkerCallback):
     part: int | None = Field(default=None, ge=1, le=10000, strict=True)
 
 
-def stage_inputs(store, worker, offset):
+def stage_inputs(store, worker, offset, area="bundle"):
     with store.ledger.unit_of_work(attempt_id=worker["attempt_id"]) as work:
         task, attempt = store._authorize(work, worker, stage=True)
         payload = attempt["envelope"]["payload"]
         if payload.get("schema") != OBJECT_SCHEMA:
             raise AttemptFenced("Attempt has no frozen object input")
-        manifest = store.resolve(task["project_id"], payload["artifact_ref"])
-        if manifest["sha256"] != payload["artifact_manifest_sha256"]:
+        identity = (
+            {"ref": payload["artifact_ref"], "sha256": payload["artifact_manifest_sha256"]}
+            if area == "bundle"
+            else payload.get("model_inputs")
+        )
+        if not identity:
+            raise AttemptFenced("Attempt has no frozen model input")
+        manifest = store.resolve(task["project_id"], identity["ref"])
+        if manifest["sha256"] != identity["sha256"]:
             raise AttemptFenced("Frozen input revision no longer matches the task")
         ttl = min(
             store.ticket_seconds,
@@ -63,7 +71,7 @@ def stage_inputs(store, worker, offset):
         rows.append({**{k: item[k] for k in ("path", "size_bytes", "sha256", "version_id")}, "url": ticket})
     return {
         "accepted": True,
-        "ref": payload["artifact_ref"],
+        "ref": identity["ref"],
         "manifest_sha256": manifest["sha256"],
         "files": rows,
         "file_count": len(files),
@@ -83,7 +91,7 @@ def mount_worker_artifacts(app, provider):
     @app.post(prefix + "/stage-inputs")
     def stage(attempt_id: str, body: InputPage, authorization: str | None = Header(default=None)):
         worker = {"attempt_id": attempt_id, **identity(body, authorization)}
-        return invoke(stage_inputs, authority(), worker, body.offset, internal=True)
+        return invoke(stage_inputs, authority(), worker, body.offset, body.area, internal=True)
 
     @app.post(prefix + "/open-upload")
     def open_upload(attempt_id: str, body: Plan, authorization: str | None = Header(default=None)):

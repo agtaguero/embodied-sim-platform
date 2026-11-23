@@ -179,3 +179,34 @@ def test_external_admission_has_separate_fixed_handler_authority(tmp_path):
             store.record_qualification(external["attempt_id"], proof)
     finally:
         store.close()
+
+def test_object_qualification_rejects_historical_or_relocated_model_mount(tmp_path,monkeypatch):
+    from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
+    from local_platform.vla.catalog import observation_fixture,paths
+
+    model_root=tmp_path/"model"
+    model_root.mkdir()
+    fixed={"ref":"artifact://default/12345678-1234-4234-b123-123456789abc@1","sha256":"c"*64,
+           "content_sha256":"d"*64,"size_bytes":3}
+    content=model_root/"data"
+    content.write_bytes(b"123")
+    old=proof_for(content)
+    mount={**fixed,"layout_version":1,"mount_root":str(model_root)}
+    context=SimpleNamespace(envelope={"profile_sha256":old["profile_sha256"],"image_digest":old["image_digest"],
+                             "payload":{"schema":OBJECT_SCHEMA,"model_inputs":fixed}},model_mount=mount)
+    with pytest.raises(AttemptFenced,match="read-only"):
+        qualification.verify_proof(old,context)
+    # This fixture models the read-only mount for path-contract checks. The real Pod checks statvfs independently.
+    monkeypatch.setattr(qualification.os,"statvfs",lambda path: SimpleNamespace(f_flag=qualification.os.ST_RDONLY))
+    monkeypatch.setenv("SIM_PLATFORM_FROZEN_MODEL_ROOT",str(model_root))
+    assert qualification._model_mount(context)==mount
+    assert paths("oft-libero10")["checkpoint_dir"]==model_root/"checkpoints/oft-libero10"
+    assert observation_fixture(tmp_path)==model_root/"fixtures/libero10-task0-init0.npz"
+    with pytest.raises(AttemptFenced,match="different model object"):
+        qualification.verify_proof(old,context)
+    altered={**old,"model_mount":{**mount,"sha256":"e"*64}}
+    with pytest.raises(AttemptFenced,match="different model object"):
+        qualification.verify_proof(altered,context)
+    context.model_mount=None
+    with pytest.raises(AttemptFenced,match="newly frozen"):
+        qualification.verify_proof(old,context)

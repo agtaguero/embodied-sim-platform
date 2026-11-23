@@ -268,3 +268,32 @@ def test_historical_paths_read_back_exact_bytes_without_changing_qualification(
     with pytest.raises(ValueError, match="differs"):
         import_snapshot(store, vault)
     assert all((root / n).read_bytes() == data for n in paths)
+
+
+def test_new_user_upload_prevents_lossy_sqlite_reverse(
+    objects, controllers, postgres_credentials, tmp_path, monkeypatch
+):
+    from local_platform.migration import importer
+    from local_platform.migration.materialize import materialize as hydrate
+    from local_platform.migration.reverse import freeze_target, reverse
+    from local_platform.migration.snapshot import capture
+    from local_platform.persistence.freeze import claim_application_root
+    from local_platform.runs.repository import Store
+
+    root, vault, files, destination = (tmp_path / n for n in ("legacy", "offline", "cutover", "reversed"))
+    Store(root).db.close()
+    record = capture(root, vault)
+    importer.import_snapshot(postgres_credentials[0], vault)
+    importer.activate(postgres_credentials[0], source_id=record["source_id"])
+    hydrate(vault, files)
+    monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "postgresql")
+    with claim_application_root(files):
+        store = ArtifactStore(controllers[0].store, objects[1])
+        owned = import_files(
+            store, "default", "team", "post-cutover", {"new.json": b"{}"}, metadata={}, kind="USER_UPLOAD"
+        )
+    freeze_target(postgres_credentials[0], files)
+    with pytest.raises(ValueError, match="exact object versions"):
+        reverse(postgres_credentials[0], vault, files, destination)
+    assert not destination.exists()
+    assert store.resolve("default", owned["ref"])["files"][0]["sha256"] == info("new.json", b"{}")["sha256"]

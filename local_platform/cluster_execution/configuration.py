@@ -95,6 +95,7 @@ class ClusterProfile:
     fs_group: int | None = None
     qualification: dict = field(default_factory=dict)
     external_host: dict | None = None
+    model_artifact: dict | None = None
 
     def __post_init__(self):
         identifier(self.id, "profile")
@@ -118,6 +119,12 @@ class ClusterProfile:
                 raise ValueError("Container user/group IDs must be nonnegative integers")
         if not isinstance(self.qualification, dict) or set(self.qualification) - {"vla", "robotwin", "robocasa"}:
             raise ValueError("Unknown trusted model qualification family")
+        if self.model_artifact is not None:
+            from .artifact_store.repository import parse_ref
+            if (not isinstance(self.model_artifact,dict) or set(self.model_artifact)!={"ref","sha256"}
+                    or not re.fullmatch(r"[0-9a-f]{64}",str(self.model_artifact["sha256"]))):
+                raise ValueError("A trusted model artifact requires a fixed revision and manifest SHA256")
+            parse_ref(self.model_artifact["ref"],"default")
         for kind, settings in self.qualification.items():
             if not isinstance(settings, dict):
                 raise ValueError("Model qualification settings must be an object")
@@ -131,6 +138,11 @@ class ClusterProfile:
                     raise ValueError("Native qualification requires fixed image runtime paths")
                 for key in required:
                     value = settings[key]
+                    if isinstance(value,str) and value.startswith("$model/"):
+                        from .artifacts import relative
+                        if self.model_artifact is None or key != "binding_path":
+                            raise ValueError("Only native binding data may come from a frozen model object")
+                        relative(value[7:])
                     if not isinstance(value, str) or not value or ".." in PurePosixPath(value).parts:
                         raise ValueError("Qualification paths must be trusted image locations")
             if not self.resources.gpu_count:
@@ -151,7 +163,10 @@ class ClusterProfile:
 
     @property
     def sha256(self):
-        return document_digest(asdict(self))
+        fields = asdict(self)
+        if fields["model_artifact"] is None:
+            fields.pop("model_artifact")
+        return document_digest(fields)
 
 
 @dataclass(frozen=True)
@@ -192,6 +207,8 @@ class ClusterConfiguration:
         _url(self.callback_url, allow_http=self.allow_http_callback)
         if not self.profiles or any(key != profile.id for key, profile in self.profiles.items()):
             raise ValueError("Cluster profiles must be indexed by their trusted identity")
+        if any(p.model_artifact for p in self.profiles.values()) and self.artifact_backend != "s3":
+            raise ValueError("Object-pinned model profiles require object-backed workers")
         if self.artifact_backend not in {"pvc","s3"}:
             raise ValueError("Unknown cluster artifact backend")
         if self.artifact_backend == "s3":

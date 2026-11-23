@@ -37,6 +37,27 @@ def test_worker_object_inputs_and_publication_without_shared_controller_disk(
     object_config, _ = objects
     cfg, _ = split.split_config(base_rig, tmp_path)
     cfg = replace(cfg, artifact_backend="s3", volumes=(), controller_input_root=None, controller_output_root=None)
+    if not cancel:
+        from local_platform.cluster_execution.artifact_store.materialize import import_files
+        from local_platform.cluster_execution.artifact_store.repository import ArtifactStore
+        from local_platform.cluster_execution.ledger.attempt_store import PostgresAttemptStore
+        from local_platform.cluster_execution.ledger.postgres_attempts import PostgresAttemptDatabase
+
+        with closing(
+            PostgresAttemptStore(tmp_path / "model-import", database=PostgresAttemptDatabase(credential, None))
+        ) as ledger:
+            store = ArtifactStore(ledger, objects[1])
+            receipt = import_files(
+                store,
+                "default",
+                "test-import",
+                "model-layout",
+                {"checkpoints/synthetic/data.txt": b"fixture"},
+                metadata={"type": "synthetic-model-layout"},
+            )
+            model = {"ref": receipt["ref"], "sha256": store.resolve("default", receipt["ref"])["sha256"]}
+        profile = replace(base_rig.profile, model_artifact=model)
+        cfg = replace(cfg, profiles={profile.id: profile})
     document = asdict(cfg)
     config_file = tmp_path / "object-worker-config.json"
     config_file.write_text(
@@ -80,6 +101,12 @@ def test_worker_object_inputs_and_publication_without_shared_controller_disk(
                 json={**task_request, "payload": {**payload, "artifact_manifest_sha256": "f" * 64}},
             )
             assert bad.status_code == 422
+            redirected = api.post(
+                "/api/v2/tasks",
+                headers={**public, "Idempotency-Key": "wrong-model"},
+                json={**task_request, "payload": {**payload, "model_inputs": {"ref": payload["artifact_ref"]}}},
+            )
+            assert redirected.status_code == 422
             created = api.post("/api/v2/tasks", headers={**public, "Idempotency-Key": "probe"}, json=task_request)
             assert created.status_code == 202, created.text
             task = created.json()
@@ -123,6 +150,10 @@ def test_worker_object_inputs_and_publication_without_shared_controller_disk(
             local.mkdir()
             control = Connection()
             stage(attempt["envelope"], control, local)
+            if not cancel:
+                assert (local / "model/checkpoints/synthetic/data.txt").read_bytes() == b"fixture"
+                assert attempt["envelope"]["payload"]["model_inputs"]["ref"] == model["ref"]
+                assert post("stage-inputs", area="model", offset=0).json()["manifest_sha256"] == model["sha256"]
             assert ordinary(local, "bundle/files/dataset/case.json").read_bytes() == b'{"i":7}'
             stage(attempt["envelope"], control, local)
             evidence = {

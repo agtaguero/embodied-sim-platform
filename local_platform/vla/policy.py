@@ -5,7 +5,7 @@ import os
 import numpy as np
 
 from .artifacts import read_json, digest, validate_installation, verify_source, file_sha256
-from .catalog import MODELS, ROOT, paths
+from .catalog import observation_fixture, MODELS, ROOT, paths
 from local_platform.integration.native_profile import IO_PROFILE, OBSERVATIONS
 
 
@@ -77,7 +77,7 @@ class VLAPolicy:
         return decode_actions(chunk, observation, self.integration_plan)
 
     def validation_report(self):
-        fixture = ROOT / ".local-data/vla-fixtures/libero10-task0-init0.npz"
+        fixture = observation_fixture(ROOT)
         metadata_sha256 = file_sha256(fixture.with_suffix(".json"))
         if metadata_sha256 != self.manifest["fixture_metadata_sha256"]:
             raise ValueError("Frozen validation language/task metadata changed")

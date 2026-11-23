@@ -126,6 +126,10 @@ def reverse(credential, vault, current_files, destination):
             raise RuntimeError("Reverse migration requires this source's frozen PostgreSQL authority")
         if db.execute("SELECT 1 FROM tasks LIMIT 1").fetchone():
             raise ValueError("Versioned task history requires PostgreSQL restore; legacy SQLite cannot represent it")
+        if db.execute("""SELECT 1 FROM artifact_uploads u WHERE NOT EXISTS (
+            SELECT 1 FROM historical_artifact_refs h WHERE (h.project_id,h.artifact_id,h.revision)=
+            (u.project_id,u.artifact_id,u.artifact_revision)) LIMIT 1""").fetchone():
+            raise ValueError("New object artifact history requires restoring PostgreSQL and its exact object versions")
         if manifest["history"] and any(r["count"] for r in manifest["history"].values()):
             # Keep the real historical evidence and use the current serving protocol after recovery.
             # A local control process must never acquire the identity of a pre-migration worker.

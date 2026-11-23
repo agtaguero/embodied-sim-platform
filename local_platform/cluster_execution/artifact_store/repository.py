@@ -133,6 +133,9 @@ class ArtifactStore:
                 resource_bytes = attempt["envelope"]["requirements"]["ephemeral_storage_mib"] * MIB - sum(
                     f["size_bytes"] for f in frozen["files"]
                 )
+                if payload.get("model_inputs"):
+                    resource_bytes -= payload["model_inputs"]["size_bytes"]
+                    metadata["model_inputs"] = payload["model_inputs"]
                 if sum(row["size_bytes"] for row in plan) > resource_bytes:
                     raise ValueError("Worker output exceeds its frozen byte budget")
                 metadata.update(
