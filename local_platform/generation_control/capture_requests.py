@@ -80,7 +80,8 @@ class CaptureRequests:
                 if row["initial_response"]:
                     return {**row["initial_response"], "token": self.token(identifier)}
                 if row["error_status"]:
-                    raise HTTPException(row["error_status"], row["error_detail"])
+                    headers = {"Idempotency-Status": "terminal"} if row["phase"] in TERMINAL else None
+                    raise HTTPException(row["error_status"], row["error_detail"], headers=headers)
                 if row["public_state"]:
                     return {**self._public(row), "token": self.token(identifier)}
             time.sleep(.05)

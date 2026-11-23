@@ -278,11 +278,11 @@ async function pendingCommand(path: string, body: BodyInit | null | undefined, p
   }
   return {
     key,
-    accepted() {
+    settled() {
       try {
         if (slot && window.sessionStorage.getItem(slot) === key) window.sessionStorage.removeItem(slot)
       } catch {
-        // An accepted command remains replayable with the same key.
+        // The server keeps its receipt even if browser storage is unavailable.
       }
     },
   }
@@ -300,9 +300,20 @@ export async function api<T>(path: string, options?: RequestInit & { persistSubm
       : undefined
   if (pending) headers['idempotency-key'] = pending.key
   const response = await fetchApi(`/api${path}`, { ...init, headers })
-  const result = await readJsonResponse<T>(response)
-  pending?.accepted()
-  return result
+  try {
+    const result = await readJsonResponse<T>(response)
+    pending?.settled()
+    return result
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      'status' in error &&
+      error.status === response.status &&
+      response.headers?.get('Idempotency-Status') === 'terminal'
+    )
+      pending?.settled()
+    throw error
+  }
 }
 
 /** Dispatched on any 401 so the access gate can ask for the token again. */

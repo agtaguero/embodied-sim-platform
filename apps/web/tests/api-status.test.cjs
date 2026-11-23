@@ -60,3 +60,32 @@ test('a reloaded tab resends its unacknowledged command key and clears it after 
   await replica(false)('new', 'private name')
   assert.deepEqual(sent, ['first', 'first', 'new'])
 })
+
+test('capture retries keep an uncertain key and replace a definitively expired one', async () => {
+  const { webcrypto } = require('node:crypto')
+  const storage = new Map(), sent = [], module = {exports: {}}
+  const sessionStorage = {
+    getItem: key => storage.get(key) || null,
+    setItem: (key, value) => storage.set(key, value),
+    removeItem: key => storage.delete(key),
+  }
+  const replies = [
+    new Response(JSON.stringify({detail: {message: 'still queued'}}), {status: 503}),
+    new Response(JSON.stringify({detail: 'QUEUE_DEADLINE'}), {status: 409, headers: {'Idempotency-Status': 'terminal'}}),
+    new Response(JSON.stringify({id: 'next'}), {status: 201}),
+  ]
+  const fetch = async (_, init) => { sent.push(init.headers['idempotency-key']); return replies.shift() }
+  const code = ts.transpileModule(fs.readFileSync(require('./source-files.cjs').sourceFile('api.ts'), 'utf8'), {
+    compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022},
+  }).outputText
+  vm.runInNewContext(code, {module, exports: module.exports, fetch, Error, Headers, TextEncoder, crypto: webcrypto,
+    window: {sessionStorage}})
+  const click = () => module.exports.api('/capture-sessions', {method: 'POST', persistSubmission: true,
+    body: JSON.stringify({recipe_id: 'portable'})})
+  await assert.rejects(click(), /still queued/)
+  await assert.rejects(click(), /QUEUE_DEADLINE/)
+  assert.equal((await click()).id, 'next')
+  assert.equal(sent[1], sent[0])
+  assert.notEqual(sent[2], sent[1])
+  assert.equal(storage.size, 0)
+})

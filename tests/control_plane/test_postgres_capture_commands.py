@@ -45,6 +45,63 @@ def until(load):
     pytest.fail("Expected a durable capture request or command")
 
 
+def test_waiting_capture_http_calls_release_admission_locks(public_replicas, postgres_credentials):
+    from psycopg.types.json import Jsonb
+    from local_platform.persistence.postgres import connect
+
+    a, b = public_replicas
+    request = {"recipe_id": "test.portable", "max_wall_seconds": 60}
+    with connect(postgres_credentials[0]) as observer, ThreadPoolExecutor(2) as clients:
+        create_key = str(uuid4())
+        create = clients.submit(a.post, "/api/capture-sessions", json=request, headers={"Idempotency-Key": create_key})
+        session = until(lambda: observer.execute(
+            "SELECT id FROM capture_requests WHERE request_key=%s", (create_key,)).fetchone())[0]
+        def legacy_lock_is_free(key):
+            return observer.execute("SELECT pg_try_advisory_xact_lock(hashtextextended(%s,6152))", (key,)).fetchone()[0]
+
+        creation_unlocked = legacy_lock_is_free(create_key)
+        observer.execute("UPDATE capture_requests SET phase='ACTIVE',initial_response=%s WHERE id=%s",
+                         (Jsonb({"id": session, "revision": 0}), session))
+        accepted = create.result(timeout=5)
+        assert accepted.status_code == 201
+        unlocked = []
+        for revision, operation in enumerate(("heartbeat", "input")):
+            key = str(uuid4())
+            headers = {"X-Capture-Token": accepted.json()["token"], "X-Capture-Revision": str(revision), "Idempotency-Key": key}
+            body = {"sequence": 1, "deadman": True, "velocity_m_s": [.01, 0, 0]} if operation == "input" else None
+            route = f"/api/capture-sessions/{session}/{operation}"
+            pending = clients.submit(b.post, route, json=body, headers=headers)
+            until(lambda: observer.execute("SELECT 1 FROM capture_commands WHERE session_id=%s AND command_id=%s",
+                                           (session, key)).fetchone())
+            unlocked.append(legacy_lock_is_free(key))
+            reply = {"id": session, "revision": revision + 1}
+            observer.execute("UPDATE capture_commands SET state='DONE',response=%s WHERE session_id=%s AND command_id=%s",
+                             (Jsonb(reply), session, key))
+            assert pending.result(timeout=5).json() == reply
+            assert a.post(route, json=body, headers=headers).json() == reply
+        assert creation_unlocked and all(unlocked)
+
+
+def test_expired_capture_creation_has_a_definitive_receipt(public_replicas, postgres_credentials):
+    from local_platform.persistence.postgres import connect
+
+    a, b = public_replicas
+    headers = {"Idempotency-Key": str(uuid4())}
+    body = {"recipe_id": "test.portable", "max_wall_seconds": 60}
+    with connect(postgres_credentials[0]) as observer, ThreadPoolExecutor(1) as clients:
+        pending = clients.submit(a.post, "/api/capture-sessions", json=body, headers=headers)
+        identifier = until(lambda: observer.execute("SELECT id FROM capture_requests WHERE request_key=%s",
+                                                     (headers["Idempotency-Key"],)).fetchone())[0]
+        observer.execute("UPDATE capture_requests SET phase='EXPIRED',error_status=409,error_detail='QUEUE_DEADLINE' WHERE id=%s",
+                         (identifier,))
+        for reply in (pending.result(timeout=5), b.post("/api/capture-sessions", json=body, headers=headers)):
+            assert reply.status_code == 409 and reply.json()["detail"] == "QUEUE_DEADLINE"
+            assert reply.headers.get("Idempotency-Status") == "terminal"
+        conflict = b.post("/api/capture-sessions", json={**body, "seed": 101}, headers=headers)
+        assert conflict.status_code == 409 and conflict.json()["detail"] == "IDEMPOTENCY_CONFLICT"
+        assert "Idempotency-Status" not in conflict.headers
+
+
 def test_api_command_survives_controller_replacement_and_replays_once(
     public_replicas, postgres_credentials, base_rig, tmp_path, monkeypatch
 ):

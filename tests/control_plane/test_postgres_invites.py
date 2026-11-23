@@ -90,8 +90,12 @@ def test_project_gateway_preserves_the_allowed_async_import_receipt(postgres_cre
         def do_POST(self):
             observed.append((self.path, self.headers.get("Prefer"), self.headers.get("Idempotency-Key"),
                              self.rfile.read(int(self.headers["Content-Length"]))))
-            self.send_response(202)
-            self.send_header("Location", location)
+            if self.path == "/api/capture-sessions":
+                self.send_response(409)
+                self.send_header("Idempotency-Status", "terminal")
+            else:
+                self.send_response(202)
+                self.send_header("Location", location)
             self.send_header("X-Sim-Authority-ID", authority)
             self.send_header("Content-Length", "0")
             self.end_headers()
@@ -106,16 +110,17 @@ def test_project_gateway_preserves_the_allowed_async_import_receipt(postgres_cre
             token_file = tmp_path / "token"
             token_file.write_text(uuid4().hex)
             config = json.loads((Path(__file__).resolve().parents[2] / "config/kubernetes/invited-projects.example.json").read_text())
+            config["routes"].append({"name": "capture-create", "methods": ["POST"], "pattern": "/api/capture-sessions"})
             project = dict(config["projects"][0], origin=origin, upstream="http://127.0.0.1:" + str(server.server_port),
                            authority_id=authority, token_file=str(token_file))
             path = tmp_path / "gateway.json"
             path.write_text(json.dumps(dict(config, issuer=issuer, projects=[project], directory_credential_file=str(owner))))
             app = create_gateway(path)
 
-            async def submit():
+            async def submit(route="/api/datasets/import"):
                 async with app.router.lifespan_context(app):
                     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app, client=None, raise_app_exceptions=False), base_url=origin) as api:
-                        return await api.post("/api/datasets/import", content=b"fixture", headers={
+                        return await api.post(route, content=b"fixture", headers={
                             "origin":origin, "x-forwarded-user":"registered-test-subject", "x-forwarded-email":"tester@example.test",
                             "prefer":"respond-async", "idempotency-key":"first-upload"})
 
@@ -130,6 +135,8 @@ def test_project_gateway_preserves_the_allowed_async_import_receipt(postgres_cre
                 assert len(observed) == 1 and db.execute("SELECT count(*) FROM workbench_access_events").fetchone() == count
                 db.execute("UPDATE domain_authority SET state='ACTIVE' WHERE singleton")
                 assert asyncio.run(submit()).status_code == 202 and len(observed) == 2
+                expired = asyncio.run(submit("/api/capture-sessions"))
+                assert expired.status_code == 409 and expired.headers["Idempotency-Status"] == "terminal"
         finally:
             server.shutdown()
             thread.join(5)
