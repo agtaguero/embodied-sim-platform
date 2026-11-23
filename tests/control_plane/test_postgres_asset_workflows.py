@@ -13,7 +13,9 @@ from fastapi.testclient import TestClient
 from tests.control_plane.test_postgres_split import api_db, base_rig  # noqa: F401
 from tests.data_assets.test_dataset_assets_bridge import published, services  # noqa: F401
 from tests.resources.test_asset_inspection_api import api, create, route  # noqa: F401
-from tests.resources.test_resource_execution import system  # noqa: F401
+from tests.resources import test_resource_execution as native_resources
+
+system = native_resources.system
 
 
 @pytest.fixture(autouse=True)

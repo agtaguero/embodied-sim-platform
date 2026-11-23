@@ -10,14 +10,18 @@ from fastapi.testclient import TestClient
 from local_platform.app.split_api import create_api
 from local_platform.migration.importer import activate
 from local_platform.persistence.postgres import connect
-from tests.control_plane.test_postgres_artifacts import objects  # noqa: F401
-from tests.control_plane.test_postgres_split import api_db, base_rig, split_config  # noqa: F401
+from tests.control_plane import test_postgres_artifacts as artifacts
+from tests.control_plane import test_postgres_split as split
+
+objects = artifacts.objects
+api_db = split.api_db
+base_rig = split.base_rig
 
 
 def test_import_zip_receipt_is_atomic_and_replayable_across_public_replicas(
         api_db, base_rig, objects, postgres_credentials, monkeypatch, tmp_path):
     activate(postgres_credentials[0], empty=True)
-    config, path = split_config(base_rig, tmp_path)
+    config, path = split.split_config(base_rig, tmp_path)
     profile = replace(base_rig.profile, handlers=("cli.dataset_transfer", "dataset.preview"))
     config = replace(config, profiles={profile.id: profile}, routes={"dataset_import": profile.id},
                      artifact_backend="s3", volumes=(), controller_input_root=None, controller_output_root=None)

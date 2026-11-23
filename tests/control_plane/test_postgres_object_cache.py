@@ -88,7 +88,6 @@ def test_filesystem_recovery_directory_is_preserved(tmp_path):
 def test_pending_cache_space_excludes_blocks_already_written(tmp_path, monkeypatch):
     import fcntl
     import os
-    from types import SimpleNamespace
     from uuid import uuid4
     from local_platform.cluster_execution.artifact_store import cache
 

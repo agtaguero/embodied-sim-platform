@@ -1,7 +1,9 @@
 from uuid import uuid4
 
 import pytest
-from tests.control_plane.test_postgres_split import api_db
+from tests.control_plane import test_postgres_split as split
+
+api_db = split.api_db
 
 
 def test_monitor_only_attests_its_mount_and_freeze_stops_heartbeats(postgres_credentials, api_db):
