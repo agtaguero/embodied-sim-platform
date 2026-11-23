@@ -368,6 +368,9 @@ def test_gpu_replication_and_insufficient_actual_vram_are_rejected(rig):
     job = rig.kube.objects["jobs"][attempt["job_name"]]
     assert job["spec"]["template"]["spec"]["containers"][0]["resources"]["limits"]["nvidia.com/gpu"] == "1"
     assert "nvidia.com/gpu" not in job["spec"]["template"]["spec"]["initContainers"][0]["resources"]["limits"]
+    pod = job["spec"]["template"]["spec"]
+    assert {"name": "SIM_PLATFORM_CONTAINER_GPU_COUNT", "value": "1"} in pod["containers"][0]["env"]
+    assert all(entry["name"] != "SIM_PLATFORM_CONTAINER_GPU_COUNT" for entry in pod["initContainers"][0]["env"])
     evidence = {"schema": "sim-platform-bootstrap.v1", "cpu_slots": 1, "cpu_quota_slots": 1,
         "memory_limit_mib": 512, "image_digest": profile.image,
         "gpu_devices": [{"uuid": "GPU-real", "memory_total_mib": 24576, "memory_free_mib": 24000}],

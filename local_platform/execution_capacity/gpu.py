@@ -74,6 +74,18 @@ def _cuda_visible_uuids():
 
 def _visible_devices(devices):
     allocation = os.environ.get('NVIDIA_VISIBLE_DEVICES')
+    mask = os.environ.get('CUDA_VISIBLE_DEVICES')
+    if mask is not None and mask.strip() in {'', '-1'}:
+        return []
+    if allocation == 'void':
+        # A CDI runtime can inject devices and mark the legacy NVIDIA hook void.
+        # Only an explicitly allocated container may use that path. Reject extra
+        # NVML devices, a partial CUDA view, or duplicate identities.
+        expected = os.environ.get('SIM_PLATFORM_CONTAINER_GPU_COUNT')
+        uuids = {row['uuid'] for row in devices}
+        if not uuids or expected != str(len(devices)) or len(uuids) != len(devices):
+            return []
+        return devices if _cuda_visible_uuids() == uuids else []
     if allocation is not None and allocation != 'all':
         tokens = [value.strip() for value in allocation.split(',')]
         # none/void/empty/MIG/unknown assignments cannot grant whole GPUs.
@@ -87,11 +99,8 @@ def _visible_devices(devices):
             devices = [row for row in devices if row['uuid'] in tokens]
     if not devices:
         return []
-    mask = os.environ.get('CUDA_VISIBLE_DEVICES')
     if mask is None:
         return devices
-    if mask.strip() in {'', '-1'}:
-        return []
     tokens = [value.strip() for value in mask.split(',')]
     if all(value.startswith('GPU-') for value in tokens):
         # Full UUID masks need no ordinal interpretation. Unknown tokens fail

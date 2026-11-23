@@ -188,6 +188,7 @@ class ClusterExecutor(AttemptProtocol):
             mounts.append({"name": "callback-ca", "mountPath": "/var/run/sim-platform-trust", "readOnly": True})
             environment.append({"name": "SIM_PLATFORM_CONTROLLER_CA", "value": "/var/run/sim-platform-trust/ca.crt"})
         if requirements.gpu_count:
+            environment.append({"name": "SIM_PLATFORM_CONTAINER_GPU_COUNT", "value": str(requirements.gpu_count)})
             environment.append({"name": "NVIDIA_DRIVER_CAPABILITIES", "value": "compute,utility,graphics,display"})
         else:
             environment.extend(({"name": "NVIDIA_VISIBLE_DEVICES", "value": "void"},
@@ -208,7 +209,7 @@ class ClusterExecutor(AttemptProtocol):
         for values in init_resources.values():
             values.pop("nvidia.com/gpu", None)
         if objects:
-            init_env = [v for v in environment if v["name"] not in {"NVIDIA_DRIVER_CAPABILITIES","NVIDIA_VISIBLE_DEVICES","CUDA_VISIBLE_DEVICES"}]
+            init_env = [v for v in environment if v["name"] not in {"NVIDIA_DRIVER_CAPABILITIES","NVIDIA_VISIBLE_DEVICES","CUDA_VISIBLE_DEVICES","SIM_PLATFORM_CONTAINER_GPU_COUNT"}]
             init_env.extend([{"name":"NVIDIA_VISIBLE_DEVICES","value":"void"},{"name":"CUDA_VISIBLE_DEVICES","value":""}])
             init_mounts = [dict(v) for v in mounts if v["name"] in {"execution-inputs","execution-request","execution-scratch","callback-ca"}]
             next(v for v in init_mounts if v["name"]=="execution-inputs")["readOnly"]=False

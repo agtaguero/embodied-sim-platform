@@ -273,6 +273,7 @@ python3 scripts/dev/build_capability_image.py native --commit HEAD \
 可用 `workerQuota.priorityClasses` 与 `workerQuota.hard` 限制批处理 Pod 数、CPU 与内存。
 临时存储和设备扩展资源的总额度使用 `namespaceQuota`，作用于整个命名空间。
 编排器读回所引用的类别，核对实际 Pod 的调度字段。worker 启动前验证冻结快照、handler、镜像摘要和资源向量。
+GPU worker 由冻结资源需求传入已分配的整卡数量。CDI 运行时将旧 NVIDIA 注入标记设为 `void` 时，worker 核对驱动和 CUDA 可见的完整 UUID 集合与声明数量。CPU worker 和输入初始化容器保留禁用 GPU 的设置。
 旧 attempt 的 v1 身份按原摘要核验。新镜像与 profile 的正式模型资格通过原预检和验收流程建立。
 
 对象存储部署使用 [Helm chart](../../config/kubernetes/chart/Chart.yaml)。值文件须提供真实的 control/Web

@@ -34,6 +34,7 @@ def main():
     parser.add_argument("--report", required=True, type=Path)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--expected-renderer", choices=("nvidia", "llvmpipe"), default="nvidia")
+    parser.add_argument("--image-runtime-root", type=Path, help="Use the immutable worker image's verified interpreter bindings")
     args = parser.parse_args()
     args.data_dir = args.data_dir.resolve()
     args.report = args.report.resolve()
@@ -42,9 +43,14 @@ def main():
     args.data_dir.mkdir(parents=True)
     manager = ValidationManager(args.data_dir)
     generation = GenerationService(manager, selected_catalog)
+    settings = None
+    if args.image_runtime_root:
+        from types import SimpleNamespace
+        from local_platform.cluster_pod.catalog_worker import image_runtimes
+        settings = image_runtimes(SimpleNamespace(runtime_root=args.image_runtime_root.resolve(strict=True)))
     def admitted_catalog():
         # Offline capture admission only; runtime prerequisites remain enforced.
-        items = capture_catalog(generation.catalog())["items"]
+        items = capture_catalog(generation.catalog(), settings)["items"]
         return {"items": [dict(item, available=True) if item.get("capture_backend") == "portable"
                           and item.get("dependencies_available") else item for item in items]}
     capture = CaptureService(manager, generation, catalog=admitted_catalog)

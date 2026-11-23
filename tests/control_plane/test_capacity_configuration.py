@@ -159,6 +159,26 @@ def test_remapped_container_gpu_can_be_selected_by_local_index_or_uuid(monkeypat
         gpu.select([1])
 
 
+def test_cdi_requires_a_declared_allocation_and_matching_driver_views(monkeypatch):
+    devices = [{"index": 0, "uuid": "GPU-a"}]
+    monkeypatch.setenv("NVIDIA_VISIBLE_DEVICES", "void")
+    monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
+    monkeypatch.setattr(gpu, "_cuda_visible_uuids", lambda: {"GPU-a"})
+    monkeypatch.delenv("SIM_PLATFORM_CONTAINER_GPU_COUNT", raising=False)
+    assert gpu._visible_devices(devices) == []
+    monkeypatch.setenv("SIM_PLATFORM_CONTAINER_GPU_COUNT", "1")
+    assert gpu._visible_devices(devices) == devices
+    assert gpu._visible_devices(devices + [{"index": 1, "uuid": "GPU-b"}]) == []
+    monkeypatch.setattr(gpu, "_cuda_visible_uuids", lambda: {"GPU-b"})
+    assert gpu._visible_devices(devices) == []
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "")
+    monkeypatch.setattr(gpu, "_cuda_visible_uuids", lambda: pytest.fail("Explicitly disabled CUDA was probed"))
+    assert gpu._visible_devices(devices) == []
+    monkeypatch.setenv("NVIDIA_VISIBLE_DEVICES", "none")
+    monkeypatch.delenv("CUDA_VISIBLE_DEVICES")
+    assert gpu._visible_devices(devices) == []
+
+
 def test_cuda_ordinals_resolve_to_uuid_and_intersect_container_allocation(monkeypatch):
     values = [{'index': 4, 'uuid': 'GPU-a'}, {'index': 8, 'uuid': 'GPU-b'}]
     monkeypatch.setenv('NVIDIA_VISIBLE_DEVICES', 'GPU-b')
