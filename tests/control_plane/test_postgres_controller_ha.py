@@ -129,6 +129,7 @@ def test_write_waiting_for_lease_lock_rechecks_database_clock(postgres_credentia
                     result.append(exc.sqlstate)
 
         with lock.transaction():
+            lock.execute("SELECT epoch FROM controller_leases WHERE singleton FOR UPDATE")
             lock.execute("UPDATE controller_leases SET expires_at=clock_timestamp()+interval '200 milliseconds'")
             worker = threading.Thread(target=blocked_write)
             worker.start()
@@ -136,6 +137,46 @@ def test_write_waiting_for_lease_lock_rechecks_database_clock(postgres_credentia
             time.sleep(0.3)
         worker.join(3)
         assert result == ["P0410"] and not election.renew()
+
+
+def test_inflight_controller_write_allows_renewal_but_blocks_new_ownership(postgres_credentials):
+    credential, _ = postgres_credentials
+    with closing(ControllerLease(credential)) as primary, closing(ControllerLease(credential)) as spare:
+        term = primary.campaign()
+        primary.db.execute("SET statement_timeout='300ms'")
+        spare.db.execute("SET statement_timeout='300ms'")
+        with connect(credential) as writer, writer.transaction():
+            term.bind(writer)
+            check_write(writer)
+            assert primary.renew()
+            assert spare.campaign() is None
+            with connect(credential) as admin:
+                admin.execute("UPDATE controller_leases SET expires_at=clock_timestamp()")
+            assert spare.campaign() is None
+        replacement = spare.campaign()
+        assert replacement and replacement.epoch == term.epoch + 1
+        assert not primary.renew()
+
+
+def test_refused_freeze_does_not_scan_locked_domain_tables(postgres_credentials, tmp_path, monkeypatch):
+    from psycopg.conninfo import make_conninfo
+    from local_platform.migration.reverse import freeze_target
+    from local_platform.persistence.freeze import claim_application_root
+
+    owner = postgres_credentials[0]
+    activate(owner, empty=True)
+    monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "postgresql")
+    root = tmp_path / "control"
+    root.mkdir()
+    claim_application_root(root).close()
+    operator = tmp_path / "operator-dsn"
+    operator.write_text(make_conninfo(owner.read_text().strip(), options="-c statement_timeout=300"))
+    with closing(ControllerLease(owner)) as leader, connect(owner) as held, held.transaction():
+        assert leader.campaign()
+        held.execute("LOCK TABLE sim_runs.runs IN ACCESS EXCLUSIVE MODE")
+        with pytest.raises(RuntimeError, match="elected orchestrator"):
+            freeze_target(operator, root)
+        assert leader.renew()
 
 
 def test_freeze_requires_drained_leadership_and_preserves_the_recovery_point(postgres_credentials, tmp_path, monkeypatch):

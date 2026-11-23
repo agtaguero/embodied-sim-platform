@@ -84,9 +84,10 @@ class ControllerLease:
         self.term = None
         self.authority_open = True
 
-    def _authority_open(self):
-        state = self.db.execute("SELECT state FROM domain_authority WHERE singleton FOR SHARE").fetchone()[0]
-        self.authority_open = state in {"EMPTY", "ACTIVE"}
+    def _authority_open(self, *, campaigning=False):
+        statement = "SELECT state FROM domain_authority WHERE singleton FOR SHARE"
+        row = self.db.execute(statement + (" SKIP LOCKED" if campaigning else "")).fetchone()
+        self.authority_open = bool(row and row[0] in {"EMPTY", "ACTIVE"})
         return self.authority_open
 
     def campaign(self):
@@ -95,9 +96,13 @@ class ControllerLease:
             if not self.compatible:
                 return None
         with self.db.transaction():
-            if not self._authority_open():
+            if not self._authority_open(campaigning=True):
                 return None
-            self.db.execute("SELECT epoch FROM controller_leases WHERE singleton FOR UPDATE")
+            available = self.db.execute(
+                "SELECT epoch FROM controller_leases WHERE singleton AND expires_at<=clock_timestamp() FOR UPDATE SKIP LOCKED"
+            ).fetchone()
+            if available is None:
+                return None
             row = self.db.execute(
                 """UPDATE controller_leases SET holder=%s,epoch=epoch+1,
                        expires_at=clock_timestamp()+make_interval(secs=>%s)
@@ -112,7 +117,6 @@ class ControllerLease:
         with self.db.transaction():
             if not self._authority_open():
                 return False
-            self.db.execute("SELECT epoch FROM controller_leases WHERE singleton FOR UPDATE")
             updated = self.db.execute(
                 """UPDATE controller_leases SET expires_at=clock_timestamp()+make_interval(secs=>%s)
                    WHERE singleton AND holder=%s AND epoch=%s AND expires_at>clock_timestamp()""",
@@ -125,6 +129,10 @@ class ControllerLease:
             if self.term and not self.db.closed:
                 with self.db.transaction():
                     if self._authority_open():
+                        self.db.execute(
+                            "SELECT epoch FROM controller_leases WHERE singleton AND holder=%s AND epoch=%s FOR UPDATE",
+                            (self.holder, self.term.epoch),
+                        )
                         self.db.execute(
                             "UPDATE controller_leases SET expires_at=clock_timestamp() "
                             "WHERE singleton AND holder=%s AND epoch=%s AND expires_at>clock_timestamp()",

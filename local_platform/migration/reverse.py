@@ -19,15 +19,23 @@ from .snapshot import read_manifest, verify_snapshot
 from .tables import measure, measure_target, quote, source_tables
 
 
+def require_idle_controller(db):
+    if db.execute("SELECT 1 FROM controller_leases WHERE holder IS NOT NULL AND expires_at>clock_timestamp()").fetchone():
+        raise RuntimeError("Stop the elected orchestrator before freezing the drained authority")
+
+
 def freeze_target(credential, files):
     files = Path(files).resolve(strict=True)
     with legacy_ownership(files), connect(credential) as db, db.transaction():
         require_schema(db)
+        # Avoid queueing an exclusive authority lock behind an active controller.
+        require_idle_controller(db)
         state, instance = db.execute(
             "SELECT state,instance_id::text FROM domain_authority WHERE singleton FOR UPDATE"
         ).fetchone()
         if state not in {"ACTIVE", "FROZEN"}:
             raise RuntimeError("Only an active domain authority can be frozen")
+        require_idle_controller(db)
         from .materialize import require_instance
 
         require_instance(files, instance)
@@ -41,8 +49,6 @@ def freeze_target(credential, files):
                 ).fetchone():
                     raise RuntimeError(f"Drain {domain}.{table} before freezing the domain authority")
         db.execute("SET LOCAL search_path TO sim_platform")
-        if db.execute("SELECT 1 FROM controller_leases WHERE holder IS NOT NULL AND expires_at>clock_timestamp()").fetchone():
-            raise RuntimeError("Stop the elected orchestrator before freezing the drained authority")
         checks = (
             "SELECT 1 FROM remote_attempts WHERE cleanup_complete=0 OR objects_cleaned=0 LIMIT 1",
             "SELECT 1 FROM input_reservations LIMIT 1",
