@@ -59,6 +59,65 @@ def test_verified_subject_is_pinned_and_each_request_obeys_current_membership(po
             db.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(role)))
 
 
+def test_project_gateway_preserves_the_allowed_async_import_receipt(postgres_credentials, tmp_path):
+    import asyncio
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    import json
+    from pathlib import Path
+    from threading import Thread
+    import httpx
+    from local_platform.identity.directory import invite
+    from local_platform.identity.gateway import create_gateway
+
+    owner = postgres_credentials[0]
+    activate(owner, empty=True)
+    issuer, origin = "https://issuer.test/oidc", "https://a.workstation.test"
+    invite(owner, issuer, "tester@example.test", ["team-a"])
+    authority, request_id = str(uuid4()), "import-" + uuid4().hex
+    location = "/api/dataset-imports/" + request_id
+    observed = []
+
+    class Upstream(BaseHTTPRequestHandler):
+        def do_POST(self):
+            observed.append((self.path, self.headers.get("Prefer"), self.headers.get("Idempotency-Key"),
+                             self.rfile.read(int(self.headers["Content-Length"]))))
+            self.send_response(202)
+            self.send_header("Location", location)
+            self.send_header("X-Sim-Authority-ID", authority)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *_args):
+            pass
+
+    with HTTPServer(("127.0.0.1", 0), Upstream) as server:
+        thread = Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            token_file = tmp_path / "token"
+            token_file.write_text(uuid4().hex)
+            config = json.loads((Path(__file__).resolve().parents[2] / "config/kubernetes/invited-projects.example.json").read_text())
+            project = dict(config["projects"][0], origin=origin, upstream="http://127.0.0.1:" + str(server.server_port),
+                           authority_id=authority, token_file=str(token_file))
+            path = tmp_path / "gateway.json"
+            path.write_text(json.dumps(dict(config, issuer=issuer, projects=[project], directory_credential_file=str(owner))))
+            app = create_gateway(path)
+
+            async def submit():
+                async with app.router.lifespan_context(app):
+                    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app, client=None), base_url=origin) as api:
+                        return await api.post("/api/datasets/import", content=b"fixture", headers={
+                            "origin":origin, "x-forwarded-user":"registered-test-subject", "x-forwarded-email":"tester@example.test",
+                            "prefer":"respond-async", "idempotency-key":"first-upload"})
+
+            reply = asyncio.run(submit())
+            assert reply.status_code == 202 and reply.headers["Location"] == location
+            assert observed == [("/api/datasets/import", "respond-async", "first-upload", b"fixture")]
+        finally:
+            server.shutdown()
+            thread.join(5)
+
+
 def test_project_limits_fence_the_authority_and_reserve_concurrent_bytes(
     postgres_credentials, api_db, base_rig, controllers, objects, tmp_path, monkeypatch
 ):

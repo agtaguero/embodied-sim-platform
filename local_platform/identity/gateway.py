@@ -272,10 +272,12 @@ def create_gateway(configuration):
                 raise HTTPException(403, "该功能尚未为受邀项目开放")
             operation = matched.name
         headers = {k: v for k, v in request.headers.items() if k in REQUEST_HEADERS}
+        if method == "POST" and request.headers.get("prefer", "").strip().lower() == "respond-async":
+            headers["prefer"] = "respond-async"
         headers["accept-encoding"] = "identity"
         headers["authorization"] = "Bearer " + project.token
         headers["x-sim-expected-authority"] = project.authority_id
-        url = httpx.URL(project.upstream + path).copy_with(query=request.scope["query_string"])
+        url = httpx.URL(project.upstream + path).copy_with(query=request.scope["query_string"] or None)
         staged = None
         response = None
         try:
@@ -308,6 +310,10 @@ def create_gateway(configuration):
                     raise HTTPException(502, "固定对象版本下载未完成")
             await record(operation, response.status_code)
             exposed = {k: v for k, v in response.headers.items() if k in RESPONSE_HEADERS}
+            location = response.headers.get("location", "")
+            if (response.status_code in {200, 202} and location.startswith("/api/")
+                    and any("GET" in r.methods and r.pattern.fullmatch(location) for r in routes)):
+                exposed["location"] = location
             exposed["cache-control"] = "private, no-store"
             return StreamingResponse(
                 response.aiter_raw(),

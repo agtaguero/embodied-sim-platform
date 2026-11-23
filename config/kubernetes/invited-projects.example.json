@@ -30,6 +30,9 @@
     {"name":"run-cancel","methods":["POST"],"pattern":"/api/runs/[a-zA-Z0-9_-]+/cancel"},
     {"name":"dataset-browse","methods":["GET","HEAD"],"pattern":"/api/(datasets|data-assets)(/[a-zA-Z0-9_./-]+)?"},
     {"name":"dataset-import","methods":["POST"],"pattern":"/api/datasets/import"},
+    {"name":"dataset-import-status","methods":["GET"],"pattern":"/api/dataset-imports/import-(?:[0-9a-f]{32}|[0-9a-f]{64})"},
+    {"name":"dataset-export","methods":["POST"],"pattern":"/api/datasets/dataset-[A-Za-z0-9_-]+/exports"},
+    {"name":"dataset-export-status","methods":["GET"],"pattern":"/api/dataset-exports/export-[0-9a-f]{32}"},
     {"name":"resources-read","methods":["GET","HEAD"],"pattern":"/api/(resources|resource-files|asset-inspections|benchmark-resources)(/[a-zA-Z0-9_./-]+)?"},
     {"name":"asset-summary","methods":["POST"],"pattern":"/api/asset-capabilities/summaries"}
   ]
