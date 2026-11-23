@@ -75,9 +75,10 @@ def test_cloud_capture_options_api_preserves_qualified_quantity_without_executio
         **admission_evidence_fields(1, shortfall_reason='wall_budget_before_next_candidate'))
     catalog_fixture(monkeypatch, entry=entry, dependencies=dependencies)
     calls = []
+    checks = [{'task_id': 'catalog-task', 'phase': 'RUNNING', 'refreshing': True}]
     def catalog():
         calls.append(True)
-        return admission.get_catalog({})
+        return {**admission.get_catalog({}), 'checks': checks}
     service = admission.AdmissionCaptureService(
         SimpleNamespace(directory=tmp_path, cluster_execution=object()), None, catalog=catalog)
     service.catalog = catalog  # The target image/profile reader has returned this qualification.
@@ -88,6 +89,7 @@ def test_cloud_capture_options_api_preserves_qualified_quantity_without_executio
     service.close()
     assert response.status_code == 200 and len(calls) == 1
     value = response.json()
+    assert value['checks'] == checks
     item = value['items'][0]
     assert item['available'] is dependencies
     assert item['validation_accepted_episodes'] == 1 and item['validation_target_episodes'] == 10

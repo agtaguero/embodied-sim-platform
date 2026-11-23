@@ -17,14 +17,15 @@ class AdmissionCaptureService(CaptureService):
         # CaptureService.create/_recipe still read the fresh admission catalog.
         # Cloud options retain their target image/profile qualification.
         cloud = getattr(self.manager, 'cluster_execution', None) is not None
-        items = self.catalog()['items'] if cloud else _local_declarations()
+        catalog = self.catalog() if cloud else {'items': _local_declarations()}
         fields = ('validation_status', 'validation_accepted_episodes', 'validation_target_episodes',
                   'validation_quantity_shortfall', 'validation_note', 'preflight_required')
         return {'items': [{'id': item['id'], 'task_id': item['task_id'],
                           'available': item.get('available', False), 'reason': item.get('reason'),
                           'backend_id': item['backend_id'], 'capture_backend': item.get('capture_backend', 'portable'),
                           'controls': item.get('controls', capture_catalog.controls('portable')),
-                          **{key: item[key] for key in fields if key in item}} for item in items],
+                          **{key: item[key] for key in fields if key in item}} for item in catalog['items']],
+                'checks': catalog.get('checks', []),
                 'protocol': PROTOCOL, 'lease_seconds': LEASE_SECONDS,
                 'devices': ['keyboard_mouse', 'gamepad', 'external'],
                 'external_device_status': 'protocol_available_hardware_not_validated'}

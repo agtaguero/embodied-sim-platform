@@ -85,6 +85,26 @@ def test_cloud_capture_options_never_scan_controller_runtimes(tmp_path, monkeypa
     assert service.options() == value and len(calls) == before
 
 
+@pytest.mark.parametrize('refreshing', [True, False])
+def test_pending_or_failed_image_check_keeps_capture_disabled(tmp_path, refreshing):
+    from local_platform.generation.capture_admission import AdmissionCaptureService
+
+    status = {'task_id': 'catalog-check', 'refreshing': refreshing,
+              'error': None if refreshing else 'Image qualification unavailable'}
+    profile = SimpleNamespace(sha256='b' * 64)
+    cluster = SimpleNamespace(profile_for=lambda *a, **kw: profile,
+        display_probes=SimpleNamespace(observe=lambda *a, **kw: (status, None)),
+        executor=SimpleNamespace(configuration=SimpleNamespace(profiles={'capture': profile}, routes={})))
+    service = AdmissionCaptureService(SimpleNamespace(directory=tmp_path, cluster_execution=cluster), None)
+    try:
+        value = service.options()
+        assert value['checks'] and all(check['task_id'] == 'catalog-check' for check in value['checks'])
+        assert value['items'] and all(not item['available'] and not item['preflight_required'] for item in value['items'])
+        assert all(item['validation_status'] == ('pending' if refreshing else 'unavailable') for item in value['items'])
+    finally:
+        service.close()
+
+
 def test_capture_publication_validates_arrays_in_worker_private_directory(tmp_path):
     candidate = tmp_path / 'candidate'; candidate.mkdir()
     output = tmp_path / 'worker'; output.mkdir()

@@ -199,7 +199,7 @@ def catalog(service):
                                                     start=True, max_age=60)
                     checks.append(dict(status, route=route))
                     if result is None:
-                        items.extend({**row, 'available': False, 'dependencies_available': False,
+                        items.extend({**row, 'available': False, 'dependencies_available': False, 'preflight_required': False,
                                       'reason': status.get('error') or '正在核对目标镜像的采集能力',
                                       'validation_status': 'pending' if status['refreshing'] else 'unavailable'}
                                      for row in declared)
@@ -210,7 +210,7 @@ def catalog(service):
                 items.extend(result['items'])
             except (ValueError, RuntimeError, HTTPException) as exc:
                 reason = str(getattr(exc, 'detail', exc))[:300]
-                items.extend({**row, 'available': False, 'dependencies_available': False,
+                items.extend({**row, 'available': False, 'dependencies_available': False, 'preflight_required': False,
                               'reason': '目标镜像录制目录不可用：' + reason,
                               'validation_status': 'unavailable'} for row in declared)
         value = {'items': items, 'verification_scope': 'DISPLAY_SNAPSHOT', 'execution_backend': 'kubernetes', 'checks': checks}
