@@ -4,7 +4,6 @@ These helpers only locate current installations. Frozen model/plan identities
 must still be compared with the current runtime and revalidated after a move.
 """
 from pathlib import Path
-import os
 import re
 
 
@@ -29,14 +28,3 @@ def runtime_source(root, name):
 
 def runtime_overlay(root, name):
     return _entry(root, "overlays", name)
-
-
-def frozen_model_root():
-    location = os.environ.get("SIM_PLATFORM_FROZEN_MODEL_ROOT")
-    if location is None:
-        return None
-    root = Path(location)
-    if (not root.is_absolute() or root.resolve() != root or not root.is_dir()
-            or not os.statvfs(root).f_flag & os.ST_RDONLY):
-        raise ValueError("Frozen model assets require their canonical read-only Pod mount")
-    return root

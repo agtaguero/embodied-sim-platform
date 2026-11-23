@@ -3,9 +3,10 @@ import json
 import math
 from pathlib import Path
 
+from local_platform.native.model_mount import frozen_model_root
 from ..evaluation_protocols import digest, get_protocol, inspect_sources
 from ..native.input_identity import driver_identity, file_identity, tree_identity
-from ..runtime_paths import frozen_model_root, runtime_python
+from ..runtime_paths import runtime_python
 from .contract import VISUAL_PROTOCOL
 from .native import BOOTSTRAP, asset_root, runtime_root
 from .preflight import implementation_sources, inspect_interpreter

@@ -8,7 +8,8 @@ import json
 import os
 from pathlib import Path
 
-from ..runtime_paths import frozen_model_root, runtime_env
+from local_platform.native.model_mount import frozen_model_root
+from ..runtime_paths import runtime_env
 from local_platform.native.allocated_entry import entry_argv
 
 CATALOG = "config/runtime-specs/maniskill/ppo-checkpoints.json"

@@ -1,6 +1,7 @@
 """Fixed local model installations. Never accept executable paths from requests."""
 from pathlib import Path
-from local_platform.runtime_paths import frozen_model_root, runtime_python, runtime_source
+from local_platform.native.model_mount import frozen_model_root
+from local_platform.runtime_paths import runtime_python, runtime_source
 from local_platform.integration.native_profile import IO_PROFILE
 
 ROOT = Path(__file__).resolve().parents[2]
