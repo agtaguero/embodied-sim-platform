@@ -19,7 +19,6 @@ from local_platform.persistence.postgres import connect
 
 class DatasetImports:
     scope = "dataset_import"
-    handler = "cli.dataset_transfer"
 
     def __init__(self, service):
         self.service = service
@@ -56,11 +55,10 @@ class DatasetImports:
                 if previous[0] != checksum:
                     raise HTTPException(409, "同一导入幂等键已用于另一份 ZIP")
             else:
-                profile = self.runner.executor.resolve_profile(self.scope, self.handler)
-                invocation = self.service.import_invocation(request_id, preview="dataset.preview" in profile.handlers)
+                profile, handler, invocation = self.service.import_worker_request(request_id, include_preview=True)
                 with admission_errors(), BusinessQueue(self.store).reserve("task:" + self.scope, request_id,
                                    queue_wait_seconds=profile.budget("queue_wait_seconds", None)):
-                    request = self.runner.freeze_object_request(self.handler, invocation, profile, {"archive.zip": archive})
+                    request = self.runner.freeze_object_request(handler, invocation, profile, {"archive.zip": archive})
                     with self.store.unit_of_work() as work:
                         receipt = work.tasks.accept("default", "team", document_digest([self.scope, request_id]),
                                                     self.scope, request_id, request)

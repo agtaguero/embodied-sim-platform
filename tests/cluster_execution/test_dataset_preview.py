@@ -1,6 +1,9 @@
 import hashlib
 import io
+import json
 import os
+import subprocess
+import sys
 import threading
 from types import SimpleNamespace
 
@@ -113,3 +116,35 @@ def test_cloud_preview_never_decodes_arrays_on_controller_and_invalidates_cache(
     preview.frame('dataset', 'candidate-000000', 1, 'obs__rgb')
     assert calls == ['metadata', 'frames', 'frames', 'frames']
     assert closed == calls
+
+
+@pytest.mark.parametrize("changed_code", [False, True])
+def test_import_worker_seals_inspection_for_the_exact_import(dataset, tmp_path, changed_code):
+    from local_platform.data_assets.dataset import export_dataset
+    from local_platform.data_assets.dataset_inspection import code_identity
+
+    archive, output = tmp_path / "trajectory.zip", tmp_path / "import-output"
+    export_dataset(dataset, archive)
+    request = {"operation": "import_inspected", "archive": str(archive), "output": str(output),
+               "import_id": "import-short", "families": {}, "aliases": {}, "initial_preview": True,
+               "inspection_sha256": "0" * 64 if changed_code else code_identity()}
+    source, response = tmp_path / "request.json", tmp_path / "response.json"
+    source.write_text(json.dumps(request))
+    worker = subprocess.run([sys.executable, "-B", "-m", "local_platform.cluster_pod.dataset_transfer",
+                             source, response], env={**os.environ, "SIM_PLATFORM_MEMORY_MIB": "2048",
+                                                     "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"},
+                            capture_output=True, text=True)
+    if changed_code:
+        assert worker.returncode != 0 and "code differs" in worker.stderr
+        assert not response.exists()
+        return
+    assert worker.returncode == 0, worker.stderr
+    value = json.loads(response.read_bytes())
+    report = output / "inspection.json"
+    assert hashlib.sha256(report.read_bytes()).hexdigest() == value["inspection_sha256"]
+    inspection = json.loads(report.read_bytes())["result"]
+    assert inspection["manifest"] == value["manifest"]
+    assert inspection["implementation_sha256"] == code_identity()
+    assert {row["format"] for row in inspection["files"]} == {
+        "npz", "local-generation-dataset.v1", "local-generation-episode.v1"}
+    assert len(value["initial_preview"]["frames"]) == 3

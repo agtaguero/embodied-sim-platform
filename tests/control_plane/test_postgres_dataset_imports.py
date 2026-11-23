@@ -5,6 +5,7 @@ import hashlib
 import json
 import secrets
 
+import pytest
 from fastapi.testclient import TestClient
 
 from local_platform.app.split_api import create_api
@@ -18,12 +19,16 @@ api_db = split.api_db
 base_rig = split.base_rig
 
 
+@pytest.mark.parametrize("inspection", ["legacy", "shared", "separate"])
 def test_import_zip_receipt_is_atomic_and_replayable_across_public_replicas(
-        api_db, base_rig, objects, postgres_credentials, monkeypatch, tmp_path):
+        api_db, base_rig, objects, postgres_credentials, monkeypatch, tmp_path, inspection):
     activate(postgres_credentials[0], empty=True)
     config, path = split.split_config(base_rig, tmp_path)
-    profile = replace(base_rig.profile, handlers=("cli.dataset_transfer", "dataset.preview"))
-    config = replace(config, profiles={profile.id: profile}, routes={"dataset_import": profile.id},
+    handlers = ("cli.dataset_transfer", "dataset.preview", "dataset.inspect")
+    profile = replace(base_rig.profile, handlers=handlers if inspection == "legacy" else (*handlers, "dataset.import_inspected"))
+    inspector = replace(profile, id="separate-inspection", handlers=("dataset.inspect",)) if inspection == "separate" else profile
+    config = replace(config, profiles={profile.id: profile, inspector.id: inspector},
+                     routes={"dataset_import": profile.id, "dataset_inspection": inspector.id},
                      artifact_backend="s3", volumes=(), controller_input_root=None, controller_output_root=None)
     doc = asdict(config)
     path.write_text(json.dumps({**doc, "schema": "sim-platform-cluster.v1", "profiles": list(doc["profiles"].values())}))
@@ -54,6 +59,15 @@ def test_import_zip_receipt_is_atomic_and_replayable_across_public_replicas(
             assert db.execute("SELECT task_id::text,archive_sha256 FROM dataset_import_requests").fetchall() == [
                 (first["task_id"], hashlib.sha256(archive).hexdigest())]
             assert db.execute("SELECT count(*) FROM tasks WHERE scope='dataset_import'").fetchone() == (1,)
+            frozen = json.loads(db.execute("SELECT spec FROM tasks WHERE id=%s", (first["task_id"],)).fetchone()[0])
+            request = frozen["payload"]["invocation"]["request"]
+            assert request["import_id"] == first["id"] and request["initial_preview"]
+            if inspection == "shared":
+                from local_platform.data_assets.dataset_inspection import code_identity
+
+                assert frozen["handler"] == "dataset.import_inspected" and request["inspection_sha256"] == code_identity()
+            else:
+                assert frozen["handler"] == "cli.dataset_transfer" and "inspection_sha256" not in request
             assert db.execute("SELECT count(*) FROM input_reservations").fetchone() == (0,)
             assert db.execute("SELECT has_column_privilege(%s,'dataset_import_requests','dataset_id','UPDATE')",
                               (api_db[1],)).fetchone() == (False,)

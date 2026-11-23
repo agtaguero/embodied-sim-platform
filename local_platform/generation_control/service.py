@@ -261,14 +261,19 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             for job_id in remote_recovery:
                 self.queue.put(job_id)
 
-    def _link_dataset(self, manifest):
+    def _link_dataset(self, manifest, *, inspection_receipt=None):
         """Recoverable metadata registration never repeats native generation."""
         if self.dataset_assets is None or not manifest.get("accepted_episodes"):
             return {}
         try:
-            binding = self.dataset_assets.ensure_published(manifest)
+            if inspection_receipt is None:
+                binding = self.dataset_assets.ensure_published(manifest)
+            else:
+                binding = self.dataset_assets.ensure_published(manifest, receipt=inspection_receipt)
             changes = {"data_asset_binding": binding, "data_asset_registration_error": None}
         except (HTTPException, OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
+            if inspection_receipt is not None:
+                raise
             changes = {"data_asset_binding": None,
                        "data_asset_registration_error": str(exc.detail if isinstance(exc, HTTPException) else exc)[:1200]}
         return self._record_dataset_binding(manifest, changes)
@@ -1354,11 +1359,30 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             request["initial_preview"] = True
         return {"request": request, "result_path": {"$output": "result.json"}}
 
+    def import_worker_request(self, import_id, *, include_preview):
+        cluster = self.manager.cluster_execution
+        handler = "cli.dataset_transfer"
+        profile = cluster.profile_for(handler, route="dataset_import")
+        invocation = self.import_invocation(import_id, preview=include_preview and "dataset.preview" in profile.handlers)
+        if self.dataset_assets is not None and "dataset.import_inspected" in profile.handlers and "dataset.inspect" in profile.handlers:
+            inspector = cluster.profile_for("dataset.inspect", route="dataset_inspection")
+            if inspector.id == profile.id and inspector.sha256 == profile.sha256:
+                from local_platform.data_assets.dataset_inspection import code_identity
+
+                handler = "dataset.import_inspected"
+                invocation["request"].update(operation="import_inspected", inspection_sha256=code_identity())
+        return profile, handler, invocation
+
     def publish_import(self, result, archive_sha256):
         value = result.result["value"]
         manifest = value["manifest"]
         if manifest.get("source_archive_sha256") != archive_sha256:
             raise ValueError("Remote import belongs to different input bytes")
+        inspection_receipt = None
+        if result.attempt["envelope"].get("handler") == "dataset.import_inspected":
+            if self.dataset_assets is None:
+                raise ValueError("This import requires its registered dataset inspection")
+            inspection_receipt = self.dataset_assets.import_inspection_receipt(result, manifest)
         destination = safe_path(self.datasets, manifest["id"])
         prefix = "data/datasets/" + manifest["id"]
         with self.lock:
@@ -1376,16 +1400,17 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 result.verify_tree(prefix, destination)
             else:
                 result.copy_tree(prefix, destination)
-        return {**manifest, **self._link_dataset(manifest)}
+        binding = self._link_dataset(manifest, inspection_receipt=inspection_receipt)
+        return {**manifest, **binding}
 
     def import_archive(self, archive):
         """Validate untrusted ZIP/NPZ in a separate bounded CPU process."""
         import_id = identifier("import")
         if getattr(self.manager, "cluster_execution", None) is not None:
             from local_platform.cluster_execution.runner import RemoteWorkerRunner
+            profile, handler, invocation = self.import_worker_request(import_id, include_preview=False)
             result = RemoteWorkerRunner(self.manager.cluster_execution).run("dataset_import", import_id,
-                "cli.dataset_transfer", self.import_invocation(import_id),
-                inputs={"archive.zip": Path(archive)}, route="dataset_import", cancelled=self.stop.is_set)
+                handler, invocation, inputs={"archive.zip": Path(archive)}, profile=profile, cancelled=self.stop.is_set)
             try:
                 return self.publish_import(result, file_digest(archive))
             finally:

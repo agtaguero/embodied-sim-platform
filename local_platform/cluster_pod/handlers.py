@@ -21,6 +21,7 @@ CLI_MODULES = MappingProxyType({
     "cli.dataset_import": "local_platform.generation.worker",
     "cli.dataset_export": "local_platform.generation.export_worker",
     "dataset.inspect": "local_platform.data_assets.dataset_inspection",
+    "dataset.import_inspected": "local_platform.cluster_pod.dataset_transfer",
     "cli.dataset_transfer": "local_platform.cluster_pod.dataset_transfer",
     "cli.resource_inspection": "local_platform.asset_inspection.worker",
     "cli.resource_execution": "local_platform.resource_execution.entrypoint",
@@ -52,7 +53,7 @@ NATIVE_SERVICES = MappingProxyType({
 HANDLERS = frozenset((*CLI_MODULES, "service.native", "service.native_preflight", "service.native_catalog", "service.model_qualification", "service.evaluation", "service.evaluation_preflight", "service.external_validation", "service.resource_evaluation", "service.resource_evaluation_preflight",
                       "generation.freeze", "generation.catalog", "generation.publish", "dataset.preview", "dataset.export_capabilities", "capture.freeze", "capture.catalog", "capture.publish", "capture", "runtime.probe", "runtime.resource_evaluation", "system.resource_probe"))
 POSITIONAL_REQUEST = frozenset({"cli.resource_inspection", "cli.resource_execution", "cli.resource_evaluation",
-    "cli.scene_composition", "cli.composed_tasks", "cli.data_composition", "cli.data_acquisition", "cli.dataset_export", "cli.dataset_transfer", "dataset.inspect"})
+    "cli.scene_composition", "cli.composed_tasks", "cli.data_composition", "cli.data_acquisition", "cli.dataset_export", "cli.dataset_transfer", "dataset.inspect", "dataset.import_inspected"})
 
 
 def source_files(root=None):

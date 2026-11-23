@@ -6,7 +6,7 @@ import sys
 import threading
 from types import SimpleNamespace
 
-from local_platform.data_assets.dataset import atomic_json, export_dataset, read_json
+from local_platform.data_assets.dataset import atomic_json, export_dataset, file_digest, read_json
 
 
 def transfer(request):
@@ -16,7 +16,10 @@ def transfer(request):
             raise ValueError("Invalid dataset download contract")
         export_dataset(Path(request["directory"]), Path(request["output"]))
         return {"ok": True}
-    if (operation != "import" or set(request) - {"initial_preview"} != {"operation", "archive", "output", "import_id", "families", "aliases"}
+    required = {"operation", "archive", "output", "import_id", "families", "aliases"}
+    if operation == "import_inspected":
+        required.add("inspection_sha256")
+    if (operation not in {"import", "import_inspected"} or set(request) - {"initial_preview"} != required
             or type(request.get("initial_preview", False)) is not bool):
         raise ValueError("Invalid dataset import contract")
     from local_platform.generation.worker import constrain_import_memory
@@ -37,6 +40,14 @@ def transfer(request):
                             pass_fds=(), assert_current=lambda: None)
     manifest = service._import_archive(Path(request["archive"]), request["import_id"], lease)
     result = {"ok": True, "manifest": manifest, "families": service._families(), "aliases": service._family_aliases()}
+    if operation == "import_inspected":
+        from local_platform.data_assets.dataset_inspection import run
+
+        inspection = run({"directory": service.datasets / manifest["id"], "dataset_id": manifest["id"],
+                          "manifest_sha256": manifest["sha256"], "implementation_sha256": request["inspection_sha256"]})
+        report = root / "inspection.json"
+        atomic_json(report, {"ok": True, "result": inspection})
+        result["inspection_sha256"] = file_digest(report)
     if request.get("initial_preview"):
         result["initial_preview"] = initial_preview(service.datasets / manifest["id"], manifest)
     return result

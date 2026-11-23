@@ -136,6 +136,27 @@ class PublishedDatasetAssets:
                     'image_digest': envelope['image_digest'], 'implementation_sha256': identity}
                 return inspection, receipt
 
+    def import_inspection_receipt(self, verified, manifest):
+        from .dataset_inspection import code_identity
+
+        attempt = verified.attempt
+        envelope = attempt['envelope']
+        request = envelope['payload']['invocation']['request']
+        profile = self._cluster().profile_for('dataset.inspect', route='dataset_inspection')
+        identity = code_identity()
+        value = verified.result['value']
+        if (attempt['scope'] != 'dataset_import' or envelope['handler'] != 'dataset.import_inspected'
+                or request.get('operation') != 'import_inspected' or request.get('import_id') != attempt['run_id']
+                or request.get('inspection_sha256') != identity or value['manifest'] != manifest
+                or (envelope['profile_id'], envelope['profile_sha256'], envelope['image_digest'])
+                   != (profile.id, profile.sha256, profile.image)
+                or value.get('inspection_sha256') != verified.file_row('data/inspection.json')['sha256']):
+            raise ValueError('Imported inspection differs from its frozen work or report')
+        verified.assert_current()
+        return {'attempt_id': attempt['attempt_id'], 'result_sha256': attempt['result_sha256'],
+                'profile_id': profile.id, 'profile_sha256': profile.sha256,
+                'image_digest': profile.image, 'implementation_sha256': identity}
+
     def _sealed_inspection(self, dataset_id, manifest_sha256, receipt):
         from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
         from .dataset_inspection import code_identity
@@ -152,7 +173,17 @@ class PublishedDatasetAssets:
             raise ValueError('Dataset inspection receipt changed')
         handle = RemoteHandle(runner, attempt)
         with runner.verify(handle, attempt) as verified:
-            response = verified.json('inspection.json', 32 * 1024**2)
+            if attempt['scope'] == 'dataset_import':
+                manifest = verified.result['value']['manifest']
+                if (manifest['id'] != dataset_id or manifest['sha256'] != manifest_sha256
+                        or self.import_inspection_receipt(verified, manifest) != receipt):
+                    raise ValueError('Inspection belongs to another dataset import')
+                report = 'data/inspection.json'
+            elif attempt['scope'] == 'dataset_inspection':
+                report = 'inspection.json'
+            else:
+                raise ValueError('Attempt was not an enrolled dataset inspection')
+            response = verified.json(report, 32 * 1024**2)
             value = response['result']
             if not response.get('ok') or value.get('implementation_sha256') != receipt['implementation_sha256']:
                 raise ValueError('Dataset inspection report changed')
@@ -245,7 +276,7 @@ class PublishedDatasetAssets:
                 result[key] = [PublishedDatasetAssets._resource_refs(entry) for entry in item if isinstance(entry, dict)]
         return result
 
-    def ensure_published(self, manifest, *, name=None):
+    def ensure_published(self, manifest, *, name=None, receipt=None):
         dataset_id, manifest_sha256 = manifest["id"], manifest["sha256"]
         with self._checking(dataset_id):
             with self.lock, self.data_assets.repository.lock:
@@ -255,7 +286,7 @@ class PublishedDatasetAssets:
                     raise HTTPException(409, "数据集 ID 已绑定另一不可变清单")
                 expected = (self.data_assets._version(db, existing["version_id"])["descriptor"]["files"]
                             if existing else None)
-            state, inspection = self._state(dataset_id, manifest_sha256, expected)
+            state, inspection = self._state(dataset_id, manifest_sha256, expected, receipt=receipt, metadata_only=receipt is not None)
             if inspection is None:
                 raise HTTPException(409, state["errors"][0])
             return self._associate_inspection(manifest, state, inspection, name=name)

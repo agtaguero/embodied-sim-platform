@@ -97,6 +97,51 @@ def test_remote_inspection_is_rejected_inside_metadata_transaction(cloud_dataset
     assert not calls
 
 
+def test_import_inspection_reuses_only_the_fenced_sealed_report(services, remote, monkeypatch):  # noqa: F811
+    from hashlib import sha256
+    from fastapi import HTTPException
+    from local_platform.cluster_execution.runner import RemoteHandle
+    from tests.cluster_execution.sealed_result import sealed_probe_result
+
+    generation, assets, bridge = services
+    manifest = published(generation, imported=True)
+    runner, store = remote
+    profile = ClusterProfile('import-cpu', 'image@sha256:' + 'e' * 64,
+                             ('dataset.inspect', 'dataset.import_inspected'), Resources(1, 512, 0, 1024))
+    cluster = SimpleNamespace(executor=runner.executor, profile_for=lambda handler, route: profile)
+    monkeypatch.setattr(generation.manager, 'cluster_execution', cluster, raising=False)
+    identity = dataset_inspection.code_identity()
+    inspection = dataset_inspection.run(dict(directory=generation.datasets / manifest['id'], dataset_id=manifest['id'],
+                                            manifest_sha256=manifest['sha256'], implementation_sha256=identity))
+    report = {'ok': True, 'result': inspection}
+    attempt = dict(scope='dataset_import', run_id='import-1', attempt_id='attempt-1', fencing_token=1,
+                   pod_uid='pod-1', state='succeeded', cleanup_complete=True, cancelled_at=None,
+                   envelope={'handler': 'dataset.import_inspected', 'profile_id': profile.id, 'profile_sha256': profile.sha256,
+                             'image_digest': profile.image, 'requirements': profile.resources.to_dict(),
+                             'payload': {'invocation': {'request': {'operation': 'import_inspected', 'import_id': 'import-1',
+                                                                   'inspection_sha256': identity}}}})
+    value = {'manifest': manifest, 'inspection_sha256': sha256(canonical(report)).hexdigest()}
+    attempt['result'] = sealed_probe_result(runner.configuration, attempt, worker_value=value,
+                                            output_files={'data/inspection.json': report})
+    attempt['result_sha256'] = digest(attempt['result'])
+    store.rows.append(attempt)
+    with runner.verify(RemoteHandle(runner, attempt), attempt) as verified:
+        receipt = bridge.import_inspection_receipt(verified, manifest)
+        artifact = verified.path('data/inspection.json')
+    binding = bridge.ensure_published(manifest, receipt=receipt)
+    with assets.repository.transaction() as db:
+        bridge.require_available(db, binding['version_id'])
+    assert len(store.rows) == 1
+    attempt['envelope']['payload']['invocation']['request']['import_id'] = 'different-import'
+    with pytest.raises(HTTPException, match='409'):
+        bridge.ensure_published(manifest, receipt=receipt)
+    attempt['envelope']['payload']['invocation']['request']['import_id'] = 'import-1'
+    artifact.write_bytes(b'{}')
+    with pytest.raises(HTTPException, match='409'):
+        bridge.ensure_published(manifest, receipt=receipt)
+    assert len(store.rows) == 1
+
+
 def test_fixed_dataset_inspector_rejects_wrong_code_and_corrupt_arrays(services):  # noqa: F811 - imported pytest fixture
     generation, _, _ = services
     manifest = published(generation)

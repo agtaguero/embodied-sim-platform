@@ -25,6 +25,7 @@
     "generation.publish": "cpu-data",
     "capture.publish": "cpu-data",
     "dataset.inspect": "cpu-data",
+    "dataset.import_inspected": "cpu-data",
     "dataset.preview": "cpu-data",
     "dataset.export_capabilities": "cpu-data",
     "cli.resource_inspection": "cpu-inspection",
@@ -202,6 +203,7 @@
         "generation.publish",
         "capture.publish",
         "dataset.inspect",
+        "dataset.import_inspected",
         "dataset.preview",
         "dataset.export_capabilities"
       ],
