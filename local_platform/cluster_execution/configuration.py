@@ -79,6 +79,23 @@ class GPUClass:
                        for k, v in self.node_selector.items())):
             raise ValueError("GPU class requires product and exclusive-pool node selectors")
 
+    def verified_device_count(self, node):
+        """Verify a node against the same whole-device contract used at admission."""
+        labels = node.get("metadata", {}).get("labels", {})
+        try:
+            physical = int(labels["nvidia.com/gpu.count"])
+            exposed = int(node["status"]["capacity"][self.resource_name])
+            memory = int(labels["nvidia.com/gpu.memory"])
+            replicas = int(labels.get("nvidia.com/gpu.replicas", "1"))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("GPU node lacks verified physical count and memory metadata") from exc
+        if (any(labels.get(key) != value for key, value in self.node_selector.items())
+                or physical < 1 or exposed != physical or replicas != 1 or memory < self.memory_mib
+                or labels.get("nvidia.com/gpu.sharing-strategy") not in {None, "none", "exclusive"}
+                or labels.get("nvidia.com/mig.strategy") not in {None, "none"}):
+            raise ValueError("GPU class exposes shared, heterogeneous or insufficient devices")
+        return physical
+
 
 @dataclass(frozen=True)
 class ClusterProfile:

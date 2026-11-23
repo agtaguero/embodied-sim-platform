@@ -12,6 +12,7 @@ from .domain import DOMAIN_FILES
 
 def grant_api_role(credential, role):
     privileges = (
+        "EXECUTE ON FUNCTION storage_admission_open()",
         "INSERT,UPDATE(document),DELETE ON sim_resources.asset_inspections",
         "INSERT,UPDATE(document) ON sim_resources.asset_inspection_cleanup",
         "INSERT ON sim_resources.asset_inspection_geometry",
@@ -106,6 +107,7 @@ def grant_controller_role(credential, role):
         names = sql.SQL(",").join(sql.Identifier("sim_platform", name) for name in tables.split())
         db.execute(sql.SQL("GRANT INSERT,UPDATE,DELETE ON {} TO {}").format(names, principal))
         for privilege in (
+            "EXECUTE ON FUNCTION storage_admission_open()",
             "UPDATE(singleton) ON domain_authority",
             "UPDATE(holder,epoch,expires_at) ON controller_leases",
             "EXECUTE ON FUNCTION business_slots(text,integer,boolean),expire_domain_business_source(uuid)",
@@ -117,6 +119,14 @@ def grant_controller_role(credential, role):
             db.execute(sql.SQL("GRANT " + privilege + " TO {}").format(principal))
 
 
+def grant_storage_monitor(credential, role):
+    principal = sql.Identifier(role)
+    with connect(credential) as db, db.transaction():
+        require_schema(db)
+        db.execute(sql.SQL("GRANT USAGE ON SCHEMA sim_platform TO {}").format(principal))
+        db.execute(sql.SQL("GRANT EXECUTE ON FUNCTION report_workstation_storage(uuid,bigint) TO {}").format(principal))
+
+
 if __name__ == "__main__":
     import argparse
 
@@ -125,8 +135,11 @@ if __name__ == "__main__":
     role = parser.add_mutually_exclusive_group(required=True)
     role.add_argument("--api-role")
     role.add_argument("--controller-role")
+    role.add_argument("--storage-monitor-role")
     args = parser.parse_args()
     if args.api_role:
         grant_api_role(args.credential_file, args.api_role)
-    else:
+    elif args.controller_role:
         grant_controller_role(args.credential_file, args.controller_role)
+    else:
+        grant_storage_monitor(args.credential_file, args.storage_monitor_role)

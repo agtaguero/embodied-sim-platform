@@ -96,7 +96,14 @@ class PostgresAttemptDatabase:
                 self.connection.execute(
                     "SELECT 1 FROM remote_attempts WHERE attempt_id=%s FOR UPDATE", (attempt_id,)
                 )
-            yield
+            from psycopg import Error
+            try:
+                yield
+            except Error as exc:
+                if exc.sqlstate == "P0503" and exc.diag.message_primary == "STORAGE_ADMISSION_PAUSED":
+                    from .errors import AdmissionPaused
+                    raise AdmissionPaused("STORAGE_ADMISSION_PAUSED") from exc
+                raise
 
     def execute(self, statement, parameters=()):
         # Only static ledger SQL uses these positional placeholders. Parameter

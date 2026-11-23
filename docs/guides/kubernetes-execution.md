@@ -346,3 +346,33 @@ worker 访问存储与 TLS 回调服务，也允许编排器按当前 Pod 身份
 对象模式从已封存版本重建编排器的本地文件。在读取或发布期间持有对应 revision 的读锁。达到高水位时，优先回收最久未使用且没有读者的 revision。默认高、低水位分别为 85% 和 70%，可用 `SIM_PLATFORM_OBJECT_CACHE_HIGH_PERCENT`、`SIM_PLATFORM_OBJECT_CACHE_LOW_PERCENT` 调整。chart 将 Pod 的 ephemeral-storage limit 和缓存卷上限传入进程，使用两者及文件系统容量的最小值。固定版本超过高水位或读者占满容量时，回收该副本的空间后再试。
 
 API 与主备编排器分别在集群内的 `/metrics` 提供 Prometheus 文本。API 记录路由类别、状态码、返回响应头的耗时。编排器记录选主 epoch 与租约余量、排队和执行阶段年龄、watch 重列、限流和回收、封存发布、数据库连接和缓存水位。抓取目标为各 Pod，监控来源通过 `networkPolicy.monitoringPeers` 配置。任务级定位从公开任务事件和 attempt 详情进入。联合恢复步骤见[本地开发指南](local-development.md)。
+
+### 工作站持久盘和接单水位
+
+在宿主获取实际挂载 UUID。启动 PostgreSQL、对象存储或节点前，在服务的
+`ExecStartPre` 中运行挂载校验。将 `--directory` 指向预先创建的专用目录。
+独立盘联合备份同时传入 `--distinct-mount` 和 `--distinct-uuid`。
+
+```bash
+python -m scripts.dev.check_workstation_disk --mount "$DATA_MOUNT" --uuid "$DATA_UUID" \
+  --directory "$POSTGRES_DIR" --directory "$OBJECT_DIR" \
+  --stop-bytes "$STOP_BYTES" --warn-bytes "$WARN_BYTES"
+```
+
+Schema 11 允许管理员在 `sim_platform.workstation_storage_guard` 登记一条存储策略，
+填写 `expected_uuid`、`stop_bytes`、`warn_bytes` 和 `heartbeat_seconds`。
+给单独的监测账号执行 `python -m local_platform.persistence.access --credential-file
+<管理员连接文件> --storage-monitor-role <角色>`。以小于心跳期限的间隔定时执行上述检查，
+增加 `--report-to <监测账号连接文件>`。UUID 不符、目录不可写、水位低于停止线或
+心跳过期时，数据库停止新准入和待执行工作的派发。已接收任务仍可读取或取消。正常
+观测恢复后重新派发，警戒线以内的可用容量由检查程序的 `below_warning` 字段报告。
+
+### 从节点可分配资源校准执行池
+
+`python -m scripts.dev.configure_cluster_pools` 需要独立的 `--kubeconfig`、
+`--node-selector`、`--config`（实际 profile 配置或 JSON Helm values）及
+`--reserve-cpu`、`--reserve-memory-mib`、`--reserve-ephemeral-mib`。
+先读取结果，再以 `--apply-to <运维数据库连接文件>` 更新专属 CPU/GPU 池。
+工具按 Ready、可调度、污点、节点亲和性、整卡和能力档最大请求量核算，并给可用
+CPU 档预留一个同时派发的名额。它适用于独占的任务资源池；额外驻留负载应计入
+每节点预留量。新增、下线或调整节点后，重新核算。Pod 落点由 Kubernetes 调度。

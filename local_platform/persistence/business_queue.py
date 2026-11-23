@@ -134,7 +134,7 @@ class BusinessQueue:
         with self.store.unit_of_work():
             item = self.db.execute(
                 """SELECT * FROM business_work WHERE lane=%s AND (%s::text IS NULL OR source_id=%s)
-                AND (state='QUEUED' AND queue_deadline_at>clock_timestamp()
+                AND (state='QUEUED' AND queue_deadline_at>clock_timestamp() AND storage_admission_open()
                     OR state IN ('DISPATCHED','ACTIVE') AND claimed_by IS DISTINCT FROM %s)
                 ORDER BY enqueued_at,id LIMIT 1 FOR UPDATE SKIP LOCKED""",
                 (lane, source, source, owner),

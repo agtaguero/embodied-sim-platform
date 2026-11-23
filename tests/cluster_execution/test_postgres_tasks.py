@@ -84,6 +84,43 @@ def concurrent(operations):
         return list(pool.map(run, operations))
 
 
+def test_enrolled_disk_controls_admission_dispatch_and_replay(controllers, postgres_credentials):
+    from uuid import uuid4
+    from local_platform.persistence.business_queue import BusinessQueue
+    from local_platform.migration.importer import activate
+    from local_platform.persistence.postgres import connect
+
+    credential, _ = postgres_credentials
+    activate(credential, empty=True)
+    first, second = controllers
+    volume = uuid4()
+    with connect(credential) as admin:
+        existing = create(first, 'before-enrollment').json()
+        owner = str(uuid4())
+        business = BusinessQueue(second.store)
+        admin.execute("""INSERT INTO business_work(project_id,lane,source_id,round,state,queue_deadline_at,charged)
+                         VALUES ('default','generation','already-queued',1,'QUEUED',clock_timestamp()+interval '1 hour',false)""")
+        admin.execute('INSERT INTO workstation_storage_guard(expected_uuid,stop_bytes,warn_bytes,heartbeat_seconds) VALUES(%s,100,200,30)', (volume,))
+        for sample in ((None, None), (uuid4(), 500), (volume, 99)):
+            admin.execute('SELECT report_workstation_storage(%s,%s)', sample)
+            refused = create(second, 'await-storage')
+            assert refused.status_code == 503 and refused.json()['detail'] == 'STORAGE_ADMISSION_PAUSED'
+            assert create(second, 'before-enrollment').json() == existing
+            assert second.store.prepare_queued('tests') is None
+            assert business.claim('generation', owner, source='already-queued') is None
+            assert admin.execute('SELECT count(*) FROM tasks').fetchone() == (1,)
+            assert admin.execute('SELECT count(*) FROM remote_runs').fetchone() == (1,)
+        cancelled = cancel(first, existing, 'cancel-during-low-storage')
+        assert cancelled.status_code == 202 and cancelled.json()['status'] == 'CANCELLED'
+        admin.execute('SELECT report_workstation_storage(%s,150)', (volume,))
+        assert business.claim('generation', owner, source='already-queued')['state'] == 'DISPATCHED'
+        assert create(first, 'await-storage').status_code == 202
+        admin.execute("UPDATE workstation_storage_guard SET observed_at=clock_timestamp()-interval '31 seconds'")
+        assert second.store.prepare_queued('tests') is None
+        admin.execute('SELECT report_workstation_storage(%s,500)', (volume,))
+        assert second.store.prepare_queued('tests')['run_id'] == 'await-storage'
+
+
 def test_public_idempotency_capacity_revision_and_restart(controllers):
     first, second = controllers
     first.store.db.execute("UPDATE queue_limits SET capacity=2")

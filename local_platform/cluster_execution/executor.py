@@ -283,19 +283,10 @@ class ClusterExecutor(AttemptProtocol):
         if not nodes:
             raise ClusterUnavailable("No nodes advertise the trusted exclusive GPU allocation class")
         for node in nodes:
-            labels = node.get("metadata", {}).get("labels", {})
             try:
-                physical = int(labels["nvidia.com/gpu.count"])
-                exposed = int(node["status"]["capacity"][gpu.resource_name])
-                memory = int(labels["nvidia.com/gpu.memory"])
-                replicas = int(labels.get("nvidia.com/gpu.replicas", "1"))
-            except (KeyError, TypeError, ValueError) as exc:
-                raise ClusterUnavailable("GPU node lacks verified physical count and memory metadata") from exc
-            if (any(labels.get(key) != value for key, value in gpu.node_selector.items())
-                    or physical < 1 or exposed != physical or replicas != 1 or memory < gpu.memory_mib
-                    or labels.get("nvidia.com/gpu.sharing-strategy") not in {None, "none", "exclusive"}
-                    or labels.get("nvidia.com/mig.strategy") not in {None, "none"}):
-                raise ClusterUnavailable("GPU class exposes shared, heterogeneous or insufficient devices")
+                gpu.verified_device_count(node)
+            except ValueError as exc:
+                raise ClusterUnavailable(str(exc)) from exc
 
     def submit(self, scope, run_id, *, handler, payload, profile_id, retry=False):
         request = self.frozen_request(handler=handler, payload=payload, profile_id=profile_id)
