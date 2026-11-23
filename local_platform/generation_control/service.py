@@ -50,6 +50,13 @@ def _official_ppo_horizon(recipe):
     return int(ppo_profile(provider_registration(provider)["module"])["horizon"])
 
 
+def _ppo_budget_reason(recipe, request):
+    horizon = _official_ppo_horizon(recipe)
+    if horizon is not None and request["max_steps"] < horizon:
+        return f"官方 PPO 先完整执行 {horizon} 步原生时域再截取到最后一次成功，max_steps 不能少于 {horizon}"
+    return None
+
+
 def _official_mimicgen_lineage(recipe):
     if recipe.get("method") != "DEMO_AUGMENT" or recipe.get("source_kind") != "official":
         return None
@@ -436,9 +443,9 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             execution = recipe.get("execution", {})
             if not isinstance(execution.get("python"), str) or not Path(execution.get("python", "")).is_absolute():
                 reasons.append("生成运行时没有冻结的 Python 解释器")
-            horizon = _official_ppo_horizon(recipe)
-            if horizon is not None and request["max_steps"] < horizon:
-                reasons.append(f"官方 PPO 先完整执行 {horizon} 步原生时域再截取到最后一次成功，max_steps 不能少于 {horizon}")
+            budget_reason = _ppo_budget_reason(recipe, request)
+            if budget_reason:
+                reasons.append(budget_reason)
             source = None
             method = str(recipe.get("method", "")).upper()
             dataset_replay = method == "SOURCE_REPLAY" and recipe.get("source_kind") == "dataset"
@@ -547,6 +554,9 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             raise HTTPException(409, "生成计划摘要无效")
         if plan["status"] != "READY":
             raise HTTPException(409, "生成计划被阻止：" + "；".join(plan["reasons"]))
+        budget_reason = _ppo_budget_reason(plan["recipe"], plan["request"])
+        if budget_reason:
+            raise HTTPException(409, budget_reason)
         cluster = getattr(self.manager, "cluster_execution", None)
         if cluster is not None:
             binding = plan.get("cluster")

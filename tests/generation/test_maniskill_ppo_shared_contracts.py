@@ -111,3 +111,40 @@ def test_plan_blocks_a_step_budget_shorter_than_the_native_ppo_horizon(provider,
         assert rejected.status_code == 409 and not client.get('/api/generations').json()['items']
         adequate = client.post('/api/generation-plans', json={'recipe_id': 'unit-ppo', 'max_steps': horizon})
         assert adequate.status_code == 201 and adequate.json()['status'] == 'READY'
+
+
+def test_legacy_ready_ppo_plan_cannot_queue_a_new_short_rollout(tmp_path, execution_capacity, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from local_platform.generation_control import service as generation
+    from local_platform.generation_control.api import mount_generation_api
+
+    recipe = {'id': 'legacy-ppo', 'provider': 'maniskill_official_ppo', 'method': 'POLICY_ROLLOUT',
+              'available': True, 'identity_sha256': 'fixed', 'execution': {'python': sys.executable}}
+    service = generation.GenerationService(NS(directory=tmp_path, compute_lock=execution_capacity),
+                                           lambda: {'items': [recipe], 'coverage': []})
+    app = FastAPI()
+    mount_generation_api(app, service)
+    with TestClient(app) as client:
+        request = {'recipe_id': recipe['id'], 'max_steps': 1}
+        used_key = {'Idempotency-Key': 'historical-submission'}
+        # Old versions persisted a correctly signed READY plan without a horizon check.
+        with monkeypatch.context() as historical:
+            historical.setattr(generation, '_official_ppo_horizon', lambda recipe: None)
+            pending = client.post('/api/generation-plans', json=request).json()
+            used = client.post('/api/generation-plans', json=request).json()
+            assert pending['status'] == used['status'] == 'READY'
+            enqueued = client.post('/api/generations', json={'plan_id': used['id']}, headers=used_key)
+            assert enqueued.status_code == 202
+
+        original = client.post('/api/generations', json={'plan_id': used['id']}, headers=used_key)
+        assert original.status_code == 202 and original.json()['id'] == enqueued.json()['id']
+        rejected = client.post('/api/generations', json={'plan_id': pending['id']},
+                               headers={'Idempotency-Key': 'new-submission'})
+        assert rejected.status_code == 409 and 'max_steps 不能少于 50' in rejected.json()['detail']
+        assert service.plan(pending['id']) == pending
+        assert len(client.get('/api/generations').json()['items']) == 1
+        ready = client.post('/api/generation-plans', json={**request, 'max_steps': 50})
+        assert ready.status_code == 201 and ready.json()['status'] == 'READY'
+        accepted = client.post('/api/generations', json={'plan_id': ready.json()['id']})
+        assert accepted.status_code == 202 and len(client.get('/api/generations').json()['items']) == 2
