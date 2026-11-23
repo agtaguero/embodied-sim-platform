@@ -250,6 +250,8 @@ python3 scripts/dev/build_capability_image.py web --commit HEAD \
   --node-image "$SIM_NODE_BASE" --web-image "$SIM_NGINX_BASE" --receipt /tmp/web-image-receipt.json
 ```
 
+冷热构建使用同一个提交和基础镜像。第一次选择未使用的 `--cache-check <名称> --cold`，第二次保留同名 `--cache-check`，两个 `--receipt` 分别指向新文件。构建器为此组创建独立本地镜像标签和缓存挂载命名空间。回执给出构建时间和产物摘要，BuildKit 的 plain 输出给出命中的层。节点首次按摘要拉取另行计时。[Dockerfile 构建参数](https://docs.docker.com/reference/dockerfile/#buildkit-built-in-build-args)
+
 原生镜像使用 `native --native-build <材料清单> --receipt <新文件>`。清单的 `schema` 为
 `sim-platform-runtime-build.v1`，`base_image` 固定系统图形库、CUDA 和各所需解释器。
 `runtimes` 为每个模拟器或策略指定 `name`、镜像内的 `python`、主次版本 `version`、

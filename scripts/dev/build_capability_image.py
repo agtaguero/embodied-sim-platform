@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from time import monotonic
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -345,8 +346,14 @@ def main():
     parser.add_argument("--native-build", type=Path)
     parser.add_argument("--source-directory", type=Path, help="Directory containing the recipe's registered native source checkouts")
     parser.add_argument("--wheelhouse", type=Path, help="Complete local wheelhouse for installing hash-locked native dependencies offline")
+    parser.add_argument("--cache-check", metavar="NAME", help="Use a separate local verification tag and BuildKit cache-mount namespace")
+    parser.add_argument("--cold", action="store_true", help="Rebuild all layers in the selected verification namespace")
     parser.add_argument("--receipt", type=Path, required=True)
     args = parser.parse_args()
+    if args.cold and not args.cache_check:
+        parser.error("--cold requires --cache-check NAME")
+    if args.cache_check is not None and not NAME.fullmatch(args.cache_check):
+        parser.error("Use a lowercase alphanumeric cache name with optional hyphens")
     commit = git(ROOT, "rev-parse", "--verify", "--end-of-options", args.commit + "^{commit}")
     if args.receipt.exists():
         parser.error("Choose a new local receipt path")
@@ -387,7 +394,10 @@ def main():
             "dockerfile_sha256": sha256(definition.read_bytes()).hexdigest(),
         }
         key = sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()[:12]
-        tag = f"sim-platform-local/{args.capability}:{commit[:12]}-{key}"
+        repository = f"sim-platform-local/{args.capability}"
+        if args.cache_check:
+            repository = f"sim-platform-check/{args.cache_check}/{args.capability}"
+        tag = f"{repository}:{commit[:12]}-{key}"
         metadata = tmp / "build.json"
         cmd = [
             "docker",
@@ -405,13 +415,24 @@ def main():
         ]
         if "NATIVE_PYTHON_IMAGE" in arguments:
             cmd.extend(["--build-arg", "NATIVE_RUNTIME_STAGE=native-with-python"])
+        if args.cache_check:
+            epoch = git(ROOT, "show", "-s", "--format=%ct", commit)
+            cmd.extend(["--build-arg", "BUILDKIT_CACHE_MOUNT_NS=sim-check-" + args.cache_check,
+                        "--build-arg", "SOURCE_DATE_EPOCH=" + epoch])
+            if args.cold:
+                cmd.append("--no-cache")
         for name, value in {**arguments, "SOURCE_COMMIT": commit}.items():
             cmd.extend(["--build-arg", name + "=" + value])
+        started = monotonic()
         subprocess.run([*cmd, str(context)], check=True)
+        elapsed = round(monotonic() - started, 3)
         digest = json.loads(metadata.read_text())["containerimage.digest"]
         if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
             raise ValueError("The builder did not report a manifest digest")
         result = {"schema": "sim-platform-image-receipt.v1", **inputs, "local_tag": tag, "manifest_digest": digest}
+        if args.cache_check:
+            result["build_check"] = {"namespace": args.cache_check, "layers_disabled": args.cold,
+                                     "source_date_epoch": int(epoch), "build_seconds": elapsed}
         with args.receipt.open("x") as stream:
             json.dump(result, stream, indent=2, sort_keys=True)
             stream.write("\n")
