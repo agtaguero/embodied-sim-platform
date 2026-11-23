@@ -25,7 +25,11 @@ def index_lock(root):
 
 
 def limits(root):
-    total, _, free = shutil.disk_usage(root)
+    # A standby may expose metrics before its first materialization creates the cache.
+    path = Path(root).absolute()
+    while not path.exists() and path != path.parent:
+        path = path.parent
+    total, _, free = shutil.disk_usage(path)
     capacity = int(os.environ.get("SIM_PLATFORM_OBJECT_CACHE_LIMIT_BYTES", total))
     if volume := os.environ.get("SIM_PLATFORM_OBJECT_CACHE_VOLUME_SIZE"):
         from ..executor import _quantity

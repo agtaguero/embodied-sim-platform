@@ -45,3 +45,12 @@ def test_scrape_observes_role_queue_and_public_rejections(postgres_credentials, 
             assert 'sim_platform_tasks{phase="QUEUED"} 1' in read.text
             assert "sim_platform_orchestrator_primary 1" in read.text and "sim_platform_controller_epoch 1" in read.text
             assert created.json()["id"] not in read.text and token not in read.text
+
+            cold_root = tmp_path / "new-standby" / "platform"
+            monkeypatch.setattr(controllers[1].executor.store, "directory", cold_root)
+            with closing(Orchestrator(controllers[1].executor)) as standby, probes(standby, 0, host="127.0.0.1") as replica:
+                read = httpx.get(f"http://127.0.0.1:{replica[1]}/metrics", trust_env=False)
+                assert read.status_code == 200
+                assert "sim_platform_orchestrator_primary 0" in read.text
+                assert "sim_platform_replica_filesystem_free_bytes " in read.text
+                assert not cold_root.exists()
