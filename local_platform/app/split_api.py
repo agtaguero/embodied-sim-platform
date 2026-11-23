@@ -49,6 +49,8 @@ def create_api():
                 )
             )
             from .public_dispatch import PublicDispatch
+            sessions = [store.db]
+            app.state.database_sessions = sessions
             app.state.protocol = PublicDispatch(store, config) if domains else AttemptProtocol(store, config)
             app.state.artifacts = configured_artifacts(store)
             app.state.protocol.artifacts = app.state.artifacts
@@ -64,8 +66,9 @@ def create_api():
                 service.durable_dispatch = True
                 previous_routes = len(app.router.routes)
                 try:
-                    with application_connections(stack):
+                    with application_connections(stack) as domain_sessions:
                         _compose(directory, external_controller=service, public_app=app)
+                    sessions.extend(domain_sessions)
                     app.state.runs = app.state.manager.store
                     app.openapi_schema = None
                     yield
@@ -74,6 +77,7 @@ def create_api():
                     app.openapi_schema = None
             else:
                 db = stack.enter_context(closing(DomainConnection(credential, "runs", readonly=True)))
+                sessions.append(db.connection)
                 app.state.runs = Store(directory, database=db)
                 yield
 
@@ -112,10 +116,15 @@ def create_api():
 
     @app.get("/livez")
     def live():
+        # Session-bound advisory locks and in-flight transactions cannot be
+        # transferred to a new connection. Rebuild the replica as one unit.
+        if any(connection.broken for connection in app.state.database_sessions):
+            raise HTTPException(503, "A persistent PostgreSQL session was disconnected")
         return {"status": "ok"}
 
     @app.get("/readyz")
     def ready():
+        live()
         try:
             with store().unit_of_work(read_only=True):
                 row = store().db.execute("SELECT state FROM domain_authority WHERE singleton").fetchone()

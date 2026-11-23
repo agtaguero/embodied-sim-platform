@@ -15,9 +15,10 @@ _application_connections = ContextVar("application_connections", default=None)
 @contextmanager
 def application_connections(stack):
     """Return construction-time sessions to their application lifetime, including startup failure."""
-    token = _application_connections.set(stack)
+    sessions = []
+    token = _application_connections.set((stack, sessions))
     try:
-        yield
+        yield sessions
     finally:
         _application_connections.reset(token)
 
@@ -42,9 +43,11 @@ def connect(credential, *, controller_term=None, **options):
         term = controller_term or term_for()
         if term is not None:
             term.bind(connection)
-        stack = _application_connections.get()
-        if stack is not None:
+        owner = _application_connections.get()
+        if owner is not None:
+            stack, sessions = owner
             stack.callback(connection.close)
+            sessions.append(connection)
         return connection
     except BaseException:
         connection.close()

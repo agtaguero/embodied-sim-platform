@@ -85,10 +85,13 @@ class Orchestrator:
             check_write(self.executor.store.db)
 
     def health(self):
-        ready = self.lease.authority_open and not self.closed.is_set() and time.monotonic() - self.last_db_contact < self.lease.seconds
+        sessions = (self.lease.db, self.executor.store.db, *getattr(self.service, "domain_sessions", ()))
+        live = not self.closed.is_set() and not any(connection.broken for connection in sessions)
+        ready = live and self.lease.authority_open and time.monotonic() - self.last_db_contact < self.lease.seconds
         if self.term and self.term.revoked.is_set():
             ready = False
         value = {
+            "live": live,
             "ready": ready,
             "role": "primary" if self.term and ready else "standby",
             "epoch": self.term.epoch if self.term else None,

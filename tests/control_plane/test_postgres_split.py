@@ -63,6 +63,36 @@ def api_db(postgres_credentials, tmp_path):
             db.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(role)))
 
 
+@pytest.mark.parametrize('component', ['ledger', 'domain'])
+def test_split_replica_recovers_broken_session_at_process_boundary(
+    postgres_credentials, api_db, base_rig, monkeypatch, tmp_path, component
+):
+    import psycopg
+    from local_platform.app.split_api import create_api
+    from local_platform.migration.importer import activate
+    from local_platform.persistence.postgres import connect
+
+    credential, _ = postgres_credentials
+    activate(credential, empty=True)
+    _, config_path = split_config(base_rig, tmp_path)
+    monkeypatch.setenv('SIM_PLATFORM_CLUSTER_CONFIG', str(config_path))
+    monkeypatch.setenv('SIM_PLATFORM_DATA', str(tmp_path / 'api'))
+    monkeypatch.setenv('SIM_PLATFORM_DATABASE_CREDENTIAL_FILE', str(api_db[0]))
+    monkeypatch.setenv('SIM_PLATFORM_AUTH_TOKEN', secrets.token_hex(32))
+    app = create_api()
+    with TestClient(app) as replica, connect(credential) as admin:
+        assert replica.get('/livez').status_code == replica.get('/readyz').status_code == 200
+        session = app.state.protocol.store.db if component == 'ledger' else app.state.runs.db.connection
+        own_pid = session.execute('SELECT pg_backend_pid()').fetchone()[0]
+        assert admin.execute('SELECT pg_terminate_backend(%s, 5000)', (own_pid,)).fetchone()[0]
+        with pytest.raises(psycopg.OperationalError):
+            session.execute('SELECT 1')
+        assert replica.get('/readyz').status_code == 503
+        assert replica.get('/livez').status_code == 503
+    with TestClient(create_api()) as restarted:
+        assert restarted.get('/livez').status_code == restarted.get('/readyz').status_code == 200
+
+
 def test_api_and_orchestrator_have_separate_authority(postgres_credentials, api_db, base_rig, monkeypatch, tmp_path):
     from local_platform.app.split_api import create_api
     from local_platform.app.orchestrator import Orchestrator

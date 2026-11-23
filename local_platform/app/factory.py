@@ -34,8 +34,9 @@ def run_domain_controller(directory, cluster_service):
     """Start the same business consumers without constructing an HTTP app or a second reconciler."""
     with ExitStack() as resources:
         resources.enter_context(claim_application_root(directory))
-        with application_connections(resources):
+        with application_connections(resources) as sessions:
             services = _compose(directory, external_controller=cluster_service)
+        cluster_service.domain_sessions = sessions
         cluster_service.domain_resources = resources.pop_all()
     with domain_runtime(*services, on_closed=cluster_service.domain_resources.close):
         try:

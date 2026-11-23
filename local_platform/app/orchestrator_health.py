@@ -34,7 +34,8 @@ def probes(controller, port, *, host="0.0.0.0"):
                 return
             value = controller.health()
             body = json.dumps(value).encode()
-            self.send_response(200 if self.path == "/livez" or value["ready"] else 503)
+            healthy = value["live"] if self.path == "/livez" else value["ready"]
+            self.send_response(200 if healthy else 503)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()

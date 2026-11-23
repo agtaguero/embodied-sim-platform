@@ -77,6 +77,36 @@ def test_takeover_fences_old_ledger_domain_and_mutations_but_preserves_attempt(
             second.store.authorize_delete(attempt["attempt_id"], "Job", attempt["job_name"], attempt["job_uid"])
 
 
+def test_disconnected_primary_reports_replacement_and_standby_recovers_same_attempt(
+    postgres_credentials, controllers
+):
+    import psycopg
+
+    credential, _ = postgres_credentials
+    activate(credential, empty=True)
+    first, second = controllers
+    task_id = tasks.create(first, 'database-disconnect').json()['task_id']
+    with connect(credential) as admin, ExitStack() as incumbent:
+        candidate = incumbent.enter_context(closing(Orchestrator(second.executor, lease_seconds=30)))
+        candidate.reconcile_once()
+        attempt, = admin.execute('SELECT current_attempt_id FROM tasks WHERE id=%s', (task_id,)).fetchone()
+        assert attempt
+        epoch = candidate.term.epoch
+        with closing(Orchestrator(first.executor, lease_seconds=30)) as standby:
+            own_pid = second.store.db.execute('SELECT pg_backend_pid()').fetchone()[0]
+            assert admin.execute('SELECT pg_terminate_backend(%s, 5000)', (own_pid,)).fetchone()[0]
+            with pytest.raises(psycopg.OperationalError):
+                second.store.db.execute('SELECT 1')
+            with probes(candidate, 0, host='127.0.0.1') as address:
+                with httpx.Client(base_url=f'http://{address[0]}:{address[1]}', trust_env=False) as probe:
+                    assert probe.get('/livez').status_code == probe.get('/readyz').status_code == 503
+            assert standby.health()['live'] and not standby.campaign()
+            incumbent.close()
+            assert standby.reconcile_once() and standby.term.epoch > epoch
+            assert first.store.get(attempt)['attempt_id'] == attempt
+            assert admin.execute('SELECT attempt_id FROM task_attempts WHERE task_id=%s', (task_id,)).fetchall() == [(attempt,)]
+
+
 def test_write_waiting_for_lease_lock_rechecks_database_clock(postgres_credentials):
     from psycopg import Error
 
