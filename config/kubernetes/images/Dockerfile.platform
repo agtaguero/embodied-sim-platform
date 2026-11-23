@@ -27,11 +27,14 @@ RUN python -c 'import local_platform.app.split_api, local_platform.app.orchestra
 CMD ["python","-m","uvicorn","local_platform.app.split_api:create_api","--factory","--host","0.0.0.0","--port","8080"]
 
 FROM runtime AS cpu-resource
+COPY config/kubernetes/images/install_native.py /opt/native-build/install_native.py
+COPY config/runtime-specs/capture-mujoco/debian-bookworm-amd64-graphics.lock.json /opt/native-build/system.json
+RUN --mount=type=cache,id=sim-platform-debian,target=/var/cache/sim-packages python /opt/native-build/install_native.py --system
 COPY --from=source /app /app
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 USER 1000:1000
-RUN python -c 'import local_platform.cluster_pod.handlers, local_platform.asset_inspection.service'
+RUN python -c 'import local_platform.cluster_pod.handlers, local_platform.asset_inspection.service; from local_platform.native.software_egl_driver import driver_configuration; driver_configuration()'
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
 
 FROM ${EXPORT_PYTHON_IMAGE} AS export-reader

@@ -158,3 +158,27 @@ def test_saved_state_launcher_selects_software_device_only_for_images(tmp_path, 
     assert entrypoint.main([str(request), str(result)]) == 0
     assert events == (['limits', 'mesa', 'physics'] if render else ['limits', 'physics'])
     assert json.loads(result.read_text()) == {'render': render}
+
+
+def test_remote_resource_failure_reports_reclaimed_attempt_and_closes_readback():
+    from fastapi import HTTPException
+    from local_platform.resource_execution.service import ResourceExecutionService
+
+    ownership = []
+    closed = []
+    identifier = 'attempt-' + 'a' * 32
+
+    @contextmanager
+    def run(handler, invocation, *, timeout, allow_failure=False):
+        assert handler == 'cli.resource_execution' and allow_failure
+        try:
+            yield SimpleNamespace(attempt={'state': 'failed', 'attempt_id': identifier})
+        finally:
+            closed.append(identifier)
+
+    lease = SimpleNamespace(remote=True, run=run, assert_current=lambda *, failed_report: ownership.append(failed_report))
+    service = SimpleNamespace(_assert_execution=lambda: lease)
+    with pytest.raises(HTTPException) as error:
+        ResourceExecutionService._run_worker(service, {'operation': 'sample'})
+    assert error.value.status_code == 502 and identifier in error.value.detail
+    assert ownership == [True] and closed == [identifier]

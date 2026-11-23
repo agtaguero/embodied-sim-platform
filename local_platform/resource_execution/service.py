@@ -122,13 +122,19 @@ class ResourceExecutionService:
         lease = self._assert_execution()
         request = dict(request, implementation_sha256=worker_code_identity('local_platform.resource_execution.worker', ROOT))
         if getattr(lease, 'remote', False):
-            result = lease.run('cli.resource_execution',
-                {'request': request, 'result_path': {'$output': 'result.json'}}, timeout=90)
-            value = result.json('result.json', 2 * 1024**2)
-            if not isinstance(value, dict) or 'error' in value:
-                raise HTTPException(422, '原生执行失败：' + str(value.get('error', 'worker exited'))[:600])
-            lease.assert_current()
-            return value
+            with lease.run('cli.resource_execution',
+                    {'request': request, 'result_path': {'$output': 'result.json'}}, timeout=90,
+                    allow_failure=True) as result:
+                if result.attempt['state'] == 'failed':
+                    lease.assert_current(failed_report=True)
+                    raise HTTPException(502, '原生资源工作器执行失败，执行记录 ' + result.attempt['attempt_id'])
+                value = result.json('result.json', 2 * 1024**2)
+                lease.assert_current()
+                if not isinstance(value, dict):
+                    raise HTTPException(422, '原生执行未返回结果对象')
+                if 'error' in value:
+                    raise HTTPException(422, '原生执行失败：' + str(value['error'])[:600])
+                return value
         env = lease.child_environment(allowed_environment(PYTHONDONTWRITEBYTECODE="1", PYTHONPATH=str(ROOT),
                                             SIM_PLATFORM_RESOURCE_PARENT_PID=str(os.getpid())))
         from local_platform.native.software_egl_driver import software_environment
