@@ -71,6 +71,32 @@ def recipes(tmp_path, monkeypatch):
     return data, gate, calls, context, save
 
 
+@pytest.mark.parametrize("changed", [False, True])
+def test_invalidation_retains_the_live_base_age(recipes, changed):
+    data, _, calls, context, _ = recipes
+    clock = [0.0]
+    cache = display.DurableCatalogDisplay(LocalScan(), context, data / "live-base",
+                                          ttl_seconds=60, clock=lambda: clock[0])
+    try:
+        cache.read()
+        before = settled(cache)["catalog_status"]
+        assert not before["cached"] and not before["stale"]
+        clock[0] = 30.0
+        if changed:
+            path = index_path(data, "second")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("{}")
+        cache.invalidate()
+        after = settled(cache)["catalog_status"]
+        assert not after["cached"] and not after["stale"]
+        assert after["checked_at"] == before["checked_at"]
+        assert calls == [["first", "second", "third"]] + ([["second"]] if changed else [])
+        clock[0] = 60.0
+        assert settled(cache)["catalog_status"]["stale"]
+    finally:
+        cache.close()
+
+
 def test_changed_receipts_merge_in_order_and_recount_unique_tasks(recipes):
     data, gate, calls, context, save = recipes
     save()

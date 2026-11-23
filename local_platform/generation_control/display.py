@@ -888,7 +888,10 @@ class DurableCatalogDisplay:
                         self._value, self._checked_at = saved
                         self._pending = pending
                         self._revision = uuid.uuid4().hex
-                        self._cached = True
+                        attempted = verified.get('attempted') if verified is not None else None
+                        self._cached = attempted is None or pending is not None
+                        if pending is None:
+                            self._last_attempt = attempted
             with self._lock:
                 if self._closed:
                     return self._snapshot(known_revision)
