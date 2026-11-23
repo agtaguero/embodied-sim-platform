@@ -3,4 +3,3 @@ name: sim-platform
 description: Split API, Web and PostgreSQL-elected orchestrators for object-backed workers
 type: application
 version: 0.1.0
-appVersion: "0.11.0-dev"
