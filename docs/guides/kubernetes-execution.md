@@ -289,7 +289,7 @@ python3 scripts/dev/build_capability_image.py native --commit HEAD \
 `placement` 支持 Kubernetes 原名的 `nodeSelector`、`tolerations`、`affinity`、
 `priorityClassName` 和 `runtimeClassName`。每个 v2 profile 必须指定已建立且启用 `preemptionPolicy: Never` 的 PriorityClass。
 可用 `workerQuota.priorityClasses` 与 `workerQuota.hard` 限制批处理 Pod 数、CPU 与内存。
-临时存储和设备扩展资源的总额度使用 `namespaceQuota`，作用于整个命名空间。
+临时存储和设备扩展资源的总额度使用 `namespaceQuota`，作用于整个工作命名空间。
 编排器读回所引用的类别，核对实际 Pod 的调度字段。worker 启动前验证冻结快照、handler、镜像摘要和资源向量。
 GPU worker 由冻结资源需求传入已分配的整卡数量。CDI 运行时将旧 NVIDIA 注入标记设为 `void` 时，worker 核对驱动和 CUDA 可见的完整 UUID 集合与声明数量。CPU worker 和输入初始化容器保留禁用 GPU 的设置。
 旧 attempt 的 v1 身份按原摘要核验。新镜像与 profile 的正式模型资格通过原预检和验收流程建立。
@@ -299,7 +299,19 @@ GPU worker 由冻结资源需求传入已分配的整卡数量。CDI 运行时�
 API 使用受限数据库角色，编排器另外挂载 attempt 签名密钥。PostgreSQL Secret 的字段名为
 `connection`，对象存储 Secret 为 `storage.json`，签名密钥为 `key`，平台令牌为 `token`。
 配置可由 `clusterConfiguration` 随 chart 渲染，或由 `clusterConfigMap` 引用已审核的
-`cluster.json`。worker 的身份与 `workerServiceAccount` 一致。先在独占命名空间渲染。
+`cluster.json`。worker 的身份与 `workerServiceAccount` 一致。
+
+双命名空间部署先准备控制命名空间和工作命名空间，例如 `sim-platform-system` 与
+`sim-platform-workloads`。Helm Release 安装在控制命名空间，将 `workloadNamespace`
+和 `clusterConfiguration.namespace`（或外部 `cluster.json` 的 `namespace`）设为工作命名空间。
+控制面 Secret、配置和 TLS 私钥留在控制命名空间。在工作命名空间提供 worker 信任的
+回调 CA ConfigMap，以及 profile 引用的资源。chart 在该命名空间建立 worker ServiceAccount、
+执行 Role、RoleBinding、quota 与 worker NetworkPolicy。RoleBinding 的 subject 是控制命名空间中的编排器。
+对象存储等依赖位于其他命名空间时，配置对应的 `namespaceSelector` 和 `podSelector`。
+
+已有单命名空间 Release 可留空 `workloadNamespace`，继续在 Release 命名空间创建 worker。
+切换前暂停准入，排空原命名空间，逐一核对未回收的 attempt 和未完成的对象清理。
+两个命名空间使用同一份已核对的数据库与对象存储，历史 task、UID 和对象版本可继续读回。
 
 ```bash
 helm lint --strict config/kubernetes/chart -f "$SIM_CHART_VALUES"

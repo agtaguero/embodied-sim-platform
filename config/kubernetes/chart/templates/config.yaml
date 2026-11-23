@@ -1,6 +1,6 @@
 {{- with .Values.clusterConfiguration }}
-{{- if or (ne .namespace $.Release.Namespace) (ne .artifact_backend "s3") (ne .schema "sim-platform-cluster.v1") }}
-{{- fail "The embedded cluster configuration must use object storage in the release namespace" }}
+{{- if or (ne .namespace (include "sim.workloadNamespace" $)) (ne .artifact_backend "s3") (ne .schema "sim-platform-cluster.v1") }}
+{{- fail "The embedded cluster configuration must use object storage and the configured workload namespace" }}
 {{- end }}
 {{- if not (hasSuffix "/internal/v1" .callback_url) }}
 {{- fail "Use the internal callback service URL ending in /internal/v1" }}

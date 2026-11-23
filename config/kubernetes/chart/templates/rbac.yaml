@@ -8,12 +8,12 @@ automountServiceAccountToken: {{ eq $role "orchestrator" }}
 ---
 apiVersion: v1
 kind: ServiceAccount
-metadata: {name: {{ .Values.workerServiceAccount }}}
+metadata: {name: {{ .Values.workerServiceAccount }}, namespace: {{ include "sim.workloadNamespace" . | quote }}}
 automountServiceAccountToken: false
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
-metadata: {name: {{ .Release.Name }}-execution}
+metadata: {name: {{ .Release.Name }}-execution, namespace: {{ include "sim.workloadNamespace" . | quote }}}
 rules:
   - {apiGroups: [batch], resources: [jobs], verbs: [get, list, watch, create, patch, delete]}
   - {apiGroups: [""], resources: [pods], verbs: [get, list, watch, patch, delete]}
@@ -21,7 +21,7 @@ rules:
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
-metadata: {name: {{ .Release.Name }}-execution}
+metadata: {name: {{ .Release.Name }}-execution, namespace: {{ include "sim.workloadNamespace" . | quote }}}
 subjects: [{kind: ServiceAccount, name: {{ .Release.Name }}-orchestrator, namespace: {{ .Release.Namespace }}}]
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ .Release.Name }}-execution}
 ---

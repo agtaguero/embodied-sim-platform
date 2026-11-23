@@ -9,7 +9,7 @@
 {{- end }}
 apiVersion: v1
 kind: ResourceQuota
-metadata: {name: {{ $.Release.Name }}-batch}
+metadata: {name: {{ $.Release.Name }}-batch, namespace: {{ include "sim.workloadNamespace" $ | quote }}}
 spec:
   scopeSelector:
     matchExpressions:
@@ -23,7 +23,7 @@ spec:
 ---
 apiVersion: v1
 kind: ResourceQuota
-metadata: {name: {{ $.Release.Name }}-namespace}
+metadata: {name: {{ $.Release.Name }}-namespace, namespace: {{ include "sim.workloadNamespace" $ | quote }}}
 spec:
   hard:
     {{- . | toYaml | nindent 4 }}

@@ -1,0 +1,82 @@
+"""Check Helm's actual job authority and network peers in both deployment layouts."""
+
+import json
+from pathlib import Path
+import shutil
+import subprocess
+
+import pytest
+import yaml
+
+
+CHART = Path(__file__).resolve().parents[2] / "config/kubernetes/chart"
+CONTROL = "sim-control"
+RELEASE = "platform"
+
+
+def render(tmp_path, worker_namespace, configuration_namespace):
+    helm = shutil.which("helm")
+    if helm is None:
+        pytest.skip("Rendering Kubernetes deployment resources requires Helm")
+    peer = {"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "infra"}}}
+    image = "example.invalid/image@sha256:" + "a" * 64
+    values = {
+        "images": {"control": image, "web": image},
+        "allowedHosts": f"platform-api,platform-callbacks.{CONTROL}.svc",
+        "workloadNamespace": worker_namespace,
+        "workerServiceAccount": "worker",
+        "workerQuota": {"priorityClasses": ["batch"], "hard": {"pods": "3"}},
+        "namespaceQuota": {"hard": {"requests.ephemeral-storage": "3Gi"}},
+        "callbackTLS": {"secretName": "internal-tls"},
+        "networkPolicy": {"enabled": True, "objectPeers": [peer], "databasePeers": [peer], "kubernetesPeers": [peer]},
+        "clusterConfiguration": {
+            "schema": "sim-platform-cluster.v1", "artifact_backend": "s3", "namespace": configuration_namespace,
+            "labels": {"app.kubernetes.io/instance": RELEASE}, "routes": {"probe": "cpu"},
+            "profiles": [{"id": "cpu", "image": image, "service_account": "worker",
+                          "handlers": ["system.resource_probe"], "resources": {"cpu_slots": 1, "memory_mib": 256}}],
+            "callback_url": f"https://{RELEASE}-callbacks.{CONTROL}.svc/internal/v1",
+        },
+    }
+    path = tmp_path / "values.json"
+    path.write_text(json.dumps(values))
+    return subprocess.run([helm, "template", RELEASE, str(CHART), "-n", CONTROL, "-f", str(path)],
+                          text=True, capture_output=True, check=False)
+
+
+@pytest.mark.parametrize("configured", ["", "sim-workers"])
+def test_render_worker_authority_and_network_peers(tmp_path, configured):
+    workers = configured or CONTROL
+    result = render(tmp_path, configured, workers)
+    assert result.returncode == 0, result.stderr
+    resources = {(obj["kind"], obj["metadata"]["name"]): obj for obj in yaml.safe_load_all(result.stdout)}
+
+    for key in [("ServiceAccount", "worker"), ("Role", "platform-execution"), ("RoleBinding", "platform-execution"),
+                ("NetworkPolicy", "platform-worker"), ("ResourceQuota", "platform-batch"), ("ResourceQuota", "platform-namespace")]:
+        assert resources[key]["metadata"]["namespace"] == workers
+    binding = resources["RoleBinding", "platform-execution"]
+    assert binding["subjects"] == [{"kind": "ServiceAccount", "name": "platform-orchestrator", "namespace": CONTROL}]
+    assert resources["ServiceAccount", "worker"]["automountServiceAccountToken"] is False
+    for role in ("api", "orchestrator", "web"):
+        deploy = resources["Deployment", "platform-" + role]
+        assert deploy["metadata"].get("namespace", CONTROL) == CONTROL
+        assert resources["NetworkPolicy", "platform-" + role]["metadata"]["namespace"] == CONTROL
+
+    routes = [("web", "ingress", 8443, workers, None), ("worker", "egress", 8443, CONTROL, "web"),
+              ("worker", "ingress", 8081, CONTROL, "orchestrator"), ("orchestrator", "egress", 8081, workers, None)]
+    for role, direction, port, namespace, component in routes:
+        rules = resources["NetworkPolicy", "platform-" + role]["spec"][direction]
+        rule, = [r for r in rules if any(p["port"] == port for p in r["ports"])]
+        peer, = rule["from" if direction == "ingress" else "to"]
+        assert peer["namespaceSelector"] == {"matchLabels": {"kubernetes.io/metadata.name": namespace}}
+        selector = peer["podSelector"]
+        assert selector["matchLabels"]["app.kubernetes.io/instance"] == RELEASE
+        if component:
+            assert selector["matchLabels"]["app.kubernetes.io/component"] == component
+        else:
+            assert selector["matchExpressions"] == [{"key": "execution.sim-platform.io/attempt", "operator": "Exists"}]
+
+
+def test_render_refuses_worker_namespace_disagreement(tmp_path):
+    result = render(tmp_path, "sim-workers", CONTROL)
+    assert result.returncode != 0
+    assert "configured workload namespace" in result.stderr

@@ -13,7 +13,9 @@
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
-metadata: {name: {{ $.Release.Name }}-{{ $role }}}
+metadata:
+  name: {{ $.Release.Name }}-{{ $role }}
+  namespace: {{ ternary (include "sim.workloadNamespace" $) $.Release.Namespace (eq $role "worker") | quote }}
 spec:
   podSelector:
     matchLabels:
@@ -27,10 +29,12 @@ spec:
   policyTypes: [Ingress, Egress]
   ingress: {{ if and (eq $role "orchestrator") (empty $p.monitoringPeers) }}[]{{ end }}
     {{- if eq $role "worker" }}
-    - from: [{podSelector: {matchLabels: {app.kubernetes.io/instance: {{ $.Release.Name }}, app.kubernetes.io/component: orchestrator}}}]
+    - from:
+        - {{ include "sim.controlPeer" (dict "root" $ "role" "orchestrator") | nindent 10 | trim }}
       ports: [{port: {{ $p.capturePort }}, protocol: TCP}]
     {{- else if eq $role "web" }}
-    - from: [{podSelector: {matchLabels: {app.kubernetes.io/instance: {{ $.Release.Name }}}, matchExpressions: [{key: execution.sim-platform.io/attempt, operator: Exists}]}}]
+    - from:
+        - {{ include "sim.workerPeer" $ | nindent 10 | trim }}
       ports: [{port: 8443, protocol: TCP}]
     {{- else if eq $role "api" }}
     - from: [{podSelector: {matchLabels: {app.kubernetes.io/instance: {{ $.Release.Name }}, app.kubernetes.io/component: web}}}]
@@ -64,10 +68,12 @@ spec:
     - to:
         {{- $p.kubernetesPeers | toYaml | nindent 8 }}
       ports: [{port: {{ $p.kubernetesPort }}, protocol: TCP}]
-    - to: [{podSelector: {matchLabels: {app.kubernetes.io/instance: {{ $.Release.Name }}}, matchExpressions: [{key: execution.sim-platform.io/attempt, operator: Exists}]}}]
+    - to:
+        - {{ include "sim.workerPeer" $ | nindent 10 | trim }}
       ports: [{port: {{ $p.capturePort }}, protocol: TCP}]
     {{- else if eq $role "worker" }}
-    - to: [{podSelector: {matchLabels: {app.kubernetes.io/instance: {{ $.Release.Name }}, app.kubernetes.io/component: web}}}]
+    - to:
+        - {{ include "sim.controlPeer" (dict "root" $ "role" "web") | nindent 10 | trim }}
       ports: [{port: 8443, protocol: TCP}]
     {{- else if eq $role "web" }}
     - to: [{podSelector: {matchLabels: {app.kubernetes.io/instance: {{ $.Release.Name }}, app.kubernetes.io/component: api}}}]
