@@ -149,6 +149,49 @@ def test_public_idempotency_capacity_revision_and_restart(controllers):
     assert not first.kube.objects["jobs"]
 
 
+def test_cancel_prepared_attempt_returns_the_committed_revision(controllers):
+    first, second = controllers
+    task = create(first, "prepared-cancel").json()
+    attempt = first.store.prepare_queued(first.config.namespace)
+    assert attempt["state"] == "prepared" and not first.kube.objects["jobs"]
+    before = second.api.get(task["status_url"]).json()
+
+    response = cancel(first, before, "original")
+    assert response.status_code == 202
+    receipt = response.json()
+    after = second.api.get(task["status_url"]).json()
+    assert receipt["status"] == after["status"] == "CANCELLED"
+    assert receipt["revision"] == after["revision"]
+    assert cancel(second, before, "original").json() == receipt
+    assert cancel(second, receipt, "new").json() == receipt
+
+
+def test_task_detail_keeps_one_read_snapshot_during_reclamation(controllers, monkeypatch):
+    from local_platform.cluster_execution.ledger.task_repository import TaskRepository
+
+    first, second = controllers
+    task = create(first, "task-detail-snapshot").json()
+    attempt = first.store.prepare_queued(first.config.namespace)
+    before = second.api.get(task["status_url"]).json()
+    get = TaskRepository.get
+
+    def reclaim_after_task_read(repository, task_id, **options):
+        row = get(repository, task_id, **options)
+        if repository.db is first.store.db:
+            assert not options.get("lock")
+            assert repository.db.execute("SHOW transaction_read_only").fetchone()["transaction_read_only"] == "on"
+            assert cancel(second, before, "reclaim-during-read").status_code == 202
+        return row
+
+    with monkeypatch.context() as patch:
+        patch.setattr(TaskRepository, "get", reclaim_after_task_read)
+        detail = first.api.get(task["status_url"]).json()
+    assert detail == before
+    after = first.api.get(task["status_url"]).json()
+    assert after["status"] == "CANCELLED" and after["attempts"][0]["cleanup_complete"]
+    assert after["current_attempt_id"] == attempt["attempt_id"]
+
+
 def running(controllers, source="artifact"):
     first, second = controllers
     response = create(first, source)

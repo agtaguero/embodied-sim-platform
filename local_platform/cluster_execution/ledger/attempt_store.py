@@ -135,8 +135,9 @@ class PostgresAttemptStore(AttemptStore):
             )
 
     def task_detail(self, task_id, *, project):
-        with self.unit_of_work() as work:
-            task = work.tasks.get(task_id, lock=True)
+        with self.unit_of_work(read_only=True) as work:
+            self.db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            task = work.tasks.get(task_id)
             if task["project_id"] != project:
                 raise KeyError("Task does not exist")
             attempts = self.db.execute(
@@ -504,14 +505,16 @@ class PostgresAttemptStore(AttemptStore):
             target = work.tasks.get(task_id)
             # Order all cross-repository mutations by source and then task/attempt.
             with self.database.transaction(run=(target["scope"], execution_source(target))):
-                receipt, changed = work.tasks.cancel(
-                    task_id, project=project, actor=actor, key=key, expected_revision=expected_revision
-                )
-                if changed and receipt["current_attempt_id"]:
+                def stop_attempt(attempt_id):
                     if orchestrated_stop:
-                        work.leases.stop(receipt["current_attempt_id"], "REVOKED")
+                        work.leases.stop(attempt_id, "REVOKED")
                     else:
-                        self._cancel_attempt(work, receipt["current_attempt_id"])
+                        self._cancel_attempt(work, attempt_id)
+
+                receipt, _ = work.tasks.cancel(
+                    task_id, project=project, actor=actor, key=key, expected_revision=expected_revision,
+                    stop_attempt=stop_attempt,
+                )
                 return receipt
 
     def cancel(self, attempt_id):

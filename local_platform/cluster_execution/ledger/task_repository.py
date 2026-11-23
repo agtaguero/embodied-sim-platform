@@ -274,7 +274,10 @@ class TaskRepository:
         self.event(expired, "QUEUE_EXPIRED", {})
         return True
 
-    def cancel(self, task_id, *, expected_revision, key, project, actor, reason="USER_CANCELLED", operation="cancel"):
+    def cancel(
+        self, task_id, *, expected_revision, key, project, actor,
+        reason="USER_CANCELLED", operation="cancel", stop_attempt=None,
+    ):
         identity = (project, actor, operation, key)
         digest = document_digest({"id": str(task_id), "revision": expected_revision, "reason": reason})
         replay = self._replay(identity, digest)
@@ -298,6 +301,11 @@ class TaskRepository:
             ("CANCELLED" if queued else "CANCELLING", reason, task_id),
         ).fetchone()
         self.event(row, "CANCEL_REQUESTED", {"reason": reason})
+        if row["current_attempt_id"] and stop_attempt is not None:
+            # A prepared attempt can be reclaimed in this transaction. Seal the
+            # command receipt after that transition so its revision can be reused.
+            stop_attempt(row["current_attempt_id"])
+            row = self.get(task_id)
         return self._receipt(identity, digest, row), True
 
     def transition(self, task_id, state, event_type, *, run_seconds=None, finalize_seconds=None):
