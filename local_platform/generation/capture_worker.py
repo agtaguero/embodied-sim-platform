@@ -35,15 +35,9 @@ def main():
     args = parser.parse_args()
     # Kill the worker if the control plane exits abruptly; closing stdin is also
     # detected. Parent PID check closes the race between fork and prctl.
+    parent = os.getppid()
     if sys.platform == "linux":
-        parent = os.getppid()
-        declared = os.environ.get("SIM_PLATFORM_CAPTURE_PARENT_PID")
-        expected = int(declared) if declared is not None else parent
-        # A Pod's worker can launch us as PID 1. Only its explicit declaration
-        # distinguishes that case from an already orphaned standalone child.
-        if (expected < 1 or expected != parent or (declared is None and parent == 1)
-                or ctypes.CDLL(None).prctl(1, signal.SIGTERM, 0, 0, 0) != 0
-                or os.getppid() != expected):
+        if ctypes.CDLL(None).prctl(1, signal.SIGTERM, 0, 0, 0) != 0 or os.getppid() != parent or parent == 1:
             raise RuntimeError("Could not bind capture worker lifetime to control service")
     spec = read_json(args.spec)
     capture = None

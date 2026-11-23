@@ -35,6 +35,25 @@ def packet(sequence, operation="step", **inputs):
     return result
 
 
+def test_supervised_pod_capture_binds_to_its_owner_and_reaps_detached_descendants(tmp_path):
+    from pathlib import Path
+
+    native = """import json,os,subprocess,sys
+child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(45)'], start_new_session=True)
+print(json.dumps({'ok': True, 'parent': os.getppid(), 'worker': os.getpid(), 'descendant': child.pid}), flush=True)
+sys.stdin.readline()
+"""
+    value = CaptureSession([sys.executable, "-u", "-c", native], cwd=tmp_path, environment=os.environ.copy(),
+        session_id="capture-owner", token="test-only", supervision_receipt=tmp_path / "cleanup.json")
+    try:
+        assert value.initial["parent"] == value.process.pid > 1
+        assert value.initial["worker"] == value.process.worker_pid
+        assert Path(f"/proc/{value.initial['descendant']}").exists()
+    finally:
+        value.close()
+    assert not Path(f"/proc/{value.initial['descendant']}").exists()
+
+
 def test_duplicate_and_skipped_commands_never_advance_physics(tmp_path):
     value = session(tmp_path)
     try:

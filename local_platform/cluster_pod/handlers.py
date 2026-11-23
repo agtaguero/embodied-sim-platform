@@ -230,7 +230,6 @@ def run_native(invocation, context):
 
 def run_capture(invocation, context):
     request_path = context.output / "capture-request.json"
-    environment = child_environment(context.environment)
     if set(invocation) == {"composed_instance", "asset_package"}:
         frozen = read_frozen_document(invocation["composed_instance"], context, "composed-initial-state-session.v1")
         package = Path(invocation["asset_package"])
@@ -251,15 +250,15 @@ def run_capture(invocation, context):
             raise ValueError("Capture accepts only its newly frozen image request")
         _json(request_path, request)
         executable = image_python(request["execution"]["python"], context)
-        environment["SIM_PLATFORM_CAPTURE_PARENT_PID"] = str(os.getpid())
         command = [executable, "-u", "-m", "local_platform.generation.capture_worker",
                    "--spec", str(request_path), "--output-dir", str(context.output / "capture")]
     with (context.output / "capture.log").open("xb") as log:
         from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
         from local_platform.cluster_execution.session import COMMAND_PROTOCOL
         receipts = context.envelope.get("payload", {}).get("schema") == OBJECT_SCHEMA
-        session = CaptureSession(command, cwd=context.runtime_root, environment=environment,
-            session_id=context.envelope["attempt_id"], token=context.token, max_seconds=context.envelope["deadline_seconds"], log=log, command_receipts=receipts)
+        session = CaptureSession(command, cwd=context.runtime_root, environment=child_environment(context.environment),
+            session_id=context.envelope["attempt_id"], token=context.token, max_seconds=context.envelope["deadline_seconds"],
+            log=log, command_receipts=receipts, supervision_receipt=context.output / ".capture-cleanup.json")
         port = int(os.environ.get("SIM_PLATFORM_CAPTURE_PORT", "8081"))
         server = CaptureHTTPServer(("0.0.0.0", port), session)
         thread = threading.Thread(target=server.serve_forever, daemon=True, name="cluster-capture-http")

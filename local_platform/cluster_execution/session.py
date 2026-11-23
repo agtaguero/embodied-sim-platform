@@ -1,6 +1,7 @@
 """Authenticated, ordered commands for one native capture process."""
 import hmac
 import hashlib
+from functools import partial
 from contextvars import ContextVar
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -11,6 +12,8 @@ import subprocess
 import threading
 import time
 from uuid import UUID
+
+from local_platform.native.supervised_process import SupervisedProcess
 
 
 # Finish may encode an entire episode after the last control step.
@@ -39,19 +42,19 @@ def reap(process, *, timeout=5):
     """Terminate the entire owned session before returning its allocation."""
     if process is None:
         return
-    for sig in (signal.SIGTERM, signal.SIGKILL):
-        try:
-            os.killpg(process.pid, sig)
-        except ProcessLookupError:
-            break
-        try:
-            process.wait(timeout=timeout if sig == signal.SIGKILL else min(timeout, 1))
-        except subprocess.TimeoutExpired:
-            continue
-        # Descendants may outlive an exited leader. Always issue the final kill.
-        if sig == signal.SIGTERM:
-            continue
-    process.wait(timeout=timeout)
+    if isinstance(process, SupervisedProcess):
+        process.stop_and_reap(timeout=timeout)
+    else:
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.killpg(process.pid, sig)
+            except ProcessLookupError:
+                break
+            try:
+                process.wait(timeout=timeout if sig == signal.SIGKILL else min(timeout, 1))
+            except subprocess.TimeoutExpired:
+                continue
+        process.wait(timeout=timeout)
     for stream in (process.stdin, process.stdout, process.stderr):
         if stream is not None:
             stream.close()
@@ -59,7 +62,8 @@ def reap(process, *, timeout=5):
 
 class CaptureSession:
     def __init__(self, command, *, cwd, environment, session_id, token, timeout=30,
-                 startup_timeout=90, idle_seconds=10, max_seconds=3600, log=None, command_receipts=False):
+                 startup_timeout=90, idle_seconds=10, max_seconds=3600, log=None, command_receipts=False,
+                 supervision_receipt=None):
         if not token or timeout <= 0 or idle_seconds <= 0 or max_seconds <= 0:
             raise ValueError("Capture requires authentication and finite positive budgets")
         self.session_id, self.token, self.timeout = session_id, token, timeout
@@ -72,7 +76,11 @@ class CaptureSession:
         self.lock, self.responses = threading.RLock(), queue.Queue(maxsize=2)
         self.close_lock = threading.Lock()
         self.sequence, self.terminal, self.failure = 0, False, None
-        self.process = subprocess.Popen(command, cwd=cwd, env=environment, stdin=subprocess.PIPE,
+        # A container entry point may be PID 1. Use the same dedicated child owner
+        # as standalone capture, including its descendant cleanup receipt.
+        launch = subprocess.Popen if supervision_receipt is None else partial(
+            SupervisedProcess, receipt_path=supervision_receipt, discard_receipt=True)
+        self.process = launch(command, cwd=cwd, env=environment, stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=log or subprocess.DEVNULL, start_new_session=True,
             text=False, bufsize=0)
         self.reader = threading.Thread(target=self._read, daemon=True, name="cluster-capture-stream")
