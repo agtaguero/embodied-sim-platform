@@ -47,11 +47,17 @@ def _official_ppo_horizon(recipe):
     if recipe.get("method") != "POLICY_ROLLOUT" or not str(provider).startswith("maniskill_official_ppo"):
         return None
     from local_platform.generation.maniskill_shared.profiles import ppo_profile
-    return int(ppo_profile(provider_registration(provider)["module"])["horizon"])
+    horizon = ppo_profile(provider_registration(provider)["module"])["horizon"]
+    if type(horizon) is not int or horizon <= 0:
+        raise ValueError("Invalid official PPO horizon")
+    return horizon
 
 
 def _ppo_budget_reason(recipe, request):
-    horizon = _official_ppo_horizon(recipe)
+    try:
+        horizon = _official_ppo_horizon(recipe)
+    except (OSError, ValueError, KeyError, TypeError):
+        return "官方 PPO 的注册信息或原生时域配置缺失或无效，无法核验步数预算"
     if horizon is not None and request["max_steps"] < horizon:
         return f"官方 PPO 先完整执行 {horizon} 步原生时域再截取到最后一次成功，max_steps 不能少于 {horizon}"
     return None

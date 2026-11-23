@@ -88,6 +88,39 @@ OFFICIAL_PPO_PROVIDERS = sorted(path.stem for path in
     (Path(__file__).resolve().parents[2] / 'local_platform/generation/providers').glob('maniskill_official_ppo*.json'))
 
 
+@pytest.mark.parametrize("document", [None, "{", "{}", '{"horizon": true}', '{"horizon": 0}'])
+def test_unreadable_ppo_horizon_blocks_plans_and_new_submissions(tmp_path, execution_capacity, monkeypatch, document):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from local_platform.generation.maniskill_shared import profiles
+    from local_platform.generation_control.api import mount_generation_api
+    from local_platform.generation_control.service import GenerationService
+
+    recipe = {"id": "meta", "available": True, "identity_sha256": "fixed", "method": "POLICY_ROLLOUT",
+              "provider": "maniskill_official_ppo", "execution": {"python": sys.executable}}
+    service = GenerationService(NS(directory=tmp_path / "state", compute_lock=execution_capacity),
+                                lambda: {"items": [recipe], "coverage": []})
+    app = FastAPI()
+    mount_generation_api(app, service)
+    request = {"recipe_id": "meta", "max_steps": 50}
+    with TestClient(app, raise_server_exceptions=False) as client:
+        original = client.post("/api/generation-plans", json=request).json()
+        assert original["status"] == "READY"
+        with monkeypatch.context() as patch:
+            patch.setattr(profiles, "ROOT", tmp_path)
+            profile = tmp_path / "config/generation/maniskill-ppo-profiles/native_ppo.json"
+            profile.parent.mkdir(parents=True)
+            if document is not None:
+                profile.write_text(document)
+            blocked = client.post("/api/generation-plans", json=request)
+            assert blocked.status_code == 201
+            assert blocked.json()["status"] == "BLOCKED" and "原生时域" in blocked.json()["reasons"][0]
+            rejected = client.post("/api/generations", json={"plan_id": original["id"]})
+            assert rejected.status_code == 409 and "原生时域" in rejected.json()["detail"]
+            assert client.get("/api/generations").json()["items"] == []
+        assert client.post("/api/generation-plans", json=request).json()["status"] == "READY"
+
+
 @pytest.mark.parametrize('provider', OFFICIAL_PPO_PROVIDERS)
 def test_plan_blocks_a_step_budget_shorter_than_the_native_ppo_horizon(provider, tmp_path, execution_capacity):
     from fastapi import FastAPI
