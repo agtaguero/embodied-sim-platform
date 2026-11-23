@@ -53,13 +53,13 @@ HTTP 状态码、脱敏样例及软件用例见[执行入口、重载与取消](
 
 ## 所有权与故障处理
 
-评测、合成等领域状态仍由单控制面管理。跨节点执行账本支持本地 SQLite 或显式选择 PostgreSQL。
+本地 SQLite 部署由一个控制面管理。显式选择 PostgreSQL、版本化对象存储和独立编排器时，
+多个 API 副本可读写相同的评测、合成、采集、模型和资源记录。
 PostgreSQL 在同一事务内登记任务与幂等回执、队列计数、attempt、状态事件和待投递事件。
 取消与正式封存输出使用同一任务锁。Pod 观察和逐 Pod 的终止证据持久化，进程重启可以继续原 attempt。
-输入和
-输出通过明确配置的跨节点 PVC 共享，输入按 attempt 暂存并只读挂载。输出挂载隔离到
-`attempts/<attempt_id>`，实际文件再按 scope/run/attempt/Pod UID 隔离；结果通过完整文件
-清单、长度和 SHA 校验后才能发布。已取消或被后续 attempt 替代的结果不能发布。
+PVC 部署按 attempt 暂存输入，以只读方式挂载，输出隔离到 `attempts/<attempt_id>`。
+对象存储部署按不可变版本物化输入并登记私有候选，空缓存副本可从正式发布引用下载。
+两种部署均核对 scope、run、attempt、Pod UID、文件清单、字节数和 SHA 后发布。
 
 取消先建立 fencing 屏障，再请求停止。Job/Pod 消失、心跳超时、DELETE 成功和节点失联都
 不能单独证明资源已回收；不确定状态保持未回收，不自动重复执行。控制面重启继续 reconcile
@@ -81,7 +81,7 @@ PostgreSQL 在同一事务内登记任务与幂等回执、队列计数、attemp
 | --- | --- |
 | 本机 RAM/CPU/临时空间为合作式记账 | 不创建每任务 cgroup/cpuset/文件系统配额；其他数据根、外部进程及超过预算的 worker 不受同一池强制约束，实际仍可能 OOM/磁盘耗尽 |
 | CPU requests 与 limits 不同 | 本机发现只见 cgroup 上限；容器部署须给 limits/cpuset 或显式配置 CPU 总预算 |
-| 控制面副本 | 独立 HTTP API 读写 PostgreSQL，独立编排器持有执行权限。现有领域提交仍由单实例入口提供，编排器主备和存储迁移另行验证 |
+| 控制面副本 | PostgreSQL 和版本化 S3 部署可由多个 API 接收原领域请求，独立编排器消费持久队列。编排器主备单活需独立核验 |
 | 目标镜像与输入部署 | 必须提供锁定 runtime、模型/官方源与共享 PVC；不把主机绝对路径或 inode/stat 改写成远程身份，需新资格与新计划 |
 | 模型预算证据 | 自动预算不是经验证最低内存；管理员 profile 须覆盖同时存在的策略、模拟器和 host，缺少可信云端 profile 时拒绝提交 |
 | 排队容量 | PostgreSQL 将 Run、生成、模型检查、资产作业、批次、远程调用和输入暂存计入同一全局及项目等待额度，开发默认分别为 512 和 256 |
@@ -113,3 +113,8 @@ E05 的远端执行已使用 PostgreSQL 持久意图、分阶段期限和按项�
 E05 业务队列在隔离 PostgreSQL 上验证了原生多 stream 原子接单、各业务与 v2 任务共用额度、暂存超期及原 attempt 接管。原业务 ID、HTTP 响应、控制器重启与回归范围见[E05 业务队列验证](../validation/validation-kubernetes-e05-business-20261123.json)。
 
 E06 已在版本化 S3 上验证可续传上传、精确版本回读、固定模型输入和 worker 候选发布。单物理机 kind 的 CPU Pod 通过 init 容器把输入放入私有卷，主容器以只读方式访问。编排器重启后，同一 attempt 的输出可从空缓存 API 下载。模型试件仅含合成标记。记录见 [E06 对象存储验证](../validation/validation-kubernetes-e06-artifacts-20261123.json)。
+
+E07 在独立 PostgreSQL 和版本化 S3 上验证了两个 API 进程重复接单和空缓存下载。
+采集控制器重启后，原命令按会话、序号和修订重读回执，继续使用原 worker。
+软件试件保留了真实 HTTP、子进程输入、存储及封存检查，Kubernetes 对象观察来自模拟 API。
+命令、首次失败、测试范围和环境见 [E07 公开业务验证](../validation/validation-kubernetes-e07-public-api-20261123.json)。

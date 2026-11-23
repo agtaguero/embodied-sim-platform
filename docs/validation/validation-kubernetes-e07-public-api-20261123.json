@@ -1,0 +1,40 @@
+{
+  "schema_version": "kubernetes-e07-public-api-validation.v1",
+  "date": "2026-11-23",
+  "base_main": "672f2ad252c027038bee48d9ae5aaac6e36d9381",
+  "source_commits": [
+    {"branch": "codex/k8s-e07-stateless-api", "sha": "0761b0dff3e4616c794c99f30cc1e9d9aa903db9"},
+    {"branch": "codex/k8s-e07-capture", "sha": "1381be6f7569492d42dd221766f4283a0c088531"}
+  ],
+  "environment": "Private ephemeral data and runtime homes. PostgreSQL 16 and versioned SeaweedFS S3. Separate API processes and empty private caches. Kubernetes API and Pod observations were simulated in the E07 software cases.",
+  "verified": [
+    "Concurrent HTTP requests to two Uvicorn API processes used the same frozen generation plan and request key. Both returned 201 and the same job ID. A changed request with the original key returned 409.",
+    "Independent replicas hydrated retained resource bytes and the original ETag from an empty cache. Publication checks verified the candidate manifest, exact object version, file length and SHA-256 before serving its download.",
+    "Dataset read leases and deletions are shared across replicas. Deletion, historical references, revocation and retry preserve original domain IDs. Native evaluations retain their original stream and score contracts.",
+    "Two APIs replayed a durable capture create receipt (201). Changed input returned 409, an incorrect session token returned 403, and an invalid recipe replayed its 422 response. Public database permissions rejected authoritative controller updates.",
+    "A real local HTTP capture bridge driving a subprocess lost its first command response. The same command and revision advanced stdin once. A revision conflict returned 409. A repeated finish read the original sealed receipt.",
+    "The replacement capture controller used the original task attempt, fence and observed Pod UID. Cancellation terminated the subprocess and the simulated Kubernetes observer supplied its termination state. The database showed one task attempt and cancelled business work."
+  ],
+  "commands": [
+    {"command": ".venv/bin/python -B -m pytest -p no:cacheprovider -q -rs tests", "scope": "public domain API", "result": "9391 passed, 1 skipped, 3 warnings in 912.46s"},
+    {"command": "bash scripts/dev/test_postgres.sh", "scope": "public domain API, new PostgreSQL and isolated S3", "result": "50 passed, 1 warning in 144.26s"},
+    {"command": ".venv/bin/python -B -m pytest -p no:cacheprovider -q -rs tests", "scope": "combined public API and capture; 68 edited paths compared byte for byte to the source commits", "result": "9393 passed, 1 skipped, 3 warnings in 807.24s"},
+    {"command": "bash scripts/dev/test_postgres.sh", "scope": "combined public API and capture, new PostgreSQL and isolated S3", "result": "51 passed, 1 warning in 121.70s"},
+    {"command": ".runtimes/envs/libero/bin/python -B -m pytest --noconftest -p no:cacheprovider -q -rs tests/native_execution/test_libero_metric_reference.py", "result": "2 passed, 14 warnings in 1.12s. Standard interpreter skipped this module"},
+    {"command": "npm --prefix apps/web test", "result": "31 passed"},
+    {"command": "npm --prefix apps/web run smoke", "result": "30 views, resource search and mobile recipe controls passed"},
+    {"command": "npm --prefix apps/web run build", "result": "TypeScript and Vite passed with the existing bundle size warning"},
+    {"command": "npm --prefix apps/web run lint and npm --prefix apps/web run format:check", "result": "Both passed"},
+    {"command": "bash scripts/dev/static_checks.sh", "result": "Python lint, Markdown links and validation metadata passed"}
+  ],
+  "diagnosis": [
+    "The original generation-display browser harness failed before a request reached the API when a component generated a key in a VM lacking crypto.randomUUID. The real shared HTTP client now owns keyed submission and retains the request fingerprint.",
+    "The first full run returned 8 failed, 9383 passed and 1 skipped. Seven regressions used missing native records as corrupt records. The retained-file adapter now reports missing and invalid records separately. The external-model startup deadline test passed unchanged on isolated rerun and in both subsequent full suites.",
+    "The new capture integration first exposed a test directory omission, a tuple-to-JSON-array replay mismatch and an incorrect cancellation assertion. The two-replica regression passed after using canonical request equality and durable cancellation evidence."
+  ],
+  "outside_this_verification": [
+    "Real target GPU images and model qualification, physical multi-node scheduling, production storage and production cutover.",
+    "Database leader election and watch recovery belong to E08. E07 controller replacement used an explicitly stopped predecessor.",
+    "The dedicated LIBERO metric fixture did not run a scored native benchmark."
+  ]
+}

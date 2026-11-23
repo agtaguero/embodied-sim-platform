@@ -65,5 +65,24 @@
   "not_covered": [
     "Target-cluster GPU, real model weights and target-image runtime qualification, physical multi-node execution, production shared or object storage, and production recovery.",
     "Legacy business file HTTP routes on independent API caches are tracked in E07."
-  ]
+  ],
+  "postmerge_verification": {
+    "main": "672f2ad252c027038bee48d9ae5aaac6e36d9381",
+    "original_full_run": "Interrupted at 17 percent on workstation disconnect. No final test summary.",
+    "narrow": "208 passed",
+    "fresh_full": {
+      "command": ".venv/bin/python -B -m pytest -p no:cacheprovider -q -rs tests",
+      "result": "9388 passed, 1 skipped, 3 warnings in 758.96s"
+    },
+    "dedicated_libero": {
+      "command": ".runtimes/envs/libero/bin/python -B -m pytest --noconftest -p no:cacheprovider -q -rs tests/native_execution/test_libero_metric_reference.py",
+      "result": "2 passed, 14 warnings in 1.10s"
+    },
+    "remote": "git push --no-follow-tags origin main and git ls-remote --refs origin refs/heads/main matched the verified commit",
+    "software_ci": {
+      "head_sha": "672f2ad252c027038bee48d9ae5aaac6e36d9381",
+      "conclusion": "success",
+      "url": "https://github.com/agtaguero/embodied-sim-platform/actions/runs/45119671311"
+    }
+  }
 }
