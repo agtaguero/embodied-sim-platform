@@ -114,6 +114,7 @@ class ClusterProfile:
     external_host: dict | None = None
     model_artifact: dict | None = None
     policy: dict | None = None
+    source_artifact: dict | None = None
 
     def __post_init__(self):
         identifier(self.id, "profile")
@@ -150,6 +151,19 @@ class ClusterProfile:
                     or not re.fullmatch(r"[0-9a-f]{64}",str(self.model_artifact["sha256"]))):
                 raise ValueError("A trusted model artifact requires a fixed revision and manifest SHA256")
             parse_ref(self.model_artifact["ref"],"default")
+        if self.source_artifact is not None:
+            from .artifact_store.repository import parse_ref
+            from local_platform.generation.robocasa_source_package import layout
+            binding = self.source_artifact
+            if (not isinstance(binding, dict)
+                    or set(binding) != {"ref", "sha256", "layout", "file_count", "expanded_bytes"}
+                    or not re.fullmatch(r"[0-9a-f]{64}", str(binding["sha256"]))
+                    or type(binding["file_count"]) is not int or not 0 < binding["file_count"] <= 250_000
+                    or type(binding["expanded_bytes"]) is not int
+                    or not 0 < binding["expanded_bytes"] < self.resources.ephemeral_storage_mib * 1024**2):
+                raise ValueError("A native source requires an immutable revision and bounded registered layout")
+            parse_ref(binding["ref"], "default")
+            layout(binding["layout"])
         for kind, settings in self.qualification.items():
             if not isinstance(settings, dict):
                 raise ValueError("Model qualification settings must be an object")
@@ -199,7 +213,7 @@ class ClusterProfile:
                 raise ValueError("Unknown cluster profile schema")
             required = {"id","image","handlers","resources","topology","budgets","placement","identity"}
             profile_v2.fields(row, required, required | {"command","service_account","gpu_class","qualification",
-                                                          "external_host","model_artifact"})
+                                                          "external_host","model_artifact","source_artifact"})
             topology, budgets, placement, identity = (row.pop(k) for k in ("topology","budgets","placement","identity"))
             profile_v2.validate(topology, budgets, placement, identity)
             row.update(identity, wall_seconds=budgets["wall_seconds"],
@@ -230,6 +244,8 @@ class ClusterProfile:
         policy = fields.pop("policy")
         if fields["model_artifact"] is None:
             fields.pop("model_artifact")
+        if fields["source_artifact"] is None:
+            fields.pop("source_artifact")
         if policy is not None:
             from .profile_v2 import SCHEMA
             fields.pop("wall_seconds")
@@ -286,6 +302,8 @@ class ClusterConfiguration:
             raise ValueError("Cluster profiles must be indexed by their trusted identity")
         if any(p.model_artifact for p in self.profiles.values()) and self.artifact_backend != "s3":
             raise ValueError("Object-pinned model profiles require object-backed workers")
+        if any(p.source_artifact for p in self.profiles.values()) and self.artifact_backend != "s3":
+            raise ValueError("Object-pinned source profiles require object-backed workers")
         if self.artifact_backend not in {"pvc","s3"}:
             raise ValueError("Unknown cluster artifact backend")
         if self.artifact_backend == "s3":

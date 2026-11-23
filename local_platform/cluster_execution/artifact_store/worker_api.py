@@ -14,7 +14,7 @@ from .transfers import Transfers
 
 
 class InputPage(WorkerCallback):
-    area: Literal["bundle", "model"] = "bundle"
+    area: Literal["bundle", "model", "source-package"] = "bundle"
     offset: int = Field(default=0, ge=0, strict=True)
 
 
@@ -36,13 +36,11 @@ def stage_inputs(store, worker, offset, area="bundle"):
         payload = attempt["envelope"]["payload"]
         if payload.get("schema") != OBJECT_SCHEMA:
             raise AttemptFenced("Attempt has no frozen object input")
-        identity = (
-            {"ref": payload["artifact_ref"], "sha256": payload["artifact_manifest_sha256"]}
-            if area == "bundle"
-            else payload.get("model_inputs")
-        )
+        identities = {"bundle": {"ref": payload["artifact_ref"], "sha256": payload["artifact_manifest_sha256"]},
+                      "model": payload.get("model_inputs"), "source-package": payload.get("source_inputs")}
+        identity = identities.get(area)
         if not identity:
-            raise AttemptFenced("Attempt has no frozen model input")
+            raise AttemptFenced("Attempt has no frozen input for the requested area")
         manifest = store.resolve(task["project_id"], identity["ref"])
         if manifest["sha256"] != identity["sha256"]:
             raise AttemptFenced("Frozen input revision no longer matches the task")

@@ -76,6 +76,34 @@ def _inside(root, relative):
     return path
 
 
+def _localized_input(root, task, source, record, official):
+    """Rebind paths from the byte-pinned provenance only for a staged official source."""
+    from local_platform.native.content import digest
+    from .robocasa_mimicgen_tasks_source import bootstrap_assets
+    from .robocasa_registry_sources import resource_path
+
+    registered = Path(record["provenance_path"])
+    relative = Path(task["input_provenance"])
+    if not registered.is_absolute() or registered.parts[-len(relative.parts):] != relative.parts:
+        raise ValueError("Native provenance does not identify its registered preparation path")
+    original = registered.parents[len(relative.parts) - 1]
+    raw_source = record["source_identity"]
+    original_demo = original / ".local-data/source-replay" / source["id"]
+    original_hdf5 = original / relative.with_name("source.hdf5")
+    if raw_source.get("directory") != str(original_demo) or record["hdf5_path"] != str(original_hdf5):
+        raise ValueError("Official source and HDF5 have different registered installation roots")
+    bindings = []
+    for item in bootstrap_assets(source, root):
+        location = resource_path(item["path"], root).resolve(strict=True).relative_to(root)
+        bindings.append({"path": item["path"], "sha256": item["sha256"], "resolved_path": str(original / location)})
+    reconstructed = {**official, "directory": str(original_demo), "asset_bindings_sha256": digest(bindings)}
+    if raw_source != reconstructed:
+        raise ValueError("Relocated demonstrations differ from their pinned original source identity")
+    current = {**record, "source_identity": official, "hdf5_path": str(root / relative.with_name("source.hdf5")),
+               "provenance_path": str(root / relative)}
+    return current, original
+
+
 def _selected_input(task, record, official):
     rows = record.get('selected_episodes')
     expected = task['selected_source_episodes']
@@ -170,6 +198,9 @@ def bind_execution(runtime_root, task_id, task_binding, *, fresh=False):
     if file_hash(provenance_path) != task['input_provenance_sha256']:
         raise ValueError('Task adapted source provenance file differs')
     input_record = read_json(provenance_path)
+    original_root = None
+    if os.environ.get("SIM_PLATFORM_FROZEN_SOURCE_LAYOUT") == "robocasa-mimicgen/" + task_id:
+        input_record, original_root = _localized_input(root, task, source, input_record, official)
     if (input_record.get('schema_version') != 'robocasa-mimicgen-input.v1'
             or input_record.get('task_id') != task_id
             or input_record.get('source_id') != definition['source']['id']
@@ -189,7 +220,8 @@ def bind_execution(runtime_root, task_id, task_binding, *, fresh=False):
         raise ValueError('Official task prepared source identity differs')
     _prepared_annotations(prepared, task_id)
     runtime['assets'] = robocasa_mimicgen_assets.identity(root,
-        expected_manifest_sha256=task['assets_manifest_sha256'], fresh=True)
+        expected_manifest_sha256=task['assets_manifest_sha256'], fresh=True,
+        **({"registered_root": original_root} if original_root is not None else {}))
     return dict(software_renderer=software_egl.identity(fresh=fresh), official_source=official, mimicgen_input=input_record,
                 mimicgen_prepared=prepared, mimicgen_runtime=runtime)
 

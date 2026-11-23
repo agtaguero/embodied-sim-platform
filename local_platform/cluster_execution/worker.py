@@ -252,7 +252,7 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
     payload = envelope["payload"]
     allowed = {"schema","inputs","input_subdirectory","invocation"}
     if payload.get("schema") == OBJECT_SCHEMA:
-        allowed.update(("artifact_ref","artifact_manifest_sha256","input_manifest_sha256","model_inputs"))
+        allowed.update(("artifact_ref","artifact_manifest_sha256","input_manifest_sha256","model_inputs","source_inputs"))
     if (set(payload) - allowed
             or payload.get("schema") not in {PAYLOAD_SCHEMA, BUNDLE_SCHEMA, OBJECT_SCHEMA} or not isinstance(payload.get("invocation"), dict)):
         raise ValueError("A new portable payload is required; historical plans cannot be relocated")
@@ -300,6 +300,17 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
             environment["SIM_PLATFORM_FROZEN_MODEL_ROOT"] = str(model_root)
         invocation = resolve_references(payload["invocation"], inputs, output, runtime_root)
         localization={**inputs.provenance,"image_digest":envelope["image_digest"],"request_sha256":envelope["request_sha256"]}
+        if payload.get("source_inputs"):
+            from local_platform.generation.robocasa_source_package import layout
+            native_source = payload["source_inputs"]
+            for area, path in layout(native_source["layout"]).items():
+                source_root = ordinary(input_root, "source/" + area)
+                mounted = ordinary(runtime_root, path)
+                if (not source_root.is_dir() or not mounted.samefile(source_root)
+                        or not os.statvfs(mounted).f_flag & os.ST_RDONLY):
+                    raise ValueError("Registered native sources require their verified read-only Pod mounts")
+            environment["SIM_PLATFORM_FROZEN_SOURCE_LAYOUT"] = native_source["layout"]
+            localization["source_inputs"] = native_source
         if context.model_mount is not None:
             localization["model_mount"]=context.model_mount
         with (output / "localization.json").open("xb") as stream:

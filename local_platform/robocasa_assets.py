@@ -176,7 +176,7 @@ def prepare_manifest(runtime_root, *, workers=4):
     return _summary(root, payload, hashlib.sha256(raw).hexdigest(), fresh=True)
 
 
-def _read_manifest(root, expected_manifest_sha256):
+def _read_manifest(root, expected_manifest_sha256, registered_root=None):
     if not isinstance(expected_manifest_sha256, str) or not re.fullmatch(r'[0-9a-f]{64}', expected_manifest_sha256):
         raise ValueError('A pinned native asset manifest SHA256 is required')
     path = _manifest_path(root)
@@ -194,12 +194,20 @@ def _read_manifest(root, expected_manifest_sha256):
             or not isinstance(payload.get('links'), list)
             or not isinstance(payload.get('trees'), dict) or set(payload['trees']) != set(TREES)):
         raise ValueError('Invalid native asset manifest schema')
+    recorded = root if registered_root is None else registered_root
+    relocated = recorded != root
+    if relocated and payload["links"]:
+        raise ValueError("A relocated asset package requires ordinary, link-free registered trees")
     for tree, relative in TREES.items():
         binding = payload['trees'][tree]
         if (not isinstance(binding, dict) or set(binding) != {'relative_path', 'path', 'resolved_path'}
-                or binding['relative_path'] != relative or binding['path'] != str(root / relative)
+                or binding['relative_path'] != relative or binding['path'] != str(recorded / relative)
                 or not isinstance(binding['resolved_path'], str) or not Path(binding['resolved_path']).is_absolute()):
             raise ValueError('Native asset manifest tree binding differs')
+        if relocated:
+            if binding['resolved_path'] != binding['path']:
+                raise ValueError('Relocated native tree escapes its originally registered path')
+            binding['path'] = binding['resolved_path'] = str(root / relative)
     keys = []
     for row in payload['files']:
         if not isinstance(row, dict) or set(row) != {'tree', 'relative_path', 'resolved_path', 'size_bytes', 'sha256'}:
@@ -212,6 +220,11 @@ def _read_manifest(root, expected_manifest_sha256):
                 or type(row['size_bytes']) is not int or row['size_bytes'] < 0
                 or not isinstance(row['sha256'], str) or not re.fullmatch(r'[0-9a-f]{64}', row['sha256'])):
             raise ValueError('Invalid native asset manifest file binding')
+        if relocated:
+            logical = Path(TREES[row['tree']]) / relative
+            if row['resolved_path'] != str(recorded / logical):
+                raise ValueError('Relocated native file escapes its originally registered path')
+            row['resolved_path'] = str(root / logical)
         keys.append((row['tree'], relative))
     if (keys != sorted(set(keys)) or {key[0] for key in keys} != set(TREES)
             or payload.get('file_count') != len(keys)
@@ -235,20 +248,20 @@ def catalog_asset_checks():
         _catalog_checks.reset(token)
 
 
-def identity(runtime_root, *, expected_manifest_sha256, fresh=True, workers=4):
+def identity(runtime_root, *, expected_manifest_sha256, fresh=True, workers=4, registered_root=None):
     """Return compact identity; fresh=False verifies only the manifest, never assets."""
     if type(fresh) is not bool:
         raise ValueError('fresh must be a boolean')
     root = Path(runtime_root).resolve(strict=True)
     checks = _catalog_checks.get() if fresh else None
-    key = (root, expected_manifest_sha256)
+    key = (root, expected_manifest_sha256, registered_root)
     if checks is not None and key in checks:
         return deepcopy(checks[key])
-    payload = _read_manifest(root, expected_manifest_sha256)
+    payload = _read_manifest(root, expected_manifest_sha256, registered_root)
     if fresh:
         _collect(root, workers=workers, expected=payload)
         # The small pinned manifest must still be the same after the long asset read.
-        _read_manifest(root, expected_manifest_sha256)
+        _read_manifest(root, expected_manifest_sha256, registered_root)
     result = _summary(root, payload, expected_manifest_sha256, fresh=fresh)
     if checks is not None:
         checks[key] = deepcopy(result)

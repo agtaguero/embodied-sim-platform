@@ -49,10 +49,10 @@ def freeze_inputs(store, inputs, invocation, *, storage_mib):
     }
 
 
-def validate_bundle(store, payload, storage_mib, model_artifact=None):
+def validate_bundle(store, payload, storage_mib, model_artifact=None, source_artifact=None):
     if (
         not isinstance(payload, dict)
-        or set(payload) - {"model_inputs"}
+        or set(payload) - {"model_inputs", "source_inputs"}
         != {
             "schema",
             "artifact_ref",
@@ -102,4 +102,20 @@ def validate_bundle(store, payload, storage_mib, model_artifact=None):
         bound = {**model_artifact, "content_sha256": digest(content), "size_bytes": model_bytes}
     if "model_inputs" in payload and (bound is None or payload["model_inputs"] != bound):
         raise ValueError("The task cannot replace administrator-owned model input identities")
-    return {**payload, "model_inputs": bound} if bound else payload
+    validated = {**payload, "model_inputs": bound} if bound else payload
+    if source_artifact is None:
+        if "source_inputs" in payload:
+            raise ValueError("The task cannot attach an unregistered native source")
+        return validated
+    from local_platform.generation.robocasa_source_package import ARCHIVE
+    source = store.resolve("default", source_artifact["ref"])
+    if source["sha256"] != source_artifact["sha256"] or [f["path"] for f in source["files"]] != [ARCHIVE]:
+        raise ValueError("Native source differs from its registered archive revision")
+    entry = source["files"][0]
+    if size + (bound["size_bytes"] if bound else 0) + entry["size_bytes"] + source_artifact["expanded_bytes"] >= storage_mib * MIB:
+        raise ValueError("Native archive, expanded sources and other inputs exceed Pod storage")
+    inventory = [{k: entry[k] for k in ("path", "sha256", "size_bytes")}]
+    fixed = {**source_artifact, "size_bytes": entry["size_bytes"], "content_sha256": digest(inventory)}
+    if "source_inputs" in payload and payload["source_inputs"] != fixed:
+        raise ValueError("The task cannot replace administrator-owned native source identities")
+    return {**validated, "source_inputs": fixed}

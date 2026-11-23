@@ -59,7 +59,15 @@ def test_worker_object_inputs_and_publication_without_shared_controller_disk(
                 metadata={"type": "synthetic-model-layout"},
             )
             model = {"ref": receipt["ref"], "sha256": store.resolve("default", receipt["ref"])["sha256"]}
-        profile = replace(base_rig.profile, model_artifact=model)
+            native = None
+            if large:
+                from tests.generation.test_robocasa_source_package import miniature_source
+                _, archive, packing, _ = miniature_source(tmp_path / "registered-source", monkeypatch)
+                native_receipt = import_files(store, "default", "test-import", "native-source",
+                                              {"runtime-data.zip": archive}, metadata={"type":"registered-demonstrations"})
+                native = {key: packing[key] for key in ("layout", "file_count", "expanded_bytes")}
+                native.update(ref=native_receipt["ref"], sha256=store.resolve("default", native_receipt["ref"])["sha256"])
+        profile = replace(base_rig.profile, model_artifact=model, source_artifact=native)
         cfg = replace(cfg, profiles={profile.id: profile})
     document = asdict(cfg)
     config_file = tmp_path / "object-worker-config.json"
@@ -153,6 +161,18 @@ def test_worker_object_inputs_and_publication_without_shared_controller_disk(
             local.mkdir()
             control = Connection()
             stage(attempt["envelope"], control, local)
+            if large:
+                native_binding = attempt["envelope"]["payload"]["source_inputs"]
+                assert native_binding["ref"] == native["ref"] and native_binding["sha256"] == native["sha256"]
+                assert post("stage-inputs", area="source-package", offset=0).json()["manifest_sha256"] == native["sha256"]
+                assert (local / "source/prepared/prepared.hdf5").read_bytes() == b"prepared"
+                source_mounts = [m for m in pod["spec"]["containers"][0]["volumeMounts"]
+                                 if m.get("subPath", "").startswith("source/")]
+                assert len(source_mounts) == 5 and all(m["readOnly"] for m in source_mounts)
+                assert not any(m.get("subPath", "").startswith("source/")
+                               for m in pod["spec"]["initContainers"][0]["volumeMounts"])
+            else:
+                assert post("stage-inputs", area="source-package", offset=0).status_code == 403
             if not cancel:
                 assert (local / "model/checkpoints/synthetic/data.txt").read_bytes() == b"fixture"
                 assert attempt["envelope"]["payload"]["model_inputs"]["ref"] == model["ref"]

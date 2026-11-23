@@ -138,6 +138,10 @@ class ArtifactStore:
                 if payload.get("model_inputs"):
                     resource_bytes -= payload["model_inputs"]["size_bytes"]
                     metadata["model_inputs"] = payload["model_inputs"]
+                if payload.get("source_inputs"):
+                    source = payload["source_inputs"]
+                    resource_bytes -= source["size_bytes"] + source["expanded_bytes"]
+                    metadata["source_inputs"] = source
                 if sum(row["size_bytes"] for row in plan) > resource_bytes:
                     raise ValueError("Worker output exceeds its frozen byte budget")
                 metadata.update(

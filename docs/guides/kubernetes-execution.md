@@ -333,6 +333,22 @@ Torch 和 torchvision。构建器逐项比对登记版本、四个上游提交�
 诊断增加、减少或变更均会中止构建。该兼容记录仅用于这条固定配方，部署时仍须在
 实际镜像上完成输入身份核对、原生资格和工作台运行验收。
 
+在版本化 S3 部署中，RoboCasa 示范扩增的原始示范、已准备的 HDF5 和场景资产由管理员
+按任务清单制作。以下命令要求输出目录已存在，输出文件名为 `runtime-data.zip`，每个
+文件都通过登记的 SHA-256 校验。制作命令同时输出布局、文件数和解压后的总字节数。
+
+```bash
+python3 -m local_platform.generation.robocasa_source_package \
+  --runtime-root "$SIM_REGISTERED_ROBOCASA_ROOT" --task OpenFridgeDrawer \
+  --output "$SIM_SOURCE_PACKAGE_DIR/runtime-data.zip"
+```
+
+通过所属项目的正式导入入口封存该文件，将 revision 的 `ref`、清单 `sha256` 以及制作
+结果的 `layout`、`file_count`、`expanded_bytes` 写入对应 profile 的 `source_artifact`。
+Pod 的临时盘预算须同时容纳压缩包、展开后的输入、其他冻结输入及候选产物。
+初始化容器通过当前 attempt 的授权下载并逐文件验散列。业务容器从只读子目录读取
+这些数据，按登记的任务、示范索引、原始软件版本和场景依赖重新核对执行资格。
+
 在对象模式中，将 profile 的 `model_artifact` 固定为包含 `checkpoints/maniskill-ppo/`
 和 `assets/maniskill/` 的只读 revision。两个目录保留上游文件布局和摘要。视觉策略
 使用同一 revision 的 `checkpoints/maniskill-visual.json`，注册的权重路径相对于

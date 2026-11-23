@@ -114,6 +114,11 @@ class ClusterExecutor(AttemptProtocol):
                            {"name":"execution-outputs","mountPath":config.output_root}])
             volume_specs.extend([{"name":"execution-inputs","emptyDir":dict(bound)},
                                  {"name":"execution-outputs","emptyDir":dict(bound)}])
+            if envelope["payload"].get("source_inputs"):
+                from local_platform.generation.robocasa_source_package import layout
+                for area, path in layout(envelope["payload"]["source_inputs"]["layout"]).items():
+                    mounts.append({"name":"execution-inputs", "mountPath":str(PurePosixPath(config.runtime_root) / path),
+                                   "subPath":"source/" + area, "readOnly":True})
             for volume in config.volumes:
                 if not volume.read_only:
                     raise ValueError("Only read-only runtime volumes may accompany object-backed workers")
@@ -198,7 +203,8 @@ class ClusterExecutor(AttemptProtocol):
         if objects:
             init_env = [v for v in environment if v["name"] not in {"NVIDIA_DRIVER_CAPABILITIES","NVIDIA_VISIBLE_DEVICES","CUDA_VISIBLE_DEVICES","SIM_PLATFORM_CONTAINER_GPU_COUNT"}]
             init_env.extend([{"name":"NVIDIA_VISIBLE_DEVICES","value":"void"},{"name":"CUDA_VISIBLE_DEVICES","value":""}])
-            init_mounts = [dict(v) for v in mounts if v["name"] in {"execution-inputs","execution-request","execution-scratch","callback-ca"}]
+            init_mounts = [dict(v) for v in mounts if v["name"] in {"execution-inputs","execution-request","execution-scratch","callback-ca"}
+                           and not (v["name"] == "execution-inputs" and "subPath" in v)]
             next(v for v in init_mounts if v["name"]=="execution-inputs")["readOnly"]=False
             pod_spec["initContainers"] = [{"name":"stage-inputs","image":profile.image,"imagePullPolicy":"IfNotPresent",
                 "terminationMessagePolicy":"FallbackToLogsOnError",

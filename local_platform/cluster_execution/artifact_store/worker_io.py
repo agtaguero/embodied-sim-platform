@@ -67,7 +67,19 @@ def stage(envelope, control, root):
     )
     model = payload.get("model_inputs")
     if model:
-        _stage_area(control, root, "model", model["ref"], model["sha256"], payload, limit - used, deadline)
+        used += _stage_area(control, root, "model", model["ref"], model["sha256"], payload, limit - used, deadline)
+    source = payload.get("source_inputs")
+    if source:
+        from local_platform.generation.robocasa_source_package import ARCHIVE, unpack
+        if used + source["size_bytes"] + source["expanded_bytes"] >= limit:
+            raise ValueError("Native source expansion exceeds the remaining Pod storage")
+        _stage_area(control, root, "source-package", source["ref"], source["sha256"], payload, limit - used, deadline)
+
+        def check_time():
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Startup deadline expired during native source expansion")
+
+        unpack(root / "source-package" / ARCHIVE, root / "source", source, check_time)
 
 
 def _stage_area(control, root, area, ref, checksum, payload, limit, deadline):
@@ -123,11 +135,9 @@ def _stage_area(control, root, area, ref, checksum, payload, limit, deadline):
                 raise ValueError("Portable manifest differs from the frozen input inventory")
         else:
             inventory = [{k: row[k] for k in ("path", "size_bytes", "sha256")} for row in entries.values()]
-            if (
-                digest(inventory) != payload["model_inputs"]["content_sha256"]
-                or total != payload["model_inputs"]["size_bytes"]
-            ):
-                raise ValueError("Staged model layout differs from the frozen administrator inventory")
+            binding = payload["model_inputs" if area == "model" else "source_inputs"]
+            if digest(inventory) != binding["content_sha256"] or total != binding["size_bytes"]:
+                raise ValueError("Staged input differs from the frozen administrator inventory")
         if destination.exists():
             verify_tree(destination, entries.values())
         else:
