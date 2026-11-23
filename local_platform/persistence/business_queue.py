@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from uuid import uuid4
 
-from local_platform.cluster_execution.models import AttemptConflict, AttemptFenced
+from local_platform.execution_errors import AttemptConflict, AttemptFenced
 
 class ControllerDetached(BaseException):
     """Stop a controller thread without recording failure or cancelling its durable remote work."""

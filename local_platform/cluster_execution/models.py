@@ -6,6 +6,8 @@ import json
 import re
 from urllib.parse import urlsplit
 
+from local_platform.execution_errors import AttemptConflict as AttemptConflict, AttemptFenced, ClusterExecutionError
+
 
 SCHEMA = "sim-platform-job.v1"
 POD_FINALIZER = "execution.sim-platform.io/observed-termination"
@@ -18,18 +20,6 @@ _DNS_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z")
 
 def internal_callbacks(url):
     return urlsplit(url).path.rstrip("/") == "/internal/v1"
-
-
-class ClusterExecutionError(RuntimeError):
-    """A remote attempt could not satisfy its execution contract."""
-
-
-class AttemptConflict(ClusterExecutionError):
-    """An attempt or immutable execution identity conflicts with existing work."""
-
-
-class AttemptFenced(AttemptConflict):
-    """The caller is not the current, authenticated worker of this attempt."""
 
 
 class ResultConflict(AttemptFenced):
