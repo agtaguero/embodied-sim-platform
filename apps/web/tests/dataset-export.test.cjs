@@ -7,13 +7,61 @@ const {harness,nodes,text} = holder.exports
 const options = (changes={}) => ({hdf5_available:false,
   robomimic_hdf5:{supported:false,reasons:['密集控制'],action_keys:[],fields:{},profiles:[],limitation:''},
   lerobot_v3:{supported:true,available:true,version:'0.4.4',reasons:[],preserves:'官方 v3 写入和逐帧读回',...changes}})
+const dataset = (id='native-data') => harness('DatasetOperations.tsx',{id,onDeleted(){}},null,'DatasetOperations')
+const training = h => nodes(h.tree).find(n => n?.type === 'details' && text(n.props.children[0]) === '训练格式导出')
+const toggle = async (h, open) => {
+  const element = {open}
+  training(h).props.onToggle({target:element, currentTarget:element})
+  await h.flush()
+}
 const create = async value => {
-  const h=harness('DatasetOperations.tsx',{id:'native-data',onDeleted(){}},null,'DatasetOperations')
+  const h=dataset()
+  await toggle(h,true)
   h.requests[0].resolve(value);await h.flush()
   nodes(h.tree).find(n=>n?.type==='select').props.onChange({target:{value:'lerobot_v3'}})
   await h.flush();return h
 }
 const exportButton=h=>nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('生成导出文件'))
+
+test('browsing a dataset does not probe training exports until the disclosure opens', async () => {
+  const h = dataset()
+  await h.advance(2400)
+  assert.equal(h.requests.length, 0)
+  await toggle(h, true)
+  await toggle(h, true)
+  assert.deepEqual(Array.from(h.requests, r => r.url), ['/datasets/native-data/export-options'])
+  training(h).props.onToggle({target:{open:false},currentTarget:{open:true}})
+  await h.flush()
+  assert.equal(h.requests[0].init.signal.aborted, false)
+  h.requests[0].resolve(options({check:{task_id:'read',phase:'QUEUED',refreshing:true}}))
+  await h.flush()
+  await toggle(h, false)
+  assert.equal(h.requests[0].init.signal.aborted, true)
+  await h.advance(2400)
+  assert.equal(h.requests.length, 1)
+  h.unmount()
+})
+
+test('late capability reads cannot restart polling after close or dataset replacement', async () => {
+  const first = dataset()
+  await toggle(first, true)
+  const stale = first.requests[0]
+  await toggle(first, false)
+  await toggle(first, true)
+  const current = first.requests[1]
+  current.resolve(options())
+  await first.flush()
+  stale.resolve(options({check:{task_id:'stale',phase:'RUNNING',refreshing:true}}))
+  await first.advance(2400)
+  assert.equal(first.requests.length, 2)
+  first.unmount()
+  assert.equal(current.init.signal.aborted, true)
+  const second = dataset('other-data')
+  assert.equal(second.requests.length, 0)
+  await toggle(second, true)
+  assert.equal(second.requests[0].url, '/datasets/other-data/export-options')
+  second.unmount()
+})
 
 test('official CPU export is independent of HDF5 and exposes a ZIP only after success',async()=>{
   const h=await create(options())

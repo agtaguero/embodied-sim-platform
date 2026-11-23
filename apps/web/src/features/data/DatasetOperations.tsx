@@ -44,7 +44,9 @@ const message = (error: unknown) => (error instanceof Error ? error.message : '�
 const size = (value: number) => `${(value / 1024 ** 2).toFixed(1)} MiB`
 
 export function DatasetOperations({ id, onDeleted }: { id: string; onDeleted: () => void }) {
+  const [exportOpen, setExportOpen] = useState(false)
   const [options, setOptions] = useState<ExportOptions | null>(null)
+  const [optionsError, setOptionsError] = useState('')
   const [format, setFormat] = useState('native_hdf5')
   const [action, setAction] = useState('')
   const [observations, setObservations] = useState<string[]>([])
@@ -57,20 +59,25 @@ export function DatasetOperations({ id, onDeleted }: { id: string; onDeleted: ()
   const [error, setError] = useState('')
   const base = `/datasets/${encodeURIComponent(id)}`
   useEffect(() => {
+    if (!exportOpen) return
     const controller = new AbortController()
     let timer: number | undefined
     let initial = true
     setOptions(null)
+    setOptionsError('')
     const read = async () => {
       try {
         const value = await api<ExportOptions>(`${base}/export-options`, { signal: controller.signal })
         if (controller.signal.aborted) return
         setOptions(value)
-        if (initial) setAction(value.robomimic_hdf5.action_keys[0] || '')
+        if (initial) {
+          const keys = value.robomimic_hdf5.action_keys
+          setAction((current) => (keys.includes(current) ? current : keys[0] || ''))
+        }
         initial = false
         if (value.lerobot_v3.check?.refreshing) timer = window.setTimeout(read, 1200)
       } catch (err) {
-        if (!controller.signal.aborted) setError(message(err))
+        if (!controller.signal.aborted) setOptionsError(message(err))
       }
     }
     void read()
@@ -78,7 +85,7 @@ export function DatasetOperations({ id, onDeleted }: { id: string; onDeleted: ()
       controller.abort()
       if (timer !== undefined) window.clearTimeout(timer)
     }
-  }, [base])
+  }, [base, exportOpen])
   useEffect(() => {
     setDownload('')
   }, [format, action, observations, low, high])
@@ -160,14 +167,24 @@ export function DatasetOperations({ id, onDeleted }: { id: string; onDeleted: ()
           {error}
         </p>
       )}
-      <details>
+      <details
+        onToggle={(event) => {
+          if (event.target === event.currentTarget) setExportOpen(event.currentTarget.open)
+        }}
+      >
         <summary>训练格式导出</summary>
         <p>格式选项来自发布摘要或轨迹元数据，仅供选择；实际导出会重新严格检查数据与兼容性。</p>
         <p>
           原样 HDF5 保存所有观测、控制和来源。LeRobot v3
           使用官方写入和读回，并附带原样数据。模型训练仍需匹配机器人与控制方式。
         </p>
-        {options && (
+        {exportOpen && optionsError && (
+          <p className="generation-error" role="alert">
+            {optionsError}
+          </p>
+        )}
+        {exportOpen && !options && !optionsError && <p role="status">正在读取可用的导出格式…</p>}
+        {exportOpen && options && (
           <>
             <div className="generation-form-grid">
               <label>
