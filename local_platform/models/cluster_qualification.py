@@ -395,6 +395,49 @@ class ClusterModelQualifications:
             raise ValueError("Administrator must configure model qualification for this image family")
         return profile
 
+    def pretrained_inputs(self, algorithm, checkpoint, registered):
+        """Project fixed object inputs and prior target evidence without reading worker-local paths."""
+        from local_platform.vla.artifacts import expected_installation
+        from local_platform.vla.catalog import owns_model
+        from local_platform.vla.resources import require_model_vram
+
+        try:
+            profile = self._profile("vla", algorithm=algorithm)
+            require_model_vram(profile, {"algorithm": algorithm})
+            if algorithm not in profile.qualification["vla"]["algorithms"] or not profile.model_artifact:
+                raise ValueError("此模型尚未在当前项目配置固定输入版本")
+            manifest = self.executor.artifacts.resolve("default", profile.model_artifact["ref"])
+            prefix = f"checkpoints/{checkpoint}/"
+            files = {f["path"]: f["size_bytes"] for f in manifest["files"]}
+            if (manifest["sha256"] != profile.model_artifact["sha256"]
+                    or not files.get(prefix + "installation.json")
+                    or not all(files.get(prefix + name) for name in expected_installation(algorithm)["files"])
+                    or not all(files.get("fixtures/libero10-task0-init0." + ext) for ext in ("json", "npz"))):
+                raise ValueError("固定对象缺少模型安装清单或真实 LIBERO 观测样本")
+        except (KeyError, ValueError) as exc:
+            return {"installation_status": "NOT_INSTALLED", "installation_error": str(exc), "error": str(exc),
+                    "input_source": "cluster_artifact"}
+
+        row = {"installation_status": "STAGED", "status": "STAGED", "installed_bytes": sum(files.values()),
+               "input_source": "cluster_artifact", "input_revision": profile.model_artifact["ref"]}
+        model = next((m for m in registered if owns_model(m) and m.get("algorithm") == algorithm
+                      and (m.get("retained_model_artifact") == profile.model_artifact
+                           or m.get("cluster_profile_sha256") == profile.sha256 and m.get("cluster_image_digest") == profile.image)), None)
+        if model is None:
+            return row
+        row.update(model_id=model["id"], validation_stage=model.get("validation_stage"), validation_created_at=model.get("created_at"))
+        if model["status"] == "READY":
+            try:
+                self.executor.store.verify_qualification(model["id"], model.get("cluster_qualification_sha256"),
+                                                        profile_sha256=profile.sha256, image_digest=profile.image)
+            except AttemptFenced as exc:
+                row.update(validated_installation_matches=False, error=str(exc))
+            else:
+                row.update(status="READY", validated_installation_matches=True)
+        elif model["status"] in ("VALIDATING", "REJECTED"):
+            row.update(status=model["status"], error=model.get("error"))
+        return row
+
     def submit(self, control, kind, *, algorithm=None, name=None):
         from local_platform.native.serde import now
         from local_platform.benchmarks.context import training_provenance

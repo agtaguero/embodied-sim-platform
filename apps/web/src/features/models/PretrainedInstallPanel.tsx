@@ -18,7 +18,7 @@ export function validationLabel(item: PretrainedModel) {
       : item.validation_stage === 'checkpoint_forward'
         ? '正在进行真实前向检查'
         : '验证进行中'
-  if (item.installation_status !== 'INSTALLED') return '等待安装完成'
+  if (item.installation_status !== 'INSTALLED' && item.installation_status !== 'STAGED') return '等待安装完成'
   if (item.validated_installation_matches === false) return '安装已变化，需重新验证'
   if (item.status === 'READY' && item.validated_installation_matches === true) return '前向检查通过'
   if (item.validation_stage === 'cancelled') return '验证已取消'
@@ -51,6 +51,8 @@ export default function PretrainedInstallPanel({
 }) {
   const name = MODEL_ALGORITHMS.find((value) => value.id === algorithm)!.name
   const installed = item?.installation_status === 'INSTALLED'
+  const staged = item?.installation_status === 'STAGED'
+  const cluster = item?.input_source === 'cluster_artifact'
   const validating = item?.status === 'VALIDATING'
   const ready = item?.status === 'READY' && item.validated_installation_matches === true
   const selected =
@@ -96,14 +98,14 @@ export default function PretrainedInstallPanel({
           <div className="model-install-steps">
             <article aria-label="安装状态">
               <div className="model-install-heading">
-                <h3>1，本机安装</h3>
+                <h3>{cluster ? '1，集群模型输入' : '1，本机安装'}</h3>
                 <strong>
-                  {installed ? '权重完整' : item.installation_status === 'INVALID' ? '安装校验失败' : '权重未完整安装'}
+                  {staged ? '固定对象版本已登记' : installed ? '权重完整' : item.installation_status === 'INVALID' ? '安装校验失败' : '输入未就绪'}
                 </strong>
               </div>
               <p>{shown(item.name)}</p>
               <p className="model-install-note">
-                权重文件占用{' '}
+                {cluster ? '固定输入大小' : '权重文件占用'}{' '}
                 {Number.isFinite(item.installed_bytes)
                   ? (item.installed_bytes / 1024 ** 3).toLocaleString('zh-CN', { maximumFractionDigits: 2 })
                   : '—'}{' '}
@@ -114,7 +116,7 @@ export default function PretrainedInstallPanel({
                   {item.installation_error}
                 </p>
               )}
-              <details key={`${algorithm}:${installed}`} open={!installed}>
+              {!cluster && <details key={`${algorithm}:${installed}`} open={!installed}>
                 <summary>{installed ? '查看安装与修复步骤' : '安装步骤'}</summary>
                 <p>在平台所在机器的工程根目录运行：</p>
                 <p>{item.access_note}</p>
@@ -128,7 +130,7 @@ export default function PretrainedInstallPanel({
                     查看官方来源
                   </a>
                 )}
-              </details>
+              </details>}
               <button className="button secondary" disabled={!!busy} onClick={onRefresh}>
                 <RefreshCw size={14} />
                 刷新安装状态
@@ -142,7 +144,7 @@ export default function PretrainedInstallPanel({
               <p className="model-install-note">
                 使用真实观测样本检查模型输出。验证会使用计算资源，通过后生成固定版本；任务执行资格在任务页检查。
               </p>
-              <details>
+              {!cluster && <details>
                 <summary>首次部署：准备真实观测样本</summary>
                 <p>缺少 LIBERO 环境或输入样本时，在工程根目录依次运行。已有有效样本无需重复生成。</p>
                 <pre>
@@ -151,7 +153,7 @@ export default function PretrainedInstallPanel({
                   }
                 </pre>
                 <p>该步骤从原生环境采集验证输入；它不运行模型评测。准备完成后再提交前向验证。</p>
-              </details>
+              </details>}
               {item.validation_created_at && (
                 <p className="model-install-note">
                   最近发起：{new Date(item.validation_created_at).toLocaleString('zh-CN')}
@@ -183,13 +185,13 @@ export default function PretrainedInstallPanel({
                 <div className="model-install-actions">
                   <button
                     className="button primary"
-                    disabled={!installed || !!busy || unavailable}
+                    disabled={(!installed && !staged) || !!busy || unavailable}
                     onClick={() => void onValidate(item)}
                   >
                     {busy === item.key ? <LoaderCircle size={16} className="spin" /> : <ShieldCheck size={16} />}{' '}
-                    {item.model_id ? '重新验证当前安装' : '验证当前安装'}
+                    {staged ? '验证集群模型输入' : item.model_id ? '重新验证当前安装' : '验证当前安装'}
                   </button>
-                  {!installed && <span>先完成安装并刷新状态</span>}
+                  {!installed && !staged && <span>{cluster ? '等待管理员登记固定模型输入' : '先完成安装并刷新状态'}</span>}
                 </div>
               )}
               {item.model_id && (

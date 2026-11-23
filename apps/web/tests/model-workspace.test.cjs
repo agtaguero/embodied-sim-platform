@@ -135,6 +135,14 @@ test('leaving installation or changing algorithm aborts validation responses wit
   request.resolve({...models[0],id:'late-pi05'});await action;await h.flush();assert.equal(h.hash,destination);assert.equal(child(h,'ModelVersionCatalog').props.selectedId,'');h.unmount();
  }
 })
+test('a staged cluster revision can start validation without displaying a completed forward', async () => {
+ const h=await installationCenter()
+ const staged={...installed,status:'STAGED',installation_status:'STAGED',input_source:'cluster_artifact',validated_installation_matches:null}
+ const action=child(h,'PretrainedInstallPanel').props.onValidate(staged)
+ const request=find(h,'/models/pretrained/pi05-libero/validate')[0]
+ assert.equal(request.init.method,'POST')
+ request.resolve({...models[0],id:'single',status:'VALIDATING'});await action;await h.flush();h.unmount()
+})
 test('incomplete installation, stale catalog and non-current cancellation cannot submit mutations', async () => {
  const h=await installationCenter();let panel=child(h,'PretrainedInstallPanel');
  await panel.props.onValidate({...installed,installation_status:'INVALID'});await panel.props.onCancel('other-model');assert.equal(h.requests.some(r=>r.init.method==='POST'),false);

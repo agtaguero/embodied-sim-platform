@@ -249,12 +249,14 @@ export interface PretrainedModel {
   name: string
   repository: string
   access_note: string
-  status: 'NOT_INSTALLED' | 'INSTALLED' | 'VALIDATING' | 'READY' | 'REJECTED'
+  status: 'NOT_INSTALLED' | 'INSTALLED' | 'STAGED' | 'VALIDATING' | 'READY' | 'REJECTED'
   installed_bytes: number
   total_bytes?: number
   model_id?: string | null
   error?: string | null
-  installation_status?: 'NOT_INSTALLED' | 'INSTALLED' | 'INVALID'
+  installation_status?: 'NOT_INSTALLED' | 'INSTALLED' | 'STAGED' | 'INVALID'
+  input_source?: 'cluster_artifact'
+  input_revision?: string
   installation_error?: string | null
   validation_stage?: string | null
   validation_created_at?: string | null

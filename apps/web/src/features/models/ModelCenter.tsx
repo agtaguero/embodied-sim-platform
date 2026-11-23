@@ -223,8 +223,8 @@ export default function ModelCenter({
   const validatePretrained = async (item: PretrainedModel) => {
     if (
       item.key !== algorithmId ||
-      item.installation_status !== 'INSTALLED' ||
-      !['INSTALLED', 'REJECTED', 'READY'].includes(item.status)
+      !['INSTALLED', 'STAGED'].includes(item.installation_status ?? '') ||
+      !['INSTALLED', 'STAGED', 'REJECTED', 'READY'].includes(item.status)
     )
       return
     await modelAction(item.key, `/models/pretrained/${encodeURIComponent(item.key)}/validate`)

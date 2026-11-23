@@ -155,3 +155,40 @@ def test_matching_profile_reregisters_once_across_postgres_api_replicas(
     assert {r["id"] for r in responses} == {identifier}
     assert all(r["status"] == "VALIDATING" and r["retained_model_artifact"] == bound for r in responses)
     assert db.execute("SELECT count(*) FROM sim_models.models").fetchone() == (1,)
+
+
+def test_workbench_catalogue_displays_fixed_inputs_without_granting_qualification(
+    destination, controllers, objects, monkeypatch
+):
+    from types import SimpleNamespace
+    from local_platform.models.cluster_qualification import ClusterModelQualifications
+    from local_platform.vla import control
+    from local_platform.vla.installation_catalog import catalog
+    from local_platform.vla.artifacts import expected_installation
+    from local_platform.integration.native_profile import IO_PROFILE
+
+    store = ArtifactStore(controllers[0].store, objects[1])
+    identifier = "0123456789abcdef"
+    members = {"checkpoints/pi05-libero/installation.json":b"{}", "fixtures/libero10-task0-init0.npz":b"fixture",
+               "fixtures/libero10-task0-init0.json":b"{}"}
+    members.update({"checkpoints/pi05-libero/" + name: b"test member" for name in expected_installation("pi05-libero")["files"]})
+    _, receipt = archive(store, identifier, members)
+    bound = {"ref":receipt["ref"], "sha256":receipt["manifest_sha256"]}
+    profile = SimpleNamespace(qualification={"vla":{"algorithms":["pi05-libero"]}}, model_artifact=bound,
+          sha256="a"*64, image="test@sha256:"+"b"*64, resources=SimpleNamespace(gpu_memory_mib=24576), gpu_class=SimpleNamespace(memory_mib=24576))
+    executor = SimpleNamespace(store=store.ledger, artifacts=store, configuration=SimpleNamespace(routes={},artifact_backend="s3"),
+                               resolve_profile=lambda *_:profile)
+    cluster = SimpleNamespace(executor=executor)
+    cluster.model_qualifications = ClusterModelQualifications(cluster)
+    previous = dict(id=identifier, model_kind="vision_language_action", algorithm="pi05-libero", status="READY",
+                    retained_model_artifact=bound, benchmark_id="libero", execution_profile=IO_PROFILE, io_profile_id=IO_PROFILE)
+    registry = SimpleNamespace(compute_lock=SimpleNamespace(cluster_execution=cluster), models=SimpleNamespace(list=lambda:[previous]))
+    monkeypatch.setattr(control,"paths",lambda *_:pytest.fail("The public API tried to locate workstation weights"))
+    items = {r["key"]:r for r in catalog(registry)}
+    assert items["pi05-libero"]["status"] == "STAGED" and items["pi05-libero"]["validated_installation_matches"] is False
+    assert items["pi05-libero"]["installed_bytes"] == sum(map(len,members.values()))
+    assert items["pi05-libero"]["input_revision"] == receipt["ref"]
+    assert items["oft-libero10"]["installation_status"] == "NOT_INSTALLED"
+    profile.model_artifact = dict(bound, sha256="f"*64)
+    invalid = {r["key"]:r for r in catalog(registry)}
+    assert invalid["pi05-libero"]["installation_status"] == "NOT_INSTALLED"

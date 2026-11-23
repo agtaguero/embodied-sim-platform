@@ -5,12 +5,17 @@ from . import control as lifecycle
 def catalog(pretrained):
     registered = pretrained.models.list()
     items = []
+    cluster = getattr(getattr(pretrained, "compute_lock", None), "cluster_execution", None)
     for key, definition in lifecycle.MODELS.items():
-        folder = lifecycle.paths(key)["checkpoint_dir"]
         row = {k: definition[k] for k in ("name", "repository", "access_note")}
         row.update(key=key, status="NOT_INSTALLED", installed_bytes=0, model_id=None, error=None,
                    installation_status="NOT_INSTALLED", installation_error=None,
                    validation_stage=None, validation_created_at=None, validated_installation_matches=None)
+        if cluster is not None and cluster.executor.configuration.artifact_backend == "s3":
+            row.update(cluster.model_qualifications.pretrained_inputs(key, definition["checkpoint"], registered))
+            items.append(row)
+            continue
+        folder = lifecycle.paths(key)["checkpoint_dir"]
         installation_identity = weights = None
         # Exclude duplicate hidden download caches; these bytes are not usable artifacts.
         if folder.is_dir():
