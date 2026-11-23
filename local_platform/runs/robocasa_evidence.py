@@ -1,4 +1,5 @@
 """Read completed native RoboCasa rollouts before the sequence report is published."""
+import errno
 import hashlib
 import json
 import os
@@ -109,7 +110,7 @@ def _finalized_mp4(fd):
     return False
 
 
-def _rollouts(directory, run, *, task_filter=None, episode_filter=None):
+def _rollouts(directory, run, *, task_filter=None, episode_filter=None, read_errors=None):
     with _native(directory, run) as native:
         offset = 0
         for task in _request(native, run)["configuration"]["tasks"]:
@@ -137,10 +138,12 @@ def _rollouts(directory, run, *, task_filter=None, episode_filter=None):
                                     if _finalized_mp4(clip.fileno()):
                                         yield {"task_id": name, "episode_index": index, "sequence_index": start + index,
                                                "success": success, "video": True}, clip
-                            except OSError:
-                                continue
-            except OSError:
-                continue
+                            except OSError as exc:
+                                if read_errors is not None:
+                                    read_errors.append(exc.errno)
+            except OSError as exc:
+                if read_errors is not None:
+                    read_errors.append(exc.errno)
 
 
 def _lstat(path, times):
@@ -164,12 +167,23 @@ def _tree(path, depth, times):
             for entry in entries]
 
 
+class _IncompleteScan(Exception):
+    """Return available progress without storing a transient read as final."""
+
+
 def _scan(directory, run):
+    errors = []
+    rows = []
     try:
-        return [row for row, _ in _rollouts(directory, run)]
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        rows.extend(row for row, _ in _rollouts(directory, run, read_errors=errors))
+    except OSError as exc:
+        errors.append(exc.errno)
+    except (ValueError, KeyError, TypeError, AttributeError):
         # Missing request and partial worker output are expected during start/cancel.
         return []
+    if any(code not in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP) for code in errors):
+        raise _IncompleteScan(rows)
+    return rows
 
 
 def robocasa_episodes(directory, run):
@@ -181,10 +195,13 @@ def robocasa_episodes(directory, run):
              _tree(evaluations / "pretrain", 3, times)]
     # A rewrite within one filesystem timestamp tick keeps its stamp (for example
     # the muxer patching mdat on close). Only reuse entries that have settled.
-    if not times or max(times) > time.time_ns() - _SETTLED_NS:
-        return _scan(directory, run)
-    key = hashlib.sha256(repr(stamp).encode()).hexdigest()
-    return [dict(row) for row in _EPISODES.get(key, lambda: _scan(directory, run))]
+    try:
+        if not times or max(times) > time.time_ns() - _SETTLED_NS:
+            return _scan(directory, run)
+        key = hashlib.sha256(repr(stamp).encode()).hexdigest()
+        return [dict(row) for row in _EPISODES.get(key, lambda: _scan(directory, run))]
+    except _IncompleteScan as exc:
+        return exc.args[0]
 
 
 class _PinnedVideo(FileResponse):

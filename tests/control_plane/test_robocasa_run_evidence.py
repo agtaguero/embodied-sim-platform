@@ -226,3 +226,27 @@ def test_list_reuses_settled_rollouts_until_an_entry_changes(trial, monkeypatch)
     assert robocasa_episodes(root, {**run, "robocasa_serial_stream_id": "other"}) == []
     (root / "native/request.json").unlink()
     assert listed() == []
+
+
+def test_settled_partial_rollout_listing_retries_after_a_read_failure(trial, monkeypatch):
+    import errno
+    from local_platform.runs import robocasa_evidence
+
+    root, run, outputs = trial
+    for name in ("A", "B"):
+        (outputs(name) / "rollout_0_success.mp4").write_bytes(VIDEO)
+    monkeypatch.setattr(robocasa_evidence, "_SETTLED_NS", 0)
+    read = robocasa_evidence._finalized_mp4
+    checks = []
+
+    def fail_first(fd):
+        checks.append(fd)
+        if len(checks) == 1:
+            raise OSError(errno.EMFILE, "file descriptor budget exhausted")
+        return read(fd)
+
+    monkeypatch.setattr(robocasa_evidence, "_finalized_mp4", fail_first)
+    assert [row["task_id"] for row in robocasa_episodes(root, run)] == ["B"]
+    assert [row["task_id"] for row in robocasa_episodes(root, run)] == ["A", "B"]
+    assert [row["task_id"] for row in robocasa_episodes(root, run)] == ["A", "B"]
+    assert len(checks) == 4
