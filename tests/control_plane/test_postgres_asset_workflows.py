@@ -191,6 +191,65 @@ def test_async_mjcf_receipt_replays_across_replicas_and_expires_before_work(
         assert two.post(url, json={'steps': 10}, headers=headers).status_code == 200
 
 
+def test_replacement_inspection_waits_for_writer_and_last_worker(api, base_rig, postgres_credentials, tmp_path):  # noqa: F811
+    from local_platform.asset_inspection.ownership import report_writer
+    from local_platform.asset_inspection.service import AssetInspectionService, encoded
+    from local_platform.cluster_execution.ledger.attempt_store import PostgresAttemptStore
+    from local_platform.cluster_execution.ledger.postgres_attempts import PostgresAttemptDatabase
+    from local_platform.cluster_execution.protocol import AttemptProtocol
+    from local_platform.resource_files.service import ResourceFileService
+    from local_platform.resources.service import ResourceService
+
+    client, _, _, _ = api
+    resource = create(client)
+    capacity = SimpleNamespace(cluster_execution=object(), public_admission=True, check_writable=lambda: None)
+    with ExitStack() as stack:
+        def replica(name):
+            root = tmp_path / name
+            resources = stack.enter_context(closing(ResourceService(root)))
+            return AssetInspectionService(ResourceFileService(resources, root), root, capacity=capacity)
+
+        writer, peer = replica('pod-a'), replica('pod-b')
+        store = stack.enter_context(closing(PostgresAttemptStore(tmp_path / 'ledger',
+                        database=PostgresAttemptDatabase(*postgres_credentials))))
+        spec = AttemptProtocol(store, base_rig.config).frozen_request(
+            handler='cpu.probe', payload={}, profile_id=base_rig.profile.id)
+        ref = (resource['resource_id'], resource['version_id'])
+        _, report = writer.initial_report(*ref, 10)
+        source = 'inspection-unit'
+        lease = SimpleNamespace(remote=True, scope='asset_inspection', run_id=source)
+
+        def observed():
+            peer.recover_idle()
+            current = peer.history(*ref)['items'][0]
+            pins = peer.repo.external_incoming([ref[1]])
+            return current['status'], any(pin['owner_id'] == report['id'] for pin in pins)
+
+        with writer._gate(), report_writer(writer.repo, report, writer.owner_gate.directory_id, lease):
+            with writer.repo.transaction():
+                writer.repo.db.execute('INSERT INTO asset_inspections VALUES(?,?,?,?)',
+                    (report['id'], ref[1], report['created_at'], encoded(report).decode()))
+                writer.repo.pin('asset_inspection', report['id'], ref[1])
+            scratch = writer._create_staging(report)
+            assert observed() == ('running', True)
+            task = store.accept_task(lease.scope, source + '-round-2-worker-1', 'round-two', spec)
+            writer.repo.db.close()
+        assert observed() == ('running', True)
+        attempt = store.prepare_queued(base_rig.config.namespace)
+        assert attempt['task_id'] == task['id']
+        # A terminal status alone does not establish that the allocated Pod has stopped.
+        with store.unit_of_work():
+            store.db.execute("UPDATE tasks SET status='FAILED' WHERE id=%s", (task['id'],))
+        assert observed() == ('running', True)
+        with store.unit_of_work():
+            store.db.execute('UPDATE task_attempts SET reclaimed=true WHERE attempt_id=%s', (attempt['attempt_id'],))
+        assert observed() == ('interrupted', False)
+        assert observed() == ('interrupted', False)
+        assert scratch.is_dir()
+        status = peer.history(*ref)['items'][0]['staging_cleanup']
+        assert status == {'status': 'detached', 'directory_id': writer.owner_gate.directory_id}
+
+
 def test_api_role_links_import_and_preserves_check_history(services, api_domain_role):  # noqa: F811
     from psycopg.errors import InsufficientPrivilege
 
@@ -208,3 +267,68 @@ def test_api_role_links_import_and_preserves_check_history(services, api_domain_
     assert bridge.check(association["version_id"])["integrity"] == "PASSED"
     with pytest.raises(InsufficientPrivilege), assets.repository.transaction() as db:
         db.execute("DELETE FROM managed_checks WHERE version_id=?", (association["version_id"],))
+
+
+def test_ten_full_inspections_keep_older_request_keys_and_stage_results(
+        api, api_db, base_rig, postgres_credentials, tmp_path, monkeypatch):  # noqa: F811
+    from psycopg import sql
+    from local_platform.asset_inspection.jobs import InspectionJobs
+    from local_platform.asset_inspection.service import AssetInspectionService
+    from local_platform.persistence.access import grant_controller_role
+    from local_platform.persistence.postgres import connect
+    from local_platform.resource_files.service import ResourceFileService
+    from local_platform.resources.service import ResourceService
+    from tests.resources.test_asset_inspection_api import fake_result
+
+    client, _, _, front = api
+    record = create(client)
+    url = route(record)
+    monkeypatch.setattr(front, 'jobs', InspectionJobs(front))
+    monkeypatch.setattr(front.jobs, 'profile', lambda: base_rig.profile)
+    with closing(connect(postgres_credentials[0])) as bootstrap:
+        role = api_db[1] + '_inspection'
+        bootstrap.execute(sql.SQL('CREATE ROLE {}').format(sql.Identifier(role)))
+        try:
+            grant_controller_role(postgres_credentials[0], role)
+            monkeypatch.setenv('SIM_PLATFORM_DATABASE_CREDENTIAL_FILE', str(postgres_credentials[0]))
+            with closing(ResourceService(tmp_path)) as resources:
+                db = resources.repository.db
+                db.connection.execute(sql.SQL('SET ROLE {}').format(sql.Identifier(role)))
+                assert db.execute('SELECT current_user').fetchone()[0] == role
+                service = AssetInspectionService(ResourceFileService(resources, tmp_path), tmp_path / 'controller',
+                            capacity=front.capacity, runner=lambda *args: fake_result())
+                service.jobs = InspectionJobs(service)
+                monkeypatch.setattr(service.jobs, 'profile', lambda: base_rig.profile)
+                ids, reports, headers = [], [], []
+                for i in range(11):
+                    header = {'Prefer': 'respond-async', 'Idempotency-Key': f'report-{i}'}
+                    receipt = client.post(url, json={'steps': 10}, headers=header)
+                    assert receipt.status_code == 202
+                    ids.append(receipt.json()['id'])
+                    headers.append(header)
+                    service.jobs.execute(ids[-1])
+                    report = client.get(receipt.headers['Location']).json()
+                    assert report['status'] == 'completed' and report['physics']['completed_steps'] == 10
+                    reports.append(report)
+                    if i == 0:
+                        # Simulate the full document stored by previous releases.
+                        with resources.repository.transaction():
+                            db.execute('UPDATE sim_platform.asset_inspection_requests SET document=?::jsonb WHERE id=?',
+                                       (json.dumps(report), ids[0]))
+                assert len(set(ids)) == 11 and len(client.get(url).json()['items']) == 10
+                assert db.execute('SELECT count(*) FROM asset_inspections').fetchone()[0] == 10
+                assert db.execute('SELECT count(*) FROM asset_inspection_geometry').fetchone()[0] == 10
+                assert client.get(reports[0]['geometry']['url']).status_code == 404
+                latest = client.get(reports[-1]['geometry']['url'])
+                assert latest.status_code == 200 and hashlib.sha256(latest.content).hexdigest() == reports[-1]['geometry']['sha256']
+                replay = client.post(url, json={'steps': 10}, headers=headers[0])
+                assert replay.status_code == 200 and replay.json()['id'] == ids[0]
+                compact = replay.json()
+                assert compact['archived'] and compact['physics']['completed_steps'] == 10
+                assert compact['geometry']['sha256'] == reports[0]['geometry']['sha256']
+                assert 'url' not in compact['geometry'] and 'model' not in compact
+                assert client.post(url, json={'steps': 9}, headers=headers[0]).status_code == 409
+                assert db.execute('SELECT count(*) FROM sim_platform.asset_inspection_requests').fetchone()[0] == 11
+        finally:
+            bootstrap.execute(sql.SQL('DROP OWNED BY {}').format(sql.Identifier(role)))
+            bootstrap.execute(sql.SQL('DROP ROLE {}').format(sql.Identifier(role)))

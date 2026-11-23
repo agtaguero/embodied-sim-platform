@@ -20,6 +20,7 @@ from ..native.service_gate import ConcurrentServiceGate
 from ..worker_resources import cpu_lease, reap_process
 
 from ..resources.service import reference
+from .ownership import active_child, recover_detached, report_writer
 from local_platform.native.environment import allowed_environment
 from local_platform.native.supervised_process import SupervisedProcess
 
@@ -88,11 +89,17 @@ class AssetInspectionService:
             rows = self.repo.db.execute("""SELECT document FROM asset_inspections WHERE
                 coalesce(json_extract(document,'$.inspection_type'),'asset')=? AND
                 (json_extract(document,'$.status')='running' OR
-                json_extract(document,'$.staging_cleanup.status')='retained')""", (self.inspection_type,)).fetchall()
+                json_extract(document,'$.staging_cleanup.status')='retained' OR
+                (json_extract(document,'$.staging_cleanup.status')='detached' AND
+                 json_extract(document,'$.staging_directory_id')=?))""",
+                (self.inspection_type, self.owner_gate.directory_id)).fetchall()
         blocked = False
         for row in rows:
             report = json.loads(row[0])
             if self.owner_gate.directory_id and report.get('staging_directory_id') != self.owner_gate.directory_id:
+                if report.get('staging_writer') and report['status'] == 'running':
+                    recover_detached(self.repo, report['id'], self.owner_gate.directory_id, now())
+                    continue
                 # Legacy cluster reports carry only a path. The actual marker
                 # must identify this report on this volume before its recovery.
                 staging = report.get('staging') or {}
@@ -110,6 +117,11 @@ class AssetInspectionService:
                     owned = False
                 if not owned:
                     continue
+            writer = report.get('staging_writer')
+            if writer:
+                with self.repo.lock:
+                    if active_child(self.repo, writer['scope'], writer['source_id']):
+                        continue
             if report['status'] == 'running':
                 report.update(status='interrupted', finished_at=now(), error='上次原生检查已中断，请显式重新检查')
             cleaned = self._cleanup_staging(report) if 'staging' in report else True
@@ -274,10 +286,13 @@ class AssetInspectionService:
 
     def start(self):
         self.stop.clear()
-        with self._gate():
-            pass
+        self.recover_idle()
         if self.jobs is not None and getattr(self.capacity, 'public_admission', False) is not True:
             self.jobs.start()
+
+    def recover_idle(self):
+        with self._gate():
+            pass
 
     def close(self):
         self.stop.set()
@@ -436,9 +451,9 @@ class AssetInspectionService:
         record, report = self.initial_report(resource_id, version_id, steps, settings)
         if request_id is not None:
             report['request_id'] = request_id
-        with self._execution(request_id or report['id']):
-            if self.owner_gate.directory_id:
-                report['staging_directory_id'] = self.owner_gate.directory_id
+        with self._execution(request_id or report['id']) as lease, report_writer(
+            self.repo, report, self.owner_gate.directory_id, lease
+        ):
             with self.repo.transaction():
                 self._assert_execution()
                 self._record(resource_id, version_id)
@@ -515,9 +530,9 @@ class AssetInspectionService:
                     if request_id is not None and report['status'] in {'completed', 'failed'}:
                         self.jobs.finish(request_id, report)
                     self.repo.db.execute('''DELETE FROM asset_inspections WHERE version_id=? AND
-                        coalesce(json_extract(document,'$.staging_cleanup.status'),'') <> 'retained' AND
-                        json_extract(document,'$.request_id') IS NULL AND
+                        coalesce(json_extract(document,'$.staging_cleanup.status'),'') NOT IN ('retained','detached') AND
                         json_extract(document,'$.status') <> 'running' AND
+                        NOT EXISTS (SELECT 1 FROM resource_external_references e WHERE e.owner_id=asset_inspections.id) AND
                         id NOT IN (SELECT id FROM asset_inspections WHERE version_id=? ORDER BY created_at DESC,id DESC LIMIT 10)''', (version_id, version_id))
             return report
 

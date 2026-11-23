@@ -33,6 +33,7 @@ class ClusterService:
         self.stop = threading.Event()
         self.thread = None
         self.last_counter_reconcile = None
+        self.inspection_services = ()
         self.retry_deadlines = {}
         self.rate_limited = 0
 
@@ -96,6 +97,12 @@ class ClusterService:
                     BusinessQueue(store).maintain(reconcile_counts=repair)
                     if repair:
                         self.last_counter_reconcile = time.monotonic()
+                        for inspection in self.inspection_services:
+                            try:
+                                inspection.recover_idle()
+                            except Exception:
+                                observed = False
+                                logging.getLogger(__name__).exception('Inspection staging recovery remains pending')
                 except Exception:
                     observed = False
                     logging.getLogger(__name__).exception('Business queue maintenance failed')

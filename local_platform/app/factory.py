@@ -216,6 +216,8 @@ def _compose(directory: Path, *, external_controller=None, public_app=None):
 
     if cluster_execution is not None:
         cluster_execution.external_models.attach_registry(model_registry)
+        if public_app is None:
+            cluster_execution.inspection_services = (asset_inspection, scene_composition)
     services = (manager, resource_evaluation, dataset_assets, resources, data_assets,
         ((cluster_execution,) if cluster_execution is not None and external_controller is None else ())
         + (asset_inspection, scene_composition, composed_tasks, resource_execution,

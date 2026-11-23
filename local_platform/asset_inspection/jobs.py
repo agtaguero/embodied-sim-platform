@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from hashlib import sha256
+import json
 from queue import Queue
 from uuid import uuid4
 
@@ -28,6 +29,30 @@ class InspectionJobs:
         self.pool = DispatchPool(self.queue, self.execute, self.service.capacity, self.service.stop,
                                  "asset-inspection", business_lane=self.lane).start()
 
+    _read = """SELECT q.request_sha,q.document,a.document FROM sim_platform.asset_inspection_requests q
+               LEFT JOIN asset_inspections a ON a.id=q.document->>'report_id' AND a.version_id=q.version_id"""
+
+    @staticmethod
+    def _compact(receipt):
+        # The idempotency key remains bound after the full diagnostic leaves
+        # the ten-entry history. Do not return a URL for retired geometry.
+        fields = ('id', 'report_id', 'resource', 'format', 'inspection_type', 'created_at', 'finished_at', 'status',
+                  'error', 'task_execution')
+        value = {key: receipt[key] for key in fields if key in receipt}
+        for stage, keys in (('engine_load', ('status',)), ('physics', ('status', 'requested_steps', 'completed_steps', 'finite'))):
+            value[stage] = {k: receipt[stage][k] for k in keys if k in receipt.get(stage, {})}
+        if receipt.get('geometry'):
+            value['geometry'] = {k: receipt['geometry'][k] for k in ('sha256', 'byte_count') if k in receipt['geometry']}
+        return value
+
+    def _view(self, row):
+        receipt, report = row[1], row[2]
+        if not receipt.get('report_id'):
+            return receipt
+        if report is not None:
+            return dict(json.loads(report), id=receipt['id'], report_id=receipt['report_id'])
+        return dict(self._compact(receipt), archived=True)
+
     def submit(self, resource_id, version_id, steps, key):
         with admission_errors():
             report = self._admit(resource_id, version_id, steps, key)
@@ -40,13 +65,11 @@ class InspectionJobs:
         with self.repo.transaction():
             record, report = self.service.initial_report(resource_id, version_id, steps)
             identity = document_digest([report["resource"], steps])
-            previous = self.repo.db.execute(
-                "SELECT request_sha,document FROM sim_platform.asset_inspection_requests WHERE id=?", (identifier,)
-            ).fetchone()
+            previous = self.repo.db.execute(self._read + " WHERE q.id=?", (identifier,)).fetchone()
             if previous:
                 if previous[0] != identity:
                     raise HTTPException(409, "同一幂等键已用于不同的检查参数或资源版本")
-                return previous[1]
+                return self._view(previous)
             try:
                 profile = self.profile()
             except ValueError as error:
@@ -62,18 +85,18 @@ class InspectionJobs:
     def get(self, resource_id, version_id, identifier):
         with self.repo.lock:
             row = self.repo.db.execute(
-                "SELECT document FROM sim_platform.asset_inspection_requests WHERE id=? AND version_id=?",
+                self._read + " WHERE q.id=? AND q.version_id=?",
                 (identifier, version_id),
             ).fetchone()
-        if not row or row[0]["resource"]["resource_id"] != resource_id:
+        if not row or row[1]["resource"]["resource_id"] != resource_id:
             raise HTTPException(404, "检查请求不存在")
-        return with_dispatch_receipt(row[0], self.service.capacity, self.lane)
+        return with_dispatch_receipt(self._view(row), self.service.capacity, self.lane)
 
     def recent(self, version_id):
         with self.repo.lock:
-            rows = self.repo.db.execute("""SELECT document FROM sim_platform.asset_inspection_requests
-                WHERE version_id=? ORDER BY created_at DESC,id DESC LIMIT 10""", (version_id,)).fetchall()
-        return [r[0] for r in rows]
+            rows = self.repo.db.execute(self._read + " WHERE q.version_id=? ORDER BY q.created_at DESC,q.id DESC LIMIT 10",
+                                        (version_id,)).fetchall()
+        return [self._view(row) for row in rows]
 
     def execute(self, identifier):
         with self.repo.transaction():
@@ -104,6 +127,7 @@ class InspectionJobs:
         result = dict(report, id=identifier)
         if report["id"] != identifier:
             result["report_id"] = report["id"]
+            result = self._compact(result)
         phase = "SUCCEEDED" if report["status"] == "completed" else "FAILED"
         found = self.repo.db.execute("""UPDATE sim_platform.asset_inspection_requests
             SET document=?::jsonb,phase=? WHERE id=? AND phase='ACTIVE' RETURNING id""",
@@ -111,3 +135,13 @@ class InspectionJobs:
         if not found:
             raise AttemptFenced("The inspection request left its active dispatch round")
         self.repo.unpin("inspection_request", identifier)
+        # Older deployments copied the entire report into the request. The
+        # report table is authoritative while it exists; compact these copies
+        # gradually in controller transactions without invalidating their keys.
+        legacy = self.repo.db.execute("""SELECT id,document FROM sim_platform.asset_inspection_requests
+            WHERE version_id=? AND phase IN ('SUCCEEDED','FAILED') AND jsonb_exists(document,'report_id')
+            AND jsonb_exists(document,'limitations') ORDER BY created_at,id LIMIT 16""",
+            (report['resource']['version_id'],)).fetchall()
+        for row in legacy:
+            self.repo.db.execute('UPDATE sim_platform.asset_inspection_requests SET document=?::jsonb WHERE id=?',
+                                 (encoded(self._compact(row[1])).decode(), row[0]))

@@ -46,6 +46,7 @@ export type Inspection = {
   id: string
   created_at: string
   status: string
+  archived?: boolean
   dispatch?: { state: string; queue_deadline_at: string; task_ids: string[] }
   engine_load: { status: string; diagnosis?: string }
   physics: {
@@ -910,6 +911,7 @@ export default function AssetPreview({ resource, busy, onBusy, showNotice }: Pro
           )}
           {selected && (
             <>
+              {selected.archived && <p role="status">这次检查已归档。可查看原编号和检查结果，几何预览保留最近十次。</p>}
               {['queued', 'running'].includes(selected.status) && (
                 <p role="status">
                   {selected.status === 'queued' ? '排队等待检查' : '正在核验文件并执行原生检查'} · {selected.id}
