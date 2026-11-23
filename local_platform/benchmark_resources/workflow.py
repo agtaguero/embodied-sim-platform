@@ -28,6 +28,17 @@ def snapshot_files(bundle):
             for row in sorted(bundle['files'], key=lambda row: row['path'])]
 
 
+def matches_historical_snapshot(manifest, requested):
+    if digest(manifest) == requested:
+        return True
+    if 'asset_upstream_version' in manifest:
+        prior = {k: v for k, v in manifest.items() if k != 'asset_upstream_version'}
+        if digest(prior) == requested:
+            del manifest['asset_upstream_version']
+            return True
+    return False
+
+
 class BenchmarkWorkflow:
     def __init__(self, browser, files, tasks):
         self.browser, self.files, self.tasks = browser, files, tasks
@@ -35,11 +46,11 @@ class BenchmarkWorkflow:
         self.panda_root = Path(os.environ.get('SIM_PLATFORM_COMPOSED_PANDA_ASSETS',
             browser.project / '.cache/downloads' / ('mujoco-menagerie-' + PANDA_REVISION[:12]) / 'franka_emika_panda')).resolve()
 
-    def _prepare(self, benchmark, identifier):
+    def _prepare(self, benchmark, identifier, *, obj_materials=None):
         catalog, item = self.browser.get(benchmark, 'asset', identifier)
         root = next(root for root in catalog['roots'] if root.key == item['root'])
         blobs = {}
-        bundle = visual_bundle(root.path, item, '', contents=blobs)
+        bundle = visual_bundle(root.path, item, '', contents=blobs, obj_materials=obj_materials)
         manifest = {'benchmark': benchmark, 'asset_id': identifier, 'source': catalog['source'],
                     'entrypoint': bundle['entrypoint'], 'format': item['format'], 'asset_type': item['asset_type'],
                     'files': snapshot_files(bundle), 'conversion': CONVERSION}
@@ -126,11 +137,20 @@ class BenchmarkWorkflow:
 
     def create(self, benchmark, identifier, snapshot_sha256, create_task=False, name=None):
         item, manifest, blobs, converted, height, reason, compatible = self._prepare(benchmark, identifier)
-        legacy = False
-        if digest(manifest) != snapshot_sha256:
-            if manifest.pop('asset_upstream_version', None) is None or digest(manifest) != snapshot_sha256:
-                raise HTTPException(409, '官方资产、依赖或适配规则已变化，请重新检查引用')
-            legacy = True
+        legacy = digest(manifest) != snapshot_sha256
+        if legacy and not matches_historical_snapshot(manifest, snapshot_sha256):
+            stale = HTTPException(409, '官方资产、依赖或适配规则已变化，请重新检查引用')
+            if not compatible or not any(path.lower().endswith('.obj') for path in blobs):
+                raise stale
+            # Replay an already registered material-rich reference only when
+            # all of its original bytes and its stored resource still match.
+            try:
+                item, manifest, blobs, converted, height, reason, compatible = self._prepare(
+                    benchmark, identifier, obj_materials=True)
+            except (OSError, ValueError) as exc:
+                raise stale from exc
+            if not matches_historical_snapshot(manifest, snapshot_sha256):
+                raise stale
         if create_task and converted is None:
             raise HTTPException(422, reason)
         if create_task and not (self.panda_root / 'panda.xml').is_file():

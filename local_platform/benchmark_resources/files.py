@@ -121,7 +121,11 @@ def wavefront_dependencies(entry, raw):
             yield dependency(entry, name.encode('latin-1').decode('utf-8'))
 
 
-def visual_bundle(root, asset, base_url, *, obj_materials=True, contents=None):
+def visual_bundle(root, asset, base_url, *, obj_materials=None, contents=None):
+    if obj_materials is None:
+        # MuJoCo takes mesh materials from MJCF/URDF. A standalone Wavefront
+        # preview instead needs the MTL and texture files declared by the OBJ.
+        obj_materials = PurePosixPath(asset['path']).suffix.lower() not in {'.xml', '.urdf'}
     files, pending, total = {}, [asset['path']], 0
     stamps = {} if contents is not None else None
     while pending:

@@ -65,6 +65,50 @@ def test_snapshot_rechecks_each_read_file_before_publishing(workflow, monkeypatc
     assert reads == ['cup/model.xml', 'shared/cup.obj']
 
 
+@pytest.mark.parametrize("suffix", ["xml", "urdf"])
+def test_native_reference_ignores_optional_obj_material_but_requires_the_mesh(workflow, suffix):
+    client, service, _, source = workflow
+    root = source / "assets"
+    entry = "fixture/native." + suffix
+    model = ('<mujoco><asset><mesh file="visual.obj"/></asset></mujoco>' if suffix == "xml"
+             else '<robot name="arm"><link name="part"><visual><geometry><mesh filename="visual.obj"/></geometry></visual></link></robot>')
+    write(root / entry, model)
+    mesh = root / "fixture/visual.obj"
+    write(mesh, "mtllib material_0.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n")
+    catalog = service.browser.catalog("libero", refresh=True)
+    identifier = next(item["id"] for item in catalog["assets"] if item["path"] == entry)
+    base = f"/api/benchmark-resources/libero/assets/{identifier}"
+    planned = client.get(base + "/reference-plan")
+    assert planned.status_code == 200, planned.text
+    plan = planned.json()
+    assert {f["path"] for f in plan["files"]} == {entry, "fixture/visual.obj"}
+    assert client.post(base + "/references", json={"snapshot_sha256": plan["snapshot_sha256"]}).status_code == 201
+    mesh.unlink()
+    assert client.get(base + "/reference-plan").status_code == 422
+
+
+def test_registered_reference_with_obj_display_materials_still_replays(workflow, monkeypatch):
+    from functools import partial
+
+    client, service, identifier, source = workflow
+    base = f"/api/benchmark-resources/libero/assets/{identifier}"
+    root = source / "assets/cup"
+    write(root / "model.xml", '<mujoco><asset><mesh file="visual.obj"/></asset></mujoco>')
+    write(root / "visual.obj", "mtllib visual.mtl\nv 0 0 0\n")
+    write(root / "visual.mtl", "newmtl original\n")
+    with monkeypatch.context() as old:
+        old.setattr(service, "_prepare", partial(service._prepare, obj_materials=True))
+        historical, registered = plan_and_create(client, identifier)
+    current = client.get(base + "/reference-plan").json()
+    assert historical["snapshot_sha256"] != current["snapshot_sha256"]
+    previous = {"snapshot_sha256": historical["snapshot_sha256"]}
+    repeated = client.post(base + "/references", json=previous)
+    assert repeated.status_code == 201
+    assert reference(repeated.json()["original"]) == reference(registered["original"])
+    write(root / "visual.mtl", "newmtl updated\n")
+    assert client.post(base + "/references", json=previous).status_code == 409
+
+
 def test_malformed_reference_xml_has_actionable_client_error(workflow):
     client, _, identifier, source = workflow
     (source / 'assets/cup/model.xml').write_bytes(b'<mujoco><worldbody>')
