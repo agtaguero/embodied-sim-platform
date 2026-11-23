@@ -3,6 +3,7 @@
 from contextlib import closing
 
 from psycopg import sql
+from psycopg.errors import UniqueViolation
 
 from local_platform.persistence.postgres import connect, require_schema
 
@@ -23,11 +24,16 @@ def grant_gateway(credential, role):
 def invite(credential, issuer, email, projects):
     with connect(credential) as db, db.transaction():
         require_schema(db)
-        account = db.execute(
-            """INSERT INTO invited_accounts(issuer,email) VALUES(%s,lower(%s))
-               ON CONFLICT(issuer,email) DO UPDATE SET active=true RETURNING id""",
-            (issuer, email),
-        ).fetchone()[0]
+        try:
+            account = db.execute(
+                """INSERT INTO invited_accounts(issuer,email) VALUES(%s,lower(%s))
+                   ON CONFLICT(issuer,email) DO UPDATE SET active=true RETURNING id""",
+                (issuer, email),
+            ).fetchone()[0]
+        except UniqueViolation as error:
+            if error.diag.constraint_name != "invited_accounts_active_subject":
+                raise
+            raise ValueError("This issuer subject already has an active invitation under another mailbox") from None
         db.execute("DELETE FROM invited_project_members WHERE account_id=%s", (account,))
         for project in sorted(set(projects)):
             db.execute("INSERT INTO invited_project_members VALUES(%s,%s)", (account, project))

@@ -47,6 +47,17 @@ def test_verified_subject_is_pinned_and_each_request_obeys_current_membership(po
             assert membership(path, "https://other.test/oidc", "sub-a", "a@example.test") == (None, set())
             db.execute("UPDATE invited_accounts SET active=false WHERE id=%s", (a,))
             assert membership(path, issuer, "sub-a", "a@example.test") == (None, set())
+            assert membership(path, issuer, "sub-a", "new@example.test") == (None, set())
+            new_account = invite(owner, issuer, "new@example.test", ["team-new"])
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                rebound = list(pool.map(lambda _: membership(path, issuer, "sub-a", "new@example.test"), range(3)))
+            assert all(result == (new_account, {"team-new"}) for result in rebound)
+            assert new_account != a
+            assert db.execute("SELECT active,subject FROM invited_accounts WHERE id=%s", (a,)).fetchone() == (False,"sub-a")
+            assert membership(path, issuer, "unrelated", "new@example.test") == (None,set())
+            with pytest.raises(ValueError, match="already has an active invitation"):
+                invite(owner, issuer, "A@example.test", ["team-a"])
+            assert membership(path, issuer, "sub-a", "new@example.test") == (new_account, {"team-new"})
             audit(path, sha256(b"subject").hexdigest(), b, "team-a", "GET", "project-access", 403)
             assert db.execute("SELECT account_id,project_id,status FROM workbench_access_events").fetchone() == (
                 b,
