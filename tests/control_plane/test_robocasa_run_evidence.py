@@ -208,6 +208,8 @@ def test_list_reuses_settled_rollouts_until_an_entry_changes(trial, monkeypatch)
     run["status"] = "failed"
     first = outputs("A")
     (first / "rollout_0_success.mp4").write_bytes(VIDEO)
+    written = (first / "rollout_0_success.mp4").stat().st_ctime_ns
+    monkeypatch.setattr(robocasa_evidence.time, "time_ns", lambda: written)
     checks = []
     original = robocasa_evidence._finalized_mp4
     monkeypatch.setattr(robocasa_evidence, "_finalized_mp4", lambda fd: checks.append(fd) or original(fd))
@@ -216,7 +218,7 @@ def test_list_reuses_settled_rollouts_until_an_entry_changes(trial, monkeypatch)
         return [(row["task_id"], row["episode_index"]) for row in robocasa_episodes(root, run)]
 
     assert listed() == listed() == [("A", 0)] and len(checks) == 2  # Entries written just now are rescanned.
-    monkeypatch.setattr(robocasa_evidence, "_SETTLED_NS", 0)
+    monkeypatch.setattr(robocasa_evidence.time, "time_ns", lambda: written + 24 * 3600 * 10**9)
     assert listed() == listed() == [("A", 0)] and len(checks) == 3
     pending = first / "rollout_1_failure.mp4"
     pending.write_bytes(VIDEO[:-1])
@@ -226,6 +228,42 @@ def test_list_reuses_settled_rollouts_until_an_entry_changes(trial, monkeypatch)
     assert robocasa_episodes(root, {**run, "robocasa_serial_stream_id": "other"}) == []
     (root / "native/request.json").unlink()
     assert listed() == []
+
+
+def test_ownership_precedes_directory_listing_and_new_outputs_are_scanned_once(trial, monkeypatch):
+    from local_platform.runs import robocasa_evidence
+
+    root, run, outputs = trial
+    clip = outputs("A") / "rollout_0_failure.mp4"
+    clip.write_bytes(VIDEO)
+    monkeypatch.setattr(robocasa_evidence.time, "time_ns", lambda: clip.stat().st_ctime_ns)
+    scanned = []
+    timestamp = robocasa_evidence._timestamp
+    monkeypatch.setattr(robocasa_evidence, "_timestamp", lambda directory: scanned.append(directory) or timestamp(directory))
+    assert robocasa_episodes(root, {**run, "id": "another-run"}) == []
+    assert not scanned
+    assert [r["task_id"] for r in robocasa_episodes(root, run)] == ["A"]
+    assert len(scanned) == 1
+
+
+def test_transient_clip_metadata_read_leaves_other_owned_progress_available(trial, monkeypatch):
+    from local_platform.runs import robocasa_evidence
+
+    root, run, outputs = trial
+    (outputs("A") / "rollout_0_failure.mp4").write_bytes(VIDEO)
+    (outputs("B") / "rollout_0_success.mp4").write_bytes(VIDEO)
+    real = robocasa_evidence.os.stat
+
+    def unavailable(path, *args, **kwargs):
+        if path == "rollout_0_failure.mp4" and kwargs.get("dir_fd") is not None:
+            real(path, *args, **kwargs)
+            raise PermissionError("metadata temporarily unavailable")
+        return real(path, *args, **kwargs)
+
+    monkeypatch.setattr(robocasa_evidence.os, "stat", unavailable)
+    assert [r["task_id"] for r in robocasa_episodes(root, run)] == ["B"]
+    monkeypatch.setattr(robocasa_evidence.os, "stat", real)
+    assert [r["task_id"] for r in robocasa_episodes(root, run)] == ["A", "B"]
 
 
 def test_settled_partial_rollout_listing_retries_after_a_read_failure(trial, monkeypatch):

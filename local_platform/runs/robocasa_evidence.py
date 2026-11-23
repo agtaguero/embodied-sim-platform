@@ -17,7 +17,6 @@ _DIR = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 _READ = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
 _TIMESTAMP = re.compile(r"[0-9]{4}(?:-[0-9]{2}){4}")
 _TASK = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,127}")
-_CLIP = re.compile(r"rollout_(0|[1-9][0-9]?)_(success|failure)\.mp4")
 # Run-list polls repeat this scan for every retained attempt. Reuse a result
 # until the request, the attempt directories or any clip entry changes.
 _EPISODES = ReadCache(max_entries=512, max_loaders=None)
@@ -110,6 +109,41 @@ def _finalized_mp4(fd):
     return False
 
 
+def _timestamp(directory):
+    # The native evaluator writes one timestamp directory for this task.
+    stamp = None
+    with os.scandir(directory) as entries:
+        for index, entry in enumerate(entries):
+            if index >= 256:
+                return None
+            if _TIMESTAMP.fullmatch(entry.name):
+                if stamp is not None:
+                    return None
+                stamp = entry.name
+    return stamp
+
+
+def _clips(directory, count, episode=None, read_errors=None):
+    indices = range(count) if episode is None else (episode,) if 0 <= episode < count else ()
+    for index in indices:
+        found = []
+        for suffix in ("success", "failure"):
+            name = f"rollout_{index}_{suffix}.mp4"
+            try:
+                info = os.stat(name, dir_fd=directory, follow_symlinks=False)
+            except FileNotFoundError:
+                continue
+            except OSError as exc:
+                if read_errors is None:
+                    raise
+                read_errors.append(exc.errno)
+                break
+            found.append((name, suffix == "success", info))
+        else:
+            if len(found) == 1:
+                yield index, *found[0]
+
+
 def _rollouts(directory, run, *, task_filter=None, episode_filter=None, read_errors=None):
     with _native(directory, run) as native:
         offset = 0
@@ -120,19 +154,11 @@ def _rollouts(directory, run, *, task_filter=None, episode_filter=None, read_err
                 continue
             try:
                 with _directories(("evals_1.5", "pretrain", name), native) as task_dir:
-                    stamps = [entry for entry in os.listdir(task_dir) if _TIMESTAMP.fullmatch(entry)]
-                    if len(stamps) != 1:
+                    stamp = _timestamp(task_dir)
+                    if stamp is None:
                         continue
-                    with _directories(stamps, task_dir) as clips:
-                        candidates = {}
-                        for entry in os.listdir(clips):
-                            match = _CLIP.fullmatch(entry)
-                            if match:
-                                candidates.setdefault(int(match[1]), []).append((entry, match[2] == "success"))
-                        for index, items in sorted(candidates.items()):
-                            if index >= count or len(items) != 1 or (episode_filter is not None and index != episode_filter):
-                                continue
-                            filename, success = items[0]
+                    with _directories((stamp,), task_dir) as clips:
+                        for index, filename, success, _ in _clips(clips, count, episode_filter, read_errors):
                             try:
                                 with os.fdopen(os.open(filename, _READ, dir_fd=clips), "rb") as clip:
                                     if _finalized_mp4(clip.fileno()):
@@ -146,25 +172,52 @@ def _rollouts(directory, run, *, task_filter=None, episode_filter=None, read_err
                     read_errors.append(exc.errno)
 
 
-def _lstat(path, times):
-    try:
-        info = os.lstat(path)
-    except OSError as exc:
-        return type(exc).__name__
-    times.append(max(info.st_mtime_ns, info.st_ctime_ns))
-    return info.st_mode, info.st_ino, info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+def _settled_info(info, cutoff):
+    if max(info.st_mtime_ns, info.st_ctime_ns) > cutoff:
+        return None
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
 
 
-def _tree(path, depth, times):
-    """lstat each entry below evals_1.5/pretrain: task, timestamp and clip levels."""
-    try:
-        with os.scandir(path) as listing:
-            entries = sorted(listing, key=lambda entry: entry.name)
-    except OSError as exc:
-        return type(exc).__name__
-    return [(entry.name, _lstat(entry.path, times),
-             _tree(entry.path, depth - 1, times) if depth > 1 and entry.is_dir(follow_symlinks=False) else None)
-            for entry in entries]
+def _settled_stamp(attempt, run):
+    # Only visit the pinned attempt and names declared in its owned request.
+    cutoff = time.time_ns() - _SETTLED_NS
+    with _native(attempt, run) as native:
+        stamp = [str(attempt), [run.get(field) for field in _OWNER_FIELDS]]
+        for info in (os.fstat(native), os.stat("request.json", dir_fd=native, follow_symlinks=False)):
+            recorded = _settled_info(info, cutoff)
+            if recorded is None:
+                return None
+            stamp.append(recorded)
+        tasks = _request(native, run)["configuration"]["tasks"]
+        with _directories(("evals_1.5", "pretrain"), native) as split:
+            recorded = _settled_info(os.fstat(split), cutoff)
+            if recorded is None:
+                return None
+            stamp.append(recorded)
+            for task in tasks:
+                name = task["task_id"]
+                try:
+                    with _directories((name,), split) as task_dir:
+                        info = _settled_info(os.fstat(task_dir), cutoff)
+                        if info is None:
+                            return None
+                        timestamp = _timestamp(task_dir)
+                        stamp.append((name, info, timestamp))
+                        if timestamp is None:
+                            continue
+                        with _directories((timestamp,), task_dir) as clips:
+                            info = _settled_info(os.fstat(clips), cutoff)
+                            if info is None:
+                                return None
+                            stamp.append(info)
+                            for index, filename, _, info in _clips(clips, task["episodes"]):
+                                recorded = _settled_info(info, cutoff)
+                                if recorded is None:
+                                    return None
+                                stamp.append((index, filename, recorded))
+                except FileNotFoundError:
+                    continue
+        return hashlib.sha256(repr(stamp).encode()).hexdigest()
 
 
 class _IncompleteScan(Exception):
@@ -188,17 +241,16 @@ def _scan(directory, run):
 
 def robocasa_episodes(directory, run):
     attempt = Path(directory).absolute()
-    native, times = attempt / "native", []
-    evaluations = native / "evals_1.5"
-    stamp = [str(attempt), [run.get(field) for field in _OWNER_FIELDS],
-             *(_lstat(path, times) for path in (attempt, native, native / "request.json", evaluations, evaluations / "pretrain")),
-             _tree(evaluations / "pretrain", 3, times)]
-    # A rewrite within one filesystem timestamp tick keeps its stamp (for example
-    # the muxer patching mdat on close). Only reuse entries that have settled.
     try:
-        if not times or max(times) > time.time_ns() - _SETTLED_NS:
-            return _scan(directory, run)
-        key = hashlib.sha256(repr(stamp).encode()).hexdigest()
+        try:
+            key = _settled_stamp(attempt, run)
+        except OSError:
+            # A transient metadata read cannot authorize a cache hit.
+            key = None
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return []
+        if key is None:
+            return _scan(attempt, run)
         return [dict(row) for row in _EPISODES.get(key, lambda: _scan(directory, run))]
     except _IncompleteScan as exc:
         return exc.args[0]
