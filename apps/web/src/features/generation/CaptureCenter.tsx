@@ -33,6 +33,7 @@ type Capture = {
   status: string
   steps: number
   sequence?: number
+  revision?: number
   physics_steps?: number
   native_success?: boolean
   episode_complete?: boolean
@@ -274,12 +275,27 @@ export default function CaptureCenter({
       lastGamepad = 0,
       seenGamepad = false,
       deviceDisconnected = false
-    const request = async (path: string, body?: unknown) =>
-      api<Capture>(`/capture-sessions/${id}/${path}`, {
-        method: 'POST',
-        headers: { 'X-Capture-Token': token.current },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      })
+    const request = async (path: string, body?: unknown) => {
+      const headers: Record<string, string> = { 'X-Capture-Token': token.current }
+      const revision = latest.current?.revision
+      if (revision !== undefined) {
+        headers['Idempotency-Key'] = crypto.randomUUID()
+        headers['X-Capture-Revision'] = String(revision)
+      }
+      const send = () =>
+        api<Capture>(`/capture-sessions/${id}/${path}`, {
+          method: 'POST',
+          headers,
+          body: body === undefined ? undefined : JSON.stringify(body),
+        })
+      try {
+        return await send()
+      } catch (error) {
+        const status = (error as { status?: number }).status
+        if (disposed || revision === undefined || (status !== undefined && status !== 503)) throw error
+        return send()
+      }
+    }
     const tick = async () => {
       if (disposed || flight || (latest.current && terminal.has(latest.current.status))) return
       let velocity = [0, 0, 0],
@@ -414,7 +430,7 @@ export default function CaptureCenter({
       const body = instance
         ? { instance, max_wall_seconds: seconds, mode }
         : { recipe_id: recipe!.id, device, seed, split, max_wall_seconds: seconds, max_steps: 1200 }
-      const result = await api<Capture>(path, { method: 'POST', body: JSON.stringify(body) })
+      const result = await api<Capture>(path, { method: 'POST', persistSubmission: true, body: JSON.stringify(body) })
       if (!mounted.current) {
         if (result.token) cancelOnLeave(result.id, result.token)
         return

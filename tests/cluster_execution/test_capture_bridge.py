@@ -141,3 +141,50 @@ def test_cancel_interrupts_inflight_wait_without_waiting_for_timeout(tmp_path):
     assert failures
     assert time.monotonic() - started < 2
     assert value.process.poll() is not None
+
+
+def test_http_receipt_recovers_lost_reply_without_repeating_native_input(tmp_path):
+    import json
+    import socket
+    from uuid import uuid4
+
+    import httpx
+    from local_platform.cluster_execution.session import CaptureHTTPServer, command_token
+
+    value = session(tmp_path, command_receipts=True)
+    server = CaptureHTTPServer(("127.0.0.1", 0), value)
+    thread = threading.Thread(target=server.serve_forever)
+    thread.start()
+    port = server.server_address[1]
+    url = f"http://127.0.0.1:{port}/commands"
+    bearer = command_token("private-capture-token", "capture-1")
+    auth = {"Authorization": "Bearer " + bearer}
+    first = dict(packet(1), command_id=str(uuid4()), expected_revision=0)
+    try:
+        with httpx.Client(trust_env=False, timeout=5) as client:
+            assert client.post(url, json=first, headers={"Authorization": "Bearer private-capture-token"}).status_code == 401
+            body = json.dumps(first).encode()
+            with socket.create_connection(("127.0.0.1", port), timeout=5) as lost:
+                lost.sendall((f"POST /commands HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {bearer}\r\n"
+                              f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n").encode() + body)
+            deadline = time.monotonic() + 5
+            while value.last_receipt is None and time.monotonic() < deadline:
+                time.sleep(.005)
+            assert value.last_receipt is not None
+            result = client.post(url, json=first, headers=auth)
+            assert result.status_code == 200 and result.json()["response"]["steps"] == 1
+            conflict = dict(first, input={"different": True})
+            assert client.post(url, json=conflict, headers=auth).status_code == 409
+            next_step = dict(packet(2), command_id=str(uuid4()), expected_revision=0)
+            assert client.post(url, json=next_step, headers=auth).status_code == 409
+            next_step["expected_revision"] = 1
+            assert client.post(url, json=next_step, headers=auth).json()["response"]["steps"] == 2
+            finish = dict(packet(3, "finish"), command_id=str(uuid4()), expected_revision=2)
+            acknowledged = client.post(url, json=finish, headers=auth).json()
+            assert acknowledged["response"]["steps"] == 2 and value.process.poll() is not None
+            assert client.post(url, json=finish, headers=auth).json() == acknowledged
+    finally:
+        server.shutdown()
+        thread.join(5)
+        server.server_close()
+        value.close()

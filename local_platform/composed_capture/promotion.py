@@ -86,6 +86,8 @@ def promote_candidate(service, record, path):
                     generation.records.write(generation.root / 'source-family-aliases.json', aliases)
                     if not destination.exists():
                         stage.rename(destination)
+                    if verified and getattr(generation, "domain_files", None) is not None:
+                        verified.bind_published_tree("capture/sealed/" + dataset_id, destination, generation.domain_files)
                     service._publication_committed(record, manifest)
         generation._link_dataset(manifest)
         return manifest

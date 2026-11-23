@@ -18,7 +18,8 @@ from local_platform.native.content import canonical
 from local_platform.native.serde import now
 from local_platform.cluster_execution.models import AttemptFenced, ClusterExecutionError
 from local_platform.cluster_execution.runner import RemoteWorkerRunner
-from local_platform.cluster_execution.session import CAPTURE_FINISH_TIMEOUT_SECONDS
+from local_platform.cluster_execution.session import (CAPTURE_FINISH_TIMEOUT_SECONDS, COMMAND_PROTOCOL,
+    CaptureResponseUnknown, command_token, issued_capture_command)
 
 
 class CaptureAllocation:
@@ -87,11 +88,27 @@ class CaptureTransport:
         self.handle.assert_current()
         if self.session is None or self.failed:
             raise RuntimeError('Capture session has not become ready')
-        self.sequence += 1  # A lost response never permits replaying this command.
-        payload = {'session_id': self.handle.attempt_id, 'sequence': self.sequence, 'operation': operation}
+        issued = issued_capture_command.get()
+        reproducible = self.session.get('protocol') == COMMAND_PROTOCOL
+        if issued and issued["replayed"] and not reproducible:
+            raise AttemptFenced("Capture worker cannot prove the outcome of the previous delivery")
+        sequence = issued["sequence"] if issued else self.sequence + 1
+        payload = {'session_id': self.handle.attempt_id, 'sequence': sequence, 'operation': operation}
+        if reproducible:
+            payload.update(command_id=issued["id"] if issued else str(uuid.uuid4()), expected_revision=sequence-1)
+        else:
+            self.sequence = sequence
         if operation == 'step':
             payload['input'] = packet
         token = self.handle.executor.store.worker_token(self.handle.attempt_id)
+        if reproducible:
+            token = command_token(token, self.handle.attempt_id)
+            if self.handle.attempt.get("cleanup_complete"):
+                completed = self.handle.wait(timeout=3).json("capture-command-result.json")
+                if completed.get("request") != payload:
+                    raise AttemptFenced("Sealed capture command differs from the outstanding request")
+                self.sequence = sequence
+                return completed["reply"]["response"]
         try:
             timeout = CAPTURE_FINISH_TIMEOUT_SECONDS + 5 if operation == 'finish' else 35
             with httpx.Client(timeout=timeout, trust_env=False, follow_redirects=False) as client:
@@ -100,10 +117,18 @@ class CaptureTransport:
                 raise ValueError('Capture response exceeds its transport budget')
             response.raise_for_status()
             result = response.json()
-            if (result.get('session_id') != self.handle.attempt_id or result.get('sequence') != self.sequence
+            if (result.get('session_id') != self.handle.attempt_id or result.get('sequence') != sequence
+                    or reproducible and result.get('command_id') != payload['command_id']
                     or not isinstance(result.get('response'), dict)):
                 raise AttemptFenced('Capture response belongs to a different command')
+            self.sequence = sequence
             return result['response']
+        except httpx.TransportError as exc:
+            if reproducible and issued:
+                raise CaptureResponseUnknown("Capture command delivery is awaiting its original receipt") from exc
+            self.failed = True
+            self.handle.cancel()
+            raise
         except BaseException:
             self.failed = True
             self.handle.cancel()
@@ -163,10 +188,10 @@ def catalog(service):
         return value
 
 
-def create(service, request):
+def create(service, request, *, identity=None):
     cluster = service.manager.cluster_execution
     runner = RemoteWorkerRunner(cluster)
-    capture_id, token = 'cap-' + uuid.uuid4().hex, secrets.token_urlsafe(32)
+    capture_id, token = identity or ('cap-' + uuid.uuid4().hex, secrets.token_urlsafe(32))
     route = capture_route(request['recipe_id'])
     # Resolve both runtime and admission evidence inside the target image. A
     # historical workstation recipe never gains qualification by path rewriting.
@@ -192,7 +217,7 @@ def create(service, request):
         service._recover()
         if service.stop.is_set():
             raise HTTPException(409, '采集服务正在停止')
-        directory.mkdir()
+        directory.mkdir(exist_ok=identity is not None)
         atomic_json(directory / 'spec.json', spec)
         handle = runner.begin('capture', capture_id, 'capture', {'spec_file': {'$input': 'capture.json'}},
                               inputs={'capture.json': canonical(spec)}, route=route)
@@ -300,6 +325,8 @@ def publish(service, record, episode_path):
                     if not destination.exists():
                         destination.parent.mkdir(parents=True, exist_ok=True)
                         staging.rename(destination)
+                    if getattr(generation, "domain_files", None) is not None:
+                        verified.bind_published_tree(value["dataset_prefix"], destination, generation.domain_files)
                     service._publication_committed(record, manifest)
             generation._link_dataset(manifest)
         return manifest

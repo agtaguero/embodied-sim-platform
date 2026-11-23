@@ -13,7 +13,7 @@ import time
 from typing import Literal
 import uuid
 
-from fastapi import HTTPException
+from fastapi import Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from local_platform.cluster_execution.session import CAPTURE_FINISH_TIMEOUT_SECONDS
@@ -46,22 +46,34 @@ class InitialStateRequest(BaseModel):
     max_bytes: int = Field(default=DEFAULT_MAX_BYTES, ge=1024**2, le=DEFAULT_MAX_BYTES)
 
 
-def stage_instance(tasks, request, capture_id, package):
+def stage_instance(tasks, request, capture_id, package, *, resume=False):
     with tasks.repo.transaction():
         instance, task, scene, snapshot = tasks._instance(request['instance'])
         tasks.repo.pin(OWNER, capture_id, instance['version_id'])
     checked = tasks._check(scene)
     if checked['status'] != 'passed':
         raise HTTPException(409, '实例的场景输入检查失败：' + str(checked['error'])[:500])
-    package.mkdir(parents=True, mode=0o700)
-    for item in tasks._input_files(scene):
+    package.mkdir(parents=True, mode=0o700, exist_ok=resume)
+    inputs = list(tasks._input_files(scene))
+    for item in inputs:
         target = safe_path(package, item['path'])
         target.parent.mkdir(exist_ok=True, parents=True)
-        with tasks.files.open_verified(item) as src, target.open('xb') as dest:
-            shutil.copyfileobj(src, dest, length=1024 * 1024)
-        if target.stat().st_size != item['size_bytes'] or file_digest(target) != item['sha256']:
-            raise HTTPException(409, '暂存输入与固定资源版本不一致')
-        target.chmod(0o400)
+        if resume and target.is_file() and target.stat().st_size == item["size_bytes"] and file_digest(target) == item["sha256"]:
+            continue
+        with tempfile.NamedTemporaryFile(dir=package.parent, delete=False) as dest:
+            staged = Path(dest.name)
+            try:
+                with tasks.files.open_verified(item) as src:
+                    shutil.copyfileobj(src, dest, length=1024 * 1024)
+                dest.flush()
+                if staged.stat().st_size != item["size_bytes"] or file_digest(staged) != item["sha256"]:
+                    raise HTTPException(409, "暂存输入与固定资源版本不一致")
+                staged.chmod(0o400)
+                staged.replace(target)
+            finally:
+                staged.unlink(missing_ok=True)
+    if {p.relative_to(package).as_posix() for p in package.rglob("*") if p.is_file() or p.is_symlink()} != {i["path"] for i in inputs}:
+        raise HTTPException(409, "暂存目录与固定资源清单不一致")
     composition = tasks._request(scene, package, 1, {'seed': instance['data']['seed']})
     composition.pop('package_root')
     for node in composition['nodes']:
@@ -177,7 +189,10 @@ class ComposedCaptureService(AdmissionCaptureService):
                 self._assert_current(record)
                 verified.assert_current()
                 for name in ('episodes', 'sealed'):
-                    (stage / name).rename(output / name)
+                    if (output / name).exists():
+                        verified.verify_tree("capture/" + name, output / name)
+                    else:
+                        (stage / name).rename(output / name)
                 record['sealed_attempt'] = verified
 
     def _publish(self, record, path):
@@ -197,11 +212,11 @@ class ComposedCaptureService(AdmissionCaptureService):
                 self.initial_state_requests -= 1
                 self.creating.notify_all()
 
-    def _create_initial_state(self, request):
+    def _create_initial_state(self, request, *, identity=None):
         request = InitialStateRequest.model_validate(request).model_dump(mode='json')
         if request['instance']['kind'] != 'instance':
             raise HTTPException(422, '请选择已保存的组合任务实例版本')
-        capture_id, token = 'cap-' + uuid.uuid4().hex, secrets.token_urlsafe(32)
+        capture_id, token = identity or ('cap-' + uuid.uuid4().hex, secrets.token_urlsafe(32))
         directory = self.root / capture_id
         summary = {'id': capture_id, 'created_at': now(), 'status': 'starting', 'request': request,
                    'mode': request['mode'], 'steps': 0, 'token_sha256': hashlib.sha256(token.encode()).hexdigest()}
@@ -209,12 +224,12 @@ class ComposedCaptureService(AdmissionCaptureService):
             self._recover()
             if self.stop.is_set():
                 raise HTTPException(409, '采集服务正在停止')
-            directory.mkdir(mode=0o700)
+            directory.mkdir(mode=0o700, exist_ok=identity is not None)
             atomic_json(directory / 'session.json', summary)
         record = None
         package = directory / 'output' / 'files'
         try:
-            payload = stage_instance(self.composed_tasks, request, capture_id, package)
+            payload = stage_instance(self.composed_tasks, request, capture_id, package, resume=identity is not None)
             atomic_json(directory / 'output' / 'spec.json', payload)
             cluster = getattr(self.manager, 'cluster_execution', None)
             remote = None
@@ -308,5 +323,6 @@ class ComposedCaptureService(AdmissionCaptureService):
 
 def mount_initial_state_api(app, service):
     @app.post('/api/capture-sessions/composed-initial-state', status_code=201)
-    def create_initial_state(request: InitialStateRequest):
-        return service.create_initial_state(request.model_dump(mode='json'))
+    def create_initial_state(request: InitialStateRequest, idempotency_key: str | None = Header(default=None)):
+        options = {"key": idempotency_key} if getattr(service, "durable_commands", False) is True else {}
+        return service.create_initial_state(request.model_dump(mode='json'), **options)

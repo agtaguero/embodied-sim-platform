@@ -181,6 +181,16 @@ class VerifiedRemoteResult:
         self.assert_current()
         return destination
 
+    def bind_published_tree(self, prefix, destination, files):
+        """Register the final business path after the verified staging directory is promoted."""
+        self.verify_tree(prefix, destination)
+        with self.handle.ownership_guard():
+            self.assert_current()
+            for row in self.manifest["files"]:
+                if row["path"].startswith(prefix + "/"):
+                    name = row["path"][len(prefix) + 1:]
+                    files.bind(destination / name, self.attempt["result"]["artifact_ref"], row["path"], row["sha256"])
+
     def readback(self, destination):
         return self.copy_tree('.', destination)
 

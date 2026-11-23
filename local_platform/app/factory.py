@@ -139,6 +139,15 @@ def _compose(directory: Path, *, external_controller=None, public_app=None):
     capture = ComposedCaptureService(manager, generation, composed_tasks=composed_tasks,
         catalog=lambda: capture_admission_catalog(generation.catalog(), manager.config()),
         recipe_catalog=lambda identifier: selected_catalog(identifier, manager.config(), data_root=manager.directory))
+    if external_controller is not None and cluster_execution.executor.configuration.artifact_backend == "s3":
+        from local_platform.persistence.domain import selected_backend
+        if selected_backend() == "postgresql":
+            from local_platform.generation_control.capture_requests import CaptureRequests
+            if getattr(manager.compute_lock, "public_admission", False) is True:
+                capture = CaptureRequests(capture)
+            else:
+                from local_platform.generation_control.capture_controller import CaptureController
+                capture = CaptureController(capture)
     data_assets = DataAssetService(manager.directory)
     official_acquisitions = OfficialAcquisitionService(data_assets, manager.directory, capacity=manager.compute_lock)
     resource_evaluation = ResourceEvaluationService(manager, composed_tasks)

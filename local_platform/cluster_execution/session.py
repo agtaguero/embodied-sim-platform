@@ -1,5 +1,7 @@
-"""Authenticated HTTP to one capture stdin/stdout stream, without step retries."""
+"""Authenticated, ordered commands for one native capture process."""
 import hmac
+import hashlib
+from contextvars import ContextVar
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -8,10 +10,25 @@ import signal
 import subprocess
 import threading
 import time
+from uuid import UUID
 
 
 # Finish may encode an entire episode after the last control step.
 CAPTURE_FINISH_TIMEOUT_SECONDS = 60
+
+
+COMMAND_PROTOCOL = "sim-platform-capture-command.v2"
+issued_capture_command = ContextVar("issued_capture_command", default=None)
+
+
+class CaptureResponseUnknown(RuntimeError):
+    """Retry only the same command identity against the same authenticated worker."""
+
+
+
+def command_token(attempt_token, session_id):
+    # A command listener never accepts a worker callback bearer in protocol v2.
+    return hmac.new(attempt_token.encode(), ("capture-command:" + session_id).encode(), hashlib.sha256).hexdigest()
 
 
 class SessionConflict(RuntimeError):
@@ -42,10 +59,14 @@ def reap(process, *, timeout=5):
 
 class CaptureSession:
     def __init__(self, command, *, cwd, environment, session_id, token, timeout=30,
-                 startup_timeout=90, idle_seconds=10, max_seconds=3600, log=None):
+                 startup_timeout=90, idle_seconds=10, max_seconds=3600, log=None, command_receipts=False):
         if not token or timeout <= 0 or idle_seconds <= 0 or max_seconds <= 0:
             raise ValueError("Capture requires authentication and finite positive budgets")
         self.session_id, self.token, self.timeout = session_id, token, timeout
+        self.command_receipts = command_receipts
+        self.last_receipt = None
+        if command_receipts:
+            self.token = command_token(token, session_id)
         self.idle_seconds, self.deadline = idle_seconds, time.monotonic() + max_seconds
         self.last_contact = time.monotonic()
         self.lock, self.responses = threading.RLock(), queue.Queue(maxsize=2)
@@ -101,11 +122,25 @@ class CaptureSession:
 
     def command(self, request):
         with self.lock:
+            fields = {"session_id", "sequence", "operation", "input"}
+            if self.command_receipts:
+                fields.update({"command_id", "expected_revision"})
+            if (not isinstance(request, dict) or set(request) - fields or request.get("session_id") != self.session_id
+                    or type(request.get("sequence")) is not int):
+                raise SessionConflict("Capture command belongs to a different session or protocol")
+            if self.command_receipts:
+                key = request.get("command_id")
+                if not isinstance(key, str) or str(UUID(key)) != key or type(request.get("expected_revision")) is not int:
+                    raise ValueError("Capture command requires a UUID and expected revision")
+                if self.last_receipt is not None and key == self.last_receipt[0]["command_id"]:
+                    if request != self.last_receipt[0]:
+                        raise SessionConflict("Same capture command ID has different input")
+                    return self.last_receipt[1]
+                if request["expected_revision"] != self.sequence:
+                    raise SessionConflict("Capture command revision is no longer current")
             if self.terminal or self.failure:
                 raise SessionConflict("Capture session has ended")
-            if (not isinstance(request, dict) or set(request) - {"session_id", "sequence", "operation", "input"}
-                    or request.get("session_id") != self.session_id
-                    or type(request.get("sequence")) is not int or request["sequence"] != self.sequence + 1):
+            if request["sequence"] != self.sequence + 1:
                 raise SessionConflict("Capture requires the exact next session sequence; commands are never retried")
             operation = request.get("operation")
             if operation not in {"step", "heartbeat", "finish"} or (operation == "step") != ("input" in request):
@@ -129,7 +164,11 @@ class CaptureSession:
                         reap(self.process)
                         self.terminal = True
                     self.last_contact = time.monotonic()
-                return {"session_id": self.session_id, "sequence": self.sequence, "response": response}
+                reply = {"session_id": self.session_id, "sequence": self.sequence, "response": response}
+                if self.command_receipts:
+                    reply["command_id"] = key
+                    self.last_receipt = (dict(request), reply)
+                return reply
             except BaseException:
                 self.close("ambiguous_command")
                 raise
@@ -226,4 +265,5 @@ class CaptureHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError):
             # An executed command with an unacknowledged reply is terminal.
-            self.server.session.close("response_delivery_failed")
+            if not self.server.session.command_receipts:
+                self.server.session.close("response_delivery_failed")

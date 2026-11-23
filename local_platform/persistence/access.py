@@ -12,6 +12,10 @@ from .domain import DOMAIN_FILES
 
 def grant_api_role(credential, role):
     privileges = (
+        "SELECT ON capture_token_key,capture_commands",
+        "SELECT(id,kind,request_key,request_sha,phase,public_state,initial_response,cancel_requested,revision,last_sequence,error_status,error_detail) ON capture_requests",
+        "INSERT(id,kind,request_key,request_sha,request),UPDATE(cancel_requested,last_sequence,revision,last_contact_at) ON capture_requests",
+        "INSERT(session_id,command_id,sequence,expected_revision,request) ON capture_commands",
         "USAGE ON SCHEMA sim_platform,sim_runs",
         "SELECT ON ALL TABLES IN SCHEMA sim_runs",
         "SELECT ON schema_migrations,domain_authority,business_work,business_events,tasks,task_attempts,remote_runs,remote_attempts,"

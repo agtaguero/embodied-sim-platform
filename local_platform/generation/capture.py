@@ -26,6 +26,7 @@ from local_platform.data_assets.dataset import atomic_json, publish_dataset, rea
 from local_platform.native.content import canonical
 from local_platform.native.serde import now
 from .worker import code_identity as worker_code_identity
+from local_platform.cluster_execution.session import CaptureResponseUnknown
 from local_platform.execution_capacity import CapacityUnavailable
 from local_platform.native.environment import allowed_environment
 from local_platform.native.supervised_process import SupervisedProcess
@@ -360,6 +361,8 @@ class CaptureService:
                             record["summary"]["steps"] = result["steps"]
                             return self._public(record)
                     return self._public(record)
+                except CaptureResponseUnknown:
+                    raise
                 except HTTPException:
                     # Recoverable input errors leave the native process responsive;
                     # finish failures cannot keep an exited worker owning compute.
@@ -374,7 +377,11 @@ class CaptureService:
                 record["command_active"] = False
 
     def _fetch_remote_output(self, record, verified):
-        verified.copy_tree('capture', record['directory'] / 'output')
+        destination = record['directory'] / 'output'
+        if destination.exists():
+            verified.verify_tree('capture', destination)
+        else:
+            verified.copy_tree('capture', destination)
 
     def _publish(self, record, path):
         self._assert_current(record)
@@ -499,18 +506,25 @@ def mount_capture_api(app, service):
     def options():
         return service.options()
 
+    durable = getattr(service, "durable_commands", False) is True
+
     @app.post("/api/capture-sessions", status_code=201)
-    def create(request: CaptureRequest):
-        return service.create(request.model_dump())
+    def create(request: CaptureRequest, idempotency_key: str | None = Header(default=None)):
+        options = {"key": idempotency_key} if durable else {}
+        return service.create(request.model_dump(), **options)
 
     @app.get("/api/capture-sessions/{capture_id}")
     def session(capture_id: str, x_capture_token: str | None = Header(default=None)):
         return service.get(capture_id, x_capture_token)
 
     @app.post("/api/capture-sessions/{capture_id}/input")
-    def step(capture_id: str, packet: CapturePacket, x_capture_token: str | None = Header(default=None)):
-        return service.command(capture_id, x_capture_token, "step", packet.model_dump())
+    def step(capture_id: str, packet: CapturePacket, x_capture_token: str | None = Header(default=None),
+             idempotency_key: str | None = Header(default=None), x_capture_revision: int | None = Header(default=None)):
+        options = {"key": idempotency_key, "expected_revision": x_capture_revision} if durable else {}
+        return service.command(capture_id, x_capture_token, "step", packet.model_dump(), **options)
 
     @app.post("/api/capture-sessions/{capture_id}/{operation}")
-    def operation(capture_id: str, operation: str, x_capture_token: str | None = Header(default=None)):
-        return service.command(capture_id, x_capture_token, operation)
+    def operation(capture_id: str, operation: str, x_capture_token: str | None = Header(default=None),
+                  idempotency_key: str | None = Header(default=None), x_capture_revision: int | None = Header(default=None)):
+        options = {"key": idempotency_key, "expected_revision": x_capture_revision} if durable else {}
+        return service.command(capture_id, x_capture_token, operation, **options)

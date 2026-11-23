@@ -257,12 +257,12 @@ export interface PretrainedModel {
   validation_created_at?: string | null
   validated_installation_matches?: boolean | null
 }
-async function pendingCommand(path: string, body: BodyInit | null | undefined, proposed: string) {
+async function pendingCommand(path: string, body: BodyInit | null | undefined, proposed: string, revision?: string) {
   // Keep only the opaque key and a request digest in this tab, including across a reload.
   let slot = ''
   let key = proposed
   try {
-    const signature = JSON.stringify([path, typeof body === 'string' ? body : ''])
+    const signature = JSON.stringify(revision === undefined ? [path, body || ''] : [path, body || '', revision])
     const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(signature))
     const fingerprint = Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('')
     slot = 'sim-platform.pending.' + fingerprint
@@ -291,7 +291,7 @@ export async function api<T>(path: string, options?: RequestInit & { persistSubm
     headers['idempotency-key'] || (persistSubmission && init.method === 'POST' ? crypto.randomUUID() : null)
   const pending =
     init?.method === 'POST' && proposed && (typeof init.body === 'string' || init.body == null)
-      ? await pendingCommand(path, init.body, proposed)
+      ? await pendingCommand(path, init.body, proposed, headers['x-capture-revision'])
       : undefined
   if (pending) headers['idempotency-key'] = pending.key
   const response = await fetchApi(`/api${path}`, { ...init, headers })

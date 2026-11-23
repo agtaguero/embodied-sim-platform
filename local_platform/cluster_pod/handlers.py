@@ -245,19 +245,28 @@ def run_capture(invocation, context):
         command = [executable, "-u", "-m", "local_platform.generation.capture_worker",
                    "--spec", str(request_path), "--output-dir", str(context.output / "capture")]
     with (context.output / "capture.log").open("xb") as log:
+        from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA
+        from local_platform.cluster_execution.session import COMMAND_PROTOCOL
+        receipts = context.envelope.get("payload", {}).get("schema") == OBJECT_SCHEMA
         session = CaptureSession(command, cwd=context.runtime_root, environment=child_environment(context.environment),
-            session_id=context.envelope["attempt_id"], token=context.token, max_seconds=context.envelope["deadline_seconds"], log=log)
+            session_id=context.envelope["attempt_id"], token=context.token, max_seconds=context.envelope["deadline_seconds"], log=log, command_receipts=receipts)
         port = int(os.environ.get("SIM_PLATFORM_CAPTURE_PORT", "8081"))
         server = CaptureHTTPServer(("0.0.0.0", port), session)
         thread = threading.Thread(target=server.serve_forever, daemon=True, name="cluster-capture-http")
         thread.start()
         try:
             context.report({"session": {"id": session.session_id, "port": server.server_port,
-                                       "path": "/commands", "sequence": 0, "initial": session.initial}})
+                                       "path": "/commands", "sequence": 0, "initial": session.initial,
+                                       **({"protocol": COMMAND_PROTOCOL} if receipts else {})}})
             while not session.terminal:
                 context.check()
                 session.check_lifetime()
                 time.sleep(.05)
+            if receipts:
+                with session.lock:
+                    if session.last_receipt and session.failure is None:
+                        req, reply = session.last_receipt
+                        _json(context.output / "capture-command-result.json", {"request": req, "reply": reply})
             return {"status": "succeeded" if session.failure is None else "failed", "cleanup_complete": True,
                     "session_id": session.session_id, "sequence": session.sequence, "stop_reason": session.failure}
         finally:
