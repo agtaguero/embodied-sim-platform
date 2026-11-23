@@ -23,6 +23,7 @@ def test_verified_subject_is_pinned_and_each_request_obeys_current_membership(po
     from psycopg import sql
     from psycopg.conninfo import make_conninfo
     from psycopg.errors import InsufficientPrivilege
+    from fastapi import HTTPException
     from local_platform.identity.directory import grant_gateway, invite
     from local_platform.identity.gateway import audit, membership
 
@@ -52,6 +53,14 @@ def test_verified_subject_is_pinned_and_each_request_obeys_current_membership(po
                 "team-a",
                 403,
             )
+            db.execute("UPDATE domain_authority SET state='FROZEN' WHERE singleton")
+            with pytest.raises(HTTPException) as blocked:
+                membership(path, issuer, "sub-b", "b@example.test")
+            assert blocked.value.status_code == 503 and blocked.value.headers["Retry-After"]
+            with pytest.raises(HTTPException) as blocked:
+                audit(path, sha256(b"subject").hexdigest(), b, "team-b", "GET", "web", 200)
+            assert blocked.value.status_code == 503
+            assert db.execute("SELECT count(*) FROM workbench_access_events").fetchone() == (1,)
             with connect(path) as limited, pytest.raises(InsufficientPrivilege):
                 limited.execute("UPDATE invited_accounts SET active=true WHERE id=%s", (a,))
         finally:
@@ -105,7 +114,7 @@ def test_project_gateway_preserves_the_allowed_async_import_receipt(postgres_cre
 
             async def submit():
                 async with app.router.lifespan_context(app):
-                    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app, client=None), base_url=origin) as api:
+                    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app, client=None, raise_app_exceptions=False), base_url=origin) as api:
                         return await api.post("/api/datasets/import", content=b"fixture", headers={
                             "origin":origin, "x-forwarded-user":"registered-test-subject", "x-forwarded-email":"tester@example.test",
                             "prefer":"respond-async", "idempotency-key":"first-upload"})
@@ -113,6 +122,14 @@ def test_project_gateway_preserves_the_allowed_async_import_receipt(postgres_cre
             reply = asyncio.run(submit())
             assert reply.status_code == 202 and reply.headers["Location"] == location
             assert observed == [("/api/datasets/import", "respond-async", "first-upload", b"fixture")]
+            with connect(owner) as db:
+                db.execute("UPDATE domain_authority SET state='FROZEN' WHERE singleton")
+                count = db.execute("SELECT count(*) FROM workbench_access_events").fetchone()
+                paused = asyncio.run(submit())
+                assert paused.status_code == 503 and paused.headers["Retry-After"]
+                assert len(observed) == 1 and db.execute("SELECT count(*) FROM workbench_access_events").fetchone() == count
+                db.execute("UPDATE domain_authority SET state='ACTIVE' WHERE singleton")
+                assert asyncio.run(submit()).status_code == 202 and len(observed) == 2
         finally:
             server.shutdown()
             thread.join(5)

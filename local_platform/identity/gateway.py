@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 from hashlib import sha256
 from html import escape
@@ -136,8 +136,22 @@ def settings(path):
     return issuer, Path(data["directory_credential_file"]), projects, routes
 
 
+class DirectoryMaintenance(HTTPException):
+    def __init__(self):
+        super().__init__(503, "项目邀请目录正在维护，请稍后重试", headers={"Retry-After": "5"})
+
+
+@contextmanager
+def active_directory(credential):
+    with connect(credential) as db, db.transaction():
+        state = db.execute("SELECT state FROM domain_authority WHERE singleton FOR SHARE").fetchone()
+        if state != ("ACTIVE",):
+            raise DirectoryMaintenance()
+        yield db
+
+
 def membership(credential, issuer, subject, email):
-    with connect(credential) as db:
+    with active_directory(credential) as db:
         rows = db.execute(
             "SELECT account_id,project_id FROM resolve_workbench_invite(%s,%s,%s)", (issuer, subject, email)
         ).fetchall()
@@ -145,7 +159,7 @@ def membership(credential, issuer, subject, email):
 
 
 def audit(credential, actor_hash, account, project, method, operation, status):
-    with connect(credential) as db:
+    with active_directory(credential) as db:
         db.execute(
             """INSERT INTO workbench_access_events(subject_sha256,account_id,project_id,method,operation,status)
                       VALUES(%s,%s,%s,%s,%s,%s)""",
@@ -322,6 +336,10 @@ def create_gateway(configuration):
                 headers=exposed,
                 background=BackgroundTask(response.aclose),
             )
+        except DirectoryMaintenance:
+            if response is not None:
+                await response.aclose()
+            raise
         except HTTPException as exc:
             if response is not None:
                 await response.aclose()
