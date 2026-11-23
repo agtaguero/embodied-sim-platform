@@ -5,7 +5,7 @@
   "postmerge_verification": {
     "sha": "1730d355511bd3d5f29d07182e9addee2d89e685",
     "platform": "9393 passed, 1 dedicated-environment skip, 3 warnings in 861.27s",
-    "web": "31 unit tests, 30 smoke views and the TypeScript/Vite build passed",
+    "web": "Node reported 31 passing unit test files. Browser smoke checked 30 views and the TypeScript/Vite build passed.",
     "remote_main": "Matched git ls-remote --refs origin refs/heads/main after ordinary fast-forward push",
     "ci_url": "https://github.com/agtaguero/embodied-sim-platform/actions/runs/45123751701"
   },
@@ -28,7 +28,7 @@
     {"command": ".venv/bin/python -B -m pytest -p no:cacheprovider -q -rs tests", "scope": "combined public API and capture; 68 edited paths compared byte for byte to the source commits", "result": "9393 passed, 1 skipped, 3 warnings in 807.24s"},
     {"command": "bash scripts/dev/test_postgres.sh", "scope": "combined public API and capture, new PostgreSQL and isolated S3", "result": "51 passed, 1 warning in 121.70s"},
     {"command": ".runtimes/envs/libero/bin/python -B -m pytest --noconftest -p no:cacheprovider -q -rs tests/native_execution/test_libero_metric_reference.py", "result": "2 passed, 14 warnings in 1.12s. Standard interpreter skipped this module"},
-    {"command": "npm --prefix apps/web test", "result": "31 passed"},
+    {"command": "npm --prefix apps/web test", "result": "31 test files passed, zero failed or skipped"},
     {"command": "npm --prefix apps/web run smoke", "result": "30 views, resource search and mobile recipe controls passed"},
     {"command": "npm --prefix apps/web run build", "result": "TypeScript and Vite passed with the existing bundle size warning"},
     {"command": "npm --prefix apps/web run lint and npm --prefix apps/web run format:check", "result": "Both passed"},

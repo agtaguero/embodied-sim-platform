@@ -1,0 +1,1083 @@
+{
+  "schema_version": "kubernetes-e10-validation.v1",
+  "date": "2026-11-23",
+  "branch": "codex/k8s-e10-recovery",
+  "release_baseline": "14d27f890b818b0ee7cbd5dbbf0f312b50d8e250",
+  "scope": "Isolated software tests, PostgreSQL 16, versioned SeaweedFS S3, a single physical workstation with two containerized CPU kind nodes, and local NVIDIA GPU execution. Deployment and recovery used test-only namespaces, credentials and volumes.",
+  "commands": [
+    "python -B -m pytest -q -rs tests with separate test database and versioned bucket credentials, private data, cache and runtime HOME",
+    ".runtimes/envs/libero/bin/python -B -m pytest --noconftest -p no:cacheprovider -q -rs tests/native_execution/test_libero_metric_reference.py",
+    "python -m local_platform.migration freeze / backup-postgres --recovery-object-credential-file / restore-postgres / resume-postgres (isolated authority and independent recovery endpoints)",
+    "helm upgrade --wait verify <chart> against the disposable namespace, kubectl rollout status for web, API and orchestrator, GET /readyz and /metrics from individual replicas",
+    "POST /api/v2/tasks with stable keys, GET task and attempt details, GET immutable artifact manifest and versioned download; SELECT task_attempts / publications / reclamation_evidence on the standalone database",
+    "python scripts/validation/validate_local_gpu_workflows.py with the copied locked native runtimes and private output",
+    "python scripts/dev/build_capability_image.py native --commit <source> --native-build <registered recipe> --receipt <private file>; local digest check",
+    "python /app/scripts/validation/validate_data_capture.py --image-runtime-root /app --expected-renderer nvidia in a non-root, read-only local OCI container with one allocated GPU",
+    "GET /api/evaluation-protocols/{id}; POST /api/protocol-plans; POST /api/maniskill-executions; POST execute-pending; GET original stream attempt; SHA-256 and FFmpeg decode of each returned native video",
+    "Bounded docker pause/unpause of the verified private kind worker, kubectl get node/pod, public task cancel and retry, PostgreSQL reclamation and publication counts",
+    "helm template, kubectl apply --dry-run=server, helm upgrade --wait, kubectl auth can-i, public HTTP submissions via both API Pods, worker-side TCP and granted output reads on the isolated control/workload namespace pair.",
+    "kubectl version -o json, kubectl get nodes -o json, PostgreSQL SHOW server_version, SeaweedFS weed version and read-only NVIDIA driver inventory"
+  ],
+  "capacity": {
+    "pod_quota": 12,
+    "eligible_node_allocatable_cpu": 32,
+    "scope": "CPU resource probes. The larger stages offered 50 and 100 distinct jobs under the same quota.",
+    "stages": [
+      {
+        "offered": 1,
+        "peak_running": 1,
+        "peak_queued": 1,
+        "succeeded": 1,
+        "attempt_count": 1,
+        "public_readbacks": 1,
+        "peak_db_connections": 31,
+        "peak_db_lock_waiters": 0,
+        "elapsed_seconds": 20.08,
+        "submission_p50_seconds": 0.011,
+        "submission_max_seconds": 0.011
+      },
+      {
+        "offered": 2,
+        "peak_running": 2,
+        "peak_queued": 2,
+        "succeeded": 2,
+        "attempt_count": 2,
+        "public_readbacks": 2,
+        "peak_db_connections": 31,
+        "peak_db_lock_waiters": 0,
+        "elapsed_seconds": 20.07,
+        "submission_p50_seconds": 0.0085,
+        "submission_max_seconds": 0.011
+      },
+      {
+        "offered": 10,
+        "peak_running": 10,
+        "peak_queued": 10,
+        "succeeded": 10,
+        "attempt_count": 10,
+        "public_readbacks": 10,
+        "peak_db_connections": 31,
+        "peak_db_lock_waiters": 0,
+        "elapsed_seconds": 50.18,
+        "submission_p50_seconds": 0.019999999999999997,
+        "submission_max_seconds": 0.03
+      },
+      {
+        "offered": 50,
+        "peak_running": 12,
+        "peak_queued": 50,
+        "succeeded": 50,
+        "attempt_count": 50,
+        "public_readbacks": 50,
+        "peak_db_connections": 31,
+        "peak_db_lock_waiters": 0,
+        "elapsed_seconds": 76.42,
+        "submission_p50_seconds": 0.032,
+        "submission_max_seconds": 0.083
+      },
+      {
+        "offered": 100,
+        "peak_running": 12,
+        "peak_queued": 100,
+        "succeeded": 100,
+        "attempt_count": 100,
+        "public_readbacks": 100,
+        "peak_db_connections": 32,
+        "peak_db_lock_waiters": 0,
+        "elapsed_seconds": 136.77,
+        "submission_p50_seconds": 0.0385,
+        "submission_max_seconds": 0.103
+      }
+    ]
+  },
+  "disaster_recovery": {
+    "control_source": "ac2ff8b8a5c128b4ff9df3d3b113c7be407e31bb",
+    "control_manifest_digest": "sha256:a086c7d4e0f6d1c4f7b2a5600dd07258f22358f01dfa8f4c300a957ca197a1f7",
+    "original_authority": "FROZEN",
+    "restored_authority": "ACTIVE",
+    "separate_postgres_and_s3_pvcs": true,
+    "inventory": {
+      "tables": 140,
+      "sequences": 16,
+      "task_rows": 165,
+      "publications": 164,
+      "object_revisions": 165,
+      "exact_versions": 658,
+      "dump_bytes": 1075129
+    },
+    "provider_copy": {
+      "files": 91,
+      "bytes": 3140401,
+      "tree_sha256": "3b043592d3c5876e81c1c2d3f5d13328d5bd210fa0e2f2d362e7b0f4caa5b8e4"
+    },
+    "backup_sha256": "da94a2c985f5c38b0a94bf9ea813c2f2fa84718159caffc0207d68f1bf4b1bd9",
+    "restored_sha256": "da94a2c985f5c38b0a94bf9ea813c2f2fa84718159caffc0207d68f1bf4b1bd9",
+    "missing_exact_version_refused": true,
+    "orphan_pod_refused": true,
+    "source_frozen": true,
+    "retained_success_artifact_readback_http": [
+      200,
+      307,
+      200
+    ],
+    "prior_cancel_preserved": true,
+    "fresh_task": "6b0d2fd3-e41c-4629-a97c-d479197cfa61",
+    "fresh_attempts": 1,
+    "new_result_publications": 1,
+    "metrics_http": {
+      "api": [
+        200,
+        200
+      ],
+      "orchestrator": [
+        200,
+        200
+      ]
+    },
+    "durations_seconds": {
+      "freeze": 0.183,
+      "provider_snapshot_copy": 9.269,
+      "backup-postgres": 4.025,
+      "missing_version_refused": 3.644,
+      "restore-postgres": 1.778,
+      "orphan_refused": 2.576,
+      "resume-postgres": 2.077,
+      "recovered_deployment_ready": 13.501
+    },
+    "boundary": "Offline, drained fixture with four independent logical volumes on one machine. Operational RPO and RTO require target measurements.",
+    "commands": [
+      "python -B -m local_platform.migration freeze --credential-file <source-db> --current-files <source-files>",
+      "python -B -m local_platform.migration backup-postgres --credential-file <source-db> --current-files <source-files> --destination <vault> --object-credential-file <source-s3> --recovery-object-credential-file <recovery-s3>",
+      "python -B -m local_platform.migration restore-postgres --credential-file <recovery-db> --vault <vault> --destination <recovered-files> --object-credential-file <recovery-s3>",
+      "python -B -m local_platform.migration resume-postgres --credential-file <recovery-db> --vault <vault> --current-files <recovered-files> --object-credential-file <recovery-s3> --cluster-config <trusted-test-config>"
+    ]
+  },
+  "local_gpu": {
+    "hardware": "NVIDIA GeForce RTX 4090 workstation; resource selection used an idle allocation.",
+    "mixed_workloads": {
+      "protocol": "maniskill-ppo-readme-example.v1",
+      "generation_recipe": "maniskill.PickCube-v1.panda.ppo.pd_ee_delta_pose.v1",
+      "bounded_evaluation_cases": 10,
+      "generation_accepted": 10,
+      "export_readback": {
+        "lerobot_version": "0.4.4",
+        "episodes": 10,
+        "frames": 500,
+        "verified": true,
+        "camera_keys": [
+          "observation.images.rgb_base_camera",
+          "next.observation.images.rgb_base_camera"
+        ]
+      },
+      "sampled_peak_device_memory_mib": [
+        2907,
+        4029
+      ],
+      "sampled_peak_descendant_rss_mib": 8059.46875,
+      "cancel_to_idle_seconds": 1.0088707969989628,
+      "queued_and_running_cancel": true,
+      "ram_admission_and_reuse": true,
+      "cleanup_errors": []
+    },
+    "native_protocols": {
+      "maniskill-ppo-readme-example.v1": {
+        "scope": "official_reference",
+        "expected": 20,
+        "cases": 20,
+        "decoded": 20,
+        "stream_states": {
+          "succeeded": 1
+        },
+        "metrics": {
+          "episode_len": 50.0,
+          "return": 21.718318939208984,
+          "reward": 0.434366375207901,
+          "success_at_end": 0.0,
+          "success_once": 1.0
+        },
+        "published_comparable_score": false
+      },
+      "maniskill-ppo-checkpoints.v1": {
+        "scope": "platform_custom_reference",
+        "expected": 520,
+        "cases": 520,
+        "decoded": 520,
+        "stream_states": {
+          "succeeded": 26
+        },
+        "per_binding_metrics_read": 26,
+        "cross_binding_aggregate": null
+      },
+      "maniskill-visual-default.v1": {
+        "scope": "platform_default",
+        "expected": 700,
+        "cases": 100,
+        "decoded": 100,
+        "stream_states": {
+          "unsupported": 6,
+          "succeeded": 1
+        },
+        "default_score_complete": false,
+        "default_metrics": {},
+        "eligible_stream_metrics": {
+          "return": 17.29483605861664,
+          "success_at_end": 0.0,
+          "success_once": 0.04
+        }
+      }
+    },
+    "manual_capture": {
+      "source_commit": "3b48d4c55c421be9b0f880f1b82f2f4565db4c4d",
+      "manifest_digest": "sha256:197aa8aa49713836a845a107b5b2aa2cdd0856625f6999757bb25f8900a41618",
+      "transitions": 120,
+      "frames": 121,
+      "rgb_shape": [
+        121,
+        120,
+        160,
+        3
+      ],
+      "native_renderer": "NVIDIA GeForce RTX 4090/PCIe/SSE2",
+      "provider": "portable.panda_push_cube.mujoco.capture.v1",
+      "accepted_episodes": 1,
+      "duplicate_input_prevented_repeated_physics": true,
+      "save_reclaimed": true,
+      "cancel_reclaimed": true,
+      "cancel_removed_output": true,
+      "dataset_sha256": "490a6559c006734114dec88bbd8a6de0d435780d088a45f70007dcfe03dafd37",
+      "integrated_source": "cde757e15e3a50fa0319073254417c3baa404fcb",
+      "integrated_digest": "sha256:cd275e2546ad7ce30099029e0e1806234a2a6b1c2ae4dac3987e0245257867dd",
+      "integrated_runs": [
+        {
+          "actual_renderer": "NVIDIA GeForce RTX 4090/PCIe/SSE2",
+          "transitions": 120,
+          "rgb_shape": [
+            121,
+            120,
+            160,
+            3
+          ],
+          "accepted_episodes": 1,
+          "cancel_reclaimed": true,
+          "save_reclaimed": true,
+          "dataset_sha256": "a188023e0d7de4d35555210c2c289a8687e9fc55679dd5878d751714c20320ab",
+          "cache_and_wall_time": {
+            "before_files": 0,
+            "after_files": 2,
+            "elapsed_seconds": 3.978
+          }
+        },
+        {
+          "actual_renderer": "NVIDIA GeForce RTX 4090/PCIe/SSE2",
+          "transitions": 120,
+          "rgb_shape": [
+            121,
+            120,
+            160,
+            3
+          ],
+          "accepted_episodes": 1,
+          "cancel_reclaimed": true,
+          "save_reclaimed": true,
+          "dataset_sha256": "6e3b959f8e5e1e6f657b66b0cc01a926ba5c6a656afeaf80ae08406bedda5380",
+          "cache_and_wall_time": {
+            "before_files": 2,
+            "after_files": 2,
+            "elapsed_seconds": 3.982
+          }
+        }
+      ],
+      "container_command": "python /app/scripts/validation/validate_data_capture.py --image-runtime-root /app --data-dir /verification/data --report /verification/report.json --expected-renderer nvidia"
+    },
+    "oci_benchmark": {
+      "source": "cde757e15e3a50fa0319073254417c3baa404fcb",
+      "manifest_digest": "sha256:9149d58f04a5337443dd49049672464fcc008408daf833beb792dc3ebcca724b",
+      "runtime_model": "registered ManiSkill 3.0.1, SAPIEN 3.0.3, CPython 3.12.14, PyTorch 2.9.0+cu128",
+      "allocated_gpu_count": 1,
+      "model_mount": "read-only immutable validation volume; local copies of fixed checkpoint, sidecar, registered visual policy and PhysX library",
+      "public_entry": "authenticated Uvicorn plan, native execution, execute-pending, individual attempt readback and full video decoding inside the immutable image. Input and root filesystem read-only, no source overlay.",
+      "cache_scope": "Applications used the same dynamically assigned physical GPU and a shared reconstructible application cache with independent writable outputs. The OCI transport and unpack comparison used a separate empty then warm containerd store on loopback.",
+      "cold": {
+        "cache_previous_files": 0,
+        "cache_result_files": 2,
+        "cache_previous_bytes": 4096,
+        "cache_result_bytes": 111491,
+        "resource_observations": {
+          "max_gpu_used_mib": 4092,
+          "peak_cpu_cores_sampled": 1.321,
+          "peak_data_bytes_sampled": 11133423,
+          "samples": 94,
+          "elapsed_s": 188.553,
+          "peak_cgroup_memory_bytes": 3646279680,
+          "memory_limit_bytes": 17179869184,
+          "cpu_limit": "400000 100000"
+        },
+        "protocols": {
+          "maniskill-ppo-readme-example.v1": {
+            "expected_cases": 20,
+            "cases": 20,
+            "videos": 20,
+            "run_states": {
+              "succeeded": 1
+            },
+            "default_score_complete": null,
+            "plan_seconds": 0.1,
+            "preflight_ready_seconds": 0.804,
+            "phases_first_seen_seconds": {
+              "queued": 1.48,
+              "running": 4.486,
+              "succeeded": 34.542
+            },
+            "readback_complete_seconds": 35.074,
+            "native_stream_metrics": {
+              "episode_len": 50.0,
+              "return": 21.718318939208984,
+              "reward": 0.434366375207901,
+              "success_at_end": 0.0,
+              "success_once": 1.0
+            },
+            "protocol_sha256": "f9d34ab9b9fcb7e62052b8922e3293f7018930668fa551ab282b24f0dfe574a9",
+            "plan_id": "pp-ae1b47760dfb4624b7286670e7441849",
+            "execution_id": "msk-7c6f4d1139ce4104ab44bf5fdf588dc8",
+            "completed_run_ids": [
+              "1da698d42d0a42db"
+            ]
+          },
+          "maniskill-visual-default.v1": {
+            "expected_cases": 700,
+            "cases": 100,
+            "videos": 100,
+            "run_states": {
+              "unsupported": 6,
+              "succeeded": 1
+            },
+            "default_score_complete": false,
+            "plan_seconds": 0.375,
+            "preflight_ready_seconds": 1.324,
+            "phases_first_seen_seconds": {
+              "unsupported": 2.158,
+              "queued": 2.158,
+              "running": 5.169,
+              "succeeded": 149.748
+            },
+            "readback_complete_seconds": 150.45,
+            "native_stream_metrics": {
+              "return": 17.29483605861664,
+              "success_at_end": 0.0,
+              "success_once": 0.04
+            },
+            "protocol_sha256": "535f63c01fcd8cd97ebedb00509a2afe3a789081bb7361112eb8cd86383f7897",
+            "plan_id": "pp-9a92c5ea991f426b991b970fa7f07410",
+            "execution_id": "msk-219690172746475ead6142a3d0aa0662",
+            "completed_run_ids": [
+              "808637d93b724a52"
+            ]
+          }
+        }
+      },
+      "warm": {
+        "cache_previous_files": 2,
+        "cache_result_files": 2,
+        "cache_previous_bytes": 111491,
+        "cache_result_bytes": 111491,
+        "resource_observations": {
+          "max_gpu_used_mib": 4092,
+          "peak_cpu_cores_sampled": 1.379,
+          "peak_data_bytes_sampled": 11133424,
+          "samples": 92,
+          "elapsed_s": 185.586,
+          "peak_cgroup_memory_bytes": 3610734592,
+          "memory_limit_bytes": 17179869184,
+          "cpu_limit": "400000 100000"
+        },
+        "protocols": {
+          "maniskill-ppo-readme-example.v1": {
+            "expected_cases": 20,
+            "cases": 20,
+            "videos": 20,
+            "run_states": {
+              "succeeded": 1
+            },
+            "default_score_complete": null,
+            "plan_seconds": 0.114,
+            "preflight_ready_seconds": 0.824,
+            "phases_first_seen_seconds": {
+              "queued": 1.495,
+              "running": 4.5,
+              "succeeded": 34.553
+            },
+            "readback_complete_seconds": 35.081,
+            "native_stream_metrics": {
+              "episode_len": 50.0,
+              "return": 21.718318939208984,
+              "reward": 0.434366375207901,
+              "success_at_end": 0.0,
+              "success_once": 1.0
+            },
+            "protocol_sha256": "f9d34ab9b9fcb7e62052b8922e3293f7018930668fa551ab282b24f0dfe574a9",
+            "plan_id": "pp-917319dc293e44fc99dc104ba2695f88",
+            "execution_id": "msk-8efed860d15749749e52b23246abc9f2",
+            "completed_run_ids": [
+              "12dd89436f014f24"
+            ]
+          },
+          "maniskill-visual-default.v1": {
+            "expected_cases": 700,
+            "cases": 100,
+            "videos": 100,
+            "run_states": {
+              "unsupported": 6,
+              "succeeded": 1
+            },
+            "default_score_complete": false,
+            "plan_seconds": 0.094,
+            "preflight_ready_seconds": 0.805,
+            "phases_first_seen_seconds": {
+              "unsupported": 1.505,
+              "queued": 1.505,
+              "running": 4.515,
+              "succeeded": 146.043
+            },
+            "readback_complete_seconds": 147.064,
+            "native_stream_metrics": {
+              "return": 17.29483605861664,
+              "success_at_end": 0.0,
+              "success_once": 0.04
+            },
+            "protocol_sha256": "535f63c01fcd8cd97ebedb00509a2afe3a789081bb7361112eb8cd86383f7897",
+            "plan_id": "pp-945933c1d17a433fa58eff21611fd5a8",
+            "execution_id": "msk-f5a8ab39de5f46bab25603e25b3c6e67",
+            "completed_run_ids": [
+              "980238526d3a49b5"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "acceptance_matrix": {
+    "A01": {
+      "environment": "real PG and two HTTP APIs, single-host kind",
+      "observed": "Same key returned one task, changed bytes returned 409; one publication.",
+      "evidence": "E07, E09, E10 workload_namespace_deployment"
+    },
+    "A02": {
+      "environment": "real PG and kind CPU",
+      "observed": "Global/project admission, deadlines, contention and per-lane counter recovery. Capacity stages are recorded above. Separate real PG tests exercised weighted projects and independent active pools.",
+      "evidence": "E02, E05, E10"
+    },
+    "A03": {
+      "environment": "real PG, injected Kubernetes transport failure, real kind takeover",
+      "observed": "Lost CREATE acknowledgement retained the original intent; actual standby reused the granted Pod.",
+      "evidence": "E05, E08"
+    },
+    "A04": {
+      "environment": "real PG and kind",
+      "observed": "Expired controller epoch rejected a delayed write. Resumed old primary exited; original worker retained one publication.",
+      "evidence": "E08"
+    },
+    "A05": {
+      "environment": "simulated Kubernetes API with real fencing logic",
+      "observed": "Duplicate Pod grant rejected; runtime cancel rejected a late result. The local kind fault observations use a single granted Pod.",
+      "evidence": "E01, E05, E08"
+    },
+    "A06": {
+      "environment": "single-host kind and real PG",
+      "observed": "Short API outage preserved the lease. Long outage produced worker exit; expired lease refused renewal and publication.",
+      "evidence": "E02, E05"
+    },
+    "A07": {
+      "environment": "software transport faults, real PG/S3",
+      "observed": "Same completion replay returned the durable receipt; changed bytes fenced. Hidden candidate made public once; exact S3 version read back.",
+      "evidence": "E05, E06"
+    },
+    "A08": {
+      "environment": "real PG contention, real kind cancel",
+      "observed": "Cancel vs promotion serialized. Separate live cancelled task had zero publications and container termination proof.",
+      "evidence": "E02, E06, E09"
+    },
+    "A09": {
+      "environment": "real single-host kind worker interruption and real PostgreSQL ledger",
+      "observed": "At Ready=Unknown the original attempt reached RECOVERY_REQUIRED. One original Pod remained, cleanup was unconfirmed and public retry returned 409. After node recovery the same attempt was CANCELLED with one termination proof and zero publications. The older November 16 drill remains separate historical evidence.",
+      "evidence": "E10 node_loss, validation-cluster-resource-pool-20261116.json"
+    },
+    "A10": {
+      "environment": "two real API-server watch streams in single-host kind, plus scripted transport faults",
+      "observed": "The first cursor was deliberately stale. Both real Job and Pod watch streams returned Kubernetes 410; the normal ObjectWatch loop automatically relisted and completed a fresh watch. E08 separately exercised duplicate events and buffer overflow in software.",
+      "evidence": "E08 and E10 watch_expiry"
+    },
+    "A11": {
+      "environment": "real versioned S3 and PG, injected transport failures and real controller restart",
+      "observed": "Hidden uploaded candidate, idempotent multipart completion, empty-cache recovery, single formal version.",
+      "evidence": "E06"
+    },
+    "A12": {
+      "environment": "real versioned S3 and PG",
+      "observed": "Wrong bytes, version and cross-project references rejected; restored provider with missing versions refused.",
+      "evidence": "E06, E10"
+    },
+    "A13": {
+      "environment": "real PG/S3 and concurrent readers",
+      "observed": "Publication, open uploads and active reads fenced deletion. Low/high watermarks protected pinned files and reserved incoming bytes.",
+      "evidence": "E06, E07, E10"
+    },
+    "A14": {
+      "environment": "single-host kind rollout, real PG/S3",
+      "observed": "Two Web, two API and two orchestrator Pods replaced; retained original attempt, version and UIDs. Recovered deployment reproduced the cold read. A subsequent compatible control image upgrade, rollback and roll-forward each preserved the same Pod UID, versions and publication counts. The drained namespace upgrade also retained old artifacts and completed and cancelled real tasks in the new workload namespace.",
+      "evidence": "E09, E10"
+    },
+    "A15": {
+      "environment": "single-host kind, independent PG and provider volumes",
+      "observed": "Joint freeze/backup/restore, empty recovery bucket refused, untracked live Pod refused, then explicit clean resume with single active authority.",
+      "evidence": "E10"
+    },
+    "A16": {
+      "environment": "real RBAC, NetworkPolicy and TLS on kind",
+      "observed": "No public callback route. Worker reached S3 and private TLS callback, could not connect to PostgreSQL, had no Kubernetes management token. In the dual-namespace Helm release only the orchestrator could create Jobs in the worker namespace. It could not read control-plane database Secrets. Both actual worker Pods reached the private TLS callback and versioned storage, and PostgreSQL remained unreachable.",
+      "evidence": "E04, E09, E10 workload_namespace_deployment"
+    },
+    "G01": {
+      "environment": "kind CPU, local OCI GPU",
+      "observed": "kind staged and read back synthetic immutable versions. Local native OCI used private read-only inputs and an empty output directory. Target registry pull and target input download budgets need measurements. A separate read-only TLS registry on loopback delivered the same native OCI digest to an empty user-level containerd store. The warm client reused that content, each local digest was rechecked, and umoci unpacked the image rootlessly. The unpacked application files matched the tested commit.",
+      "evidence": "E06, E09, E10"
+    },
+    "G02": {
+      "environment": "local physical GPU",
+      "observed": "Joint native evaluation, synthesis and actual resource measurements; observe OCI runtime/resource receipts separately. Target profile qualification pending.",
+      "evidence": "E10"
+    },
+    "G03": {
+      "environment": "registered native protocol and local GPU",
+      "observed": "Fixed source, checkpoint, camera/actions, reset order, scoring scope and native trajectory evidence; video count is actual decoded files.",
+      "evidence": "E01, E10"
+    },
+    "G04": {
+      "environment": "public HTTP, local GPU",
+      "observed": "README 20/20 and 26 custom checkpoint bindings 520/520. Visual default 100/700 with six unsupported tasks and no aggregate score. Other GPU capability defaults remain separately qualified.",
+      "evidence": "E10"
+    },
+    "G05": {
+      "environment": "local GPU and CPU exporter",
+      "observed": "Recorded 10 native episodes; official LeRobot reader verified 500 frames and camera fields.",
+      "evidence": "E10"
+    },
+    "G06": {
+      "environment": "local two physical GPUs",
+      "observed": "Two independent one-GPU workloads overlapped CPU export; RAM admission, queued/running cancellation and reuse exercised.",
+      "evidence": "E10"
+    },
+    "G07": {
+      "environment": "pending target infrastructure",
+      "observed": "No second physical worker, physical node power-loss proof or target CSI and network validation.",
+      "evidence": "E10"
+    },
+    "G08": {
+      "environment": "real local GPU OCI and external command path",
+      "observed": "Saved and cancelled native capture, duplicate command idempotency, real renderer and compute reclamation. Capture controller transfer used a simulated Kubernetes observer in E07.",
+      "evidence": "E07, E10"
+    }
+  },
+  "diagnostics": [
+    "The interrupted E06 postmerge run stopped at 17 percent and had no conclusion. The independent exact-source rerun passed.",
+    "A cold recovered standby initially returned HTTP 503 for its first metrics request. The test reproduced the missing cache path; corrected replicas each returned HTTP 200.",
+    "Local GPU CDI exposed a void environment mask despite one real NVML/CUDA allocation. The worker now verifies the declared allocation and exact visible healthy set; the rebuilt single-GPU capture completed.",
+    "An intermediate E10 full run had two failures (9411 passed, one dedicated skip). The cache imported controller endpoints into native source identities. The corrected execution/library boundary passed 193 targeted tests.",
+    "The first visual plan in the test installation rejected a missing visual model with HTTP 409. The copied registered policy supports PickCube only; the replacement trial kept all seven protocol tasks and their original budgets.",
+    "The existing chart rejected a separate worker namespace in helm template. The corrected chart passed single-namespace and dual-namespace rendering, and refused a mismatched cluster configuration. When checking the rollout the first read preceded leader election; the existing two Ready orchestrators converged to epoch 9 primary and standby without another upgrade.",
+    "One 65-second resource probe exceeded the existing 60-second handler maximum. Its real worker exited with an error, the task was FAILED, housekeeping completed and no result was published. A distinct 40-second probe exercised cancellation under the existing limit.",
+    "The initial private containerd process could not assign its socket to UID 0 as an ordinary user. Its dedicated socket was configured for the current user; the actual TLS transfer and rootless unpack then ran without altering the host service or trust store.",
+    "The integrated application checkout initially lacked its fixed native LIBERO observation, so its full run reported 9417 passed, two skipped. Restoring the registered 183813-byte observation made the exact physical tensor-bridge case pass. The subsequent complete suite exercised it with just the dedicated interpreter skip.",
+    "An initial dedicated LIBERO invocation loaded platform-only FastAPI conftests. The documented independent interpreter command used --noconftest and executed both upstream metric cases.",
+    "The clean frontend checkout required the build before smoke. Chromium and an isolated loopback listener then exercised all 30 browser views via the ordinary npm entry points."
+  ],
+  "outside_this_verification": [
+    "Target-cluster NVIDIA device plugin/driver/runtime and native model or provider qualifications, cross-host storage/network failure, target registry distribution, production shared storage and operational SLOs.",
+    "Production migration, failover and rollout require the target environment and its operator authorization. Cluster-scale simultaneous 50/100 worker capacity requires additional schedulable CPU and quota.",
+    "Full visual default needs registered model coverage for the other six tasks. Robot/provider and external-policy qualifications outside the tested image/input/protocol combinations retain their own records."
+  ],
+  "node_loss": {
+    "source_commit": "e8916d0ccf23b226a00309f99c858d61cf4e93fb",
+    "worker_image_digest": "sha256:9a0a4809e9df3b6ac11886c5e78848c301c65e5c263fac66ac5c0ec2c71e0ada",
+    "task": "b7bd22b6-2fb2-4f20-9c30-890460011210",
+    "attempt": "attempt-af00fc82d3df4558815e9ec72fa5e0a7",
+    "pod_uid": "8e1a8a43-51db-43e5-956b-7acce68c353c",
+    "ready_observed": "Unknown",
+    "node_condition_reason": "NodeStatusUnknown",
+    "waiting_task": "RECOVERY_REQUIRED",
+    "stop_http": 202,
+    "premature_retry_http": 409,
+    "attempts_while_lost": 1,
+    "pods_while_lost": 1,
+    "cleanup_while_lost": false,
+    "pause_seconds": 45.505,
+    "after_restore": "CANCELLED",
+    "reclamation_evidence": 1,
+    "final_attempts": 1,
+    "publications": 0,
+    "recovered_rollout_ready": {
+      "web": 2,
+      "api": 2,
+      "orchestrator": 2
+    },
+    "retained_recovery_task_http": 200
+  },
+  "watch_expiry": {
+    "jobs": {
+      "requested_stale_cursor": "1",
+      "initial_list_cursor": "29094",
+      "actual_api_error": 410,
+      "relists": 2,
+      "disconnects": 2,
+      "recovered_cursor": "29094",
+      "new_watch_completed": true
+    },
+    "pods": {
+      "requested_stale_cursor": "1",
+      "initial_list_cursor": "29094",
+      "actual_api_error": 410,
+      "relists": 2,
+      "disconnects": 2,
+      "recovered_cursor": "29094",
+      "new_watch_completed": true
+    }
+  },
+  "base_main": "37dfd3a4d0015a4b021a26d336ae387d9befe49a",
+  "application_source": "cde757e15e3a50fa0319073254417c3baa404fcb",
+  "source_content_recheck": {
+    "method": "git range-diff showed five equivalent patches; git diff --exit-code compared local_platform, scripts, config, contracts and apps at each pair. The integration added the E09 test observer and its evidence. The later application commit scoped the model-mount import to its consumers.",
+    "original_to_integrated": {
+      "47362e6b47b1ca183b5d3505e5c9a0eddd26e768": "c01063913bed418b038a3eeddf22a69ff64380ea",
+      "3b48d4c55c421be9b0f880f1b82f2f4565db4c4d": "38a7cb07a05a7ef72a6b8c94858d20172c387c29",
+      "ac2ff8b8a5c128b4ff9df3d3b113c7be407e31bb": "1b2d3fee9fd7fb199409e02367e2c9aa37868840",
+      "e93acfdf9f888da40865d902c018a80bbe007369": "0955e71a7036a1270da29a02884e1872418ad39e",
+      "e8916d0ccf23b226a00309f99c858d61cf4e93fb": "90d8643928c5977d1f3bca7cd87a5592f0226d44"
+    }
+  },
+  "immutable_images": {
+    "control": {
+      "source_commit": "cde757e15e3a50fa0319073254417c3baa404fcb",
+      "base_images": {
+        "PYTHON_IMAGE": "docker.io/library/python@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370"
+      },
+      "manifest_digest": "sha256:f6c74f17fdd0c486ed2fe70ce98191136b3c9d7c5c946a5e74f7b61c9574f8a8",
+      "dockerfile_sha256": "bafeae484a88ab793bcfcbfc40b8f985d4d0a00a555a573887c73dbf8832d87b"
+    },
+    "maniskill": {
+      "source_commit": "cde757e15e3a50fa0319073254417c3baa404fcb",
+      "base_images": {
+        "NATIVE_IMAGE": "docker.io/library/python@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370",
+        "NATIVE_PYTHON_IMAGE": "docker.io/library/python@sha256:392307d22300de8b5986851a12d9176dfc0fc073e65bf6523ebd7dcbeb23564e"
+      },
+      "manifest_digest": "sha256:9149d58f04a5337443dd49049672464fcc008408daf833beb792dc3ebcca724b",
+      "dockerfile_sha256": "a4e8fde71a1fcce48fa5d6deae0ece853573142103bba2fd78eeaa84428606c7",
+      "native_bindings": {
+        "generation-maniskill": "maniskill"
+      },
+      "runtime_wheel_lock": "509f19d1e9ab10ad0488b1217453d3e1f5d0fad43675ec6aa9309d6e907c43de",
+      "system_package_lock": "5b54cf34c57e3b0f3e681da52453fbebec22f7375c95d64b7aa85bcd958e999f",
+      "upstream_evaluator": "a4a4f9272ad64b1564035874b605ceb687b63ed8",
+      "verified_wheels": 108,
+      "wheel_bytes": 4464527995,
+      "system_packages": 72,
+      "external_verified_input_bytes": 240496551,
+      "frozen_input_files": [
+        {
+          "path": "assets/maniskill/physx/105.1-physx-5.3.1.patch0/libPhysXGpu_64.so",
+          "bytes": 236705440,
+          "sha256": "4c582a16509a71faf5592fe9708586dfcc7ab61ae932eabc1ddd81f290818706"
+        },
+        {
+          "path": "checkpoints/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/PushCube-v1/ppo_pd_joint_delta_pos_ckpt.pt",
+          "bytes": 1141794,
+          "sha256": "3651c85eb5635e80aa39c5775fb238f0f5b0ae85a5eefb75dcf4ed6226e56d2a"
+        },
+        {
+          "path": "checkpoints/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/PushCube-v1/trajectory.none.pd_joint_delta_pos.physx_cuda.json",
+          "bytes": 195392,
+          "sha256": "8f7f7918e6e015f590b193ee5502f89a511569df5415e11adaa62dd4cb60ad50"
+        },
+        {
+          "path": "checkpoints/visual/pickcube-visual.pt",
+          "bytes": 2453925,
+          "sha256": "399c65c23b9d21666b86cec04a2461d5873ea1e98e8b657b57f8ffb1b83ef260"
+        }
+      ]
+    },
+    "capture": {
+      "source_commit": "cde757e15e3a50fa0319073254417c3baa404fcb",
+      "base_images": {
+        "NATIVE_IMAGE": "docker.io/library/python@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370"
+      },
+      "manifest_digest": "sha256:cd275e2546ad7ce30099029e0e1806234a2a6b1c2ae4dac3987e0245257867dd",
+      "dockerfile_sha256": "a4e8fde71a1fcce48fa5d6deae0ece853573142103bba2fd78eeaa84428606c7"
+    }
+  },
+  "release_rehearsal": {
+    "method": "helm upgrade --wait, helm rollback <last recovered release> --wait and helm upgrade --wait in the same disposable namespace. The recovered PostgreSQL/S3 endpoints, schema and role boundaries were held fixed.",
+    "original_revision": 4,
+    "original_digest": "sha256:a086c7d4e0f6d1c4f7b2a5600dd07258f22358f01dfa8f4c300a957ca197a1f7",
+    "candidate_digest": "sha256:f6c74f17fdd0c486ed2fe70ce98191136b3c9d7c5c946a5e74f7b61c9574f8a8",
+    "observations": {
+      "upgrade": {
+        "revision": 5,
+        "image": "sha256:f6c74f17fdd0c486ed2fe70ce98191136b3c9d7c5c946a5e74f7b61c9574f8a8",
+        "ready_replicas": {
+          "web": 2,
+          "api": 2,
+          "orchestrator": 2
+        },
+        "public_readers": 2,
+        "prior_attempt": "attempt-7f4aac737f994dc0bee792a46362cfc1",
+        "pod_uid": "aa68a418-39e9-47c0-aa35-e87106c1c05b",
+        "recovered_new_attempts": 1,
+        "retained_success_publications": 2,
+        "retained_cancel_publications": 0,
+        "epochs": [
+          6,
+          null
+        ]
+      },
+      "rollback": {
+        "revision": 6,
+        "image": "sha256:a086c7d4e0f6d1c4f7b2a5600dd07258f22358f01dfa8f4c300a957ca197a1f7",
+        "ready_replicas": {
+          "web": 2,
+          "api": 2,
+          "orchestrator": 2
+        },
+        "public_readers": 2,
+        "prior_attempt": "attempt-7f4aac737f994dc0bee792a46362cfc1",
+        "pod_uid": "aa68a418-39e9-47c0-aa35-e87106c1c05b",
+        "recovered_new_attempts": 1,
+        "retained_success_publications": 2,
+        "retained_cancel_publications": 0,
+        "epochs": [
+          null,
+          7
+        ]
+      },
+      "roll_forward": {
+        "revision": 7,
+        "image": "sha256:f6c74f17fdd0c486ed2fe70ce98191136b3c9d7c5c946a5e74f7b61c9574f8a8",
+        "ready_replicas": {
+          "web": 2,
+          "api": 2,
+          "orchestrator": 2
+        },
+        "public_readers": 2,
+        "prior_attempt": "attempt-7f4aac737f994dc0bee792a46362cfc1",
+        "pod_uid": "aa68a418-39e9-47c0-aa35-e87106c1c05b",
+        "recovered_new_attempts": 1,
+        "retained_success_publications": 2,
+        "retained_cancel_publications": 0,
+        "epochs": [
+          8,
+          null
+        ]
+      }
+    }
+  },
+  "software_checks": {
+    "intermediate_full": "9417 passed, 1 skipped, 3 warnings in 1153.10s (0:19:13)",
+    "integrated_full": "9417 passed, 2 skipped, 3 warnings in 1020.33s (0:17:00)",
+    "dedicated_libero_command": ".runtimes/envs/libero/bin/python -B -m pytest --noconftest -p no:cacheprovider -q -rs tests/native_execution/test_libero_metric_reference.py",
+    "integrated_dedicated_libero": "2 passed, 14 warnings in 1.21s",
+    "source_and_recovery_contracts": "195 passed, 1 warning in 9.04s",
+    "gc_source_boundary_fix": "193 passed, 1 warning in 10.18s",
+    "static": "scripts/dev/static_checks.sh: ruff, Markdown links, validation evidence",
+    "web": "npm --prefix apps/web test / run build / run smoke / run lint / run format:check; 391 individual unit tests and 30 browser views",
+    "namespace_full": "9421 passed, 1 skipped, 3 warnings in 841.59s (0:14:01)",
+    "namespace_contracts": "3 passed, 1 warning in 0.50s",
+    "restored_observation_fixture": {
+      "sha256": "542af1fa36eb26418d53960304fb1037ad777db83fa53b0b4b260c4fa214ac75",
+      "bytes": 183813,
+      "command": "python -B -m pytest -q tests/models/test_checkpoint_bridge.py::test_actual_frozen_libero_fixture_is_exact_when_installed",
+      "result": "1 passed, 1 warning in 0.03s"
+    },
+    "chart_source_dedicated_libero": "2 passed, 14 warnings in 3.05s",
+    "frontend_count_basis": {
+      "e07": "The runner reported 31 passing test-file processes.",
+      "e09_and_e10": "Each normal npm test run reported 391 individual tests passed, none failed or skipped; each browser smoke run observed 30 views."
+    }
+  },
+  "workload_namespace_deployment": {
+    "revision": 8,
+    "server_validated": 24,
+    "ready_replicas": {
+      "api": 2,
+      "orchestrator": 2,
+      "web": 2
+    },
+    "create_jobs": {
+      "api": {
+        "spk-rollout": false,
+        "spk-jobs": false
+      },
+      "orchestrator": {
+        "spk-rollout": false,
+        "spk-jobs": true
+      },
+      "worker": {
+        "spk-rollout": false,
+        "spk-jobs": false
+      }
+    },
+    "control_database_secret_readable_by_orchestrator": false,
+    "worker_namespace_quota": true,
+    "primary_and_standby": true,
+    "succeeded": {
+      "task": "01da14d2-084e-420e-920e-be99b14e2442",
+      "attempt": "attempt-c21feb51f3bb4d2797f60f9a2fc26113",
+      "job_uid": "ae8e1ccc-92ba-49f1-829c-a25d716c454a",
+      "pod_uid": "af5a46ec-cbb2-4d30-a05e-426717459939",
+      "worker_service_account": "verify-worker",
+      "token_automount": false,
+      "worker_network": {
+        "tls_callback": true,
+        "object_storage": true,
+        "postgresql": false
+      },
+      "object": {
+        "ref": "artifact://default/1980cebf-f854-49ba-8d0a-fe5b8b464105@1",
+        "manifest_sha256": "79d0a7007973a0c26dca9b8bf59fa62dc6f476bff3d0f2a936a20a9fd566fb76",
+        "file_sha256": "3dd42f43647adcf2ab74a18c8016b909bad550e4ae9602a5fcc1324a4ff3b857",
+        "version_id": "671563f4a799093cd0ebb9ea3e86cddd",
+        "file_count": 4,
+        "published": 200,
+        "redirect": 307,
+        "http": 200
+      },
+      "publications": 1,
+      "stop_proofs": 1
+    },
+    "invalid_probe": {
+      "requested_seconds": 65,
+      "handler_max_seconds": 60,
+      "status": "FAILED",
+      "task": "5025f01c-c8f0-40de-9204-e34ad2abce59",
+      "attempt": "attempt-47294c368ad8484f8bb4f1795327424b",
+      "worker_stopped": true,
+      "publications": 0
+    },
+    "cancelled": {
+      "task": "a5cea57e-0380-4fa0-922d-b1972106c67a",
+      "attempt": "attempt-c427c62ad3b047a5a103f24770c7072a",
+      "job_uid": "397325eb-95f3-4d22-9040-30a065a2016b",
+      "pod_uid": "c1489ceb-0141-4df1-937b-931d210e2e8f",
+      "worker_service_account": "verify-worker",
+      "token_automount": false,
+      "worker_network": {
+        "tls_callback": true,
+        "object_storage": true,
+        "postgresql": false
+      },
+      "publications": 0,
+      "stop_proofs": 1
+    },
+    "retained_old_namespace_task_http": 200,
+    "passed": true,
+    "versions": {
+      "schema": {
+        "version": 10,
+        "migration_count": 10,
+        "ordered_revision_checksum": "5d171fbe163125058247119cb1467b04ff40cfa5fc16bce6821c5e3cd7c2b604"
+      },
+      "attempts": {
+        "succeeded": {
+          "attempt": "attempt-c21feb51f3bb4d2797f60f9a2fc26113",
+          "task": "01da14d2-084e-420e-920e-be99b14e2442",
+          "namespace": "spk-jobs",
+          "job_uid": "ae8e1ccc-92ba-49f1-829c-a25d716c454a",
+          "pod_uid": "af5a46ec-cbb2-4d30-a05e-426717459939",
+          "state": "succeeded",
+          "profile_sha256": "abbc511a6506bec7d85c5be79e0156114e28639571ad7d42a097acf9d234a123",
+          "worker_image": "docker.io/sim-platform-local/cpu-resource@sha256:b3d01cafd4d566274f26f5fc738baf0d539e7be009b61bb1440ebebb4aad2344",
+          "request_sha256": "4ca23e4bd3ec840d803b3e5bc1d1db0c3ef5eb3cfc3e729688e20c949f675194",
+          "job_manifest_sha256": "6f7ed4b049af8cf6f86d8bb1f1af96378175ba12aa4b45f69b52280e28c5f6ff",
+          "result_sha256": "a1c159f92c30e32e7a4f8c4b235dce4b7ec05a8b2f6b044d35a81014a9ed9bbc",
+          "control_confirmed_stop": true,
+          "objects_cleaned": true,
+          "envelope_schema": "sim-platform-job.v1",
+          "payload_schema": "sim-platform-portable-payload.v3",
+          "input_manifest_sha256": "28adc9d3b446bccf6e63736f77cc2412a5d8d2e1701e3b848463c5a862ce0a3d",
+          "artifact_manifest_sha256": "06b5906f743be2f9e98a0ca5db635677569b63ae3de9da9a40154498bbf97bdb",
+          "profile_id": "cpu-smoke"
+        },
+        "cancelled": {
+          "attempt": "attempt-c427c62ad3b047a5a103f24770c7072a",
+          "task": "a5cea57e-0380-4fa0-922d-b1972106c67a",
+          "namespace": "spk-jobs",
+          "job_uid": "397325eb-95f3-4d22-9040-30a065a2016b",
+          "pod_uid": "c1489ceb-0141-4df1-937b-931d210e2e8f",
+          "state": "cancelled",
+          "profile_sha256": "abbc511a6506bec7d85c5be79e0156114e28639571ad7d42a097acf9d234a123",
+          "worker_image": "docker.io/sim-platform-local/cpu-resource@sha256:b3d01cafd4d566274f26f5fc738baf0d539e7be009b61bb1440ebebb4aad2344",
+          "request_sha256": "c495eac47469ceb6e48905b5f7405164b2a676978701a3e7cf38511dc1dc5061",
+          "job_manifest_sha256": "494c3da9db964f8ca5ec634203286169b88792f61edd54206c9d0730fc46953e",
+          "result_sha256": null,
+          "control_confirmed_stop": true,
+          "objects_cleaned": true,
+          "envelope_schema": "sim-platform-job.v1",
+          "payload_schema": "sim-platform-portable-payload.v3",
+          "input_manifest_sha256": "28adc9d3b446bccf6e63736f77cc2412a5d8d2e1701e3b848463c5a862ce0a3d",
+          "artifact_manifest_sha256": "06b5906f743be2f9e98a0ca5db635677569b63ae3de9da9a40154498bbf97bdb",
+          "profile_id": "cpu-smoke"
+        },
+        "invalid_probe": {
+          "attempt": "attempt-47294c368ad8484f8bb4f1795327424b",
+          "task": "5025f01c-c8f0-40de-9204-e34ad2abce59",
+          "namespace": "spk-jobs",
+          "job_uid": "067b23f4-4063-4128-8d6d-0a772bea9a70",
+          "pod_uid": "348366ad-4e8b-4502-94c4-00a8e575f5ae",
+          "state": "failed",
+          "profile_sha256": "abbc511a6506bec7d85c5be79e0156114e28639571ad7d42a097acf9d234a123",
+          "worker_image": "docker.io/sim-platform-local/cpu-resource@sha256:b3d01cafd4d566274f26f5fc738baf0d539e7be009b61bb1440ebebb4aad2344",
+          "request_sha256": "1fe272150d948361cebda2ee6914db76e692daa33f9bb891c72d656f92945f0f",
+          "job_manifest_sha256": "a905d2a3cb23c75291a4f05d9d2cb5637df9fc0f28a1fcc18e751f0f9d8bc4c1",
+          "result_sha256": "20f0222236477c1790356589d77d33daffbba4fb8ca5bfb8a6ce0c12d234e63f",
+          "control_confirmed_stop": true,
+          "objects_cleaned": true,
+          "envelope_schema": "sim-platform-job.v1",
+          "payload_schema": "sim-platform-portable-payload.v3",
+          "input_manifest_sha256": "28adc9d3b446bccf6e63736f77cc2412a5d8d2e1701e3b848463c5a862ce0a3d",
+          "artifact_manifest_sha256": "06b5906f743be2f9e98a0ca5db635677569b63ae3de9da9a40154498bbf97bdb",
+          "profile_id": "cpu-smoke"
+        }
+      }
+    }
+  },
+  "namespace_chart_source": "16db26b170455ee53accb25702486abc6c67d78d",
+  "local_registry_pull": {
+    "source": "cde757e15e3a50fa0319073254417c3baa404fcb",
+    "manifest_digest": "sha256:9149d58f04a5337443dd49049672464fcc008408daf833beb792dc3ebcca724b",
+    "layers": 24,
+    "digests": 25,
+    "declared_layer_bytes": 4961220902,
+    "export_seconds": 88.634,
+    "registry_scope": "Read-only Docker Distribution TLS listener bound only to 127.0.0.1. Dedicated user-level containerd content store with a per-trial certificate.",
+    "client": "ctr github.com/containerd/containerd/v2 2.2.1",
+    "unpack_client": "umoci version 0.4.7+ds-4ubuntu0.24.04.3",
+    "measurements": {
+      "cold": {
+        "store_descriptors_before": 0,
+        "store_descriptors_after": 26,
+        "registry_gets": 25,
+        "registry_blob_body_bytes": 4961233872,
+        "registry_manifest_body_bytes": 5026,
+        "elapsed_seconds": 24.08,
+        "registry_head_requests": 1
+      },
+      "warm": {
+        "store_descriptors_before": 26,
+        "store_descriptors_after": 26,
+        "registry_gets": 0,
+        "registry_blob_body_bytes": 0,
+        "registry_manifest_body_bytes": 0,
+        "elapsed_seconds": 0.214,
+        "registry_head_requests": 1
+      }
+    },
+    "verified_blob_count": 25,
+    "verified_client_content_seconds": 13.897,
+    "original_registry_manifest_media_type": "application/vnd.docker.distribution.manifest.v2+json",
+    "unpack_manifest_digest": "sha256:62844cf0c91e910d4ea0d319984dc932f58e5b07ae73e15183d57ee18adddf18",
+    "unpack_manifest_media_type": "application/vnd.oci.image.manifest.v1+json",
+    "unpack_conversion": "umoci 0.4 rejected the received Docker Schema 2 media descriptor. Only the manifest/config/layer media-type labels were normalized in the private extraction layout. Received image config, every compressed layer digest, byte size, and order were preserved. The TLS registry continued to serve the original digest.",
+    "rootless_unpack_seconds": 56.602,
+    "unpacked_source_sha256": {
+      "local_platform/native/model_mount.py": "97899ada0f07250ea6f9b7362201dc29ebcf16338686e7ec209e8b8f0200e501",
+      "local_platform/maniskill_execution/native.py": "70978b930ca2a00fb226e5d59b0f8c6907c3e23893a3919b4c1b9556b86b5a64",
+      "local_platform/cluster_pod/handlers.py": "234316abd9edb4c1129e6fbd0aedeac06e7018f987f66b836e68ead3b0a20a9b",
+      "config/runtime-specs/maniskill/ppo-checkpoints.json": "68f148b74e9c961aaff96b28857c696b6aacf878e60dd2a3c68febd70fa8e02b"
+    },
+    "tls_certificate_verified": true,
+    "read_only_registry": true,
+    "passed": true,
+    "measurement_method": "Registry HTTP body totals count GET responses only. HEAD resolves the digest and transports no image body. Descriptor counts include the repeated empty layer; unique blob count is reported separately.",
+    "unpacked_root_filesystem": {
+      "regular_files": 67918,
+      "symbolic_links": 1102,
+      "allocated_bytes": 9588711424,
+      "apparent_bytes": 9419720488,
+      "scope": "Measured the extracted root after unpack; transient peak and production node disk demand require separate measurements."
+    },
+    "tool_packages": {
+      "docker-registry": {
+        "version": "2.8.2+ds1-1ubuntu0.24.04.3",
+        "sha256": "49deb4da50703fce4fd5721277208f3478d2f893c0a434e40e9dcca5a12deaeb"
+      },
+      "umoci": {
+        "version": "0.4.7+ds-4ubuntu0.24.04.3",
+        "sha256": "3e943ee618a610c8fec181c7f2aa06f149e5292dfe73b70bf64901db744a776d"
+      }
+    },
+    "commands": [
+      "docker image save --platform=linux/amd64 <verified-local-image> with exact SHA-256 checks for all exported OCI blobs",
+      "docker-registry serve <private-readonly-tls-config> and containerd --config <private-client-config>",
+      "ctr --address <private-socket> --namespace validation content fetch --hosts-dir <test-trust-directory> --platform linux/amd64 <localhost-repository>@<manifest-sha256>",
+      "umoci unpack --rootless --image <verified-client-oci-layout>:verified-oci <private-bundle>"
+    ]
+  },
+  "environment_versions": {
+    "kubernetes_server": "v1.37.0",
+    "kind_nodes": [
+      {
+        "role": "control-plane",
+        "architecture": "amd64",
+        "operating_system": "linux",
+        "kernel": "7.0.0-43-generic",
+        "container_runtime": "containerd://2.3.4",
+        "kubelet": "v1.37.0",
+        "allocatable_cpu": "32",
+        "allocatable_memory": "65547912Ki",
+        "allocatable_nvidia_devices": 0
+      },
+      {
+        "role": "worker",
+        "architecture": "amd64",
+        "operating_system": "linux",
+        "kernel": "7.0.0-43-generic",
+        "container_runtime": "containerd://2.3.4",
+        "kubelet": "v1.37.0",
+        "allocatable_cpu": "32",
+        "allocatable_memory": "65547912Ki",
+        "allocatable_nvidia_devices": 0
+      }
+    ],
+    "postgresql_server": "16.16 (Debian 16.16-1.pgdg12+1)",
+    "s3_provider": "version 30GB 4.53 4ab66fb76da83700739f5839e62fcaf15fb7d02a linux amd64",
+    "s3_fixture_image_id": "docker.io/library/import-2026-11-23@sha256:fd64204905d697d7bda4d89714395924e8851778c374fcdb3f349d52d545dbc4",
+    "local_gpu_inventory": [
+      {
+        "model": "NVIDIA GeForce RTX 4090",
+        "driver": "580.178.04",
+        "physical_memory_mib": 24564
+      },
+      {
+        "model": "NVIDIA GeForce RTX 4090",
+        "driver": "580.178.04",
+        "physical_memory_mib": 24564
+      }
+    ]
+  },
+  "prior_integrations": {
+    "e08_ci": {
+      "attempt": 2,
+      "conclusion": "success",
+      "headSha": "47af9efbe5c4c388a5c64a931a5aeae8f764861e",
+      "status": "completed",
+      "url": "https://github.com/agtaguero/embodied-sim-platform/actions/runs/45127037533"
+    },
+    "e09_main": "37dfd3a4d0015a4b021a26d336ae387d9befe49a",
+    "e09_premerge": "9409 passed, 1 skipped, 3 warnings in 1084.75s (0:18:04)",
+    "e09_postmerge": "9409 passed, 1 skipped, 3 warnings in 977.22s (0:16:17)",
+    "e09_dedicated_libero": "2 passed, 14 warnings in 23.81s",
+    "e09_ci": {
+      "attempt": 1,
+      "conclusion": "success",
+      "headSha": "37dfd3a4d0015a4b021a26d336ae387d9befe49a",
+      "status": "completed",
+      "url": "https://github.com/agtaguero/embodied-sim-platform/actions/runs/45133529394"
+    }
+  }
+}

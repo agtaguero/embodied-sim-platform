@@ -1,11 +1,11 @@
 # Kubernetes 执行资源池
 
-平台支持单控制面将独立任务分配到 Kubernetes 节点。控制面真实调用 HTTPS API 创建、
-观察和回收 Job/Pod；不会仅生成 YAML，也不会在集群不可用时改为本机执行。
-每个 attempt 使用一个 Pod，模拟器、策略进程、Unix socket 和本机子进程监管留在同一 Pod。
-这不等于单任务多节点模型并行，也不支持增加控制面副本数获得高可用。
+对象存储部署由多个 API 副本共用 PostgreSQL 和版本化 S3。独立编排器通过数据库租约选主，
+主实例调用 Kubernetes HTTPS API 创建、观察和回收 Job/Pod。每个 attempt 使用一个 Pod，
+模拟器、策略进程和子进程监管留在该 Pod。部署步骤见[独立 API 与编排器](#独立-api-与编排器)
+和[固定能力镜像与 profile v2](#固定能力镜像与-profile-v2)。
 
-## 部署输入
+## 既有 SQLite 与 PVC 部署
 
 - 控制面保留独占本地/RWO 数据根，包括领域 SQLite 和 `cluster-attempts.sqlite3`。
   所有 Pod worker 均不打开控制面数据库；不要将 SQLite WAL 放入 RWX/NFS。
@@ -99,7 +99,7 @@ python -m uvicorn local_platform.app.split_api:create_api --factory --host 0.0.0
   --ssl-certfile /etc/sim-platform/tls/tls.crt --ssl-keyfile /etc/sim-platform/tls/tls.key
 ```
 
-API 的配置使用 `SIM_PLATFORM_DATABASE_CREDENTIAL_FILE`、`SIM_PLATFORM_AUTH_TOKEN`、`SIM_PLATFORM_CLUSTER_CONFIG`、`SIM_PLATFORM_DATA`。`/livez` 检查进程，`/readyz` 检查数据库及其接单状态。编排器使用独立命令，同时需要 `SIM_PLATFORM_ATTEMPT_CREDENTIAL_FILE`，开启进程前先配置可读写的测试或部署输入及输出卷。
+API 的配置使用 `SIM_PLATFORM_DATABASE_CREDENTIAL_FILE`、`SIM_PLATFORM_AUTH_TOKEN`、`SIM_PLATFORM_CLUSTER_CONFIG`、`SIM_PLATFORM_DATA`。`/livez` 检查进程，`/readyz` 检查数据库及其接单状态。编排器另外需要 `SIM_PLATFORM_ATTEMPT_CREDENTIAL_FILE`。对象模式通过 `SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE` 访问版本化 S3，并为每个副本配置可写缓存。PVC 模式需要预先挂载输入及输出卷。
 
 ```bash
 python -m local_platform.app.orchestrator
@@ -225,6 +225,11 @@ CPU 容器闭环不授予 GPU、模型、生成或导出资格。路径、镜像
 覆盖三节点中的双 worker 调度、CPU 饱和排队、运行前后取消、真实控制面进程重启及节点暂停。
 节点失联时未提前回收，恢复后才确认回收；重启后相同 attempt 和 Pod 成功完成。kind 节点
 共用一台物理主机，该证据不覆盖物理多机故障、生产共享存储或目标 GPU/runtime 镜像资格。
+
+2026-11-23 在单物理机 kind 上实测了编排器换主、双命名空间部署、滚动回退及 PostgreSQL
+与版本化 S3 的联合恢复。同日的 GPU 验证在工作站容器中运行。各环境的命令、计数与尚需在
+目标部署验证的条件见 [E08 主备记录](../validation/validation-kubernetes-e08-20261123.json)
+和 [E10 验证记录](../validation/validation-kubernetes-e10-20261123.json)。
 
 Kubernetes 允许 Job 程序重复启动，且 GPU requests/limits 有独立约束；设计依据见
 [Job 文档](https://kubernetes.io/docs/concepts/workloads/controllers/job/) 和

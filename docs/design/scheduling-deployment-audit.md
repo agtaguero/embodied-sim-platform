@@ -82,7 +82,7 @@ PVC 部署按 attempt 暂存输入，以只读方式挂载，输出隔离到 `at
 | 本机 RAM/CPU/临时空间为合作式记账 | 不创建每任务 cgroup/cpuset/文件系统配额；其他数据根、外部进程及超过预算的 worker 不受同一池强制约束，实际仍可能 OOM/磁盘耗尽 |
 | CPU requests 与 limits 不同 | 本机发现只见 cgroup 上限；容器部署须给 limits/cpuset 或显式配置 CPU 总预算 |
 | 控制面副本 | 多个 API 共享 PostgreSQL 任务与版本化 S3。独立编排器以数据库 epoch 单活消费持久队列。单物理机 kind CPU 已实测换主时原 Pod 续租且仅发布一次。目标集群故障域仍待验收。见 [E08 记录](../validation/validation-kubernetes-e08-20261123.json) |
-| 目标镜像与输入部署 | 必须提供锁定 runtime、模型/官方源与共享 PVC；不把主机绝对路径或 inode/stat 改写成远程身份，需新资格与新计划 |
+| 目标镜像与输入部署 | 固定镜像包含解释器与官方源。对象模式从固定 revision 物化模型和输入，worker 只读挂载。沿用历史 PVC 模式时须另验其共享卷。目标镜像和资源类需取得对应资格 |
 | 模型预算证据 | 自动预算不是经验证最低内存；管理员 profile 须覆盖同时存在的策略、模拟器和 host，缺少可信云端 profile 时拒绝提交 |
 | 排队容量 | PostgreSQL 将 Run、生成、模型检查、资产作业、批次、远程调用和输入暂存计入同一全局及项目等待额度，开发默认分别为 512 和 256 |
 | 准入等待 | 业务接单与远程调用按数据库时钟固定等待期限，默认 24 小时。执行租约及运行超时另行计算；过期原因回写原业务行 |
@@ -120,3 +120,9 @@ E07 在独立 PostgreSQL 和版本化 S3 上验证了两个 API 进程重复接�
 命令、首次失败、测试范围和环境见 [E07 公开业务验证](../validation/validation-kubernetes-e07-public-api-20261123.json)。
 
 E09 从固定提交构建了 Web、控制面、CPU 资源、CPU 数据和 MuJoCo 采集镜像。在单物理机 kind 上，两个 API、两个 Web 和主备编排器滚动更换后，原 CPU worker 的 UID、单次发布和 S3 对象版本均可读回。部署字段、权限和服务端校验命令见 [E09 镜像与部署记录](../validation/validation-kubernetes-e09-20261123.json)。
+
+E10 在单物理机 kind 上完成两个 API 与两个编排器的 PostgreSQL、版本化对象联合恢复。测试节点转为 `Ready=Unknown` 时，原 Pod 保留，重试返回 409。节点恢复并取得容器停止证据后，同一 attempt 完成取消。CPU 压测分别提交 1、2、10、50 和 100 个任务，实测同时运行峰值为 1、2、10、12 和 12。
+
+双命名空间实测覆盖 worker 的 RoleBinding、配额、私有回调、存储读回和运行中取消。冻结的 ManiSkill 镜像从本机只读 TLS 仓库拉取，冷缓存耗时 24.08 秒，热缓存耗时 0.214 秒。热缓存复用了全部镜像层，传输的层字节数为零。
+
+本机 GPU 完成了 ManiSkill README 的 20 个 case 和平台自定义 26 个绑定的 520 个 case，每个 case 的视频均已读回解码。视觉默认协议保留 700 回合预算，已注册策略覆盖其中 100 回合，其余六个任务缺少注册策略，总分留空。生产 GPU 资源类、多物理机网络与存储仍须在目标部署验收。见 [E10 验证记录](../validation/validation-kubernetes-e10-20261123.json)。
