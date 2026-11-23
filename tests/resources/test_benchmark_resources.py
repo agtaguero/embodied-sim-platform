@@ -257,6 +257,16 @@ def test_wavefront_bundle_parses_only_dependency_directives(tmp_path, monkeypatc
         visual_bundle(tmp_path, asset, '/asset')
 
 
+@pytest.mark.parametrize('directive', ['bump', 'NoRm', 'disp'])
+def test_wavefront_preview_includes_maps_used_by_three_material_loader(tmp_path, directive):
+    asset = {'path': 'part.obj', 'format': 'obj'}
+    (tmp_path / 'part.obj').write_text('mtllib part.mtl\nv 0 0 0\n')
+    (tmp_path / 'part.mtl').write_text(f'newmtl m\n{directive} -bm 0.5 normal.png\n')
+    (tmp_path / 'normal.png').write_bytes(b'asset')
+    result = visual_bundle(tmp_path, asset, '/asset')
+    assert {item['path'] for item in result['files']} == {'part.obj', 'part.mtl', 'normal.png'}
+
+
 def test_robocasa_relations_use_class_literals_and_inherited_categories(browser):
     _, service, project, _, _ = browser
     source = project / '.runtimes/sources/robocasa-source'

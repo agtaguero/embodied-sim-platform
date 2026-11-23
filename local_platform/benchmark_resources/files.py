@@ -23,7 +23,8 @@ from .catalog import FILE_FORMATS
 MAX_FILE = 32 * 1024**2
 MAX_BUNDLE = 128 * 1024**2
 MAX_FILES = 512
-_WAVEFRONT_REFERENCE = re.compile(rb'(?:\A|[\r\n])[ \t]*(mtllib|(?i:map_)[^\s#]*)[ \t]+([^\r\n]*)')
+_WAVEFRONT_REFERENCE = re.compile(
+    rb'(?:\A|[\r\n])[ \t]*(mtllib|(?i:map_[^\s#]*|bump|norm|disp))[ \t]+([^\r\n]*)')
 
 
 def checked_path(value):
