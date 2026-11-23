@@ -17,8 +17,9 @@ from fastapi import HTTPException
 from local_platform.data_assets.dataset import atomic_json
 from local_platform.native.content import canonical
 from local_platform.native.serde import now
-from local_platform.persistence.business_queue import ControllerDetached
+from local_platform.persistence.business_queue import ControllerDetached, for_capacity
 from local_platform.cluster_execution.models import AttemptFenced, ClusterExecutionError
+from local_platform.cluster_execution.recipe_freeze import recipe_freeze
 from local_platform.cluster_execution.runner import RemoteWorkerRunner
 from local_platform.cluster_execution.session import (CAPTURE_FINISH_TIMEOUT_SECONDS, COMMAND_PROTOCOL,
     CaptureResponseUnknown, command_token, issued_capture_command)
@@ -171,7 +172,7 @@ def capture_route(recipe_id):
 
 
 def catalog(service):
-    """Presentation-only target-image options; creation always performs a new freeze."""
+    """Display target-image options. Session admission requires its own verified freeze."""
     from .capture_admission import _local_declarations
     declarations = _local_declarations()
     cluster = service.manager.cluster_execution
@@ -226,14 +227,15 @@ def create(service, request, *, identity=None):
     runner = RemoteWorkerRunner(cluster)
     capture_id, token = identity or ('cap-' + uuid.uuid4().hex, secrets.token_urlsafe(32))
     route = capture_route(request['recipe_id'])
-    # Resolve both runtime and admission evidence inside the target image. A
-    # historical workstation recipe never gains qualification by path rewriting.
-    with runner.run('capture_freeze', capture_id, 'capture.freeze',
-                        {'recipe_id': request['recipe_id']}, route=route,
-                        cancelled=service.stop.is_set) as inspection:
+    recipe_id = request['recipe_id']
+    profile = cluster.profile_for('capture', route=route)
+    if cluster.profile_for('capture.freeze', route=route).sha256 != profile.sha256:
+        raise HTTPException(409, '采集校验和运行必须使用相同的资源配置')
+    durable = for_capacity(getattr(service.manager, 'compute_lock', None))
+    with recipe_freeze(runner, durable.store if durable else None, 'capture', capture_id, recipe_id, route,
+                       profile, service.stop.is_set) as inspection:
         frozen = inspection.result
-        profile = cluster.profile_for('capture', route=route)
-        if (frozen['cluster']['profile_sha256'] != profile.sha256
+        if (frozen['recipe']['id'] != recipe_id or frozen['cluster']['profile_sha256'] != profile.sha256
                 or frozen['cluster']['image_digest'] != profile.image):
             raise HTTPException(409, '采集预检必须使用实际录制的目标镜像与资源 profile')
         recipe = frozen['recipe']

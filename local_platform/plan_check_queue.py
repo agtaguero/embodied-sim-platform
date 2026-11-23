@@ -1,6 +1,5 @@
 """Dispatch and receipts for persistent native preflight requests."""
 
-from contextlib import contextmanager
 from queue import Queue
 from threading import Event
 
@@ -8,7 +7,6 @@ from fastapi import HTTPException
 
 from local_platform.persistence.business_queue import admission_errors, notify_submission, with_dispatch_receipt
 from local_platform.persistence.controller_lease import ControllerTermLost
-from local_platform.persistence.postgres import connect
 from local_platform.worker_resources import DispatchPool
 
 
@@ -42,14 +40,9 @@ class PlanCheckQueue:
             self.pool.close(timeout=75)
             self.pool = None
 
-    @contextmanager
     def cache_lock(self, target):
-        # The worker can take minutes. Keep the shared attempt connection and
-        # unrelated models free while coalescing this exact immutable target.
-        term = getattr(self.store.db, "controller_term", None)
-        with connect(self.store.database.credential, controller_term=term) as db, db.transaction():
-            db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,7342))", (target,))
-            yield db
+        from local_platform.cluster_execution.recipe_freeze import target_lock
+        return target_lock(self.store, target)
 
     def _public(self, row):
         return {

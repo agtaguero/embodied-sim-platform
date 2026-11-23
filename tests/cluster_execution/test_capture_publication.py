@@ -31,7 +31,7 @@ def test_capture_freeze_stages_bytes_and_keeps_receipt(tmp_path, monkeypatch):
         @contextmanager
         def run(self, *a, **kw):
             try:
-                yield SimpleNamespace(result={'recipe': {'id': 'unit', 'task_id': 'unit', 'available': True,
+                yield SimpleNamespace(result={'recipe': {'id': a[3]['recipe_id'], 'task_id': 'unit', 'available': True,
                 'resource_mode': 'cpu_shared', 'execution': {'python': sys.executable}},
                 'capture_code_sha256': 'capture', 'worker_code_sha256': 'worker',
                 'cluster': {'image_digest': profile.image, 'profile_sha256': profile.sha256}},

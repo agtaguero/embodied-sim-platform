@@ -1,11 +1,11 @@
 """Prepare a generation plan using its declared worker and the project queue."""
-from contextlib import nullcontext
 from dataclasses import asdict
 from uuid import uuid4
 
 from fastapi import HTTPException
 
-from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
+from local_platform.cluster_execution.recipe_freeze import recipe_freeze
+from local_platform.cluster_execution.runner import RemoteWorkerRunner
 from local_platform.execution_errors import AttemptFenced
 from local_platform.native.content import digest
 from local_platform.plan_check_queue import PlanCheckQueue
@@ -99,36 +99,6 @@ class GenerationPlanChecks(PlanCheckQueue):
             raise HTTPException(409, "生成校验排队期间目标镜像、资源配置或输入绑定已改变")
         cluster = self.service.manager.cluster_execution
         runner = RemoteWorkerRunner(cluster)
-        fixed = runner.configuration.immutable_input_identity(profile)
-        invocation = {"recipe_id": recipe_id}
-        with self.cache_lock(target) if fixed else nullcontext() as db:
-            saved = None
-            if db is not None:
-                saved = db.execute(
-                    """SELECT c.attempt_id,c.result_sha FROM generation_preflight_cache c
-                    JOIN tasks t ON t.current_attempt_id=c.attempt_id
-                    WHERE c.identity_sha=%s AND t.project_id='default' AND t.scope='generation_freeze'
-                    AND t.status='SUCCEEDED' AND t.desired_state='RUN' AND EXISTS(
-                       SELECT 1 FROM publications p WHERE p.task_id=t.id AND p.attempt_id=c.attempt_id
-                       AND p.result_slot='execution-output')""", (target,)
-                ).fetchone()
-            if saved:
-                attempt = self.store.get(saved[0])
-                if (attempt["result_sha256"] != saved[1] or attempt["envelope"]["profile_sha256"] != profile.sha256
-                        or attempt["envelope"]["handler"] != "generation.freeze"
-                        or attempt["envelope"]["payload"]["invocation"] != invocation):
-                    raise AttemptFenced("封存的生成校验证据与当前请求不一致")
-                checked = runner.verify(RemoteHandle(runner, attempt), attempt)
-            else:
-                checked = runner.run("generation_freeze", check_id, "generation.freeze", invocation,
-                                     route=route, cancelled=self.service.stop.is_set)
-            with checked:
-                recipe = self.service.bound_recipe(recipe_id, route, profile, checked)
-                if db is not None and saved is None and recipe.get("dependencies_ready") is True:
-                    db.execute(
-                        """INSERT INTO generation_preflight_cache(identity_sha,attempt_id,result_sha)
-                        VALUES(%s,%s,%s) ON CONFLICT(identity_sha) DO UPDATE SET
-                        attempt_id=excluded.attempt_id,result_sha=excluded.result_sha""",
-                        (target, checked.attempt["attempt_id"], checked.attempt["result_sha256"])
-                    )
-                return recipe
+        with recipe_freeze(runner, self.store, "generation", check_id, recipe_id, route, profile,
+                           self.service.stop.is_set, target=target) as checked:
+            return self.service.bound_recipe(recipe_id, route, profile, checked)

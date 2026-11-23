@@ -415,3 +415,61 @@ def test_sync_runner_cleans_only_durably_reclaimed_inputs_after_wait_failure(rem
     staged = Path(runner.configuration.controller_input_root) / payload['input_subdirectory']
     assert staged.exists() is not cleanup_complete
     assert (Path(runner.configuration.controller_output_root) / 'attempts').exists()
+
+
+def test_capture_freeze_reuses_only_matching_sealed_bytes(remote, monkeypatch):
+    from contextlib import nullcontext
+    from local_platform.cluster_execution import recipe_freeze
+    from local_platform.cluster_execution.artifacts import digest
+
+    runner, store = remote
+    recipe_id = "portable.panda_push_cube.mujoco.capture.v1"
+    profile = SimpleNamespace(id="capture", image="local/fixture@sha256:" + "b" * 64, sha256="c" * 64)
+    body = {"status": "succeeded", "cleanup_complete": True, "recipe": {"id": recipe_id, "available": True}}
+    original_seal = sealed_probe_result
+    monkeypatch.setattr(__name__ + ".sealed_probe_result", lambda config, identity:
+                        original_seal(config, identity, output_files={"attempt-result.json": body}))
+    original_submit = runner.executor.submit
+    def submit(scope, run_id, **kwargs):
+        row = original_submit(scope, run_id, **kwargs)
+        row["envelope"].update(handler="capture.freeze", profile_sha256=profile.sha256, image_digest=profile.image)
+        row["result_sha256"] = digest(row["result"])
+        return row
+    monkeypatch.setattr(runner.executor, "submit", submit)
+    target = "a" * 64
+    class Published:
+        prior = None
+        def execute(self, sql, args):
+            if sql.lstrip().startswith("SELECT"):
+                assert args == (target, "capture_freeze")
+                return SimpleNamespace(fetchone=lambda: self.prior)
+            assert sql.lstrip().startswith("INSERT") and args[0] == target
+            self.prior = args[1:]
+    published = Published()
+    monkeypatch.setattr(recipe_freeze, "target_lock", lambda ledger, key: nullcontext(published))
+    monkeypatch.setattr(runner.configuration, "immutable_input_identity", lambda _: target, raising=False)
+    def check(run_id, selected=recipe_id):
+        return recipe_freeze.recipe_freeze(runner, store, "capture", run_id, selected, "capture.portable",
+                                           profile, lambda: False, target=target)
+    with check("first-session") as first:
+        first_id = first.attempt["attempt_id"]
+    with check("second-session") as second:
+        assert second.attempt["attempt_id"] == first_id and second.result["recipe"]["available"]
+        directory = second.directory
+    assert len(store.rows) == 1
+    with pytest.raises(AttemptFenced, match="配方"):
+        with check("wrong-recipe", "changed.capture.v1"):
+            pytest.fail("Wrong recipe reused its receipt")
+    store.rows.append({**store.rows[0], "attempt_id": "superseded", "fencing_token": 2})
+    with pytest.raises(AttemptFenced, match="superseded"):
+        with check("old-attempt"):
+            pytest.fail("Superseded attempt was accepted")
+    store.rows.pop()
+    (directory / "result.json").write_bytes(b"changed")
+    with pytest.raises(ValueError, match="content"):
+        with check("tampered"):
+            pytest.fail("Changed sealed bytes were accepted")
+    monkeypatch.setattr(runner.configuration, "immutable_input_identity", lambda _: None)
+    with check("mutable-input") as fresh:
+        assert fresh.attempt["attempt_id"] != first_id
+    assert len(store.rows) == 2
