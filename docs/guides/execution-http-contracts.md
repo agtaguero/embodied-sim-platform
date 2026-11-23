@@ -2,6 +2,8 @@
 
 以 [v0.11.0-dev](https://github.com/agtaguero/embodied-sim-platform/releases/tag/v0.11.0-dev) 固定重构前的接口。下列响应只列与重载有关的字段。尖括号代表同一份响应中取得的 ID。所有请求沿用实例鉴权。
 
+本轮软件验收记录了发布基线上的失败、修正后的完整回归及补验、HTTP 实际错误体和真机验收缺口。[E01 验收记录](../validation/validation-kubernetes-e01-20261123.json)
+
 ## 评测
 
 | 请求 | 成功与重载 | 重发和拒绝条件 |

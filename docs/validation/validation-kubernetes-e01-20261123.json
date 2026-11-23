@@ -1,0 +1,247 @@
+{
+  "schema_version": "kubernetes-e01-validation.v1",
+  "date": "2026-11-23",
+  "baseline": {
+    "tag": "v0.11.0-dev",
+    "commit": "14d27f890b818b0ee7cbd5dbbf0f312b50d8e250"
+  },
+  "branch": "codex/k8s-e01-contracts",
+  "implementation_commit": "8153175a55b1ae5d752e9bcd03662ea81318d762",
+  "tested_commit": "366d008d40fddc626586f5cd93897d0a84065ce5",
+  "environment": "Isolated worktree, temporary SIM_PLATFORM_DATA, SIM_PLATFORM_RUNTIME_HOME and pytest base directories, fixed Panda assets, local Python 3.10.12. Each $TMP path below denotes a private directory. The control-plane test interpreter is .venv/bin/python.",
+  "red_green": [
+    {
+      "commit": "14d27f890b818b0ee7cbd5dbbf0f312b50d8e250",
+      "command": "python -B -m pytest -p no:cacheprovider -q tests/cluster_execution/test_executor.py::test_cleanup_transport_failure_remains_reconcilable_after_process_exit",
+      "result": "1 passed. Direct reconcile persists worker reclamation, raises the cleanup error and can retry."
+    },
+    {
+      "commit": "14d27f890b818b0ee7cbd5dbbf0f312b50d8e250",
+      "change": "Regression test and sealed probe fixture only, unchanged release implementation.",
+      "command": "python -B -m pytest -p no:cacheprovider -q tests/cluster_execution/test_executor.py::test_wait_verifies_sealed_result_during_secret_gc_outage",
+      "result": "1 failed. After simulated terminal Pod evidence and a Kubernetes Secret DELETE ReadTimeout, RemoteHandle.wait raised ClusterUnavailable before verifying the sealed result."
+    }
+  ],
+  "checks": [
+    {
+      "name": "contract_regression",
+      "command": "python -B -m pytest -p no:cacheprovider -q -rs --tb=short tests/cluster_execution/test_executor.py tests/cluster_execution/test_api.py tests/control_plane/test_cluster_remote_runner.py tests/control_plane/test_native_queue_integration.py tests/native_execution/test_execution_http_contracts.py tests/native_execution/test_robotwin_serial_service.py tests/native_execution/test_maniskill_native_service.py tests/generation/test_generation_service.py::test_generation_http_replay_is_scoped_to_operation_and_plan tests/generation/test_generation_batches.py tests/generation/test_generation_export_identity.py::test_warm_display_cannot_admit_a_changed_export_over_http tests/generation/test_maniskill_ppo_shared_contracts.py::test_plan_blocks_a_step_budget_shorter_than_the_native_ppo_horizon tests/resources/test_benchmark_workflow.py tests/resources/test_benchmark_resources.py tests/resources/test_worker_source_identity.py --basetemp=$TMP/narrow-final",
+      "passed": 181,
+      "warnings": 1,
+      "seconds": 21.89
+    },
+    {
+      "name": "control_plane_full",
+      "command": "python -B -m pytest -p no:cacheprovider -q -rs --tb=short tests --basetemp=$TMP/suite",
+      "passed": 9337,
+      "failed": 0,
+      "skipped": 2,
+      "warnings": 3,
+      "seconds": 734.43,
+      "skipped_in_this_invocation": [
+        "tests/native_execution/test_libero_metric_reference.py (requires dedicated Torch environment)",
+        "tests/models/test_checkpoint_bridge.py::test_actual_frozen_libero_fixture_is_exact_when_installed (isolated checkout did not yet contain the pinned NPZ)"
+      ],
+      "supplementary_runs": [
+        "libero_metric",
+        "frozen_libero_observation"
+      ]
+    },
+    {
+      "name": "libero_metric",
+      "command": ".runtimes/envs/libero/bin/python -B -m pytest --noconftest -p no:cacheprovider -q -rs --tb=short tests/native_execution/test_libero_metric_reference.py --basetemp=$TMP/metric",
+      "passed": 2,
+      "warnings": 14,
+      "seconds": 1.49,
+      "scope": "Upstream metric with synthetic vector environments and a synthetic model, using its dedicated interpreter. Shared HTTP fixture imports require FastAPI in the control interpreter."
+    },
+    {
+      "name": "frozen_libero_observation",
+      "command": "python -B -m pytest -p no:cacheprovider -q -rs --tb=short tests/models/test_checkpoint_bridge.py::test_actual_frozen_libero_fixture_is_exact_when_installed --basetemp=$TMP/bridge",
+      "passed": 1,
+      "warnings": 1,
+      "fixture_sha256": "542af1fa36eb26418d53960304fb1037ad777db83fa53b0b4b260c4fa214ac75",
+      "scope": "The isolated checkout received a copy of the exact offline test fixture after its bytes matched the tracked reference."
+    },
+    {
+      "name": "frontend_tests",
+      "command": "npm --prefix apps/web test",
+      "passed": 31,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "name": "frontend_build",
+      "command": "npm --prefix apps/web run build",
+      "result": "passed; Vite reported a chunk over 500 kB after minification"
+    },
+    {
+      "name": "static",
+      "command": "./scripts/dev/static_checks.sh",
+      "result": "ruff, repository Markdown links and validation convention checks passed"
+    }
+  ],
+  "public_http": {
+    "observation": {
+      "cases": 9,
+      "requests": 89,
+      "method": "Reran the public HTTP test cases with TestClient.send delegating to its normal implementation. Only status, selected public response fields and error details were sampled. IDs below are stable aliases within each example."
+    },
+    "examples": [
+      {
+        "route": "POST /api/maniskill-executions",
+        "request": {
+          "plan_id": "<plan>"
+        },
+        "status": 201,
+        "response": {
+          "id": "<execution>",
+          "requested_cases": 2,
+          "streams": [
+            {
+              "stream_id": "<stream>"
+            }
+          ]
+        },
+        "replay_with_changed_name": [
+          409,
+          {
+            "detail": "幂等键已用于不同请求"
+          }
+        ]
+      },
+      {
+        "route": "POST /api/robotwin-serial-executions",
+        "request": {
+          "plan_id": "<plan>",
+          "model_id": "current"
+        },
+        "status": 201,
+        "response": {
+          "id": "<execution>",
+          "requested_cases": 2,
+          "streams": [
+            {
+              "stream_id": "<stream>"
+            }
+          ]
+        },
+        "repeat_execute": [
+          409,
+          {
+            "detail": "前一尝试尚在运行或清理"
+          }
+        ],
+        "invalid_wall_seconds": [
+          422,
+          {
+            "loc": [
+              "body",
+              "wall_seconds"
+            ],
+            "type": "greater_than_equal"
+          }
+        ]
+      },
+      {
+        "route": "POST /api/generations",
+        "request": {
+          "plan_id": "<plan>"
+        },
+        "status": 202,
+        "response": {
+          "id": "<job>",
+          "plan_id": "<plan>"
+        },
+        "changed_plan_same_key": [
+          409,
+          {
+            "detail": "同一幂等键不能用于不同请求"
+          }
+        ],
+        "old_plan_after_archive_changed": [
+          409,
+          {
+            "detail": "生成配方当前不可执行"
+          }
+        ]
+      },
+      {
+        "route": "POST /api/generation-batches",
+        "request": {
+          "name": "native batch",
+          "members": [
+            {
+              "kind": "generation",
+              "plan_id": "<plan>",
+              "expected_sha256": "<plan digest>"
+            }
+          ],
+          "max_inflight": 1,
+          "max_elapsed_seconds": 690,
+          "max_dispatches": 1,
+          "max_reserved_output_bytes": 1048576
+        },
+        "status": 201,
+        "response": {
+          "id": "<batch>"
+        },
+        "create_key_reused_for_start": [
+          409,
+          {
+            "detail": "同一幂等键不能用于不同批次或操作"
+          }
+        ]
+      },
+      {
+        "route": "POST /api/benchmark-resources/<benchmark>/assets/<asset>/references",
+        "request": {
+          "snapshot_sha256": "<stale digest>"
+        },
+        "status": 409,
+        "response": {
+          "detail": "官方资产、依赖或适配规则已变化，请重新检查引用"
+        }
+      },
+      {
+        "route": "POST /api/benchmark-resources/<benchmark>/tasks/<task>/previews",
+        "request": {
+          "seed": 7
+        },
+        "status": 202,
+        "response": {
+          "id": "<run>"
+        },
+        "changed_seed_same_key": [
+          409,
+          {
+            "detail": "同一幂等键不能用于不同运行配置"
+          }
+        ]
+      }
+    ],
+    "reference": "docs/guides/execution-http-contracts.md"
+  },
+  "coverage": {
+    "worker": "Real executor, SQLite ledger, subprocess controller restart, sealed file and manifest checks. Kubernetes HTTP responses and Pod/container status were simulated. Direct reconciliation still exposes transport failures; foreground wait reads verified output while GC is pending. Replays preserve the receipt and the destination, stale attempts cannot promote files.",
+    "admission": "Native PPO horizon and actual digest verification of a changed archive on a warm display cache were exercised. Failed admission created no jobs. Restoring the input retained the positive path. Batch dispatch checked the same material again.",
+    "resources": "A stale snapshot registered no resources. Replaying a successful reference reused the asset; create_task=true produced an additional scene/task pair. A preview replay returned the original Run and cancelling it left a second Run queued."
+  },
+  "historical_only": [
+    "Release software CI 45037272093 excluded native/GPU/EGL.",
+    "docs/validation/validation-cluster-resource-pool-20261116.json",
+    "docs/validation/validation-local-gpu-resource-pool-20261117.json",
+    "docs/validation/validation-benchmark-scene-workflow-20261122.json"
+  ],
+  "not_run": [
+    "Live target-cluster Secret deletion incident",
+    "Target-cluster GPU or multi-physical-node acceptance",
+    "Production shared storage, HA or a production migration",
+    "Official benchmark scoring"
+  ],
+  "test_setup_notes": [
+    "An initial HTTP run in the restricted socket environment was interrupted. The narrow and full results above used normal user access to local sockets.",
+    "An exploratory full run was interrupted to test the final GC replay change. Counts above are from the completed candidate run.",
+    "A direct LIBERO invocation with shared conftests could not collect unrelated FastAPI fixtures in the native interpreter. The recorded dedicated command follows the repository's standalone metric procedure."
+  ]
+}
