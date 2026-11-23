@@ -2,11 +2,34 @@
 from __future__ import annotations
 
 import os
+from ipaddress import ip_address
+from starlette.datastructures import Headers
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from local_platform.runs.constants import ROOT
+
+
+class MetricsHostMiddleware(TrustedHostMiddleware):
+    """Allow a monitor to scrape this replica at its own address."""
+
+    def __init__(self, app, *, allowed_hosts, pod_ip):
+        super().__init__(app, allowed_hosts=allowed_hosts)
+        address = ip_address(pod_ip)
+        self.pod_host = str(address) if address.version == 4 else f"[{address}]"
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope["method"] == "GET" and scope["path"] == "/metrics":
+            hosts = Headers(scope=scope).getlist("host")
+            if len(hosts) == 1:
+                host = hosts[0]
+                suffix = host.removeprefix(self.pod_host + ":")
+                match_port = (suffix != host and 0 < len(suffix) <= 5 and suffix.isascii()
+                              and suffix.isdigit() and 0 < int(suffix) <= 65535)
+                if host == self.pod_host or match_port:
+                    return await self.app(scope, receive, send)
+        return await super().__call__(scope, receive, send)
 
 
 def mount_local_middleware(app):
@@ -18,7 +41,10 @@ def mount_local_middleware(app):
         if '*' in host or '/' in host or any(character.isspace() for character in host):
             raise ValueError('SIM_PLATFORM_ALLOWED_HOSTS requires explicit hostnames')
         hosts.append(host)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
+    if pod_ip := os.environ.get("SIM_PLATFORM_POD_IP"):
+        app.add_middleware(MetricsHostMiddleware, allowed_hosts=hosts, pod_ip=pod_ip)
+    else:
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
 
     @app.middleware("http")
     async def local_origin(request: Request, call_next):

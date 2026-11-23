@@ -14,7 +14,7 @@ def render(controller):
         # All label values come from controlled SQL states, a fixed lane allowlist or watch resource kinds.
         tags = ",".join(f'{key}="{val}"' for key, val in sorted(labels.items()))
         name = "sim_platform_" + metric + ("{" + tags + "}" if tags else "")
-        lines.append(f"{name} {float(value):g}")
+        lines.append(f"{name} {int(value) if isinstance(value, bool) else value}")
 
     health = controller.health()
     emit("orchestrator_ready", health["ready"])

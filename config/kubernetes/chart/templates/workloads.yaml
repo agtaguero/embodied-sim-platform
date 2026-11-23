@@ -88,6 +88,8 @@ spec:
             - {name: SIM_PLATFORM_ARTIFACT_ALLOW_HTTP, value: "1"}
             {{- end }}
             {{- if $api }}
+            - name: SIM_PLATFORM_POD_IP
+              valueFrom: {fieldRef: {fieldPath: status.podIP}}
             - name: SIM_PLATFORM_AUTH_TOKEN
               valueFrom: {secretKeyRef: {name: {{ $v.secrets.access }}, key: token}}
             - {name: SIM_PLATFORM_ALLOWED_HOSTS, value: {{ required "Set allowedHosts to the API service and client hostnames" $v.allowedHosts | quote }}}

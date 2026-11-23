@@ -64,5 +64,5 @@ def mount_request_metrics(app):
         for group, status, count, elapsed in samples:
             labels = f'{{route_family="{group}",status="{status}"}}'
             lines.append(f"sim_platform_api_requests_total{labels} {count}")
-            lines.append(f"sim_platform_api_response_header_seconds_sum{labels} {elapsed:g}")
+            lines.append(f"sim_platform_api_response_header_seconds_sum{labels} {elapsed}")
         return Response("\n".join(lines) + "\n", media_type="text/plain; version=0.0.4")
