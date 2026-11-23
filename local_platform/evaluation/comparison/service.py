@@ -437,6 +437,9 @@ class EvaluationComparisonService:
                 path = next(row[2] for row in self.store.db.execute("PRAGMA database_list") if row[1] == "main")
         _require(bool(path), "比较需要持久化 Store 数据库")
         with read_snapshot(path, "runs") as db:
+            if not identifiers:
+                yield db
+                return
             placeholders = ",".join("?" for _ in identifiers)
             # This first read pins the snapshot before any binding or ledger is
             # decoded. Only IDs are materialized; large result bodies never are.
@@ -447,7 +450,7 @@ class EvaluationComparisonService:
                     f"SELECT id FROM {table} WHERE id IN ({placeholders})", identifiers))
             if len(found) != len(identifiers):
                 raise HTTPException(404, "协议执行绑定不存在")
-            if identifiers and has_table(db,"evaluation_deletions"):
+            if has_table(db,"evaluation_deletions"):
                 kinds = ','.join("'" + table.removesuffix('s') + "'" for table in tables)
                 deleted = db.execute(f"SELECT id FROM evaluation_deletions WHERE kind IN ({kinds}) "
                     f"AND id IN ({placeholders}) LIMIT 1", identifiers).fetchone()

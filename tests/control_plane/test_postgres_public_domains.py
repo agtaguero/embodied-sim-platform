@@ -88,6 +88,14 @@ def test_concurrent_frozen_plan_replays_across_public_replicas(public_replicas, 
             b.app.state.protocol.store.db.execute(query)
 
 
+def test_native_comparison_lists_an_empty_postgres_workspace(public_replicas):
+    first, second = public_replicas
+    for api in (first, second):
+        choices = api.get("/api/protocol-comparison-sources/native/libero_native")
+        assert choices.status_code == 200, choices.text
+        assert choices.json() == {"items": [], "total": 0, "offset": 0, "limit": 10}
+
+
 def test_resource_upload_readback_and_gc_follow_the_declared_version(public_replicas):
     from tests.resources import test_resource_files as resource
 
