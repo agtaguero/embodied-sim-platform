@@ -81,7 +81,7 @@ PostgreSQL 在同一事务内登记任务与幂等回执、队列计数、attemp
 | --- | --- |
 | 本机 RAM/CPU/临时空间为合作式记账 | 不创建每任务 cgroup/cpuset/文件系统配额；其他数据根、外部进程及超过预算的 worker 不受同一池强制约束，实际仍可能 OOM/磁盘耗尽 |
 | CPU requests 与 limits 不同 | 本机发现只见 cgroup 上限；容器部署须给 limits/cpuset 或显式配置 CPU 总预算 |
-| 单控制面 | PostgreSQL 远程调用账本支持多个数据库会话。领域可在独立 PostgreSQL 中运行，控制进程、执行所有权及现有文件路径仍限制应用副本数 |
+| 控制面副本 | 独立 HTTP API 读写 PostgreSQL，独立编排器持有执行权限。现有领域提交仍由单实例入口提供，编排器主备和存储迁移另行验证 |
 | 目标镜像与输入部署 | 必须提供锁定 runtime、模型/官方源与共享 PVC；不把主机绝对路径或 inode/stat 改写成远程身份，需新资格与新计划 |
 | 模型预算证据 | 自动预算不是经验证最低内存；管理员 profile 须覆盖同时存在的策略、模拟器和 host，缺少可信云端 profile 时拒绝提交 |
 | 排队容量 | PostgreSQL 远程调用队列持久化全局及项目计数，开发默认分别为 512 和 256。各业务提交的全局上限待接入 |
@@ -105,3 +105,5 @@ E02 在独立 PostgreSQL 16 实例上验证了远程调用的队列额度、事�
 
 E03 在隔离的 PostgreSQL 16 和 SQLite 数据根完成了迁移、回迁及前向恢复演练。九库 95 表的核对、
 HTTP 读回、恢复故障与未覆盖范围见[E03 验证记录](../validation/validation-kubernetes-e03-20261123.json)。
+
+E04 在单物理机 kind 上以独立 HTTPS API、编排器及真实 CPU Pod 验证了同一 attempt 跨编排器重启、封存产物读回和运行中取消。两个 Pod 均取得终止证据，只有成功任务有正式发布记录。角色权限、软件回归及环境范围见[E04 验证记录](../validation/validation-kubernetes-e04-20261123.json)。

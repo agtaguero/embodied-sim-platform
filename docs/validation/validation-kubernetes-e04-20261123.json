@@ -1,0 +1,151 @@
+{
+  "schema_version": "kubernetes-e04-validation.v1",
+  "date": "2026-11-23",
+  "branch": "codex/k8s-e04-control",
+  "baseline_commit": "6811067a42a177a873ca95ef9a8f8be2581cb122",
+  "tested_commit": "a5ba9b805b8d1c7efe86660bc93318afe7aecf2f",
+  "software": [
+    {
+      "command": ".venv/bin/python -B -m pytest -p no:cacheprovider -q -rs tests",
+      "result": "1 failed, 9359 passed, 1 skipped, 3 warnings in 711.17s (0:11:51)",
+      "skips": [
+        "SKIPPED [1] tests/native_execution/test_libero_metric_reference.py:12: Complete LIBERO metric test needs the dedicated native environment"
+      ]
+    },
+    {
+      "command": ".runtimes/envs/libero/bin/python -B -m pytest --noconftest -p no:cacheprovider -q -rs tests/native_execution/test_libero_metric_reference.py",
+      "result": "2 passed, 14 upstream warnings in 1.58s with synthetic metric inputs."
+    },
+    {
+      "command": "bash scripts/dev/test_postgres.sh",
+      "result": "21 passed, 1 warning in 30.40s"
+    },
+    {
+      "command": "pytest tests/control_plane/test_postgres_split.py",
+      "result": "The independent HTTPS process and restricted SQL role were real. The API/worker callback race, changed image, duplicate Pod, fenced late result, sealed output and rollback checks in the controller integration test used a simulated Kubernetes API."
+    },
+    {
+      "command": "kubectl auth can-i --as=system:serviceaccount:sim-platform:<role> <verb> <resource>",
+      "checks": [
+        [
+          "api",
+          "create",
+          "jobs.batch",
+          "no"
+        ],
+        [
+          "api",
+          "get",
+          "secrets",
+          "no"
+        ],
+        [
+          "api",
+          "list",
+          "pods",
+          "no"
+        ],
+        [
+          "worker",
+          "get",
+          "secrets",
+          "no"
+        ],
+        [
+          "worker",
+          "create",
+          "jobs.batch",
+          "no"
+        ],
+        [
+          "worker",
+          "list",
+          "pods",
+          "no"
+        ],
+        [
+          "orchestrator",
+          "create",
+          "jobs.batch",
+          "yes"
+        ],
+        [
+          "orchestrator",
+          "delete",
+          "pods",
+          "yes"
+        ],
+        [
+          "orchestrator",
+          "get",
+          "secrets",
+          "yes"
+        ],
+        [
+          "orchestrator",
+          "list",
+          "nodes",
+          "yes"
+        ],
+        [
+          "orchestrator",
+          "create",
+          "clusterrolebindings.rbac.authorization.k8s.io",
+          "no"
+        ]
+      ]
+    }
+  ],
+  "live_kind": {
+    "fixture": "One physical machine, one kind control-plane and one kind worker, Kubernetes v1.37.0. Restricted API PostgreSQL role, PostgreSQL 16.15 over a private Unix socket, separate TLS uvicorn and orchestrator processes, ephemeral local input/output volumes. CPU probe in an offline local-only test image with the locked NumPy wheel.",
+    "commands": [
+      "uvicorn local_platform.app.split_api:create_api --factory --fd <isolated-listener> --ssl-certfile <test-cert> --ssl-keyfile <test-key>",
+      "python -B -m local_platform.app.orchestrator",
+      "POST /api/v2/tasks; GET /api/v2/tasks/{id}; stop and restart the orchestrator at RUNNING; poll the original task and read its sealed resource-probe.json",
+      "POST /api/v2/tasks; POST /api/v2/tasks/{id}/cancel with the current revision; GET the same task through confirmed reclamation",
+      "SELECT count(*) FROM sim_platform.publications; SELECT count(*) FROM sim_platform.reclamation_evidence"
+    ],
+    "image_digest": "sha256:fcba60c9aed272871e023747a9ec1e1cd8eb777f3f6c8cba6da5339eed31fe62",
+    "success": {
+      "task_id": "8dd0f5b9-0696-4a38-b8f1-36bd3564073e",
+      "observed_at_grant": {
+        "attempt_no": 1,
+        "attempt_id": "attempt-348a05c7d94543a08f5f1bfc98a83cb8",
+        "fencing_token": 1,
+        "state": "running",
+        "job_uid": "2470bb0f-fcaf-4962-9aae-40efa3a3b0fe",
+        "pod_uid": "3a50d0ff-2f91-43db-b555-2ea19d38360c",
+        "cleanup_complete": 0,
+        "objects_cleaned": 0
+      },
+      "after_controller_restart": "SUCCEEDED on the original attempt, positive hash iterations read from sealed bytes and matching Pod UID.",
+      "result_sha256": "9cc3e3ce64a111a3798687678886662094a364bf4be32adfffa1ee1667f7909a",
+      "cpu_slots": 1
+    },
+    "cancellation": {
+      "task": "b49c7dc4-9836-40ac-ab3e-071352238c68",
+      "attempt": {
+        "attempt_no": 1,
+        "attempt_id": "attempt-af3d5884006340219024817961fd7361",
+        "fencing_token": 2,
+        "state": "cancelled",
+        "job_uid": "c0943d3f-14f9-4ae9-a24c-2b0901b7164f",
+        "pod_uid": "91ae7c53-7cb6-45df-88a9-9ea12e3737fd",
+        "cleanup_complete": 1,
+        "objects_cleaned": 1
+      }
+    },
+    "committed_publications": 1,
+    "terminal_pod_proofs": 2
+  },
+  "observed_failures": [
+    "The first complete platform run had one failing Markdown-link test because the audit link was added before this evidence file existed. The 9,359 passes, one skip and one failure are retained above.",
+    "The initial CPU image build used a Python base without NumPy. The final local test image used the project-locked NumPy 2.2.6 wheel.",
+    "The kind image import initially made the test image available by tag only. The Pod entered ImagePullBackOff. After checking the manifest digest and registering its digest name in the disposable node, the same Pod started without changing the frozen image or retrying the task.",
+    "Early software verification caught missing result-candidate read access for the API role and the loss of the historical verified flag on Pod termination. The corrected tests cover both cases."
+  ],
+  "limits": [
+    "The single physical host used temporary host-backed PVs. Target GPU, production shared storage, multi-host and production database validation remain outstanding.",
+    "The split API covers PostgreSQL tasks, callbacks and Run queries at this stage. Business submission migration, multi-controller scheduling, and versioned object storage follow in their respective stages."
+  ]
+}
