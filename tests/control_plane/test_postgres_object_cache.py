@@ -85,6 +85,36 @@ def test_filesystem_recovery_directory_is_preserved(tmp_path):
     assert record.read_bytes() == b"preserve" and list(entries.iterdir()) == []
 
 
+@pytest.mark.parametrize("already_adopted", [False, True])
+def test_adopting_a_sparse_revision_preserves_operator_files_and_reserves_its_size(tmp_path, monkeypatch, already_adopted):
+    import os
+    from uuid import uuid4
+    from local_platform.cluster_execution.artifact_store import cache
+
+    monkeypatch.setenv("SIM_PLATFORM_OBJECT_CACHE_LIMIT_BYTES", str(64 * 1024**2))
+    monkeypatch.setenv("SIM_PLATFORM_OBJECT_CACHE_VOLUME_SIZE", "64Mi")
+    entries = tmp_path / ".entries"
+    entries.mkdir()
+    marker = tmp_path / "README"
+    marker.write_text("Local operator note")
+    series = str(uuid4())
+    body = tmp_path / series / "1"
+    body.mkdir(parents=True)
+    with (body / "frames").open("wb") as f:
+        f.write(b"frame")
+        f.truncate(512 * 1024)
+    size = (body / "frames").stat().st_size
+    block = os.statvfs(tmp_path).f_frsize
+    entry = entries / (series + "@1")
+    if already_adopted:
+        cache.create_entry(entry, size, cache.allocated_bytes(body) + 7 * block)
+    cache.adopt_existing(tmp_path, entries)
+    cache.release_space(tmp_path, entries, entries / (str(uuid4()) + "@1"), 1024, 8 * block)
+    assert int((entry / "allocation").read_text()) >= size
+    assert marker.read_text() == "Local operator note" and list(entries.iterdir()) == [entry]
+    assert (body / "frames").stat().st_size == size
+
+
 def test_pending_cache_space_excludes_blocks_already_written(tmp_path, monkeypatch):
     import fcntl
     import os

@@ -14,6 +14,8 @@ from ..models import resource_quantity
 from .materialize import materialize
 from .repository import parse_ref
 
+SERIES = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+
 
 def cache_root(directory):
     return Path(os.environ.get("SIM_PLATFORM_OBJECT_CACHE_ROOT", Path(directory) / "object-cache"))
@@ -111,24 +113,24 @@ def create_entry(entry, size, allocation):
 def adopt_existing(root, entries):
     # Old replicas already used <artifact UUID>/<positive revision>. Only these directories are evictable.
     for series in root.iterdir():
-        if series.name.startswith("."):
+        if not SERIES.fullmatch(series.name):
             continue
         if series.is_symlink() or not series.is_dir():
             raise ValueError("Unsafe object cache series")
-        if series.name == "lost+found":
-            continue
         for version in series.iterdir():
-            if version.name.startswith("."):
+            if not re.fullmatch(r"[1-9][0-9]*", version.name):
                 continue
             name = series.name + "@" + version.name
             identity(name)
             entry = entries / name
             if version.is_symlink() or not version.is_dir():
                 raise ValueError("Unsafe object cache revision")
+            if entry.is_symlink():
+                raise ValueError("Unsafe cache reservation")
             if not entry.exists():
                 size = sum(f.stat().st_size for f in version.rglob("*") if not f.is_symlink() and f.is_file())
                 block = os.statvfs(root).f_frsize
-                create_entry(entry, size, allocated_bytes(version) + 7 * block)
+                create_entry(entry, size, max(size, allocated_bytes(version)) + 7 * block)
 
 
 def recover_index(root, entries):
@@ -157,17 +159,27 @@ def release_space(root, entries, selected, incoming, allocation):
     # Charge its blocks without removing files that an older process may own.
     if volume:
         for series in root.iterdir():
-            if not series.is_symlink() and re.fullmatch("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", series.name):
+            if not series.is_symlink() and SERIES.fullmatch(series.name):
                 fixed += sum(allocated_bytes(partial) for partial in series.glob(".materialize-*")
                              if not partial.is_symlink())
     for item, size in sizes.items():
         artifact, revision = identity(item.name)
         body = root / artifact / revision
         record = item / "allocation"
+        if body.parent.is_symlink() or body.is_symlink() or record.is_symlink():
+            raise ValueError("Unsafe object cache allocation")
         if record.exists():
             plan = int(record.read_text())
             if plan < size:
-                raise ValueError("Invalid object cache allocation")
+                # Older adoption recorded physical blocks alone. Repair only that
+                # exact estimate for an intact, logically matching revision.
+                if (not body.is_dir() or plan != allocated_bytes(body) + 7 * block
+                        or size != sum(f.stat().st_size for f in body.rglob("*") if not f.is_symlink() and f.is_file())):
+                    raise ValueError("Invalid object cache allocation")
+                plan = size + 7 * block
+                with tempfile.NamedTemporaryFile(mode="w", dir=item, delete=False) as replacement:
+                    replacement.write(str(plan))
+                os.replace(replacement.name, record)
         else:
             # Indexes from older releases contain only logical byte counts.
             plan = max(size, allocated_bytes(body)) + allocated_bytes(item) + 7 * block
