@@ -147,5 +147,12 @@
   "limits": [
     "The single physical host used temporary host-backed PVs. Target GPU, production shared storage, multi-host and production database validation remain outstanding.",
     "The split API covers PostgreSQL tasks, callbacks and Run queries at this stage. Business submission migration, multi-controller scheduling, and versioned object storage follow in their respective stages."
-  ]
+  ],
+  "complete_regression": {
+    "commit": "8daa2a364bda946ab80c09dc148be7ecfebf47da",
+    "command": ".venv/bin/python -B -m pytest -p no:cacheprovider -q -rs tests",
+    "result": "9360 passed, 1 skipped, 3 warnings in 713.64s (0:11:53)",
+    "supplement": "The LIBERO metric module ran separately in its native environment; 2 passed.",
+    "repaired_link": "pytest tests/tooling/test_doc_links.py: 4 passed, 1 warning. static_checks.sh: Ruff passed and 63 Markdown files had 0 broken links."
+  }
 }
