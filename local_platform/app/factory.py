@@ -303,6 +303,9 @@ def _compose(directory: Path, *, external_controller=None, public_app=None):
     mount_preview_api(app, generation)
     mount_initial_state_api(app, capture)
     mount_capture_api(app, capture)
+    if getattr(capture, "durable_commands", False) is True:
+        from local_platform.generation_control.capture_requests import mount_capture_requests
+        mount_capture_requests(app, capture)
     if public_app is None:
         mount_local_middleware(app)
     mount_platform_api(app, manager, generation)

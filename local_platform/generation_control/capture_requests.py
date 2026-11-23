@@ -6,10 +6,12 @@ import hmac
 import time
 from uuid import UUID, uuid4
 
-from fastapi import HTTPException
+from fastapi import Header, HTTPException
+from fastapi.responses import JSONResponse
 from psycopg.types.json import Jsonb
 
 from local_platform.native.content import canonical
+from local_platform.generation.capture_models import CaptureRequest
 from local_platform.persistence.business_queue import admission_errors
 
 TERMINAL = {"SUCCEEDED", "FAILED", "EXPIRED", "CANCELLED"}
@@ -30,7 +32,7 @@ class CaptureRequests:
         return hmac.new(seed, identifier.encode(), sha256).hexdigest()
 
     def options(self):
-        return self.service.options()
+        return {**self.service.options(), "async_creation": True}
 
     def _session(self, identifier, *, lock=False):
         row = self.db.execute("SELECT " + PUBLIC_COLUMNS + " FROM capture_requests WHERE id=%s" +
@@ -46,6 +48,8 @@ class CaptureRequests:
     @staticmethod
     def _public(row):
         data = row["public_state"] or {"id": row["id"], "status": row["phase"].lower()}
+        if row["error_detail"] and row["phase"] in TERMINAL and not data.get("reason"):
+            data = {**data, "reason": row["error_detail"]}
         return {**data, "revision": row["revision"], "command_queue_limit": 1}
 
     def get(self, capture_id, token):
@@ -54,7 +58,7 @@ class CaptureRequests:
             self._authorize(capture_id, token)
             return self._public(row)
 
-    def create(self, request, *, key=None, kind="recipe"):
+    def create(self, request, *, key=None, kind="recipe", respond_async=False, resume_id=None):
         key = key or str(uuid4())
         if not 1 <= len(key) <= 128:
             raise HTTPException(422, "幂等键长度应为 1–128")
@@ -63,6 +67,8 @@ class CaptureRequests:
             self.db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,4117))", (kind + ":" + key,))
             row = self.db.execute("SELECT id,request_sha FROM capture_requests WHERE kind=%s AND request_key=%s",
                                   (kind, key)).fetchone()
+            if resume_id is not None and (row is None or row["id"] != resume_id):
+                raise HTTPException(409, "CAPTURE_RECEIPT_CHANGED")
             if row and row["request_sha"] != request_sha:
                 raise HTTPException(409, "IDEMPOTENCY_CONFLICT")
             if row:
@@ -71,6 +77,9 @@ class CaptureRequests:
                 identifier = "cap-" + uuid4().hex
                 self.db.execute("INSERT INTO capture_requests(id,kind,request_key,request_sha,request) "
                                 "VALUES(%s,%s,%s,%s,%s)", (identifier, kind, key, request_sha, Jsonb(request)))
+            if respond_async:
+                current = self._session(identifier)
+                return {**self._public(current), "token": self.token(identifier), "request_key": key}
         # The compatibility route returns the original first view. A lost connection
         # leaves the committed command and its queue deadline intact on every replica.
         deadline = time.monotonic() + min(120, request["max_wall_seconds"] + 30)
@@ -136,3 +145,11 @@ class CaptureRequests:
                     raise HTTPException(command["error_status"], command["error_detail"])
             time.sleep(.05)
         raise HTTPException(503, {"message": "采集命令结果待核对，请使用同一命令 ID", "command_id": command_id})
+
+
+def mount_capture_requests(app, service):
+    @app.post("/api/capture-requests", status_code=202)
+    def admit(request: CaptureRequest, idempotency_key: str = Header(), resume_id: str | None = None):
+        value = service.create(request.model_dump(), key=idempotency_key, respond_async=True, resume_id=resume_id)
+        return JSONResponse(value, status_code=202, headers={
+            "Location": "/api/capture-sessions/" + value["id"], "Cache-Control": "no-store"})

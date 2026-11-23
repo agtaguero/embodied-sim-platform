@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Box, Eye, EyeOff, LogOut } from 'lucide-react'
 import { api, AUTH_REQUIRED_EVENT } from '../../shared/api'
+import { rememberQueuedCapture } from '../../shared/pending-capture'
 import './AccessGate.css'
 
 type Access = 'checking' | 'required' | 'ready' | 'unreachable'
@@ -43,7 +44,10 @@ export default function AccessGate({ children }: { children: ReactNode }) {
   }, [attempt])
 
   useEffect(() => {
-    const required = () => setAccess('required')
+    const required = () => {
+      rememberQueuedCapture(null)
+      setAccess('required')
+    }
     window.addEventListener(AUTH_REQUIRED_EVENT, required)
     return () => window.removeEventListener(AUTH_REQUIRED_EVENT, required)
   }, [])
@@ -171,6 +175,7 @@ export function LogoutButton({ onError }: { onError: (message: string) => void }
     setBusy(true)
     try {
       const result = await api<{ redirect?: string }>('/auth/logout', { method: 'POST' })
+      rememberQueuedCapture(null)
       if (result.redirect === '/oauth2/sign_out?rd=%2Fsigned-out') {
         window.location.assign(result.redirect)
         return

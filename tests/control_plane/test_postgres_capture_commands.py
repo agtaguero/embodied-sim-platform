@@ -45,6 +45,71 @@ def until(load):
     pytest.fail("Expected a durable capture request or command")
 
 
+def open_controller(stack, directory, config):
+    directory.mkdir(mode=0o700)
+    executor = stack.enter_context(closing(ClusterExecutor.from_configuration(directory, config)))
+    cluster_service = ClusterService(executor)
+    with application_connections(stack):
+        services = _compose(directory, external_controller=cluster_service)
+    broker = next(service for service in services[-1] if isinstance(service, CaptureController))
+    broker.service.manager.compute_lock.start()
+    stack.callback(broker.service.manager.compute_lock.close)
+    return broker, executor, cluster_service
+
+
+def test_async_capture_can_reload_and_cancel_before_a_worker_is_assigned(
+    public_replicas, postgres_credentials, base_rig, tmp_path, monkeypatch
+):
+    from local_platform.persistence.postgres import connect
+
+    a, b = public_replicas
+    route = "/api/capture-requests"
+    request = {"recipe_id": "test.portable", "max_wall_seconds": 60}
+    key = str(uuid4())
+    headers = {"Idempotency-Key": key}
+    monkeypatch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(postgres_credentials[0]))
+    monkeypatch.setenv("SIM_PLATFORM_ATTEMPT_CREDENTIAL_FILE", str(postgres_credentials[1]))
+    config = ClusterConfiguration.load(os.environ["SIM_PLATFORM_CLUSTER_CONFIG"])
+    monkeypatch.setattr(KubernetesClient, "from_configuration", staticmethod(lambda cfg: KubernetesClient(
+        "https://kube.example", cfg.namespace, client=httpx.Client(transport=base_rig.kube.transport))))
+    with connect(postgres_credentials[0]) as observer, ThreadPoolExecutor(2) as clients, ExitStack() as stack:
+        first = clients.submit(a.post, route, json=request, headers=headers)
+        session = until(lambda: observer.execute(
+            "SELECT id FROM capture_requests WHERE request_key=%s", (key,)).fetchone())[0]
+        try:
+            reply = first.result(timeout=2)
+            assert reply.status_code == 202
+            assert reply.headers["Location"] == f"/api/capture-sessions/{session}"
+            value = reply.json()
+            assert value["id"] == session and value["status"] == "queued"
+            assert value["request_key"] == key
+            auth = {"X-Capture-Token": value["token"]}
+            assert b.get(reply.headers["Location"]).status_code == 403
+            assert b.get(reply.headers["Location"], headers=auth).json()["status"] == "queued"
+            resume = f"{route}?resume_id={session}"
+            assert b.post(resume, json=request, headers=headers).json() == value
+            assert b.post(resume, json=request, headers={**headers, "Idempotency-Key": str(uuid4())}).status_code == 409
+            assert b.post(resume, json={**request, "seed": 0}, headers=headers).status_code == 409
+            assert observer.execute("SELECT count(*) FROM capture_requests").fetchone() == (1,)
+            assert observer.execute("SELECT count(*) FROM task_attempts").fetchone() == (0,)
+            stop = clients.submit(b.post, reply.headers["Location"] + "/cancel", headers={
+                **auth, "X-Capture-Revision": str(value["revision"]), "Idempotency-Key": str(uuid4())})
+            until(lambda: observer.execute("SELECT cancel_requested FROM capture_requests WHERE id=%s", (session,)).fetchone()[0])
+            controller, _, _ = open_controller(stack, tmp_path / "queue-controller", config)
+            controller.owner = controller.queue.own_lane("capture")
+            try:
+                work = controller.db.execute("SELECT * FROM business_work WHERE source_id=%s", (session,)).fetchone()
+                controller._advance(work)
+            finally:
+                controller.queue.release_lane("capture")
+            assert stop.result(timeout=3).json()["status"] == "cancelled"
+            assert a.get(reply.headers["Location"], headers=auth).json()["status"] == "cancelled"
+        finally:
+            # Also release a legacy long-poll when running this regression against the baseline.
+            observer.execute("UPDATE capture_requests SET phase='EXPIRED',error_status=409,error_detail='QUEUE_DEADLINE' "
+                             "WHERE id=%s AND phase='QUEUED'", (session,))
+
+
 def test_waiting_capture_http_calls_release_admission_locks(public_replicas, postgres_credentials):
     from psycopg.types.json import Jsonb
     from local_platform.persistence.postgres import connect
@@ -117,19 +182,7 @@ def test_api_command_survives_controller_replacement_and_replays_once(
     monkeypatch.setattr(KubernetesClient,"from_configuration",staticmethod(lambda cfg: KubernetesClient(
         "https://kube.example",cfg.namespace,client=httpx.Client(transport=base_rig.kube.transport))))
     with ExitStack() as stack, ThreadPoolExecutor(max_workers=3) as clients:
-        def controller(name):
-            directory = tmp_path / name
-            directory.mkdir(mode=0o700)
-            executor = stack.enter_context(closing(ClusterExecutor.from_configuration(directory, config)))
-            cluster_service = ClusterService(executor)
-            with application_connections(stack):
-                services = _compose(directory, external_controller=cluster_service)
-            broker = next(service for service in services[-1] if isinstance(service, CaptureController))
-            broker.service.manager.compute_lock.start()
-            stack.callback(broker.service.manager.compute_lock.close)
-            return broker, executor, cluster_service
-
-        first, executor, service = controller("first")
+        first, executor, service = open_controller(stack, tmp_path / "first", config)
         request = {"recipe_id":"test.portable","max_wall_seconds":60}
         create_key = {"Idempotency-Key":str(uuid4())}
         create = clients.submit(a.post,"/api/capture-sessions",json=request,headers=create_key)
@@ -175,7 +228,7 @@ def test_api_command_survives_controller_replacement_and_replays_once(
         finally:
             first.queue.release_lane("capture")
 
-        replacement, _, _ = controller("replacement")
+        replacement, _, _ = open_controller(stack, tmp_path / "replacement", config)
         replacement.start()
         stack.callback(replacement.close)
         route = "/api/capture-sessions/" + identifier

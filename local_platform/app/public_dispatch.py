@@ -141,7 +141,7 @@ def serialize_domain_commands(app, credential):
             return await call_next(request)
         capture = getattr(request.app.state, "capture", None)
         if getattr(capture, "durable_commands", False) and re.fullmatch(
-                r"/api/capture-sessions(?:/composed-initial-state|/[^/]+/(?:input|heartbeat|finish|cancel))?", path):
+                r"/api/(?:capture-requests|capture-sessions(?:/composed-initial-state|/[^/]+/(?:input|heartbeat|finish|cancel))?)", path):
             # CaptureRequests commits admission under its own key or session lock before polling.
             return await call_next(request)
         async with await psycopg.AsyncConnection.connect(credential.read_text().strip()) as db:

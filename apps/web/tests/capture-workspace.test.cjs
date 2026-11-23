@@ -3,7 +3,7 @@ const assert = require('node:assert/strict'), {test} = require('node:test')
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm')
 const source = fs.readFileSync(path.join(__dirname, 'polling.test.cjs'), 'utf8'), holder = {exports:{}}
 const prefix = source.slice(0, source.indexOf("test('"))
-  .replace('const context = {', 'const context = {Error, fetch: api, HTMLInputElement: class {}, HTMLSelectElement: class {}, HTMLTextAreaElement: class {},')
+  .replace('const context = {', "const context = {Error, crypto: require('node:crypto').webcrypto, fetch: api, HTMLInputElement: class {}, HTMLSelectElement: class {}, HTMLTextAreaElement: class {},")
   .replace('const listeners = new Map()', 'const listeners = new Map(), intervals = new Map()')
   .replace("setInterval() { throw new Error('Unexpected interval in tested lifecycle') }", 'setInterval(fn) { const id = ++timerId; intervals.set(id, fn); return id }')
   .replace('forEach(fn => fn())', 'forEach(fn => fn(event))')
@@ -37,6 +37,29 @@ test('declared capture tasks require explicit preflight and preserve backend ref
   assert.match(text(h.tree),/采集运行时未安装/)
   assert.equal(button(h,'预检并开始采集').props.disabled,false)
   assert.equal(find(h,'/capture-sessions').length,1)
+  h.unmount()
+})
+
+test('queued capture polls its assigned ID and sends only cancellation before startup', async () => {
+  const h = harness('CaptureCenter.tsx')
+  find(h,'/capture-options')[0].resolve({items:[choice({available:true})],async_creation:true,lease_seconds:3})
+  await h.flush()
+  button(h,'开始采集').props.onClick(); await h.flush()
+  const session = 'cap-' + '1'.repeat(32)
+  const uri = '/capture-sessions/' + session
+  const receipt = {id:session,status:'queued',revision:0}
+  find(h,'/capture-requests')[0].resolve({...receipt,token:'test-only',request_key:'test-key'}); await h.flush()
+  assert.match(text(h.tree), new RegExp(session))
+  assert.equal(find(h,uri+'/heartbeat').length,0)
+  const view=find(h,uri)[0]
+  assert.equal(view.init.headers['X-Capture-Token'],'test-only')
+  view.resolve(receipt); await h.flush()
+  button(h,'取消并清理').props.onClick(); await h.interval()
+  const stop=find(h,uri+'/cancel')[0]
+  assert.equal(stop.init.headers['X-Capture-Revision'],'0')
+  stop.resolve({...receipt,status:'cancelled',revision:1}); await h.flush()
+  assert.match(text(h.tree), /已取消/)
+  assert.equal(find(h,'/capture-requests').length,1)
   h.unmount()
 })
 

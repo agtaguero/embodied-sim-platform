@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Gamepad2, Keyboard, LoaderCircle, Play, Save, Square } from 'lucide-react'
 import { api, fetchApi } from '../../shared/api'
+import { readQueuedCapture, rememberQueuedCapture } from '../../shared/pending-capture'
 import { workspaceHref } from '../../shared/workspace-navigation'
 import type { Reference } from '../resources/ResourceCenter'
 import './capture.css'
@@ -28,12 +29,14 @@ type Choice = {
 }
 type Options = {
   items: Choice[]
+  async_creation?: boolean
   lease_seconds: number
   checks?: { task_id: string; phase: string; refreshing: boolean }[]
 }
 type Capture = {
   id: string
   token?: string
+  request_key?: string
   status: string
   steps: number
   sequence?: number
@@ -86,6 +89,7 @@ type Capture = {
 const terminal = new Set(['saved', 'rejected', 'cancelled', 'expired', 'failed', 'interrupted'])
 const pickCubeRecipe = 'maniskill.PickCube-v1.capture.v1'
 const labels: Record<string, string> = {
+  queued: '等待采集 Worker',
   running: '采集中',
   saved: '已保存',
   rejected: '未通过任务成功校验',
@@ -182,6 +186,8 @@ export default function CaptureCenter({
   const [session, setSession] = useState<Capture | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [resumeAttempt, setResumeAttempt] = useState(0)
+  const [resumeError, setResumeError] = useState(false)
   const [gamepad, setGamepad] = useState('未连接')
   const mounted = useRef(false)
   const previousSource = useRef<Capture['source']>(undefined)
@@ -197,7 +203,8 @@ export default function CaptureCenter({
   const isComposed = !!instance
   const pickCube = selected === pickCubeRecipe
   const pickCubeSession = !!session && (session.request?.recipe_id ?? selected) === pickCubeRecipe
-  const running = !!session && !terminal.has(session.status)
+  const queued = session?.status === 'queued'
+  const running = !!session && !queued && !terminal.has(session.status)
   const composedControl = isComposed && session?.mode === 'keyboard_control' && running
   const movementEnabled = running && !busy && !session.episode_complete
   latest.current = session
@@ -207,9 +214,49 @@ export default function CaptureCenter({
     return () => {
       mounted.current = false
       const active = latest.current
-      if (active && !terminal.has(active.status)) cancelOnLeave(active.id, token.current)
+      if (active && !terminal.has(active.status)) {
+        rememberQueuedCapture(null)
+        cancelOnLeave(active.id, token.current)
+      }
     }
   }, [])
+  useEffect(() => {
+    const saved = !isComposed && readQueuedCapture()
+    if (!saved) return
+    let disposed = false
+    setBusy(true)
+    setResumeError(false)
+    void api<Capture>(`/capture-requests?resume_id=${saved.id}`, {
+      method: 'POST',
+      headers: { 'Idempotency-Key': saved.key },
+      body: saved.body,
+    })
+      .then((value) => {
+        if (disposed) return
+        if (value.id !== saved.id || !value.token) throw new Error('采集回执与原会话不一致')
+        token.current = value.token
+        inputProtocol.current = saved.protocol
+        selectionTouched.current = true
+        setSelected(saved.recipe)
+        setDevice(saved.device)
+        setError('')
+        latest.current = value
+        setSession(value)
+        if (value.status !== 'queued') rememberQueuedCapture(null)
+      })
+      .catch((e) => {
+        if (disposed) return
+        setError(e instanceof Error ? e.message : String(e))
+        if ([403, 404, 409].includes(e?.status)) rememberQueuedCapture(null)
+        else setResumeError(true)
+      })
+      .finally(() => {
+        if (!disposed) setBusy(false)
+      })
+    return () => {
+      disposed = true
+    }
+  }, [isComposed, resumeAttempt])
   useEffect(() => {
     if (isComposed) return
     let disposed = false
@@ -312,6 +359,28 @@ export default function CaptureCenter({
     }
     const tick = async () => {
       if (disposed || flight || (latest.current && terminal.has(latest.current.status))) return
+      if (latest.current?.status === 'queued' && operation.current !== 'cancel') {
+        if (Date.now() - lastHeartbeat < 750) return
+        flight = true
+        lastHeartbeat = Date.now()
+        try {
+          const value = await api<Capture>(`/capture-sessions/${id}`, { headers: { 'X-Capture-Token': token.current } })
+          if (!disposed) {
+            latest.current = value
+            setSession(value)
+            if (value.status !== 'queued') {
+              rememberQueuedCapture(null)
+              if (value.steps === 0) setInitialState(value.state ?? null)
+            }
+            setError('')
+          }
+        } catch (e) {
+          if (!disposed) setError(e instanceof Error ? e.message : String(e))
+        } finally {
+          flight = false
+        }
+        return
+      }
       let velocity = [0, 0, 0],
         deadman = false
       const values = controlValues.current
@@ -389,6 +458,7 @@ export default function CaptureCenter({
         if (!disposed) {
           latest.current = updated
           setSession(updated)
+          if (terminal.has(updated.status)) rememberQueuedCapture(null)
           setError(deviceDisconnected ? '手柄已断开，采集会话已停止并清理。' : '')
         }
       } catch (e) {
@@ -440,17 +510,36 @@ export default function CaptureCenter({
     setReopenMatch(null)
     setSession(null)
     try {
-      const path = instance ? '/capture-sessions/composed-initial-state' : '/capture-sessions'
+      const path = instance
+        ? '/capture-sessions/composed-initial-state'
+        : options?.async_creation
+          ? '/capture-requests'
+          : '/capture-sessions'
       const body = instance
         ? { instance, max_wall_seconds: seconds, mode }
         : { recipe_id: recipe!.id, device, seed, split, max_wall_seconds: seconds, max_steps: 1200 }
-      const result = await api<Capture>(path, { method: 'POST', persistSubmission: true, body: JSON.stringify(body) })
+      const encoded = JSON.stringify(body)
+      const result = await api<Capture>(path, {
+        method: 'POST',
+        persistSubmission: true,
+        body: encoded,
+      })
       if (!mounted.current) {
         if (result.token) cancelOnLeave(result.id, result.token)
         return
       }
       token.current = result.token || ''
       inputProtocol.current = recipe?.controls.protocol || 'local-capture-input.v1'
+      if (recipe && result.status === 'queued' && result.request_key) {
+        rememberQueuedCapture({
+          id: result.id,
+          key: result.request_key,
+          body: encoded,
+          protocol: inputProtocol.current,
+          recipe: recipe.id,
+          device,
+        })
+      }
       if (instance && result.source) {
         const previous = previousSource.current
         if (previous?.instance.version_id === instance.version_id) {
@@ -711,7 +800,26 @@ export default function CaptureCenter({
           {error}
         </div>
       )}
-      {!running && (
+      {resumeError && (
+        <button
+          type="button"
+          className="button secondary"
+          disabled={busy}
+          onClick={() => setResumeAttempt((n) => n + 1)}
+        >
+          重试读取原采集会话
+        </button>
+      )}
+      {queued && session && (
+        <div className="capture-actions">
+          <p role="status">采集会话 {session.id} 已接单，正在等待原生校验和 Worker 启动。</p>
+          <button type="button" className="button secondary" disabled={busy} onClick={() => end('cancel')}>
+            <Square size={16} />
+            取消并清理
+          </button>
+        </div>
+      )}
+      {!queued && !running && !resumeError && (
         <div className="capture-setup">
           {options?.checks
             ?.filter((check) => check.refreshing)
@@ -1008,6 +1116,7 @@ export default function CaptureCenter({
           <a href={workspaceHref('data', 'datasets', { dataset_id: session.dataset_id })}>查看已保存的数据集</a>
         </p>
       )}
+      {session?.reason && ['expired', 'failed'].includes(session.status) && <p role="alert">{session.reason}</p>}
       {session?.status === 'rejected' && (
         <p className="capture-note" role="status">
           {session.quality?.reason === 'empty_trajectory'

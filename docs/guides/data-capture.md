@@ -98,7 +98,14 @@ Gamepad 按钮 0 启用，左摇杆平移、右摇杆纵向控制高度；使用
 
 ## 会话协议
 
-`POST /api/capture-sessions` 创建并返回 id/token；后续使用 X-Capture-Token，
+工作台读取 `/api/capture-options`。启用持久采集队列的站点返回
+`async_creation: true`。此时工作台向 `POST /api/capture-requests` 发送原有入参和
+`Idempotency-Key`，在入队事务提交后收到 202 和可读取状态的 Location。
+排队时可刷新、查询或取消。刷新会按原 ID、入参和键恢复同一回执。工作台把这份
+待处理回执保存在当前标签页，采集控制 token 仅驻留内存。邀请项目启用采集时，
+网关需允许本项目的这条 POST、会话状态 GET 和采集命令。队列期限及运行时断连停机沿用既有策略。
+
+`POST /api/capture-sessions` 仍以 201 返回首次会话视图及 id/token。后续使用 X-Capture-Token，
 不能把凭据放到 URL、日志或共享链接。
 `.../{id}/input` 接收连续 sequence、deadman 和控制输入，`heartbeat` 续租，
 `finish` 校验保存，`cancel` 停止清理；GET 状态不会续租。
