@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Header, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from .visual import visual_bundle
@@ -28,8 +28,20 @@ def mount_asset_inspection_api(app, service):
         return service.history(resource_id, version_id)
 
     @router.post('/{resource_id}/versions/{version_id}', status_code=201)
-    def inspect(resource_id: str, version_id: str, request: InspectionRequest):
+    def inspect(resource_id: str, version_id: str, request: InspectionRequest, response: Response,
+                prefer: str | None = Header(default=None), idempotency_key: str | None = Header(default=None)):
+        if service.jobs is not None and any(item.strip().lower() == 'respond-async' for item in (prefer or '').split(',')):
+            receipt = service.jobs.submit(resource_id, version_id, request.steps, idempotency_key)
+            response.status_code = 202 if receipt['status'] in {'running','queued'} else 200
+            response.headers['Location'] = f"/api/asset-inspections/{resource_id}/versions/{version_id}/requests/{receipt['id']}"
+            return receipt
         return service.inspect(resource_id, version_id, request.steps)
+
+    @router.get('/{resource_id}/versions/{version_id}/requests/{identifier}')
+    def progress(resource_id: str, version_id: str, identifier: str):
+        if service.jobs is None:
+            raise HTTPException(404, '检查请求不存在')
+        return service.jobs.get(resource_id, version_id, identifier)
 
     app.include_router(router)
     return router

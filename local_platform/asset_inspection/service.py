@@ -60,6 +60,9 @@ class AssetInspectionService:
         self.stop = threading.Event()
         self.python = os.environ.get(self.python_env, os.environ.get('SIM_PLATFORM_RESOURCE_PYTHON', sys.executable))
         self.runner = runner or self._run_worker
+        from local_platform.persistence.business_queue import for_capacity
+        from .jobs import InspectionJobs
+        self.jobs = InspectionJobs(self) if self.inspection_type == 'asset' and for_capacity(capacity) else None
         with self.repo.transaction():
             local_statement(self.repo.db, '''CREATE TABLE IF NOT EXISTS asset_inspections (
                 id TEXT PRIMARY KEY,version_id TEXT NOT NULL REFERENCES versions(id) ON DELETE CASCADE,
@@ -273,9 +276,14 @@ class AssetInspectionService:
         self.stop.clear()
         with self._gate():
             pass
+        if self.jobs is not None and getattr(self.capacity, 'public_admission', False) is not True:
+            self.jobs.start()
 
     def close(self):
         self.stop.set()
+        if self.jobs is not None and self.jobs.pool is not None:
+            self.jobs.pool.close(timeout=75)
+            self.jobs.pool = None
         with self.owner_gate.lock:
             processes = tuple(self.processes.items())
         for identifier, process in processes:
@@ -411,7 +419,7 @@ class AssetInspectionService:
         except (ValueError, UnicodeError) as exc:
             raise HTTPException(502, '资产原生worker返回无效结果') from exc
 
-    def inspect(self, resource_id, version_id, steps=10, *, settings=None):
+    def initial_report(self, resource_id, version_id, steps, settings=None):
         if type(steps) is not int or not 1 <= steps <= 100:
             raise HTTPException(422, '检查步数必须为1到100的整数')
         record = self._record(resource_id, version_id)
@@ -422,7 +430,13 @@ class AssetInspectionService:
                   'settings': self._report_settings(settings), 'task_execution': 'not_checked',
                   'engine_load': {'status': 'not_checked'}, 'physics': {'status': 'not_checked', 'requested_steps': steps},
                   'limitations': ['原生加载和短步有限数值检查不等于控制器兼容或任务判据验证', '几何预览对应编译后的初始状态，不是物理检查结束状态']}
-        with self._execution(report['id']):
+        return record, report
+
+    def inspect(self, resource_id, version_id, steps=10, *, settings=None, request_id=None):
+        record, report = self.initial_report(resource_id, version_id, steps, settings)
+        if request_id is not None:
+            report['request_id'] = request_id
+        with self._execution(request_id or report['id']):
             if self.owner_gate.directory_id:
                 report['staging_directory_id'] = self.owner_gate.directory_id
             with self.repo.transaction():
@@ -498,15 +512,25 @@ class AssetInspectionService:
                     self.repo.db.execute('UPDATE asset_inspections SET document=? WHERE id=?', (encoded(report).decode(), report['id']))
                     if geometry_bytes is not None:
                         self.repo.db.execute('INSERT INTO asset_inspection_geometry VALUES(?,?,?)', (report['id'], report['geometry']['sha256'], geometry_bytes))
+                    if request_id is not None and report['status'] in {'completed', 'failed'}:
+                        self.jobs.finish(request_id, report)
                     self.repo.db.execute('''DELETE FROM asset_inspections WHERE version_id=? AND
                         coalesce(json_extract(document,'$.staging_cleanup.status'),'') <> 'retained' AND
+                        json_extract(document,'$.request_id') IS NULL AND
+                        json_extract(document,'$.status') <> 'running' AND
                         id NOT IN (SELECT id FROM asset_inspections WHERE version_id=? ORDER BY created_at DESC,id DESC LIMIT 10)''', (version_id, version_id))
             return report
 
     def history(self, resource_id, version_id):
         self._record(resource_id, version_id)
         with self.repo.lock:
-            return {'items': [json.loads(row[0]) for row in self.repo.db.execute('SELECT document FROM asset_inspections WHERE version_id=? ORDER BY created_at DESC,id DESC LIMIT 10', (version_id,))]}
+            reports = [json.loads(row[0]) for row in self.repo.db.execute("""SELECT document FROM asset_inspections
+                WHERE version_id=? AND json_extract(document,'$.request_id') IS NULL
+                ORDER BY created_at DESC,id DESC LIMIT 10""", (version_id,))]
+        if self.jobs:
+            reports.extend(self.jobs.recent(version_id))
+            reports.sort(key=lambda r: (r['created_at'],r['id']), reverse=True)
+        return {'items': reports[:10]}
 
     def geometry(self, report_id):
         with self.repo.lock:

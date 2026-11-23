@@ -2,11 +2,15 @@
 
 import hashlib
 import json
+from contextlib import ExitStack, closing, contextmanager
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
-from tests.control_plane.test_postgres_split import api_db  # noqa: F401
+from tests.control_plane.test_postgres_split import api_db, base_rig  # noqa: F401
 from tests.data_assets.test_dataset_assets_bridge import published, services  # noqa: F401
 from tests.resources.test_asset_inspection_api import api, create, route  # noqa: F401
 
@@ -68,6 +72,61 @@ def test_split_inspection_replicas_only_recover_their_own_staging(api, tmp_path)
         recovered = restarted.history(record["resource_id"], record["version_id"])["items"][0]
         assert recovered["staging_cleanup"]["status"] == "completed" and recovered["status"] == "interrupted"
         assert not scratch.exists()
+
+
+def test_async_mjcf_receipt_replays_across_replicas_and_expires_before_work(
+        api, api_db, base_rig, postgres_credentials, tmp_path):  # noqa: F811
+    from local_platform.app.public_dispatch import PublicCapacity
+    from local_platform.asset_inspection.api import mount_asset_inspection_api
+    from local_platform.asset_inspection.service import AssetInspectionService
+    from local_platform.cluster_execution.ledger.attempt_store import PostgresAttemptStore
+    from local_platform.cluster_execution.ledger.postgres_attempts import PostgresAttemptDatabase
+    from local_platform.cluster_execution.protocol import AttemptProtocol
+    from local_platform.persistence.postgres import connect
+    from local_platform.resource_files.service import ResourceFileService
+    from local_platform.resources.service import ResourceService
+
+    client, _, _, _ = api
+    resource = create(client)
+    url = route(resource)
+    headers = {'Prefer': 'respond-async', 'Idempotency-Key': 'mjcf-one'}
+    profile = replace(base_rig.profile, handlers=('cli.resource_inspection',))
+    config = replace(base_rig.config, profiles={profile.id: profile})
+
+    @contextmanager
+    def api_replica(name):
+        with ExitStack() as replica:
+            root = tmp_path / name
+            ledger = replica.enter_context(closing(PostgresAttemptStore(
+                root / 'ledger', database=PostgresAttemptDatabase(api_db[0], None))))
+            capacity = PublicCapacity(SimpleNamespace(executor=AttemptProtocol(ledger, config)))
+            resources = replica.enter_context(closing(ResourceService(root)))
+            files = ResourceFileService(resources, root)
+            app = FastAPI()
+            mount_asset_inspection_api(app, AssetInspectionService(files, root, capacity=capacity))
+            yield replica.enter_context(TestClient(app))
+
+    with api_replica('api-one') as one, api_replica('api-two') as two:
+        receipt = one.post(url, json={'steps': 10}, headers=headers)
+        assert receipt.status_code == 202, receipt.text
+        location, work = receipt.headers['location'], receipt.json()
+        assert work['status'] == 'queued' and work['dispatch']['task_ids'] == []
+        repeated = two.post(url, json={'steps': 10}, headers=headers)
+        assert repeated.status_code == 202 and repeated.json()['id'] == work['id']
+        assert repeated.json()['dispatch'] == work['dispatch']
+        assert two.get(url).json()['items'][0]['id'] == work['id']
+        assert two.post(url, json={'steps': 8}, headers=headers).status_code == 409
+        assert one.get(location.replace(resource['resource_id'], 'different')).status_code == 404
+        with connect(postgres_credentials[0]) as db:
+            assert not db.execute("SELECT has_column_privilege(%s,'asset_inspection_requests','phase','UPDATE')",(api_db[1],)).fetchone()[0]
+            assert db.execute("SELECT count(*) FROM sim_resources.resource_external_references WHERE owner_id=%s",(work['id'],)).fetchone() == (1,)
+            db.execute("UPDATE business_work SET queue_deadline_at=clock_timestamp()-interval '1s' WHERE id=%s",(work['dispatch']['work_id'],))
+            assert db.execute("SELECT expire_business_source(%s)",(work['dispatch']['work_id'],)).fetchone() == (True,)
+            assert db.execute("SELECT count(*) FROM sim_resources.resource_external_references WHERE owner_id=%s",(work['id'],)).fetchone() == (0,)
+            assert db.execute("SELECT count(*) FROM tasks WHERE parent_work_id=%s",(work['dispatch']['work_id'],)).fetchone() == (0,)
+        status = two.get(location)
+        assert status.status_code == 200 and status.json()['status'] == 'expired'
+        assert two.post(url, json={'steps': 10}, headers=headers).status_code == 200
 
 
 def test_api_role_links_import_and_preserves_check_history(services, api_domain_role):  # noqa: F811
