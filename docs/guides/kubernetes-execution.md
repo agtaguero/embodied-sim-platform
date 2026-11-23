@@ -78,6 +78,13 @@ profile 的 `routes` 为可信业务
 客户端无权指定 profile。管理员修改 profile/image 后，需要重新资格验证并冻结新任务。
 多个 VLA 算法不必修改同一全局 route 来切换；算法专用 override 在注册时选择并保存。
 
+固定实例工作台向 `POST /api/resource-evaluation/plans` 发送 `Prefer: respond-async`。
+在 PostgreSQL 集群部署中，新请求返回 HTTP 202 和校验编号。可从响应的 `Location` 重读进度，
+或按实例版本查询 `GET /api/resource-evaluation/plan-checks?version_id=...`。编排器接管时沿用原请求与已受理的子任务。
+同一幂等键重发保留原结果，同键异参返回 409。同步创建继续返回 HTTP 201。
+执行前和恢复时重新核对当前模型资格、目标镜像、profile、资源版本及封存产物。身份相符可读回已有预检，
+模型资格或检查输入改变时按新身份验证。
+
 示例的 `generation-maniskill` 等家族 profile 是部署分组示例。只有同一镜像实际包含该组
 每个 provider 所需的独立运行环境、源码与资产，才能保留这种分组；否则按 provider 拆分
 profile，并将对应 `generation.<provider>` route 指向其真实镜像。资源预算需覆盖组内最大

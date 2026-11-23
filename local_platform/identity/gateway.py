@@ -44,6 +44,7 @@ RESPONSE_HEADERS = {
     "etag",
     "last-modified",
     "retry-after",
+    "preference-applied",
     "x-content-type-options",
     "x-log-cursor",
 }

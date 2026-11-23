@@ -31,6 +31,10 @@ def cloud(setup, monkeypatch):
                                                 profile_for_model=lambda *a: profile,
                                                 model_qualifications=SimpleNamespace(binding=lambda *_: {}))
     monkeypatch.setattr(adapter, 'freeze_execution', lambda *_: (deepcopy(target), deepcopy(policy), receipt))
+    def retained(_service, model_id, saved):
+        assert saved == receipt and model_id == policy['model_id']
+        return deepcopy(target), deepcopy(policy), receipt
+    monkeypatch.setattr(adapter, 'verify_execution', retained)
     monkeypatch.setattr(manager.models, 'evaluation_binding', lambda *_: pytest.fail('Cloud plans cannot use host model identity'))
     return target, policy
 
@@ -52,7 +56,7 @@ def test_new_cloud_plan_freezes_target_runtime_model_and_keeps_resource_pin(setu
     service.bindings._verify_pin('resource_evaluation_run', run_id, binding['resource_binding'])
     assert manager.compute_lock.snapshot()['active_count'] == 0
     target['versions']['mujoco'] = 'changed'
-    monkeypatch.setattr(adapter, 'freeze_execution', lambda *_: (target, policy, None))
+    monkeypatch.setattr(adapter, 'freeze_execution', lambda *_: pytest.fail('Run preparation must reuse its sealed receipt'))
     with pytest.raises(HTTPException, match='身份变化'):
         service.prepare_run(run_id)
 

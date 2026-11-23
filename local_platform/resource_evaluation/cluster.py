@@ -47,30 +47,112 @@ def freeze_resource(invocation, context):
     return {"status": "succeeded", "cleanup_complete": True, "execution": execution, "policy": policy}
 
 
-def freeze_execution(service, model_id):
-    """The controller receives new identities; it never edits a historical plan."""
-    from local_platform.cluster_execution.runner import RemoteWorkerRunner
-    cluster = service.manager.cluster_execution
-    profile = cluster.profile_for_model(model_id, service.manager.models, HANDLER, ROUTE)
+PREFLIGHT_SCOPE = "resource_evaluation_preflight"
+
+
+def _authorized_target(service, model_id):
     from local_platform.vla.resources import require_model_vram
-    require_model_vram(profile, service.manager.models.model(model_id))
+
+    cluster = service.manager.cluster_execution
+    model = service.manager.models.model(model_id)
+    if model.get("status") != "READY" or model.get("model_kind") != "vision_language_action":
+        raise AttemptFenced("The enrolled model is no longer qualified")
+    profile = cluster.profile_for_model(model_id, service.manager.models, HANDLER, ROUTE)
+    if PREFLIGHT not in profile.handlers or HANDLER not in profile.handlers:
+        raise AttemptFenced("The current profile does not authorize fixed-instance evaluation")
+    require_model_vram(profile, model)
     proof = cluster.model_qualifications.binding(model_id, profile)
+    return cluster, profile, proof
+
+
+def _preflight_binding(verified, model_id, profile, proof):
+    execution, fixed = verified.result["execution"], verified.result["policy"]
+    identity = {"image_digest": profile.image, "profile_sha256": profile.sha256, "profile_id": profile.id}
+    model = proof["model"]
+    if (execution.get("cluster") != identity or fixed.get("model_id") != model_id
+            or fixed["model_manifest_sha256"] != model["manifest_sha256"]
+            or fixed["weights_sha256"] != model["weights_sha256"]):
+        raise AttemptFenced("Resource preflight differs from the qualified image or model inputs")
+    receipt = {"attempt_id": verified.attempt["attempt_id"], "result_sha256": verified.attempt["result_sha256"],
+               "qualification_sha256": proof["qualification_sha256"]}
+    return execution, fixed, receipt
+
+
+def _sealed_preflight(cluster, model_id, profile, proof, receipt):
+    from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
+
+    attempt = cluster.executor.store.get(receipt["attempt_id"])
+    envelope = attempt["envelope"]
+    if (receipt["qualification_sha256"] != proof["qualification_sha256"]
+            or attempt["scope"] != PREFLIGHT_SCOPE or envelope["handler"] != PREFLIGHT
+            or envelope["profile_sha256"] != profile.sha256 or envelope["image_digest"] != profile.image
+            or attempt["state"] != "succeeded" or not attempt["cleanup_complete"]
+            or attempt["result_sha256"] != receipt["result_sha256"]):
+        raise AttemptFenced("Retained resource preflight no longer matches its qualification or attempt")
+    runner = RemoteWorkerRunner(cluster)
+    with runner.verify(RemoteHandle(runner, attempt), attempt) as verified:
+        return _preflight_binding(verified, model_id, profile, proof)
+
+
+def verify_execution(service, model_id, receipt):
+    cluster, profile, proof = _authorized_target(service, model_id)
+    return _sealed_preflight(cluster, model_id, profile, proof, receipt)
+
+
+def target_identity(model_id, profile, proof):
+    return digest([model_id, profile.id, profile.image, profile.sha256, proof["qualification_sha256"]])
+
+
+def current_target(service, model_id):
+    _, profile, proof = _authorized_target(service, model_id)
+    return target_identity(model_id, profile, proof)
+
+
+def freeze_execution(service, model_id, *, source=None, target_sha=None):
+    """Recheck authority and reuse only the matching image's sealed worker result."""
+    from contextlib import nullcontext
+    from local_platform.cluster_execution.runner import RemoteWorkerRunner
+
+    cluster, profile, proof = _authorized_target(service, model_id)
+    target = target_identity(model_id, profile, proof)
+    if target_sha is not None and target_sha != target:
+        raise AttemptFenced("已受理校验的模型资格或目标镜像已变化")
     identity = {"image_digest": profile.image, "profile_sha256": profile.sha256}
     document = {"schema": "cluster-resource-evaluation-preflight.v1", "cluster": identity, "model_id": model_id}
-    verified = RemoteWorkerRunner(cluster).run("resource_evaluation_preflight", "resource-preflight-" + uuid.uuid4().hex,
-        PREFLIGHT, {"document": {"$input": "preflight.json"}, "qualification_file": {"$input": "qualification.json"}},
-        inputs={"preflight.json": canonical(document), "qualification.json": canonical(proof)},
-        route=ROUTE, profile=profile, cancelled=service.manager.stop.is_set)
-    try:
-        execution, fixed = verified.result["execution"], verified.result["policy"]
-        if (execution.get("cluster") != {**identity, "profile_id": profile.id}
-                or fixed.get("model_id") != model_id):
-            raise ValueError("Resource preflight must use the execution profile and qualified model")
-        receipt = {"attempt_id": verified.attempt["attempt_id"], "result_sha256": verified.attempt["result_sha256"],
-                   "qualification_sha256": proof["qualification_sha256"]}
-        return execution, fixed, receipt
-    finally:
-        verified.handle.cleanup_inputs()
+    with service.plan_checks.cache_lock(target) if service.plan_checks else nullcontext() as cache:
+        if cache is not None:
+            prior = cache.execute("SELECT receipt FROM resource_preflight_cache WHERE identity_sha=%s", (target,)).fetchone()
+            if prior:
+                return _sealed_preflight(cluster, model_id, profile, proof, prior[0])
+            prior = cache.execute("""SELECT payload::jsonb->'_cloud_preflight' FROM sim_runs.evaluation_plans
+                WHERE payload::jsonb->>'model_id'=%s
+                  AND payload::jsonb #>> '{_cloud_preflight,qualification_sha256}'=%s
+                  AND payload::jsonb #>> '{execution,cluster,profile_sha256}'=%s
+                ORDER BY created_at DESC,id DESC LIMIT 1""", (model_id, proof["qualification_sha256"], profile.sha256)).fetchone()
+            if prior:
+                value = _sealed_preflight(cluster, model_id, profile, proof, prior[0])
+                _cache_receipt(cache, target, value[2])
+                return value
+        source = source or "resource-preflight-" + uuid.uuid4().hex
+        with RemoteWorkerRunner(cluster).run(PREFLIGHT_SCOPE, source, PREFLIGHT,
+                {"document": {"$input": "preflight.json"}, "qualification_file": {"$input": "qualification.json"}},
+                inputs={"preflight.json": canonical(document), "qualification.json": canonical(proof)},
+                route=ROUTE, profile=profile, cancelled=service.manager.stop.is_set) as verified:
+            try:
+                value = _preflight_binding(verified, model_id, profile, proof)
+                if cache is not None:
+                    _cache_receipt(cache, target, value[2])
+                return value
+            finally:
+                verified.handle.cleanup_inputs()
+
+
+def _cache_receipt(cache, target, receipt):
+    from local_platform.persistence.controller_lease import check_write
+    from psycopg.types.json import Jsonb
+
+    check_write(cache)
+    cache.execute("INSERT INTO resource_preflight_cache(identity_sha,receipt) VALUES(%s,%s)", (target, Jsonb(receipt)))
 
 
 class ReadonlyInputs:

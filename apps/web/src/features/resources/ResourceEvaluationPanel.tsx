@@ -43,6 +43,16 @@ type Plan = {
   comparison_scope: string
   official_benchmark_score: boolean
 }
+type PlanCheck = {
+  id: string
+  kind: 'resource_plan_check'
+  status: 'queued' | 'running' | 'succeeded' | 'failed' | 'expired'
+  plan_id?: string | null
+  error?: string | null
+  created_at: string
+  finished_at?: string | null
+}
+const checking = (value: PlanCheck | null) => value?.status === 'queued' || value?.status === 'running'
 type Case = {
   case_id: string
   instance: Reference
@@ -106,6 +116,7 @@ const statusNames: Record<string, string> = {
   cancelled: '已取消',
   interrupted: '已中断',
   pending: '未开始',
+  expired: '排队超时',
   TASK_SUCCESS: '任务成功',
   TASK_FAILURE: '任务未成功',
   POLICY_ERROR: '策略异常',
@@ -123,6 +134,9 @@ export default function ResourceEvaluationPanel({ resource, busy, onBusy, showNo
   const [seconds, setSeconds] = useState(600)
   const [capture, setCapture] = useState(true)
   const [plan, setPlan] = useState<Plan | null>(null)
+  const [check, setCheck] = useState<PlanCheck | null>(null)
+  const [checkError, setCheckError] = useState('')
+  const checkStorage = 'resource-plan-check:' + resource.version_id
   const [batch, setBatch] = useState<Batch | null>(null)
   const [result, setResult] = useState<NativeResult | null>(null)
   const [resultId, setResultId] = useState('')
@@ -170,6 +184,77 @@ export default function ResourceEvaluationPanel({ resource, busy, onBusy, showNo
       })
     return () => controller.abort()
   }, [resource.version_id, historyRevision])
+  useEffect(() => {
+    const controller = new AbortController()
+    setCheck(null)
+    setCheckError('')
+    void api<{ items: PlanCheck[] }>(
+      '/resource-evaluation/plan-checks?version_id=' + encodeURIComponent(resource.version_id),
+      { signal: controller.signal },
+    )
+      .then(({ items }) => {
+        if (controller.signal.aborted) return
+        const saved = sessionStorage.getItem(checkStorage)
+        const previous = items.find((item) => item.id === saved) || items.find(checking)
+        if (previous) setCheck((current) => current || previous)
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) setCheckError(failure(err))
+      })
+    return () => controller.abort()
+  }, [checkStorage, resource.version_id])
+  const checkId = check?.id
+  useEffect(() => {
+    if (!checkId) return
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout>
+    const poll = async () => {
+      try {
+        const value = await api<PlanCheck>('/resource-evaluation/plan-checks/' + encodeURIComponent(checkId), {
+          signal: controller.signal,
+        })
+        if (controller.signal.aborted) return
+        setCheck(value)
+        setCheckError('')
+        if (value.status === 'succeeded' && value.plan_id) {
+          const saved = await api<Plan>('/resource-evaluation/plans/' + encodeURIComponent(value.plan_id), {
+            signal: controller.signal,
+          })
+          const batchId = saved.batch_id || saved.latest_batch_id
+          const restored = batchId
+            ? await api<Batch>('/resource-evaluation/batches/' + encodeURIComponent(batchId), {
+                signal: controller.signal,
+              })
+            : null
+          if (controller.signal.aborted) return
+          setPlan(saved)
+          setBatch(restored)
+          setSavedPlanId(saved.id)
+          setSelected(saved.request.instances.map((ref) => ref.version_id))
+          setModelId(saved.request.model_id)
+          setInstruction(saved.request.instruction_text)
+          setLocale(saved.request.instruction_locale)
+          setSeed(saved.request.policy_seed)
+          setSteps(saved.request.max_steps)
+          setSeconds(saved.request.max_wall_seconds)
+          setCapture(saved.request.capture)
+          setHistoryRevision((current) => current + 1)
+        } else if (checking(value)) {
+          timer = setTimeout(() => void poll(), 1000)
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setCheckError(failure(err))
+          timer = setTimeout(() => void poll(), 2500)
+        }
+      }
+    }
+    void poll()
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [checkId])
   const batchId = batch?.id,
     polling = active(batch)
   useEffect(() => {
@@ -195,7 +280,7 @@ export default function ResourceEvaluationPanel({ resource, busy, onBusy, showNo
       clearTimeout(timer)
     }
   }, [batchId, polling, revision])
-  const post = async <T,>(path: string, body: unknown) => {
+  const post = async <T,>(path: string, body: unknown, headers?: Record<string, string>) => {
     const text = JSON.stringify(body),
       signature = path + text
     let key = keys.current.get(signature)
@@ -203,7 +288,7 @@ export default function ResourceEvaluationPanel({ resource, busy, onBusy, showNo
       key = crypto.randomUUID()
       keys.current.set(signature, key)
     }
-    const value = await api<T>(path, { method: 'POST', headers: { 'Idempotency-Key': key }, body: text })
+    const value = await api<T>(path, { method: 'POST', headers: { ...headers, 'Idempotency-Key': key }, body: text })
     keys.current.delete(signature)
     return value
   }
@@ -223,6 +308,8 @@ export default function ResourceEvaluationPanel({ resource, busy, onBusy, showNo
     const value = await api<Plan>(`/resource-evaluation/plans/${encodeURIComponent(savedPlanId.trim())}`)
     if (!value.request.instances.some((ref) => ref.version_id === resource.version_id))
       throw new Error('此计划不包含当前实例，请在对应实例中打开。')
+    setCheck(null)
+    sessionStorage.removeItem(checkStorage)
     setPlan(value)
     setSelected(value.request.instances.map((ref) => ref.version_id))
     setModelId(value.request.model_id)
@@ -260,6 +347,20 @@ export default function ResourceEvaluationPanel({ resource, busy, onBusy, showNo
         {error && (
           <p className="registry-error" role="alert">
             {error}
+          </p>
+        )}
+        {check && (
+          <div role="status" aria-label="固定实例计划校验">
+            <p>
+              校验编号 <code>{check.id}</code> · {statusNames[check.status] || check.status}
+            </p>
+            {checking(check) && <p>校验进度已保存，可离开后再打开此实例。</p>}
+            {check.error && <p className="registry-error">{check.error}</p>}
+          </div>
+        )}
+        {checkError && (
+          <p className="registry-error" role="alert">
+            校验状态读取失败，{checkError}
           </p>
         )}
         <details>
@@ -311,28 +412,39 @@ export default function ResourceEvaluationPanel({ resource, busy, onBusy, showNo
               onSubmit={(event) => {
                 event.preventDefault()
                 void act(async () => {
-                  const value = await post<Plan>('/resource-evaluation/plans', {
-                    model_id: modelId,
-                    instances: available
-                      .filter((item) => selected.includes(item.instance.version_id))
-                      .map((item) => item.instance),
-                    instruction_text: instruction,
-                    instruction_locale: locale,
-                    policy_seed: seed,
-                    max_steps: steps,
-                    capture,
-                    max_wall_seconds: seconds,
-                  })
-                  setPlan(value)
-                  setSavedPlanId(value.id)
-                  setHistoryRevision((current) => current + 1)
+                  const value = await post<Plan | PlanCheck>(
+                    '/resource-evaluation/plans',
+                    {
+                      model_id: modelId,
+                      instances: available
+                        .filter((item) => selected.includes(item.instance.version_id))
+                        .map((item) => item.instance),
+                      instruction_text: instruction,
+                      instruction_locale: locale,
+                      policy_seed: seed,
+                      max_steps: steps,
+                      capture,
+                      max_wall_seconds: seconds,
+                    },
+                    { Prefer: 'respond-async' },
+                  )
+                  if ('kind' in value) {
+                    sessionStorage.setItem(checkStorage, value.id)
+                    setCheck(value)
+                    setPlan(null)
+                  } else {
+                    setCheck(null)
+                    setPlan(value)
+                    setSavedPlanId(value.id)
+                    setHistoryRevision((current) => current + 1)
+                  }
                   setBatch(null)
                   setResult(null)
                   setResultId('')
                 })
               }}
             >
-              <fieldset disabled={busy || !!plan}>
+              <fieldset disabled={busy || !!plan || checking(check)}>
                 <legend>固定任务，{current.task_name}</legend>
                 <div className="registry-form">
                   <label>
@@ -494,6 +606,8 @@ export default function ResourceEvaluationPanel({ resource, busy, onBusy, showNo
                     className="button secondary"
                     disabled={busy || active(batch)}
                     onClick={() => {
+                      setCheck(null)
+                      sessionStorage.removeItem(checkStorage)
                       setPlan(null)
                       setBatch(null)
                       setResult(null)

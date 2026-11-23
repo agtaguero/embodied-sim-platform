@@ -34,6 +34,10 @@ class ResourceEvaluationService:
         self.bindings = ResourceEvaluationBindings(composed, manager.directory, capacity=manager.compute_lock,
                                                    worker_active=self._worker_active)
         self.lock = threading.RLock()
+        from local_platform.persistence.business_queue import for_capacity
+        from .plan_checks import PlanChecks
+        queue = for_capacity(manager.compute_lock)
+        self.plan_checks = PlanChecks(self, queue) if queue is not None else None
         with self.store.lock, self.store.db:
             local_schema(self.store.db, """
                 CREATE TABLE IF NOT EXISTS evaluation_plans (
@@ -50,9 +54,13 @@ class ResourceEvaluationService:
         self.manager.compute_lock.assert_owner()
         self.bindings.leases.start()
         self._recover_pins()
+        if self.plan_checks is not None:
+            self.plan_checks.start()
 
     def close(self):
         # Manager joins evaluation workers before releasing this staging owner.
+        if self.plan_checks is not None:
+            self.plan_checks.close()
         self.bindings.leases.close()
 
     def _worker_active(self, run_id):
@@ -113,14 +121,14 @@ class ResourceEvaluationService:
             "defaults": {"instruction_text": "Push the cube to the goal marker.", "instruction_locale": "en", "policy_seed": 42},
             "source_kind": SOURCE, "comparison_scope": "custom_fixed_instance", "official_benchmark_score": False}
 
-    def _build(self, request):
+    def _build(self, request, *, check_id=None, target_sha=None):
         from .contract import build_contract
         spec = ResourceEvaluationRequest.model_validate(request)
         request = spec.model_dump(mode="json")
         model = self.manager.models.model(spec.model_id)
         if model.get("model_kind") != "vision_language_action" or model.get("status") != "READY":
             raise HTTPException(409, "固定实例评估需要已验证READY公开VLA模型")
-        execution, fixed, receipt = self._execution_model(spec.model_id)
+        execution, fixed, receipt = self._execution_model(spec.model_id, check_id=check_id, target_sha=target_sha)
         resource_binding = self.bindings.freeze(request["instances"], execution)
         members, cases = [], []
         for index, item in enumerate(resource_binding["instances"]):
@@ -169,10 +177,12 @@ class ResourceEvaluationService:
             "resource_binding": resource_binding, "execution": execution, "_members": members,
             **({"_cloud_preflight": receipt} if receipt is not None else {})}
 
-    def _execution_model(self, model_id):
+    def _execution_model(self, model_id, *, check_id=None, target_sha=None):
         if getattr(self.manager, "cluster_execution", None) is not None:
             from .cluster import freeze_execution
             try:
+                if check_id is not None:
+                    return freeze_execution(self, model_id, source=check_id, target_sha=target_sha)
                 return freeze_execution(self, model_id)
             except (OSError, ValueError, RuntimeError) as exc:
                 raise HTTPException(409, "目标镜像固定实例预检不可用：" + str(exc)[-1000:]) from exc
@@ -187,30 +197,47 @@ class ResourceEvaluationService:
             return {"status": "BLOCKED", "reasons": [str(exc.detail)], "official_benchmark_score": False}
         return {k: v for k, v in value.items() if not k.startswith("_") and k not in {"resource_binding", "execution"}}
 
-    def create_plan(self, request, key=None):
+    def create_plan(self, request, key=None, *, check_id=None, target_sha=None):
         self._key(key)
         request = ResourceEvaluationRequest.model_validate(request).model_dump(mode="json")
         request_sha = digest({"source_kind": SOURCE, "request": request})
-        with self.lock:
-            if key:
-                with self.store.lock:
-                    old = self.store.db.execute("SELECT id,request_sha256 FROM evaluation_plans WHERE idempotency_key=?", (key,)).fetchone()
-                if old:
-                    if old["request_sha256"] != request_sha:
-                        raise HTTPException(409, "同一幂等键不能冻结不同计划")
-                    return self.get_plan(old["id"])
-            value = self._build(request)
-            value.update(id=uuid.uuid4().hex[:16], created_at=now())
-            value["plan_sha256"] = digest(value)
-            self.bindings.pin_plan(value)
-            try:
-                with self.store.lock, self.store.db:
-                    self.store.db.execute("INSERT INTO evaluation_plans VALUES(?,?,?,?,?)",
-                        (value["id"], value["created_at"], json.dumps(value, ensure_ascii=False, allow_nan=False), key, request_sha))
-            except BaseException:
-                self.bindings.release("plan", value["id"])
-                raise
-            return self.get_plan(value["id"])
+        if key and self.plan_checks is not None and check_id is None:
+            self.plan_checks.check_key(key, digest(request))
+        def previous():
+            row = self.store.db.execute("SELECT id,request_sha256 FROM evaluation_plans WHERE idempotency_key=?", (key,)).fetchone()
+            if row and row["request_sha256"] != request_sha:
+                raise HTTPException(409, "同一幂等键不能冻结不同计划")
+            return row
+
+        if key:
+            with self.store.lock, self.store.db:
+                old = previous()
+                if old and check_id is not None:
+                    self.plan_checks.complete(self.store.db, check_id, old["id"])
+            if old:
+                return self.get_plan(old["id"])
+        value = self._build(request, check_id=check_id, target_sha=target_sha)
+        if target_sha is not None:
+            from .cluster import current_target
+            if current_target(self, request["model_id"]) != target_sha:
+                raise HTTPException(409, "计划校验期间模型资格或目标镜像已改变")
+        value.update(id=uuid.uuid4().hex[:16], created_at=now())
+        value["plan_sha256"] = digest(value)
+        self.bindings.pin_plan(value)
+        try:
+            with self.store.lock, self.store.db:
+                saved = self.store.db.execute("""INSERT INTO evaluation_plans VALUES(?,?,?,?,?)
+                    ON CONFLICT(idempotency_key) DO NOTHING RETURNING id""",
+                    (value["id"], value["created_at"], json.dumps(value, ensure_ascii=False, allow_nan=False), key, request_sha)).fetchone()
+                plan_id = saved[0] if saved else previous()["id"]
+                if check_id is not None:
+                    self.plan_checks.complete(self.store.db, check_id, plan_id)
+        except BaseException:
+            self.bindings.release("plan", value["id"])
+            raise
+        if saved is None:
+            self.bindings.release("plan", value["id"])
+        return self.get_plan(plan_id)
 
     def _new_run(self, plan, member, batch_id):
         binding = deepcopy(member["execution_binding"])
@@ -227,13 +254,12 @@ class ResourceEvaluationService:
         if getattr(self.manager, "cluster_execution", None) is not None:
             if "cluster" not in plan["execution"] or "_cloud_preflight" not in plan:
                 raise HTTPException(409, "本机历史计划不能用于云端执行，请重新创建目标镜像计划")
-            current, fresh, _ = self._execution_model(plan["model_id"])
+            from .cluster import verify_execution
+            try:
+                current, fresh, _ = verify_execution(self, plan["model_id"], plan["_cloud_preflight"])
+            except (OSError, KeyError, ValueError, RuntimeError) as exc:
+                raise HTTPException(409, "目标镜像预检证据不可用，请重新创建计划：" + str(exc)[-650:]) from exc
             self.bindings.verify(plan, execution=current)
-            receipt = plan["_cloud_preflight"]
-            attempt = self.manager.cluster_execution.executor.store.get(receipt["attempt_id"])
-            if (attempt["state"] != "succeeded" or not attempt["cleanup_complete"]
-                    or attempt["result_sha256"] != receipt["result_sha256"]):
-                raise HTTPException(409, "目标镜像预检证据不可用，请重新创建计划")
         else:
             self.bindings.verify(plan, lease=lease)
             fresh = self.manager.models.evaluation_binding(plan["model_id"])

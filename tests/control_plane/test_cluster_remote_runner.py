@@ -97,6 +97,44 @@ def test_changed_artifact_or_published_path_is_rejected(remote):
         handle.wait()
 
 
+def test_fixed_model_preflight_reuse_verifies_seal_current_owner_and_qualification(remote, monkeypatch):
+    from local_platform.cluster_execution.artifacts import digest
+    from local_platform.resource_evaluation import cluster as evaluation
+
+    runner, store = remote
+    profile = SimpleNamespace(id='example', image='local/fixture@sha256:'+'b'*64, sha256='a'*64)
+    target = {'profile_id': profile.id, 'profile_sha256': profile.sha256, 'image_digest': profile.image}
+    model = {'manifest_sha256': 'e'*64, 'weights_sha256': 'c'*64}
+    proof = {'model': model,'qualification_sha256': 'd'*64}
+    body = {'status':'succeeded','cleanup_complete': True,'execution': {'cluster': target},
+            'policy': {'model_id':'fixed','model_manifest_sha256':model['manifest_sha256'],
+                       'weights_sha256':model['weights_sha256']}}
+    seal = sealed_probe_result
+    def finish(config, identity):
+        return seal(config, identity, output_files={'attempt-result.json':body})
+    monkeypatch.setattr(__name__+'.sealed_probe_result', finish)
+    original = evaluation.PREFLIGHT_SCOPE
+    handle = runner.begin(original, 'frozen-plan', evaluation.PREFLIGHT, {})
+    row = store.rows[0]
+    row['envelope'].update(handler=evaluation.PREFLIGHT, profile_sha256=profile.sha256, image_digest=profile.image)
+    row['result_sha256']=digest(row['result'])
+    receipt={'attempt_id':handle.attempt_id,'result_sha256':row['result_sha256'],'qualification_sha256':proof['qualification_sha256']}
+    cluster=runner.service
+    assert evaluation._sealed_preflight(cluster,'fixed',profile,proof,receipt)==(body['execution'],body['policy'],receipt)
+    with pytest.raises(AttemptFenced,match='qualification'):
+        evaluation._sealed_preflight(cluster,'fixed',profile,{**proof,'qualification_sha256':'f'*64},receipt)
+    with pytest.raises(AttemptFenced,match='model inputs'):
+        evaluation._sealed_preflight(cluster,'other',profile,proof,receipt)
+    store.rows.append({**row,'attempt_id':'later','fencing_token':2})
+    with pytest.raises(AttemptFenced,match='superseded'):
+        evaluation._sealed_preflight(cluster,'fixed',profile,proof,receipt)
+    store.rows.pop()
+    with handle.wait() as result:
+        (result.directory/'result.json').write_bytes(b'changed')
+    with pytest.raises(ValueError,match='content'):
+        evaluation._sealed_preflight(cluster,'fixed',profile,proof,receipt)
+
+
 def test_superseded_attempt_cannot_promote_a_previous_result(remote, tmp_path):
     runner, store = remote
     result = runner.run('inspection', 'request-1', 'cli.resource_inspection', {'request': {}})
