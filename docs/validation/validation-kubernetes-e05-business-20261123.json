@@ -1,0 +1,50 @@
+{
+  "schema_version": "kubernetes-e05-business-validation.v1",
+  "date": "2026-11-23",
+  "baseline_commit": "dbcd8ad2192435e8f8e2538cbc31011be8431830",
+  "branch": "codex/k8s-e05-queue-integration",
+  "implementation_commits": [
+    "e1b568281c1ee4459b3f09206e411a3a8f8b0f2c",
+    "c385a90b5016929af9e1dde3671597ae2e08a87c"
+  ],
+  "environment": "Private PostgreSQL 16.15 Unix socket, separate test databases, domain roots and runtime HOMEs. The Kubernetes API in these business recovery tests was simulated.",
+  "commands": [
+    {
+      "command": ".venv/bin/python -B -m pytest -p no:cacheprovider -q -rs tests",
+      "result": "9378 passed, 1 skipped, 3 warnings in 730.47s (0:12:10)"
+    },
+    {
+      "command": ".runtimes/envs/libero/bin/python -B -m pytest --noconftest -p no:cacheprovider -q -rs tests/native_execution/test_libero_metric_reference.py",
+      "result": "2 passed, 14 warnings in 1.11s"
+    },
+    {
+      "command": "bash scripts/dev/test_postgres.sh",
+      "result": "38 passed, 1 warning in 48.31s"
+    },
+    {
+      "command": "pytest tests/control_plane/test_control_plane_layout.py tests/control_plane/test_postgres_business_queue.py",
+      "result": "14 passed, 1 warning in 12.34s"
+    }
+  ],
+  "default_interpreter_skips": [
+    "SKIPPED [1] tests/native_execution/test_libero_metric_reference.py:12: Complete LIBERO metric test needs the dedicated native environment"
+  ],
+  "checks": [
+    "Native execution with three streams rolls back every Run, stream and charge when capacity is two. The original HTTP action accepts all three with capacity three.",
+    "Original generation, acquisition and batch HTTP actions compete with v2 tasks for the same project and global counters. Over-capacity returns 429 QUEUE_FULL without a new source row or a staged input copy.",
+    "All nine domain lanes and staging reservations have durable admission records. Reconciliation repairs incorrect counters from the database, expires queue deadlines, and reflects the outcome in the original domain rows.",
+    "A replacement dispatch owner reattaches the accepted child attempt. Scope, Pod UID and fence survive controller exit. The successful case reads sealed result bytes, the cancelled case refuses late completion. The standalone orchestrator consumes a domain row and refuses an unqualified run.",
+    "Run/stream, qualification, external validation and composition retain their native identities and eligibility rules."
+  ],
+  "observed_failures": [
+    {
+      "commit": "e1b568281c1ee4459b3f09206e411a3a8f8b0f2c",
+      "result": "1 failed, 9377 passed, 1 skipped, 3 warnings in 749.62s (0:12:29)",
+      "cause": "The package import graph included a cycle through persistence/business_queue.py and cluster_execution.models. Shared execution exceptions now live below both packages; the original architecture test was kept."
+    }
+  ],
+  "boundaries": [
+    "This batch exercises PostgreSQL plus simulated Pod callbacks. E05 real single-host kind worker lease evidence is recorded separately.",
+    "Target GPU nodes, multiple physical machines, production storage and production migration were not exercised."
+  ]
+}
