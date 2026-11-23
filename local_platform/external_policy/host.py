@@ -58,6 +58,7 @@ class SessionHost:
         self.stopped = threading.Event()
         self.records, self.processes, self.deadlines = {}, {}, {}
         self.lifetimes = {}
+        self.saved_stop_intents = {}
         self.threads = []
         self.max_sessions = config.get('max_active_sessions', 8)
         self.max_records = config.get('max_session_records', 10000)
@@ -277,12 +278,14 @@ class SessionHost:
             record['error'] = error
         # EOF asks the independent supervisor to reclaim its entire child tree.
         # Only its bound durable receipt (or never-authorized proof) can release.
-        try:
-            self._save(record)
-        except OSError:
-            # A journal/storage failure cannot exempt a worker from its TTL.
-            # A terminal receipt still requires the final durable write below.
-            pass
+        intent = (record['terminal_intent'], record.get('error'))
+        if self.saved_stop_intents.get(identifier) != intent:
+            try:
+                self._save(record)
+                self.saved_stop_intents[identifier] = intent
+            except OSError:
+                # Stop still proceeds. The next reconciliation retries the write.
+                self.saved_stop_intents.pop(identifier, None)
         fd = self.lifetimes.pop(identifier, None)
         if fd is not None:
             os.close(fd)
@@ -308,6 +311,7 @@ class SessionHost:
             return False
         record.clear()
         record.update(terminal)
+        self.saved_stop_intents.pop(identifier, None)
         self.deadlines.pop(identifier, None)
         self._remove_private_worker_files(identifier)
         return True

@@ -757,6 +757,43 @@ def test_reaped_worker_pid_is_never_used_to_signal_a_process_group(monkeypatch):
     assert not signals
 
 
+def test_pending_cleanup_retries_failed_journal_write_once(serve, monkeypatch):
+    host, control, config = serve(load_delay=30)
+    config['lease_seconds'] = 15
+    identifier = uuid.uuid4().hex
+    control.create(identifier, session_request(config))
+    supervisor = until(lambda: host.processes.get(identifier))
+    os.kill(supervisor.pid, signal.SIGSTOP)
+    try:
+        with host.lock:
+            save = host._save
+            writes = []
+
+            def persist(record):
+                if record.get('terminal_intent'):
+                    writes.append(record['terminal_intent'])
+                    if len(writes) == 1:
+                        raise OSError('temporary journal write failure')
+                save(record)
+
+            monkeypatch.setattr(host, '_save', persist)
+            assert not host._terminal(identifier, 'CLOSED')
+            assert 'terminal_intent' not in read_private(host._path(identifier))
+            for _ in range(4):
+                assert not host._terminal(identifier, 'CLOSED')
+            assert read_private(host._path(identifier))['terminal_intent'] == 'CLOSED'
+            assert writes == ['CLOSED', 'CLOSED']
+            for _ in range(2):
+                assert not host._terminal(identifier, 'FAILED', 'worker_failed')
+            intent = read_private(host._path(identifier))
+            assert intent['terminal_intent'] == 'CLOSED' and intent['error'] == 'worker_failed'
+            assert writes == ['CLOSED', 'CLOSED', 'CLOSED']
+    finally:
+        os.kill(supervisor.pid, signal.SIGCONT)
+    until(lambda: control.query(identifier)['state'] == 'CLOSED')
+    assert identifier not in host.processes
+
+
 def test_slow_cleanup_of_one_session_does_not_block_other_sessions(serve):
     host, control, config = serve(load_delay=30)
     # The paused supervisor deliberately exceeds a cleanup request budget.
