@@ -7,6 +7,9 @@ export interface RuntimeInspection {
   stale: boolean
   refreshing: boolean
   error: string | null
+  task_id?: string
+  phase?: string
+  deadline_at?: string
 }
 export interface Backend {
   id: string

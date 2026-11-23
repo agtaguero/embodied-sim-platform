@@ -26,7 +26,7 @@ type Choice = {
   validation_target_episodes?: number
   validation_note?: string
 }
-type Options = { items: Choice[]; lease_seconds: number }
+type Options = { items: Choice[]; lease_seconds: number; checks?: { task_id: string; phase: string; refreshing: boolean }[] }
 type Capture = {
   id: string
   token?: string
@@ -159,6 +159,7 @@ export default function CaptureCenter({
 }: { initialRecipe?: string; instance?: Reference } = {}) {
   const [options, setOptions] = useState<Options | null>(null)
   const [selected, setSelected] = useState('')
+  const selectionTouched = useRef(false)
   const [arm, setArm] = useState('single')
   const [gripper, setGripper] = useState(1)
   const [angularAxis, setAngularAxis] = useState(2)
@@ -208,24 +209,33 @@ export default function CaptureCenter({
   useEffect(() => {
     if (isComposed) return
     let disposed = false
-    void api<Options>('/capture-options')
-      .then((value) => {
+    selectionTouched.current = false
+    let initialized = false
+    let timer: number | undefined
+    const readOptions = async () => {
+      try {
+        const value = await api<Options>('/capture-options')
         if (disposed) return
         setOptions(value)
+        const pending = value.checks?.some((check) => check.refreshing)
         const first = initialRecipe
           ? value.items.find((item) => item.id === initialRecipe)
-          : value.items.find((item) => item.available) || value.items[0]
+          : value.items.find((item) => item.available) || (!pending && value.items[0])
         if (!first && initialRecipe) setError('所选任务未登记原生采集入口')
-        if (first) {
+        if (!initialized && !selectionTouched.current && first) {
           setSelected(first.id)
           setArm(first.controls.arms[0])
+          initialized = true
         }
-      })
-      .catch((e) => {
+        if (pending) timer = window.setTimeout(readOptions, 1200)
+      } catch (e) {
         if (!disposed) setError(String(e))
-      })
+      }
+    }
+    void readOptions()
     return () => {
       disposed = true
+      if (timer !== undefined) window.clearTimeout(timer)
     }
   }, [isComposed, initialRecipe])
   useEffect(() => {
@@ -699,11 +709,15 @@ export default function CaptureCenter({
       )}
       {!running && (
         <div className="capture-setup">
+          {options?.checks?.filter((check) => check.refreshing).map((check) =>
+            <p role="status" key={check.task_id}>正在核对采集能力 · {check.phase} · {check.task_id}</p>
+          )}
           <label className="field">
             原生任务
             <select
               value={selected}
               onChange={(e) => {
+                selectionTouched.current = true
                 setSelected(e.target.value)
                 const item = options?.items.find((x) => x.id === e.target.value)
                 setArm(item?.controls.arms[0] || 'single')

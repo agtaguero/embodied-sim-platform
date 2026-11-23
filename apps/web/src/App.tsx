@@ -241,9 +241,11 @@ export default function App() {
   const checkEnvironment = async () => {
     setCheckingEnvironment(true)
     try {
-      await api<SystemInfo>('/system?refresh=true')
+      const result = await api<SystemInfo>('/system?refresh=true')
+      const check = result.runtime_inspection
+      showNotice(check?.refreshing ? `已提交环境检查 ${check.task_id || ''}，可稍后回来查看` :
+        check?.error || '运行环境检查已完成，请查看各任务的就绪状态', !!check?.error)
       await refresh()
-      showNotice('运行环境检查已完成，请查看各任务的就绪状态')
     } catch (error) {
       await refresh()
       showNotice(error instanceof Error ? error.message : '环境检查失败', true)
@@ -592,8 +594,9 @@ export default function App() {
                           <div>
                             <h2>环境就绪</h2>
                             <p>
-                              {inspectionPending
-                                ? '尚未检查'
+                              {system.runtime_inspection?.refreshing
+                                ? `正在检查 · ${system.runtime_inspection.task_id || ''}`
+                                : inspectionPending ? '尚未检查'
                                 : system.runtime_inspection?.checked_at
                                   ? `检查于 ${formatTime(system.runtime_inspection.checked_at)}`
                                   : '已登记的运行时'}
@@ -601,10 +604,10 @@ export default function App() {
                           </div>
                           <button
                             className="button secondary compact"
-                            disabled={checkingEnvironment}
+                            disabled={checkingEnvironment || system.runtime_inspection?.refreshing}
                             onClick={() => void checkEnvironment()}
                           >
-                            {checkingEnvironment ? '检查中…' : '重新检查'}
+                            {checkingEnvironment || system.runtime_inspection?.refreshing ? '检查中…' : '重新检查'}
                           </button>
                         </div>
                         <ul className="readiness-list">

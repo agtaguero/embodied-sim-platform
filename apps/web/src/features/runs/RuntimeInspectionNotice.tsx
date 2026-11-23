@@ -23,6 +23,7 @@ export default function RuntimeInspectionNotice({
                 ? '上次环境检查'
                 : '运行环境尚未检查'}
         </strong>
+        {status?.task_id && <span>任务 {status.task_id} · {status.phase}</span>}
         {(status?.error || checked) && (
           <span>
             {status?.error && `：${status.error}`}

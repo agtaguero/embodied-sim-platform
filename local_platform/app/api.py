@@ -5,7 +5,7 @@ import os
 import threading
 import uuid
 from pathlib import Path
-from fastapi import HTTPException
+from fastapi import HTTPException, Response
 from local_platform.benchmarks.catalog import ACTIVE_BENCHMARKS
 from local_platform.version import VERSION
 from local_platform.runs.codec import encode
@@ -38,8 +38,11 @@ def mount_platform_api(app, manager, generation):
 
 
     @app.get("/api/system")
-    def system(refresh: bool = False):
-        return manager.inspect_display(refresh)[1]
+    def system(response: Response, refresh: bool = False):
+        info = manager.inspect_display(refresh)[1]
+        if refresh and info["runtime_inspection"].get("task_id") and info["runtime_inspection"]["refreshing"]:
+            response.status_code = 202
+        return info
 
 
     @app.get("/api/settings")

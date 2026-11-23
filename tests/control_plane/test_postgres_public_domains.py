@@ -3,6 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager
 from dataclasses import asdict, replace
+from pathlib import Path
 import json
 import secrets
 import os
@@ -86,6 +87,43 @@ def test_concurrent_frozen_plan_replays_across_public_replicas(public_replicas, 
                   "UPDATE remote_model_qualifications SET model_id=model_id"):
         with pytest.raises(InsufficientPrivilege):
             b.app.state.protocol.store.db.execute(query)
+
+
+def test_runtime_display_request_survives_replica_changes_and_coalesces(public_environment, tmp_path, monkeypatch):
+    path = Path(os.environ["SIM_PLATFORM_CLUSTER_CONFIG"])
+    config = json.loads(path.read_bytes())
+    profile = config["profiles"][0]
+    profile["handlers"] = sorted(set(profile["handlers"]) | {"runtime.probe"})
+    config["routes"]["runtime_inspection"] = profile["id"]
+    path.write_text(json.dumps(config))
+
+    def replica(name):
+        monkeypatch.setenv("SIM_PLATFORM_DATA", str(tmp_path / name))
+        return TestClient(create_api(), headers=public_environment)
+
+    with replica("first") as first, replica("second") as second:
+        assert first.get("/api/system").json()["runtime_inspection"]["state"] == "unchecked"
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(lambda api: api.get("/api/system?refresh=true"), (first, second)))
+        assert [r.status_code for r in responses] == [202, 202], [r.text for r in responses]
+        queued = responses[0].json()["runtime_inspection"]
+        assert queued == responses[1].json()["runtime_inspection"]
+        assert queued["phase"] == "QUEUED" and queued["refreshing"] and queued["deadline_at"]
+        assert queued["checked_at"] is None and queued["attempt_id"] is None
+        task = queued["task_id"]
+        store = first.app.state.protocol.store
+        with store.unit_of_work(read_only=True):
+            assert store.db.execute("SELECT count(*) FROM tasks WHERE scope='runtime_inspection'").fetchone()[0] == 1
+    with replica("restarted") as restarted:
+        assert restarted.get("/api/system").json()["runtime_inspection"] == queued
+        revision = restarted.get(f"/api/v2/tasks/{task}").json()["revision"]
+        cancelled_command = restarted.post(f"/api/v2/tasks/{task}/cancel", json={"expected_revision": revision},
+                                           headers={"Idempotency-Key": "cancel-display"})
+        assert cancelled_command.status_code == 202, cancelled_command.text
+        cancelled = restarted.get("/api/system").json()["runtime_inspection"]
+        assert cancelled["phase"] == "CANCELLED" and cancelled["error"] and not cancelled["refreshing"]
+        retried = restarted.get("/api/system?refresh=true")
+        assert retried.status_code == 202 and retried.json()["runtime_inspection"]["task_id"] != task
 
 
 def test_native_comparison_lists_an_empty_postgres_workspace(public_replicas):

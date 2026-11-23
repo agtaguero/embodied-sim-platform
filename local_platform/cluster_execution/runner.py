@@ -348,6 +348,15 @@ class RemoteWorkerRunner:
         if not self.object_backed and (not self.configuration.controller_input_root or not self.configuration.controller_output_root):
             raise ValueError('Automatic remote routes require explicit controller input/output PVC mounts')
 
+    def accept_object_task(self, scope, run_id, handler, invocation, profile, inputs):
+        """Persist a reserved request; the controller may bind its first attempt later."""
+        from .artifact_store.bundles import freeze_inputs
+        payload = freeze_inputs(self.executor.artifacts, inputs, invocation,
+                                storage_mib=profile.resources.ephemeral_storage_mib)
+        request = self.executor.frozen_request(handler=handler, payload=payload, profile_id=profile.id)
+        receipt = self.executor.store.accept_task(scope, run_id, document_digest([scope, run_id]), request)
+        return receipt["task_id"], payload["input_subdirectory"]
+
     def begin(self, scope, run_id, handler, invocation, *, inputs=None, route=None, profile=None):
         if profile is not None:
             from .configuration import ClusterProfile
@@ -377,12 +386,8 @@ class RemoteWorkerRunner:
                 return self._bound_handle(retained["id"], spec["payload"]["input_subdirectory"])
         with queue.reserve("task:" + scope, run_id, queue_wait_seconds=profile.budget("queue_wait_seconds", None)) if queue is not None else nullcontext():
             if self.object_backed:
-                from .artifact_store.bundles import freeze_inputs
-                payload = freeze_inputs(self.executor.artifacts, inputs, invocation,
-                                        storage_mib=profile.resources.ephemeral_storage_mib)
-                request = self.executor.frozen_request(handler=handler, payload=payload, profile_id=profile.id)
-                receipt = store.accept_task(scope, run_id, document_digest([scope,run_id]), request)
-                return self._bound_handle(receipt["task_id"], payload["input_subdirectory"])
+                task_id, bundle = self.accept_object_task(scope, run_id, handler, invocation, profile, inputs)
+                return self._bound_handle(task_id, bundle)
             return self._stage(scope, run_id, handler, invocation, inputs, profile)
 
     def _bound_handle(self, task_id, bundle):

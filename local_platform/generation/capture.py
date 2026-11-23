@@ -138,12 +138,13 @@ class CaptureService:
             raise errors[0]
 
     def options(self):
-        items = self.catalog()["items"]
+        catalog = self.catalog()
+        items = catalog["items"]
         return {"items": [{"id": r["id"], "task_id": r["task_id"], "available": r.get("available", False),
                            "reason": r.get("reason"), "backend_id": r["backend_id"],
                            "capture_backend": r.get("capture_backend", "portable"),
                            "controls": r.get("controls", controls("portable"))} for r in items],
-                "protocol": PROTOCOL, "lease_seconds": LEASE_SECONDS,
+                "protocol": PROTOCOL, "lease_seconds": LEASE_SECONDS, "checks": catalog.get("checks", []),
                 "devices": ["keyboard_mouse", "gamepad", "external"],
                 "external_device_status": "protocol_available_hardware_not_validated"}
 

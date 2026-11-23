@@ -183,28 +183,39 @@ def catalog(service):
         groups = {}
         for row in declarations:
             groups.setdefault('capture.' + row['capture_backend'], []).append(row)
-        items = []
+        items, checks = [], []
         for route, declared in groups.items():
             try:
                 profile = cluster.profile_for('capture', route=route)
-                verified = RemoteWorkerRunner(cluster).run('capture_catalog', 'catalog-' + uuid.uuid4().hex,
-                    'capture.catalog', {'recipe_ids': [row['id'] for row in declared]},
-                    route=route, cancelled=service.stop.is_set)
-                try:
-                    result = verified.result
-                    if (result.get('cluster') != {'image_digest': profile.image, 'profile_sha256': profile.sha256}
-                            or {row['id'] for row in result['items']} != {row['id'] for row in declared}):
-                        raise ValueError('目标镜像的录制声明或 profile 身份不一致')
-                    items.extend(result['items'])
-                finally:
-                    verified.handle.cleanup_inputs()
+                invocation = {'recipe_ids': [row['id'] for row in declared]}
+                probes = getattr(cluster, 'display_probes', None)
+                if probes is None:
+                    with RemoteWorkerRunner(cluster).run('capture_catalog', 'catalog-' + uuid.uuid4().hex,
+                            'capture.catalog', invocation, route=route, cancelled=service.stop.is_set) as verified:
+                        result = verified.result
+                        verified.handle.cleanup_inputs()
+                else:
+                    status, result = probes.observe('capture_catalog', 'capture.catalog', invocation, route=route,
+                                                    start=True, max_age=60)
+                    checks.append(dict(status, route=route))
+                    if result is None:
+                        items.extend({**row, 'available': False, 'dependencies_available': False,
+                                      'reason': status.get('error') or '正在核对目标镜像的采集能力',
+                                      'validation_status': 'pending' if status['refreshing'] else 'unavailable'}
+                                     for row in declared)
+                        continue
+                if (result.get('cluster') != {'image_digest': profile.image, 'profile_sha256': profile.sha256}
+                        or {row['id'] for row in result['items']} != {row['id'] for row in declared}):
+                    raise ValueError('目标镜像的录制声明或 profile 身份不一致')
+                items.extend(result['items'])
             except (ValueError, RuntimeError, HTTPException) as exc:
                 reason = str(getattr(exc, 'detail', exc))[:300]
                 items.extend({**row, 'available': False, 'dependencies_available': False,
                               'reason': '目标镜像录制目录不可用：' + reason,
                               'validation_status': 'unavailable'} for row in declared)
-        value = {'items': items, 'verification_scope': 'DISPLAY_SNAPSHOT', 'execution_backend': 'kubernetes'}
-        service.cluster_catalog_cache = {'key': key, 'time': time.monotonic(), 'value': deepcopy(value)}
+        value = {'items': items, 'verification_scope': 'DISPLAY_SNAPSHOT', 'execution_backend': 'kubernetes', 'checks': checks}
+        if not any(check['refreshing'] for check in checks):
+            service.cluster_catalog_cache = {'key': key, 'time': time.monotonic(), 'value': deepcopy(value)}
         return value
 
 

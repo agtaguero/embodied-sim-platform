@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from functools import cached_property
 import os
 from pathlib import Path
 import threading
@@ -13,6 +14,14 @@ from local_platform.read_cache import ReadCache
 
 class ClusterService:
     close_after_manager = True
+    @cached_property
+    def display_probes(self):
+        from .display_probes import DisplayProbes
+        return DisplayProbes(self) if (
+            getattr(self.executor, "reads_published_only", False) is True
+            and self.executor.configuration.artifact_backend == "s3"
+        ) else None
+
     def __init__(self, executor, *, interval=1.0):
         self._native_model_catalogs = ReadCache(max_entries=8)
         self.executor = executor

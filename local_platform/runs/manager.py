@@ -106,8 +106,11 @@ class Manager:
                     from local_platform.cluster_execution.runner import RemoteWorkerRunner
                     inspected = RemoteWorkerRunner(cluster).run("runtime_inspection", "runtime-" + uuid.uuid4().hex,
                         "runtime.probe", {"config": {}}, route="runtime_inspection", cancelled=self.stop.is_set)
-                    catalog, system = inspected.result["catalog"], inspected.result["system"]
-                    inspected.handle.cleanup_inputs()
+                    try:
+                        catalog, system = inspected.result["catalog"], inspected.result["system"]
+                        inspected.handle.cleanup_inputs()
+                    finally:
+                        inspected.close()
                 else:
                     catalog = runtimes.get_catalog(config)
                     system = runtimes.probe_system(config)
@@ -136,10 +139,23 @@ class Manager:
         a manifest catalog explicitly marked unchecked; strict callers retain
         inspect(), including its normal expiry and explicit cache invalidation.
         """
-        if refresh:
-            self.inspect(refresh=True)
         config = self.config()
         key = json.dumps(config, sort_keys=True)
+        cluster = getattr(self, "cluster_execution", None)
+        probes = getattr(cluster, "display_probes", None)
+        status_update, published = {}, None
+        if probes is not None:
+            try:
+                status_update, published = probes.observe(
+                    "runtime_inspection", "runtime.probe", {"config": {}}, route="runtime_inspection",
+                    fingerprint=config, start=refresh, refresh=refresh, max_age=30,
+                )
+            except ValueError as error:
+                if refresh:
+                    raise HTTPException(422, str(error)) from error
+                status_update = {"error": str(error), "refreshing": False}
+        elif refresh:
+            self.inspect(refresh=True)
         with self.display_lock:
             with self.cache_lock:
                 needs_cold = not (self.cached is not None and self.cached_config == key)
@@ -164,6 +180,12 @@ class Manager:
                           "checked_at": self.inspection_checked_at if checked else None,
                           "stale": bool(checked and time.monotonic() - self.cached[0] > 30),
                           "refreshing": self.inspection_pending == key, "error": error}
+                if status_update:
+                    if published is not None:
+                        catalog, system = published["catalog"], published["system"]
+                        status["checked_at"] = status_update["checked_at"]
+                    status.update({k: v for k, v in status_update.items() if k != "checked_at"})
+                    status["state"] = "error" if status["error"] else "checked" if status["checked_at"] else "unchecked"
                 system["runtime_inspection"] = status
                 for item in catalog:
                     item["runtime_inspection"] = deepcopy(status)
