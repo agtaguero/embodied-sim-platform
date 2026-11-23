@@ -1,5 +1,6 @@
 """Fixed CPU dataset import/download entry point, supervised by the Pod worker."""
 import os
+import base64
 from pathlib import Path
 import sys
 import threading
@@ -15,7 +16,8 @@ def transfer(request):
             raise ValueError("Invalid dataset download contract")
         export_dataset(Path(request["directory"]), Path(request["output"]))
         return {"ok": True}
-    if operation != "import" or set(request) != {"operation", "archive", "output", "import_id", "families", "aliases"}:
+    if (operation != "import" or set(request) - {"initial_preview"} != {"operation", "archive", "output", "import_id", "families", "aliases"}
+            or type(request.get("initial_preview", False)) is not bool):
         raise ValueError("Invalid dataset import contract")
     from local_platform.generation.worker import constrain_import_memory
     from local_platform.generation_control.records import GenerationRecords
@@ -34,7 +36,38 @@ def transfer(request):
     lease = SimpleNamespace(child_environment=lambda environment: dict(environment),
                             pass_fds=(), assert_current=lambda: None)
     manifest = service._import_archive(Path(request["archive"]), request["import_id"], lease)
-    return {"ok": True, "manifest": manifest, "families": service._families(), "aliases": service._family_aliases()}
+    result = {"ok": True, "manifest": manifest, "families": service._families(), "aliases": service._family_aliases()}
+    if request.get("initial_preview"):
+        result["initial_preview"] = initial_preview(service.datasets / manifest["id"], manifest)
+    return result
+
+
+def initial_preview(directory, manifest):
+    """Seal the first short RGB episode with its import, within a fixed byte budget."""
+    from local_platform.generation_control.preview import EpisodePreview, MAX_SEGMENT_FRAMES
+    from local_platform.native.content import safe_path
+
+    entry = manifest["episodes"][0]
+    index = read_json(safe_path(directory, entry["path"]))
+    if index["T"] + 1 > MAX_SEGMENT_FRAMES or index["uncompressed_bytes"] > 2 * 1024**2:
+        return None
+    reader = EpisodePreview(SimpleNamespace(dataset_directory=lambda _: directory, dataset=lambda _: manifest))
+    episode = entry["candidate_id"]
+    info = reader.details(manifest["id"], episode)
+    images = info["image_keys"]
+    if not images:
+        return None
+    field = images[0]
+    frames, total = [], 0
+    for number in range(info["frames"]):
+        raw = reader.frame(manifest["id"], episode, number, field)
+        total += len(raw)
+        if total > 32 * 1024:
+            return None
+        frames.append(base64.b64encode(raw).decode("ascii"))
+    return {"dataset_sha256": manifest["sha256"], "episode_id": episode,
+            "index_sha256": index["sha256"], "array_sha256": index["array_sha256"],
+            "field": field, "image_keys": images, "frames": frames}
 
 
 def main():

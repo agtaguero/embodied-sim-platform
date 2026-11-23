@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 
 from fastapi import Header, HTTPException, Query, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from local_platform.data_assets.dataset import MAX_BYTES
 from local_platform.persistence.business_queue import with_dispatch_receipt
@@ -108,11 +108,21 @@ def mount_generation_api(app, service):
                         pending.clear()
                 await asyncio.to_thread(lambda: (stream.write(pending), stream.flush()))
                 try:
+                    if request.headers.get("prefer", "").lower() == "respond-async" and service.import_requests is not None:
+                        receipt = await asyncio.to_thread(service.import_requests.submit, path, request.headers.get("idempotency-key"))
+                        return JSONResponse(receipt, status_code=200 if receipt["status"] in {"READY","FAILED"} else 202,
+                                            headers={"Location": receipt["status_url"]})
                     return await asyncio.to_thread(service.import_archive, path)
                 except (ValueError, KeyError, OSError) as exc:
                     raise HTTPException(422, str(exc)) from exc
             finally:
                 path.unlink(missing_ok=True)
+
+    @app.get("/api/dataset-imports/{request_id}")
+    def dataset_import_status(request_id: str):
+        if service.import_requests is None:
+            raise HTTPException(404, "此部署使用同步导入")
+        return service.import_requests.get(request_id)
 
     @app.get("/api/datasets/{dataset_id}")
     def dataset(dataset_id: str):

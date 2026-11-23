@@ -13,6 +13,7 @@ from .domain import DOMAIN_FILES
 def grant_api_role(credential, role):
     privileges = (
         "EXECUTE ON FUNCTION storage_admission_open()",
+        "SELECT,INSERT(request_id,task_id,archive_sha256) ON dataset_import_requests",
         "SELECT,INSERT(id,version_id,request_sha,profile_sha,document) ON asset_inspection_requests",
         "INSERT,UPDATE(document),DELETE ON sim_resources.asset_inspections",
         "INSERT,UPDATE(document) ON sim_resources.asset_inspection_cleanup",
@@ -110,6 +111,7 @@ def grant_controller_role(credential, role):
         for privilege in (
             "EXECUTE ON FUNCTION storage_admission_open()",
             "UPDATE(phase,document) ON asset_inspection_requests",
+            "UPDATE(dataset_id,registration_warning,error,retry_at,publication_deadline,preview) ON dataset_import_requests",
             "UPDATE(singleton) ON domain_authority",
             "UPDATE(holder,epoch,expires_at) ON controller_leases",
             "EXECUTE ON FUNCTION business_slots(text,integer,boolean),expire_domain_business_source(uuid)",

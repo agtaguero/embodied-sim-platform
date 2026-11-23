@@ -3,7 +3,7 @@ const assert = require('node:assert/strict'), {test} = require('node:test')
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm')
 const base = fs.readFileSync(path.join(__dirname, 'polling.test.cjs'), 'utf8'), holder = {exports: {}}
 const prefix = base.slice(0, base.indexOf("test('"))
-  .replace('const context = {', 'const context = {Error, fetch:api,')
+  .replace('const context = {', 'const context = {Error, fetch:api, crypto:require("node:crypto").webcrypto,')
 vm.runInNewContext(prefix + '\nmodule.exports = {harness,nodes,text};', {require,module:holder,__dirname,setImmediate,AbortController,URLSearchParams,console,Error})
 const {harness,nodes,text} = holder.exports
 const create = () => {
@@ -14,6 +14,30 @@ const create = () => {
 const select = (h, file) => nodes(h.tree).find(n=>n?.type==='input').props.onChange({target:{files:file?[file]:[]}})
 const submit = h => nodes(h.tree).find(n=>n?.type==='button').props.onClick()
 const zip = {name:'demo.zip',size:1024}
+
+test('accepted import polls its durable identity after refresh and never posts again', async () => {
+  const {h} = create()
+  select(h, zip); await h.flush(); submit(h); await h.flush()
+  const post = h.requests[0], id = 'import-' + 'f'.repeat(64)
+  assert.equal(post.init.headers.Prefer, 'respond-async')
+  assert.ok(post.init.headers['Idempotency-Key'])
+  post.resolve({ok:true,status:202,json:async()=>({id,task_id:'task',status:'QUEUED',status_url:'/api/dataset-imports/'+id})})
+  await h.flush()
+  assert.equal(new URLSearchParams(h.hash.split('?')[1]).get('import_id'), id)
+  const saved = h.hash
+  h.unmount()
+  const reload = harness('DataImportPanel.tsx', {routeHash:saved, showNotice(){}})
+  await reload.flush()
+  assert.equal(reload.requests[0].url, '/api/dataset-imports/'+id)
+  reload.requests[0].resolve({ok:true,json:async()=>({id,status:'RUNNING'})})
+  await reload.flush(); assert.match(text(reload.tree),/正在检查轨迹/)
+  await reload.advance(450)
+  reload.requests[1].resolve({ok:true,json:async()=>({id,status:'READY',dataset_id:'dataset-new'})})
+  await reload.flush()
+  assert.equal(new URLSearchParams(reload.hash.split('?')[1]).get('dataset_id'), 'dataset-new')
+  assert.ok(reload.requests.every(r=>r.init?.method !== 'POST'))
+  reload.unmount()
+})
 
 test('selecting a ZIP previews it; only explicit confirmation uploads once',async()=>{
   const {h,notices}=create()

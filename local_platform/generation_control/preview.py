@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import base64
 
 from fastapi import HTTPException, Query
 from fastapi.responses import Response
@@ -103,10 +104,34 @@ class EpisodePreview:
     def details(self, dataset_id, episode_id):
         if getattr(getattr(self.service, 'manager', None), 'cluster_execution', None) is not None:
             key, inputs, paths, stamps, metadata = self._remote_inputs(dataset_id, episode_id)
+            saved = self._import_preview(key, metadata, paths[2])
+            if saved:
+                return {'metadata': metadata, 'fields': metadata['arrays'], 'frames': metadata['T'] + 1,
+                        'image_keys': saved['image_keys']}
             return self.remote_details.get(key, lambda: self._remote('metadata', dataset_id, episode_id, inputs, paths, stamps))
         metadata, arrays = self.load(dataset_id, episode_id)
         return {'metadata': metadata, 'fields': metadata['arrays'], 'frames': metadata['T'] + 1,
                 'image_keys': self.image_keys(arrays)}
+
+    def _import_preview(self, key, index, array_path):
+        requests = getattr(self.service, 'import_requests', None)
+        if requests is None:
+            return None
+        from local_platform.cluster_execution.models import document_digest
+        from local_platform.native.content import file_digest
+        _, dataset, episode, manifest_sha, index_sha, array_sha, _, profile_sha = key
+        receipt = requests.preview(dataset)
+        if not receipt or receipt['profile_sha256'] != profile_sha:
+            return None
+        saved = receipt['content']
+        if receipt['sha256'] != document_digest(saved):
+            raise HTTPException(409, '导入时封存的预览摘要已改变')
+        if (saved['episode_id'], saved['dataset_sha256'], saved['index_sha256'], saved['array_sha256']) != (
+                episode, manifest_sha, index_sha, array_sha):
+            return None
+        if len(saved['frames']) != index['T'] + 1 or file_digest(array_path) != array_sha:
+            raise HTTPException(409, '预览与当前轨迹数组不一致')
+        return saved
 
     def _load(self, dataset_id, episode_id):
         directory = self.service.dataset_directory(dataset_id)
@@ -150,6 +175,9 @@ class EpisodePreview:
                 raise HTTPException(422, '请选择已记录的 RGB 观测字段')
             if not 0 <= index <= metadata['T']:
                 raise HTTPException(422, '观测帧超出轨迹范围')
+            saved = self._import_preview(key, metadata, paths[2])
+            if saved and saved['field'] == field:
+                return base64.b64decode(saved['frames'][index], validate=True)
             per_frame = max(1, shape[1] * shape[2] * shape[3])
             span = max(1, min(MAX_SEGMENT_FRAMES, 8 * 1024**2 // per_frame))
             start = index // span * span

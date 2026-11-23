@@ -350,12 +350,15 @@ class RemoteWorkerRunner:
 
     def accept_object_task(self, scope, run_id, handler, invocation, profile, inputs):
         """Persist a reserved request; the controller may bind its first attempt later."""
+        request = self.freeze_object_request(handler, invocation, profile, inputs)
+        receipt = self.executor.store.accept_task(scope, run_id, document_digest([scope, run_id]), request)
+        return receipt["task_id"], request["payload"]["input_subdirectory"]
+
+    def freeze_object_request(self, handler, invocation, profile, inputs):
         from .artifact_store.bundles import freeze_inputs
         payload = freeze_inputs(self.executor.artifacts, inputs, invocation,
                                 storage_mib=profile.resources.ephemeral_storage_mib)
-        request = self.executor.frozen_request(handler=handler, payload=payload, profile_id=profile.id)
-        receipt = self.executor.store.accept_task(scope, run_id, document_digest([scope, run_id]), request)
-        return receipt["task_id"], payload["input_subdirectory"]
+        return self.executor.frozen_request(handler=handler, payload=payload, profile_id=profile.id)
 
     def begin(self, scope, run_id, handler, invocation, *, inputs=None, route=None, profile=None):
         if profile is not None:

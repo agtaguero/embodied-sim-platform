@@ -111,6 +111,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         self.executing = set()
         self.capacity_leases = {}
         self.dataset_assets = None
+        self.import_requests = None
 
     def catalog(self):
         value = self.recipe_catalog()
@@ -1321,32 +1322,53 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             finally:
                 temporary.unlink(missing_ok=True)
 
+    def import_invocation(self, import_id, *, preview=False):
+        request = {"operation": "import", "archive": {"$input": "archive.zip"},
+                   "output": {"$output": "data"}, "import_id": import_id,
+                   "families": self._families(), "aliases": self._family_aliases()}
+        if preview:
+            request["initial_preview"] = True
+        return {"request": request, "result_path": {"$output": "result.json"}}
+
+    def publish_import(self, result, archive_sha256):
+        value = result.result["value"]
+        manifest = value["manifest"]
+        if manifest.get("source_archive_sha256") != archive_sha256:
+            raise ValueError("Remote import belongs to different input bytes")
+        destination = safe_path(self.datasets, manifest["id"])
+        prefix = "data/datasets/" + manifest["id"]
+        with self.lock:
+            result.assert_current()
+            if self.dataset_assets is not None:
+                self.dataset_assets.reserve_families(value["families"])
+            with self.records.transaction():
+                families = self._merge_families(value["families"])
+                aliases = self._merge_aliases(value["aliases"])
+                self.records.write(self.root / "source-families.json", families)
+                self.records.write(self.root / "source-family-aliases.json", aliases)
+            if destination.exists():
+                if self.domain_files is not None:
+                    self.domain_files.hydrate(destination, tree=True)
+                result.verify_tree(prefix, destination)
+            else:
+                result.copy_tree(prefix, destination)
+        return {**manifest, **self._link_dataset(manifest)}
+
     def import_archive(self, archive):
         """Validate untrusted ZIP/NPZ in a separate bounded CPU process."""
         import_id = identifier("import")
         if getattr(self.manager, "cluster_execution", None) is not None:
             from local_platform.cluster_execution.runner import RemoteWorkerRunner
             result = RemoteWorkerRunner(self.manager.cluster_execution).run("dataset_import", import_id,
-                "cli.dataset_transfer", {"request": {"operation": "import", "archive": {"$input": "archive.zip"},
-                    "output": {"$output": "data"}, "import_id": import_id,
-                    "families": self._families(), "aliases": self._family_aliases()},
-                    "result_path": {"$output": "result.json"}},
+                "cli.dataset_transfer", self.import_invocation(import_id),
                 inputs={"archive.zip": Path(archive)}, route="dataset_import", cancelled=self.stop.is_set)
-            value = result.result["value"]
-            manifest = value["manifest"]
-            if manifest.get("source_archive_sha256") != file_digest(archive):
-                raise ValueError("Remote import belongs to different input bytes")
-            with self.lock:
-                result.assert_current()
-                families = self._merge_families(value["families"])
-                aliases = self._merge_aliases(value["aliases"])
-                if self.dataset_assets is not None:
-                    self.dataset_assets.reserve_families(families)
-                self.records.write(self.root / "source-families.json", families)
-                self.records.write(self.root / "source-family-aliases.json", aliases)
-                result.copy_tree("data/datasets/" + manifest["id"], self.datasets / manifest["id"])
-            result.handle.cleanup_inputs()
-            return {**manifest, **self._link_dataset(manifest)}
+            try:
+                return self.publish_import(result, file_digest(archive))
+            finally:
+                try:
+                    result.handle.cleanup_inputs()
+                finally:
+                    result.close()
         lease = self.manager.compute_lock.claim("dataset_import", import_id, mode="cpu_shared", cancel=self.stop)
         if lease is None:
             raise HTTPException(503, "导入已取消或执行资源池正在停止接单")

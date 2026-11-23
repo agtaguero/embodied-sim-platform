@@ -144,6 +144,8 @@ def _compose(directory: Path, *, external_controller=None, public_app=None):
         from local_platform.persistence.domain import selected_backend
         if selected_backend() == "postgresql":
             from local_platform.generation_control.capture_requests import CaptureRequests
+            from local_platform.generation_control.import_requests import DatasetImports
+            generation.import_requests = DatasetImports(generation)
             if getattr(manager.compute_lock, "public_admission", False) is True:
                 capture = CaptureRequests(capture)
             else:
@@ -215,7 +217,8 @@ def _compose(directory: Path, *, external_controller=None, public_app=None):
         ((cluster_execution,) if cluster_execution is not None and external_controller is None else ())
         + (asset_inspection, scene_composition, composed_tasks, resource_execution,
          robotwin_models, robocasa_models, rollout_assets, generation, dataset_compositions,
-         official_acquisitions, capture, generation_batches))
+         official_acquisitions, capture, generation_batches)
+        + ((generation.import_requests,) if generation.import_requests is not None else ()))
 
     if public_app is None:
         if external_controller is not None:

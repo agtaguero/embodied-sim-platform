@@ -47,6 +47,31 @@ def test_preview_worker_decodes_exact_recorded_frame(dataset, tmp_path):
         run_preview(invocation, SimpleNamespace(output=output, check=lambda: None))
 
 
+def test_sealed_import_poster_validates_arrays_and_target_profile(dataset):
+    from fastapi import HTTPException
+    from local_platform.cluster_execution.models import document_digest
+    from local_platform.cluster_pod.dataset_transfer import initial_preview
+    from local_platform.data_assets.dataset import read_manifest
+    from local_platform.generation_control.preview import EpisodePreview
+    manifest = read_manifest(dataset)
+    initial = initial_preview(dataset, manifest)
+    assert initial['field'] == 'obs__rgb' and len(initial['frames']) == 3
+    from base64 import b64decode
+    pixels = np.asarray(Image.open(io.BytesIO(b64decode(initial['frames'][1]))))
+    assert np.all(pixels[:, :, 1] == 120)
+    receipt = {'profile_sha256': 'verified-profile', 'sha256': document_digest(initial), 'content': initial}
+    service = SimpleNamespace(import_requests=SimpleNamespace(preview=lambda _: receipt))
+    preview = EpisodePreview(service)
+    key = (str(dataset), manifest['id'], initial['episode_id'], manifest['sha256'], initial['index_sha256'],
+           initial['array_sha256'], (), 'verified-profile')
+    array = dataset / 'episodes/candidate-000000.npz'
+    assert preview._import_preview(key, {'T': 2}, array) == initial
+    assert preview._import_preview((*key[:-1], 'changed-profile'), {'T': 2}, array) is None
+    array.write_bytes(b'changed')
+    with pytest.raises(HTTPException, match='轨迹数组'):
+        preview._import_preview(key, {'T': 2}, array)
+
+
 def test_cloud_preview_never_decodes_arrays_on_controller_and_invalidates_cache(dataset, tmp_path, monkeypatch):
     from local_platform.cluster_execution import runner
     from local_platform.generation_control import preview as module
