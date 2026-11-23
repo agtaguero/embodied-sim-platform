@@ -26,6 +26,7 @@ def services(tmp_path, execution_capacity):
     bridge = PublishedDatasetAssets(assets, generation)
     bridge.start()
     yield generation, assets, bridge
+    generation.close()
     assets.close()
 
 

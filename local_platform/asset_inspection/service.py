@@ -465,7 +465,7 @@ class AssetInspectionService:
                     if geometry_bytes is not None:
                         self.repo.db.execute('INSERT INTO asset_inspection_geometry VALUES(?,?,?)', (report['id'], report['geometry']['sha256'], geometry_bytes))
                     self.repo.db.execute('''DELETE FROM asset_inspections WHERE version_id=? AND
-                        json_extract(document,'$.staging_cleanup.status') IS NOT 'retained' AND
+                        coalesce(json_extract(document,'$.staging_cleanup.status'),'') <> 'retained' AND
                         id NOT IN (SELECT id FROM asset_inspections WHERE version_id=? ORDER BY created_at DESC,id DESC LIMIT 10)''', (version_id, version_id))
             return report
 

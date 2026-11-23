@@ -36,6 +36,12 @@ def test_controller_role_can_reconcile_but_cannot_migrate(postgres_credentials, 
                 term.bind(worker)
                 with worker.transaction():
                     worker.execute("INSERT INTO cluster_observations(namespace,inventory) VALUES ('test','{}')")
+                    assert worker.execute("SELECT business_slots('default',1)").fetchone()[0] > 0
+                    item = worker.execute("""INSERT INTO business_work(project_id,lane,source_id,round,state,queue_deadline_at)
+                        VALUES ('default','run','expired-role-test',1,'QUEUED',clock_timestamp()) RETURNING id""").fetchone()[0]
+                    assert worker.execute("SELECT expire_business_source(%s)", (item,)).fetchone() == (True,)
+                    assert worker.execute("SELECT state,charged FROM business_work WHERE id=%s", (item,)).fetchone() == ("EXPIRED", False)
+                    assert worker.execute("SELECT queued FROM queue_limits WHERE category='project' AND name='default'").fetchone() == (0,)
                 for forbidden in (
                     "ALTER TABLE tasks ADD COLUMN unauthorized integer",
                     "UPDATE domain_authority SET state='FROZEN'",

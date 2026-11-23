@@ -12,6 +12,10 @@ from .domain import DOMAIN_FILES
 
 def grant_api_role(credential, role):
     privileges = (
+        "INSERT,UPDATE(document),DELETE ON sim_resources.asset_inspections",
+        "INSERT,UPDATE(document) ON sim_resources.asset_inspection_cleanup",
+        "INSERT ON sim_resources.asset_inspection_geometry",
+        "INSERT(version_id,checked_at,report) ON sim_assets.managed_checks",
         "SELECT ON capture_token_key,capture_commands",
         "SELECT(id,kind,request_key,request_sha,phase,public_state,initial_response,cancel_requested,revision,last_sequence,error_status,error_detail) ON capture_requests",
         "INSERT(id,kind,request_key,request_sha,request),UPDATE(cancel_requested,last_sequence,revision,last_contact_at) ON capture_requests",
@@ -103,6 +107,7 @@ def grant_controller_role(credential, role):
         for privilege in (
             "UPDATE(singleton) ON domain_authority",
             "UPDATE(holder,epoch,expires_at) ON controller_leases",
+            "EXECUTE ON FUNCTION business_slots(text,integer,boolean),expire_domain_business_source(uuid)",
             "EXECUTE ON FUNCTION expire_business_source(uuid),release_input_reservation(uuid),requeue_terminal_task(uuid,bigint,integer)",
             "EXECUTE ON FUNCTION stage_public_input(text,text),consume_public_input(uuid,text,text,text),release_public_input(uuid)",
             "EXECUTE ON FUNCTION bind_domain_artifact(text,text,uuid,bigint,text,text,uuid,bigint),retire_resource_blob(text,text,uuid,bigint)",
