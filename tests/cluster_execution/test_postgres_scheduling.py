@@ -146,6 +146,25 @@ def test_overdue_worker_exit_keeps_finished_receipt_and_requires_proof(controlle
     assert db.execute("SELECT count(*) FROM publications").fetchone()[0] == 1
 
 
+def test_dispatch_claims_a_bounded_batch_without_waiting_for_another_tick(controllers, monkeypatch):
+    from local_platform.cluster_execution import service
+
+    first, second = controllers
+    monkeypatch.setattr(service, "MAX_CLAIMS_PER_PASS", 3, raising=False)
+    with first.store.unit_of_work():
+        first.store.db.execute("UPDATE execution_pools SET active_capacity=4 WHERE id='cpu'")
+    rows = [create(first, f"batch-{i}").json() for i in range(4)]
+    assert second.service.reconcile_once(attempt_ids=set())
+    initial = [first.api.get(row["status_url"]).json() for row in rows]
+    assert [len(task["attempts"]) for task in initial] == [1, 1, 1, 0]
+    assert all(task["status"] == "STARTING" for task in initial[:3])
+    assert initial[-1]["status"] == "QUEUED" and len(first.kube.objects["jobs"]) == 3
+    assert second.service.reconcile_once(attempt_ids=set())
+    detail = [first.api.get(row["status_url"]).json() for row in rows]
+    assert all(len(task["attempts"]) == 1 for task in detail)
+    assert len(first.kube.objects["jobs"]) == 4
+
+
 def test_weighted_projects_and_independent_active_pools(controllers):
     first, second = controllers
     store = first.store

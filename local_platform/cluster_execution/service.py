@@ -11,6 +11,8 @@ import time
 from fastapi import HTTPException
 from local_platform.read_cache import ReadCache
 
+MAX_CLAIMS_PER_PASS = 16
+
 
 class ClusterService:
     close_after_manager = True
@@ -81,9 +83,10 @@ class ClusterService:
         observed = True
         retrying = getattr(self,"rate_limit_reconciliation",False) is True
         now = time.monotonic()
-        if retrying and attempt_ids is not None:
+        if attempt_ids is not None:
             attempt_ids = set(attempt_ids)
-            attempt_ids.update(key for key,(due,_) in self.retry_deadlines.items() if due<=now)
+            if retrying:
+                attempt_ids.update(key for key,(due,_) in self.retry_deadlines.items() if due<=now)
         prepare = getattr(store, "prepare_queued", None)
         if prepare is not None:
             if callable(getattr(type(store), "unit_of_work", None)):
@@ -103,9 +106,14 @@ class ClusterService:
                 logging.getLogger(__name__).exception('Could not enforce queued or running task deadlines')
             if claim_new:
                 try:
-                    admitted = prepare(self.executor.configuration.namespace)
-                    if admitted and attempt_ids is not None:
-                        attempt_ids = {*attempt_ids, admitted["attempt_id"]}
+                    # Each claim checks the live pool quota and fairness ledger.
+                    # Bound the work per pass so existing attempts get reconciled.
+                    for _ in range(MAX_CLAIMS_PER_PASS):
+                        admitted = prepare(self.executor.configuration.namespace)
+                        if admitted is None:
+                            break
+                        if attempt_ids is not None:
+                            attempt_ids.add(admitted["attempt_id"])
                 except Exception:
                     observed = False
                     logging.getLogger(__name__).exception('Queued task could not be bound to an attempt')
