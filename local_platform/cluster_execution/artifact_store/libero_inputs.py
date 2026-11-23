@@ -1,4 +1,4 @@
-"""Immutable public demonstration and simulator data for registered LIBERO suites."""
+"""Immutable simulator inputs for registered LIBERO evaluations and demonstrations."""
 from hashlib import sha256
 import json
 from pathlib import PurePosixPath
@@ -7,6 +7,8 @@ import re
 from ..artifacts import file_identity, ordinary, relative
 
 PREFIX = "libero-suite/"
+EVALUATION_PROTOCOL = "libero-vla-default.v1"
+EVALUATION_LAYOUT = "libero-native/" + EVALUATION_PROTOCOL
 INDEX = "source-files.json"
 TREES = ("assets", "bddl_files", "init_files")
 SOURCE_REGISTRY = "config/generation/libero-suite-sources.json"
@@ -15,6 +17,17 @@ SHA256 = re.compile(r"[a-f0-9]{64}\Z")
 
 
 def registration(root, name):
+    runtime = json.loads(ordinary(root, RUNTIME).read_bytes())
+    if name == EVALUATION_LAYOUT:
+        protocol = json.loads(ordinary(root, "config/evaluation-protocols/" + EVALUATION_PROTOCOL + ".json").read_bytes())
+        sources = protocol.get("sources", [])
+        if (protocol.get("id") != EVALUATION_PROTOCOL or protocol.get("benchmark_id") != "libero"
+                or not isinstance(sources, list) or len(sources) != 1
+                or not isinstance(sources[0], dict) or sources[0].get("id") != "libero"
+                or sources[0].get("revision") != runtime["revision"]
+                or sources[0].get("repository") != runtime["repository"].removesuffix(".git")):
+            raise ValueError("LIBERO evaluation requires its registered protocol and simulator revision")
+        return protocol, runtime
     identifier = name.removeprefix(PREFIX)
     if not re.fullmatch(r"libero-suite-[a-z0-9]+(?:-[a-z0-9]+)*", identifier):
         raise ValueError("Invalid LIBERO demonstration layout")
@@ -34,15 +47,17 @@ def registration(root, name):
             or not SHA256.fullmatch(source["sha256"]) or not 0 < source["size_bytes"] < 4 * 1024**3
             or source["files"] != {"trajectory.h5": {"size_bytes": source["size_bytes"], "sha256": source["sha256"]}}):
         raise ValueError("Invalid registered LIBERO demonstration identity")
-    return source, json.loads(ordinary(root, RUNTIME).read_bytes())
+    return source, runtime
 
 
 def mounts(source):
     identifier = relative(source["id"])
+    trees = {area: ".runtimes/sources/libero-source/libero/libero/" + area for area in TREES}
+    if identifier == EVALUATION_PROTOCOL:
+        return trees
     if not re.fullmatch(r"libero-suite-[a-z0-9]+(?:-[a-z0-9]+)*", identifier):
         raise ValueError("Invalid LIBERO suite source ID")
-    return {"demonstrations": ".local-data/source-replay/" + identifier,
-            **{area: ".runtimes/sources/libero-source/libero/libero/" + area for area in TREES}}
+    return {"demonstrations": ".local-data/source-replay/" + identifier, **trees}
 
 
 def index_bytes(root, source, runtime):
@@ -90,6 +105,8 @@ def records(source, runtime, read):
         if checksum.hexdigest() != expected["sha256"] or total != expected["bytes"]:
             raise ValueError("LIBERO native tree differs from its registered bytes or digest: " + area)
 
+    if source["id"] == EVALUATION_PROTOCOL:
+        return files
     raw = read("demonstrations/manifest.json", 1024**2)
     manifest = json.loads(raw)
     if (set(manifest) != {"schema_version", "source", "episodes"} or manifest["schema_version"] != "generation-source.v1"

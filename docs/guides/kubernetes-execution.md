@@ -315,6 +315,12 @@ LIBERO 官方示范回放镜像使用 `config/runtime-specs/libero/generation-im
 文件数和展开大小配置 profile 的 `source_artifact`，布局选 `libero-suite/<登记来源 ID>`。
 Worker 读回固定版本并在私有输入卷校验各树摘要。原生回放使用来源动作及复位条件，软件渲染器须通过 llvmpipe 身份核验。
 
+LIBERO 策略评测用 `python -m local_platform.libero_execution.source_package --runtime-root <已登记安装根> --output <新文件>`
+生成 `libero-native/libero-vla-default.v1` 的数据包。它核对上游提交、协议源文件及任务定义，归档
+模拟器资产、BDDL 和初态三棵树。将该包的固定版本、清单 SHA-256、成员数和展开字节数写入能力
+`source_artifact`。同一 profile 的 `model_artifact` 使用原项目的已登记模型版本，按新镜像摘要重新验证模型资格。
+工作台的单任务小样仍按所选协议的初态顺序、预热、seed 和时域运行，子集结果单列。
+
 ManiSkill 的锁定配方另含独立 CPython、CUDA PyTorch wheels、SAPIEN 图形库和视频编码器。
 将已核对的官方 ManiSkill Git checkout 放在材料目录的 `ManiSkill/` 下。构建时从
 `maniskill-ppo-readme-example.v1` 读取上游提交和三个 PPO 源文件的摘要。可用

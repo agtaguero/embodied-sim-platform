@@ -48,7 +48,7 @@ def _unique_fields(pairs):
 
 def registration(name):
     """Read the data declaration without importing a simulator or an executable provider."""
-    if isinstance(name, str) and name.startswith(libero_inputs.PREFIX):
+    if isinstance(name, str) and (name == libero_inputs.EVALUATION_LAYOUT or name.startswith(libero_inputs.PREFIX)):
         return libero_inputs.registration(ROOT, name)
     identifier = task_id(name)
     task_path = f"{TASKS}/{identifier}.json"

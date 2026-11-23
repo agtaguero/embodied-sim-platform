@@ -60,6 +60,50 @@ def test_libero_input_roundtrip_verifies_each_native_tree_and_exact_episode_file
         native_package.unpack(archive, target, binding, lambda: None, registered)
 
 
+def test_native_evaluation_stages_only_the_three_protocol_trees(tmp_path):
+    name = "libero-native/libero-vla-default.v1"
+    protocol, pins = source_layout.registration(name)
+    assert protocol["id"] == "libero-vla-default.v1"
+    assert protocol["sources"][0]["revision"] == pins["revision"]
+    assert set(source_layout.layout(name)) == set(libero_inputs.TREES)
+    root = tmp_path / "installed"
+    (demo, runtime), _ = miniature(root)
+    (root / libero_inputs.mounts(demo)["demonstrations"]).rename(tmp_path / "unmounted-demo")
+    registered = (protocol, runtime)
+    archive = tmp_path / "native.zip"
+    fixed = native_package.prepare(root, name, archive, registered)
+    expected = {area + "/ordinary/content" for area in libero_inputs.TREES}
+    with ZipFile(archive) as packed:
+        assert set(packed.namelist()) == expected | {libero_inputs.INDEX}
+    target = tmp_path / "verified"
+    native_package.unpack(archive, target, fixed, lambda: None, registered)
+    assert (target / "init_files/ordinary/content").read_bytes() == b"init_files"
+    assert not (target / "demonstrations").exists()
+    with ZipFile(archive, "a") as packed:
+        packed.writestr("demonstrations/trajectory.h5", b"unrelated")
+    with ZipFile(archive) as packed:
+        members = packed.infolist()
+        extra = {**fixed, "file_count": len(members), "expanded_bytes": sum(m.file_size for m in members)}
+    with pytest.raises(ValueError):
+        native_package.unpack(archive, tmp_path / "changed", extra, lambda: None, registered)
+    assert not (tmp_path / "changed").exists()
+    with pytest.raises(ValueError):
+        source_layout.registration("libero-native/libero-benchmark-default.v2")
+
+
+def test_native_evaluation_rejects_a_different_simulator_revision(tmp_path):
+    name = "libero-native/libero-vla-default.v1"
+    protocol, runtime = source_layout.registration(name)
+    selected = tmp_path / "config/evaluation-protocols/libero-vla-default.v1.json"
+    selected.parent.mkdir(parents=True)
+    selected.write_text(json.dumps(protocol))
+    installed = tmp_path / libero_inputs.RUNTIME
+    installed.parent.mkdir(parents=True)
+    installed.write_text(json.dumps({**runtime, "revision": "a" * 40}))
+    with pytest.raises(ValueError, match="simulator revision"):
+        libero_inputs.registration(tmp_path, name)
+
+
 @pytest.mark.parametrize("modified", ["trajectory", "index", "manifest"])
 def test_changed_libero_input_members_leave_no_partially_mounted_tree(tmp_path, modified):
     root = tmp_path / "original"
