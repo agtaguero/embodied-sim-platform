@@ -224,8 +224,9 @@ def test_recomputed_plan_digest_cannot_hide_larger_native_attempt_budgets(batch_
         batch.apply_plan(plan)
 
 
-@pytest.mark.parametrize('tamper',['initial_state','timestamp','renderer','model'])
-def test_libero_readback_audit_rejects_source_or_native_provenance_mismatch(tmp_path,monkeypatch,tamper):
+@pytest.mark.parametrize('tamper,vendor',[('initial_state','Mesa'),('timestamp','Mesa'),
+                                          ('renderer','Mesa/X.org'),('model','Mesa')])
+def test_libero_readback_audit_rejects_source_or_native_provenance_mismatch(tmp_path,monkeypatch,tamper,vendor):
     import hashlib
     import h5py
     import numpy as np
@@ -241,7 +242,7 @@ def test_libero_readback_audit_rejects_source_or_native_provenance_mismatch(tmp_
     metadata={'T':2,'quality':{'native_success':True,'initial_state_success':False},'provenance':{
         'source_episode':'demo_0','source_model_xml_sha256':hashlib.sha256(b'<mujoco/>').hexdigest(),
         'state_forcing_after_initialization':False,'scene_augmentation':False,
-        'rendering':{'cuda_device_count':0,'vendor':'Mesa','renderer':'llvmpipe','device_extensions':'EGL_MESA_device_software'}}}
+        'rendering':{'cuda_device_count':0,'vendor':vendor,'renderer':'llvmpipe','device_extensions':'EGL_MESA_device_software'}}}
     monkeypatch.setattr(validate_source_replay,'audit',lambda _: {'status':'passed'})
     monkeypatch.setattr(dataset,'read_manifest',lambda _:manifest)
     monkeypatch.setattr(dataset,'iter_episodes',lambda *a:iter([(metadata,arrays)]))

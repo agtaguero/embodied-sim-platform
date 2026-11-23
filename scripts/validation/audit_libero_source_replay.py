@@ -15,6 +15,7 @@ def audit(directory):
     import h5py
     import numpy as np
     from local_platform.data_assets.dataset import iter_episodes, read_manifest
+    from local_platform.generation.libero_software_renderer import is_mesa_llvmpipe
     from scripts.validation.validate_source_replay import audit as source_audit
 
     result = source_audit(directory)  # Full source SHA, original command dtype/values and family/split.
@@ -54,8 +55,8 @@ def audit(directory):
             if len(rgb) != 2:
                 raise ValueError('LIBERO replay requires both source-compatible RGB camera views')
             rendering = provenance['rendering']
-            if (rendering.get('cuda_device_count') != 0 or rendering.get('vendor') != 'Mesa' or
-                    'llvmpipe' not in rendering.get('renderer','').lower() or
+            if (rendering.get('cuda_device_count') != 0 or
+                    not is_mesa_llvmpipe(rendering.get('vendor'), rendering.get('renderer')) or
                     'EGL_MESA_device_software' not in rendering.get('device_extensions','').split()):
                 raise ValueError('Replay used a renderer outside the frozen software binding')
             renderers.add(rendering['renderer'])

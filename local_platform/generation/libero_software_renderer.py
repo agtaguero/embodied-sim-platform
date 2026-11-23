@@ -2,6 +2,11 @@
 from .software_egl import ENVIRONMENT as ENVIRONMENT, identity as identity, configure as configure
 
 
+def is_mesa_llvmpipe(vendor, renderer):
+    # Mesa 22 reports Mesa/X.org for the same software rasterizer.
+    return vendor in ("Mesa", "Mesa/X.org") and isinstance(renderer, str) and "llvmpipe" in renderer.lower()
+
+
 def inspect_current(env, device):
     from OpenGL import GL
     context = env.sim._render_context_offscreen
@@ -14,7 +19,7 @@ def inspect_current(env, device):
         if not value:
             raise ValueError("Actual LIBERO renderer identity is unavailable")
         result[name] = value.decode("ascii")
-    if "llvmpipe" not in result["renderer"].lower() or result["vendor"] != "Mesa":
+    if not is_mesa_llvmpipe(result["vendor"], result["renderer"]):
         raise ValueError("Actual LIBERO renderer is not the pinned Mesa llvmpipe binding")
     result["physics"] = "MuJoCo CPU"
     result["rendering"] = "Mesa llvmpipe software"

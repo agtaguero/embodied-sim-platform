@@ -134,7 +134,8 @@ def test_worker_rehashes_driver_bytes_even_when_timestamp_cache_is_stale(tmp_pat
         renderer.configure(fixed)
 
 
-@pytest.mark.parametrize("name,vendor", [("Mesa Intel Graphics", "Intel"), ("NVIDIA", "NVIDIA"), ("llvmpipe", "unexpected")])
+@pytest.mark.parametrize("name,vendor", [("Mesa Intel Graphics", "Intel"), ("NVIDIA", "NVIDIA"),
+                                          ("Mesa Intel Graphics", "Mesa/X.org"), ("llvmpipe", "unexpected")])
 def test_actual_hardware_renderer_is_rejected(monkeypatch, name, vendor):
     import sys
     gl = SimpleNamespace(GL_RENDERER=1, GL_VENDOR=2, GL_VERSION=3,
@@ -147,9 +148,10 @@ def test_actual_hardware_renderer_is_rejected(monkeypatch, name, vendor):
 
 
 
-def test_actual_software_identity_is_retained_in_full(monkeypatch):
+@pytest.mark.parametrize("vendor", [b"Mesa", b"Mesa/X.org"])
+def test_actual_software_identity_is_retained_in_full(monkeypatch, vendor):
     import sys
-    values = {1:b"llvmpipe (test)", 2:b"Mesa", 3:b"4.5 test"}
+    values = {1:b"llvmpipe (test)", 2:vendor, 3:b"4.5 test"}
     gl = SimpleNamespace(GL_RENDERER=1, GL_VENDOR=2, GL_VERSION=3, glGetString=values.__getitem__)
     monkeypatch.setitem(sys.modules, "OpenGL", SimpleNamespace(GL=gl))
     env = SimpleNamespace(sim=SimpleNamespace(_render_context_offscreen=SimpleNamespace(
@@ -158,4 +160,5 @@ def test_actual_software_identity_is_retained_in_full(monkeypatch):
     actual = renderer.inspect_current(env, device)
     assert all(actual[key] == value for key, value in device.items())
     assert actual["renderer"] == "llvmpipe (test)"
+    assert actual["vendor"] == vendor.decode("ascii")
     assert actual["physics"] == "MuJoCo CPU"
