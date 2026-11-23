@@ -89,6 +89,24 @@ class AssetInspectionService:
         blocked = False
         for row in rows:
             report = json.loads(row[0])
+            if self.owner_gate.directory_id and report.get('staging_directory_id') != self.owner_gate.directory_id:
+                # Legacy cluster reports carry only a path. The actual marker
+                # must identify this report on this volume before its recovery.
+                staging = report.get('staging') or {}
+                name = 'request-' + report['id']
+                if (report.get('staging_directory_id') or staging.get('root') != str(self.directory)
+                        or staging.get('name') != name or Path(name).name != name):
+                    continue
+                scratch = self.directory / name
+                marker = scratch / STAGING_OWNER
+                try:
+                    owned = (not scratch.is_symlink() and not marker.is_symlink() and marker.is_file()
+                             and marker.stat().st_size <= 1024 and json.loads(marker.read_bytes())
+                             == {'report_id': report['id'], 'owner': staging.get('owner')})
+                except (OSError, ValueError):
+                    owned = False
+                if not owned:
+                    continue
             if report['status'] == 'running':
                 report.update(status='interrupted', finished_at=now(), error='上次原生检查已中断，请显式重新检查')
             cleaned = self._cleanup_staging(report) if 'staging' in report else True
@@ -222,7 +240,8 @@ class AssetInspectionService:
 
     @contextmanager
     def _gate(self):
-        with self.owner_gate.claim(self.capacity, self._recover):
+        with self.owner_gate.claim(self.capacity, self._recover,
+                                   staging_directory=getattr(self.capacity, 'cluster_execution', None) is not None):
             yield
 
     @contextmanager
@@ -404,6 +423,8 @@ class AssetInspectionService:
                   'engine_load': {'status': 'not_checked'}, 'physics': {'status': 'not_checked', 'requested_steps': steps},
                   'limitations': ['原生加载和短步有限数值检查不等于控制器兼容或任务判据验证', '几何预览对应编译后的初始状态，不是物理检查结束状态']}
         with self._execution(report['id']):
+            if self.owner_gate.directory_id:
+                report['staging_directory_id'] = self.owner_gate.directory_id
             with self.repo.transaction():
                 self._assert_execution()
                 self._record(resource_id, version_id)

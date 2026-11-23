@@ -2,7 +2,10 @@
 from contextlib import contextmanager
 from contextvars import ContextVar
 import fcntl
+import os
+import re
 import threading
+from uuid import uuid4
 
 from fastapi import HTTPException
 
@@ -15,6 +18,7 @@ class ConcurrentServiceGate:
         self.lock = threading.RLock()
         self.handle = None
         self.users = 0
+        self.directory_id = None
         self.current = ContextVar('service_gate_' + str(id(self)), default=None)
 
     @property
@@ -22,20 +26,22 @@ class ConcurrentServiceGate:
         return self.current.get()
 
     @contextmanager
-    def claim(self, capacity, recover):
+    def claim(self, capacity, recover, *, staging_directory=False):
         if capacity is None:
             raise RuntimeError('Native service requires the application resource pool')
         if getattr(capacity, "public_admission", False) is True:
             capacity.check_writable()
-            yield None
-            return
-        capacity.assert_owner()
+            if not staging_directory:
+                yield None
+                return
+        else:
+            capacity.assert_owner()
         if self.current.get() is not None:
             raise HTTPException(409, '同一请求不能嵌套原生作业')
         token = None
         with self.lock:
             if not self.users:
-                handle = self.path.open('a')
+                handle = self.path.open('a+')
                 try:
                     fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 except BlockingIOError as exc:
@@ -44,6 +50,19 @@ class ConcurrentServiceGate:
                 self.handle = handle
                 token = self.current.set(handle.fileno())
                 try:
+                    if staging_directory:
+                        # A Pod cache can have the same absolute path as a different
+                        # replica's cache. Its locked inode owns this persistent ID.
+                        handle.seek(0)
+                        value = handle.read(34)
+                        if not value:
+                            value = uuid4().hex + '\n'
+                            handle.write(value)
+                            handle.flush()
+                            os.fsync(handle.fileno())
+                        if not re.fullmatch(r'[0-9a-f]{32}\n', value):
+                            raise ValueError('Invalid inspection staging directory identity')
+                        self.directory_id = value.strip()
                     recover()
                 except BaseException:
                     self.current.reset(token)

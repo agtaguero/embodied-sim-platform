@@ -1,6 +1,8 @@
 """Exercise the public inspection and dataset writers with their deployment role."""
 
 import hashlib
+import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -32,6 +34,40 @@ def test_api_role_inspects_mjcf_and_reads_geometry(api, api_domain_role):  # noq
     assert geometry.status_code == 200
     assert hashlib.sha256(geometry.content).hexdigest() == report["geometry"]["sha256"]
     assert client.get(route(record)).json()["items"][0] == report
+
+
+def test_split_inspection_replicas_only_recover_their_own_staging(api, tmp_path):  # noqa: F811
+    from local_platform.asset_inspection.service import AssetInspectionService
+    from local_platform.resources.service import reference
+    from tests.resources.test_asset_inspection_api import XML
+
+    client, resources, files, _ = api
+    def writable():
+        assert resources.repository.db.execute("SELECT state FROM sim_platform.domain_authority").fetchone()[0] == "ACTIVE"
+    capacity = SimpleNamespace(public_admission=True, cluster_execution=object(), check_writable=writable)
+    a = AssetInspectionService(files, tmp_path / "first-replica", capacity=capacity)
+    b = AssetInspectionService(files, tmp_path / "second-replica", capacity=capacity)
+    record = create(client)
+    with a._gate():
+        pending = {"id": "ain-replica-owned", "status": "running", "created_at": "previous",
+                   "resource": reference(record), "staging_directory_id": a.owner_gate.directory_id}
+        with resources.repository.transaction():
+            resources.repository.db.execute("INSERT INTO asset_inspections VALUES(?,?,?,?)",
+                (pending["id"], record["version_id"], pending["created_at"], json.dumps(pending)))
+            resources.repository.pin("asset_inspection", pending["id"], record["version_id"])
+        scratch = a._create_staging(pending)
+        (scratch / "files").mkdir()
+        (scratch / "files/model.xml").write_bytes(XML)
+        with b._gate():
+            assert a._gate_fd is not None and b._gate_fd is not None
+            assert a.owner_gate.directory_id != b.owner_gate.directory_id
+            assert b.history(record["resource_id"], record["version_id"])["items"][0]["status"] == "running"
+            assert (scratch / "files/model.xml").read_bytes() == XML
+    restarted = AssetInspectionService(files, tmp_path / "first-replica", capacity=capacity)
+    with restarted._gate():
+        recovered = restarted.history(record["resource_id"], record["version_id"])["items"][0]
+        assert recovered["staging_cleanup"]["status"] == "completed" and recovered["status"] == "interrupted"
+        assert not scratch.exists()
 
 
 def test_api_role_links_import_and_preserves_check_history(services, api_domain_role):  # noqa: F811

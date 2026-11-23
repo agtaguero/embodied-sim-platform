@@ -160,6 +160,8 @@ class ComposedTaskService(SceneCompositionService):
                   'purpose': 'configuration_trial', 'settings': {'seed_text': str(seed), 'max_steps': max_steps,
                                                                  'render': render}, 'result': None, 'error': None}
         if operation == 'trial': report['instance'] = reference(target)
+        if self.owner_gate.directory_id:
+            report['staging_directory_id'] = self.owner_gate.directory_id
         with self.repo.transaction():
             self._resolve(reference(target), target['kind'])
             self.repo.db.execute('INSERT INTO asset_inspections VALUES(?,?,?,?)',
