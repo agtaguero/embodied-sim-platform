@@ -93,13 +93,14 @@ def test_existing_manager_routes_resource_case_to_sealed_remote_artifacts(setup,
     private.mkdir(parents=True)
     (private / 'result.json').write_bytes(canonical(raw))
     (private / 'policy-actions.jsonl').write_bytes((fixture / 'policy-actions.jsonl').read_bytes())
-    copied, staged, cleanup = [], [], []
+    copied, staged, cleanup, closed = [], [], [], []
     handle = SimpleNamespace(attempt_id='remote-1', attempt={'cleanup_complete': True},
                              cleanup_inputs=lambda: cleanup.append(True), cancel=lambda: None)
     prefix = 'runs/' + run['id'] + '/'
     verified = SimpleNamespace(directory=remote_root, result={'run': {'status': 'succeeded'}},
         manifest={'files': [{'path': prefix + name} for name in ('result.json', 'policy-actions.jsonl')]},
-        json=lambda name, **_: json.loads((remote_root / name).read_bytes()), assert_current=lambda: None)
+        json=lambda name, **_: json.loads((remote_root / name).read_bytes()), assert_current=lambda: None,
+        path=lambda name, **_: remote_root / name, close=lambda: closed.append(True))
     def copy(name, destination):
         copied.append(name)
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -127,8 +128,8 @@ def test_existing_manager_routes_resource_case_to_sealed_remote_artifacts(setup,
     monkeypatch.setattr('local_platform.resource_evaluation.service.SupervisedProcess', lambda *a, **kw: pytest.fail('No host worker'))
     if cancel_before_publication:
         validate = service.validate_result
-        def cancelled(value, selected, directory):
-            result = validate(value, selected, directory)
+        def cancelled(value, selected, directory, **options):
+            result = validate(value, selected, directory, **options)
             manager.cancel(run['id'])
             return result
         monkeypatch.setattr(service, 'validate_result', cancelled)
@@ -142,7 +143,7 @@ def test_existing_manager_routes_resource_case_to_sealed_remote_artifacts(setup,
         assert result['status'] == 'succeeded'
         assert result['result']['episodes'][0]['outcome'] == 'TASK_FAILURE'
         assert len(copied) == 2
-    assert staged and cleanup == [True]
+    assert staged and cleanup == [True] and closed == [True]
 
 
 def test_pod_adapter_uses_shared_policy_manager_and_removes_private_tokens(setup, monkeypatch, tmp_path):

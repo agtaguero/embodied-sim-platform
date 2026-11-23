@@ -120,6 +120,12 @@ class S3Versions:
             self.signer.close()
 
     def exact(self, key, version, size, sha256, *, output=None):
+        for block in self.chunks(key, version, size, sha256):
+            if output is not None:
+                output.write(block)
+        return size
+
+    def chunks(self, key, version, size, sha256):
         response = self.client.get_object(Bucket=self.bucket, Key=key, VersionId=version_identity(version))
         with closing(response["Body"]) as stream:
             if response.get("VersionId") != version or response["ContentLength"] != size:
@@ -130,11 +136,9 @@ class S3Versions:
                 if seen > size:
                     raise ValueError("Stored artifact exceeds declared size")
                 digest.update(block)
-                if output is not None:
-                    output.write(block)
+                yield block
             if seen != size or digest.hexdigest() != sha256:
                 raise ValueError("Stored artifact checksum differs")
-        return seen
 
     def ticket(self, method, key, ttl, *, audience="public", **fields):
         signer = {"public": self.signer, "worker": self.worker_signer, "controller": self.client}[audience]

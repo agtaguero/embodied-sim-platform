@@ -83,3 +83,21 @@ def test_render_refuses_worker_namespace_disagreement(tmp_path):
     result = render(tmp_path, "sim-workers", CONTROL)
     assert result.returncode != 0
     assert "configured workload namespace" in result.stderr
+
+
+def test_control_cache_state_and_scratch_share_the_pod_limit(tmp_path):
+    from local_platform.cluster_execution.models import resource_quantity
+
+    rendered = render(tmp_path, "sim-workers", "sim-workers")
+    assert rendered.returncode == 0, rendered.stderr
+    for doc in yaml.safe_load_all(rendered.stdout):
+        if doc["kind"] != "Deployment" or doc["metadata"]["name"].endswith("-web"):
+            continue
+        pod = doc["spec"]["template"]["spec"]
+        container, = pod["containers"]
+        limit = resource_quantity(container["resources"]["limits"]["ephemeral-storage"])
+        volumes = {v["name"]:resource_quantity(v["emptyDir"]["sizeLimit"]) for v in pod["volumes"] if "emptyDir" in v}
+        assert 0 < sum(volumes.values()) < limit
+        assert set(volumes) == {"state", "scratch", "object-cache"}
+        env = {v["name"]:v for v in container["env"]}
+        assert resource_quantity(env["SIM_PLATFORM_OBJECT_CACHE_VOLUME_SIZE"]["value"]) == volumes["object-cache"]

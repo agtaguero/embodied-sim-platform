@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from contextlib import ExitStack, nullcontext
 from dataclasses import dataclass, field
+import errno
 import json
 import logging
 from pathlib import Path
@@ -33,21 +34,32 @@ def stage_tree(directory, prefix='inputs'):
     return result
 
 
+def _reject_nonfinite(value):
+    raise ValueError("Nonfinite JSON")
+
+
 def _json(path, limit):
     if path.stat().st_size > limit:
         raise ValueError('Remote result exceeds its bounded JSON size')
-    return json.loads(path.read_bytes(), parse_constant=lambda _: (_ for _ in ()).throw(ValueError('Nonfinite JSON')))
+    return json.loads(path.read_bytes(), parse_constant=_reject_nonfinite)
 
 
-def _descriptor(directory, value, name, *, maximum):
+def _descriptor_json(directory, objects, value, name, *, maximum):
     if not isinstance(value, dict) or value.get('path') != name:
         raise ValueError('Remote result has an invalid fixed artifact descriptor')
     if type(value.get('size_bytes')) is not int or not 0 <= value['size_bytes'] <= maximum:
         raise ValueError('Remote artifact descriptor exceeds its byte budget')
-    path = ordinary(directory, name)
-    if file_identity(path) != {'sha256': value.get('sha256'), 'size_bytes': value['size_bytes']}:
+    if objects:
+        row = objects.row(name)
+        actual = {key: row[key] for key in ('size_bytes', 'sha256')}
+    else:
+        path = ordinary(directory, name)
+        actual = file_identity(path)
+    if actual != {'sha256': value.get('sha256'), 'size_bytes': value['size_bytes']}:
         raise ValueError('Remote artifact does not match its published content identity')
-    return path
+    if objects:
+        return json.loads(objects.read(name, maximum), parse_constant=_reject_nonfinite)
+    return _json(path, maximum)
 
 
 @dataclass
@@ -55,32 +67,74 @@ class VerifiedRemoteResult:
     handle: 'RemoteHandle'
     attempt: dict
     result: dict
-    directory: Path
+    directory: Path | None
     manifest: dict
     allow_failure: bool = False
     _cache_pin: object = field(default=None, repr=False, compare=False)
+    _objects: object = field(default=None, repr=False, compare=False)
 
     def close(self):
         if self._cache_pin is not None:
             self._cache_pin.close()
+        if self._objects is not None:
+            self._objects.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
 
     def assert_current(self):
         self.handle.assert_current(require_completed=True, allow_terminal_failure=self.allow_failure)
         return self
 
-    def path(self, name):
+    def file_row(self, name):
         relative(name)
         row = next((row for row in self.manifest['files'] if row['path'] == name), None)
         if row is None:
             raise ValueError('Requested file is not in the sealed attempt manifest')
-        path = ordinary(self.directory, name)
+        return row
+
+    def path(self, name, *, maximum=None):
+        row = self.file_row(name)
+        if maximum is not None and row["size_bytes"] > maximum:
+            raise ValueError("Sealed artifact exceeds its reader's byte budget")
+        path = self._objects.path(name) if self._objects else ordinary(self.directory, name)
         if file_identity(path) != {key: row[key] for key in ('sha256', 'size_bytes')}:
             raise ValueError('Attempt artifact changed after verification')
         return path
 
     def json(self, name, max_bytes=16 * 1024**2):
         self.assert_current()
+        if self._objects:
+            self.file_row(name)
+            return json.loads(self._objects.read(name, max_bytes), parse_constant=_reject_nonfinite)
         return _json(self.path(name), max_bytes)
+
+    def _copy_verified(self, name, target):
+        if self._objects:
+            with target.open("xb") as output:
+                self._objects.read_into(name, output)
+        else:
+            source = self.path(name)
+            shutil.copyfile(source, target, follow_symlinks=False)
+            self.path(name)
+
+    def chunks(self, name):
+        """Hold the revision until an authorized download completes or disconnects."""
+        from contextlib import closing
+        with self:
+            self.assert_current()
+            if self._objects:
+                row = self._objects.row(name)
+                self.file_row(name)
+                with closing(self._objects.objects.chunks(row["object_key"], row["version_id"],
+                                                          row["size_bytes"], row["sha256"])) as stream:
+                    yield from stream
+            else:
+                with self.path(name).open("rb") as stream:
+                    yield from iter(lambda: stream.read(1024**2), b"")
 
     def _domain_files(self):
         if (self.attempt.get("envelope", {}).get("payload", {}).get("schema") == OBJECT_SCHEMA
@@ -89,8 +143,8 @@ class VerifiedRemoteResult:
         return None
 
     def copy_file(self, name, destination, *, overwrite=False):
-        source = self.path(name)
-        expected = file_identity(source)
+        row = self.file_row(name)
+        expected = {key: row[key] for key in ("size_bytes", "sha256")}
         destination = Path(destination)
         files = self._domain_files()
         previous = None
@@ -105,8 +159,8 @@ class VerifiedRemoteResult:
         destination.parent.mkdir(parents=True, exist_ok=True)
         temporary = destination.parent / ('.remote-' + uuid.uuid4().hex)
         try:
-            shutil.copyfile(source, temporary, follow_symlinks=False)
-            if file_identity(temporary) != expected or file_identity(source) != expected:
+            self._copy_verified(name, temporary)
+            if file_identity(temporary) != expected:
                 raise ValueError('Remote artifact changed during promotion')
             with self.handle.ownership_guard():
                 self.assert_current()
@@ -147,8 +201,7 @@ class VerifiedRemoteResult:
                 name = row['path'] if prefix == '.' else row['path'][len(prefix) + 1:]
                 target = ordinary(temporary, name, exists=False)
                 target.parent.mkdir(parents=True, exist_ok=True)
-                source = self.path(row['path'])
-                shutil.copyfile(source, target, follow_symlinks=False)
+                self._copy_verified(row['path'], target)
                 if file_identity(target) != {key: row[key] for key in ('sha256', 'size_bytes')}:
                     raise ValueError('Remote artifact copy does not match its sealed identity')
             with self.handle.ownership_guard():
@@ -252,7 +305,8 @@ class RemoteHandle:
         return self.runner.verify(self, attempt, allow_failure=allow_failure)
 
     def readback(self, destination):
-        return self.runner.verify(self, self.attempt).readback(destination)
+        with self.runner.verify(self, self.attempt) as verified:
+            return verified.readback(destination)
 
     def cleanup_inputs(self):
         """Delete only this staged copy after every referencing Pod is reclaimed."""
@@ -442,8 +496,11 @@ class RemoteWorkerRunner:
         if publication.get('output_directory') != expected_worker_path:
             raise ValueError('Remote result path differs from its attempt-private directory')
         pin = None
+        objects = None
+        directory = None
         if attempt["envelope"]["payload"].get("schema") == OBJECT_SCHEMA:
-            from .artifact_store.cache import pin_revision
+            from .artifact_store.cache import cache_root, pin_revision
+            from .artifact_store.sealed_files import SealedFiles
             ref = publication.get("artifact_ref")
             candidate = None if published_only else handle.attempt_id
             if published_only and allow_failure and attempt["state"] == "failed":
@@ -453,16 +510,21 @@ class RemoteWorkerRunner:
             fixed = self.executor.artifacts.resolve("default", ref, candidate=candidate)
             if fixed["sha256"] != publication.get("artifact_manifest_sha256"):
                 raise ValueError("Worker object manifest differs from its authenticated completion")
-            directory, pin = pin_revision(self.executor.artifacts, self.executor.store.directory / "object-cache",
-                                          "default", ref, fixed, candidate=candidate)
-            locks.callback(pin.close)
+            try:
+                directory, pin = pin_revision(self.executor.artifacts, cache_root(self.executor.store.directory),
+                                              "default", ref, fixed, candidate=candidate)
+                locks.callback(pin.close)
+            except OSError as error:
+                if error.errno != errno.ENOSPC:
+                    raise
+                objects = SealedFiles(self.executor.artifacts.objects, fixed["files"])
+                locks.callback(objects.close)
         else:
             directory = ordinary(Path(self.configuration.controller_output_root), 'attempts/' + attempt['attempt_id'] + '/' + relative_output)
         descriptor = publication.get('artifacts')
         if not isinstance(descriptor, dict) or descriptor.get('schema') != 'sim-platform-artifact-reference.v1':
             raise ValueError('Remote result lacks its bounded artifact manifest reference')
-        manifest_path = _descriptor(directory, descriptor, 'artifact-manifest.json', maximum=32 * 1024**2)
-        manifest = _json(manifest_path, 32 * 1024**2)
+        manifest = _descriptor_json(directory, objects, descriptor, 'artifact-manifest.json', maximum=32 * 1024**2)
         if (not isinstance(manifest, dict) or set(manifest) != {'schema', *identity, 'files', 'size_bytes', 'sha256'}
                 or manifest['schema'] != OUTPUT_SCHEMA or any(manifest[key] != value for key, value in identity.items())
                 or digest({key: value for key, value in manifest.items() if key != 'sha256'}) != manifest['sha256']
@@ -479,7 +541,14 @@ class RemoteWorkerRunner:
             if name in seen or name == 'artifact-manifest.json':
                 raise ValueError('Duplicate or recursive artifact manifest entry')
             seen.add(name)
-            if file_identity(ordinary(directory, name)) != {key: row[key] for key in ('sha256', 'size_bytes')}:
+            if objects:
+                entry = objects.row(name)
+                actual = {key: entry[key] for key in ('sha256', 'size_bytes')}
+                if name != 'attempt-result.json':
+                    objects.read_into(name)
+            else:
+                actual = file_identity(ordinary(directory, name))
+            if actual != {key: row[key] for key in ('sha256', 'size_bytes')}:
                 raise ValueError('Remote output content differs from its sealed artifact manifest')
             total += row['size_bytes']
         if attempt["envelope"]["payload"].get("schema") == OBJECT_SCHEMA:
@@ -490,10 +559,9 @@ class RemoteWorkerRunner:
             raise ValueError('Remote artifacts exceed their reserved storage budget')
         result_file = publication.get('result_file')
         result_limit = min(maximum, 32 * 1024**2)
-        result_path = _descriptor(directory, result_file, 'attempt-result.json', maximum=result_limit)
-        if {'path': 'attempt-result.json', **file_identity(result_path)} not in rows:
+        result = _descriptor_json(directory, objects, result_file, 'attempt-result.json', maximum=result_limit)
+        if {key: result_file[key] for key in ('path', 'size_bytes', 'sha256')} not in rows:
             raise ValueError('Worker result is not part of the sealed artifact inventory')
-        result = _json(result_path, result_limit)
         if not isinstance(result, dict) or (not allow_failure and result.get('status') != 'succeeded') or result.get('cleanup_complete') is not True:
             raise ValueError('Worker result did not complete its execution contract')
         commit = getattr(self.executor.store, "commit_verified_output", None)
@@ -505,7 +573,7 @@ class RemoteWorkerRunner:
             if publication.get("status") != "failed" or result.get("status") != "failed":
                 raise ValueError("Sealed worker failure differs from its authenticated outcome")
             self.executor.store.record_diagnostic(handle.attempt_id, manifest, descriptor["sha256"])
-        return VerifiedRemoteResult(handle, attempt, result, directory, manifest, allow_failure, pin)
+        return VerifiedRemoteResult(handle, attempt, result, directory, manifest, allow_failure, pin, objects)
 
 
 class RemoteCoordinationLease:

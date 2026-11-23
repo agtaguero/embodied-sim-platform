@@ -27,6 +27,9 @@ allowHttpObjectStore: false
 runtimeUser: 1000
 runtimeGroup: 1000
 cacheSize: 4Gi
+# Percentages of each control container's own ephemeral-storage limit.
+# The remainder is reserved for logs and writable layers.
+controlStorage: {cachePercent: 40, statePercent: 35, scratchPercent: 15}
 resources:
   api:
     requests: {cpu: 1, memory: 1Gi, ephemeral-storage: 4Gi}

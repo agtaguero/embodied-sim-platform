@@ -95,7 +95,10 @@ class EpisodePreview:
             verified.assert_current()
             return frames
         finally:
-            verified.handle.cleanup_inputs()
+            try:
+                verified.handle.cleanup_inputs()
+            finally:
+                verified.close()
 
     def details(self, dataset_id, episode_id):
         if getattr(getattr(self.service, 'manager', None), 'cluster_execution', None) is not None:

@@ -151,4 +151,13 @@ def mount_generation_api(app, service):
 
     @app.get("/api/datasets/{dataset_id}/download")
     def download(dataset_id: str):
-        return FileResponse(service.download(dataset_id), media_type="application/zip", filename=dataset_id + ".zip")
+        from local_platform.data_assets.rollout_api import LeasedStreamingResponse
+        from local_platform.downloads import attachment
+
+        result = service.download(dataset_id, streaming=True)
+        if isinstance(result, tuple):
+            stream, row = result
+            return LeasedStreamingResponse(stream, media_type="application/zip", headers={
+                "Content-Length": str(row["size_bytes"]), "ETag": '"' + row["sha256"] + '"',
+                "Content-Disposition": attachment(dataset_id + ".zip")})
+        return FileResponse(result, media_type="application/zip", filename=dataset_id + ".zip")

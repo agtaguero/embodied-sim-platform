@@ -1279,7 +1279,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         start = (page - 1) * page_size
         return {'items': rows[start:start + page_size], 'pages': (len(rows) + page_size - 1) // page_size}
 
-    def download(self, dataset_id):
+    def download(self, dataset_id, *, streaming=False):
         with self._export_lease(dataset_id) as directory:
             if getattr(self.manager, "cluster_execution", None) is not None:
                 from local_platform.cluster_execution.runner import RemoteWorkerRunner, stage_tree
@@ -1289,11 +1289,10 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                     "cli.dataset_transfer", {"request": {"operation": "download", "directory": {"$input": "dataset"},
                         "output": {"$output": "dataset.zip"}}, "result_path": {"$output": "result.json"}},
                     inputs=stage_tree(directory, "dataset"), route="dataset_download", cancelled=self.stop.is_set)
-                if self.domain_files is not None:
+                if self.domain_files is not None and streaming:
                     result.assert_current()
-                    path = result.path("dataset.zip")
                     result.handle.cleanup_inputs()
-                    return path
+                    return result.chunks("dataset.zip"), result.file_row("dataset.zip")
                 temporary = exports / (identifier("download") + ".zip")
                 try:
                     result.copy_file("dataset.zip", temporary)
@@ -1304,6 +1303,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                     return path
                 finally:
                     temporary.unlink(missing_ok=True)
+                    result.close()
             exports = self.root / "exports"
             exports.mkdir(exist_ok=True)
             path = exports / (dataset_id + ".zip")

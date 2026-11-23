@@ -28,10 +28,13 @@ api_db = split.api_db
 base_rig = split.base_rig
 
 
-@pytest.mark.parametrize("cancel,failed", [(False, False), (True, False), (False, True)])
+@pytest.mark.parametrize("cancel,failed,large", [(False, False, False), (True, False, False),
+                                                 (False, True, False), (False, False, True)])
 def test_worker_object_inputs_and_publication_without_shared_controller_disk(
-    objects, postgres_credentials, api_db, base_rig, tmp_path, monkeypatch, cancel, failed
+    objects, postgres_credentials, api_db, base_rig, tmp_path, monkeypatch, cancel, failed, large
 ):
+    if large:
+        monkeypatch.setenv("SIM_PLATFORM_OBJECT_CACHE_LIMIT_BYTES", str(64 * 1024))
     credential, signing = postgres_credentials
     activate(credential, empty=True)
     object_config, _ = objects
@@ -172,6 +175,8 @@ def test_worker_object_inputs_and_publication_without_shared_controller_disk(
             data = tmp_path / "pod-output"
             data.mkdir()
             (data / "episode.json").write_bytes(b'{"answer":42}')
+            if large:
+                (data / "trajectory.bin").write_bytes(bytes(range(256)) * 4096)
             if not cancel:
                 from types import SimpleNamespace
                 from tests.generation.test_generation_dataops import dataset
@@ -245,9 +250,11 @@ def test_worker_object_inputs_and_publication_without_shared_controller_disk(
                 assert db.execute("SELECT count(*) FROM task_events WHERE event_type='FAILURE_DIAGNOSTIC_VERIFIED'").fetchone()[0] == 1
             else:
                 assert api.get(route, headers=public).json()["provenance"]["pod_uid"] == identity["pod_uid"]
-                assert (
-                    tmp_path / "controller-B" / "object-cache" / artifact / str(revision) / "episode.json"
-                ).read_bytes() == b'{"answer":42}'
+                cached = tmp_path / "controller-B" / "object-cache" / artifact / str(revision)
+                if large:
+                    assert not cached.exists()
+                else:
+                    assert (cached / "episode.json").read_bytes() == b'{"answer":42}'
 
         # Both public processes use the restricted API credential and empty, disjoint caches.
         from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
@@ -274,6 +281,10 @@ def test_worker_object_inputs_and_publication_without_shared_controller_disk(
             verified = handle.wait(timeout=2)
             run, _ = first.app.state.manager.store.create({"purpose": "environment_smoke_test"}, {}, None)
             verified.copy_file("episode.json", tmp_path / "public-A" / "runs" / run["id"] / "result.json")
+            if large:
+                target = tmp_path / "public-A" / "runs" / run["id"] / "trajectory.bin"
+                verified.copy_file("trajectory.bin", target)
+                assert target.read_bytes() == (data / "trajectory.bin").read_bytes()
             generation = first.app.state.generation
             verified.copy_tree("datasets/example", generation.datasets / "example")
             monkeypatch.setenv("SIM_PLATFORM_DATA", str(tmp_path / "public-B"))
@@ -281,6 +292,12 @@ def test_worker_object_inputs_and_publication_without_shared_controller_disk(
                 artifact_url = "/api/runs/" + run["id"] + "/artifacts/result.json"
                 downloaded = second.get(artifact_url)
                 assert downloaded.status_code == 200 and downloaded.content == b'{"answer":42}'
+                if large:
+                    ticket = second.get(route + "/download", params={"path": "trajectory.bin"}, follow_redirects=False)
+                    assert ticket.status_code == 307
+                    archive = httpx.get(ticket.headers["location"], trust_env=False)
+                    assert archive.status_code == 200
+                    assert archive.content == bytes(range(256)) * 4096
                 url = "/api/datasets/example"
                 assert second.get(url).json()["accepted_episodes"] == 1
                 assert [m["id"] for m in second.get("/api/datasets").json()["items"]] == ["example"]

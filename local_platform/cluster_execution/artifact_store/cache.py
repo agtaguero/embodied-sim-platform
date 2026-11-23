@@ -14,6 +14,10 @@ from .materialize import materialize
 from .repository import parse_ref
 
 
+def cache_root(directory):
+    return Path(os.environ.get("SIM_PLATFORM_OBJECT_CACHE_ROOT", Path(directory) / "object-cache"))
+
+
 @contextmanager
 def index_lock(root):
     root.mkdir(parents=True, exist_ok=True)

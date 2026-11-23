@@ -449,7 +449,8 @@ class ResourceEvaluationService:
                         self.manager.processes.pop(run_id, None)
 
     @staticmethod
-    def validate_result(result, run, directory):
+    def validate_result(result, run, directory, *, file_for=None):
+        paths = {}
         binding = run["execution_binding"]
         resource = binding["resource_binding"]
         item = resource["instances"][0]
@@ -482,10 +483,11 @@ class ResourceEvaluationService:
             name = artifact.get("path")
             if not isinstance(name, str) or Path(name).name != name or name.startswith("."):
                 raise RuntimeError("评估产物路径不是私有目录内的普通文件")
-            path = directory / name
+            maximum = 16 * 1024**2 if artifact is trace else 2 * 1024**2
+            path = file_for(name, maximum) if file_for is not None else directory / name
+            paths[name] = path
             if path.is_symlink() or not path.is_file() or path.stat().st_size != artifact.get("size_bytes"):
                 raise RuntimeError("评估产物缺失或长度变化")
-            maximum = 16 * 1024**2 if artifact is trace else 2 * 1024**2
             if path.stat().st_size > maximum:
                 raise RuntimeError("评估产物超出有界大小")
             checksum = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -494,7 +496,7 @@ class ResourceEvaluationService:
         timing = binding["frozen_contract"]["timing"]
         last, previous_chunk, success_streak = None, None, 0
         predicate_keys = {"near_goal", "displaced_toward_goal", "height_preserved", "low_velocity", "physically_supported", "robot_contact_observed"}
-        with (directory / trace["path"]).open(encoding="utf-8") as stream:
+        with paths[trace["path"]].open(encoding="utf-8") as stream:
             for index, line in enumerate(stream, 1):
                 row = json.loads(line)
                 if (index > steps or row.get("step") != index or row.get("inference_seq") != index or
@@ -574,7 +576,7 @@ class ResourceEvaluationService:
         if not set(images) <= set(image_fields) or set(renders) != {image_fields[key] for key in images}:
             raise RuntimeError("界面图像集合与实际产物不一致")
         for key, image in images.items():
-            if renders[image_fields[key]] != base64.b64encode((directory / image["path"]).read_bytes()).decode("ascii"):
+            if renders[image_fields[key]] != base64.b64encode(paths[image["path"]].read_bytes()).decode("ascii"):
                 raise RuntimeError("界面图像与已校验的原生PNG字节不一致")
         episode.update(episode=1, steps=steps, reward=0., reward_available=False,
             outcome="SUCCESS" if completed and episode["success"] else "TASK_FAILURE" if completed else

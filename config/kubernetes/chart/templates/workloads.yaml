@@ -2,6 +2,21 @@
 {{- $web := eq $role "web" }}
 {{- $api := eq $role "api" }}
 {{- $v := $.Values }}
+{{- $cache := 0 }}
+{{- $state := 0 }}
+{{- $scratch := "32Mi" }}
+{{- if not $web }}
+{{- $budget := int64 (include "sim.storageBytes" (index (index $v.resources $role).limits "ephemeral-storage")) }}
+{{- $share := $v.controlStorage }}
+{{- if or (lt (int $share.cachePercent) 1) (lt (int $share.statePercent) 1) (lt (int $share.scratchPercent) 1) (ge (add $share.cachePercent $share.statePercent $share.scratchPercent) 100) }}
+{{- fail "Control cache, state and scratch shares need positive percentages with room for logs" }}
+{{- end }}
+{{- $unit := div $budget 100 }}
+{{- $cache = min (mul $unit $share.cachePercent) (int64 (include "sim.storageBytes" $v.cacheSize)) }}
+{{- $state = mul $unit $share.statePercent }}
+{{- $scratch = toString (mul $unit $share.scratchPercent) }}
+{{- if lt $cache 1 }}{{ fail "Control cache allocation must be positive" }}{{ end }}
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -64,7 +79,8 @@ spec:
             {{- end }}
             {{- end }}
             {{- if not $web }}
-            - {name: cache, mountPath: /state}
+            - {name: state, mountPath: /state}
+            - {name: object-cache, mountPath: /var/cache/sim-platform}
             - {name: config, mountPath: /etc/sim-platform, readOnly: true}
             - {name: database, mountPath: /run/sim-db, readOnly: true}
             - {name: objects, mountPath: /run/sim-objects, readOnly: true}
@@ -80,7 +96,8 @@ spec:
             - name: SIM_PLATFORM_OBJECT_CACHE_LIMIT_BYTES
               valueFrom:
                 resourceFieldRef: {resource: limits.ephemeral-storage, divisor: "1"}
-            - {name: SIM_PLATFORM_OBJECT_CACHE_VOLUME_SIZE, value: {{ $v.cacheSize | quote }}}
+            - {name: SIM_PLATFORM_OBJECT_CACHE_VOLUME_SIZE, value: {{ $cache | quote }}}
+            - {name: SIM_PLATFORM_OBJECT_CACHE_ROOT, value: /var/cache/sim-platform/objects}
             - {name: SIM_PLATFORM_CLUSTER_CONFIG, value: /etc/sim-platform/cluster.json}
             - {name: SIM_PLATFORM_DATABASE_CREDENTIAL_FILE, value: /run/sim-db/connection}
             - {name: SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE, value: /run/sim-objects/storage.json}
@@ -99,7 +116,7 @@ spec:
             {{- end }}
             {{- end }}
       volumes:
-        - {name: scratch, emptyDir: {sizeLimit: {{ ternary "32Mi" $v.cacheSize $web }}}}
+        - {name: scratch, emptyDir: {sizeLimit: {{ $scratch | quote }}}}
         {{- if $web }}
         - {name: proxy, configMap: {name: {{ $.Release.Name }}-web-proxy}}
         {{- if $v.callbackTLS.secretName }}
@@ -107,7 +124,8 @@ spec:
         {{- end }}
         {{- end }}
         {{- if not $web }}
-        - {name: cache, emptyDir: {sizeLimit: {{ $v.cacheSize }}}}
+        - {name: state, emptyDir: {sizeLimit: {{ $state | quote }}}}
+        - {name: object-cache, emptyDir: {sizeLimit: {{ $cache | quote }}}}
         - {name: config, configMap: {name: {{ $v.clusterConfigMap }}}}
         - {name: database, secret: {secretName: {{ ternary $v.secrets.apiDatabase $v.secrets.controllerDatabase $api }}, defaultMode: 288}}
         - {name: objects, secret: {secretName: {{ ternary $v.secrets.apiObjects $v.secrets.controllerObjects $api }}, defaultMode: 288}}

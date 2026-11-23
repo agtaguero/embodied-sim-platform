@@ -3,7 +3,7 @@
 from contextlib import closing
 import time
 
-from local_platform.cluster_execution.artifact_store.cache import limits
+from local_platform.cluster_execution.artifact_store.cache import cache_root, limits
 from local_platform.persistence.postgres import connect
 
 
@@ -24,7 +24,7 @@ def render(controller):
     for kind, values in health.get("watch", {}).items():
         for name in ("relists", "disconnects", "objects"):
             emit("watch_" + name, values[name], resource=kind)
-    low, high, free = limits(controller.executor.store.directory)
+    low, high, free = limits(cache_root(controller.executor.store.directory))
     emit("replica_cache_low_bytes", low)
     emit("replica_cache_high_bytes", high)
     emit("replica_filesystem_free_bytes", free)

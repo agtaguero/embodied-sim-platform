@@ -204,11 +204,12 @@ def execute_resource(service, run_id):
         else:
             service.store.update(run_id, status="running", started_at=run.get("started_at") or now(),
                                  execution_backend="kubernetes", remote_attempt_id=handle.attempt_id)
+    verified = None
     try:
         verified = handle.wait(cancelled=lambda: manager.stop.is_set() or service.store.get(run_id)["status"] == "cancelled")
         prefix = "runs/" + run_id + "/"
         raw = verified.json(prefix + "result.json", max_bytes=2 * 1024**2)
-        result = service.validate_result(raw, run, verified.directory / "runs" / run_id)
+        result = service.validate_result(raw, run, None, file_for=lambda name, limit: verified.path(prefix + name, maximum=limit))
         failed = result["execution_status"] != "completed"
         if verified.result["run"]["status"] != ("failed" if failed else "succeeded"):
             raise ValueError("Remote resource lifecycle differs from its validated result")
@@ -225,5 +226,7 @@ def execute_resource(service, run_id):
                 error=json.dumps(result["episodes"][0].get("error"), ensure_ascii=False) if failed else None)
             service.store.log(run_id, "固定实例评估模型与模拟器已在同一Pod完成；产物通过摘要与冻结合同读回校验。")
     finally:
+        if verified is not None:
+            verified.close()
         if handle.attempt["cleanup_complete"]:
             handle.cleanup_inputs()

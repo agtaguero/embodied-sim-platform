@@ -57,7 +57,7 @@ def test_cloud_preview_never_decodes_arrays_on_controller_and_invalidates_cache(
     profile = SimpleNamespace(sha256='profile-one')
     service = SimpleNamespace(dataset_directory=lambda _: dataset, dataset=lambda _: read_manifest(dataset),
         stop=threading.Event(), manager=SimpleNamespace(cluster_execution=SimpleNamespace(profile_for=lambda *a, **kw: profile)))
-    calls = []
+    calls, closed = [], []
     class Runner:
         def __init__(self, _):
             pass
@@ -67,7 +67,7 @@ def test_cloud_preview_never_decodes_arrays_on_controller_and_invalidates_cache(
                                              'dataset/episodes/candidate-000000.npz'}
             calls.append(invocation['operation'])
             return SimpleNamespace(result={'preview': {'frames': 3, 'image_keys': ['obs__rgb']}, 'start': 0, 'count': 3},
-                path=lambda _: frame, assert_current=lambda: None,
+                path=lambda _: frame, assert_current=lambda: None, close=lambda: closed.append(invocation['operation']),
                 manifest={'files': [{'path': f'frame-{i}.png', 'size_bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()} for i in range(3)]},
                 handle=SimpleNamespace(cleanup_inputs=lambda: None))
     monkeypatch.setattr(runner, 'RemoteWorkerRunner', Runner)
@@ -87,3 +87,4 @@ def test_cloud_preview_never_decodes_arrays_on_controller_and_invalidates_cache(
     profile.sha256 = 'new-image-profile'
     preview.frame('dataset', 'candidate-000000', 1, 'obs__rgb')
     assert calls == ['metadata', 'frames', 'frames', 'frames']
+    assert closed == calls
