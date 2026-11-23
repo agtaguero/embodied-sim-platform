@@ -63,8 +63,9 @@ def remote(tmp_path):
     ("mounted", "SUCCEEDED", True, False, False),
     ("external", "SUCCEEDED", True, False, False),
 ])
+@pytest.mark.parametrize("kind", ["capture", "generation"])
 def test_capture_catalog_ages_only_mutable_or_unpublished_results(remote, monkeypatch, storage, phase,
-                                                                  published, refresh, reuse):
+                                                                  published, refresh, reuse, kind):
     from dataclasses import replace
     from local_platform.cluster_execution.configuration import ClusterConfiguration, ClusterProfile, Volume
     from local_platform.cluster_execution.display_probes import DisplayProbes
@@ -72,9 +73,10 @@ def test_capture_catalog_ages_only_mutable_or_unpublished_results(remote, monkey
 
     runner, store = remote
     invocation = {"recipe_ids": ["portable.panda_push_cube.mujoco.capture.v1"]}
-    handle = runner.begin("capture_catalog", "fixture", "capture.catalog", invocation)
+    scope, handler, route = kind + "_catalog", kind + ".catalog", kind + ".portable"
+    handle = runner.begin(scope, "fixture", handler, invocation)
     attempt = handle.attempt
-    profile = ClusterProfile("capture", "lab/capture@sha256:" + "a" * 64, ("capture.catalog",),
+    profile = ClusterProfile(kind, "lab/" + kind + "@sha256:" + "a" * 64, (handler,),
                              Resources(1, 512, 0, 1024),
                              external_host={"config_path": "trusted/enrollment"} if storage == "external" else None)
     config = ClusterConfiguration("tests", "https://controller.tests.svc/internal/v1", {profile.id: profile},
@@ -87,7 +89,7 @@ def test_capture_catalog_ages_only_mutable_or_unpublished_results(remote, monkey
     probes = DisplayProbes(runner.service)
     probes.runner.configuration = config
     monkeypatch.setattr(runner.executor, "resolve_profile", lambda route, handler: profile)
-    attempt["envelope"]["profile_sha256"] = profile.sha256
+    attempt["envelope"].update(profile_sha256=profile.sha256, image_digest=profile.image, handler=handler)
     attempt["result_sha256"] = attempt["result"]["artifacts"]["manifest_sha256"]
     row = {"id": "old", "status": phase, "published": published, "current_attempt_id": attempt["attempt_id"],
            "stop_reason": None, "updated_at": "2024-01-01T00:00:00+00:00", "deadline": None}
@@ -101,19 +103,30 @@ def test_capture_catalog_ages_only_mutable_or_unpublished_results(remote, monkey
         admitted.append((scope, seen))
         return {**row, "id": "new", "status": "QUEUED", "current_attempt_id": None, "published": False}
     monkeypatch.setattr(probes, "_admit", admit)
-    args = ("capture_catalog", "capture.catalog", invocation)
-    info, result = probes.observe(*args, route="capture.portable", start=True, refresh=refresh, max_age=60)
+    args = (scope, handler, invocation)
+    info, result = probes.observe(*args, route=route, start=True, refresh=refresh, max_age=60)
     if reuse:
         assert not admitted and info["task_id"] == "old" and not info["stale"]
         assert result["value"] == {"answer": 42}
+        if kind == "generation":
+            from local_platform.generation_control.cluster_catalog import ClusterCatalogReader
+
+            reader = ClusterCatalogReader(SimpleNamespace(stop=threading.Event()))
+            cluster = SimpleNamespace(display_probes=probes, executor=SimpleNamespace(configuration=config))
+            with pytest.raises(AttemptFenced):
+                with reader._group_result(cluster, profile, route, invocation, False) as (sealed, reused_at):
+                    assert sealed["value"] == {"answer": 42}
+                    assert reused_at.isoformat() == row["updated_at"]
+                    attempt["cancelled_at"] = "2024-01-01T00:00:05+00:00"
+            attempt["cancelled_at"] = None
         probes.runner.configuration = replace(config, runtime_root="/changed-runtime")
-        assert probes.observe(*args, route="capture.portable", max_age=60) == ({}, None)
+        assert probes.observe(*args, route=route, max_age=60) == ({}, None)
         probes.runner.configuration = config
         attempt["cancelled_at"] = "2024-01-01T00:00:05+00:00"
         with pytest.raises(AttemptFenced):
-            probes.observe(*args, route="capture.portable", start=True, max_age=60)
+            probes.observe(*args, route=route, start=True, max_age=60)
     else:
-        assert admitted == [("capture_catalog", "old")] and info["refreshing"] and result is None
+        assert admitted == [(scope, "old")] and info["refreshing"] and result is None
 
 
 def test_runner_freezes_inputs_and_verifies_all_artifacts_before_publishing(remote, tmp_path, monkeypatch):

@@ -1,12 +1,15 @@
 """Display reads configured images, never workstation installations."""
 from collections import defaultdict
+from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
 import threading
+import time
 import uuid
 
 from local_platform.cluster_execution.artifacts import digest
-from local_platform.cluster_execution.models import AttemptFenced
-from local_platform.cluster_execution.runner import RemoteWorkerRunner
+from local_platform.cluster_execution.models import AttemptFenced, ClusterExecutionError
+from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
 
 
 def catalog_context(service):
@@ -36,26 +39,69 @@ class ClusterCatalogReader:
     def __call__(self, _config):
         return self.load(None, None)
 
+    def read_display(self, *, refresh):
+        return self.load(None, None, display_refresh=refresh)
+
     def cancelled(self):
         return self.stopped.is_set() or self.service.stop.is_set()
 
-    def load(self, _context, _key):
+    def load(self, _context, _key, *, display_refresh=None):
         with self.condition:
             if self.cancelled():
                 raise RuntimeError('Cloud catalog reader is closed')
             self.active += 1
         try:
-            return self._load()
+            return self._load(display_refresh)
         finally:
             with self.condition:
                 self.active -= 1
                 self.condition.notify_all()
 
-    def _load(self):
+    @contextmanager
+    def _group_result(self, cluster, inspection, route, invocation, display_refresh):
+        probes = getattr(cluster, "display_probes", None) if display_refresh is not None else None
+        if probes is not None and cluster.executor.configuration.immutable_input_identity(inspection) is not None:
+            from .display import DISPLAY_SCAN_TIMEOUT_SECONDS
+
+            args = ("generation_catalog", "generation.catalog", invocation)
+            deadline = time.monotonic() + DISPLAY_SCAN_TIMEOUT_SECONDS
+            info, result = probes.observe(*args, route=route, start=True, refresh=display_refresh, max_age=0)
+            reused_at = datetime.fromisoformat(info["checked_at"]) if result is not None else None
+            while result is None:
+                if not info.get("refreshing"):
+                    raise ClusterExecutionError(info.get("error") or "目录检查缺少已发布结果")
+                if self.cancelled():
+                    raise RuntimeError("Cloud catalog read cancelled")
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("Timed out waiting for the shared catalog check")
+                self.stopped.wait(.25)
+                info, result = probes.observe(*args, route=route)
+            attempt = probes.store.get(info["attempt_id"])
+            envelope = attempt["envelope"]
+            if (attempt["scope"] != args[0] or envelope["handler"] != args[1]
+                    or envelope["image_digest"] != inspection.image):
+                raise AttemptFenced("Published catalog belongs to a different handler or image")
+            handle = RemoteHandle(probes.runner, attempt)
+            yield result, reused_at
+            handle.assert_current(require_completed=True)
+        else:
+            checked = RemoteWorkerRunner(cluster).run("generation_catalog", "catalog-" + uuid.uuid4().hex,
+                "generation.catalog", invocation, route=route, cancelled=self.cancelled)
+            try:
+                yield checked.result, None
+                checked.assert_current()
+            finally:
+                try:
+                    checked.handle.cleanup_inputs()
+                finally:
+                    checked.close()
+
+    def _load(self, display_refresh):
         from local_platform.generation.catalog import recipe_definitions, ACTIVE_BENCHMARKS, manifest
         from local_platform.generation.native_validation import service_evidence
         cluster = self.service.manager.cluster_execution
         groups, routes, items = defaultdict(list), {}, []
+        reused_checks = []
         for recipe, _ in recipe_definitions():
             route = 'generation.' + recipe['provider']
             try:
@@ -78,11 +124,10 @@ class ClusterCatalogReader:
             route = routes[key]
             execution = cluster.executor.configuration.profiles[key[0]]
             inspection = cluster.profile_for('generation.catalog', route=route)
-            verified = RemoteWorkerRunner(cluster).run('generation_catalog', 'catalog-' + uuid.uuid4().hex,
-                'generation.catalog', {'recipe_ids': [row['id'] for row in declarations]},
-                route=route, cancelled=self.cancelled)
-            try:
-                value = verified.result
+            invocation = {'recipe_ids': [row['id'] for row in declarations]}
+            with self._group_result(cluster, inspection, route, invocation, display_refresh) as (value, reused_at):
+                if reused_at is not None:
+                    reused_checks.append(reused_at)
                 if value.get('cluster') != {'image_digest': inspection.image, 'profile_sha256': inspection.sha256}:
                     raise AttemptFenced('Catalog image/profile differs from its configured allocation')
                 returned = value['catalog']['items']
@@ -99,12 +144,6 @@ class ClusterCatalogReader:
                         'available': admitted, 'validation_status': 'validated' if admitted else 'unverified',
                         'reason': '' if admitted else recipe.get('dependency_reason') or
                                   '目标镜像尚无当前原生生成与官方导出验收，请执行实时预检'})
-                verified.assert_current()
-            finally:
-                try:
-                    verified.handle.cleanup_inputs()
-                finally:
-                    verified.close()
         coverage = []
         for benchmark in ACTIVE_BENCHMARKS:
             recipes = [row for row in items if row['benchmark_id'] == benchmark]
@@ -116,7 +155,10 @@ class ClusterCatalogReader:
                 row['validated_' + key + '_tasks'] = len({item['task_id'] for item in recipes
                     if item['method'] == method and item['available']})
             coverage.append(row)
-        return {'schema_version': 'generation-catalog.v1', 'items': items, 'coverage': coverage}
+        catalog = {'schema_version': 'generation-catalog.v1', 'items': items, 'coverage': coverage}
+        if reused_checks:
+            catalog['reused_worker_checked_at'] = min(reused_checks).isoformat()
+        return catalog
 
     def stop(self):
         self.stopped.set()

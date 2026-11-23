@@ -32,6 +32,7 @@ from local_platform.read_cache import ReadCache, file_stamp
 from local_platform.generation.catalog import get_catalog as _native_catalog_loader
 from local_platform.generation.catalog_snapshot import public_catalog
 from local_platform.generation_control.service import GenerationService
+from local_platform.generation_control.cluster_catalog import ClusterCatalogReader
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = 'generation-display-cache.v1'
@@ -903,13 +904,14 @@ class DurableCatalogDisplay:
                     self._full_requested = True
                 if (not error and not self._running and self._restoring is None
                         and (self._full_requested or (self._value is None or self._pending is not None) and self._last_attempt is None)):
-                    pending = self._pending if not self._full_requested and isinstance(self._loader, CatalogProcessLoader) else None
+                    force = self._full_requested
+                    pending = self._pending if not force and isinstance(self._loader, CatalogProcessLoader) else None
                     self._full_requested = False
                     self._running = True
                     self._last_attempt = self._clock()
                     self._error = None
                     try:
-                        threading.Thread(target=self._run_refresh, args=(epoch, key, context, pending, self._value),
+                        threading.Thread(target=self._run_refresh, args=(epoch, key, context, pending, self._value, force),
                                          daemon=True, name='generation-catalog-display').start()
                     except RuntimeError as exc:
                         self._running, self._error = False, str(exc)
@@ -921,13 +923,14 @@ class DurableCatalogDisplay:
     def _matches(self, epoch, key):
         return not self._closed and epoch == self._epoch and key == self._key
 
-    def _run_refresh(self, epoch, key, context, pending, prior):
+    def _run_refresh(self, epoch, key, context, pending, prior, force):
         try:
             while True:
-                self._refresh(epoch, key, context, pending, prior)
+                self._refresh(epoch, key, context, pending, prior, force)
                 with self._lock:
                     current = self._matches(epoch, key)
-                    if pending is None or not self._full_requested or not current:
+                    full_scan = pending is None and (force or not isinstance(self._loader, ClusterCatalogReader))
+                    if full_scan or not self._full_requested or not current:
                         if current:
                             self._full_requested = False
                         self._running = False
@@ -935,13 +938,15 @@ class DurableCatalogDisplay:
                     # An explicit refresh arrived during incremental work. The
                     # same loader completes one full scan for all such callers.
                     pending = None
+                    force = True
                     self._full_requested = False
         except BaseException:
             with self._lock:
                 self._running = False
             raise
 
-    def _refresh(self, epoch, key, context, pending, prior):
+    def _refresh(self, epoch, key, context, pending, prior, force):
+        reused_at = None
         try:
             if pending is not None and isinstance(self._loader, CatalogProcessLoader):
                 indices = [i for i, row in enumerate(prior['items']) if row['id'] in pending]
@@ -949,6 +954,9 @@ class DurableCatalogDisplay:
                 loaded = _replace_recipes(prior, updates, pending)
             elif isinstance(self._loader, CatalogProcessLoader):
                 loaded = self._loader.load(deepcopy(context), key)
+            elif isinstance(self._loader, ClusterCatalogReader):
+                loaded = self._loader.read_display(refresh=force)
+                reused_at = loaded.get('reused_worker_checked_at')
             else:
                 loaded = self._loader(deepcopy(context['config']))
             value, error = projection(loaded), None
@@ -968,8 +976,8 @@ class DurableCatalogDisplay:
             self._value = value
             self._revision = uuid.uuid4().hex
             if pending is None:
-                self._cached = False
-                self._checked_at = datetime.now(timezone.utc).isoformat()
+                self._cached = reused_at is not None
+                self._checked_at = reused_at or datetime.now(timezone.utc).isoformat()
             else:
                 # Rows outside the changed evidence keep the base snapshot's check:
                 # report its time and TTL, and keep a restored base marked cached.
@@ -1045,7 +1053,7 @@ class DisplayGenerationService(GenerationService):
         with self._cloud_display_lock:
             if self._cloud_display:
                 return
-            from local_platform.generation_control.cluster_catalog import ClusterCatalogReader, catalog_context
+            from local_platform.generation_control.cluster_catalog import catalog_context
             self.display.close()
             if self._strict_reads is not None:
                 self._strict_reads.close()

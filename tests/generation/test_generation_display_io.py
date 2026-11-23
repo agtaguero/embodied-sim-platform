@@ -208,3 +208,60 @@ def test_manual_refreshes_coalesce_while_persistence_is_blocked(tmp_path, monkey
     cache.read(refresh=True); writer_finished(cache)
     assert len(calls) == 2
     cache.close()
+
+
+def test_explicit_cluster_refresh_rechecks_after_a_passive_read(tmp_path):
+    from local_platform.generation_control.cluster_catalog import ClusterCatalogReader
+
+    entered, release = threading.Event(), threading.Event()
+    calls = []
+
+    class Reader(ClusterCatalogReader):
+        def __init__(self):
+            super().__init__(None)
+
+        def __call__(self, config):
+            return self.read_display(refresh=False)
+
+        def read_display(self, *, refresh):
+            calls.append(refresh)
+            if not refresh:
+                entered.set()
+                assert release.wait(4)
+            return value()
+
+    cache = display.DurableCatalogDisplay(Reader(), context, tmp_path / 'cluster-cache')
+    try:
+        cache.read()
+        assert entered.wait(1)
+        cache.read(refresh=True)
+        cache.read(refresh=True)
+    finally:
+        release.set()
+    writer_finished(cache)
+    assert calls == [False, True]
+    assert cache.read()['items'][0]['id'] == 'recipe'
+    cache.close()
+
+
+def test_passive_cluster_snapshot_keeps_the_oldest_reused_worker_check(tmp_path):
+    from local_platform.generation_control.cluster_catalog import ClusterCatalogReader
+
+    checked_at = '2024-01-01T00:00:00+00:00'
+
+    class Reader(ClusterCatalogReader):
+        def read_display(self, *, refresh):
+            return value() if refresh else {**value(), 'reused_worker_checked_at': checked_at}
+
+    cache = display.DurableCatalogDisplay(Reader(None), context, tmp_path / 'cluster-cache')
+    try:
+        cache.read()
+        writer_finished(cache)
+        status = cache.read()['catalog_status']
+        assert status['checked_at'] == checked_at and status['cached'] and status['stale']
+        cache.read(refresh=True)
+        writer_finished(cache)
+        status = cache.read()['catalog_status']
+        assert status['checked_at'] != checked_at and not status['cached'] and not status['stale']
+    finally:
+        cache.close()

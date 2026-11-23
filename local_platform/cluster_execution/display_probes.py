@@ -49,10 +49,10 @@ class DisplayProbes:
             return self._latest(scope, prefix)
 
     def observe(self, scope, handler, invocation, *, route, fingerprint=None, start=False, refresh=False, max_age=None):
-        if handler not in {"runtime.probe", "capture.catalog", "dataset.export_capabilities"}:
+        if handler not in {"runtime.probe", "capture.catalog", "generation.catalog", "dataset.export_capabilities"}:
             raise ValueError("This handler is not a read-only display check")
         profile = self.runner.executor.resolve_profile(route, handler)
-        fixed = self.runner.configuration.immutable_input_identity(profile) if handler == "capture.catalog" else None
+        fixed = self.runner.configuration.immutable_input_identity(profile) if handler in {"capture.catalog", "generation.catalog"} else None
         identity = [scope, route, handler, invocation, profile.sha256, fingerprint]
         if fixed is not None:
             identity.append(fixed)
