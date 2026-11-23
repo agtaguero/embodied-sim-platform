@@ -18,6 +18,7 @@ from .mimicgen import (CAMERAS, RecordingInterface,
     _official_api, _config, _terminal, _arrays, _profile)
 from ..robocasa_mimicgen_tasks_runtime import verify_execution
 from .mimicgen_recording import TaskRecordingEnv
+from .object_scratch import native_object_scratch
 
 
 def generate(spec, output_dir, emit):
@@ -129,7 +130,8 @@ def generate(spec, output_dir, emit):
             fields.update(diagnostics.get(fields['index'], {}))
         emit(kind, **fields)
 
-    result = generation_loop(spec, output_dir, report_event, candidate)
+    with native_object_scratch(execution.get("runtime_root"), recipe["task_id"]):
+        result = generation_loop(spec, output_dir, report_event, candidate)
     for report in result['candidates']:
         report.update(diagnostics.get(report['index'], {}))
     return result

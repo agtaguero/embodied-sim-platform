@@ -56,6 +56,43 @@ def test_pod_mounts_match_the_registered_native_reader():
             source_layout.layout(invalid)
 
 
+def test_upstream_object_sibling_uses_scratch_and_keeps_registered_relative_meshes(tmp_path):
+    from pathlib import Path
+    from local_platform.generation.robocasa_shared.object_scratch import object_factory
+
+    objects = tmp_path / "immutable" / "objects"
+    model = objects / "one" / "model.xml"
+    model.parent.mkdir(parents=True)
+    model.write_bytes(b"<mujoco/>")
+    mesh = model.with_name("mesh.obj")
+    mesh.write_bytes(b"v 1 2 3")
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+
+    class Loader:
+        def __init__(self, *, name, mjcf_path, scale):
+            link = Path(mjcf_path)
+            assert link.samefile(model) and link.parent.is_relative_to(scratch)
+            assert (name, scale) == ("selected_by_native", (1, 2, 3))
+            sibling = link.with_name("transformed.xml")
+            sibling.write_bytes(link.read_bytes())
+            self.folder = str(sibling.parent)
+            self.resolve_asset_dependency()
+            sibling.unlink()
+
+        def resolve_asset_dependency(self):
+            self.asset_file = Path(self.folder) / mesh.name
+
+    build = object_factory(Loader, objects, scratch)
+    item = build(name="selected_by_native", mjcf_path=str(model), scale=(1, 2, 3))
+    assert item.mjcf_path == str(model) and item.asset_file == mesh
+    assert sorted(model.parent.iterdir()) == sorted([mesh, model]) and not list(scratch.iterdir())
+    elsewhere = tmp_path / "outside.xml"
+    elsewhere.write_bytes(model.read_bytes())
+    with pytest.raises(ValueError, match="verified ordinary MJCF"):
+        build(name="outside", mjcf_path=str(elsewhere), scale=1)
+
+
 def test_registered_source_relocates_only_verified_bytes_and_preserves_its_pinned_manifest(tmp_path, monkeypatch):
     original, archive, bound, task = miniature_source(tmp_path, monkeypatch)
     output = tmp_path / "inputs/source"
