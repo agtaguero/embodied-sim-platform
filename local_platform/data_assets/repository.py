@@ -1,8 +1,8 @@
 """Transactional local metadata persistence; no simulator or artifact file access."""
 from contextlib import contextmanager
 from pathlib import Path
-import sqlite3
 import threading
+from local_platform.persistence.domain import connect_domain, local_schema
 
 
 class Repository:
@@ -10,11 +10,10 @@ class Repository:
         directory = Path(directory)
         directory.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
-        self.db = sqlite3.connect(directory / "data-assets.sqlite3", check_same_thread=False, timeout=10)
-        self.db.row_factory = sqlite3.Row
-        self.db.execute("PRAGMA journal_mode=WAL")
-        self.db.execute("PRAGMA foreign_keys=ON")
-        self.db.executescript("""
+        self.db = connect_domain(directory / "data-assets.sqlite3", "assets")
+
+
+        local_schema(self.db, """
             CREATE TABLE IF NOT EXISTS assets (
                 id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL,
                 created_at TEXT NOT NULL

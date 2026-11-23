@@ -4,7 +4,6 @@ import json
 
 from fastapi import HTTPException
 
-from local_platform.data_assets.dataset import read_json
 from local_platform.native.content import digest
 from local_platform.generation_control.outcomes import OUTCOMES, candidate_outcome
 from local_platform.generation_control.service import TERMINAL as GENERATION_TERMINAL
@@ -32,7 +31,7 @@ class MemberAdapters:
             if plan.get("sha256") != digest({k: v for k, v in plan.items() if k != "sha256"}):
                 raise HTTPException(409, "冻结生成计划摘要无效")
             archive = self.generation.root / "archived-plans.json"
-            archived = identifier in read_json(archive) if archive.exists() else False
+            archived = identifier in self.generation.records.read(archive) if self.generation.records.exists(archive) else False
             return deepcopy(plan), {"status": plan["status"], "archived": archived}
 
     def inspect(self, kind, identifier, expected=None, *, fresh=True, existing_job_plans=None):
@@ -98,7 +97,7 @@ class MemberAdapters:
     def options(self, kind=None):
         refs = []
         if kind in {None, "generation"}:
-            paths = sorted((self.generation.root / "plans").glob("*.json"))
+            paths = self.generation.records.paths("plans")
             if len(paths) > 10000:
                 raise HTTPException(413, "生成计划目录超过当前索引上限")
             refs.extend(("generation", path.stem) for path in paths)
@@ -110,7 +109,7 @@ class MemberAdapters:
                 row = self.resources.db.execute("SELECT document FROM versions WHERE id=?", (ref["version_id"],)).fetchone()
                 if row is None or json.loads(row[0]).get("content_sha256") != ref["content_sha256"]:
                     raise HTTPException(409, "固定实例版本已变化，无法保护批次输入")
-                self.resources.db.execute("INSERT OR IGNORE INTO resource_external_references VALUES(?,?,?)", ("generation_batch", owner, ref["version_id"]))
+                self.resources.db.execute("INSERT INTO resource_external_references VALUES(?,?,?) ON CONFLICT DO NOTHING", ("generation_batch", owner, ref["version_id"]))
         version = member.get("_source_version")
         if version:
             # Match generation lifecycle's deletion order. A dataset cannot be
@@ -119,7 +118,7 @@ class MemberAdapters:
                 self.published.require_available(db, version)
                 if self.assets._version(db, version)["archived"]:
                     raise HTTPException(409, "源数据资产版本已归档")
-                db.execute("INSERT OR IGNORE INTO external_references VALUES(?,?,?)", (version, "GENERATION_BATCH", owner))
+                db.execute("INSERT INTO external_references VALUES(?,?,?) ON CONFLICT DO NOTHING", (version, "GENERATION_BATCH", owner))
 
     def unpin(self, owner):
         with self.resources.transaction():
@@ -167,10 +166,10 @@ class MemberAdapters:
     def observation_token(self, state):
         """Metadata revisions only; finished immutable outputs need no rescan."""
         from ..read_cache import file_stamp
-        paths = [self.generation._resource("jobs", job_id) for job_id in state.get("job_ids", [])]
-        paths += [self.generation.datasets / row["dataset_id"] / "manifest.json"
+        job_paths = [self.generation._resource("jobs", job_id) for job_id in state.get("job_ids", [])]
+        paths = [self.generation.datasets / row["dataset_id"] / "manifest.json"
                   for row in state.get("observation", {}).get("outputs", [])]
-        stamps = []
+        stamps = [self.generation.records.stamp(path) for path in job_paths]
         for path in paths:
             try:
                 stamps.append(file_stamp(path))

@@ -11,11 +11,11 @@ from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
-import sqlite3
 import uuid
 
 from fastapi import HTTPException
 
+from local_platform.persistence.domain import connect_domain, local_schema
 from ..evaluation_protocols import ProtocolError, digest, expand_plan, get_protocol, list_protocols, verify_plan
 from .models import Create, Named, Selection
 
@@ -79,8 +79,7 @@ class ProtocolPlanService:
         self.directory.mkdir(parents=True, exist_ok=True)
         self.path = self.directory / "plans.sqlite3"
         with self.connection() as db:
-            db.execute("PRAGMA journal_mode=WAL")
-            db.executescript("""
+            local_schema(db, """
                 CREATE TABLE IF NOT EXISTS records (
                     id TEXT PRIMARY KEY, kind TEXT NOT NULL,
                     created_at TEXT NOT NULL, archived INTEGER NOT NULL DEFAULT 0,
@@ -96,9 +95,8 @@ class ProtocolPlanService:
 
     @contextmanager
     def connection(self, *, write=False):
-        db = sqlite3.connect(self.path, timeout=30)
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA foreign_keys=ON")
+        db = connect_domain(self.path, "protocols", timeout=30)
+
         try:
             if write:
                 db.execute("BEGIN IMMEDIATE")

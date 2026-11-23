@@ -14,6 +14,7 @@ import uuid
 
 from fastapi import HTTPException
 
+from local_platform.persistence.domain import local_schema
 from local_platform.native.serde import atomic_json, atomic_private_json, bounded_json, digest, now
 from local_platform.integration.execution_profiles import native_execution_requirement
 from ..resources.service import reference
@@ -34,7 +35,7 @@ class ResourceEvaluationService:
                                                    worker_active=self._worker_active)
         self.lock = threading.RLock()
         with self.store.lock, self.store.db:
-            self.store.db.executescript("""
+            local_schema(self.store.db, """
                 CREATE TABLE IF NOT EXISTS evaluation_plans (
                     id TEXT PRIMARY KEY, created_at TEXT NOT NULL, payload TEXT NOT NULL,
                     idempotency_key TEXT UNIQUE, request_sha256 TEXT NOT NULL);
@@ -371,7 +372,7 @@ class ResourceEvaluationService:
                    row["id"] in self.manager.processes or row["id"] in self.manager.policy_processes for row in rows):
                 raise HTTPException(409, "计划仍有活动运行或进程清理，不能归档")
             with self.store.lock, self.store.db:
-                self.store.db.execute("INSERT OR IGNORE INTO resource_evaluation_archives VALUES(?,?)", (plan_id, now()))
+                self.store.db.execute("INSERT INTO resource_evaluation_archives VALUES(?,?) ON CONFLICT DO NOTHING", (plan_id, now()))
             self.bindings.release("plan", plan_id)
             return self.get_plan(plan_id)
 

@@ -4,6 +4,7 @@ import hashlib
 import json
 import uuid
 from fastapi import Header, HTTPException
+from local_platform.persistence.domain import local_statement
 
 
 def install_routes(app, manager):
@@ -11,7 +12,7 @@ def install_routes(app, manager):
     from .codec import encode, now
     store = manager.store
     with store.lock, store.db:
-        store.db.execute("""CREATE TABLE IF NOT EXISTS benchmark_batches (
+        local_statement(store.db, """CREATE TABLE IF NOT EXISTS benchmark_batches (
             id TEXT PRIMARY KEY, created_at TEXT NOT NULL, payload TEXT NOT NULL,
             idempotency_key TEXT UNIQUE, request_sha256 TEXT NOT NULL
         )""")

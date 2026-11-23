@@ -5,11 +5,11 @@ from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
-import sqlite3
 from uuid import uuid4
 
 from fastapi import HTTPException
 
+from local_platform.persistence.domain import integrity_errors
 from .models import MetadataBundle, ResourceContent
 from .repository import ResourceRepository
 
@@ -272,7 +272,7 @@ class ResourceService:
                     imported += 1
                 if publish is not None:
                     publish()
-        except sqlite3.IntegrityError as exc:
+        except integrity_errors() as exc:
             raise HTTPException(409, "资源版本编号或引用发生冲突；未导入任何版本") from exc
         return {"roots": [public(lookup(ref)) for ref in value["roots"]],
                 "imported_versions": imported, "existing_versions": existing}

@@ -75,6 +75,9 @@ class AttemptStore:
         with self.lock:
             return self._public(self._row(attempt_id))
 
+    def attempt_detail(self, attempt_id):
+        return self.get(attempt_id)
+
     def list(self, *, unreclaimed_only=False):
         with self.lock:
             query = "SELECT * FROM remote_attempts"

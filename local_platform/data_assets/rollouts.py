@@ -364,8 +364,9 @@ class RolloutAssets:
                 if fingerprints and state['integrity']=='PASSED':
                     db.execute('UPDATE rollout_bindings SET fingerprints=? WHERE version_id=?',(canonical(fingerprints),version_id))
                 db.execute('UPDATE rollout_bindings SET current_state=? WHERE version_id=?',(canonical(state),version_id))
-                cursor=db.execute('INSERT INTO rollout_checks(version_id,report) VALUES(?,?)',(version_id,canonical(state)))
-            return dict(state,check_id=cursor.lastrowid)
+                check_id=db.execute('INSERT INTO rollout_checks(version_id,report) VALUES(?,?) RETURNING id',
+                                    (version_id,canonical(state))).fetchone()[0]
+            return dict(state,check_id=check_id)
 
     def _delivery_process(self,directory,expected,report,*,frame=None,destination=None):
         with self._request(), self._execution('rollout_delivery') as lease:

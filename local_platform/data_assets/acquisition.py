@@ -185,7 +185,7 @@ class OfficialAcquisitionService:
             if record['elapsed_seconds'] >= record['limits']['max_seconds']:
                 raise HTTPException(409,'累计时间预算已耗尽；预算及已传输字节不会在重试时重置')
             record = self._save(db,record,status='QUEUED',error=None)
-            db.execute('INSERT OR IGNORE INTO external_references VALUES (?,?,?)',(record['version_id'],'OFFICIAL_ACQUISITION',operation_id))
+            db.execute('INSERT INTO external_references VALUES (?,?,?) ON CONFLICT DO NOTHING',(record['version_id'],'OFFICIAL_ACQUISITION',operation_id))
         self.queue.put(operation_id)
         return self._public(record)
 

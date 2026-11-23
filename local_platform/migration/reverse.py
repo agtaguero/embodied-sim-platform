@@ -1,0 +1,194 @@
+"""Reconstruct a separately named legacy data root from a frozen, representable PostgreSQL state."""
+
+from __future__ import annotations
+
+from contextlib import closing
+import os
+from pathlib import Path
+import shutil
+import sqlite3
+import tempfile
+
+from psycopg import sql
+
+from local_platform.persistence.domain import DOMAIN_FILES
+from local_platform.persistence.freeze import DOMAIN_DRAIN, legacy_ownership, snapshot_connection, unclosed_work
+from local_platform.persistence.postgres import connect, require_schema
+from .files import hydrate, inventory, generation_document
+from .snapshot import read_manifest, verify_snapshot
+from .tables import measure, measure_target, quote, source_tables
+
+
+def freeze_target(credential, files):
+    files = Path(files).resolve(strict=True)
+    with legacy_ownership(files), connect(credential) as db, db.transaction():
+        require_schema(db)
+        state, instance = db.execute(
+            "SELECT state,instance_id::text FROM domain_authority WHERE singleton FOR UPDATE"
+        ).fetchone()
+        if state not in {"ACTIVE", "FROZEN"}:
+            raise RuntimeError("Only an active domain authority can be frozen")
+        from .materialize import require_instance
+
+        require_instance(files, instance)
+        if unclosed_work(files):
+            raise RuntimeError("The active control file root still contains unreclaimed work")
+        for domain, checks in DOMAIN_DRAIN.items():
+            db.execute(sql.SQL("SET LOCAL search_path TO {},sim_platform").format(sql.Identifier("sim_" + domain)))
+            for table, condition in checks:
+                if db.execute(
+                    sql.SQL("SELECT 1 FROM {} WHERE ").format(sql.Identifier(table)) + sql.SQL(condition + " LIMIT 1")
+                ).fetchone():
+                    raise RuntimeError(f"Drain {domain}.{table} before freezing the domain authority")
+        db.execute("SET LOCAL search_path TO sim_platform")
+        checks = (
+            "SELECT 1 FROM remote_attempts WHERE cleanup_complete=0 OR objects_cleaned=0 LIMIT 1",
+            "SELECT 1 FROM tasks WHERE status NOT IN ('SUCCEEDED','FAILED','CANCELLED','EXPIRED') LIMIT 1",
+            "SELECT 1 FROM domain_documents WHERE namespace='jobs' AND "
+            "convert_from(contents,'UTF8')::json->>'status' NOT IN ('succeeded','partial','failed','cancelled','interrupted') LIMIT 1",
+        )
+        if any(db.execute(query).fetchone() for query in checks):
+            raise RuntimeError("Drain or reconcile all pending executions before recovery")
+        db.execute("UPDATE domain_authority SET state='FROZEN',updated_at=clock_timestamp() WHERE singleton")
+
+
+def restore_table(db, target, table):
+    names = [k for k, _ in table.columns]
+    lookup = " AND ".join(quote(k) + "=?" for k in table.primary_key)
+    select = "SELECT " + ",".join(map(quote, names)) + " FROM " + quote(table.name) + " WHERE " + lookup
+    key_positions = [names.index(k) for k in table.primary_key]
+    # Use the target's temporary btree so recovery memory is bounded by the cursor fetch size.
+    key_columns = ",".join(map(quote, table.primary_key))
+    target.execute(
+        "CREATE TEMP TABLE reversing_keys (" + key_columns + ", PRIMARY KEY (" + key_columns + ")) WITHOUT ROWID"
+    )
+    remember = "INSERT INTO reversing_keys VALUES (" + ",".join("?" for _ in table.primary_key) + ")"
+    with db.cursor(name="reverse_domain_rows") as rows:
+        rows.execute(table.target_query())
+        for record in rows:
+            vals = tuple(record[: len(names)])
+            key = tuple(vals[i] for i in key_positions)
+            target.execute(remember, key)
+            old = target.execute(select, key).fetchone()
+            if old is None:
+                fields = names + (["rowid"] if table.ordinal else [])
+                query = (
+                    "INSERT INTO "
+                    + quote(table.name)
+                    + " ("
+                    + ",".join(map(quote, fields))
+                    + ") VALUES ("
+                    + ",".join("?" for _ in fields)
+                    + ")"
+                )
+                target.execute(query, record)
+            else:
+                changed = [(name, dst) for name, src, dst in zip(names, old, vals) if src != dst]
+                if changed:
+                    assignments = ",".join(quote(name) + "=?" for name, _ in changed)
+                    target.execute(
+                        "UPDATE " + quote(table.name) + " SET " + assignments + " WHERE " + lookup,
+                        (*[v for _, v in changed], *key),
+                    )
+    matches = " AND ".join(
+        "k." + quote(column) + "=" + quote(table.name) + "." + quote(column) for column in table.primary_key
+    )
+    target.execute(
+        "DELETE FROM " + quote(table.name) + " WHERE NOT EXISTS (SELECT 1 FROM reversing_keys k WHERE " + matches + ")"
+    )
+    target.execute("DROP TABLE reversing_keys")
+
+
+def reverse(credential, vault, current_files, destination):
+    vault = Path(vault).resolve(strict=True)
+    manifest = read_manifest(vault)
+    verify_snapshot(vault, manifest)
+    destination = Path(destination).absolute()
+    current_files = Path(current_files).resolve(strict=True)
+    from .materialize import require_files
+
+    require_files(current_files, manifest)
+    if (
+        destination.exists()
+        or destination.is_symlink()
+        or destination == current_files
+        or current_files in destination.parents
+    ):
+        raise ValueError("Reverse migration requires a separate new destination")
+    with connect(credential) as db, db.transaction():
+        require_schema(db)
+        state, source = db.execute(
+            "SELECT state,source_id::text FROM domain_authority WHERE singleton FOR UPDATE"
+        ).fetchone()
+        if state != "FROZEN" or source != manifest["source_id"]:
+            raise RuntimeError("Reverse migration requires this source's frozen PostgreSQL authority")
+        if db.execute("SELECT 1 FROM tasks LIMIT 1").fetchone():
+            raise ValueError("Versioned task history requires PostgreSQL restore; legacy SQLite cannot represent it")
+        if manifest["history"] and any(r["count"] for r in manifest["history"].values()):
+            # Keep the real historical evidence and use the current serving protocol after recovery.
+            # A local control process must never acquire the identity of a pre-migration worker.
+            historical = True
+        else:
+            historical = False
+        tmp = Path(tempfile.mkdtemp(dir=destination.parent, prefix=".domain-restore-"))
+        try:
+            count = 0
+            for domain, relative in DOMAIN_FILES.items():
+                input_record = manifest["databases"].get(domain)
+                if input_record is None:
+                    occupied = db.execute(
+                        """SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname=%s""", ("sim_" + domain,)
+                    ).fetchall()
+                    if any(
+                        db.execute(
+                            sql.SQL("SELECT 1 FROM {} LIMIT 1").format(sql.Identifier("sim_" + domain, t))
+                        ).fetchone()
+                        for (t,) in occupied
+                    ):
+                        raise ValueError("A new populated domain has no verified legacy template: " + domain)
+                    continue
+                path = tmp / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with (
+                    closing(snapshot_connection(vault / input_record["snapshot"])) as base,
+                    closing(sqlite3.connect(path)) as target,
+                ):
+                    base.backup(target)
+                    tables = list(source_tables(target, db, "sim_" + domain))
+                    target.execute("PRAGMA foreign_keys=ON")
+                    with target:
+                        target.execute("BEGIN IMMEDIATE")
+                        target.execute("PRAGMA defer_foreign_keys=ON")
+                        for table in tables:
+                            restore_table(db, target, table)
+                        if target.execute("PRAGMA foreign_key_check").fetchone():
+                            raise ValueError("Reverse migration broke a foreign key in " + domain)
+                        for table in tables:
+                            if measure(target.execute(table.source_query())) != measure_target(db, table):
+                                raise ValueError("Reverse readback differs for " + table.identity)
+                        count += len(tables)
+            # The active file source supplies new artifacts and deliberate deletions after cutover.
+            with tempfile.TemporaryDirectory(dir=tmp.parent, prefix=".domain-files-") as new_vault:
+                now = inventory(current_files, Path(new_vault))
+                hydrate(Path(new_vault), tmp, (r for r in now if r["kind"] == "artifact"))
+            for namespace, name, data, digest in db.execute(
+                "SELECT namespace,name,contents,sha256 FROM domain_documents"
+            ):
+                from hashlib import sha256
+
+                key = Path("generation") / (name if namespace == "generation" else Path(namespace) / name)
+                if not generation_document(key) or sha256(data).hexdigest() != digest:
+                    raise ValueError("Invalid current generation document")
+                path = tmp / key
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+            if historical:
+                archive = tmp / "migration-history"
+                archive.mkdir()
+                for record in manifest["history"].values():
+                    shutil.copyfile(vault / record["snapshot"], archive / record["snapshot"])
+            os.rename(tmp, destination)
+        except BaseException:
+            shutil.rmtree(tmp)
+            raise
+    return {"verified_tables": count, "source_id": source, "historical_evidence_retained": historical}

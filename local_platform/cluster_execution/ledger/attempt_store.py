@@ -21,9 +21,20 @@ class PostgresAttemptStore(AttemptStore):
         self.finalize_seconds = finalize_seconds
 
     @contextmanager
-    def unit_of_work(self, **identity):
-        with self.transaction(**identity):
+    def unit_of_work(self, *, read_only=False, **identity):
+        with self.database.transaction(read_only=read_only, **identity):
             yield UnitOfWork(self.db)
+
+    def attempt_detail(self, attempt_id):
+        from .history import retired_attempt
+        with self.lock:
+            try:
+                return self.get(attempt_id)
+            except KeyError:
+                historical = retired_attempt(self.db, attempt_id=attempt_id)
+                if historical is None:
+                    raise
+                return historical
 
     def guard_attempt(self, attempt_id):
         return self.transaction(attempt_id=attempt_id)
@@ -86,6 +97,13 @@ class PostgresAttemptStore(AttemptStore):
         with self.unit_of_work(run=(scope, run_id)) as work:
             key = document_digest([scope, run_id])
             previous = self.latest_for_run(scope, run_id)
+            if previous is None:
+                from .history import retired_attempt
+                historical = retired_attempt(self.db, scope=scope, run_id=run_id)
+                if historical is not None:
+                    if retry or historical["request_sha256"] != document_digest({"scope":scope,"run_id":run_id,**request}):
+                        raise AttemptConflict("Imported execution is read-only; create a new qualified execution")
+                    return historical
             if previous is not None and not retry:
                 if previous["request_sha256"] != document_digest({"scope": scope, "run_id": run_id, **request}):
                     raise AttemptConflict("Task already has a different frozen execution request")

@@ -9,6 +9,7 @@ import uuid
 
 from fastapi import HTTPException
 
+from local_platform.persistence.domain import local_schema
 from local_platform.evaluation_protocols import digest
 from local_platform.native import listing
 from local_platform.native.serde import atomic_json, now
@@ -68,7 +69,7 @@ class NativeExecutionService:
         self._video_checks = ReadCache(max_entries=128)
         self.lock = threading.RLock()
         with self.store.lock, self.store.db:
-            self.store.db.executescript(f"""
+            local_schema(self.store.db, f"""
                 CREATE TABLE IF NOT EXISTS {self.namespace}_executions (
                     id TEXT PRIMARY KEY,created_at TEXT NOT NULL,document TEXT NOT NULL,sha256 TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS {self.namespace}_execution_keys (

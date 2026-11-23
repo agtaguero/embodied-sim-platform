@@ -18,12 +18,14 @@ def transfer(request):
     if operation != "import" or set(request) != {"operation", "archive", "output", "import_id", "families", "aliases"}:
         raise ValueError("Invalid dataset import contract")
     from local_platform.generation.worker import constrain_import_memory
+    from local_platform.generation_control.records import GenerationRecords
     from local_platform.generation_control.service import GenerationService
     constrain_import_memory()
     root = Path(request["output"])
     root.mkdir()
     service = GenerationService.__new__(GenerationService)
     service.root, service.datasets = root / "lineage", root / "datasets"
+    service.records = GenerationRecords(service.root)
     service.root.mkdir()
     service.lock, service.dataset_assets = threading.RLock(), None
     service._link_dataset = lambda _manifest: {}

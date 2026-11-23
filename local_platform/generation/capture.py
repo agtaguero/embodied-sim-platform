@@ -414,8 +414,8 @@ class CaptureService:
                 self._assert_current(record)
                 if evidence and record.get("owned"):
                     self._journal_publication(record, read_json(publication / path)["sha256"])
-                atomic_json(generation.root / "source-families.json", families)
-                atomic_json(generation.root / "source-family-aliases.json", aliases)
+                generation.records.write(generation.root / "source-families.json", families)
+                generation.records.write(generation.root / "source-family-aliases.json", aliases)
                 manifest = publish_dataset(publication, generation.datasets, manifest, [path], max_bytes=spec["request"]["max_bytes"])
                 if record.get("owned"):
                     self._publication_committed(record, manifest)

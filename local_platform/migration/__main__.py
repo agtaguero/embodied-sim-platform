@@ -1,0 +1,107 @@
+"""Offline control data migration, selective activation, and checked recovery."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="operation", required=True)
+    snapshot = commands.add_parser("snapshot", help="Freeze a drained legacy root and create its verified vault")
+    snapshot.add_argument("--source-commit", help="Full source revision when known")
+    snapshot.add_argument("--source", type=Path, required=True)
+    snapshot.add_argument("--vault", type=Path, required=True)
+    load = commands.add_parser("import", help="Import and read back an isolated PostgreSQL target")
+    load.add_argument("--credential-file", type=Path, required=True)
+    load.add_argument("--vault", type=Path, required=True)
+    files = commands.add_parser("hydrate", help="Restore original artifact bytes to a new bound file root")
+    files.add_argument("--vault", type=Path, required=True)
+    files.add_argument("--destination", type=Path, required=True)
+    active = commands.add_parser("activate", help="Allow writes to a verified PostgreSQL authority")
+    active.add_argument("--credential-file", type=Path, required=True)
+    choice = active.add_mutually_exclusive_group(required=True)
+    choice.add_argument("--source-id")
+    choice.add_argument("--empty", action="store_true", help="Initialize an explicitly new, empty database")
+    freeze = commands.add_parser("freeze", help="Freeze a drained PostgreSQL target before recovery")
+    freeze.add_argument("--current-files", required=True, type=Path)
+    freeze.add_argument("--credential-file", type=Path, required=True)
+    reverse = commands.add_parser("restore-legacy", help="Restore representable current state to a new SQLite root")
+    reverse.add_argument("--credential-file", type=Path, required=True)
+    reverse.add_argument("--vault", type=Path, required=True)
+    reverse.add_argument("--current-files", type=Path, required=True)
+    reverse.add_argument("--destination", type=Path, required=True)
+    for operation, source in (("backup-postgres", "--current-files"), ("restore-postgres", "--vault")):
+        sub = commands.add_parser(operation, help="Create or verify a frozen PostgreSQL and file recovery point")
+        sub.add_argument("--credential-file", type=Path, required=True)
+        sub.add_argument(source, type=Path, required=True)
+        sub.add_argument("--destination", type=Path, required=True)
+    resume = commands.add_parser(
+        "resume-postgres", help="Verify restored rows, files and affected namespaces before admission"
+    )
+    resume.add_argument("--credential-file", required=True, type=Path)
+    resume.add_argument("--vault", required=True, type=Path)
+    resume.add_argument("--current-files", required=True, type=Path)
+    resume.add_argument("--cluster-config", action="append", default=[], type=Path)
+    abort = commands.add_parser(
+        "abort-before-activation", help="Disable an unactivated import and reopen its own frozen source"
+    )
+    abort.add_argument("--credential-file", required=True, type=Path)
+    abort.add_argument("--vault", required=True, type=Path)
+    abort.add_argument("--source", required=True, type=Path)
+    args = parser.parse_args(argv)
+    if args.operation == "snapshot":
+        from .snapshot import capture
+
+        manifest = capture(args.source, args.vault, source_commit=args.source_commit)
+        report = {
+            "source_id": manifest["source_id"],
+            "snapshot_sha256": manifest["sha256"],
+            "databases": len(manifest["databases"]),
+            "files": len(manifest["files"]),
+        }
+    elif args.operation == "hydrate":
+        from .materialize import materialize
+
+        report = materialize(args.vault, args.destination)
+    elif args.operation == "import":
+        from .importer import import_snapshot
+
+        report = import_snapshot(args.credential_file, args.vault)
+    elif args.operation == "activate":
+        from .importer import activate
+
+        activate(args.credential_file, source_id=args.source_id, empty=args.empty)
+        report = {"state": "ACTIVE", "source_id": args.source_id}
+    elif args.operation == "freeze":
+        from .reverse import freeze_target
+
+        freeze_target(args.credential_file, args.current_files)
+        report = {"state": "FROZEN"}
+    elif args.operation == "abort-before-activation":
+        from .importer import abort_before_activation
+
+        report = abort_before_activation(args.credential_file, args.source, args.vault)
+    elif args.operation == "resume-postgres":
+        from .postgres_backup import resume
+
+        report = resume(args.credential_file, args.vault, args.current_files, configurations=args.cluster_config)
+    elif args.operation == "backup-postgres":
+        from .postgres_backup import backup
+
+        report = backup(args.credential_file, args.current_files, args.destination)
+    elif args.operation == "restore-postgres":
+        from .postgres_backup import restore
+
+        report = restore(args.credential_file, args.vault, args.destination)
+    else:
+        from .reverse import reverse
+
+        report = reverse(args.credential_file, args.vault, args.current_files, args.destination)
+    print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

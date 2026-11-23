@@ -16,6 +16,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
+from local_platform.persistence.domain import local_schema
 from ..native.worker_identity import worker_code_identity
 from ..native.service_gate import ConcurrentServiceGate
 from ..worker_resources import cpu_lease, reap_process
@@ -48,7 +49,7 @@ class ResourceExecutionService:
         self.python = os.environ.get("SIM_PLATFORM_RESOURCE_PYTHON", sys.executable)
         self.runner = runner or self._run_worker
         with self.repo.lock:
-            self.repo.db.executescript("""
+            local_schema(self.repo.db, """
                 CREATE TABLE IF NOT EXISTS native_resource_instances (
                     version_id TEXT PRIMARY KEY REFERENCES versions(id) ON DELETE CASCADE,
                     content_sha256 TEXT NOT NULL, snapshot_sha256 TEXT NOT NULL

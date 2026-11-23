@@ -15,7 +15,7 @@ from fastapi import HTTPException
 from local_platform.data_assets.models import PublishedDataset
 from local_platform.data_assets.registry import canonical
 from local_platform.data_assets.service import identifier, now
-from local_platform.data_assets.dataset import atomic_json, read_manifest
+from local_platform.data_assets.dataset import read_manifest
 from local_platform.native.content import safe_path
 
 
@@ -39,7 +39,7 @@ class PublishedDatasetAssets:
         additions = dict(db.execute("SELECT family_id,split FROM family_splits"))
         merged = self.generation._merge_families(additions)
         if merged != self.generation._families():
-            atomic_json(self.generation.root / "source-families.json", merged)
+            self.generation.records.write(self.generation.root / "source-families.json", merged)
         return merged
 
     def reserve_families(self, families):
@@ -50,7 +50,7 @@ class PublishedDatasetAssets:
                 raise HTTPException(422, "来源家族或数据划分无效")
             merged = self.generation._merge_families(families)
             if merged != self.generation._families():
-                atomic_json(self.generation.root / "source-families.json", merged)
+                self.generation.records.write(self.generation.root / "source-families.json", merged)
 
     def reserve_asset_split(self, db, families, split):
         ledger = self._ledger(db)
@@ -223,9 +223,9 @@ class PublishedDatasetAssets:
     @staticmethod
     def _record_check(db, version_id, state):
         report = dict(state, version_id=version_id, checked_at=state["observed_at"])
-        cursor = db.execute("INSERT INTO managed_checks (version_id,checked_at,report) VALUES (?,?,?)",
+        cursor = db.execute("INSERT INTO managed_checks (version_id,checked_at,report) VALUES (?,?,?) RETURNING id",
                             (version_id, report["checked_at"], canonical(report)))
-        return dict(report, check_id=cursor.lastrowid)
+        return dict(report, check_id=cursor.fetchone()[0])
 
     @staticmethod
     def _resource_refs(value):

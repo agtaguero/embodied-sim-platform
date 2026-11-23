@@ -13,12 +13,11 @@ import hashlib
 from itertools import combinations
 import json
 import math
-from pathlib import Path
 import sqlite3
-from urllib.parse import quote
 
 from fastapi import HTTPException
 
+from local_platform.persistence.domain import has_table, read_snapshot, table_names
 from local_platform.evaluation_protocols import digest
 from local_platform.evaluation_protocols.planning import MAX_CASES
 from local_platform.integration.bindings import digest as integration_digest
@@ -406,7 +405,7 @@ class EvaluationComparisonService:
         from local_platform.evaluation.comparison.native import SOURCES
         candidates = {'protocol_executions': 'protocol_cases',
                       **{namespace + '_executions': source for source, (namespace, _) in SOURCES.items()}}
-        existing = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        existing = table_names(db)
         return {table: source for table, source in candidates.items() if table in existing}
 
     def _active_runs(self):
@@ -423,7 +422,7 @@ class EvaluationComparisonService:
     @staticmethod
     def _visible(db, table, kind):
         # Older standalone comparison stores have no lifecycle records.
-        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='evaluation_deletions'").fetchone():
+        if not has_table(db,"evaluation_deletions"):
             return "1=1"
         return (f"NOT EXISTS (SELECT 1 FROM evaluation_deletions d "
                 f"WHERE d.kind='{kind}' AND d.id={table}.id)")
@@ -432,13 +431,12 @@ class EvaluationComparisonService:
     def _snapshot(self, identifiers):
         # A separate read-only connection avoids committing or rolling back any
         # transaction owned by Store; BEGIN pins both selects to one WAL snapshot.
-        with self.store.lock:
-            path = next(row[2] for row in self.store.db.execute("PRAGMA database_list") if row[1] == "main")
+        path = self.store.directory / "platform.sqlite3" if hasattr(self.store, "directory") else None
+        if isinstance(self.store.db, sqlite3.Connection):
+            with self.store.lock:
+                path = next(row[2] for row in self.store.db.execute("PRAGMA database_list") if row[1] == "main")
         _require(bool(path), "比较需要持久化 Store 数据库")
-        db = sqlite3.connect("file:" + quote(str(Path(path).resolve()), safe="/") + "?mode=ro", uri=True)
-        db.row_factory = sqlite3.Row
-        try:
-            db.execute("BEGIN")
+        with read_snapshot(path, "runs") as db:
             placeholders = ",".join("?" for _ in identifiers)
             # This first read pins the snapshot before any binding or ledger is
             # decoded. Only IDs are materialized; large result bodies never are.
@@ -449,15 +447,13 @@ class EvaluationComparisonService:
                     f"SELECT id FROM {table} WHERE id IN ({placeholders})", identifiers))
             if len(found) != len(identifiers):
                 raise HTTPException(404, "协议执行绑定不存在")
-            if identifiers and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='evaluation_deletions'").fetchone():
+            if identifiers and has_table(db,"evaluation_deletions"):
                 kinds = ','.join("'" + table.removesuffix('s') + "'" for table in tables)
                 deleted = db.execute(f"SELECT id FROM evaluation_deletions WHERE kind IN ({kinds}) "
                     f"AND id IN ({placeholders}) LIMIT 1", identifiers).fetchone()
                 if deleted:
                     raise HTTPException(409, "已删除的评测任务不可用于新的结果对比")
             yield db
-        finally:
-            db.close()
 
     @staticmethod
     def _protocol_choice(row, db):

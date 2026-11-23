@@ -58,8 +58,13 @@ class PostgresAttemptDatabase:
             raise
 
     @contextmanager
-    def transaction(self, *, run=None, attempt_id=None, proof=None):
+    def transaction(self, *, run=None, attempt_id=None, proof=None, read_only=False):
         with self.lock, self.connection.transaction():
+            if not read_only:
+                from .errors import AdmissionPaused
+                state = self.connection.execute("SELECT state FROM domain_authority WHERE singleton FOR SHARE").fetchone()
+                if state["state"] not in {"EMPTY","ACTIVE"}:
+                    raise AdmissionPaused("DOMAIN_AUTHORITY_FROZEN")
             if proof is not None:
                 # An unregistered model has no row yet. Creation and revocation
                 # for the same qualification must contend on the same lock.

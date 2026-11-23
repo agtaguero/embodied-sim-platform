@@ -5,10 +5,10 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
-import sqlite3
 import threading
 import uuid
 from fastapi import HTTPException
+from local_platform.persistence.domain import connect_domain, has_table, local_schema
 from local_platform.evaluation_protocols import digest
 from local_platform.native.serial_identity import SERIAL_CHECKPOINTS, serial_identity
 from .codec import encode, now
@@ -20,11 +20,10 @@ class Store:
         self.directory = directory
         directory.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
-        self.db = sqlite3.connect(directory / "platform.sqlite3", check_same_thread=False)
-        self.db.row_factory = sqlite3.Row
-        self.db.execute("PRAGMA journal_mode=WAL")
-        self.db.execute("PRAGMA foreign_keys=ON")
-        self.db.executescript("""
+        self.db = connect_domain(directory / "platform.sqlite3", "runs")
+
+
+        local_schema(self.db, """
             CREATE TABLE IF NOT EXISTS runs (
                 id TEXT PRIMARY KEY, status TEXT NOT NULL,
                 created_at TEXT NOT NULL, payload TEXT NOT NULL
@@ -114,7 +113,7 @@ class Store:
             # Removed members must never make a partial evaluation look complete.
             batches = []
             for table in ("benchmark_batches", "evaluation_batches"):
-                if not self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
+                if not has_table(self.db,table):
                     continue
                 rows = self.db.execute(f"SELECT id,payload FROM {table} WHERE EXISTS (SELECT 1 FROM json_each({table}.payload, '$.run_ids') WHERE value=?)", (run_id,)).fetchall()
                 for row in rows:

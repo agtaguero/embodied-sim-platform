@@ -13,6 +13,7 @@ import uuid
 from fastapi import HTTPException
 from pydantic import ValidationError
 
+from local_platform.persistence.domain import connect_domain, local_schema, local_statement
 from ..integration.external_bindings import descriptor_digest, validate_descriptor
 from .models import (Descriptor, DeploymentCreate, FamilyCreate, FamilyUpdate,
                      SUPPORTED_ALGORITHMS, SUPPORTED_TARGETS, ValidationResult, VersionCreate)
@@ -60,15 +61,15 @@ class Registry:
         self.directory.mkdir(parents=True, exist_ok=True)
         self.path = self.directory / "model-registry.sqlite3"
         self.lock = threading.RLock()
-        self.db = sqlite3.connect(self.path, timeout=10, check_same_thread=False)
-        self.db.row_factory = sqlite3.Row
-        self.db.execute("PRAGMA journal_mode=WAL")
-        self.db.execute("PRAGMA foreign_keys=ON")
-        schema = self.db.execute("PRAGMA user_version").fetchone()[0]
-        if schema not in (0, 1):
-            self.db.close()
-            raise ValueError(f"Unsupported model registry database schema: {schema}")
-        self.db.executescript("""
+        self.db = connect_domain(self.path, "model_registry")
+
+
+        if isinstance(self.db, sqlite3.Connection):
+            schema = self.db.execute("PRAGMA user_version").fetchone()[0]
+            if schema not in (0, 1):
+                self.db.close()
+                raise ValueError(f"Unsupported model registry database schema: {schema}")
+        local_schema(self.db, """
             CREATE TABLE IF NOT EXISTS metadata(key TEXT PRIMARY KEY, value TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS families(
                 id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL,
@@ -112,8 +113,8 @@ class Registry:
             CREATE TRIGGER IF NOT EXISTS retained_validation BEFORE DELETE ON validations
                 BEGIN SELECT RAISE(ABORT,'Validation history is retained'); END;
         """)
-        self.db.execute("INSERT OR IGNORE INTO metadata VALUES('registry_id',?)", (identifier("mr_"),))
-        self.db.execute("PRAGMA user_version=1")
+        self.db.execute("INSERT INTO metadata VALUES('registry_id',?) ON CONFLICT DO NOTHING", (identifier("mr_"),))
+        local_statement(self.db, "PRAGMA user_version=1")
         self.db.commit()
         self.registry_id = self.db.execute("SELECT value FROM metadata WHERE key='registry_id'").fetchone()[0]
 

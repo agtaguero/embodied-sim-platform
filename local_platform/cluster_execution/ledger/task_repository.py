@@ -115,6 +115,8 @@ class TaskRepository:
             if row["spec_digest"] != digest:
                 raise AttemptConflict("Task already has a different frozen execution request")
             return self._receipt(identity, digest, row)
+        if self.db.execute("SELECT 1 FROM historical_attempts WHERE scope=%s AND run_id=%s LIMIT 1", (scope,source_id)).fetchone():
+            raise AttemptConflict("This execution identity belongs to frozen pre-migration history")
         seconds = self._quota(project)
         target = str(uuid.uuid4())
         pool = "gpu" if Resources.from_dict(request["requirements"]).gpu_count else "cpu"

@@ -224,7 +224,7 @@ class DataAssetService:
         effective = split or next(iter(existing), None)
         if effective is not None:
             for family in families:
-                db.execute("INSERT OR IGNORE INTO family_splits VALUES (?,?)", (family, effective))
+                db.execute("INSERT INTO family_splits VALUES (?,?) ON CONFLICT DO NOTHING", (family, effective))
         return effective
 
     @staticmethod
@@ -361,7 +361,7 @@ class DataAssetService:
                 self.dataset_assets.require_available(db, version_id)
             if self._version(db, version_id)["archived"]:
                 raise HTTPException(409, "不能引用已归档版本")
-            db.execute("INSERT OR IGNORE INTO external_references VALUES (?,?,?)",
+            db.execute("INSERT INTO external_references VALUES (?,?,?) ON CONFLICT DO NOTHING",
                        (version_id, spec["owner_kind"], spec["owner_id"]))
             return {"version_id": version_id, "items": self._references(db, version_id)}
 

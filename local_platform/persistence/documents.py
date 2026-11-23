@@ -1,0 +1,82 @@
+"""Generation metadata in the configured control database, independent of artifact bytes."""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+from hashlib import sha256
+import threading
+
+from .postgres import connect, require_schema
+
+
+class PostgresDocuments:
+    def __init__(self, credential):
+        self.db = connect(credential)
+        self.lock = threading.RLock()
+        try:
+            require_schema(self.db)
+        except BaseException:
+            self.db.close()
+            raise
+
+    @contextmanager
+    def transaction(self):
+        with self.lock, self.db.transaction():
+            state = self.db.execute("SELECT state FROM domain_authority WHERE singleton FOR SHARE").fetchone()
+            if not state or state[0] != "ACTIVE":
+                raise RuntimeError("Domain writes are frozen")
+            self.db.execute("SELECT pg_advisory_xact_lock(hashtextextended('generation-documents',943))")
+            yield
+
+    def read(self, namespace, name, limit):
+        with self.lock:
+            row = self.db.execute(
+                """SELECT CASE WHEN octet_length(contents)<= %s THEN contents END,sha256
+                FROM domain_documents WHERE namespace=%s AND name=%s""",
+                (limit, namespace, name),
+            ).fetchone()
+        if row is None:
+            raise FileNotFoundError(name)
+        raw, digest = row
+        if raw is None or sha256(raw).hexdigest() != digest:
+            raise ValueError("Oversized or corrupt generation record")
+        return raw
+
+    def write(self, namespace, name, contents):
+        digest = sha256(contents).hexdigest()
+        with self.transaction():
+            self.db.execute(
+                """INSERT INTO domain_documents(namespace,name,contents,sha256) VALUES(%s,%s,%s,%s)
+                ON CONFLICT(namespace,name) DO UPDATE SET contents=excluded.contents,sha256=excluded.sha256
+                WHERE domain_documents.contents IS DISTINCT FROM excluded.contents""",
+                (namespace, name, contents, digest),
+            )
+
+    def jobs_for_plan(self, plan_id):
+        with self.lock:
+            return [
+                row[0]
+                for row in self.db.execute(
+                    "SELECT job_id FROM generation_jobs WHERE plan_id=%s ORDER BY created_at,job_id", (plan_id,)
+                )
+            ]
+
+    def names(self, namespace):
+        with self.lock:
+            return [
+                r[0]
+                for r in self.db.execute(
+                    'SELECT name FROM domain_documents WHERE namespace=%s ORDER BY name COLLATE "C"', (namespace,)
+                )
+            ]
+
+    def stamp(self, namespace, name):
+        with self.lock:
+            row = self.db.execute(
+                "SELECT revision,sha256 FROM domain_documents WHERE namespace=%s AND name=%s", (namespace, name)
+            ).fetchone()
+        return tuple(row) if row else None
+
+    def close(self):
+        with self.lock:
+            self.db.close()

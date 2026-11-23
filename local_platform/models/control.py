@@ -7,11 +7,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import secrets
-import sqlite3
 import subprocess
 import threading
 
 from fastapi import HTTPException
+from local_platform.persistence.domain import connect_domain, local_statement
 from local_platform.native.serde import canonical, digest, bounded_json
 
 
@@ -19,9 +19,9 @@ class ModelControl:
     def __init__(self, directory: Path, terminate, compute_lock):
         self.directory, self.terminate = directory, terminate
         self.lock = threading.RLock()
-        self.db = sqlite3.connect(directory / "models.sqlite3", check_same_thread=False)
-        self.db.execute("PRAGMA journal_mode=WAL")
-        self.db.execute("CREATE TABLE IF NOT EXISTS models(id TEXT PRIMARY KEY,payload TEXT NOT NULL)")
+        self.db = connect_domain(directory / "models.sqlite3", "models", rows=False)
+
+        local_statement(self.db, "CREATE TABLE IF NOT EXISTS models(id TEXT PRIMARY KEY,payload TEXT NOT NULL)")
         self.db.commit()
         from local_platform.vla.control import PretrainedControl
         self.compute_lock = compute_lock
@@ -37,7 +37,7 @@ class ModelControl:
     def _save(self, table, item):
         assert table == "models"
         with self.lock, self.db:
-            self.db.execute(f"INSERT OR REPLACE INTO {table} VALUES(?,?)", (item["id"], canonical(item)))
+            self.db.execute(f"INSERT INTO {table} VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload", (item["id"], canonical(item)))
         return item
 
     def _get(self, table, identifier):

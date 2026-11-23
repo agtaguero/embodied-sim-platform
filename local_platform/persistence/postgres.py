@@ -2,11 +2,25 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from hashlib import sha256
 import os
 from pathlib import Path
 
 MIGRATIONS = Path(__file__).with_name("migrations")
+_application_connections = ContextVar("application_connections", default=None)
+
+
+@contextmanager
+def application_connections(stack):
+    """Return construction-time sessions to their application lifetime, including startup failure."""
+    token = _application_connections.set(stack)
+    try:
+        yield
+    finally:
+        _application_connections.reset(token)
+
 
 
 def credential_path():
@@ -24,6 +38,9 @@ def connect(credential, **options):
     try:
         connection.execute("SET search_path TO sim_platform")
         connection.execute("SET TIME ZONE 'UTC'")
+        stack = _application_connections.get()
+        if stack is not None:
+            stack.callback(connection.close)
         return connection
     except BaseException:
         connection.close()

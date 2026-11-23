@@ -1,0 +1,194 @@
+"""Capture a drained local platform into a new content-verified migration vault."""
+
+from __future__ import annotations
+
+from contextlib import closing
+from hashlib import sha256
+import json
+import os
+import re
+from pathlib import Path
+import sqlite3
+import tempfile
+
+from local_platform.version import VERSION
+from local_platform.persistence.domain import DOMAIN_FILES
+from local_platform.persistence.freeze import freeze, legacy_ownership, snapshot_connection, unclosed_work
+from .files import inventory, stream_digest
+from .tables import DomainTable, measure, quote
+
+
+ORDINALS = {
+    "models": {"models"},
+    "model_registry": {"families", "versions", "validations"},
+    "external_validations": {"jobs"},
+    "assets": {"acquisition_operations"},
+    "resources": {"versions", "native_resource_trials"},
+}
+HISTORY = {"cluster": "cluster-attempts.sqlite3", "capacity": "execution-capacity.sqlite3"}
+LOCAL_ONLY = {"worker_token", "pid", "supervisor_pid", "worker_pid", "process_id"}
+
+
+def encoded(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode()
+
+
+def write_document(path, value):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        tmp = Path(stream.name)
+        try:
+            stream.write(encoded(value))
+            stream.flush()
+            os.fsync(stream.fileno())
+            tmp.replace(path)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
+def read_manifest(vault):
+    body = json.loads((vault / "snapshot.json").read_bytes())
+    expected = body.pop("sha256")
+    if body.get("schema") != "sim-platform-domain-snapshot.v1" or sha256(encoded(body)).hexdigest() != expected:
+        raise ValueError("Invalid migration manifest digest")
+    return {**body, "sha256": expected}
+
+
+def database_snapshot(root, vault, domain, relative):
+    folder = vault / "databases"
+    folder.mkdir(mode=0o700, exist_ok=True)
+    output = folder / (domain + ".sqlite3")
+    with tempfile.NamedTemporaryFile(dir=folder, delete=False) as temporary:
+        tmp = Path(temporary.name)
+    try:
+        with closing(snapshot_connection(root / relative)) as source, closing(sqlite3.connect(tmp)) as backup:
+            source.backup(backup)
+            if (
+                backup.execute("PRAGMA quick_check").fetchall() != [("ok",)]
+                or backup.execute("PRAGMA foreign_key_check").fetchone()
+            ):
+                raise ValueError("Inconsistent SQLite snapshot: " + domain)
+            tables = {}
+            for (name,) in backup.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY rowid"
+            ):
+                cols = backup.execute("PRAGMA table_info(" + quote(name) + ")").fetchall()
+                keys = tuple(row[1] for row in sorted((c for c in cols if c[5]), key=lambda c: c[5]))
+                if not keys:
+                    raise ValueError("No stable domain key: " + domain + "." + name)
+                table = DomainTable(
+                    "sim_" + domain, name, tuple((r[1], r[2]) for r in cols), keys, name in ORDINALS.get(domain, ())
+                )
+                tables[name] = measure(backup.execute(table.source_query()))
+        digest, size = stream_digest(tmp)
+        tmp.replace(output)
+        return {
+            "source": relative,
+            "snapshot": "databases/" + output.name,
+            "sha256": digest,
+            "bytes": size,
+            "tables": tables,
+        }
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def historical_snapshot(root, vault, domain, relative):
+    path = vault / (domain + "-history.jsonl")
+    count = 0
+    with (
+        closing(snapshot_connection(root / relative)) as db,
+        tempfile.NamedTemporaryFile(dir=vault, delete=False) as stream,
+    ):
+        tmp = Path(stream.name)
+        try:
+            for (name,) in db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+            ):
+                columns = db.execute("PRAGMA table_info(" + quote(name) + ")").fetchall()
+                names = [c[1] for c in columns if c[1] not in LOCAL_ONLY]
+                keys = [c[1] for c in sorted((col for col in columns if col[5]), key=lambda col: col[5])]
+                if not keys or not set(keys) <= set(names):
+                    raise ValueError("Historical collection has no portable key: " + name)
+                query = (
+                    "SELECT "
+                    + ",".join(map(quote, names))
+                    + " FROM "
+                    + quote(name)
+                    + " ORDER BY "
+                    + ",".join(map(quote, keys))
+                )
+                for row in db.execute(query):
+                    document = dict(zip(names, row))
+                    key = [document[k] for k in keys]
+                    stream.write(encoded({"collection": name, "key": key, "document": document}) + b"\n")
+                    count += 1
+            stream.flush()
+            os.fsync(stream.fileno())
+            tmp.replace(path)
+        finally:
+            tmp.unlink(missing_ok=True)
+    digest, size = stream_digest(path)
+    return {"source": relative, "snapshot": path.name, "bytes": size, "sha256": digest, "count": count}
+
+
+def capture(root, vault, *, source_commit=None):
+    if source_commit is not None and not re.fullmatch(r"[0-9a-f]{40}", source_commit):
+        raise ValueError("Source revision must be a full Git SHA")
+    root = Path(root).resolve(strict=True)
+    vault = Path(vault).resolve()
+    if vault == root or root in vault.parents or vault in root.parents:
+        raise ValueError("A separate, private migration destination is required")
+    source_id = freeze(root)
+    vault.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if vault.stat().st_mode & 0o077:
+        raise ValueError("The migration vault must be accessible only to its owner")
+    with legacy_ownership(root):
+        if unclosed_work(root):
+            raise RuntimeError("Legacy work appeared after freezing")
+        if (vault / "snapshot.json").exists():
+            manifest = read_manifest(vault)
+            if manifest["source_id"] != source_id:
+                raise ValueError("The vault belongs to a different frozen source")
+            if source_commit is not None and manifest.get("source_commit") != source_commit:
+                raise ValueError("The recorded source revision differs from the supplied revision")
+            verify_snapshot(vault, manifest)
+            return manifest
+        domains = {
+            d: database_snapshot(root, vault, d, path) for d, path in DOMAIN_FILES.items() if (root / path).exists()
+        }
+        history = {
+            d: historical_snapshot(root, vault, d, path) for d, path in HISTORY.items() if (root / path).exists()
+        }
+        value = {
+            "schema": "sim-platform-domain-snapshot.v1",
+            "source_id": source_id,
+            "source_commit": source_commit,
+            "tool_version": VERSION,
+            "sqlite_version": sqlite3.sqlite_version,
+            "databases": domains,
+            "history": history,
+            "files": inventory(root, vault),
+        }
+        value["sha256"] = sha256(encoded(value)).hexdigest()
+        write_document(vault / "snapshot.json", value)
+        return value
+
+
+def verify_snapshot(vault, manifest):
+    from .files import object_path
+
+    for domain, record in manifest["databases"].items():
+        if domain not in DOMAIN_FILES or record["snapshot"] != "databases/" + domain + ".sqlite3":
+            raise ValueError("Unrecognized snapshot database")
+        if stream_digest(vault / record["snapshot"]) != (record["sha256"], record["bytes"]):
+            raise ValueError("Sealed SQLite snapshot bytes changed: " + domain)
+    for domain, record in manifest["history"].items():
+        if (
+            domain not in HISTORY
+            or record["snapshot"] != domain + "-history.jsonl"
+            or stream_digest(vault / record["snapshot"]) != (record["sha256"], record["bytes"])
+        ):
+            raise ValueError("Historical snapshot bytes changed")
+    for record in manifest["files"]:
+        if stream_digest(object_path(vault, record["sha256"])) != (record["sha256"], record["bytes"]):
+            raise ValueError("Snapshot object bytes changed: " + record["path"])

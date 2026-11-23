@@ -6,12 +6,12 @@ import json
 import os
 from pathlib import Path
 import queue
-import sqlite3
 import threading
 import uuid
 
 from fastapi import HTTPException
 
+from local_platform.persistence.domain import connect_domain, local_statement
 from local_platform.native.serde import now
 from .control import ROOT, consumer_identity, external_config
 
@@ -25,8 +25,8 @@ class ExternalValidations:
         self.registry, self.sessions, self.capacity = registry, sessions, capacity
         self.cleanup = cleanup
         self.lock = threading.RLock()
-        self.db = sqlite3.connect(self.directory / 'jobs.sqlite3', check_same_thread=False)
-        self.db.execute('CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, idempotency_key TEXT UNIQUE, request_sha256 TEXT NOT NULL, payload TEXT NOT NULL)')
+        self.db = connect_domain(self.directory / 'jobs.sqlite3', "external_validations", rows=False)
+        local_statement(self.db, 'CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, idempotency_key TEXT UNIQUE, request_sha256 TEXT NOT NULL, payload TEXT NOT NULL)')
         self.db.commit()
         self.queue = queue.Queue()
         self.stop = threading.Event()

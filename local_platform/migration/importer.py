@@ -1,0 +1,216 @@
+"""Checked, resumable loading of a frozen source into a single PostgreSQL authority."""
+
+from __future__ import annotations
+
+from contextlib import closing
+from hashlib import sha256
+import json
+from pathlib import Path
+
+from local_platform.persistence.freeze import snapshot_connection
+from local_platform.persistence.postgres import connect, require_schema
+from .files import generation_document, object_path
+from .readback import verify_datasets, verify_documents
+from .snapshot import encoded, read_manifest, verify_snapshot
+from .tables import import_table, source_tables
+
+
+def sql_identity(relative):
+    if not generation_document(relative):
+        raise ValueError("Unknown document namespace in frozen source")
+    parts = Path(relative).parts
+    return (parts[1], parts[2]) if len(parts) == 3 else ("generation", parts[1])
+
+
+def copy_files(db, vault, manifest):
+    source = manifest["source_id"]
+    for record in manifest["files"]:
+        identity = (source, record["path"])
+        previous = db.execute(
+            "SELECT digest,bytes,kind FROM historical_files WHERE source_id=%s AND path=%s", identity
+        ).fetchone()
+        expected = (record["sha256"], record["bytes"], record["kind"])
+        if previous is None:
+            db.execute(
+                "INSERT INTO historical_files(source_id,path,digest,bytes,kind) VALUES(%s,%s,%s,%s,%s)",
+                (*identity, *expected),
+            )
+        elif previous != expected:
+            raise ValueError("Changed historical file binding")
+        if record["kind"] == "document":
+            ident = sql_identity(record["path"])
+            payload = object_path(vault, record["sha256"]).read_bytes()
+            json.loads(payload)
+            db.execute(
+                """INSERT INTO domain_documents(namespace,name,contents,sha256) VALUES(%s,%s,%s,%s)
+                ON CONFLICT (namespace,name) DO NOTHING""",
+                (*ident, payload, record["sha256"]),
+            )
+            current = db.execute(
+                "SELECT contents,sha256 FROM domain_documents WHERE namespace=%s AND name=%s", ident
+            ).fetchone()
+            if current != (payload, record["sha256"]):
+                raise ValueError("Changed generation document at import")
+
+
+def copy_history(db, vault, manifest):
+    for domain, record in manifest["history"].items():
+        with (vault / record["snapshot"]).open("rb") as stream:
+            for line in stream:
+                item = json.loads(line)
+                raw = encoded(item["document"])
+                identity = (manifest["source_id"], domain, item["collection"], encoded(item["key"]).decode())
+                db.execute(
+                    """INSERT INTO historical_records(source_id,domain,collection,key,document,digest)
+                    VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING""",
+                    (*identity, raw.decode(), sha256(raw).hexdigest()),
+                )
+                row = db.execute(
+                    """SELECT document,digest FROM historical_records WHERE
+                    source_id=%s AND domain=%s AND collection=%s AND key=%s""",
+                    identity,
+                ).fetchone()
+                if row != (raw.decode(), sha256(raw).hexdigest()):
+                    raise ValueError("Historical record differs from frozen evidence")
+        n = db.execute(
+            "SELECT count(*) FROM historical_records WHERE source_id=%s AND domain=%s", (manifest["source_id"], domain)
+        ).fetchone()[0]
+        if n != record["count"]:
+            raise ValueError("Historical row count differs from source")
+
+
+def import_snapshot(credential, vault):
+    vault = Path(vault).resolve(strict=True)
+    manifest = read_manifest(vault)
+    verify_snapshot(vault, manifest)
+    readback = verify_datasets(vault, manifest)
+    with connect(credential) as db:
+        require_schema(db)
+        # No other importer, activation, or recovery can redefine this operation's source.
+        db.execute("SELECT pg_advisory_lock(184923151,3)")
+        with db.transaction():
+            state, source, digest = db.execute(
+                "SELECT state,source_id::text,snapshot_sha256 FROM domain_authority WHERE singleton FOR UPDATE"
+            ).fetchone()
+            if state == "EMPTY":
+                if (
+                    db.execute("SELECT 1 FROM tasks LIMIT 1").fetchone()
+                    or db.execute("SELECT 1 FROM remote_attempts LIMIT 1").fetchone()
+                ):
+                    raise RuntimeError("A source import requires a new target without existing remote work")
+                db.execute(
+                    """UPDATE domain_authority SET state='IMPORTING',source_id=%s,snapshot_sha256=%s,
+                    updated_at=clock_timestamp() WHERE singleton""",
+                    (manifest["source_id"], manifest["sha256"]),
+                )
+            elif (source, digest) != (manifest["source_id"], manifest["sha256"]) or state not in {
+                "IMPORTING",
+                "VERIFIED",
+            }:
+                raise RuntimeError("The target is active, frozen, or belongs to another source")
+        parts = 0
+        for domain, record in manifest["databases"].items():
+            with closing(snapshot_connection(vault / record["snapshot"])) as original:
+                definitions = list(source_tables(original, db, "sim_" + domain))
+                if {t.name for t in definitions} != set(record["tables"]):
+                    raise ValueError("The domain inventory differs from the sealed source")
+                for table in definitions:
+                    import_table(db, original, table, manifest["source_id"], record["tables"][table.name])
+                    parts += 1
+        with db.transaction():
+            copy_files(db, vault, manifest)
+            copy_history(db, vault, manifest)
+            last = db.execute("SELECT max(fencing_token) FROM historical_attempts").fetchone()[0]
+            if last is not None:
+                db.execute(
+                    "SELECT setval(pg_get_serial_sequence('sim_platform.remote_attempts','fencing_token'), %s, true)",
+                    (last,),
+                )
+            verify_relations(db)
+            readback.update(verify_documents(db))
+            db.execute("UPDATE domain_authority SET state='VERIFIED',updated_at=clock_timestamp() WHERE singleton")
+    return {
+        "source_id": manifest["source_id"],
+        "snapshot_sha256": manifest["sha256"],
+        "verified_tables": parts,
+        "files": len(manifest["files"]),
+        "readback": readback,
+        "historical_rows": sum(r["count"] for r in manifest["history"].values()),
+    }
+
+
+def verify_relations(db):
+    from psycopg import sql
+
+    prefix = "sim_runs"
+    families = ("libero", "maniskill", "simpler", "robotwin_serial", "robocasa_serial", "robodojo")
+    for family in families:
+        executes = sql.Identifier(prefix, family + "_executions")
+        streams = sql.Identifier(prefix, family + "_stream_runs")
+        states = sql.Identifier(prefix, family + "_attempt_state")
+        keys = sql.Identifier(prefix, family + "_execution_keys")
+        checks = (
+            sql.SQL("SELECT 1 FROM {} s LEFT JOIN {} e ON s.execution_id=e.id WHERE e.id IS NULL").format(
+                streams, executes
+            ),
+            sql.SQL("SELECT 1 FROM {} k LEFT JOIN {} e ON k.execution_id=e.id WHERE e.id IS NULL").format(
+                keys, executes
+            ),
+            sql.SQL("SELECT 1 FROM {} a LEFT JOIN {} s ON a.run_id=s.run_id WHERE s.run_id IS NULL").format(
+                states, streams
+            ),
+            sql.SQL(
+                "SELECT 1 FROM {} s LEFT JOIN sim_runs.runs r ON r.id=s.run_id WHERE s.run_deleted=0 AND r.id IS NULL"
+            ).format(streams),
+        )
+        for query in checks:
+            if db.execute(query + sql.SQL(" LIMIT 1")).fetchone():
+                raise ValueError("Broken historical execution/stream/attempt relationship in " + family)
+    dangling = db.execute("""SELECT 1 FROM domain_documents j WHERE j.namespace='jobs' AND NOT EXISTS (
+        SELECT 1 FROM domain_documents p WHERE p.namespace='plans' AND
+        p.name=(convert_from(j.contents,'UTF8')::jsonb->>'plan_id') || '.json') LIMIT 1""").fetchone()
+    if dangling:
+        raise ValueError("Historical generation job refers to a missing plan")
+
+
+def activate(credential, *, source_id=None, empty=False):
+    with connect(credential) as db, db.transaction():
+        require_schema(db)
+        db.execute("SELECT pg_advisory_xact_lock(184923151,3)")
+        state, current = db.execute(
+            "SELECT state,source_id::text FROM domain_authority WHERE singleton FOR UPDATE"
+        ).fetchone()
+        if empty:
+            if source_id or state != "EMPTY":
+                raise RuntimeError("Only a new PostgreSQL domain database can be initialized empty")
+        elif state != "VERIFIED" or not source_id or current != source_id:
+            raise RuntimeError("Activation requires the verified source identity")
+        db.execute("UPDATE domain_authority SET state='ACTIVE',updated_at=clock_timestamp() WHERE singleton")
+
+
+def abort_before_activation(credential, source, vault):
+    """Release the frozen legacy writer only if this target never became authoritative."""
+    from local_platform.persistence.freeze import MARKER, legacy_ownership
+
+    source = Path(source).resolve(strict=True)
+    manifest = read_manifest(Path(vault).resolve(strict=True))
+    with legacy_ownership(source), connect(credential) as db:
+        marker = source / MARKER
+        if marker.exists() and (
+            marker.is_symlink() or json.loads(marker.read_bytes())["source_id"] != manifest["source_id"]
+        ):
+            raise ValueError("Frozen source and vault identities differ")
+        with db.transaction():
+            require_schema(db)
+            db.execute("SELECT pg_advisory_xact_lock(184923151,3)")
+            state, source_id, digest = db.execute(
+                "SELECT state,source_id::text,snapshot_sha256 FROM domain_authority WHERE singleton FOR UPDATE"
+            ).fetchone()
+            if state not in {"IMPORTING", "VERIFIED", "ABORTED"} or (source_id, digest) != (
+                manifest["source_id"],
+                manifest["sha256"],
+            ):
+                raise RuntimeError("Target has no matching pre-activation handoff to abort")
+            db.execute("UPDATE domain_authority SET state='ABORTED',updated_at=clock_timestamp() WHERE singleton")
+        marker.unlink(missing_ok=True)
+    return {"source_id": source_id, "target_state": "ABORTED"}

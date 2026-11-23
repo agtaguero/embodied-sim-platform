@@ -11,6 +11,7 @@ import threading
 
 from fastapi import APIRouter, HTTPException
 
+from local_platform.persistence.domain import local_statement
 from local_platform.native.serde import now
 
 
@@ -44,9 +45,9 @@ class EvaluationLifecycle:
         self.lock = threading.RLock()
         self.preflights = {}
         with self.store.lock, self.store.db:
-            self.store.db.execute(DDL)
+            local_statement(self.store.db, DDL)
         with plans.connection(write=True) as db:
-            db.execute(DDL)
+            local_statement(db, DDL)
 
     @contextmanager
     def mutation(self, service=None):
@@ -254,13 +255,13 @@ class ExecutionFacade(ExecutionRecordsFacade):
         ns = service.namespace
         db = service.store.db
         with service.store.lock, db:
-            db.execute("""CREATE TABLE IF NOT EXISTS native_list_versions
+            local_statement(db, """CREATE TABLE IF NOT EXISTS native_list_versions
                        (namespace TEXT PRIMARY KEY, version INTEGER NOT NULL)""")
             version = db.execute("SELECT version FROM native_list_versions WHERE namespace=?", (ns,)).fetchone()
             if version is None or version[0] != NATIVE_LIST_VERSION:
                 db.execute(f"DELETE FROM {ns}_list_results")
                 db.execute(f"DELETE FROM {ns}_list_definitions")
-                db.execute("INSERT OR REPLACE INTO native_list_versions VALUES(?,?)", (ns, NATIVE_LIST_VERSION))
+                db.execute("INSERT INTO native_list_versions VALUES(?,?) ON CONFLICT(namespace) DO UPDATE SET version=excluded.version", (ns, NATIVE_LIST_VERSION))
 
     def model_options(self):
         cluster = self.lifecycle.manager.cluster_execution

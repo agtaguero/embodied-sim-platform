@@ -14,6 +14,7 @@ import uuid
 
 from fastapi import HTTPException
 
+from local_platform.persistence.domain import local_statement
 from ..resources.service import reference
 from .inspect import inspect_document
 from .gc import ResourceByteGC
@@ -55,11 +56,11 @@ class ResourceFileService:
             raise ValueError("Resource blob root must be a regular directory")
         self.gc = ResourceByteGC(self, data_dir)
         with self.repository.transaction():
-            self.repository.db.execute("""CREATE TABLE IF NOT EXISTS resource_file_checks (
+            local_statement(self.repository.db, """CREATE TABLE IF NOT EXISTS resource_file_checks (
                 id TEXT PRIMARY KEY, version_id TEXT NOT NULL REFERENCES versions(id) ON DELETE CASCADE,
                 created_at TEXT NOT NULL, document TEXT NOT NULL
             )""")
-            self.repository.db.execute("CREATE INDEX IF NOT EXISTS resource_file_checks_version ON resource_file_checks(version_id,created_at)")
+            local_statement(self.repository.db, "CREATE INDEX IF NOT EXISTS resource_file_checks_version ON resource_file_checks(version_id,created_at)")
 
     def record(self, resource_id, version_id):
         record = self.resources._get(resource_id, version_id)

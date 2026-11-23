@@ -14,6 +14,7 @@ import uuid
 
 from fastapi import HTTPException
 
+from local_platform.persistence.domain import local_statement
 from ..native.worker_identity import worker_code_identity
 from ..native.service_gate import ConcurrentServiceGate
 from ..worker_resources import cpu_lease, reap_process
@@ -60,19 +61,19 @@ class AssetInspectionService:
         self.python = os.environ.get(self.python_env, os.environ.get('SIM_PLATFORM_RESOURCE_PYTHON', sys.executable))
         self.runner = runner or self._run_worker
         with self.repo.transaction():
-            self.repo.db.execute('''CREATE TABLE IF NOT EXISTS asset_inspections (
+            local_statement(self.repo.db, '''CREATE TABLE IF NOT EXISTS asset_inspections (
                 id TEXT PRIMARY KEY,version_id TEXT NOT NULL REFERENCES versions(id) ON DELETE CASCADE,
                 created_at TEXT NOT NULL, document TEXT NOT NULL
             )''')
-            self.repo.db.execute('''CREATE TABLE IF NOT EXISTS asset_inspection_geometry (
+            local_statement(self.repo.db, '''CREATE TABLE IF NOT EXISTS asset_inspection_geometry (
                 report_id TEXT PRIMARY KEY REFERENCES asset_inspections(id) ON DELETE CASCADE,
                 sha256 TEXT NOT NULL,body BLOB NOT NULL
             )''')
-            self.repo.db.execute('''CREATE TABLE IF NOT EXISTS asset_inspection_cleanup (
+            local_statement(self.repo.db, '''CREATE TABLE IF NOT EXISTS asset_inspection_cleanup (
                 report_id TEXT PRIMARY KEY REFERENCES asset_inspections(id) ON DELETE CASCADE,
                 document TEXT NOT NULL
             )''')
-            self.repo.db.execute('CREATE INDEX IF NOT EXISTS asset_inspection_versions ON asset_inspections(version_id,created_at)')
+            local_statement(self.repo.db, 'CREATE INDEX IF NOT EXISTS asset_inspection_versions ON asset_inspections(version_id,created_at)')
         if capacity is not None and capacity.snapshot()['status'] != 'unavailable':
             try:
                 with self._gate(): pass

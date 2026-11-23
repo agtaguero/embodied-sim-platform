@@ -305,6 +305,8 @@ class ClusterExecutor:
         with self.lock:
             attempt = self.store.create(scope=scope, run_id=run_id, namespace=self.configuration.namespace,
                                         request=request, retry=retry)
+            if attempt.get("historical_source_id"):
+                return attempt
             return self.dispatch_attempt(attempt["attempt_id"])
 
     def dispatch_attempt(self, attempt_id):

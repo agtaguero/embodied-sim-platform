@@ -38,3 +38,27 @@ def postgres_credentials(tmp_path, monkeypatch):
             yield credential, worker
         finally:
             admin.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(database)))
+
+
+@pytest.fixture
+def empty_postgres_target(tmp_path):
+    """Second database for an actual pg_restore, intentionally without a schema installation."""
+    admin_file = os.environ.get("SIM_PLATFORM_TEST_POSTGRES_CREDENTIAL_FILE")
+    if not admin_file:
+        pytest.skip("A private PostgreSQL test cluster was not configured")
+    import psycopg
+    from psycopg import sql
+    from psycopg.conninfo import make_conninfo
+
+    admin_dsn = Path(admin_file).read_text().strip()
+    database = "sim_restore_" + uuid.uuid4().hex
+    path = tmp_path / "restore-credential"
+    with path.open("xb") as stream:
+        path.chmod(0o600)
+        stream.write(make_conninfo(admin_dsn, dbname=database).encode())
+    with psycopg.connect(admin_dsn, autocommit=True) as admin:
+        admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(database)))
+        try:
+            yield path
+        finally:
+            admin.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(database)))

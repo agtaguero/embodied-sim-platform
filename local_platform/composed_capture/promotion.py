@@ -4,7 +4,7 @@ from pathlib import Path
 import shutil
 import tempfile
 
-from local_platform.data_assets.dataset import atomic_json, read_json, read_manifest
+from local_platform.data_assets.dataset import read_json, read_manifest
 from local_platform.native.content import digest, file_digest, safe_path
 from local_platform.native.serde import now
 from local_platform.native.worker_identity import worker_code_identity
@@ -82,8 +82,8 @@ def promote_candidate(service, record, path):
                     if generation.dataset_assets is not None:
                         generation.dataset_assets.reserve_families(additions)
                     families = generation._merge_families(additions)
-                    atomic_json(generation.root / 'source-families.json', families)
-                    atomic_json(generation.root / 'source-family-aliases.json', aliases)
+                    generation.records.write(generation.root / 'source-families.json', families)
+                    generation.records.write(generation.root / 'source-family-aliases.json', aliases)
                     if not destination.exists():
                         stage.rename(destination)
                     service._publication_committed(record, manifest)

@@ -102,3 +102,37 @@ bash scripts/dev/test_postgres.sh
 使用独立数据根、明确的设备与时间/输出预算；不同数据根的锁不会自动互斥。
 
 当前重测安排与尚未完成的工作统一见[工程状态](../status.md)，不在本页累积历史测试数字。
+
+### 在隔离实例演练领域数据切换
+
+运行、协议计划、组合评测、模型和验证、资源、数据资产、生成批次，以及生成作业与幂等回执支持 PostgreSQL。旧格式的原生结果、资源描述和数据集仍按其原有格式和摘要读回。生成作业以外的文件产物仍需保留。此阶段使用单实例控制面。
+
+以下变量分别指向停写的测试数据根、私有快照目录、全新的目标文件根和独立 PostgreSQL 连接串文件。先停止旧实例的接单和进程，保留其执行环境。快照命令检查未终止 Run、作业、会话和未回收租约。旧二进制不识别新冻结标记，切换期间须保持停用。
+
+```bash
+py=.venv/bin/python
+"$py" -m local_platform.persistence.postgres --credential-file "$TEST_DB_CREDENTIAL"
+"$py" -m local_platform.migration snapshot --source "$OLD_TEST_ROOT" --vault "$PRIVATE_VAULT"
+"$py" -m local_platform.migration import --credential-file "$TEST_DB_CREDENTIAL" --vault "$PRIVATE_VAULT"
+"$py" -m local_platform.migration hydrate --vault "$PRIVATE_VAULT" --destination "$NEW_TEST_ROOT"
+"$py" -m local_platform.migration activate --credential-file "$TEST_DB_CREDENTIAL" --source-id "$VERIFIED_SOURCE_ID"
+```
+
+`VERIFIED_SOURCE_ID` 取自快照与导入的相同输出。已知旧版提交时可在 `snapshot` 传入 `--source-commit` 和完整 SHA。导入逐表提交，重试会重新核对已经提交的行数与摘要。文件按相对路径、字节数与 SHA-256 建立映射，数据集实际读取 manifest、episode 元数据与数组。可用 `activate --empty` 初始化明确为空的新测试库。
+
+启动目标应用时设置 `SIM_PLATFORM_DOMAIN_BACKEND=postgresql`、`SIM_PLATFORM_DATABASE_CREDENTIAL_FILE` 和 `SIM_PLATFORM_DATA="$NEW_TEST_ROOT"`。切换前原有模型的资格、镜像和 profile 身份保留在历史证据中。远程历史 attempt 可用原 ID 查询，原 worker token 不进入新账本。
+
+目标尚未激活时，可用 `abort-before-activation --credential-file "$TEST_DB_CREDENTIAL" --source "$OLD_TEST_ROOT" --vault "$PRIVATE_VAULT"` 关闭该次导入并重新开放原根。目标已经接单时，先排空并停止目标服务，再冻结当前状态。可表达为旧格式的领域数据可回迁到一个新根。
+
+```bash
+"$py" -m local_platform.migration freeze --credential-file "$TEST_DB_CREDENTIAL" --current-files "$NEW_TEST_ROOT"
+"$py" -m local_platform.migration restore-legacy --credential-file "$TEST_DB_CREDENTIAL" --vault "$PRIVATE_VAULT" --current-files "$NEW_TEST_ROOT" --destination "$RECOVERED_SQLITE_ROOT"
+```
+
+已产生 v2 任务的实例使用 PostgreSQL 联合恢复点，包含新写入、事件、执行账号之外的历史数据、序列和当前文件。恢复目标为另建的空库，连接凭据由测试环境另行提供。恢复后仍处于冻结状态。重新开放时再次核对所有表、序列和文件，并对涉及的每个 Kubernetes namespace 全量列出 Job、Pod。曾配置远端执行的环境应为 `resume-postgres` 提供对应的 `--cluster-config`，可重复指定。管理对象尚未确认回收时保持冻结。
+
+```bash
+"$py" -m local_platform.migration backup-postgres --credential-file "$TEST_DB_CREDENTIAL" --current-files "$NEW_TEST_ROOT" --destination "$RECOVERY_POINT"
+"$py" -m local_platform.migration restore-postgres --credential-file "$EMPTY_DB_CREDENTIAL" --vault "$RECOVERY_POINT" --destination "$RECOVERED_FILE_ROOT"
+"$py" -m local_platform.migration resume-postgres --credential-file "$EMPTY_DB_CREDENTIAL" --vault "$RECOVERY_POINT" --current-files "$RECOVERED_FILE_ROOT"
+```

@@ -46,5 +46,8 @@ def application_lifespan(manager, resource_evaluation, dataset_assets, resources
                 resources.close()
             finally:
                 data_assets.close()
+            domain_resources = getattr(getattr(app, "state", None), "domain_resources", None)
+            if domain_resources is not None:
+                domain_resources.close()
 
     return lifespan

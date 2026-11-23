@@ -14,6 +14,7 @@ import threading
 
 from fastapi import HTTPException
 
+from local_platform.persistence.domain import local_statement
 from .models import CompositionPreview, CompositionPublish
 from .registry import canonical
 from .service import identifier, now
@@ -44,7 +45,7 @@ class DatasetCompositionService:
         self.supervision = self.root / 'supervision'
         self.supervision.mkdir(exist_ok=True)
         with assets.repository.transaction() as db:
-            db.execute('''CREATE TABLE IF NOT EXISTS composition_operations (
+            local_statement(db, '''CREATE TABLE IF NOT EXISTS composition_operations (
                 id TEXT PRIMARY KEY, idempotency_key TEXT NOT NULL UNIQUE,
                 request_sha256 TEXT NOT NULL, record TEXT NOT NULL)''')
         assets.compositions = self

@@ -1,6 +1,7 @@
 """Retired controller ledger reads and terminal cleanup; no replay or launch."""
 import json
 
+from local_platform.persistence.domain import has_table, local_schema
 from local_platform.native.serde import now
 
 TERMINAL = {"succeeded", "failed", "cancelled"}
@@ -9,7 +10,7 @@ TERMINAL = {"succeeded", "failed", "cancelled"}
 def initialize(service):
     """Retain task outcomes independently of deletable driver run rows."""
     with service.store.lock, service.store.db:
-        service.store.db.executescript("""
+        local_schema(service.store.db, """
             CREATE TABLE IF NOT EXISTS protocol_task_attempts (
                 execution_id TEXT NOT NULL REFERENCES protocol_executions(id),
                 group_case_id TEXT NOT NULL, ordinal INTEGER NOT NULL,
@@ -40,7 +41,7 @@ def _owned_controllers(service):
 
 def controller_rows(db, execution_id):
     """Read-only projection for report snapshots, including older databases."""
-    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='protocol_task_attempts'").fetchone():
+    if not has_table(db,"protocol_task_attempts"):
         return []
     rows = db.execute("""SELECT a.* FROM protocol_task_attempts a
         WHERE execution_id=? AND ordinal=(SELECT MAX(b.ordinal) FROM protocol_task_attempts b

@@ -11,6 +11,7 @@ import stat
 import uuid
 
 from fastapi import HTTPException
+from local_platform.persistence.domain import local_schema
 
 MAX_ENTRIES = 4096
 MAX_BYTES = 2 * 1024**3
@@ -101,14 +102,14 @@ class ResourceByteGC:
                 with marker.open('xb') as stream:
                     stream.write(encoded(owner)); stream.flush(); os.fsync(stream.fileno())
             with self.repo.transaction():
-                self.repo.db.executescript('''
+                local_schema(self.repo.db, '''
                     CREATE TABLE IF NOT EXISTS resource_byte_objects(name TEXT PRIMARY KEY, kind TEXT NOT NULL, document TEXT NOT NULL);
                     CREATE TABLE IF NOT EXISTS resource_byte_gc(id TEXT PRIMARY KEY, created_at TEXT NOT NULL, document TEXT NOT NULL);
                     CREATE INDEX IF NOT EXISTS resource_byte_gc_pending ON resource_byte_gc(created_at)
                         WHERE coalesce(json_extract(document,'$.status'),'') NOT IN ('completed','blocked');
                     CREATE TABLE IF NOT EXISTS resource_byte_scan_cursor(id INTEGER PRIMARY KEY CHECK(id=1), last_name TEXT NOT NULL);
-                    INSERT OR IGNORE INTO resource_byte_scan_cursor VALUES(1,'');
                 ''')
+                self.repo.db.execute("INSERT INTO resource_byte_scan_cursor VALUES(1,'') ON CONFLICT DO NOTHING")
         # Resume only previously authorized, durably started plans, never a preview.
         with self.repo.lock:
             pending = [json.loads(row[0]) for row in self.repo.db.execute(
@@ -163,7 +164,7 @@ class ResourceByteGC:
                 if len(owner['sources']) >= 64:
                     raise HTTPException(409, '同摘要上传预约过多，请先完成当前上传')
                 owner['sources'].append(source_id)
-            self.repo.db.execute('INSERT OR REPLACE INTO resource_byte_objects VALUES(?,?,?)',
+            self.repo.db.execute('INSERT INTO resource_byte_objects VALUES(?,?,?) ON CONFLICT(name) DO UPDATE SET kind=excluded.kind,document=excluded.document',
                 (sha, 'blob', encoded(owner).decode()))
 
     def _live(self):

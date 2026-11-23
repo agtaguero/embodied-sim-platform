@@ -1,9 +1,8 @@
 """Compact native execution pages. Detail and comparison still verify the original evidence."""
 from collections import defaultdict
-from contextlib import closing
 import json
-import sqlite3
 
+from local_platform.persistence.domain import read_snapshot
 from .serial_identity import serial_identity
 
 
@@ -69,10 +68,7 @@ def page(service, kind, *, plan_id, offset, limit):
     sources = f"{ns}_executions e LEFT JOIN {ns}_list_definitions p ON p.id=e.id"
     # One WAL snapshot covers pagination, tombstones, and the latest attempts.
     # Read and decode independently of lifecycle mutations and the writer connection.
-    uri = (store.directory / "platform.sqlite3").resolve().as_uri() + "?mode=ro"
-    with closing(sqlite3.connect(uri, uri=True)) as db:
-        db.row_factory = sqlite3.Row
-        db.execute("BEGIN")
+    with read_snapshot(store.directory / "platform.sqlite3", "runs") as db:
         total = db.execute(f"SELECT COUNT(*) FROM {sources} WHERE {where}", args).fetchone()[0]
         entries = db.execute(f"""SELECT e.id,e.sha256,p.document AS summary,
             CASE WHEN p.id IS NULL THEN e.document END AS original FROM {sources}
@@ -121,9 +117,9 @@ def page(service, kind, *, plan_id, offset, limit):
     if legacy_definitions or legacy_results:
         # Never install a projection for evidence modified after our read snapshot.
         with store.lock, store.db:
-            store.db.executemany(f"INSERT OR IGNORE INTO {ns}_list_definitions "
-                f"SELECT id,?,? FROM {ns}_executions WHERE id=? AND sha256=? AND document=?", legacy_definitions)
-            store.db.executemany(f"INSERT OR IGNORE INTO {ns}_list_results "
+            store.db.executemany(f"INSERT INTO {ns}_list_definitions "
+                f"SELECT id,?,? FROM {ns}_executions WHERE id=? AND sha256=? AND document=? ON CONFLICT DO NOTHING", legacy_definitions)
+            store.db.executemany(f"INSERT INTO {ns}_list_results "
                 f"SELECT run_id,? FROM {ns}_attempt_state WHERE run_id=? AND sha256=? AND result=? AND EXISTS "
-                f"(SELECT 1 FROM {ns}_executions WHERE id=? AND sha256=? AND document=?)", legacy_results)
+                f"(SELECT 1 FROM {ns}_executions WHERE id=? AND sha256=? AND document=?) ON CONFLICT DO NOTHING", legacy_results)
     return {"items": items, "total": total, "offset": offset, "limit": limit}

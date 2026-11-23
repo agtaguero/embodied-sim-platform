@@ -13,6 +13,7 @@ import uuid
 
 from fastapi import HTTPException
 
+from local_platform.persistence.domain import connect_domain, local_schema
 from ..evaluation_protocols import digest
 from local_platform.native.serde import now
 from ..protocol_plans.service import encoded
@@ -35,8 +36,7 @@ class ComposedEvaluationService:
         self.path = self.directory / "compositions.sqlite3"
         self.lock = threading.RLock()
         with self.connection() as db:
-            db.execute("PRAGMA journal_mode=WAL")
-            db.executescript("""
+            local_schema(db, """
                 CREATE TABLE IF NOT EXISTS plans (
                     id TEXT PRIMARY KEY, created_at TEXT NOT NULL, archived INTEGER NOT NULL DEFAULT 0,
                     document TEXT NOT NULL, sha256 TEXT NOT NULL);
@@ -52,9 +52,8 @@ class ComposedEvaluationService:
 
     @contextmanager
     def connection(self, *, write=False):
-        db = sqlite3.connect(self.path, timeout=30)
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA foreign_keys=ON")
+        db = connect_domain(self.path, "compositions", timeout=30)
+
         try:
             if write:
                 db.execute("BEGIN IMMEDIATE")

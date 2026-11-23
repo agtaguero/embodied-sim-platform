@@ -295,8 +295,8 @@ def publish(service, record, episode_path):
                     if generation.dataset_assets is not None:
                         generation.dataset_assets.reserve_families(value['families'])
                     families = generation._merge_families(value['families'])
-                    atomic_json(generation.root / 'source-families.json', families)
-                    atomic_json(generation.root / 'source-family-aliases.json', aliases)
+                    generation.records.write(generation.root / 'source-families.json', families)
+                    generation.records.write(generation.root / 'source-family-aliases.json', aliases)
                     if not destination.exists():
                         destination.parent.mkdir(parents=True, exist_ok=True)
                         staging.rename(destination)

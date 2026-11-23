@@ -4,13 +4,13 @@ from datetime import datetime, timezone
 import fcntl
 import json
 from pathlib import Path
-import sqlite3
 import threading
 import time
 import uuid
 
 from fastapi import HTTPException
 
+from local_platform.persistence.domain import connect_domain, local_schema
 from local_platform.native.content import digest
 from local_platform.worker_resources import remote_dispatch_limit
 from .adapters import MemberAdapters, OUTCOMES, error_text
@@ -42,26 +42,37 @@ class BatchService:
         self.adapters = MemberAdapters(generation, manager, data_assets, dataset_assets, resource_repo)
         self.directory = Path(manager.directory) / "generation-batches"
         self.directory.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(self.directory / "batches.sqlite3", check_same_thread=False, timeout=10)
-        self.db.create_function("casefold", 1, str.casefold, deterministic=True)
-        self.db.row_factory = sqlite3.Row
-        self.db.execute("PRAGMA journal_mode=WAL")
-        self.db.execute("PRAGMA foreign_keys=ON")
-        self.db.executescript("""
+        self.db = connect_domain(self.directory / "batches.sqlite3", "batches")
+
+
+        local_schema(self.db, """
             CREATE TABLE IF NOT EXISTS batches(
                 id TEXT PRIMARY KEY,created_at TEXT NOT NULL,frozen TEXT NOT NULL,state TEXT NOT NULL);
             CREATE INDEX IF NOT EXISTS batch_history ON batches(created_at DESC, id DESC,
                 json_extract(frozen,'$.name'), json_extract(state,'$.status'), json_extract(state,'$.archived'));
+            CREATE TABLE IF NOT EXISTS batch_search(
+                batch_id TEXT PRIMARY KEY REFERENCES batches(id) ON DELETE CASCADE, folded_name TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS claims(
                 kind TEXT NOT NULL,plan_id TEXT NOT NULL,batch_id TEXT NOT NULL REFERENCES batches(id),
                 PRIMARY KEY(kind,plan_id));
             CREATE TABLE IF NOT EXISTS commands(
                 key TEXT PRIMARY KEY,batch_id TEXT NOT NULL,operation TEXT NOT NULL,request_sha256 TEXT NOT NULL);
         """)
+        # Older snapshots have no Unicode search projection. Keep Python's casefold
+        # semantics identical in SQLite and PostgreSQL, including non-ASCII names.
+        with self.db:
+            missing = self.db.execute("SELECT b.id,b.frozen FROM batches b LEFT JOIN batch_search s "
+                                      "ON s.batch_id=b.id WHERE s.batch_id IS NULL")
+            for batch_id, document in missing:
+                self._index_name(batch_id, json.loads(document)["name"])
         self.ownership, self.thread = None, None
         self.stop, self.closed = threading.Event(), False
         self.clock = time.time
         gate.attach(self)
+
+    def _index_name(self, identifier, name):
+        self.db.execute("INSERT INTO batch_search(batch_id,folded_name) VALUES(?,?) ON CONFLICT DO NOTHING",
+                        (identifier, (name + " " + identifier).casefold()))
 
     def _assert_owner(self):
         if self.ownership is None or self.closed or self.stop.is_set():
@@ -272,6 +283,7 @@ class BatchService:
                     "observation": {"status": "PENDING", "settled": True}} for _ in frozen["members"]]}
             with self.db:
                 self.db.execute("INSERT INTO batches VALUES(?,?,?,?)", (identifier, frozen["created_at"], json.dumps(frozen), json.dumps(state)))
+                self._index_name(identifier, frozen["name"])
                 for member in frozen["members"]:
                     self.db.execute("INSERT INTO claims VALUES(?,?,?)", (member["kind"], member["plan_id"], identifier))
                 self._record_command(key, identifier, "create", request)
@@ -346,10 +358,14 @@ class BatchService:
         args = []
         for field, value in (('status', status), ('archived', archived)):
             if value is not None:
-                where += f" AND json_extract(state,'$.{field}')=?"
-                args.append(value)
+                if field == "archived":
+                    where += " AND CAST(json_extract(state,'$.archived') AS INTEGER)=?"
+                    args.append(int(value))
+                else:
+                    where += " AND json_extract(state,'$.status')=?"
+                    args.append(value)
         if q:
-            where += " AND instr(casefold(json_extract(frozen,'$.name') || ' ' || id), ?)>0"
+            where += " AND id IN (SELECT batch_id FROM batch_search WHERE instr(folded_name,?)>0)"
             args.append(q.casefold())
         with self.gate.lock:
             result = self._history_page('SELECT id,created_at FROM batches' + where, args, page, page_size)
@@ -360,7 +376,7 @@ class BatchService:
     def _history_page(self, query, args, page, page_size):
         if type(page) is not int or page < 1 or type(page_size) is not int or not 1 <= page_size <= 100:
             raise HTTPException(422, "分页参数无效")
-        total = self.db.execute('SELECT COUNT(*) FROM (' + query + ')', args).fetchone()[0]
+        total = self.db.execute('SELECT COUNT(*) FROM (' + query + ') AS matching_rows', args).fetchone()[0]
         pages = max(1, (total + page_size - 1) // page_size)
         page = min(page, pages)
         rows = self.db.execute(query + ' ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?',
@@ -372,13 +388,16 @@ class BatchService:
         if kind != 'batch':
             jobs = {row['id']: row for row in self.adapters.generation.job_summaries()}
             sources.append("""SELECT json_extract(value,'$.id') id, json_extract(value,'$.recipe_id') name,
-                json_extract(value,'$.created_at') created_at,'generation' kind FROM json_each(?)""")
-            args.append(json.dumps(list(jobs.values())))
+                json_extract(value,'$.created_at') created_at,'generation' kind,
+                json_extract(value,'$.folded_name') folded_name FROM json_each(?)""")
+            args.append(json.dumps([dict(row, folded_name=(row["recipe_id"] + " " + row["id"]).casefold())
+                                    for row in jobs.values()]))
         if kind != 'generation':
-            sources.append("SELECT id,json_extract(frozen,'$.name') name,created_at,'batch' kind FROM batches")
-        query = 'SELECT * FROM (' + ' UNION ALL '.join(sources) + ')'
+            sources.append("SELECT b.id,json_extract(b.frozen,'$.name') name,b.created_at,'batch' kind,s.folded_name "
+                           "FROM batches b JOIN batch_search s ON s.batch_id=b.id")
+        query = 'SELECT id,name,created_at,kind FROM (' + ' UNION ALL '.join(sources) + ') AS search_items'
         if q.strip():
-            query += " WHERE instr(casefold(name || ' ' || id),?)>0"
+            query += " WHERE instr(folded_name,?)>0"
             args.append(q.strip().casefold())
         with self.gate.lock:
             result = self._history_page(query, args, page, page_size)

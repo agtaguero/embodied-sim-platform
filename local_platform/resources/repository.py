@@ -4,8 +4,8 @@ from __future__ import annotations
 from contextlib import contextmanager
 import json
 from pathlib import Path
-import sqlite3
 import threading
+from local_platform.persistence.domain import connect_domain, local_schema
 
 
 class ResourceRepository:
@@ -13,11 +13,10 @@ class ResourceRepository:
         directory = Path(data_dir) / "resources"
         directory.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
-        self.db = sqlite3.connect(directory / "resources.sqlite3", check_same_thread=False)
-        self.db.row_factory = sqlite3.Row
-        self.db.execute("PRAGMA foreign_keys=ON")
-        self.db.execute("PRAGMA journal_mode=WAL")
-        self.db.executescript("""
+        self.db = connect_domain(directory / "resources.sqlite3", "resources")
+
+
+        local_schema(self.db, """
             CREATE TABLE IF NOT EXISTS resources (
                 id TEXT PRIMARY KEY, kind TEXT NOT NULL, next_revision INTEGER NOT NULL
             );
@@ -107,8 +106,8 @@ class ResourceRepository:
     def insert(self, record, references):
         self.db.execute("INSERT INTO resources(id,kind,next_revision) VALUES(?,?,?) ON CONFLICT(id) DO NOTHING",
                         (record["resource_id"], record["kind"], record["revision"] + 1))
-        self.db.execute("UPDATE resources SET next_revision=MAX(next_revision,?) WHERE id=?",
-                        (record["revision"] + 1, record["resource_id"]))
+        self.db.execute("UPDATE resources SET next_revision=? WHERE next_revision<? AND id=?",
+                        (record["revision"] + 1, record["revision"] + 1, record["resource_id"]))
         self.db.execute("INSERT INTO versions(id,resource_id,revision,document) VALUES(?,?,?,?)",
                         (record["version_id"], record["resource_id"], record["revision"],
                          json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)))

@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
+from local_platform.persistence.domain import local_statement
 from ..asset_inspection.service import encoded, now
 from ..resources.service import reference, digest
 from ..resources.models import InitialState
@@ -27,7 +28,7 @@ class ComposedTaskService(SceneCompositionService):
     def __init__(self, files, data_dir, *, runner=None, capacity=None):
         super().__init__(files, data_dir, runner=runner, capacity=capacity)
         with self.repo.transaction():
-            self.repo.db.execute('''CREATE TABLE IF NOT EXISTS composed_task_instances (
+            local_statement(self.repo.db, '''CREATE TABLE IF NOT EXISTS composed_task_instances (
                 version_id TEXT PRIMARY KEY REFERENCES versions(id) ON DELETE CASCADE,
                 content_sha256 TEXT NOT NULL, snapshot_sha256 TEXT NOT NULL
             )''')

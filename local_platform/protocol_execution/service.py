@@ -9,6 +9,7 @@ import threading
 
 from fastapi import HTTPException
 
+from local_platform.persistence.domain import local_schema
 from ..evaluation_protocols import digest
 from .history_contract import seed_binding, reference_scope, REFERENCE_PROFILE, BENCHMARK_PROFILE
 from .capture import capture_mode
@@ -23,7 +24,7 @@ class ProtocolExecutionService:
         self.directory = manager.directory / "protocol-executions"
         self.directory.mkdir(parents=True, exist_ok=True)
         with self.store.lock, self.store.db:
-            self.store.db.executescript("""
+            local_schema(self.store.db, """
                 CREATE TABLE IF NOT EXISTS protocol_executions (
                     id TEXT PRIMARY KEY, plan_id TEXT NOT NULL, model_id TEXT NOT NULL,
                     capture INTEGER NOT NULL, identity_sha256 TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL,

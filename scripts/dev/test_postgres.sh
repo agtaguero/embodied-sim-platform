@@ -6,6 +6,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/../lib/project_root.sh"
 root="$(sim_platform_root "${BASH_SOURCE[0]}")"
 cd "$root"
 bindir="${PG_BINDIR:-$(pg_config --bindir)}"
+export PG_BINDIR="$bindir"
 python="${SIM_PLATFORM_PYTHON_BIN:-$root/.venv/bin/python}"
 "$python" -c 'import psycopg'
 test -x "$bindir/initdb" && test -x "$bindir/pg_ctl"

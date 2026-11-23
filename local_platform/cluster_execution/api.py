@@ -41,7 +41,7 @@ class TaskCommand(BaseModel):
     expected_revision: int = Field(ge=1, strict=True)
 
 
-def mount_cluster_execution_api(app, service):
+def mount_cluster_execution_api(app, service, *, history_credential=None):
     def available():
         if service is None:
             raise HTTPException(503, '尚未配置 Kubernetes 资源池')
@@ -103,7 +103,10 @@ def mount_cluster_execution_api(app, service):
 
     @app.get('/api/cluster-execution/attempts/{attempt_id}')
     def get(attempt_id: str):
-        return invoke(available().executor.store.get, attempt_id)
+        if service is None and history_credential:
+            from .ledger.history import archived_detail
+            return invoke(archived_detail, history_credential, attempt_id)
+        return invoke(available().executor.store.attempt_detail, attempt_id)
 
     @app.post('/api/cluster-execution/attempts/{attempt_id}/cancel')
     def cancel(attempt_id: str):

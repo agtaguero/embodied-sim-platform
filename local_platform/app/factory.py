@@ -1,9 +1,12 @@
 """Compose platform services without starting native runtimes on import."""
 from __future__ import annotations
 
+from contextlib import ExitStack
 import os
 from pathlib import Path
 from fastapi import FastAPI
+from local_platform.persistence.freeze import claim_application_root
+from local_platform.persistence.postgres import application_connections
 from local_platform.version import VERSION
 from local_platform.runs.manager import Manager
 from local_platform.runs.constants import ROOT
@@ -18,6 +21,15 @@ from .model_api import mount_model_api
 
 def create_app(data_dir: Path | None = None) -> FastAPI:
     directory = Path(os.path.abspath(data_dir or Path(os.environ.get("SIM_PLATFORM_DATA", str(ROOT / ".local-data" / "platform")))))
+    with ExitStack() as resources:
+        resources.enter_context(claim_application_root(directory))
+        with application_connections(resources):
+            app = _compose(directory)
+        app.state.domain_resources = resources.pop_all()
+        return app
+
+
+def _compose(directory: Path) -> FastAPI:
     # The execution backend depends only on the data root; services receive it at construction.
     from local_platform.cluster_execution.service import ClusterService
     from local_platform.cluster_execution.api import mount_cluster_execution_api
@@ -184,7 +196,10 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from local_platform.execution_capacity.api import mount_execution_capacity_api
     mount_execution_capacity_api(app, manager.compute_lock)
     app.state.cluster_execution = cluster_execution
-    mount_cluster_execution_api(app, cluster_execution)
+    from local_platform.persistence.domain import selected_backend
+    from local_platform.persistence.postgres import credential_path
+    mount_cluster_execution_api(app, cluster_execution,
+                                history_credential=credential_path() if selected_backend() == "postgresql" else None)
     app.state.generation = generation
     app.state.capture = capture
     app.state.resources = resources

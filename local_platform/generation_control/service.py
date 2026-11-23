@@ -23,6 +23,7 @@ from local_platform.worker_resources import DispatchPool
 from local_platform.read_cache import ReadCache, file_stamp
 from local_platform.generation.provider_registry import registration as provider_registration
 from local_platform.generation.provider_registry import resource_mode as provider_resource_mode
+from .records import GenerationRecords
 from local_platform.data_assets.dataset import MAX_BYTES, atomic_json, export_dataset, iter_episodes, publish_dataset, read_episode, read_json, read_manifest, source_fingerprint, write_episode
 from local_platform.native.content import canonical, digest, file_digest, safe_path
 from local_platform.generation.contracts import GenerationRequest
@@ -87,6 +88,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         self.recipe_resolver = recipe_resolver
         self._catalog_snapshot = CatalogSnapshot(self.catalog)
         self.root = Path(manager.directory) / "generation"
+        self.records = GenerationRecords.from_environment(self.root)
         self.datasets = Path(manager.directory) / "datasets"
         self._job_options = ReadCache(max_entries=4096)
         self._source_options = ReadCache(max_entries=4096)
@@ -250,18 +252,18 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         bindings.mkdir(exist_ok=True)
         path = safe_path(bindings, manifest["id"] + ".json")
         value = {"manifest_sha256": manifest["sha256"], **changes}
-        if not path.exists() or read_json(path) != value:
-            atomic_json(path, value)
+        if not self.records.exists(path) or self.records.read(path) != value:
+            self.records.write(path, value)
         job_id = manifest.get("generation_id")
-        if job_id and self._resource("jobs", job_id).is_file():
+        if job_id and self.records.exists(self._resource("jobs", job_id)):
             self._update(job_id, **changes)
         return changes
 
     def _dataset_binding(self, manifest):
         path = safe_path(self.root / "dataset-bindings", manifest["id"] + ".json")
-        if not path.exists():
+        if not self.records.exists(path):
             return {}
-        value = read_json(path)
+        value = self.records.read(path)
         if value.get("manifest_sha256") != manifest["sha256"]:
             return {}
         return {key: value[key] for key in ("data_asset_binding", "data_asset_registration_error")}
@@ -304,6 +306,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             self.dispatch_pool = None
         if errors:
             raise errors[0]
+        self.records.close()
 
     def _resource(self, kind, resource_id):
         if not isinstance(resource_id, str) or not resource_id or Path(resource_id).name != resource_id or resource_id in {".", ".."}:
@@ -316,24 +319,24 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
 
     def _load(self, kind, resource_id):
         path = self._resource(kind, resource_id)
-        if not path.is_file():
+        if not self.records.exists(path):
             raise HTTPException(404, "资源不存在")
-        return read_json(path)
+        return self.records.read(path)
 
     def plan(self, plan_id):
         return self._load("plans", plan_id)
 
     def archive_plan(self, plan_id):
         """Disable future submissions while retaining plans, jobs and datasets."""
-        with self.lock:
+        with self.lock, self.records.transaction():
             self.plan(plan_id)
             if any(job["plan_id"] == plan_id and (job["status"] not in TERMINAL or job["id"] in self.processes)
                    for job in self.list_jobs()["items"]):
                 raise HTTPException(409, "生成计划仍有活动作业，暂不能归档")
             path = self.root / "archived-plans.json"
-            archived = read_json(path) if path.exists() else {}
+            archived = self.records.read(path) if self.records.exists(path) else {}
             archived.setdefault(plan_id, now())
-            atomic_json(path, archived)
+            self.records.write(path, archived)
             if self.dataset_assets is not None:
                 self.dataset_assets.release_archived_plan_references(plan_id)
             return {"plan_id": plan_id, "archived": True,
@@ -344,29 +347,29 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
 
     def list_jobs(self):
         with self.lock:
-            values = [read_json(path) for path in (self.root / "jobs").glob("*.json")]
+            values = [self.records.read(path) for path in self.records.paths("jobs")]
         return {"items": sorted(values, key=lambda v: v["created_at"], reverse=True)}
 
     def job_summaries(self):
         fields = ('id', 'recipe_id', 'status', 'created_at', 'accepted_episodes', 'requested_episodes', 'dataset_id')
         rows = []
-        for path in (self.root / 'jobs').glob('*.json'):
+        for path in self.records.paths("jobs"):
             def summary():
-                job = read_json(path)
+                job = self.records.read(path)
                 return {key: job.get(key) for key in fields}
             try:
-                rows.append(self._job_options.get((path, file_stamp(path)), summary))
+                rows.append(self._job_options.get((path, self.records.stamp(path)), summary))
             except FileNotFoundError:
                 continue
         return rows
 
     def _update(self, job_id, **changes):
-        with self.lock:
+        with self.lock, self.records.transaction():
             value = self.job(job_id)
             if all(value.get(key) == item for key, item in changes.items()):
                 return value
             value.update(changes)
-            atomic_json(self._resource("jobs", job_id), value)
+            self.records.write(self._resource("jobs", job_id), value)
             return value
 
     def _idempotent(self, operation, key, request):
@@ -375,8 +378,8 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         if not 1 <= len(key) <= 128:
             raise HTTPException(422, "幂等键长度应为 1–128")
         path = self.root / "keys" / (hashlib.sha256((operation + ":" + key).encode()).hexdigest() + ".json")
-        if path.exists():
-            value = read_json(path)
+        if self.records.exists(path):
+            value = self.records.read(path)
             if value["request_sha256"] != digest(request):
                 raise HTTPException(409, "同一幂等键不能用于不同请求")
             return value
@@ -498,9 +501,13 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                     plan["status"] = "BLOCKED"
                     plan["reasons"].append("已发布源数据集需要新的便携输入计划；本机绝对路径不可自动跨节点复用")
             plan["sha256"] = digest(plan)
-            atomic_json(self._resource("plans", plan["id"]), plan)
-            if previous:
-                atomic_json(previous["path"], dict(previous, id=plan["id"]))
+            with self.records.transaction():
+                previous = self._idempotent("plan", key, request)
+                if previous and previous.get("id"):
+                    return self.plan(previous["id"])
+                self.records.write(self._resource("plans", plan["id"]), plan)
+                if previous:
+                    self.records.write(previous["path"], {"request_sha256": previous["request_sha256"], "id": plan["id"]})
             return plan
 
     def _verify_plan(self, plan):
@@ -516,7 +523,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
 
     def _check_plan_archive(self, plan):
         archive = self.root / "archived-plans.json"
-        if archive.exists() and plan["id"] in read_json(archive):
+        if self.records.exists(archive) and plan["id"] in self.records.read(archive):
             raise HTTPException(409, "生成计划已归档，请创建新计划")
 
     def _verify_plan_identity(self, plan):
@@ -603,7 +610,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                     raise HTTPException(409, "此作业已创建重试，请查看已有重试作业")
             else:
                 parent = None
-                if any(v["plan_id"] == plan_id and not v.get("retry_of") for v in self.list_jobs()["items"]):
+                if any(not v.get("retry_of") for v in self.records.jobs_for_plan(plan_id)):
                     raise HTTPException(409, "此计划已执行；请查看原作业或显式重试")
             job_id = identifier("gen")
             job = {"id": job_id, "plan_id": plan_id, "recipe_id": plan["recipe"]["id"], "status": "queued",
@@ -641,9 +648,28 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                                 raise ValueError("Cloud retry candidate changed during copying")
                 job.update(self._counts(candidates))
             atomic_json(directory / "candidates.json", candidates)
-            atomic_json(self._resource("jobs", job_id), job)
-            if previous:
-                atomic_json(previous["path"], dict(previous, id=job_id))
+            try:
+                with self.records.transaction():
+                    previous = self._idempotent("submit", key, request)
+                    if previous and previous.get("id"):
+                        existing = self.job(previous["id"])
+                    else:
+                        existing = None
+                        self._check_plan_archive(plan)
+                        if any(row.get("retry_of") == retry_of for row in self.records.jobs_for_plan(plan_id)):
+                            raise HTTPException(409, "该计划或重试已有作业，请查看原作业")
+                        self.records.write(self._resource("jobs", job_id), job)
+                        if previous:
+                            self.records.write(previous["path"], {"request_sha256": previous["request_sha256"], "id": job_id})
+            except BaseException:
+                # A connection loss can follow a successful COMMIT. Keep staged
+                # candidates unless we positively know that this job did not commit.
+                if not self.records.exists(self._resource("jobs", job_id)):
+                    shutil.rmtree(directory)
+                raise
+            if existing is not None:
+                shutil.rmtree(directory)
+                return existing
             self.log(job_id, "生成计划已冻结，等待本机计算资源。")
             self.queue.put(job_id)
             return job
@@ -1000,11 +1026,11 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
 
     def _families(self):
         path = self.root / "source-families.json"
-        return read_json(path, max_bytes=64 * 1024**2) if path.exists() else {}
+        return self.records.read(path, max_bytes=64 * 1024**2) if self.records.exists(path) else {}
 
     def _family_aliases(self):
         path = self.root / "source-family-aliases.json"
-        return read_json(path, max_bytes=64 * 1024**2) if path.exists() else {}
+        return self.records.read(path, max_bytes=64 * 1024**2) if self.records.exists(path) else {}
 
     def _merge_aliases(self, additions):
         aliases = self._family_aliases()
@@ -1106,8 +1132,8 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 self.dataset_assets.reserve_families(families)
             # Reserve lineage before publishing. A crash can retain a reservation,
             # but can never make an already-published family's split disappear.
-            atomic_json(self.root / "source-families.json", families)
-            atomic_json(self.root / "source-family-aliases.json", aliases)
+            self.records.write(self.root / "source-families.json", families)
+            self.records.write(self.root / "source-family-aliases.json", aliases)
             result = publish_dataset(publication, self.datasets, manifest, paths, max_bytes=plan["request"]["max_bytes"])
         self._link_dataset(result)
         return result
@@ -1142,8 +1168,8 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             aliases = self._merge_aliases(value["aliases"])
             if self.dataset_assets is not None:
                 self.dataset_assets.reserve_families(families)
-            atomic_json(self.root / "source-families.json", families)
-            atomic_json(self.root / "source-family-aliases.json", aliases)
+            self.records.write(self.root / "source-families.json", families)
+            self.records.write(self.root / "source-family-aliases.json", aliases)
             destination = self.datasets / manifest["id"]
             if destination.exists():
                 if read_manifest(destination) != manifest:
@@ -1256,8 +1282,8 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 aliases = self._merge_aliases(value["aliases"])
                 if self.dataset_assets is not None:
                     self.dataset_assets.reserve_families(families)
-                atomic_json(self.root / "source-families.json", families)
-                atomic_json(self.root / "source-family-aliases.json", aliases)
+                self.records.write(self.root / "source-families.json", families)
+                self.records.write(self.root / "source-family-aliases.json", aliases)
                 result.copy_tree("data/datasets/" + manifest["id"], self.datasets / manifest["id"])
             result.handle.cleanup_inputs()
             return {**manifest, **self._link_dataset(manifest)}
@@ -1314,8 +1340,8 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 aliases = self._merge_aliases(aliases)
                 if self.dataset_assets is not None:
                     self.dataset_assets.reserve_families(families)
-                atomic_json(self.root / "source-families.json", families)
-                atomic_json(self.root / "source-family-aliases.json", aliases)
+                self.records.write(self.root / "source-families.json", families)
+                self.records.write(self.root / "source-family-aliases.json", aliases)
                 result = publish_dataset(normalized, self.datasets, manifest, paths)
             return {**result, **self._link_dataset(result)}
         except subprocess.TimeoutExpired as exc:

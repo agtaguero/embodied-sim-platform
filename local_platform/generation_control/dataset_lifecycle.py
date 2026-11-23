@@ -16,7 +16,6 @@ import uuid
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from local_platform.data_assets.dataset import atomic_json, read_json
 from local_platform.native.content import digest, safe_path
 
 TERMINAL = {"succeeded", "partial", "failed", "cancelled", "interrupted"}
@@ -59,14 +58,15 @@ class DatasetLifecycleMixin:
 
     def _dataset_pins(self):
         path = self.root / "dataset-pins.json"
-        return read_json(path) if path.exists() else {}
+        return self.records.read(path) if self.records.exists(path) else {}
 
     def pin_dataset(self, dataset_id, pinned):
         with self.lock:
             self.dataset(dataset_id)
-            pins = self._dataset_pins()
-            pins[dataset_id] = bool(pinned)
-            atomic_json(self.root / "dataset-pins.json", pins)
+            with self.records.transaction():
+                pins = self._dataset_pins()
+                pins[dataset_id] = bool(pinned)
+                self.records.write(self.root / "dataset-pins.json", pins)
             return {"dataset_id": dataset_id, "pinned": bool(pinned)}
 
     def dataset_deletion_preview(self, dataset_id):
@@ -140,43 +140,43 @@ class DatasetLifecycleMixin:
             records = self.root / "dataset-deletions"
             records.mkdir(exist_ok=True)
             record_path = safe_path(records, dataset_id + ".json")
-            atomic_json(record_path, record)
+            self.records.write(record_path, record)
             try:
                 directory.rename(trash)
             except OSError as exc:
                 record.update(status="detach_failed", error=str(exc))
-                atomic_json(record_path, record)
+                self.records.write(record_path, record)
                 raise HTTPException(500, "删除未完成：无法隔离数据集目录，原文件尚未清理；请检查 dataset-deletions 记录") from exc
             record["phase"] = "asset_sync"
-            atomic_json(record_path, record)
+            self.records.write(record_path, record)
             if getattr(self, "dataset_assets", None) is not None:
                 try:
                     self.dataset_assets.after_deleted(dataset_id)
                 except Exception as exc:
                     record.update(status="asset_sync_failed", error=str(exc))
-                    atomic_json(record_path, record)
+                    self.records.write(record_path, record)
                     raise HTTPException(500, "删除未完成：资产状态同步失败，数据仍保留在恢复目录；请检查 dataset-deletions 记录") from exc
             record["phase"] = "file_cleanup"
-            atomic_json(record_path, record)
+            self.records.write(record_path, record)
             try:
                 shutil.rmtree(trash)
             except OSError as exc:
                 # A failed deletion may be partial; retain a precise recovery
                 # location instead of presenting it as a complete dataset.
                 record.update(status="cleanup_failed", recovery_directory=str(trash), error=str(exc))
-                atomic_json(record_path, record)
+                self.records.write(record_path, record)
                 raise HTTPException(500, "删除未完成；已保留清理记录与剩余文件，请检查 dataset-deletions 记录") from exc
             record.update(phase="reference_cleanup", data_removed=True)
-            atomic_json(record_path, record)
+            self.records.write(record_path, record)
             if getattr(self, "dataset_assets", None) is not None:
                 try:
                     self.dataset_assets.release_deleted_references(dataset_id)
                 except Exception as exc:
                     record.update(status="reference_cleanup_failed", error=str(exc))
-                    atomic_json(record_path, record)
+                    self.records.write(record_path, record)
                     raise HTTPException(500, "数据文件已删除，但关联引用清理未完成；请检查 dataset-deletions 记录") from exc
             record.update(status="deleted", phase="complete")
-            atomic_json(record_path, record)
+            self.records.write(record_path, record)
             return {"dataset_id": dataset_id, "status": "deleted", "deleted_bytes": preview["published_bytes"],
                     "preserved": preview["preserved"]}
 

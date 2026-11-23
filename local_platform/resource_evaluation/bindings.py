@@ -166,7 +166,7 @@ class ResourceEvaluationBindings:
         with self.repo.transaction():
             for item in binding["instances"]:
                 self.composed._instance(reference(item["instance"]))
-                self.repo.db.execute("INSERT OR IGNORE INTO resource_external_references VALUES(?,?,?)",
+                self.repo.db.execute("INSERT INTO resource_external_references VALUES(?,?,?) ON CONFLICT DO NOTHING",
                     (kind, owner, item["instance"]["version_id"]))
 
     def _verify_pin(self, kind, owner, binding):
