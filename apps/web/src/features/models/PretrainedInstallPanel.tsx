@@ -100,7 +100,13 @@ export default function PretrainedInstallPanel({
               <div className="model-install-heading">
                 <h3>{cluster ? '1，集群模型输入' : '1，本机安装'}</h3>
                 <strong>
-                  {staged ? '固定对象版本已登记' : installed ? '权重完整' : item.installation_status === 'INVALID' ? '安装校验失败' : '输入未就绪'}
+                  {staged
+                    ? '固定对象版本已登记'
+                    : installed
+                      ? '权重完整'
+                      : item.installation_status === 'INVALID'
+                        ? '安装校验失败'
+                        : '输入未就绪'}
                 </strong>
               </div>
               <p>{shown(item.name)}</p>
@@ -116,21 +122,23 @@ export default function PretrainedInstallPanel({
                   {item.installation_error}
                 </p>
               )}
-              {!cluster && <details key={`${algorithm}:${installed}`} open={!installed}>
-                <summary>{installed ? '查看安装与修复步骤' : '安装步骤'}</summary>
-                <p>在平台所在机器的工程根目录运行：</p>
-                <p>{item.access_note}</p>
-                {algorithm === 'groot17-libero10' && (
-                  <p>先完成 Cosmos 的访问授权和本机登录；以下两步分别准备公开权重与必需的 Cosmos 依赖。</p>
-                )}
-                <pre>{installers[algorithm]}</pre>
-                <p>脚本安装固定版本依赖和权重。终端完成后点击“刷新安装状态”，再进行前向检查。</p>
-                {repository && (
-                  <a href={repository} target="_blank" rel="noreferrer">
-                    查看官方来源
-                  </a>
-                )}
-              </details>}
+              {!cluster && (
+                <details key={`${algorithm}:${installed}`} open={!installed}>
+                  <summary>{installed ? '查看安装与修复步骤' : '安装步骤'}</summary>
+                  <p>在平台所在机器的工程根目录运行：</p>
+                  <p>{item.access_note}</p>
+                  {algorithm === 'groot17-libero10' && (
+                    <p>先完成 Cosmos 的访问授权和本机登录；以下两步分别准备公开权重与必需的 Cosmos 依赖。</p>
+                  )}
+                  <pre>{installers[algorithm]}</pre>
+                  <p>脚本安装固定版本依赖和权重。终端完成后点击“刷新安装状态”，再进行前向检查。</p>
+                  {repository && (
+                    <a href={repository} target="_blank" rel="noreferrer">
+                      查看官方来源
+                    </a>
+                  )}
+                </details>
+              )}
               <button className="button secondary" disabled={!!busy} onClick={onRefresh}>
                 <RefreshCw size={14} />
                 刷新安装状态
@@ -144,16 +152,18 @@ export default function PretrainedInstallPanel({
               <p className="model-install-note">
                 使用真实观测样本检查模型输出。验证会使用计算资源，通过后生成固定版本；任务执行资格在任务页检查。
               </p>
-              {!cluster && <details>
-                <summary>首次部署：准备真实观测样本</summary>
-                <p>缺少 LIBERO 环境或输入样本时，在工程根目录依次运行。已有有效样本无需重复生成。</p>
-                <pre>
-                  {
-                    'bash scripts/setup/setup_libero.sh\n.runtimes/envs/libero/bin/python scripts/dev/create_vla_fixture.py'
-                  }
-                </pre>
-                <p>该步骤从原生环境采集验证输入；它不运行模型评测。准备完成后再提交前向验证。</p>
-              </details>}
+              {!cluster && (
+                <details>
+                  <summary>首次部署：准备真实观测样本</summary>
+                  <p>缺少 LIBERO 环境或输入样本时，在工程根目录依次运行。已有有效样本无需重复生成。</p>
+                  <pre>
+                    {
+                      'bash scripts/setup/setup_libero.sh\n.runtimes/envs/libero/bin/python scripts/dev/create_vla_fixture.py'
+                    }
+                  </pre>
+                  <p>该步骤从原生环境采集验证输入；它不运行模型评测。准备完成后再提交前向验证。</p>
+                </details>
+              )}
               {item.validation_created_at && (
                 <p className="model-install-note">
                   最近发起：{new Date(item.validation_created_at).toLocaleString('zh-CN')}
@@ -191,7 +201,9 @@ export default function PretrainedInstallPanel({
                     {busy === item.key ? <LoaderCircle size={16} className="spin" /> : <ShieldCheck size={16} />}{' '}
                     {staged ? '验证集群模型输入' : item.model_id ? '重新验证当前安装' : '验证当前安装'}
                   </button>
-                  {!installed && !staged && <span>{cluster ? '等待管理员登记固定模型输入' : '先完成安装并刷新状态'}</span>}
+                  {!installed && !staged && (
+                    <span>{cluster ? '等待管理员登记固定模型输入' : '先完成安装并刷新状态'}</span>
+                  )}
                 </div>
               )}
               {item.model_id && (

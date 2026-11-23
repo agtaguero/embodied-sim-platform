@@ -26,7 +26,11 @@ type Choice = {
   validation_target_episodes?: number
   validation_note?: string
 }
-type Options = { items: Choice[]; lease_seconds: number; checks?: { task_id: string; phase: string; refreshing: boolean }[] }
+type Options = {
+  items: Choice[]
+  lease_seconds: number
+  checks?: { task_id: string; phase: string; refreshing: boolean }[]
+}
 type Capture = {
   id: string
   token?: string
@@ -709,9 +713,13 @@ export default function CaptureCenter({
       )}
       {!running && (
         <div className="capture-setup">
-          {options?.checks?.filter((check) => check.refreshing).map((check) =>
-            <p role="status" key={check.task_id}>正在核对采集能力 · {check.phase} · {check.task_id}</p>
-          )}
+          {options?.checks
+            ?.filter((check) => check.refreshing)
+            .map((check) => (
+              <p role="status" key={check.task_id}>
+                正在核对采集能力 · {check.phase} · {check.task_id}
+              </p>
+            ))}
           <label className="field">
             原生任务
             <select

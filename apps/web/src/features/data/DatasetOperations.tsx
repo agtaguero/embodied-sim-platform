@@ -4,8 +4,15 @@ import { api } from '../../shared/api'
 
 type ExportOptions = {
   hdf5_available: boolean
-  lerobot_v3: { supported: boolean; available: boolean; version: string; reasons: string[]; preserves: string
-    reason?: string; check?: { task_id: string; phase: string; refreshing: boolean; error?: string } }
+  lerobot_v3: {
+    supported: boolean
+    available: boolean
+    version: string
+    reasons: string[]
+    preserves: string
+    reason?: string
+    check?: { task_id: string; phase: string; refreshing: boolean; error?: string }
+  }
   robomimic_hdf5: {
     supported: boolean
     reasons: string[]
@@ -188,9 +195,13 @@ export function DatasetOperations({ id, onDeleted }: { id: string; onDeleted: ()
                   timestamp 使用帧序与标称频率。导出不会改变训练/验证/测试划分。
                 </p>
                 {options.lerobot_v3.check?.refreshing ? (
-                  <p role="status">正在检查 CPU 导出镜像 · {options.lerobot_v3.check.task_id} · {options.lerobot_v3.check.phase}</p>
-                ) : !options.lerobot_v3.available && (
-                  <p className="generation-error">{options.lerobot_v3.reason || '独立 LeRobot 导出环境尚未安装。'}</p>
+                  <p role="status">
+                    正在检查 CPU 导出镜像 · {options.lerobot_v3.check.task_id} · {options.lerobot_v3.check.phase}
+                  </p>
+                ) : (
+                  !options.lerobot_v3.available && (
+                    <p className="generation-error">{options.lerobot_v3.reason || '独立 LeRobot 导出环境尚未安装。'}</p>
+                  )
                 )}
               </>
             )}

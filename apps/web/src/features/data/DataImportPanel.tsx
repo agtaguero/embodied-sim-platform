@@ -7,8 +7,12 @@ import { navigateWorkspace, useWorkspaceRoute, workspaceHref } from '../../share
 import { shown } from '../../shared/display'
 
 const importPhases: Record<string, string> = {
-  QUEUED: '等待 CPU 资源', STARTING: '正在启动校验容器', RUNNING: '正在检查轨迹',
-  FINALIZING: '正在发布数据集并登记资产', RECOVERY_REQUIRED: '正在恢复作业', CANCELLING: '正在取消',
+  QUEUED: '等待 CPU 资源',
+  STARTING: '正在启动校验容器',
+  RUNNING: '正在检查轨迹',
+  FINALIZING: '正在发布数据集并登记资产',
+  RECOVERY_REQUIRED: '正在恢复作业',
+  CANCELLING: '正在取消',
 }
 
 export default function DataImportPanel({
@@ -53,7 +57,10 @@ export default function DataImportPanel({
         if (status.status === 'READY' && status.dataset_id) {
           setBusy(false)
           if (status.data_asset_registration_error)
-            notice.current(`数据已导入，资产关联失败：${status.data_asset_registration_error}。可在数据集详情重试关联。`, true)
+            notice.current(
+              `数据已导入，资产关联失败：${status.data_asset_registration_error}。可在数据集详情重试关联。`,
+              true,
+            )
           navigateWorkspace('data', 'datasets', { return_to: returnTo, dataset_id: status.dataset_id })
           return
         }
@@ -97,7 +104,11 @@ export default function DataImportPanel({
       submissionKey.current ||= crypto.randomUUID()
       const response = await fetchApi('/api/datasets/import', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/zip', Prefer: 'respond-async', 'Idempotency-Key': submissionKey.current },
+        headers: {
+          'Content-Type': 'application/zip',
+          Prefer: 'respond-async',
+          'Idempotency-Key': submissionKey.current,
+        },
         body: file,
         signal: controller.signal,
       })
@@ -161,9 +172,17 @@ export default function DataImportPanel({
             {error}
           </p>
         )}
-        {importId && <p role="status">导入请求 {importId} · {phase || '读取进度'}</p>}
+        {importId && (
+          <p role="status">
+            导入请求 {importId} · {phase || '读取进度'}
+          </p>
+        )}
         <div className="registry-actions">
-          {importId && error && <button className="button" onClick={() => setRetry(retry + 1)}>重新读取状态</button>}
+          {importId && error && (
+            <button className="button" onClick={() => setRetry(retry + 1)}>
+              重新读取状态
+            </button>
+          )}
           <button className="button primary" disabled={!file || busy || !!importId} onClick={() => void upload()}>
             {busy ? <LoaderCircle size={16} className="spin" /> : <Upload size={16} />}{' '}
             {busy ? '正在导入并检查…' : '确认导入'}

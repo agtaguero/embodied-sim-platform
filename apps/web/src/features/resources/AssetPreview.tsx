@@ -728,7 +728,9 @@ export default function AssetPreview({ resource, busy, onBusy, showNotice }: Pro
       : resource.data.engine === 'mujoco' && /\.(xml|urdf)$/i.test(entrypoint)
   const visual = resource.kind === 'asset' ? format === 'glb' : /\.glb$/i.test(entrypoint)
   const selected = reports.find((report) => report.id === selectedId)
-  const pendingId = reports.find(report => report.id.startsWith('inspection-') && ['queued', 'running'].includes(report.status))?.id
+  const pendingId = reports.find(
+    (report) => report.id.startsWith('inspection-') && ['queued', 'running'].includes(report.status),
+  )?.id
   useEffect(() => {
     mounted.current = true
     return () => {
@@ -761,9 +763,11 @@ export default function AssetPreview({ resource, busy, onBusy, showNotice }: Pro
     let timer: ReturnType<typeof setTimeout>
     const refresh = async () => {
       try {
-        const value = await api<Inspection>(`${base}/requests/${encodeURIComponent(pendingId)}`, { signal: controller.signal })
+        const value = await api<Inspection>(`${base}/requests/${encodeURIComponent(pendingId)}`, {
+          signal: controller.signal,
+        })
         if (controller.signal.aborted) return
-        setReports(previous => previous.map(item => item.id === value.id ? value : item))
+        setReports((previous) => previous.map((item) => (item.id === value.id ? value : item)))
         setHistoryError('')
         if (['queued', 'running'].includes(value.status)) timer = setTimeout(refresh, 700)
       } catch (cause) {
@@ -773,7 +777,10 @@ export default function AssetPreview({ resource, busy, onBusy, showNotice }: Pro
       }
     }
     void refresh()
-    return () => { controller.abort(); clearTimeout(timer) }
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+    }
   }, [base, pendingId])
   useEffect(() => {
     if (!native) return
@@ -818,7 +825,11 @@ export default function AssetPreview({ resource, busy, onBusy, showNotice }: Pro
         setReports((previous) => [report, ...previous.filter((item) => item.id !== report.id)].slice(0, 10))
         setSelectedId(report.id)
         setHistoryError('')
-        showNotice(['queued', 'running'].includes(report.status) ? '检查已提交，可离开后从本版本重新打开。' : '资产原生检查已完成')
+        showNotice(
+          ['queued', 'running'].includes(report.status)
+            ? '检查已提交，可离开后从本版本重新打开。'
+            : '资产原生检查已完成',
+        )
       } else {
         setSource(null)
         const bundle = await api<VisualBundle>(`${base}/visual-bundle`, { signal: controller.signal })
@@ -902,7 +913,8 @@ export default function AssetPreview({ resource, busy, onBusy, showNotice }: Pro
               {['queued', 'running'].includes(selected.status) && (
                 <p role="status">
                   {selected.status === 'queued' ? '排队等待检查' : '正在核验文件并执行原生检查'} · {selected.id}
-                  {selected.dispatch?.queue_deadline_at && ` · 排队截止 ${new Date(selected.dispatch.queue_deadline_at).toLocaleTimeString('zh-CN')}`}
+                  {selected.dispatch?.queue_deadline_at &&
+                    ` · 排队截止 ${new Date(selected.dispatch.queue_deadline_at).toLocaleTimeString('zh-CN')}`}
                 </p>
               )}
               <div className="asset-inspection-stages" aria-label="资产检查阶段">

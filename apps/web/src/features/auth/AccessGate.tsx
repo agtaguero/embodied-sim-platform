@@ -156,7 +156,9 @@ export function ProjectSelector() {
         }}
       >
         {session.projects.map((project) => (
-          <option key={project.id} value={project.id}>{project.name}</option>
+          <option key={project.id} value={project.id}>
+            {project.name}
+          </option>
         ))}
       </select>
     </label>
