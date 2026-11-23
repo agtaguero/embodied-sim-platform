@@ -26,9 +26,11 @@ def archive(root, commit, paths, target):
     target.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=target.parent, suffix=".tar") as tar:
         subprocess.run(
-            ["git", "-C", str(root), "archive", commit, "--format=tar", "--output", tar.name, "--", *paths], check=True
+            ["git", "-C", str(root), "-c", "tar.umask=0022", "archive", commit,
+             "--format=tar", "--output", tar.name, "--", *paths], check=True
         )
-        subprocess.run(["tar", "-xf", tar.name, "-C", str(target)], check=True)
+        # The staging parent is private. Preserve the image worker's read and execute modes.
+        subprocess.run(["tar", "--no-same-owner", "--same-permissions", "-xf", tar.name, "-C", str(target)], check=True)
 
 
 def pinned(image):

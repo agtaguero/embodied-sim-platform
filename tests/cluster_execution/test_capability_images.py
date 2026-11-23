@@ -2,6 +2,7 @@
 
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import runpy
 import subprocess
@@ -13,6 +14,20 @@ from local_platform.cluster_pod.catalog_worker import image_runtimes
 
 ROOT = Path(__file__).resolve().parents[2]
 build = runpy.run_path(str(ROOT / "scripts/dev/build_capability_image.py"))
+
+
+def test_archive_keeps_image_source_readable_under_private_build_umask(tmp_path):
+    private = tmp_path / "private"
+    private.mkdir(mode=0o700)
+    context = private / "context"
+    mask = os.umask(0o077)
+    try:
+        build["archive"](ROOT, "HEAD", ["local_platform/__init__.py"], context)
+    finally:
+        os.umask(mask)
+    assert private.stat().st_mode & 0o777 == 0o700
+    assert (context / "local_platform").stat().st_mode & 0o777 == 0o755
+    assert (context / "local_platform/__init__.py").stat().st_mode & 0o777 == 0o644
 
 
 def test_native_checkout_keeps_commit_and_only_requested_blob_contents(tmp_path):

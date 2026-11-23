@@ -22,24 +22,24 @@ RUN --mount=type=cache,id=sim-platform-wheels,target=/root/.cache/pip python -m 
 COPY --from=source /app /app
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
-RUN python -c 'import local_platform.app.split_api, local_platform.app.orchestrator, psycopg, boto3'
 USER 1000:1000
+RUN python -c 'import local_platform.app.split_api, local_platform.app.orchestrator, psycopg, boto3'
 CMD ["python","-m","uvicorn","local_platform.app.split_api:create_api","--factory","--host","0.0.0.0","--port","8080"]
 
 FROM runtime AS cpu-resource
 COPY --from=source /app /app
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
-RUN python -c 'import local_platform.cluster_pod.handlers, local_platform.asset_inspection.service'
 USER 1000:1000
+RUN python -c 'import local_platform.cluster_pod.handlers, local_platform.asset_inspection.service'
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]
 
 FROM ${EXPORT_PYTHON_IMAGE} AS export-reader
 ARG EXPORT_PYTHON_IMAGE
 COPY config/requirements/lerobot-export.lock.txt /opt/export.lock
-RUN python -c 'import os,re,sys; assert sys.version_info[:2]==(3,11); assert re.fullmatch(r".+@sha256:[0-9a-f]{64}",os.environ["EXPORT_PYTHON_IMAGE"])' \
+RUN --mount=type=cache,id=sim-platform-export-wheels,target=/root/.cache/pip python -c 'import os,re,sys; assert sys.version_info[:2]==(3,11); assert re.fullmatch(r".+@sha256:[0-9a-f]{64}",os.environ["EXPORT_PYTHON_IMAGE"])' \
  && python -m venv --copies /app/.runtimes/envs/lerobot-export \
- && /app/.runtimes/envs/lerobot-export/bin/python -m pip install --no-cache-dir --no-deps --require-hashes --extra-index-url https://download.pytorch.org/whl/cpu -r /opt/export.lock
+ && /app/.runtimes/envs/lerobot-export/bin/python -m pip install --no-deps --require-hashes --extra-index-url https://download.pytorch.org/whl/cpu -r /opt/export.lock
 
 FROM runtime AS cpu-data
 COPY --from=export-reader /usr/local/lib/libpython3.11.so.1.0 /usr/local/lib/
@@ -50,6 +50,6 @@ RUN ldconfig \
 COPY --from=source /app /app
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
-RUN python -c 'import local_platform.cluster_pod.handlers'
 USER 1000:1000
+RUN python -c 'import local_platform.cluster_pod.handlers'
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]

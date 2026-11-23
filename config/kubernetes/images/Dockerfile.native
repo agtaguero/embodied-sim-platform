@@ -20,7 +20,7 @@ RUN echo /app/.runtimes/python/worker/lib > /etc/ld.so.conf.d/sim-worker-python.
 
 FROM ${NATIVE_RUNTIME_STAGE} AS native
 COPY native-materials/locks /opt/native-build/locks
-COPY native-materials/inventory.json /opt/native-build/inventory.json
+COPY --chmod=0444 native-materials/inventory.json /opt/native-build/inventory.json
 RUN --mount=type=bind,source=native-materials/wheels,target=/opt/native-wheels,ro --mount=type=cache,id=sim-platform-wheels,target=/root/.cache/pip python /opt/native-build/install_native.py
 COPY local_platform /app/local_platform
 COPY config /app/config
@@ -28,9 +28,9 @@ COPY scripts /app/scripts
 COPY contracts /app/contracts
 COPY docs/validation /app/docs/validation
 COPY --chown=1000:1000 native-materials/sources /app/.runtimes/sources
-RUN python -c 'import local_platform.cluster_pod.handlers'
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 USER 1000:1000
+RUN python -c 'import local_platform.cluster_pod.handlers'
 RUN python /opt/native-build/install_native.py --verify-sources
 ENTRYPOINT ["python","-m","local_platform.cluster_pod"]

@@ -5,7 +5,7 @@ ARG NODE_IMAGE
 WORKDIR /src/apps/web
 RUN node -e 'if(!/^.+@sha256:[0-9a-f]{64}$/.test(process.env.NODE_IMAGE))process.exit(1)'
 COPY apps/web/package.json apps/web/package-lock.json ./
-RUN npm ci
+RUN --mount=type=cache,id=sim-platform-npm,target=/root/.npm npm ci
 COPY apps/web ./
 COPY config/version.json /src/config/version.json
 RUN npm run build
