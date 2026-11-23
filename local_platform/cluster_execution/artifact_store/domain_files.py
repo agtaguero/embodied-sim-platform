@@ -92,11 +92,14 @@ class DomainFiles:
                 staged.unlink(missing_ok=True)
         return target
 
-    def hydrate(self, path, *, tree=False):
+    def hydrate(self, path, *, tree=False, max_bytes=None):
         name = self.name(path)
         if name is None:
             return []
-        return [self._hydrate(row) for row in self.lookup(name, tree=tree)]
+        rows = self.lookup(name, tree=tree)
+        if max_bytes is not None and sum(row["size_bytes"] for row in rows) > max_bytes:
+            raise ValueError("Retained domain files exceed the read budget")
+        return [self._hydrate(row) for row in rows]
 
     def manifests(self, prefix, filename):
         return [self._hydrate(row) for row in self.lookup(prefix, tree=True)

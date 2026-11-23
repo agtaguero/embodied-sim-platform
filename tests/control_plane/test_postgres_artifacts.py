@@ -270,6 +270,44 @@ def test_historical_paths_read_back_exact_bytes_without_changing_qualification(
     assert all((root / n).read_bytes() == data for n in paths)
 
 
+def test_cold_replica_reads_exact_model_proof_and_requires_live_qualification(
+        objects, postgres_credentials, tmp_path, controllers):
+    from types import SimpleNamespace
+    from local_platform.cluster_execution.models import AttemptFenced
+    from local_platform.migration import artifacts, importer
+    from local_platform.migration.snapshot import capture
+    from local_platform.models.cluster_qualification import ClusterModelQualifications
+    from local_platform.runs.repository import Store
+    from tests.cluster_execution.test_model_qualification import proof_for
+
+    root, snapshot = tmp_path / "prior-site", tmp_path / "offline-proof"
+    Store(root).db.close()
+    input_file = tmp_path / "synthetic-input"
+    input_file.write_bytes(b"fixture")
+    proof = proof_for(input_file)
+    name = Path("models") / proof["model_id"] / "cluster-qualification.json"
+    (root / name).parent.mkdir(parents=True)
+    encoded = json.dumps(proof).encode()
+    (root / name).write_bytes(encoded)
+    saved = capture(root, snapshot)
+    importer.import_snapshot(postgres_credentials[0], snapshot)
+    importer.activate(postgres_credentials[0], source_id=saved["source_id"])
+    artifacts.import_snapshot(ArtifactStore(controllers[0].store, objects[1]), snapshot)
+    store = controllers[1].store
+    facade = ClusterModelQualifications(SimpleNamespace(executor=SimpleNamespace(store=store,
+        configuration=SimpleNamespace(artifact_backend="s3"), artifacts=ArtifactStore(store, objects[1]))))
+    local = store.directory / name
+    assert not local.exists()
+    profile = SimpleNamespace(sha256=proof["profile_sha256"], image=proof["image_digest"])
+    with pytest.raises(AttemptFenced, match="no registered real qualification"):
+        facade.binding(proof["model_id"], profile)
+    assert local.read_bytes() == encoded
+    local.write_bytes(b"stale replica copy")
+    with pytest.raises(AttemptFenced, match="no registered real qualification"):
+        facade.binding(proof["model_id"], profile)
+    assert local.read_bytes() == encoded
+
+
 def test_new_user_upload_prevents_lossy_sqlite_reverse(
     objects, controllers, postgres_credentials, tmp_path, monkeypatch
 ):

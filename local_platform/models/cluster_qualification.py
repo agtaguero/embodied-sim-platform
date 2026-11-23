@@ -576,7 +576,11 @@ class ClusterModelQualifications:
 
     def binding(self, model_id, profile):
         _identifier(model_id)
-        proof = _read(self.directory / model_id / "cluster-qualification.json")
+        path = self.directory / model_id / "cluster-qualification.json"
+        if getattr(self.executor.configuration, "artifact_backend", "pvc") == "s3":
+            if self.executor.artifacts.domain_files.hydrate(path, max_bytes=MAX_PROOF_BYTES) != [path]:
+                raise AttemptFenced("Model has no retained target qualification proof")
+        proof = _read(path)
         _validate_proof(proof, profile.sha256, profile.image, model_id)
         from local_platform.vla.resources import require_model_vram
         require_model_vram(profile, proof["model"])
