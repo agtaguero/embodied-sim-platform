@@ -560,14 +560,16 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             raise HTTPException(409, "生成计划摘要无效")
         if plan["status"] != "READY":
             raise HTTPException(409, "生成计划被阻止：" + "；".join(plan["reasons"]))
+        cluster = getattr(self.manager, "cluster_execution", None)
+        binding = plan.get("cluster")
+        if cluster is not None and (plan.get("schema_version") != "generation-plan.cluster.v1" or not binding):
+            raise HTTPException(409, "旧本机生成计划不可跨节点执行；请在目标镜像中新建计划")
+        if cluster is None and binding:
+            raise HTTPException(409, "云端生成计划不能回退到本机执行")
         budget_reason = _ppo_budget_reason(plan["recipe"], plan["request"])
         if budget_reason:
             raise HTTPException(409, budget_reason)
-        cluster = getattr(self.manager, "cluster_execution", None)
         if cluster is not None:
-            binding = plan.get("cluster")
-            if plan.get("schema_version") != "generation-plan.cluster.v1" or not binding:
-                raise HTTPException(409, "旧本机生成计划不可跨节点执行；请在目标镜像中新建计划")
             profile = cluster.profile_for("cli.generation", route=binding["route"])
             if binding["profile_sha256"] != profile.sha256 or binding["image_digest"] != profile.image:
                 raise HTTPException(409, "云端生成镜像或资源profile已变化，请重新冻结计划")
@@ -579,8 +581,6 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 if not service_evidence(self, current["id"], current["identity_sha256"]):
                     raise HTTPException(409, "云端生成资格尚未通过当前镜像的原生运行与官方导出验收")
         else:
-            if plan.get("cluster"):
-                raise HTTPException(409, "云端生成计划不能回退到本机执行")
             current = self._current_recipe(plan["recipe"]["id"])
         if not current or self._recipe_block_reason(current, plan["request"]):
             raise HTTPException(409, "生成配方当前不可执行")
