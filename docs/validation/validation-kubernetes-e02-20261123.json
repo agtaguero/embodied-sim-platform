@@ -1,0 +1,60 @@
+{
+  "schema_version": "kubernetes-e02-validation.v1",
+  "date": "2026-11-23",
+  "branch": "codex/k8s-e02-persistence",
+  "baseline_commit": "38fcfa5144c5aa70244da28b01a40f89bf9a29a9",
+  "implementation_commit": "e052967519471dcb058c7c5e0739fc7c0da5d49c",
+  "tested_commit": "19866769cfba9512a255808f216a88986dc0d327",
+  "environment": "Private worktree and test data. PostgreSQL 16.15 on a private Unix socket with peer authentication, TCP disabled. psycopg 3.3.9. Each database test allocates and removes its own database. The control interpreter is Python 3.10.12. Kubernetes API responses are simulated. Sealed files and hashes are real.",
+  "schema": {
+    "001_remote_attempts.sql": "603173835bb50c39f4761b7d4484ff9e719d8c164400cd0f3f52787fa044fc1e",
+    "002_tasks.sql": "5cb0c290093dac55cda7d6cf462bd2517e531f8fe2025e7a1bebae26e4ac76e1"
+  },
+  "observations": [
+    "Four independent PostgreSQL connections submitted one frozen invocation and obtained one attempt and fence. Nested rollback, controller reconnection, key rotation rejection, and explicit retry after confirmed reclamation were exercised.",
+    "Independent HTTP controllers shared an idempotent receipt. With capacity two and one slot available, eight additional submissions produced one 202 and seven 429 responses. Queue counters, events, submissions and outbox rows agreed. Altered payload, stale revision and conflicting cancellation returned 409.",
+    "Candidate receipt and formal execution-output publication have distinct commits. Cancellation before promotion wins, cancellation after promotion returns 409. Concurrent promotion and cancellation yielded one permitted outcome. Failed sealed output remained available for diagnostics with zero formal publications.",
+    "The authenticated mock Pod supplied terminal container evidence. A simulated lost Secret DELETE response allowed fenced readback of the actual sealed file while object GC remained pending. A second controller completed GC for the same attempt. Repeated readback left one publication.",
+    "An expired lease rejected renewal and late candidate publication while preserving the unreclaimed attempt. Queue deadline expiry created no attempt or Job. A frozen request retained the sign of -0.0 after database readback."
+  ],
+  "diagnostics": [
+    "The first task-state tests exposed a resource shape mismatch. Admission now reads Resources.from_dict.",
+    "The explicit stale-attempt cancellation case first returned an idempotency conflict. The store now verifies the current attempt before changing task state and scopes internal cancellation receipts separately. This case passed after the fix.",
+    "The first full run exposed a cross-package dependency cycle. It was interrupted after 6,507 passes, one failure and one skip. The focused dependency test reproduced the failure. After moving the Kubernetes-specific adapters into the execution domain, all four package-layout tests passed and the full suite was restarted.",
+    "The complete run on 0d629b777bc61c123658eb9392ce6d19f95086b0 reported 9,349 passes, one failure, one skip and three warnings. The existing tooling assertion rejected a tenth top-level test domain. The PostgreSQL tests and shared fixture now reside in established test packages. Both unchanged architecture checks passed."
+  ],
+  "commands": [
+    {
+      "command": "bash scripts/dev/test_postgres.sh",
+      "result": "12 passed, 1 warning, 5.36 s on the isolated database runner before the package move."
+    },
+    {
+      "command": ".venv/bin/python -B -m pytest -p no:cacheprovider -q -rs --tb=short tests/persistence tests/cluster_execution tests/control_plane/test_control_plane_layout.py tests/control_plane/test_cluster_remote_runner.py tests/control_plane/test_native_queue_integration.py",
+      "result": "193 passed, 1 warning, 16.53 s on the corrected source."
+    },
+    {
+      "command": ".runtimes/envs/libero/bin/python -B -m pytest --noconftest -p no:cacheprovider -q -rs tests/native_execution/test_libero_metric_reference.py",
+      "result": "2 passed, 14 upstream warnings, 1.73 s in the dedicated native interpreter, using synthetic metric inputs."
+    },
+    {
+      "command": "bash scripts/dev/static_checks.sh",
+      "result": "Ruff passed, 63 Markdown files checked, no broken link or validation-index issue."
+    },
+    {
+      "command": "bash scripts/dev/test_postgres.sh",
+      "result": "12 passed, 1 warning, 2.72 s, in a fresh private PostgreSQL cluster after the test package correction."
+    },
+    {
+      "command": ".venv/bin/python -B -m pytest -p no:cacheprovider -q -rs --tb=short tests",
+      "result": "9350 passed, 1 skipped, 3 warnings in 652.77s (0:10:52)",
+      "skips": [
+        "SKIPPED [1] tests/native_execution/test_libero_metric_reference.py:12: Complete LIBERO metric test needs the dedicated native environment"
+      ]
+    }
+  ],
+  "limits": [
+    "The versioned queue covers trusted remote invocations. Evaluation and generation retain their separate business identities, admission contracts and storage. Global business admission is a later work item.",
+    "This batch checks the single-controller application and concurrent PostgreSQL sessions. Orchestrator leader failover, object storage, production storage, multi-host GPU execution and benchmark scores were outside these tests.",
+    "The application sources are bound to tested_commit. The following documentation-only commit adds this evidence and an audit link."
+  ]
+}
