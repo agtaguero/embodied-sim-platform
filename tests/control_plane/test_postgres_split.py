@@ -17,6 +17,7 @@ import httpx
 import pytest
 
 from local_platform.cluster_execution import KubernetesClient
+from local_platform.cluster_execution.kubernetes import KubernetesError
 from local_platform.cluster_execution.models import AttemptFenced
 from tests.cluster_execution import test_executor as cluster
 from tests.cluster_execution.sealed_result import sealed_probe_result
@@ -173,6 +174,20 @@ def test_api_and_orchestrator_have_separate_authority(postgres_credentials, api_
             assert api.post(prefix + "/grant", json=start).status_code == 401
             assert api.post(prefix + "/grant", headers=hdr, json=start).status_code == 403
             assert api.post(prefix + "/grant", headers=worker, json=start).status_code == 425
+            # A lost placement observation must hold this bootstrap at 425, both
+            # before its first observation and after a previously valid one.
+            def placement_unavailable(profile):
+                raise KubernetesError("GET", "/apis/node.k8s.io/v1/runtimeclasses", 503)
+
+            for previously_observed in (False, True):
+                if previously_observed:
+                    controller.executor.reconcile(attempt_id)
+                with monkeypatch.context() as patch:
+                    patch.setattr(controller.executor, "_validate_placement", placement_unavailable)
+                    with pytest.raises(KubernetesError, match="503"):
+                        controller.executor.reconcile(attempt_id)
+                    pending = api.post(prefix + "/grant", headers=worker, json=start)
+                    assert pending.status_code == 425 and pending.headers["Retry-After"] == "1"
             container = pod["spec"]["containers"][0]
             image = container["image"]
             container["image"] = "unverified/image:other"

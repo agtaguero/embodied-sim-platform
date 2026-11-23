@@ -104,6 +104,16 @@ class PostgresAttemptStore(AttemptStore):
                 )
             ]
 
+    def expire_pod_observation(self, attempt_id, pod_uid):
+        # Loss of contact expires a positive grant observation. A previously
+        # rejected Pod keeps its known rejection until freshly verified.
+        with self.unit_of_work(attempt_id=attempt_id):
+            self.db.execute(
+                """UPDATE observed_pods SET eligible_until=clock_timestamp()
+                WHERE attempt_id=%s AND pod_uid=%s AND currently_eligible""",
+                (attempt_id, pod_uid),
+            )
+
     def invalidate_absent_pods(self, attempt_id, live_uids):
         with self.unit_of_work(attempt_id=attempt_id):
             self.db.execute(

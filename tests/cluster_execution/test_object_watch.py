@@ -62,6 +62,29 @@ def test_expired_watch_relists_both_changed_and_missing_uids():
         assert watch.drain() == (set(), False)
 
 
+def test_normal_watch_end_resumes_from_snapshot_and_then_bookmark():
+    calls = []
+
+    def respond(request):
+        cursor = request.url.params.get("resourceVersion")
+        calls.append(cursor)
+        if cursor is None:
+            return httpx.Response(200, json={"items": [], "metadata": {"resourceVersion": "opaque-start"}})
+        if len(calls) == 2:
+            return httpx.Response(200, content=b"")
+        if len(calls) == 3:
+            bookmark = {"type": "BOOKMARK", "object": {"metadata": {"resourceVersion": "opaque-next"}}}
+            return httpx.Response(200, content=json.dumps(bookmark))
+        watch.stop.set()
+        return httpx.Response(200, content=b"")
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as http:
+        watch = ObjectWatch(KubernetesClient("https://kube.example", "trial", client=http))
+        watch._run("jobs")
+    assert calls == [None, "opaque-start", "opaque-start", "opaque-next"]
+    assert watch.disconnects["jobs"] == 0 and watch.relists["jobs"] == 1
+
+
 def test_watch_overflow_requests_complete_reconciliation():
     watch = ObjectWatch(None, limit=1)
     watch.observe("pods", {"type": "ADDED", "object": item("pod-a", "7", "work-a")})

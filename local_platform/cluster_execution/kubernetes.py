@@ -24,6 +24,12 @@ class KubernetesError(ClusterUnavailable):
         super().__init__(f"Kubernetes {method} {resource} failed (HTTP {status})")
 
 
+def temporary_api_failure(error):
+    return isinstance(error, KubernetesTransportUnavailable) or (
+        isinstance(error, KubernetesError) and error.status_code in {502, 503, 504}
+    )
+
+
 class KubernetesClient:
     def __init__(self, api_url, namespace, *, token_path=None, ca_path=None,
                  client_certificate=None, client_key=None, client=None):
@@ -73,6 +79,12 @@ class KubernetesClient:
             response = self.client.request(method, self.api_url + path, json=body, params=params, headers=headers)
         except (httpx.NetworkError, httpx.TimeoutException) as exc:
             raise KubernetesTransportUnavailable(f"Kubernetes {method} transport unavailable") from exc
+        except httpx.RemoteProtocolError as exc:
+            # httpcore distinguishes EOF before any response from a malformed
+            # or incomplete HTTP message using this HTTP/1.1 diagnostic.
+            if str(exc) == "Server disconnected without sending a response.":
+                raise KubernetesTransportUnavailable(f"Kubernetes {method} transport unavailable") from exc
+            raise ClusterUnavailable(f"Kubernetes {method} returned an invalid HTTP response") from exc
         except httpx.HTTPError as exc:
             raise ClusterUnavailable(f"Kubernetes {method} transport unavailable") from exc
         if missing and response.status_code == 404:

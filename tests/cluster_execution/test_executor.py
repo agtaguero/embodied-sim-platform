@@ -535,7 +535,8 @@ def sealed_attempt(rig, tmp_path, monkeypatch):
     return handle, pod, published
 
 
-def test_wait_verifies_sealed_result_during_secret_gc_outage(rig, sealed_attempt, tmp_path, monkeypatch):
+@pytest.mark.parametrize("outage", ["timeout", "disconnect", 502, 503, 504])
+def test_wait_verifies_sealed_result_during_secret_gc_outage(rig, sealed_attempt, tmp_path, monkeypatch, outage):
     handle, pod, published = sealed_attempt
     with pytest.raises(TimeoutError, match="awaiting verified reclamation"):
         handle.wait(timeout=0)
@@ -546,7 +547,11 @@ def test_wait_verifies_sealed_result_during_secret_gc_outage(rig, sealed_attempt
 
     def unavailable(request):
         if request.method == "DELETE" and "/secrets/" in request.url.path:
-            raise httpx.ReadTimeout("Secret deletion reply lost", request=request)
+            if outage == "timeout":
+                raise httpx.ReadTimeout("Secret deletion reply lost", request=request)
+            if outage == "disconnect":
+                raise httpx.RemoteProtocolError("Server disconnected without sending a response.", request=request)
+            return httpx.Response(outage)
         return original(request)
 
     with monkeypatch.context() as patch:
@@ -556,7 +561,7 @@ def test_wait_verifies_sealed_result_during_secret_gc_outage(rig, sealed_attempt
         assert handle.attempt["cleanup_complete"] and not handle.attempt["objects_cleaned"]
         assert "Object cleanup pending" in handle.attempt["pending_reason"] and handle.attempt["last_error"] is None
         assert [row["attempt_id"] for row in rig.store.list(unreclaimed_only=True)] == [handle.attempt_id]
-        with pytest.raises(ClusterUnavailable, match="transport unavailable"):
+        with pytest.raises(ClusterUnavailable, match=f"HTTP {outage}" if isinstance(outage, int) else "transport unavailable"):
             rig.executor.reconcile(handle.attempt_id)
         destination = result.copy_file("result.json", tmp_path / "published.json")
         before = destination.stat()
@@ -612,6 +617,23 @@ def test_wait_propagates_gc_api_rejections(rig, sealed_attempt, monkeypatch, sta
 
     monkeypatch.setattr(rig.kube.transport, "handle_request", reject)
     with pytest.raises(error, match=match):
+        handle.wait(timeout=0)
+    assert handle.attempt["cleanup_complete"] and not handle.attempt["objects_cleaned"]
+
+
+def test_invalid_http_protocol_never_defers_object_cleanup(rig, sealed_attempt, monkeypatch):
+    handle, pod, _ = sealed_attempt
+    pod["status"] = {"phase": "Succeeded", "containerStatuses": [
+        {"name": "worker", "state": {"terminated": {"exitCode": 0}}}]}
+    original = rig.kube.transport.handle_request
+
+    def invalid_reply(request):
+        if request.method == "DELETE" and "/secrets/" in request.url.path:
+            raise httpx.RemoteProtocolError("illegal status line", request=request)
+        return original(request)
+
+    monkeypatch.setattr(rig.kube.transport, "handle_request", invalid_reply)
+    with pytest.raises(ClusterUnavailable):
         handle.wait(timeout=0)
     assert handle.attempt["cleanup_complete"] and not handle.attempt["objects_cleaned"]
 

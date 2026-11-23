@@ -83,18 +83,22 @@ class ObjectWatch:
 
     def _run(self, kind):
         delay = 0.25
+        version = None
         while not self.stop.is_set():
             started = time.monotonic()
             try:
-                version = self.refresh(kind)
+                if version is None:
+                    version = self.refresh(kind)
                 for event in self.client.watch_managed(kind, version):
                     if self.stop.is_set():
                         return
                     self.observe(kind, event)
+                    version = self.versions[kind]
             except (ClusterUnavailable, KeyError, TypeError):
                 logging.getLogger(__name__).warning("Managed %s watch needs a fresh list", kind)
-            with self.lock:
-                self.disconnects[kind] += 1
+                version = None
+                with self.lock:
+                    self.disconnects[kind] += 1
             delay = 0.25 if time.monotonic() - started >= 4 else min(8, delay * 2)
             self.stop.wait(delay)
 

@@ -8,7 +8,7 @@ import threading
 import time
 
 from local_platform.execution_capacity.resources import Resources
-from .kubernetes import KubernetesClient, KubernetesTransportUnavailable
+from .kubernetes import KubernetesClient, KubernetesTransportUnavailable, temporary_api_failure
 from .models import (JOB_FINALIZER, POD_FINALIZER, AttemptConflict, AttemptFenced,
                      ClusterUnavailable, canonical_json, internal_callbacks, resource_quantity)
 from .store import AttemptStore
@@ -337,8 +337,8 @@ class ClusterExecutor(AttemptProtocol):
         intent = authorize(attempt['attempt_id'],kind,name,uid) if authorize else None
         try:
             delete(name,uid=uid,**options)
-        except KubernetesTransportUnavailable as exc:
-            if intent is not None:
+        except ClusterUnavailable as exc:
+            if intent is not None and temporary_api_failure(exc):
                 self.store.acknowledge_delete(attempt['attempt_id'],intent,error=str(exc))
             raise
         if intent is not None:
@@ -442,8 +442,11 @@ class ClusterExecutor(AttemptProtocol):
             try:
                 self._validate_pod_spec(attempt, pod)
                 self._validate_placement(self._attempt_profile(attempt))
-            except (AttemptFenced, ClusterUnavailable):
-                self.store.observe_pod(attempt["attempt_id"], pod)
+            except (AttemptFenced, ClusterUnavailable) as exc:
+                if temporary_api_failure(exc):
+                    self.store.expire_pod_observation(attempt["attempt_id"], pod["metadata"]["uid"])
+                else:
+                    self.store.observe_pod(attempt["attempt_id"], pod)
                 raise
             return self.store.observe_pod(attempt["attempt_id"], pod, eligible=True)
         return self.store.observe_pod(attempt["attempt_id"], pod)
@@ -485,8 +488,8 @@ class ClusterExecutor(AttemptProtocol):
                 self._delete_object(attempt, "Job", attempt["job_name"], attempt["job_uid"], self.client.delete_job,
                                        grace_seconds=self._manifest(attempt)["spec"]["template"]["spec"]["terminationGracePeriodSeconds"])
             self._cleanup_inputs(attempt)
-        except KubernetesTransportUnavailable as exc:
-            if not defer_gc_transport_errors:
+        except ClusterUnavailable as exc:
+            if not defer_gc_transport_errors or not temporary_api_failure(exc):
                 raise
             # Completed GC can still leave a terminating Job visible on a reread.
             # Keep only outstanding collections on the background retry ledger.
@@ -514,8 +517,8 @@ class ClusterExecutor(AttemptProtocol):
                     return attempt
             try:
                 job = self.client.get_job(attempt["job_name"])
-            except KubernetesTransportUnavailable as exc:
-                if not defer_gc_transport_errors or not attempt["cleanup_complete"]:
+            except ClusterUnavailable as exc:
+                if not defer_gc_transport_errors or not attempt["cleanup_complete"] or not temporary_api_failure(exc):
                     raise
                 if not attempt["objects_cleaned"]:
                     self.store.note(attempt_id, pending_reason=f"Object cleanup pending: {exc}")
