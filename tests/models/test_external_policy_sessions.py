@@ -759,6 +759,9 @@ def test_reaped_worker_pid_is_never_used_to_signal_a_process_group(monkeypatch):
 
 def test_slow_cleanup_of_one_session_does_not_block_other_sessions(serve):
     host, control, config = serve(load_delay=30)
+    # The paused supervisor deliberately exceeds a cleanup request budget.
+    # Keep the unrelated session alive until its explicit close is tested.
+    config['lease_seconds'] = 15
     slow, other = uuid.uuid4().hex, uuid.uuid4().hex
     for identifier in (slow, other):
         control.create(identifier, session_request(config))
