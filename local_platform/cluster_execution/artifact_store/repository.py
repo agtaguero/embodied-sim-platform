@@ -151,14 +151,22 @@ class ArtifactStore:
                 )
             self.db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,9201))", (digest([project, actor, key]),))
             prior = self.db.execute(
-                """SELECT * FROM artifact_uploads WHERE project_id=%s AND actor_id=%s
-                AND request_key=%s""",
+                """SELECT *,expires_at < clock_timestamp() + interval '1 second' AS transfer_expired
+                FROM artifact_uploads WHERE project_id=%s AND actor_id=%s AND request_key=%s
+                ORDER BY artifact_revision DESC LIMIT 1 FOR UPDATE""",
                 (project, actor, key),
             ).fetchone()
             if prior:
                 if prior["request_sha256"] != signature:
                     raise AttemptConflict("IDEMPOTENCY_CONFLICT")
-                return self._receipt(prior)
+                if (worker is not None or prior["state"] in {"SEALED", "COMMITTED"}
+                        or (prior["state"] == "OPEN" and not prior["transfer_expired"])):
+                    return self._receipt(prior)
+                if prior["state"] == "OPEN":
+                    self.db.execute("UPDATE artifact_uploads SET state='DISCARDED' WHERE id=%s", (prior["id"],))
+                # Renew this series only while the aborted revision is still its
+                # tip. Old tickets, multipart sessions and GC keep their own keys.
+                old = (prior["artifact_id"], prior["artifact_revision"])
             artifact = old[0] if old else str(uuid4())
             if not old:
                 self.db.execute(

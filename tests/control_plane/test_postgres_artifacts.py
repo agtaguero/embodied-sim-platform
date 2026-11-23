@@ -1,6 +1,7 @@
 """Real PostgreSQL and a versioned S3-compatible service in disposable test buckets."""
 
 from contextlib import ExitStack, closing
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -54,6 +55,50 @@ def objects(tmp_path):
 
 def info(path, data):
     return {"path": path, "sha256": hashlib.sha256(data).hexdigest(), "size_bytes": len(data)}
+
+
+@pytest.mark.parametrize("close", ["discard", "expire"])
+def test_two_replicas_renew_closed_content_uploads_without_reusing_tickets(controllers, objects, close):
+    from local_platform.cluster_execution.artifact_store.garbage import discard_upload
+    from local_platform.cluster_execution.models import AttemptConflict
+
+    first, second = (ArtifactStore(controller.store, objects[1]) for controller in controllers)
+    scope = ("default", "enrolled-user")
+    data = b"small immutable input"
+    plan = [info("scene", data)]
+    original = first.open_upload(*scope, "one-request", plan)
+    old_args = (original["upload_id"], *scope, "scene")
+    old_key = first.file(*old_args)[0]["object_key"]
+    if close == "discard":
+        discard_upload(second, *old_args[:3])
+    else:
+        with first._transaction():
+            first.db.execute("UPDATE artifact_uploads SET expires_at=clock_timestamp() WHERE id=%s", (old_args[0],))
+    with pytest.raises(AttemptConflict, match="IDEMPOTENCY_CONFLICT"):
+        second.open_upload(*scope, "one-request", [])
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        replies = list(pool.map(lambda store: store.open_upload(*scope, "one-request", plan), (first, second)))
+    assert replies[0] == replies[1]
+    current = replies[0]
+    assert current["upload_id"] != original["upload_id"]
+    series, revision = parse_ref(original["ref"], scope[0])
+    assert parse_ref(current["ref"], scope[0]) == (series, revision + 1)
+    args = (current["upload_id"], *scope, "scene")
+    assert second.file(*args)[0]["object_key"] != old_key
+    with pytest.raises(AttemptConflict, match="UPLOAD_CLOSED_OR_EXPIRED"):
+        first.file(*old_args)
+
+    with httpx.Client(trust_env=False) as client:
+        transfer = client.put(Transfers(second).ticket(*args)["url"], content=data)
+        transfer.raise_for_status()
+        first.confirm(*args, transfer.headers["x-amz-version-id"])
+    first.seal(*args[:3])
+    replay = second.open_upload(*scope, "one-request", plan)
+    assert replay["state"] == "COMMITTED" and replay["ref"] == current["ref"]
+    assert second.resolve(scope[0], current["ref"])["files"][0]["sha256"] == plan[0]["sha256"]
+    with pytest.raises(KeyError):
+        second.resolve(scope[0], original["ref"])
 
 
 def test_two_api_replicas_resolve_only_exact_sealed_versions(
