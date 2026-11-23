@@ -9,8 +9,10 @@ from html import escape
 import json
 import os
 from pathlib import Path
+from queue import Empty, LifoQueue
 import re
 import tempfile
+from threading import Event
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -134,17 +136,77 @@ def settings(path):
         if not methods or not methods <= METHODS or not re.fullmatch(r"[a-z][a-z0-9.-]{0,63}", row["name"]):
             raise ValueError("Invalid invited route")
         routes.append(Route(row["name"], methods, re.compile(row["pattern"])))
-    return issuer, Path(data["directory_credential_file"]), projects, routes
+    capacity = data.get("directory_max_connections", 4)
+    if type(capacity) is not int or capacity < 1:
+        raise ValueError("Expected a positive directory connection limit per gateway process")
+    return issuer, Path(data["directory_credential_file"]), projects, routes, capacity
 
 
-class DirectoryMaintenance(HTTPException):
+class DirectoryUnavailable(HTTPException):
+    """A directory operation could not run, including the audit itself."""
+
+
+class DirectoryMaintenance(DirectoryUnavailable):
     def __init__(self):
         super().__init__(503, "项目邀请目录正在维护，请稍后重试", headers={"Retry-After": "5"})
 
 
+class DirectoryConnections:
+    """Borrow a session only for one fenced directory transaction."""
+
+    def __init__(self, credential, capacity):
+        self.credential = credential
+        self.capacity = capacity
+        self.slots = LifoQueue(maxsize=capacity)
+        self.closing = Event()
+        for _ in range(capacity):
+            self.slots.put_nowait(None)
+
+    @contextmanager
+    def connection(self):
+        from psycopg import OperationalError
+
+        if self.closing.is_set():
+            raise DirectoryMaintenance()
+        try:
+            previous = self.slots.get(timeout=2)
+        except Empty:
+            raise DirectoryUnavailable(503, "项目邀请目录连接繁忙，请稍后重试", headers={"Retry-After": "2"}) from None
+        db = previous[1] if previous else None
+        returned = None
+        try:
+            if self.closing.is_set():
+                raise DirectoryMaintenance()
+            stat = self.credential.stat()
+            identity = (stat.st_dev, stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size)
+            if previous and previous[0] != identity:
+                db.close()
+            if db is not None and not db.closed:
+                try:
+                    db.execute("SELECT 1")
+                except OperationalError:
+                    db.close()
+            if db is None or db.closed:
+                db = connect(self.credential, connect_timeout=5)
+            yield db
+            returned = (identity, db)
+        finally:
+            if returned is None and db is not None:
+                db.close()
+            self.slots.put_nowait(returned)
+
+    def close(self):
+        self.closing.set()
+        for _ in range(self.capacity):
+            session = self.slots.get()
+            if session is not None:
+                session[1].close()
+
+
 @contextmanager
 def active_directory(credential):
-    with connect(credential) as db, db.transaction():
+    session = credential.connection() if isinstance(credential, DirectoryConnections) else connect(credential)
+    with session as db, db.transaction():
         state = db.execute("SELECT state FROM domain_authority WHERE singleton FOR SHARE").fetchone()
         if state != ("ACTIVE",):
             raise DirectoryMaintenance()
@@ -199,7 +261,7 @@ async def chunks(stream):
 
 
 def create_gateway(configuration):
-    issuer, credential, projects, routes = settings(configuration)
+    issuer, credential, projects, routes, capacity = settings(configuration)
     can_register_resources = any("POST" in r.methods and r.pattern.fullmatch("/api/resources") for r in routes)
 
     @asynccontextmanager
@@ -208,9 +270,16 @@ def create_gateway(configuration):
             trust_env=False, follow_redirects=False, timeout=httpx.Timeout(120, connect=5)
         ) as http:
             app.state.http = http
-            yield
+            sessions = DirectoryConnections(credential, capacity)
+            app.state.directory = sessions
+            try:
+                yield
+            finally:
+                await run_in_threadpool(sessions.close)
+                app.state.directory = credential
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    app.state.directory = credential
 
     @app.get("/signed-out")
     def signed_out():
@@ -235,11 +304,12 @@ def create_gateway(configuration):
             raise HTTPException(401, "需要邀请登录")
         subject, email = subjects[0], emails[0]
         actor_hash = sha256((issuer + "\0" + subject).encode()).hexdigest()
-        account, member_of = await run_in_threadpool(membership, credential, issuer, subject, email)
+        directory = app.state.directory
+        account, member_of = await run_in_threadpool(membership, directory, issuer, subject, email)
         method = request.method
 
         async def record(operation, code):
-            await run_in_threadpool(audit, credential, actor_hash, account, project.id, method, operation, code)
+            await run_in_threadpool(audit, directory, actor_hash, account, project.id, method, operation, code)
 
         if project.id not in member_of:
             await record("project-access", 403)
@@ -339,7 +409,7 @@ def create_gateway(configuration):
                 headers=exposed,
                 background=BackgroundTask(response.aclose),
             )
-        except DirectoryMaintenance:
+        except DirectoryUnavailable:
             if response is not None:
                 await response.aclose()
             raise

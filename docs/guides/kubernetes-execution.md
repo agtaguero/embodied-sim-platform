@@ -509,6 +509,10 @@ CPU 档预留一个同时派发的名额。它适用于独占的任务资源池�
 authority ID 替换为各数据库 `domain_authority.instance_id` 的实测值。
 API 收到的预期身份须与所连接的库一致，否则在业务执行前返回 409。
 
+每个网关进程的 `directory_max_connections` 限定邀请目录连接数，默认 4 个。
+成员检查和审计分别在短事务中核对当前目录状态，等待项目响应或传输录像期间释放连接供其他请求使用。
+取连接等待满 2 秒会返回 HTTP 503 和 `Retry-After`。替换连接配置文件后，下一次借用会重新连接。
+
 在身份目录数据库安装平台 schema 后，使用
 `python -m local_platform.identity.directory --credential-file <管理员连接文件> grant <入口角色>`
 配置入口账号。使用同一命令的 `invite --issuer <发行方> --email <受邀邮箱> --project <项目>`

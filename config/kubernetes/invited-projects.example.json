@@ -1,6 +1,7 @@
 {
   "issuer": "https://accounts.example.org/dex",
   "directory_credential_file": "/run/sim-identity/connection",
+  "directory_max_connections": 4,
   "projects": [
     {
       "id": "team-a",
