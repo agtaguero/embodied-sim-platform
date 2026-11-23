@@ -74,7 +74,7 @@ class AssetInspectionService:
                 document TEXT NOT NULL
             )''')
             local_statement(self.repo.db, 'CREATE INDEX IF NOT EXISTS asset_inspection_versions ON asset_inspections(version_id,created_at)')
-        if capacity is not None and capacity.snapshot()['status'] != 'unavailable':
+        if capacity is not None and getattr(capacity, 'public_admission', False) is not True and capacity.snapshot()['status'] != 'unavailable':
             try:
                 with self._gate(): pass
             except HTTPException as exc:

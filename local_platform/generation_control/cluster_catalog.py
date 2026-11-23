@@ -12,12 +12,18 @@ from local_platform.cluster_execution.runner import RemoteWorkerRunner
 def catalog_context(service):
     configuration = service.manager.cluster_execution.executor.configuration
     index = Path(service.manager.directory) / 'generation' / 'native-validations'
+    files = getattr(service, "domain_files", None)
+    if files is None:
+        evidence = [(p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in sorted(index.glob('*.json'))]
+    else:
+        evidence = [(p.name, service.records.stamp(p)) for p in service.records.paths('native-validations')]
+        evidence.extend((r['path'], r['sha256']) for r in files.lookup('generation/native-validations', tree=True))
+        evidence.extend((p.name, service.records.stamp(p)) for p in service.records.paths('dataset-deletions'))
     return {'config': {'routes': dict(configuration.routes),
             'profiles': {key: value.sha256 for key, value in configuration.profiles.items()}},
             # Stats invalidate only this advisory cache; read_evidence still
             # checks actual content before reporting current admission.
-            'evidence_index': [(p.name, p.stat().st_mtime_ns, p.stat().st_size)
-                               for p in sorted(index.glob('*.json'))]}
+            'evidence_index': evidence}
 
 
 class ClusterCatalogReader:
@@ -47,7 +53,7 @@ class ClusterCatalogReader:
 
     def _load(self):
         from local_platform.generation.catalog import recipe_definitions, ACTIVE_BENCHMARKS, manifest
-        from local_platform.generation.native_validation import read_evidence
+        from local_platform.generation.native_validation import service_evidence
         cluster = self.service.manager.cluster_execution
         groups, routes, items = defaultdict(list), {}, []
         for recipe, _ in recipe_definitions():
@@ -87,7 +93,7 @@ class ClusterCatalogReader:
                     identity = digest({'recipe_identity': recipe['identity_sha256'],
                         'image_digest': execution.image, 'profile_sha256': execution.sha256,
                         'worker_code_sha256': value['worker_code_sha256']})
-                    proof = read_evidence(self.service.manager.directory, recipe['id'], identity)
+                    proof = service_evidence(self.service, recipe['id'], identity)
                     admitted = bool(proof) and recipe.get('dependencies_ready') is True
                     items.append({**recipe, 'identity_sha256': identity, 'validation_evidence': proof,
                         'available': admitted, 'validation_status': 'validated' if admitted else 'unverified',

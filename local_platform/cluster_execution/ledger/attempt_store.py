@@ -130,6 +130,16 @@ class PostgresAttemptStore(AttemptStore):
             ).fetchall()
             return {**work.tasks.public(task), "attempts": attempts}
 
+    def task_events(self, task_id, *, project, cursor, limit):
+        with self.unit_of_work(read_only=True) as work:
+            if work.tasks.get(task_id)["project_id"] != project:
+                raise KeyError("Task does not exist")
+            rows = self.db.execute(
+                """SELECT event_id,revision,event_type,payload,created_at FROM task_events
+                   WHERE task_id=%s AND event_id>%s ORDER BY event_id LIMIT %s""", (task_id, cursor, limit)
+            ).fetchall()
+            return {"task_id": task_id, "events": rows, "cursor": rows[-1]["event_id"] if rows else cursor}
+
     def accept_task(self, scope, source_id, key, request):
         from local_platform.cluster_execution.models import identifier
 

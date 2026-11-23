@@ -44,7 +44,7 @@ def run_domain_controller(directory, cluster_service):
             cluster_service.detaching = True
 
 
-def _compose(directory: Path, *, external_controller=None):
+def _compose(directory: Path, *, external_controller=None, public_app=None):
     # The execution backend depends only on the data root; services receive it at construction.
     from local_platform.cluster_execution.service import ClusterService
     from local_platform.cluster_execution.api import mount_cluster_execution_api
@@ -54,7 +54,13 @@ def _compose(directory: Path, *, external_controller=None):
         from local_platform.model_entry.cluster import ClusterExternalModels
         cluster_execution.attach_model_adapters(model_qualifications=ClusterModelQualifications(cluster_execution),
                                                 external_models=ClusterExternalModels(cluster_execution))
-    manager = Manager(directory, cluster_execution=cluster_execution)
+    capacity = None
+    if public_app is not None:
+        from .public_dispatch import PublicCapacity
+        capacity = PublicCapacity(cluster_execution)
+    manager = Manager(directory, cluster_execution=cluster_execution, capacity=capacity)
+    artifacts = getattr(cluster_execution.executor, "artifacts", None) if cluster_execution is not None else None
+    manager.domain_files = artifacts.domain_files if artifacts is not None else None
 
     from local_platform.model_registry import Registry, mount_model_registry_api
     from local_platform.external_policy import ExternalSessions
@@ -120,7 +126,8 @@ def _compose(directory: Path, *, external_controller=None):
     from local_platform.benchmark_resources.api import mount_benchmark_resources_api
     benchmark_resources = BenchmarkResources(manager)
     resource_execution = ResourceExecutionService(resources, manager.directory, capacity=manager.compute_lock)
-    resource_files = ResourceFileService(resources, manager.directory, blob_root=os.environ.get("SIM_PLATFORM_RESOURCE_BLOBS"))
+    resource_files = ResourceFileService(resources, manager.directory, blob_root=os.environ.get("SIM_PLATFORM_RESOURCE_BLOBS"),
+                                         domain_files=manager.domain_files)
     resource_packages = ResourcePackageService(resource_files)
     asset_inspection = AssetInspectionService(resource_files, manager.directory, capacity=manager.compute_lock)
     asset_capabilities = AssetCapabilityService(resource_files, asset_inspection)
@@ -200,11 +207,13 @@ def _compose(directory: Path, *, external_controller=None):
          robotwin_models, robocasa_models, rollout_assets, generation, dataset_compositions,
          official_acquisitions, capture, generation_batches))
 
-    if external_controller is not None:
-        return services
-    access_token = load_token(manager.directory)
-    app = FastAPI(title="Sim Platform · 本地仿真工作台", version=VERSION, lifespan=application_lifespan(*services))
-    mount_authentication(app, access_token)
+    if public_app is None:
+        if external_controller is not None:
+            return services
+        app = FastAPI(title="Sim Platform · 本地仿真工作台", version=VERSION, lifespan=application_lifespan(*services))
+        mount_authentication(app, load_token(manager.directory))
+    else:
+        app = public_app
     app.state.manager = manager
     app.state.model_registry = model_registry
     app.state.external_validations = external_validations
@@ -215,7 +224,7 @@ def _compose(directory: Path, *, external_controller=None):
     app.state.cluster_execution = cluster_execution
     from local_platform.persistence.domain import selected_backend
     from local_platform.persistence.postgres import credential_path
-    mount_cluster_execution_api(app, cluster_execution,
+    mount_cluster_execution_api(app, cluster_execution, split=public_app is not None,
                                 history_credential=credential_path() if selected_backend() == "postgresql" else None)
     app.state.generation = generation
     app.state.capture = capture
@@ -266,7 +275,7 @@ def _compose(directory: Path, *, external_controller=None):
     mount_resource_execution_api(app, resource_execution)
     mount_resource_files_api(app, resource_files)
     mount_resource_packages_api(app, resource_packages)
-    mount_resource_gc_api(app, resource_files.gc)
+    mount_resource_gc_api(app, resource_files.gc, install_middleware=public_app is None)
     mount_asset_inspection_api(app, asset_inspection)
     mount_asset_capabilities_api(app, asset_capabilities)
     mount_scene_composition_api(app, scene_composition)
@@ -281,7 +290,8 @@ def _compose(directory: Path, *, external_controller=None):
     mount_preview_api(app, generation)
     mount_initial_state_api(app, capture)
     mount_capture_api(app, capture)
-    mount_local_middleware(app)
+    if public_app is None:
+        mount_local_middleware(app)
     mount_platform_api(app, manager, generation)
     mount_runs_api(app, manager)
     mount_model_api(app, manager, robotwin_models, robocasa_models)

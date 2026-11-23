@@ -77,10 +77,26 @@ class VerifiedRemoteResult:
         self.assert_current()
         return _json(self.path(name), max_bytes)
 
+    def _domain_files(self):
+        if (self.attempt.get("envelope", {}).get("payload", {}).get("schema") == OBJECT_SCHEMA
+                and self.attempt.get("state") == "succeeded"):
+            return self.handle.executor.artifacts.domain_files
+        return None
+
     def copy_file(self, name, destination, *, overwrite=False):
         source = self.path(name)
         expected = file_identity(source)
         destination = Path(destination)
+        files = self._domain_files()
+        previous = None
+        if files and overwrite and (key := files.name(destination)):
+            existing = files.lookup(key)
+            previous = existing[0] if existing else None
+
+        def bind():
+            if files:
+                files.bind(destination, self.attempt["result"]["artifact_ref"], name, expected["sha256"], previous=previous)
+
         destination.parent.mkdir(parents=True, exist_ok=True)
         temporary = destination.parent / ('.remote-' + uuid.uuid4().hex)
         try:
@@ -90,6 +106,7 @@ class VerifiedRemoteResult:
             with self.handle.ownership_guard():
                 self.assert_current()
                 if not destination.exists() and not destination.is_symlink():
+                    bind()
                     temporary.rename(destination)
                     return destination
             if destination.is_symlink():
@@ -104,6 +121,7 @@ class VerifiedRemoteResult:
                     if not overwrite:
                         raise ValueError('Published destination contains different content')
                     temporary.replace(destination)
+                bind()
         finally:
             temporary.unlink(missing_ok=True)
         return destination
@@ -130,6 +148,11 @@ class VerifiedRemoteResult:
                     raise ValueError('Remote artifact copy does not match its sealed identity')
             with self.handle.ownership_guard():
                 self.assert_current()
+                files = self._domain_files()
+                if files and files.name(destination):
+                    for row in selected:
+                        name = row['path'] if prefix == '.' else row['path'][len(prefix) + 1:]
+                        files.bind(destination / name, self.attempt["result"]["artifact_ref"], row["path"], row["sha256"])
                 temporary.rename(destination)
         finally:
             if temporary.exists():
@@ -389,6 +412,7 @@ class RemoteWorkerRunner:
     def verify(self, handle, attempt, *, allow_failure=False):
         handle.assert_current(require_completed=True, allow_terminal_failure=allow_failure)
         publication = attempt.get('result')
+        published_only = getattr(self.executor, "reads_published_only", False) is True
         if not isinstance(publication, dict) or (not allow_failure and publication.get('status') != 'succeeded') or publication.get('cleanup_complete') is not True:
             raise ValueError('Remote attempt lacks an authenticated successful result')
         identity = {key: attempt[key] for key in ('scope', 'run_id', 'attempt_id', 'fencing_token', 'pod_uid')}
@@ -404,8 +428,9 @@ class RemoteWorkerRunner:
             ref = publication.get("artifact_ref")
             artifact,revision = parse_ref(ref,"default")
             destination = self.executor.store.directory / "object-cache" / artifact / str(revision)
-            directory = materialize(self.executor.artifacts, "default",ref,destination,candidate=handle.attempt_id)
-            fixed = self.executor.artifacts.resolve("default",ref,candidate=handle.attempt_id)
+            candidate = None if published_only else handle.attempt_id
+            directory = materialize(self.executor.artifacts, "default", ref, destination, candidate=candidate)
+            fixed = self.executor.artifacts.resolve("default", ref, candidate=candidate)
             if fixed["sha256"] != publication.get("artifact_manifest_sha256"):
                 raise ValueError("Worker object manifest differs from its authenticated completion")
         else:
@@ -449,7 +474,7 @@ class RemoteWorkerRunner:
         if not isinstance(result, dict) or (not allow_failure and result.get('status') != 'succeeded') or result.get('cleanup_complete') is not True:
             raise ValueError('Worker result did not complete its execution contract')
         commit = getattr(self.executor.store, "commit_verified_output", None)
-        if (commit is not None and attempt['state'] == 'succeeded'
+        if (not published_only and commit is not None and attempt['state'] == 'succeeded'
                 and publication.get('status') == 'succeeded' and result.get('status') == 'succeeded'):
             commit(handle.attempt_id, manifest, descriptor["sha256"])
         return VerifiedRemoteResult(handle, attempt, result, directory, manifest, allow_failure)
@@ -472,11 +497,17 @@ class RemoteCoordinationLease:
         self.handles = []
         self.released = False
 
+    def _check_authority(self):
+        if getattr(self.capacity, "public_admission", False) is True:
+            self.capacity.check_writable()
+        else:
+            self.capacity.assert_owner()
+
     def _cancelled(self):
         return bool(self.cancelled() if callable(self.cancelled) else self.cancelled.is_set()) if self.cancelled else False
 
     def assert_current(self):
-        self.capacity.assert_owner()
+        self._check_authority()
         if self.released:
             raise AttemptFenced('Controller task coordination has already ended')
         for handle in self.handles:
@@ -536,7 +567,7 @@ class RemoteCoordinationLease:
     def release(self, outcome='completed'):
         if self.released:
             return False
-        self.capacity.assert_owner()
+        self._check_authority()
         for handle in self.handles:
             if not handle.attempt['cleanup_complete']:
                 raise ClusterExecutionError('Remote child reclamation is not confirmed; retain controller ownership')

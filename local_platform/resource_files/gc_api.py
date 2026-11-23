@@ -8,7 +8,7 @@ class ExecuteGC(BaseModel):
     sha256: str = Field(pattern=r'^[a-f0-9]{64}$')
 
 
-def mount_resource_gc_api(app, service):
+def mount_resource_gc_api(app, service, *, install_middleware=True):
     router = APIRouter(prefix='/api/resource-byte-gc', tags=['resource-byte-gc'])
 
     @router.post('/preview', status_code=201)
@@ -35,7 +35,8 @@ def mount_resource_gc_api(app, service):
         return service.execute(identifier, request.sha256)
 
     app.include_router(router)
-    app.add_middleware(ResourceStorageLeaseMiddleware, collector=service)
+    if install_middleware:
+        app.add_middleware(ResourceStorageLeaseMiddleware, collector=lambda: service)
 
 
 class ResourceStorageLeaseMiddleware:
@@ -51,7 +52,7 @@ class ResourceStorageLeaseMiddleware:
         from fastapi.responses import JSONResponse
         if scope['type'] != 'http' or not scope.get('path', '').startswith(self.prefixes):
             return await self.app(scope, receive, send)
-        lease = self.collector.lease()
+        lease = self.collector().lease()
         try:
             lease.__enter__()
         except HTTPException as exc:

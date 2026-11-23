@@ -50,11 +50,18 @@ def artifact_path(directory: Path, name: str) -> Path:
     return path
 
 
-def read_manifest(directory: Path, run: dict, *, require_complete=False) -> dict:
+def read_manifest(directory: Path, run: dict, *, require_complete=False, domain_files=None) -> dict:
     mode = run.get("capture_mode", "none")
     if mode == "none":
         return {"mode": mode, "status": "disabled", "frame_count": 0, "clips": []}
+    def size(path):
+        if domain_files is not None:
+            return domain_files.size(path)
+        return path.stat().st_size if path.is_file() else 0
+
     path = artifact_path(directory, "media.json")
+    if domain_files is not None:
+        domain_files.hydrate(path)
     if not path.is_file():
         if require_complete:
             raise ValueError("本次运行要求画面，执行器未生成媒体记录")
@@ -75,7 +82,7 @@ def read_manifest(directory: Path, run: dict, *, require_complete=False) -> dict
         if clip.file != f"episode-{clip.episode:04d}.mp4":
             raise ValueError("视频文件名与回合不一致")
         video = artifact_path(directory, clip.file)
-        if not video.is_file() or not 0 < video.stat().st_size <= 512 * 1024 * 1024:
+        if not 0 < size(video) <= 512 * 1024 * 1024:
             raise ValueError("视频文件缺失或大小无效")
         if abs(clip.frames / clip.fps - clip.duration_seconds) > 0.1:
             raise ValueError("视频时间与帧数不一致")
@@ -84,7 +91,7 @@ def read_manifest(directory: Path, run: dict, *, require_complete=False) -> dict
         if frame.episode > run["episodes"] or frame.step > run["max_steps"]:
             raise ValueError("画面位置与冻结配置不一致")
         preview = artifact_path(directory, frame.file)
-        if not preview.is_file() or not 0 < preview.stat().st_size <= MAX_PREVIEW_BYTES:
+        if not 0 < size(preview) <= MAX_PREVIEW_BYTES:
             raise ValueError("预览文件缺失或大小无效")
     if require_complete:
         if manifest.status != "complete" or not manifest.latest_frame or manifest.frame_count < 1:

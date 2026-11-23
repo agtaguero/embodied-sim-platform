@@ -255,6 +255,10 @@ class DatasetExportMixin:
     def _export_lease(self, dataset_id):
         # Long CPU/file IO must not hold the generation supervisor's lock.
         # A short-lived reference prevents deletion until the reader finishes.
+        if getattr(self, "domain_files", None) is not None:
+            with self.records.database.dataset_access(dataset_id, exclusive=False):
+                yield self.dataset_directory(dataset_id)
+            return
         with self.lock:
             directory = self.dataset_directory(dataset_id)
             if not hasattr(self, "_export_leases"):
@@ -316,7 +320,10 @@ class DatasetExportMixin:
                     result["verification"] = {key: report[key] for key in
                         ("lerobot_version", "episodes", "frames", "verified", "camera_keys", "export_code_sha256")}
                 lease.assert_current()
-                atomic_json(exports / (export_id + ".json"), result)
+                if getattr(self, "domain_files", None) is None:
+                    atomic_json(exports / (export_id + ".json"), result)
+                else:
+                    self.records.write(exports / (export_id + ".json"), result)
                 return result
 
     def training_export(self, export_id):
@@ -324,11 +331,15 @@ class DatasetExportMixin:
             raise HTTPException(404, "导出不存在")
         exports = self.root / "exports"
         index = safe_path(exports, export_id + ".json")
-        if not index.is_file():
-            raise HTTPException(404, "导出不存在")
-        metadata = read_json(index)
+        files = getattr(self, "domain_files", None)
+        if files is not None and self.records.exists(index):
+            metadata = self.records.read(index)
+        else:
+            if files is not None and not files.hydrate(index) or not index.is_file():
+                raise HTTPException(404, "导出不存在")
+            metadata = read_json(index)
         extension = ".zip" if metadata["format"] == "lerobot_v3" else ".hdf5"
         path = safe_path(exports, export_id + extension)
-        if not path.is_file():
+        if files is not None and not files.hydrate(path) or not path.is_file():
             raise HTTPException(404, "导出不存在")
         return path, metadata

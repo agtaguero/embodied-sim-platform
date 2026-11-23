@@ -1,6 +1,7 @@
 """Durable CPU composition, frozen parent identities, and recoverable publication."""
 from __future__ import annotations
 
+from local_platform.persistence.business_queue import notify_submission
 from contextlib import contextmanager
 import fcntl
 import json
@@ -262,7 +263,7 @@ class DatasetCompositionService:
             db.execute('INSERT INTO composition_operations VALUES (?,?,?,?)', (operation_id, key, digest(spec), canonical(record)))
             for parent in preview['parents']:
                 db.execute('INSERT INTO external_references VALUES (?,?,?)', (parent['version_id'], 'DATASET_COMPOSITION', operation_id))
-        self.queue.put(operation_id)
+        notify_submission(self.queue, operation_id, self.capacity)
         return record
 
     def retry(self, operation_id):
@@ -273,7 +274,7 @@ class DatasetCompositionService:
             if operation['status'] != 'PUBLISHING' or not operation.get('error'):
                 raise HTTPException(409, '只有已发布文件但关联中断的组合可以恢复')
             operation = self._save(db, operation, status='QUEUED', error=None)
-        self.queue.put(operation_id)
+        notify_submission(self.queue, operation_id, self.capacity)
         return operation
 
     def validate_publication(self, db, manifest):

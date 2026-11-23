@@ -13,6 +13,12 @@ class AttemptProtocol:
         self.configuration = configuration
         self.artifacts = None
 
+    def configured_snapshot(self):
+        return {"backend": "kubernetes", "namespace": self.configuration.namespace,
+                "profiles": [{"id": p.id, "profile_sha256": p.sha256, "image": p.image,
+                              "handlers": list(p.handlers), "resources": p.resources.to_dict()}
+                             for p in self.configuration.profiles.values()]}
+
     def _profile(self, profile_id):
         try:
             return self.configuration.profiles[profile_id]

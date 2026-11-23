@@ -174,8 +174,9 @@ class ClusterService:
         return self.executor.submit(scope, run_id, handler=handler, payload=payload, profile_id=profile.id)
 
     def snapshot(self):
+        topology = 'split_api_orchestrator' if getattr(self.executor, 'reads_published_only', False) is True else None
         return {**self.executor.snapshot(), 'attempts': self.executor.store.list(),
-                'controller_topology': ('single_controller_postgresql_attempts'
+                'controller_topology': topology or ('single_controller_postgresql_attempts'
                                         if hasattr(self.executor.store, 'unit_of_work')
                                         else 'single_controller_local_sqlite'),
                 'gpu_policy': 'exclusive_whole_device'}

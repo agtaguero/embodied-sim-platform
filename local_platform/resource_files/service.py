@@ -47,14 +47,21 @@ LOADED_CHECKER_SHA256 = checker_identity()
 
 
 class ResourceFileService:
-    def __init__(self, resources, data_dir, *, blob_root=None):
+    def __init__(self, resources, data_dir, *, blob_root=None, domain_files=None):
+        self.domain_files = domain_files
         self.resources = resources
         self.repository = resources.repository
         self.root = Path(blob_root or Path(data_dir) / "resources" / "blobs").absolute()
         self.root.mkdir(parents=True, exist_ok=True)
         if self.root.is_symlink() or not self.root.is_dir():
             raise ValueError("Resource blob root must be a regular directory")
-        self.gc = ResourceByteGC(self, data_dir)
+        if domain_files is None:
+            self.gc = ResourceByteGC(self, data_dir)
+        else:
+            if self.root != domain_files.root / "resources" / "blobs":
+                raise ValueError("Object-backed resources use the replica's private cache")
+            from .object_cache import ResourceObjectCache
+            self.gc = ResourceObjectCache(self)
         with self.repository.transaction():
             local_statement(self.repository.db, """CREATE TABLE IF NOT EXISTS resource_file_checks (
                 id TEXT PRIMARY KEY, version_id TEXT NOT NULL REFERENCES versions(id) ON DELETE CASCADE,
@@ -90,6 +97,8 @@ class ResourceFileService:
         """Hash the same open descriptor subsequently handed to a consumer."""
         if file['size_bytes'] > FILE_BYTES:
             raise HTTPException(413, "文件超过256 MiB读回上限")
+        if self.domain_files is not None and not self.domain_files.hydrate(self.root / file["sha256"]):
+            raise HTTPException(409, "资源文件尚未上传")
         try:
             fd = os.open(self.root / file['sha256'], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         except FileNotFoundError as exc:
@@ -142,6 +151,13 @@ class ResourceFileService:
             raise HTTPException(422, "上传字节数或SHA-256与固定版本的文件声明不符")
         temporary.flush()
         os.fsync(temporary.fileno())
+        if self.domain_files is not None:
+            ref = self.domain_files.stage_blob(temporary.name, digest, size)
+            with self.repository.transaction():
+                if self.declaration(resource_id, version_id, file["path"]) != file:
+                    raise HTTPException(409, "文件声明发生变化")
+                self.domain_files.bind(self.root / digest, ref, "content", digest)
+            return {**file, "status": "available"}
         self.gc.reserve_blob(temporary.name, file['sha256'])
         # Serialize with metadata deletion and recheck declaration before publication.
         with self.repository.transaction():

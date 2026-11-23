@@ -100,6 +100,7 @@ type NativeValidation = {
   dataset_id: string
 }
 type Job = {
+  dispatch?: import('../../shared/api').DispatchReceipt
   native_validation?: NativeValidation
   id: string
   purpose?: GenerationPurpose
@@ -403,6 +404,19 @@ export default function GenerationCenter({
                         {selected.error}
                       </p>
                     )}
+                    {selected.dispatch && (
+                      <p>
+                        队列状态 {selected.dispatch.state} · 排队截止{' '}
+                        {new Date(selected.dispatch.queue_deadline_at).toLocaleString()}
+                        {selected.dispatch.reason && <> · {selected.dispatch.reason}</>}
+                        {selected.dispatch.task_ids.map((id) => (
+                          <span key={id}>
+                            {' '}
+                            · <a href={`/api/v2/tasks/${encodeURIComponent(id)}/events`}>任务事件 {id}</a>
+                          </span>
+                        ))}
+                      </p>
+                    )}
                     {selected.stopped_reason && <p>停止原因：{selected.stopped_reason}</p>}
                     {selected.data_asset_registration_error && (
                       <p className="generation-error" role="alert">
@@ -640,6 +654,7 @@ function GenerationForm({
     try {
       const value = await api<Plan>('/generation-plans', {
         method: 'POST',
+        persistSubmission: true,
         body: JSON.stringify(request),
         signal: controller.signal,
       })
@@ -672,8 +687,23 @@ function GenerationForm({
       setPlan(null)
       showNotice(validation ? '原生验收作业已提交' : '生成作业已提交')
     } catch (err) {
-      if (!controller.signal.aborted)
-        showNotice(`提交结果待核对：${failure(err)}。可用同一冻结计划重试，或前往任务列表查看。`, true)
+      if (!controller.signal.aborted) {
+        const status = (err as { status?: number } | null)?.status
+        const reason =
+          status === 409
+            ? '计划或幂等请求冲突'
+            : status === 429
+              ? '排队额度已满'
+              : status === 503
+                ? '服务暂不可用'
+                : null
+        showNotice(
+          reason
+            ? `${reason}（HTTP ${status}）。${failure(err)}`
+            : `提交结果待核对：${failure(err)}。可用同一冻结计划重试，或前往任务列表查看。`,
+          true,
+        )
+      }
     } finally {
       if (!controller.signal.aborted) setBusy(false)
       if (pending.current === controller) pending.current = null

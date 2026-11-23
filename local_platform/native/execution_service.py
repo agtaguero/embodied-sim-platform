@@ -504,6 +504,17 @@ class NativeExecutionService:
             raise HTTPException(404, "此案例没有已登记的相机录像")
         path = Path(video["path"])
         root = self.manager.directory / "runs" / run_id / "native"
+        files = getattr(self.manager, "domain_files", None)
+        if files is not None:
+            # Frozen historical receipts may name an old controller root. Use the
+            # registered run-relative member and still verify its size and SHA below.
+            parts = path.parts
+            anchors = [i for i in range(len(parts) - 3) if parts[i:i + 3] == ("runs", run_id, "native")]
+            if not path.is_absolute() or ".." in parts or len(anchors) != 1:
+                raise HTTPException(409, "录像不属于此运行的原生目录")
+            path = root.joinpath(*parts[anchors[0] + 3:])
+            if not files.hydrate(path):
+                raise HTTPException(409, "此录像没有匹配的封存版本")
         if (path.resolve() != path or not path.is_relative_to(root) or not path.is_file()
                 or path.stat().st_size != video["size_bytes"]):
             raise HTTPException(409, "录像路径或大小与案例证据不符")
@@ -533,6 +544,9 @@ class NativeExecutionService:
             raise HTTPException(409, "原生日志路径无效")
         response = {"run_id": run_id, "channel": channel, "available": False,
                     "size_bytes": 0, "tail_bytes": 0, "truncated": False, "text": ""}
+        files = getattr(self.manager, "domain_files", None)
+        if files is not None and not files.hydrate(path):
+            return response
         try:
             fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         except FileNotFoundError:

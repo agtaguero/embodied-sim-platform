@@ -79,6 +79,12 @@ class BatchService:
             raise HTTPException(503, "批次控制服务当前不可接收操作")
         self.manager.compute_lock.assert_owner()
 
+    def _check_admission(self):
+        if getattr(self.manager.compute_lock, "public_admission", False) is True:
+            self.manager.compute_lock.check_writable()
+        else:
+            self._assert_owner()
+
     def start(self, *, background=True):
         with self.gate.lock:
             if self.ownership is not None:
@@ -268,7 +274,7 @@ class BatchService:
     def create(self, request, key=None):
         request = BatchRequest.model_validate(request).model_dump(mode="json")
         with self.gate.lock:
-            self._assert_owner()
+            self._check_admission()
             previous = self._command(key, None, "create", request)
             if previous:
                 frozen, saved = self._load(previous)
@@ -433,7 +439,7 @@ class BatchService:
         if operation not in {"start", "resume", "cancel", "archive"}:
             raise HTTPException(422, "未知批次操作")
         with self.gate.as_owner(identifier):
-            self._assert_owner()
+            self._check_admission()
             frozen, state = self._load(identifier)
             if any(member["kind"] != "generation" for member in frozen["members"]):
                 raise HTTPException(409, "通用模型采集批次已退役，仅保留历史记录与引用")

@@ -9,29 +9,8 @@ import stat
 import tempfile
 
 
-FILE_ROOTS = (
-    "runs",
-    "datasets",
-    "models",
-    "protocol-executions",
-    "comparison-reports",
-    "resources/blobs",
-    "resource-execution",
-    "asset-inspections",
-    "scene-compositions",
-    "composed-tasks",
-    "resource-evaluation-inputs",
-    "model-generation",
-    "generation/outputs",
-    "generation/native-validations",
-    "generation/native-validation-records",
-    "generation/exports",
-    "data-asset-compositions",
-    "official-acquisitions",
-    "cluster-model-qualifications",
-    "cluster-external-models",
-    "capture",
-)
+from local_platform.persistence.file_paths import FILE_ROOTS, private_file
+
 DOCUMENT_DIRS = {"plans", "jobs", "keys", "dataset-bindings", "dataset-deletions"}
 DOCUMENT_NAMES = {"source-families.json", "source-family-aliases.json", "archived-plans.json", "dataset-pins.json"}
 
@@ -47,18 +26,6 @@ def object_path(vault, digest):
     if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
         raise ValueError("Invalid content digest")
     return vault / "objects" / digest[:2] / digest[2:]
-
-
-def private_file(name):
-    name = name.lower()
-    return (
-        any(
-            word in name
-            for word in ("credential", "bearer-token", "auth-token", "access-token", "auth_token", "worker-token")
-        )
-        or name in {"token", "secret", ".env", "process-registry.json", "processes.json"}
-        or name.endswith(("-private.json", "_private.json", ".key", ".pem", ".lock", ".pid"))
-    )
 
 
 def walk_sources(root):

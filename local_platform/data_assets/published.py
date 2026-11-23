@@ -386,11 +386,14 @@ class PublishedDatasetAssets:
                 refs.append({"kind": "active_data_asset_check", "id": dataset_id})
             return refs
 
+    @staticmethod
+    def deleted_state():
+        return canonical({"availability": "MISSING", "current_availability": "MISSING", "integrity": "FAILED",
+                          "readability": "FAILED", "observed_at": now(), "file_count": 0, "errors": ["托管数据集已删除"]})
+
     def after_deleted(self, dataset_id):
         with self.lock, self.data_assets.repository.transaction() as db:
-            state = {"availability": "MISSING", "current_availability": "MISSING", "integrity": "FAILED",
-                     "readability": "FAILED", "observed_at": now(), "file_count": 0, "errors": ["托管数据集已删除"]}
-            db.execute("UPDATE managed_bindings SET current_state=? WHERE dataset_id=?", (canonical(state), dataset_id))
+            db.execute("UPDATE managed_bindings SET current_state=? WHERE dataset_id=?", (self.deleted_state(), dataset_id))
 
     def release_deleted_references(self, dataset_id):
         # Retired resource synthesis can leave dataset-owned instance pins.

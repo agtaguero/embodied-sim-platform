@@ -1,5 +1,6 @@
 """Durable fixed-release acquisition with independent raw-file and check bindings."""
 from __future__ import annotations
+from local_platform.persistence.business_queue import notify_submission
 import fcntl
 import hashlib
 import json
@@ -156,7 +157,7 @@ class OfficialAcquisitionService:
             db.execute('INSERT INTO acquisition_operations VALUES (?,?,?,?,?)',
                 (record['id'],key,digest(spec),spec['version_id'],canonical(record)))
             db.execute('INSERT INTO external_references VALUES (?,?,?)',(spec['version_id'],'OFFICIAL_ACQUISITION',record['id']))
-        self.queue.put(record['id'])
+        notify_submission(self.queue, record['id'], self.capacity)
         return self._public(record)
 
     def cancel(self, operation_id):
@@ -186,7 +187,7 @@ class OfficialAcquisitionService:
                 raise HTTPException(409,'累计时间预算已耗尽；预算及已传输字节不会在重试时重置')
             record = self._save(db,record,status='QUEUED',error=None)
             db.execute('INSERT INTO external_references VALUES (?,?,?) ON CONFLICT DO NOTHING',(record['version_id'],'OFFICIAL_ACQUISITION',operation_id))
-        self.queue.put(operation_id)
+        notify_submission(self.queue, operation_id, self.capacity)
         return self._public(record)
 
     def check(self, version_id):

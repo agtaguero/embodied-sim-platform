@@ -72,6 +72,9 @@ def mount_model_api(app, manager, robotwin_models, robocasa_models):
             if folder.is_symlink() or folder.resolve().parent != (manager.directory / "models").resolve():
                 raise ValueError("模型目录无效")
             path = artifact_path(folder, name)
+            files = getattr(manager, "domain_files", None)
+            if files is not None and not files.hydrate(path):
+                raise HTTPException(409, "模型产物缺失")
         except ValueError as exc:
             raise HTTPException(404, str(exc)) from exc
         if not path.is_file() or path.stat().st_size > 1024 * 1024:

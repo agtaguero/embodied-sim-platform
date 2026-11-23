@@ -30,10 +30,11 @@ class TaskRepository:
             raise KeyError("Task does not exist")
         return row
 
-    def for_attempt(self, attempt_id):
+    def for_attempt(self, attempt_id, *, lock=True):
+        suffix = " FOR UPDATE OF t" if lock else ""
         row = self.db.execute(
             """SELECT t.* FROM tasks t JOIN task_attempts a ON t.id=a.task_id
-            WHERE a.attempt_id=%s FOR UPDATE OF t""",
+            WHERE a.attempt_id=%s""" + suffix,
             (attempt_id,),
         ).fetchone()
         if row is None:
@@ -143,11 +144,16 @@ class TaskRepository:
             deadline = self.db.execute("SELECT clock_timestamp()+make_interval(secs=>%s)", (seconds,)).fetchone()[0]
             self._count(project, 1)
         else:
-            slot = self.db.execute(
-                """DELETE FROM input_reservations WHERE id=%s AND project_id=%s AND lane=%s AND source_id=%s
+            if parent is None:
+                slot = self.db.execute(
+                    "SELECT * FROM consume_public_input(%s,%s,%s,%s)", (reserve, project, "task:" + scope, source_id)
+                ).fetchone()
+            else:
+                slot = self.db.execute(
+                    """DELETE FROM input_reservations WHERE id=%s AND project_id=%s AND lane=%s AND source_id=%s
                 AND parent_work_id IS NOT DISTINCT FROM %s::uuid AND deadline_at>clock_timestamp()
-                RETURNING deadline_at""", (reserve, project, "task:" + scope, source_id, parent)
-            ).fetchone()
+                    RETURNING deadline_at""", (reserve, project, "task:" + scope, source_id, parent)
+                ).fetchone()
             if slot is None:
                 raise AttemptConflict("QUEUE_DEADLINE_OR_RESERVATION_LOST")
             deadline = slot[0]

@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import signal
 import threading
+import time
 
 from local_platform.cluster_execution.configuration import ClusterConfiguration
 from local_platform.cluster_execution.models import internal_callbacks
@@ -24,6 +25,7 @@ class Orchestrator:
         self.runner = RemoteWorkerRunner(self.service)
         executor.store.claim_scheduler()
         self.service.durable_dispatch = True
+        self.next_inventory = 0.0
 
     @classmethod
     def from_environment(cls):
@@ -47,6 +49,16 @@ class Orchestrator:
                 self.executor.store.note(attempt_id, error=str(exc))
                 logging.getLogger(__name__).exception("Could not request stop for %s", attempt_id)
         self.service.reconcile_once()
+        if time.monotonic() >= self.next_inventory:
+            from psycopg.types.json import Jsonb
+            inventory = self.executor.node_inventory()
+            with self.executor.store.unit_of_work():
+                self.executor.store.db.execute(
+                    "INSERT INTO cluster_observations(namespace,inventory) VALUES(%s,%s) ON CONFLICT(namespace) "
+                    "DO UPDATE SET inventory=excluded.inventory,observed_at=clock_timestamp()",
+                    (self.executor.configuration.namespace, Jsonb(inventory)),
+                )
+            self.next_inventory = time.monotonic() + 30
         for attempt_id in self.executor.store.awaiting_publication():
             attempt = self.executor.store.get(attempt_id)
             try:

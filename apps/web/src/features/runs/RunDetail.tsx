@@ -133,6 +133,18 @@ export function RunDetail({
             <span>{run.task_id}</span>
             <Status status={run.status} />
           </h2>
+          {run.dispatch && (
+            <p>
+              队列状态 {run.dispatch.state} · 排队截止 {new Date(run.dispatch.queue_deadline_at).toLocaleString()}
+              {run.dispatch.reason && <> · {run.dispatch.reason}</>}
+              {run.dispatch.task_ids.map((id) => (
+                <span key={id}>
+                  {' '}
+                  · <a href={`/api/v2/tasks/${encodeURIComponent(id)}/events`}>任务事件 {id}</a>
+                </span>
+              ))}
+            </p>
+          )}
         </div>
         <div className="detail-actions">
           {isActive(run) && (

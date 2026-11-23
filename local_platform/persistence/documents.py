@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from hashlib import sha256
 import threading
 
@@ -11,6 +11,7 @@ from .postgres import connect, require_schema
 
 class PostgresDocuments:
     def __init__(self, credential):
+        self.credential = credential
         self.db = connect(credential)
         self.lock = threading.RLock()
         try:
@@ -27,6 +28,16 @@ class PostgresDocuments:
                 raise RuntimeError("Domain writes are frozen")
             self.db.execute("SELECT pg_advisory_xact_lock(hashtextextended('generation-documents',943))")
             yield
+
+    @contextmanager
+    def dataset_access(self, identifier, *, exclusive):
+        # Each reader owns a separate session. Closing its connection releases the
+        # advisory lock even when the process exits halfway through an export.
+        with closing(connect(self.credential)) as db:
+            command = ("SELECT pg_try_advisory_lock(hashtextextended(%s,7294))" if exclusive
+                       else "SELECT pg_advisory_lock_shared(hashtextextended(%s,7294))")
+            result = db.execute(command, (identifier,)).fetchone()[0]
+            yield bool(result) if exclusive else True
 
     def read(self, namespace, name, limit):
         with self.lock:

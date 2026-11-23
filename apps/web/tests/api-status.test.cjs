@@ -26,3 +26,37 @@ test('all response types request authentication before callers consume a 401 bod
  assert.deepEqual(events,Array(3).fill('sim-platform:auth-required'))
  assert.deepEqual(bodies,['json','blob','malformed'])
 })
+
+test('a reloaded tab resends its unacknowledged command key and clears it after reading the receipt', async () => {
+  const { webcrypto } = require('node:crypto')
+  const saved = new Map()
+  const sent = []
+  const sessionStorage = {
+    getItem: (key) => saved.get(key) || null,
+    setItem: (key, value) => saved.set(key, value),
+    removeItem: (key) => saved.delete(key),
+  }
+  const code = ts.transpileModule(fs.readFileSync(require('./source-files.cjs').sourceFile('api.ts'), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText
+  function replica(loseResponse) {
+    const module = { exports: {} }
+    const fetch = async (_, init) => {
+      sent.push(init.headers['idempotency-key'])
+      if (loseResponse) throw new TypeError('connection closed after commit')
+      return { ok: true, status: 201, json: async () => ({ id: 'fixed' }) }
+    }
+    vm.runInNewContext(code, { module, exports: module.exports, fetch, Error, Headers,
+      TextEncoder, crypto: webcrypto, window: { sessionStorage } })
+    return (key, body) => module.exports.api('/protocol-plans', {
+      method: 'POST', headers: { 'Idempotency-Key': key }, body: JSON.stringify({ name: body }),
+    })
+  }
+  await assert.rejects(replica(true)('first', 'private name'), /connection closed/)
+  assert.equal(saved.size, 1)
+  assert.ok(!JSON.stringify([...saved]).includes('private name'))
+  assert.equal((await replica(false)('after-reload', 'private name')).id, 'fixed')
+  assert.equal(saved.size, 0)
+  await replica(false)('new', 'private name')
+  assert.deepEqual(sent, ['first', 'first', 'new'])
+})

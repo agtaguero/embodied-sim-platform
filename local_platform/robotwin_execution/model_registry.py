@@ -9,6 +9,7 @@ not a completed native policy episode or a benchmark score.
 """
 from __future__ import annotations
 
+from local_platform.persistence.business_queue import notify_submission
 from local_platform.native.source_identity import execution_sources
 import argparse
 import numpy as np
@@ -227,7 +228,7 @@ class RoboTwinModelRegistry(NativeModelRegistry):
                 model.update(status="BLOCKED", validation_stage="installation", error=str(exc), finished_at=now())
             self.models._save("models", model)
             if model["status"] == "VALIDATING":
-                self.queue.put(identifier)
+                notify_submission(self.queue, identifier, self.compute_lock)
             return model
 
 

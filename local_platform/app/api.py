@@ -18,6 +18,8 @@ def mount_platform_api(app, manager, generation):
 
     @app.get("/api/health")
     def health():
+        if getattr(manager.compute_lock, "public_admission", False) is True:
+            return {"status": "ok", "version": VERSION, "mode": "cluster"}
         return {"status": "ok", "version": VERSION, "mode": "local", "data_dir": str(manager.directory)}
 
 
@@ -47,6 +49,8 @@ def mount_platform_api(app, manager, generation):
 
     @app.put("/api/settings")
     def update_settings(settings: SettingsUpdate):
+        if getattr(manager.compute_lock, "public_admission", False) is True:
+            raise HTTPException(409, "集群运行环境由部署方的镜像与 profile 配置")
         generation_runtimes = {"generation-maniskill", "generation-mujoco", "generation-isaacsim"}
         allowed = set(ACTIVE_BENCHMARKS) | generation_runtimes
         for name, setting in settings.runtimes.items():

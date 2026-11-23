@@ -25,6 +25,10 @@ class ConcurrentServiceGate:
     def claim(self, capacity, recover):
         if capacity is None:
             raise RuntimeError('Native service requires the application resource pool')
+        if getattr(capacity, "public_admission", False) is True:
+            capacity.check_writable()
+            yield None
+            return
         capacity.assert_owner()
         if self.current.get() is not None:
             raise HTTPException(409, '同一请求不能嵌套原生作业')

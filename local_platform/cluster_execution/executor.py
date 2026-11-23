@@ -611,12 +611,11 @@ class ClusterExecutor(AttemptProtocol):
             time.sleep(poll_seconds)
 
     def snapshot(self):
-        snapshot = {"backend": "kubernetes", "namespace": self.configuration.namespace,
-                "control_plane_replicas": 1, "attempts": self.store.list(),
-                "profiles": [{"id": profile.id, "profile_sha256": profile.sha256,
-                              "image": profile.image, "handlers": list(profile.handlers),
-                              "resources": profile.resources.to_dict()}
-                             for profile in self.configuration.profiles.values()]}
+        return {**self.configured_snapshot(), **self.node_inventory(),
+                "control_plane_replicas": 1, "attempts": self.store.list()}
+
+    def node_inventory(self):
+        snapshot = {}
         try:
             snapshot["nodes"] = [{"name": node.get("metadata", {}).get("name"),
                 "ready": any(condition.get("type") == "Ready" and condition.get("status") == "True"

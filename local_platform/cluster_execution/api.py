@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import Header, HTTPException
+from fastapi import Header, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from .models import AttemptConflict, AttemptFenced, ClusterUnavailable, ObservationPending, PodAlreadyBound, ResultConflict
@@ -89,6 +89,10 @@ def mount_versioned_tasks(app, task_store, freeze, *, orchestrated_stop=False):
     def versioned_task(task_id: UUID):
         return invoke(task_store().task_detail, str(task_id), project="default")
 
+    @app.get('/api/v2/tasks/{task_id}/events')
+    def task_events(task_id: UUID, cursor: int = Query(default=0, ge=0), limit: int = Query(default=100, ge=1, le=500)):
+        return invoke(task_store().task_events, str(task_id), project="default", cursor=cursor, limit=limit)
+
     @app.post('/api/v2/tasks/{task_id}/cancel', status_code=202)
     def versioned_cancel(task_id: UUID, body: TaskCommand, idempotency_key: str = Header(min_length=1, max_length=128)):
         return invoke(task_store().request_cancel, str(task_id), project="default", actor="team",
@@ -124,7 +128,7 @@ def mount_worker_callbacks(app, prefix, callbacks, *, internal=False):
         return reply(callbacks().publish, attempt_id, body, authorization, result=body.result)
 
 
-def mount_cluster_execution_api(app, service, *, history_credential=None):
+def mount_cluster_execution_api(app, service, *, history_credential=None, split=False):
     def available():
         if service is None:
             raise HTTPException(503, '尚未配置 Kubernetes 资源池')
@@ -141,7 +145,8 @@ def mount_cluster_execution_api(app, service, *, history_credential=None):
         profile = cluster.profile_for(body.handler, route=body.scope)
         return cluster.executor.frozen_request(handler=body.handler, payload=body.payload, profile_id=profile.id)
 
-    mount_versioned_tasks(app, task_store, freeze)
+    if not split:
+        mount_versioned_tasks(app, task_store, freeze)
 
     @app.get('/api/cluster-execution')
     def snapshot():
@@ -162,4 +167,5 @@ def mount_cluster_execution_api(app, service, *, history_credential=None):
     def cancel(attempt_id: str):
         return invoke(available().executor.cancel, attempt_id)
 
-    mount_worker_callbacks(app, '/api/cluster-execution/attempts', lambda: available().executor)
+    if not split:
+        mount_worker_callbacks(app, '/api/cluster-execution/attempts', lambda: available().executor)

@@ -1,4 +1,5 @@
 """Supervised registration for the three fixed public checkpoints, without ML imports."""
+from local_platform.persistence.business_queue import notify_submission
 import json
 import queue
 import subprocess
@@ -124,7 +125,7 @@ class PretrainedControl:
             model = dict(manifest, status="VALIDATING", manifest_sha256=digest(manifest), validation=None,
                          validation_stage="queued", error=None)
             self.models._save("models", model)
-            self.queue.put(identifier)
+            notify_submission(self.queue, identifier, self.compute_lock)
             return model
 
     def start(self):

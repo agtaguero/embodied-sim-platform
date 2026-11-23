@@ -7,6 +7,7 @@ from pathlib import Path
 
 from psycopg import sql
 from .postgres import connect, require_schema
+from .domain import DOMAIN_FILES
 
 
 def grant_api_role(credential, role):
@@ -16,6 +17,13 @@ def grant_api_role(credential, role):
         "SELECT ON schema_migrations,domain_authority,business_work,business_events,tasks,task_attempts,remote_runs,remote_attempts,"
         "remote_pods,queue_limits,publications,execution_intents,submissions,worker_leases,observed_pods,task_events,outbox,result_candidates,"
         "remote_model_qualifications,remote_external_validations,historical_attempts,historical_records",
+        "SELECT ON domain_documents,generation_plans,generation_jobs,execution_pools,domain_artifact_paths,retained_domain_files,cluster_observations",
+        "EXECUTE ON FUNCTION bind_domain_artifact(text,text,uuid,bigint,text,text,uuid,bigint),retire_resource_blob(text,text,uuid,bigint)",
+        "EXECUTE ON FUNCTION inherit_generation_member(text,text,text,text)",
+        "INSERT(namespace,name,contents,sha256),UPDATE(contents,sha256) ON domain_documents",
+        "SELECT,INSERT ON generation_log_lines,generation_log_heads",
+        "UPDATE(last_cursor,bytes) ON generation_log_heads",
+        "EXECUTE ON FUNCTION stage_public_input(text,text),consume_public_input(uuid,text,text,text),release_public_input(uuid)",
         "UPDATE(singleton) ON domain_authority",
         "UPDATE(queued) ON queue_limits",
         "INSERT ON tasks,submissions,task_events,outbox,worker_leases,result_candidates",
@@ -34,6 +42,35 @@ def grant_api_role(credential, role):
     )
     with closing(connect(credential)) as db, db.transaction():
         require_schema(db)
+        for domain in DOMAIN_FILES:
+            schema = sql.Identifier("sim_" + domain)
+            principal = sql.Identifier(role)
+            db.execute(sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(schema, principal))
+            db.execute(sql.SQL("GRANT SELECT ON ALL TABLES IN SCHEMA {} TO {}").format(schema, principal))
+            db.execute(sql.SQL("GRANT USAGE ON ALL SEQUENCES IN SCHEMA {} TO {}").format(schema, principal))
+        # The domain commands retain their own validation and immutable-record constraints.
+        # Execution leases, observed identities, qualification proofs and publications are
+        # in sim_platform and outside the public domain writer's table list.
+        domain_tables = {
+            "runs": "runs logs idempotency evaluation_plans evaluation_batches benchmark_batches evaluation_deletions native_list_versions "
+                    "resource_evaluation_archives protocol_executions protocol_case_attempts protocol_task_attempts",
+            "protocols": "records idempotency evaluation_deletions",
+            "compositions": "plans sources runs",
+            "models": "models",
+            "model_registry": "metadata families versions deployments",
+            "external_validations": "jobs",
+            "assets": "assets versions parents external_references family_splits official_registrations idempotency "
+                      "managed_bindings rollout_bindings acquisition_operations official_bindings composition_operations",
+            "resources": "resources versions resource_references resource_external_references resource_deletions "
+                         "resource_file_checks resource_byte_objects resource_byte_gc resource_byte_scan_cursor",
+            "batches": "batches claims commands batch_search",
+        }
+        for family in ("robodojo", "maniskill", "simpler", "robotwin_serial", "robocasa_serial", "libero"):
+            domain_tables["runs"] += " " + " ".join(family + "_" + name for name in (
+                "executions", "execution_keys", "stream_runs", "attempt_state", "list_definitions", "list_results"))
+        for domain, tables in domain_tables.items():
+            names = sql.SQL(",").join(sql.Identifier("sim_" + domain, table) for table in tables.split())
+            db.execute(sql.SQL("GRANT INSERT,UPDATE,DELETE ON {} TO {}").format(names, sql.Identifier(role)))
         for privilege in privileges:
             db.execute(sql.SQL("GRANT " + privilege + " TO {}").format(sql.Identifier(role)))
 

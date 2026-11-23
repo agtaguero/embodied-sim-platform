@@ -68,15 +68,27 @@ def evidence_context(data_root):
     return result
 
 
-def read_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None):
+def read_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None, records=None, domain_files=None):
     """None means absent; an invalid local record must not revive a legacy gate."""
     root = Path(data_root) / 'generation'
+
+    def retained(path):
+        if records is not None and records.exists(path):
+            return records.read(path)
+        if domain_files is not None and not domain_files.hydrate(path):
+            raise FileNotFoundError(path.name)
+        if not path.exists():
+            raise FileNotFoundError(path.name)
+        return read_json(path)
+
     try:
         path = index_path(data_root, recipe_id) if job_id is None else safe_path(root / 'native-validation-records', job_id + '.json')
-        if not path.exists():
+        try:
+            first = retained(path)
+        except FileNotFoundError:
             return None
-        index = read_json(path) if job_id is None else {'job_id':job_id}
-        record = read_json(safe_path(root / 'native-validation-records', index['job_id'] + '.json'))
+        index = first if job_id is None else {'job_id':job_id}
+        record = retained(safe_path(root / 'native-validation-records', index['job_id'] + '.json')) if job_id is None else first
         if not isinstance(record, dict):
             return {}
         if (record.get('schema_version') != 'native-generation-validation.v1'
@@ -88,10 +100,15 @@ def read_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None):
         if identity_sha256 is not None and record['identity_sha256'] != identity_sha256:
             return {}  # No need to read old payloads for an obsolete execution identity.
         verify_code_identity(record['export']['verification']['export_code_sha256'])
-        manifest = read_manifest(safe_path(Path(data_root) / 'datasets', record['dataset_id']))
+        dataset = safe_path(Path(data_root) / 'datasets', record['dataset_id'])
+        if domain_files is not None and not domain_files.hydrate(dataset / 'manifest.json'):
+            return {}
+        manifest = read_manifest(dataset)
         export = record['export']
-        metadata = read_json(safe_path(root / 'exports', export['id'] + '.json'))
+        metadata = retained(safe_path(root / 'exports', export['id'] + '.json'))
         archive = safe_path(root / 'exports', export['id'] + '.zip')
+        if domain_files is not None and not domain_files.hydrate(archive):
+            return {}
         if (manifest['sha256'] != record['dataset_sha256']
                 or manifest.get('generation_id') != record['job_id']
                 or manifest.get('plan_sha256') != record['plan_sha256']
@@ -104,6 +121,14 @@ def read_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None):
         return {}
 
 
+def service_evidence(service, recipe_id, identity, *, job_id=None):
+    options = {"job_id": job_id} if job_id is not None else {}
+    files = getattr(service, "domain_files", None)
+    if files is not None:
+        options.update(records=service.records, domain_files=files)
+    return read_evidence(service.manager.directory, recipe_id, identity, **options)
+
+
 class NativeValidationMixin:
     def _publish_native_validation(self, record):
         # Caller owns the service lock. Per-job evidence is immutable; a retry
@@ -111,13 +136,29 @@ class NativeValidationMixin:
         records = self.root / 'native-validation-records'
         records.mkdir(exist_ok=True)
         path = safe_path(records, record['job_id'] + '.json')
+        index = index_path(self.manager.directory, record['recipe_id'])
+        pointer = {'job_id':record['job_id'], 'record_sha256':record['sha256']}
+        if getattr(self, "domain_files", None) is not None:
+            with self.records.transaction():
+                if self.records.exists(path):
+                    previous = self.records.read(path)
+                elif self.domain_files.hydrate(path):
+                    previous = read_json(path)
+                else:
+                    previous = None
+                if previous is not None and previous != record:
+                    raise HTTPException(409, '已有验收记录不同，请提交新的原生验收作业')
+                self.records.write(path, record)
+                self.records.write(index, pointer)
+                self._update(record['job_id'], native_validation={key:record[key] for key in
+                             ('status','accepted_episodes','target_episodes','recorded_at','dataset_id')})
+            return
         if path.exists():
             if read_json(path) != record:
                 raise HTTPException(409, '已有验收记录不同，请提交新的原生验收作业')
         else:
             atomic_json(path, record)
-        atomic_json(index_path(self.manager.directory, record['recipe_id']),
-                    {'job_id':record['job_id'], 'record_sha256':record['sha256']})
+        atomic_json(index, pointer)
         self._update(record['job_id'], native_validation={key:record[key] for key in
             ('status','accepted_episodes','target_episodes','recorded_at','dataset_id')})
 
@@ -152,7 +193,15 @@ class NativeValidationMixin:
                     or manifest.get('native_success_verified') is not True
                     or manifest.get('accepted_episodes') != job['accepted_episodes']):
                 raise HTTPException(409, '原生验收作业与发布数据身份不一致')
-            completion = read_json(self._job_dir(job_id) / 'completion.json')
+            completion_path = self._job_dir(job_id) / 'completion.json'
+            files = getattr(self, "domain_files", None)
+            record_path = self._resource("job-completions", job_id)
+            if files is not None and self.records.exists(record_path):
+                completion = self.records.read(record_path)
+            else:
+                if files is not None and not files.hydrate(completion_path):
+                    raise HTTPException(409, '原生验收缺少执行完成记录')
+                completion = read_json(completion_path)
             if not isinstance(completion, dict):
                 raise HTTPException(409, '原生验收完成记录无效')
             if (completion.get('plan_sha256') != plan['sha256']
@@ -188,7 +237,7 @@ class NativeValidationMixin:
                             or len(shape) != 2 or shape[0] != metadata['T'] + 1 or shape[1] < 1):
                         raise HTTPException(409, '状态观测配方缺少逐帧策略状态向量')
                 frames += metadata['T']
-            existing = read_evidence(self.manager.directory, plan['recipe']['id'], plan['recipe']['identity_sha256'], job_id=job_id)
+            existing = service_evidence(self, plan['recipe']['id'], plan['recipe']['identity_sha256'], job_id=job_id)
             if existing is not None:
                 if not existing:
                     raise HTTPException(409, '已有验收证据无法读回，请提交新的原生验收作业')

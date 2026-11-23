@@ -7,25 +7,43 @@ from urllib.parse import quote
 from fastapi import Header, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from local_platform.runs.media_api import MAX_PREVIEW_BYTES, VIDEO_NAME, artifact_path, read_manifest
+from local_platform.persistence.business_queue import with_dispatch_receipt
 from .models import RunCreate
 from .presentation import native_attempt_path, present_native_run, present_run
 from .robocasa_evidence import robocasa_video_response
 from .robocasa_observations import observations
 
 
-def mount_run_queries(app, store, directory):
+def restore_archived_episodes(files, directory, run):
+    if (files is not None and run.get("source_kind") == "robocasa_serial_native" and
+            run["status"] != "queued" and not (run.get("result") or {}).get("cases")):
+        native = directory / run["id"] / "native"
+        files.hydrate(native / "request.json")
+        files.hydrate(native / "evals_1.5" / "pretrain", tree=True)
+
+
+def mount_run_queries(app, store, directory, *, domain_files=None, capacity=None):
     @app.get("/api/runs")
     def runs(page: int = Query(default=1, ge=1), page_size: int = Query(default=200, ge=1, le=200),
              status: Literal["all", "queued", "running", "succeeded", "failed", "cancelled"] = "all",
              query: str = Query(default="", max_length=300)):
         records = store().page(page, page_size, status, query)
         root = directory / "runs"
+        for row in records["items"]:
+            restore_archived_episodes(domain_files, root, row)
         return {**records, "items": [present_native_run(row, root) for row in records["items"]]}
 
 
     @app.get("/api/runs/{run_id}")
     def run(run_id: str):
-        return present_run(store().get(run_id), directory / "runs")
+        record = store().get(run_id)
+        restore_archived_episodes(domain_files, directory / "runs", record)
+        if domain_files is not None and record.get("source_kind") == "protocol_cases":
+            for episode in (record.get("result") or {}).get("episodes") or []:
+                trace = (episode.get("trace") or {}).get("path") if isinstance(episode, dict) else None
+                if isinstance(trace, str) and trace not in {".", ".."} and "/" not in trace and chr(92) not in trace:
+                    domain_files.hydrate(directory / "runs" / record["id"] / trace)
+        return with_dispatch_receipt(present_run(record, directory / "runs"), capacity, "run")
 
 
     @app.get("/api/runs/{run_id}/logs")
@@ -34,13 +52,15 @@ def mount_run_queries(app, store, directory):
 
 
 def mount_runs_api(app, manager):
-    mount_run_queries(app, lambda: manager.store, manager.directory)
+    domain_files = getattr(manager, "domain_files", None)
+    mount_run_queries(app, lambda: manager.store, manager.directory, domain_files=domain_files,
+                      capacity=getattr(manager, "compute_lock", None))
 
     @app.post("/api/runs", status_code=202)
     def submit(spec: RunCreate, idempotency_key: str | None = Header(default=None)):
         if spec.model_id is not None or spec.purpose == "model_evaluation" or spec.policy_id == "registered_model":
             raise HTTPException(422, "模型评测请通过固定方案冻结执行；运行接口仅用于环境检查")
-        return manager.submit(spec, idempotency_key)
+        return with_dispatch_receipt(manager.submit(spec, idempotency_key), getattr(manager, "compute_lock", None), "run")
 
 
     @app.delete("/api/runs/{run_id}")
@@ -67,6 +87,7 @@ def mount_runs_api(app, manager):
                     return RedirectResponse(f"/api{path}/cases/{quote(case['case_id'], safe='')}/videos/agentview_left")
             raise HTTPException(404, "此回合没有已发布录像")
         try:
+            restore_archived_episodes(domain_files, manager.directory / "runs", run)
             return robocasa_video_response(manager.directory / "runs" / run_id, run, task_id, episode_index)
         except (ValueError, OSError) as exc:
             raise HTTPException(404, "此回合没有可播放的原生录像") from exc
@@ -76,7 +97,7 @@ def mount_runs_api(app, manager):
     def media(run_id: str):
         run = manager.store.get(run_id)
         try:
-            data = read_manifest(manager.directory / "runs" / run_id, run)
+            data = read_manifest(manager.directory / "runs" / run_id, run, domain_files=domain_files)
         except (ValueError, OSError) as exc:
             data = {"mode": run.get("capture_mode", "none"), "status": "error",
                     "frame_count": 0, "clips": [], "error": f"媒体记录不可用：{exc}"}
@@ -89,6 +110,10 @@ def mount_runs_api(app, manager):
         run = manager.store.get(run_id)
         if run.get("source_kind") != "robocasa_serial_native":
             raise HTTPException(404, "本次运行没有 RoboCasa 原生观测")
+        if domain_files is not None:
+            native = manager.directory / "runs" / run_id / "native"
+            domain_files.hydrate(native / "request.json")
+            domain_files.hydrate(native / "observations", tree=True)
         data = observations(manager.directory / "runs" / run_id, run, sequence_index, include_preview=include_preview)
         return JSONResponse(data, headers={"Cache-Control": "private, no-store"})
 
@@ -97,6 +122,11 @@ def mount_runs_api(app, manager):
     def artifact(run_id: str, name: str):
         run = manager.store.get(run_id)
         directory = manager.directory / "runs" / run_id
+        if (domain_files is not None and
+                (name in {"policy-actions.jsonl", "preview.jpg", "media.json", "result.json", "spec.json",
+                          "worker.log", "policy.log"} or VIDEO_NAME.fullmatch(name))):
+            if not domain_files.hydrate(directory / name):
+                raise HTTPException(404, "产物尚未生成")
         if name == "policy-actions.jsonl":
             from local_platform.evaluation.limits import MAX_ACTION_TRACE_BYTES
             trace = ((run.get("result") or {}).get("provenance") or {}).get("action_trace")
@@ -118,7 +148,7 @@ def mount_runs_api(app, manager):
                 raise HTTPException(404, str(exc)) from exc
         if name in {"preview.jpg", "media.json"} or VIDEO_NAME.fullmatch(name):
             try:
-                manifest = read_manifest(directory, run)
+                manifest = read_manifest(directory, run, domain_files=domain_files)
                 allowed = {clip["file"] for clip in manifest["clips"]}
                 if manifest.get("latest_frame"):
                     allowed.add("preview.jpg")

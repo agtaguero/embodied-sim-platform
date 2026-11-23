@@ -59,6 +59,96 @@ type CapacitySnapshot = {
   }>
 }
 
+type ClusterCapacity = {
+  schema_version: 'cluster-admission.v1'
+  status: 'ready' | 'paused'
+  queue_limits: { category: string; name: string; capacity: number; queued: number; queue_wait_seconds: number }[]
+  pools: { id: string; active_capacity: number }[]
+  active: { task_id: string; scope: string; run_id: string; attempt_id: string; state: string }[]
+  waiting: { task_id: string | null; scope: string; run_id: string; queue_deadline_at: string }[]
+  waiting_count: number
+}
+
+function ClusterCapacityView({ value, error }: { value: ClusterCapacity; error: string }) {
+  return (
+    <section className="capacity-panel">
+      <div className="capacity-content">
+        <h2>集群执行容量</h2>
+        {error && <p role="alert">{error}</p>}
+        <p role="status">
+          {value.status === 'ready' ? '接收任务' : '暂停接单'} · 活动 attempt {value.active.length}
+        </p>
+        <table>
+          <caption>排队限额</caption>
+          <thead>
+            <tr>
+              <th>范围</th>
+              <th>已用 / 上限</th>
+              <th>排队期限</th>
+            </tr>
+          </thead>
+          <tbody>
+            {value.queue_limits.map((l) => (
+              <tr key={l.category + l.name}>
+                <td>{l.category === 'global' ? '全局' : '项目 ' + l.name}</td>
+                <td>
+                  {l.queued} / {l.capacity}
+                </td>
+                <td>{l.queue_wait_seconds} 秒</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p>{value.pools.map((p) => p.id.toUpperCase() + ' 活动上限 ' + p.active_capacity).join(' · ')}</p>
+        {value.waiting.length > 0 && (
+          <table>
+            <caption>等待执行</caption>
+            <thead>
+              <tr>
+                <th>业务</th>
+                <th>任务</th>
+                <th>排队截止</th>
+              </tr>
+            </thead>
+            <tbody>
+              {value.waiting.map((v) => (
+                <tr key={v.scope + v.run_id}>
+                  <td>{v.scope}</td>
+                  <td>{v.run_id}</td>
+                  <td>{new Date(v.queue_deadline_at).toLocaleString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {value.active.length > 0 && (
+          <table>
+            <caption>活动任务</caption>
+            <thead>
+              <tr>
+                <th>业务</th>
+                <th>任务</th>
+                <th>Attempt</th>
+                <th>状态</th>
+              </tr>
+            </thead>
+            <tbody>
+              {value.active.map((v) => (
+                <tr key={v.attempt_id}>
+                  <td>{v.scope}</td>
+                  <td>{v.run_id}</td>
+                  <td>{v.attempt_id}</td>
+                  <td>{v.state}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </section>
+  )
+}
+
 class CapacityRequestError extends Error {
   constructor(public status: number) {
     super(
@@ -71,7 +161,10 @@ class CapacityRequestError extends Error {
   }
 }
 
-async function requestCapacity(signal: AbortSignal, configuration?: CapacityConfiguration): Promise<CapacitySnapshot> {
+async function requestCapacity(
+  signal: AbortSignal,
+  configuration?: CapacityConfiguration,
+): Promise<CapacitySnapshot | ClusterCapacity> {
   const response = await fetchApi(`/api/execution-capacity${configuration === undefined ? '' : '/config'}`, {
     method: configuration === undefined ? 'GET' : 'PUT',
     signal,
@@ -81,7 +174,18 @@ async function requestCapacity(signal: AbortSignal, configuration?: CapacityConf
       : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(configuration) }),
   })
   if (!response.ok) throw new CapacityRequestError(response.status)
-  const value = (await response.json()) as CapacitySnapshot
+  const value = (await response.json()) as CapacitySnapshot | ClusterCapacity
+  if (value && 'schema_version' in value) {
+    if (
+      value.schema_version === 'cluster-admission.v1' &&
+      Array.isArray(value.active) &&
+      Array.isArray(value.waiting) &&
+      Array.isArray(value.queue_limits) &&
+      Array.isArray(value.pools)
+    )
+      return value
+    throw new Error('集群准入状态无法读取，请刷新后重试。')
+  }
   if (
     !value ||
     !['ready', 'paused', 'draining', 'unavailable'].includes(value.status) ||
@@ -217,7 +321,9 @@ function CapacityLeases({ active, waiting }: { active: CapacityTask[]; waiting: 
 }
 
 export default function ExecutionCapacityPanel({ refreshToken = 0 }: { refreshToken?: number }) {
-  const [snapshot, setSnapshot] = useState<CapacitySnapshot | null>(null)
+  const [capacity, setSnapshot] = useState<CapacitySnapshot | ClusterCapacity | null>(null)
+  const cluster = capacity && 'schema_version' in capacity ? capacity : null
+  const snapshot = capacity && !('schema_version' in capacity) ? capacity : null
   const [draft, setDraft] = useState<CapacityDraft | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -229,10 +335,11 @@ export default function ExecutionCapacityPanel({ refreshToken = 0 }: { refreshTo
   const readController = useRef<AbortController | null>(null)
   const saveController = useRef<AbortController | null>(null)
 
-  const applySnapshot = useCallback((value: CapacitySnapshot) => {
+  const applySnapshot = useCallback((value: CapacitySnapshot | ClusterCapacity) => {
     setSnapshot(value)
     setUpdatedAt(new Date())
     setLoadError('')
+    if ('schema_version' in value) return
     // A background read must not replace an unsaved choice, including after a conflict.
     const saved = {
       cpuSlots: value.cpu_policy === 'auto' ? 'auto' : String(value.configured_cpu_slots ?? value.cpu_slots ?? ''),
@@ -290,8 +397,8 @@ export default function ExecutionCapacityPanel({ refreshToken = 0 }: { refreshTo
     refreshFromPage()
   }, [refreshToken])
 
-  const busy = !!snapshot && (snapshot.active.length > 0 || snapshot.waiting.length > 0)
-  const paused = snapshot?.status === 'paused'
+  const busy = !!capacity && (capacity.active.length > 0 || capacity.waiting.length > 0)
+  const paused = capacity?.status === 'paused'
   useEffect(() => {
     if (!busy && !paused) return
     const timer = window.setInterval(() => {
@@ -339,6 +446,10 @@ export default function ExecutionCapacityPanel({ refreshToken = 0 }: { refreshTo
     try {
       const value = await requestCapacity(controller.signal, configuration)
       if (controller.signal.aborted) return
+      if ('schema_version' in value) {
+        applySnapshot(value)
+        throw new CapacityRequestError(409)
+      }
       if (value.status !== 'ready' || !value.accepting) throw new CapacityRequestError(503)
       draftRef.current = null
       applySnapshot(value)
@@ -373,6 +484,8 @@ export default function ExecutionCapacityPanel({ refreshToken = 0 }: { refreshTo
   const exclusiveActive = snapshot?.active.some((task) => task.mode === 'exclusive')
   const gpuDevices = snapshot?.gpu_devices ?? []
   const gpuBusy = snapshot?.active.filter((task) => task.mode === 'gpu').length ?? 0
+
+  if (cluster) return <ClusterCapacityView value={cluster} error={loadError} />
 
   return (
     <section className="execution-capacity-panel" aria-labelledby="execution-capacity-title">

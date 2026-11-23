@@ -1,6 +1,7 @@
 """Durable admission jobs using real saved observations and the external V2 wire."""
 from __future__ import annotations
 
+from local_platform.persistence.business_queue import notify_submission
 import hashlib
 import json
 import os
@@ -87,7 +88,7 @@ class ExternalValidations:
                      'started_at': None, 'finished_at': None, 'report': None, 'error': None,
                      'scope': 'protocol_io_only', 'native_task_success_evaluated': False}
             self.db.execute('INSERT INTO jobs VALUES(?,?,?,?)', (value['id'], idempotency_key, digest, json.dumps(value)))
-        self.queue.put(value['id'])
+        notify_submission(self.queue, value['id'], self.capacity)
         return value
 
     def cancel(self, identifier):

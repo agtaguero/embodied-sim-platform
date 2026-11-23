@@ -1,0 +1,162 @@
+"""Original business HTTP contracts on two API replicas with distinct disposable filesystems."""
+
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack, contextmanager
+from dataclasses import asdict, replace
+import json
+import secrets
+import os
+import socket
+import subprocess
+import sys
+import time
+
+import httpx
+
+from fastapi.testclient import TestClient
+import pytest
+
+from local_platform.app.split_api import create_api
+from local_platform.migration.importer import activate
+from tests.control_plane import test_postgres_artifacts as storage
+from tests.control_plane import test_postgres_split as split
+from tests.evaluation.test_protocol_plans import selection
+
+objects = storage.objects
+api_db = split.api_db
+base_rig = split.base_rig
+
+
+@pytest.fixture
+def public_environment(objects, api_db, postgres_credentials, base_rig, tmp_path, monkeypatch):
+    activate(postgres_credentials[0], empty=True)
+    base, path = split.split_config(base_rig, tmp_path)
+    config = replace(base, artifact_backend="s3", volumes=(), controller_input_root=None, controller_output_root=None)
+    doc = asdict(config)
+    doc.update(schema="sim-platform-cluster.v1", profiles=list(doc["profiles"].values()))
+    path.write_text(json.dumps(doc))
+    token = secrets.token_hex(32)
+    for key, value in {
+        "SIM_PLATFORM_DATABASE_CREDENTIAL_FILE": api_db[0],
+        "SIM_PLATFORM_DOMAIN_BACKEND": "postgresql",
+        "SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE": objects[0],
+        "SIM_PLATFORM_ARTIFACT_ALLOW_HTTP": "1",
+        "SIM_PLATFORM_CLUSTER_CONFIG": path,
+        "SIM_PLATFORM_AUTH_TOKEN": token,
+    }.items():
+        monkeypatch.setenv(key, str(value))
+    monkeypatch.delenv("SIM_PLATFORM_ATTEMPT_CREDENTIAL_FILE", raising=False)
+    return {"Authorization": "Bearer " + token}
+
+
+@pytest.fixture
+def public_replicas(public_environment, tmp_path, monkeypatch):
+    with ExitStack() as stack:
+        replicas = []
+        for instance in ("api-a", "api-b"):
+            monkeypatch.setenv("SIM_PLATFORM_DATA", str(tmp_path / instance))
+            replicas.append(stack.enter_context(TestClient(create_api(), headers=public_environment)))
+        yield replicas
+
+
+def test_concurrent_frozen_plan_replays_across_public_replicas(public_replicas, tmp_path):
+    from psycopg.errors import InsufficientPrivilege
+
+    a, b = public_replicas
+    route = "/api/protocol-plans"
+    request = {"name": "跨副本评测", "selection": selection()}
+    key = {"Idempotency-Key": "frozen-plan"}
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        responses = list(workers.map(lambda api: api.post(route, headers=key, json=request), (a, b)))
+    assert [r.status_code for r in responses] == [201, 201], [r.text for r in responses]
+    frozen = responses[0].json()
+    assert responses[1].json() == frozen
+    assert b.get(route + "/" + frozen["id"]).json() == frozen
+    assert a.post(route, headers=key, json={**request, "name": "other"}).status_code == 409
+    assert a.get(route).json()["total"] == 1
+    schema = b.get("/openapi.json").json()["paths"]
+    assert route in schema and "/api/v2/tasks" in schema
+    snapshot = b.get("/api/execution-capacity").json()
+    assert snapshot["budget_scope"] == "cluster_queue" and snapshot["waiting_count"] == 0
+    assert b.app.state.manager.thread is None and b.app.state.generation_batches.ownership is None
+    for name in ("api-a", "api-b"):
+        assert not list((tmp_path / name).rglob("*.sqlite3"))
+        assert not list((tmp_path / name).rglob("*.owner.lock"))
+    for query in ("UPDATE execution_pools SET active_capacity=2", "DELETE FROM publications",
+                  "UPDATE remote_model_qualifications SET model_id=model_id"):
+        with pytest.raises(InsufficientPrivilege):
+            b.app.state.protocol.store.db.execute(query)
+
+
+def test_resource_upload_readback_and_gc_follow_the_declared_version(public_replicas):
+    from tests.resources import test_resource_files as resource
+
+    a, b = public_replicas
+    record = resource.create(a)
+    route = resource.base(record)
+    assert b.get(route).json()["complete"] is False
+    assert resource.put(a, record, b"x" * len(resource.XML)).status_code == 422
+    assert resource.put(a, record).status_code == 200
+    assert resource.put(b, record).status_code == 200
+    reply = b.get(route + "/content", params={"path": "scene.xml"})
+    assert reply.status_code == 200 and reply.content == resource.XML
+    assert reply.headers["etag"] == '"' + resource.declaration("scene.xml", resource.XML)["sha256"] + '"'
+    assert b.post(route + "/checks").json()["status"] == "passed"
+    assert b.get(route + "/content", params={"path": "absent.xml"}).status_code == 404
+    assert a.post("/api/resource-byte-gc/preview").json()["candidates"] == []
+    assert a.app.state.protocol.store.db.execute("SELECT count(*) FROM domain_artifact_paths").fetchone()[0] == 1
+
+
+@contextmanager
+def live_replica(directory, headers):
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        port = listener.getsockname()[1]
+        command = [sys.executable, "-B", "-m", "uvicorn", "local_platform.app.split_api:create_api",
+                   "--factory", "--fd", str(listener.fileno()), "--no-access-log", "--log-level", "warning"]
+        proc = subprocess.Popen(command, env={**os.environ, "SIM_PLATFORM_DATA": str(directory)},
+                                pass_fds=(listener.fileno(),), stdout=subprocess.DEVNULL)
+    try:
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", headers=headers, timeout=10, trust_env=False) as client:
+            deadline = time.monotonic() + 30
+            while proc.poll() is None and time.monotonic() < deadline:
+                try:
+                    if client.get("/readyz", timeout=.5).status_code == 200:
+                        break
+                except httpx.TransportError:
+                    pass
+                time.sleep(.05)
+            else:
+                raise AssertionError("The disposable API did not reach readiness")
+            yield client
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+
+
+def test_public_process_restart_keeps_http_receipts_and_resource_bytes(public_environment, tmp_path):
+    from tests.resources import test_resource_files as resource
+
+    request = {"name": "进程切换", "selection": selection()}
+    key = {"Idempotency-Key": "process-switch"}
+    with live_replica(tmp_path / "process-b", public_environment) as b:
+        with live_replica(tmp_path / "process-a", public_environment) as a:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                replies = list(pool.map(lambda c: c.post("/api/protocol-plans", json=request, headers=key), (a, b)))
+            assert [r.status_code for r in replies] == [201, 201]
+            frozen = replies[0].json()
+            assert replies[1].json() == frozen
+            asset = resource.create(a)
+            assert resource.put(a, asset).status_code == 200
+        with live_replica(tmp_path / "replacement-a", public_environment) as replacement:
+            assert replacement.post("/api/protocol-plans", json=request, headers=key).json() == frozen
+            assert replacement.post("/api/protocol-plans", json={**request,"name":"其他"}, headers=key).status_code == 409
+            for replica in (b, replacement):
+                downloaded = replica.get(resource.base(asset) + "/content", params={"path": "scene.xml"})
+                assert downloaded.status_code == 200 and downloaded.content == resource.XML
+                assert replica.get("/api/protocol-plans").json()["total"] == 1

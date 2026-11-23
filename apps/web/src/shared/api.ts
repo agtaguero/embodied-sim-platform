@@ -105,7 +105,15 @@ export interface RunMediaRecord {
   clips: MediaClip[]
   error?: string | null
 }
+export interface DispatchReceipt {
+  work_id: string
+  state: string
+  reason: string | null
+  queue_deadline_at: string
+  task_ids: string[]
+}
 export interface Run {
+  dispatch?: DispatchReceipt
   id: string
   status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
   benchmark_id: string
@@ -249,12 +257,47 @@ export interface PretrainedModel {
   validation_created_at?: string | null
   validated_installation_matches?: boolean | null
 }
-export async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetchApi(`/api${path}`, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
-  })
-  return readJsonResponse<T>(response)
+async function pendingCommand(path: string, body: BodyInit | null | undefined, proposed: string) {
+  // Keep only the opaque key and a request digest in this tab, including across a reload.
+  let slot = ''
+  let key = proposed
+  try {
+    const signature = JSON.stringify([path, typeof body === 'string' ? body : ''])
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(signature))
+    const fingerprint = Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('')
+    slot = 'sim-platform.pending.' + fingerprint
+    key = window.sessionStorage.getItem(slot) || proposed
+    window.sessionStorage.setItem(slot, key)
+  } catch {
+    // The component still owns its original submission key when browser storage is unavailable.
+  }
+  return {
+    key,
+    accepted() {
+      try {
+        if (slot && window.sessionStorage.getItem(slot) === key) window.sessionStorage.removeItem(slot)
+      } catch {
+        // An accepted command remains replayable with the same key.
+      }
+    },
+  }
+}
+
+export async function api<T>(path: string, options?: RequestInit & { persistSubmission?: boolean }): Promise<T> {
+  const { persistSubmission, ...init } = options || {}
+  const headers: Record<string, string> = { 'content-type': 'application/json' }
+  if (init?.headers) new Headers(init.headers).forEach((value, key) => (headers[key] = value))
+  const proposed =
+    headers['idempotency-key'] || (persistSubmission && init.method === 'POST' ? crypto.randomUUID() : null)
+  const pending =
+    init?.method === 'POST' && proposed && (typeof init.body === 'string' || init.body == null)
+      ? await pendingCommand(path, init.body, proposed)
+      : undefined
+  if (pending) headers['idempotency-key'] = pending.key
+  const response = await fetchApi(`/api${path}`, { ...init, headers })
+  const result = await readJsonResponse<T>(response)
+  pending?.accepted()
+  return result
 }
 
 /** Dispatched on any 401 so the access gate can ask for the token again. */

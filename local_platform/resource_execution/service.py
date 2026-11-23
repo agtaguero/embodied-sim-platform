@@ -60,7 +60,7 @@ class ResourceExecutionService:
             """)
             self.repo.db.commit()
         # Constructors cannot recover records before application ownership.
-        if capacity is not None and capacity.snapshot()['status'] != 'unavailable':
+        if capacity is not None and getattr(capacity, 'public_admission', False) is not True and capacity.snapshot()['status'] != 'unavailable':
             try:
                 with self._gate():
                     pass

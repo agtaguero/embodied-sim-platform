@@ -21,6 +21,26 @@ _owner = ContextVar("business_dispatch_owner", default=None)
 _reservation = ContextVar("input_reservation", default=None)
 
 
+def notify_submission(queue, identifier, capacity):
+    # A public API replica has no dispatch thread. The domain transaction already
+    # notified its durable consumer by inserting the business_work row.
+    if getattr(capacity, "public_admission", False) is not True:
+        queue.put(identifier)
+
+
+def with_dispatch_receipt(value, capacity, lane):
+    if getattr(capacity, "public_admission", False) is not True:
+        return value
+    try:
+        work = BusinessQueue(capacity.store).read(lane, value["id"])["rounds"][-1]
+    except KeyError:
+        return value
+    tasks = [row["task_id"] for row in work["tasks"]]
+    return {**value, "dispatch": {"work_id": work["id"], "state": work["state"], "reason": work["reason"],
+            "queue_deadline_at": work["queue_deadline_at"], "task_ids": tasks},
+            **({"execution_task_id": tasks[0]} if len(tasks) == 1 else {})}
+
+
 def current_work():
     return _work.get()
 
@@ -170,6 +190,8 @@ class BusinessQueue:
     def _reserve(self, lane, source):
         parent = current_work()
         with admission_errors(), self.store.unit_of_work():
+            if parent is None and (lane == "domain:generation" or lane.startswith("task:")):
+                return self.db.execute("SELECT stage_public_input(%s,%s)", (lane, source)).fetchone()[0]
             if parent:
                 item = self.db.execute("SELECT * FROM business_work WHERE id=%s FOR UPDATE", (parent,)).fetchone()
                 if item is None or item["state"] not in {"DISPATCHED", "ACTIVE"} or item["claimed_by"] != current_owner():
@@ -203,7 +225,10 @@ class BusinessQueue:
         finally:
             _reservation.reset(token)
             with self.store.unit_of_work():
-                self.db.execute("SELECT release_input_reservation(%s)", (reservation,))
+                if current_work() is None and (lane == "domain:generation" or lane.startswith("task:")):
+                    self.db.execute("SELECT release_public_input(%s)", (reservation,))
+                else:
+                    self.db.execute("SELECT release_input_reservation(%s)", (reservation,))
 
     def read(self, lane, source):
         with self.store.unit_of_work(read_only=True):

@@ -15,7 +15,8 @@ from local_platform.cluster_execution.models import internal_callbacks
 from local_platform.cluster_execution.ledger.attempt_store import PostgresAttemptStore
 from local_platform.cluster_execution.ledger.postgres_attempts import PostgresAttemptDatabase
 from local_platform.cluster_execution.protocol import AttemptProtocol
-from local_platform.persistence.postgres import credential_path
+from local_platform.persistence.postgres import application_connections, credential_path
+from local_platform.persistence.domain import selected_backend
 from local_platform.persistence.domain_postgres import DomainConnection
 from local_platform.runs.api import mount_run_queries
 from local_platform.runs.repository import Store
@@ -32,6 +33,7 @@ def create_api():
         raise ValueError("The split API requires the internal v1 callback path")
     directory = Path(os.environ["SIM_PLATFORM_DATA"])
     token = load_token(directory)
+    domains = config.artifact_backend == "s3" and selected_backend() == "postgresql"
 
     @asynccontextmanager
     async def lifespan(app):
@@ -46,19 +48,45 @@ def create_api():
                     )
                 )
             )
-            app.state.protocol = AttemptProtocol(store, config)
+            from .public_dispatch import PublicDispatch
+            app.state.protocol = PublicDispatch(store, config) if domains else AttemptProtocol(store, config)
             app.state.artifacts = configured_artifacts(store)
             app.state.protocol.artifacts = app.state.artifacts
             if config.artifact_backend == "s3" and app.state.artifacts is None:
                 raise ValueError("Object-backed execution requires a versioned bucket")
             if app.state.artifacts is not None:
                 stack.callback(app.state.artifacts.objects.close)
-            db = stack.enter_context(closing(DomainConnection(credential, "runs", readonly=True)))
-            app.state.runs = Store(directory, database=db)
-            yield
+            if domains:
+                from local_platform.cluster_execution.service import ClusterService
+                from .factory import _compose
+                directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+                service = ClusterService(app.state.protocol)
+                service.durable_dispatch = True
+                previous_routes = len(app.router.routes)
+                try:
+                    with application_connections(stack):
+                        _compose(directory, external_controller=service, public_app=app)
+                    app.state.runs = app.state.manager.store
+                    app.openapi_schema = None
+                    yield
+                finally:
+                    del app.router.routes[previous_routes:]
+                    app.openapi_schema = None
+            else:
+                db = stack.enter_context(closing(DomainConnection(credential, "runs", readonly=True)))
+                app.state.runs = Store(directory, database=db)
+                yield
 
     app = FastAPI(title="Sim Platform API", version=VERSION, lifespan=lifespan)
+    if domains:
+        from .public_dispatch import serialize_domain_commands
+        serialize_domain_commands(app, credential)
     mount_authentication(app, token)
+    if domains:
+        from .http import mount_local_middleware
+        from local_platform.resource_files.gc_api import ResourceStorageLeaseMiddleware
+        app.add_middleware(ResourceStorageLeaseMiddleware, collector=lambda: app.state.resource_files.gc)
+        mount_local_middleware(app)
 
     def store():
         return app.state.protocol.store
@@ -72,11 +100,13 @@ def create_api():
     mount_artifact_api(app, lambda: app.state.artifacts)
     mount_worker_artifacts(app, lambda: app.state.artifacts)
     mount_worker_callbacks(app, "/internal/v1/attempts", lambda: app.state.protocol, internal=True)
-    mount_run_queries(app, lambda: app.state.runs, directory)
+    if not domains:
+        mount_run_queries(app, lambda: app.state.runs, directory)
 
-    @app.get("/api/cluster-execution/attempts/{attempt_id}")
-    def get_attempt(attempt_id: str):
-        return invoke(store().attempt_detail, attempt_id)
+    if not domains:
+        @app.get("/api/cluster-execution/attempts/{attempt_id}")
+        def get_attempt(attempt_id: str):
+            return invoke(store().attempt_detail, attempt_id)
 
     @app.get("/livez")
     def live():

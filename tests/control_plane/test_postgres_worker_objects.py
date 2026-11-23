@@ -172,6 +172,10 @@ def test_worker_object_inputs_and_publication_without_shared_controller_disk(
             data = tmp_path / "pod-output"
             data.mkdir()
             (data / "episode.json").write_bytes(b'{"answer":42}')
+            if not cancel:
+                from types import SimpleNamespace
+                from tests.generation.test_generation_dataops import dataset
+                dataset(SimpleNamespace(root=tmp_path / "generator", datasets=data / "datasets"))
             result = _sealed_completion(
                 data,
                 {"cleanup_complete": True, "status": "succeeded"},
@@ -209,6 +213,13 @@ def test_worker_object_inputs_and_publication_without_shared_controller_disk(
             standby.reconcile_once()
             standby.reconcile_once()
             saved = api.get(task["status_url"], headers=public).json()
+            events_url = task["status_url"] + "/events"
+            page = api.get(events_url, headers=public, params={"limit": 1}).json()
+            assert len(page["events"]) == 1
+            next_page = api.get(events_url, headers=public, params={"cursor": page["cursor"]}).json()
+            assert next_page["events"] and min(e["event_id"] for e in next_page["events"]) > page["cursor"]
+            assert api.get(events_url, headers=public, params={"cursor": next_page["cursor"]}).json()["events"] == []
+
             assert saved["current_attempt_id"] == aid and len(saved["attempts"]) == 1
             assert saved["status"] == ("CANCELLED" if cancel else "SUCCEEDED"), saved
             with standby.executor.store.unit_of_work(read_only=True):
@@ -223,3 +234,43 @@ def test_worker_object_inputs_and_publication_without_shared_controller_disk(
                 assert (
                     tmp_path / "controller-B" / "object-cache" / artifact / str(revision) / "episode.json"
                 ).read_bytes() == b'{"answer":42}'
+
+        # Both public processes use the restricted API credential and empty, disjoint caches.
+        from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
+
+        monkeypatch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(api_db[0]))
+        monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "postgresql")
+        monkeypatch.delenv("SIM_PLATFORM_ATTEMPT_CREDENTIAL_FILE")
+        monkeypatch.setenv("SIM_PLATFORM_DATA", str(tmp_path / "public-A"))
+        with TestClient(create_api(), headers=public) as first:
+            handle = RemoteHandle(RemoteWorkerRunner(first.app.state.cluster_execution),
+                                  first.app.state.protocol.store.get(aid))
+            if cancel:
+                from local_platform.cluster_execution.models import ClusterExecutionError
+                with pytest.raises(ClusterExecutionError, match="cancelled"):
+                    handle.wait(timeout=2)
+                return
+            verified = handle.wait(timeout=2)
+            run, _ = first.app.state.manager.store.create({"purpose": "environment_smoke_test"}, {}, None)
+            verified.copy_file("episode.json", tmp_path / "public-A" / "runs" / run["id"] / "result.json")
+            generation = first.app.state.generation
+            verified.copy_tree("datasets/example", generation.datasets / "example")
+            monkeypatch.setenv("SIM_PLATFORM_DATA", str(tmp_path / "public-B"))
+            with TestClient(create_api(), headers=public) as second:
+                artifact_url = "/api/runs/" + run["id"] + "/artifacts/result.json"
+                downloaded = second.get(artifact_url)
+                assert downloaded.status_code == 200 and downloaded.content == b'{"answer":42}'
+                url = "/api/datasets/example"
+                assert second.get(url).json()["accepted_episodes"] == 1
+                assert [m["id"] for m in second.get("/api/datasets").json()["items"]] == ["example"]
+                preview = first.get(url + "/deletion-preview").json()
+                assert second.get(url + "/deletion-preview").json() == preview
+                assert preview["can_delete"] and preview["file_count"] == 3
+                with generation._export_lease("example"):
+                    assert second.get(url + "/deletion-preview").json()["can_delete"] is False
+                body = {"preview_sha256": preview["preview_sha256"], "confirm_dataset_id": "example"}
+                assert second.request("DELETE", url, json=body).status_code == 200
+                assert first.get(url).status_code == 404
+                assert first.get("/api/datasets").json()["items"] == []
+                assert first.get(route).status_code == 200
+                assert first.app.state.protocol.store.db.execute("SELECT count(*) FROM publications").fetchone()[0] == 1

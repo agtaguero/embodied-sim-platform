@@ -1,6 +1,7 @@
 """Durable local generation jobs and independent dataset publication."""
 from __future__ import annotations
 
+from local_platform.persistence.business_queue import notify_submission
 from datetime import datetime, timezone
 from functools import partial
 import hashlib
@@ -31,7 +32,7 @@ from local_platform.generation_control.outcomes import candidate_counts
 from local_platform.generation.exports import DatasetExportMixin
 from local_platform.generation_control.dataset_lifecycle import DatasetLifecycleMixin
 from local_platform.generation.catalog_snapshot import CatalogSnapshot
-from local_platform.generation.native_validation import NativeValidationMixin
+from local_platform.generation.native_validation import NativeValidationMixin, service_evidence
 from local_platform.generation.worker import ROOT, code_identity
 from local_platform.native.environment import allowed_environment
 from local_platform.native.supervised_process import SupervisedProcess
@@ -89,6 +90,11 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         self._catalog_snapshot = CatalogSnapshot(self.catalog)
         self.root = Path(manager.directory) / "generation"
         self.records = GenerationRecords.from_environment(self.root)
+        self.domain_files = getattr(manager, "domain_files", None)
+        self.journal = None
+        if self.domain_files is not None and self.records.database is not None:
+            from .journal import GenerationJournal
+            self.journal = GenerationJournal(self.records.database, self.domain_files)
         self.datasets = Path(manager.directory) / "datasets"
         self._job_options = ReadCache(max_entries=4096)
         self._source_options = ReadCache(max_entries=4096)
@@ -125,7 +131,6 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         if cluster is not None:
             from local_platform.cluster_execution.runner import RemoteWorkerRunner
             from local_platform.generation.catalog import recipe_definitions
-            from local_platform.generation.native_validation import read_evidence
             declared = next((row for row, _runtime in recipe_definitions() if row["id"] == recipe_id), None)
             if declared is None:
                 return None
@@ -139,7 +144,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             recipe = dict(result["recipe"])
             identity = digest({"recipe_identity": recipe["identity_sha256"], "image_digest": expected.image,
                                "profile_sha256": expected.sha256, "worker_code_sha256": result["worker_code_sha256"]})
-            proof = read_evidence(self.manager.directory, recipe_id, identity)
+            proof = service_evidence(self, recipe_id, identity)
             recipe.update(identity_sha256=identity, available=bool(proof), validation_evidence=proof,
                 reason="" if proof else "当前云端镜像尚未完成原生生成与官方导出验收；请创建原生验收作业",
                 cluster={**binding, "route": route, "worker_code_sha256": result["worker_code_sha256"],
@@ -554,8 +559,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 raise HTTPException(409, "云端生成预检证据不可用")
             current = plan["recipe"]
             if plan["request"].get("purpose") != "NATIVE_VALIDATION":
-                from local_platform.generation.native_validation import read_evidence
-                if not read_evidence(self.manager.directory, current["id"], current["identity_sha256"]):
+                if not service_evidence(self, current["id"], current["identity_sha256"]):
                     raise HTTPException(409, "云端生成资格尚未通过当前镜像的原生运行与官方导出验收")
         else:
             if plan.get("cluster"):
@@ -636,7 +640,10 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 directory.mkdir(parents=True)
                 try:
                     candidates = []
+                    inherited = {}
                     if parent:
+                        if self.domain_files is not None:
+                            self.domain_files.hydrate(self._job_dir(parent["id"]), tree=True)
                         candidates = self._candidates(parent["id"])
                         for candidate in candidates:
                             if candidate["status"] == "accepted":
@@ -657,11 +664,12 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                                                     if name == metadata["array_file"] else file_identity(source))
                                         if file_identity(source) != expected:
                                             raise ValueError("Cloud retry candidate bytes changed")
+                                    if self.domain_files is not None:
+                                        inherited[name] = file_digest(source)
                                     shutil.copyfile(source, destination)
                                     if portable and (file_identity(source) != expected or file_identity(destination) != expected):
                                         raise ValueError("Cloud retry candidate changed during copying")
                         job.update(self._counts(candidates))
-                    atomic_json(directory / "candidates.json", candidates)
                     with self.records.transaction():
                         previous = self._idempotent("submit", key, request)
                         if previous and previous.get("id"):
@@ -671,7 +679,11 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                             self._check_plan_archive(plan)
                             if any(row.get("retry_of") == retry_of for row in self.records.jobs_for_plan(plan_id)):
                                 raise HTTPException(409, "该计划或重试已有作业，请查看原作业")
+                            self._save_candidates(job_id, directory, candidates)
                             self.records.write(self._resource("jobs", job_id), job)
+                            for member, checksum in inherited.items():
+                                self.records.database.db.execute("SELECT inherit_generation_member(%s,%s,%s,%s)",
+                                    (job_id, parent["id"], member, checksum))
                             if previous:
                                 self.records.write(previous["path"], {"request_sha256": previous["request_sha256"], "id": job_id})
                 except BaseException:
@@ -683,16 +695,28 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 if existing is not None:
                     shutil.rmtree(directory)
                     return existing
-                self.log(job_id, "生成计划已冻结，等待本机计算资源。")
-                self.queue.put(job_id)
+                self.log(job_id, "生成计划已冻结，等待计算资源。")
+                notify_submission(self.queue, job_id, getattr(self.manager, "compute_lock", None))
                 return job
 
     @staticmethod
     def _counts(candidates):
         return candidate_counts(candidates)
 
+    def _save_candidates(self, job_id, directory, candidates):
+        if self.domain_files is None:
+            atomic_json(directory / "candidates.json", candidates)
+        else:
+            self.records.write(self._resource("job-candidates", job_id), candidates)
+
     def _candidates(self, job_id):
         path = self._job_dir(job_id) / "candidates.json"
+        if self.domain_files is not None:
+            record = self._resource("job-candidates", job_id)
+            if self.records.exists(record):
+                return self.records.read(record, max_bytes=64 * 1024**2)
+            if not self.domain_files.hydrate(path):
+                return []
         return read_json(path, max_bytes=64 * 1024**2) if path.exists() else []
 
     def _candidate(self, job_id, report):
@@ -736,11 +760,13 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             candidates.sort(key=lambda v: v["index"])
             if self._counts(candidates)["accepted_episodes"] > plan["request"]["target_episodes"]:
                 raise ValueError("Provider exceeded its accepted episode target")
-            atomic_json(self._job_dir(job_id) / "candidates.json", candidates)
+            self._save_candidates(job_id, self._job_dir(job_id), candidates)
             self._update(job_id, **self._counts(candidates))
             return report
 
     def log(self, job_id, message, level="info"):
+        if self.journal is not None:
+            return self.journal.append(self._job_dir(job_id), now(), level, message)
         with self.lock:
             path = self._job_dir(job_id) / "logs.jsonl"
             if path.exists() and path.stat().st_size > 32 * 1024 * 1024:
@@ -759,6 +785,8 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
 
     def logs(self, job_id, cursor=0):
         self.job(job_id)
+        if self.journal is not None:
+            return self.journal.read(self._job_dir(job_id), cursor)
         path = self._job_dir(job_id) / "logs.jsonl"
         with self.lock:
             values = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
@@ -958,6 +986,9 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             plan = self.plan(self.job(job_id)["plan_id"])
             self._verify_plan(plan)
             directory = self._job_dir(job_id)
+            directory.mkdir(parents=True, exist_ok=True)
+            if self.domain_files is not None:
+                self.domain_files.hydrate(directory, tree=True)
             candidates = self._candidates(job_id)
             spec = dict(plan, runtime_job_id=job_id,
                         resume={"completed_indices": [row["index"] for row in candidates],
@@ -1003,6 +1034,8 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 "stopped_reason": report.get("stopped_reason") or "completed",
                 "remote_attempt_id": handle.attempt_id, "pod_uid": verified.attempt["pod_uid"]}
             atomic_json(directory / "completion.json", completion)
+            if self.domain_files is not None:
+                self.records.write(self._resource("job-completions", job_id), completion)
             manifest = self._publish_job(job_id, plan)
             self._finish_job(job_id, manifest, completion)
             handle.cleanup_inputs()
@@ -1193,23 +1226,33 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         result.handle.cleanup_inputs()
         return manifest
 
-    def dataset_directory(self, dataset_id):
+    def dataset_directory(self, dataset_id, *, manifest_only=False):
         if not isinstance(dataset_id, str) or Path(dataset_id).name != dataset_id or dataset_id in {".", ".."}:
             raise HTTPException(404, "数据集不存在")
         directory = safe_path(self.datasets, dataset_id)
+        if self.domain_files is not None:
+            if not self.domain_files.hydrate(directory / "manifest.json"):
+                raise HTTPException(404, "数据集不存在")
+            if not manifest_only:
+                self.domain_files.hydrate(directory, tree=True)
         if not (directory / "manifest.json").is_file():
             raise HTTPException(404, "数据集不存在")
         return directory
 
     def dataset(self, dataset_id):
-        return read_manifest(self.dataset_directory(dataset_id))
+        return read_manifest(self.dataset_directory(dataset_id, manifest_only=True))
 
     def dataset_view(self, dataset_id):
         manifest = self.dataset(dataset_id)
         return {**manifest, **self._dataset_binding(manifest)}
 
+    def _dataset_manifests(self):
+        if self.domain_files is not None:
+            return self.domain_files.manifests("datasets", "manifest.json")
+        return (p for p in self.datasets.glob("*/manifest.json") if not p.parent.name.startswith("."))
+
     def list_datasets(self):
-        values = [read_manifest(path.parent) for path in self.datasets.glob("*/manifest.json") if not path.parent.name.startswith(".")]
+        values = [read_manifest(path.parent) for path in self._dataset_manifests()]
         return {"items": sorted(values, key=lambda v: v["created_at"], reverse=True)}
 
     def list_dataset_views(self):
@@ -1223,7 +1266,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             return None
 
         rows = []
-        for path in self.datasets.glob('*/manifest.json'):
+        for path in self._dataset_manifests():
             if path.parent.name.startswith('.'):
                 continue
             try:
@@ -1246,6 +1289,11 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                     "cli.dataset_transfer", {"request": {"operation": "download", "directory": {"$input": "dataset"},
                         "output": {"$output": "dataset.zip"}}, "result_path": {"$output": "result.json"}},
                     inputs=stage_tree(directory, "dataset"), route="dataset_download", cancelled=self.stop.is_set)
+                if self.domain_files is not None:
+                    result.assert_current()
+                    path = result.path("dataset.zip")
+                    result.handle.cleanup_inputs()
+                    return path
                 temporary = exports / (identifier("download") + ".zip")
                 try:
                     result.copy_file("dataset.zip", temporary)

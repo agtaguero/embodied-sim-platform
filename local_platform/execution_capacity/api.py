@@ -32,7 +32,7 @@ class CapacityConfiguration(BaseModel):
 def mount_execution_capacity_api(app, capacity):
     def describe(value):
         return {**value, 'execution_backend': 'kubernetes' if getattr(capacity, 'cluster_execution', None) is not None else 'local',
-                'budget_scope': 'controller_local'}
+                'budget_scope': value.get('budget_scope', 'controller_local')}
 
     @app.get("/api/execution-capacity")
     def snapshot():

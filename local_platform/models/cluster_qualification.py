@@ -17,6 +17,7 @@ import threading
 from types import SimpleNamespace
 import uuid
 
+from local_platform.persistence.business_queue import notify_submission
 from local_platform.cluster_execution.models import AttemptFenced
 
 
@@ -430,7 +431,7 @@ class ClusterModelQualifications:
                 "manifest_sha256": None, "weights_sha256": None}
             control.models._save("models", model)
             (self.directory / identifier).mkdir(parents=True, exist_ok=True)
-            control.queue.put(identifier)
+            notify_submission(control.queue, identifier, control.compute_lock)
             return model
 
     def execute(self, control, identifier, kind):

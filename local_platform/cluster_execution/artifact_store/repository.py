@@ -31,6 +31,8 @@ class ArtifactStore:
             raise ValueError("Invalid object-storage transfer budgets")
         self.ledger, self.db, self.objects = ledger, ledger.db, objects
         self.max_bytes, self.ticket_seconds, self.upload_seconds = max_bytes, ticket_seconds, upload_seconds
+        from .domain_files import DomainFiles
+        self.domain_files = DomainFiles(self, ledger.directory)
 
     @contextmanager
     def _transaction(self, *, read=False, worker=None, stage=False):

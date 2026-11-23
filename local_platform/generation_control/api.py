@@ -9,6 +9,7 @@ from fastapi import Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 
 from local_platform.data_assets.dataset import MAX_BYTES
+from local_platform.persistence.business_queue import with_dispatch_receipt
 from local_platform.generation.contracts import GenerationRequest, GenerationSubmit
 from local_platform.generation.exports import ExportRequest
 from local_platform.generation_control.dataset_lifecycle import DatasetDeleteRequest, DatasetPinRequest, RetentionRequest
@@ -17,6 +18,9 @@ UPLOAD_WRITE_BYTES = 4 * 1024**2
 
 
 def mount_generation_api(app, service):
+    def receipt(job):
+        return with_dispatch_receipt(job, getattr(getattr(service, "manager", None), "compute_lock", None), "generation")
+
     @app.get("/api/generation-recipes")
     def recipes(background: bool = False, refresh: bool = False, known_revision: str | None = None):
         if background:
@@ -37,7 +41,7 @@ def mount_generation_api(app, service):
 
     @app.post("/api/generations", status_code=202)
     def create_generation(spec: GenerationSubmit, idempotency_key: str | None = Header(default=None)):
-        return service.submit(spec.plan_id, idempotency_key)
+        return receipt(service.submit(spec.plan_id, idempotency_key))
 
     @app.get("/api/generations")
     def generations():
@@ -45,7 +49,7 @@ def mount_generation_api(app, service):
 
     @app.get("/api/generations/{job_id}")
     def generation(job_id: str):
-        return service.job(job_id)
+        return receipt(service.job(job_id))
 
     @app.post("/api/generations/{job_id}/cancel")
     def cancel_generation(job_id: str):

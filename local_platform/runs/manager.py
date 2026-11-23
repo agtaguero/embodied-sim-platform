@@ -1,6 +1,7 @@
 """Own run dispatch, native children and bounded runtime inspection."""
 from __future__ import annotations
 
+from local_platform.persistence.business_queue import notify_submission
 import json
 import os
 from pathlib import Path
@@ -33,7 +34,7 @@ NATIVE_SOURCES = frozenset({"robodojo_native", "maniskill_native", "simpler_nati
 
 
 class Manager:
-    def __init__(self, directory: Path, *, cluster_execution=None):
+    def __init__(self, directory: Path, *, cluster_execution=None, capacity=None):
         # Native log/video/media readers compare canonical absolute paths. Make a
         # relative data root absolute lexically, without following symlinks.
         directory = Path(os.path.abspath(directory))
@@ -62,7 +63,7 @@ class Manager:
         self._started = False
         from local_platform.execution_capacity import ExecutionCapacity
         self.cluster_execution = cluster_execution
-        self.compute_lock = ExecutionCapacity(directory, cluster_execution=cluster_execution)
+        self.compute_lock = capacity if capacity is not None else ExecutionCapacity(directory, cluster_execution=cluster_execution)
         self.execution_leases = {}
         self._pending_execution_cleanup = {}
         self.models = ModelControl(directory, self.terminate, self.compute_lock)
@@ -491,7 +492,7 @@ class Manager:
             run, created = self.store.create(request, self.config(), key, binding)
             if created:
                 self.store.log(run["id"], "运行已入队，配置及随机种子已冻结。")
-                self.queue.put(run["id"])
+                notify_submission(self.queue, run["id"], self.compute_lock)
             return run
 
     def cancel(self, run_id: str) -> dict:

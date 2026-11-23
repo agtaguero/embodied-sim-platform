@@ -6,6 +6,7 @@ independent ownership and are deliberately outside the deletion boundary.
 """
 from __future__ import annotations
 
+from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
@@ -69,16 +70,25 @@ class DatasetLifecycleMixin:
                 self.records.write(self.root / "dataset-pins.json", pins)
             return {"dataset_id": dataset_id, "pinned": bool(pinned)}
 
+    def _dataset_review_lock(self, dataset_id):
+        if getattr(self, "domain_files", None) is None:
+            return nullcontext(True)
+        return self.records.database.dataset_access(dataset_id, exclusive=True)
+
     def dataset_deletion_preview(self, dataset_id):
+        with self._dataset_review_lock(dataset_id) as available:
+            return self._dataset_preview(dataset_id, available)
+
+    def _dataset_preview(self, dataset_id, available):
         with self._dataset_lifecycle_guard(), self.lock:
             manifest = self.dataset(dataset_id)
-            directory = self.dataset_directory(dataset_id)
+            directory = self.dataset_directory(dataset_id, manifest_only=True)
             families = {entry.get("source_family_id") for entry in manifest["episodes"]} - {None}
             reasons, references = [], []
             pinned = self._dataset_pins().get(dataset_id, False)
             if pinned:
                 reasons.append("数据集已固定保留")
-            if getattr(self, "_export_leases", {}).get(dataset_id):
+            if not available or getattr(self, "_export_leases", {}).get(dataset_id):
                 references.append({"kind": "active_export", "id": dataset_id})
             if getattr(self, "dataset_assets", None) is not None:
                 references.extend(self.dataset_assets.deletion_references(dataset_id))
@@ -105,7 +115,13 @@ class DatasetLifecycleMixin:
             if references:
                 reasons.append("仍被派生数据集、活动作业或导出引用，请先等待活动操作完成并处理派生版本")
             try:
-                inventory = _inventory(directory)
+                files = getattr(self, "domain_files", None)
+                if files is None:
+                    inventory = _inventory(directory)
+                else:
+                    inventory = [{"path": row["path"], "size": row["size_bytes"], "sha256": row["sha256"],
+                                  "revision": row["revision"], "artifact_id": row["artifact_id"], "mode": stat.S_IFREG}
+                                 for row in files.lookup(files.name(directory), tree=True)]
             except (OSError, ValueError) as exc:
                 reasons.append(str(exc))
                 inventory = []
@@ -116,6 +132,8 @@ class DatasetLifecycleMixin:
                      "inventory_sha256": digest(inventory), "source_family_count": len(families),
                      "preserved": ["源家族与 TRAIN/DEV/TEST 划分账本", "生成计划、作业和候选记录", "已经下载或导出的独立副本"],
                      "scope": "仅永久删除该已发布数据集目录；原始作业副本仍可能占用磁盘"}
+            if getattr(self, "domain_files", None) is not None:
+                value["scope"] = "撤下该数据集的业务引用；封存版本和历史归档按原保留规则管理"
             if manifest.get("purpose") == "NATIVE_VALIDATION":
                 value["scope"] += "；若当前验收证据依赖此数据集，删除后当前原生验收准入将失效，审计记录和导出副本保留"
             value["preview_sha256"] = digest(value)
@@ -123,14 +141,31 @@ class DatasetLifecycleMixin:
 
     def delete_dataset(self, dataset_id, request):
         request = DatasetDeleteRequest.model_validate(request).model_dump()
-        with self._dataset_lifecycle_guard(), self.lock:
-            preview = self.dataset_deletion_preview(dataset_id)
+        with self._dataset_review_lock(dataset_id) as available, self._dataset_lifecycle_guard(), self.lock:
+            preview = self._dataset_preview(dataset_id, available)
             if request["confirm_dataset_id"] != dataset_id:
                 raise HTTPException(409, "确认的数据集 ID 不匹配")
             if request["preview_sha256"] != preview["preview_sha256"]:
                 raise HTTPException(409, "数据或引用已变化，请重新预览删除范围")
             if not preview["can_delete"]:
                 raise HTTPException(409, "；".join(preview["reasons"]))
+            if getattr(self, "domain_files", None) is not None:
+                with self.records.transaction():
+                    db = self.records.database.db
+                    for domain in ("assets", "resources"):
+                        db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,943))", (domain,))
+                    if self._dataset_preview(dataset_id, available)["preview_sha256"] != preview["preview_sha256"]:
+                        raise HTTPException(409, "数据或引用已变化，请重新预览删除范围")
+                    record = {**preview, "deleted_at": datetime.now(timezone.utc).isoformat(),
+                              "status": "deleted", "phase": "complete", "data_removed": False}
+                    if self.dataset_assets is not None:
+                        db.execute("UPDATE sim_assets.managed_bindings SET current_state=%s WHERE dataset_id=%s",
+                                   (self.dataset_assets.deleted_state(), dataset_id))
+                        db.execute("DELETE FROM sim_resources.resource_external_references "
+                                   "WHERE owner_kind='generation_dataset' AND owner_id=%s", (dataset_id,))
+                    self.records.write(self._resource("dataset-deletions", dataset_id), record)
+                return {"dataset_id": dataset_id, "status": "deleted", "deleted_bytes": preview["published_bytes"],
+                        "preserved": preview["preserved"]}
             directory = self.dataset_directory(dataset_id)
             trash = self.datasets / (".deleting-" + uuid.uuid4().hex)
             # Keep a durable tombstone before unlinking. Source-family maps are
