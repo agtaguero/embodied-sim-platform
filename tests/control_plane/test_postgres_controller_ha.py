@@ -108,6 +108,28 @@ def test_write_waiting_for_lease_lock_rechecks_database_clock(postgres_credentia
         assert result == ["P0410"] and not election.renew()
 
 
+def test_freeze_requires_drained_leadership_and_preserves_the_recovery_point(postgres_credentials, tmp_path, monkeypatch):
+    from local_platform.persistence.freeze import claim_application_root
+    from local_platform.migration.reverse import freeze_target
+
+    db = postgres_credentials[0]
+    activate(db, empty=True)
+    monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "postgresql")
+    root = tmp_path / "control"
+    root.mkdir()
+    claim_application_root(root).close()
+    with closing(ControllerLease(db)) as old:
+        assert old.campaign()
+        with pytest.raises(RuntimeError, match="elected orchestrator"):
+            freeze_target(db, root)
+    freeze_target(db, root)
+    with connect(db) as restored, closing(ControllerLease(db)) as standby:
+        before = restored.execute("SELECT l.epoch,l.expires_at,a.updated_at FROM controller_leases l,domain_authority a").fetchone()
+        assert standby.campaign() is None and not standby.authority_open
+        freeze_target(db, root)
+        assert before == restored.execute("SELECT l.epoch,l.expires_at,a.updated_at FROM controller_leases l,domain_authority a").fetchone()
+
+
 @pytest.mark.parametrize("create_response_lost", [False, True])
 def test_new_leader_recovers_intent_before_admitting_the_next_task(
     controllers, postgres_credentials, monkeypatch, create_response_lost

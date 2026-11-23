@@ -41,7 +41,7 @@ spec:
         {{- $p.ingressPeers | toYaml | nindent 8 }}
       ports: [{port: 8080, protocol: TCP}]
     {{- end }}
-    {{- if and (eq $role "orchestrator") $p.monitoringPeers }}
+    {{- if and (or (eq $role "orchestrator") (eq $role "api")) $p.monitoringPeers }}
     - from:
         {{- $p.monitoringPeers | toYaml | nindent 8 }}
       ports: [{port: 8080, protocol: TCP}]

@@ -85,7 +85,7 @@ class Orchestrator:
             check_write(self.executor.store.db)
 
     def health(self):
-        ready = not self.closed.is_set() and time.monotonic() - self.last_db_contact < self.lease.seconds
+        ready = self.lease.authority_open and not self.closed.is_set() and time.monotonic() - self.last_db_contact < self.lease.seconds
         if self.term and self.term.revoked.is_set():
             ready = False
         value = {

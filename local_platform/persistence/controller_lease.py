@@ -82,6 +82,12 @@ class ControllerLease:
         # Block a legacy single-owner scheduler while new replicas share the lease protocol.
         self.compatible = self.db.execute("SELECT pg_try_advisory_lock_shared(184923151,2)").fetchone()[0]
         self.term = None
+        self.authority_open = True
+
+    def _authority_open(self):
+        state = self.db.execute("SELECT state FROM domain_authority WHERE singleton FOR SHARE").fetchone()[0]
+        self.authority_open = state in {"EMPTY", "ACTIVE"}
+        return self.authority_open
 
     def campaign(self):
         if not self.compatible:
@@ -89,6 +95,8 @@ class ControllerLease:
             if not self.compatible:
                 return None
         with self.db.transaction():
+            if not self._authority_open():
+                return None
             self.db.execute("SELECT epoch FROM controller_leases WHERE singleton FOR UPDATE")
             row = self.db.execute(
                 """UPDATE controller_leases SET holder=%s,epoch=epoch+1,
@@ -102,6 +110,8 @@ class ControllerLease:
 
     def renew(self):
         with self.db.transaction():
+            if not self._authority_open():
+                return False
             self.db.execute("SELECT epoch FROM controller_leases WHERE singleton FOR UPDATE")
             updated = self.db.execute(
                 """UPDATE controller_leases SET expires_at=clock_timestamp()+make_interval(secs=>%s)
@@ -113,10 +123,12 @@ class ControllerLease:
     def close(self):
         try:
             if self.term and not self.db.closed:
-                self.db.execute(
-                    "UPDATE controller_leases SET expires_at=clock_timestamp() "
-                    "WHERE singleton AND holder=%s AND epoch=%s",
-                    (self.holder, self.term.epoch),
-                )
+                with self.db.transaction():
+                    if self._authority_open():
+                        self.db.execute(
+                            "UPDATE controller_leases SET expires_at=clock_timestamp() "
+                            "WHERE singleton AND holder=%s AND epoch=%s AND expires_at>clock_timestamp()",
+                            (self.holder, self.term.epoch),
+                        )
         finally:
             self.db.close()

@@ -100,6 +100,8 @@ def create_api():
     mount_artifact_api(app, lambda: app.state.artifacts)
     mount_worker_artifacts(app, lambda: app.state.artifacts)
     mount_worker_callbacks(app, "/internal/v1/attempts", lambda: app.state.protocol, internal=True)
+    from .api_metrics import mount_request_metrics
+    mount_request_metrics(app)
     if not domains:
         mount_run_queries(app, lambda: app.state.runs, directory)
 

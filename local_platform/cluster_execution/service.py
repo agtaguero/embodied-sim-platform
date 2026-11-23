@@ -23,6 +23,7 @@ class ClusterService:
         self.thread = None
         self.last_counter_reconcile = None
         self.retry_deadlines = {}
+        self.rate_limited = 0
 
     @classmethod
     def from_environment(cls, directory):
@@ -123,6 +124,8 @@ class ClusterService:
                 observed = False
                 if retrying:
                     from .kubernetes import KubernetesError, KubernetesTransportUnavailable
+                    if isinstance(exc, KubernetesError) and exc.status_code == 429:
+                        self.rate_limited += 1
                     if (isinstance(exc,KubernetesTransportUnavailable) or isinstance(exc,KubernetesError)
                             and (exc.status_code==429 or 500<=exc.status_code<600)):
                         delay = min(30,max(1,delay*2))

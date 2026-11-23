@@ -41,9 +41,12 @@ def freeze_target(credential, files):
                 ).fetchone():
                     raise RuntimeError(f"Drain {domain}.{table} before freezing the domain authority")
         db.execute("SET LOCAL search_path TO sim_platform")
+        if db.execute("SELECT 1 FROM controller_leases WHERE holder IS NOT NULL AND expires_at>clock_timestamp()").fetchone():
+            raise RuntimeError("Stop the elected orchestrator before freezing the drained authority")
         checks = (
             "SELECT 1 FROM remote_attempts WHERE cleanup_complete=0 OR objects_cleaned=0 LIMIT 1",
             "SELECT 1 FROM input_reservations LIMIT 1",
+            "SELECT 1 FROM artifact_uploads WHERE state='OPEN' LIMIT 1",
             "SELECT 1 FROM business_work WHERE state NOT IN ('SUCCEEDED','FAILED','CANCELLED','EXPIRED') LIMIT 1",
             "SELECT 1 FROM tasks WHERE status NOT IN ('SUCCEEDED','FAILED','CANCELLED','EXPIRED') LIMIT 1",
             "SELECT 1 FROM domain_documents WHERE namespace='jobs' AND "
@@ -51,7 +54,7 @@ def freeze_target(credential, files):
         )
         if any(db.execute(query).fetchone() for query in checks):
             raise RuntimeError("Drain or reconcile all pending executions before recovery")
-        db.execute("UPDATE domain_authority SET state='FROZEN',updated_at=clock_timestamp() WHERE singleton")
+        db.execute("UPDATE domain_authority SET state='FROZEN',updated_at=clock_timestamp() WHERE singleton AND state='ACTIVE'")
 
 
 def restore_table(db, target, table):

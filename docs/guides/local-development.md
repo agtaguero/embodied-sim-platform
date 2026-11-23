@@ -129,17 +129,19 @@ py=.venv/bin/python
 "$py" -m local_platform.migration restore-legacy --credential-file "$TEST_DB_CREDENTIAL" --vault "$PRIVATE_VAULT" --current-files "$NEW_TEST_ROOT" --destination "$RECOVERED_SQLITE_ROOT"
 ```
 
-已产生 v2 任务的实例使用 PostgreSQL 联合恢复点，包含新写入、事件、执行账号之外的历史数据、序列和当前文件。恢复目标为另建的空库，连接凭据由测试环境另行提供。恢复后仍处于冻结状态。重新开放时再次核对所有表、序列和文件，并对涉及的每个 Kubernetes namespace 全量列出 Job、Pod。曾配置远端执行的环境应为 `resume-postgres` 提供对应的 `--cluster-config`，可重复指定。管理对象尚未确认回收时保持冻结。
+已产生 v2 任务的实例使用 PostgreSQL 联合恢复点。先暂停接单，排空执行、回收和开放上传，停止编排器，执行上面的 `freeze`。对象存储环境还要在同一冻结窗口取得能保留 S3 version ID 的独立提供方快照。恢复清单逐项绑定表、序列、旧文件、artifact revision、对象键、version ID、长度和 SHA-256。以下变量指向本次隔离演练提供的凭据文件。
 
 ```bash
-"$py" -m local_platform.migration backup-postgres --credential-file "$TEST_DB_CREDENTIAL" --current-files "$NEW_TEST_ROOT" --destination "$RECOVERY_POINT"
-"$py" -m local_platform.migration restore-postgres --credential-file "$EMPTY_DB_CREDENTIAL" --vault "$RECOVERY_POINT" --destination "$RECOVERED_FILE_ROOT"
-"$py" -m local_platform.migration resume-postgres --credential-file "$EMPTY_DB_CREDENTIAL" --vault "$RECOVERY_POINT" --current-files "$RECOVERED_FILE_ROOT"
+"$py" -m local_platform.migration backup-postgres --credential-file "$TEST_DB_CREDENTIAL" --current-files "$NEW_TEST_ROOT" --destination "$RECOVERY_POINT" --object-credential-file "$SOURCE_OBJECT_CREDENTIAL" --recovery-object-credential-file "$RESTORED_OBJECT_CREDENTIAL"
+"$py" -m local_platform.migration restore-postgres --credential-file "$EMPTY_DB_CREDENTIAL" --vault "$RECOVERY_POINT" --destination "$RECOVERED_FILE_ROOT" --object-credential-file "$RESTORED_OBJECT_CREDENTIAL"
+"$py" -m local_platform.migration resume-postgres --credential-file "$EMPTY_DB_CREDENTIAL" --vault "$RECOVERY_POINT" --current-files "$RECOVERED_FILE_ROOT" --object-credential-file "$RESTORED_OBJECT_CREDENTIAL" --cluster-config "$TEST_CLUSTER_CONFIG"
 ```
+
+恢复到独立空库后保持 `FROZEN`。开放接单前，CLI 再次逐项读回，并使用已认证的 Kubernetes 客户端全量列举 Job、Pod。对每个受影响的 namespace 重复提供 `--cluster-config`。缺少指定对象版本或发现遗留执行时保持冻结，可修复后重试。完成独立权限授予后切换 API 和编排器的数据库及对象端点，使用原任务 ID 复核下载，并通过新任务核对接单。原写端保持冻结。仅有旧文件和数据库的恢复点可省略对象服务参数。
 
 ### PostgreSQL 业务队列
 
-在独立编排器上设置 `SIM_PLATFORM_DOMAIN_BACKEND=postgresql`，并指向已激活的领域数据库和已核对的文件根。编排器会消费 Run、合成、模型资格、外部模型检查、数据获取和组合以及合成批次。原生 stream 继续使用自己的执行与计分协议。一次执行多条 stream 时，Run、stream 关系、日志和队列额度在同一事务内提交。原业务入口通过数据库接单，编排器重启后会从数据库重新发现任务。独立 API 入口目前开放 v2 任务提交、worker 回调和 Run 查询。
+在独立编排器上设置 `SIM_PLATFORM_DOMAIN_BACKEND=postgresql`，并指向已激活的领域数据库和已核对的文件根。编排器会消费 Run、合成、模型资格、外部模型检查、数据获取和组合以及合成批次。原生 stream 继续使用自己的执行与计分协议。一次执行多条 stream 时，Run、stream 关系、日志和队列额度在同一事务内提交。原业务入口通过数据库接单，编排器重启后会从数据库重新发现任务。对象后端的独立 API 挂载原有领域接口、v2 任务与产物，以及集群内的 worker 回调。
 
 原入口继续返回业务 ID。`GET /api/v2/business-work/{lane}/{source_id}` 提供该 ID 的各轮队列记录、排队期限及其实际派生的 task 和 attempt。项目或全局等待额度用尽时，新工作返回 HTTP 429，暂停接单时返回 HTTP 503。输入暂存也占用等待额度。已接任务的排队期限在 PostgreSQL 接收时确定，执行租约和运行超时从 worker 获准执行后独立计算。
 

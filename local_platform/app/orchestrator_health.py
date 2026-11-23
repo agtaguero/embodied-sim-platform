@@ -14,6 +14,21 @@ def probes(controller, port, *, host="0.0.0.0"):
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
+            if self.path == "/metrics":
+                from psycopg import Error
+                from .orchestrator_metrics import render
+
+                try:
+                    body = render(controller)
+                except (OSError, ValueError, Error):
+                    self.send_error(503, "Metrics data unavailable")
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if self.path not in {"/livez", "/readyz"}:
                 self.send_error(404)
                 return

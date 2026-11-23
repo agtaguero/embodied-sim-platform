@@ -51,7 +51,7 @@ def verify_tree(directory, files):
         raise ValueError("Materialized artifact is missing a required file")
 
 
-def materialize(store, project, ref, destination, *, candidate=None):
+def materialize(store, project, ref, destination, *, candidate=None, staging_parent=None):
     manifest = store.resolve(project, ref, candidate=candidate)
     destination = Path(destination).absolute()
     if destination.is_symlink():
@@ -60,7 +60,7 @@ def materialize(store, project, ref, destination, *, candidate=None):
         verify_tree(destination, manifest["files"])
         return destination
     destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = Path(tempfile.mkdtemp(prefix=".materialize-", dir=destination.parent))
+    temporary = Path(tempfile.mkdtemp(prefix=".materialize-", dir=staging_parent or destination.parent))
     try:
         for row in manifest["files"]:
             target = ordinary(temporary, row["path"], exists=False)

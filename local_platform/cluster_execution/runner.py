@@ -1,8 +1,8 @@
 """Controller adapters for immutable inputs and verified attempt-private artifacts."""
 from __future__ import annotations
 
-from contextlib import nullcontext
-from dataclasses import dataclass
+from contextlib import ExitStack, nullcontext
+from dataclasses import dataclass, field
 import json
 import logging
 from pathlib import Path
@@ -58,6 +58,11 @@ class VerifiedRemoteResult:
     directory: Path
     manifest: dict
     allow_failure: bool = False
+    _cache_pin: object = field(default=None, repr=False, compare=False)
+
+    def close(self):
+        if self._cache_pin is not None:
+            self._cache_pin.close()
 
     def assert_current(self):
         self.handle.assert_current(require_completed=True, allow_terminal_failure=self.allow_failure)
@@ -420,6 +425,12 @@ class RemoteWorkerRunner:
                 handle.cleanup_inputs()
 
     def verify(self, handle, attempt, *, allow_failure=False):
+        with ExitStack() as locks:
+            result = self._verify(handle, attempt, allow_failure, locks)
+            locks.pop_all()
+            return result
+
+    def _verify(self, handle, attempt, allow_failure, locks):
         handle.assert_current(require_completed=True, allow_terminal_failure=allow_failure)
         publication = attempt.get('result')
         published_only = getattr(self.executor, "reads_published_only", False) is True
@@ -432,17 +443,17 @@ class RemoteWorkerRunner:
         expected_worker_path = str(Path(self.configuration.output_root) / relative_output)
         if publication.get('output_directory') != expected_worker_path:
             raise ValueError('Remote result path differs from its attempt-private directory')
+        pin = None
         if attempt["envelope"]["payload"].get("schema") == OBJECT_SCHEMA:
-            from .artifact_store.materialize import materialize
-            from .artifact_store.repository import parse_ref
+            from .artifact_store.cache import pin_revision
             ref = publication.get("artifact_ref")
-            artifact,revision = parse_ref(ref,"default")
-            destination = self.executor.store.directory / "object-cache" / artifact / str(revision)
             candidate = None if published_only else handle.attempt_id
-            directory = materialize(self.executor.artifacts, "default", ref, destination, candidate=candidate)
             fixed = self.executor.artifacts.resolve("default", ref, candidate=candidate)
             if fixed["sha256"] != publication.get("artifact_manifest_sha256"):
                 raise ValueError("Worker object manifest differs from its authenticated completion")
+            directory, pin = pin_revision(self.executor.artifacts, self.executor.store.directory / "object-cache",
+                                          "default", ref, fixed, candidate=candidate)
+            locks.callback(pin.close)
         else:
             directory = ordinary(Path(self.configuration.controller_output_root), 'attempts/' + attempt['attempt_id'] + '/' + relative_output)
         descriptor = publication.get('artifacts')
@@ -487,7 +498,7 @@ class RemoteWorkerRunner:
         if (not published_only and commit is not None and attempt['state'] == 'succeeded'
                 and publication.get('status') == 'succeeded' and result.get('status') == 'succeeded'):
             commit(handle.attempt_id, manifest, descriptor["sha256"])
-        return VerifiedRemoteResult(handle, attempt, result, directory, manifest, allow_failure)
+        return VerifiedRemoteResult(handle, attempt, result, directory, manifest, allow_failure, pin)
 
 
 class RemoteCoordinationLease:

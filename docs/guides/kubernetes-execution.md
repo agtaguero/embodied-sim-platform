@@ -303,3 +303,10 @@ worker 访问存储与 TLS 回调服务，也允许编排器按当前 Pod 身份
 `python -m local_platform.persistence.access --credential-file "$SIM_MIGRATION_DSN" --api-role "$SIM_API_ROLE"`
 和 `python -m local_platform.persistence.access --credential-file "$SIM_MIGRATION_DSN" --controller-role "$SIM_CONTROLLER_ROLE"`。
 将这两个角色各自的连接文件挂载到对应 Deployment。冻结、切换权威库和升级 schema 使用离线管理角色。
+
+
+## 副本缓存和观测
+
+对象模式从已封存版本重建编排器的本地文件。在读取或发布期间持有对应 revision 的读锁。达到高水位时，优先回收最久未使用且没有读者的 revision。默认高、低水位分别为 85% 和 70%，可用 `SIM_PLATFORM_OBJECT_CACHE_HIGH_PERCENT`、`SIM_PLATFORM_OBJECT_CACHE_LOW_PERCENT` 调整。chart 将 Pod 的 ephemeral-storage limit 和缓存卷上限传入进程，使用两者及文件系统容量的最小值。固定版本超过高水位或读者占满容量时，回收该副本的空间后再试。
+
+API 与主备编排器分别在集群内的 `/metrics` 提供 Prometheus 文本。API 记录路由类别、状态码、返回响应头的耗时。编排器记录选主 epoch 与租约余量、排队和执行阶段年龄、watch 重列、限流和回收、封存发布、数据库连接和缓存水位。抓取目标为各 Pod，监控来源通过 `networkPolicy.monitoringPeers` 配置。任务级定位从公开任务事件和 attempt 详情进入。联合恢复步骤见[本地开发指南](local-development.md)。

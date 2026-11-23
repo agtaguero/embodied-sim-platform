@@ -38,6 +38,9 @@ def main(argv=None):
         sub.add_argument("--credential-file", type=Path, required=True)
         sub.add_argument(source, type=Path, required=True)
         sub.add_argument("--destination", type=Path, required=True)
+        sub.add_argument("--object-credential-file", type=Path, help="Versioned object service to verify")
+        if operation == "backup-postgres":
+            sub.add_argument("--recovery-object-credential-file", type=Path, help="Independently restored provider snapshot to verify")
     resume = commands.add_parser(
         "resume-postgres", help="Verify restored rows, files and affected namespaces before admission"
     )
@@ -45,6 +48,7 @@ def main(argv=None):
     resume.add_argument("--vault", required=True, type=Path)
     resume.add_argument("--current-files", required=True, type=Path)
     resume.add_argument("--cluster-config", action="append", default=[], type=Path)
+    resume.add_argument("--object-credential-file", type=Path)
     abort = commands.add_parser(
         "abort-before-activation", help="Disable an unactivated import and reopen its own frozen source"
     )
@@ -87,15 +91,17 @@ def main(argv=None):
     elif args.operation == "resume-postgres":
         from .postgres_backup import resume
 
-        report = resume(args.credential_file, args.vault, args.current_files, configurations=args.cluster_config)
+        report = resume(args.credential_file, args.vault, args.current_files, configurations=args.cluster_config,
+                        object_credential=args.object_credential_file)
     elif args.operation == "backup-postgres":
         from .postgres_backup import backup
 
-        report = backup(args.credential_file, args.current_files, args.destination)
+        report = backup(args.credential_file, args.current_files, args.destination, object_credential=args.object_credential_file,
+                        recovery_object_credential=args.recovery_object_credential_file)
     elif args.operation == "restore-postgres":
         from .postgres_backup import restore
 
-        report = restore(args.credential_file, args.vault, args.destination)
+        report = restore(args.credential_file, args.vault, args.destination, object_credential=args.object_credential_file)
     else:
         from .reverse import reverse
 

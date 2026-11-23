@@ -19,6 +19,7 @@ from local_platform.persistence.freeze import legacy_ownership
 from local_platform.persistence.postgres import connect, require_schema
 from .files import hydrate, inventory, stream_digest
 from .materialize import require_instance
+from .object_recovery import frozen_revisions, verify_versions
 from .snapshot import encoded, write_document
 
 SCHEMAS = ("sim_platform", *("sim_" + name for name in DOMAIN_FILES))
@@ -99,7 +100,22 @@ def sequence_evidence(db):
     return report
 
 
-def backup(credential, current_files, destination):
+def read_recovery(vault):
+    report = json.loads((vault / "recovery.json").read_bytes())
+    expected = report.pop("sha256")
+    if report.get("schema") not in {"sim-platform-pg-backup.v1", "sim-platform-pg-backup.v2"} or sha256(encoded(report)).hexdigest() != expected:
+        raise ValueError("Invalid recovery manifest")
+    return report, expected
+
+
+def check_catalogue(db, report):
+    versions = frozen_revisions(db)
+    if versions != report.get("object_revisions", []):
+        raise ValueError("Recovery point does not cover every frozen object version")
+    return versions
+
+
+def backup(credential, current_files, destination, *, object_credential=None, recovery_object_credential=None):
     files = Path(current_files).resolve(strict=True)
     destination = Path(destination).absolute()
     if destination.exists() or destination.is_symlink() or files in destination.parents:
@@ -138,7 +154,7 @@ def backup(credential, current_files, destination):
                 )
             checksum, size = stream_digest(dump_path)
             report = {
-                "schema": "sim-platform-pg-backup.v1",
+                "schema": "sim-platform-pg-backup.v2",
                 "instance_id": instance,
                 "source_id": source,
                 "snapshot_sha256": digest,
@@ -146,22 +162,24 @@ def backup(credential, current_files, destination):
                 "tables": table_evidence(db),
                 "sequences": sequence_evidence(db),
                 "files": inventory(files, vault),
+                "object_revisions": frozen_revisions(db),
             }
+        verify_versions(report["object_revisions"], object_credential)
+        if recovery_object_credential is not None:
+            verify_versions(report["object_revisions"], recovery_object_credential)
         report["sha256"] = sha256(encoded(report)).hexdigest()
         write_document(vault / "recovery.json", report)
         vault.rename(destination)
-    return {"sha256": report["sha256"], "tables": len(report["tables"]), "files": len(report["files"])}
+    return {"sha256": report["sha256"], "tables": len(report["tables"]), "files": len(report["files"]),
+            "object_revisions": len(report["object_revisions"]), "replica_checked": recovery_object_credential is not None}
 
 
-def restore(credential, vault, destination):
+def restore(credential, vault, destination, *, object_credential=None):
     vault = Path(vault).resolve(strict=True)
     destination = Path(destination).absolute()
     if destination.exists() or destination.is_symlink() or vault in destination.parents:
         raise ValueError("PostgreSQL recovery requires a new separate file root")
-    report = json.loads((vault / "recovery.json").read_bytes())
-    expected = report.pop("sha256")
-    if report["schema"] != "sim-platform-pg-backup.v1" or sha256(encoded(report)).hexdigest() != expected:
-        raise ValueError("Invalid recovery manifest")
+    report, expected = read_recovery(vault)
     dump = vault / "control.dump"
     if stream_digest(dump) != (report["database"]["sha256"], report["database"]["bytes"]):
         raise ValueError("PostgreSQL backup bytes have changed")
@@ -205,6 +223,8 @@ def restore(credential, vault, destination):
                 or sequence_evidence(db) != report["sequences"]
             ):
                 raise RuntimeError("Restored PostgreSQL data differs from the frozen recovery point")
+            revisions = check_catalogue(db, report)
+        verify_versions(revisions, object_credential)
         if report["source_id"]:
             write_document(
                 files / "migration-file-source.json",
@@ -218,43 +238,38 @@ def restore(credential, vault, destination):
             files / "database-authority.json", {"schema": "sim-platform-database-root.v1", "instance_id": instance}
         )
         files.rename(destination)
-    return {"state": "FROZEN", "sha256": expected, "tables": len(report["tables"]), "files": len(report["files"])}
+    return {"state": "FROZEN", "sha256": expected, "tables": len(report["tables"]), "files": len(report["files"]),
+            "object_revisions": len(revisions)}
 
 
-def resume(credential, vault, files, *, clients=(), configurations=()):
+def resume(credential, vault, files, *, clients=(), configurations=(), object_credential=None):
     """Resume only a verified joint restore after checking affected Kubernetes namespaces."""
     from .files import walk_sources
 
     vault = Path(vault).resolve(strict=True)
     files = Path(files).resolve(strict=True)
-    report = json.loads((vault / "recovery.json").read_bytes())
-    expected = report.pop("sha256")
-    if report.get("schema") != "sim-platform-pg-backup.v1" or sha256(encoded(report)).hexdigest() != expected:
-        raise ValueError("Invalid recovery manifest")
+    report, expected = read_recovery(vault)
     require_instance(files, report["instance_id"])
-    with legacy_ownership(files), connect(credential) as db, db.transaction():
-        require_schema(db)
-        state, instance = db.execute(
-            "SELECT state,instance_id::text FROM domain_authority WHERE singleton FOR UPDATE"
-        ).fetchone()
-        if (
-            (state, instance) != ("FROZEN", report["instance_id"])
-            or table_evidence(db) != report["tables"]
-            or sequence_evidence(db) != report["sequences"]
-        ):
-            raise RuntimeError("Database differs from the frozen recovery point")
+    with legacy_ownership(files), connect(credential) as db:
+        with db.transaction():
+            db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            require_schema(db)
+            state, instance = db.execute("SELECT state,instance_id::text FROM domain_authority WHERE singleton").fetchone()
+            if ((state, instance) != ("FROZEN", report["instance_id"]) or table_evidence(db) != report["tables"]
+                    or sequence_evidence(db) != report["sequences"]):
+                raise RuntimeError("Database differs from the frozen recovery point")
+            revisions = check_catalogue(db, report)
+            namespaces = {row[0] for row in db.execute(
+                "SELECT namespace FROM cluster_observations UNION SELECT DISTINCT namespace FROM remote_attempts "
+                "UNION SELECT DISTINCT document::jsonb->>'namespace' FROM historical_attempts"
+            )}
+        verify_versions(revisions, object_credential)
         artifact_keys = {r["path"]: (r["sha256"], r["bytes"]) for r in report["files"] if r["kind"] == "artifact"}
         current_keys = {
             p.relative_to(files).as_posix(): stream_digest(p) for p, kind in walk_sources(files) if kind == "artifact"
         }
         if current_keys != artifact_keys:
             raise ValueError("Restored files differ from the common recovery point")
-        namespaces = {
-            row[0]
-            for row in db.execute(
-                "SELECT DISTINCT namespace FROM remote_attempts UNION SELECT DISTINCT document::jsonb->>'namespace' FROM historical_attempts"
-            )
-        }
         from local_platform.cluster_execution.configuration import ClusterConfiguration
         from local_platform.cluster_execution.kubernetes import KubernetesClient
 
@@ -266,12 +281,18 @@ def resume(credential, vault, files, *, clients=(), configurations=()):
             for path in configured:
                 config = ClusterConfiguration.load(Path(path))
                 available.append(stack.enter_context(closing(KubernetesClient.from_configuration(config))))
+            if os.environ.get("SIM_PLATFORM_EXECUTION_BACKEND") == "kubernetes" and not available:
+                raise RuntimeError("Kubernetes recovery requires an authenticated whole-namespace readback")
             if namespaces - {c.namespace for c in available}:
                 raise RuntimeError("Every historical Kubernetes namespace requires an authenticated live readback")
             for client in available:
                 check_remote_reclamation(client)
-        db.execute("UPDATE domain_authority SET state='ACTIVE',updated_at=clock_timestamp() WHERE singleton")
-    return {"state": "ACTIVE", "instance_id": instance, "recovery_sha256": expected}
+        with db.transaction():
+            owner = db.execute("SELECT state,instance_id::text FROM domain_authority WHERE singleton FOR UPDATE").fetchone()
+            if owner != ("FROZEN", instance) or table_evidence(db) != report["tables"] or sequence_evidence(db) != report["sequences"]:
+                raise RuntimeError("Database changed during recovery verification")
+            db.execute("UPDATE domain_authority SET state='ACTIVE',updated_at=clock_timestamp() WHERE singleton")
+    return {"state": "ACTIVE", "instance_id": instance, "recovery_sha256": expected, "object_revisions": len(revisions)}
 
 
 def check_remote_reclamation(client):
