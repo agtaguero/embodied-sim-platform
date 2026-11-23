@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+from contextlib import contextmanager
 import io
 import json
 import os
@@ -32,7 +33,8 @@ def checked_path(value):
     return path
 
 
-def read_file(root, relative):
+@contextmanager
+def _open_file(root, relative):
     parts = checked_path(relative).parts
     descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
@@ -42,17 +44,27 @@ def read_file(root, relative):
             descriptor = child
         fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=descriptor)
         with os.fdopen(fd, 'rb') as stream:
-            before = os.fstat(stream.fileno())
-            if not stat.S_ISREG(before.st_mode) or before.st_size > MAX_FILE:
-                raise ValueError('视觉预览只读取不超过 32 MiB 的普通文件')
-            raw = stream.read(MAX_FILE + 1)
-            after = os.fstat(stream.fileno())
-            if len(raw) != before.st_size or any(getattr(before, key) != getattr(after, key)
-                    for key in ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns')):
-                raise ValueError('读取期间资产文件已变化')
-            return raw
+            yield stream
     finally:
         os.close(descriptor)
+
+
+def _file_stamp(stream):
+    info = os.fstat(stream.fileno())
+    if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_FILE:
+        raise ValueError('视觉预览只读取不超过 32 MiB 的普通文件')
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def read_file(root, relative, *, stamps=None):
+    with _open_file(root, relative) as stream:
+        before = _file_stamp(stream)
+        raw = stream.read(MAX_FILE + 1)
+        if len(raw) != before[2] or _file_stamp(stream) != before:
+            raise ValueError('读取期间资产文件已变化')
+        if stamps is not None:
+            stamps[relative] = before
+        return raw
 
 
 def dependency(entry, value, directory=''):
@@ -66,7 +78,10 @@ def dependency(entry, value, directory=''):
 def xml_document(raw):
     if len(raw) > 4 * 1024**2 or b'<!DOCTYPE' in raw.upper() or b'<!ENTITY' in raw.upper():
         raise ValueError('模型 XML 超限或包含外部实体')
-    return ET.fromstring(raw)
+    try:
+        return ET.fromstring(raw)
+    except ET.ParseError as exc:
+        raise ValueError('模型 XML 格式无效：' + str(exc)) from exc
 
 
 def xml_dependencies(entry, document):
@@ -92,15 +107,16 @@ def xml_dependencies(entry, document):
     return result
 
 
-def visual_bundle(root, asset, base_url, *, obj_materials=True):
+def visual_bundle(root, asset, base_url, *, obj_materials=True, contents=None):
     files, pending, total = {}, [asset['path']], 0
+    stamps = {} if contents is not None else None
     while pending:
         entry = pending.pop()
         if entry in files:
             continue
         if len(files) >= MAX_FILES:
             raise ValueError('模型依赖超过 512 个文件')
-        raw = read_file(root, entry)
+        raw = read_file(root, entry, stamps=stamps)
         total += len(raw)
         if total > MAX_BUNDLE:
             raise ValueError('模型视觉依赖超过 128 MiB')
@@ -144,7 +160,14 @@ def visual_bundle(root, asset, base_url, *, obj_materials=True):
         sha = hashlib.sha256(raw).hexdigest()
         files[entry] = {'path': entry, 'size_bytes': len(raw), 'sha256': sha,
                         'url': base_url + '?' + urlencode({'path': entry, 'sha256': sha})}
+        if contents is not None:
+            contents[entry] = raw
         pending.extend(refs)
+    if stamps is not None:
+        for entry, expected in stamps.items():
+            with _open_file(root, entry) as stream:
+                if _file_stamp(stream) != expected:
+                    raise HTTPException(409, '官方资产在读取期间变化，请重新检查引用')
     return {'entrypoint': asset['path'], 'format': asset['format'], 'files': list(files.values()),
             'total_bytes': total, 'scope': 'file_visual_geometry',
             'limitations': ['展示实际文件的静态视觉几何；机器人关节为文件零位，未执行任务 reset 或物理仿真',

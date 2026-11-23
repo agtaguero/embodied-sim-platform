@@ -10,6 +10,8 @@ const button = (h, label) => nodes(h.tree).find(n => n?.type === 'button' && tex
 
 test('reference creation pins the reviewed digest and prevents duplicate in-flight requests', async () => {
   const h = harness('BenchmarkReferencePanel.tsx', { benchmark: 'libero', identifier: 'model' })
+  assert.equal(h.requests.length, 0)
+  button(h, '检查固定引用').props.onClick(); await h.flush()
   find(h, '/benchmark-resources/libero/assets/model/reference-plan')[0].resolve(plan); await h.flush()
   const clicked = button(h, '创建场景与推物任务')
   clicked.props.onClick(); clicked.props.onClick(); await h.flush()
@@ -25,6 +27,7 @@ test('reference creation pins the reviewed digest and prevents duplicate in-flig
 
 test('unsupported engines cannot be inserted into a native scene and stale plans can be refreshed', async () => {
   const h = harness('BenchmarkReferencePanel.tsx', { benchmark:'robodojo', identifier:'usd', onReferenced() {} })
+  button(h, '检查固定引用').props.onClick(); await h.flush()
   h.requests[0].resolve({...plan, can_add_to_scene:false, can_create_task:false}); await h.flush()
   assert.equal(button(h, '引用并加入场景草稿').props.disabled, true)
   button(h, '重新检查引用').props.onClick(); await h.flush()

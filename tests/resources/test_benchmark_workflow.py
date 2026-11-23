@@ -40,6 +40,38 @@ def workflow(browser, execution_capacity):  # noqa: F811
     resources.close()
 
 
+def test_snapshot_rechecks_each_read_file_before_publishing(workflow, monkeypatch):
+    from local_platform.benchmark_resources import files
+
+    client, _, identifier, source = workflow
+    write(source / 'assets/cup/model.xml', '<mujoco><asset><mesh file="../shared/cup.obj"/></asset></mujoco>')
+    original = files.read_file
+    reads = []
+
+    def read(root, path, **kwargs):
+        data = original(root, path, **kwargs)
+        reads.append(path)
+        if path.endswith('.obj'):
+            target = source / 'assets/cup/model.xml'
+            target.write_bytes(target.read_bytes() + b'\n')
+        return data
+
+    monkeypatch.setattr(files, 'read_file', read)
+    response = client.get(f'/api/benchmark-resources/libero/assets/{identifier}/reference-plan')
+    assert response.status_code == 409
+    assert reads == ['cup/model.xml', 'shared/cup.obj']
+
+
+def test_malformed_reference_xml_has_actionable_client_error(workflow):
+    client, _, identifier, source = workflow
+    (source / 'assets/cup/model.xml').write_bytes(b'<mujoco><worldbody>')
+    base = f'/api/benchmark-resources/libero/assets/{identifier}'
+    for response in (client.get(base + '/reference-plan'),
+                     client.post(base + '/references', json={'snapshot_sha256': '0' * 64})):
+        assert response.status_code == 422
+        assert '模型 XML 格式无效' in response.json()['detail']
+
+
 def plan_and_create(client, identifier, **options):
     base = f'/api/benchmark-resources/libero/assets/{identifier}'
     plan = client.get(base + '/reference-plan')

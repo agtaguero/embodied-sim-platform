@@ -50,6 +50,10 @@ def mount_benchmark_resources_api(app, service):
     def preview(benchmark: str, identifier: str, request: PreviewRequest, idempotency_key: str = Header(min_length=1, max_length=200)):
         return service.start_preview(benchmark, identifier, request.seed, idempotency_key)
 
+    @router.post('/{benchmark}/tasks/{identifier}/previews/{run_id}/cancel')
+    def cancel_preview(benchmark: str, identifier: str, run_id: str):
+        return service.cancel_preview(benchmark, identifier, run_id)
+
     @router.get('/{benchmark}/{kind}/{identifier}')
     def detail(benchmark: str, kind: Literal['task', 'asset'], identifier: str):
         return service.detail(benchmark, kind, identifier)

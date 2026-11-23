@@ -2,6 +2,8 @@
 import hashlib
 import json
 import sys
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 from types import SimpleNamespace
 
 from fastapi import FastAPI, HTTPException
@@ -39,8 +41,8 @@ def browser(tmp_path, monkeypatch):
     write(source / 'assets/bottle/model.xml', '<mujoco><worldbody><geom type="sphere" size=".1"/></worldbody></mujoco>')
     calls = []
     manager = SimpleNamespace(config=lambda: {}, directory=tmp_path / 'data',
-        store=SimpleNamespace(page=lambda *args: {'items': []}),
-        submit=lambda spec, key: calls.append((spec, key)) or {'id': 'admitted-run', 'status': 'queued'})
+        store=SimpleNamespace(benchmark_previews=lambda *args: []),
+        submit=lambda spec, key, **origin: calls.append((spec, key)) or {'id': 'admitted-run', 'status': 'queued'})
     service = BenchmarkResources(manager, project=tmp_path)
     app = FastAPI()
     mount_benchmark_resources_api(app, service)
@@ -125,6 +127,35 @@ def test_explicit_refresh_updates_inventory_and_search_pages(browser):
     assert client.get('/api/benchmark-resources/libero?page_size=10000').status_code == 422
 
 
+def test_catalog_scan_does_not_hold_other_benchmarks(browser, monkeypatch):
+    from local_platform.benchmark_resources import service as module
+
+    _, resources, _, _, _ = browser
+    warm = resources.catalog('libero')
+    entered, release = Event(), Event()
+    builds = []
+    build = module.build_catalog
+
+    def observed(benchmark, *args):
+        builds.append(benchmark)
+        if benchmark == 'robocasa':
+            entered.set()
+            assert release.wait(5)
+        return build(benchmark, *args)
+
+    monkeypatch.setattr(module, 'build_catalog', observed)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        cold = pool.submit(resources.catalog, 'robocasa')
+        assert entered.wait(3)
+        same = pool.submit(resources.catalog, 'robocasa')
+        try:
+            assert pool.submit(resources.catalog, 'libero').result(timeout=2) is warm
+        finally:
+            release.set()
+        assert cold.result(timeout=3) is same.result(timeout=3)
+    assert builds == ['robocasa']
+
+
 def test_preview_uses_existing_admission_and_idempotency_not_a_new_worker(browser):
     client, service, _, _, calls = browser
     task = service.catalog('libero')['tasks'][0]
@@ -167,16 +198,24 @@ def test_preview_refresh_replay_and_cancel_use_the_original_run(browser, monkeyp
             assert saved.status_code == 202, saved.text
             run_id = saved.json()['id']
             other = client.post(url, json={'seed': 8}, headers={'Idempotency-Key': 'other'}).json()['id']
+            spec = dict(benchmark_id='libero', task_id=task['native_id'], backend_id='mujoco', policy_id='zero',
+                        episodes=1, max_steps=1, seed=7, capture_mode='preview', max_wall_seconds=120)
+            ordinary = client.post('/api/runs', json=spec, headers={'Idempotency-Key': 'ordinary'})
+            assert ordinary.status_code == 202, ordinary.text
+            ordinary_id = ordinary.json()['id']
         with TestClient(app) as reloaded:
             assert reloaded.get('/api/runs/' + run_id).json()['id'] == run_id
             assert reloaded.post(url, json={'seed': 7}, headers=key).json()['id'] == run_id
             conflict = reloaded.post(url, json={'seed': 8}, headers=key)
             assert conflict.status_code == 409 and '幂等键' in conflict.json()['detail']
-            cancelled = reloaded.post(f'/api/runs/{run_id}/cancel')
+            assert reloaded.post(f'{url}/{ordinary_id}/cancel').status_code == 404
+            assert reloaded.get(f'/api/runs/{ordinary_id}').json()['status'] == 'queued'
+            assert reloaded.post(url, json={'seed': 7}, headers={'Idempotency-Key': 'ordinary'}).status_code == 409
+            cancelled = reloaded.post(f'{url}/{run_id}/cancel')
             assert cancelled.status_code == 200 and cancelled.json()['status'] == 'cancelled'
             assert reloaded.get('/api/runs/' + other).json()['status'] == 'queued'
             assert {v['id'] for v in reloaded.get(url).json()['items']} == {run_id, other}
-            assert reloaded.get('/api/runs').json()['total'] == 2
+            assert reloaded.get('/api/runs').json()['total'] == 3
     finally:
         manager.store.db.close()
         manager.models.db.close()

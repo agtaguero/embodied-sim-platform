@@ -20,22 +20,26 @@ class BenchmarkResources:
     def __init__(self, manager, *, project=ROOT):
         self.manager, self.project = manager, Path(project)
         self.cache = {}
+        self.catalog_locks = {name: threading.Lock() for name in BENCHMARKS}
         self.bundles = {}
         self.lock = threading.RLock()
 
     def catalog(self, benchmark, refresh=False):
         if benchmark not in BENCHMARKS:
             raise HTTPException(404, 'Benchmark 不存在')
-        config = self.manager.config()
-        manifest = self.project / 'config/runtime-specs' / benchmark / 'tasks.json'
-        key = (benchmark, json.dumps(config, sort_keys=True), manifest.stat().st_mtime_ns)
-        with self.lock:
-            value = self.cache.get(key)
-            if refresh or value is None or time.monotonic() - value[0] > 120:
-                catalog = build_catalog(benchmark, config, self.project)
-                self.cache = {k: v for k, v in self.cache.items() if k[0] != benchmark}
-                self.cache[key] = (time.monotonic(), catalog)
-            return self.cache[key][1]
+        requested_at = time.monotonic()
+        with self.catalog_locks[benchmark]:
+            config = self.manager.config()
+            manifest = self.project / 'config/runtime-specs' / benchmark / 'tasks.json'
+            key = (json.dumps(config, sort_keys=True), manifest.stat().st_mtime_ns)
+            cached = self.cache.get(benchmark)
+            if cached and cached[0] == key:
+                age = requested_at - cached[1]
+                if age <= 0 or (not refresh and age <= 120):
+                    return cached[2]
+            catalog = build_catalog(benchmark, config, self.project)
+            self.cache[benchmark] = (key, time.monotonic(), catalog)
+            return catalog
 
     def summary(self):
         # Navigation remains cheap even when an asset installation is large.
@@ -126,11 +130,9 @@ class BenchmarkResources:
 
     def previews(self, benchmark, identifier):
         _, task = self.get(benchmark, 'task', identifier)
-        rows = self.manager.store.page(1, 200, 'all', task['native_id'])['items']
+        rows = self.manager.store.benchmark_previews(benchmark, task['native_id'], 'benchmark-preview:' + identifier)
         results = []
         for run in rows:
-            if run.get('benchmark_id') != benchmark or run.get('task_id') != task['native_id']:
-                continue
             try:
                 media = read_manifest(self.manager.directory / 'runs' / run['id'], run)
             except (OSError, ValueError):
@@ -140,9 +142,15 @@ class BenchmarkResources:
                             'image_url': f"/api/runs/{run['id']}/artifacts/preview.jpg" if media.get('latest_frame') else None,
                             'frame_count': media.get('frame_count', 0),
                             'href': '#/runs/history?' + urlencode({'run': run['id']})})
-            if len(results) >= 8:
-                break
         return {'items': results}
+
+    def cancel_preview(self, benchmark, identifier, run_id):
+        _, task = self.get(benchmark, 'task', identifier)
+        run = self.manager.store.get(run_id)
+        if (run.get('submission_origin') != 'benchmark-preview:' + identifier
+                or run.get('benchmark_id') != benchmark or run.get('task_id') != task['native_id']):
+            raise HTTPException(404, '此任务下没有该预览运行')
+        return self.manager.cancel(run_id)
 
     def start_preview(self, benchmark, identifier, seed, key):
         _, task = self.get(benchmark, 'task', identifier)
@@ -154,4 +162,4 @@ class BenchmarkResources:
                          max_wall_seconds=120, dataset_split='pretrain' if benchmark == 'robocasa' else 'target')
         # Admission, resource needs, cancellation, cluster dispatch and media
         # publication all remain owned by the established run lifecycle.
-        return self.manager.submit(spec, key)
+        return self.manager.submit(spec, key, submission_origin='benchmark-preview:' + identifier)

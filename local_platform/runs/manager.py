@@ -476,7 +476,7 @@ class Manager:
             if handle.attempt['cleanup_complete']:
                 handle.cleanup_inputs()
 
-    def submit(self, spec: RunCreate, key=None) -> dict:
+    def submit(self, spec: RunCreate, key=None, *, submission_origin="run") -> dict:
         if key is not None and not 1 <= len(key) <= 128:
             raise HTTPException(422, "幂等键长度应为 1–128")
         request = spec.model_dump()
@@ -485,11 +485,11 @@ class Manager:
             with self.proc_lock:
                 gate = self._submission_locks.setdefault(key, threading.Lock())
         with gate:
-            existing = self.store.idempotent_run(key, request)
+            existing = self.store.idempotent_run(key, request, submission_origin=submission_origin)
             if existing is not None:
                 return existing
             binding = self.prepare(spec)
-            run, created = self.store.create(request, self.config(), key, binding)
+            run, created = self.store.create(request, self.config(), key, binding, submission_origin=submission_origin)
             if created:
                 self.store.log(run["id"], "运行已入队，配置及随机种子已冻结。")
                 notify_submission(self.queue, run["id"], self.compute_lock)

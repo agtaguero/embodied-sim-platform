@@ -234,7 +234,7 @@ function NativePreview({ detail }: { detail: Detail }) {
                 onClick={() => {
                   setBusy(true)
                   setError('')
-                  void api(`/runs/${current.id}/cancel`, { method: 'POST' })
+                  void api(`${base}/${current.id}/cancel`, { method: 'POST' })
                     .then(() => setRevision((v) => v + 1))
                     .catch((cause) => setError(errorText(cause)))
                     .finally(() => setBusy(false))

@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { USDLoader } from 'three/addons/loaders/USDLoader.js'
 import { ColladaLoader } from 'three/addons/loaders/ColladaLoader.js'
 import { disposeObject } from './AssetPreview'
+import { fetchApi, readJsonResponse } from '../../shared/api'
 
 export type VisualFile = { path: string; size_bytes: number; sha256: string; url: string }
 export type BenchmarkVisualBundle = {
@@ -78,8 +79,8 @@ export async function loadBenchmarkVisual(bundle: BenchmarkVisualBundle, signal:
         while (cursor < bundle.files.length) {
           const file = bundle.files[cursor++]
           signal.throwIfAborted()
-          const response = await fetch(file.url, { signal, credentials: 'same-origin', redirect: 'error' })
-          if (!response.ok) throw new Error(`无法读取实际模型文件（${response.status}）：${file.path}`)
+          const response = await fetchApi(file.url, { signal, credentials: 'same-origin', redirect: 'error' })
+          if (!response.ok) await readJsonResponse(response)
           const data = await response.arrayBuffer()
           if (data.byteLength !== file.size_bytes) throw new Error('模型文件长度已变化：' + file.path)
           const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)), (v) =>
@@ -104,7 +105,7 @@ export async function loadBenchmarkVisual(bundle: BenchmarkVisualBundle, signal:
       }
       const url = new URL(value, new URL(entry, base))
       if (url.origin !== new URL(base).origin) throw new Error('模型含外部文件引用')
-      return decodeURIComponent(url.pathname.slice(1))
+      return decodeURIComponent(url.pathname.slice(1)).split('/').filter(Boolean).join('/')
     }
     const raw = (path: string) => {
       const data = bytes.get(path)

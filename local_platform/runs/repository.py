@@ -79,6 +79,15 @@ class Store:
             rows = self.db.execute("SELECT payload FROM runs ORDER BY created_at DESC, id DESC LIMIT ?", (limit,)).fetchall()
         return self._public_runs(json.loads(row[0]) for row in rows)
 
+    def benchmark_previews(self, benchmark, task_id, origin):
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT payload FROM runs WHERE json_extract(payload, '$.submission_origin')=? "
+                "AND json_extract(payload, '$.benchmark_id')=? AND json_extract(payload, '$.task_id')=? "
+                "ORDER BY created_at DESC, id DESC LIMIT 8", (origin, benchmark, task_id),
+            ).fetchall()
+        return self._public_runs(json.loads(row[0]) for row in rows)
+
     def page(self, page: int, page_size: int, status: str, query: str) -> dict:
         clauses, values = [], []
         if status != "all":
@@ -154,7 +163,7 @@ class Store:
             run["_policy_epoch"] = uuid.uuid4().hex
         return run
 
-    def idempotent_run(self, key, spec):
+    def idempotent_run(self, key, spec, *, submission_origin="run"):
         if key is None:
             return None
         with self.lock:
@@ -163,18 +172,23 @@ class Store:
                 return None
             if row["digest"] != self._request_digest(spec):
                 raise HTTPException(409, "同一幂等键不能用于不同运行配置")
-            return self.get(row["run_id"])
+            run = self.get(row["run_id"])
+            # Old rows have no trusted origin. Preserve their exact keyed replay.
+            if run.get("submission_origin", submission_origin) != submission_origin:
+                raise HTTPException(409, "同一幂等键不能跨运行入口使用")
+            return run
 
     @staticmethod
     def _request_digest(spec):
         return hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()
 
-    def create(self, spec: dict, config: dict, key: str | None, binding: dict | None = None) -> tuple[dict, bool]:
+    def create(self, spec: dict, config: dict, key: str | None, binding: dict | None = None, *,
+               submission_origin="run") -> tuple[dict, bool]:
         with self.lock:
-            existing = self.idempotent_run(key, spec)
+            existing = self.idempotent_run(key, spec, submission_origin=submission_origin)
             if existing is not None:
                 return existing, False
-            run = self.new_run(spec, config, binding)
+            run = self.new_run(spec, config, binding, submission_origin=submission_origin)
             with self.db:
                 self.db.execute("INSERT INTO runs VALUES(?,?,?,?)", (run["id"], run["status"], run["created_at"], encode(run)))
                 if key:

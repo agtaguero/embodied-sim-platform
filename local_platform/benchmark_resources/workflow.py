@@ -11,7 +11,7 @@ from ..resources.models import ResourceContent
 from ..resources.service import content, digest, reference
 from ..resource_execution.template import ASSETS, CAMERAS, LIGHTS
 from ..composed_tasks.contract import default_task_data, validate_task
-from .files import read_file, visual_bundle
+from .files import visual_bundle
 from .rigid import CONVERSION, rigid_object
 
 PANDA_REVISION = 'b0655057a9df2abe39ea7fc989914ba6f248301c'
@@ -22,14 +22,9 @@ def declarations(blobs):
             for path, raw in sorted(blobs.items())]
 
 
-def read_bundle(root, bundle):
-    blobs = {}
-    for item in bundle['files']:
-        raw = read_file(root, item['path'])
-        if len(raw) != item['size_bytes'] or hashlib.sha256(raw).hexdigest() != item['sha256']:
-            raise HTTPException(409, '官方资产在读取期间变化，请重新检查引用')
-        blobs[item['path']] = raw
-    return blobs
+def snapshot_files(bundle):
+    return [{key: row[key] for key in ('path', 'size_bytes', 'sha256')}
+            for row in sorted(bundle['files'], key=lambda row: row['path'])]
 
 
 class BenchmarkWorkflow:
@@ -37,16 +32,16 @@ class BenchmarkWorkflow:
         self.browser, self.files, self.tasks = browser, files, tasks
         self.resources = files.resources
         self.panda_root = Path(os.environ.get('SIM_PLATFORM_COMPOSED_PANDA_ASSETS',
-            browser.project / '.cache/downloads' / ('mujoco-menagerie-' + PANDA_REVISION[:12]) / 'franka_emika_panda')).absolute()
+            browser.project / '.cache/downloads' / ('mujoco-menagerie-' + PANDA_REVISION[:12]) / 'franka_emika_panda')).resolve()
 
     def _prepare(self, benchmark, identifier):
         catalog, item = self.browser.get(benchmark, 'asset', identifier)
         root = next(root for root in catalog['roots'] if root.key == item['root'])
-        bundle = visual_bundle(root.path, item, '')
-        blobs = read_bundle(root.path, bundle)
+        blobs = {}
+        bundle = visual_bundle(root.path, item, '', contents=blobs)
         manifest = {'benchmark': benchmark, 'asset_id': identifier, 'source': catalog['source'],
                     'entrypoint': bundle['entrypoint'], 'format': item['format'], 'asset_type': item['asset_type'],
-                    'files': declarations(blobs), 'conversion': CONVERSION}
+                    'files': snapshot_files(bundle), 'conversion': CONVERSION}
         converted, height, reason = None, .08, '当前场景执行器只支持 MuJoCo MJCF / URDF；此格式可保存引用并继续预览'
         compatible = item['format'] in {'xml', 'urdf'}
         if compatible:
@@ -110,14 +105,15 @@ class BenchmarkWorkflow:
     def _robot(self):
         item = {'path': 'panda.xml', 'format': 'mjcf'}
         # MuJoCo obtains materials from MJCF and ignores OBJ mtllib comments.
-        bundle = visual_bundle(self.panda_root, item, '', obj_materials=False)
-        blobs = read_bundle(self.panda_root, bundle)
+        blobs = {}
+        bundle = visual_bundle(self.panda_root, item, '', obj_materials=False, contents=blobs)
+        files = snapshot_files(bundle)
         return {'kind': 'asset', 'name': 'MuJoCo Menagerie · Panda',
             'description': '完整文件机器人；本次读取的依赖字节由 SHA-256 固定，原生采样检查实际控制绑定。',
             'tags': ['composition-robot'],
             'source': {'origin': 'official', 'uri': 'https://github.com/google-deepmind/mujoco_menagerie',
-                       'upstream_version': 'installed-snapshot:' + digest(declarations(blobs)), 'license': 'Apache-2.0'},
-            'data': {'asset_type': 'robot', 'format': 'mjcf', 'entrypoint': 'panda.xml', 'files': declarations(blobs)}}, blobs
+                       'upstream_version': 'installed-snapshot:' + digest(files), 'license': 'Apache-2.0'},
+            'data': {'asset_type': 'robot', 'format': 'mjcf', 'entrypoint': 'panda.xml', 'files': files}}, blobs
 
     def create(self, benchmark, identifier, snapshot_sha256, create_task=False, name=None):
         item, manifest, blobs, converted, height, reason, compatible = self._prepare(benchmark, identifier)
@@ -162,7 +158,7 @@ class BenchmarkWorkflow:
                 robot = self._save(robot_value)
                 supports = {key: self._save({'kind': 'asset', 'name': '组合场景 · ' + key, 'data': ASSETS[key]})
                             for key in ('goal', 'floor')}
-                label = name or f"{Path(item['path']).stem} · Panda 推物"
+                label = name or f"{item['name']} · Panda 推物"
                 scene = self.resources._create({'kind': 'scene', 'name': (label + ' · 场景')[:200],
                     'description': '引用 Benchmark 固定资产及完整 Panda 模型的自建场景，可编辑布局后重新生成任务。',
                     'tags': ['benchmark-composed', benchmark], 'data': {

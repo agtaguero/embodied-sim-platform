@@ -50,19 +50,23 @@ export default function BenchmarkReferencePanel({
   onBusy?: (busy: boolean) => void
 }) {
   const [plan, setPlan] = useState<Plan | null>(null)
-  const [loading, setLoading] = useState(true),
+  const [loading, setLoading] = useState(false),
     [busy, setBusy] = useState(false)
   const [error, setError] = useState(''),
-    [revision, setRevision] = useState(0)
+    [check, setCheck] = useState<{ base: string } | null>(null)
   const [result, setResult] = useState<BenchmarkReference | null>(null)
   const pending = useRef(false)
   const base = `/benchmark-resources/${benchmark}/assets/${identifier}`
   useEffect(() => {
-    const abort = new AbortController()
-    setLoading(true)
     setPlan(null)
     setError('')
     setResult(null)
+    if (check?.base !== base) {
+      setLoading(false)
+      return
+    }
+    const abort = new AbortController()
+    setLoading(true)
     void api<Plan>(base + '/reference-plan', { signal: abort.signal })
       .then((value) => {
         if (!abort.signal.aborted) setPlan(value)
@@ -74,7 +78,7 @@ export default function BenchmarkReferencePanel({
         if (!abort.signal.aborted) setLoading(false)
       })
     return () => abort.abort()
-  }, [base, revision])
+  }, [base, check])
   const create = async (createTask: boolean) => {
     if (!plan || pending.current || disabled) return
     pending.current = true
@@ -143,8 +147,8 @@ export default function BenchmarkReferencePanel({
         </p>
       )}
       {!loading && !busy && (
-        <button className="button secondary" disabled={disabled} onClick={() => setRevision((v) => v + 1)}>
-          重新检查引用
+        <button className="button secondary" disabled={disabled} onClick={() => setCheck({ base })}>
+          {check?.base === base ? '重新检查引用' : '检查固定引用'}
         </button>
       )}
       {result && (
