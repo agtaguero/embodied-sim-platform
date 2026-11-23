@@ -151,6 +151,35 @@ def test_resource_probe_runs_bounded_work_and_does_not_claim_qualification(tmp_p
     assert any(row["path"] == "resource-probe.json" for row in manifest["files"])
 
 
+@pytest.mark.parametrize("outside", [False, True])
+def test_native_inspection_confines_assets_to_its_localized_input(tmp_path, monkeypatch, outside):
+    pytest.importorskip("mujoco")
+    from local_platform.cluster_execution.artifacts import file_identity
+    from local_platform.native.worker_identity import worker_code_identity
+
+    args = setup_worker(tmp_path, monkeypatch, control=Controller())
+    args["runtime_root"] = Path(worker.__file__).resolve().parents[2]
+    asset = args["input_root"] / "ball.xml"
+    asset.write_text('<mujoco><worldbody><body><freejoint/><geom type="sphere" size=".1"/></body></worldbody></mujoco>')
+    entries = [{"path": asset.name, **file_identity(asset)}]
+    spec = envelope()
+    spec.update(handler="cli.resource_inspection", deadline_seconds=40)
+    spec["payload"].update(inputs={"schema": INPUT_SCHEMA, "files": entries, "sha256": digest(entries)},
+        invocation={"request": {"entrypoint": {"$output": "request.json"} if outside else {"$input": asset.name},
+            "steps": 10, "implementation_sha256": worker_code_identity("local_platform.asset_inspection.worker")},
+            "result_path": {"$output": "result.json"}})
+    result = worker.run(spec, **args)
+    inspection = json.loads((Path(result["output_directory"]) / "result.json").read_bytes())
+    if outside:
+        assert result["status"] == "failed"
+        assert "inside the worker staging directory" in inspection["engine_load"]["diagnosis"]
+    else:
+        assert result["status"] == "succeeded", inspection["engine_load"]
+        assert inspection["engine_load"]["status"] == inspection["physics"]["status"] == "passed"
+        assert inspection["physics"]["completed_steps"] == 10
+        assert inspection["geometry"]["complete"]
+
+
 @pytest.mark.parametrize("changed", [False, True])
 def test_v2_worker_checks_the_bound_data_before_invoking_handler(tmp_path, monkeypatch, changed):
     from local_platform.cluster_execution.artifacts import BUNDLE_SCHEMA, MANIFEST_FILE, canonical, file_identity

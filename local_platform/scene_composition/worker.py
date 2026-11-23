@@ -209,7 +209,7 @@ def _compose(request, mj, np):
     package_root = request.get("package_root")
     if package_root is not None:
         if (not isinstance(package_root, str) or not Path(package_root).is_absolute()
-                or not Path(package_root).resolve().is_relative_to(Path.cwd().resolve())):
+                or not Path(package_root).resolve().is_relative_to(inspection.staging_root())):
             raise ValueError("package_root must be an absolute directory inside worker staging")
     path_aliases = []
     for node in scene["objects"]:
@@ -245,7 +245,7 @@ def _compose(request, mj, np):
                 raise ValueError("Only MJCF/URDF file assets can be composed")
             path = Path(entrypoint)
             if (not path.is_absolute() or path.is_symlink() or not path.is_file()
-                    or not path.resolve().is_relative_to(Path.cwd().resolve())):
+                    or not path.resolve().is_relative_to(inspection.staging_root())):
                 raise ValueError("entrypoint must be a regular staged file inside the worker directory")
             declared = source["data"]["entrypoint"]
             if not declared or path.suffix.lower() not in {".xml", ".urdf"}:

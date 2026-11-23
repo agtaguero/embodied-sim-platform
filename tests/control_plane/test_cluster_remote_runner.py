@@ -170,6 +170,42 @@ def test_existing_inspection_and_resource_workers_route_without_local_subprocess
     lease.release()
 
 
+def test_only_uncancelled_sealed_inspection_failure_can_finalize_a_failed_report(remote, tmp_path, monkeypatch):
+    from fastapi import HTTPException
+    from local_platform.asset_inspection.service import AssetInspectionService
+    from local_platform.cluster_execution.runner import RemoteCoordinationLease
+
+    runner, store = remote
+    def submit(scope, run_id, **kwargs):
+        row = dict(scope=scope, run_id=run_id, attempt_id='failed-child', fencing_token=1, pod_uid='test-pod',
+                   state='failed', cleanup_complete=True, cancelled_at=None,
+                   envelope={'requirements': {'ephemeral_storage_mib': 1}, 'payload': kwargs['payload']})
+        row['result'] = sealed_probe_result(runner.configuration, row, status='failed',
+            output_files={'result.json': {'engine_load': {'status': 'failed', 'diagnosis': 'Cannot load staged model'}}})
+        store.rows.append(row)
+        return row
+    monkeypatch.setattr(runner.executor, 'submit', submit)
+    capacity = SimpleNamespace(cluster_execution=runner.service, assert_owner=lambda: None)
+    lease = RemoteCoordinationLease(capacity, 'asset_inspection', 'inspection-failed')
+    package = tmp_path / 'scratch' / 'files'
+    package.mkdir(parents=True)
+    (package / 'model.xml').write_text('<mujoco/>')
+    service = SimpleNamespace(_assert_execution=lambda: lease, worker_module='local_platform.asset_inspection.worker')
+    with pytest.raises(HTTPException, match='Cannot load staged model'):
+        AssetInspectionService._run_worker(service, {'entrypoint': str(package / 'model.xml'), 'steps': 1}, package.parent)
+    with pytest.raises(AttemptFenced):
+        lease.assert_current()
+    lease.assert_current(failed_report=True)
+    row = store.rows[0]
+    row['cancelled_at'] = '2026-01-01T00:00:00Z'
+    with pytest.raises(AttemptFenced):
+        lease.assert_current(failed_report=True)
+    row['cancelled_at'] = None
+    store.rows.append({**row, 'attempt_id': 'replacement-child', 'fencing_token': 2})
+    with pytest.raises(AttemptFenced, match='superseded'):
+        lease.assert_current(failed_report=True)
+
+
 def test_selected_model_profile_bypasses_default_route_but_is_bound_to_trusted_registry(remote):
     from dataclasses import replace
     from local_platform.cluster_execution.configuration import ClusterProfile

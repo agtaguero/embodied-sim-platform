@@ -204,6 +204,7 @@ class Context:
     deadline: float
     log_bytes: int = 8 * MIB
     model_mount: dict | None = None
+    input_root: Path | None = None
     _report: dict = field(default_factory=dict)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -290,6 +291,7 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
         inputs = localize_inputs(manifest, files)
         if output.resolve().is_relative_to(inputs.root.resolve()) or inputs.root.resolve().is_relative_to(output.resolve()):
             raise ValueError("Input and output mounts must not overlap")
+        context.input_root = inputs.root
         if payload.get("model_inputs"):
             model_root = ordinary(input_root,"model")
             if not model_root.is_dir() or not os.statvfs(model_root).f_flag & os.ST_RDONLY:

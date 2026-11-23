@@ -125,6 +125,9 @@ def run_cli(handler, invocation, context):
     log_path = context.output / "worker.log"
     environment = child_environment(context.environment)
     if handler in {"cli.resource_inspection", "cli.scene_composition", "cli.composed_tasks"}:
+        if context.input_root is None:
+            raise ValueError("Native inspection requires a verified input directory")
+        environment["SIM_PLATFORM_ASSET_STAGING_ROOT"] = str(context.input_root)
         environment["SIM_PLATFORM_ASSET_PARENT_PID"] = str(os.getpid())
     if handler == "cli.resource_execution":
         environment["SIM_PLATFORM_RESOURCE_PARENT_PID"] = str(os.getpid())

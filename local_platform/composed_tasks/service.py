@@ -221,7 +221,7 @@ class ComposedTaskService(SceneCompositionService):
         finally:
             report['finished_at'] = now()
             with self.repo.transaction():
-                self._assert_execution()
+                self._assert_execution(failed_report=report['status'] == 'failed')
                 if report.get('staging_cleanup', {}).get('status') != 'retained':
                     self.repo.unpin('asset_inspection', report['id'])
                 self.repo.db.execute('UPDATE asset_inspections SET document=? WHERE id=?',

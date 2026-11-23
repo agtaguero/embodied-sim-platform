@@ -523,6 +523,7 @@ class RemoteCoordinationLease:
         self.id = 'remote-' + uuid.uuid4().hex
         self.runner = RemoteWorkerRunner(capacity.cluster_execution)
         self.handles = []
+        self._verified_failed_handle = None
         self.released = False
 
     def _check_authority(self):
@@ -534,12 +535,19 @@ class RemoteCoordinationLease:
     def _cancelled(self):
         return bool(self.cancelled() if callable(self.cancelled) else self.cancelled.is_set()) if self.cancelled else False
 
-    def assert_current(self):
+    def assert_current(self, *, failed_report=False):
         self._check_authority()
         if self.released:
             raise AttemptFenced('Controller task coordination has already ended')
         for handle in self.handles:
-            handle.assert_current()
+            if failed_report and handle is self._verified_failed_handle:
+                with handle.ownership_guard():
+                    attempt = handle.attempt
+                    if attempt['state'] != 'failed' or attempt.get('cancelled_at'):
+                        raise AttemptFenced('Failure report no longer belongs to an uncancelled failed attempt')
+                    handle.assert_current(require_completed=True, allow_terminal_failure=True)
+            else:
+                handle.assert_current()
         return self
 
     def _child_name(self):
@@ -583,6 +591,8 @@ class RemoteCoordinationLease:
                 raise
             result = self.runner.verify(handle, terminal, allow_failure=True)
         result.assert_current()
+        if allow_failure and result.attempt['state'] == 'failed' and not result.attempt.get('cancelled_at'):
+            self._verified_failed_handle = handle
         return result
 
     def child_environment(self, environment=None):

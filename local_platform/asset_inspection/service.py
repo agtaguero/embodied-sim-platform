@@ -235,11 +235,14 @@ class AssetInspectionService:
             finally:
                 self.execution_lease.reset(token)
 
-    def _assert_execution(self):
+    def _assert_execution(self, *, failed_report=False):
         lease = self.execution_lease.get()
         if lease is None:
             raise RuntimeError('Native publication requires an active resource lease')
-        lease.assert_current()
+        if failed_report and getattr(lease, 'remote', False):
+            lease.assert_current(failed_report=True)
+        else:
+            lease.assert_current()
         return lease
 
     def _concurrency(self):
@@ -332,10 +335,20 @@ class AssetInspectionService:
                         node['entrypoint'] = reference(node['entrypoint'])
             result = lease.run(handlers[self.worker_module],
                 {'request': portable, 'result_path': {'$output': 'result.json'}},
-                inputs=stage_tree(package, 'files'), timeout=65)
-            value = result.json('result.json', MAX_RESULT)
-            lease.assert_current()
-            return value
+                inputs=stage_tree(package, 'files'), timeout=65, allow_failure=True)
+            try:
+                failed = result.attempt['state'] != 'succeeded'
+                lease.assert_current(failed_report=failed)
+                value = result.json('result.json', MAX_RESULT)
+                if failed:
+                    if not isinstance(value, dict):
+                        raise HTTPException(502, '原生检查 worker 失败，封存的诊断格式无效')
+                    stage = value.get('engine_load')
+                    diagnosis = stage.get('diagnosis') if isinstance(stage, dict) else value.get('error')
+                    raise HTTPException(502, '原生检查 worker 失败：' + str(diagnosis or result.result.get('error', '无阶段诊断'))[:1000])
+                return value
+            finally:
+                result.close()
         env = allowed_environment(PYTHONDONTWRITEBYTECODE='1', PYTHONPATH=str(ROOT),
                    SIM_PLATFORM_ASSET_PARENT_PID=str(os.getpid()))
         env = lease.child_environment(env)
@@ -458,7 +471,7 @@ class AssetInspectionService:
             finally:
                 report['finished_at'] = now()
                 with self.repo.transaction():
-                    self._assert_execution()
+                    self._assert_execution(failed_report=report['status'] == 'failed')
                     if report.get('staging_cleanup', {}).get('status') != 'retained':
                         self.repo.unpin('asset_inspection', report['id'])
                     self.repo.db.execute('UPDATE asset_inspections SET document=? WHERE id=?', (encoded(report).decode(), report['id']))

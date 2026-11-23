@@ -42,6 +42,11 @@ def implementation_sources():
     return worker_sources(WORKER_MODULE, _ROOT)
 
 
+def staging_root():
+    """Local inspectors run in their private scratch directory. Pods mount frozen inputs separately."""
+    return Path(os.environ.get("SIM_PLATFORM_ASSET_STAGING_ROOT", ".")).resolve(strict=True)
+
+
 def runtime_identity():
     """Identify every repository dependency of this fixed worker entry."""
     import mujoco
@@ -299,7 +304,7 @@ def execute(request):
     if "expected_engine_version" in request and not isinstance(request["expected_engine_version"], str):
         raise ValueError("expected_engine_version must be a string when supplied")
     path = Path(request["entrypoint"])
-    if not path.is_absolute() or path.is_symlink() or not path.resolve().is_relative_to(Path.cwd().resolve()):
+    if not path.is_absolute() or path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(staging_root()):
         raise ValueError("entrypoint must be a regular file inside the worker staging directory")
     return inspect_asset(path, request["steps"], expected_engine_version=request.get("expected_engine_version"))
 
