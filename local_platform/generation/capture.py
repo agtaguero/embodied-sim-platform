@@ -335,8 +335,8 @@ class CaptureService:
                     if record.get('remote_capture'):
                         response = record['remote_capture'].command(operation, packet)
                         if operation == 'finish' and response.get('ok') and response.get('episode_path'):
-                            verified = record['remote_capture'].handle.wait(timeout=60)
-                            self._fetch_remote_output(record, verified)
+                            with record['remote_capture'].handle.wait(timeout=60) as verified:
+                                self._fetch_remote_output(record, verified)
                         record['responses'].put(response)
                     else:
                         record["process"].stdin.write(json.dumps({"operation": operation, "input": packet}) + "\n")

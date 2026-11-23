@@ -116,7 +116,8 @@ class CaptureTransport:
                 recovering_finish=recovering_finish)
             if endpoint is None:
                 try:
-                    completed = self.handle.wait(timeout=3).json("capture-command-result.json")
+                    with self.handle.wait(timeout=3) as verified:
+                        completed = verified.json("capture-command-result.json")
                 except TimeoutError as exc:
                     if recovering_finish:
                         raise CaptureResponseUnknown("Awaiting the original worker's sealed finish receipt") from exc
@@ -227,23 +228,22 @@ def create(service, request, *, identity=None):
     route = capture_route(request['recipe_id'])
     # Resolve both runtime and admission evidence inside the target image. A
     # historical workstation recipe never gains qualification by path rewriting.
-    inspection = runner.run('capture_freeze', capture_id, 'capture.freeze',
+    with runner.run('capture_freeze', capture_id, 'capture.freeze',
                         {'recipe_id': request['recipe_id']}, route=route,
-                        cancelled=service.stop.is_set)
-    frozen = inspection.result
-    profile = cluster.profile_for('capture', route=route)
-    if (frozen['cluster']['profile_sha256'] != profile.sha256
-            or frozen['cluster']['image_digest'] != profile.image):
-        raise HTTPException(409, '采集预检必须使用实际录制的目标镜像与资源 profile')
-    recipe = frozen['recipe']
-    if not recipe.get('available'):
-        raise HTTPException(409, recipe.get('reason') or '目标镜像的采集任务尚未通过原生验收')
-    spec = {'schema': 'cluster-capture-spec.v1', 'id': capture_id, 'recipe': recipe,
-            'request': request, 'capture_code_sha256': frozen['capture_code_sha256'],
-            'worker_code_sha256': frozen['worker_code_sha256'], 'execution': recipe['execution'],
-            'cluster': {**frozen['cluster'], 'route': route, 'preflight_attempt_id': inspection.attempt['attempt_id'],
-                        'preflight_result_sha256': inspection.attempt['result_sha256']}}
-    inspection.handle.cleanup_inputs()
+                        cancelled=service.stop.is_set) as inspection:
+        frozen = inspection.result
+        profile = cluster.profile_for('capture', route=route)
+        if (frozen['cluster']['profile_sha256'] != profile.sha256
+                or frozen['cluster']['image_digest'] != profile.image):
+            raise HTTPException(409, '采集预检必须使用实际录制的目标镜像与资源 profile')
+        recipe = frozen['recipe']
+        if not recipe.get('available'):
+            raise HTTPException(409, recipe.get('reason') or '目标镜像的采集任务尚未通过原生验收')
+        spec = {'schema': 'cluster-capture-spec.v1', 'id': capture_id, 'recipe': recipe,
+                'request': request, 'capture_code_sha256': frozen['capture_code_sha256'],
+                'worker_code_sha256': frozen['worker_code_sha256'], 'execution': recipe['execution'],
+                'cluster': {**frozen['cluster'], 'route': route, 'preflight_attempt_id': inspection.attempt['attempt_id'],
+                            'preflight_result_sha256': inspection.attempt['result_sha256']}}
     directory = service.root / capture_id
     with service.lock:
         service._recover()
@@ -298,7 +298,6 @@ def _promotion_guards(original, verified):
 def publish(service, record, episode_path):
     """Remote array validation/normalization, followed by fenced metadata promotion."""
     from local_platform.cluster_execution.runner import stage_tree
-    from local_platform.data_assets.dataset import read_manifest
     cluster, spec = service.manager.cluster_execution, record['spec']
     identity = spec.get('cluster', {})
     profile = cluster.profile_for('capture', route=identity['route'])
@@ -308,23 +307,30 @@ def publish(service, record, episode_path):
     if (receipt['state'] != 'succeeded' or not receipt['cleanup_complete']
             or receipt['result_sha256'] != identity['preflight_result_sha256']):
         raise HTTPException(409, '目标镜像采集资格预检证据不可用')
-    original = record['remote_capture'].handle.wait(timeout=60)
-    original.assert_current()
-    publication_profile = cluster.profile_for('capture.publish', route='capture_publication')
-    generation = service.generation
-    document = {'schema': 'cluster-capture-publication.v1',
-        'cluster': {'image_digest': publication_profile.image, 'profile_sha256': publication_profile.sha256},
-        'spec': spec, 'episode_path': episode_path,
-        'capture_attempt_id': original.attempt['attempt_id'], 'capture_artifacts_sha256': original.manifest['sha256'],
-        'families': generation._families(), 'aliases': generation._family_aliases()}
-    if 'recording_receipt' in record:
-        document['recording_receipt'] = record['recording_receipt']
-    inputs = stage_tree(record['directory'] / 'output', 'capture')
-    inputs['publication.json'] = canonical(document)
-    verified = RemoteWorkerRunner(cluster).run('capture_publication', spec['id'], 'capture.publish',
-        {'document': {'$input': 'publication.json'}, 'capture_directory': {'$input': 'capture'}},
-        inputs=inputs, route='capture_publication', cancelled=lambda: service.stop.is_set()
-            or not record.get('owned') or bool(record.get('ending')))
+    with record['remote_capture'].handle.wait(timeout=60) as original:
+        original.assert_current()
+        publication_profile = cluster.profile_for('capture.publish', route='capture_publication')
+        generation = service.generation
+        document = {'schema': 'cluster-capture-publication.v1',
+            'cluster': {'image_digest': publication_profile.image, 'profile_sha256': publication_profile.sha256},
+            'spec': spec, 'episode_path': episode_path,
+            'capture_attempt_id': original.attempt['attempt_id'], 'capture_artifacts_sha256': original.manifest['sha256'],
+            'families': generation._families(), 'aliases': generation._family_aliases()}
+        if 'recording_receipt' in record:
+            document['recording_receipt'] = record['recording_receipt']
+        inputs = stage_tree(record['directory'] / 'output', 'capture')
+        inputs['publication.json'] = canonical(document)
+        with RemoteWorkerRunner(cluster).run('capture_publication', spec['id'], 'capture.publish',
+            {'document': {'$input': 'publication.json'}, 'capture_directory': {'$input': 'capture'}},
+            inputs=inputs, route='capture_publication', cancelled=lambda: service.stop.is_set()
+                or not record.get('owned') or bool(record.get('ending'))) as verified:
+            return _publish_verified(service, record, original, verified)
+
+
+def _publish_verified(service, record, original, verified):
+    from local_platform.data_assets.dataset import read_manifest
+
+    spec, generation = record['spec'], service.generation
     value, manifest = verified.result, verified.result['manifest']
     expected = {'id': 'dataset-' + spec['id'], 'capture_id': spec['id'], 'task_id': spec['recipe']['task_id'],
                 'capture_code_sha256': spec['capture_code_sha256'], 'execution': spec['recipe']['execution']}
@@ -372,4 +378,3 @@ def publish(service, record, episode_path):
         return manifest
     finally:
         shutil.rmtree(staging, ignore_errors=True)
-        verified.handle.cleanup_inputs()

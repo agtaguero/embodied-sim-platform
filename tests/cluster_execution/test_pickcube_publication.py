@@ -1,4 +1,5 @@
 """Worker recording receipts bind PickCube publication to a seed and all transitions."""
+from contextlib import contextmanager
 from copy import deepcopy
 import json
 from types import SimpleNamespace
@@ -87,10 +88,18 @@ def test_controller_checks_same_pickcube_recording_after_remote_normalization(tm
                         'profile_sha256': profile.sha256, 'preflight_attempt_id': 'freeze',
                         'preflight_result_sha256': 'preflight'}}
     receipt = {'recording_sha256': digest, 'episode_sha256': digest, 'quality': {'accepted': True}}
+    closed = []
+    @contextmanager
+    def pinned(name, result):
+        try:
+            yield result
+        finally:
+            closed.append(name)
+
     original = SimpleNamespace(assert_current=lambda: None, attempt={'attempt_id': 'capture'},
                                manifest={'sha256': 'captured-files'})
     record = {'spec': spec, 'recording_receipt': receipt, 'directory': tmp_path,
-              'remote_capture': SimpleNamespace(handle=SimpleNamespace(wait=lambda **kw: original))}
+              'remote_capture': SimpleNamespace(handle=SimpleNamespace(wait=lambda **kw: pinned("capture", original)))}
     (tmp_path / 'output').mkdir()
     service = SimpleNamespace(manager=SimpleNamespace(cluster_execution=cluster), stop=Mock(),
                               generation=SimpleNamespace(_families=lambda: {}, _family_aliases=lambda: {}))
@@ -105,9 +114,10 @@ def test_controller_checks_same_pickcube_recording_after_remote_normalization(tm
         def run(self, *args, **kwargs):
             document = json.loads(kwargs['inputs']['publication.json'])
             assert document['recording_receipt'] == receipt
-            return SimpleNamespace(result={'manifest': manifest, 'capture_attempt_id': 'capture',
-                                           'capture_artifacts_sha256': 'captured-files'})
+            return pinned('publication', SimpleNamespace(result={'manifest': manifest, 'capture_attempt_id': 'capture',
+                                           'capture_artifacts_sha256': 'captured-files'}))
 
     monkeypatch.setattr(cluster_capture, 'RemoteWorkerRunner', Runner)
     with pytest.raises(ValueError, match='different frozen input'):
         cluster_capture.publish(service, record, 'episodes/capture-episode.json')
+    assert closed == ['publication', 'capture']

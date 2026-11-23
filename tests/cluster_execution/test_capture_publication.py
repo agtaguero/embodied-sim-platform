@@ -24,16 +24,21 @@ def test_capture_freeze_stages_bytes_and_keeps_receipt(tmp_path, monkeypatch):
     cluster = SimpleNamespace(profile_for=lambda *a, **kw: profile)
     handle = SimpleNamespace(attempt_id='attempt', fencing_token=1,
         attempt={'envelope': {'requirements': {'cpu_slots': 1}}, 'bootstrap': {}}, assert_current=lambda: None)
+    releases = []
     class Runner:
         def __init__(self, _):
             pass
+        @contextmanager
         def run(self, *a, **kw):
-            return SimpleNamespace(result={'recipe': {'id': 'unit', 'task_id': 'unit', 'available': True,
+            try:
+                yield SimpleNamespace(result={'recipe': {'id': 'unit', 'task_id': 'unit', 'available': True,
                 'resource_mode': 'cpu_shared', 'execution': {'python': sys.executable}},
                 'capture_code_sha256': 'capture', 'worker_code_sha256': 'worker',
                 'cluster': {'image_digest': profile.image, 'profile_sha256': profile.sha256}},
                 attempt={'attempt_id': 'freeze', 'result_sha256': 'receipt'},
                 handle=SimpleNamespace(cleanup_inputs=lambda: None))
+            finally:
+                releases.append('freeze')
         def begin(self, *a, **kw):
             assert isinstance(kw['inputs']['capture.json'], bytes)
             assert json.loads(kw['inputs']['capture.json'])['cluster']['preflight_result_sha256'] == 'receipt'
@@ -44,7 +49,7 @@ def test_capture_freeze_stages_bytes_and_keeps_receipt(tmp_path, monkeypatch):
                               compute_lock=SimpleNamespace(assert_owner=lambda: None))
     service = local.CaptureService(manager, None)
     result = service.create({'recipe_id': 'portable.panda_push_cube.mujoco.capture.v1'})
-    assert result['status'] == 'running'
+    assert result['status'] == 'running' and releases == ['freeze']
 
 
 def test_capture_chooses_declared_backend_profile():
@@ -188,7 +193,7 @@ def test_capture_cancel_and_publication_share_terminal_decision(tmp_path, monkey
     cluster = SimpleNamespace(profile_for=lambda *a, **kw: profile,
         executor=SimpleNamespace(store=SimpleNamespace(get=lambda _: {
             'state': 'succeeded', 'cleanup_complete': True, 'result_sha256': 'freeze-proof'})))
-    linked, cleaned, outcomes, reservations = [], [], [], []
+    linked, outcomes, reservations = [], [], []
     held = []
     @contextmanager
     def ownership(name):
@@ -221,6 +226,14 @@ def test_capture_cancel_and_publication_share_terminal_decision(tmp_path, monkey
     def original_copy(prefix, destination):
         destination.mkdir()
         (destination / 'candidate.json').write_text('{}')
+    released = []
+    @contextmanager
+    def pinned(name, result):
+        try:
+            yield result
+        finally:
+            released.append(name)
+
     original = SimpleNamespace(assert_current=lambda: None, copy_tree=original_copy,
         handle=SimpleNamespace(ownership_guard=lambda: ownership('capture')),
         attempt={'attempt_id': 'capture-succeeded'}, manifest={'sha256': 'sealed-capture'})
@@ -237,7 +250,7 @@ def test_capture_cancel_and_publication_share_terminal_decision(tmp_path, monkey
         if decision == 'lost_fence' and checks == 2:
             raise RuntimeError('Remote attempt superseded before publication')
     publication = SimpleNamespace(assert_current=check_current, copy_tree=publication_copy,
-        handle=SimpleNamespace(cleanup_inputs=lambda: cleaned.append(True), ownership_guard=lambda: ownership('publication'),
+        handle=SimpleNamespace(ownership_guard=lambda: ownership('publication'),
             executor=SimpleNamespace(store=SimpleNamespace(lock=threading.RLock()))), result={
             'manifest': manifest, 'families': {}, 'aliases': {}, 'dataset_prefix': 'datasets/final',
             'capture_attempt_id': 'capture-succeeded', 'capture_artifacts_sha256': 'sealed-capture'})
@@ -245,11 +258,11 @@ def test_capture_cancel_and_publication_share_terminal_decision(tmp_path, monkey
         def __init__(self, _):
             pass
         def run(self, *args, **kwargs):
-            return publication
+            return pinned("publication", publication)
     monkeypatch.setattr(remote, 'RemoteWorkerRunner', Runner)
     service.sessions[identifier] = record = {'owned': True, 'directory': directory, 'spec': spec,
         'execution_lease': SimpleNamespace(assert_current=lambda: None, release=outcomes.append),
-        'remote_capture': SimpleNamespace(handle=SimpleNamespace(wait=lambda **_: original),
+        'remote_capture': SimpleNamespace(handle=SimpleNamespace(wait=lambda **_: pinned("capture", original)),
             command=lambda *args: {'ok': True, 'episode_path': 'candidate.json', 'quality': {'accepted': True}}),
         'responses': queue.Queue(), 'last_contact': time.monotonic(), 'started': time.monotonic(),
         'view': {}, 'summary': {'id': identifier, 'status': 'running', 'request': {'max_wall_seconds': 60},
@@ -282,7 +295,8 @@ def test_capture_cancel_and_publication_share_terminal_decision(tmp_path, monkey
         if cancel_thread is not None:
             cancel_thread.join(3)
     assert not finish_thread.is_alive() and (cancel_thread is None or not cancel_thread.is_alive())
-    assert cleaned == [True] and not list(root.glob('.capture-publication-*'))
+    assert released == ["capture", "publication", "capture"]
+    assert not list(root.glob('.capture-publication-*'))
     if decision != 'cancel_after_promotion':
         status = 'cancelled' if decision == 'cancel_before_promotion' else 'failed'
         assert errors and not finished and record['summary']['status'] == status
