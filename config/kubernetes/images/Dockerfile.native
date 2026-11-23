@@ -8,7 +8,10 @@ USER 0
 WORKDIR /app
 COPY config/kubernetes/images/install_native.py /opt/native-build/install_native.py
 COPY native-materials/system.json /opt/native-build/system.json
-RUN --mount=type=cache,id=sim-platform-debian,target=/var/cache/sim-packages python /opt/native-build/install_native.py --system
+ARG DEBIAN_MIRROR
+RUN --mount=type=bind,source=native-materials/debs,target=/opt/locked-debs,ro \
+    --mount=type=cache,id=sim-platform-debian,target=/var/cache/sim-packages,sharing=locked \
+    python /opt/native-build/install_native.py --system
 COPY config/requirements/local.lock.txt /opt/requirements/local.lock.txt
 RUN python -c 'import os,re; assert re.fullmatch(r".+@sha256:[0-9a-f]{64}",os.environ["NATIVE_IMAGE"])' \
  && python -m venv /app/.venv

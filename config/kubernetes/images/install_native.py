@@ -11,6 +11,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from urllib.parse import urlsplit
 
 
 def system_packages():
@@ -40,23 +41,31 @@ def system_packages():
                     digest.update(block)
             return digest.hexdigest() == package["sha256"]
 
+        provided = Path("/opt/locked-debs") / dest.name
+        if provided.exists():
+            if not verify(provided):
+                raise ValueError("Local system library differs from its lock: " + package["name"])
+            return str(provided)
         if not dest.exists() or not verify(dest):
             with tempfile.TemporaryDirectory(dir=cache) as directory:
                 downloader = pwd.getpwnam("_apt")
                 os.chown(directory, downloader.pw_uid, downloader.pw_gid)
                 temporary = Path(directory) / "package.deb"
-                subprocess.run(
-                    [
-                        "/usr/lib/apt/apt-helper",
-                        "-o",
-                        "Acquire::Retries=3",
-                        "download-file",
-                        package["url"],
-                        str(temporary),
-                        "SHA256:" + package["sha256"],
-                    ],
-                    check=True,
-                )
+                official = package["url"]
+                mirror = os.environ.get("DEBIAN_MIRROR", "").rstrip("/")
+                urls = [mirror + urlsplit(official).path, official] if mirror else [official]
+                for url in dict.fromkeys(urls):
+                    result = subprocess.run(
+                        ["/usr/lib/apt/apt-helper", "-o", "Acquire::Retries=1", "download-file",
+                         url, str(temporary), "SHA256:" + package["sha256"]],
+                        text=True, capture_output=True,
+                    )
+                    if result.returncode == 0:
+                        break
+                    print(result.stderr, file=sys.stderr, end="", flush=True)
+                    if url == official or "hash sum mismatch" in (result.stdout + result.stderr).lower():
+                        result.check_returncode()
+                    temporary.unlink(missing_ok=True)
                 if not verify(temporary):
                     raise ValueError("System library digest or size differs: " + package["name"])
                 temporary.replace(dest)

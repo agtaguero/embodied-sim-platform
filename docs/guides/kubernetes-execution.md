@@ -275,7 +275,12 @@ python3 scripts/dev/build_capability_image.py web --commit HEAD \
 构建器按源提交中的锁文件筛选宿主 wheel，在回执的 `local_wheels` 中记录文件名和 SHA-256。
 镜像里的目标 Python 从只读材料和 BuildKit 缓存选取兼容发行包，缺项依次查询清华 PyPI 镜像和 PyPI。
 LeRobot 导出解释器按 CPython 3.11 和官方 CPU PyTorch 渠道选择 wheel。安装只读取已核对散列的本地包。
-Web 的 npm 使用 package-lock 完整性与 BuildKit npm 缓存，系统图形包使用已登记的 Debian URL、大小和 SHA-256。
+Web 构建可传 `--npm-cache "$SIM_NPM_CACHE"`。构建器只带入与该提交的 package-lock SHA-512 相符的 tarball。
+`npm ci` 优先使用这些字节和 BuildKit npm 缓存。缺包时使用 `--npm-mirror` 指定的 HTTPS 源，
+该源不可达时再查 npm 官方源，完整性错误会终止构建。整个过程使用原提交的 package-lock。
+原生图形库可传 `--deb-cache "$SIM_DEB_ARCHIVES"`。构建按登记的大小和 SHA-256 核对每个 Debian 包，
+依次使用宿主归档、BuildKit 缓存、`--debian-mirror` 指定的镜像和锁中的 Debian 官方 URL。
+回执的 `local_releases` 列出实际带入的摘要，`build_mirrors` 记录构建使用的源。
 
 冷热构建使用同一个提交和基础镜像。第一次选择未使用的 `--cache-check <名称> --cold`，第二次保留同名 `--cache-check`，两个 `--receipt` 分别指向新文件。构建器为此组创建独立本地镜像标签和缓存挂载命名空间。回执给出构建时间和产物摘要，BuildKit 的 plain 输出给出命中的层。节点首次按摘要拉取另行计时。[Dockerfile 构建参数](https://docs.docker.com/reference/dockerfile/#buildkit-built-in-build-args)
 

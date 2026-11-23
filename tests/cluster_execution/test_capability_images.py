@@ -290,3 +290,52 @@ def test_standard_role_stages_only_applicable_locked_wheels(tmp_path, role, grou
     assert (material / "runtime" / retained.name).read_bytes() == retained.read_bytes()
     assert list(material.rglob("*.whl")) == [material / "runtime" / retained.name]
     assert all((material / group).is_dir() for group in groups)
+
+
+def test_build_cache_selects_only_locked_npm_release_bytes(tmp_path):
+    import base64
+    from hashlib import sha512
+
+    cache = tmp_path / "private-cache"
+    raw = b"verified tar archive fixture"
+    identity = sha512(raw)
+    checksum = identity.hexdigest()
+    part = Path("sha512", checksum[:2], checksum[2:4], checksum[4:])
+    file = cache / "_cacache/content-v2" / part
+    file.parent.mkdir(parents=True)
+    file.write_bytes(raw)
+    (cache / "unrelated-config").write_bytes(b"unrelated")
+    for prefix, corrupt in [("valid", False), ("changed", True)]:
+        ctx = tmp_path / prefix
+        lock = ctx / "apps/web/package-lock.json"
+        lock.parent.mkdir(parents=True)
+        row = {"resolved": "https://registry.npmjs.org/example/-/example-1.0.tgz",
+               "integrity": "sha512-" + base64.b64encode(identity.digest()).decode()}
+        lock.write_text(json.dumps({"packages": {"": {}, "node_modules/example": row,
+                                                 "node_modules/parent/node_modules/example": row}}))
+        if corrupt:
+            file.write_bytes(b"changed")
+            with pytest.raises(ValueError, match="locked digest"):
+                build["web_packages"](ctx, cache)
+        else:
+            assert build["web_packages"](ctx, cache) == [checksum]
+            selection = ctx / "config/kubernetes/images/locked-npm"
+            assert [v for v in selection.rglob("*") if v.is_file()] == [selection / part]
+            assert (selection / part).read_bytes() == raw
+
+
+def test_debian_materials_only_stage_packages_in_signed_inventory(tmp_path):
+    location = tmp_path / "archives"
+    location.mkdir()
+    archive = location / "libtest_1.0+abc_amd64.deb"
+    archive.write_bytes(b"signed Debian release fixture")
+    checksum = sha256(archive.read_bytes()).hexdigest()
+    (location / "unrelated.deb").write_bytes(b"irrelevant")
+    materials = tmp_path / "materials"
+    materials.mkdir()
+    row = {"url":"https://deb.debian.org/debian/pool/main/l/libtest/libtest_1.0%2babc_amd64.deb",
+           "sha256":checksum,"size":archive.stat().st_size}
+    (materials / "system.json").write_text(json.dumps({"packages":[row]}))
+    assert build["debian_packages"](materials, location) == [checksum]
+    staged = materials / "debs" / (checksum + ".deb")
+    assert list(staged.parent.iterdir()) == [staged] and staged.read_bytes() == archive.read_bytes()

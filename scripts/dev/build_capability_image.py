@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import argparse
-from hashlib import sha256
+import base64
+from hashlib import sha256, sha512
 import json
 from pathlib import Path, PurePosixPath
 import re
@@ -11,7 +12,7 @@ import shutil
 import subprocess
 import tempfile
 from time import monotonic
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 ROOT = Path(__file__).resolve().parents[2]
 DIGEST = re.compile(r"[^\s@]+@sha256:[a-f0-9]{64}\Z")
@@ -235,6 +236,68 @@ def platform_wheels(context, capability, wheelhouse):
     return staged
 
 
+def stage_cached_package(source, destination, checksum, digest, size=None):
+    """Copy an ordinary local release once, verifying the bytes actually staged."""
+    if not source.is_file():
+        return False
+    if source.absolute() != source.resolve() or (size is not None and source.stat().st_size != size):
+        raise ValueError("Invalid local release file: " + source.name)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with source.open("rb") as reader, destination.open("xb") as writer:
+        for block in iter(lambda: reader.read(1024 * 1024), b""):
+            digest.update(block)
+            writer.write(block)
+    if digest.hexdigest() != checksum or (size is not None and destination.stat().st_size != size):
+        raise ValueError("Local release differs from its locked digest: " + source.name)
+    return True
+
+
+def web_packages(context, cache):
+    destination = context / "config/kubernetes/images/locked-npm"
+    destination.mkdir(parents=True)
+    if cache is None:
+        return []
+    if not cache.is_dir():
+        raise ValueError("Missing operator npm cache directory")
+    lock = json.loads((context / "apps/web/package-lock.json").read_bytes())
+    kept = set()
+    for row in lock["packages"].values():
+        if not row.get("resolved"):
+            continue
+        url = urlparse(row["resolved"])
+        value = re.fullmatch(r"sha512-([A-Za-z0-9+/]{86}==)", row.get("integrity", ""))
+        if url.scheme != "https" or url.netloc != "registry.npmjs.org" or value is None:
+            raise ValueError("A staged npm release needs a public registry URL and pinned SHA-512")
+        checksum = base64.b64decode(value[1], validate=True).hex()
+        relative = Path("sha512", checksum[:2], checksum[2:4], checksum[4:])
+        if checksum not in kept and stage_cached_package(cache / "_cacache/content-v2" / relative,
+                                                         destination / relative, checksum, sha512()):
+            kept.add(checksum)
+    return sorted(kept)
+
+
+def debian_packages(materials, cache):
+    destination = materials / "debs"
+    destination.mkdir()
+    if cache is None:
+        return []
+    if not cache.is_dir():
+        raise ValueError("Missing operator Debian archive directory")
+    system = json.loads((materials / "system.json").read_bytes())
+    kept = []
+    for row in system.get("packages", []):
+        checksum = row["sha256"]
+        name = unquote(PurePosixPath(urlparse(row["url"]).path).name)
+        if not re.fullmatch(r"[A-Za-z0-9.+_~%-]+\.deb", name):
+            raise ValueError("Invalid Debian archive basename")
+        for filename in (checksum + ".deb", name):
+            if stage_cached_package(cache / filename, destination / (checksum + ".deb"),
+                                    checksum, sha256(), row["size"]):
+                kept.append(checksum)
+                break
+    return sorted(kept)
+
+
 def mimicgen_contract(context, runtime, locked):
     directory = context / "config/runtime-specs/robocasa"
     contract = json.loads((directory / "mimicgen-image-compatibility.json").read_bytes())
@@ -456,10 +519,16 @@ def main():
     parser.add_argument("--native-build", type=Path)
     parser.add_argument("--source-directory", type=Path, help="Directory containing the recipe's registered native source checkouts")
     parser.add_argument("--wheelhouse", type=Path, help="Local locked wheels (complete for native runtimes, partial for standard Python roles)")
+    parser.add_argument("--npm-cache", type=Path, help="Optional npm cache for packages in the committed Web lock")
+    parser.add_argument("--deb-cache", type=Path, help="Optional directory of signed, hash-locked Debian release archives")
+    parser.add_argument("--npm-mirror", default="https://registry.npmmirror.com", help="Build-time npm registry before the official source")
+    parser.add_argument("--debian-mirror", default="https://mirrors.tuna.tsinghua.edu.cn", help="Build-time Debian mirror root")
     parser.add_argument("--cache-check", metavar="NAME", help="Use a separate local verification tag and BuildKit cache-mount namespace")
     parser.add_argument("--cold", action="store_true", help="Rebuild all layers in the selected verification namespace")
     parser.add_argument("--receipt", type=Path, required=True)
     args = parser.parse_args()
+    if args.npm_cache is not None and args.capability != "web" or args.deb_cache is not None and args.capability != "native":
+        parser.error("--npm-cache applies to web and --deb-cache to native capabilities")
     if args.cold and not args.cache_check:
         parser.error("--cold requires --cache-check NAME")
     if args.cache_check is not None and not NAME.fullmatch(args.cache_check):
@@ -477,17 +546,23 @@ def main():
         )
         materials = {}
         staged_wheels = None
+        build_sources = {}
+        release_hashes = {}
         if web:
             if args.wheelhouse is not None:
                 parser.error("--wheelhouse applies to Python capabilities")
             filename = "Dockerfile.web"
             arguments = {"NODE_IMAGE": pinned(args.node_image), "WEB_IMAGE": pinned(args.web_image)}
+            build_sources["NPM_MIRROR"] = args.npm_mirror
+            release_hashes["npm_sha512"] = web_packages(context, args.npm_cache)
             target = []
         elif args.capability == "native":
             if not args.native_build:
                 parser.error("--native-build selects the locked native/provider environments")
             filename = "Dockerfile.native"
             base, materials = native_materials(args.native_build, context, source_directory=args.source_directory, wheelhouse=args.wheelhouse)
+            build_sources["DEBIAN_MIRROR"] = args.debian_mirror
+            release_hashes["debian_sha256"] = debian_packages(context / "native-materials", args.deb_cache)
             arguments = {"NATIVE_IMAGE": base}
             if "runtime_python_image" in materials:
                 arguments["NATIVE_PYTHON_IMAGE"] = materials["runtime_python_image"]
@@ -509,6 +584,13 @@ def main():
         }
         if staged_wheels is not None:
             inputs["local_wheels"] = staged_wheels
+        if build_sources:
+            for mirror in build_sources.values():
+                uri = urlparse(mirror)
+                if uri.scheme != "https" or not uri.hostname or uri.username or uri.password or uri.query or uri.fragment:
+                    parser.error("A package mirror requires a credential-free HTTPS origin")
+            inputs["build_mirrors"] = build_sources
+            inputs["local_releases"] = release_hashes
         key = sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()[:12]
         repository = f"sim-platform-local/{args.capability}"
         if args.cache_check:
@@ -537,7 +619,7 @@ def main():
                         "--build-arg", "SOURCE_DATE_EPOCH=" + epoch])
             if args.cold:
                 cmd.append("--no-cache")
-        for name, value in {**arguments, "SOURCE_COMMIT": commit}.items():
+        for name, value in {**arguments, **build_sources, "SOURCE_COMMIT": commit}.items():
             cmd.extend(["--build-arg", name + "=" + value])
         started = monotonic()
         subprocess.run([*cmd, str(context)], check=True)
