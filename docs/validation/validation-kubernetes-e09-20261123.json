@@ -1,0 +1,184 @@
+{
+  "schema_version": "kubernetes-e09-profile-images-validation.v1",
+  "date": "2026-11-23",
+  "branch": "codex/k8s-e09-profiles",
+  "base_main": "47af9efbe5c4c388a5c64a931a5aeae8f764861e",
+  "image_source_commit": "b5fde15428cfd055d7b71a52a2e582ed78ecd50e",
+  "chart_version_source_fix": "079c6911dae903250baf45a9c01e1f9942f06554",
+  "environment": "One physical workstation, two logical kind CPU nodes and six application replicas on the worker node. Independent PostgreSQL 16 with SCRAM and versioned S3-compatible storage.",
+  "immutable_builds": {
+    "web": {
+      "manifest_digest": "sha256:1ee16a55b162512eaf2efea897af9ebf529fda1fa65f95bbd71dd4616f9fac02",
+      "base_images": {
+        "NODE_IMAGE": "docker.io/library/node@sha256:4660b1ca8b28d6d1906fd644abe34b2ed81d15434d26d845ef0aced307cf4b6f",
+        "WEB_IMAGE": "docker.io/library/nginx@sha256:caf4e1e032a20f9c3c5e28fc7f25ffd768ad8677b4975c54193075997b3a97e3"
+      }
+    },
+    "control": {
+      "manifest_digest": "sha256:32b0dd34f3cc79c97d8bacd997c3c94b040501f600867c808273b1927c6fea41",
+      "base_images": {
+        "PYTHON_IMAGE": "docker.io/library/python@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370"
+      }
+    },
+    "cpu-resource": {
+      "manifest_digest": "sha256:b3d01cafd4d566274f26f5fc738baf0d539e7be009b61bb1440ebebb4aad2344",
+      "base_images": {
+        "PYTHON_IMAGE": "docker.io/library/python@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370"
+      }
+    },
+    "cpu-data": {
+      "manifest_digest": "sha256:fa4eb28fd948b71d54e1b8e7b4b9dc767b542ca9b15adcb15da60d6f2eb05aae",
+      "base_images": {
+        "EXPORT_PYTHON_IMAGE": "docker.io/library/python@sha256:a83ba18aef0f865b1a4a611c2cf460fe446f2795673bbb9fe43be570439e3b39",
+        "PYTHON_IMAGE": "docker.io/library/python@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370"
+      }
+    },
+    "native": {
+      "manifest_digest": "sha256:bef6ea33d92ee62794b5ae67c4c092c3945d9c571c96cb136836e5f827a02233",
+      "base_images": {
+        "NATIVE_IMAGE": "docker.io/library/python@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370"
+      }
+    }
+  },
+  "commands": [
+    {
+      "command": "python3 scripts/dev/build_capability_image.py <capability> --commit <image_source_commit> --receipt <new-file>",
+      "result": "Five OCI images built locally with pinned inputs and verified source labels. The native build used config/runtime-specs/capture-mujoco/image-build.json."
+    },
+    {
+      "command": "helm lint --strict, helm template, kubectl apply --dry-run=server",
+      "result": "The Kubernetes API accepted 24 rendered resources. Repeated after the version-source correction."
+    },
+    {
+      "command": "helm install, helm upgrade --wait, kubectl auth can-i, public tasks/attempts/artifacts HTTP",
+      "result": "Helm revisions 1 and 2 replaced every API, Web and orchestrator replica. PostgreSQL recorded the successful and cancelled tasks with their original worker identities."
+    },
+    {
+      "command": "pytest (profile deadlines, SQL roles, placement and Helm)",
+      "result": "17 passed, 1 warning in 20.38s"
+    },
+    {
+      "command": "pytest tests/tooling/test_version_source.py",
+      "result": "1 passed, 1 warning in 0.18s on the corrected chart"
+    },
+    {
+      "command": ".runtimes/envs/libero/bin/python -B -m pytest --noconftest -q tests/native_execution/test_libero_metric_reference.py",
+      "result": "2 passed, 14 warnings in 1.63s"
+    }
+  ],
+  "profile": {
+    "sha256": "abbc511a6506bec7d85c5be79e0156114e28639571ad7d42a097acf9d234a123",
+    "schema": "sim-platform-profile.v2",
+    "id": "cpu-smoke",
+    "topology": "single-worker",
+    "budgets": {
+      "queue_wait_seconds": 360,
+      "startup_seconds": 150,
+      "wall_seconds": 120,
+      "termination_seconds": 8,
+      "finalize_seconds": 120
+    },
+    "resources": {
+      "cpu_slots": 1,
+      "memory_mib": 256,
+      "gpu_memory_mib": 0,
+      "ephemeral_storage_mib": 128
+    },
+    "runtime_class_verified": true,
+    "preemption_policy": "Never",
+    "token_automount": false
+  },
+  "rolling_readback": {
+    "task": "4d550247-c519-4645-a011-88a8669281e6",
+    "attempt": "attempt-7f4aac737f994dc0bee792a46362cfc1",
+    "pod_uid": "aa68a418-39e9-47c0-aa35-e87106c1c05b",
+    "rolled_replicas": {
+      "api": 2,
+      "web": 2,
+      "orchestrator": 2
+    },
+    "rbac": {
+      "api": {
+        "create_jobs": false,
+        "watch_pods": false,
+        "get_priority_class": false,
+        "update_nodes": false,
+        "list_secrets": false
+      },
+      "worker": {
+        "create_jobs": false,
+        "watch_pods": false,
+        "get_priority_class": false,
+        "update_nodes": false,
+        "list_secrets": false
+      },
+      "orchestrator": {
+        "create_jobs": true,
+        "watch_pods": true,
+        "get_priority_class": true,
+        "update_nodes": false,
+        "list_secrets": false
+      }
+    },
+    "first_roles": [
+      {
+        "role": "standby",
+        "epoch": null,
+        "ready": true
+      },
+      {
+        "role": "primary",
+        "epoch": 1,
+        "ready": true
+      }
+    ],
+    "final_roles": [
+      {
+        "role": "standby",
+        "epoch": null,
+        "ready": true
+      },
+      {
+        "role": "primary",
+        "epoch": 2,
+        "ready": true
+      }
+    ],
+    "object": {
+      "ref": "artifact://default/c7123e42-8d89-4f7e-935e-5c4879d94c33@1",
+      "manifest_sha256": "9b6ec853053aeec2af669610bfab2be277a8b85e02833546b60f0e6c281e3818",
+      "file_sha256": "33d2e66371af58b542ff873bd07214a199f45fb3c3e05ad6dfd7f03c0d74fbf0",
+      "version_id": "6715669ae915cd8121502b7a91f50793",
+      "file_count": 4,
+      "published": 200,
+      "redirect": 307,
+      "http": 200
+    },
+    "success_publications": 1,
+    "cancel_publications": 0,
+    "termination_proofs": 2,
+    "internal_on_public_web": 404
+  },
+  "worker_network": {
+    "versioned_storage": "reachable",
+    "internal_TLS_callback": "reachable",
+    "database": "TCP connect timed out",
+    "network_policy_enforced": true
+  },
+  "diagnostics": [
+    "The API server rejected a Pod preemption override without a compatible PriorityClass and rejected ephemeral-storage in a PriorityClass-scoped quota. The revised chart and profile passed server dry-run and real install.",
+    "The first full run on the committed chart exposed a duplicate version in Chart.yaml (9407 passed, 1 failed, 1 dedicated environment skip). Removed the optional Helm appVersion and preserved the canonical application version source.",
+    "The initial rolling verifier requested the result from the task summary. The public attempt detail and cold download then verified the original successful task."
+  ],
+  "previous_integrations": {
+    "e07_main": "1730d355511bd3d5f29d07182e9addee2d89e685",
+    "e07_ci": "https://github.com/agtaguero/embodied-sim-platform/actions/runs/45123751701",
+    "e07_ci_conclusion": "success",
+    "e08_main": "47af9efbe5c4c388a5c64a931a5aeae8f764861e",
+    "e08_postmerge": "9401 passed, 1 dedicated environment skip, 3 warnings in 870.05s",
+    "e08_ci": "https://github.com/agtaguero/embodied-sim-platform/actions/runs/45127037533"
+  },
+  "outside_this_verification": [
+    "Target GPU qualification, physical multi-node failure domains, production storage and rollout, and external registry publication."
+  ]
+}
