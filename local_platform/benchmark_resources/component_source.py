@@ -5,6 +5,7 @@ import json
 import re
 import subprocess
 
+from local_platform.native.environment import allowed_environment
 from local_platform.robodojo.artifacts import validate_inventory
 from local_platform.resources.service import digest
 
@@ -56,11 +57,12 @@ def _simpler(root, key, revision, files, blobs):
     if native.name != "ManiSkill2_real2sim":
         return False
     git = ["git", "--literal-pathspecs", "-C", str(native)]
-    head = subprocess.run([*git, "rev-parse", "--show-toplevel", "HEAD"], capture_output=True, timeout=5)
+    env = allowed_environment(GIT_NO_REPLACE_OBJECTS="1", GIT_OPTIONAL_LOCKS="0")
+    head = subprocess.run([*git, "rev-parse", "--show-toplevel", "HEAD"], capture_output=True, timeout=5, env=env)
     if head.returncode or head.stdout.decode().splitlines() != [str(native), revision]:
         return False
     by_path = {(root.relative_to(native) / f["path"]).as_posix(): f["path"] for f in files}
-    tree = subprocess.run([*git, "ls-tree", "-z", revision, "--", *by_path], capture_output=True, timeout=5)
+    tree = subprocess.run([*git, "ls-tree", "-z", revision, "--", *by_path], capture_output=True, timeout=5, env=env)
     if tree.returncode:
         return False
     found = {}
