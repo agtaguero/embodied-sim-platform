@@ -48,3 +48,77 @@ def test_live_revision_survives_eviction_and_rehydrates_from_its_original_versio
     rehydrated, last = pin(refs[1])
     with last:
         assert (rehydrated / "frame").read_bytes() == b"b" * 40
+
+
+def test_cache_reserves_allocated_blocks_before_fetch(postgres_credentials, controllers, objects, tmp_path, monkeypatch):
+    from local_platform.cluster_execution.artifact_store.cache import pin_revision
+    from local_platform.cluster_execution.artifact_store.materialize import import_files
+    from local_platform.cluster_execution.artifact_store.repository import ArtifactStore
+    from local_platform.migration.importer import activate
+
+    activate(postgres_credentials[0], empty=True)
+    store = ArtifactStore(controllers[0].store, objects[1])
+    root = tmp_path / "objects"
+    files = {f"episode/{i}/step": b"x" for i in range(12)}
+    ref = import_files(store, "default", "reader", "small-files", files, metadata={})["ref"]
+    manifest = store.resolve("default", ref)
+    monkeypatch.setenv("SIM_PLATFORM_OBJECT_CACHE_VOLUME_SIZE", "32Ki")
+    try:
+        body, lock = pin_revision(store, root, "default", ref, manifest)
+    except OSError as exc:
+        assert exc.errno == errno.ENOSPC
+    else:
+        lock.close()
+        pytest.fail(f"Cache admitted 12 bytes that occupy {sum(p.stat().st_blocks * 512 for p in root.rglob('*'))} disk bytes")
+    assert sum(p.stat().st_blocks * 512 for p in [root, *root.rglob("*")]) <= 32768
+
+
+def test_filesystem_recovery_directory_is_preserved(tmp_path):
+    from local_platform.cluster_execution.artifact_store.cache import adopt_existing
+
+    entries = tmp_path / ".entries"
+    entries.mkdir()
+    record = tmp_path / "lost+found" / "recovered-inode"
+    record.parent.mkdir()
+    record.write_bytes(b"preserve")
+    adopt_existing(tmp_path, entries)
+    assert record.read_bytes() == b"preserve" and list(entries.iterdir()) == []
+
+
+def test_pending_cache_space_excludes_blocks_already_written(tmp_path, monkeypatch):
+    import fcntl
+    import os
+    from types import SimpleNamespace
+    from uuid import uuid4
+    from local_platform.cluster_execution.artifact_store import cache
+
+    entries = tmp_path / ".entries"
+    entries.mkdir()
+    entry = entries / (str(uuid4()) + "@1")
+    size = 2 * 1024**2
+    planned = cache.allocation_budget([{"path": "video", "size_bytes": size}], os.statvfs(tmp_path).f_frsize)
+    cache.create_entry(entry, size, planned)
+    staging = entry / "staging"
+    staging.mkdir()
+    (staging / "video").write_bytes(b"x" * 1024**2)
+    monkeypatch.setattr(cache, "limits", lambda _: (4 * size, 5 * size, size * 3 // 4))
+    with (entry / "pin").open("a+b") as reader:
+        fcntl.flock(reader, fcntl.LOCK_SH)
+        cache.release_space(tmp_path, entries, entries / (str(uuid4()) + "@1"), 1024, 16384)
+        assert (staging / "video").stat().st_size == 1024**2
+
+
+def test_only_abandoned_index_records_of_known_layout_are_recovered(tmp_path):
+    from local_platform.cluster_execution.artifact_store.cache import index_lock, recover_index
+
+    entries = tmp_path / ".entries"
+    entries.mkdir()
+    incomplete = entries / ".new-a1b2c3d4"
+    incomplete.mkdir()
+    (incomplete / "size").write_text("12")
+    other = entries / ".new-a2b3c4d5"
+    other.mkdir()
+    (other / "foreign-file").write_bytes(b"keep")
+    with index_lock(tmp_path):
+        recover_index(tmp_path, entries)
+    assert not incomplete.exists() and (other / "foreign-file").read_bytes() == b"keep"

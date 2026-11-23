@@ -5,6 +5,7 @@ import errno
 import fcntl
 import os
 from pathlib import Path
+import re
 import shutil
 import tempfile
 from uuid import UUID
@@ -62,10 +63,45 @@ def entry_size(entry):
     return size
 
 
-def create_entry(entry, size):
+def allocated_bytes(path):
+    """Allocated filesystem blocks, including directory entries, without following links."""
+    def blocks(item):
+        try:
+            return item.lstat().st_blocks * 512
+        except FileNotFoundError:
+            return 0
+
+    total = blocks(path)
+    for parent, directories, files in os.walk(path, followlinks=False):
+        total += sum(blocks(Path(parent) / name) for name in (*directories, *files))
+    return total
+
+
+def allocation_budget(files, block):
+    """Peak space for the index, temporary tree, directories and block-rounded file data."""
+    names = {Path("."): set()}
+    data = 0
+    for row in files:
+        path = Path(row["path"])
+        data += (row["size_bytes"] + block - 1) // block * block
+        for child in (path, *path.parents):
+            if child == Path("."):
+                break
+            names.setdefault(child.parent, set()).add(child.name)
+    # An empty directory consumes a block on ext4. Include space for growing
+    # directory entries and index records, even when the object files are tiny.
+    directories = 0
+    for children in names.values():
+        entries = 64 + sum(32 + len(os.fsencode(child)) for child in children)
+        directories += (entries + block - 1) // block * block
+    return data + directories + 7 * block
+
+
+def create_entry(entry, size, allocation):
     temporary = Path(tempfile.mkdtemp(dir=entry.parent, prefix=".new-"))
     try:
         (temporary / "size").write_text(str(size))
+        (temporary / "allocation").write_text(str(allocation))
         temporary.rename(entry)
     finally:
         if temporary.exists():
@@ -79,6 +115,8 @@ def adopt_existing(root, entries):
             continue
         if series.is_symlink() or not series.is_dir():
             raise ValueError("Unsafe object cache series")
+        if series.name == "lost+found":
+            continue
         for version in series.iterdir():
             if version.name.startswith("."):
                 continue
@@ -89,22 +127,62 @@ def adopt_existing(root, entries):
                 raise ValueError("Unsafe object cache revision")
             if not entry.exists():
                 size = sum(f.stat().st_size for f in version.rglob("*") if not f.is_symlink() and f.is_file())
-                create_entry(entry, size)
+                block = os.statvfs(root).f_frsize
+                create_entry(entry, size, allocated_bytes(version) + 7 * block)
 
 
-def release_space(root, entries, selected, incoming):
+def recover_index(root, entries):
+    # create_entry holds the directory lock through rename. A matching partial
+    # with only writer-owned fields can no longer have a live creator.
+    for partial in entries.glob(".new-*"):
+        if (re.fullmatch(r"\.new-[a-z0-9_]{8}", partial.name) and not partial.is_symlink() and partial.is_dir()
+                and all(p.name in {"size", "allocation"} and p.is_file() and not p.is_symlink() for p in partial.iterdir())):
+            shutil.rmtree(partial)
+    adopt_existing(root, entries)
+
+
+def release_space(root, entries, selected, incoming, allocation):
     low, high, free = limits(root)
     items = sorted((item for item in entries.iterdir() if not item.name.startswith(".")), key=lambda item: item.stat().st_mtime_ns)
     sizes = {item: entry_size(item) for item in items}
     used = sum(sizes.values())
-    pending = 0
+    plans, remaining = {}, {}
+    block = os.statvfs(root).f_frsize
+    volume = os.environ.get("SIM_PLATFORM_OBJECT_CACHE_VOLUME_SIZE")
+    physical_limit = int(resource_quantity(volume)) if volume else None
+    physical_high = physical_limit * int(os.environ.get("SIM_PLATFORM_OBJECT_CACHE_HIGH_PERCENT", 85)) // 100 if volume else None
+    physical_low = physical_limit * int(os.environ.get("SIM_PLATFORM_OBJECT_CACHE_LOW_PERCENT", 70)) // 100 if volume else None
+    fixed = (root.stat().st_blocks + entries.stat().st_blocks + root.parent.stat().st_blocks) * 512
+    # A legacy temporary tree cannot be attributed to an active revision.
+    # Charge its blocks without removing files that an older process may own.
+    if volume:
+        for series in root.iterdir():
+            if not series.is_symlink() and re.fullmatch("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", series.name):
+                fixed += sum(allocated_bytes(partial) for partial in series.glob(".materialize-*")
+                             if not partial.is_symlink())
     for item, size in sizes.items():
         artifact, revision = identity(item.name)
-        if not (root / artifact / revision).exists():
-            pending += size
-    if used + incoming <= high and pending + incoming <= free:
+        body = root / artifact / revision
+        record = item / "allocation"
+        if record.exists():
+            plan = int(record.read_text())
+            if plan < size:
+                raise ValueError("Invalid object cache allocation")
+        else:
+            # Indexes from older releases contain only logical byte counts.
+            plan = max(size, allocated_bytes(body)) + allocated_bytes(item) + 7 * block
+        plans[item] = plan
+        remaining[item] = 0 if body.exists() else max(0, plan - allocated_bytes(item))
+    reserved = fixed + sum(plans.values())
+    pending = sum(remaining.values())
+
+    def fits():
+        return (used + incoming <= high and pending + allocation <= free
+                and (physical_high is None or reserved + allocation <= physical_high))
+
+    if fits():
         return
-    if incoming > high:
+    if incoming > high or physical_high is not None and fixed + allocation > physical_high:
         raise OSError(errno.ENOSPC, "A verified object revision exceeds the replica cache high watermark")
     for item in items:
         if item == selected:
@@ -118,14 +196,22 @@ def release_space(root, entries, selected, incoming):
             body = root / artifact / revision
             if body.exists():
                 shutil.rmtree(body)
-            else:
-                pending -= sizes[item]
+            if not any(other != item and other.name.startswith(artifact + "@") for other in plans):
+                try:
+                    body.parent.rmdir()
+                except FileNotFoundError:
+                    pass
+                except OSError as error:
+                    if error.errno != errno.ENOTEMPTY:
+                        raise
             shutil.rmtree(item)
             used -= sizes[item]
+            reserved -= plans.pop(item)
+            pending -= remaining[item]
         free = shutil.disk_usage(root).free
-        if used <= low and used + incoming <= high and pending + incoming <= free:
+        if used <= low and (physical_low is None or reserved <= physical_low) and fits():
             return
-    if used + incoming > high or pending + incoming > free:
+    if not fits():
         raise OSError(errno.ENOSPC, "Object cache capacity is held by live readers or pending transfers")
 
 
@@ -139,17 +225,19 @@ def pin_revision(store, root, project, ref, manifest, *, candidate=None):
         if entries.is_symlink():
             raise ValueError("Unsafe cache index")
         entries.mkdir(mode=0o700, exist_ok=True)
-        adopt_existing(root, entries)
         entry = entries / (artifact + "@" + str(revision))
         if entry.is_symlink():
             raise ValueError("Unsafe cache reservation")
         if not entry.exists():
-            release_space(root, entries, entry, expected)
-            create_entry(entry, expected)
+            recover_index(root, entries)
+        if not entry.exists():
+            allocation = allocation_budget(manifest["files"], os.statvfs(root).f_frsize)
+            release_space(root, entries, entry, expected, allocation)
+            create_entry(entry, expected, allocation)
         elif entry_size(entry) != expected:
             raise ValueError("Replica cache reservation differs from the immutable revision")
         elif not body.exists():
-            release_space(root, entries, entry, 0)
+            release_space(root, entries, entry, 0, 0)
         pin = (entry / "pin").open("a+b")
         fcntl.flock(pin, fcntl.LOCK_SH)
         os.utime(entry)
