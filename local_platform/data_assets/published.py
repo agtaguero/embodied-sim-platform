@@ -120,21 +120,21 @@ class PublishedDatasetAssets:
         directory = self.generation.dataset_directory(dataset_id)
         with cpu_lease(self.generation.manager.compute_lock, 'dataset_inspection', identifier('inspect'),
                        cancel=self.generation.stop) as lease:
-            result = lease.run('dataset.inspect', {'request': {'directory': {'$input': 'dataset'},
+            with lease.run('dataset.inspect', {'request': {'directory': {'$input': 'dataset'},
                 'dataset_id': dataset_id, 'manifest_sha256': manifest_sha256, 'implementation_sha256': identity},
-                'result_path': {'$output': 'inspection.json'}}, inputs=stage_tree(directory, 'dataset'), route='dataset_inspection')
-            response = result.json('inspection.json', 32 * 1024**2)
-            if not response.get('ok') or response['result'].get('implementation_sha256') != identity:
-                raise ValueError('Remote dataset inspection did not validate its frozen code')
-            value = response['result']
-            inspection = tuple(value[key] for key in ('manifest', 'files', 'metadata', 'families'))
-            self._verify_inspected_files(dataset_id, manifest_sha256, inspection)
-            result.assert_current()
-            envelope = result.attempt['envelope']
-            receipt = {'attempt_id': result.attempt['attempt_id'], 'result_sha256': result.attempt['result_sha256'],
-                'profile_id': envelope['profile_id'], 'profile_sha256': envelope['profile_sha256'],
-                'image_digest': envelope['image_digest'], 'implementation_sha256': identity}
-            return inspection, receipt
+                'result_path': {'$output': 'inspection.json'}}, inputs=stage_tree(directory, 'dataset'), route='dataset_inspection') as result:
+                response = result.json('inspection.json', 32 * 1024**2)
+                if not response.get('ok') or response['result'].get('implementation_sha256') != identity:
+                    raise ValueError('Remote dataset inspection did not validate its frozen code')
+                value = response['result']
+                inspection = tuple(value[key] for key in ('manifest', 'files', 'metadata', 'families'))
+                self._verify_inspected_files(dataset_id, manifest_sha256, inspection)
+                result.assert_current()
+                envelope = result.attempt['envelope']
+                receipt = {'attempt_id': result.attempt['attempt_id'], 'result_sha256': result.attempt['result_sha256'],
+                    'profile_id': envelope['profile_id'], 'profile_sha256': envelope['profile_sha256'],
+                    'image_digest': envelope['image_digest'], 'implementation_sha256': identity}
+                return inspection, receipt
 
     def _sealed_inspection(self, dataset_id, manifest_sha256, receipt):
         from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
@@ -151,14 +151,14 @@ class PublishedDatasetAssets:
                     for key in ('profile_id', 'profile_sha256', 'image_digest'))):
             raise ValueError('Dataset inspection receipt changed')
         handle = RemoteHandle(runner, attempt)
-        verified = runner.verify(handle, attempt)
-        response = verified.json('inspection.json', 32 * 1024**2)
-        value = response['result']
-        if not response.get('ok') or value.get('implementation_sha256') != receipt['implementation_sha256']:
-            raise ValueError('Dataset inspection report changed')
-        inspection = tuple(value[key] for key in ('manifest', 'files', 'metadata', 'families'))
-        self._verify_inspected_files(dataset_id, manifest_sha256, inspection)
-        return inspection
+        with runner.verify(handle, attempt) as verified:
+            response = verified.json('inspection.json', 32 * 1024**2)
+            value = response['result']
+            if not response.get('ok') or value.get('implementation_sha256') != receipt['implementation_sha256']:
+                raise ValueError('Dataset inspection report changed')
+            inspection = tuple(value[key] for key in ('manifest', 'files', 'metadata', 'families'))
+            self._verify_inspected_files(dataset_id, manifest_sha256, inspection)
+            return inspection
 
     def _state(self, dataset_id, manifest_sha256, expected_files=None, *, receipt=None, metadata_only=False):
         try:

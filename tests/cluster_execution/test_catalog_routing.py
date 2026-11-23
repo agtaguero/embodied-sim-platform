@@ -34,8 +34,12 @@ def setup_catalog(tmp_path, monkeypatch, *, changed=False):
                          {**row, 'identity_sha256': row['id'] + '-identity', 'dependencies_ready': True,
                           'available': True, 'validation_evidence': {'old_image': True}}
                          for row in declared if row['id'] in invocation['recipe_ids']]}}
-            return SimpleNamespace(result=value, assert_current=lambda: None,
-                                   handle=SimpleNamespace(cleanup_inputs=lambda: None))
+            from tests.cluster_execution.sealed_result import worker_result
+            pin = (tmp_path / "catalog-reader").open("ab")
+            service.held_pins.append(pin)
+            return worker_result(value, pin=pin, handle=SimpleNamespace(
+                assert_current=lambda **_: None, cleanup_inputs=lambda: None))
+    service.held_pins = []
     monkeypatch.setattr(catalog, 'RemoteWorkerRunner', Runner)
     return service, calls
 
@@ -44,6 +48,7 @@ def test_catalog_groups_images_and_never_reuses_old_image_admission(tmp_path, mo
     service, calls = setup_catalog(tmp_path, monkeypatch)
     reader = catalog.ClusterCatalogReader(service)
     result = reader.load(None, None)
+    assert all(pin.closed for pin in service.held_pins)
     assert calls == [('first', ['one', 'two']), ('second', ['three'])]
     assert all(not row['available'] and row['validation_evidence'] is None for row in result['items'])
     assert result['coverage'][0]['validated_source_replay_tasks'] == 0
@@ -56,6 +61,7 @@ def test_catalog_rejects_changed_image_result(tmp_path, monkeypatch):
     service, _ = setup_catalog(tmp_path, monkeypatch, changed=True)
     with pytest.raises(AttemptFenced):
         catalog.ClusterCatalogReader(service).load(None, None)
+    assert len(service.held_pins) == 1 and service.held_pins[0].closed
 
 
 def test_cloud_display_does_not_start_workstation_scan(tmp_path, monkeypatch):
@@ -103,7 +109,8 @@ def native_catalog_rig(tmp_path, monkeypatch, *, source="maniskill_native", pack
             raise rig.failure
         context = SimpleNamespace(runtime_root=worker, check=lambda: None,
             envelope={"image_digest": selected.image, "profile_sha256": selected.sha256})
-        return SimpleNamespace(result=run_handler(handler, invocation, context))
+        from tests.cluster_execution.sealed_result import worker_result
+        return worker_result(run_handler(handler, invocation, context))
 
     monkeypatch.setattr(service_class, "models", models)
     monkeypatch.setattr(RemoteWorkerRunner, "__init__", lambda *_: None)

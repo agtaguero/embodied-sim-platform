@@ -235,25 +235,26 @@ class OfficialAcquisitionService:
         if inputs:
             portable['resume_root'] = {'$input': 'resume'}
         try:
-            remote = execution_lease.run('cli.data_acquisition',
+            with execution_lease.run('cli.data_acquisition',
                 {'request': portable, 'result_path': {'$output': 'response.json'}}, inputs=inputs,
-                timeout=request['remaining_seconds'], allow_failure=True)
-            # Failed/cancelled jobs may still have consumed network budget. Their
-            # authenticated, fully reaped checkpoint must precede every retry.
-            for row in remote.manifest['files']:
-                name = row['path']
-                if owned(name):
-                    remote.copy_file(name, directory / name, overwrite=name != source_name)
-            response = (remote.json('response.json', 1024**2) if any(row['path'] == 'response.json' for row in remote.manifest['files'])
-                        else {'ok': False, 'error': remote.result.get('error', '远程获取未完成')})
+                timeout=request['remaining_seconds'], allow_failure=True) as remote:
+                # Failed/cancelled jobs may still have consumed network budget. Their
+                # authenticated, fully reaped checkpoint must precede every retry.
+                for row in remote.manifest['files']:
+                    name = row['path']
+                    if owned(name):
+                        remote.copy_file(name, directory / name, overwrite=name != source_name)
+                response = (remote.json('response.json', 1024**2) if any(row['path'] == 'response.json' for row in remote.manifest['files'])
+                            else {'ok': False, 'error': remote.result.get('error', '远程获取未完成')})
+                completion, attempt_id = remote.result, remote.attempt['attempt_id']
         except Exception:
             if execution_lease.handles:
                 with self.assets._transaction() as db:
                     current = self._get(db, request['id'])
                     self._save(db, current, remote_checkpoint_unavailable=True)
             raise
-        if remote.result.get('status') != 'succeeded' or not response.get('ok'):
-            raise ValueError(response.get('error') or remote.result.get('error') or '远程获取已停止；已保留验证过的传输检查点')
+        if completion.get('status') != 'succeeded' or not response.get('ok'):
+            raise ValueError(response.get('error') or completion.get('error') or '远程获取已停止；已保留验证过的传输检查点')
         result = response['result']
         expected = {'sha256': request['source']['sha256'], 'size_bytes': request['source']['size_bytes']}
         from local_platform.cluster_execution.artifacts import file_identity
@@ -261,7 +262,7 @@ class OfficialAcquisitionService:
             raise ValueError('远程原文件与冻结官方来源摘要不符')
         # Device/inode/time are local observations, never transferable evidence.
         result = dict(result, remote_fingerprint=result['fingerprint'], fingerprint=stamp(directory / source_name),
-                      remote_attempt_id=remote.attempt['attempt_id'])
+                      remote_attempt_id=attempt_id)
         return result
 
     def _execute_admitted(self, operation_id, execution_lease):

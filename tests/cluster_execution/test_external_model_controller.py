@@ -51,7 +51,9 @@ def install_runner(monkeypatch, *, on_begin=None, failure=None, result=None, rec
             raise ClusterExecutionError('cancelled')
         if failure:
             raise failure
-        return SimpleNamespace(result=result, assert_current=lambda: None)
+        from tests.cluster_execution.sealed_result import worker_result
+        return worker_result(result, handle=SimpleNamespace(assert_current=lambda **_: None),
+                             pin=SimpleNamespace(close=lambda: events.append('closed')))
     handle.wait = wait
     class Runner:
         def __init__(self, _cluster):

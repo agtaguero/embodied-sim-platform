@@ -62,6 +62,30 @@ def _descriptor_json(directory, objects, value, name, *, maximum):
     return _json(path, maximum)
 
 
+class _PinnedDownload:
+    def __init__(self, result, stream):
+        self.result = result
+        self.stream = stream
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        try:
+            return next(self.stream)
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self):
+        if self.result is not None:
+            owner, self.result = self.result, None
+            try:
+                self.stream.close()
+            finally:
+                owner.close()
+
+
 @dataclass
 class VerifiedRemoteResult:
     handle: 'RemoteHandle'
@@ -123,18 +147,21 @@ class VerifiedRemoteResult:
 
     def chunks(self, name):
         """Hold the revision until an authorized download completes or disconnects."""
+        # An unstarted generator cannot run its finally when the client disconnects.
+        return _PinnedDownload(self, self._file_chunks(name))
+
+    def _file_chunks(self, name):
         from contextlib import closing
-        with self:
-            self.assert_current()
-            if self._objects:
-                row = self._objects.row(name)
-                self.file_row(name)
-                with closing(self._objects.objects.chunks(row["object_key"], row["version_id"],
-                                                          row["size_bytes"], row["sha256"])) as stream:
-                    yield from stream
-            else:
-                with self.path(name).open("rb") as stream:
-                    yield from iter(lambda: stream.read(1024**2), b"")
+        self.assert_current()
+        if self._objects:
+            row = self._objects.row(name)
+            self.file_row(name)
+            with closing(self._objects.objects.chunks(row["object_key"], row["version_id"],
+                                                      row["size_bytes"], row["sha256"])) as stream:
+                yield from stream
+        else:
+            with self.path(name).open("rb") as stream:
+                yield from iter(lambda: stream.read(1024**2), b"")
 
     def _domain_files(self):
         if (self.attempt.get("envelope", {}).get("payload", {}).get("schema") == OBJECT_SCHEMA
@@ -467,22 +494,22 @@ class RemoteWorkerRunner:
 
     def run(self, scope, run_id, handler, invocation, *, inputs=None, route=None, profile=None, timeout=None, cancelled=None):
         handle = self.begin(scope, run_id, handler, invocation, inputs=inputs, route=route, profile=profile)
-        try:
-            return handle.wait(timeout, cancelled)
-        except TimeoutError:
-            # A caller that stops waiting never leaves its Job queued or running.
-            # Reclamation continues in the background if termination is slow.
-            handle.cancel()
+        with ExitStack() as pending:
             try:
-                self.executor.wait(handle.attempt_id, timeout=self.configuration.termination_seconds + 10)
+                result = handle.wait(timeout, cancelled)
+                pending.callback(result.close)
             except TimeoutError:
-                pass
-            raise
-        finally:
-            # Inputs are staged copies, not output evidence. A timeout or lost
-            # response keeps them until durable reclamation is confirmed.
-            if handle.attempt['cleanup_complete']:
-                handle.cleanup_inputs()
+                handle.cancel()
+                try:
+                    self.executor.wait(handle.attempt_id, timeout=self.configuration.termination_seconds + 10)
+                except TimeoutError:
+                    pass  # Reclamation continues in the background.
+                raise
+            finally:
+                if handle.attempt['cleanup_complete']:
+                    handle.cleanup_inputs()
+            pending.pop_all()  # Transfer the result pin only after cleanup succeeds.
+            return result
 
     def verify(self, handle, attempt, *, allow_failure=False):
         with ExitStack() as locks:
@@ -666,10 +693,14 @@ class RemoteCoordinationLease:
             if not allow_failure:
                 raise
             result = self.runner.verify(handle, terminal, allow_failure=True)
-        result.assert_current()
-        if allow_failure and result.attempt['state'] == 'failed' and not result.attempt.get('cancelled_at'):
-            self._verified_failed_handle = handle
-        return result
+        try:
+            result.assert_current()
+            if allow_failure and result.attempt['state'] == 'failed' and not result.attempt.get('cancelled_at'):
+                self._verified_failed_handle = handle
+            return result
+        except BaseException:
+            result.close()
+            raise
 
     def child_environment(self, environment=None):
         raise RuntimeError('Cluster route cannot execute a local worker; use its portable remote handler')

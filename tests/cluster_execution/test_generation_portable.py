@@ -24,7 +24,8 @@ def test_cloud_generation_freezes_target_image_and_refuses_legacy_plan(tmp_path,
             pass
         def run(self, scope, identifier, handler, invocation, **kwargs):
             calls.append((scope, handler, invocation, kwargs["route"]))
-            return SimpleNamespace(result={"recipe": recipe, "worker_code_sha256": "worker",
+            from tests.cluster_execution.sealed_result import worker_result
+            return worker_result({"recipe": recipe, "worker_code_sha256": "worker",
                 "cluster": {"image_digest": profile.image, "profile_sha256": profile.sha256}},
                 attempt={"attempt_id": "preflight", "result_sha256": "receipt"},
                 handle=SimpleNamespace(cleanup_inputs=lambda: None))

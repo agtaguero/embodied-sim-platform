@@ -97,6 +97,63 @@ def test_changed_artifact_or_published_path_is_rejected(remote):
         handle.wait()
 
 
+def test_stage_cleanup_error_releases_the_verified_pin_before_return(remote, tmp_path, monkeypatch):
+    import fcntl
+    from local_platform.cluster_execution.runner import RemoteHandle
+
+    runner, _ = remote
+    verify = runner.verify
+    retained = []
+    lock = tmp_path / "verified-revision"
+
+    def hold_verified_pin(handle, attempt, **options):
+        result = verify(handle, attempt, **options)
+        result._cache_pin = lock.open("a+b")
+        fcntl.flock(result._cache_pin, fcntl.LOCK_SH)
+        retained.append(result)
+        return result
+
+    def unavailable(_handle):
+        raise OSError("stage cleanup unavailable")
+
+    monkeypatch.setattr(runner, "verify", hold_verified_pin)
+    monkeypatch.setattr(RemoteHandle, "cleanup_inputs", unavailable)
+    with pytest.raises(OSError, match="stage cleanup unavailable"):
+        runner.run("inspection", "held-revision", "cli.resource_inspection", {"request": {}})
+    assert len(retained) == 1
+    try:
+        with lock.open("ab") as evictor:
+            fcntl.flock(evictor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    finally:
+        retained[0].close()
+
+
+@pytest.mark.parametrize("phase", ["before_read", "in_progress", "finished"])
+def test_download_releases_revision_even_if_client_disconnects_before_read(remote, tmp_path, phase):
+    import fcntl
+
+    runner, _ = remote
+    result = runner.run("inspection", "download", "cli.resource_inspection", {"request": {}})
+    lock = tmp_path / "download-revision"
+    result._cache_pin = lock.open("ab")
+    fcntl.flock(result._cache_pin, fcntl.LOCK_SH)
+    stream = result.chunks("result.json")
+    try:
+        with lock.open("ab") as evictor:
+            if phase != "before_read":
+                assert next(stream) == b'{"answer":42}'
+                with pytest.raises(BlockingIOError):
+                    fcntl.flock(evictor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if phase == "finished":
+                assert list(stream) == []
+            else:
+                stream.close()
+            fcntl.flock(evictor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    finally:
+        stream.close()
+        result.close()
+
+
 def test_fixed_model_preflight_reuse_verifies_seal_current_owner_and_qualification(remote, monkeypatch):
     from local_platform.cluster_execution.artifacts import digest
     from local_platform.resource_evaluation import cluster as evaluation

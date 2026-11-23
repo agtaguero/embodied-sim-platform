@@ -2,6 +2,7 @@
 from pathlib import Path
 
 from local_platform.cluster_execution.artifacts import canonical, file_identity, seal_outputs
+from local_platform.cluster_execution.runner import VerifiedRemoteResult
 
 
 def sealed_probe_result(config, attempt, *, status='succeeded', output_files=None):
@@ -24,3 +25,8 @@ def sealed_probe_result(config, attempt, *, status='succeeded', output_files=Non
             'artifacts': {'schema': 'sim-platform-artifact-reference.v1', 'path': manifest_file.name,
                           **file_identity(manifest_file), 'manifest_sha256': manifest['sha256'],
                           'file_count': len(manifest['files'])}}
+
+
+def worker_result(value, *, handle=None, attempt=None, pin=None):
+    """Return the controller result type for tests with a simulated worker."""
+    return VerifiedRemoteResult(handle, attempt or {}, value, None, {"files": []}, _cache_pin=pin)

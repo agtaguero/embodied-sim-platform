@@ -101,7 +101,10 @@ class ClusterCatalogReader:
                                   '目标镜像尚无当前原生生成与官方导出验收，请执行实时预检'})
                 verified.assert_current()
             finally:
-                verified.handle.cleanup_inputs()
+                try:
+                    verified.handle.cleanup_inputs()
+                finally:
+                    verified.close()
         coverage = []
         for benchmark in ACTIVE_BENCHMARKS:
             recipes = [row for row in items if row['benchmark_id'] == benchmark]

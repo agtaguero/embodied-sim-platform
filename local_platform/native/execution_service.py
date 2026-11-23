@@ -1,4 +1,5 @@
 """Durable native configuration attempts on the platform's existing run queue."""
+from contextlib import nullcontext
 import hashlib
 import json
 import os
@@ -413,32 +414,33 @@ class NativeExecutionService:
                         lease_fds=self.manager.execution_fds(run_id),
                         runtime_environment=self.manager.execution_environment(run_id),
                         ownership={"run_id": run_id, "execution_id": value["id"], "stream_id": stream["stream_id"]})
-        count = len(result["cases"])
-        if count > stream["requested_cases"] or (result["status"] == "completed" and count != stream["requested_cases"]):
-            raise ValueError("Native completion differs from the frozen case count")
-        for case, case_id in zip(result["cases"], stream["case_ids"]):
-            case["case_id"] = case_id
-        result = {**result, "run_id": run_id, "execution_id": value["id"], "stream_id": stream["stream_id"],
-                         "plan_sha256": value["plan"]["sha256"], "preflight_sha256": value["preflight"]["sha256"]}
-        result["sha256"] = digest(result)
-        atomic_json(output / "platform-result.json", result)
-        if remote is not None:
-            remote.assert_current()
-        else:
-            self.manager.execution_fds(run_id)
-        with self.store.lock, self.store.db:
-            self.store.db.execute(f"UPDATE {self.namespace}_attempt_state SET result=?,sha256=?,phase='finished' WHERE run_id=?",
-                                  (encode(result), result["sha256"], run_id))
-            self.store.db.execute(f"INSERT INTO {self.namespace}_list_results VALUES(?,?)",
-                                  (run_id, encode(listing.progress(self, result))))
-        with self.manager.proc_lock:
-            if self.store.get(run_id)["status"] == "cancelled":
-                return
-            status = "succeeded" if result["status"] == "completed" else "failed"
-            self.store.update(run_id, status=status, finished_at=now(), result=result,
-                              error=None if status == "succeeded" else result["stop_reason"] or result["status"])
-        if remote is not None:
-            remote.handle.cleanup_inputs()
+        with remote if remote is not None else nullcontext():
+            count = len(result["cases"])
+            if count > stream["requested_cases"] or (result["status"] == "completed" and count != stream["requested_cases"]):
+                raise ValueError("Native completion differs from the frozen case count")
+            for case, case_id in zip(result["cases"], stream["case_ids"]):
+                case["case_id"] = case_id
+            result = {**result, "run_id": run_id, "execution_id": value["id"], "stream_id": stream["stream_id"],
+                             "plan_sha256": value["plan"]["sha256"], "preflight_sha256": value["preflight"]["sha256"]}
+            result["sha256"] = digest(result)
+            atomic_json(output / "platform-result.json", result)
+            if remote is not None:
+                remote.assert_current()
+            else:
+                self.manager.execution_fds(run_id)
+            with self.store.lock, self.store.db:
+                self.store.db.execute(f"UPDATE {self.namespace}_attempt_state SET result=?,sha256=?,phase='finished' WHERE run_id=?",
+                                      (encode(result), result["sha256"], run_id))
+                self.store.db.execute(f"INSERT INTO {self.namespace}_list_results VALUES(?,?)",
+                                      (run_id, encode(listing.progress(self, result))))
+            with self.manager.proc_lock:
+                if self.store.get(run_id)["status"] == "cancelled":
+                    return
+                status = "succeeded" if result["status"] == "completed" else "failed"
+                self.store.update(run_id, status=status, finished_at=now(), result=result,
+                                  error=None if status == "succeeded" else result["stop_reason"] or result["status"])
+            if remote is not None:
+                remote.handle.cleanup_inputs()
 
     def _execute_cluster(self, run, value, stream, output, cancelled):
         return self.manager.cluster_execution.execute_native(self, run, value, stream, output, cancelled)

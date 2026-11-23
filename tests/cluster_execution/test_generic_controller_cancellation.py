@@ -25,14 +25,15 @@ def test_generic_dispatch_preserves_cancellation_at_submission_and_publication(t
     receipt = dict(state='succeeded', cleanup_complete=True, result_sha256=identity['preflight_result_sha256'])
     manager.cluster_execution = SimpleNamespace(profile_for=lambda *a, **k: profile,
         executor=SimpleNamespace(store=SimpleNamespace(get=lambda _: receipt, list=lambda: [])))
-    verified = SimpleNamespace(result={'run': {'result': {'checked': True}}}, manifest={'files': []},
-                               assert_current=lambda: events.append('fence'))
     handle = SimpleNamespace(attempt_id='attempt-1', attempt={'cleanup_complete': True},
-        cancel=lambda: events.append('remote_cancel'), cleanup_inputs=lambda: events.append('cleanup'))
+        cancel=lambda: events.append('remote_cancel'), cleanup_inputs=lambda: events.append('cleanup'),
+        assert_current=lambda **_: events.append('fence'))
     def wait(*, cancelled):
         if cancelled():
             raise ClusterExecutionError('Attempt cancelled')
-        return verified
+        from tests.cluster_execution.sealed_result import worker_result
+        return worker_result({'run': {'result': {'checked': True}}}, handle=handle,
+                             pin=SimpleNamespace(close=lambda: events.append('closed')))
     handle.wait = wait
     class Runner:
         def __init__(self, _cluster):
@@ -64,5 +65,7 @@ def test_generic_dispatch_preserves_cancellation_at_submission_and_publication(t
             assert 'remote_cancel' in events
     else:
         assert current['status'] == 'succeeded' and current['result'] == {'checked': True}
-        assert events == ['begin', 'fence', 'cleanup']
+        assert events == ['begin', 'fence', 'closed', 'cleanup']
+    if cancel_at == 'before_publication':
+        assert events[-2:] == ['closed', 'cleanup']
     assert not manager.executing

@@ -33,12 +33,14 @@ def catalog_profile(cluster, service, execution):
 def read_native_models(cluster, service, profile):
     from .runner import RemoteWorkerRunner
     timeout = cluster.executor.configuration.startup_seconds + CATALOG_READ_SECONDS
-    result = RemoteWorkerRunner(cluster).run("native_catalog", "catalog-" + uuid.uuid4().hex,
+    verified = RemoteWorkerRunner(cluster).run("native_catalog", "catalog-" + uuid.uuid4().hex,
         "service.native_catalog", {"source": service.source}, route=service.source, profile=profile,
-        timeout=timeout, cancelled=service.manager.stop.is_set).result
-    if result.get("cluster") != {"image_digest": profile.image, "profile_sha256": profile.sha256}:
-        raise ValueError("Native policy catalog differs from the selected execution image")
-    return result["items"]
+        timeout=timeout, cancelled=service.manager.stop.is_set)
+    with verified:
+        result = verified.result
+        if result.get("cluster") != {"image_digest": profile.image, "profile_sha256": profile.sha256}:
+            raise ValueError("Native policy catalog differs from the selected execution image")
+        return result["items"]
 
 
 def prepare_native(cluster, service, record, contract, request):
@@ -57,13 +59,14 @@ def prepare_native(cluster, service, record, contract, request):
     inspected = RemoteWorkerRunner(cluster).run("native_preflight", "preflight-" + uuid.uuid4().hex,
         "service.native_preflight", invocation, inputs=inputs, route=service.source, profile=profile,
         cancelled=service.manager.stop.is_set)
-    preflight, cloud = inspected.result["preflight"], inspected.result["cluster"]
-    if cloud["profile_sha256"] != profile.sha256 or cloud["image_digest"] != profile.image:
-        raise ValueError("Remote preflight must use the native execution profile")
-    cloud = {**cloud, "preflight_attempt_id": inspected.attempt["attempt_id"],
-             "preflight_request": request, "preflight_result_sha256": inspected.attempt["result_sha256"]}
-    inspected.handle.cleanup_inputs()
-    return preflight, cloud
+    with inspected:
+        preflight, cloud = inspected.result["preflight"], inspected.result["cluster"]
+        if cloud["profile_sha256"] != profile.sha256 or cloud["image_digest"] != profile.image:
+            raise ValueError("Remote preflight must use the native execution profile")
+        cloud = {**cloud, "preflight_attempt_id": inspected.attempt["attempt_id"],
+                 "preflight_request": request, "preflight_result_sha256": inspected.attempt["result_sha256"]}
+        inspected.handle.cleanup_inputs()
+        return preflight, cloud
 
 
 def execute_native(cluster, service, run, value, stream, output, cancelled):
@@ -97,32 +100,36 @@ def execute_native(cluster, service, run, value, stream, output, cancelled):
                               route=service.source, profile=profile)
     service.store.update(run["id"], execution_backend="kubernetes", remote_attempt_id=handle.attempt_id)
     verified = handle.wait(cancelled=cancelled, allow_failure=True)
-    if "native_result" not in verified.result:
-        raise RuntimeError("Native attempt did not produce a domain result: " + str(verified.result.get("error", "worker failed")))
-    worker_root = Path(verified.attempt["result"]["output_directory"])
-    output.mkdir(parents=True, exist_ok=True)
-    verified.copy_file("execution-preflight.json", output / "execution-preflight.json")
-    for row in verified.manifest["files"]:
-        name = row["path"]
-        if name.startswith("native/") and Path(name).name not in {"processes.json", "policy-processes.json"}:
-            verified.copy_file(name, output / name.removeprefix("native/"))
-    def project_artifacts(item):
-        if isinstance(item, list):
-            return [project_artifacts(value) for value in item]
-        if not isinstance(item, dict):
-            return item
-        result = {key: project_artifacts(value) for key, value in item.items()}
-        if isinstance(item.get("path"), str) and "size_bytes" in item:
-            path = Path(item["path"])
-            if path.is_relative_to(worker_root / "native"):
-                relative = path.relative_to(worker_root).as_posix()
-                actual = verified.path(relative)
-                if actual.stat().st_size != item["size_bytes"]:
-                    raise ValueError("Native artifact size differs from sealed remote bytes")
-                result["path"] = str(output / path.relative_to(worker_root / "native"))
-        return result
-    result = project_artifacts(verified.result["native_result"])
-    result["remote_execution"] = {"attempt_id": handle.attempt_id, "pod_uid": verified.attempt["pod_uid"],
-                                  "profile_sha256": value["cluster"]["profile_sha256"],
-                                  "artifact_manifest_sha256": verified.manifest["sha256"]}
-    return result, verified
+    try:
+        if "native_result" not in verified.result:
+            raise RuntimeError("Native attempt did not produce a domain result: " + str(verified.result.get("error", "worker failed")))
+        worker_root = Path(verified.attempt["result"]["output_directory"])
+        output.mkdir(parents=True, exist_ok=True)
+        verified.copy_file("execution-preflight.json", output / "execution-preflight.json")
+        for row in verified.manifest["files"]:
+            name = row["path"]
+            if name.startswith("native/") and Path(name).name not in {"processes.json", "policy-processes.json"}:
+                verified.copy_file(name, output / name.removeprefix("native/"))
+        def project_artifacts(item):
+            if isinstance(item, list):
+                return [project_artifacts(value) for value in item]
+            if not isinstance(item, dict):
+                return item
+            result = {key: project_artifacts(value) for key, value in item.items()}
+            if isinstance(item.get("path"), str) and "size_bytes" in item:
+                path = Path(item["path"])
+                if path.is_relative_to(worker_root / "native"):
+                    relative = path.relative_to(worker_root).as_posix()
+                    actual = verified.path(relative)
+                    if actual.stat().st_size != item["size_bytes"]:
+                        raise ValueError("Native artifact size differs from sealed remote bytes")
+                    result["path"] = str(output / path.relative_to(worker_root / "native"))
+            return result
+        result = project_artifacts(verified.result["native_result"])
+        result["remote_execution"] = {"attempt_id": handle.attempt_id, "pod_uid": verified.attempt["pod_uid"],
+                                      "profile_sha256": value["cluster"]["profile_sha256"],
+                                      "artifact_manifest_sha256": verified.manifest["sha256"]}
+        return result, verified
+    except BaseException:
+        verified.close()
+        raise

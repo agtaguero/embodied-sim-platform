@@ -422,13 +422,14 @@ class Manager:
                 invocation["qualification_file"] = {"$input": "qualification.json"}
         verified = RemoteWorkerRunner(cluster).run("evaluation_preflight", "epreflight-" + uuid.uuid4().hex,
             "service.evaluation_preflight", invocation, inputs=inputs, route="generic_run", profile=profile, cancelled=self.stop.is_set)
-        binding = verified.result["binding"]
-        identity = verified.result["cluster"]
-        if identity["profile_sha256"] != profile.sha256 or identity["image_digest"] != profile.image:
-            raise ValueError("Generic preflight must use the actual evaluation image/profile")
-        verified.handle.cleanup_inputs()
-        return {**binding, "cluster": {**identity, "preflight_attempt_id": verified.attempt["attempt_id"],
-                                      "preflight_result_sha256": verified.attempt["result_sha256"]}}
+        with verified:
+            binding = verified.result["binding"]
+            identity = verified.result["cluster"]
+            if identity["profile_sha256"] != profile.sha256 or identity["image_digest"] != profile.image:
+                raise ValueError("Generic preflight must use the actual evaluation image/profile")
+            verified.handle.cleanup_inputs()
+            return {**binding, "cluster": {**identity, "preflight_attempt_id": verified.attempt["attempt_id"],
+                                          "preflight_result_sha256": verified.attempt["result_sha256"]}}
 
     def _execute_cluster(self, run_id):
         from local_platform.cluster_execution.artifacts import canonical
@@ -478,22 +479,23 @@ class Manager:
             if cancelled:
                 handle.cancel()
             verified = handle.wait(cancelled=lambda: self.stop.is_set() or self.store.get(run_id)["status"] == "cancelled")
-            output = self.directory / "runs" / run_id
-            prefix = "runs/" + run_id + "/"
-            for row in verified.manifest["files"]:
-                if row["path"].startswith(prefix):
-                    verified.copy_file(row["path"], output / row["path"][len(prefix):])
-            result = verified.result["run"]["result"]
-            validate_worker_result(result, run, binding)
-            if run.get("capture_mode") != "none":
-                read_manifest(output, {**run, "status": "running"}, require_complete=True)
-            with self.proc_lock:
-                if self.stop.is_set() or self.store.get(run_id)['status'] != 'running':
-                    raise AttemptFenced('Generic evaluation was cancelled before publication')
-                verified.assert_current()
-                self.store.update(run_id, status="succeeded", finished_at=now(), progress=1,
-                                  completed_episodes=run["episodes"], result=result)
-                self.store.log(run_id, "Pod内模型与模拟器执行完成，全部产物已校验并回收。")
+            with verified:
+                output = self.directory / "runs" / run_id
+                prefix = "runs/" + run_id + "/"
+                for row in verified.manifest["files"]:
+                    if row["path"].startswith(prefix):
+                        verified.copy_file(row["path"], output / row["path"][len(prefix):])
+                result = verified.result["run"]["result"]
+                validate_worker_result(result, run, binding)
+                if run.get("capture_mode") != "none":
+                    read_manifest(output, {**run, "status": "running"}, require_complete=True)
+                with self.proc_lock:
+                    if self.stop.is_set() or self.store.get(run_id)['status'] != 'running':
+                        raise AttemptFenced('Generic evaluation was cancelled before publication')
+                    verified.assert_current()
+                    self.store.update(run_id, status="succeeded", finished_at=now(), progress=1,
+                                      completed_episodes=run["episodes"], result=result)
+                    self.store.log(run_id, "Pod内模型与模拟器执行完成，全部产物已校验并回收。")
         finally:
             if handle.attempt['cleanup_complete']:
                 handle.cleanup_inputs()

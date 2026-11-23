@@ -210,19 +210,19 @@ class RolloutAssets:
             fingerprints = self._files(directory, expected_files) if expected_files is not None else None
             inputs = stage_tree(directory, 'dataset')
             inputs['expected.json'] = canonical(expected).encode() if isinstance(canonical(expected), str) else canonical(expected)
-            result = lease.run('cli.rollout_check', {'arguments': [
+            with lease.run('cli.rollout_check', {'arguments': [
                 '--directory', {'$input': 'dataset'}, '--expected', {'$input': 'expected.json'},
                 '--output', {'$output': 'result.json'}], 'result_path': {'$output': 'result.json'}},
-                inputs=inputs, timeout=min(135, max_seconds))
-            response = result.json('result.json', 1024**2)
-            if not response.get('ok'):
-                raise ValueError(response.get('error', 'Remote rollout check failed'))
-            if before != checker_identity():
-                raise ValueError('Rollout checker changed during validation')
-            if fingerprints is not None and (response['result']['files'] != expected_files
-                    or self._files(directory, expected_files) != fingerprints):
-                raise ValueError('Rollout files changed during validation')
-            return response['result']
+                inputs=inputs, timeout=min(135, max_seconds)) as result:
+                response = result.json('result.json', 1024**2)
+                if not response.get('ok'):
+                    raise ValueError(response.get('error', 'Remote rollout check failed'))
+                if before != checker_identity():
+                    raise ValueError('Rollout checker changed during validation')
+                if fingerprints is not None and (response['result']['files'] != expected_files
+                        or self._files(directory, expected_files) != fingerprints):
+                    raise ValueError('Rollout files changed during validation')
+                return response['result']
         with self._scratch() as tmp:
             if time.monotonic()>=deadline: raise ValueError('Rollout checking time budget exhausted')
             before=checker_identity()
@@ -392,20 +392,20 @@ class RolloutAssets:
             else:
                 handler = 'cli.rollout_delivery'
                 arguments += ['--destination', {'$output': 'delivery.zip'}]
-            result = lease.run(handler, {'arguments': arguments, 'result_path': {'$output': 'result.json'}},
-                               inputs=inputs, timeout=135)
-            response = result.json('result.json', 1024**2)
-            if not response.get('ok'):
-                raise ValueError(response.get('error', 'Remote rollout delivery failed'))
-            if before != checker_identity() or fingerprints != self._files(directory, files, minimum=2):
-                raise ValueError('Rollout changed during delivery')
-            if destination is None:
-                value = response['result']
-                if {key: value for key, value in value.items() if key != 'preview'} != report:
-                    raise ValueError('Preview report differs from frozen inventory')
-                return value['preview']
-            result.copy_file('delivery.zip', destination)
-            return response['result']
+            with lease.run(handler, {'arguments': arguments, 'result_path': {'$output': 'result.json'}},
+                               inputs=inputs, timeout=135) as result:
+                response = result.json('result.json', 1024**2)
+                if not response.get('ok'):
+                    raise ValueError(response.get('error', 'Remote rollout delivery failed'))
+                if before != checker_identity() or fingerprints != self._files(directory, files, minimum=2):
+                    raise ValueError('Rollout changed during delivery')
+                if destination is None:
+                    value = response['result']
+                    if {key: value for key, value in value.items() if key != 'preview'} != report:
+                        raise ValueError('Preview report differs from frozen inventory')
+                    return value['preview']
+                result.copy_file('delivery.zip', destination)
+                return response['result']
         with self._scratch() as tmp:
             tmp=Path(tmp); output=tmp/'result.json'; source=tmp/'expected.json'
             atomic_json(source,expected)

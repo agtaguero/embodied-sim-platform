@@ -163,21 +163,21 @@ class DatasetCompositionService:
             portable['dataset_root'] = {'$input': 'datasets'}
             if request.get('mode') == 'publish':
                 portable.update(output_root={'$output': 'datasets'}, staging={'$output': 'episodes-staging'})
-            result = execution_lease.run('cli.data_composition',
-                {'request': portable, 'result_path': {'$output': 'response.json'}}, inputs=inputs, timeout=120)
-            response = result.json('response.json', 1024**2)
-            if not response.get('ok'):
-                raise HTTPException(409, str(response.get('error') or '组合远程执行失败')[:500])
-            if request.get('mode') == 'publish':
-                destination = Path(request['output_root']) / request['dataset_id']
-                if destination.exists():
-                    if read_manifest(destination) != response['result']:
-                        raise HTTPException(409, '组合发布位置被另一内容占用')
-                    result.verify_tree('datasets/' + request['dataset_id'], destination)
-                else:
-                    result.copy_tree('datasets/' + request['dataset_id'], destination)
-            execution_lease.assert_current()
-            return response['result']
+            with execution_lease.run('cli.data_composition',
+                {'request': portable, 'result_path': {'$output': 'response.json'}}, inputs=inputs, timeout=120) as result:
+                response = result.json('response.json', 1024**2)
+                if not response.get('ok'):
+                    raise HTTPException(409, str(response.get('error') or '组合远程执行失败')[:500])
+                if request.get('mode') == 'publish':
+                    destination = Path(request['output_root']) / request['dataset_id']
+                    if destination.exists():
+                        if read_manifest(destination) != response['result']:
+                            raise HTTPException(409, '组合发布位置被另一内容占用')
+                        result.verify_tree('datasets/' + request['dataset_id'], destination)
+                    else:
+                        result.copy_tree('datasets/' + request['dataset_id'], destination)
+                execution_lease.assert_current()
+                return response['result']
         directory.mkdir(parents=True, exist_ok=True)
         request_file, response_file = directory / 'request.json', directory / 'response.json'
         atomic_json(request_file, request)

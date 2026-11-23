@@ -152,20 +152,21 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             expected = cluster.profile_for("cli.generation", route=route)
             checked = RemoteWorkerRunner(cluster).run("generation_freeze", identifier("gfreeze"),
                 "generation.freeze", {"recipe_id": recipe_id}, route=route, cancelled=self.stop.is_set)
-            result, binding = checked.result, checked.result["cluster"]
-            if binding["image_digest"] != expected.image or binding["profile_sha256"] != expected.sha256:
-                raise HTTPException(409, "生成预检必须使用实际生成任务的冻结镜像与资源profile")
-            recipe = dict(result["recipe"])
-            identity = digest({"recipe_identity": recipe["identity_sha256"], "image_digest": expected.image,
-                               "profile_sha256": expected.sha256, "worker_code_sha256": result["worker_code_sha256"]})
-            proof = service_evidence(self, recipe_id, identity)
-            recipe.update(identity_sha256=identity, available=bool(proof), validation_evidence=proof,
-                reason="" if proof else "当前云端镜像尚未完成原生生成与官方导出验收；请创建原生验收作业",
-                cluster={**binding, "route": route, "worker_code_sha256": result["worker_code_sha256"],
-                         "preflight_attempt_id": checked.attempt["attempt_id"],
-                         "preflight_result_sha256": checked.attempt["result_sha256"]})
-            checked.handle.cleanup_inputs()
-            return recipe
+            with checked:
+                result, binding = checked.result, checked.result["cluster"]
+                if binding["image_digest"] != expected.image or binding["profile_sha256"] != expected.sha256:
+                    raise HTTPException(409, "生成预检必须使用实际生成任务的冻结镜像与资源profile")
+                recipe = dict(result["recipe"])
+                identity = digest({"recipe_identity": recipe["identity_sha256"], "image_digest": expected.image,
+                                   "profile_sha256": expected.sha256, "worker_code_sha256": result["worker_code_sha256"]})
+                proof = service_evidence(self, recipe_id, identity)
+                recipe.update(identity_sha256=identity, available=bool(proof), validation_evidence=proof,
+                    reason="" if proof else "当前云端镜像尚未完成原生生成与官方导出验收；请创建原生验收作业",
+                    cluster={**binding, "route": route, "worker_code_sha256": result["worker_code_sha256"],
+                             "preflight_attempt_id": checked.attempt["attempt_id"],
+                             "preflight_result_sha256": checked.attempt["result_sha256"]})
+                checked.handle.cleanup_inputs()
+                return recipe
         if self.recipe_resolver is not None:
             return self.recipe_resolver(recipe_id)
         return next((item for item in self.catalog()["items"] if item["id"] == recipe_id), None)
@@ -1058,6 +1059,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             handle.cleanup_inputs()
         finally:
             self.capacity_leases.pop(job_id, None)
+            verified.close()
 
     def _finish_job(self, job_id, manifest, completion):
         with self.lock:
@@ -1218,30 +1220,31 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             {"document": {"$input": "publication.json"}, "job_directory": {"$input": "job"}},
             inputs=inputs, route="dataset_publication",
             cancelled=self.stop.is_set)
-        value = result.result
-        manifest = value["manifest"]
-        if (manifest["id"] != "dataset-" + job_id or manifest.get("generation_id") != job_id
-                or manifest.get("plan_sha256") != plan["sha256"]):
-            raise ValueError("Remote publication belongs to another frozen generation")
-        with self.lock:
-            self._assert_capacity(job_id)
-            result.assert_current()
-            families = self._merge_families(value["families"])
-            aliases = self._merge_aliases(value["aliases"])
-            if self.dataset_assets is not None:
-                self.dataset_assets.reserve_families(families)
-            self.records.write(self.root / "source-families.json", families)
-            self.records.write(self.root / "source-family-aliases.json", aliases)
-            destination = self.datasets / manifest["id"]
-            if destination.exists():
-                if read_manifest(destination) != manifest:
-                    raise ValueError("Existing dataset differs from its verified remote publication")
-                result.verify_tree(value["dataset_prefix"], destination)
-            else:
-                result.copy_tree(value["dataset_prefix"], destination)
-        self._link_dataset(manifest)
-        result.handle.cleanup_inputs()
-        return manifest
+        with result:
+            value = result.result
+            manifest = value["manifest"]
+            if (manifest["id"] != "dataset-" + job_id or manifest.get("generation_id") != job_id
+                    or manifest.get("plan_sha256") != plan["sha256"]):
+                raise ValueError("Remote publication belongs to another frozen generation")
+            with self.lock:
+                self._assert_capacity(job_id)
+                result.assert_current()
+                families = self._merge_families(value["families"])
+                aliases = self._merge_aliases(value["aliases"])
+                if self.dataset_assets is not None:
+                    self.dataset_assets.reserve_families(families)
+                self.records.write(self.root / "source-families.json", families)
+                self.records.write(self.root / "source-family-aliases.json", aliases)
+                destination = self.datasets / manifest["id"]
+                if destination.exists():
+                    if read_manifest(destination) != manifest:
+                        raise ValueError("Existing dataset differs from its verified remote publication")
+                    result.verify_tree(value["dataset_prefix"], destination)
+                else:
+                    result.copy_tree(value["dataset_prefix"], destination)
+            self._link_dataset(manifest)
+            result.handle.cleanup_inputs()
+            return manifest
 
     def dataset_directory(self, dataset_id, *, manifest_only=False):
         if not isinstance(dataset_id, str) or Path(dataset_id).name != dataset_id or dataset_id in {".", ".."}:
@@ -1307,9 +1310,14 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                         "output": {"$output": "dataset.zip"}}, "result_path": {"$output": "result.json"}},
                     inputs=stage_tree(directory, "dataset"), route="dataset_download", cancelled=self.stop.is_set)
                 if self.domain_files is not None and streaming:
-                    result.assert_current()
-                    result.handle.cleanup_inputs()
-                    return result.chunks("dataset.zip"), result.file_row("dataset.zip")
+                    try:
+                        result.assert_current()
+                        result.handle.cleanup_inputs()
+                        row = result.file_row("dataset.zip")
+                        return result.chunks("dataset.zip"), row
+                    except BaseException:
+                        result.close()
+                        raise
                 temporary = exports / (identifier("download") + ".zip")
                 try:
                     result.copy_file("dataset.zip", temporary)

@@ -204,21 +204,22 @@ def execute_validation(service, identifier):
             service.remote_handles[identifier] = handle
             service._save(value)
         verified = handle.wait(cancelled=cancelled)
-        with service.lock:
-            verified.assert_current()
-            if cancelled() or consumer_identity(cluster) != value['consumer_runtime_identity']:
-                raise AttemptFenced('托管验证已取消或执行身份改变')
-            result = verified.result
-            expected = {'image_digest': profile.image, 'profile_sha256': profile.sha256,
-                        'deployment_id': value['deployment_id'], 'workstation_endpoint_used': False}
-            if any(result.get('managed_deployment', {}).get(key) != item for key, item in expected.items()):
-                raise AttemptFenced('Managed model result belongs to another deployment')
-            cluster.external_models.register(verified, model, deployment, value, result)
-            recorded = service.registry.record_validation(value['version_id'], value['deployment_id'],
-                consumer_runtime_identity=value['consumer_runtime_identity'], passed=True, checks=result['checks'])
-            value.update(status='PASSED', finished_at=now(), report=result['report'], validation=recorded,
-                         managed_deployment=result['managed_deployment'])
-            service._save(value)
+        with verified:
+            with service.lock:
+                verified.assert_current()
+                if cancelled() or consumer_identity(cluster) != value['consumer_runtime_identity']:
+                    raise AttemptFenced('托管验证已取消或执行身份改变')
+                result = verified.result
+                expected = {'image_digest': profile.image, 'profile_sha256': profile.sha256,
+                            'deployment_id': value['deployment_id'], 'workstation_endpoint_used': False}
+                if any(result.get('managed_deployment', {}).get(key) != item for key, item in expected.items()):
+                    raise AttemptFenced('Managed model result belongs to another deployment')
+                cluster.external_models.register(verified, model, deployment, value, result)
+                recorded = service.registry.record_validation(value['version_id'], value['deployment_id'],
+                    consumer_runtime_identity=value['consumer_runtime_identity'], passed=True, checks=result['checks'])
+                value.update(status='PASSED', finished_at=now(), report=result['report'], validation=recorded,
+                             managed_deployment=result['managed_deployment'])
+                service._save(value)
         handle.cleanup_inputs()
         with service.lock:
             service.remote_handles.pop(identifier, None)
