@@ -24,7 +24,8 @@ def evidence(generation, identifier, benchmark="robocasa", *, source=None, retry
     manifest.pop("sha256")
     manifest["sha256"] = digest(manifest)
     atomic_json(generation.dataset_directory(identifier) / "manifest.json", manifest)
-    job = {"id": manifest["generation_id"], "plan_id": plan["id"], "dataset_id": identifier}
+    job = {"id": manifest["generation_id"], "plan_id": plan["id"], "dataset_id": identifier,
+           "created_at": manifest["created_at"], "status": "succeeded"}
     def persist():
         atomic_json(generation._resource("plans", plan["id"]), plan)
         atomic_json(generation._resource("jobs", job["id"]), job)

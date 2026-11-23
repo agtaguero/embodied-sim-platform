@@ -77,7 +77,8 @@ def test_any_tree_difference_is_skipped_without_touching_files(cache, difference
     elif difference == "empty_directory":
         (source / "module/another").mkdir()
     elif difference == "mode":
-        (source / "module/file.py").chmod(0o600)
+        file = source / "module/file.py"
+        file.chmod(file.stat().st_mode & ~0o200)
     else:
         (source / "alias").unlink()
         (source / "alias").symlink_to("module/empty")
