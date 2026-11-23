@@ -1,0 +1,145 @@
+"""Fixed-version S3 operations. Keys are minted by the upload repository."""
+
+from __future__ import annotations
+
+from contextlib import closing
+import hashlib
+import json
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from local_platform.cluster_execution.artifacts import relative
+
+MIB = 1024**2
+MAX_PARTS = 10000
+
+
+def version_identity(value):
+    if (
+        not isinstance(value, str)
+        or not value
+        or value == "null"
+        or len(value) > 1024
+        or any(ord(c) < 32 for c in value)
+    ):
+        raise ValueError("Object storage did not supply an immutable version")
+    return value
+
+
+def file_plan(files, maximum):
+    from local_platform.cluster_execution.artifacts import MAX_FILES
+    import re
+
+    if not isinstance(files, list) or len(files) > MAX_FILES:
+        raise ValueError("File inventory exceeds the artifact limit")
+    result, paths, directories, total = [], set(), set(), 0
+    for item in files:
+        if not isinstance(item, dict) or set(item) != {"path", "size_bytes", "sha256"}:
+            raise ValueError("An artifact file needs its path, size and SHA256")
+        name, size, checksum = relative(item["path"]), item["size_bytes"], item["sha256"]
+        parts = name.split("/")
+        if (
+            len(name.encode()) > 1024
+            or any(len(p.encode()) > 255 for p in parts)
+            or name in paths
+            or name in directories
+            or type(size) is not int
+            or not 0 <= size <= 5 * 1024**4
+            or not isinstance(checksum, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", checksum)
+        ):
+            raise ValueError("Invalid or conflicting file in artifact inventory")
+        prefixes = {"/".join(parts[:i]) for i in range(1, len(parts))}
+        if prefixes & paths:
+            raise ValueError("An artifact path traverses a file")
+        paths.add(name)
+        directories.update(prefixes)
+        total += size
+        if total > maximum:
+            raise ValueError("Declared artifact exceeds its byte budget")
+        result.append(dict(item))
+    return sorted(result, key=lambda r: r["path"])
+
+
+def _endpoint(value, allow_http):
+    parsed = urlsplit(value)
+    if (
+        parsed.scheme not in ({"https", "http"} if allow_http else {"https"})
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+        or parsed.path not in {"", "/"}
+    ):
+        raise ValueError("Invalid administrator object storage endpoint")
+    return value.rstrip("/")
+
+
+class S3Versions:
+    def __init__(self, file, *, allow_http=False):
+        import boto3
+        from botocore.config import Config
+
+        config = json.loads(Path(file).read_bytes())
+        endpoint = _endpoint(config["endpoint_url"], allow_http)
+        settings = dict(
+            region_name=config["region"],
+            aws_access_key_id=config["access_key_id"],
+            aws_secret_access_key=config["secret_access_key"],
+            config=Config(
+                signature_version="s3v4",
+                s3={"addressing_style": "path"},
+                retries={"total_max_attempts": 1},
+                connect_timeout=5,
+                read_timeout=60,
+            ),
+        )
+        if config.get("session_token"):
+            settings["aws_session_token"] = config["session_token"]
+        self.bucket = config["bucket"]
+        self.client = boto3.client("s3", endpoint_url=endpoint, **settings)
+        signing = _endpoint(config.get("signing_endpoint_url", endpoint), allow_http)
+        self.signer = self.client if signing == endpoint else boto3.client("s3", endpoint_url=signing, **settings)
+        if self.client.get_bucket_versioning(Bucket=self.bucket).get("Status") != "Enabled":
+            self.close()
+            raise ValueError("Artifact storage requires enabled bucket versioning")
+
+    def close(self):
+        self.client.close()
+        if self.signer is not self.client:
+            self.signer.close()
+
+    def exact(self, key, version, size, sha256, *, output=None):
+        response = self.client.get_object(Bucket=self.bucket, Key=key, VersionId=version_identity(version))
+        with closing(response["Body"]) as stream:
+            if response.get("VersionId") != version or response["ContentLength"] != size:
+                raise ValueError("Stored artifact version or length differs")
+            digest, seen = hashlib.sha256(), 0
+            for block in iter(lambda: stream.read(MIB), b""):
+                seen += len(block)
+                if seen > size:
+                    raise ValueError("Stored artifact exceeds declared size")
+                digest.update(block)
+                if output is not None:
+                    output.write(block)
+            if seen != size or digest.hexdigest() != sha256:
+                raise ValueError("Stored artifact checksum differs")
+        return seen
+
+    def ticket(self, method, key, ttl, **fields):
+        return self.signer.generate_presigned_url(
+            method, Params={"Bucket": self.bucket, "Key": key, **fields}, ExpiresIn=ttl
+        )
+
+    def versions(self, key):
+        pages = self.client.get_paginator("list_object_versions").paginate(Bucket=self.bucket, Prefix=key)
+        return [version_identity(v["VersionId"]) for page in pages for v in page.get("Versions", []) if v["Key"] == key]
+
+    def multipart(self, key):
+        pages = self.client.get_paginator("list_multipart_uploads").paginate(Bucket=self.bucket, Prefix=key)
+        return [u["UploadId"] for page in pages for u in page.get("Uploads", []) if u["Key"] == key]
+
+    def parts(self, key, upload_id):
+        pages = self.client.get_paginator("list_parts").paginate(Bucket=self.bucket, Key=key, UploadId=upload_id)
+        return [p for page in pages for p in page.get("Parts", [])]

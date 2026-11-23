@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
+from local_platform.cluster_execution.artifact_store.api import configured_artifacts, mount_artifact_api
 from local_platform.cluster_execution.api import invoke, mount_versioned_tasks, mount_worker_callbacks
 from local_platform.cluster_execution.configuration import ClusterConfiguration
 from local_platform.cluster_execution.models import internal_callbacks
@@ -45,6 +46,9 @@ def create_api():
                 )
             )
             app.state.protocol = AttemptProtocol(store, config)
+            app.state.artifacts = configured_artifacts(store)
+            if app.state.artifacts is not None:
+                stack.callback(app.state.artifacts.objects.close)
             db = stack.enter_context(closing(DomainConnection(credential, "runs", readonly=True)))
             app.state.runs = Store(directory, database=db)
             yield
@@ -61,6 +65,7 @@ def create_api():
         return protocol.frozen_request(handler=body.handler, payload=body.payload, profile_id=profile.id)
 
     mount_versioned_tasks(app, store, freeze, orchestrated_stop=True)
+    mount_artifact_api(app, lambda: app.state.artifacts)
     mount_worker_callbacks(app, "/internal/v1/attempts", lambda: app.state.protocol, internal=True)
     mount_run_queries(app, lambda: app.state.runs, directory)
 

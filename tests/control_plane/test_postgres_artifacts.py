@@ -1,0 +1,270 @@
+"""Real PostgreSQL and a versioned S3-compatible service in disposable test buckets."""
+
+from contextlib import ExitStack, closing
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+import httpx
+import pytest
+
+from local_platform.cluster_execution.artifact_store.materialize import import_files, materialize
+from local_platform.cluster_execution.artifact_store.storage import MIB, S3Versions
+from local_platform.cluster_execution.artifact_store.repository import ArtifactStore, parse_ref
+from local_platform.cluster_execution.artifact_store.transfers import Transfers
+from local_platform.migration.importer import activate
+from tests.cluster_execution import test_postgres_tasks as tasks
+from tests.control_plane import test_postgres_split as split
+
+controllers = tasks.controllers
+base_rig = tasks.base_rig
+api_db = split.api_db
+
+
+@pytest.fixture
+def objects(tmp_path):
+    path = os.environ.get("SIM_PLATFORM_TEST_ARTIFACT_CREDENTIAL_FILE")
+    if not path:
+        pytest.skip("A dedicated versioned S3 test service was not configured")
+    settings = json.loads(Path(path).read_bytes())
+    with closing(S3Versions(path, allow_http=True)) as admin:
+        bucket = "sim-test-" + uuid4().hex
+        admin.client.create_bucket(Bucket=bucket)
+        admin.client.put_bucket_versioning(Bucket=bucket, VersioningConfiguration={"Status": "Enabled"})
+        credential = tmp_path / "object-credential"
+        with credential.open("xb") as target:
+            credential.chmod(0o600)
+            target.write(json.dumps({**settings, "bucket": bucket}).encode())
+        try:
+            with closing(S3Versions(credential, allow_http=True)) as storage:
+                yield credential, storage
+        finally:
+            for page in admin.client.get_paginator("list_multipart_uploads").paginate(Bucket=bucket):
+                for item in page.get("Uploads", []):
+                    admin.client.abort_multipart_upload(Bucket=bucket, Key=item["Key"], UploadId=item["UploadId"])
+            for page in admin.client.get_paginator("list_object_versions").paginate(Bucket=bucket):
+                for item in page.get("Versions", []) + page.get("DeleteMarkers", []):
+                    admin.client.delete_object(Bucket=bucket, Key=item["Key"], VersionId=item["VersionId"])
+            admin.client.delete_bucket(Bucket=bucket)
+
+
+def info(path, data):
+    return {"path": path, "sha256": hashlib.sha256(data).hexdigest(), "size_bytes": len(data)}
+
+
+def test_two_api_replicas_resolve_only_exact_sealed_versions(
+    objects, postgres_credentials, api_db, base_rig, tmp_path, monkeypatch
+):
+    from local_platform.app.split_api import create_api
+    from local_platform.persistence.postgres import connect
+
+    file, storage = objects
+    activate(postgres_credentials[0], empty=True)
+    token = secrets.token_hex(32)
+    _, config = split.split_config(base_rig, tmp_path)
+    for k, v in {
+        "SIM_PLATFORM_DATABASE_CREDENTIAL_FILE": api_db[0],
+        "SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE": file,
+        "SIM_PLATFORM_AUTH_TOKEN": token,
+        "SIM_PLATFORM_CLUSTER_CONFIG": config,
+        "SIM_PLATFORM_ARTIFACT_ALLOW_HTTP": "1",
+    }.items():
+        monkeypatch.setenv(k, str(v))
+    auth = {"Authorization": "Bearer " + token}
+    data = b"verified-original"
+    with ExitStack() as stack, httpx.Client(trust_env=False) as http:
+        clients = []
+        for i in range(2):
+            monkeypatch.setenv("SIM_PLATFORM_DATA", str(tmp_path / ("api-" + str(i))))
+            clients.append(stack.enter_context(TestClient(create_api(), headers=auth)))
+        a, b = clients
+        key = {"Idempotency-Key": "same-upload"}
+        body = {"schema_version": 1, "files": [info("folder/result.txt", data)]}
+        r = a.post("/api/v2/artifact-uploads", headers=key, json=body)
+        assert r.status_code == 201, r.text
+        item = r.json()
+        assert b.post("/api/v2/artifact-uploads", headers=key, json=body).json() == item
+        assert b.post("/api/v2/artifact-uploads", headers=key, json={**body, "files": []}).status_code == 409
+        artifact, revision = parse_ref(item["ref"], "default")
+        route = f"/api/v2/artifacts/{artifact}/revisions/{revision}"
+        upload = "/api/v2/artifact-uploads/" + item["upload_id"]
+        assert b.get(route).status_code == 404
+        assert a.post(upload + "/seal").status_code == 409
+        first = a.post(upload + "/ticket", json={"path": "folder/result.txt"}).json()
+        result = http.put(first["url"], content=data)
+        assert result.is_success
+        version = result.headers["x-amz-version-id"]
+        assert b.post(upload + "/confirm", json={"path": "folder/result.txt", "version_id": version}).status_code == 200
+        assert b.get(route).status_code == 404
+        # Replaying a still-valid ticket writes another version at the same key.
+        changed = http.put(first["url"], content=b"x" * len(data))
+        assert changed.is_success and changed.headers["x-amz-version-id"] != version
+        assert b.post(upload + "/seal").json()["state"] == "COMMITTED"
+        manifest = a.get(route).json()
+        assert manifest["files"][0]["version_id"] == version
+        download = b.get(route + "/download", params={"path": "folder/result.txt"}, follow_redirects=False)
+        assert download.status_code == 307 and http.get(download.headers["location"]).content == data
+        assert b.post(upload + "/discard").status_code == 409
+        assert a.get(route + "/download", params={"path": "undeclared"}).status_code == 404
+        with connect(postgres_credentials[0]) as db:
+            assert db.execute("SELECT count(*) FROM artifact_revisions").fetchone()[0] == 1
+            assert db.execute("SELECT count(*) FROM publications").fetchone()[0] == 0
+
+
+def test_multipart_resume_rechecks_all_bytes_and_conditional_revision(objects, controllers, tmp_path):
+    _, storage = objects
+    store = ArtifactStore(controllers[0].store, storage)
+    other = ArtifactStore(controllers[1].store, storage)
+    transfers = Transfers(store)
+    data = b"a" * (8 * MIB) + b"last"
+    path = "samples/large.bin"
+    req = store.open_upload("default", "team", "large", [info(path, data)])
+    args = (req["upload_id"], "default", "team", path)
+    with httpx.Client(trust_env=False) as http:
+        for number, body in [(1, data[: 8 * MIB]), (2, data[8 * MIB :])]:
+            result = http.put(transfers.ticket(*args, part=number)["url"], content=body)
+            assert result.is_success
+            seen = Transfers(other).progress(*args)["parts"]
+            assert [p["part"] for p in seen] == list(range(1, number + 1))
+        receipt = Transfers(other).complete(*args)
+        assert transfers.complete(*args) == receipt and receipt["version_id"] != "null"
+    assert other.seal(*args[:3])["state"] == "COMMITTED"
+    dest = tmp_path / "fresh-cache"
+    assert (materialize(other, "default", req["ref"], dest) / path).read_bytes() == data
+    (dest / path).write_bytes(b"damaged")
+    with pytest.raises(ValueError, match="differs"):
+        materialize(store, "default", req["ref"], dest)
+    assert (materialize(store, "default", req["ref"], tmp_path / "second-cache") / path).read_bytes() == data
+    newer = import_files(
+        store, "default", "team", "revision-two", {"notes": b"two"}, metadata={"kind": "test"}, previous_ref=req["ref"]
+    )
+    assert (
+        newer["ref"].endswith("@2")
+        and store.resolve("default", req["ref"])["files"][0]["sha256"] == info(path, data)["sha256"]
+    )
+    from local_platform.cluster_execution.models import AttemptConflict
+
+    with pytest.raises(AttemptConflict, match="REVISION_CONFLICT"):
+        store.open_upload("default", "team", "stale", [], previous_ref=req["ref"])
+    with pytest.raises(ValueError):
+        store.resolve("other", req["ref"])
+
+
+def test_wrong_bytes_cannot_seal_and_exact_version_gc_preserves_publication(objects, controllers):
+    from local_platform.cluster_execution.artifact_store.garbage import collect_garbage, discard_upload
+
+    _, storage = objects
+    store = ArtifactStore(controllers[0].store, storage)
+    keep = import_files(store, "default", "team", "keep", {"file": b"good"}, metadata={})
+    manifest = store.resolve("default", keep["ref"])
+    row = manifest["files"][0]
+    newer = storage.client.put_object(Bucket=storage.bucket, Key=row["object_key"], Body=b"evil")["VersionId"]
+    pending = store.open_upload("default", "team", "bad", [info("file", b"good")])
+    args = (pending["upload_id"], "default", "team", "file")
+    with httpx.Client(trust_env=False) as client:
+        result = client.put(Transfers(store).ticket(*args)["url"], content=b"evil")
+        store.confirm(*args, result.headers["x-amz-version-id"])
+    with pytest.raises(ValueError, match="checksum"):
+        store.seal(*args[:3])
+    with pytest.raises(KeyError):
+        store.resolve("default", pending["ref"])
+    discard_upload(store, *args[:3])
+    with store._transaction():
+        store.db.execute("UPDATE artifact_uploads SET expires_at=clock_timestamp()")
+    evidence = collect_garbage(store)
+    assert evidence["versions_removed"] == 2
+    assert newer not in storage.versions(row["object_key"])
+    assert storage.exact(row["object_key"], row["version_id"], 4, row["sha256"]) == 4
+    assert collect_garbage(store)["versions_removed"] == 0
+
+
+@pytest.mark.parametrize("after_commit", [False, True])
+def test_multipart_completion_recovers_same_upload_on_lost_transport(objects, controllers, monkeypatch, after_commit):
+    from botocore.exceptions import ConnectionClosedError
+    from local_platform.cluster_execution.models import AttemptConflict
+
+    _, storage = objects
+    first = ArtifactStore(controllers[0].store, storage)
+    standby = Transfers(ArtifactStore(controllers[1].store, storage))
+    blob = b"x" * (8 * MIB) + b"tail"
+    opened = first.open_upload("default", "team", "lost", [info("file", blob)])
+    args = (opened["upload_id"], "default", "team", "file")
+    first_transfers = Transfers(first)
+    with httpx.Client(trust_env=False) as http:
+        for num, data in enumerate((blob[:-4], blob[-4:]), 1):
+            ticket = first_transfers.ticket(*args, part=num)
+            assert http.put(ticket["url"], content=data).is_success
+    with pytest.raises(AttemptConflict, match="MULTIPART_COMPLETION_REQUIRED"):
+        first.confirm(*args, "untrusted-version")
+    real_complete = storage.client.complete_multipart_upload
+    observed = []
+
+    def lose_reply(**kwargs):
+        observed.append(kwargs["UploadId"])
+        if after_commit:
+            real_complete(**kwargs)
+        raise ConnectionClosedError(endpoint_url="isolated-fixture")
+
+    with monkeypatch.context() as ctx:
+        ctx.setattr(storage.client, "complete_multipart_upload", lose_reply)
+        if after_commit:
+            assert first_transfers.complete(*args)["version_id"]
+        else:
+            with pytest.raises(AttemptConflict, match="COMPLETION_UNCONFIRMED"):
+                first_transfers.complete(*args)
+    with first._transaction(read=True):
+        row = first._file(opened["upload_id"], "file")
+    assert observed == [row["multipart_id"]]
+    recovered = standby.complete(*args)
+    assert recovered == first_transfers.complete(*args)
+    assert storage.versions(row["object_key"]) == [recovered["version_id"]]
+    assert first.seal(*args[:3])["state"] == "COMMITTED"
+    assert storage.exact(row["object_key"], recovered["version_id"], len(blob), info("file", blob)["sha256"]) == len(
+        blob
+    )
+
+
+def test_historical_paths_read_back_exact_bytes_without_changing_qualification(
+    objects, postgres_credentials, tmp_path, controllers
+):
+    from local_platform.migration.artifacts import historical_reference, import_snapshot
+    from local_platform.migration import importer
+    from local_platform.migration.files import object_path
+    from local_platform.migration.snapshot import capture
+    from local_platform.runs.repository import Store
+
+    _, storage = objects
+    store = ArtifactStore(controllers[0].store, storage)
+    root, vault = tmp_path / "historical", tmp_path / "offline"
+    Store(root).db.close()
+    data = b'{"qualification_digest":"retained-fixture","source":"/historical/runtime"}'
+    paths = ["cluster-model-qualifications/past/record.json", "runs/run-old/result.json"]
+    for name in paths:
+        (root / name).parent.mkdir(parents=True)
+        (root / name).write_bytes(data)
+    snapshot = capture(root, vault)
+    with pytest.raises(ValueError, match="verified migration"):
+        import_snapshot(store, vault)
+    importer.import_snapshot(postgres_credentials[0], vault)
+    importer.activate(postgres_credentials[0], source_id=snapshot["source_id"])
+    recorded = import_snapshot(store, vault)
+    assert recorded == import_snapshot(store, vault)
+    assert recorded["files"] == 2 and recorded["bytes"] == 2 * len(data)
+    refs = [historical_reference(store, "default", recorded["source_id"], n) for n in paths]
+    assert refs[0] == refs[1]
+    manifest = store.resolve("default", refs[0]["ref"])
+    assert manifest["provenance_kind"] == "IMPORT" and manifest["provenance"]["source_id"] == snapshot["source_id"]
+    assert (
+        materialize(store, "default", refs[0]["ref"], tmp_path / "empty-cache") / refs[0]["file"]
+    ).read_bytes() == data
+    with store._transaction(read=True):
+        assert store.db.execute("SELECT count(*) FROM historical_artifact_refs").fetchone()[0] == 2
+        assert store.db.execute("SELECT count(*) FROM artifact_revisions").fetchone()[0] == 1
+    object_path(vault, refs[0]["sha256"]).write_bytes(b"different")
+    with pytest.raises(ValueError, match="differs"):
+        import_snapshot(store, vault)
+    assert all((root / n).read_bytes() == data for n in paths)

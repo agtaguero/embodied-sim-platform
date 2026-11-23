@@ -142,3 +142,17 @@ py=.venv/bin/python
 在独立编排器上设置 `SIM_PLATFORM_DOMAIN_BACKEND=postgresql`，并指向已激活的领域数据库和已核对的文件根。编排器会消费 Run、合成、模型资格、外部模型检查、数据获取和组合以及合成批次。原生 stream 继续使用自己的执行与计分协议。一次执行多条 stream 时，Run、stream 关系、日志和队列额度在同一事务内提交。原业务入口通过数据库接单，编排器重启后会从数据库重新发现任务。独立 API 入口目前开放 v2 任务提交、worker 回调和 Run 查询。
 
 原入口继续返回业务 ID。`GET /api/v2/business-work/{lane}/{source_id}` 提供该 ID 的各轮队列记录、排队期限及其实际派生的 task 和 attempt。项目或全局等待额度用尽时，新工作返回 HTTP 429，暂停接单时返回 HTTP 503。输入暂存也占用等待额度。已接任务的排队期限在 PostgreSQL 接收时确定，执行租约和运行超时从 worker 获准执行后独立计算。
+
+
+### 隔离环境的版本化对象存储
+
+独立 API 可通过 `SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE` 接入已启用版本控制的 S3 桶。控制器安装 `config/requirements/artifacts.lock.txt` 中锁定的依赖。凭据文件由部署方私下提供，字段包括 `endpoint_url`、`region`、`bucket`、`access_key_id`、`secret_access_key`，临时凭据另含 `session_token`。内外访问地址不同时，`signing_endpoint_url` 指定传输客户端可达的地址。端点默认使用 HTTPS。隔离的 HTTP 测试服务可显式设置 `SIM_PLATFORM_ARTIFACT_ALLOW_HTTP=1`。
+
+上传客户端向 `POST /api/v2/artifact-uploads` 提交幂等键、`schema_version: 1` 及包含相对路径、字节数和 SHA256 的文件清单。通过返回的上传 ID 领取限时单文件或分片传输地址。单文件上传确认对象返回的版本，分片上传可用 `progress` 查询已完成分片并用 `complete-file` 完成原上传。调用 `seal` 后，服务端读取精确版本并核验文件内容。已提交版本可由不同 API 副本按 `artifact://项目/资产UUID@版本` 查询和下载。
+
+完成离线领域快照的 PostgreSQL 导入并激活后，以下命令按快照清单绑定历史相对路径与精确对象版本。相同内容可复用已校验的版本，历史资格记录保留原始字节。GC 命令在传输凭据到期后核对会话归属及可保留版本。
+
+```bash
+"$py" -m local_platform.migration.artifacts --credential-file "$TEST_DB_CREDENTIAL" import-snapshot "$PRIVATE_SNAPSHOT"
+"$py" -m local_platform.migration.artifacts --credential-file "$TEST_DB_CREDENTIAL" collect-garbage
+```

@@ -26,6 +26,11 @@ def grant_api_role(credential, role):
         "UPDATE(state,expires_at,last_heartbeat_at) ON worker_leases",
         "USAGE ON SEQUENCE task_events_event_id_seq",
         "EXECUTE ON FUNCTION requeue_terminal_task(uuid,bigint,integer)",
+        "SELECT ON artifact_series,artifact_uploads,artifact_upload_files,artifact_upload_parts,artifact_revisions,historical_artifact_refs",
+        "INSERT ON artifact_series,artifact_uploads,artifact_upload_files,artifact_upload_parts,artifact_revisions",
+        "UPDATE(last_revision) ON artifact_series",
+        "UPDATE(state) ON artifact_uploads",
+        "UPDATE(multipart_state,multipart_id,version_id) ON artifact_upload_files",
     )
     with closing(connect(credential)) as db, db.transaction():
         require_schema(db)
