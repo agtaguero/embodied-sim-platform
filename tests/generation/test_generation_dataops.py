@@ -28,6 +28,48 @@ def store(tmp_path, execution_capacity):
         yield service, client
 
 
+@pytest.mark.parametrize("fault", ["http-busy", "storage", "queue", "worker", "forbidden",
+                                   "kube-busy", "kube-forbidden", "attempt-fenced"])
+def test_hdf5_choices_are_independent_of_reader_capacity(store, monkeypatch, fault):
+    from types import SimpleNamespace
+    from local_platform.cluster_execution.kubernetes import KubernetesError
+    from local_platform.execution_errors import AttemptFenced, ClusterExecutionError, QueueFull
+    service, client = store
+    manifest, _, _ = dataset(service)
+    profile = SimpleNamespace(image="registry.test/cpu@sha256:" + "b" * 64, sha256="a" * 64)
+    errors = {"http-busy": HTTPException(429, "PROJECT_QUEUE_FULL"),
+              "storage": HTTPException(503, "STORAGE_ADMISSION_PAUSED"),
+              "queue": QueueFull("PROJECT_QUEUE_FULL"), "worker": ClusterExecutionError("verification unavailable"),
+              "forbidden": HTTPException(403, "unauthorized"),
+              "kube-busy": KubernetesError("GET", "pods", 503),
+              "kube-forbidden": KubernetesError("GET", "pods", 403),
+              "attempt-fenced": AttemptFenced("attempt no longer owns publication")}
+
+    def observe(scope, handler, *args, **kwargs):
+        assert handler == "dataset.export_capabilities"
+        raise errors[fault]
+
+    cluster = SimpleNamespace(profile_for=lambda *args, **kwargs: profile,
+        executor=SimpleNamespace(configuration=SimpleNamespace(routes={"dataset_export": "cpu"})),
+        display_probes=SimpleNamespace(observe=observe))
+    monkeypatch.setattr(service.manager, "cluster_execution", cluster, raising=False)
+    if fault in {"kube-forbidden", "attempt-fenced"}:
+        with pytest.raises(type(errors[fault])) as caught:
+            service.dataset_export_options(manifest["id"])
+        assert caught.value is errors[fault]
+        return
+    with TestClient(client.app, raise_server_exceptions=False) as http:
+        reply = http.get("/api/datasets/" + manifest["id"] + "/export-options")
+    if fault == "forbidden":
+        assert reply.status_code == 403
+        return
+    assert reply.status_code == 200
+    value = reply.json()
+    assert value["dataset_sha256"] == manifest["sha256"] and value["hdf5_available"]
+    assert value["native_hdf5"]["supported"] and value["robomimic_hdf5"]["supported"]
+    assert value["lerobot_v3"]["available"] is False and value["lerobot_v3"]["reason"]
+
+
 def dataset(service, dataset_id="example", *, dense=False, split="TRAIN", created=None, source=None, parent=None, profile_change=False):
     root = service.root / "test-staging" / dataset_id
     arrays = {"obs__qpos": np.arange(6, dtype=np.float32).reshape(3, 2),

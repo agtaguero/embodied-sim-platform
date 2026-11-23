@@ -324,6 +324,8 @@ class DatasetExportMixin:
         info["available"] = False
         if not info["supported"]:
             return options
+        from local_platform.cluster_execution.kubernetes import temporary_api_failure
+        from local_platform.execution_errors import AdmissionPaused, ClusterExecutionError, QueueFull
         try:
             profile = cluster.profile_for("cli.dataset_export", route="dataset_export")
             target_route = "dataset_export" if "dataset_export" in cluster.executor.configuration.routes else "cli.dataset_export"
@@ -346,6 +348,15 @@ class DatasetExportMixin:
             info.update(result["lerobot_v3"])
         except ValueError as exc:
             info["reason"] = str(exc)
+        except HTTPException as exc:
+            if exc.status_code not in {429, 502, 503, 504}:
+                raise
+            info["reason"] = f"LeRobot 目标镜像检查暂不可用（HTTP {exc.status_code}）"
+        except ClusterExecutionError as exc:
+            transient = isinstance(exc, (AdmissionPaused, QueueFull)) or temporary_api_failure(exc)
+            if type(exc) is not ClusterExecutionError and not transient:
+                raise
+            info["reason"] = "LeRobot 目标镜像检查暂不可用"
         return options
 
     def export_training_dataset(self, dataset_id, request):
