@@ -9,7 +9,12 @@ bindir="${PG_BINDIR:-$(pg_config --bindir)}"
 export PG_BINDIR="$bindir"
 python="${SIM_PLATFORM_PYTHON_BIN:-$root/.venv/bin/python}"
 "$python" -c 'import psycopg'
-test -x "$bindir/initdb" && test -x "$bindir/pg_ctl"
+for tool in initdb pg_ctl; do
+    if [[ ! -x "$bindir/$tool" ]]; then
+        printf 'PostgreSQL test requires executable %s\n' "$bindir/$tool" >&2
+        exit 1
+    fi
+done
 scratch="$(mktemp -d /tmp/sim-platform-pg.XXXXXXXX)"
 cleanup() {
     if [[ -s "$scratch/data/postmaster.pid" ]]; then
