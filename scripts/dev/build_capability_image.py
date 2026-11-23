@@ -527,8 +527,10 @@ def main():
     parser.add_argument("--cold", action="store_true", help="Rebuild all layers in the selected verification namespace")
     parser.add_argument("--receipt", type=Path, required=True)
     args = parser.parse_args()
-    if args.npm_cache is not None and args.capability != "web" or args.deb_cache is not None and args.capability != "native":
-        parser.error("--npm-cache applies to web and --deb-cache to native capabilities")
+    if args.npm_cache is not None and args.capability != "web":
+        parser.error("--npm-cache requires the web capability")
+    if args.deb_cache is not None and args.capability not in {"cpu-resource", "native"}:
+        parser.error("--deb-cache requires a cpu-resource or native capability")
     if args.cold and not args.cache_check:
         parser.error("--cold requires --cache-check NAME")
     if args.cache_check is not None and not NAME.fullmatch(args.cache_check):
@@ -561,6 +563,7 @@ def main():
                 parser.error("--native-build selects the locked native/provider environments")
             filename = "Dockerfile.native"
             base, materials = native_materials(args.native_build, context, source_directory=args.source_directory, wheelhouse=args.wheelhouse)
+            staged_wheels = platform_wheels(context, args.capability, args.wheelhouse)
             build_sources["DEBIAN_MIRROR"] = args.debian_mirror
             release_hashes["debian_sha256"] = debian_packages(context / "native-materials", args.deb_cache)
             arguments = {"NATIVE_IMAGE": base}
@@ -573,6 +576,13 @@ def main():
             if args.capability == "cpu-data":
                 arguments["EXPORT_PYTHON_IMAGE"] = pinned(args.export_python_image)
             staged_wheels = platform_wheels(context, args.capability, args.wheelhouse)
+            if args.capability == "cpu-resource":
+                descriptor = context / "config/runtime-specs/capture-mujoco/image-build.json"
+                system = json.loads(descriptor.read_bytes())["system_packages"]
+                directory = context / "platform-materials"
+                system_lock(descriptor, system, directory)
+                build_sources["DEBIAN_MIRROR"] = args.debian_mirror
+                release_hashes["debian_sha256"] = debian_packages(directory, args.deb_cache)
             target = ["--target", args.capability]
         definition = context / "config/kubernetes/images" / filename
         inputs = {

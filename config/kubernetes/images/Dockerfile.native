@@ -13,9 +13,13 @@ RUN --mount=type=bind,source=native-materials/debs,target=/opt/locked-debs,ro \
     --mount=type=cache,id=sim-platform-debian,target=/var/cache/sim-packages,sharing=locked \
     python /opt/native-build/install_native.py --system
 COPY config/requirements/local.lock.txt /opt/requirements/local.lock.txt
+COPY scripts/dev/build_capability_image.py scripts/dev/prepare_worker_wheels.py /opt/build-tools/scripts/dev/
 RUN python -c 'import os,re; assert re.fullmatch(r".+@sha256:[0-9a-f]{64}",os.environ["NATIVE_IMAGE"])' \
  && python -m venv /app/.venv
-RUN --mount=type=cache,id=sim-platform-wheels,target=/root/.cache/pip /app/.venv/bin/python -m pip install --only-binary=:all: --require-hashes -r /opt/requirements/local.lock.txt
+RUN --mount=type=bind,source=platform-materials/runtime,target=/opt/host-wheels,ro \
+    --mount=type=cache,id=sim-platform-locked-native-base,target=/var/cache/platform-wheels,sharing=locked \
+    /app/.venv/bin/python /opt/build-tools/scripts/dev/prepare_worker_wheels.py --lock /opt/requirements/local.lock.txt --cache /opt/host-wheels --output /var/cache/platform-wheels \
+ && /app/.venv/bin/python -m pip install --no-index --find-links /var/cache/platform-wheels --no-cache-dir --only-binary=:all: --require-hashes -r /opt/requirements/local.lock.txt
 ENV PATH=/app/.venv/bin:$PATH PYTHONPATH=/app PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 SIM_PLATFORM_RUNTIME_ROOT=/app
 FROM native-platform AS native-with-python
 COPY --from=worker-python /usr/local /app/.runtimes/python/worker
@@ -24,7 +28,9 @@ RUN echo /app/.runtimes/python/worker/lib > /etc/ld.so.conf.d/sim-worker-python.
 FROM ${NATIVE_RUNTIME_STAGE} AS native
 COPY native-materials/locks /opt/native-build/locks
 COPY --chmod=0444 native-materials/inventory.json /opt/native-build/inventory.json
-RUN --mount=type=bind,source=native-materials/wheels,target=/opt/native-wheels,ro --mount=type=cache,id=sim-platform-wheels,target=/root/.cache/pip python /opt/native-build/install_native.py
+RUN --mount=type=bind,source=native-materials/wheels,target=/opt/native-wheels,ro \
+    --mount=type=cache,id=sim-platform-locked-native-runtimes,target=/var/cache/native-wheels,sharing=locked \
+    python /opt/native-build/install_native.py
 COPY local_platform /app/local_platform
 COPY config /app/config
 COPY scripts /app/scripts

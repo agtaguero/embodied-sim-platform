@@ -278,8 +278,11 @@ LeRobot 导出解释器按 CPython 3.11 和官方 CPU PyTorch 渠道选择 wheel
 Web 构建可传 `--npm-cache "$SIM_NPM_CACHE"`。构建器只带入与该提交的 package-lock SHA-512 相符的 tarball。
 `npm ci` 优先使用这些字节和 BuildKit npm 缓存。缺包时使用 `--npm-mirror` 指定的 HTTPS 源，
 该源不可达时再查 npm 官方源，完整性错误会终止构建。整个过程使用原提交的 package-lock。
-原生图形库可传 `--deb-cache "$SIM_DEB_ARCHIVES"`。构建按登记的大小和 SHA-256 核对每个 Debian 包，
+原生 Worker 和 CPU 资源 Worker 的图形库可传 `--deb-cache "$SIM_DEB_ARCHIVES"`。构建按登记的大小和 SHA-256 核对每个 Debian 包，
 依次使用宿主归档、BuildKit 缓存、`--debian-mirror` 指定的镜像和锁中的 Debian 官方 URL。
+原生 Worker 的平台 Python 环境和各个能力环境分别按目标解释器选择固定 wheel。
+传入的归档可同时包含平台依赖和这些能力的依赖。选择过程沿用标准角色的缓存和来源顺序，
+登记的 PyTorch 变体使用其专用渠道。安装阶段只从通过校验的 wheel 目录读取。
 回执的 `local_releases` 列出实际带入的摘要，`build_mirrors` 记录构建使用的源。
 
 冷热构建使用同一个提交和基础镜像。第一次选择未使用的 `--cache-check <名称> --cold`，第二次保留同名 `--cache-check`，两个 `--receipt` 分别指向新文件。构建器为此组创建独立本地镜像标签和缓存挂载命名空间。回执给出构建时间和产物摘要，BuildKit 的 plain 输出给出命中的层。节点首次按摘要拉取另行计时。[Dockerfile 构建参数](https://docs.docker.com/reference/dockerfile/#buildkit-built-in-build-args)

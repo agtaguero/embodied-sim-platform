@@ -89,11 +89,13 @@ def runtimes():
         env = Path("/app/.runtimes/envs") / runtime["name"]
         subprocess.run([executable, "-m", "venv", str(env)], check=True)
         python = str(env / "bin/python")
-        indexes = []
-        if any(Path("/opt/native-wheels").glob("*.whl")):
-            indexes = ["--no-index", "--find-links", "/opt/native-wheels"]
-        elif "pytorch_channel" in runtime:
-            indexes = ["--extra-index-url", "https://download.pytorch.org/whl/" + runtime["pytorch_channel"]]
+        lock = base / "locks" / (runtime["name"] + ".txt")
+        wheels = Path("/var/cache/native-wheels") / runtime["lock_sha256"]
+        prepare = [python, "/opt/build-tools/scripts/dev/prepare_worker_wheels.py",
+                   "--lock", str(lock), "--cache", "/opt/native-wheels", "--output", str(wheels)]
+        if "pytorch_channel" in runtime:
+            prepare.extend(["--pytorch-channel", runtime["pytorch_channel"]])
+        subprocess.run(prepare, check=True)
         subprocess.run(
             [
                 python,
@@ -102,9 +104,12 @@ def runtimes():
                 "install",
                 "--only-binary=:all:",
                 "--require-hashes",
-                *indexes,
+                "--no-index",
+                "--no-cache-dir",
+                "--find-links",
+                str(wheels),
                 "-r",
-                str(base / "locks" / (runtime["name"] + ".txt")),
+                str(lock),
             ],
             check=True,
         )

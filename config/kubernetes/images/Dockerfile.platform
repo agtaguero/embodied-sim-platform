@@ -36,8 +36,11 @@ CMD ["python","-m","uvicorn","local_platform.app.split_api:create_api","--factor
 
 FROM runtime AS cpu-resource
 COPY config/kubernetes/images/install_native.py /opt/native-build/install_native.py
-COPY config/runtime-specs/capture-mujoco/debian-bookworm-amd64-graphics.lock.json /opt/native-build/system.json
-RUN --mount=type=cache,id=sim-platform-debian,target=/var/cache/sim-packages python /opt/native-build/install_native.py --system
+COPY platform-materials/system.json /opt/native-build/system.json
+ARG DEBIAN_MIRROR
+RUN --mount=type=bind,source=platform-materials/debs,target=/opt/locked-debs,ro \
+    --mount=type=cache,id=sim-platform-debian,target=/var/cache/sim-packages,sharing=locked \
+    python /opt/native-build/install_native.py --system
 COPY --from=source /app /app
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"

@@ -270,6 +270,7 @@ def test_libero_demo_image_locks_source_builds_cpu_torch_and_the_native_reader()
     ("control", {"runtime", "control"}),
     ("cpu-resource", {"runtime"}),
     ("cpu-data", {"runtime", "export"}),
+    ("native", {"runtime"}),
 ])
 def test_standard_role_stages_only_applicable_locked_wheels(tmp_path, role, groups):
     wheelhouse = tmp_path / "wheels"
@@ -339,3 +340,27 @@ def test_debian_materials_only_stage_packages_in_signed_inventory(tmp_path):
     assert build["debian_packages"](materials, location) == [checksum]
     staged = materials / "debs" / (checksum + ".deb")
     assert list(staged.parent.iterdir()) == [staged] and staged.read_bytes() == archive.read_bytes()
+
+
+def test_cpu_resource_build_rejects_changed_cached_graphics_library_before_docker(tmp_path, monkeypatch):
+    import sys
+
+    definition = ROOT / "config/runtime-specs/capture-mujoco/image-build.json"
+    recipe = json.loads(definition.read_bytes())
+    inventory = json.loads((definition.parent / recipe["system_packages"]["lock"]).read_bytes())
+    cache = tmp_path / "packages"
+    cache.mkdir()
+    (cache / (inventory["packages"][0]["sha256"] + ".deb")).write_bytes(b"truncated archive")
+    receipt = tmp_path / "receipt.json"
+    monkeypatch.setattr(sys, "argv", ["builder", "cpu-resource", "--python-image", recipe["base_image"],
+                                     "--deb-cache", str(cache), "--receipt", str(receipt)])
+    real_run = subprocess.run
+
+    def check_command(command, **kwargs):
+        assert command[0] != "docker", "invalid local archive reached the build engine"
+        return real_run(command, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", check_command)
+    with pytest.raises(ValueError, match="Invalid local release file"):
+        build["main"]()
+    assert not receipt.exists()
