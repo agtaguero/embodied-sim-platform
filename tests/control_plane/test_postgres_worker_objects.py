@@ -33,10 +33,27 @@ base_rig = split.base_rig
 def test_worker_object_inputs_and_publication_without_shared_controller_disk(
     objects, postgres_credentials, api_db, base_rig, tmp_path, monkeypatch, cancel, failed, large
 ):
+    exercise_object_worker(objects, postgres_credentials, api_db, base_rig, tmp_path, monkeypatch,
+                           cancel=cancel, failed=failed, large=large)
+
+
+def test_retiring_one_reviewed_failure_refunds_only_its_confirmed_bytes(
+    objects, postgres_credentials, api_db, base_rig, tmp_path, monkeypatch
+):
+    exercise_object_worker(objects, postgres_credentials, api_db, base_rig, tmp_path, monkeypatch,
+                           cancel=False, failed=True, large=False, retire=True)
+
+
+def exercise_object_worker(objects, postgres_credentials, api_db, base_rig, tmp_path, monkeypatch, *,
+                           cancel, failed, large, retire=False):
     if large:
         monkeypatch.setenv("SIM_PLATFORM_OBJECT_CACHE_LIMIT_BYTES", str(64 * 1024))
     credential, signing = postgres_credentials
     activate(credential, empty=True)
+    if retire:
+        from local_platform.persistence.postgres import connect
+        with connect(credential) as owner_db:
+            owner_db.execute("SELECT configure_project_object_quota('default',8388608,33554432)")
     object_config, _ = objects
     cfg, _ = split.split_config(base_rig, tmp_path)
     cfg = replace(cfg, artifact_backend="s3", volumes=(), controller_input_root=None, controller_output_root=None)
@@ -319,8 +336,39 @@ def test_worker_object_inputs_and_publication_without_shared_controller_disk(
                 from local_platform.cluster_execution.models import ClusterExecutionError
                 with pytest.raises(ClusterExecutionError, match="failed"):
                     handle.wait(timeout=2)
-                verified = handle.wait(timeout=2, allow_failure=True)
-                assert verified.json("episode.json") == {"answer": 42}
+                with handle.wait(timeout=2, allow_failure=True) as verified:
+                    assert verified.json("episode.json") == {"answer": 42}
+                if retire:
+                    from local_platform.cluster_execution.artifact_store.garbage import collect_garbage, retire_diagnostic
+                    from local_platform.execution_errors import AttemptConflict
+                    with closing(PostgresAttemptStore(tmp_path / "maintenance",
+                                 database=PostgresAttemptDatabase(credential, None))) as maintenance:
+                        store = ArtifactStore(maintenance, objects[1])
+                        preview = retire_diagnostic(store, "default", aid)
+                        assert preview["state"] == "SEALED" and preview["bytes"] == sum(f["size_bytes"] for f in preview["files"])
+                        assert preview["manifest_sha256"] == saved["failure_diagnostic"]["manifest_sha256"]
+                        assert all(f["version_id"] and f["sha256"] for f in preview["files"])
+                        with pytest.raises(AttemptConflict, match="checksum"):
+                            retire_diagnostic(store,"default",aid,expected_manifest="f"*64)
+                        with pytest.raises(AttemptConflict, match="matches"):
+                            retire_diagnostic(store,"another-project",aid,expected_manifest=preview["manifest_sha256"])
+                        ticket = first.get(route+"/download", params={"path":"episode.json"}, follow_redirects=False)
+                        assert ticket.status_code == 307
+                        quota_sql = "SELECT charged_bytes FROM project_object_quotas WHERE project_id='default'"
+                        charged = maintenance.db.execute(quota_sql).fetchone()[0]
+                        for _ in range(2):
+                            assert retire_diagnostic(store,"default",aid,expected_manifest=preview["manifest_sha256"])["state"] == "DISCARDED"
+                        assert first.get(route).status_code == 404
+                        assert httpx.get(ticket.headers["location"],trust_env=False).json() == {"answer":42}
+                        assert collect_garbage(store,upload_id=preview["upload_id"])["versions_removed"] == 0
+                        assert maintenance.db.execute(quota_sql).fetchone()[0] == charged
+                        with maintenance.unit_of_work():
+                            maintenance.db.execute("UPDATE artifact_uploads SET expires_at=clock_timestamp() WHERE id=%s",
+                                                   (preview["upload_id"],))
+                        assert collect_garbage(store,upload_id=preview["upload_id"])["versions_removed"] == len(preview["files"])
+                        assert maintenance.db.execute(quota_sql).fetchone()[0] == charged-preview["bytes"]
+                        assert collect_garbage(store,upload_id=preview["upload_id"])["versions_removed"] == 0
+                        assert store.resolve("default",model["ref"])["sha256"] == model["sha256"]
                 return
             verified = handle.wait(timeout=2)
             run, _ = first.app.state.manager.store.create({"purpose": "environment_smoke_test"}, {}, None)

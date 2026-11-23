@@ -25,9 +25,12 @@ def parse_ref(value, project):
     return match[2], int(match[3])
 
 
+MAX_TICKET_SECONDS = 900
+
+
 class ArtifactStore:
     def __init__(self, ledger, objects, *, max_bytes=16 * 1024**3, ticket_seconds=120, upload_seconds=3600):
-        if max_bytes <= 0 or not 1 <= ticket_seconds <= 900 or not 1 <= upload_seconds <= 86400:
+        if max_bytes <= 0 or not 1 <= ticket_seconds <= MAX_TICKET_SECONDS or not 1 <= upload_seconds <= 86400:
             raise ValueError("Invalid object-storage transfer budgets")
         self.ledger, self.db, self.objects = ledger, ledger.db, objects
         self.max_bytes, self.ticket_seconds, self.upload_seconds = max_bytes, ticket_seconds, upload_seconds
@@ -354,9 +357,12 @@ class ArtifactStore:
             return self.resolve(project, ref, candidate=row[0] if row else None)
 
     def download(self, project, ref, path):
-        manifest = self.readable_manifest(project, ref)
-        name = relative(path)
-        item = next((f for f in manifest["files"] if f["path"] == name), None)
-        if item is None:
-            raise KeyError("File is absent from the published revision")
-        return self.objects.ticket("get_object", item["object_key"], self.ticket_seconds, VersionId=item["version_id"])
+        with self._transaction(read=True):
+            # Finish signing this version's last read ticket before an explicit retirement.
+            self.db.execute("SELECT pg_advisory_xact_lock_shared(hashtextextended(%s,7319))", (ref,))
+            manifest = self.readable_manifest(project, ref)
+            name = relative(path)
+            item = next((f for f in manifest["files"] if f["path"] == name), None)
+            if item is None:
+                raise KeyError("File is absent from the published revision")
+            return self.objects.ticket("get_object", item["object_key"], self.ticket_seconds, VersionId=item["version_id"])

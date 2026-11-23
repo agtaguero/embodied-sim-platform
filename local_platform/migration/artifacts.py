@@ -87,14 +87,19 @@ def main():
     from local_platform.cluster_execution.ledger.attempt_store import PostgresAttemptStore
     from local_platform.cluster_execution.ledger.postgres_attempts import PostgresAttemptDatabase
     from local_platform.cluster_execution.artifact_store.api import configured_artifacts
-    from local_platform.cluster_execution.artifact_store.garbage import collect_garbage
+    from local_platform.cluster_execution.artifact_store.garbage import collect_garbage, retire_diagnostic
+    from uuid import UUID
     import json
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--credential-file", required=True, type=Path)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("import-snapshot").add_argument("vault", type=Path)
-    commands.add_parser("collect-garbage")
+    commands.add_parser("collect-garbage").add_argument("--upload-id", type=UUID)
+    diagnostic = commands.add_parser("retire-diagnostic", help="Review or retire one reclaimed worker failure")
+    diagnostic.add_argument("--project", required=True)
+    diagnostic.add_argument("--attempt", required=True)
+    diagnostic.add_argument("--manifest-sha256", help="Queue the reviewed manifest for exact-version collection")
     args = parser.parse_args()
     with closing(
         PostgresAttemptStore(
@@ -105,7 +110,12 @@ def main():
         if store is None:
             parser.error("A versioned object-store credential file is required")
         with closing(store.objects):
-            result = collect_garbage(store) if args.command == "collect-garbage" else import_snapshot(store, args.vault)
+            if args.command == "collect-garbage":
+                result = collect_garbage(store,upload_id=args.upload_id)
+            elif args.command == "retire-diagnostic":
+                result = retire_diagnostic(store,args.project,args.attempt,expected_manifest=args.manifest_sha256)
+            else:
+                result = import_snapshot(store, args.vault)
             print(json.dumps(result, ensure_ascii=False))
 
 

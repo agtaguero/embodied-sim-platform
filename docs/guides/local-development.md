@@ -159,6 +159,11 @@ py=.venv/bin/python
 "$py" -m local_platform.migration.artifacts --credential-file "$TEST_DB_CREDENTIAL" collect-garbage
 ```
 
+普通回收保留已校验的失败诊断。运维人员可用 `retire-diagnostic --project <项目> --attempt <编号>`
+只读列出一个已退出 Worker 的诊断文件、版本、字节数和清单摘要。需要保留的文件先按联合备份流程核验。
+对选定清单再次运行同一命令并传入 `--manifest-sha256 <摘要>`，系统停止为该诊断签发下载地址。
+原有票据到期后，`collect-garbage --upload-id <清单中的上传编号>` 逐版本确认删除并退还相应项目额度。
+
 在独立 API 和编排器的集群配置中选择 `"artifact_backend": "s3"`，并为各自的角色提供对象存储凭据。此模式允许 `"volumes": []`。固定的 init 容器凭经核实的 Pod UID 获取冻结输入，在私有 emptyDir 校验并落盘。worker 只读挂载同一输入目录，在另一份 emptyDir 产生输出。worker 的身份、任务期限、文件预算、对象版本、封存回执和终止证据都满足后，编排器才提交可下载的正式版本。控制器的 `object-cache` 可以从精确版本重建。切换前先排空依赖原 PVC 的任务，再更换部署配置。
 
 对象模式中的模型 profile 可另行指定 `model_artifact`，其中 `ref` 和 `sha256` 固定管理员选定的模型 revision 与 manifest。init 将它物化在输入卷的 `model/` 子目录，worker 重新检查文件系统只读标志。VLA 模型按 `checkpoints/<原检查点名称>` 和 `fixtures/` 查找检查点与观测样本，解释器、源代码继续由固定镜像提供。原生模型的 `binding_path` 可使用 `$model/<相对路径>` 引用该目录的绑定数据。新资格和消费任务均核对模型 revision、内容清单摘要和只读挂载位置。更换任一项须重新取得对应资格。
