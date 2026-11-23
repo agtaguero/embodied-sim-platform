@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { needsDataset, useSourceDatasets } from './source-datasets'
 import { api } from '../../shared/api'
+import { isGenerationPlanCheck, readCheckedPlan, type GenerationPlanCheck } from './plan-check'
 import { catalogPath, catalogPending, useGenerationCatalog } from './generation-catalog'
 import { useDataDraft } from '../data/data-workspace-state'
 import { workspaceHref } from '../../shared/workspace-navigation'
@@ -123,6 +124,7 @@ export default function NativeValidationWorkbench({ refreshToken = 0 }: { refres
     [page, setPage] = useState(1)
   const [busy, setBusy] = useState(''),
     [error, setError] = useState('')
+  const [activeCheck, setActiveCheck] = useState<GenerationPlanCheck | null>(null)
   const pending = useRef<AbortController | null>(null)
   const signature = JSON.stringify({ selection, sources, budget, name })
   const currentSignature = useRef(signature)
@@ -189,6 +191,7 @@ export default function NativeValidationWorkbench({ refreshToken = 0 }: { refres
       results: Checked[] = []
     pending.current = controller
     setBusy('preflight')
+    setActiveCheck(null)
     setError('')
     saveResults(results, sent)
     try {
@@ -223,11 +226,50 @@ export default function NativeValidationWorkbench({ refreshToken = 0 }: { refres
                 split: source?.split || budget.split,
                 ...(needsSource ? { source_dataset_id: source!.id } : {}),
               }
-              const plan = await api<Plan>('/generation-plans', {
-                method: 'POST',
-                body: JSON.stringify(request),
-                signal: controller.signal,
-              })
+              const body = JSON.stringify(request)
+              const checkpointKey = 'sim-platform:native-plan-check:' + id
+              let saved: { id: string; body: string } | null = null
+              try {
+                saved = JSON.parse(sessionStorage.getItem(checkpointKey) || 'null')
+              } catch {
+                /* Optional tab storage. */
+              }
+              const value =
+                saved?.body === body && /^gcheck-[a-f0-9]{64}$/.test(saved.id)
+                  ? { id: saved.id, kind: 'generation_plan_check' as const, status: 'queued' as const }
+                  : await api<Plan | GenerationPlanCheck>('/generation-plans', {
+                      method: 'POST',
+                      headers: { Prefer: 'respond-async' },
+                      persistSubmission: true,
+                      body,
+                      signal: controller.signal,
+                    })
+              let plan: Plan
+              if (isGenerationPlanCheck(value)) {
+                setActiveCheck(value)
+                try {
+                  sessionStorage.setItem(checkpointKey, JSON.stringify({ id: value.id, body }))
+                } catch {
+                  /* Keep the current tab live. */
+                }
+                plan = await readCheckedPlan<Plan>(value.id, controller.signal, (c) => {
+                  setActiveCheck(c)
+                  if (c.status === 'failed' || c.status === 'expired') {
+                    try {
+                      sessionStorage.removeItem(checkpointKey)
+                    } catch {
+                      /* The original receipt stays readable. */
+                    }
+                  }
+                })
+                try {
+                  sessionStorage.removeItem(checkpointKey)
+                } catch {
+                  /* The plan remains in the project. */
+                }
+              } else {
+                plan = value
+              }
               if (plan.request.recipe_id !== id || plan.request.purpose !== 'NATIVE_VALIDATION')
                 throw new Error('服务返回的计划用途或配方与请求不一致')
               result = { recipe_id: id, plan }
@@ -630,7 +672,15 @@ export default function NativeValidationWorkbench({ refreshToken = 0 }: { refres
               </button>
             )}
           </div>
-          {busy && <p role="status">{busy === 'preflight' ? '正在逐项预检…' : '正在核对并保存批次…'}</p>}
+          {busy && (
+            <p role="status">
+              {busy === 'preflight'
+                ? activeCheck
+                  ? `校验编号 ${activeCheck.id} · ${activeCheck.status === 'queued' ? '已排队' : '正在逐项核验'}`
+                  : '正在逐项预检…'
+                : '正在核对并保存批次…'}
+            </p>
+          )}
           {error && (
             <p role="alert" className="generation-error">
               {error}

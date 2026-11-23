@@ -99,6 +99,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
     const module = {exports: {}}
     modules.set(name, module.exports)
     const context = {
+      sessionStorage: initialProps.testStorage,
       module, exports: module.exports, AbortController, URLSearchParams, Error, console, window, __APP_VERSION__: 'test', Event: class {constructor(type) {this.type = type}},
       document: {getElementById() {return null}},
       require(dependency) {
@@ -110,6 +111,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
         if (dependency === './pending-capture') return load('pending-capture.ts')
         if (dependency === './protocol-plan-status') return load('protocol-plan-status.ts')
         if (dependency === './generation-catalog') return load('generation-catalog.ts')
+        if (dependency === './plan-check') return load('plan-check.ts')
         if (dependency === './source-datasets') return load('source-datasets.ts')
         if (dependency === './api') return {...load('api.ts'), api}
         if (dependency === './workspace-navigation') return load('workspace-navigation.ts')

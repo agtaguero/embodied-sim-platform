@@ -125,6 +125,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         self.capacity_leases = {}
         self.dataset_assets = None
         self.import_requests = None
+        self.plan_checks = None
 
     def catalog(self):
         value = self.recipe_catalog()
@@ -153,23 +154,28 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             checked = RemoteWorkerRunner(cluster).run("generation_freeze", identifier("gfreeze"),
                 "generation.freeze", {"recipe_id": recipe_id}, route=route, cancelled=self.stop.is_set)
             with checked:
-                result, binding = checked.result, checked.result["cluster"]
-                if binding["image_digest"] != expected.image or binding["profile_sha256"] != expected.sha256:
-                    raise HTTPException(409, "生成预检必须使用实际生成任务的冻结镜像与资源profile")
-                recipe = dict(result["recipe"])
-                identity = digest({"recipe_identity": recipe["identity_sha256"], "image_digest": expected.image,
-                                   "profile_sha256": expected.sha256, "worker_code_sha256": result["worker_code_sha256"]})
-                proof = service_evidence(self, recipe_id, identity)
-                recipe.update(identity_sha256=identity, available=bool(proof), validation_evidence=proof,
-                    reason="" if proof else "当前云端镜像尚未完成原生生成与官方导出验收；请创建原生验收作业",
-                    cluster={**binding, "route": route, "worker_code_sha256": result["worker_code_sha256"],
-                             "preflight_attempt_id": checked.attempt["attempt_id"],
-                             "preflight_result_sha256": checked.attempt["result_sha256"]})
+                recipe = self.bound_recipe(recipe_id, route, expected, checked)
                 checked.handle.cleanup_inputs()
                 return recipe
         if self.recipe_resolver is not None:
             return self.recipe_resolver(recipe_id)
         return next((item for item in self.catalog()["items"] if item["id"] == recipe_id), None)
+
+    def bound_recipe(self, recipe_id, route, expected, checked):
+        result, binding = checked.result, checked.result["cluster"]
+        recipe = dict(result["recipe"])
+        if (recipe["id"] != recipe_id or binding["image_digest"] != expected.image
+                or binding["profile_sha256"] != expected.sha256):
+            raise HTTPException(409, "生成预检必须使用所选配方及实际生成任务的冻结镜像与资源profile")
+        identity = digest({"recipe_identity": recipe["identity_sha256"], "image_digest": expected.image,
+                           "profile_sha256": expected.sha256, "worker_code_sha256": result["worker_code_sha256"]})
+        proof = service_evidence(self, recipe_id, identity)
+        recipe.update(identity_sha256=identity, available=bool(proof), validation_evidence=proof,
+            reason="" if proof else "当前云端镜像尚未完成原生生成与官方导出验收；请创建原生验收作业",
+            cluster={**binding, "route": route, "worker_code_sha256": result["worker_code_sha256"],
+                     "preflight_attempt_id": checked.attempt["attempt_id"],
+                     "preflight_result_sha256": checked.attempt["result_sha256"]})
+        return recipe
 
     def start(self):
         with self.lock:
@@ -426,22 +432,30 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 recipe.get("dependency_reason") or "原生验收所需的运行环境、源码、资产或源示范尚未就绪")
         return "" if recipe.get("available") else (recipe.get("reason") or "该配方尚未完成真实生成验收")
 
-    def create_plan(self, request, key=None):
+    def create_plan(self, request, key=None, *, check_id=None, target_sha=None):
         request = GenerationRequest.model_validate(request).model_dump()
         if request["max_candidates"] < request["target_episodes"]:
             raise HTTPException(422, "候选预算不能少于目标回合数")
         cluster = getattr(self.manager, "cluster_execution", None)
+        if key and check_id is None and self.plan_checks is not None:
+            self.plan_checks.check_key(key, digest(request))
+        def replay(previous):
+            if check_id is not None:
+                with self.records.transaction():
+                    self.plan_checks.complete(check_id, previous["id"])
+            return self.plan(previous["id"])
         with self.lock:
             previous = self._idempotent("plan", key, request)
             if previous and previous.get("id"):
-                return self.plan(previous["id"])
+                return replay(previous)
         # Local asset hashing and remote capacity waits must not block job
         # progress, logs or cancellation. Recheck the key before publication.
-        recipe = self._current_recipe(request["recipe_id"])
+        recipe = (self.plan_checks.freeze(request["recipe_id"], check_id, target_sha) if check_id is not None
+                  else self._current_recipe(request["recipe_id"]))
         with self.lock:
             previous = self._idempotent("plan", key, request)
             if previous and previous.get("id"):
-                return self.plan(previous["id"])
+                return replay(previous)
             if cluster is not None and recipe is not None:
                 frozen = recipe["cluster"]
                 profile = cluster.profile_for("cli.generation", route=frozen["route"])
@@ -538,10 +552,14 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             with self.records.transaction():
                 previous = self._idempotent("plan", key, request)
                 if previous and previous.get("id"):
-                    return self.plan(previous["id"])
+                    return replay(previous)
                 self.records.write(self._resource("plans", plan["id"]), plan)
                 if previous:
                     self.records.write(previous["path"], {"request_sha256": previous["request_sha256"], "id": plan["id"]})
+                if check_id is not None:
+                    if self.plan_checks.target(request["recipe_id"])[2] != target_sha:
+                        raise HTTPException(409, "生成校验期间目标镜像或输入绑定已改变")
+                    self.plan_checks.complete(check_id, plan["id"])
             return plan
 
     def _verify_plan(self, plan):

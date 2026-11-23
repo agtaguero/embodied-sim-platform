@@ -85,6 +85,12 @@ profile 的 `routes` 为可信业务
 执行前和恢复时重新核对当前模型资格、目标镜像、profile、资源版本及封存产物。身份相符可读回已有预检，
 模型资格或检查输入改变时按新身份验证。
 
+在 PostgreSQL 集群上，工作台冻结数据生成配方时也向 `POST /api/generation-plans` 发送
+`Prefer: respond-async`。HTTP 202 携带校验编号，刷新页面后可按 `Location` 查询进度和最终计划编号。
+同步调用沿用 HTTP 201。控制器恢复后继续原校验，同键异参返回 409。只有目标镜像、
+配方和固定输入绑定相符，且原 Worker 的封存结果通过读回校验时，才复用原生预检。
+每次冻结都重新核对当前配方资格及请求预算，使用可变挂载的任务重新运行原生预检。
+
 示例的 `generation-maniskill` 等家族 profile 是部署分组示例。只有同一镜像实际包含该组
 每个 provider 所需的独立运行环境、源码与资产，才能保留这种分组；否则按 provider 拆分
 profile，并将对应 `generation.<provider>` route 指向其真实镜像。资源预算需覆盖组内最大

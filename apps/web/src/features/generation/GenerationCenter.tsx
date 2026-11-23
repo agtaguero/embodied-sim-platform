@@ -25,6 +25,7 @@ import { needsDataset, useSourceDatasets } from './source-datasets'
 import GenerationTasksPanel from './GenerationTasksPanel'
 import './generation-workspace.css'
 import { shown } from '../../shared/display'
+import { isGenerationPlanCheck, readCheckedPlan, type GenerationPlanCheck } from './plan-check'
 
 type Recipe = {
   id: string
@@ -91,6 +92,25 @@ type Plan = {
   request: GenerationRequest
   recipe: Recipe
   sha256: string
+}
+type PendingGenerationPlan = {
+  id: string
+  benchmark: string
+  task: string
+  method: string
+  request: GenerationRequest
+}
+function savedGenerationCheck(key: string): PendingGenerationPlan | null {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(key) || 'null')
+    return typeof value?.id === 'string' &&
+      /^gcheck-[a-f0-9]{64}$/.test(value.id) &&
+      typeof value.request?.recipe_id === 'string'
+      ? value
+      : null
+  } catch {
+    return null
+  }
 }
 type NativeValidation = {
   status: string
@@ -522,23 +542,32 @@ function GenerationForm({
   showNotice: (text: string, error?: boolean) => void
 }) {
   const draftKey = `recipe:${navigation?.entrypoint.kind === 'recipe' ? navigation.entrypoint.recipe_id : 'manual'}:`
-  const [benchmark, setBenchmark] = useDataDraft(draftKey + 'benchmark', navigation?.benchmark_id || 'maniskill')
+  const storageKey = 'sim-platform:generation-plan-check:' + draftKey
+  const [saved, setSaved] = useState(() => savedGenerationCheck(storageKey))
+  const restored = saved?.request
+  const [benchmark, setBenchmark] = useDataDraft(
+    draftKey + 'benchmark',
+    saved?.benchmark || navigation?.benchmark_id || 'maniskill',
+  )
   const [entryNotice, setEntryNotice] = useState(navigation ? '正在核对指定配方…' : '')
   const entryApplied = useRef(false)
-  const [task, setTask] = useDataDraft(draftKey + 'task', '')
-  const [method, setMethod] = useDataDraft(draftKey + 'method', '')
-  const [step, setStep] = useState(1)
-  const [recipeId, setRecipeId] = useDataDraft(draftKey + 'recipeId', '')
-  const [source, setSource] = useDataDraft(draftKey + 'source', '')
-  const [purpose, setPurpose] = useDataDraft<GenerationPurpose>(draftKey + 'purpose', 'DATASET')
-  const [target, setTarget] = useDataDraft(draftKey + 'target', 20)
-  const [candidates, setCandidates] = useDataDraft(draftKey + 'candidates', 100)
-  const [seconds, setSeconds] = useDataDraft(draftKey + 'seconds', 1800)
-  const [steps, setSteps] = useDataDraft(draftKey + 'steps', 1000)
-  const [seed, setSeed] = useDataDraft(draftKey + 'seed', 42)
-  const [capacity, setCapacity] = useDataDraft(draftKey + 'capacity', 1024)
-  const [split, setSplit] = useDataDraft<'TRAIN' | 'DEV'>(draftKey + 'split', 'TRAIN')
+  const [task, setTask] = useDataDraft(draftKey + 'task', saved?.task || '')
+  const [method, setMethod] = useDataDraft(draftKey + 'method', saved?.method || '')
+  const [step, setStep] = useState(saved ? 3 : 1)
+  const [recipeId, setRecipeId] = useDataDraft(draftKey + 'recipeId', restored?.recipe_id || '')
+  const [source, setSource] = useDataDraft(draftKey + 'source', restored?.source_dataset_id || '')
+  const [purpose, setPurpose] = useDataDraft<GenerationPurpose>(draftKey + 'purpose', restored?.purpose ?? 'DATASET')
+  const [target, setTarget] = useDataDraft(draftKey + 'target', restored?.target_episodes ?? 20)
+  const [candidates, setCandidates] = useDataDraft(draftKey + 'candidates', restored?.max_candidates ?? 100)
+  const [seconds, setSeconds] = useDataDraft(draftKey + 'seconds', restored?.max_wall_seconds ?? 1800)
+  const [steps, setSteps] = useDataDraft(draftKey + 'steps', restored?.max_steps ?? 1000)
+  const [seed, setSeed] = useDataDraft(draftKey + 'seed', restored?.seed ?? 42)
+  const [capacity, setCapacity] = useDataDraft(draftKey + 'capacity', restored ? restored.max_bytes / 1024 ** 2 : 1024)
+  const [split, setSplit] = useDataDraft<'TRAIN' | 'DEV'>(draftKey + 'split', restored?.split ?? 'TRAIN')
   const [plan, setPlan] = useState<Plan | null>(null)
+  const [progress, setProgress] = useState<GenerationPlanCheck | null>(null)
+  const [readError, setReadError] = useState('')
+  const [readAgain, setReadAgain] = useState(0)
   const [busy, setBusy] = useState(false)
   const pending = useRef<AbortController | null>(null)
   const tasks = useMemo(
@@ -562,6 +591,57 @@ function GenerationForm({
       : '已有合格成功轨迹，数量目标尚未达成。')
   const officialMimicGen = method === 'DEMO_AUGMENT' && recipe?.source_kind === 'official'
   const requiresSource = needsDataset(recipe)
+  const planSource = recipe ? (requiresSource ? source : '') : source
+  const form = useMemo<GenerationRequest>(
+    () => ({
+      recipe_id: recipeId,
+      purpose,
+      target_episodes: target,
+      max_candidates: candidates,
+      max_wall_seconds: seconds,
+      max_steps: steps,
+      seed,
+      max_bytes: Math.round(capacity * 1024 ** 2),
+      split,
+      ...(planSource ? { source_dataset_id: planSource } : {}),
+    }),
+    [recipeId, purpose, target, candidates, seconds, steps, seed, capacity, split, planSource],
+  )
+  useEffect(() => {
+    if (!saved) return
+    if (
+      saved.benchmark !== benchmark ||
+      saved.task !== task ||
+      saved.method !== method ||
+      JSON.stringify(saved.request) !== JSON.stringify(form)
+    ) {
+      setSaved(null)
+      setProgress(null)
+      setReadError('')
+      try {
+        sessionStorage.removeItem(storageKey)
+      } catch {
+        /* The server retains its receipt. */
+      }
+      return
+    }
+    const controller = new AbortController()
+    setReadError('')
+    void readCheckedPlan<Plan>(saved.id, controller.signal, setProgress)
+      .then((value) => {
+        if (controller.signal.aborted) return
+        if (
+          Object.entries(form).some(([key, wanted]) => value.request[key as keyof GenerationRequest] !== wanted) ||
+          (value.request.source_dataset_id || '') !== (form.source_dataset_id || '')
+        )
+          throw new Error('已冻结的配方、输入或预算与原表单不同')
+        setPlan(value)
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setReadError(failure(error))
+      })
+    return () => controller.abort()
+  }, [saved, form, benchmark, task, method, storageKey, readAgain])
   const datasetResource = useSourceDatasets(recipe && requiresSource ? [recipe.task_id] : [], refreshToken)
   const sources = datasetResource.items
   const sourceCount =
@@ -639,26 +719,26 @@ function GenerationForm({
     pending.current = controller
     setBusy(true)
     setPlan(null)
-    const request: GenerationRequest = {
-      recipe_id: recipeId,
-      purpose,
-      target_episodes: target,
-      max_candidates: candidates,
-      max_wall_seconds: seconds,
-      max_steps: steps,
-      seed,
-      max_bytes: Math.round(capacity * 1024 ** 2),
-      split,
-      ...(requiresSource ? { source_dataset_id: source } : {}),
-    }
     try {
-      const value = await api<Plan>('/generation-plans', {
+      const value = await api<Plan | GenerationPlanCheck>('/generation-plans', {
         method: 'POST',
+        headers: { Prefer: 'respond-async' },
         persistSubmission: true,
-        body: JSON.stringify(request),
+        body: JSON.stringify(form),
         signal: controller.signal,
       })
-      if (!controller.signal.aborted) setPlan(value)
+      if (!controller.signal.aborted && isGenerationPlanCheck(value)) {
+        const checkpoint = { id: value.id, benchmark, task, method, request: form }
+        try {
+          sessionStorage.setItem(storageKey, JSON.stringify(checkpoint))
+        } catch {
+          /* Keep this tab's receipt. */
+        }
+        setSaved(checkpoint)
+        setProgress(value)
+      } else if (!controller.signal.aborted && !isGenerationPlanCheck(value)) {
+        setPlan(value)
+      }
     } catch (err) {
       if (!controller.signal.aborted) showNotice(failure(err), true)
     } finally {
@@ -684,6 +764,13 @@ function GenerationForm({
       })
       if (controller.signal.aborted) return
       onCreated(job)
+      setSaved(null)
+      setProgress(null)
+      try {
+        sessionStorage.removeItem(storageKey)
+      } catch {
+        /* The job is already durable. */
+      }
       setPlan(null)
       showNotice(validation ? '原生验收作业已提交' : '生成作业已提交')
     } catch (err) {
@@ -1119,7 +1206,13 @@ function GenerationForm({
               {summary}
               {recipeNote}
               <div className="generation-actions">
-                <button className="button secondary" disabled={!valid || busy} onClick={() => void check()}>
+                <button
+                  className="button secondary"
+                  disabled={
+                    !valid || busy || (!!saved && !plan && !['failed', 'expired'].includes(progress?.status || ''))
+                  }
+                  onClick={() => void check()}
+                >
                   {busy ? <LoaderCircle size={16} className="spin" /> : <CheckCircle2 size={16} />}检查并冻结计划
                 </button>
                 {plan && (
@@ -1129,6 +1222,26 @@ function GenerationForm({
                 )}
               </div>
             </>
+          )}
+          {saved && (
+            <div role="status">
+              校验编号 <code>{saved.id}</code> ·{' '}
+              {progress?.status === 'succeeded'
+                ? '已完成'
+                : progress?.status === 'running'
+                  ? '正在核验目标镜像和输入'
+                  : progress?.status === 'failed' || progress?.status === 'expired'
+                    ? '校验已结束'
+                    : '已排队'}
+              {readError && (
+                <p>
+                  {readError}{' '}
+                  <button type="button" className="text-button" onClick={() => setReadAgain((n) => n + 1)}>
+                    重读原校验
+                  </button>
+                </p>
+              )}
+            </div>
           )}
           {current === 4 && plan && (
             <>

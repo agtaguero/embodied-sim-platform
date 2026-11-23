@@ -268,6 +268,33 @@ function activeRecipeForm(extra = {}) {
   return h
 }
 
+test('a cold generation check reloads by its receipt and preserves the prepared budget', async () => {
+  const data = new Map()
+  const testStorage = {getItem: k => data.get(k) || null, setItem: (k,v) => data.set(k,v), removeItem: k => data.delete(k)}
+  const first = activeRecipeForm({testStorage})
+  actionButton(first, '检查并冻结计划').props.onClick()
+  const posted = find(first, '/generation-plans')[0], request = JSON.parse(posted.init.body)
+  assert.equal(posted.init.headers.Prefer, 'respond-async')
+  const id = 'gcheck-' + 'c'.repeat(64), url = '/generation-plan-checks/' + id
+  const queued = {kind:'generation_plan_check', id, status:'queued', plan_id:null}
+  posted.resolve(queued)
+  await first.flush()
+  assert.match(text(first.tree), new RegExp(id))
+  assert.equal(actionButton(first, '检查并冻结计划').props.disabled, true)
+  assert.equal(find(first, url).length, 1)
+  first.unmount()
+  const second = harness('GenerationCenter.tsx', {...props, checking:false, refreshing:false, testStorage}, undefined, 'GenerationForm')
+  assert.match(text(second.tree), new RegExp(id))
+  assert.equal(find(second, '/generation-plans').length, 0)
+  find(second, url)[0].resolve({...queued,status:'succeeded',plan_id:'verified-plan'})
+  await second.flush()
+  find(second, '/generation-plans/verified-plan')[0].resolve({id:'verified-plan',status:'READY',request,reasons:[]})
+  await second.flush()
+  next(second)
+  assert.match(text(second.tree), /verified-plan/)
+  assert.equal(find(second, '/generations').length, 0)
+})
+
 test('a changed configuration aborts preflight and discards its late plan', async () => {
   const h = activeRecipeForm()
   actionButton(h, '检查并冻结计划').props.onClick()

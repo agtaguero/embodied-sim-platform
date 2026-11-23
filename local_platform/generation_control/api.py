@@ -28,8 +28,27 @@ def mount_generation_api(app, service):
         return service.catalog()
 
     @app.post("/api/generation-plans", status_code=201)
-    def create_plan(spec: GenerationRequest, idempotency_key: str | None = Header(default=None)):
+    def create_plan(spec: GenerationRequest, idempotency_key: str | None = Header(default=None),
+                    prefer: str | None = Header(default=None)):
+        if service.plan_checks is not None:
+            result = service.plan_checks.submit(spec.model_dump(), idempotency_key)
+            if result.get("kind") == "generation_plan_check":
+                if "respond-async" in {p.strip().lower() for p in (prefer or "").split(",")}:
+                    return JSONResponse(result, status_code=202, headers={"Preference-Applied": "respond-async",
+                                        "Location": "/api/generation-plan-checks/" + result["id"]})
+                return service.plan_checks.wait_for_plan(result["id"])
+            return result
         return service.create_plan(spec.model_dump(), idempotency_key)
+
+    @app.get("/api/generation-plan-checks/{identifier}")
+    def plan_check(identifier: str):
+        if service.plan_checks is None:
+            raise HTTPException(404, "生成计划校验不存在")
+        return service.plan_checks.get(identifier)
+
+    @app.get("/api/generation-plan-checks")
+    def recent_plan_checks(recipe_id: str):
+        return {"items": service.plan_checks.recent(recipe_id) if service.plan_checks is not None else []}
 
     @app.get("/api/generation-plans/{plan_id}")
     def plan(plan_id: str):
