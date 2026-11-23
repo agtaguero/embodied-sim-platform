@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pytest
 
+pytest_plugins = ("tests.control_plane.postgres_fixtures",)
+
 FAKE_DRIVER_BIN = Path(__file__).parent / 'fixtures/bin'
 SOFTWARE_HOST_CPU_SLOTS = 8
 

@@ -36,4 +36,4 @@ EOF
 printf 'host=%s port=5432 dbname=postgres\n' "$scratch/socket" > "$scratch/test-db-credential"
 export SIM_PLATFORM_TEST_POSTGRES_CREDENTIAL_FILE="$scratch/test-db-credential"
 export SIM_PLATFORM_DATA="$scratch/platform" SIM_PLATFORM_RUNTIME_HOME="$scratch/runtime-home" XDG_CACHE_HOME="$scratch/cache"
-"$python" -B -m pytest -p no:cacheprovider -q -rs tests/persistence --basetemp="$scratch/pytest"
+"$python" -B -m pytest -p no:cacheprovider -q -rs tests/*/test_postgres_*.py --basetemp="$scratch/pytest"
