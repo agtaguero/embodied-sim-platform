@@ -1,0 +1,24 @@
+"""Build the same bounded output descriptors consumed by RemoteWorkerRunner."""
+from pathlib import Path
+
+from local_platform.cluster_execution.artifacts import canonical, file_identity, seal_outputs
+
+
+def sealed_probe_result(config, attempt):
+    identity = {key: attempt[key] for key in ('scope', 'run_id', 'attempt_id', 'fencing_token', 'pod_uid')}
+    relative = Path(*(identity[key] for key in ('scope', 'run_id', 'attempt_id', 'pod_uid')))
+    directory = Path(config.controller_output_root) / 'attempts' / identity['attempt_id'] / relative
+    directory.mkdir(parents=True)
+    value = {'status': 'succeeded', 'cleanup_complete': True, 'value': {'answer': 42}}
+    result_file = directory / 'attempt-result.json'
+    result_file.write_bytes(canonical(value))
+    (directory / 'result.json').write_bytes(canonical(value['value']))
+    manifest = seal_outputs(directory, identity, max_bytes=1024**2)
+    manifest_file = directory / 'artifact-manifest.json'
+    manifest_file.write_bytes(canonical(manifest))
+    return {'status': 'succeeded', 'cleanup_complete': True,
+            'output_directory': str(Path(config.output_root) / relative),
+            'result_file': {'path': result_file.name, **file_identity(result_file)},
+            'artifacts': {'schema': 'sim-platform-artifact-reference.v1', 'path': manifest_file.name,
+                          **file_identity(manifest_file), 'manifest_sha256': manifest['sha256'],
+                          'file_count': len(manifest['files'])}}

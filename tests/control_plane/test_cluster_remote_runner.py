@@ -8,6 +8,7 @@ import pytest
 from local_platform.cluster_execution.artifacts import bundle_inputs, canonical, file_identity, seal_outputs
 from local_platform.cluster_execution.models import AttemptFenced
 from local_platform.cluster_execution.runner import RemoteWorkerRunner, stage_tree
+from tests.cluster_execution.sealed_result import sealed_probe_result
 
 
 class Store:
@@ -37,19 +38,7 @@ def remote(tmp_path):
     def submit(scope, run_id, **kwargs):
         attempt_id = 'attempt-' + str(len(store.rows) + 1)
         identity = dict(scope=scope, run_id=run_id, attempt_id=attempt_id, fencing_token=len(store.rows) + 1, pod_uid='pod-1')
-        output_name = '/'.join(str(identity[key]) for key in ('scope', 'run_id', 'attempt_id', 'pod_uid'))
-        directory = outputs / 'attempts' / attempt_id / output_name
-        directory.mkdir(parents=True)
-        value = {'status': 'succeeded', 'cleanup_complete': True, 'value': {'answer': 42}}
-        (directory / 'attempt-result.json').write_bytes(canonical(value))
-        (directory / 'result.json').write_bytes(canonical({'answer': 42}))
-        manifest = seal_outputs(directory, identity, max_bytes=1024**2)
-        (directory / 'artifact-manifest.json').write_bytes(canonical(manifest))
-        result = {'status': 'succeeded', 'cleanup_complete': True, 'output_directory': '/outputs/' + output_name,
-                  'result_file': {'path': 'attempt-result.json', **file_identity(directory / 'attempt-result.json')},
-                  'artifacts': {'schema': 'sim-platform-artifact-reference.v1', 'path': 'artifact-manifest.json',
-                      **file_identity(directory / 'artifact-manifest.json'), 'manifest_sha256': manifest['sha256'],
-                      'file_count': len(manifest['files'])}}
+        result = sealed_probe_result(config, identity)
         attempt = {**identity, 'state': 'succeeded', 'cleanup_complete': True, 'cancelled_at': None,
                    'result': result, 'envelope': {'requirements': {'ephemeral_storage_mib': 1}, 'payload': kwargs['payload']}}
         store.rows.append(attempt)

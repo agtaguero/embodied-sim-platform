@@ -11,6 +11,10 @@ from .configuration import _url
 from .models import AttemptConflict, ClusterUnavailable, dns_label
 
 
+class KubernetesTransportUnavailable(ClusterUnavailable):
+    """No API response was available because of a network error or timeout."""
+
+
 class KubernetesError(ClusterUnavailable):
     def __init__(self, method, resource, status):
         self.status_code = status
@@ -59,6 +63,8 @@ class KubernetesClient:
             headers["Content-Type"] = "application/merge-patch+json"
         try:
             response = self.client.request(method, self.api_url + path, json=body, params=params, headers=headers)
+        except (httpx.NetworkError, httpx.TimeoutException) as exc:
+            raise KubernetesTransportUnavailable(f"Kubernetes {method} transport unavailable") from exc
         except httpx.HTTPError as exc:
             raise ClusterUnavailable(f"Kubernetes {method} transport unavailable") from exc
         if missing and response.status_code == 404:

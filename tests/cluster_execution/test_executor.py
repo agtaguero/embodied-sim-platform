@@ -1,6 +1,9 @@
 """HTTP-level Kubernetes contracts; these tests do not grant native qualification."""
 from copy import deepcopy
+from concurrent.futures import ProcessPoolExecutor
 import json
+import multiprocessing
+import os
 from types import SimpleNamespace
 
 import httpx
@@ -8,6 +11,7 @@ import pytest
 
 from local_platform.cluster_execution import (AttemptStore, ClusterConfiguration, ClusterExecutor,
                                               ClusterProfile, GPUClass, KubernetesClient, Volume)
+from local_platform.cluster_execution.kubernetes import KubernetesError
 from local_platform.cluster_execution.models import AttemptConflict, AttemptFenced, ClusterUnavailable, POD_FINALIZER
 from local_platform.execution_capacity.resources import Resources
 
@@ -508,6 +512,135 @@ def staging_runner(rig, tmp_path, monkeypatch):
     config = replace(rig.config, controller_input_root=str(inputs), controller_output_root=str(tmp_path / "out"))
     monkeypatch.setattr(rig.executor, "configuration", config)
     return RemoteWorkerRunner(rig), inputs
+
+
+@pytest.fixture
+def sealed_attempt(rig, tmp_path, monkeypatch):
+    from tests.cluster_execution.sealed_result import sealed_probe_result
+
+    runner, _ = staging_runner(rig, tmp_path, monkeypatch)
+    handle = runner.begin("tests", "sealed", "cpu.probe", {}, profile=rig.profile)
+    running, auth, pod = start(rig, handle.attempt)
+    publication = sealed_probe_result(runner.configuration, running)
+    published = rig.executor.publish(handle.attempt_id, result=publication, **auth)
+    job = rig.kube.objects["jobs"][running["job_name"]]
+    job["status"] = {"conditions": [{"type": "Complete", "status": "True"}]}
+    return handle, pod, published
+
+
+def test_wait_verifies_sealed_result_during_secret_gc_outage(rig, sealed_attempt, tmp_path, monkeypatch):
+    handle, pod, published = sealed_attempt
+    with pytest.raises(TimeoutError, match="awaiting verified reclamation"):
+        handle.wait(timeout=0)
+    assert not handle.attempt["cleanup_complete"]
+    pod["status"] = {"phase": "Succeeded", "containerStatuses": [
+        {"name": "worker", "state": {"terminated": {"exitCode": 0}}}]}
+    original = rig.kube.transport.handle_request
+
+    def unavailable(request):
+        if request.method == "DELETE" and "/secrets/" in request.url.path:
+            raise httpx.ReadTimeout("Secret deletion reply lost", request=request)
+        return original(request)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(rig.kube.transport, "handle_request", unavailable)
+        result = handle.wait(timeout=0)
+        assert result.json("result.json") == {"answer": 42}
+        assert handle.attempt["cleanup_complete"] and not handle.attempt["objects_cleaned"]
+        assert "Object cleanup pending" in handle.attempt["pending_reason"] and handle.attempt["last_error"] is None
+        assert [row["attempt_id"] for row in rig.store.list(unreclaimed_only=True)] == [handle.attempt_id]
+        with pytest.raises(ClusterUnavailable, match="transport unavailable"):
+            rig.executor.reconcile(handle.attempt_id)
+        destination = result.copy_file("result.json", tmp_path / "published.json")
+        before = destination.stat()
+        (result.directory / "result.json").write_bytes(b"{}")
+        with pytest.raises(ValueError, match="content differs"):
+            handle.wait(timeout=0)
+        (result.directory / "result.json").write_bytes(destination.read_bytes())
+    [recovered] = rig.executor.reconcile_all()
+    assert recovered["objects_cleaned"] and recovered["attempt_id"] == handle.attempt_id
+    assert recovered["pending_reason"] is None
+    assert recovered["result_sha256"] == published["result_sha256"]
+    assert recovered["finished_at"] == published["finished_at"]
+    assert not rig.store.list(unreclaimed_only=True)
+    with monkeypatch.context() as patch:
+        patch.setattr(rig.kube.transport, "handle_request", unavailable)
+        handle.wait(timeout=0).copy_file("result.json", destination)
+    assert handle.attempt["objects_cleaned"] and handle.attempt["pending_reason"] is None
+    assert destination.stat().st_ino == before.st_ino
+    assert len(rig.store.list()) == len(rig.kube.objects["jobs"]) == 1
+
+    envelope = recovered["envelope"]
+    rig.executor.submit(recovered["scope"], recovered["run_id"], handler=envelope["handler"],
+                        payload=envelope["payload"], profile_id=envelope["profile_id"], retry=True)
+    with pytest.raises(AttemptFenced, match="superseded"):
+        result.copy_file("result.json", tmp_path / "stale.json")
+    assert not (tmp_path / "stale.json").exists()
+
+
+@pytest.mark.parametrize("status,body,error,match", [
+    (403, {}, KubernetesError, "HTTP 403"),
+    (409, {}, AttemptConflict, "resource version or name conflict"),
+    (200, [], ClusterUnavailable, "non-object response"),
+])
+def test_wait_propagates_gc_api_rejections(rig, sealed_attempt, monkeypatch, status, body, error, match):
+    handle, pod, _ = sealed_attempt
+    pod["status"] = {"phase": "Succeeded", "containerStatuses": [
+        {"name": "worker", "state": {"terminated": {"exitCode": 0}}}]}
+    original = rig.kube.transport.handle_request
+
+    def reject(request):
+        if request.method == "DELETE" and "/secrets/" in request.url.path:
+            return httpx.Response(status, json=body)
+        return original(request)
+
+    monkeypatch.setattr(rig.kube.transport, "handle_request", reject)
+    with pytest.raises(error, match=match):
+        handle.wait(timeout=0)
+    assert handle.attempt["cleanup_complete"] and not handle.attempt["objects_cleaned"]
+
+
+def _before_controller_restart(directory, config):
+    store = AttemptStore(directory)
+    kube = FakeKubernetes()
+    with httpx.Client(transport=kube.transport) as client:
+        executor = ClusterExecutor(store, KubernetesClient("https://kube.example", "tests", client=client), config)
+        first = SimpleNamespace(store=store, kube=kube, executor=executor, profile=config.profiles["cpu-test"])
+        try:
+            running, auth, _ = start(first, submit(first))
+            return os.getpid(), running, auth, kube.objects
+        finally:
+            store.close()
+
+
+def test_controller_process_restart_resumes_the_same_worker(rig, tmp_path):
+    # The API server is simulated. The first ledger owner runs and exits in a
+    # separate OS process, while its accepted Job and in-flight Pod survive.
+    directory = tmp_path / "restart-ledger"
+    with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn")) as process:
+        old_pid, running, auth, objects = process.submit(_before_controller_restart, directory, rig.config).result(15)
+    assert old_pid != os.getpid()
+    store = AttemptStore(directory)
+    rig.kube.objects = objects
+    executor = ClusterExecutor(store, rig.client, rig.config)
+    try:
+        restored = executor.submit("tests", "run-1", handler="cpu.probe", payload={}, profile_id=rig.profile.id)
+        for key in ("attempt_id", "fencing_token", "job_uid", "pod_uid"):
+            assert restored[key] == running[key]
+        assert not executor.heartbeat(running["attempt_id"], **auth)["cancelled"]
+        executor.publish(running["attempt_id"], result={"status": "succeeded", "cleanup_complete": True}, **auth)
+        assert not executor.reconcile(running["attempt_id"])["cleanup_complete"]
+        job = rig.kube.objects["jobs"][running["job_name"]]
+        job["status"] = {"conditions": [{"type": "Complete", "status": "True"}]}
+        [pod] = rig.kube.objects["pods"].values()
+        pod["status"] = {"phase": "Succeeded", "containerStatuses": [
+            {"name": "worker", "state": {"terminated": {"exitCode": 0}}}]}
+        terminal = executor.reconcile(running["attempt_id"])
+        assert terminal["state"] == "succeeded" and terminal["objects_cleaned"]
+        assert len(store.list()) == 1
+        assert not any(call.method == "POST" for call in rig.kube.calls)
+    finally:
+        store.close()
 
 
 def test_runner_timeout_cancels_the_job_it_stops_waiting_for(rig, tmp_path, monkeypatch):

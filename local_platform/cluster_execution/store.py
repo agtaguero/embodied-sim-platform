@@ -436,7 +436,8 @@ class AttemptStore:
         with self.transaction():
             if not self._row(attempt_id)["cleanup_complete"]:
                 raise AttemptConflict("Live Pod resources cannot be marked cleaned")
-            self.db.execute("UPDATE remote_attempts SET objects_cleaned=1 WHERE attempt_id=?", (attempt_id,))
+            self.db.execute("UPDATE remote_attempts SET objects_cleaned=1,pending_reason=NULL WHERE attempt_id=?",
+                            (attempt_id,))
 
     def verify_qualification(self, model_id, qualification_sha256, *, profile_sha256, image_digest):
         with self.lock:

@@ -10,7 +10,7 @@ import threading
 import time
 
 from local_platform.execution_capacity.resources import Resources
-from .kubernetes import KubernetesClient
+from .kubernetes import KubernetesClient, KubernetesTransportUnavailable
 from .models import (JOB_FINALIZER, POD_FINALIZER, AttemptConflict, AttemptFenced,
                      ClusterUnavailable, canonical_json)
 from .store import AttemptStore
@@ -496,11 +496,20 @@ class ClusterExecutor:
         reasons.extend(item.get("state", {}).get("waiting", {}).get("reason") for item in status.get("containerStatuses", []))
         return "; ".join(str(value) for value in reasons if value) or status.get("reason") or status.get("phase", "Unknown")
 
-    def _cleanup_objects(self, attempt, job):
-        self._remove_finalizer("job", job, JOB_FINALIZER)
-        self.client.delete_job(attempt["job_name"], uid=attempt["job_uid"],
-                               grace_seconds=self.configuration.termination_seconds)
-        self._cleanup_inputs(attempt)
+    def _cleanup_objects(self, attempt, job, *, defer_gc_transport_errors):
+        try:
+            if job is not None:
+                self._remove_finalizer("job", job, JOB_FINALIZER)
+                self.client.delete_job(attempt["job_name"], uid=attempt["job_uid"],
+                                       grace_seconds=self.configuration.termination_seconds)
+            self._cleanup_inputs(attempt)
+        except KubernetesTransportUnavailable as exc:
+            if not defer_gc_transport_errors:
+                raise
+            # Completed GC can still leave a terminating Job visible on a reread.
+            # Keep only outstanding collections on the background retry ledger.
+            if not attempt["objects_cleaned"]:
+                self.store.note(attempt["attempt_id"], pending_reason=f"Object cleanup pending: {exc}")
 
     def _cleanup_inputs(self, attempt):
         secret_name, config_name = self._names(attempt)
@@ -512,7 +521,7 @@ class ClusterExecutor:
                 delete(name, uid=document["metadata"]["uid"])
         self.store.mark_objects_cleaned(attempt["attempt_id"])
 
-    def reconcile(self, attempt_id):
+    def reconcile(self, attempt_id, *, defer_gc_transport_errors=False):
         with self.lock:
             attempt = self.store.get(attempt_id)
             if attempt["state"] == "cancelling" and attempt["submitted_at"] is None:
@@ -525,7 +534,7 @@ class ClusterExecutor:
             if job is None:
                 if attempt["cleanup_complete"]:
                     if not attempt["objects_cleaned"]:
-                        self._cleanup_inputs(attempt)
+                        self._cleanup_objects(attempt, None, defer_gc_transport_errors=defer_gc_transport_errors)
                     return self.store.get(attempt_id)
                 if (attempt["state"] in {"prepared", "submitting"}
                         and attempt["job_uid"] is None and attempt["pod_uid"] is None):
@@ -542,7 +551,7 @@ class ClusterExecutor:
             if attempt["cleanup_complete"]:
                 if job["metadata"]["uid"] != attempt["job_uid"]:
                     raise AttemptFenced("Reclaimed Job name now refers to a different UID")
-                self._cleanup_objects(attempt, job)
+                self._cleanup_objects(attempt, job, defer_gc_transport_errors=defer_gc_transport_errors)
                 return self.store.get(attempt_id)
             attempt = self.store.bind_job(attempt_id, job["metadata"]["uid"])
             pods = self._owned_pods(attempt)
@@ -585,7 +594,7 @@ class ClusterExecutor:
             no_live = not pending and all(row["terminal"] for row in recorded)
             if no_live and (terminal_conditions or deleted_dependents):
                 attempt = self.store.mark_reclaimed(attempt_id, failed_reason="; ".join(termination_errors)[:4096] or None)
-                self._cleanup_objects(attempt, job)
+                self._cleanup_objects(attempt, job, defer_gc_transport_errors=defer_gc_transport_errors)
                 return self.store.get(attempt_id)
             self.store.note(attempt_id, pending_reason="; ".join(pending) or "Waiting for Kubernetes terminal evidence",
                             error="; ".join(termination_errors)[:4096] or None)
@@ -606,7 +615,7 @@ class ClusterExecutor:
         while True:
             if cancelled is not None and cancelled():
                 self.cancel(attempt_id)
-            attempt = self.reconcile(attempt_id)
+            attempt = self.reconcile(attempt_id, defer_gc_transport_errors=True)
             if attempt["cleanup_complete"]:
                 return attempt
             if deadline is not None and time.monotonic() >= deadline:
