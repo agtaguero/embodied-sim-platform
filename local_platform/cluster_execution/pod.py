@@ -17,6 +17,15 @@ def child_environment(environment):
         result.pop(name, None)
     result.update(PYTHONDONTWRITEBYTECODE="1", PYTHONNOUSERSITE="1", PYTHONUNBUFFERED="1")
     result["SIM_PLATFORM_ACQUISITION_PARENT_PID"] = str(os.getpid())
+    # CDI can mount the official NVIDIA ICD under /etc instead of /usr/share.
+    # SAPIEN's bundled discovery only checks /usr/share before selecting its fallback.
+    if (result.get("SIM_PLATFORM_ASSIGNED_GPU")
+            and not result.get("VK_ICD_FILENAMES") and not result.get("VK_DRIVER_FILES")):
+        for directory in ("/etc/vulkan/icd.d", "/usr/share/vulkan/icd.d"):
+            manifest = Path(directory) / "nvidia_icd.json"
+            if manifest.is_file():
+                result["VK_ICD_FILENAMES"] = str(manifest)
+                break
     return result
 
 

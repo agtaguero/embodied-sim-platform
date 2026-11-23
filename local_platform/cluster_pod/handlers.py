@@ -124,6 +124,10 @@ def run_cli(handler, invocation, context):
         arguments += ["--parent-pid", str(os.getpid())]
     log_path = context.output / "worker.log"
     environment = child_environment(context.environment)
+    if handler == "cli.generation":
+        # The image is read-only. Plotting libraries must use the Pod's private scratch.
+        environment.setdefault("MPLCONFIGDIR", "/tmp/matplotlib")
+        environment["PYTHONFAULTHANDLER"] = "1"
     if handler in {"cli.resource_inspection", "cli.scene_composition", "cli.composed_tasks"}:
         if context.input_root is None:
             raise ValueError("Native inspection requires a verified input directory")

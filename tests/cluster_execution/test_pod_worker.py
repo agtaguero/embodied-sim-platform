@@ -138,6 +138,24 @@ def test_registry_entries_exist_and_arbitrary_module_is_rejected():
         run_handler("os.system", {"arguments": ["anything"]}, None)
 
 
+@pytest.mark.parametrize("gpu,configured,expected", [
+    (False, {}, {}),
+    (True, {}, {"VK_ICD_FILENAMES": "/etc/vulkan/icd.d/nvidia_icd.json"}),
+    (True, {"VK_DRIVER_FILES": "/driver/custom.json"}, {"VK_DRIVER_FILES": "/driver/custom.json"}),
+    (True, {"VK_ICD_FILENAMES": "/driver/custom.json"}, {"VK_ICD_FILENAMES": "/driver/custom.json"}),
+])
+def test_gpu_child_uses_installed_cdi_vulkan_manifest(monkeypatch, gpu, configured, expected):
+    from local_platform.cluster_execution.pod import child_environment
+
+    manifest = Path("/etc/vulkan/icd.d/nvidia_icd.json")
+    monkeypatch.setattr(Path, "is_file", lambda path: path == manifest)
+    environment = dict(configured)
+    if gpu:
+        environment["SIM_PLATFORM_ASSIGNED_GPU"] = "GPU-allocated"
+    child = child_environment(environment)
+    assert {name: child[name] for name in ("VK_DRIVER_FILES", "VK_ICD_FILENAMES") if name in child} == expected
+
+
 def test_resource_probe_runs_bounded_work_and_does_not_claim_qualification(tmp_path, monkeypatch):
     control = Controller()
     args = setup_worker(tmp_path, monkeypatch, control=control)
