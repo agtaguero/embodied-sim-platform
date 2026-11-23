@@ -105,10 +105,18 @@ class ExternalValidations:
         if self.thread and self.thread.is_alive():
             return
         with self.lock:
+            from local_platform.persistence.business_queue import for_capacity
+            durable = for_capacity(self.capacity)
             rows = self.db.execute('SELECT payload FROM jobs').fetchall()
             for row in rows:
                 value = json.loads(row[0])
                 if value['status'] not in TERMINAL:
+                    state = durable.restart_state("external-validation", value["id"]) if durable else None
+                    if state is not None:
+                        if state in {"DISPATCHED", "ACTIVE"} and value["status"] == "RUNNING":
+                            value["status"] = "QUEUED"
+                            self._save(value)
+                        continue
                     if value.get('cluster_attempt_id'):
                         cluster = getattr(self.capacity, 'cluster_execution', None)
                         if cluster is None:
@@ -117,11 +125,17 @@ class ExternalValidations:
                     value.update(status='INTERRUPTED', finished_at=now(), error='控制服务已重启；原检查不自动重复推理，请新建检查')
                     self._save(value)
         from local_platform.worker_resources import DispatchPool
-        self.dispatch_pool = DispatchPool(self.queue, self._execute, self.capacity, self.stop, 'external-model-validation').start()
+        self.dispatch_pool = DispatchPool(self.queue, self._execute, self.capacity, self.stop, 'external-model-validation', business_lane='external-validation').start()
         self.thread = self.dispatch_pool.thread
 
     def close(self):
         self.stop.set()
+        from local_platform.persistence.business_queue import detaching
+        if detaching(self.capacity):
+            if self.dispatch_pool:
+                self.dispatch_pool.close(timeout=15)
+            self.db.close()
+            return
         for handle in tuple(self.remote_handles.values()):
             handle.cancel()
         if self.dispatch_pool:

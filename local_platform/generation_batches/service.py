@@ -91,6 +91,9 @@ class BatchService:
             except BaseException:
                 ownership.close()
                 raise RuntimeError("Another batch controller owns this directory")
+            from local_platform.persistence.business_queue import for_capacity
+            self.business_queue = for_capacity(self.manager.compute_lock)
+            self.batch_owner = self.business_queue.own_lane("batch") if self.business_queue else None
             self.ownership = ownership
             self.stop.clear()
             # Only archived batches release their independent pins. Missing pins
@@ -125,6 +128,9 @@ class BatchService:
             # Active_since is deliberately preserved: downtime does not refund
             # the parent deadline or authorize replay of a completed candidate.
             self.db.close()
+            if getattr(self, "batch_owner", None):
+                self.business_queue.release_lane("batch")
+                self.batch_owner = None
             if self.ownership:
                 self.ownership.close()
                 self.ownership = None
@@ -539,6 +545,17 @@ class BatchService:
             entry["observation"].update(status="CANCELLED", settled=True)
 
     def tick(self, identifier):
+        from local_platform.persistence.business_queue import executing
+        queue = getattr(self, "business_queue", None)
+        if queue is None:
+            return self._tick(identifier)
+        row = queue.claim("batch", self.batch_owner, source=identifier) or queue.latest("batch", identifier)
+        if row and row["state"] in {"DISPATCHED", "ACTIVE", "CANCELLING"}:
+            with executing(row["id"], self.batch_owner):
+                return self._tick(identifier)
+        return self.get(identifier)
+
+    def _tick(self, identifier):
         with self.gate.as_owner(identifier):
             self._assert_owner()
             frozen, state = self._load(identifier)

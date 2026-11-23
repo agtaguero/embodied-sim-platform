@@ -76,6 +76,10 @@ class DomainConnection:
             ).fetchone()
             if not state or state[0] != "ACTIVE":
                 raise RuntimeError("Domain writes are frozen")
+            from .business_queue import current_work, current_owner
+            if current_work() is not None:
+                self.connection.execute("SELECT set_config('sim_platform.executing_work',%s,true),set_config('sim_platform.dispatch_owner',%s,true)",
+                                (current_work(), current_owner()))
             # Legacy BEGIN IMMEDIATE serialized a domain's writers even when
             # the business or idempotency row did not exist yet.
             self.connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,943))", (self.domain,))
@@ -105,15 +109,19 @@ class DomainConnection:
             and self.connection.info.transaction_status == TransactionStatus.IDLE
         ):
             self._begin_write()
-        return self.connection.execute(
-            self._statement(statement, parameters), self._parameters(parameters) if parameters else None
-        )
+        from .business_queue import admission_errors
+        with admission_errors():
+            return self.connection.execute(
+                self._statement(statement, parameters), self._parameters(parameters) if parameters else None
+            )
 
     def executemany(self, statement, rows):
         if self.connection.info.transaction_status == TransactionStatus.IDLE:
             self._begin_write()
         cursor = self.connection.cursor()
-        cursor.executemany(self._statement(statement, True), (self._parameters(row) for row in rows))
+        from .business_queue import admission_errors
+        with admission_errors():
+            cursor.executemany(self._statement(statement, True), (self._parameters(row) for row in rows))
         return cursor
 
     def __enter__(self):

@@ -44,7 +44,14 @@ class PostgresDocuments:
 
     def write(self, namespace, name, contents):
         digest = sha256(contents).hexdigest()
-        with self.transaction():
+        from .business_queue import admission_errors, current_reservation, current_work, current_owner
+        with admission_errors(), self.transaction():
+            if current_work() is not None:
+                self.db.execute("SELECT set_config('sim_platform.executing_work',%s,true),set_config('sim_platform.dispatch_owner',%s,true)",
+                                (current_work(), current_owner()))
+            reservation = current_reservation()
+            if reservation is not None:
+                self.db.execute("SELECT set_config('sim_platform.input_reservation',%s,true)", (reservation,))
             self.db.execute(
                 """INSERT INTO domain_documents(namespace,name,contents,sha256) VALUES(%s,%s,%s,%s)
                 ON CONFLICT(namespace,name) DO UPDATE SET contents=excluded.contents,sha256=excluded.sha256

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from contextlib import closing
+from contextlib import closing, nullcontext
 import logging
 import os
 from pathlib import Path
@@ -23,6 +23,7 @@ class Orchestrator:
         self.executor = executor
         self.runner = RemoteWorkerRunner(self.service)
         executor.store.claim_scheduler()
+        self.service.durable_dispatch = True
 
     @classmethod
     def from_environment(cls):
@@ -57,9 +58,14 @@ class Orchestrator:
                 logging.getLogger(__name__).exception("Could not finalize sealed attempt %s", attempt_id)
 
     def run(self, stop):
-        while not stop.is_set():
-            self.reconcile_once()
-            stop.wait(self.service.interval)
+        from local_platform.persistence.domain import selected_backend
+        from .factory import run_domain_controller
+
+        domains = run_domain_controller(self.executor.store.directory, self.service) if selected_backend() == "postgresql" else nullcontext()
+        with domains:
+            while not stop.is_set():
+                self.reconcile_once()
+                stop.wait(self.service.interval)
 
     def close(self):
         self.executor.close()

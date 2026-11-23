@@ -50,6 +50,15 @@ class PostgresAttemptStore(AttemptStore):
     def guard_attempt(self, attempt_id):
         return self.transaction(attempt_id=attempt_id)
 
+    def references_input_bundle(self, subdirectory, *, unreclaimed_only=False):
+        with self.unit_of_work(read_only=True):
+            if self.db.execute(
+                """SELECT 1 FROM tasks WHERE status='QUEUED'
+                AND spec::jsonb #>> '{payload,input_subdirectory}'=%s LIMIT 1""", (subdirectory,)
+            ).fetchone():
+                return True
+            return super().references_input_bundle(subdirectory, unreclaimed_only=unreclaimed_only)
+
     def claim_scheduler(self):
         with self.lock:
             if not self.db.execute("SELECT pg_try_advisory_lock(184923151, 2)").fetchone()[0]:

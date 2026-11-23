@@ -13,7 +13,7 @@ def grant_api_role(credential, role):
     privileges = (
         "USAGE ON SCHEMA sim_platform,sim_runs",
         "SELECT ON ALL TABLES IN SCHEMA sim_runs",
-        "SELECT ON schema_migrations,domain_authority,tasks,task_attempts,remote_runs,remote_attempts,"
+        "SELECT ON schema_migrations,domain_authority,business_work,business_events,tasks,task_attempts,remote_runs,remote_attempts,"
         "remote_pods,queue_limits,publications,execution_intents,submissions,worker_leases,observed_pods,task_events,outbox,result_candidates,"
         "remote_model_qualifications,remote_external_validations,historical_attempts,historical_records",
         "UPDATE(singleton) ON domain_authority",

@@ -129,7 +129,7 @@ class PretrainedControl:
 
     def start(self):
         self.dispatch_pool = DispatchPool(self.queue, self.execute, self.compute_lock,
-                                          self.stop, "vla-validation", resource_mode="gpu", workload="execution").start()
+                                          self.stop, "vla-validation", business_lane="qualification-vla", resource_mode="gpu", workload="execution").start()
         self.thread = self.dispatch_pool.thread
 
     def _update(self, identifier, execution_lease=None, **changes):
@@ -156,7 +156,8 @@ class PretrainedControl:
             identifiers = [m["id"] for m in self.models.list()
                            if owns_model(m) and m["status"] == "VALIDATING"]
         errors = []
-        for identifier in identifiers:
+        from local_platform.persistence.business_queue import detaching
+        for identifier in ([] if detaching(self.compute_lock) else identifiers):
             try:
                 self.cancel(identifier)
             except Exception as exc:

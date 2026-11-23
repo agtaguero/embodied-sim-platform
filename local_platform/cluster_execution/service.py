@@ -21,6 +21,7 @@ class ClusterService:
         self.interval = interval
         self.stop = threading.Event()
         self.thread = None
+        self.last_counter_reconcile = None
 
     @classmethod
     def from_environment(cls, directory):
@@ -52,6 +53,7 @@ class ClusterService:
         claim = getattr(self.executor.store, "claim_scheduler", None)
         if claim is not None:
             claim()
+            self.durable_dispatch = True
         self.thread = threading.Thread(target=self._reconcile, name='cluster-reconciliation', daemon=True)
         self.thread.start()
 
@@ -68,6 +70,12 @@ class ClusterService:
         prepare = getattr(store, "prepare_queued", None)
         if prepare is not None:
             try:
+                if callable(getattr(type(store), "unit_of_work", None)):
+                    from local_platform.persistence.business_queue import BusinessQueue
+                    repair = self.last_counter_reconcile is None or time.monotonic() - self.last_counter_reconcile >= 60
+                    BusinessQueue(store).maintain(reconcile_counts=repair)
+                    if repair:
+                        self.last_counter_reconcile = time.monotonic()
                 store.enforce_deadlines()
                 prepare(self.executor.configuration.namespace)
             except Exception:

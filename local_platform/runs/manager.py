@@ -183,9 +183,16 @@ class Manager:
             else:
                 with self.store.lock:
                     rows = self.store.db.execute("SELECT id FROM runs WHERE status NOT IN ('succeeded','failed','cancelled')").fetchall()
+                from local_platform.persistence.business_queue import for_capacity
+                queue = for_capacity(self.compute_lock)
                 attempts = cluster.executor.store.list()
                 for row in rows:
                     run = self.store.get(row[0], private=True)
+                    state = queue.restart_state("run", run["id"]) if queue else None
+                    if state is not None:
+                        if state in {"DISPATCHED", "ACTIVE"} and run["status"] == "running":
+                            self.store.update(run["id"], status="queued", phase="reconciling_remote_attempt")
+                        continue
                     scope = ("native" if run.get("source_kind") in NATIVE_SOURCES else
                              "qualified_composed_instances" if run.get("source_kind") == "qualified_composed_instances" else "generic_run")
                     remote = any(item["scope"] == scope and item["run_id"] == run["id"] for item in attempts)
@@ -202,7 +209,7 @@ class Manager:
             self.models.start()
             from local_platform.native.resource_requirements import run_mode
             self.dispatch_pool = DispatchPool(self.queue, self._dispatch_run, self.compute_lock,
-                                              self.stop, "local-scheduler",
+                                              self.stop, "local-scheduler", business_lane="run",
                                               resource_mode=lambda identifier: run_mode(self.store.get(identifier)),
                                               workload="execution").start()
             self.thread = self.dispatch_pool.thread

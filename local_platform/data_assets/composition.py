@@ -378,7 +378,7 @@ class DatasetCompositionService:
         for operation in operations:
             if operation['status'] in ACTIVE:
                 self.queue.put(operation['id'])
-        self.dispatch_pool = DispatchPool(self.queue, self._execute, self.capacity, self.stop, 'dataset-composition-cpu').start()
+        self.dispatch_pool = DispatchPool(self.queue, self._execute, self.capacity, self.stop, 'dataset-composition-cpu', business_lane='composition').start()
         self.thread = self.dispatch_pool.thread
 
     def close(self):

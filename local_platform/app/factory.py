@@ -1,7 +1,7 @@
 """Compose platform services without starting native runtimes on import."""
 from __future__ import annotations
 
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import os
 from pathlib import Path
 from fastapi import FastAPI
@@ -15,7 +15,7 @@ from local_platform.runs.batches import install_routes as install_batch_routes
 from .api import mount_platform_api
 from .auth import load_token, mount_authentication
 from .http import mount_frontend, mount_local_middleware
-from .lifespan import application_lifespan
+from .lifespan import application_lifespan, domain_runtime
 from .model_api import mount_model_api
 
 
@@ -29,18 +29,32 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         return app
 
 
-def _compose(directory: Path) -> FastAPI:
+@contextmanager
+def run_domain_controller(directory, cluster_service):
+    """Start the same business consumers without constructing an HTTP app or a second reconciler."""
+    with ExitStack() as resources:
+        resources.enter_context(claim_application_root(directory))
+        with application_connections(resources):
+            services = _compose(directory, external_controller=cluster_service)
+        cluster_service.domain_resources = resources.pop_all()
+    with domain_runtime(*services, on_closed=cluster_service.domain_resources.close):
+        try:
+            yield
+        finally:
+            cluster_service.detaching = True
+
+
+def _compose(directory: Path, *, external_controller=None):
     # The execution backend depends only on the data root; services receive it at construction.
     from local_platform.cluster_execution.service import ClusterService
     from local_platform.cluster_execution.api import mount_cluster_execution_api
-    cluster_execution = ClusterService.from_environment(directory)
+    cluster_execution = external_controller or ClusterService.from_environment(directory)
     if cluster_execution is not None:
         from local_platform.models.cluster_qualification import ClusterModelQualifications
         from local_platform.model_entry.cluster import ClusterExternalModels
         cluster_execution.attach_model_adapters(model_qualifications=ClusterModelQualifications(cluster_execution),
                                                 external_models=ClusterExternalModels(cluster_execution))
     manager = Manager(directory, cluster_execution=cluster_execution)
-    access_token = load_token(manager.directory)
 
     from local_platform.model_registry import Registry, mount_model_registry_api
     from local_platform.external_policy import ExternalSessions
@@ -180,13 +194,16 @@ def _compose(directory: Path) -> FastAPI:
 
     if cluster_execution is not None:
         cluster_execution.external_models.attach_registry(model_registry)
-    lifespan = application_lifespan(manager, resource_evaluation, dataset_assets, resources, data_assets,
-        ((cluster_execution,) if cluster_execution is not None else ())
+    services = (manager, resource_evaluation, dataset_assets, resources, data_assets,
+        ((cluster_execution,) if cluster_execution is not None and external_controller is None else ())
         + (asset_inspection, scene_composition, composed_tasks, resource_execution,
          robotwin_models, robocasa_models, rollout_assets, generation, dataset_compositions,
          official_acquisitions, capture, generation_batches))
 
-    app = FastAPI(title="Sim Platform · 本地仿真工作台", version=VERSION, lifespan=lifespan)
+    if external_controller is not None:
+        return services
+    access_token = load_token(manager.directory)
+    app = FastAPI(title="Sim Platform · 本地仿真工作台", version=VERSION, lifespan=application_lifespan(*services))
     mount_authentication(app, access_token)
     app.state.manager = manager
     app.state.model_registry = model_registry

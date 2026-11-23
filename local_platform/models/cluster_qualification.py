@@ -400,8 +400,8 @@ class ClusterModelQualifications:
                 "cluster_profile_sha256": profile.sha256, "cluster_image_digest": profile.image,
                 "training": training_provenance(benchmark), "manifest_path": None,
                 "manifest_sha256": None, "weights_sha256": None}
-            (self.directory / identifier).mkdir(parents=True)
             control.models._save("models", model)
+            (self.directory / identifier).mkdir(parents=True, exist_ok=True)
             control.queue.put(identifier)
             return model
 

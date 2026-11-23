@@ -276,7 +276,9 @@ class OfficialAcquisitionService:
                 db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?',('OFFICIAL_ACQUISITION',operation_id))
                 return
             remaining = record['limits']['max_seconds']-record['elapsed_seconds']
-            record = self._save(db,record,status='RUNNING',attempts=record['attempts']+1,started_at_epoch=time.time())
+            frozen_child = getattr(execution_lease, 'has_frozen_child', None)
+            resumed = frozen_child() if frozen_child else False
+            record = self._save(db,record,status='RUNNING',attempts=record['attempts']+int(not resumed),started_at_epoch=time.time())
         response_file = directory/'response.json'
         request = dict(record, operation_root=str(directory),runtime_root=str(self.runtime_root),
                        registry_root=str(self.assets.registry.root),remaining_seconds=max(.01,remaining))
@@ -414,11 +416,15 @@ class OfficialAcquisitionService:
             lease.close(); raise RuntimeError('Another official acquisition worker owns this directory')
         self.lease = lease
         self.queue = queue.Queue(); self.stop.clear()
+        from local_platform.persistence.business_queue import for_capacity
+        durable = for_capacity(self.capacity)
         with self.assets._transaction() as db:
             db.execute("DELETE FROM external_references WHERE owner_kind='OFFICIAL_FILE_READ'")
             for row in db.execute('SELECT record FROM acquisition_operations').fetchall():
                 record = json.loads(row[0])
                 if record['status'] not in ACTIVE: continue
+                if durable and durable.restart_state("acquisition", record["id"]) == "RECOVERY_REQUIRED":
+                    continue
                 charged = record['elapsed_seconds']
                 if record.get('started_at_epoch'):
                     charged += max(0,time.time()-record['started_at_epoch'])
@@ -428,7 +434,7 @@ class OfficialAcquisitionService:
                 if cancelled:
                     db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?',('OFFICIAL_ACQUISITION',record['id']))
                 else: self.queue.put(record['id'])
-        self.dispatch_pool = DispatchPool(self.queue, self._execute, self.capacity, self.stop, 'official-source-io').start()
+        self.dispatch_pool = DispatchPool(self.queue, self._execute, self.capacity, self.stop, 'official-source-io', business_lane='acquisition').start()
         self.thread = self.dispatch_pool.thread
 
     def close(self):

@@ -157,8 +157,15 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                 return
             remote_recovery = []
             cluster = getattr(self.manager, "cluster_execution", None)
+            from local_platform.persistence.business_queue import for_capacity
+            durable = for_capacity(getattr(self.manager, "compute_lock", None))
             for job in self.list_jobs()["items"]:
                 if job["status"] not in TERMINAL:
+                    state = durable.restart_state("generation", job["id"]) if durable else None
+                    if state is not None:
+                        if state in {"DISPATCHED", "ACTIVE"} and job["status"] == "running":
+                            self._update(job["id"], status="queued", recovery_reason="reconciling_remote_attempt")
+                        continue
                     if cluster is not None and any(row["scope"] == "generation" and row["run_id"] == job["id"]
                                                    for row in cluster.executor.store.list()):
                         self._update(job["id"], status="queued", recovery_reason="reconciling_remote_attempt")
@@ -225,7 +232,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             self.stop.clear()
             self.queue = queue.Queue()
             self.dispatch_pool = DispatchPool(self.queue, self._dispatch_one, self.manager.compute_lock,
-                                              self.stop, "generation-dispatch",
+                                              self.stop, "generation-dispatch", business_lane="generation",
                                               resource_mode=lambda identifier: provider_resource_mode(
                                                   self.plan(self.job(identifier)["plan_id"])["recipe"]["provider"]),
                                               workload="execution").start()
@@ -298,9 +305,11 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
             except BaseException as exc:
                 errors.append(exc)
         with self.lock:
-            for job in self.list_jobs()["items"]:
-                if job["status"] not in TERMINAL:
-                    self._update(job["id"], status="interrupted", finished_at=now(), error="控制服务已停止。")
+            from local_platform.persistence.business_queue import detaching
+            if not detaching(getattr(self.manager, "compute_lock", None)):
+                for job in self.list_jobs()["items"]:
+                    if job["status"] not in TERMINAL:
+                        self._update(job["id"], status="interrupted", finished_at=now(), error="控制服务已停止。")
             self.thread = None
             self.threads = []
             self.dispatch_pool = None
@@ -620,59 +629,63 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
                    "error": None, "stopped_reason": None, "retry_of": retry_of,
                    "lineage_id": parent["lineage_id"] if parent else job_id}
             directory = self._job_dir(job_id)
-            directory.mkdir(parents=True)
-            candidates = []
-            if parent:
-                candidates = self._candidates(parent["id"])
-                for candidate in candidates:
-                    if candidate["status"] == "accepted":
-                        portable = plan.get("cluster") is not None
-                        if portable:
-                            from local_platform.cluster_execution.artifacts import file_identity
-                            metadata = read_json(safe_path(self._job_dir(parent["id"]), candidate["episode_path"]))
-                            if metadata.get("sha256") != digest({key: value for key, value in metadata.items() if key != "sha256"}):
-                                raise ValueError("Cloud retry candidate metadata digest changed")
+            from contextlib import nullcontext
+            from local_platform.persistence.business_queue import for_capacity
+            durable = for_capacity(getattr(self.manager, "compute_lock", None))
+            with durable.reserve("domain:generation", job_id) if durable else nullcontext():
+                directory.mkdir(parents=True)
+                try:
+                    candidates = []
+                    if parent:
+                        candidates = self._candidates(parent["id"])
+                        for candidate in candidates:
+                            if candidate["status"] == "accepted":
+                                portable = plan.get("cluster") is not None
+                                if portable:
+                                    from local_platform.cluster_execution.artifacts import file_identity
+                                    metadata = read_json(safe_path(self._job_dir(parent["id"]), candidate["episode_path"]))
+                                    if metadata.get("sha256") != digest({key: value for key, value in metadata.items() if key != "sha256"}):
+                                        raise ValueError("Cloud retry candidate metadata digest changed")
+                                else:
+                                    metadata, _ = read_episode(self._job_dir(parent["id"]), candidate["episode_path"])
+                                for name in (candidate["episode_path"], metadata["array_file"]):
+                                    destination = safe_path(directory, name)
+                                    destination.parent.mkdir(parents=True, exist_ok=True)
+                                    source = safe_path(self._job_dir(parent["id"]), name)
+                                    if portable:
+                                        expected = ({"sha256": metadata["array_sha256"], "size_bytes": metadata["size_bytes"]}
+                                                    if name == metadata["array_file"] else file_identity(source))
+                                        if file_identity(source) != expected:
+                                            raise ValueError("Cloud retry candidate bytes changed")
+                                    shutil.copyfile(source, destination)
+                                    if portable and (file_identity(source) != expected or file_identity(destination) != expected):
+                                        raise ValueError("Cloud retry candidate changed during copying")
+                        job.update(self._counts(candidates))
+                    atomic_json(directory / "candidates.json", candidates)
+                    with self.records.transaction():
+                        previous = self._idempotent("submit", key, request)
+                        if previous and previous.get("id"):
+                            existing = self.job(previous["id"])
                         else:
-                            metadata, _ = read_episode(self._job_dir(parent["id"]), candidate["episode_path"])
-                        for name in (candidate["episode_path"], metadata["array_file"]):
-                            destination = safe_path(directory, name)
-                            destination.parent.mkdir(parents=True, exist_ok=True)
-                            source = safe_path(self._job_dir(parent["id"]), name)
-                            if portable:
-                                expected = ({"sha256": metadata["array_sha256"], "size_bytes": metadata["size_bytes"]}
-                                            if name == metadata["array_file"] else file_identity(source))
-                                if file_identity(source) != expected:
-                                    raise ValueError("Cloud retry candidate bytes changed")
-                            shutil.copyfile(source, destination)
-                            if portable and (file_identity(source) != expected or file_identity(destination) != expected):
-                                raise ValueError("Cloud retry candidate changed during copying")
-                job.update(self._counts(candidates))
-            atomic_json(directory / "candidates.json", candidates)
-            try:
-                with self.records.transaction():
-                    previous = self._idempotent("submit", key, request)
-                    if previous and previous.get("id"):
-                        existing = self.job(previous["id"])
-                    else:
-                        existing = None
-                        self._check_plan_archive(plan)
-                        if any(row.get("retry_of") == retry_of for row in self.records.jobs_for_plan(plan_id)):
-                            raise HTTPException(409, "该计划或重试已有作业，请查看原作业")
-                        self.records.write(self._resource("jobs", job_id), job)
-                        if previous:
-                            self.records.write(previous["path"], {"request_sha256": previous["request_sha256"], "id": job_id})
-            except BaseException:
-                # A connection loss can follow a successful COMMIT. Keep staged
-                # candidates unless we positively know that this job did not commit.
-                if not self.records.exists(self._resource("jobs", job_id)):
+                            existing = None
+                            self._check_plan_archive(plan)
+                            if any(row.get("retry_of") == retry_of for row in self.records.jobs_for_plan(plan_id)):
+                                raise HTTPException(409, "该计划或重试已有作业，请查看原作业")
+                            self.records.write(self._resource("jobs", job_id), job)
+                            if previous:
+                                self.records.write(previous["path"], {"request_sha256": previous["request_sha256"], "id": job_id})
+                except BaseException:
+                    # A connection loss can follow a successful COMMIT. Keep staged
+                    # candidates unless we positively know that this job did not commit.
+                    if not self.records.exists(self._resource("jobs", job_id)):
+                        shutil.rmtree(directory)
+                    raise
+                if existing is not None:
                     shutil.rmtree(directory)
-                raise
-            if existing is not None:
-                shutil.rmtree(directory)
-                return existing
-            self.log(job_id, "生成计划已冻结，等待本机计算资源。")
-            self.queue.put(job_id)
-            return job
+                    return existing
+                self.log(job_id, "生成计划已冻结，等待本机计算资源。")
+                self.queue.put(job_id)
+                return job
 
     @staticmethod
     def _counts(candidates):

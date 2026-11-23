@@ -76,7 +76,14 @@ def mount_versioned_tasks(app, task_store, freeze, *, orchestrated_stop=False):
     def versioned_submit(body: TaskCreate, idempotency_key: str = Header(min_length=1, max_length=128)):
         store = task_store()
         request = invoke(freeze, body)
-        return invoke(store.accept_task, body.scope, body.run_id, idempotency_key, request)
+        from local_platform.persistence.business_queue import public_submission
+        with public_submission():
+            return invoke(store.accept_task, body.scope, body.run_id, idempotency_key, request)
+
+    @app.get('/api/v2/business-work/{lane}/{source_id}')
+    def domain_work(lane: str, source_id: str):
+        from local_platform.persistence.business_queue import BusinessQueue
+        return invoke(BusinessQueue(task_store()).read, lane, source_id)
 
     @app.get('/api/v2/tasks/{task_id}')
     def versioned_task(task_id: UUID):

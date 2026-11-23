@@ -127,13 +127,36 @@ class TaskRepository:
             "SELECT 1 FROM historical_attempts WHERE scope=%s AND run_id=%s LIMIT 1", (scope, source_id)
         ).fetchone():
             raise AttemptConflict("This execution identity belongs to frozen pre-migration history")
-        seconds = self._quota(project)
+        from local_platform.persistence.business_queue import current_owner, current_work, current_reservation
+
+        parent = current_work()
+        if parent is not None:
+            authorized = self.db.execute(
+                """SELECT id FROM business_work WHERE id=%s AND project_id=%s AND claimed_by=%s
+                AND state IN ('DISPATCHED','ACTIVE') FOR UPDATE""", (parent, project, current_owner())
+            ).fetchone()
+            if not authorized:
+                raise AttemptFenced("Business work is no longer authorized to dispatch")
+        reserve = current_reservation()
+        if reserve is None:
+            seconds = self._quota(project)
+            deadline = self.db.execute("SELECT clock_timestamp()+make_interval(secs=>%s)", (seconds,)).fetchone()[0]
+            self._count(project, 1)
+        else:
+            slot = self.db.execute(
+                """DELETE FROM input_reservations WHERE id=%s AND project_id=%s AND lane=%s AND source_id=%s
+                AND parent_work_id IS NOT DISTINCT FROM %s::uuid AND deadline_at>clock_timestamp()
+                RETURNING deadline_at""", (reserve, project, "task:" + scope, source_id, parent)
+            ).fetchone()
+            if slot is None:
+                raise AttemptConflict("QUEUE_DEADLINE_OR_RESERVATION_LOST")
+            deadline = slot[0]
         target = str(uuid.uuid4())
         pool = "gpu" if Resources.from_dict(request["requirements"]).gpu_count else "cpu"
         row = self.db.execute(
             """INSERT INTO tasks(id,project_id,actor_id,scope,source_id,result_kind,status,pool_id,
-            spec,spec_digest,profile_digest,queue_deadline_at)
-            VALUES(%s,%s,%s,%s,%s,'ARTIFACT','QUEUED',%s,%s,%s,%s,clock_timestamp()+make_interval(secs=>%s))
+            spec,spec_digest,profile_digest,queue_deadline_at,parent_work_id)
+            VALUES(%s,%s,%s,%s,%s,'ARTIFACT','QUEUED',%s,%s,%s,%s,%s,%s)
             RETURNING *""",
             (
                 target,
@@ -145,7 +168,8 @@ class TaskRepository:
                 canonical_json(request).decode(),
                 digest,
                 request["profile_sha256"],
-                seconds,
+                deadline,
+                parent,
             ),
         ).fetchone()
         if project != "default":
@@ -153,7 +177,6 @@ class TaskRepository:
                 "INSERT INTO remote_runs(scope,run_id) VALUES(%s,%s) ON CONFLICT DO NOTHING",
                 (scope, execution_source(row)),
             )
-        self._count(project, 1)
         self.event(row, "ACCEPTED", {})
         return self._receipt(identity, digest, row)
 

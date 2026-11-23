@@ -3,7 +3,7 @@
 The caller keeps this context through process reclamation and publication.
 Children inherit both the control-plane and attempt locks.
 """
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import logging
 import os
 import queue as queue_module
@@ -57,7 +57,10 @@ def cpu_lease(capacity, scope, identifier, *, cancel=None, pending=None):
     try:
         with lease:
             yield lease
-    except BaseException:
+    except BaseException as exc:
+        from local_platform.persistence.business_queue import ControllerDetached
+        if isinstance(exc, ControllerDetached):
+            raise
         # Only exception exits enter this collection. The service must reap
         # its process tree before retrying release during close; it must never
         # release a still-active request merely because shutdown has begun.
@@ -80,7 +83,7 @@ class DispatchPool:
     and a periodic recheck covers capacity changes.
     """
 
-    def __init__(self, queue, execute, capacity, stop, name, *, resource_mode="cpu_shared", workload="service"):
+    def __init__(self, queue, execute, capacity, stop, name, *, resource_mode="cpu_shared", workload="service", business_lane=None):
         self.queue, self.execute, self.capacity, self.stop = queue, execute, capacity, stop
         self.name = name
         self.resource_mode = resource_mode
@@ -88,7 +91,12 @@ class DispatchPool:
         self.condition = threading.Condition()
         self.workers = set()
         self.worker_modes = {}
-        self.thread = threading.Thread(target=self._dispatch, name=name, daemon=True)
+        from local_platform.persistence.business_queue import for_capacity
+        self.business_queue = for_capacity(capacity) if business_lane else None
+        self.business_lane = business_lane
+        self.dispatch_owner = None
+        target = self._dispatch_durable if self.business_queue else self._dispatch
+        self.thread = threading.Thread(target=target, name=name, daemon=True)
 
     def start(self):
         # Reject bad deployment settings before accepting work, not after a
@@ -99,12 +107,18 @@ class DispatchPool:
             remote_dispatch_limit(cluster)
         else:
             dispatch_workers(self.capacity.snapshot(), self.workload)
+        if self.business_queue is not None:
+            self.dispatch_owner = self.business_queue.own_lane(self.business_lane)
         self.thread.start()
         return self
 
-    def _run(self, item):
+    def _run(self, item, work_id=None):
+        from local_platform.persistence.business_queue import ControllerDetached, executing
         try:
-            self.execute(item)
+            with executing(work_id, self.dispatch_owner) if work_id is not None else nullcontext():
+                self.execute(item)
+        except ControllerDetached:
+            return
         except Exception:
             logging.getLogger(__name__).exception("%s worker failed: %s", self.name, item)
         finally:
@@ -113,6 +127,32 @@ class DispatchPool:
                 self.worker_modes.pop(threading.current_thread(), None)
                 self.condition.notify_all()
             self.queue.put(_WAKE)
+
+    def _dispatch_durable(self):
+        # Notifications are hints. A committed row remains discoverable after a
+        # process exit or a missed wakeup, including work submitted on another API.
+        limit = remote_dispatch_limit(self.capacity.cluster_execution)
+        while not self.stop.is_set():
+            try:
+                self.capacity.assert_owner()
+                with self.condition:
+                    while len(self.workers) < limit and not self.stop.is_set():
+                        item = self.business_queue.claim(self.business_lane, self.dispatch_owner)
+                        if item is None:
+                            break
+                        worker = threading.Thread(target=self._run, args=(item["source_id"], item["id"]),
+                                                  name=self.name + "-task", daemon=True)
+                        self.workers.add(worker)
+                        worker.start()
+            except Exception:
+                logging.getLogger(__name__).exception("%s could not claim durable work", self.name)
+            try:
+                item = self.queue.get(timeout=_RECHECK_SECONDS)
+                while item is not None:
+                    item = self.queue.get_nowait()
+                return
+            except queue_module.Empty:
+                pass
 
     def _dispatch(self):
         pending = []
@@ -181,3 +221,6 @@ class DispatchPool:
             worker.join(timeout=max(0, deadline - time.monotonic()))
         if self.thread.is_alive() or any(worker.is_alive() for worker in workers):
             raise RuntimeError(self.name + " still has active workers; resource ownership must be retained")
+        if self.dispatch_owner is not None:
+            self.business_queue.release_lane(self.business_lane)
+            self.dispatch_owner = None

@@ -1,6 +1,7 @@
 """Controller adapters for immutable inputs and verified attempt-private artifacts."""
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 import json
 import logging
@@ -193,7 +194,14 @@ class RemoteHandle:
         return self.executor.cancel(self.attempt_id)
 
     def wait(self, timeout=None, cancelled=None, *, allow_failure=False):
-        attempt = self.executor.wait(self.attempt_id, timeout=timeout, cancelled=cancelled)
+        from local_platform.persistence.business_queue import ControllerDetached, current_work
+        poll_cancel = cancelled
+        if current_work() is not None:
+            def poll_cancel():
+                if getattr(self.runner.service, "detaching", False) is True:
+                    raise ControllerDetached()
+                return cancelled() if cancelled is not None else False
+        attempt = self.executor.wait(self.attempt_id, timeout=timeout, cancelled=poll_cancel)
         if not attempt['cleanup_complete']:
             raise ClusterExecutionError('Remote cleanup has not been verified')
         if attempt['state'] != 'succeeded' and not allow_failure:
@@ -255,6 +263,40 @@ class RemoteWorkerRunner:
         inputs = inputs or {}
         if not isinstance(inputs, dict) or len(inputs) > MAX_FILES:
             raise ValueError('Portable inputs must be a bounded mapping of relative files')
+        from local_platform.persistence.business_queue import BusinessQueue
+        store = self.executor.store
+        queue = BusinessQueue(store) if callable(getattr(type(store), "unit_of_work", None)) else None
+        if queue is not None:
+            retained = queue.child(scope, run_id)
+            if retained is not None:
+                spec = json.loads(retained["spec"])
+                expected = self.executor.frozen_request(
+                    handler=handler, payload=dict(spec["payload"], invocation=invocation), profile_id=profile.id
+                )
+                if expected != spec:
+                    raise AttemptFenced("Recovered business invocation differs from its frozen request")
+                return self._bound_handle(retained["id"], spec["payload"]["input_subdirectory"])
+        with queue.reserve("task:" + scope, run_id) if queue is not None else nullcontext():
+            return self._stage(scope, run_id, handler, invocation, inputs, profile)
+
+    def _bound_handle(self, task_id, bundle):
+        import time
+
+        store = self.executor.store
+        while True:
+            if getattr(self.service, "detaching", False) is True:
+                from local_platform.persistence.business_queue import ControllerDetached
+                raise ControllerDetached()
+            with store.unit_of_work(read_only=True) as work:
+                task = work.tasks.get(task_id)
+                if task["desired_state"] != "RUN" or task["status"] in {"EXPIRED", "FAILED", "CANCELLED"}:
+                    raise AttemptFenced(task["stop_reason"] or "Business invocation is no longer authorized")
+                if task["current_attempt_id"]:
+                    attempt = store.get(task["current_attempt_id"])
+                    return RemoteHandle(self, attempt, Path(self.configuration.controller_input_root) / bundle)
+            time.sleep(min(1.0, max(.05, self.service.interval)))
+
+    def _stage(self, scope, run_id, handler, invocation, inputs, profile):
         root = ordinary(Path(self.configuration.controller_input_root), '.')
         bundle = 'bundles/' + uuid.uuid4().hex
         directory = ordinary(root, bundle, exists=False)
@@ -291,6 +333,11 @@ class RemoteWorkerRunner:
             payload = {'schema': BUNDLE_SCHEMA, 'inputs': {'path': MANIFEST_FILE, **file_identity(manifest_path)},
                        'input_subdirectory': bundle, 'invocation': invocation}
             submission_started = True
+            if getattr(self.service, "durable_dispatch", False) is True:
+                from .models import document_digest
+                request = self.executor.frozen_request(handler=handler, payload=payload, profile_id=profile.id)
+                receipt = self.executor.store.accept_task(scope, run_id, document_digest([scope, run_id]), request)
+                return self._bound_handle(receipt["task_id"], bundle)
             attempt = self.executor.submit(scope, run_id, handler=handler, payload=payload, profile_id=profile.id)
             return RemoteHandle(self, attempt, directory)
         except BaseException:
@@ -406,12 +453,36 @@ class RemoteCoordinationLease:
             handle.assert_current()
         return self
 
+    def _child_name(self):
+        from local_platform.persistence.business_queue import for_capacity
+        queue = for_capacity(self.capacity)
+        round_number = queue.work_round() if queue is not None else 1
+        suffix = "" if round_number == 1 else "-round-" + str(round_number)
+        return self.run_id + suffix + '-worker-' + str(len(self.handles) + 1)
+
+    def has_frozen_child(self):
+        from local_platform.persistence.business_queue import for_capacity
+        queue = for_capacity(self.capacity)
+        return bool(queue and queue.child(self.scope, self._child_name()))
+
     def run(self, handler, invocation, *, inputs=None, timeout=None, route=None, allow_failure=False):
         self.assert_current()
         if self._cancelled():
             raise InterruptedError('Remote task cancelled before submission')
-        name = self.run_id + '-worker-' + str(len(self.handles) + 1)
-        handle = self.runner.begin(self.scope, name, handler, invocation, inputs=inputs, route=route or self.scope)
+        name = self._child_name()
+        from local_platform.persistence.business_queue import for_capacity
+        queue = for_capacity(self.capacity)
+        task = queue.child(self.scope, name) if queue else None
+        if task:
+            # Resume the stored invocation. Elapsed transport budgets and checkpoint files
+            # in the supervising process may have changed since the original grant.
+            spec = json.loads(task["spec"])
+            profile = self.runner.executor.resolve_profile(route or self.scope, handler)
+            if spec["handler"] != handler or spec["profile_sha256"] != profile.sha256:
+                raise AttemptFenced("Recovered worker profile differs from its accepted request")
+            handle = self.runner._bound_handle(task["id"], spec["payload"]["input_subdirectory"])
+        else:
+            handle = self.runner.begin(self.scope, name, handler, invocation, inputs=inputs, route=route or self.scope)
         self.handles.append(handle)
         try:
             result = handle.wait(timeout=timeout, cancelled=self._cancelled, allow_failure=allow_failure)
@@ -448,4 +519,6 @@ class RemoteCoordinationLease:
         return self.assert_current()
 
     def __exit__(self, exc_type, exc, traceback):
-        self.release('failed' if exc_type else 'completed')
+        from local_platform.persistence.business_queue import ControllerDetached
+        if not isinstance(exc, ControllerDetached):
+            self.release('failed' if exc_type else 'completed')

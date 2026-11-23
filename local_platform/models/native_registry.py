@@ -44,13 +44,17 @@ class NativeModelRegistry:
     def start(self):
         if self.thread and self.thread.is_alive():
             return
+        from local_platform.persistence.business_queue import for_capacity
+        durable = for_capacity(self.compute_lock)
         for model in self.models.list():
             if self.owns(model) and model["status"] == "VALIDATING":
+                if durable and durable.restart_state("qualification-" + self.qualification_name.lower(), model["id"]):
+                    continue
                 self._update(model["id"], status="BLOCKED", validation_stage="interrupted",
                              error="服务重启中断资格验证；需要显式重新验证", finished_at=now())
         self.dispatch_pool = DispatchPool(self.queue, self.execute, self.compute_lock, self.stop,
                                           self.qualification_name.lower() + "-qualification", resource_mode="gpu",
-                                          workload="execution").start()
+                                          workload="execution", business_lane="qualification-" + self.qualification_name.lower()).start()
         self.thread = self.dispatch_pool.thread
 
 
@@ -97,8 +101,9 @@ class NativeModelRegistry:
     def close(self):
         from local_platform.native.leases import reap_execution as _reap_execution
         self.stop.set()
+        from local_platform.persistence.business_queue import detaching
         errors = []
-        for model in self.models.list():
+        for model in ([] if detaching(self.compute_lock) else self.models.list()):
             if self.owns(model) and model["status"] == "VALIDATING":
                 try:
                     self.cancel(model["id"])

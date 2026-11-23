@@ -43,6 +43,8 @@ def freeze_target(credential, files):
         db.execute("SET LOCAL search_path TO sim_platform")
         checks = (
             "SELECT 1 FROM remote_attempts WHERE cleanup_complete=0 OR objects_cleaned=0 LIMIT 1",
+            "SELECT 1 FROM input_reservations LIMIT 1",
+            "SELECT 1 FROM business_work WHERE state NOT IN ('SUCCEEDED','FAILED','CANCELLED','EXPIRED') LIMIT 1",
             "SELECT 1 FROM tasks WHERE status NOT IN ('SUCCEEDED','FAILED','CANCELLED','EXPIRED') LIMIT 1",
             "SELECT 1 FROM domain_documents WHERE namespace='jobs' AND "
             "convert_from(contents,'UTF8')::json->>'status' NOT IN ('succeeded','partial','failed','cancelled','interrupted') LIMIT 1",

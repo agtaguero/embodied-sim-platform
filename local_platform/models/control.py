@@ -143,8 +143,12 @@ class ModelControl:
         return config
 
     def start(self):
+        from local_platform.persistence.business_queue import for_capacity
+        durable = for_capacity(getattr(self.pretrained, "compute_lock", None))
         for model in self.list():
             if model["status"] == "VALIDATING" and not any(registry.owns(model) for registry in self.native_registries):
+                if durable and model.get("cluster_model_kind") == "vla" and durable.restart_state("qualification-vla", model["id"]):
+                    continue
                 model.update(status="REJECTED", error="服务重启时验证中断，请重新注册")
                 self._save("models", model)
         self.pretrained.start()
