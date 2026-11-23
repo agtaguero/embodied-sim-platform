@@ -105,6 +105,11 @@ def read_recovery(vault):
     expected = report.pop("sha256")
     if report.get("schema") not in {"sim-platform-pg-backup.v1", "sim-platform-pg-backup.v2"} or sha256(encoded(report)).hexdigest() != expected:
         raise ValueError("Invalid recovery manifest")
+    if report["schema"] == "sim-platform-pg-backup.v1":
+        if report["tables"].get("sim_platform.artifact_revisions", {}).get("rows", 0):
+            raise ValueError("A v1 recovery manifest cannot identify stored object versions")
+    elif not isinstance(report.get("object_revisions"), list):
+        raise ValueError("A v2 recovery manifest requires an explicit object revision catalogue")
     return report, expected
 
 
@@ -164,7 +169,8 @@ def backup(credential, current_files, destination, *, object_credential=None, re
                 "files": inventory(files, vault),
                 "object_revisions": frozen_revisions(db),
             }
-        verify_versions(report["object_revisions"], object_credential)
+        source_credential = object_credential or os.environ.get("SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE")
+        verify_versions(report["object_revisions"], source_credential)
         if recovery_object_credential is not None:
             verify_versions(report["object_revisions"], recovery_object_credential)
         report["sha256"] = sha256(encoded(report)).hexdigest()
@@ -183,6 +189,7 @@ def restore(credential, vault, destination, *, object_credential=None):
     dump = vault / "control.dump"
     if stream_digest(dump) != (report["database"]["sha256"], report["database"]["bytes"]):
         raise ValueError("PostgreSQL backup bytes have changed")
+    verify_versions(report.get("object_revisions", []), object_credential)
     with TemporaryDirectory(dir=destination.parent, prefix=".pg-restore-") as staging, connect(credential) as db:
         files = Path(staging) / "files"
         files.mkdir(mode=0o700)
@@ -224,7 +231,6 @@ def restore(credential, vault, destination, *, object_credential=None):
             ):
                 raise RuntimeError("Restored PostgreSQL data differs from the frozen recovery point")
             revisions = check_catalogue(db, report)
-        verify_versions(revisions, object_credential)
         if report["source_id"]:
             write_document(
                 files / "migration-file-source.json",

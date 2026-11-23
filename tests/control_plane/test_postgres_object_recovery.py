@@ -1,6 +1,8 @@
 """Joint recovery requires the same provider versions as the restored business rows."""
 
+from hashlib import sha256
 import json
+import shutil
 
 import pytest
 
@@ -11,8 +13,9 @@ controllers = artifacts.controllers
 objects = artifacts.objects
 
 
+@pytest.mark.parametrize("preflight", ["legacy-manifest", "ambient-source"])
 def test_restore_verifies_versions_again_before_admission(postgres_credentials, empty_postgres_target,
-                                                           controllers, objects, tmp_path, monkeypatch):
+                                                           controllers, objects, tmp_path, monkeypatch, preflight):
     from botocore.exceptions import ClientError
     from local_platform.cluster_execution.artifact_store.garbage import discard_upload
     from local_platform.cluster_execution.artifact_store.materialize import import_files
@@ -20,6 +23,7 @@ def test_restore_verifies_versions_again_before_admission(postgres_credentials, 
     from local_platform.migration.importer import activate
     from local_platform.migration.postgres_backup import backup, restore, resume
     from local_platform.migration.reverse import freeze_target
+    from local_platform.migration.snapshot import encoded, write_document
     from local_platform.persistence.freeze import claim_application_root
     from local_platform.persistence.postgres import connect
 
@@ -51,10 +55,26 @@ def test_restore_verifies_versions_again_before_admission(postgres_credentials, 
     later = storage.client.put_object(Bucket=storage.bucket, Key=file["object_key"], Body=b"replaced")["VersionId"]
     assert later != file["version_id"]
     restored = tmp_path / "restored"
-    with pytest.raises(RuntimeError, match="credential"):
-        restore(empty_postgres_target, vault, restored)
+    monkeypatch.setenv("SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE", str(secret))
+    if preflight == "legacy-manifest":
+        legacy = tmp_path / "legacy-vault"
+        shutil.copytree(vault, legacy)
+        manifest = json.loads((legacy / "recovery.json").read_bytes())
+        del manifest["object_revisions"], manifest["sha256"]
+        manifest["schema"] = "sim-platform-pg-backup.v1"
+        manifest["sha256"] = sha256(encoded(manifest)).hexdigest()
+        write_document(legacy / "recovery.json", manifest)
+        with pytest.raises(ValueError, match="object"):
+            restore(empty_postgres_target, legacy, restored, object_credential=secret)
+    else:
+        with pytest.raises(RuntimeError, match="credential"):
+            restore(empty_postgres_target, vault, restored)
     assert not restored.exists()
+    with connect(empty_postgres_target) as target:
+        assert target.execute("SELECT to_regclass('sim_platform.domain_authority')").fetchone() == (None,)
     assert restore(empty_postgres_target, vault, restored, object_credential=secret)["sha256"] == receipt["sha256"]
+    with pytest.raises(RuntimeError, match="credential"):
+        resume(empty_postgres_target, vault, restored)
     storage.client.delete_object(Bucket=storage.bucket, Key=file["object_key"], VersionId=file["version_id"])
     with pytest.raises((ClientError, ValueError)):
         resume(empty_postgres_target, vault, restored, object_credential=secret)

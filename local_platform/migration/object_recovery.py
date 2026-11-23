@@ -40,10 +40,9 @@ def frozen_revisions(db):
 def verify_versions(revisions, credential):
     if not revisions:
         return
-    path = credential or os.environ.get("SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE")
-    if not path:
+    if not credential:
         raise RuntimeError("An object-storage credential is required to verify the exact recovery versions")
-    with closing(S3Versions(path, allow_http=os.environ.get("SIM_PLATFORM_ARTIFACT_ALLOW_HTTP") == "1")) as storage:
+    with closing(S3Versions(credential, allow_http=os.environ.get("SIM_PLATFORM_ARTIFACT_ALLOW_HTTP") == "1")) as storage:
         for revision in revisions:
             for item in revision["files"]:
                 storage.exact(item["object_key"], item["version_id"], item["size_bytes"], item["sha256"])
