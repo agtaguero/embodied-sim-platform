@@ -5,6 +5,7 @@ import queue
 import sys
 import threading
 import time
+from contextlib import contextmanager
 from types import SimpleNamespace
 
 import numpy as np
@@ -58,19 +59,26 @@ def test_cloud_capture_options_never_scan_controller_runtimes(tmp_path, monkeypa
     cluster = SimpleNamespace(profile_for=lambda *a, **kw: profile,
         executor=SimpleNamespace(configuration=SimpleNamespace(profiles={'capture': profile}, routes={})))
     calls = []
+    closed = []
+    cleaned = []
     class Runner:
         def __init__(self, _):
             pass
+        @contextmanager
         def run(self, scope, identifier, handler, invocation, **kwargs):
             calls.append(kwargs['route'])
-            return SimpleNamespace(result={'items': [{'id': name, 'task_id': 'image-task', 'backend_id': 'image-backend',
-                    'available': False, 'reason': 'Target image requires native qualification'} for name in invocation['recipe_ids']],
-                    'cluster': {'image_digest': profile.image, 'profile_sha256': profile.sha256}},
-                    handle=SimpleNamespace(cleanup_inputs=lambda: None))
+            try:
+                yield SimpleNamespace(result={'items': [{'id': name, 'task_id': 'image-task', 'backend_id': 'image-backend',
+                        'available': False, 'reason': 'Target image requires native qualification'} for name in invocation['recipe_ids']],
+                        'cluster': {'image_digest': profile.image, 'profile_sha256': profile.sha256}},
+                        handle=SimpleNamespace(cleanup_inputs=lambda: cleaned.append(kwargs['route'])))
+            finally:
+                closed.append(kwargs['route'])
     monkeypatch.setattr(remote, 'RemoteWorkerRunner', Runner)
     service = local.CaptureService(SimpleNamespace(directory=tmp_path, cluster_execution=cluster), None,
         catalog=lambda: pytest.fail('Cloud options scanned host runtime'))
     value = service.options()
+    assert calls == cleaned == closed
     assert value['items'] and all(row['task_id'] == 'image-task' for row in value['items'])
     assert 'capture.portable' in calls and 'capture.maniskill' in calls
     before = len(calls)
