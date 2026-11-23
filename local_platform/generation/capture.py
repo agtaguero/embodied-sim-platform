@@ -229,6 +229,7 @@ class CaptureService:
                                  "--spec", str(directory / "spec.json"), "--output-dir", str(directory / "output")],
                                 cwd=ROOT, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=subprocess.DEVNULL, text=True, bufsize=1, start_new_session=True,
+                                parent_pid_env='SIM_PLATFORM_CAPTURE_PARENT_PID',
                                 receipt_path=directory / 'process-cleanup.json',
                                 started=lambda child: record.__setitem__('process', child),
                                 pass_fds=pass_fds)

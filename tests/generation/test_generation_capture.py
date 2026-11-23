@@ -23,6 +23,34 @@ from local_platform.generation.worker import code_identity as worker_code_identi
 from local_platform.runs.manager import Manager
 
 
+@pytest.mark.parametrize("owner,parents,expected", [
+    ("1", (1, 1), ValueError),
+    (None, (1, 1), RuntimeError),
+    ("37", (1, 1), RuntimeError),
+    ("37", (37, 1), RuntimeError),
+    ("37", (37, 37), ValueError),
+])
+def test_capture_verifies_its_launching_parent_before_reading_spec(tmp_path, monkeypatch, owner, parents, expected):
+    from unittest.mock import Mock
+    from local_platform.generation import capture_worker
+
+    if owner is None:
+        monkeypatch.delenv("SIM_PLATFORM_CAPTURE_PARENT_PID", raising=False)
+    else:
+        monkeypatch.setenv("SIM_PLATFORM_CAPTURE_PARENT_PID", owner)
+    kernel = Mock()
+    kernel.prctl.return_value = 0
+    monkeypatch.setattr(capture_worker.ctypes, "CDLL", lambda name: kernel)
+    monkeypatch.setattr(capture_worker.os, "getppid", Mock(side_effect=parents))
+    monkeypatch.setattr(sys, "argv", ["capture_worker", "--spec", str(tmp_path / "absent.json"),
+                                      "--output-dir", str(tmp_path)])
+    message = "Missing or oversized JSON artifact" if expected is ValueError else "bind capture worker lifetime"
+    with pytest.raises(expected, match=message):
+        capture_worker.main()
+    if expected is ValueError or parents[0] != parents[1]:
+        kernel.prctl.assert_called_once_with(1, capture_worker.signal.SIGTERM, 0, 0, 0)
+
+
 class FakeKin:
     def __init__(self, settings):
         pass
