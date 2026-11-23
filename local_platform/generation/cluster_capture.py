@@ -16,6 +16,7 @@ from fastapi import HTTPException
 from local_platform.data_assets.dataset import atomic_json
 from local_platform.native.content import canonical
 from local_platform.native.serde import now
+from local_platform.persistence.business_queue import ControllerDetached
 from local_platform.cluster_execution.models import AttemptFenced, ClusterExecutionError
 from local_platform.cluster_execution.runner import RemoteWorkerRunner
 from local_platform.cluster_execution.session import (CAPTURE_FINISH_TIMEOUT_SECONDS, COMMAND_PROTOCOL,
@@ -73,13 +74,18 @@ class CaptureTransport:
             time.sleep(.1)
         raise TimeoutError('Capture Pod did not become ready before its startup deadline')
 
-    def _endpoint(self):
+    def _endpoint(self, *, recovering_finish=False):
         attempt = self.handle.attempt
         pods = self.handle.executor._owned_pods(attempt)
         pod = next((value for value in pods if value['metadata']['uid'] == attempt['pod_uid']), None)
-        if pod is None or pod.get('status', {}).get('phase') != 'Running':
+        if pod is None:
             raise AttemptFenced('Capture Pod is not the current running worker')
         self.handle.executor._validate_pod_spec(attempt, pod)
+        phase = pod.get('status', {}).get('phase')
+        if recovering_finish and phase == "Succeeded":
+            return None
+        if phase != "Running":
+            raise AttemptFenced('Capture Pod is not the current running worker')
         address = ipaddress.ip_address(pod['status']['podIP'])
         host = '[' + str(address) + ']' if address.version == 6 else str(address)
         return f'http://{host}:{self.session["port"]}/commands'
@@ -103,16 +109,27 @@ class CaptureTransport:
         token = self.handle.executor.store.worker_token(self.handle.attempt_id)
         if reproducible:
             token = command_token(token, self.handle.attempt_id)
-            if self.handle.attempt.get("cleanup_complete"):
-                completed = self.handle.wait(timeout=3).json("capture-command-result.json")
-                if completed.get("request") != payload:
+        try:
+            recovering_finish = bool(reproducible and issued and issued.get("recovering_finish"))
+            endpoint = None if reproducible and self.handle.attempt["cleanup_complete"] else self._endpoint(
+                recovering_finish=recovering_finish)
+            if endpoint is None:
+                try:
+                    completed = self.handle.wait(timeout=3).json("capture-command-result.json")
+                except TimeoutError as exc:
+                    if recovering_finish:
+                        raise CaptureResponseUnknown("Awaiting the original worker's sealed finish receipt") from exc
+                    raise
+                result = completed.get("reply",{})
+                if (completed.get("request") != payload or result.get("session_id") != self.handle.attempt_id
+                        or result.get("command_id") != payload["command_id"] or result.get("sequence") != sequence
+                        or not isinstance(result.get("response"),dict)):
                     raise AttemptFenced("Sealed capture command differs from the outstanding request")
                 self.sequence = sequence
-                return completed["reply"]["response"]
-        try:
+                return result["response"]
             timeout = CAPTURE_FINISH_TIMEOUT_SECONDS + 5 if operation == 'finish' else 35
             with httpx.Client(timeout=timeout, trust_env=False, follow_redirects=False) as client:
-                response = client.post(self._endpoint(), json=payload, headers={'Authorization': 'Bearer ' + token})
+                response = client.post(endpoint, json=payload, headers={'Authorization': 'Bearer ' + token})
             if len(response.content) > 4 * 1024**2:
                 raise ValueError('Capture response exceeds its transport budget')
             response.raise_for_status()
@@ -123,6 +140,8 @@ class CaptureTransport:
                 raise AttemptFenced('Capture response belongs to a different command')
             self.sequence = sequence
             return result['response']
+        except (CaptureResponseUnknown, ControllerDetached):
+            raise
         except httpx.TransportError as exc:
             if reproducible and issued:
                 raise CaptureResponseUnknown("Capture command delivery is awaiting its original receipt") from exc
@@ -131,7 +150,8 @@ class CaptureTransport:
             raise
         except BaseException:
             self.failed = True
-            self.handle.cancel()
+            if not self.handle.attempt["cleanup_complete"]:
+                self.handle.cancel()
             raise
 
     def poll(self):

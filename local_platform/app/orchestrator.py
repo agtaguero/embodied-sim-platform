@@ -1,4 +1,4 @@
-"""The standalone single-controller process owns database admission and Kubernetes observation."""
+"""Standalone primary and standby orchestrators with database-fenced state writes."""
 
 from __future__ import annotations
 
@@ -15,17 +15,95 @@ from local_platform.cluster_execution.models import internal_callbacks
 from local_platform.cluster_execution.executor import ClusterExecutor
 from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
 from local_platform.cluster_execution.service import ClusterService
+from local_platform.cluster_execution.watch import ObjectWatch
+from local_platform.persistence.controller_lease import (
+    ControllerLease,
+    ControllerTerm,
+    ControllerTermLost,
+    check_write,
+    domain_term,
+)
 from local_platform.persistence.postgres import credential_path
 
 
 class Orchestrator:
-    def __init__(self, executor):
+    def __init__(self, executor, *, lease_seconds=None):
         self.service = ClusterService(executor)
         self.executor = executor
         self.runner = RemoteWorkerRunner(self.service)
-        executor.store.claim_scheduler()
+        seconds = (
+            int(os.environ.get("SIM_PLATFORM_CONTROLLER_LEASE_SECONDS", "15"))
+            if lease_seconds is None
+            else lease_seconds
+        )
+        self.lease = ControllerLease(executor.store.database.credential, seconds)
+        self.closed = threading.Event()
+        self.renewal = None
+        self.term = None
+        self.recovered = False
+        self.last_db_contact = 0.0
+        self.watch = None
+        self.next_scan = 0.0
+        ControllerTerm(self.lease.holder, 0).bind(executor.store.db)
+        self.executor.client.before_mutation = self._check_external
         self.service.durable_dispatch = True
+        self.service.rate_limit_reconciliation = True
         self.next_inventory = 0.0
+        try:
+            self.campaign()
+        except BaseException:
+            self.lease.close()
+            raise
+
+    def campaign(self):
+        if self.term is None:
+            self.term = self.lease.campaign()
+            self.last_db_contact = time.monotonic()
+            if self.term is not None:
+                self.term.bind(self.executor.store.db)
+                self.renewal = threading.Thread(target=self._renew, name="controller-lease", daemon=True)
+                self.renewal.start()
+        return self.term is not None and not self.term.revoked.is_set()
+
+    def _renew(self):
+        while not self.closed.wait(self.lease.seconds / 3):
+            try:
+                if not self.lease.renew():
+                    break
+                self.last_db_contact = time.monotonic()
+            except Exception:
+                logging.getLogger(__name__).warning("Controller renewal could not be confirmed")
+                break
+        if not self.closed.is_set():
+            self.term.revoked.set()
+            self.service.detaching = True
+
+    def _check_external(self):
+        if self.term is None or self.term.revoked.is_set():
+            raise ControllerTermLost("No live controller term authorizes a Kubernetes mutation")
+        with self.executor.store.lock, self.executor.store.db.transaction():
+            check_write(self.executor.store.db)
+
+    def health(self):
+        ready = not self.closed.is_set() and time.monotonic() - self.last_db_contact < self.lease.seconds
+        if self.term and self.term.revoked.is_set():
+            ready = False
+        value = {
+            "ready": ready,
+            "role": "primary" if self.term and ready else "standby",
+            "epoch": self.term.epoch if self.term else None,
+        }
+        if self.watch:
+            with self.watch.lock:
+                value["watch"] = {
+                    kind: {
+                        "relists": self.watch.relists[kind],
+                        "disconnects": self.watch.disconnects[kind],
+                        "objects": len(self.watch.seen[kind]),
+                    }
+                    for kind in self.watch.seen
+                }
+        return value
 
     @classmethod
     def from_environment(cls):
@@ -41,16 +119,19 @@ class Orchestrator:
             executor.close()
             raise
 
-    def reconcile_once(self):
+    def _reconcile(self, *, claim_new, attempt_ids=None):
+        observed = True
         for attempt_id in self.executor.store.pending_stops():
             try:
                 self.executor.cancel(attempt_id)
             except Exception as exc:
+                observed = False
                 self.executor.store.note(attempt_id, error=str(exc))
                 logging.getLogger(__name__).exception("Could not request stop for %s", attempt_id)
-        self.service.reconcile_once()
+        observed = self.service.reconcile_once(claim_new=claim_new, attempt_ids=attempt_ids) and observed
         if time.monotonic() >= self.next_inventory:
             from psycopg.types.json import Jsonb
+
             inventory = self.executor.node_inventory()
             with self.executor.store.unit_of_work():
                 self.executor.store.db.execute(
@@ -68,19 +149,59 @@ class Orchestrator:
             except Exception as exc:
                 self.executor.store.note(attempt_id, error=str(exc))
                 logging.getLogger(__name__).exception("Could not finalize sealed attempt %s", attempt_id)
+        return observed
+
+    def recover(self):
+        if not self.recovered:
+            self.recovered = self._reconcile(claim_new=False)
+        return self.recovered
+
+    def reconcile_once(self, *, attempt_ids=None):
+        if not self.campaign():
+            return False
+        if not self.recover():
+            return False
+        self._reconcile(claim_new=True, attempt_ids=attempt_ids)
+        return True
 
     def run(self, stop):
         from local_platform.persistence.domain import selected_backend
         from .factory import run_domain_controller
 
-        domains = run_domain_controller(self.executor.store.directory, self.service) if selected_backend() == "postgresql" else nullcontext()
-        with domains:
-            while not stop.is_set():
-                self.reconcile_once()
-                stop.wait(self.service.interval)
+        while not stop.is_set() and (not self.campaign() or not self.recover()):
+            if self.term and self.term.revoked.is_set():
+                raise ControllerTermLost("Controller lost its term during recovery")
+            stop.wait(min(1, self.service.interval))
+        if stop.is_set():
+            return
+        root = self.executor.store.directory
+        domains = run_domain_controller(root, self.service) if selected_backend() == "postgresql" else nullcontext()
+        self.watch = ObjectWatch(self.executor.client)
+        self.watch.start()
+        try:
+            with domain_term(root, self.term), domains:
+                while not stop.is_set():
+                    if self.term.revoked.is_set():
+                        raise ControllerTermLost("Controller lost its database term")
+                    keys, relisted = self.watch.drain()
+                    if relisted or time.monotonic() >= self.next_scan:
+                        keys = None
+                        self.next_scan = time.monotonic() + 15
+                    self.reconcile_once(attempt_ids=keys)
+                    self.watch.changed.wait(self.service.interval)
+        finally:
+            self.watch.close()
 
     def close(self):
-        self.executor.close()
+        self.closed.set()
+        if self.renewal:
+            self.renewal.join()
+        if self.term:
+            self.term.revoked.set()
+        try:
+            self.lease.close()
+        finally:
+            self.executor.close()
 
 
 def main():
@@ -88,7 +209,14 @@ def main():
     for signum in (signal.SIGTERM, signal.SIGINT):
         signal.signal(signum, lambda *_: stop.set())
     with closing(Orchestrator.from_environment()) as controller:
-        controller.run(stop)
+        from .orchestrator_health import probes
+
+        with probes(
+            controller,
+            os.environ.get("SIM_PLATFORM_ORCHESTRATOR_PROBE_PORT"),
+            host=os.environ.get("SIM_PLATFORM_ORCHESTRATOR_PROBE_HOST", "0.0.0.0"),
+        ):
+            controller.run(stop)
 
 
 if __name__ == "__main__":

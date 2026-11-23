@@ -346,6 +346,7 @@ def test_standalone_orchestrator_consumes_domain_row_without_http_or_local_compu
             stop.set()
             thread.join(8)
             assert not thread.is_alive()
+            controller.close()
 
 
 def test_qualification_validation_and_composition_use_original_rows_and_counter_repair(active, controllers):

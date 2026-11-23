@@ -107,6 +107,9 @@ class BusinessQueue:
 
     def own_lane(self, lane):
         with self.store.unit_of_work():
+            term = getattr(self.db, "controller_term", None)
+            if term is not None:
+                return term.holder
             acquired = self.db.execute(
                 "SELECT pg_try_advisory_lock(hashtextextended(%s, 7134))", (lane,)
             ).fetchone()[0]
@@ -115,6 +118,8 @@ class BusinessQueue:
         return str(uuid4())
 
     def release_lane(self, lane):
+        if getattr(self.db, "controller_term", None) is not None:
+            return
         with self.store.unit_of_work(read_only=True):
             self.db.execute("SELECT pg_advisory_unlock(hashtextextended(%s, 7134))", (lane,))
 

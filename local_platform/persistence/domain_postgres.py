@@ -8,6 +8,7 @@ from psycopg import sql
 from psycopg.pq import TransactionStatus
 
 from .domain import DOMAIN_FILES
+from .controller_lease import check_write
 from .postgres import connect, require_schema
 
 
@@ -41,12 +42,12 @@ def domain_rows(cursor):
 class DomainConnection:
     dialect = "postgresql"
 
-    def __init__(self, credential, domain, *, readonly=False):
+    def __init__(self, credential, domain, *, readonly=False, controller_term=None):
         if domain not in DOMAIN_FILES:
             raise ValueError("Unregistered PostgreSQL domain")
         self.domain = domain
         self.readonly = readonly
-        self.connection = connect(credential, row_factory=domain_rows)
+        self.connection = connect(credential, row_factory=domain_rows, controller_term=controller_term)
         self._contexts = []
         try:
             require_schema(self.connection)
@@ -71,6 +72,7 @@ class DomainConnection:
             raise RuntimeError("A read snapshot cannot acquire database write ownership")
         self.connection.execute("BEGIN")
         try:
+            check_write(self.connection)
             state = self.connection.execute(
                 "SELECT state FROM sim_platform.domain_authority WHERE singleton FOR SHARE"
             ).fetchone()

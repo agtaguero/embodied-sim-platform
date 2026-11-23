@@ -13,6 +13,7 @@ from uuid import UUID
 
 from local_platform.cluster_execution.models import AttemptFenced
 from local_platform.persistence.postgres import connect, require_schema
+from local_platform.persistence.controller_lease import check_write
 
 
 class LedgerRow(dict):
@@ -47,6 +48,7 @@ class PostgresAttemptDatabase:
 
     def __init__(self, credential, worker_credential):
         self.lock = threading.RLock()
+        self.credential = credential
         self._signing_key = Path(worker_credential).read_bytes() if worker_credential is not None else None
         if self._signing_key is not None and len(self._signing_key) < 32:
             raise ValueError("Attempt credential key requires at least 32 bytes")
@@ -62,6 +64,7 @@ class PostgresAttemptDatabase:
         with self.lock, self.connection.transaction():
             if not read_only:
                 from .errors import AdmissionPaused
+                check_write(self.connection)
                 state = self.connection.execute("SELECT state FROM domain_authority WHERE singleton FOR SHARE").fetchone()
                 if state["state"] not in {"EMPTY","ACTIVE"}:
                     raise AdmissionPaused("DOMAIN_AUTHORITY_FROZEN")

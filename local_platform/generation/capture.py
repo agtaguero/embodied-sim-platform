@@ -312,7 +312,11 @@ class CaptureService:
                 self._assert_current(record)
                 if operation not in {"step", "heartbeat", "finish"}:
                     raise HTTPException(422, "未知采集操作")
-                if time.monotonic() - record["last_contact"] > LEASE_SECONDS:
+                from local_platform.cluster_execution.session import issued_capture_command
+                issued = issued_capture_command.get()
+                if time.monotonic() - record["last_contact"] > LEASE_SECONDS and not (
+                    operation == "finish" and issued and issued.get("recovering_finish")
+                ):
                     self._end(record, "expired", "device_disconnected")
                     raise HTTPException(409, "设备连接租约已过期，会话已停止")
                 if time.monotonic() - record["started"] > record["summary"]["request"]["max_wall_seconds"]:

@@ -17,7 +17,7 @@ import httpx
 import pytest
 
 from local_platform.cluster_execution import KubernetesClient
-from local_platform.cluster_execution.models import AttemptConflict, AttemptFenced
+from local_platform.cluster_execution.models import AttemptFenced
 from tests.cluster_execution import test_executor as cluster
 from tests.cluster_execution.sealed_result import sealed_probe_result
 from tests.cluster_execution.test_postgres_tasks import worker_finished
@@ -115,8 +115,11 @@ def test_api_and_orchestrator_have_separate_authority(postgres_credentials, api_
         monkeypatch.setenv("SIM_PLATFORM_ATTEMPT_CREDENTIAL_FILE", str(signing_key))
         monkeypatch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(credential))
         with closing(Orchestrator.from_environment()) as controller:
-            with pytest.raises(AttemptConflict, match="active scheduler"):
-                Orchestrator.from_environment()
+            with closing(Orchestrator.from_environment()) as standby:
+                assert controller.health()["role"] == "primary"
+                assert standby.health()["role"] == "standby" and standby.health()["ready"]
+                assert not standby.reconcile_once()
+                assert api.get(receipt["status_url"], headers=hdr).json()["attempts"] == []
             controller.reconcile_once()
             attempts = api.get(receipt["status_url"], headers=hdr).json()["attempts"]
             assert len(attempts) == 1

@@ -7,6 +7,7 @@ from hashlib import sha256
 import threading
 
 from .postgres import connect, require_schema
+from .controller_lease import check_write
 
 
 class PostgresDocuments:
@@ -23,6 +24,7 @@ class PostgresDocuments:
     @contextmanager
     def transaction(self):
         with self.lock, self.db.transaction():
+            check_write(self.db)
             state = self.db.execute("SELECT state FROM domain_authority WHERE singleton FOR SHARE").fetchone()
             if not state or state[0] != "ACTIVE":
                 raise RuntimeError("Domain writes are frozen")
@@ -33,7 +35,7 @@ class PostgresDocuments:
     def dataset_access(self, identifier, *, exclusive):
         # Each reader owns a separate session. Closing its connection releases the
         # advisory lock even when the process exits halfway through an export.
-        with closing(connect(self.credential)) as db:
+        with closing(connect(self.credential, controller_term=getattr(self.db, "controller_term", None))) as db:
             command = ("SELECT pg_try_advisory_lock(hashtextextended(%s,7294))" if exclusive
                        else "SELECT pg_advisory_lock_shared(hashtextextended(%s,7294))")
             result = db.execute(command, (identifier,)).fetchone()[0]

@@ -27,9 +27,11 @@ class IntentRepository:
 
     def state(self, identifier, state, *, error=None):
         self.db.execute(
-            """UPDATE execution_intents SET state=%s,last_error=%s,updated_at=clock_timestamp()
+            """UPDATE execution_intents SET state=%s,last_error=%s,updated_at=clock_timestamp(),
+                 issued_epoch=CASE WHEN %s='ISSUED' THEN
+                    nullif(current_setting('sim_platform.controller_epoch',true),'')::bigint ELSE issued_epoch END
                            WHERE id=%s AND state NOT IN ('DONE','RETIRED')""",
-            (state, error, identifier),
+            (state, error, state, identifier),
         )
 
     def create_issued(self, attempt, task):

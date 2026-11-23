@@ -28,8 +28,9 @@ def credential_path():
     return Path(path) if path else None
 
 
-def connect(credential, **options):
+def connect(credential, *, controller_term=None, **options):
     import psycopg
+    from .controller_lease import term_for
 
     dsn = Path(credential).read_text().strip()
     if not dsn:
@@ -38,6 +39,9 @@ def connect(credential, **options):
     try:
         connection.execute("SET search_path TO sim_platform")
         connection.execute("SET TIME ZONE 'UTC'")
+        term = controller_term or term_for()
+        if term is not None:
+            term.bind(connection)
         stack = _application_connections.get()
         if stack is not None:
             stack.callback(connection.close)

@@ -49,9 +49,13 @@ class FakeKubernetes:
             values = list(items.values())
             selectors = request.url.params.get("labelSelector", "")
             for selector in selectors.split(",") if selectors else []:
-                key, value = selector.split("=", 1)
-                values = [item for item in values if item["metadata"].get("labels", {}).get(key) == value]
-            return httpx.Response(200, json={"items": values, "metadata": {}})
+                key, separator, value = selector.partition("=")
+                values = [item for item in values if key in item["metadata"].get("labels", {})
+                          and (not separator or item["metadata"]["labels"][key] == value)]
+            version = str(self.counter)
+            if request.url.params.get("watch") == "true":
+                return httpx.Response(200, content=json.dumps({"type":"BOOKMARK","object":{"metadata":{"resourceVersion":version}}}))
+            return httpx.Response(200, json={"items": values, "metadata": {"resourceVersion":version}})
         body = json.loads(request.content)
         if request.method == "POST":
             if body["metadata"]["name"] in items:

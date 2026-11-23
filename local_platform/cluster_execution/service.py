@@ -22,6 +22,7 @@ class ClusterService:
         self.stop = threading.Event()
         self.thread = None
         self.last_counter_reconcile = None
+        self.retry_deadlines = {}
 
     @classmethod
     def from_environment(cls, directory):
@@ -65,8 +66,14 @@ class ClusterService:
                 logging.getLogger(__name__).exception('Remote reconciliation could not read the durable queue')
             self.stop.wait(self.interval)
 
-    def reconcile_once(self):
+    def reconcile_once(self, *, claim_new=True, attempt_ids=None):
         store = self.executor.store
+        observed = True
+        retrying = getattr(self,"rate_limit_reconciliation",False) is True
+        now = time.monotonic()
+        if retrying and attempt_ids is not None:
+            attempt_ids = set(attempt_ids)
+            attempt_ids.update(key for key,(due,_) in self.retry_deadlines.items() if due<=now)
         prepare = getattr(store, "prepare_queued", None)
         if prepare is not None:
             try:
@@ -77,20 +84,52 @@ class ClusterService:
                     if repair:
                         self.last_counter_reconcile = time.monotonic()
                 store.enforce_deadlines()
-                prepare(self.executor.configuration.namespace)
+                if claim_new:
+                    admitted = prepare(self.executor.configuration.namespace)
+                    if admitted and attempt_ids is not None:
+                        attempt_ids = {*attempt_ids, admitted["attempt_id"]}
             except Exception:
+                observed = False
                 logging.getLogger(__name__).exception('Queued task could not be bound to an attempt')
-        for attempt in store.list(unreclaimed_only=True):
+        if attempt_ids is None:
+            attempts = store.list(unreclaimed_only=True)
+        else:
+            attempts = []
+            for identifier in sorted(attempt_ids):
+                try:
+                    attempt = store.get(identifier)
+                except KeyError:
+                    self.retry_deadlines.pop(identifier,None)
+                    continue
+                if not attempt["cleanup_complete"] or not attempt["objects_cleaned"]:
+                    attempts.append(attempt)
+                else:
+                    self.retry_deadlines.pop(identifier,None)
+        for attempt in attempts:
             if self.stop.is_set():
-                break
+                return False
+            key = attempt["attempt_id"]
+            due, delay = self.retry_deadlines.get(key,(0,0))
+            if retrying and due > now:
+                observed = False
+                continue
             try:
                 if prepare is not None and attempt["state"] in {"prepared", "submitting"}:
                     self.executor.dispatch_attempt(attempt["attempt_id"])
                 else:
                     self.executor.reconcile(attempt['attempt_id'])
-            except Exception:
+                self.retry_deadlines.pop(key,None)
+            except Exception as exc:
+                observed = False
+                if retrying:
+                    from .kubernetes import KubernetesError, KubernetesTransportUnavailable
+                    if (isinstance(exc,KubernetesTransportUnavailable) or isinstance(exc,KubernetesError)
+                            and (exc.status_code==429 or 500<=exc.status_code<600)):
+                        delay = min(30,max(1,delay*2))
+                        self.retry_deadlines[key] = (time.monotonic()+delay,delay)
                 # An API outage never proves that a remote process has exited.
                 logging.getLogger(__name__).exception('Remote attempt reconciliation failed: %s', attempt['attempt_id'])
+        return observed
 
     def close(self):
         self.stop.set()

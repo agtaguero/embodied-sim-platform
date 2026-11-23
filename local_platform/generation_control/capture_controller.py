@@ -12,7 +12,7 @@ from psycopg.types.json import Jsonb
 
 from local_platform.cluster_execution.models import AttemptFenced, ClusterUnavailable
 from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
-from local_platform.cluster_execution.session import CaptureResponseUnknown, issued_capture_command
+from local_platform.cluster_execution.session import CAPTURE_FINISH_TIMEOUT_SECONDS, CaptureResponseUnknown, issued_capture_command
 from local_platform.data_assets.dataset import atomic_json, read_json
 from local_platform.generation.capture import LEASE_SECONDS
 from local_platform.generation.cluster_capture import CaptureAllocation, CaptureTransport, create
@@ -166,7 +166,8 @@ class CaptureController(CaptureRequests):
 
     def _command(self, identifier, worker_sequence, cancel):
         with self.ledger.unit_of_work():
-            row = self.db.execute("""SELECT * FROM capture_commands WHERE session_id=%s AND state IN ('PENDING','DELIVERING','UNKNOWN')
+            row = self.db.execute("""SELECT *,extract(epoch FROM clock_timestamp()-created_at)::float AS age
+                FROM capture_commands WHERE session_id=%s AND state IN ('PENDING','DELIVERING','UNKNOWN')
                 AND ((request->>'operation'='cancel')=%s) ORDER BY sequence LIMIT 1 FOR UPDATE""", (identifier, cancel)).fetchone()
             if row:
                 sequence = row["worker_sequence"] or worker_sequence + 1
@@ -200,8 +201,10 @@ class CaptureController(CaptureRequests):
                     return
                 sequence = record["remote_capture"].sequence if record else 0
                 command = self._command(identifier, sequence, row["cancel_requested"])
+                recovering_finish = bool(command and command["state"] in {"DELIVERING","UNKNOWN"}
+                    and command["request"]["operation"] == "finish" and command["age"] < CAPTURE_FINISH_TIMEOUT_SECONDS+5)
                 if row["cancel_requested"] or (record and (row["age"] >= row["request"]["max_wall_seconds"]
-                                                           or row["idle"] >= LEASE_SECONDS)):
+                                                           or row["idle"] >= LEASE_SECONDS and not recovering_finish)):
                     cancelled = row["cancel_requested"]
                     if record:
                         self.service._end(record, "cancelled" if cancelled else "expired",
@@ -218,7 +221,8 @@ class CaptureController(CaptureRequests):
                 if command is None:
                     return
                 ctx = issued_capture_command.set({"id":command["command_id"],"sequence":command["worker_sequence"],
-                                                  "replayed":command["state"] != "PENDING"})
+                                                  "replayed":command["state"] != "PENDING",
+                                                  "recovering_finish":recovering_finish})
                 try:
                     body = command["request"]
                     value = self.service.command(identifier, self.token(identifier), body["operation"], body.get("input"))

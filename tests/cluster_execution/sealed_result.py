@@ -4,7 +4,7 @@ from pathlib import Path
 from local_platform.cluster_execution.artifacts import canonical, file_identity, seal_outputs
 
 
-def sealed_probe_result(config, attempt, *, status='succeeded'):
+def sealed_probe_result(config, attempt, *, status='succeeded', output_files=None):
     identity = {key: attempt[key] for key in ('scope', 'run_id', 'attempt_id', 'fencing_token', 'pod_uid')}
     relative = Path(*(identity[key] for key in ('scope', 'run_id', 'attempt_id', 'pod_uid')))
     directory = Path(config.controller_output_root) / 'attempts' / identity['attempt_id'] / relative
@@ -13,6 +13,8 @@ def sealed_probe_result(config, attempt, *, status='succeeded'):
     result_file = directory / 'attempt-result.json'
     result_file.write_bytes(canonical(value))
     (directory / 'result.json').write_bytes(canonical(value['value']))
+    for name, contents in (output_files or {}).items():
+        (directory / name).write_bytes(canonical(contents))
     manifest = seal_outputs(directory, identity, max_bytes=1024**2)
     manifest_file = directory / 'artifact-manifest.json'
     manifest_file.write_bytes(canonical(manifest))

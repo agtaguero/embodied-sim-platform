@@ -37,8 +37,9 @@ def connect_domain(path, domain, *, rows=True, timeout=10, readonly=False):
         raise ValueError("Unregistered database domain")
     if selected_backend() == "postgresql":
         from .domain_postgres import DomainConnection
+        from .controller_lease import term_for
 
-        return DomainConnection(credential_path(), domain, readonly=readonly)
+        return DomainConnection(credential_path(), domain, readonly=readonly, controller_term=term_for(path))
     path = Path(path)
     if readonly:
         db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=timeout)

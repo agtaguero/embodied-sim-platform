@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import json
 import ssl
 from urllib.parse import quote
 
@@ -29,6 +30,7 @@ class KubernetesClient:
         self.api_url = _url(api_url)
         self.namespace = dns_label(namespace, "Kubernetes namespace")
         self.token_path = Path(token_path) if token_path else None
+        self.before_mutation = None
         self._owns_client = client is None
         if client is None:
             context = ssl.create_default_context(cafile=str(ca_path) if ca_path else None)
@@ -49,7 +51,7 @@ class KubernetesClient:
         if self._owns_client:
             self.client.close()
 
-    def _request(self, method, path, *, body=None, params=None, missing=False):
+    def _headers(self, method):
         headers = {"Accept": "application/json"}
         if self.token_path is not None:
             try:
@@ -61,6 +63,12 @@ class KubernetesClient:
             headers["Authorization"] = "Bearer " + token
         if method == "PATCH":
             headers["Content-Type"] = "application/merge-patch+json"
+        return headers
+
+    def _request(self, method, path, *, body=None, params=None, missing=False):
+        headers = self._headers(method)
+        if method in {"POST","PATCH","DELETE"} and self.before_mutation is not None:
+            self.before_mutation()
         try:
             response = self.client.request(method, self.api_url + path, json=body, params=params, headers=headers)
         except (httpx.NetworkError, httpx.TimeoutException) as exc:
@@ -131,7 +139,11 @@ class KubernetesClient:
         return self._request("PATCH", self._object(kind, name), body=body)
 
     def _list(self, path, label_selector):
+        return self._list_snapshot(path, label_selector)[0]
+
+    def _list_snapshot(self, path, label_selector):
         items, continuation = [], None
+        version = None
         while True:
             params = {"limit": "500"}
             if label_selector:
@@ -142,9 +154,45 @@ class KubernetesClient:
             if not isinstance(value.get("items"), list):
                 raise ClusterUnavailable("Kubernetes list response has no item array")
             items.extend(value["items"])
-            continuation = value.get("metadata", {}).get("continue")
+            metadata = value.get("metadata", {})
+            page_version = metadata.get("resourceVersion")
+            if version is not None and page_version != version:
+                raise ClusterUnavailable("Kubernetes list pages refer to different snapshots")
+            version = page_version
+            continuation = metadata.get("continue")
             if not continuation:
-                return items
+                return items, version
+
+    def managed_snapshot(self, kind):
+        if kind not in {"jobs","pods"}:
+            raise ValueError("Only managed Jobs and Pods can be watched")
+        items, version = self._list_snapshot(self._collection(kind), "execution.sim-platform.io/attempt")
+        if not isinstance(version,str) or not version:
+            raise ClusterUnavailable("Kubernetes list omitted its resourceVersion")
+        return items, version
+
+    def watch_managed(self, kind, version, *, seconds=5):
+        if kind not in {"jobs","pods"} or not version:
+            raise ValueError("A managed watch requires a collection and resourceVersion")
+        path = self._collection(kind)
+        params = {"watch":"true","resourceVersion":version,"timeoutSeconds":str(seconds),
+                  "allowWatchBookmarks":"true","labelSelector":"execution.sim-platform.io/attempt"}
+        try:
+            with self.client.stream("GET", self.api_url + path, params=params, headers=self._headers("GET"),
+                                    timeout=httpx.Timeout(seconds+2, connect=5)) as response:
+                if response.status_code != 200:
+                    raise KubernetesError("WATCH",path,response.status_code)
+                for line in response.iter_lines():
+                    if not line:
+                        continue
+                    event = json.loads(line)
+                    if not isinstance(event,dict) or not isinstance(event.get("object"),dict):
+                        raise ValueError("Invalid Kubernetes watch event")
+                    if event.get("type") == "ERROR":
+                        raise KubernetesError("WATCH", path,event["object"].get("code",500))
+                    yield event
+        except (httpx.HTTPError, ValueError) as exc:
+            raise KubernetesTransportUnavailable("Kubernetes watch stream was interrupted or invalid") from exc
 
     def list_nodes(self, *, label_selector=None):
         return self._list("/api/v1/nodes", label_selector)
