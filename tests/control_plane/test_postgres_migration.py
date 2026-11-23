@@ -158,13 +158,19 @@ def test_frozen_forward_restore_retains_post_cutover_task_receipts_and_artifacts
     from local_platform.app.factory import create_app
     from local_platform.migration.importer import activate, import_snapshot
     from local_platform.migration.materialize import materialize
-    from local_platform.migration.postgres_backup import backup, restore, resume
+    from local_platform.migration.postgres_backup import backup, restore, resume, tool_environment
     from local_platform.migration.reverse import freeze_target, reverse
     from local_platform.migration.snapshot import capture
     from local_platform.persistence.postgres import connect
 
     credential, _ = postgres_credentials
     source, vault, files = (tmp_path / name for name in ("seed", "vault", "active-files"))
+    monkeypatch.setenv("SIM_PLATFORM_WORKER_TOKEN", secrets.token_hex(24))
+    monkeypatch.setenv("PGPASSWORD", secrets.token_hex(24))
+    with tool_environment(credential) as env:
+        assert "SIM_PLATFORM_WORKER_TOKEN" not in env and "PGPASSWORD" not in env
+        assert env["PGSERVICE"] and env["PGSERVICEFILE"]
+    monkeypatch.delenv("PGPASSWORD")
     with TestClient(create_app(source)):
         pass
     manifest = capture(source, vault)

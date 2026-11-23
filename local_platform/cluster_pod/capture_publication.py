@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 def run_publication(invocation, context):
     from local_platform.generation.capture import CaptureService, code_identity
+    from local_platform.generation_control.records import GenerationRecords
     from local_platform.generation_control.service import GenerationService
     from local_platform.data_assets.dataset import read_json
     from local_platform.cluster_execution.pod import read_frozen_document
@@ -20,7 +21,7 @@ def run_publication(invocation, context):
     directory, root = context.output / 'capture', context.output / 'lineage'
     directory.mkdir(); root.mkdir()
     shutil.copytree(Path(invocation['capture_directory']), directory / 'output', symlinks=False)
-    generation = SimpleNamespace(root=root, datasets=context.output / 'datasets', lock=threading.RLock(),
+    generation = SimpleNamespace(root=root, records=GenerationRecords(root), datasets=context.output / 'datasets', lock=threading.RLock(),
         _families=lambda: dict(value['families']), _family_aliases=lambda: dict(value['aliases']))
     generation._merge_families = lambda additions: GenerationService._merge_families(generation, additions)
     generation._merge_aliases = lambda additions: GenerationService._merge_aliases(generation, additions)

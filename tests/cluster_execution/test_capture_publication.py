@@ -15,6 +15,7 @@ from local_platform.cluster_pod.capture_publication import run_publication
 from local_platform.data_assets.dataset import write_episode, iter_episodes
 from local_platform.native.content import canonical
 from local_platform.generation import capture as local
+from local_platform.generation_control.records import GenerationRecords
 
 
 def test_capture_freeze_stages_bytes_and_keeps_receipt(tmp_path, monkeypatch):
@@ -166,7 +167,7 @@ def test_capture_cancel_and_publication_share_terminal_decision(tmp_path, monkey
             blocked.set()
             assert resume.wait(3)
         linked.append(manifest['id'])
-    generation = SimpleNamespace(root=root, datasets=root / 'datasets', lock=threading.RLock(),
+    generation = SimpleNamespace(root=root, records=GenerationRecords(root), datasets=root / 'datasets', lock=threading.RLock(),
         dataset_assets=SimpleNamespace(reserve_families=reservations.append), _families=lambda: {}, _family_aliases=lambda: {},
         _merge_families=lambda value: value, _merge_aliases=lambda value: value, _link_dataset=link)
     service = local.CaptureService(SimpleNamespace(directory=tmp_path, cluster_execution=cluster,

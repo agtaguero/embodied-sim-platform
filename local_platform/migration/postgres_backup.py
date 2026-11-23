@@ -28,8 +28,13 @@ SCHEMAS = ("sim_platform", *("sim_" + name for name in DOMAIN_FILES))
 def tool_environment(credential):
     """libpq reads credentials from an owner-only file; neither argv nor the environment contains its contents."""
     options = conninfo_to_dict(Path(credential).read_text().strip())
+    names = ("PATH", "HOME", "LANG", "LC_ALL", "LC_MESSAGES", "LD_LIBRARY_PATH", "PGPASSFILE",
+             "PGSSLCERT", "PGSSLKEY", "PGSSLROOTCERT", "PGSSLCRL", "PGSSLCRLDIR", "PGSYSCONFDIR")
+    env = {name: os.environ[name] for name in names if name in os.environ}
     if set(options) == {"service"}:
-        yield dict(os.environ, PGSERVICE=options["service"])
+        if "PGSERVICEFILE" in os.environ:
+            env["PGSERVICEFILE"] = os.environ["PGSERVICEFILE"]
+        yield dict(env, PGSERVICE=options["service"])
         return
     if "service" in options or any("\n" in value or "\r" in value for value in options.values()):
         raise ValueError("Use a single libpq service name or explicit one-line libpq connection parameters")
@@ -40,7 +45,7 @@ def tool_environment(credential):
             stream.write("[platform_recovery]\n")
             for name, value in options.items():
                 stream.write(f"{name}={value}\n")
-        yield dict(os.environ, PGSERVICE="platform_recovery", PGSERVICEFILE=str(path))
+        yield dict(env, PGSERVICE="platform_recovery", PGSERVICEFILE=str(path))
 
 
 def pg_tool(name):

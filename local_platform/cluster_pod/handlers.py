@@ -435,6 +435,7 @@ def capture_catalog(invocation, context):
 def generation_publish(invocation, context):
     """Run array normalization/copy checks privately; final lineage stays on the controller."""
     import shutil
+    from local_platform.generation_control.records import GenerationRecords
     from local_platform.generation_control.service import GenerationService
     from local_platform.data_assets.dataset import read_json
     if set(invocation) != {"document", "job_directory"}:
@@ -443,7 +444,7 @@ def generation_publish(invocation, context):
     work = context.output / "job"
     shutil.copytree(invocation["job_directory"], work, symlinks=False)
     root = context.output / "lineage"; root.mkdir()
-    proxy = SimpleNamespace(root=root, datasets=context.output / "datasets", lock=threading.RLock(), dataset_assets=None,
+    proxy = SimpleNamespace(root=root, records=GenerationRecords(root), datasets=context.output / "datasets", lock=threading.RLock(), dataset_assets=None,
         _candidates=lambda _: value["candidates"], _job_dir=lambda _: work,
         _families=lambda: dict(value["families"]), _family_aliases=lambda: dict(value["aliases"]),
         _assert_capacity=lambda _: context.check(), job=lambda identifier: value["jobs"][identifier],
