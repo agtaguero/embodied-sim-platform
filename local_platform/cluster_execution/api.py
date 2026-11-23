@@ -46,12 +46,8 @@ def invoke(call, *args, internal=False, **kwargs):
         return call(*args, **kwargs)
     except ObservationPending as exc:
         raise HTTPException(425, str(exc), headers={"Retry-After": "1"}) from exc
-    except UploadTooLarge as exc:
-        raise HTTPException(413, str(exc)) from exc
-    except QueueFull as exc:
-        raise HTTPException(429, str(exc)) from exc
-    except AdmissionPaused as exc:
-        raise HTTPException(503, str(exc)) from exc
+    except (UploadTooLarge, QueueFull, AdmissionPaused) as exc:
+        raise HTTPException(exc.http_status, str(exc)) from exc
     except PodAlreadyBound as exc:
         raise HTTPException(409 if internal else 403, str(exc)) from exc
     except ResultConflict as exc:

@@ -4,6 +4,7 @@ from dataclasses import asdict, replace
 import hashlib
 import json
 import secrets
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -45,7 +46,18 @@ def test_import_zip_receipt_is_atomic_and_replayable_across_public_replicas(
         clients = []
         for replica in ("a", "b"):
             monkeypatch.setenv("SIM_PLATFORM_DATA", str(tmp_path / replica))
-            clients.append(stack.enter_context(TestClient(create_api())))
+            clients.append(stack.enter_context(TestClient(create_api(), raise_server_exceptions=False)))
+        if inspection == "shared":
+            volume = uuid4()
+            with connect(postgres_credentials[0]) as db:
+                db.execute("""INSERT INTO workstation_storage_guard(expected_uuid,stop_bytes,warn_bytes,heartbeat_seconds)
+                    VALUES(%s,100,200,120)""", (volume,))
+            paused = clients[0].post("/api/datasets/import", headers=headers, content=archive)
+            assert paused.status_code == 503 and paused.json()["detail"] == "STORAGE_ADMISSION_PAUSED"
+            with connect(postgres_credentials[0]) as db:
+                for table in ("tasks", "artifact_uploads", "input_reservations", "dataset_import_requests"):
+                    assert db.execute(f"SELECT count(*) FROM {table}").fetchone() == (0,)
+                db.execute("SELECT report_workstation_storage(%s,300)", (volume,))
         with ThreadPoolExecutor(2) as pool:
             posts = [pool.submit(client.post, "/api/datasets/import", headers=headers, content=archive) for client in clients]
             receipts = [post.result(timeout=15) for post in posts]

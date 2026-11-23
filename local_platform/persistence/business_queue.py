@@ -87,14 +87,17 @@ def public_submission():
 
 @contextmanager
 def admission_errors():
-    """Translate only the application SQLSTATEs raised by the domain's admission trigger."""
+    """Preserve admission statuses for raw domain SQL and ledger transactions."""
     from fastapi import HTTPException
     from psycopg import Error
+    from local_platform.cluster_execution.ledger.errors import AdmissionPaused, QueueFull, UploadTooLarge
 
     try:
         yield
+    except (AdmissionPaused, QueueFull, UploadTooLarge) as exc:
+        raise HTTPException(exc.http_status, str(exc)) from exc
     except Error as exc:
-        status = {"P0429": 429, "P0503": 503, "P0409": 409}.get(exc.sqlstate)
+        status = {"P0429": 429, "P0503": 503, "P0409": 409, "P0413": 413}.get(exc.sqlstate)
         if status is None:
             raise
         raise HTTPException(status, exc.diag.message_primary) from exc
