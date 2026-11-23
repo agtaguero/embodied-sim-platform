@@ -71,13 +71,16 @@ class BenchmarkWorkflow:
 
     def _save(self, value, *, require_existing=False):
         value = ResourceContent.model_validate(value).model_dump(mode='json')
-        identifier = 'res_benchmark_' + digest(value)
+        sha = digest(value)
+        identifier = 'res_benchmark_' + sha
         versions = self.resources.repository.versions(identifier)
         if versions:
             existing = next((row for row in versions if content(row) == value), None)
-            if existing is None:
+            if existing is not None:
+                return self.resources.get(identifier, existing['version_id'])
+            retired = self.resources.repository.deleted_content(identifier, sha)
+            if require_existing or retired is None or content(retired) != value:
                 raise HTTPException(409, '固定引用身份冲突')
-            return self.resources.get(identifier, existing['version_id'])
         if require_existing:
             raise HTTPException(409, '历史引用尚未登记，请重新检查当前资产来源')
         return self.resources._create(value, identifier)

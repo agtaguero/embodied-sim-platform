@@ -146,6 +146,29 @@ def test_component_revision_follows_selected_files_and_replays_existing_referenc
     assert amended["source"]["upstream_version"].startswith("installed-snapshot:")
 
 
+def test_reference_recreates_deleted_fixed_content_alongside_an_edited_version(workflow):
+    client, service, identifier, _ = workflow
+    plan, saved = plan_and_create(client, identifier)
+    asset = saved['asset']
+    modified = content(asset)
+    modified['name'] = 'Revised display name'
+    edited = service.resources.new_version(asset['resource_id'], asset['version_id'], modified)
+    service.resources.delete(asset['resource_id'], asset['version_id'])
+    with pytest.raises(HTTPException) as stale:
+        service._save(content(asset), require_existing=True)
+    assert stale.value.status_code == 409
+
+    endpoint = f'/api/benchmark-resources/libero/assets/{identifier}/references'
+    response = client.post(endpoint, json={'snapshot_sha256': plan['snapshot_sha256']})
+    assert response.status_code == 201, response.text
+    replacement = response.json()['asset']
+    assert replacement['resource_id'] == asset['resource_id']
+    assert replacement['version_id'] not in (asset['version_id'], edited['version_id'])
+    assert replacement['content_sha256'] == asset['content_sha256']
+    assert service.resources.get(edited['resource_id'], edited['version_id']) == edited
+    assert client.post(endpoint, json={'snapshot_sha256': plan['snapshot_sha256']}).json()['asset'] == replacement
+
+
 def test_reference_freezes_original_and_derived_bytes_and_reuses_identity(workflow):
     client, service, identifier, source = workflow
     plan, saved = plan_and_create(client, identifier)

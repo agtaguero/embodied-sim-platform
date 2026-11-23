@@ -99,6 +99,15 @@ class ResourceRepository:
                                    [*args, page_size, (page - 1) * page_size])
             return [json.loads(row[0]) for row in rows], total
 
+    def deleted_content(self, resource_id, content_sha256):
+        with self.lock:
+            row = self.db.execute(
+                "SELECT document FROM resource_deletions WHERE json_extract(document,'$.resource.resource_id')=? "
+                "AND json_extract(document,'$.resource.content_sha256')=? ORDER BY created_at DESC LIMIT 1",
+                (resource_id, content_sha256),
+            ).fetchone()
+            return json.loads(row[0])["resource"] if row else None
+
     def next_revision(self, resource_id):
         row = self.db.execute("SELECT next_revision FROM resources WHERE id=?", (resource_id,)).fetchone()
         return row[0] if row else 1

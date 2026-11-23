@@ -43,6 +43,21 @@ def test_api_role_inspects_mjcf_and_reads_geometry(api, api_domain_role):  # noq
     assert client.get(route(record)).json()["items"][0] == report
 
 
+def test_api_role_reads_the_deleted_fixed_version_from_its_journal(api, api_domain_role):  # noqa: F811
+    from local_platform.resources.service import content
+
+    client, resources, _, _ = api
+    assert resources.repository.db.execute("SELECT current_user").fetchone()[0] == api_domain_role
+    original = create(client)
+    revision = content(original)
+    revision["name"] = "Edited resource"
+    edited = resources.new_version(original["resource_id"], original["version_id"], revision)
+    resources.delete(original["resource_id"], original["version_id"])
+    retired = resources.repository.deleted_content(original["resource_id"], original["content_sha256"])
+    assert retired["version_id"] == original["version_id"] and content(retired) == content(original)
+    assert resources.repository.deleted_content(original["resource_id"], edited["content_sha256"]) is None
+
+
 @pytest.mark.native
 def test_api_role_records_native_sample_and_trial(system, api_domain_role):
     pytest.importorskip("mujoco")
