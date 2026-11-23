@@ -287,9 +287,8 @@ def test_matching_loads_deployment_policy_without_octo(tmp_path, monkeypatch):
 
 
 def test_default_matching_page_does_three_reads_without_a_lifecycle_lock(fixture, monkeypatch):
-    import sqlite3
     from time import perf_counter
-    from local_platform.native import listing
+    from local_platform.persistence import domain
 
     _, service, *_ = fixture
     protocol = get_protocol(module.matching.PROTOCOL)
@@ -304,9 +303,10 @@ def test_default_matching_page_does_three_reads_without_a_lifecycle_lock(fixture
         service.service.create(payload, _prepared=prepared)
 
     queries = []
-    connect = sqlite3.connect
-    def traced(*args, **kwargs):
-        db = connect(*args, **kwargs)
+    connect = domain.connect_domain
+    def traced(path, name, *, readonly):
+        assert name == "runs" and readonly
+        db = connect(path, name, readonly=readonly)
         db.set_trace_callback(queries.append)
         return db
 
@@ -314,7 +314,7 @@ def test_default_matching_page_does_three_reads_without_a_lifecycle_lock(fixture
         def __enter__(self):
             pytest.fail("list held the lifecycle mutation lock")
 
-    monkeypatch.setattr(listing.sqlite3, "connect", traced)
+    monkeypatch.setattr(domain, "connect_domain", traced)
     monkeypatch.setattr(service.lifecycle, "lock", ForbiddenLock())
     monkeypatch.setattr(service.service, "get", lambda *a: pytest.fail("list rebuilt a detail"))
     started = perf_counter()
