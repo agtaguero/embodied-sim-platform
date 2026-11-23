@@ -1,0 +1,90 @@
+{
+  "schema_version": "kubernetes-e03-validation.v1",
+  "date": "2026-11-23",
+  "branch": "codex/k8s-e03-migration",
+  "baseline_commit": "f2ff431c020b34adc12f43dd962392b1014552bb",
+  "implementation_commit": "70a8ad7d2a8bbe79bfbff2af0572e3f719c55fb9",
+  "tested_commit": "22e1570cad920ad71efa0e67df53da4fd442e7bb",
+  "runtime_fix_commit": "f131eeab26b917fc1c4540ca2f2a91a60780b9d4",
+  "environment": "Private SQLite roots, PostgreSQL 16.15 on owner-only Unix sockets, TCP disabled, psycopg 3.3.9, control Python 3.10.12. Tests created independent databases and synthetic data. Kubernetes responses were simulated.",
+  "schema": {
+    "001_remote_attempts.sql": "603173835bb50c39f4761b7d4484ff9e719d8c164400cd0f3f52787fa044fc1e",
+    "002_tasks.sql": "5cb0c290093dac55cda7d6cf462bd2517e531f8fe2025e7a1bebae26e4ac76e1",
+    "003_domain_catalog.sql": "ddf3df3b5812f6e6cfc623539018ed67828012e59fdd523928c41d9ea6310086"
+  },
+  "observations": [
+    {
+      "case": "Controlled SQLite-to-PostgreSQL cutover and reverse into another SQLite root",
+      "domains": 9,
+      "tables": 95,
+      "rows": 21,
+      "retained_files": 4,
+      "retained_bytes": 3902,
+      "readback": "Stable family/version, validation qualification, dataset/episode bytes, resource version and digest. HTTP query after a new PostgreSQL write and application restart. Both historical and post-cutover writes recovered, original source remained frozen."
+    },
+    {
+      "case": "Existing native execution records, with a simulated ManiSkill worker",
+      "domains": 3,
+      "tables": 15,
+      "rows": 10,
+      "retained_files": 3,
+      "retained_bytes": 1478,
+      "readback": "Original Run, native stream identity and attempt/metric relations retrieved after cutover. This exercises persisted native semantics with a software fixture."
+    },
+    {
+      "case": "Frozen PostgreSQL backup, fresh database restore, admission resume",
+      "readback": "Real pg_dump/pg_restore, database rows, sequences and files. Changed content blocked restore or resume. A simulated orphan Kubernetes object blocked reopening until the namespace inventory was clear. New structured task receipts precluded a lossy return to SQLite."
+    },
+    {
+      "case": "Interrupted import and pre-activation abort",
+      "readback": "A committed import unit was reused, changed source bytes were rejected. Abort reopened only the matching legacy source."
+    },
+    {
+      "case": "Retired execution and credentials",
+      "readback": "History was retrievable via public HTTP. Old worker secrets were excluded, imported attempts could not reissue the bearer credential, and new attempt fencing advanced."
+    },
+    {
+      "case": "Generation normal HTTP entry points",
+      "readback": "PostgreSQL held plan, job, key and published records through the existing service; the test verified the absence of local job/key JSON authorities."
+    }
+  ],
+  "commands": [
+    {
+      "command": "bash scripts/dev/test_postgres.sh",
+      "result": "19 passed, 1 Starlette deprecation warning in 20.18 seconds, in the isolated CI database runner."
+    },
+    {
+      "command": "python -B -m local_platform.migration (snapshot, import, hydrate, activate, freeze, restore-legacy)",
+      "result": "Exercised the CLI subcommands on a new fixture with f131eeab26b917fc1c4540ca2f2a91a60780b9d4 explicitly recorded in the snapshot. Nine domain databases, 95 tables checked on import and reverse. Family creation returned HTTP 201 on both sides of the switch. A subsequent HTTP 200 read recovered both stable IDs."
+    },
+    {
+      "command": ".venv/bin/python -B -m pytest -p no:cacheprovider -q -rs tests/cluster_execution/test_capture_publication.py tests/cluster_execution/test_pod_worker.py tests/control_plane/test_child_environment.py tests/control_plane/test_legacy_execution_capacity.py tests/control_plane/test_postgres_migration.py",
+      "result": "82 passed, 1 warning in 23.74 seconds."
+    },
+    {
+      "command": ".venv/bin/python -B -m pytest -p no:cacheprovider -q -rs --tb=short tests",
+      "result": "9357 passed, 1 skipped, 3 warnings in 703.77s (0:11:43)",
+      "skips": [
+        "SKIPPED [1] tests/native_execution/test_libero_metric_reference.py:12: Complete LIBERO metric test needs the dedicated native environment"
+      ]
+    },
+    {
+      "command": ".runtimes/envs/libero/bin/python -B -m pytest --noconftest -p no:cacheprovider -q -rs tests/native_execution/test_libero_metric_reference.py",
+      "result": "2 passed, 14 upstream warnings in 1.09 seconds. Synthetic metric inputs in the dedicated environment."
+    },
+    {
+      "command": "bash scripts/dev/static_checks.sh",
+      "result": "Ruff passed, 63 Markdown documents, zero broken links or evidence metadata errors."
+    }
+  ],
+  "diagnostics": [
+    "The initial full run was stopped after observing failures. A separate cluster run reproduced four failures with 168 passes; generation and capture Pod handlers needed their private local GenerationRecords. The control-plane run reproduced one failure with 487 passes: PostgreSQL recovery tools inherited the whole parent environment. The fix passes a purpose-specific set of variables and keeps secrets in restricted files.",
+    "A scoped legacy fence test did not independently reproduce an additional failure seen in the interrupted run. The scoped gate and the final complete run include all of its parameter cases.",
+    "The full run on the runtime fix recorded 9,356 passes, one failure and one skip. It exposed an outdated Simpler test probe for the SQLite module previously imported by the native listing. The gate now instruments the actual read-only domain snapshot connection, still prohibiting the lifecycle lock and counting the executed SQL. On 25 executions of 744 streams each it observed three SELECTs in 0.030 seconds; the case passed in 2.79 seconds."
+  ],
+  "limits": [
+    "No production database, production storage, hardware cluster, physical GPU or multi-host failure was exercised. These records concern isolated migration and software behavior.",
+    "This stage preserves source qualifications; migrating historical records does not qualify a new image, runtime or hardware profile. New PostgreSQL task state that the legacy schema cannot express requires forward restore.",
+    "The evidence commit only adds this record and the design audit link. Application sources are bound to tested_commit."
+  ]
+}

@@ -102,3 +102,6 @@ E02 在独立 PostgreSQL 16 实例上验证了远程调用的队列额度、事�
 
 领域数据可以在停写后切换到 PostgreSQL。运行、历史模型资格、数据资产、资源引用、生成计划与作业
 保留原业务身份。切换、回迁及独立数据库恢复命令见[本地开发指南](../guides/local-development.md#在隔离实例演练领域数据切换)。
+
+E03 在隔离的 PostgreSQL 16 和 SQLite 数据根完成了迁移、回迁及前向恢复演练。九库 95 表的核对、
+HTTP 读回、恢复故障与未覆盖范围见[E03 验证记录](../validation/validation-kubernetes-e03-20261123.json)。
