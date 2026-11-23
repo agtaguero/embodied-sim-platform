@@ -232,6 +232,41 @@ def test_urdf_dependency_namespace_and_budget(tmp_path):
         visual_bundle(tmp_path, asset, '/asset')
 
 
+def test_collada_mesh_uses_mesh_budget_and_tracks_image_dependencies(tmp_path):
+    write(tmp_path / 'robot.urdf', '<robot><mesh filename="link.dae"/></robot>')
+    dae = (b'<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema">'
+           b'<library_geometries><float_array>' + b'0 ' * (2 * 1024**2)
+           + b'</float_array></library_geometries><library_images><image>'
+           b'<init_from>paint.png</init_from></image></library_images></COLLADA>')
+    write(tmp_path / 'link.dae', dae)
+    write(tmp_path / 'paint.png', b'paint')
+    asset = {'path': 'robot.urdf', 'format': 'urdf'}
+    result = visual_bundle(tmp_path, asset, '/asset')
+    rows = {row['path']: row for row in result['files']}
+    assert set(rows) == {'robot.urdf', 'link.dae', 'paint.png'}
+    assert rows['link.dae']['size_bytes'] == len(dae)
+    assert rows['link.dae']['sha256'] == hashlib.sha256(dae).hexdigest()
+    write(tmp_path / 'link.dae', '<!DOCTYPE COLLADA><COLLADA/>'.encode('utf-16'))
+    with pytest.raises(ValueError):
+        visual_bundle(tmp_path, asset, '/asset')
+
+
+def test_catalog_identifies_the_xml_root_after_comments(tmp_path):
+    from local_platform.benchmark_resources.catalog import AssetRoot, inventory
+
+    write(tmp_path / 'long.xml', b'<!--' + b'x' * 70000 + b'--><mujoco/>')
+    write(tmp_path / 'short.xml', '<mujoco><worldbody/></mujoco>')
+    write(tmp_path / 'other.xml', '<!-- example <mujoco --><materials/>')
+    write(tmp_path / 'wrong.xml', '<mujoco_export/>')
+    write(tmp_path / 'utf16.xml', '<mujoco/>'.encode('utf-16'))
+    write(tmp_path / 'doctype.xml', '<!DOCTYPE mujoco><mujoco/>')
+    write(tmp_path / 'malformed.xml', '<!-- unfinished')
+    (tmp_path / 'alias.xml').symlink_to(tmp_path / 'short.xml')
+    entries, status, _ = inventory(AssetRoot('samples', 'fixtures', tmp_path))
+    assert status == 'installed'
+    assert entries == ['long.xml', 'short.xml', 'utf16.xml']
+
+
 def test_wavefront_bundle_parses_only_dependency_directives(tmp_path, monkeypatch):
     from local_platform.benchmark_resources import files as visual
 

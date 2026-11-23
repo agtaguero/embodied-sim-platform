@@ -19,6 +19,7 @@ import zipfile
 from fastapi import HTTPException
 
 from .catalog import FILE_FORMATS
+from .model_xml import MODEL_XML_BYTES, collada_images
 
 MAX_FILE = 32 * 1024**2
 MAX_BUNDLE = 128 * 1024**2
@@ -79,7 +80,7 @@ def dependency(entry, value, directory=''):
 
 
 def xml_document(raw):
-    if len(raw) > 4 * 1024**2 or b'<!DOCTYPE' in raw.upper() or b'<!ENTITY' in raw.upper():
+    if len(raw) > MODEL_XML_BYTES or b'<!DOCTYPE' in raw.upper() or b'<!ENTITY' in raw.upper():
         raise ValueError('模型 XML 超限或包含外部实体')
     try:
         return ET.fromstring(raw)
@@ -138,11 +139,7 @@ def visual_bundle(root, asset, base_url, *, obj_materials=True, contents=None):
         if suffix in {'.xml', '.urdf'}:
             refs = xml_dependencies(entry, xml_document(raw))
         elif suffix == '.dae':
-            document = xml_document(raw)
-            for image in document.iter('{http://www.collada.org/2005/11/COLLADASchema}image'):
-                value = image.find('{http://www.collada.org/2005/11/COLLADASchema}init_from')
-                if value is not None and value.text:
-                    refs.append(dependency(entry, value.text.strip()))
+            refs.extend(dependency(entry, image) for image in collada_images(raw))
         elif obj_materials and suffix in {'.obj', '.mtl'}:
             refs.extend(wavefront_dependencies(entry, raw))
         elif suffix == '.glb':

@@ -12,9 +12,11 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import time
 
 from fastapi import HTTPException
+from .model_xml import has_mujoco_root
 
 ROOT = Path(__file__).resolve().parents[2]
 BENCHMARKS = {
@@ -89,7 +91,7 @@ def inventory(root):
     if not root.path.is_dir():
         return [], 'missing', '安装目录不存在'
     started = time.monotonic()
-    for directory, dirs, files in os.walk(root.path, followlinks=False):
+    for directory, dirs, files, directory_fd in os.fwalk(root.path, follow_symlinks=False):
         dirs[:] = sorted(name for name in dirs if not name.startswith('.') and
                          not (Path(directory) / name).is_symlink())
         for name in sorted(files):
@@ -102,8 +104,9 @@ def inventory(root):
                 continue
             relative = path.relative_to(root.path).as_posix()
             if suffix == '.xml':
-                with path.open('rb') as stream:
-                    if b'<mujoco' not in stream.read(512):
+                fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory_fd)
+                with os.fdopen(fd, 'rb') as stream:
+                    if not stat.S_ISREG(os.fstat(fd).st_mode) or not has_mujoco_root(stream):
                         continue
             paths.append(relative)
             if suffix in MODEL_FORMATS:
