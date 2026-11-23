@@ -11,24 +11,15 @@
 
 审计基点（下一轮从这个提交之后开始；只修改本页的提交不计为新提交）：
 
-reviewed-through: 25c15c1f4d831c032d4b1f360983c21ed8f24804
+reviewed-through: 1d66e2475c9452927277b9cea2b82f6c36250a4c
 
 ## 集群执行与持久化
 
 | ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
 | --- | --- | --- | --- | --- | --- |
-| R-01 | 重要 | 代码核对 | `local_platform/cluster_execution/runner.py:316` `begin()` | 恢复已入队子任务时用 `expected != spec` 比较；`profile.snapshot()` 中 `command`/`handlers` 是 tuple，库中 spec 是 list，v2 profile 永远不相等。编排器故障切换后，这类业务调用抛 AttemptFenced 失败，而不是接管已有子任务。 | `f2ff431c..37dfd3a4` |
-| R-02 | 重要 | 代码核对 | `local_platform/persistence/access.py:106` `grant_controller_role` | 没有授予 `business_slots(text,integer,boolean)` 和 `expire_domain_business_source(uuid)` 的 EXECUTE，两者都对 PUBLIC 收回了权限。控制器在 `business_queue.py` 直接调用前者；已授权的 `expire_business_source` 不是 SECURITY DEFINER，又会转调后者。拆分部署下多子任务预留、批量领取和队列过期都报 InsufficientPrivilege。 | `f2ff431c..37dfd3a4` |
-| R-03 | 重要 | 代码核对 | `local_platform/app/orchestrator.py:156,171` `recover()`/`run()` | 接管要求所有尝试都协调成功。任一尝试持续失败（如 PriorityClass 或节点标签变化导致 ClusterUnavailable）或处于退避时，新主节点永远停在恢复循环，领域控制器、watch 和新任务准入都不启动。 | `f2ff431c..37dfd3a4` |
-| R-04 | 重要 | 代码核对 | `local_platform/cluster_execution/service.py:78-91` `reconcile_once` | 队列维护、截止时间执行和新任务准入在同一个 try 里，任一行维护出错就跳过后两步：租约和运行截止时间不再执行，也不再绑定排队任务。 | `f2ff431c..37dfd3a4` |
-| R-05 | 重要 | 代码核对 | `local_platform/cluster_execution/ledger/attempt_store.py:225` `cancel()` | 结果已提交（SUCCEEDED）时，`tasks.cancel` 抛 `RESULT_ALREADY_COMMITTED`。崩溃恢复路径（采集 `_recover`、外部验收 start/cancel、`close`）调用 `executor.cancel` 会中止服务启动；SQLite 版对已结束的尝试不报错。 | `14d27f89..f2ff431c` |
-| R-06 | 重要 | 代码核对 | `local_platform/cluster_execution/ledger/postgres_attempts.py:53` | 启动时只建立一个 psycopg 连接，没有断线检测、重连或连接池。数据库重启或主备切换后，所有回调和 reconcile 持续报 OperationalError，直到进程重启。 | `14d27f89..f2ff431c` |
 | R-07 | 重要 | 代码核对 | `local_platform/generation/cluster_capture.py:289` | 采集数据集最终发布仍用进程内的 `store.lock`，没有用 `handle.ownership_guard()`。多个控制器共享 PostgreSQL 时，另一会话提交的取消可能落在 `assert_current()` 与 rename 之间，已取消任务的数据集仍被发布。 | `14d27f89..f2ff431c` |
 | R-08 | 重要 | 推断 | `local_platform/cluster_execution/executor.py:466` `_observe_for_callback` | `_validate_placement` 的瞬时 ClusterUnavailable 被记成“Pod 当前不可用”，`start_worker` 随即返回不可重试的 403，健康的 worker 被永久拒绝。 | `f2ff431c..37dfd3a4` |
-| R-09 | 重要 | 代码核对 | `local_platform/cluster_execution/executor.py:542` `reconcile()` | 已提交的尝试总是先调用 `get_job()`，再看 `cleanup_complete`。Kubernetes API 整体不可用时，即使账本已记录回收，前台 `wait()` 也会因传输错误失败。 | `14d27f89..f2ff431c` |
 | R-10 | 重要 | 代码核对 | `local_platform/cluster_execution/artifact_store/repository.py:158` `open_upload` | 同一 (actor, key) 的旧上传会话不论状态和是否过期都直接返回，而 key 由内容派生。一次中断或超过 `upload_seconds` 的上传之后，相同内容的提交、重试和资源 blob 上传永远报 `UPLOAD_CLOSED_OR_EXPIRED`。 | `f2ff431c..37dfd3a4` |
-| R-11 | 重要 | 推断 | `local_platform/app/public_dispatch.py:67` `wait` | 任务一进入 RECOVERY_REQUIRED 就报错，但停止原因是 `STOP_AFTER_COMPLETE`/`FINALIZE_DEADLINE` 时这个状态是暂时的，编排器之后仍会提交结果。同步请求（如数据集下载）报失败，任务却以 SUCCEEDED 结束。 | `f2ff431c..37dfd3a4` |
-| R-12 | 重要 | 代码核对 | `local_platform/persistence/migrations/010_controller_leases.sql:18` | 每次加栅栏的写入都对租约行持有 FOR SHARE 直到事务结束；续租需要 FOR UPDATE，超时为半个租期（约 7.5 s）。长事务会导致续租超时、任期被撤销和不必要的主备切换。 | `f2ff431c..37dfd3a4` |
 | R-13 | 重要 | 推断 | `apps/web/src/shared/api.ts:299` | 幂等键只在成功响应后清除，服务端（`capture_requests.py:82`）按键回放失败结果。采集创建失败（如 409 QUEUE_DEADLINE）后，同一标签页用相同参数重试，永远得到同一个错误。 | `f2ff431c..37dfd3a4` |
 | R-14 | 重要 | 代码核对 | `local_platform/cluster_execution/store.py:31` `AttemptStore.__init__` | 只有 SQLite 后端会创建数据目录。PostgreSQL 模式下数据根是全新路径时，`ClusterExternalModels` 的 `mkdir(exist_ok=True)`（不带 `parents`）先失败，应用无法启动；后果为推断。 | `14d27f89..f2ff431c` |
 | R-15 | 次要 | 代码核对 | `local_platform/cluster_execution/ledger/attempt_store.py:213` `request_cancel` | 返回的是 `tasks.cancel` 的 CANCELLING/revision n 回执，随后 `_cancel_attempt` 又把任务改成 CANCELLED/n+1；客户端拿回执里的 revision 继续操作会冲突。 | `14d27f89..f2ff431c` |
@@ -39,43 +30,33 @@ reviewed-through: 25c15c1f4d831c032d4b1f360983c21ed8f24804
 | R-20 | 次要 | 推断 | `local_platform/app/public_dispatch.py:136` `serialize_domain_commands` | 每个带幂等键的 POST 都新开一个 PostgreSQL 连接（包括采集每 50 ms 一次的 step 和心跳），并在整个请求期间占用，最长 45–90 s。 | `f2ff431c..37dfd3a4` |
 | R-21 | 次要 | 代码核对 | `local_platform/cluster_execution/store.py:134` | SQLite 也改用 `INSERT ... RETURNING`，需要 SQLite ≥ 3.35，只在链接旧系统 SQLite 时出错。 | `14d27f89..f2ff431c` |
 | R-22 | 次要 | 代码核对 | `scripts/dev/test_postgres.sh:11` | `test -x a && test -x b` 中前一个失败时，`set -e` 不会退出，前置检查等于没做。 | `14d27f89..f2ff431c` |
-| R-52 | 重要 | 代码核对 | `local_platform/cluster_execution/artifact_store/cache.py:41` `limits()` | 对象缓存的容量取 min（临时存储上限, cacheSize），Helm 默认两者都是整个 Pod 的 4Gi，高水位为其 85%；同一卷和同一 Pod 预算里的 `/state/platform`、`/state/home`、`/tmp` 等占用不计入，空闲空间读的又是节点文件系统。缓存涨到约 3.4Gi 时，整个 Pod 超过 4Gi，被 kubelet 驱逐。 | `37dfd3a4..25c15c1f` |
-| R-53 | 重要 | 代码核对 | `local_platform/cluster_execution/artifact_store/cache.py:103` `release_space` | 声明大小超过缓存高水位的 revision 每次都报 ENOSPC，准入时也不比较 profile 的输出预算与缓存容量。这类尝试跑完后在每轮 `awaiting_publication` 都校验失败，直到超过收尾截止时间，GPU 时间白白耗掉。 | `37dfd3a4..25c15c1f` |
-| R-54 | 重要 | 代码核对 | `local_platform/persistence/controller_lease.py:88` `_authority_open` / `local_platform/migration/reverse.py:27` `freeze_target` | 竞选和续租在 statement_timeout（默认约 7.5 s）下对 `domain_authority` 加 FOR SHARE；`freeze_target` 先持有该行的 FOR UPDATE 扫描排空表，最后才检查在线租约。被拒绝的冻结操作也会阻塞主节点续租直至超时，导致任期被撤销；备节点 `campaign()` 抛 QueryCanceled 使进程退出。 | `37dfd3a4..25c15c1f` |
-| R-55 | 次要 | 推断 | `local_platform/cluster_execution/runner.py:63` `VerifiedRemoteResult` | 没有任何地方调用 `close()`，类也不是上下文管理器；缓存 pin 只在对象被垃圾回收时释放。被闭包、traceback 或引用环留住时，revision 一直被占用，后续大校验报 ENOSPC。 | `37dfd3a4..25c15c1f` |
-| R-56 | 次要 | 推断 | `local_platform/cluster_execution/artifact_store/cache.py:100` `release_space` | 下载中条目按完整预留大小计入 pending，而已写入 staging 的字节又已从实际空闲空间里扣掉，同一份占用被算了两次。接近容量时并发下载会误报 ENOSPC。 | `37dfd3a4..25c15c1f` |
-| R-57 | 次要 | 推断 | `local_platform/cluster_execution/artifact_store/cache.py:82` `adopt_existing` | 缓存根目录下任何不符合 `<uuid>@<正整数>` 的非点开头条目（如独立卷上的 `lost+found`）都会让每次 pin 抛 ValueError，该副本上所有对象校验都失败。 | `37dfd3a4..25c15c1f` |
-| R-58 | 次要 | 推断 | `local_platform/cluster_execution/artifact_store/cache.py:62` | 崩溃留下的 `.new-*`、旧版本留下的 `.materialize-*` 临时目录不会被清理，也不计入水位，长期占用有上限的缓存卷。 | `37dfd3a4..25c15c1f` |
+| R-55 | 次要 | 代码核对 | `local_platform/data_assets/published.py:154`（1d66e247） | `VerifiedRemoteResult` 已改为上下文管理器，编排器也会关闭它；但这里取得结果后从不关闭，缓存 pin 只在对象被垃圾回收时释放。被闭包、traceback 或引用环留住时，revision 一直被占用，后续大校验报 ENOSPC。 | `37dfd3a4..25c15c1f` |
+| R-57 | 次要 | 代码核对 | `local_platform/cluster_execution/artifact_store/cache.py:113` `adopt_existing`（1d66e247） | `lost+found` 已跳过，但缓存根目录下的普通文件、符号链接，或不符合 `<uuid>/<正整数>` 的目录，仍会让每次 pin 抛 ValueError，该副本上所有对象校验失败；导入流程还会因此被判为永久失败（见 R-70）。 | `37dfd3a4..25c15c1f` |
+| R-64 | 重要 | 代码核对 | `local_platform/cluster_execution/display_probes.py:59` `observe()` | 成功的显示检查超过 `max_age` 后，`start=True` 会重新排队一个探针并返回这个尚无结果的 QUEUED 任务，丢掉上次结果。采集选项 `max_age=60`，创建采集时也读同一目录：每分钟有一段时间所有配方都显示不可用，创建采集返回 409；导出选项同样会在 TTL 后把 LeRobot 显示为不可用，并且每次打开页面都启动新的 Kubernetes Job。 | `25c15c1f..1d66e247` |
+| R-65 | 重要 | 代码核对 | `local_platform/app/public_dispatch.py:62` `wait` | FAILED 任务的结果带 `artifact_ref` 时，要等编排器记录已校验的诊断才返回。如果校验一直失败（结果文件不合规、S3 版本缺失、缓存出错），`awaiting_publication` 每轮重试，`timeout=None` 的等待方永远不返回，用户取消也无效。 | `25c15c1f..1d66e247` |
+| R-66 | 重要 | 推断 | `local_platform/cluster_execution/artifact_store/garbage.py:51` | 已校验的失败诊断一直保留，从不丢弃，`release_project_upload` 只退还 DISCARDED 上传的额度。有配额的项目里，每次失败尝试的输出字节永久占用配额，对象存储无限增长，最终新上传报 `PROJECT_STORAGE_LIMIT`。 | `25c15c1f..1d66e247` |
+| R-67 | 重要 | 代码核对 | `local_platform/cluster_execution/ledger/postgres_attempts.py:103` `transaction` | 存储暂停和项目配额错误被转换成 `AdmissionPaused`/`UploadTooLarge`/`QueueFull`（RuntimeError 子类），而领域调用方外层的 `admission_errors()`（`business_queue.py:89`）只转换 psycopg.Error。磁盘低于停止水位或配额用尽时，提交生成任务或异步导入数据集返回 500，而不是 503/413/429。 | `25c15c1f..1d66e247` |
+| R-68 | 重要 | 推断 | `local_platform/cluster_execution/artifact_store/cache.py:131` `adopt_existing` | 接管旧缓存条目时按实际分配块数加 7 个块记录占用；稀疏文件或开了压缩的文件系统（btrfs/ZFS）上，这可能小于逻辑大小，`release_space` 扫描到它时抛 ValueError（不是 ENOSPC，不会回退到 SealedFiles），该副本之后所有远程结果校验都失败。 | `25c15c1f..1d66e247` |
 
 ## 迁移恢复、观测与原生挂载
 
 | ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
 | --- | --- | --- | --- | --- | --- |
-| R-59 | 重要 | 复现 | `local_platform/app/split_api.py:104` `mount_request_metrics` | 新增的 API `/metrics` 受 TrustedHostMiddleware 约束（只允许 localhost 和配置的 `allowedHosts`）。Prometheus 按 Pod IP 抓取时 Host 是 `<podIP>:8080`，返回 400，API 没有请求指标；改抓 Service 主机名又会把多副本计数混在一起。 | `37dfd3a4..25c15c1f` |
-| R-60 | 重要 | 代码核对 | `local_platform/migration/postgres_backup.py:111` `check_catalogue` | 仍接受 v1 恢复点，但 v1 报告没有 `object_revisions`；而且检查发生在 `pg_restore` 之后（第 200 行先恢复，第 226 行才检查）。有上传对象的实例用 v1 恢复点恢复时，空目标库已被写入后才报“未覆盖全部冻结对象版本”。 | `37dfd3a4..25c15c1f` |
-| R-61 | 重要 | 代码核对 | `local_platform/migration/object_recovery.py:43` `verify_versions` | 未显式传对象存储凭据时，回退使用 `SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE`，运维 shell 里它通常指向生产源桶。restore/resume 会拿错误的存储核对版本并激活恢复库，之后下载和重新物化都会失败。 | `37dfd3a4..25c15c1f` |
-| R-62 | 次要 | 复现 | `local_platform/app/orchestrator_metrics.py:17`、`local_platform/app/api_metrics.py:67` | 指标值用 `:g` 格式化，只保留 6 位有效数字：字节类 gauge 变成 `3.65072e+09`；累计值超过 1e6 后（如响应耗时总和）只能以 10 s 为步长增长，rate 查询结果失真。 | `37dfd3a4..25c15c1f` |
 | R-63 | 次要 | 推断 | `local_platform/native/model_mount.py:9` `frozen_model_root` | 判断从 `if not location` 改成了 `if location is None`：`SIM_PLATFORM_FROZEN_MODEL_ROOT=""` 现在直接报错，而不是视为未挂载；ManiSkill 的 BOOTSTRAP shell 仍把空值当作未设置，两边行为不一致。 | `37dfd3a4..25c15c1f` |
 
 ## Benchmark 资源浏览与场景组合
 
 | ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
 | --- | --- | --- | --- | --- | --- |
-| R-23 | 重要 | 代码核对 | `local_platform/benchmark_resources/service.py:132` `previews()` | 只按 benchmark 和 task 过滤，把这个任务的模型评测、批量和协议运行都当作“预览”列出；“取消预览”（`BenchmarkResourceBrowser.tsx:237`）会取消正在进行的模型评测，评测期间预览按钮也一直不可用。 | `5d2e7feb..14d27f89` |
 | R-24 | 重要 | 代码核对 | `local_platform/benchmark_resources/workflow_api.py:23,30` | `xml_document` 抛出的 `ParseError`（属于 SyntaxError）没有被捕获，模型 XML 写坏时 reference-plan 和 references 返回 500 而不是 422。 | `5d2e7feb..14d27f89` |
 | R-25 | 重要 | 代码核对 | `apps/web/src/features/resources/benchmark-visuals.ts:287,308` | 用 `[meshdir, file].join('/')` 拼路径，`meshdir="meshes/"` 时得到 `meshes//x.stl`（WHATWG URL 保留空路径段）；后端用 `normpath`，两边对不上，MJCF 预览报“模型依赖缺失”。 | `5d2e7feb..14d27f89` |
 | R-26 | 重要 | 推断 | `local_platform/benchmark_resources/workflow.py:80` `_save` | 内容摘要作资源 id；这个 id 下已有版本、但没有一个内容相同时返回 409。资产编辑出新版本并删除原版本后，再引用同一资产（包括共享的 goal 和地面支撑件）会一直失败。 | `5d2e7feb..14d27f89` |
 | R-27 | 重要 | 代码核对 | `local_platform/benchmark_resources/files.py:118` | OBJ/MTL 按严格 UTF-8 解码，并对每行执行 `shlex.split`。遇到非 UTF-8 字节、名字里有单引号或反斜杠路径，整个依赖打包和引用检查都失败；大 OBJ 每次请求还要好几秒。 | `5d2e7feb..14d27f89` |
 | R-28 | 重要 | 代码核对 | `local_platform/benchmark_resources/workflow.py:45` `_prepare` | 引用进 MuJoCo 场景时用的是默认的 `obj_materials=True`，OBJ 材质成了必需文件；`_robot()` 则特意传了 False。缺 `.mtl` 或贴图格式不受支持时，引用检查返回 422，而原生场景其实能正常加载。 | `5d2e7feb..14d27f89` |
-| R-29 | 重要 | 代码核对 | `local_platform/benchmark_resources/service.py:32` `catalog()` | 目录重建（每个根目录最多扫 25 万个文件、20 s）在全局 RLock 内执行；缓存过期时，所有 benchmark 的列表、详情和文件请求都要等它。 | `5d2e7feb..14d27f89` |
-| R-30 | 重要 | 代码核对 | `local_platform/benchmark_resources/workflow.py:39` | `panda_root` 只做了 `.absolute()` 没有 `.resolve()`。目录是符号链接时，计划检查显示机器人可用，但 `read_file` 用 `O_NOFOLLOW` 打开会报 ELOOP，创建失败。 | `5d2e7feb..14d27f89` |
 | R-31 | 重要 | 代码核对 | `local_platform/benchmark_resources/files.py:120` | MTL 只收集 `map_*` 和 `mtllib` 指向的文件，`bump`/`norm`/`disp` 贴图没有打包，three.js 加载到它们时整个预览失败。 | `5d2e7feb..14d27f89` |
 | R-32 | 重要 | 代码核对 | `local_platform/benchmark_resources/files.py:112` | `.dae` 也走 `xml_document` 的 4 MiB 上限，引用超过 4 MiB COLLADA 网格的 URDF 无法预览或引用。 | `5d2e7feb..14d27f89` |
 | R-33 | 重要 | 代码核对 | `local_platform/benchmark_resources/catalog.py:106` | 只有前 512 字节内出现 `<mujoco` 的 `.xml` 才被收录；开头注释较长的合法 MJCF 会无提示地从目录里消失。 | `5d2e7feb..14d27f89` |
-| R-34 | 次要 | 推断 | `apps/web/src/features/resources/BenchmarkReferencePanel.tsx:66` | 打开资产详情就立即请求 reference-plan，要把整个依赖读两遍并算哈希（最多 2×128 MiB）。 | `5d2e7feb..14d27f89` |
 | R-35 | 次要 | 推断 | `local_platform/benchmark_resources/workflow.py:135` | 引用记录里的上游版本号统一取代码 revision；RoboDojo 资产应取 `asset_revision`，SimplerEnv 应取 `native_revision`。 | `5d2e7feb..14d27f89` |
-| R-36 | 次要 | 推断 | `apps/web/src/features/resources/benchmark-visuals.ts:81` | 读取模型文件用的是裸 `fetch` 而不是 `fetchApi`：401 时不会弹出登录，409 时看不到服务端的说明。 | `5d2e7feb..14d27f89` |
-| R-37 | 次要 | 推断 | `local_platform/benchmark_resources/workflow.py:165` | 默认名取文件名，RoboCasa/objaverse 对象都叫 `model`，生成的场景和任务无法区分；目录里已有更合适的 `item['name']`。 | `5d2e7feb..14d27f89` |
 
 ## 生成目录、运行列表与采集
 
@@ -95,3 +76,15 @@ reviewed-through: 25c15c1f4d831c032d4b1f360983c21ed8f24804
 | R-49 | 次要 | 推断 | `local_platform/runs/robocasa_evidence.py:181` | 缓存键在运行 id 校验之前就算出来，id 里带 `..` 会让遍历落到运行目录之外；运行 id 由服务端生成，风险很低。 | `8eb8fe87..5d2e7feb` |
 | R-50 | 次要 | 推断 | `local_platform/robocasa_execution/observations.py:41` | 在时限之后才首次成功的回合，轨迹里没有成功点，录像文件名却是 success。 | `8eb8fe87..5d2e7feb` |
 | R-51 | 次要 | 代码核对 | `local_platform/generation_control/service.py:548` | 修复前已保存、`max_steps` 小于 PPO 时限的 READY 计划，提交时不会再检查，仍会让全部候选以 `step_budget` 失败；只影响升级前建好的计划。 | `8eb8fe87..5d2e7feb` |
+
+## 数据集导入导出、资产检查与身份
+
+| ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
+| --- | --- | --- | --- | --- | --- |
+| R-69 | 重要 | 代码核对 | `local_platform/generation/exports.py:347` `dataset_export_options` | 新的导出能力探针只捕获 ValueError。队列满时的 HTTPException(429/503)、探针抛出的 QueueFull/AdmissionPaused/AttemptFenced，以及远程运行失败的 ClusterExecutionError 都会冒出去，整个导出选项接口失败，连不需要探针的 HDF5 导出也看不到；`Manager.inspect_display` 也只捕获 ValueError。 | `25c15c1f..1d66e247` |
+| R-70 | 重要 | 代码核对 | `local_platform/generation_control/import_requests.py:156` `_publish` | 把 `runner.verify` 抛出的任何 ValueError/KeyError 都当作输入问题，永久判定导入失败；而本地缓存问题（如 R-57 的异常条目、缓存占用记录无效）同样抛 ValueError，合法的数据集导入因此被永久标记为 FAILED。 | `25c15c1f..1d66e247` |
+| R-71 | 重要 | 代码核对 | `local_platform/asset_inspection/service.py:95` `_recover` | 集群模式下，恢复时跳过 `staging_directory_id` 与本副本不同的报告；这个 ID 存在 Pod 的 emptyDir 里，每个新 Pod 都不同。Pod 被替换时正在运行的检查会永远停在 running，同时占着版本 pin，资源版本因此无法删除，历史记录也不会被清理。 | `25c15c1f..1d66e247` |
+| R-72 | 重要 | 推断 | `local_platform/asset_inspection/service.py:519` | 带 `request_id` 的异步检查报告被排除在每版本保留上限之外，`asset_inspection_requests` 行也从不删除。每次在界面上点“加载资产并检查 10 步物理”，都会永久留下一条报告和最多 16 MiB 的几何数据，数据库无限增长。 | `25c15c1f..1d66e247` |
+| R-73 | 次要 | 推断 | `local_platform/identity/gateway.py:138` | 网关每个代理请求都新开两个 PostgreSQL 连接（`membership()` 和 `audit()` 各一个），一次页面加载就有几十个请求，增加延迟，并发用户多时可能耗尽 `max_connections`。 | `25c15c1f..1d66e247` |
+| R-74 | 次要 | 推断 | `local_platform/persistence/migrations/012_invited_projects.sql:37` `resolve_workbench_invite` | 同一个人被撤销后用另一个邮箱重新邀请时，新邀请会绑定旧的 subject，违反 `UNIQUE(issuer,subject)`，`membership()` 抛错，该用户的每个请求都返回 500。 | `25c15c1f..1d66e247` |
+| R-75 | 次要 | 复现 | `tests/control_plane/test_postgres_dataset_imports.py:14-18` | 夹具既从其他测试模块导入、又被用作同名参数，ruff 报 3 个 F811，`./scripts/dev/static_checks.sh` 因此在 main 上失败（文档链接和验收数据检查不受影响）。 | `25c15c1f..1d66e247` |
