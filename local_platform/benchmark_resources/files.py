@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import PurePosixPath
 import posixpath
+import re
 import shlex
 import stat
 import struct
@@ -22,6 +23,7 @@ from .catalog import FILE_FORMATS
 MAX_FILE = 32 * 1024**2
 MAX_BUNDLE = 128 * 1024**2
 MAX_FILES = 512
+_WAVEFRONT_REFERENCE = re.compile(rb'(?:\A|[\r\n])[ \t]*(mtllib|(?i:map_)[^\s#]*)[ \t]+([^\r\n]*)')
 
 
 def checked_path(value):
@@ -107,6 +109,16 @@ def xml_dependencies(entry, document):
     return result
 
 
+def wavefront_dependencies(entry, raw):
+    for match in _WAVEFRONT_REFERENCE.finditer(raw):
+        # Tokenize losslessly so comments may use an unrelated encoding. Only
+        # filenames enter the UTF-8 resource namespace and its path checks.
+        arguments = shlex.split(match[2].decode('latin-1'), comments=True)
+        filenames = arguments if match[1] == b'mtllib' else arguments[-1:]
+        for name in filenames:
+            yield dependency(entry, name.encode('latin-1').decode('utf-8'))
+
+
 def visual_bundle(root, asset, base_url, *, obj_materials=True, contents=None):
     files, pending, total = {}, [asset['path']], 0
     stamps = {} if contents is not None else None
@@ -131,10 +143,7 @@ def visual_bundle(root, asset, base_url, *, obj_materials=True, contents=None):
                 if value is not None and value.text:
                     refs.append(dependency(entry, value.text.strip()))
         elif obj_materials and suffix in {'.obj', '.mtl'}:
-            for line in raw.decode('utf-8').splitlines():
-                fields = shlex.split(line, comments=True)
-                if fields and (fields[0] == 'mtllib' or fields[0].lower().startswith('map_')) and len(fields) > 1:
-                    refs.append(dependency(entry, fields[-1]))
+            refs.extend(wavefront_dependencies(entry, raw))
         elif suffix == '.glb':
             if len(raw) < 20 or raw[:4] != b'glTF' or struct.unpack_from('<I', raw, 4)[0] != 2:
                 raise ValueError('GLB 文件头无效')

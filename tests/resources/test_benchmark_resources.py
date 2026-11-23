@@ -232,6 +232,31 @@ def test_urdf_dependency_namespace_and_budget(tmp_path):
         visual_bundle(tmp_path, asset, '/asset')
 
 
+def test_wavefront_bundle_parses_only_dependency_directives(tmp_path, monkeypatch):
+    from local_platform.benchmark_resources import files as visual
+
+    asset = {'path': 'part.obj', 'format': 'obj'}
+    (tmp_path / 'part.obj').write_bytes(
+        b"# caf\xe9\no arm's bracket\r\n" + b'v 1 2 3\n' * 10_000
+        + b'mtllib base.mtl "paint layer.mtl" # caf\xe9\nf 1 2 3\n')
+    (tmp_path / 'base.mtl').write_bytes(b"newmtl arm's base\n")
+    (tmp_path / 'paint layer.mtl').write_bytes(b'map_Kd -clamp on "paint sample.png"\n')
+    (tmp_path / 'paint sample.png').write_bytes(b'preview')
+    original = visual.shlex.split
+    calls = []
+    def split(line, **options):
+        calls.append(line)
+        return original(line, **options)
+    monkeypatch.setattr(visual.shlex, 'split', split)
+
+    result = visual_bundle(tmp_path, asset, '/asset')
+    assert {row['path'] for row in result['files']} == {'part.obj', 'base.mtl', 'paint layer.mtl', 'paint sample.png'}
+    assert len(calls) == 2
+    (tmp_path / 'paint layer.mtl').write_bytes(b'map_Kd ../outside.png\n')
+    with pytest.raises(ValueError):
+        visual_bundle(tmp_path, asset, '/asset')
+
+
 def test_robocasa_relations_use_class_literals_and_inherited_categories(browser):
     _, service, project, _, _ = browser
     source = project / '.runtimes/sources/robocasa-source'
