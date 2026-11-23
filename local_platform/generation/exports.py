@@ -10,6 +10,7 @@ import json
 import os
 from contextlib import contextmanager
 import shutil
+import subprocess
 from pathlib import Path
 from typing import Literal
 import tempfile
@@ -31,6 +32,26 @@ from local_platform.native.environment import allowed_environment
 def lerobot_python():
     return Path(os.environ.get("SIM_PLATFORM_LEROBOT_PYTHON", str(
         Path(__file__).resolve().parents[2] / ".runtimes/envs/lerobot-export/bin/python")))
+
+
+def reader_capabilities(context):
+    from local_platform.cluster_execution.pod import image_python
+    unavailable = {"available": False, "version": "0.4.4"}
+    python = context.runtime_root / ".runtimes/envs/lerobot-export/bin/python"
+    if not python.is_file():
+        return {**unavailable, "reason": "当前 CPU 镜像未安装登记的 LeRobot 导出环境"}
+    command = [image_python(str(python), context), "-B", "-m", "local_platform.generation.lerobot_export", "--check-runtime"]
+    with tempfile.TemporaryDirectory(prefix="reader-cache-", dir=context.output) as cache:
+        env = allowed_environment(context.environment, HF_HUB_OFFLINE="1", HF_DATASETS_OFFLINE="1",
+                                  HF_HOME=cache, PYTHONDONTWRITEBYTECODE="1")
+        env.pop("PYTHONPATH", None)
+        checked = subprocess.run(command, cwd=context.runtime_root, env=env, stdin=subprocess.DEVNULL,
+                                 capture_output=True, timeout=60, text=True)
+    if checked.returncode:
+        return {**unavailable, "reason": "CPU 镜像中的锁定 LeRobot 官方读写环境未通过加载检查"}
+    if json.loads(checked.stdout) != {"lerobot_version": "0.4.4", "format_version": "v3.0"}:
+        raise ValueError("目标镜像返回的官方导出版本不符")
+    return {"available": True, "version": "0.4.4", "format_version": "v3.0"}
 
 
 class ExportCleanupPending(HTTPException):
@@ -80,25 +101,32 @@ def _run_lerobot(command, work, environment, lease, log, *, cancelled, max_wall_
             raise ExportCleanupPending() from exc
 
 
-def write_lerobot(directory, destination, *, lease, cancelled=lambda: False, max_wall_seconds=1800):
+def write_lerobot(directory, destination, *, lease, cancelled=lambda: False, max_wall_seconds=1800,
+                  frozen_code_sha256=None):
     """Run the pinned official writer and reader outside the control environment."""
     python = lerobot_python()
     if not python.is_file():
         raise HTTPException(503, "请安装独立 LeRobot v3 导出环境，见 docs/lerobot-export.md")
     destination = Path(destination)
-    # Each export owns an isolated workspace and a CPU resource-pool lease.
+    if lease is None and frozen_code_sha256 is None:
+        raise ValueError("A Pod export requires its frozen implementation identity")
     with _export_workspace(destination.parent) as work:
-        code_sha256 = export_code_identity()
+        code_sha256 = export_code_identity() if frozen_code_sha256 is None else frozen_code_sha256
+        verify_code_identity(code_sha256)
         env = allowed_environment(HF_HUB_OFFLINE="1", HF_DATASETS_OFFLINE="1",
                    HF_HOME=str(work / "cache"), HF_LEROBOT_HOME=str(work / "cache"),
                    PYTHONDONTWRITEBYTECODE="1", TOKENIZERS_PARALLELISM="false")
         env.pop("PYTHONPATH", None)
-        env = lease.child_environment(env)
+        command = [str(python.absolute()), "-B", "-m", "local_platform.generation.lerobot_export",
+                   str(Path(directory).resolve()), str(work / "dataset"), "--code-sha256", code_sha256]
         with (work / "worker.log").open("w+") as log:
-            returncode = _run_lerobot([str(python.absolute()), "-B", "-m", "local_platform.generation.lerobot_export",
-                                      str(Path(directory).resolve()), str(work / "dataset"),
-                                      "--code-sha256", code_sha256], work, env, lease, log,
-                                     cancelled=cancelled, max_wall_seconds=max_wall_seconds)
+            if lease is None:
+                # The Pod launcher owns the process group and reaps it on cancellation.
+                returncode = subprocess.run(command, cwd=Path(__file__).resolve().parents[2], env=env,
+                    stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, timeout=max_wall_seconds).returncode
+            else:
+                returncode = _run_lerobot(command, work, lease.child_environment(env), lease, log,
+                                          cancelled=cancelled, max_wall_seconds=max_wall_seconds)
             if returncode:
                 log.seek(max(0, log.tell() - 6000))
                 raise ValueError("LeRobot 官方写入或读回失败：" + log.read())
@@ -109,10 +137,13 @@ def write_lerobot(directory, destination, *, lease, cancelled=lambda: False, max
         temporary = work / "dataset.zip"
         with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for path in sorted((work / "dataset").rglob("*")):
+                if path.is_symlink():
+                    raise ValueError("LeRobot writer returned a symbolic link")
                 if path.is_file():
                     archive.write(path, path.relative_to(work / "dataset"))
         verify_code_identity(code_sha256)
-        lease.assert_current()
+        if lease is not None:
+            lease.assert_current()
         temporary.replace(destination)
     return report
 
@@ -252,12 +283,12 @@ def write_hdf5(directory, destination, request):
 
 class DatasetExportMixin:
     @contextmanager
-    def _export_lease(self, dataset_id):
+    def _export_lease(self, dataset_id, *, manifest_only=False):
         # Long CPU/file IO must not hold the generation supervisor's lock.
         # A short-lived reference prevents deletion until the reader finishes.
         if getattr(self, "domain_files", None) is not None:
             with self.records.database.dataset_access(dataset_id, exclusive=False):
-                yield self.dataset_directory(dataset_id)
+                yield self.dataset_directory(dataset_id, manifest_only=manifest_only)
             return
         with self.lock:
             directory = self.dataset_directory(dataset_id)
@@ -273,11 +304,49 @@ class DatasetExportMixin:
                     del self._export_leases[dataset_id]
 
     def dataset_export_options(self, dataset_id):
-        with self._export_lease(dataset_id) as directory:
+        with self._export_lease(dataset_id, manifest_only=True) as directory:
             try:
-                return export_options(directory)
+                files = getattr(self, "domain_files", None)
+                if files is not None:
+                    manifest = read_manifest(directory)
+                    summary = manifest.get("export_summary")
+                    if not isinstance(summary, dict) or summary.get("schema_version") != "dataset-export-summary.v1":
+                        for entry in manifest["episodes"]:
+                            if not files.hydrate(safe_path(directory, entry["path"])):
+                                raise ValueError("历史数据集缺少发布的轨迹元数据")
+                options = export_options(directory)
             except (ValueError, OSError, KeyError) as exc:
                 raise HTTPException(422, str(exc)) from exc
+        cluster = getattr(self.manager, "cluster_execution", None)
+        if cluster is None:
+            return options
+        info = options["lerobot_v3"]
+        info["available"] = False
+        if not info["supported"]:
+            return options
+        try:
+            profile = cluster.profile_for("cli.dataset_export", route="dataset_export")
+            target_route = "dataset_export" if "dataset_export" in cluster.executor.configuration.routes else "cli.dataset_export"
+            if cluster.profile_for("dataset.export_capabilities", route=target_route).sha256 != profile.sha256:
+                raise ValueError("导出检查与执行使用的 CPU 镜像不同")
+            if cluster.display_probes is not None:
+                status, result = cluster.display_probes.observe("dataset_export_capabilities", "dataset.export_capabilities",
+                    {}, route=target_route, start=True, max_age=300)
+                info["check"] = status
+                if result is None:
+                    info["reason"] = status.get("error") or "正在检查 CPU 镜像中的官方导出环境"
+                    return options
+            else:
+                from local_platform.cluster_execution.runner import RemoteWorkerRunner
+                with RemoteWorkerRunner(cluster).run("dataset_export_capabilities", "reader-" + uuid.uuid4().hex,
+                        "dataset.export_capabilities", {}, profile=profile, cancelled=self.stop.is_set) as verified:
+                    result = verified.result
+            if result.get("cluster") != {"image_digest": profile.image, "profile_sha256": profile.sha256}:
+                raise ValueError("目标导出镜像与已封存的检查结果不符")
+            info.update(result["lerobot_v3"])
+        except ValueError as exc:
+            info["reason"] = str(exc)
+        return options
 
     def export_training_dataset(self, dataset_id, request):
         request = ExportRequest.model_validate(request).model_dump()
@@ -299,11 +368,12 @@ class DatasetExportMixin:
                             'lerobot_code_sha256': export_code_identity() if lerobot else None},
                             'result_path': {'$output': 'response.json'}}, inputs=stage_tree(directory, 'dataset'),
                             timeout=request['max_wall_seconds'])
-                        response = remote.json('response.json', 32 * 1024**2)
-                        if not response.get('ok') or response['result']['dataset_sha256'] != self.dataset(dataset_id)['sha256']:
-                            raise ValueError('远程导出与冻结数据集身份不一致')
-                        remote.copy_file('dataset' + extension, path)
-                        report = response['result']['report']
+                        with remote:
+                            response = remote.json('response.json', 32 * 1024**2)
+                            if not response.get('ok') or response['result']['dataset_sha256'] != self.dataset(dataset_id)['sha256']:
+                                raise ValueError('远程导出与冻结数据集身份不一致')
+                            remote.copy_file('dataset' + extension, path)
+                            report = response['result']['report']
                     elif lerobot:
                         if any(request[key] is not None for key in ("action_key", "action_low", "action_high", "observation_keys")):
                             raise ValueError("LeRobot v3 不接受隐式字段筛选或动作变换")

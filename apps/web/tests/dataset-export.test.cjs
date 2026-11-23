@@ -39,6 +39,20 @@ test('missing environment or incompatible source cannot start export',async()=>{
   }
 })
 
+test('a pending image reader disables export until the same check completes', async () => {
+  const h = await create(options({available:false, check:{task_id:'reader-task', phase:'QUEUED', refreshing:true}}))
+  assert.equal(exportButton(h).props.disabled, true)
+  assert.match(text(h.tree), /reader-task/)
+  await h.advance(1200)
+  assert.equal(h.requests[1].url, '/datasets/native-data/export-options')
+  h.requests[1].resolve(options({check:{task_id:'reader-task', phase:'SUCCEEDED', refreshing:false}}))
+  await h.flush()
+  assert.equal(exportButton(h).props.disabled, false)
+  await h.advance(1200)
+  assert.equal(h.requests.length, 2)
+  h.unmount()
+})
+
 test('failed official verification leaves no download and offers retry',async()=>{
   const h=await create(options())
   exportButton(h).props.onClick();await h.flush()

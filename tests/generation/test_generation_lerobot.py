@@ -15,6 +15,42 @@ from tests.generation.test_generation_dataops import dataset
 
 
 @pytest.mark.native
+@pytest.mark.skipif(not lerobot_python().is_file(), reason="Requires the pinned LeRobot export interpreter")
+def test_cpu_worker_uses_pinned_writer_and_reader(generation_dataops_store, tmp_path):
+    from local_platform.generation import export_worker
+
+    service, _ = generation_dataops_store
+    manifest, _, _ = dataset(service)
+    target = tmp_path / "published.zip"
+    result = export_worker.export({"directory": str(service.dataset_directory("example")),
+        "destination": str(target), "request": {"format": "lerobot_v3", "max_wall_seconds": 90},
+        "implementation_sha256": export_worker.code_identity(), "lerobot_code_sha256": code_identity()})
+    with zipfile.ZipFile(target) as archive:
+        report = json.loads(archive.read("provenance/export.json"))
+        assert report == result["report"]
+        assert report["verified"] and report["dataset_sha256"] == manifest["sha256"]
+        assert (report["lerobot_version"], report["codebase_version"], report["frames"]) == ("0.4.4", "v3.0", 2)
+
+
+@pytest.mark.native
+@pytest.mark.skipif(not lerobot_python().is_file(), reason="Requires the pinned LeRobot export interpreter")
+def test_export_capabilities_load_official_reader_in_target_runtime(tmp_path):
+    from pathlib import Path
+    from types import SimpleNamespace
+    from local_platform.cluster_pod.handlers import run_handler
+
+    identity = {"image_digest": "worker@sha256:" + "c" * 64, "profile_sha256": "d" * 64}
+    context = SimpleNamespace(runtime_root=Path(__file__).resolve().parents[2], output=tmp_path,
+                              check=lambda: None, envelope=identity, environment={})
+    result = run_handler("dataset.export_capabilities", {}, context)
+    assert result["lerobot_v3"] == {"available": True, "version": "0.4.4", "format_version": "v3.0"}
+    assert result["cluster"] == identity
+    assert not list(tmp_path.iterdir())
+    context.runtime_root = tmp_path
+    assert not run_handler("dataset.export_capabilities", {}, context)["lerobot_v3"]["available"]
+
+
+@pytest.mark.native
 @pytest.mark.skipif(not lerobot_python().is_file(), reason="Install the pinned independent LeRobot export environment")
 @pytest.mark.parametrize("dense", [False, True])
 def test_official_v3_export_reads_all_frames_and_preserves_native_contract(generation_dataops_store, tmp_path, dense):

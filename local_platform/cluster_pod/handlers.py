@@ -50,7 +50,7 @@ NATIVE_SERVICES = MappingProxyType({
     "robocasa_serial_native": ("local_platform.robocasa_serial.service", "RoboCasaSerialService"),
 })
 HANDLERS = frozenset((*CLI_MODULES, "service.native", "service.native_preflight", "service.native_catalog", "service.model_qualification", "service.evaluation", "service.evaluation_preflight", "service.external_validation", "service.resource_evaluation", "service.resource_evaluation_preflight",
-                      "generation.freeze", "generation.catalog", "generation.publish", "dataset.preview", "capture.freeze", "capture.catalog", "capture.publish", "capture", "runtime.probe", "runtime.resource_evaluation", "system.resource_probe"))
+                      "generation.freeze", "generation.catalog", "generation.publish", "dataset.preview", "dataset.export_capabilities", "capture.freeze", "capture.catalog", "capture.publish", "capture", "runtime.probe", "runtime.resource_evaluation", "system.resource_probe"))
 POSITIONAL_REQUEST = frozenset({"cli.resource_inspection", "cli.resource_execution", "cli.resource_evaluation",
     "cli.scene_composition", "cli.composed_tasks", "cli.data_composition", "cli.data_acquisition", "cli.dataset_export", "cli.dataset_transfer", "dataset.inspect"})
 
@@ -320,6 +320,15 @@ def run_handler(handler, invocation, context):
     if handler == "dataset.preview":
         from .preview import run_preview
         return run_preview(invocation, context)
+    if handler == "dataset.export_capabilities":
+        from local_platform.generation.exports import reader_capabilities
+        if invocation:
+            raise ValueError("Export capabilities are fixed by the image")
+        context.check()
+        capabilities = reader_capabilities(context)
+        context.check()
+        return {"status": "succeeded", "cleanup_complete": True, "lerobot_v3": capabilities,
+                "cluster": {k: context.envelope[k] for k in ("image_digest", "profile_sha256")}}
     if handler == "capture.freeze":
         return capture_freeze(invocation, context)
     if handler == "capture.catalog":

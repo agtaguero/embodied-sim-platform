@@ -4,7 +4,8 @@ import { api } from '../../shared/api'
 
 type ExportOptions = {
   hdf5_available: boolean
-  lerobot_v3: { supported: boolean; available: boolean; version: string; reasons: string[]; preserves: string }
+  lerobot_v3: { supported: boolean; available: boolean; version: string; reasons: string[]; preserves: string
+    reason?: string; check?: { task_id: string; phase: string; refreshing: boolean; error?: string } }
   robomimic_hdf5: {
     supported: boolean
     reasons: string[]
@@ -50,15 +51,26 @@ export function DatasetOperations({ id, onDeleted }: { id: string; onDeleted: ()
   const base = `/datasets/${encodeURIComponent(id)}`
   useEffect(() => {
     const controller = new AbortController()
-    void api<ExportOptions>(`${base}/export-options`, { signal: controller.signal })
-      .then((value) => {
+    let timer: number | undefined
+    let initial = true
+    setOptions(null)
+    const read = async () => {
+      try {
+        const value = await api<ExportOptions>(`${base}/export-options`, { signal: controller.signal })
+        if (controller.signal.aborted) return
         setOptions(value)
-        setAction(value.robomimic_hdf5.action_keys[0] || '')
-      })
-      .catch((err) => {
+        if (initial) setAction(value.robomimic_hdf5.action_keys[0] || '')
+        initial = false
+        if (value.lerobot_v3.check?.refreshing) timer = window.setTimeout(read, 1200)
+      } catch (err) {
         if (!controller.signal.aborted) setError(message(err))
-      })
-    return () => controller.abort()
+      }
+    }
+    void read()
+    return () => {
+      controller.abort()
+      if (timer !== undefined) window.clearTimeout(timer)
+    }
   }, [base])
   useEffect(() => {
     setDownload('')
@@ -175,7 +187,11 @@ export function DatasetOperations({ id, onDeleted }: { id: string; onDeleted: ()
                   {options.lerobot_v3.preserves}。密集控制保留原维度；特权状态单独保存。原始时间以纳秒字段为准，标准
                   timestamp 使用帧序与标称频率。导出不会改变训练/验证/测试划分。
                 </p>
-                {!options.lerobot_v3.available && <p className="generation-error">独立 LeRobot 导出环境尚未安装。</p>}
+                {options.lerobot_v3.check?.refreshing ? (
+                  <p role="status">正在检查 CPU 导出镜像 · {options.lerobot_v3.check.task_id} · {options.lerobot_v3.check.phase}</p>
+                ) : !options.lerobot_v3.available && (
+                  <p className="generation-error">{options.lerobot_v3.reason || '独立 LeRobot 导出环境尚未安装。'}</p>
+                )}
               </>
             )}
             {format === 'robomimic_hdf5' && (

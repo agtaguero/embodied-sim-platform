@@ -26,6 +26,7 @@
     "capture.publish": "cpu-data",
     "dataset.inspect": "cpu-data",
     "dataset.preview": "cpu-data",
+    "dataset.export_capabilities": "cpu-data",
     "cli.resource_inspection": "cpu-inspection",
     "cli.scene_composition": "cpu-inspection",
     "runtime.probe": "cpu-inspection",
@@ -201,7 +202,8 @@
         "generation.publish",
         "capture.publish",
         "dataset.inspect",
-        "dataset.preview"
+        "dataset.preview",
+        "dataset.export_capabilities"
       ],
       "resources": {
         "cpu_slots": 2,

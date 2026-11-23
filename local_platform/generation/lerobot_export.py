@@ -10,6 +10,7 @@ from local_platform.native.cpu_resources import assigned_cpu_threads
 
 import argparse
 import importlib.metadata
+import json
 from pathlib import Path
 import shutil
 
@@ -72,15 +73,19 @@ def inspect_source(directory):
     return manifest, schema[0], schema[1], fps
 
 
-def write_and_verify(directory, destination, *, expected_code_sha256):
-    verify_code_identity(expected_code_sha256)
+def official_reader():
     if importlib.metadata.version("lerobot") != LEROBOT_VERSION:
         raise ValueError("LeRobot 导出环境必须锁定为 " + LEROBOT_VERSION)
     from lerobot.datasets.lerobot_dataset import CODEBASE_VERSION, LeRobotDataset
-    import torch
-
     if CODEBASE_VERSION != "v3.0":
         raise ValueError("官方数据格式不是 LeRobot v3.0")
+    return LeRobotDataset, CODEBASE_VERSION
+
+
+def write_and_verify(directory, destination, *, expected_code_sha256):
+    verify_code_identity(expected_code_sha256)
+    LeRobotDataset, CODEBASE_VERSION = official_reader()
+    import torch
     torch.set_num_threads(assigned_cpu_threads())
     manifest, features, mapping, fps = inspect_source(directory)
     first_metadata, _ = next(iter_episodes(directory, manifest))
@@ -156,8 +161,15 @@ def write_and_verify(directory, destination, *, expected_code_sha256):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("source", type=Path)
-    parser.add_argument("destination", type=Path)
-    parser.add_argument("--code-sha256", required=True)
+    parser.add_argument("source", type=Path, nargs="?")
+    parser.add_argument("destination", type=Path, nargs="?")
+    parser.add_argument("--code-sha256")
+    parser.add_argument("--check-runtime", action="store_true")
     arguments = parser.parse_args()
-    write_and_verify(arguments.source, arguments.destination, expected_code_sha256=arguments.code_sha256)
+    if arguments.check_runtime and not any((arguments.source, arguments.destination, arguments.code_sha256)):
+        _, version = official_reader()
+        print(json.dumps({"lerobot_version": LEROBOT_VERSION, "format_version": version}))
+    elif not arguments.check_runtime and all((arguments.source, arguments.destination, arguments.code_sha256)):
+        write_and_verify(arguments.source, arguments.destination, expected_code_sha256=arguments.code_sha256)
+    else:
+        parser.error("Use --check-runtime or supply source, destination and --code-sha256")
