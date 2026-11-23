@@ -12,7 +12,7 @@ import uuid
 from local_platform.read_cache import file_stamp
 from .artifacts import (OBJECT_SCHEMA, BUNDLE_SCHEMA, INPUT_SCHEMA, MANIFEST_FILE, MAX_FILES, MAX_MANIFEST_BYTES, OUTPUT_SCHEMA,
                         bundle_inputs, canonical, digest, file_identity, ordinary, relative)
-from .models import AttemptFenced, ClusterExecutionError
+from .models import AttemptFenced, ClusterExecutionError, document_digest
 
 
 def stage_tree(directory, prefix='inputs'):
@@ -318,7 +318,7 @@ class RemoteWorkerRunner:
                 expected = self.executor.frozen_request(
                     handler=handler, payload=dict(spec["payload"], invocation=invocation), profile_id=profile.id
                 )
-                if expected != spec:
+                if document_digest(expected) != document_digest(spec):
                     raise AttemptFenced("Recovered business invocation differs from its frozen request")
                 return self._bound_handle(retained["id"], spec["payload"]["input_subdirectory"])
         with queue.reserve("task:" + scope, run_id, queue_wait_seconds=profile.budget("queue_wait_seconds", None)) if queue is not None else nullcontext():
@@ -327,7 +327,6 @@ class RemoteWorkerRunner:
                 payload = freeze_inputs(self.executor.artifacts, inputs, invocation,
                                         storage_mib=profile.resources.ephemeral_storage_mib)
                 request = self.executor.frozen_request(handler=handler, payload=payload, profile_id=profile.id)
-                from .models import document_digest
                 receipt = store.accept_task(scope, run_id, document_digest([scope,run_id]), request)
                 return self._bound_handle(receipt["task_id"], payload["input_subdirectory"])
             return self._stage(scope, run_id, handler, invocation, inputs, profile)
@@ -388,7 +387,6 @@ class RemoteWorkerRunner:
                        'input_subdirectory': bundle, 'invocation': invocation}
             submission_started = True
             if getattr(self.service, "durable_dispatch", False) is True:
-                from .models import document_digest
                 request = self.executor.frozen_request(handler=handler, payload=payload, profile_id=profile.id)
                 receipt = self.executor.store.accept_task(scope, run_id, document_digest([scope, run_id]), request)
                 return self._bound_handle(receipt["task_id"], bundle)

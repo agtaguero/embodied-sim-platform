@@ -575,6 +575,15 @@ def test_wait_verifies_sealed_result_during_secret_gc_outage(rig, sealed_attempt
         handle.wait(timeout=0).copy_file("result.json", destination)
     assert handle.attempt["objects_cleaned"] and handle.attempt["pending_reason"] is None
     assert destination.stat().st_ino == before.st_ino
+    def offline(*args, **kwargs):
+        from local_platform.cluster_execution.kubernetes import KubernetesTransportUnavailable
+        raise KubernetesTransportUnavailable('Job GET transport offline')
+
+    with monkeypatch.context() as patch:
+        patch.setattr(rig.client, "get_job", offline)
+        with pytest.raises(ClusterUnavailable, match="transport offline"):
+            rig.executor.reconcile(handle.attempt_id)
+        handle.wait(timeout=0).copy_file("result.json", destination)
     assert len(rig.store.list()) == len(rig.kube.objects["jobs"]) == 1
 
     envelope = recovered["envelope"]

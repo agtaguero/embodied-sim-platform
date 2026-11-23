@@ -64,7 +64,9 @@ class PublicDispatch(AttemptProtocol):
                     ).fetchone()
                 ):
                     return attempt
-                if task["status"] == "RECOVERY_REQUIRED":
+                if task["status"] == "RECOVERY_REQUIRED" and task["stop_reason"] not in {
+                    "STOP_AFTER_COMPLETE", "FINALIZE_DEADLINE"
+                }:
                     raise ClusterExecutionError(task["stop_reason"] or "Remote task requires recovery")
             if deadline is not None and time.monotonic() >= deadline:
                 raise TimeoutError("Timed out waiting for the orchestrator to finalize this attempt")

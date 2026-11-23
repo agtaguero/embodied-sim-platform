@@ -173,6 +173,27 @@ def test_weighted_projects_and_independent_active_pools(controllers):
     assert len({a["run_id"] for a in store.list()}) == 6
 
 
+def test_deadline_and_independent_claim_survive_queue_maintenance_failure(controllers, monkeypatch, caplog):
+    from local_platform.persistence.business_queue import BusinessQueue
+
+    first, second = controllers
+    expired = create(first, "expired").json()
+    ready = create(first, "ready").json()
+    first.store.db.execute(
+        "UPDATE tasks SET queue_deadline_at=clock_timestamp()-interval '1 second' WHERE id=%s",
+        (expired["id"],),
+    )
+
+    def unavailable(self, *, reconcile_counts):
+        raise RuntimeError("maintenance unavailable")
+
+    monkeypatch.setattr(BusinessQueue, "maintain", unavailable)
+    assert not second.service.reconcile_once()
+    assert "Business queue maintenance failed" in caplog.text
+    assert first.api.get(expired["status_url"]).json()["status"] == "EXPIRED"
+    assert first.api.get(ready["status_url"]).json()["current_attempt_id"]
+
+
 def test_capacity_race_and_queue_expiry_while_pool_is_full(controllers):
     first, second = controllers
     db = first.store.db
@@ -198,6 +219,10 @@ def test_finalize_deadline_keeps_candidate_and_blocks_tampered_publication(contr
     second.store.enforce_deadlines()
     state = first.api.get(task["status_url"]).json()
     assert (state["status"], state["stop_reason"]) == ("RECOVERY_REQUIRED", "FINALIZE_DEADLINE")
+    from local_platform.app.public_dispatch import PublicDispatch
+    public = PublicDispatch(first.store, first.config)
+    with pytest.raises(TimeoutError):
+        public.wait(attempt["attempt_id"], timeout=0)
     assert db.execute("SELECT count(*) FROM result_candidates").fetchone()[0] == 1
     worker_finished(first, attempt, pod)
     second.executor.reconcile(attempt["attempt_id"])

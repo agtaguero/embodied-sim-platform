@@ -228,6 +228,32 @@ def test_replayed_finish_reads_sealed_reply_after_pod_exit_before_reclamation(co
     )
 
 
+def test_takeover_retries_broken_attempt_without_blocking_unrelated_work(controllers, monkeypatch):
+    from local_platform.cluster_execution.models import ClusterUnavailable
+
+    prior, replacement = controllers
+    stuck = tasks.create(prior, "unavailable-placement").json()
+    prior.service.reconcile_once()
+    with prior.store.unit_of_work(read_only=True) as work:
+        broken = work.tasks.get(stuck['id'])['current_attempt_id']
+    queued = tasks.create(replacement, "independent").json()
+    reconcile = replacement.executor.reconcile
+
+    def unavailable(identifier, **options):
+        if identifier == broken:
+            raise ClusterUnavailable('Configured placement unavailable')
+        return reconcile(identifier, **options)
+
+    monkeypatch.setattr(replacement.executor, 'reconcile', unavailable)
+    with closing(Orchestrator(replacement.executor)) as owner:
+        assert owner.reconcile_once()
+        assert owner.recovered
+        with prior.store.unit_of_work(read_only=True) as work:
+            assert work.tasks.get(queued['id'])['current_attempt_id']
+            assert work.tasks.get(stuck['id'])['current_attempt_id'] == broken
+        assert 'Configured placement unavailable' in prior.store.get(broken)['last_error']
+
+
 def test_rate_limited_attempt_is_retried_with_no_new_watch_hint(controllers, monkeypatch):
     from local_platform.cluster_execution.kubernetes import KubernetesError
 

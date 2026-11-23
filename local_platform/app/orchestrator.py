@@ -152,8 +152,15 @@ class Orchestrator:
         return observed
 
     def recover(self):
+        if self.term is None:
+            return False
         if not self.recovered:
-            self.recovered = self._reconcile(claim_new=False)
+            # Enumerating the durable backlog is required for takeover. Individual
+            # attempts retain their own errors and are retried by later sweeps.
+            self._reconcile(claim_new=False)
+            if self.term.revoked.is_set():
+                raise ControllerTermLost("Controller lost its term during recovery")
+            self.recovered = True
         return self.recovered
 
     def reconcile_once(self, *, attempt_ids=None):

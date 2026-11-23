@@ -77,21 +77,29 @@ class ClusterService:
             attempt_ids.update(key for key,(due,_) in self.retry_deadlines.items() if due<=now)
         prepare = getattr(store, "prepare_queued", None)
         if prepare is not None:
-            try:
-                if callable(getattr(type(store), "unit_of_work", None)):
-                    from local_platform.persistence.business_queue import BusinessQueue
-                    repair = self.last_counter_reconcile is None or time.monotonic() - self.last_counter_reconcile >= 60
+            if callable(getattr(type(store), "unit_of_work", None)):
+                from local_platform.persistence.business_queue import BusinessQueue
+                repair = self.last_counter_reconcile is None or time.monotonic() - self.last_counter_reconcile >= 60
+                try:
                     BusinessQueue(store).maintain(reconcile_counts=repair)
                     if repair:
                         self.last_counter_reconcile = time.monotonic()
+                except Exception:
+                    observed = False
+                    logging.getLogger(__name__).exception('Business queue maintenance failed')
+            try:
                 store.enforce_deadlines()
-                if claim_new:
+            except Exception:
+                observed = False
+                logging.getLogger(__name__).exception('Could not enforce queued or running task deadlines')
+            if claim_new:
+                try:
                     admitted = prepare(self.executor.configuration.namespace)
                     if admitted and attempt_ids is not None:
                         attempt_ids = {*attempt_ids, admitted["attempt_id"]}
-            except Exception:
-                observed = False
-                logging.getLogger(__name__).exception('Queued task could not be bound to an attempt')
+                except Exception:
+                    observed = False
+                    logging.getLogger(__name__).exception('Queued task could not be bound to an attempt')
         if attempt_ids is None:
             attempts = store.list(unreclaimed_only=True)
         else:
@@ -132,6 +140,11 @@ class ClusterService:
                         self.retry_deadlines[key] = (time.monotonic()+delay,delay)
                 # An API outage never proves that a remote process has exited.
                 logging.getLogger(__name__).exception('Remote attempt reconciliation failed: %s', attempt['attempt_id'])
+                if attempt.get("last_error") != str(exc):
+                    try:
+                        store.note(key, error=str(exc))
+                    except Exception:
+                        logging.getLogger(__name__).exception("Could not record reconciliation error for %s", key)
         return observed
 
     def close(self):

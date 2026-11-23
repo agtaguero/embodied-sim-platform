@@ -454,6 +454,8 @@ class PostgresAttemptStore(AttemptStore):
             task = work.tasks.for_attempt(attempt_id)
             if task["current_attempt_id"] != attempt_id:
                 raise AttemptFenced("Cancellation refers to a superseded attempt")
+            if task["status"] == "SUCCEEDED":
+                return self.get(attempt_id)
             if task["desired_state"] != "CANCEL":
                 work.tasks.cancel(
                     task["id"],

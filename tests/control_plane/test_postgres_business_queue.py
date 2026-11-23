@@ -229,13 +229,22 @@ def test_lost_controller_staging_fences_old_ticket_and_keeps_deadline(active, co
         assert db.execute("SELECT queued FROM queue_limits").fetchall() == [(0,), (0,)]
 
 
-@pytest.mark.parametrize("cancel", [False, True])
-def test_dispatcher_restart_reattaches_exact_attempt_and_sealed_result(active, controllers, cancel):
+@pytest.mark.parametrize("cancel,placement", [(False, False), (True, False), (False, True)])
+def test_dispatcher_restart_reattaches_exact_attempt_and_sealed_result(active, controllers, cancel, placement):
     import time
     from local_platform.cluster_execution.runner import RemoteWorkerRunner
     from tests.cluster_execution.sealed_result import sealed_probe_result
 
     first, second = controllers
+    if placement:
+        from dataclasses import replace
+        from local_platform.cluster_execution.configuration import ClusterProfile
+        from tests.cluster_execution.test_profile_v2 import cpu_profile
+        profile = ClusterProfile.from_dict(cpu_profile(first.profile))
+        for kind, name in (("priorityclasses", "sim-batch"), ("runtimeclasses", "sim-runc")):
+            first.kube.objects[kind] = {name: {"metadata": {"name": name}, "preemptionPolicy": "Never"}}
+        for ctl in controllers:
+            ctl.executor.configuration = replace(ctl.config, profiles={profile.id: profile})
     for ctl in controllers:
         ctl.service.durable_dispatch = True
         ctl.service.interval = .05
@@ -306,6 +315,9 @@ def test_dispatcher_restart_reattaches_exact_attempt_and_sealed_result(active, c
             final = first.api.get("/api/v2/business-work/run/one").json()["rounds"][0]
             assert final["state"] == ("CANCELLED" if cancel else "SUCCEEDED")
             assert len(final["tasks"]) == 1 and final["tasks"][0]["current_attempt_id"] == handles[0]
+            if not cancel:
+                assert second.executor.cancel(handles[0])["state"] == "succeeded"
+                assert second.store.get(handles[0])["cancelled_at"] is None
             assert db.execute("SELECT count(*) FROM publications").fetchone()[0] == int(not cancel)
             assert db.execute("SELECT count(*) FROM task_attempts WHERE reclaimed").fetchone()[0] == 1
         finally:

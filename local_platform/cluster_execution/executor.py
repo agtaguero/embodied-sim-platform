@@ -521,7 +521,14 @@ class ClusterExecutor(AttemptProtocol):
                 attempt = self.store.cancel(attempt_id)
                 if attempt["cleanup_complete"]:
                     return attempt
-            job = self.client.get_job(attempt["job_name"])
+            try:
+                job = self.client.get_job(attempt["job_name"])
+            except KubernetesTransportUnavailable as exc:
+                if not defer_gc_transport_errors or not attempt["cleanup_complete"]:
+                    raise
+                if not attempt["objects_cleaned"]:
+                    self.store.note(attempt_id, pending_reason=f"Object cleanup pending: {exc}")
+                return self.store.get(attempt_id)
             if job is None:
                 if internal_callbacks(attempt["envelope"]["callback_url"]):
                     self.store.invalidate_absent_pods(attempt_id, [])
