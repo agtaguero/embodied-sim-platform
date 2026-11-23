@@ -100,6 +100,32 @@ def test_operational_errors_are_not_task_failures(invocation, mode, reason):
     assert len(assert_reaped(invocation[0])["processes"]) == 1
 
 
+@pytest.mark.parametrize("exits,reason", [(True, "Policy server exited (code=3)"),
+                                         (False, "socket ownership: permission denied")])
+def test_unreadable_policy_socket_never_starts_evaluator(invocation, monkeypatch, exits, reason):
+    from local_platform.robodojo import process
+
+    observed = Path(invocation[0]["cwd"]) / "readiness-observed"
+    if exits:
+        invocation[1][:] = [sys.executable, "-c", """import sys, time
+from pathlib import Path
+while not Path(sys.argv[1]).exists():
+    time.sleep(.01)
+raise SystemExit(3)
+""", str(observed)]
+
+    def denied(pid, port):
+        observed.touch()
+        raise PermissionError("policy descriptors unavailable")
+
+    monkeypatch.setattr(process, "listening", denied)
+    result = run(invocation, startup_seconds=2)
+    assert observed.exists() and result["status"] == "execution_failed"
+    assert reason in result["stop_reason"] and result["cleanup_complete"]
+    assert result["evaluated_cases"] == result["task_failures"] == 0
+    assert len(assert_reaped(invocation[0])["processes"]) == 1
+
+
 def test_callback_failure_still_cleans_processes(invocation):
     def phase(value):
         if value == "cleaning_up":

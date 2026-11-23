@@ -88,9 +88,18 @@ def execute(spec, policy_command, inventory, *, policy_port, wall_seconds,
                         worker_pid = policy.worker_pid
                     except FileNotFoundError:
                         worker_pid = None
-                    if worker_pid is not None and listening(worker_pid, policy_port):
-                        break
+                    denied = False
+                    if worker_pid is not None:
+                        try:
+                            if listening(worker_pid, policy_port):
+                                break
+                        except PermissionError:
+                            # Linux can revoke access to the dying child's descriptors
+                            # before its supervisor publishes the exit status.
+                            denied = True
                     if time.monotonic() >= ready_deadline:
+                        if denied:
+                            raise NativeProcessError("Could not verify policy socket ownership: permission denied")
                         raise TimeoutError("Native policy startup budget exhausted")
                     time.sleep(.1)
                 phase("evaluating")
