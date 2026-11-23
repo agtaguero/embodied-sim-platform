@@ -19,6 +19,7 @@ def grant_api_role(credential, role):
         "INSERT,UPDATE(document) ON sim_resources.asset_inspection_cleanup",
         "INSERT ON sim_resources.asset_inspection_geometry",
         "INSERT(version_id,content_sha256,snapshot_sha256) ON sim_resources.native_resource_instances",
+        "INSERT(version_id,content_sha256,snapshot_sha256) ON sim_resources.composed_task_instances",
         "INSERT(id,document),UPDATE(document),DELETE ON sim_resources.native_resource_trials",
         "INSERT(version_id,checked_at,report) ON sim_assets.managed_checks",
         "SELECT ON capture_token_key,capture_commands",

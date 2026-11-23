@@ -68,6 +68,23 @@ def test_api_role_records_native_sample_and_trial(system, api_domain_role):
     assert client.get(path).status_code == 404
 
 
+def test_api_role_retains_composed_snapshot_without_rewrite(tmp_path, api_domain_role):
+    from psycopg.errors import InsufficientPrivilege
+    from tests.resources.test_composed_tasks_api import application, make_task, sample
+
+    # The physics response uses the composed-task fixture; the deployment role,
+    # resource transaction and snapshot ledger are real PostgreSQL operations.
+    with application(tmp_path / "composed-api") as (client, resources, _, _):
+        assert resources.repository.db.execute("SELECT current_user").fetchone()[0] == api_domain_role
+        response = sample(client, make_task(client))
+        assert response["native_validation"]["status"] == "sampled"
+        version = response["instance"]["version_id"]
+        assert resources.repository.db.execute("SELECT content_sha256 FROM composed_task_instances WHERE version_id=?",
+                                              (version,)).fetchone()[0] == response["instance"]["content_sha256"]
+        with pytest.raises(InsufficientPrivilege), resources.repository.transaction():
+            resources.repository.db.execute("DELETE FROM composed_task_instances WHERE version_id=?", (version,))
+
+
 def test_split_inspection_replicas_only_recover_their_own_staging(api, tmp_path):  # noqa: F811
     from local_platform.asset_inspection.service import AssetInspectionService
     from local_platform.resources.service import reference
