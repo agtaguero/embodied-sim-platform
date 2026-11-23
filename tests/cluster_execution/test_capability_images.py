@@ -127,3 +127,20 @@ def test_maniskill_recipe_uses_the_registered_evaluator_and_fixed_runtime():
     spec = json.loads((directory / "native-evaluation.json").read_text())
     for package, version in spec["packages"].items():
         assert any(line.startswith(package + "==" + version + " --hash=sha256:") for line in requirements)
+
+
+def test_maniskill_planner_image_binds_the_registered_generation_abi():
+    directory = ROOT / "config/runtime-specs/maniskill"
+    evaluator = json.loads((directory / "image-build.json").read_bytes())
+    assert all(runtime.get("catalog_id") != "generation-maniskill" for runtime in evaluator["runtimes"])
+    planner = json.loads((directory / "generation-image-build.json").read_bytes())
+    [runtime] = planner["runtimes"]
+    assert runtime["name"] == runtime["catalog_id"] == "generation-maniskill"
+    assert planner["runtime_python_image"] == evaluator["runtime_python_image"]
+    assert runtime["pytorch_channel"] == evaluator["runtimes"][0]["pytorch_channel"]
+    lock = (directory / runtime["lock"]).read_bytes()
+    assert sha256(lock).hexdigest() == runtime["lock_sha256"]
+    profiles = json.loads((directory.parent / "dependency-profiles.json").read_bytes())
+    requirements = {line.split()[0] for line in lock.decode().splitlines() if line and not line.startswith("#")}
+    assert set(profiles["profiles"]["generation-maniskill"]["require"]) <= requirements
+    assert "torch==2.9.0+cu128" in requirements

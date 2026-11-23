@@ -137,6 +137,15 @@ def verify_sources():
         changes = subprocess.check_output([*prefix, "status", "--porcelain", "--untracked-files=no"])
         if head != entry["commit"] or changes:
             raise ValueError("Image user cannot read the original clean native source commit")
+    planner = spec["catalog_bindings"].get("generation-maniskill")
+    if planner is not None:
+        from scripts.setup.setup_generation_maniskill import verify_generation_runtime
+
+        with tempfile.TemporaryDirectory(prefix="planner-verification-") as scratch:
+            verify_generation_runtime(
+                Path("/app/.runtimes/envs") / planner / "bin/python",
+                {**os.environ, "MPLCONFIGDIR": scratch},
+            )
 
 
 if __name__ == "__main__":

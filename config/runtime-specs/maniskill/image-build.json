@@ -9,7 +9,6 @@
   "runtimes": [
     {
       "name": "maniskill",
-      "catalog_id": "generation-maniskill",
       "python": "/app/.runtimes/python/worker/bin/python3.12",
       "version": "3.12",
       "pytorch_channel": "cu128",

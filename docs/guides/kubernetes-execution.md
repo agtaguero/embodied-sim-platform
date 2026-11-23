@@ -281,6 +281,17 @@ python3 scripts/dev/build_capability_image.py native --commit HEAD \
   --wheelhouse "$SIM_NATIVE_WHEEL_DIR" --receipt /tmp/maniskill-image-receipt.json
 ```
 
+专家合成与交互采集使用独立的 `generation-maniskill` 镜像。它保留登记的
+PyTorch CUDA 构建，并按合成环境的锁安装 NumPy 1.26.4、SciPy 1.15.3 和
+mplib 0.1.1。构建结束时以工作进程身份使用原版 Panda URDF 和 SRDF 构造
+七关节规划器。将生成镜像的清单摘要填入合成与采集 profile。
+
+```bash
+python3 scripts/dev/build_capability_image.py native --commit HEAD \
+  --native-build config/runtime-specs/maniskill/generation-image-build.json \
+  --wheelhouse "$SIM_PLANNER_WHEEL_DIR" --receipt /tmp/maniskill-planner-receipt.json
+```
+
 在对象模式中，将 profile 的 `model_artifact` 固定为包含 `checkpoints/maniskill-ppo/`
 和 `assets/maniskill/` 的只读 revision。两个目录保留上游文件布局和摘要。视觉策略
 使用同一 revision 的 `checkpoints/maniskill-visual.json`，注册的权重路径相对于

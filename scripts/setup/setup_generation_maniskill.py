@@ -19,6 +19,24 @@ from scripts.setup.runtime_installation import install_from_cache, installation_
 
 
 
+def verify_generation_runtime(python, environment=None):
+    """Construct the stock Panda planner inside the selected independent interpreter."""
+    script = """import importlib.metadata as m,json
+expected={'numpy':'1.26.4','scipy':'1.15.3','mplib':'0.1.1','opencv-python':'4.11.0.86','contourpy':'1.3.2'}
+actual={name:m.version(name) for name in expected}
+assert actual==expected,(actual,expected)
+import numpy,scipy,mplib,sys
+from pathlib import Path
+assert all(Path(module.__file__).is_relative_to(Path(sys.prefix)) for module in (numpy,scipy,mplib))
+import mani_skill
+p=Path(mani_skill.__file__).parent/'assets/robots/panda/panda_v2.urdf'
+planner=mplib.Planner(urdf=str(p),srdf=str(p.with_suffix('.srdf')),move_group='panda_hand_tcp')
+assert len(planner.move_group_joint_indices)==7
+print(json.dumps({'versions':actual,'planner_joints':list(planner.move_group_joint_indices)}))
+"""
+    subprocess.run([str(python), "-I", "-B", "-c", script], check=True, env=environment)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runtime-root", type=Path, default=Path(__file__).resolve().parents[2])
@@ -71,20 +89,7 @@ def main():
                                  "independent_site_packages": str(site),
                                  "numpy": "1.26.4", "scipy": "1.15.3", "mplib": "0.1.1",
                                  "opencv-python": "4.11.0.86", "contourpy": "1.3.2"}, indent=2) + "\n")
-    script = """import importlib.metadata as m,json
-expected={'numpy':'1.26.4','scipy':'1.15.3','mplib':'0.1.1','opencv-python':'4.11.0.86','contourpy':'1.3.2'}
-actual={name:m.version(name) for name in expected}
-assert actual==expected,(actual,expected)
-import numpy,scipy,mplib,sys
-from pathlib import Path
-assert all(Path(module.__file__).is_relative_to(Path(sys.prefix)) for module in (numpy,scipy,mplib))
-import mani_skill
-p=Path(mani_skill.__file__).parent/'assets/robots/panda/panda_v2.urdf'
-planner=mplib.Planner(urdf=str(p),srdf=str(p.with_suffix('.srdf')),move_group='panda_hand_tcp')
-assert len(planner.move_group_joint_indices)==7
-print(json.dumps({'versions':actual,'planner_joints':list(planner.move_group_joint_indices)}))
-"""
-    subprocess.run([str(python), "-c", script], check=True, env=environment)
+    verify_generation_runtime(python, environment)
     print(f"Generation runtime ready: {python}")
 
 
