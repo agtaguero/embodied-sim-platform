@@ -75,6 +75,25 @@ CPU、GPU 和驱动变化（见 `tests/conftest.py`）。发现逻辑本身的�
 TestClient/gRPC 需要本机 socket 权限，受限沙箱挂起应在有相应权限的环境核对。
 不要对受执行身份约束的代码顺带格式化。
 
+## PostgreSQL 跨节点执行账本
+
+默认开发实例沿用 SQLite。要在独立测试库验证跨节点执行事务，先安装普通用户可用的 PostgreSQL 服务端工具，以及控制解释器的锁定依赖。
+
+```bash
+.runtimes/tools/bin/uv pip install --python .venv/bin/python --require-hashes -r config/requirements/postgres.lock.txt
+bash scripts/dev/test_postgres.sh
+```
+
+脚本以当前用户创建临时数据库目录，通过私有 Unix socket 运行真实 PostgreSQL，每个用例使用独立数据库。可用 `PG_BINDIR` 和 `PG_SHAREDIR` 指定已安装的服务端工具与初始化资料。
+
+为独立 Kubernetes 控制实例启用 PostgreSQL 时，将 libpq 连接串文件挂载为 `SIM_PLATFORM_DATABASE_CREDENTIAL_FILE`，将至少 32 字节的随机密钥文件挂载为 `SIM_PLATFORM_ATTEMPT_CREDENTIAL_FILE`。控制面各次启动使用同一份密钥来恢复同一 attempt 的回调令牌。数据库仅保存令牌散列。初始化或升级选定的数据库使用以下命令。
+
+```bash
+.venv/bin/python -m local_platform.persistence.postgres --credential-file "$SIM_PLATFORM_DATABASE_CREDENTIAL_FILE"
+```
+
+控制面启动检查迁移版本与 SQL 摘要。新账本负责远程调用的任务、attempt、租约、取消、事件、候选与封存输出发布。现有评测、合成、模型等领域仍各自拥有业务记录，当前部署维持单控制实例。迁移前保留原数据根与历史资格。
+
 ## 原生验证
 
 环境检查验证创建、reset、step、观测、终止与回收，不能作为模型成绩。

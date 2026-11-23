@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import uuid
 
+from local_platform.read_cache import file_stamp
 from .artifacts import (BUNDLE_SCHEMA, INPUT_SCHEMA, MANIFEST_FILE, MAX_FILES, MAX_MANIFEST_BYTES, OUTPUT_SCHEMA,
                         bundle_inputs, canonical, digest, file_identity, ordinary, relative)
 from .models import AttemptFenced, ClusterExecutionError
@@ -85,17 +86,23 @@ class VerifiedRemoteResult:
             shutil.copyfile(source, temporary, follow_symlinks=False)
             if file_identity(temporary) != expected or file_identity(source) != expected:
                 raise ValueError('Remote artifact changed during promotion')
-            with self.handle.executor.store.lock:
+            with self.handle.ownership_guard():
                 self.assert_current()
-                if destination.exists() or destination.is_symlink():
-                    if destination.is_symlink():
-                        raise ValueError('Published destination cannot be a symbolic link')
-                    if file_identity(destination) != expected:
-                        if not overwrite:
-                            raise ValueError('Published destination contains different content')
-                        temporary.replace(destination)
-                else:
+                if not destination.exists() and not destination.is_symlink():
                     temporary.rename(destination)
+                    return destination
+            if destination.is_symlink():
+                raise ValueError('Published destination cannot be a symbolic link')
+            before = file_stamp(destination)
+            identical = file_identity(destination) == expected
+            with self.handle.ownership_guard():
+                self.assert_current()
+                if destination.is_symlink() or before != file_stamp(destination):
+                    raise ValueError('Published destination changed during verification')
+                if not identical:
+                    if not overwrite:
+                        raise ValueError('Published destination contains different content')
+                    temporary.replace(destination)
         finally:
             temporary.unlink(missing_ok=True)
         return destination
@@ -120,7 +127,7 @@ class VerifiedRemoteResult:
                 shutil.copyfile(source, target, follow_symlinks=False)
                 if file_identity(target) != {key: row[key] for key in ('sha256', 'size_bytes')}:
                     raise ValueError('Remote artifact copy does not match its sealed identity')
-            with self.handle.executor.store.lock:
+            with self.handle.ownership_guard():
                 self.assert_current()
                 temporary.rename(destination)
         finally:
@@ -165,13 +172,17 @@ class RemoteHandle:
     def attempt(self):
         return self.executor.store.get(self.attempt_id)
 
+    def ownership_guard(self):
+        store = self.executor.store
+        guard = getattr(store, "guard_attempt", None)
+        return guard(self.attempt_id) if guard is not None else store.lock
+
     def assert_current(self, *, require_completed=False, allow_terminal_failure=False):
-        with self.executor.store.lock:
+        with self.ownership_guard():
             attempt = self.attempt
-            latest = max((row['fencing_token'] for row in self.executor.store.list()
-                          if (row['scope'], row['run_id']) == (attempt['scope'], attempt['run_id'])), default=0)
+            latest = self.executor.store.latest_for_run(attempt['scope'], attempt['run_id'])
             terminal_allowed = allow_terminal_failure and attempt['cleanup_complete']
-            if (attempt['fencing_token'] != self.fencing_token or latest != self.fencing_token
+            if (attempt['fencing_token'] != self.fencing_token or latest is None or latest['fencing_token'] != self.fencing_token
                     or not terminal_allowed and (attempt.get('cancelled_at') or attempt['state'] in {'cancelled', 'cancelling', 'failed'})):
                 raise AttemptFenced('Remote result belongs to a cancelled or superseded attempt')
             if require_completed and (not attempt['cleanup_complete'] or not terminal_allowed and attempt['state'] != 'succeeded'):
@@ -360,6 +371,10 @@ class RemoteWorkerRunner:
         result = _json(result_path, result_limit)
         if not isinstance(result, dict) or (not allow_failure and result.get('status') != 'succeeded') or result.get('cleanup_complete') is not True:
             raise ValueError('Worker result did not complete its execution contract')
+        commit = getattr(self.executor.store, "commit_verified_output", None)
+        if (commit is not None and attempt['state'] == 'succeeded'
+                and publication.get('status') == 'succeeded' and result.get('status') == 'succeeded'):
+            commit(handle.attempt_id, manifest, descriptor["sha256"])
         return VerifiedRemoteResult(handle, attempt, result, directory, manifest, allow_failure)
 
 

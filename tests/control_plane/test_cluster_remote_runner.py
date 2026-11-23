@@ -22,6 +22,10 @@ class Store:
     def list(self):
         return list(self.rows)
 
+    def latest_for_run(self, scope, run_id):
+        return max((row for row in self.rows if (row['scope'],row['run_id']) == (scope,run_id)),
+                   key=lambda row: row['fencing_token'], default=None)
+
     def references_input_bundle(self, subdirectory, *, unreclaimed_only=False):
         return any(row["envelope"]["payload"].get("input_subdirectory") == subdirectory
                    and (not unreclaimed_only or not row["cleanup_complete"]) for row in self.rows)

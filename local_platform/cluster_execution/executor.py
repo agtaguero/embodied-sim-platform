@@ -56,7 +56,7 @@ class ClusterExecutor:
 
     @classmethod
     def from_configuration(cls, directory, configuration):
-        store = AttemptStore(directory)
+        store = AttemptStore.from_environment(directory, startup_seconds=configuration.startup_seconds)
         try:
             return cls(store, KubernetesClient.from_configuration(configuration), configuration)
         except BaseException:
@@ -259,7 +259,7 @@ class ClusterExecutor:
                     or labels.get("nvidia.com/mig.strategy") not in {None, "none"}):
                 raise ClusterUnavailable("GPU class exposes shared, heterogeneous or insufficient devices")
 
-    def submit(self, scope, run_id, *, handler, payload, profile_id, retry=False):
+    def frozen_request(self, *, handler, payload, profile_id):
         profile = self._profile(profile_id)
         if handler not in profile.handlers:
             raise ValueError("Handler is not authorized by the trusted execution profile")
@@ -296,17 +296,26 @@ class ClusterExecutor:
             if "external_settings" in invocation and invocation["external_settings"] != settings:
                 raise ValueError("Requests cannot replace image-owned managed evaluation host settings")
             invocation["external_settings"] = settings
-        request = {"profile_id": profile.id, "profile_sha256": profile.sha256, "image_digest": profile.image,
+        return {"profile_id": profile.id, "profile_sha256": profile.sha256, "image_digest": profile.image,
                    "handler": handler, "payload": payload, "requirements": profile.resources.to_dict(),
                    "callback_url": self.configuration.callback_url.rstrip("/"), "deadline_seconds": profile.wall_seconds}
+
+    def submit(self, scope, run_id, *, handler, payload, profile_id, retry=False):
+        request = self.frozen_request(handler=handler, payload=payload, profile_id=profile_id)
         with self.lock:
             attempt = self.store.create(scope=scope, run_id=run_id, namespace=self.configuration.namespace,
                                         request=request, retry=retry)
+            return self.dispatch_attempt(attempt["attempt_id"])
+
+    def dispatch_attempt(self, attempt_id):
+        """Submit or read back the deterministic Job for an existing database attempt."""
+        with self.lock:
+            attempt = self.store.get(attempt_id)
             if attempt["cleanup_complete"] or attempt["state"] not in {"prepared", "submitting", "submitted"}:
                 return attempt
             try:
                 self.store.freeze_manifest(attempt["attempt_id"], self._manifest(attempt))
-                self._validate_gpu_nodes(profile)
+                self._validate_gpu_nodes(self._attempt_profile(attempt))
                 attempt = self.store.submission_started(attempt["attempt_id"])
                 self._ensure_inputs(attempt)
                 job = self.client.get_job(attempt["job_name"])

@@ -1,0 +1,40 @@
+"""Real PostgreSQL tests create and remove only their own isolated database."""
+
+from pathlib import Path
+import os
+import secrets
+import uuid
+
+import pytest
+
+
+@pytest.fixture
+def postgres_credentials(tmp_path, monkeypatch):
+    admin_file = os.environ.get("SIM_PLATFORM_TEST_POSTGRES_CREDENTIAL_FILE")
+    if not admin_file:
+        pytest.skip("A private PostgreSQL test cluster was not configured")
+    import psycopg
+    from psycopg import sql
+    from psycopg.conninfo import make_conninfo
+    from local_platform.persistence.postgres import migrate
+
+    admin_dsn = Path(admin_file).read_text().strip()
+    database = "sim_test_" + uuid.uuid4().hex
+    credential = tmp_path / "test-db-credential"
+    worker = tmp_path / "test-worker-credential"
+    for path, data in (
+        (credential, make_conninfo(admin_dsn, dbname=database).encode()),
+        (worker, secrets.token_bytes(32)),
+    ):
+        with path.open("xb") as stream:
+            path.chmod(0o600)
+            stream.write(data)
+    with psycopg.connect(admin_dsn, autocommit=True) as admin:
+        admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(database)))
+        try:
+            migrate(credential)
+            monkeypatch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(credential))
+            monkeypatch.setenv("SIM_PLATFORM_ATTEMPT_CREDENTIAL_FILE", str(worker))
+            yield credential, worker
+        finally:
+            admin.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(database)))

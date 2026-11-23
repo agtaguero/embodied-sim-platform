@@ -1,0 +1,360 @@
+"""Task, lease and publication repositories enlisted in one PostgreSQL transaction."""
+
+from __future__ import annotations
+
+import json
+import uuid
+
+from psycopg.types.json import Jsonb
+
+from local_platform.cluster_execution.models import (
+    AttemptConflict,
+    AttemptFenced,
+    canonical_json,
+    document_digest,
+)
+from local_platform.execution_capacity.resources import Resources
+from .errors import AdmissionPaused, QueueFull
+
+
+class TaskRepository:
+    def __init__(self, db):
+        self.db = db
+
+    def get(self, task_id, *, lock=False):
+        suffix = " FOR UPDATE" if lock else ""
+        row = self.db.execute("SELECT * FROM tasks WHERE id=%s" + suffix, (task_id,)).fetchone()
+        if row is None:
+            raise KeyError("Task does not exist")
+        return row
+
+    def for_attempt(self, attempt_id):
+        row = self.db.execute(
+            """SELECT t.* FROM tasks t JOIN task_attempts a ON t.id=a.task_id
+            WHERE a.attempt_id=%s FOR UPDATE OF t""",
+            (attempt_id,),
+        ).fetchone()
+        if row is None:
+            raise KeyError("Attempt does not have a task")
+        return row
+
+    @staticmethod
+    def public(row):
+        return {
+            **{key: value for key, value in row.items() if key not in {"spec", "actor_id"}},
+            "task_id": row["id"],
+            "status_url": "/api/v2/tasks/" + row["id"],
+        }
+
+    def _serialize(self, identity):
+        self.db.execute(
+            "SELECT pg_advisory_xact_lock(hashtextextended(%s, 3779))",
+            (json.dumps(identity, separators=(",", ":")),),
+        )
+
+    def _replay(self, identity, digest):
+        self._serialize(("submission", *identity))
+        row = self.db.execute(
+            """SELECT request_digest,receipt FROM submissions
+            WHERE project_id=%s AND actor_id=%s AND operation=%s AND key=%s""",
+            identity,
+        ).fetchone()
+        if row is None:
+            return None
+        if row["request_digest"] != digest:
+            raise AttemptConflict("IDEMPOTENCY_CONFLICT")
+        return row["receipt"]
+
+    def _receipt(self, identity, digest, row):
+        receipt = self.public(row)
+        self.db.execute(
+            """INSERT INTO submissions(project_id,actor_id,operation,key,request_digest,task_id,receipt)
+            VALUES(%s,%s,%s,%s,%s,%s,%s)""",
+            (*identity, digest, row["id"], Jsonb(receipt)),
+        )
+        return receipt
+
+    def event(self, row, kind, payload):
+        event = self.db.execute(
+            """INSERT INTO task_events(task_id,revision,event_type,payload)
+            VALUES(%s,%s,%s,%s) RETURNING event_id""",
+            (row["id"], row["revision"], kind, Jsonb(payload)),
+        ).fetchone()
+        self.db.execute("INSERT INTO outbox(event_id) VALUES(%s)", (event["event_id"],))
+
+    def _quota(self, project):
+        rows = self.db.execute(
+            """SELECT * FROM queue_limits WHERE (category='global' AND name='global')
+            OR (category='project' AND name=%s) ORDER BY category,name FOR UPDATE""",
+            (project,),
+        ).fetchall()
+        if len(rows) != 2 or any(not r["accepting"] for r in rows):
+            raise AdmissionPaused("ADMISSION_PAUSED")
+        if any(r["queued"] >= r["capacity"] for r in rows):
+            raise QueueFull("QUEUE_FULL")
+        return min(r["queue_wait_seconds"] for r in rows)
+
+    def _count(self, project, delta):
+        for category, name in (("global", "global"), ("project", project)):
+            self.db.execute(
+                "UPDATE queue_limits SET queued=queued+%s WHERE category=%s AND name=%s",
+                (delta, category, name),
+            )
+
+    def accept(self, project, actor, key, scope, source_id, request, *, operation="submit"):
+        identity = (project, actor, operation, key)
+        digest = document_digest({"scope": scope, "run_id": source_id, **request})
+        previous = self._replay(identity, digest)
+        if previous is not None:
+            return previous
+        self._serialize(("source", project, scope, source_id))
+        row = self.db.execute(
+            "SELECT * FROM tasks WHERE project_id=%s AND scope=%s AND source_id=%s", (project, scope, source_id)
+        ).fetchone()
+        if row is not None:
+            if row["spec_digest"] != digest:
+                raise AttemptConflict("Task already has a different frozen execution request")
+            return self._receipt(identity, digest, row)
+        seconds = self._quota(project)
+        target = str(uuid.uuid4())
+        pool = "gpu" if Resources.from_dict(request["requirements"]).gpu_count else "cpu"
+        row = self.db.execute(
+            """INSERT INTO tasks(id,project_id,actor_id,scope,source_id,result_kind,status,pool_id,
+            spec,spec_digest,profile_digest,queue_deadline_at)
+            VALUES(%s,%s,%s,%s,%s,'ARTIFACT','QUEUED',%s,%s,%s,%s,clock_timestamp()+make_interval(secs=>%s))
+            RETURNING *""",
+            (
+                target,
+                project,
+                actor,
+                scope,
+                source_id,
+                pool,
+                canonical_json(request).decode(),
+                digest,
+                request["profile_sha256"],
+                seconds,
+            ),
+        ).fetchone()
+        self._count(project, 1)
+        self.event(row, "ACCEPTED", {})
+        return self._receipt(identity, digest, row)
+
+    def bind(self, task_id, attempt, *, startup_seconds):
+        row = self.get(task_id, lock=True)
+        if row["current_attempt_id"] == attempt["attempt_id"]:
+            return row
+        if row["status"] != "QUEUED" or row["desired_state"] != "RUN":
+            raise AttemptConflict("Task is no longer queued")
+        if self.db.execute(
+            "SELECT clock_timestamp() >= %s::timestamptz AS expired", (row["queue_deadline_at"],)
+        ).fetchone()["expired"]:
+            raise AttemptConflict("QUEUE_DEADLINE")
+        self.db.execute(
+            """INSERT INTO task_attempts(task_id,attempt_no,attempt_id)
+            SELECT %s,COALESCE(max(attempt_no),0)+1,%s FROM task_attempts WHERE task_id=%s""",
+            (task_id, attempt["attempt_id"], task_id),
+        )
+        self.db.execute(
+            "UPDATE remote_attempts SET task_id=%s WHERE attempt_id=%s", (task_id, attempt["attempt_id"])
+        )
+        self._count(row["project_id"], -1)
+        row = self.db.execute(
+            """UPDATE tasks SET current_attempt_id=%s,status='STARTING',
+            startup_deadline_at=clock_timestamp()+make_interval(secs=>%s) WHERE id=%s RETURNING *""",
+            (attempt["attempt_id"], startup_seconds, task_id),
+        ).fetchone()
+        self.event(
+            row,
+            "ATTEMPT_BOUND",
+            {"attempt_id": attempt["attempt_id"], "fencing_token": attempt["fencing_token"]},
+        )
+        return row
+
+    def requeue(self, row, previous):
+        if (
+            row["status"] not in {"FAILED", "CANCELLED", "EXPIRED"}
+            or not previous["cleanup_complete"]
+            or row["current_attempt_id"] != previous["attempt_id"]
+        ):
+            raise AttemptConflict("Retry requires the terminal task and its confirmed previous attempt")
+        if self.db.execute("SELECT 1 FROM publications WHERE task_id=%s", (row["id"],)).fetchone():
+            raise AttemptConflict("RESULT_ALREADY_COMMITTED")
+        seconds = self._quota(row["project_id"])
+        self._count(row["project_id"], 1)
+        row = self.db.execute(
+            """UPDATE tasks SET desired_state='RUN',status='QUEUED',stop_reason=NULL,
+            current_attempt_id=NULL,queue_deadline_at=clock_timestamp()+make_interval(secs=>%s),startup_deadline_at=NULL,
+            run_deadline_at=NULL,finalize_deadline_at=NULL WHERE id=%s RETURNING *""",
+            (seconds, row["id"]),
+        ).fetchone()
+        self.event(row, "RETRY_QUEUED", {"previous_attempt_id": previous["attempt_id"]})
+        return row
+
+    def expire_queued(self, task):
+        expired = self.db.execute(
+            """UPDATE tasks SET status='EXPIRED',desired_state='CANCEL',stop_reason='QUEUE_DEADLINE'
+            WHERE id=%s AND status='QUEUED' AND queue_deadline_at<=clock_timestamp() RETURNING *""",
+            (task["id"],),
+        ).fetchone()
+        if expired is None:
+            return False
+        self._count(task["project_id"], -1)
+        self.event(expired, "QUEUE_EXPIRED", {})
+        return True
+
+    def cancel(
+        self, task_id, *, expected_revision, key, project, actor, reason="USER_CANCELLED", operation="cancel"
+    ):
+        identity = (project, actor, operation, key)
+        digest = document_digest({"id": str(task_id), "revision": expected_revision, "reason": reason})
+        replay = self._replay(identity, digest)
+        if replay is not None:
+            return replay, False
+        row = self.get(task_id, lock=True)
+        if row["project_id"] != project:
+            raise KeyError("Task does not exist")
+        if row["status"] == "SUCCEEDED":
+            raise AttemptConflict("RESULT_ALREADY_COMMITTED")
+        if row["revision"] != expected_revision:
+            raise AttemptConflict("REVISION_CONFLICT")
+        if row["desired_state"] == "CANCEL" or row["status"] in {"FAILED", "EXPIRED", "CANCELLED"}:
+            return self._receipt(identity, digest, row), False
+        queued = row["status"] == "QUEUED"
+        if queued:
+            self._count(project, -1)
+        row = self.db.execute(
+            """UPDATE tasks SET desired_state='CANCEL',status=%s,stop_reason=%s
+            WHERE id=%s RETURNING *""",
+            ("CANCELLED" if queued else "CANCELLING", reason, task_id),
+        ).fetchone()
+        self.event(row, "CANCEL_REQUESTED", {"reason": reason})
+        return self._receipt(identity, digest, row), True
+
+    def transition(self, task_id, state, event_type, *, run_seconds=None, finalize_seconds=None):
+        row = self.get(task_id, lock=True)
+        if row["status"] == state:
+            return row
+        row = self.db.execute(
+            """UPDATE tasks SET status=%s,
+            run_deadline_at=CASE WHEN %s::integer IS NULL THEN run_deadline_at ELSE clock_timestamp()+make_interval(secs=>%s) END,
+            finalize_deadline_at=CASE WHEN %s::integer IS NULL THEN finalize_deadline_at ELSE clock_timestamp()+make_interval(secs=>%s) END
+            WHERE id=%s RETURNING *""",
+            (state, run_seconds, run_seconds, finalize_seconds, finalize_seconds, task_id),
+        ).fetchone()
+        self.event(row, event_type, {"attempt_id": row["current_attempt_id"]})
+        return row
+
+
+class LeaseRepository:
+    def __init__(self, db):
+        self.db = db
+
+    def grant(self, attempt, token_hash, *, seconds):
+        self.db.execute(
+            """INSERT INTO worker_leases(attempt_id,pod_uid,token_hash,state,expires_at,last_heartbeat_at)
+            VALUES(%s,%s,%s,'ACTIVE',clock_timestamp()+make_interval(secs=>%s),clock_timestamp())
+            ON CONFLICT(attempt_id) DO NOTHING""",
+            (attempt["attempt_id"], attempt["pod_uid"], token_hash, seconds),
+        )
+        self.check(attempt, token_hash)
+
+    def check(self, attempt, token_hash):
+        row = self.db.execute(
+            """SELECT 1 FROM worker_leases WHERE attempt_id=%s AND pod_uid=%s AND token_hash=%s
+            AND state='ACTIVE' AND expires_at>clock_timestamp()""",
+            (attempt["attempt_id"], attempt["pod_uid"], token_hash),
+        ).fetchone()
+        if row is None:
+            raise AttemptFenced("LEASE_EXPIRED_OR_FENCED")
+
+    def renew(self, attempt, token_hash, *, seconds):
+        row = self.db.execute(
+            """UPDATE worker_leases SET last_heartbeat_at=clock_timestamp(),
+            expires_at=clock_timestamp()+make_interval(secs=>%s) WHERE attempt_id=%s AND pod_uid=%s AND token_hash=%s
+            AND state='ACTIVE' AND expires_at>clock_timestamp() RETURNING attempt_id""",
+            (seconds, attempt["attempt_id"], attempt["pod_uid"], token_hash),
+        ).fetchone()
+        if row is None:
+            raise AttemptFenced("LEASE_EXPIRED_OR_FENCED")
+
+    def stop(self, attempt_id, state):
+        self.db.execute(
+            "UPDATE worker_leases SET state=%s WHERE attempt_id=%s AND state='ACTIVE'", (state, attempt_id)
+        )
+
+
+class PublicationRepository:
+    def __init__(self, db):
+        self.db = db
+
+    def candidate(self, task, attempt):
+        result = attempt["result"]
+        descriptor = result.get("artifacts") or {}
+        self.db.execute(
+            """INSERT INTO result_candidates(attempt_id,task_id,pod_uid,attempt_fence,result_digest,
+            outcome,manifest_digest,receipt_revision) VALUES(%s,%s,%s,%s,%s,%s,%s,%s)
+            ON CONFLICT(attempt_id) DO NOTHING""",
+            (
+                attempt["attempt_id"],
+                task["id"],
+                attempt["pod_uid"],
+                attempt["fencing_token"],
+                attempt["result_sha256"],
+                result["status"],
+                descriptor.get("sha256"),
+                task["revision"],
+            ),
+        )
+
+    def commit(self, task, attempt, manifest, checksum):
+        if (
+            task["desired_state"] != "RUN"
+            or task["current_attempt_id"] != attempt["attempt_id"]
+            or not attempt["cleanup_complete"]
+            or attempt["state"] != "succeeded"
+            or attempt["cancelled_at"]
+        ):
+            raise AttemptFenced("Worker no longer owns publication")
+        row = self.db.execute(
+            """SELECT * FROM result_candidates WHERE attempt_id=%s AND task_id=%s
+            AND pod_uid=%s AND attempt_fence=%s AND result_digest=%s AND manifest_digest=%s
+            AND outcome IN ('succeeded','completed')""",
+            (
+                attempt["attempt_id"],
+                task["id"],
+                attempt["pod_uid"],
+                attempt["fencing_token"],
+                attempt["result_sha256"],
+                checksum,
+            ),
+        ).fetchone()
+        if row is None:
+            raise AttemptFenced("No matching successful candidate for this verified manifest")
+        existing = self.db.execute(
+            "SELECT * FROM publications WHERE task_id=%s AND result_slot='execution-output'", (task["id"],)
+        ).fetchone()
+        if existing is not None:
+            if existing["attempt_id"] != attempt["attempt_id"] or existing["manifest_digest"] != checksum:
+                raise AttemptFenced("A different result was already committed")
+            return existing
+        self.db.execute(
+            """INSERT INTO artifact_manifests(digest,manifest,byte_count,file_count)
+            VALUES(%s,%s,%s,%s) ON CONFLICT(digest) DO NOTHING""",
+            (checksum, Jsonb(manifest), manifest["size_bytes"], len(manifest["files"])),
+        )
+        complete = TaskRepository(self.db).transition(task["id"], "SUCCEEDED", "RESULT_COMMITTED")
+        return self.db.execute(
+            """INSERT INTO publications(task_id,result_slot,attempt_id,manifest_digest,commit_revision)
+            VALUES(%s,'execution-output',%s,%s,%s) RETURNING *""",
+            (task["id"], attempt["attempt_id"], checksum, complete["revision"]),
+        ).fetchone()
+
+
+class UnitOfWork:
+    """All repositories use the transaction opened by the owning attempt store."""
+
+    def __init__(self, db):
+        self.tasks = TaskRepository(db)
+        self.leases = LeaseRepository(db)
+        self.publications = PublicationRepository(db)

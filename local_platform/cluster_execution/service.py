@@ -36,11 +36,8 @@ class ClusterService:
             return None
         from .configuration import ClusterConfiguration
         from .executor import ClusterExecutor
-        from .kubernetes import KubernetesClient
-        from .store import AttemptStore
         configuration = ClusterConfiguration.load(Path(path))
-        client = KubernetesClient.from_configuration(configuration)
-        return cls(ClusterExecutor(AttemptStore(directory), client, configuration))
+        return cls(ClusterExecutor.from_configuration(directory, configuration))
 
     def attach_model_adapters(self, *, model_qualifications, external_models):
         if self.model_qualifications is not None or self.external_models is not None:
@@ -57,15 +54,31 @@ class ClusterService:
 
     def _reconcile(self):
         while not self.stop.is_set():
-            for attempt in self.executor.store.list(unreclaimed_only=True):
-                if self.stop.is_set():
-                    break
-                try:
-                    self.executor.reconcile(attempt['attempt_id'])
-                except Exception:
-                    # An API outage never proves that a remote process has exited.
-                    logging.getLogger(__name__).exception('Remote attempt reconciliation failed: %s', attempt['attempt_id'])
+            try:
+                self.reconcile_once()
+            except Exception:
+                logging.getLogger(__name__).exception('Remote reconciliation could not read the durable queue')
             self.stop.wait(self.interval)
+
+    def reconcile_once(self):
+        store = self.executor.store
+        prepare = getattr(store, "prepare_queued", None)
+        if prepare is not None:
+            try:
+                prepare(self.executor.configuration.namespace)
+            except Exception:
+                logging.getLogger(__name__).exception('Queued task could not be bound to an attempt')
+        for attempt in store.list(unreclaimed_only=True):
+            if self.stop.is_set():
+                break
+            try:
+                if prepare is not None and attempt["state"] in {"prepared", "submitting"}:
+                    self.executor.dispatch_attempt(attempt["attempt_id"])
+                else:
+                    self.executor.reconcile(attempt['attempt_id'])
+            except Exception:
+                # An API outage never proves that a remote process has exited.
+                logging.getLogger(__name__).exception('Remote attempt reconciliation failed: %s', attempt['attempt_id'])
 
     def close(self):
         self.stop.set()
@@ -151,5 +164,7 @@ class ClusterService:
 
     def snapshot(self):
         return {**self.executor.snapshot(), 'attempts': self.executor.store.list(),
-                'controller_topology': 'single_controller_local_sqlite',
+                'controller_topology': ('single_controller_postgresql_attempts'
+                                        if hasattr(self.executor.store, 'unit_of_work')
+                                        else 'single_controller_local_sqlite'),
                 'gpu_policy': 'exclusive_whole_device'}

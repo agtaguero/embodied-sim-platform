@@ -28,6 +28,10 @@ jobs:
       - run: ./scripts/setup/setup_local.sh --profile ci
       - run: echo "$PWD/.runtimes/tools/node/bin" >> "$GITHUB_PATH"
       - run: ./scripts/dev/static_checks.sh
+      - name: Test transactions on an isolated PostgreSQL cluster
+        run: |
+          .runtimes/tools/bin/uv pip install --python .venv/bin/python --require-hashes -r config/requirements/postgres.lock.txt
+          bash scripts/dev/test_postgres.sh
       - run: npm --prefix apps/web test
       - run: npm --prefix apps/web run smoke
       - run: npm --prefix apps/web run lint && npm --prefix apps/web run format:check

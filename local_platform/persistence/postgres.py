@@ -1,0 +1,90 @@
+"""Versioned PostgreSQL schema and control-plane connection configuration."""
+
+from __future__ import annotations
+
+from hashlib import sha256
+import os
+from pathlib import Path
+
+MIGRATIONS = Path(__file__).with_name("migrations")
+
+
+def credential_path():
+    path = os.environ.get("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE")
+    return Path(path) if path else None
+
+
+def connect(credential, **options):
+    import psycopg
+
+    dsn = Path(credential).read_text().strip()
+    if not dsn:
+        raise ValueError("Empty PostgreSQL connection credential")
+    connection = psycopg.connect(dsn, autocommit=True, **options)
+    try:
+        connection.execute("SET search_path TO sim_platform")
+        connection.execute("SET TIME ZONE 'UTC'")
+        return connection
+    except BaseException:
+        connection.close()
+        raise
+
+
+def _versions():
+    versions = []
+    for path in sorted(MIGRATIONS.glob("[0-9][0-9][0-9]_*.sql")):
+        version = int(path.name.split("_", 1)[0])
+        if version != len(versions) + 1:
+            raise RuntimeError("PostgreSQL schema migration versions must be consecutive")
+        body = path.read_bytes()
+        versions.append((version, sha256(body).hexdigest(), body.decode()))
+    return versions
+
+
+def require_schema(connection):
+    versions = _versions()
+    expected = [(version, digest) for version, digest, _ in versions]
+    with connection.cursor() as cursor:
+        from psycopg.rows import tuple_row
+
+        cursor.row_factory = tuple_row
+        cursor.execute("SELECT to_regclass('sim_platform.schema_migrations')")
+        if cursor.fetchone()[0] is None:
+            raise RuntimeError("PostgreSQL schema is uninitialized; run the schema migration command")
+        cursor.execute("SELECT version,sha256 FROM sim_platform.schema_migrations ORDER BY version")
+        if cursor.fetchall() != expected:
+            raise RuntimeError("Incompatible PostgreSQL schema version or migration digest")
+
+
+def migrate(credential):
+    with connect(credential) as connection, connection.transaction():
+        # Serialize first installation as well as concurrent version upgrades.
+        connection.execute("SELECT pg_advisory_xact_lock(184923151, 1)")
+        connection.execute("CREATE SCHEMA IF NOT EXISTS sim_platform")
+        connection.execute("""CREATE TABLE IF NOT EXISTS sim_platform.schema_migrations (
+            version integer PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT clock_timestamp())""")
+        versions = _versions()
+        applied = connection.execute(
+            "SELECT version,sha256 FROM sim_platform.schema_migrations ORDER BY version"
+        ).fetchall()
+        if applied != [(version, digest) for version, digest, _ in versions[: len(applied)]]:
+            raise RuntimeError("Unknown or altered PostgreSQL schema migration")
+        for version, digest, sql in versions[len(applied) :]:
+            connection.execute(sql, prepare=False)
+            connection.execute(
+                "INSERT INTO sim_platform.schema_migrations(version,sha256) VALUES (%s,%s)", (version, digest)
+            )
+        return len(versions)
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Apply versioned platform migrations to the selected PostgreSQL database"
+    )
+    parser.add_argument("--credential-file", type=Path, default=credential_path())
+    args = parser.parse_args()
+    if args.credential_file is None:
+        parser.error("a database credential file is required")
+    print(f"PostgreSQL schema version {migrate(args.credential_file)}")
