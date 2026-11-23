@@ -17,8 +17,8 @@ BOOTSTRAP = '''set -euo pipefail
 source "$1"
 sim_platform_runtime_environment "$2"
 export HOME="$3/home" XDG_CONFIG_HOME="$3/home/.config" XDG_DATA_HOME="$3/home/.local/share"
-if [[ -n "${SIM_PLATFORM_FROZEN_MODEL_ROOT:-}" ]]; then
-    export MS_ASSET_DIR="$SIM_PLATFORM_FROZEN_MODEL_ROOT/assets/maniskill"
+if [[ -v SIM_PLATFORM_FROZEN_MODEL_ROOT ]]; then
+    export MS_ASSET_DIR="${SIM_PLATFORM_FROZEN_MODEL_ROOT:?Frozen model mount is empty}/assets/maniskill"
 else
     export MS_ASSET_DIR="$2/.runtimes/assets/maniskill"
 fi

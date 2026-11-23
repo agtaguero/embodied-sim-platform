@@ -14,6 +14,26 @@ ROOT = Path(__file__).resolve().parents[2]
 PUSH = "maniskill-ppo.PushCube-v1.pd_joint_delta_pos"
 
 
+def test_native_bootstrap_distinguishes_an_unset_and_empty_frozen_root(tmp_path, monkeypatch):
+    from local_platform.maniskill_execution.native import BOOTSTRAP
+    from local_platform.native.model_mount import frozen_model_root
+
+    setup = tmp_path / "runtime.sh"
+    setup.write_text("sim_platform_runtime_environment() { :; }\n")
+    command = ["bash", "-c", BOOTSTRAP, "bootstrap", str(setup), str(tmp_path), str(tmp_path),
+               str(tmp_path), str(tmp_path), "bash", "-c", 'printf "%s" "$MS_ASSET_DIR"']
+    monkeypatch.delenv("SIM_PLATFORM_FROZEN_MODEL_ROOT", raising=False)
+    assert frozen_model_root() is None
+    selected = subprocess.run(command, capture_output=True, text=True, check=True)
+    assert selected.stdout == str(tmp_path / ".runtimes/assets/maniskill")
+
+    monkeypatch.setenv("SIM_PLATFORM_FROZEN_MODEL_ROOT", "")
+    with pytest.raises(ValueError, match="canonical read-only"):
+        frozen_model_root()
+    refused = subprocess.run(command, capture_output=True, text=True)
+    assert refused.returncode and not refused.stdout
+
+
 def test_budget_uses_each_native_horizon_and_does_not_claim_official_scores():
     catalog = json.loads((ROOT / CATALOG).read_text())
     assert len(catalog["checkpoints"]) == 26
