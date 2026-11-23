@@ -2,6 +2,8 @@
 
 from contextlib import closing
 from hashlib import sha256
+import shutil
+import sqlite3
 from uuid import uuid4
 
 import pytest
@@ -86,7 +88,25 @@ def test_copy_preserves_ids_bindings_retries_and_aborts_conflicting_rows(
         assert schema.execute("SELECT id FROM sim_resources.resources").fetchall() == [(copied["resource_id"],)]
         assert not schema.execute("SELECT 1 FROM domain_artifact_paths").fetchall()
         schema.execute("UPDATE sim_resources.resources SET next_revision=2 WHERE id=%s", (copied["resource_id"],))
-        first = import_catalog(root, db_hash, reader, store, cache)
+        live = tmp_path / "serving" / "resources.sqlite3"
+        live.parent.mkdir()
+        shutil.copyfile(root / "resources.sqlite3", live)
+        with closing(sqlite3.connect(live)) as busy:
+            busy.execute("BEGIN IMMEDIATE")
+            with pytest.raises(sqlite3.OperationalError, match="locked"):
+                import_catalog(root, db_hash, reader, store, cache, live_database=live)
+            busy.execute("UPDATE resources SET next_revision=next_revision+1 WHERE id=?", (original["resource_id"],))
+            busy.commit()
+            with pytest.raises(ValueError, match="Live resource rows changed"):
+                import_catalog(root, db_hash, reader, store, cache, live_database=live)
+            assert not schema.execute("SELECT 1 FROM domain_artifact_paths").fetchall()
+            busy.execute("UPDATE resources SET next_revision=next_revision-1 WHERE id=?", (original["resource_id"],))
+            busy.commit()
+        with schema.transaction():
+            schema.execute("SELECT pg_advisory_xact_lock(hashtextextended('resources',943))")
+            with pytest.raises(RuntimeError, match="destination resource writer"):
+                import_catalog(root, db_hash, reader, store, cache, live_database=live)
+        first = import_catalog(root, db_hash, reader, store, cache, live_database=live)
         second = import_catalog(root, db_hash, reader, store, cache)
         assert first["tables"]["resources"] == {"inserted": 1, "unchanged": 1}
         assert second["tables"]["versions"] == {"inserted": 0, "unchanged": 2}

@@ -1,6 +1,6 @@
 """Merge a frozen resource catalogue and its declared files into an object-backed authority."""
 
-from contextlib import closing
+from contextlib import closing, contextmanager
 import json
 from pathlib import Path
 import sqlite3
@@ -11,7 +11,7 @@ from local_platform.cluster_execution.artifacts import file_identity, ordinary
 from local_platform.cluster_execution.artifact_store.domain_files import DomainFiles
 from local_platform.resources.models import VersionRecord
 from local_platform.resources.service import content, digest, reference, references
-from .tables import quote, source_tables
+from .tables import measure, quote, source_tables
 
 
 # The target reads immutable object bindings. Local cache ownership and scan
@@ -100,7 +100,29 @@ def merge_rows(source, target, table):
     return {"inserted": inserted, "unchanged": retained}
 
 
-def import_catalog(root, expected_sha256, schema_db, store, destination, *, inspect_only=False):
+@contextmanager
+def source_write_window(live_database, database, definitions, expected):
+    if live_database is None:
+        yield
+        return
+    live = Path(live_database).absolute()
+    if live.resolve(strict=True) != live or not live.is_file() or live.samefile(database):
+        raise ValueError("Select the original resource database separately from its offline backup")
+    with closing(sqlite3.connect(live.as_uri() + "?mode=rw", uri=True, timeout=0)) as writer:
+        writer.execute("BEGIN IMMEDIATE")
+        try:
+            names = {r[0] for r in writer.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+            if names != set(definitions):
+                raise ValueError("Live resource schema changed after the offline snapshot")
+            for name, digest in expected.items():
+                if measure(writer.execute(definitions[name].source_query())) != digest:
+                    raise ValueError(f"Live resource rows changed after the offline snapshot: {name}")
+            yield
+        finally:
+            writer.rollback()
+
+
+def import_catalog(root, expected_sha256, schema_db, store, destination, *, inspect_only=False, live_database=None):
     root = Path(root).absolute()
     if root.resolve(strict=True) != root:
         raise ValueError("Use the real path of the offline recovery point")
@@ -143,6 +165,10 @@ def import_catalog(root, expected_sha256, schema_db, store, destination, *, insp
         }
         if inspect_only:
             return report
+        expected = {
+            name: measure(source.execute(table.source_query()))
+            for name, table in definitions.items() if live_database is not None and name in CATALOG_TABLES
+        }
         bindings = DomainFiles(store, destination)
         exact = {}
         for checksum, size in sorted(blobs.items()):
@@ -159,9 +185,12 @@ def import_catalog(root, expected_sha256, schema_db, store, destination, *, insp
             }
         if file_identity(database)["sha256"] != expected_sha256:
             raise ValueError("Source recovery point changed during object staging")
-        with store._transaction():
+        with source_write_window(live_database, database, definitions, expected), store._transaction():
             # Writers of this domain use the same transaction lock as SQLite BEGIN IMMEDIATE.
-            store.db.execute("SELECT pg_advisory_xact_lock(hashtextextended('resources', 943))")
+            if live_database is None:
+                store.db.execute("SELECT pg_advisory_xact_lock(hashtextextended('resources', 943))")
+            elif not store.db.execute("SELECT pg_try_advisory_xact_lock(hashtextextended('resources', 943)) AS idle").fetchone()["idle"]:
+                raise RuntimeError("The destination resource writer is active; retry the verified cutover")
             report["tables"] = {
                 name: merge_rows(source, store.db, definitions[name]) for name in CATALOG_TABLES if name in definitions
             }
@@ -209,6 +238,7 @@ def main():
     parser.add_argument("--credential-file", type=Path, required=True)
     parser.add_argument("--cache-root", type=Path, required=True)
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--live-database", type=Path, help="Recheck the original SQLite rows under a short writer lock at cutover")
     args = parser.parse_args()
     with connect(args.credential_file) as schema:
         if args.apply:
@@ -219,7 +249,7 @@ def main():
                 if store is None:
                     parser.error("A versioned object-store credential is required to apply a catalogue")
                 with closing(store.objects):
-                    result = import_catalog(args.source, args.sha256, schema, store, args.cache_root)
+                    result = import_catalog(args.source, args.sha256, schema, store, args.cache_root, live_database=args.live_database)
         else:
             result = import_catalog(args.source, args.sha256, schema, None, args.cache_root, inspect_only=True)
     print(json.dumps(result, ensure_ascii=False, sort_keys=True))
