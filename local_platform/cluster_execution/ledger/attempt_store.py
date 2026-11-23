@@ -8,16 +8,26 @@ import json
 
 from psycopg.types.json import Jsonb
 
-from local_platform.cluster_execution.models import AttemptConflict, AttemptFenced, ObservationPending, PodAlreadyBound, document_digest
+from local_platform.cluster_execution.models import (
+    AttemptConflict,
+    AttemptFenced,
+    ObservationPending,
+    PodAlreadyBound,
+    document_digest,
+)
 from local_platform.cluster_execution.store import AttemptStore
 from .task_repository import UnitOfWork
+from .scheduling import ActivePoolFull, execution_source
 
 
 class PostgresAttemptStore(AttemptStore):
-    def __init__(self, directory, *, database, startup_seconds=300, lease_seconds=60, finalize_seconds=600):
+    def __init__(
+        self, directory, *, database, startup_seconds=300, lease_seconds=60, exit_seconds=60, finalize_seconds=600
+    ):
         super().__init__(directory, database=database)
         self.startup_seconds = startup_seconds
         self.lease_seconds = lease_seconds
+        self.exit_seconds = exit_seconds
         self.finalize_seconds = finalize_seconds
 
     @contextmanager
@@ -27,6 +37,7 @@ class PostgresAttemptStore(AttemptStore):
 
     def attempt_detail(self, attempt_id):
         from .history import retired_attempt
+
         with self.lock:
             try:
                 return self.get(attempt_id)
@@ -46,23 +57,44 @@ class PostgresAttemptStore(AttemptStore):
 
     def awaiting_publication(self):
         with self.unit_of_work(read_only=True):
-            return [row[0] for row in self.db.execute(
-                """SELECT a.attempt_id FROM tasks t JOIN remote_attempts a ON t.current_attempt_id=a.attempt_id
-                WHERE t.status='FINALIZING' AND t.desired_state='RUN' AND a.cleanup_complete=1
-                AND a.state='succeeded' ORDER BY t.updated_at,t.id""")]
+            return [
+                row[0]
+                for row in self.db.execute(
+                    """SELECT a.attempt_id FROM tasks t JOIN remote_attempts a ON t.current_attempt_id=a.attempt_id
+                WHERE (t.status='FINALIZING' OR t.status='RECOVERY_REQUIRED' AND t.stop_reason IN ('FINALIZE_DEADLINE','STOP_AFTER_COMPLETE')) AND t.desired_state='RUN' AND a.cleanup_complete=1
+                AND a.state='succeeded' ORDER BY t.updated_at,t.id"""
+                )
+            ]
+
+    def stop_after_complete(self, attempt_id):
+        with self.unit_of_work(read_only=True):
+            return (
+                self.db.execute(
+                    """SELECT 1 FROM execution_intents WHERE attempt_id=%s
+                AND operation='STOP_AFTER_COMPLETE' AND state NOT IN ('DONE','RETIRED')""",
+                    (attempt_id,),
+                ).fetchone()
+                is not None
+            )
 
     def pending_stops(self):
         with self.unit_of_work(read_only=True):
-            return [row[0] for row in self.db.execute(
-                """SELECT a.attempt_id FROM tasks t JOIN remote_attempts a ON a.attempt_id=t.current_attempt_id
-                WHERE t.status='CANCELLING' AND t.desired_state='CANCEL' AND a.cancelled_at IS NULL
-                ORDER BY t.updated_at,t.id""")]
+            return [
+                row[0]
+                for row in self.db.execute(
+                    """SELECT a.attempt_id FROM tasks t JOIN remote_attempts a ON a.attempt_id=t.current_attempt_id
+                WHERE t.status IN ('CANCELLING','RECOVERY_REQUIRED') AND t.desired_state='CANCEL' AND a.cancelled_at IS NULL
+                ORDER BY t.updated_at,t.id"""
+                )
+            ]
 
     def invalidate_absent_pods(self, attempt_id, live_uids):
         with self.unit_of_work(attempt_id=attempt_id):
             self.db.execute(
                 """UPDATE observed_pods SET currently_eligible=false,eligible_until=clock_timestamp()
-                WHERE attempt_id=%s AND currently_eligible AND NOT (pod_uid=ANY(%s::text[]))""", (attempt_id, live_uids))
+                WHERE attempt_id=%s AND currently_eligible AND NOT (pod_uid=ANY(%s::text[]))""",
+                (attempt_id, live_uids),
+            )
 
     def verify_qualification(self, model_id, qualification_sha256, *, profile_sha256, image_digest):
         with self.transaction(proof=("model", model_id)):
@@ -70,9 +102,7 @@ class PostgresAttemptStore(AttemptStore):
                 model_id, qualification_sha256, profile_sha256=profile_sha256, image_digest=image_digest
             )
 
-    def verify_external_validation(
-        self, model_id, deployment_id, proof_sha256, *, profile_sha256, image_digest
-    ):
+    def verify_external_validation(self, model_id, deployment_id, proof_sha256, *, profile_sha256, image_digest):
         with self.transaction(proof=("external", model_id, deployment_id)):
             return super().verify_external_validation(
                 model_id, deployment_id, proof_sha256, profile_sha256=profile_sha256, image_digest=image_digest
@@ -100,58 +130,149 @@ class PostgresAttemptStore(AttemptStore):
             return work.tasks.accept("default", "team", key, scope, source_id, request)
 
     def prepare_queued(self, namespace):
-        with self.unit_of_work() as work:
-            next_task = self.db.execute("""SELECT id,scope,source_id FROM tasks
-                WHERE project_id='default' AND status='QUEUED' ORDER BY priority DESC,created_at,id LIMIT 1""").fetchone()
-            if next_task is None:
-                return None
-            with self.database.transaction(run=(next_task["scope"], next_task["source_id"])):
-                task = work.tasks.get(next_task["id"], lock=True)
-                if task["status"] != "QUEUED":
+        try:
+            with self.unit_of_work() as work:
+                candidate = work.scheduler.next_task()
+                if candidate is None:
                     return None
-                if work.tasks.expire_queued(task):
+                task = self.db.execute(
+                    "SELECT * FROM tasks WHERE id=%s AND status='QUEUED' FOR UPDATE SKIP LOCKED", (candidate["id"],)
+                ).fetchone()
+                if task is None or work.tasks.expire_queued(task):
                     return None
-                return self.create(
-                    scope=task["scope"],
-                    run_id=task["source_id"],
-                    namespace=namespace,
-                    request=json.loads(task["spec"]),
-                )
+                return self._bind_queued(work, task, namespace)
+        except ActivePoolFull:
+            return None
+
+    def _bind_queued(self, work, task, namespace):
+        work.scheduler.reserve_active(task)
+        prior = self.db.execute("SELECT 1 FROM task_attempts WHERE task_id=%s LIMIT 1", (task["id"],)).fetchone()
+        attempt = super().create(
+            scope=task["scope"],
+            run_id=execution_source(task),
+            namespace=namespace,
+            request=json.loads(task["spec"]),
+            retry=bool(prior),
+        )
+        work.tasks.bind(task["id"], attempt, startup_seconds=self.startup_seconds)
+        work.intents.ensure(attempt, "CREATE_JOB")
+        work.scheduler.charged(task)
+        return self.get(attempt["attempt_id"])
 
     def create(self, *, scope, run_id, namespace, request, retry=False):
+        digest = document_digest({"scope": scope, "run_id": run_id, **request})
         with self.unit_of_work(run=(scope, run_id)) as work:
-            key = document_digest([scope, run_id])
             previous = self.latest_for_run(scope, run_id)
             if previous is None:
                 from .history import retired_attempt
+
                 historical = retired_attempt(self.db, scope=scope, run_id=run_id)
                 if historical is not None:
-                    if retry or historical["request_sha256"] != document_digest({"scope":scope,"run_id":run_id,**request}):
+                    if retry or historical["request_sha256"] != digest:
                         raise AttemptConflict("Imported execution is read-only; create a new qualified execution")
                     return historical
-            if previous is not None and not retry:
-                if previous["request_sha256"] != document_digest({"scope": scope, "run_id": run_id, **request}):
-                    raise AttemptConflict("Task already has a different frozen execution request")
-                return previous
             task = self.db.execute(
-                """SELECT * FROM tasks WHERE project_id='default' AND scope=%s AND source_id=%s
-                FOR UPDATE""",
+                "SELECT * FROM tasks WHERE project_id='default' AND scope=%s AND source_id=%s FOR UPDATE",
                 (scope, run_id),
             ).fetchone()
             if task is None:
-                accepted = work.tasks.accept(
-                    "default", "team", key, scope, run_id, request, operation="cluster-invocation"
+                if previous is not None:
+                    raise AttemptConflict("This execution identity belongs to another project")
+                receipt = work.tasks.accept(
+                    "default",
+                    "team",
+                    document_digest([scope, run_id]),
+                    scope,
+                    run_id,
+                    request,
+                    operation="cluster-invocation",
                 )
-                task = work.tasks.get(accepted["id"], lock=True)
-            elif task["spec_digest"] != document_digest({"scope": scope, "run_id": run_id, **request}):
+                task = work.tasks.get(receipt["id"], lock=True)
+            elif task["spec_digest"] != digest:
                 raise AttemptConflict("Task already has a different frozen execution request")
-            if previous is not None:
+            if previous is not None and task["status"] != "QUEUED":
+                if not retry:
+                    return previous
                 task = work.tasks.requeue(task, previous)
-            attempt = super().create(
-                scope=scope, run_id=run_id, namespace=namespace, request=request, retry=retry
-            )
-            work.tasks.bind(task["id"], attempt, startup_seconds=self.startup_seconds)
-            return self.get(attempt["attempt_id"])
+            if task["status"] != "QUEUED" or task["desired_state"] != "RUN":
+                raise AttemptFenced("Task is not authorized to launch an attempt")
+            return self._bind_queued(work, task, namespace)
+
+    def submission_started(self, attempt_id):
+        with self.unit_of_work(attempt_id=attempt_id) as work:
+            attempt = self.get(attempt_id)
+            work.intents.create_issued(attempt, work.tasks.for_attempt(attempt_id))
+            return super().submission_started(attempt_id)
+
+    def bind_job(self, attempt_id, uid):
+        with self.unit_of_work(attempt_id=attempt_id) as work:
+            attempt = super().bind_job(attempt_id, uid)
+            work.intents.state(work.intents.ensure(attempt, "CREATE_JOB", uid=uid)["id"], "DONE")
+            return attempt
+
+    def uncertain_create(self, attempt_id, error):
+        with self.unit_of_work(attempt_id=attempt_id) as work:
+            row = work.intents.ensure(self.get(attempt_id), "CREATE_JOB")
+            if row["state"] == "ISSUED":
+                work.intents.state(row["id"], "UNKNOWN", error=str(error))
+
+    def authorize_delete(self, attempt_id, kind, name, uid):
+        with self.unit_of_work(attempt_id=attempt_id) as work:
+            return work.intents.delete_issued(self.get(attempt_id), work.tasks.for_attempt(attempt_id), kind, name, uid)
+
+    def acknowledge_delete(self, attempt_id, intent_id, *, error=None):
+        with self.unit_of_work(attempt_id=attempt_id) as work:
+            work.intents.state(intent_id, "UNKNOWN" if error else "DONE", error=error)
+
+    def mark_objects_cleaned(self, attempt_id):
+        with self.unit_of_work(attempt_id=attempt_id) as work:
+            super().mark_objects_cleaned(attempt_id)
+            work.intents.collected(self.get(attempt_id))
+
+    def request_retry(self, task_id, **command):
+        with self.unit_of_work() as work:
+            target = work.tasks.get(task_id)
+            with self.database.transaction(run=(target["scope"], execution_source(target))):
+                return work.tasks.retry(task_id, **command)
+
+    def enforce_deadlines(self, limit=64):
+        with self.unit_of_work(read_only=True) as work:
+            candidates = work.scheduler.expired(limit, self.exit_seconds)
+        for candidate in candidates:
+            with self.unit_of_work(run=(candidate["scope"], execution_source(candidate))) as work:
+                task = work.tasks.get(candidate["id"], lock=True)
+                if task["status"] == "QUEUED":
+                    work.tasks.expire_queued(task)
+                    continue
+                deadline = work.scheduler.deadline(task["id"], self.exit_seconds)
+                if not deadline or not deadline[0]:
+                    continue
+                reason = deadline[0]
+                if reason == "STOP_UNCONFIRMED":
+                    work.tasks.transition(task["id"], "RECOVERY_REQUIRED", reason)
+                    continue
+                if reason in {"FINALIZE_DEADLINE", "STOP_AFTER_COMPLETE"}:
+                    if reason == "STOP_AFTER_COMPLETE":
+                        attempt = self.get(task["current_attempt_id"])
+                        work.intents.ensure(attempt, reason, uid=attempt["job_uid"])
+                    row = self.db.execute(
+                        """UPDATE tasks SET status='RECOVERY_REQUIRED',stop_reason=%s
+                        WHERE id=%s RETURNING *""",
+                        (reason, task["id"]),
+                    ).fetchone()
+                    work.tasks.event(row, reason, {"attempt_id": row["current_attempt_id"]})
+                    continue
+                work.tasks.cancel(
+                    task["id"],
+                    project=task["project_id"],
+                    actor=task["actor_id"],
+                    expected_revision=task["revision"],
+                    key=task["current_attempt_id"],
+                    operation="expire:" + reason,
+                    reason=reason,
+                )
+                work.leases.stop(task["current_attempt_id"], "EXPIRED" if reason == "LEASE_EXPIRED" else "REVOKED")
+                self._cancel_attempt(work, task["current_attempt_id"])
 
     def observe_pod(self, attempt_id, pod, *, eligible=False):
         with self.unit_of_work(attempt_id=attempt_id):
@@ -173,8 +294,16 @@ class PostgresAttemptStore(AttemptStore):
                 spec_digest=excluded.spec_digest,eligible=observed_pods.eligible OR excluded.eligible,
                 currently_eligible=excluded.currently_eligible,eligible_until=excluded.eligible_until,
                 verified_at=clock_timestamp()""",
-                (attempt_id, pod_uid, job_uid, spec.get("nodeName"), document_digest(spec),
-                 eligible and not terminal, eligible and not terminal, self.lease_seconds),
+                (
+                    attempt_id,
+                    pod_uid,
+                    job_uid,
+                    spec.get("nodeName"),
+                    document_digest(spec),
+                    eligible and not terminal,
+                    eligible and not terminal,
+                    self.lease_seconds,
+                ),
             )
             if terminal:
                 status = pod["status"]
@@ -212,14 +341,21 @@ class PostgresAttemptStore(AttemptStore):
             if attempt["state"] not in {"submitted", "running"}:
                 raise AttemptFenced("Attempt is no longer authorized to grant this Pod")
             if attempt["pod_uid"] == pod_uid:
-                replay = super().start_worker(attempt_id, fencing_token=fencing_token, pod_uid=pod_uid,
-                                              token=token, evidence=evidence)
+                replay = super().start_worker(
+                    attempt_id, fencing_token=fencing_token, pod_uid=pod_uid, token=token, evidence=evidence
+                )
                 work.leases.check(replay, hashlib.sha256(token.encode()).hexdigest())
-                return {**replay, "worker_lease":work.leases.timing(attempt_id)}
-            if task["startup_deadline_at"] and task["status"] == "STARTING" and self.db.execute(
-                "SELECT clock_timestamp() >= %s::timestamptz", (task["startup_deadline_at"],)
-            ).fetchone()[0]:
+                return {**replay, "worker_lease": work.leases.timing(attempt_id)}
+            if (
+                task["startup_deadline_at"]
+                and task["status"] == "STARTING"
+                and self.db.execute(
+                    "SELECT clock_timestamp() >= %s::timestamptz", (task["startup_deadline_at"],)
+                ).fetchone()[0]
+            ):
                 raise AttemptFenced("STARTUP_DEADLINE")
+            if task["status"] == "RUNNING" and work.scheduler.deadline(task["id"])[0] == "RUN_DEADLINE":
+                raise AttemptFenced("RUN_DEADLINE")
             observation = self.db.execute(
                 """SELECT currently_eligible,node_name,eligible_until>clock_timestamp() AS fresh FROM observed_pods
                     WHERE attempt_id=%s AND pod_uid=%s
@@ -237,7 +373,7 @@ class PostgresAttemptStore(AttemptStore):
             work.tasks.transition(
                 task["id"], "RUNNING", "WORKER_GRANTED", run_seconds=attempt["envelope"]["deadline_seconds"]
             )
-            return {**attempt, "worker_lease":work.leases.timing(attempt_id)}
+            return {**attempt, "worker_lease": work.leases.timing(attempt_id)}
 
     def heartbeat(self, attempt_id, *, fencing_token, pod_uid, token, evidence=None):
         with self.unit_of_work(attempt_id=attempt_id) as work:
@@ -247,8 +383,10 @@ class PostgresAttemptStore(AttemptStore):
             )
             if attempt["cancel_requested"] or task["desired_state"] != "RUN":
                 return {**attempt, "cancel_requested": True}
+            if work.scheduler.deadline(task["id"])[0] == "RUN_DEADLINE":
+                raise AttemptFenced("RUN_DEADLINE")
             work.leases.renew(attempt, hashlib.sha256(token.encode()).hexdigest(), seconds=self.lease_seconds)
-            return {**attempt, "worker_lease":work.leases.timing(attempt_id)}
+            return {**attempt, "worker_lease": work.leases.timing(attempt_id)}
 
     def publish(self, attempt_id, *, fencing_token, pod_uid, token, result):
         with self.unit_of_work(attempt_id=attempt_id) as work:
@@ -260,23 +398,26 @@ class PostgresAttemptStore(AttemptStore):
                 attempt_id, fencing_token=fencing_token, pod_uid=pod_uid, token=token, result=result
             )
             if previous["result_sha256"] is None:
+                if work.scheduler.deadline(task["id"])[0] == "RUN_DEADLINE":
+                    raise AttemptFenced("RUN_DEADLINE")
                 work.leases.check(attempt, hashlib.sha256(token.encode()).hexdigest())
                 task = work.tasks.transition(
                     task["id"], "FINALIZING", "CANDIDATE_ACCEPTED", finalize_seconds=self.finalize_seconds
                 )
-                work.publications.candidate(task, attempt)
-                work.leases.stop(attempt_id, "RELEASED")
+                work.publications.candidate(task, attempt, exit_seconds=self.exit_seconds)
+                work.leases.stop(attempt_id, "FINISHED")
             receipt = self.db.execute(
-                """SELECT attempt_id,task_id,pod_uid,attempt_fence,result_digest,manifest_digest,receipt_revision
-                FROM result_candidates WHERE attempt_id=%s""", (attempt_id,)
+                """SELECT attempt_id,task_id,pod_uid,attempt_fence,result_digest,manifest_digest,receipt_revision,exit_deadline_at
+                FROM result_candidates WHERE attempt_id=%s""",
+                (attempt_id,),
             ).fetchone()
-            return {**attempt, "candidate_receipt":receipt}
+            return {**attempt, "candidate_receipt": receipt}
 
     def request_cancel(self, task_id, *, project, actor, key, expected_revision, orchestrated_stop=False):
         with self.unit_of_work() as work:
             target = work.tasks.get(task_id)
             # Order all cross-repository mutations by source and then task/attempt.
-            with self.database.transaction(run=(target["scope"], target["source_id"])):
+            with self.database.transaction(run=(target["scope"], execution_source(target))):
                 receipt, changed = work.tasks.cancel(
                     task_id, project=project, actor=actor, key=key, expected_revision=expected_revision
                 )
@@ -338,12 +479,23 @@ class PostgresAttemptStore(AttemptStore):
             return attempt
 
     def _record_reclaimed(self, work, task, attempt):
+        work.intents.reclaimed(attempt)
         self.db.execute("UPDATE task_attempts SET reclaimed=true WHERE attempt_id=%s", (attempt["attempt_id"],))
         if task["current_attempt_id"] != attempt["attempt_id"]:
             return
         if task["desired_state"] == "CANCEL":
-            state = "EXPIRED" if task["stop_reason"] in {"RUN_DEADLINE", "STARTUP_DEADLINE"} else "CANCELLED"
+            state = (
+                "EXPIRED"
+                if task["stop_reason"] in {"RUN_DEADLINE", "STARTUP_DEADLINE"}
+                else ("FAILED" if task["stop_reason"] == "LEASE_EXPIRED" else "CANCELLED")
+            )
             work.tasks.transition(task["id"], state, "WORKER_RECLAIMED")
+        elif (
+            attempt["state"] == "succeeded"
+            and task["status"] == "RECOVERY_REQUIRED"
+            and task["stop_reason"] == "STOP_AFTER_COMPLETE"
+        ):
+            work.tasks.transition(task["id"], "FINALIZING", "WORKER_RECLAIMED")
         elif attempt["state"] != "succeeded":
             work.tasks.transition(task["id"], "FAILED", "WORKER_RECLAIMED")
         work.leases.stop(attempt["attempt_id"], "RELEASED")

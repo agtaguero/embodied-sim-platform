@@ -1,0 +1,215 @@
+"""Real SQL transactions across two control sessions; Kubernetes responses are simulated."""
+
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+
+from local_platform.cluster_execution.kubernetes import KubernetesTransportUnavailable
+from local_platform.cluster_execution.models import AttemptFenced
+from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
+from tests.cluster_execution import test_executor as cluster
+from tests.cluster_execution.sealed_result import sealed_probe_result
+from tests.cluster_execution import test_postgres_tasks as tasks
+from tests.cluster_execution.test_postgres_tasks import create, running, worker_finished
+
+base_rig = cluster.rig
+controllers = tasks.controllers
+
+
+def retry(controller, task, key):
+    return controller.api.post(
+        task["status_url"] + "/retry", headers={"Idempotency-Key": key}, json={"expected_revision": task["revision"]}
+    )
+
+
+def test_retry_after_startup_expiry_is_single_and_increments_fence(controllers):
+    first, second = controllers
+    task = create(first, "never-issued").json()
+    old = first.store.prepare_queued(first.config.namespace)
+    db = first.store.db
+    assert db.execute("SELECT operation,state FROM execution_intents").fetchone() == {
+        "operation": "CREATE_JOB",
+        "state": "PENDING",
+    }
+    db.execute("UPDATE tasks SET startup_deadline_at=clock_timestamp()-interval '1 second' WHERE id=%s", (task["id"],))
+    second.store.enforce_deadlines()
+    expired = first.api.get(task["status_url"]).json()
+    assert (expired["status"], expired["stop_reason"]) == ("EXPIRED", "STARTUP_DEADLINE")
+    assert not first.kube.objects["jobs"] and expired["attempts"][0]["cleanup_complete"]
+    assert dict(
+        (row["operation"], row["state"]) for row in db.execute("SELECT operation,state FROM execution_intents")
+    ) == {"CREATE_JOB": "RETIRED", "STOP_ATTEMPT": "DONE", "GC_OBJECTS": "DONE"}
+    with ThreadPoolExecutor(2) as pool:
+        responses = list(pool.map(lambda c: retry(c, expired, "recover"), controllers))
+    assert [r.status_code for r in responses] == [202, 202] and responses[0].json() == responses[1].json()
+    second.service.reconcile_once()
+    actual = first.api.get(task["status_url"]).json()
+    assert [a["attempt_no"] for a in actual["attempts"]] == [1, 2]
+    assert actual["attempts"][1]["fencing_token"] > old["fencing_token"]
+    assert retry(second, expired, "recover").json() == responses[0].json()
+    assert retry(first, actual, "recover").json()["detail"] == "IDEMPOTENCY_CONFLICT"
+    assert retry(first, actual, "restart-again").status_code == 409
+    assert len(first.kube.objects["jobs"]) == 1
+
+
+def test_lost_create_and_restarted_controller_preserve_obligation(controllers, monkeypatch):
+    first, second = controllers
+    task = create(first, "uncertain").json()
+    attempt = first.store.prepare_queued(first.config.namespace)
+    client = first.executor.client
+    original = client.create_job
+
+    def lost(manifest):
+        original(manifest)
+        raise KubernetesTransportUnavailable("CREATE delivery unknown")
+
+    with monkeypatch.context() as overrides:
+        overrides.setattr(client, "create_job", lost)
+        overrides.setattr(client, "get_job", lambda _: None)
+        with pytest.raises(KubernetesTransportUnavailable):
+            first.executor.dispatch_attempt(attempt["attempt_id"])
+    db = second.store.db
+    assert db.execute("SELECT state FROM execution_intents").fetchone()[0] == "UNKNOWN"
+    second.service.reconcile_once()
+    state = first.api.get(task["status_url"]).json()["attempts"]
+    assert len(state) == len(first.kube.objects["jobs"]) == 1 and state[0]["attempt_id"] == attempt["attempt_id"]
+    assert db.execute("SELECT target_uid,state FROM execution_intents").fetchone() == {
+        "target_uid": state[0]["job_uid"],
+        "state": "DONE",
+    }
+
+
+def test_running_deadline_holds_capacity_until_confirmed_and_fences_old_worker(controllers):
+    first, second = controllers
+    db = first.store.db
+    db.execute("UPDATE execution_pools SET active_capacity=1 WHERE id='cpu'")
+    task, attempt, auth, pod = running(controllers)
+    other = create(first, "other").json()
+    assert second.store.prepare_queued(first.config.namespace) is None
+    db.execute("UPDATE tasks SET run_deadline_at=clock_timestamp()-interval '1 second' WHERE id=%s", (task["id"],))
+    with pytest.raises(AttemptFenced, match="RUN_DEADLINE"):
+        second.executor.heartbeat(attempt["attempt_id"], **auth)
+    second.store.enforce_deadlines()
+    stopping = first.api.get(task["status_url"]).json()
+    assert stopping["status"] == "CANCELLING" and stopping["stop_reason"] == "RUN_DEADLINE"
+    assert not stopping["attempts"][0]["cleanup_complete"] and retry(first, stopping, "too-early").status_code == 409
+    assert second.store.prepare_queued(first.config.namespace) is None
+    with pytest.raises(AttemptFenced):
+        first.executor.publish(attempt["attempt_id"], result={"status": "succeeded", "cleanup_complete": True}, **auth)
+    db.execute(
+        "UPDATE execution_intents SET created_at=clock_timestamp()-interval '2 hours' WHERE operation='STOP_ATTEMPT'"
+    )
+    second.store.enforce_deadlines()
+    uncertain = first.api.get(task["status_url"]).json()
+    assert uncertain["status"] == "RECOVERY_REQUIRED" and uncertain["stop_reason"] == "RUN_DEADLINE"
+    assert not uncertain["attempts"][0]["cleanup_complete"] and retry(first, uncertain, "unproven").status_code == 409
+    worker_finished(first, attempt, pod)
+    second.executor.reconcile(attempt["attempt_id"])
+    assert first.api.get(task["status_url"]).json()["status"] == "EXPIRED"
+    assert second.store.prepare_queued(first.config.namespace)["task_id"] == other["id"]
+    assert (
+        db.execute(
+            "SELECT count(*) FROM execution_intents WHERE operation='DELETE_OBJECT' AND target_uid IS NULL"
+        ).fetchone()[0]
+        == 0
+    )
+
+
+def test_overdue_worker_exit_keeps_finished_receipt_and_requires_proof(controllers):
+    first, second = controllers
+    task, attempt, auth, pod = running(controllers)
+    receipt = sealed_probe_result(first.config, attempt)
+    candidate = first.executor.publish(attempt["attempt_id"], result=receipt, **auth)["candidate_receipt"]
+    db = second.store.db
+    assert candidate["exit_deadline_at"] and db.execute("SELECT state FROM worker_leases").fetchone()[0] == "FINISHED"
+    db.execute("UPDATE result_candidates SET exit_deadline_at=clock_timestamp()-interval '1 second'")
+    second.service.reconcile_once()
+    stalled = first.api.get(task["status_url"]).json()
+    assert (
+        stalled["status"] == "RECOVERY_REQUIRED"
+        and stalled["desired_state"] == "RUN"
+        and stalled["stop_reason"] == "STOP_AFTER_COMPLETE"
+    )
+    assert not stalled["attempts"][0]["cleanup_complete"] and not db.execute("SELECT 1 FROM publications").fetchone()
+    assert first.kube.objects["jobs"][attempt["job_name"]]["metadata"]["deletionTimestamp"]
+    assert retry(second, stalled, "early").status_code == 409
+    worker_finished(first, attempt, pod)
+    first.kube.objects["jobs"][attempt["job_name"]]["status"] = {"conditions": [{"type": "Failed", "status": "True"}]}
+    second.executor.reconcile(attempt["attempt_id"])
+    handle = RemoteHandle(RemoteWorkerRunner(first.service), attempt, None)
+    assert handle.wait(timeout=0).json("result.json") == {"answer": 42}
+    assert first.api.get(task["status_url"]).json()["status"] == "SUCCEEDED"
+    assert (
+        retry(second, first.api.get(task["status_url"]).json(), "no-overwrite").json()["detail"]
+        == "RESULT_ALREADY_COMMITTED"
+    )
+    assert db.execute("SELECT count(*) FROM publications").fetchone()[0] == 1
+
+
+def test_weighted_projects_and_independent_active_pools(controllers):
+    first, second = controllers
+    store = first.store
+    db = store.db
+    db.execute(
+        "INSERT INTO queue_limits(category,name,capacity,queue_wait_seconds,weight) VALUES('project','other',12,1000,2)"
+    )
+    db.execute("UPDATE execution_pools SET active_capacity=0 WHERE id='gpu'")
+    cpu = first.executor.frozen_request(handler="cpu.probe", payload={}, profile_id=first.profile.id)
+    # Freeze a distinct GPU requirement for queue policy. No claim of a hardware execution is made.
+    gpu = {**cpu, "requirements": {**cpu["requirements"], "gpu_memory_mib": 2048}}
+    with store.unit_of_work() as w:
+        w.tasks.accept("default", "team", "gpu", "test", "gpu", gpu)
+        for i in range(6):
+            for project in ("default", "other"):
+                w.tasks.accept(project, "team", str(i), "test", "same-" + str(i), cpu)
+    for i in range(6):
+        assert second.store.prepare_queued(first.config.namespace)
+    by_project = {
+        r["project_id"]: r["n"]
+        for r in db.execute("SELECT project_id,count(*) AS n FROM tasks WHERE status='STARTING' GROUP BY project_id")
+    }
+    assert by_project == {"default": 2, "other": 4}
+    assert db.execute("SELECT status FROM tasks WHERE source_id='gpu'").fetchone()[0] == "QUEUED"
+    assert len({a["run_id"] for a in store.list()}) == 6
+
+
+def test_capacity_race_and_queue_expiry_while_pool_is_full(controllers):
+    first, second = controllers
+    db = first.store.db
+    db.execute("UPDATE execution_pools SET active_capacity=1 WHERE id='cpu'")
+    for name in ("a", "b", "c"):
+        assert create(first, name).status_code == 202
+    prepared = tasks.concurrent([lambda c=c: c.store.prepare_queued(c.config.namespace) for c in controllers])
+    assert sum(row is not None for row in prepared) == 1
+    db.execute("UPDATE tasks SET queue_deadline_at=clock_timestamp()-interval '1 second' WHERE status='QUEUED'")
+    second.store.enforce_deadlines()
+    assert db.execute("SELECT count(*) FROM tasks WHERE status='EXPIRED'").fetchone()[0] == 2
+    assert db.execute("SELECT count(*) FROM execution_intents").fetchone()[0] == 1
+    assert db.execute("SELECT sum(queued) FROM queue_limits").fetchone()[0] == 0
+
+
+def test_finalize_deadline_keeps_candidate_and_blocks_tampered_publication(controllers):
+    first, second = controllers
+    task, attempt, auth, pod = running(controllers)
+    output = sealed_probe_result(first.config, attempt)
+    first.executor.publish(attempt["attempt_id"], result=output, **auth)
+    db = second.store.db
+    db.execute("UPDATE tasks SET finalize_deadline_at=clock_timestamp()-interval '1 second' WHERE id=%s", (task["id"],))
+    second.store.enforce_deadlines()
+    state = first.api.get(task["status_url"]).json()
+    assert (state["status"], state["stop_reason"]) == ("RECOVERY_REQUIRED", "FINALIZE_DEADLINE")
+    assert db.execute("SELECT count(*) FROM result_candidates").fetchone()[0] == 1
+    worker_finished(first, attempt, pod)
+    second.executor.reconcile(attempt["attempt_id"])
+    handle = RemoteHandle(RemoteWorkerRunner(first.service), attempt, None)
+    from pathlib import Path
+
+    file = next(Path(first.config.controller_output_root).rglob("result.json"))
+    original = file.read_bytes()
+    file.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="identity|changed|differ|match"):
+        handle.wait(timeout=0)
+    assert not db.execute("SELECT 1 FROM publications").fetchone() and file.exists()
+    file.write_bytes(original)
+    assert handle.wait(timeout=0).json("result.json") == {"answer": 42}
+    assert db.execute("SELECT count(*) FROM publications").fetchone()[0] == 1

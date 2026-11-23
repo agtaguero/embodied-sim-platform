@@ -1,6 +1,7 @@
 """One authenticated, fenced Pod attempt; no control-plane database access."""
 from dataclasses import dataclass, field
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -9,7 +10,7 @@ import ssl
 import threading
 import time
 from urllib.parse import urlsplit
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from .artifacts import (BUNDLE_SCHEMA, PAYLOAD_SCHEMA, bundle_inputs, canonical, file_identity, identifier, localize_inputs, ordinary,
@@ -95,8 +96,14 @@ class ControlClient:
     def __init__(self, envelope, token, pod_uid):
         url = envelope["callback_url"].rstrip("/")
         parsed = urlsplit(url)
-        if (parsed.scheme not in {"https", "http"} or not parsed.hostname or parsed.username or parsed.password
-                or parsed.query or parsed.fragment):
+        if (
+            parsed.scheme not in {"https", "http"}
+            or not parsed.hostname
+            or parsed.username
+            or parsed.password
+            or parsed.query
+            or parsed.fragment
+        ):
             raise ValueError("Invalid controller callback URL")
         self.internal = internal_callbacks(url)
         route = "/attempts/" if self.internal else "/api/cluster-execution/attempts/"
@@ -104,6 +111,7 @@ class ControlClient:
         self.bootstrap_wait = int(os.environ["SIM_PLATFORM_BOOTSTRAP_WAIT_SECONDS"]) if self.internal else 0
         if self.internal and not 1 <= self.bootstrap_wait <= 3600:
             raise ValueError("Invalid configured worker startup deadline")
+        self.lease_end = None
         self.token, self.pod_uid, self.fencing_token = token, pod_uid, envelope["fencing_token"]
         ca_file = os.environ.get("SIM_PLATFORM_CONTROLLER_CA")
         self.ssl_context = ssl.create_default_context(cafile=ca_file)
@@ -113,30 +121,72 @@ class ControlClient:
             raise ValueError("Unknown controller operation")
         payload = {"fencing_token": self.fencing_token, "pod_uid": self.pod_uid, **fields}
         endpoint = {"start": "grant", "result": "complete"}.get(operation, operation) if self.internal else operation
-        request = Request(self.url + "/" + endpoint, data=canonical(payload), method="POST",
-            headers={"Authorization": "Bearer " + self.token, "Content-Type": "application/json"})
-        deadline = time.monotonic() + self.bootstrap_wait
+        request = Request(
+            self.url + "/" + endpoint,
+            data=canonical(payload),
+            method="POST",
+            headers={"Authorization": "Bearer " + self.token, "Content-Type": "application/json"},
+        )
+        grant_deadline = time.monotonic() + self.bootstrap_wait
+        delay = 0.2
         while True:
+            sent = time.monotonic()
+            deadline = grant_deadline if operation == "start" else self.lease_end
+            if self.internal and (deadline is None or sent >= deadline):
+                raise TimeoutError("No acknowledged worker lease or startup time remains")
+            timeout = min(10, deadline - sent) if self.internal else 10
             try:
-                with urlopen(request, timeout=10, context=self.ssl_context) as response:
+                with urlopen(request, timeout=timeout, context=self.ssl_context) as response:
                     body = response.read(MAX_DOCUMENT_BYTES + 1)
                 break
             except HTTPError as exc:
                 with exc:
-                    if not self.internal or operation != "start" or exc.code != 425:
+                    waiting = (
+                        operation == "start"
+                        and exc.code == 425
+                        and json.loads(exc.read(512)) == {"detail": "POD_NOT_VERIFIED"}
+                    )
+                    if not self.internal or not (waiting or operation != "start" and exc.code in {429, 502, 503, 504}):
                         raise
-                    if json.loads(exc.read(512)) != {"detail": "POD_NOT_VERIFIED"}:
-                        raise
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    raise TimeoutError("Worker startup expired before the Pod was verified") from exc
-                time.sleep(min(1, remaining))
+            except (URLError, ConnectionError, TimeoutError) as exc:
+                reason = exc.reason if isinstance(exc, URLError) else exc
+                if (
+                    not self.internal
+                    or operation == "start"
+                    or isinstance(reason, ssl.SSLError)
+                    or not isinstance(reason, OSError)
+                ):
+                    raise
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("Acknowledged worker lease or startup deadline expired during callback")
+            time.sleep(min(delay, remaining))
+            delay = min(2, delay * 2)
         if len(body) > MAX_DOCUMENT_BYTES:
             raise ValueError("Controller response exceeds its budget")
         value = json.loads(body)
         if not isinstance(value, dict) or value.get("accepted") is not True:
             raise RuntimeError("Controller rejected or fenced this Pod attempt")
+        if self.internal and operation in {"start", "heartbeat"} and value.get("cancelled") is not True:
+            lease = value.get("worker_lease") or {}
+            remaining = lease.get("remaining_seconds")
+            if (
+                lease.get("state") != "ACTIVE"
+                or type(remaining) not in (int, float)
+                or not math.isfinite(remaining)
+                or remaining <= 0
+            ):
+                raise RuntimeError("The control plane returned no usable active worker lease")
+            # Use the request send time. Network delay and a bounded safety margin consume validity.
+            acknowledged = sent + remaining - min(1, remaining * 0.1)
+            now = time.monotonic()
+            if now >= deadline or now >= acknowledged:
+                raise TimeoutError("Lease acknowledgement arrived after the local deadline")
+            self.lease_end = max(self.lease_end or 0, acknowledged)
         return value
+
+    def remaining(self):
+        return None if self.lease_end is None else max(0, self.lease_end - time.monotonic())
 
 
 @dataclass
@@ -155,10 +205,11 @@ class Context:
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
     def cancelled(self):
-        return self.stop.is_set() or time.monotonic() >= self.deadline
+        remaining = self.control.remaining() if isinstance(self.control, ControlClient) else None
+        return self.stop.is_set() or time.monotonic() >= self.deadline or remaining == 0
 
     def check(self):
-        if self.stop.is_set():
+        if self.stop.is_set() or (isinstance(self.control, ControlClient) and self.control.remaining() == 0):
             raise InterruptedError("Attempt cancelled or its controller lease was lost")
         if time.monotonic() >= self.deadline:
             raise TimeoutError("Attempt wall deadline exceeded")
@@ -173,7 +224,10 @@ class Context:
 
 
 def _heartbeat(context, done, interval):
-    while not done.wait(interval):
+    while True:
+        remaining = context.control.remaining() if isinstance(context.control, ControlClient) else None
+        if done.wait(min(interval,remaining) if remaining is not None else interval):
+            return
         try:
             value = context.control.call("heartbeat", evidence=context.evidence())
             if value.get("cancelled") is True:

@@ -14,7 +14,7 @@ from pathlib import Path
 import secrets
 import uuid
 
-from .models import (SCHEMA, AttemptConflict, AttemptFenced, canonical_json,
+from .models import (SCHEMA, AttemptConflict, AttemptFenced, ResultConflict, canonical_json,
                      document_digest, identifier, validate_envelope)
 
 
@@ -32,7 +32,7 @@ class AttemptStore:
         self._active_runs_key, self._active_runs = None, frozenset()
 
     @classmethod
-    def from_environment(cls, directory, *, startup_seconds=300):
+    def from_environment(cls, directory, *, startup_seconds=300, lease_seconds=60, exit_seconds=60, finalize_seconds=600):
         from local_platform.persistence.postgres import credential_path
 
         credential = credential_path()
@@ -44,7 +44,8 @@ class AttemptStore:
         from .ledger.postgres_attempts import PostgresAttemptDatabase
         from .ledger.attempt_store import PostgresAttemptStore
         return PostgresAttemptStore(directory, database=PostgresAttemptDatabase(credential, worker_key),
-                                    startup_seconds=startup_seconds)
+                                    startup_seconds=startup_seconds, lease_seconds=lease_seconds,
+                                    exit_seconds=exit_seconds,finalize_seconds=finalize_seconds)
 
     @contextmanager
     def transaction(self, *, run=None, attempt_id=None, proof=None):
@@ -266,7 +267,7 @@ class AttemptStore:
                 raise AttemptFenced("Cancelled attempt cannot publish a late result")
             if row["result_sha256"] is not None:
                 if row["result_sha256"] != digest:
-                    raise AttemptFenced("Attempt already published a different immutable result")
+                    raise ResultConflict("Attempt already published a different immutable result")
                 return self._public(row)
             if row["state"] != "running" or row["cleanup_complete"]:
                 raise AttemptFenced("Attempt no longer owns result publication")

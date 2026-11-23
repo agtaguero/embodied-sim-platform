@@ -32,6 +32,10 @@ class AttemptFenced(AttemptConflict):
     """The caller is not the current, authenticated worker of this attempt."""
 
 
+class ResultConflict(AttemptFenced):
+    """An authenticated worker replayed its completion with different bytes."""
+
+
 class PodAlreadyBound(AttemptFenced):
     """Another Pod owns the attempt's execution grant."""
 

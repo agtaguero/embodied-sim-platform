@@ -60,7 +60,8 @@ class ClusterExecutor(AttemptProtocol):
 
     @classmethod
     def from_configuration(cls, directory, configuration):
-        store = AttemptStore.from_environment(directory, startup_seconds=configuration.startup_seconds)
+        store = AttemptStore.from_environment(directory, startup_seconds=configuration.startup_seconds,
+            lease_seconds=configuration.lease_seconds,exit_seconds=configuration.exit_seconds,finalize_seconds=configuration.finalize_seconds)
         try:
             return cls(store, KubernetesClient.from_configuration(configuration), configuration)
         except BaseException:
@@ -291,8 +292,22 @@ class ClusterExecutor(AttemptProtocol):
                 self._verify_object(attempt, job, attempt["job_name"])
                 return self.store.bind_job(attempt["attempt_id"], job["metadata"]["uid"])
             except Exception as exc:
-                self.store.note(attempt["attempt_id"], error=str(exc))
+                if isinstance(exc,KubernetesTransportUnavailable) and hasattr(self.store,'uncertain_create'):
+                    self.store.uncertain_create(attempt_id,exc)
+                self.store.note(attempt['attempt_id'], error=str(exc))
                 raise
+
+    def _delete_object(self, attempt, kind, name, uid, delete, **options):
+        authorize = getattr(self.store, 'authorize_delete', None)
+        intent = authorize(attempt['attempt_id'],kind,name,uid) if authorize else None
+        try:
+            delete(name,uid=uid,**options)
+        except KubernetesTransportUnavailable as exc:
+            if intent is not None:
+                self.store.acknowledge_delete(attempt['attempt_id'],intent,error=str(exc))
+            raise
+        if intent is not None:
+            self.store.acknowledge_delete(attempt['attempt_id'],intent)
 
     def _owned_pods(self, attempt):
         pods = self.client.list_pods(label_selector=self._selector(attempt))
@@ -402,7 +417,7 @@ class ClusterExecutor(AttemptProtocol):
             if job is not None:
                 self._verify_object(attempt, job, attempt["job_name"])
                 attempt = self.store.bind_job(attempt_id, job["metadata"]["uid"])
-                self.client.delete_job(attempt["job_name"], uid=attempt["job_uid"],
+                self._delete_object(attempt, "Job", attempt["job_name"], attempt["job_uid"], self.client.delete_job,
                                        grace_seconds=self.configuration.termination_seconds)
             # DELETE only requests reclamation; never marks it complete.
             return self.store.get(attempt_id)
@@ -427,7 +442,7 @@ class ClusterExecutor(AttemptProtocol):
         try:
             if job is not None:
                 self._remove_finalizer("job", job, JOB_FINALIZER)
-                self.client.delete_job(attempt["job_name"], uid=attempt["job_uid"],
+                self._delete_object(attempt, "Job", attempt["job_name"], attempt["job_uid"], self.client.delete_job,
                                        grace_seconds=self.configuration.termination_seconds)
             self._cleanup_inputs(attempt)
         except KubernetesTransportUnavailable as exc:
@@ -440,12 +455,12 @@ class ClusterExecutor(AttemptProtocol):
 
     def _cleanup_inputs(self, attempt):
         secret_name, config_name = self._names(attempt)
-        for name, get, delete in ((secret_name, self.client.get_secret, self.client.delete_secret),
-                                  (config_name, self.client.get_config_map, self.client.delete_config_map)):
+        for kind, name, get, delete in (("Secret", secret_name, self.client.get_secret, self.client.delete_secret),
+                                  ("ConfigMap", config_name, self.client.get_config_map, self.client.delete_config_map)):
             document = get(name)
             if document is not None:
                 self._verify_object(attempt, document, name)
-                delete(name, uid=document["metadata"]["uid"])
+                self._delete_object(attempt, kind, name, document["metadata"]["uid"], delete)
         self.store.mark_objects_cleaned(attempt["attempt_id"])
 
     def reconcile(self, attempt_id, *, defer_gc_transport_errors=False):
@@ -471,9 +486,7 @@ class ClusterExecutor(AttemptProtocol):
                     # in this ledger. Resubmission of a never-bound attempt is
                     # safe even after an uncertain CREATE response; the name is
                     # deterministic, and a stale Pod cannot acquire a new owner.
-                    envelope = attempt["envelope"]
-                    return self.submit(envelope["scope"], envelope["run_id"], handler=envelope["handler"],
-                                       payload=envelope["payload"], profile_id=envelope["profile_id"])
+                    return self.dispatch_attempt(attempt_id)
                 self.store.note(attempt_id, pending_reason="Job missing; remote termination is unproven")
                 return self.store.get(attempt_id)
             self._verify_object(attempt, job, attempt["job_name"])
@@ -513,14 +526,16 @@ class ClusterExecutor(AttemptProtocol):
                     # A replacement or duplicate Pod may reserve Kubernetes
                     # resources, but the start CAS can never let it execute.
                     if attempt["pod_uid"] and attempt["pod_uid"] != pod["metadata"]["uid"]:
-                        self.client.delete_pod(pod["metadata"]["name"], uid=pod["metadata"]["uid"],
+                        self._delete_object(attempt, "Pod", pod["metadata"]["name"], pod["metadata"]["uid"], self.client.delete_pod,
                                                grace_seconds=self.configuration.termination_seconds)
             recorded = self.store.pods(attempt_id)
             missing_live = {row["uid"] for row in recorded if not row["terminal"]} - {pod["metadata"]["uid"] for pod in pods}
             if missing_live:
                 pending.append("Previously live Pod disappeared; termination remains unproven")
-            if attempt["state"] == "cancelling" and not job["metadata"].get("deletionTimestamp"):
-                self.client.delete_job(attempt["job_name"], uid=attempt["job_uid"],
+            stop_after_complete = getattr(self.store, 'stop_after_complete', None)
+            should_stop = attempt['state']=='cancelling' or (stop_after_complete and stop_after_complete(attempt_id))
+            if should_stop and not job["metadata"].get("deletionTimestamp"):
+                self._delete_object(attempt, "Job", attempt["job_name"], attempt["job_uid"], self.client.delete_job,
                                        grace_seconds=self.configuration.termination_seconds)
             terminal_conditions = any(condition.get("status") == "True" and condition.get("type") in {"Complete", "Failed"}
                                       for condition in job.get("status", {}).get("conditions", []))

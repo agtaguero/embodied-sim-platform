@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi import Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from .models import AttemptConflict, AttemptFenced, ClusterUnavailable, ObservationPending, PodAlreadyBound
+from .models import AttemptConflict, AttemptFenced, ClusterUnavailable, ObservationPending, PodAlreadyBound, ResultConflict
 from .ledger.errors import AdmissionPaused, QueueFull
 
 
@@ -52,6 +52,8 @@ def invoke(call, *args, internal=False, **kwargs):
         raise HTTPException(503, str(exc)) from exc
     except PodAlreadyBound as exc:
         raise HTTPException(409 if internal else 403, str(exc)) from exc
+    except ResultConflict as exc:
+        raise HTTPException(409 if internal else 403, 'RESULT_CONFLICT' if internal else str(exc)) from exc
     except AttemptFenced as exc:
         raise HTTPException(403, str(exc)) from exc
     except AttemptConflict as exc:
@@ -84,6 +86,11 @@ def mount_versioned_tasks(app, task_store, freeze, *, orchestrated_stop=False):
     def versioned_cancel(task_id: UUID, body: TaskCommand, idempotency_key: str = Header(min_length=1, max_length=128)):
         return invoke(task_store().request_cancel, str(task_id), project="default", actor="team",
                       key=idempotency_key, expected_revision=body.expected_revision, orchestrated_stop=orchestrated_stop)
+
+    @app.post('/api/v2/tasks/{task_id}/retry', status_code=202)
+    def versioned_retry(task_id: UUID, body: TaskCommand, idempotency_key: str = Header(min_length=1, max_length=128)):
+        return invoke(task_store().request_retry, str(task_id), project='default', actor='team',
+                      key=idempotency_key, expected_revision=body.expected_revision)
 
 
 def mount_worker_callbacks(app, prefix, callbacks, *, internal=False):

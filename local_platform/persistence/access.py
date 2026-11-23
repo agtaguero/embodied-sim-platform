@@ -14,7 +14,7 @@ def grant_api_role(credential, role):
         "USAGE ON SCHEMA sim_platform,sim_runs",
         "SELECT ON ALL TABLES IN SCHEMA sim_runs",
         "SELECT ON schema_migrations,domain_authority,tasks,task_attempts,remote_runs,remote_attempts,"
-        "remote_pods,queue_limits,submissions,worker_leases,observed_pods,task_events,outbox,result_candidates,"
+        "remote_pods,queue_limits,publications,execution_intents,submissions,worker_leases,observed_pods,task_events,outbox,result_candidates,"
         "remote_model_qualifications,remote_external_validations,historical_attempts,historical_records",
         "UPDATE(singleton) ON domain_authority",
         "UPDATE(queued) ON queue_limits",
@@ -25,6 +25,7 @@ def grant_api_role(credential, role):
         "finished_at,result,result_sha256) ON remote_attempts",
         "UPDATE(state,expires_at,last_heartbeat_at) ON worker_leases",
         "USAGE ON SEQUENCE task_events_event_id_seq",
+        "EXECUTE ON FUNCTION requeue_terminal_task(uuid,bigint,integer)",
     )
     with closing(connect(credential)) as db, db.transaction():
         require_schema(db)

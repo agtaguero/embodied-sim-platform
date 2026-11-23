@@ -193,7 +193,7 @@ def test_internal_grant_retries_only_a_confirmed_missing_observation(monkeypatch
         calls.append(request.full_url)
         if len(calls) == 1:
             raise HTTPError(request.full_url, 425, "Too early", {}, io.BytesIO(b'{"detail":"POD_NOT_VERIFIED"}'))
-        return io.BytesIO(b'{"accepted":true}')
+        return io.BytesIO(b'{"accepted":true,"worker_lease":{"state":"ACTIVE","remaining_seconds":60}}')
 
     monkeypatch.setattr(worker, "urlopen", not_verified)
     monkeypatch.setattr(worker.time, "sleep", lambda _: None)
@@ -208,3 +208,42 @@ def test_internal_grant_retries_only_a_confirmed_missing_observation(monkeypatch
     with pytest.raises(HTTPError) as failure:
         grant.call("start", evidence={})
     assert failure.value.code == 403 and len(calls) == 3
+
+
+def test_internal_heartbeat_uses_only_acknowledged_monotonic_time(monkeypatch):
+    import io
+    from urllib.error import URLError
+    from local_platform.cluster_execution import worker
+
+    clock = [10.0]
+    monkeypatch.setattr(worker.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(worker.time, "sleep", lambda seconds: clock.__setitem__(0, clock[0] + seconds))
+    monkeypatch.setenv("SIM_PLATFORM_BOOTSTRAP_WAIT_SECONDS", "5")
+    client = worker.ControlClient(
+        {"callback_url": "https://api.example/internal/v1", "attempt_id": "attempt-test", "fencing_token": 2},
+        "fixture-worker-credential",
+        "pod-2",
+    )
+    calls = []
+    replies = ["ok", "timeout", "ok"]
+
+    def transport(request, *, timeout, **kwargs):
+        calls.append((request.full_url, request.data, timeout))
+        action = replies.pop(0) if replies else "timeout"
+        if action == "timeout":
+            raise URLError(TimeoutError("link interrupted"))
+        return io.BytesIO(b'{"accepted":true,"worker_lease":{"state":"ACTIVE","remaining_seconds":2.0}}')
+
+    monkeypatch.setattr(worker, "urlopen", transport)
+    client.call("start", evidence={})
+    clock[0] += 0.25
+    client.call("heartbeat", evidence={"processed": 10})
+    assert calls[1][1] == calls[2][1] and client.remaining() == pytest.approx(1.8)
+    end = client.lease_end
+    with pytest.raises(TimeoutError, match="acknowledged|Acknowledged"):
+        client.call("heartbeat", evidence={"processed": 11})
+    assert clock[0] >= end and client.remaining() == 0
+    count = len(calls)
+    with pytest.raises(TimeoutError):
+        client.call("result", result={"status": "succeeded"})
+    assert len(calls) == count

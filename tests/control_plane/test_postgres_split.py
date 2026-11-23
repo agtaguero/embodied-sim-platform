@@ -95,7 +95,11 @@ def test_api_and_orchestrator_have_separate_authority(postgres_credentials, api_
         assert api.get("/api/runs", headers=hdr).json()["items"] == []
         db = app.state.protocol.store.db
         assert db.execute("SELECT current_user").fetchone()[0] == api_db[1]
-        for query in ("UPDATE observed_pods SET eligible=true", "DELETE FROM publications"):
+        for query in (
+            "UPDATE observed_pods SET eligible=true",
+            "DELETE FROM publications",
+            "UPDATE tasks SET current_attempt_id=NULL",
+        ):
             with pytest.raises(InsufficientPrivilege):
                 db.execute(query)
         assert api.post("/api/v2/tasks", json=submission).status_code == 401
@@ -163,6 +167,9 @@ def test_api_and_orchestrator_have_separate_authority(postgres_credentials, api_
                 assert response.status_code == 200
                 assert response.json()["candidate_receipt"]["attempt_id"] == attempt_id
                 assert api.post(prefix + "/complete", headers=worker, json=finished).json() == response.json()
+                changed = {**identity, "result": {**output, "status": "failed"}}
+                conflict = api.post(prefix + "/complete", headers=worker, json=changed)
+                assert conflict.status_code == 409 and conflict.json()["detail"] == "RESULT_CONFLICT"
                 assert api.get(receipt["status_url"], headers=hdr).json()["status"] == "FINALIZING"
                 worker_finished(SimpleNamespace(kube=base_rig.kube), attempt, pod)
                 controller.reconcile_once()
@@ -218,6 +225,19 @@ def test_api_and_orchestrator_have_separate_authority(postgres_credentials, api_
                 controller.reconcile_once()
             final = api.get(follow["status_url"], headers=hdr).json()
             assert final["status"] == "CANCELLED" and len(final["attempts"]) == 1
+            retry_headers = {**hdr, "Idempotency-Key": "retry-cancelled-task"}
+            retried = api.post(
+                follow["status_url"] + "/retry", headers=retry_headers, json={"expected_revision": final["revision"]}
+            )
+            assert retried.status_code == 202 and retried.json()["status"] == "QUEUED"
+            assert (
+                restarted.post(
+                    follow["status_url"] + "/retry",
+                    headers=retry_headers,
+                    json={"expected_revision": final["revision"]},
+                ).json()
+                == retried.json()
+            )
 
 
 def test_standalone_tls_process_serves_persisted_receipt(postgres_credentials, api_db, base_rig, tmp_path):

@@ -179,6 +179,9 @@ class ClusterConfiguration:
     dispatch_workers: int | None = None
     labels: dict[str, str] = field(default_factory=dict)
     callback_ca_config_map: str | None = None
+    lease_seconds: int = 60
+    exit_seconds: int = 60
+    finalize_seconds: int = 600
 
     def __post_init__(self):
         dns_label(self.namespace, "Kubernetes namespace")
@@ -213,7 +216,7 @@ class ClusterConfiguration:
         if any(left.is_relative_to(right) or right.is_relative_to(left)
                for index, left in enumerate(roots) for right in roots[index + 1:]):
             raise ValueError("Portable data roots must not shadow immutable runtime code or each other")
-        for value in (self.startup_seconds, self.termination_seconds):
+        for value in (self.startup_seconds, self.termination_seconds, self.lease_seconds, self.exit_seconds, self.finalize_seconds):
             if type(value) is not int or not 1 <= value <= 3600:
                 raise ValueError("Cluster lifecycle timeout must be in 1..3600 seconds")
         if self.dispatch_workers is not None and (type(self.dispatch_workers) is not int or self.dispatch_workers < 1):

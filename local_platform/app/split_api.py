@@ -39,7 +39,8 @@ def create_api():
                     PostgresAttemptStore(
                         directory,
                         database=PostgresAttemptDatabase(credential, None),
-                        startup_seconds=config.startup_seconds,
+                        startup_seconds=config.startup_seconds, lease_seconds=config.lease_seconds,
+                        exit_seconds=config.exit_seconds, finalize_seconds=config.finalize_seconds,
                     )
                 )
             )

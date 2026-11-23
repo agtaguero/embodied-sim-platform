@@ -68,6 +68,7 @@ class ClusterService:
         prepare = getattr(store, "prepare_queued", None)
         if prepare is not None:
             try:
+                store.enforce_deadlines()
                 prepare(self.executor.configuration.namespace)
             except Exception:
                 logging.getLogger(__name__).exception('Queued task could not be bound to an attempt')

@@ -15,6 +15,8 @@ from local_platform.cluster_execution.models import (
 )
 from local_platform.execution_capacity.resources import Resources
 from .errors import AdmissionPaused, QueueFull
+from .intents import IntentRepository
+from .scheduling import SchedulingRepository, execution_source
 
 
 class TaskRepository:
@@ -104,6 +106,12 @@ class TaskRepository:
     def accept(self, project, actor, key, scope, source_id, request, *, operation="submit"):
         identity = (project, actor, operation, key)
         digest = document_digest({"scope": scope, "run_id": source_id, **request})
+        # The synchronous compatibility path locks this source before checking its receipt as well.
+        if project == "default":
+            self.db.execute(
+                "INSERT INTO remote_runs(scope,run_id) VALUES(%s,%s) ON CONFLICT DO NOTHING", (scope, source_id)
+            )
+            self.db.execute("SELECT 1 FROM remote_runs WHERE scope=%s AND run_id=%s FOR UPDATE", (scope, source_id))
         previous = self._replay(identity, digest)
         if previous is not None:
             return previous
@@ -115,7 +123,9 @@ class TaskRepository:
             if row["spec_digest"] != digest:
                 raise AttemptConflict("Task already has a different frozen execution request")
             return self._receipt(identity, digest, row)
-        if self.db.execute("SELECT 1 FROM historical_attempts WHERE scope=%s AND run_id=%s LIMIT 1", (scope,source_id)).fetchone():
+        if self.db.execute(
+            "SELECT 1 FROM historical_attempts WHERE scope=%s AND run_id=%s LIMIT 1", (scope, source_id)
+        ).fetchone():
             raise AttemptConflict("This execution identity belongs to frozen pre-migration history")
         seconds = self._quota(project)
         target = str(uuid.uuid4())
@@ -138,6 +148,11 @@ class TaskRepository:
                 seconds,
             ),
         ).fetchone()
+        if project != "default":
+            self.db.execute(
+                "INSERT INTO remote_runs(scope,run_id) VALUES(%s,%s) ON CONFLICT DO NOTHING",
+                (scope, execution_source(row)),
+            )
         self._count(project, 1)
         self.event(row, "ACCEPTED", {})
         return self._receipt(identity, digest, row)
@@ -157,9 +172,7 @@ class TaskRepository:
             SELECT %s,COALESCE(max(attempt_no),0)+1,%s FROM task_attempts WHERE task_id=%s""",
             (task_id, attempt["attempt_id"], task_id),
         )
-        self.db.execute(
-            "UPDATE remote_attempts SET task_id=%s WHERE attempt_id=%s", (task_id, attempt["attempt_id"])
-        )
+        self.db.execute("UPDATE remote_attempts SET task_id=%s WHERE attempt_id=%s", (task_id, attempt["attempt_id"]))
         self._count(row["project_id"], -1)
         row = self.db.execute(
             """UPDATE tasks SET current_attempt_id=%s,status='STARTING',
@@ -176,8 +189,14 @@ class TaskRepository:
     def requeue(self, row, previous):
         if (
             row["status"] not in {"FAILED", "CANCELLED", "EXPIRED"}
-            or not previous["cleanup_complete"]
-            or row["current_attempt_id"] != previous["attempt_id"]
+            or (
+                previous is not None
+                and (not previous["cleanup_complete"] or row["current_attempt_id"] != previous["attempt_id"])
+            )
+            or (previous is None and row["current_attempt_id"] is not None)
+            or self.db.execute(
+                "SELECT 1 FROM task_attempts WHERE task_id=%s AND NOT reclaimed", (row["id"],)
+            ).fetchone()
         ):
             raise AttemptConflict("Retry requires the terminal task and its confirmed previous attempt")
         if self.db.execute("SELECT 1 FROM publications WHERE task_id=%s", (row["id"],)).fetchone():
@@ -185,13 +204,31 @@ class TaskRepository:
         seconds = self._quota(row["project_id"])
         self._count(row["project_id"], 1)
         row = self.db.execute(
-            """UPDATE tasks SET desired_state='RUN',status='QUEUED',stop_reason=NULL,
-            current_attempt_id=NULL,queue_deadline_at=clock_timestamp()+make_interval(secs=>%s),startup_deadline_at=NULL,
-            run_deadline_at=NULL,finalize_deadline_at=NULL WHERE id=%s RETURNING *""",
-            (seconds, row["id"]),
+            "SELECT * FROM requeue_terminal_task(%s,%s,%s)", (row["id"], row["revision"], seconds)
         ).fetchone()
-        self.event(row, "RETRY_QUEUED", {"previous_attempt_id": previous["attempt_id"]})
+        if row is None:
+            raise AttemptConflict("RETRY_NOT_RECLAIMED")
+        self.event(row, "RETRY_QUEUED", {"previous_attempt_id": previous["attempt_id"] if previous else None})
         return row
+
+    def retry(self, task_id, *, expected_revision, key, project, actor):
+        identity = (project, actor, "retry", key)
+        digest = document_digest({"task": task_id, "revision": expected_revision})
+        replay = self._replay(identity, digest)
+        if replay is not None:
+            return replay
+        task = self.get(task_id, lock=True)
+        if task["project_id"] != project:
+            raise KeyError("Task does not exist")
+        if task["revision"] != expected_revision:
+            raise AttemptConflict("REVISION_CONFLICT")
+        if self.db.execute("SELECT 1 FROM publications WHERE task_id=%s", (task_id,)).fetchone():
+            raise AttemptConflict("RESULT_ALREADY_COMMITTED")
+        previous = self.db.execute(
+            "SELECT attempt_id,cleanup_complete FROM remote_attempts WHERE attempt_id=%s", (task["current_attempt_id"],)
+        ).fetchone()
+        row = self.requeue(task, previous)
+        return self._receipt(identity, digest, row)
 
     def expire_queued(self, task):
         expired = self.db.execute(
@@ -205,9 +242,7 @@ class TaskRepository:
         self.event(expired, "QUEUE_EXPIRED", {})
         return True
 
-    def cancel(
-        self, task_id, *, expected_revision, key, project, actor, reason="USER_CANCELLED", operation="cancel"
-    ):
+    def cancel(self, task_id, *, expected_revision, key, project, actor, reason="USER_CANCELLED", operation="cancel"):
         identity = (project, actor, operation, key)
         digest = document_digest({"id": str(task_id), "revision": expected_revision, "reason": reason})
         replay = self._replay(identity, digest)
@@ -257,7 +292,9 @@ class LeaseRepository:
             """WITH observed AS MATERIALIZED (SELECT clock_timestamp() AS server_time)
             SELECT state,server_time,expires_at,
             greatest(0,extract(epoch FROM expires_at-server_time))::double precision AS remaining_seconds
-            FROM worker_leases CROSS JOIN observed WHERE attempt_id=%s""", (attempt_id,)).fetchone()
+            FROM worker_leases CROSS JOIN observed WHERE attempt_id=%s""",
+            (attempt_id,),
+        ).fetchone()
 
     def grant(self, attempt, token_hash, *, seconds):
         self.db.execute(
@@ -288,21 +325,20 @@ class LeaseRepository:
             raise AttemptFenced("LEASE_EXPIRED_OR_FENCED")
 
     def stop(self, attempt_id, state):
-        self.db.execute(
-            "UPDATE worker_leases SET state=%s WHERE attempt_id=%s AND state='ACTIVE'", (state, attempt_id)
-        )
+        self.db.execute("UPDATE worker_leases SET state=%s WHERE attempt_id=%s AND state='ACTIVE'", (state, attempt_id))
 
 
 class PublicationRepository:
     def __init__(self, db):
         self.db = db
 
-    def candidate(self, task, attempt):
+    def candidate(self, task, attempt, *, exit_seconds):
         result = attempt["result"]
         descriptor = result.get("artifacts") or {}
         self.db.execute(
             """INSERT INTO result_candidates(attempt_id,task_id,pod_uid,attempt_fence,result_digest,
-            outcome,manifest_digest,receipt_revision) VALUES(%s,%s,%s,%s,%s,%s,%s,%s)
+            outcome,manifest_digest,receipt_revision,exit_deadline_at)
+            VALUES(%s,%s,%s,%s,%s,%s,%s,%s,clock_timestamp()+make_interval(secs=>%s))
             ON CONFLICT(attempt_id) DO NOTHING""",
             (
                 attempt["attempt_id"],
@@ -313,6 +349,7 @@ class PublicationRepository:
                 result["status"],
                 descriptor.get("sha256"),
                 task["revision"],
+                exit_seconds,
             ),
         )
 
@@ -365,5 +402,7 @@ class UnitOfWork:
 
     def __init__(self, db):
         self.tasks = TaskRepository(db)
+        self.intents = IntentRepository(db)
+        self.scheduler = SchedulingRepository(db)
         self.leases = LeaseRepository(db)
         self.publications = PublicationRepository(db)
