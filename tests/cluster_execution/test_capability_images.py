@@ -240,3 +240,29 @@ def test_maniskill_planner_image_binds_the_registered_generation_abi():
     requirements = {line.split()[0] for line in lock.decode().splitlines() if line and not line.startswith("#")}
     assert set(profiles["profiles"]["generation-maniskill"]["require"]) <= requirements
     assert "torch==2.9.0+cu128" in requirements
+
+
+@pytest.mark.parametrize("role,groups", [
+    ("control", {"runtime", "control"}),
+    ("cpu-resource", {"runtime"}),
+    ("cpu-data", {"runtime", "export"}),
+])
+def test_standard_role_stages_only_applicable_locked_wheels(tmp_path, role, groups):
+    wheelhouse = tmp_path / "wheels"
+    wheelhouse.mkdir()
+    requirements = tmp_path / "config/requirements"
+    requirements.mkdir(parents=True)
+    retained = wheelhouse / "common-1.0-py3-none-any.whl"
+    retained.write_bytes(b"local pinned release")
+    checksum = sha256(retained.read_bytes()).hexdigest()
+    for lock, name in (("local", "common"), ("postgres", "postgres"), ("artifacts", "objects"),
+                       ("lerobot-export", "reader")):
+        (requirements / (lock + ".lock.txt")).write_text(name + "==1.0 --hash=sha256:" + checksum + "\n")
+    (wheelhouse / "reader-1.0-py3-none-any.whl").write_bytes(b"different bytes")
+    (wheelhouse / "extra-3.0-py3-none-any.whl").write_bytes(b"unrelated")
+    result = build["platform_wheels"](tmp_path, role, wheelhouse)
+    assert result.keys() == groups and result["runtime"] == {retained.name: checksum}
+    material = tmp_path / "platform-materials"
+    assert (material / "runtime" / retained.name).read_bytes() == retained.read_bytes()
+    assert list(material.rglob("*.whl")) == [material / "runtime" / retained.name]
+    assert all((material / group).is_dir() for group in groups)

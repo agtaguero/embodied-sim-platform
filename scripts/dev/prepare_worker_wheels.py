@@ -15,9 +15,17 @@ from urllib.error import URLError
 from urllib.parse import unquote, urljoin, urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 
-from packaging.tags import sys_tags
-from packaging.utils import canonicalize_name, InvalidWheelFilename, parse_wheel_filename
-from packaging.version import Version
+try:
+    from packaging.tags import sys_tags
+    from packaging.utils import canonicalize_name, InvalidWheelFilename, parse_wheel_filename
+    from packaging.version import Version
+except ModuleNotFoundError as error:
+    if error.name != "packaging":
+        raise
+    # A fresh, digest-pinned Python base has pip before the locked runtime packages.
+    from pip._vendor.packaging.tags import sys_tags
+    from pip._vendor.packaging.utils import canonicalize_name, InvalidWheelFilename, parse_wheel_filename
+    from pip._vendor.packaging.version import Version
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from scripts.dev.build_capability_image import locked_wheel_requirements

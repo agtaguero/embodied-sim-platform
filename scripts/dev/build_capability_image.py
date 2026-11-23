@@ -168,9 +168,12 @@ def system_lock(descriptor, entry, materials):
     return entry["lock_sha256"]
 
 
-def stage_wheels(wheelhouse, requirements, destination):
+def stage_wheels(wheelhouse, requirements, destination, *, require_all=True):
     """Copy only pinned Linux runtime distributions from an operator's wheelhouse."""
+    if not wheelhouse.is_dir():
+        raise ValueError("Missing operator wheelhouse directory")
     wheels = {}
+    selected = {}
     for path in wheelhouse.glob("*.whl"):
         fields = path.name.split("-")
         if len(fields) >= 5 and path.is_file() and not path.is_symlink():
@@ -191,9 +194,11 @@ def stage_wheels(wheelhouse, requirements, destination):
                 target = destination / path.name
                 if not target.exists():
                     shutil.copyfile(path, target)
+                selected[path.name] = checksum.hexdigest()
                 found = True
-        if not found:
+        if require_all and not found:
             raise ValueError("Missing hash-verified wheel for " + spec)
+    return selected
 
 
 def locked_wheel_requirements(content):
@@ -208,6 +213,26 @@ def locked_wheel_requirements(content):
     ):
         raise ValueError("Native environments require exact, SHA-256 locked wheel requirements")
     return lines
+
+
+def platform_wheels(context, capability, wheelhouse):
+    """Stage only the selected role's locked wheels; its image resolves missing target ABIs."""
+    groups = {"runtime": ["local.lock.txt"]}
+    if capability == "control":
+        groups["control"] = ["postgres.lock.txt", "artifacts.lock.txt"]
+    if capability == "cpu-data":
+        groups["export"] = ["lerobot-export.lock.txt"]
+    staged = {}
+    for group, filenames in groups.items():
+        directory = context / "platform-materials" / group
+        directory.mkdir(parents=True)
+        staged[group] = {}
+        if wheelhouse is not None:
+            for name in filenames:
+                lock = context / "config/requirements" / name
+                staged[group].update(stage_wheels(wheelhouse, locked_wheel_requirements(lock.read_bytes()),
+                                                 directory, require_all=False))
+    return staged
 
 
 def mimicgen_contract(context, runtime, locked):
@@ -413,7 +438,7 @@ def main():
     parser.add_argument("--web-image")
     parser.add_argument("--native-build", type=Path)
     parser.add_argument("--source-directory", type=Path, help="Directory containing the recipe's registered native source checkouts")
-    parser.add_argument("--wheelhouse", type=Path, help="Complete local wheelhouse for installing hash-locked native dependencies offline")
+    parser.add_argument("--wheelhouse", type=Path, help="Local locked wheels (complete for native runtimes, partial for standard Python roles)")
     parser.add_argument("--cache-check", metavar="NAME", help="Use a separate local verification tag and BuildKit cache-mount namespace")
     parser.add_argument("--cold", action="store_true", help="Rebuild all layers in the selected verification namespace")
     parser.add_argument("--receipt", type=Path, required=True)
@@ -434,7 +459,10 @@ def main():
             ROOT, commit, ["apps/web", "config/version.json", "config/kubernetes/images"] if web else COMMON, context
         )
         materials = {}
+        staged_wheels = None
         if web:
+            if args.wheelhouse is not None:
+                parser.error("--wheelhouse applies to Python capabilities")
             filename = "Dockerfile.web"
             arguments = {"NODE_IMAGE": pinned(args.node_image), "WEB_IMAGE": pinned(args.web_image)}
             target = []
@@ -452,6 +480,7 @@ def main():
             arguments = {"PYTHON_IMAGE": pinned(args.python_image)}
             if args.capability == "cpu-data":
                 arguments["EXPORT_PYTHON_IMAGE"] = pinned(args.export_python_image)
+            staged_wheels = platform_wheels(context, args.capability, args.wheelhouse)
             target = ["--target", args.capability]
         definition = context / "config/kubernetes/images" / filename
         inputs = {
@@ -461,6 +490,8 @@ def main():
             "native": materials,
             "dockerfile_sha256": sha256(definition.read_bytes()).hexdigest(),
         }
+        if staged_wheels is not None:
+            inputs["local_wheels"] = staged_wheels
         key = sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()[:12]
         repository = f"sim-platform-local/{args.capability}"
         if args.cache_check:

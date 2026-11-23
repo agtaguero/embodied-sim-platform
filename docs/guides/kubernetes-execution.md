@@ -271,6 +271,12 @@ python3 scripts/dev/build_capability_image.py web --commit HEAD \
   --node-image "$SIM_NODE_BASE" --web-image "$SIM_NGINX_BASE" --receipt /tmp/web-image-receipt.json
 ```
 
+标准角色 `control`、`cpu-resource` 和 `cpu-data` 可传 `--wheelhouse "$SIM_WHEEL_DIR"`。
+构建器按源提交中的锁文件筛选宿主 wheel，在回执的 `local_wheels` 中记录文件名和 SHA-256。
+镜像里的目标 Python 从只读材料和 BuildKit 缓存选取兼容发行包，缺项依次查询清华 PyPI 镜像和 PyPI。
+LeRobot 导出解释器按 CPython 3.11 和官方 CPU PyTorch 渠道选择 wheel。安装只读取已核对散列的本地包。
+Web 的 npm 使用 package-lock 完整性与 BuildKit npm 缓存，系统图形包使用已登记的 Debian URL、大小和 SHA-256。
+
 冷热构建使用同一个提交和基础镜像。第一次选择未使用的 `--cache-check <名称> --cold`，第二次保留同名 `--cache-check`，两个 `--receipt` 分别指向新文件。构建器为此组创建独立本地镜像标签和缓存挂载命名空间。回执给出构建时间和产物摘要，BuildKit 的 plain 输出给出命中的层。节点首次按摘要拉取另行计时。[Dockerfile 构建参数](https://docs.docker.com/reference/dockerfile/#buildkit-built-in-build-args)
 
 原生镜像使用 `native --native-build <材料清单> --receipt <新文件>`。清单的 `schema` 为
