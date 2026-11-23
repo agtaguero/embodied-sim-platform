@@ -189,6 +189,17 @@ def test_capture_cancel_and_publication_share_terminal_decision(tmp_path, monkey
         executor=SimpleNamespace(store=SimpleNamespace(get=lambda _: {
             'state': 'succeeded', 'cleanup_complete': True, 'result_sha256': 'freeze-proof'})))
     linked, cleaned, outcomes, reservations = [], [], [], []
+    held = []
+    @contextmanager
+    def ownership(name):
+        held.append(name)
+        try:
+            yield
+        finally:
+            assert held.pop() == name
+    def reserve(value):
+        assert held == ['capture', 'publication']
+        reservations.append(value)
     root = tmp_path / 'generation'; root.mkdir()
     def link(manifest):
         if decision == 'cancel_after_promotion':
@@ -196,7 +207,7 @@ def test_capture_cancel_and_publication_share_terminal_decision(tmp_path, monkey
             assert resume.wait(3)
         linked.append(manifest['id'])
     generation = SimpleNamespace(root=root, records=GenerationRecords(root), datasets=root / 'datasets', lock=threading.RLock(),
-        dataset_assets=SimpleNamespace(reserve_families=reservations.append), _families=lambda: {}, _family_aliases=lambda: {},
+        dataset_assets=SimpleNamespace(reserve_families=reserve), _families=lambda: {}, _family_aliases=lambda: {},
         _merge_families=lambda value: value, _merge_aliases=lambda value: value, _link_dataset=link)
     service = local.CaptureService(SimpleNamespace(directory=tmp_path, cluster_execution=cluster,
         compute_lock=SimpleNamespace(assert_owner=lambda: None)), generation)
@@ -211,6 +222,7 @@ def test_capture_cancel_and_publication_share_terminal_decision(tmp_path, monkey
         destination.mkdir()
         (destination / 'candidate.json').write_text('{}')
     original = SimpleNamespace(assert_current=lambda: None, copy_tree=original_copy,
+        handle=SimpleNamespace(ownership_guard=lambda: ownership('capture')),
         attempt={'attempt_id': 'capture-succeeded'}, manifest={'sha256': 'sealed-capture'})
     def publication_copy(prefix, destination):
         if decision != 'cancel_after_promotion':
@@ -225,7 +237,7 @@ def test_capture_cancel_and_publication_share_terminal_decision(tmp_path, monkey
         if decision == 'lost_fence' and checks == 2:
             raise RuntimeError('Remote attempt superseded before publication')
     publication = SimpleNamespace(assert_current=check_current, copy_tree=publication_copy,
-        handle=SimpleNamespace(cleanup_inputs=lambda: cleaned.append(True),
+        handle=SimpleNamespace(cleanup_inputs=lambda: cleaned.append(True), ownership_guard=lambda: ownership('publication'),
             executor=SimpleNamespace(store=SimpleNamespace(lock=threading.RLock()))), result={
             'manifest': manifest, 'families': {}, 'aliases': {}, 'dataset_prefix': 'datasets/final',
             'capture_attempt_id': 'capture-succeeded', 'capture_artifacts_sha256': 'sealed-capture'})

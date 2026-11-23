@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+from contextlib import contextmanager
 from copy import deepcopy
 import ipaddress
 import queue
@@ -284,6 +285,16 @@ def create(service, request, *, identity=None):
         raise
 
 
+@contextmanager
+def _promotion_guards(original, verified):
+    # The capture owns the recording and the publication owns its normalized
+    # dataset. Both lifetimes cover the same metadata and filesystem promotion.
+    with original.handle.ownership_guard(), verified.handle.ownership_guard():
+        original.assert_current()
+        verified.assert_current()
+        yield
+
+
 def publish(service, record, episode_path):
     """Remote array validation/normalization, followed by fenced metadata promotion."""
     from local_platform.cluster_execution.runner import stage_tree
@@ -342,10 +353,8 @@ def publish(service, record, episode_path):
                     if read_manifest(destination) != manifest:
                         raise ValueError('Existing capture dataset differs from sealed publication')
                     verified.verify_tree(value['dataset_prefix'], destination)
-                with verified.handle.executor.store.lock:
+                with _promotion_guards(original, verified):
                     service._assert_current(record)
-                    original.assert_current()
-                    verified.assert_current()
                     if receipt:
                         service._journal_publication(record, manifest['episodes'][0]['sha256'])
                     if generation.dataset_assets is not None:

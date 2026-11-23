@@ -149,9 +149,9 @@ def test_public_idempotency_capacity_revision_and_restart(controllers):
     assert not first.kube.objects["jobs"]
 
 
-def running(controllers):
+def running(controllers, source="artifact"):
     first, second = controllers
-    response = create(first, "artifact")
+    response = create(first, source)
     assert response.status_code == 202, response.text
     task = response.json()
     # A second controller resumes the accepted task before a Job exists.
@@ -241,6 +241,31 @@ def test_verified_failure_output_is_available_for_diagnosis_only(controllers):
     assert second.api.get(task["status_url"]).json()["status"] == "FAILED"
     assert second.store.db.execute("SELECT outcome FROM result_candidates").fetchone()[0] == "failed"
     assert second.store.db.execute("SELECT count(*) FROM publications").fetchone()[0] == 0
+
+
+def test_capture_promotion_keeps_both_attempts_locked_across_controllers(controllers):
+    from psycopg.errors import LockNotAvailable
+    from local_platform.generation.cluster_capture import _promotion_guards
+
+    first, second = controllers
+    with ExitStack() as stack:
+        results = []
+        for name in ("capture-source", "publication-source"):
+            _, attempt, auth, pod = running(controllers, source=name)
+            receipt = sealed_probe_result(first.config, attempt)
+            first.executor.publish(attempt["attempt_id"], result=receipt, **auth)
+            terminal(first, attempt, pod)
+            handle = RemoteHandle(RemoteWorkerRunner(first.service), attempt)
+            results.append(stack.enter_context(handle.wait(timeout=0)))
+        with _promotion_guards(*results):
+            for result in results:
+                with pytest.raises(LockNotAvailable), second.store.database.connection.transaction():
+                    second.store.db.execute("SET LOCAL lock_timeout='200ms'")
+                    with second.store.guard_attempt(result.handle.attempt_id):
+                        pytest.fail("Competing controller obtained an attempt during publication")
+        for result in results:
+            with second.store.guard_attempt(result.handle.attempt_id):
+                assert second.store.get(result.handle.attempt_id)["cleanup_complete"]
 
 
 def test_verified_output_survives_secret_collection_failure_across_controllers(controllers, monkeypatch):
