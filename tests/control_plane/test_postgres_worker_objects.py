@@ -236,6 +236,28 @@ def test_worker_object_inputs_and_publication_without_shared_controller_disk(
             worker_finished(base_rig, attempt, pod)
         monkeypatch.setenv("SIM_PLATFORM_DATA", str(tmp_path / "controller-B"))
         with closing(Orchestrator.from_environment()) as standby:
+            if failed:
+                from local_platform.app.public_dispatch import PublicDispatch
+                from local_platform.execution_errors import ClusterExecutionError
+                from local_platform.persistence.postgres import connect
+
+                def unavailable(*args, **kwargs):
+                    raise OSError("test diagnostic store temporarily unavailable")
+
+                with monkeypatch.context() as scope:
+                    scope.setattr(standby.runner, "verify", unavailable)
+                    standby.reconcile_once()
+                    reader = PublicDispatch(api.app.state.protocol.store, cfg)
+                    assert reader.store.get(aid)["cleanup_complete"]
+                    assert reader.store.failure_diagnostic(aid) is None
+                    with pytest.raises(ClusterExecutionError, match="Cancelled while waiting"):
+                        reader.wait(aid, cancelled=lambda: True, timeout=1)
+                    with connect(credential) as conn:
+                        conn.execute("UPDATE tasks SET finalize_deadline_at=clock_timestamp()-interval '1 second' WHERE id=%s",
+                                     (task["id"],))
+                    with pytest.raises(ClusterExecutionError, match="finalization deadline"):
+                        reader.wait(aid, timeout=1)
+                    assert api.get(route, headers=public).status_code == 404
             standby.reconcile_once()
             standby.reconcile_once()
             saved = api.get(task["status_url"], headers=public).json()
@@ -257,6 +279,7 @@ def test_worker_object_inputs_and_publication_without_shared_controller_disk(
                 assert api.get(route, headers=public).status_code == 404
             elif failed:
                 assert saved["failure_diagnostic"]["attempt_id"] == aid
+                assert reader.wait(aid, timeout=1)["attempt_id"] == aid
                 assert saved["failure_diagnostic"]["artifact_ref"] == receipt["artifact_ref"]
                 assert api.get(route, headers=public).status_code == 200
                 with pytest.raises(KeyError):

@@ -1,5 +1,9 @@
 """Execution conflicts shared by persistence and cluster coordination."""
 
+class ReplicaCacheStateError(ValueError):
+    """The local replica cannot safely materialize a verified object revision."""
+
+
 class ClusterExecutionError(RuntimeError):
     """A remote attempt could not satisfy its execution contract."""
 

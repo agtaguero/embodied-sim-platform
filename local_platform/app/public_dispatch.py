@@ -50,7 +50,8 @@ class PublicDispatch(AttemptProtocol):
     def wait(self, attempt_id, *, timeout=None, cancelled=None, poll_seconds=.25):
         deadline = None if timeout is None else time.monotonic() + timeout
         while True:
-            if cancelled is not None and cancelled():
+            cancel_requested = cancelled is not None and cancelled()
+            if cancel_requested:
                 self.cancel(attempt_id)
             with self.store.unit_of_work(read_only=True) as work:
                 attempt = self.store.get(attempt_id)
@@ -58,11 +59,21 @@ class PublicDispatch(AttemptProtocol):
                 if task["current_attempt_id"] != attempt_id:
                     raise AttemptFenced("Remote attempt has been superseded")
                 failure_ref = (attempt.get("result") or {}).get("artifact_ref")
+                if attempt["cleanup_complete"] and task["status"] == "FAILED":
+                    if not failure_ref or attempt["cancelled_at"] or self.store.failure_diagnostic(attempt_id):
+                        return attempt
+                    if cancel_requested:
+                        raise ClusterExecutionError("Cancelled while waiting for verified failure diagnostics")
+                    # The current result has already stopped. A reader's lifetime must not
+                    # depend on future repairs to its diagnostic artifact or replica cache.
+                    if self.store.db.execute(
+                        """SELECT coalesce(finalize_deadline_at, updated_at + make_interval(secs=>%s))
+                           <= clock_timestamp() FROM tasks WHERE id=%s""",
+                        (self.configuration.finalize_seconds, task["id"]),
+                    ).fetchone()[0]:
+                        raise ClusterExecutionError("Failure diagnostic was not verified before the finalization deadline")
                 if attempt["cleanup_complete"] and (
-                    task["status"] in {"EXPIRED", "CANCELLED"} or
-                    task["status"] == "FAILED" and (not failure_ref or attempt["cancelled_at"]
-                                                     or self.store.failure_diagnostic(attempt_id)) or
-                    task["status"] == "SUCCEEDED" and self.store.db.execute(
+                    task["status"] in {"EXPIRED", "CANCELLED"} or task["status"] == "SUCCEEDED" and self.store.db.execute(
                         "SELECT 1 FROM publications WHERE task_id=%s AND attempt_id=%s AND result_slot='execution-output'",
                         (task["id"], attempt_id),
                     ).fetchone()

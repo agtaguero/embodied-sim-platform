@@ -11,6 +11,7 @@ from psycopg.types.json import Jsonb
 
 from local_platform.cluster_execution.models import AttemptFenced, document_digest
 from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
+from local_platform.execution_errors import ReplicaCacheStateError
 from local_platform.native.content import file_digest
 from local_platform.persistence.business_queue import BusinessQueue, admission_errors
 from local_platform.persistence.controller_lease import ControllerTermLost
@@ -151,6 +152,9 @@ class DatasetImports:
                         WHERE task_id=%s AND dataset_id IS NULL AND error IS NULL""",
                         (manifest["id"], Jsonb(preview) if preview else None, manifest.get("data_asset_registration_error"),
                          row["task_id"]))
+        except ReplicaCacheStateError:
+            # The sealed result remains available for retry within its publication deadline.
+            raise
         except (AttemptFenced, ValueError, KeyError, HTTPException) as error:
             if isinstance(error, HTTPException) and error.status_code >= 500:
                 raise

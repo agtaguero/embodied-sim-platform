@@ -1,10 +1,11 @@
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from dataclasses import asdict, replace
 import hashlib
 import json
 import secrets
 from uuid import uuid4
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -83,3 +84,40 @@ def test_import_zip_receipt_is_atomic_and_replayable_across_public_replicas(
             assert db.execute("SELECT count(*) FROM input_reservations").fetchone() == (0,)
             assert db.execute("SELECT has_column_privilege(%s,'dataset_import_requests','dataset_id','UPDATE')",
                               (api_db[1],)).fetchone() == (False,)
+
+
+def test_import_can_publish_after_replica_cache_repair(postgres_credentials, tmp_path):
+    from local_platform.cluster_execution.artifact_store.cache import entry_size
+    from local_platform.execution_errors import ReplicaCacheStateError
+    from local_platform.generation_control.import_requests import DatasetImports
+
+    slot = tmp_path / "cache-entry"
+    slot.mkdir()
+    (slot / "size").write_text("-1")
+    attempt = {"attempt_id":"original-attempt", "fencing_token":1}
+    with connect(postgres_credentials[0]) as db:
+        # Temporary SQL tables allow testing the publisher at the point after a worker
+        # result was sealed. The worker lifecycle is covered by the object protocol suite.
+        db.execute("CREATE TEMP TABLE tasks(id text,current_attempt_id text,status text)")
+        db.execute("""CREATE TEMP TABLE dataset_import_requests(task_id text,dataset_id text,error text,
+                      preview jsonb,registration_warning text,retry_at timestamptz)""")
+        db.execute("INSERT INTO tasks VALUES ('task',%s,'SUCCEEDED')", (attempt["attempt_id"],))
+        db.execute("INSERT INTO dataset_import_requests(task_id) VALUES('task')")
+        store = SimpleNamespace(db=db, get=lambda _:attempt, unit_of_work=db.transaction,
+                                guard_attempt=lambda _:db.transaction())
+        @contextmanager
+        def verify(handle, current):
+            assert current is attempt and handle.attempt_id == attempt["attempt_id"]
+            assert entry_size(slot) == 3
+            yield SimpleNamespace(result={"value":{}},assert_current=lambda:None)
+
+        runner = SimpleNamespace(executor=SimpleNamespace(store=store), configuration=SimpleNamespace(), verify=verify)
+        service = SimpleNamespace(publish_import=lambda result, checksum:{"id":"registered-dataset"})
+        publisher = SimpleNamespace(store=store, runner=runner, service=service)
+        row = {"task_id":"task", "current_attempt_id":attempt["attempt_id"], "archive_sha256":"c"*64}
+        with pytest.raises(ReplicaCacheStateError, match="Invalid object cache reservation"):
+            DatasetImports._publish(publisher, row)
+        assert db.execute("SELECT dataset_id,error FROM dataset_import_requests").fetchone() == (None,None)
+        (slot / "size").write_text("3")
+        DatasetImports._publish(publisher, row)
+        assert db.execute("SELECT dataset_id,error FROM dataset_import_requests").fetchone() == ("registered-dataset",None)

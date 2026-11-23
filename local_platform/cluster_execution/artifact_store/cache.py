@@ -10,6 +10,7 @@ import shutil
 import tempfile
 from uuid import UUID
 
+from local_platform.execution_errors import ReplicaCacheStateError
 from ..models import resource_quantity
 from .materialize import materialize
 from .repository import parse_ref
@@ -55,14 +56,23 @@ def identity(name):
             return artifact, revision
     except ValueError:
         pass
-    raise ValueError("Invalid managed object cache entry")
+    raise ReplicaCacheStateError("Invalid managed object cache entry")
+
+
+def cache_counter(path):
+    if path.parent.is_symlink() or path.is_symlink():
+        raise ReplicaCacheStateError("Unsafe object cache reservation")
+    try:
+        value = int(path.read_text(encoding="ascii"))
+    except ValueError as exc:
+        raise ReplicaCacheStateError("Invalid object cache reservation") from exc
+    if value < 0:
+        raise ReplicaCacheStateError("Invalid object cache reservation")
+    return value
 
 
 def entry_size(entry):
-    size = int((entry / "size").read_text())
-    if size < 0:
-        raise ValueError("Invalid object cache reservation")
-    return size
+    return cache_counter(entry / "size")
 
 
 def allocated_bytes(path):
@@ -116,7 +126,7 @@ def adopt_existing(root, entries):
         if not SERIES.fullmatch(series.name):
             continue
         if series.is_symlink() or not series.is_dir():
-            raise ValueError("Unsafe object cache series")
+            raise ReplicaCacheStateError("Unsafe object cache series")
         for version in series.iterdir():
             if not re.fullmatch(r"[1-9][0-9]*", version.name):
                 continue
@@ -124,9 +134,9 @@ def adopt_existing(root, entries):
             identity(name)
             entry = entries / name
             if version.is_symlink() or not version.is_dir():
-                raise ValueError("Unsafe object cache revision")
+                raise ReplicaCacheStateError("Unsafe object cache revision")
             if entry.is_symlink():
-                raise ValueError("Unsafe cache reservation")
+                raise ReplicaCacheStateError("Unsafe cache reservation")
             if not entry.exists():
                 size = sum(f.stat().st_size for f in version.rglob("*") if not f.is_symlink() and f.is_file())
                 block = os.statvfs(root).f_frsize
@@ -167,15 +177,15 @@ def release_space(root, entries, selected, incoming, allocation):
         body = root / artifact / revision
         record = item / "allocation"
         if body.parent.is_symlink() or body.is_symlink() or record.is_symlink():
-            raise ValueError("Unsafe object cache allocation")
+            raise ReplicaCacheStateError("Unsafe object cache allocation")
         if record.exists():
-            plan = int(record.read_text())
+            plan = cache_counter(record)
             if plan < size:
                 # Older adoption recorded physical blocks alone. Repair only that
                 # exact estimate for an intact, logically matching revision.
                 if (not body.is_dir() or plan != allocated_bytes(body) + 7 * block
                         or size != sum(f.stat().st_size for f in body.rglob("*") if not f.is_symlink() and f.is_file())):
-                    raise ValueError("Invalid object cache allocation")
+                    raise ReplicaCacheStateError("Invalid object cache allocation")
                 plan = size + 7 * block
                 with tempfile.NamedTemporaryFile(mode="w", dir=item, delete=False) as replacement:
                     replacement.write(str(plan))
@@ -235,11 +245,11 @@ def pin_revision(store, root, project, ref, manifest, *, candidate=None):
     with index_lock(root):
         entries = root / ".entries"
         if entries.is_symlink():
-            raise ValueError("Unsafe cache index")
+            raise ReplicaCacheStateError("Unsafe cache index")
         entries.mkdir(mode=0o700, exist_ok=True)
         entry = entries / (artifact + "@" + str(revision))
         if entry.is_symlink():
-            raise ValueError("Unsafe cache reservation")
+            raise ReplicaCacheStateError("Unsafe cache reservation")
         if not entry.exists():
             recover_index(root, entries)
         if not entry.exists():
@@ -247,7 +257,7 @@ def pin_revision(store, root, project, ref, manifest, *, candidate=None):
             release_space(root, entries, entry, expected, allocation)
             create_entry(entry, expected, allocation)
         elif entry_size(entry) != expected:
-            raise ValueError("Replica cache reservation differs from the immutable revision")
+            raise ReplicaCacheStateError("Replica cache reservation differs from the immutable revision")
         elif not body.exists():
             release_space(root, entries, entry, 0, 0)
         pin = (entry / "pin").open("a+b")
