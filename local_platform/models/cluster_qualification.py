@@ -6,6 +6,7 @@ proof binds image/profile and freshly hashed input bytes, never inode authority.
 """
 from __future__ import annotations
 
+from contextlib import nullcontext
 from copy import deepcopy
 import hashlib
 import json
@@ -85,6 +86,9 @@ class _MemoryModels:
         if table != "models":
             raise ValueError("Qualification projection contains only model records")
         return deepcopy(self.records[identifier])
+
+    def qualification_candidates(self):
+        return [deepcopy(row) for row in self.records.values() if row["status"] in ("VALIDATING", "BLOCKED")]
 
     def _save(self, table, value):
         if table != "models":
@@ -402,37 +406,52 @@ class ClusterModelQualifications:
         from local_platform.vla.resources import require_model_vram
         require_model_vram(profile, {"algorithm": algorithm})
         if kind == "vla":
-            from local_platform.vla.catalog import MODELS
+            from local_platform.vla.catalog import MODELS, PUBLIC_PRETRAINED
             from local_platform.integration.native_profile import IO_PROFILE
             if algorithm not in MODELS or algorithm not in profile.qualification[kind]["algorithms"]:
                 raise ValueError("VLA algorithm is not authorized by this execution profile")
             execution_profile, benchmark = IO_PROFILE, "libero"
             name = MODELS[algorithm]["name"]
+            training = dict(PUBLIC_PRETRAINED)
         else:
             from importlib import import_module
             module = import_module("local_platform." + kind + "_execution.model_registry")
             algorithm, execution_profile, benchmark = module.ALGORITHM, module.PROFILE, kind
             name = name or ("Official " + kind + " cloud qualification")
-        with control.models.lock:
-            for model in control.models.list():
+            training = training_provenance(benchmark)
+        with control.models.lock, getattr(control.models, "db", nullcontext()):
+            enrolled = []
+            archive = getattr(profile, "model_artifact", None)
+            for model in control.models.qualification_candidates():
                 if (model.get("cluster_model_kind") == kind and model.get("algorithm") == algorithm
                         and model.get("status") == "VALIDATING" and model.get("cluster_profile_sha256") == profile.sha256
                         and model.get("cluster_image_digest") == profile.image):
                     return model
-            identifier = uuid.uuid4().hex[:16]
-            model = {"id": identifier, "name": name, "created_at": now(), "algorithm": algorithm,
+                if (archive and model.get("retained_model_artifact") == archive
+                        and model.get("validation_stage") == "target_qualification_required"
+                        and model.get("status") == "BLOCKED" and model.get("algorithm") == algorithm
+                        and model.get("benchmark_id") == benchmark and model.get("execution_profile") == execution_profile):
+                    enrolled.append(model)
+            if len(enrolled) > 1:
+                raise ValueError("The target profile identifies more than one restored model registration")
+            original = enrolled[0] if enrolled else {}
+            identifier = _identifier(original["id"]) if original else uuid.uuid4().hex[:16]
+            model = {"id": identifier, "name": original.get("name", name), "created_at": original.get("created_at", now()),
+                "algorithm": algorithm,
                 "model_kind": "vision_language_action", "benchmark_id": benchmark,
                 "execution_profile": execution_profile, "io_profile_id": execution_profile,
                 "status": "VALIDATING", "model_ready": False, "native_control_verified": False,
                 "validation_stage": "queued", "validation": None, "error": None,
                 "cluster_model_kind": kind, "cluster_profile_id": profile.id,
                 "cluster_profile_sha256": profile.sha256, "cluster_image_digest": profile.image,
-                "training": training_provenance(benchmark), "manifest_path": None,
+                "training": training, "manifest_path": None,
                 "manifest_sha256": None, "weights_sha256": None}
+            if original:
+                model["retained_model_artifact"] = archive
             control.models._save("models", model)
-            (self.directory / identifier).mkdir(parents=True, exist_ok=True)
-            notify_submission(control.queue, identifier, control.compute_lock)
-            return model
+        (self.directory / identifier).mkdir(parents=True, exist_ok=True)
+        notify_submission(control.queue, identifier, control.compute_lock)
+        return model
 
     def execute(self, control, identifier, kind):
         from local_platform.native.serde import now
@@ -468,6 +487,8 @@ class ClusterModelQualifications:
                     verified.copy_file(source, folder / "manifest.json")
                 self.executor.store.record_qualification(verified.attempt["attempt_id"], proof)
                 changes = deepcopy(proof["model"])
+                if "retained_model_artifact" in model:
+                    changes.update(retained_model_artifact=model["retained_model_artifact"], created_at=model["created_at"])
                 changes.update(cluster_model_kind=kind, cluster_profile_id=profile.id,
                     cluster_profile_sha256=profile.sha256, cluster_image_digest=profile.image,
                     cluster_qualification_sha256=proof["qualification_sha256"],

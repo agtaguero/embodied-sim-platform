@@ -13,7 +13,7 @@ from fastapi import HTTPException
 from local_platform.native.leases import execution_pass_fds as _execution_pass_fds, reap_execution as _reap_execution
 from local_platform.native.serde import atomic_json, bounded_json, digest, now
 from .artifacts import IncompleteInstallationError, validate_installation, verify_source, file_sha256
-from .catalog import observation_fixture, MODELS, ROOT, paths, owns_model
+from .catalog import observation_fixture, MODELS, PUBLIC_PRETRAINED, ROOT, paths, owns_model
 from .source_identity import implementation_sources
 from local_platform.integration.native_profile import IO_PROFILE, protocol
 from local_platform.native.environment import allowed_environment
@@ -120,7 +120,7 @@ class PretrainedControl:
                 "fixture_metadata_sha256": file_sha256(fixture.with_suffix(".json")),
                 "source": {"repository": installation["repository"], "revision": installation["revision"],
                            "source_revision": installation["source_revision"]},
-                "training": {"source": "official_public_pretrained", "local_finetuning": False}}
+                "training": dict(PUBLIC_PRETRAINED)}
             atomic_json(folder / "manifest.json", manifest)
             model = dict(manifest, status="VALIDATING", manifest_sha256=digest(manifest), validation=None,
                          validation_stage="queued", error=None)

@@ -23,6 +23,9 @@ MODELS = {
 }
 
 
+PUBLIC_PRETRAINED = {"source": "official_public_pretrained", "local_finetuning": False}
+
+
 def observation_fixture(project):
     model_root = frozen_model_root()
     directory = model_root/"fixtures" if model_root else Path(project)/".local-data/vla-fixtures"
