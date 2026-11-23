@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from tests.control_plane.test_postgres_split import api_db, base_rig  # noqa: F401
 from tests.data_assets.test_dataset_assets_bridge import published, services  # noqa: F401
 from tests.resources.test_asset_inspection_api import api, create, route  # noqa: F401
+from tests.resources.test_resource_execution import system  # noqa: F401
 
 
 @pytest.fixture(autouse=True)
@@ -38,6 +39,33 @@ def test_api_role_inspects_mjcf_and_reads_geometry(api, api_domain_role):  # noq
     assert geometry.status_code == 200
     assert hashlib.sha256(geometry.content).hexdigest() == report["geometry"]["sha256"]
     assert client.get(route(record)).json()["items"][0] == report
+
+
+@pytest.mark.native
+def test_api_role_records_native_sample_and_trial(system, api_domain_role):
+    pytest.importorskip("mujoco")
+    from psycopg.errors import InsufficientPrivilege
+    from local_platform.resources.service import reference
+
+    resources, _, client = system
+    assert resources.repository.db.execute("SELECT current_user").fetchone()[0] == api_domain_role
+    template = client.post("/api/resource-execution/templates/panda-push", json={"name": "Role trial"})
+    assert template.status_code == 201, template.text
+    sampled = client.post("/api/resource-execution/instances", json={"task": reference(template.json()["task"]), "seed": 7})
+    assert sampled.status_code == 201, sampled.text
+    ref = reference(sampled.json()["instance"])
+    for statement in ("UPDATE native_resource_instances SET snapshot_sha256=snapshot_sha256 WHERE version_id=?",
+                      "DELETE FROM native_resource_instances WHERE version_id=?"):
+        with pytest.raises(InsufficientPrivilege), resources.repository.transaction():
+            resources.repository.db.execute(statement, (ref["version_id"],))
+    trial = client.post("/api/resource-execution/trials", json={"instance": ref, "max_steps": 8})
+    assert trial.status_code == 201, trial.text
+    document = trial.json()
+    assert document["status"] == "completed", document["error"]
+    path = "/api/resource-execution/trials/" + document["trial_id"]
+    assert client.get(path).json()["snapshot_sha256"] == sampled.json()["native_validation"]["snapshot_sha256"]
+    assert client.delete(path).status_code == 200
+    assert client.get(path).status_code == 404
 
 
 def test_split_inspection_replicas_only_recover_their_own_staging(api, tmp_path):  # noqa: F811
