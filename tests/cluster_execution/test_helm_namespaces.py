@@ -56,6 +56,9 @@ def test_render_worker_authority_and_network_peers(tmp_path, configured):
     binding = resources["RoleBinding", "platform-execution"]
     assert binding["subjects"] == [{"kind": "ServiceAccount", "name": "platform-orchestrator", "namespace": CONTROL}]
     assert resources["ServiceAccount", "worker"]["automountServiceAccountToken"] is False
+    # Browser Origin carries the explicit port for a non-default HTTP(S) endpoint.
+    proxy = resources["ConfigMap", "platform-web-proxy"]["data"]["api.location"]
+    assert "proxy_set_header Host $http_host;" in proxy
     for role in ("api", "orchestrator", "web"):
         deploy = resources["Deployment", "platform-" + role]
         assert deploy["metadata"].get("namespace", CONTROL) == CONTROL
