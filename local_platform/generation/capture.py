@@ -437,6 +437,21 @@ class CaptureService:
             generation._link_dataset(manifest)
         return manifest
 
+    @staticmethod
+    def _recovery_quality(record, output):
+        if record.get("finish_quality") is None:
+            return None
+        try:
+            spec = record["spec"]
+            metadata, arrays = read_episode(output, "episodes/capture-episode.json", max_bytes=spec["request"]["max_bytes"])
+            if record["finish_quality"] != metadata["quality"]:
+                return None
+            if is_pickcube(spec):
+                verify_recording(spec, metadata, arrays, record["recording_receipt"], source_fingerprint(metadata, arrays))
+            return metadata["quality"]
+        except (KeyError, TypeError, ValueError, OSError):
+            return None
+
     def _end(self, record, status, reason, *, preserve_output=False):
         # create, HTTP commands, close and watchdog may run on different threads.
         # Keep one explicit lease until both process reclamation and its durable
@@ -464,10 +479,13 @@ class CaptureService:
             output = record["directory"] / "output"
             if preserve_output and (output / "episodes/capture-episode.json").is_file():
                 summary["recovery_directory"] = str(output)
-                summary["recovery_note"] = "完整候选已保留；修复发布失败原因后仍需重新执行身份、来源和数据完整性校验"
-                if record.get("finish_quality") is not None:
-                    # The worker accepted this candidate; keep its measured evidence with the recovery.
-                    summary["quality"] = record["finish_quality"]
+                summary["recovery_note"] = "候选文件已保留。重新发布前须验证身份、来源和数据完整性。"
+                quality = self._recovery_quality(record, output)
+                summary["recovery_quality_status"] = "verified" if quality is not None else "unverified"
+                if quality is not None:
+                    summary["quality"] = quality
+                else:
+                    summary.pop("quality", None)
             atomic_json(record["directory"] / "session.json", summary)
             record["summary"] = summary
             record["owned"] = False

@@ -456,6 +456,31 @@ def test_recipe_changes_before_publication_fail_closed(setup):
     assert (service.root / capture["id"] / "output/episodes/capture-episode.json").is_file()
 
 
+def test_recovery_quality_requires_a_matching_on_disk_candidate(setup, monkeypatch):
+    service, generation, client, recipes = setup
+    capture, headers = create(client)
+    route = "/api/capture-sessions/" + capture["id"]
+    assert client.post(route + "/input", headers=headers, json=packet()).status_code == 200
+    receive = service._receive
+
+    def discrepant_receipt(record, timeout=10, *, preserve_output=False):
+        result = receive(record, timeout, preserve_output=preserve_output)
+        if preserve_output:
+            result["quality"] = dict(result["quality"], steps=123456)
+        return result
+
+    monkeypatch.setattr(service, "_receive", discrepant_receipt)
+    recipes[0]["identity_sha256"] = "changed"
+    assert client.post(route + "/finish", headers=headers).status_code == 409
+    failed = client.get(route, headers=headers).json()
+    metadata, _ = read_episode(failed["recovery_directory"], "episodes/capture-episode.json")
+    assert metadata["quality"].get("steps") != 123456
+    assert failed["status"] == "failed" and not failed.get("quality")
+    assert failed["recovery_quality_status"] == "unverified"
+    assert not generation.list_datasets()["items"]
+    assert not service.manager.compute_lock.snapshot()["active_count"]
+
+
 def test_restart_marks_unfinished_capture_and_removes_only_unpublished_outputs(setup):
     service, generation, client, _ = setup
     capture, headers = create(client)
