@@ -150,6 +150,18 @@ def test_native_checkout_keeps_commit_and_only_requested_blob_contents(tmp_path)
     commit = git("rev-parse", "HEAD")
     packed = tmp_path / "image-source"
     build["sparse_source"](upstream, commit, ["sim.py"], packed)
+    repeat = tmp_path / "repeat-source"
+    build["sparse_source"](upstream, commit, ["sim.py"], repeat)
+
+    def files(directory):
+        return {
+            file.relative_to(directory): sha256(file.read_bytes()).hexdigest()
+            for file in directory.rglob("*") if file.is_file()
+        }
+
+    assert files(packed) == files(repeat)
+    (repeat / "sim.py").write_text("ENGINE = 'changed'\n")
+    assert build["git"](repeat, "status", "--porcelain", "--untracked-files=no") == "M sim.py"
     assert (packed / "sim.py").read_bytes() == (upstream / "sim.py").read_bytes()
     assert build["git"](packed, "rev-parse", "HEAD") == commit
     assert not build["git"](packed, "status", "--porcelain", "--untracked-files=no")

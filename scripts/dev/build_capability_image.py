@@ -6,6 +6,7 @@ import argparse
 import base64
 from hashlib import sha256, sha512
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
@@ -139,6 +140,16 @@ def sparse_source(checkout, commit, paths, target):
     git(target, "read-tree", "-mu", commit)
     if git(target, "rev-parse", "HEAD") != commit or git(target, "status", "--porcelain", "--untracked-files=no"):
         raise ValueError("Native source identity did not survive sparse materialization")
+    # Preserve Git's sparse selection without baking staging inode numbers and times into the image.
+    prefix = ["git", "-C", str(target)]
+    entries = subprocess.check_output([*prefix, "ls-files", "-t", "-z"]).split(b"\0")
+    skipped = b"".join(entry[2:] + b"\0" for entry in entries if entry.startswith(b"S "))
+    index = repo / "image-index"
+    environment = {**os.environ, "GIT_INDEX_FILE": str(index.resolve())}
+    subprocess.run([*prefix, "read-tree", commit], env=environment, check=True)
+    subprocess.run([*prefix, "update-index", "--skip-worktree", "-z", "--stdin"],
+                   input=skipped, env=environment, check=True)
+    index.replace(repo / "index")
 
 
 def system_lock(descriptor, entry, materials):
