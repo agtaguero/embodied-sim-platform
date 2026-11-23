@@ -22,7 +22,7 @@ class AttemptStore:
     """Fencing, reclamation and qualification rules shared by ledger backends."""
 
     def __init__(self, directory, *, database=None):
-        from local_platform.persistence.sqlite_attempts import SQLiteAttemptDatabase
+        from .ledger.sqlite_attempts import SQLiteAttemptDatabase
 
         self.database = database if database is not None else SQLiteAttemptDatabase(directory)
         self.lock = self.database.lock
@@ -41,8 +41,8 @@ class AttemptStore:
             return cls(directory)
         if credential is None or not worker_key:
             raise ValueError("The PostgreSQL attempt ledger requires both database and attempt credential files")
-        from local_platform.persistence.postgres_attempts import PostgresAttemptDatabase
-        from local_platform.persistence.attempt_store import PostgresAttemptStore
+        from .ledger.postgres_attempts import PostgresAttemptDatabase
+        from .ledger.attempt_store import PostgresAttemptStore
         return PostgresAttemptStore(directory, database=PostgresAttemptDatabase(credential, worker_key),
                                     startup_seconds=startup_seconds)
 

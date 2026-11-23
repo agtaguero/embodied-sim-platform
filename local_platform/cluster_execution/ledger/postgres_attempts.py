@@ -12,7 +12,7 @@ import threading
 from uuid import UUID
 
 from local_platform.cluster_execution.models import AttemptFenced
-from .postgres import connect, require_schema
+from local_platform.persistence.postgres import connect, require_schema
 
 
 class LedgerRow(dict):

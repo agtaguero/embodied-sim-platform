@@ -7,7 +7,7 @@ from fastapi import Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from .models import AttemptConflict, AttemptFenced, ClusterUnavailable
-from local_platform.persistence.errors import AdmissionPaused, QueueFull
+from .ledger.errors import AdmissionPaused, QueueFull
 
 
 class TaskCreate(BaseModel):
