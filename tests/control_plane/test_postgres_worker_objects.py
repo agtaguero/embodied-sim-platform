@@ -28,9 +28,9 @@ api_db = split.api_db
 base_rig = split.base_rig
 
 
-@pytest.mark.parametrize("cancel", [False, True])
+@pytest.mark.parametrize("cancel,failed", [(False, False), (True, False), (False, True)])
 def test_worker_object_inputs_and_publication_without_shared_controller_disk(
-    objects, postgres_credentials, api_db, base_rig, tmp_path, monkeypatch, cancel
+    objects, postgres_credentials, api_db, base_rig, tmp_path, monkeypatch, cancel, failed
 ):
     credential, signing = postgres_credentials
     activate(credential, empty=True)
@@ -178,7 +178,7 @@ def test_worker_object_inputs_and_publication_without_shared_controller_disk(
                 dataset(SimpleNamespace(root=tmp_path / "generator", datasets=data / "datasets"))
             result = _sealed_completion(
                 data,
-                {"cleanup_complete": True, "status": "succeeded"},
+                {"cleanup_complete": True, "status": "failed" if failed else "succeeded"},
                 attempt["envelope"],
                 identity["pod_uid"],
                 evidence,
@@ -221,14 +221,28 @@ def test_worker_object_inputs_and_publication_without_shared_controller_disk(
             assert api.get(events_url, headers=public, params={"cursor": next_page["cursor"]}).json()["events"] == []
 
             assert saved["current_attempt_id"] == aid and len(saved["attempts"]) == 1
-            assert saved["status"] == ("CANCELLED" if cancel else "SUCCEEDED"), saved
+            assert saved["status"] == ("CANCELLED" if cancel else "FAILED" if failed else "SUCCEEDED"), saved
             with standby.executor.store.unit_of_work(read_only=True):
                 db = standby.executor.store.db
                 assert db.execute("SELECT count(*) FROM publications WHERE artifact_upload_id IS NOT NULL").fetchone()[
                     0
-                ] == int(not cancel)
+                ] == int(not cancel and not failed)
             if cancel:
                 assert api.get(route, headers=public).status_code == 404
+            elif failed:
+                assert saved["failure_diagnostic"]["attempt_id"] == aid
+                assert saved["failure_diagnostic"]["artifact_ref"] == receipt["artifact_ref"]
+                assert api.get(route, headers=public).status_code == 200
+                with pytest.raises(KeyError):
+                    standby.executor.artifacts.resolve("default", receipt["artifact_ref"])
+                # Expired transfer tickets must not discard a verified, diagnostic-only version.
+                from local_platform.cluster_execution.artifact_store.garbage import collect_garbage
+                with standby.executor.store.unit_of_work():
+                    db.execute("UPDATE artifact_uploads SET expires_at=clock_timestamp() WHERE attempt_id=%s", (aid,))
+                assert collect_garbage(standby.executor.artifacts)["versions_removed"] == 0
+                assert api.get(route, headers=public).status_code == 200
+                standby.reconcile_once()
+                assert db.execute("SELECT count(*) FROM task_events WHERE event_type='FAILURE_DIAGNOSTIC_VERIFIED'").fetchone()[0] == 1
             else:
                 assert api.get(route, headers=public).json()["provenance"]["pod_uid"] == identity["pod_uid"]
                 assert (
@@ -249,6 +263,13 @@ def test_worker_object_inputs_and_publication_without_shared_controller_disk(
                 from local_platform.cluster_execution.models import ClusterExecutionError
                 with pytest.raises(ClusterExecutionError, match="cancelled"):
                     handle.wait(timeout=2)
+                return
+            if failed:
+                from local_platform.cluster_execution.models import ClusterExecutionError
+                with pytest.raises(ClusterExecutionError, match="failed"):
+                    handle.wait(timeout=2)
+                verified = handle.wait(timeout=2, allow_failure=True)
+                assert verified.json("episode.json") == {"answer": 42}
                 return
             verified = handle.wait(timeout=2)
             run, _ = first.app.state.manager.store.create({"purpose": "environment_smoke_test"}, {}, None)

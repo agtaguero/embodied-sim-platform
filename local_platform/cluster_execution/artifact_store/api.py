@@ -100,7 +100,7 @@ def mount_artifact_api(app, provider):
 
     @app.get("/api/v2/artifacts/{artifact}/revisions/{revision}")
     def manifest(artifact: UUID, revision: int):
-        return invoke(store().resolve, "default", artifact_ref("default", artifact, revision))
+        return invoke(store().readable_manifest, "default", artifact_ref("default", artifact, revision))
 
     @app.get("/api/v2/artifacts/{artifact}/revisions/{revision}/download")
     def download(artifact: UUID, revision: int, path: str):

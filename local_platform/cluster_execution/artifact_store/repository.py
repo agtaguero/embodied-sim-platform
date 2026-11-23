@@ -329,8 +329,20 @@ class ArtifactStore:
             raise ValueError("Artifact manifest checksum differs")
         return {**row["manifest"], "sha256": row["manifest_sha256"]}
 
+    def readable_manifest(self, project, ref):
+        artifact, revision = parse_ref(ref, project)
+        with self._transaction(read=True):
+            row = self.db.execute(
+                """SELECT u.attempt_id FROM artifact_uploads u JOIN result_candidates c ON c.artifact_upload_id=u.id
+                   JOIN artifact_manifests m ON m.digest=c.manifest_digest
+                   WHERE (u.project_id,u.artifact_id,u.artifact_revision)=(%s,%s,%s) AND u.state='SEALED'
+                     AND c.outcome='failed' AND m.manifest->>'attempt_id'=c.attempt_id AND m.manifest->>'pod_uid'=c.pod_uid""",
+                (project, artifact, revision),
+            ).fetchone()
+            return self.resolve(project, ref, candidate=row[0] if row else None)
+
     def download(self, project, ref, path):
-        manifest = self.resolve(project, ref)
+        manifest = self.readable_manifest(project, ref)
         name = relative(path)
         item = next((f for f in manifest["files"] if f["path"] == name), None)
         if item is None:

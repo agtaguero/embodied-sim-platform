@@ -446,6 +446,10 @@ class RemoteWorkerRunner:
             from .artifact_store.cache import pin_revision
             ref = publication.get("artifact_ref")
             candidate = None if published_only else handle.attempt_id
+            if published_only and allow_failure and attempt["state"] == "failed":
+                diagnostic = self.executor.store.failure_diagnostic(handle.attempt_id)
+                if diagnostic and diagnostic["artifact_ref"] == ref:
+                    candidate = handle.attempt_id
             fixed = self.executor.artifacts.resolve("default", ref, candidate=candidate)
             if fixed["sha256"] != publication.get("artifact_manifest_sha256"):
                 raise ValueError("Worker object manifest differs from its authenticated completion")
@@ -496,6 +500,11 @@ class RemoteWorkerRunner:
         if (not published_only and commit is not None and attempt['state'] == 'succeeded'
                 and publication.get('status') == 'succeeded' and result.get('status') == 'succeeded'):
             commit(handle.attempt_id, manifest, descriptor["sha256"])
+        if (not published_only and allow_failure and attempt['state'] == 'failed' and not attempt['cancelled_at']
+                and attempt["envelope"]["payload"].get("schema") == OBJECT_SCHEMA):
+            if publication.get("status") != "failed" or result.get("status") != "failed":
+                raise ValueError("Sealed worker failure differs from its authenticated outcome")
+            self.executor.store.record_diagnostic(handle.attempt_id, manifest, descriptor["sha256"])
         return VerifiedRemoteResult(handle, attempt, result, directory, manifest, allow_failure, pin)
 
 

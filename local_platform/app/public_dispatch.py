@@ -56,8 +56,11 @@ class PublicDispatch(AttemptProtocol):
                 task = work.tasks.for_attempt(attempt_id, lock=False)
                 if task["current_attempt_id"] != attempt_id:
                     raise AttemptFenced("Remote attempt has been superseded")
+                failure_ref = (attempt.get("result") or {}).get("artifact_ref")
                 if attempt["cleanup_complete"] and (
-                    task["status"] in {"FAILED", "EXPIRED", "CANCELLED"} or
+                    task["status"] in {"EXPIRED", "CANCELLED"} or
+                    task["status"] == "FAILED" and (not failure_ref or attempt["cancelled_at"]
+                                                     or self.store.failure_diagnostic(attempt_id)) or
                     task["status"] == "SUCCEEDED" and self.store.db.execute(
                         "SELECT 1 FROM publications WHERE task_id=%s AND attempt_id=%s AND result_slot='execution-output'",
                         (task["id"], attempt_id),

@@ -40,12 +40,23 @@ def collect_garbage(store, *, limit=16):
             ).fetchone()
             if not row:
                 continue
-            if row["state"] != "COMMITTED":
+            retained = row["state"] == "COMMITTED"
+            if row["state"] == "SEALED" and row["attempt_id"]:
+                # A valid, current failure candidate can still be undergoing byte verification.
+                # A verified diagnostic stays readable across retries without becoming an input.
+                retained = store.db.execute(
+                    """SELECT 1 FROM result_candidates c JOIN tasks t ON t.id=c.task_id
+                       WHERE c.artifact_upload_id=%s AND c.outcome='failed' AND (
+                         t.current_attempt_id=c.attempt_id AND t.status='FAILED' AND t.desired_state='RUN'
+                         OR EXISTS (SELECT 1 FROM artifact_manifests m WHERE m.digest=c.manifest_digest
+                                    AND m.manifest->>'attempt_id'=c.attempt_id))""", (upload,)
+                ).fetchone() is not None
+            if not retained:
                 store.db.execute("UPDATE artifact_uploads SET state='DISCARDED' WHERE id=%s", (upload,))
             files = store.db.execute("SELECT * FROM artifact_upload_files WHERE upload_id=%s", (upload,)).fetchall()
         for f in files:
             key = f["object_key"]
-            keep = f["version_id"] if row["state"] == "COMMITTED" else None
+            keep = f["version_id"] if retained else None
             for multipart in store.objects.multipart(key):
                 try:
                     store.objects.client.abort_multipart_upload(

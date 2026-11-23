@@ -144,8 +144,7 @@ class Orchestrator:
             attempt = self.executor.store.get(attempt_id)
             try:
                 handle = RemoteHandle(self.runner, attempt, None)
-                handle.assert_current(require_completed=True)
-                self.runner.verify(handle, attempt)
+                self.runner.verify(handle, attempt, allow_failure=attempt["state"] == "failed").close()
             except Exception as exc:
                 self.executor.store.note(attempt_id, error=str(exc))
                 logging.getLogger(__name__).exception("Could not finalize sealed attempt %s", attempt_id)

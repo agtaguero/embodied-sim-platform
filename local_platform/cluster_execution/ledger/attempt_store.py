@@ -70,8 +70,15 @@ class PostgresAttemptStore(AttemptStore):
                 row[0]
                 for row in self.db.execute(
                     """SELECT a.attempt_id FROM tasks t JOIN remote_attempts a ON t.current_attempt_id=a.attempt_id
-                WHERE (t.status='FINALIZING' OR t.status='RECOVERY_REQUIRED' AND t.stop_reason IN ('FINALIZE_DEADLINE','STOP_AFTER_COMPLETE')) AND t.desired_state='RUN' AND a.cleanup_complete=1
-                AND a.state='succeeded' ORDER BY t.updated_at,t.id"""
+                JOIN result_candidates c ON (c.task_id,c.attempt_id)=(t.id,a.attempt_id)
+                WHERE t.desired_state='RUN' AND a.cleanup_complete=1 AND (
+                    a.state='succeeded' AND (t.status='FINALIZING' OR t.status='RECOVERY_REQUIRED'
+                        AND t.stop_reason IN ('FINALIZE_DEADLINE','STOP_AFTER_COMPLETE'))
+                    OR t.status='FAILED' AND a.state='failed' AND c.outcome='failed'
+                        AND c.artifact_upload_id IS NOT NULL
+                        AND NOT EXISTS (SELECT 1 FROM artifact_manifests m WHERE m.digest=c.manifest_digest)
+                        AND EXISTS (SELECT 1 FROM artifact_uploads u WHERE u.id=c.artifact_upload_id AND u.state='SEALED'))
+                ORDER BY t.updated_at,t.id"""
                 )
             ]
 
@@ -128,7 +135,55 @@ class PostgresAttemptStore(AttemptStore):
                 WHERE a.task_id=%s ORDER BY attempt_no""",
                 (task_id,),
             ).fetchall()
-            return {**work.tasks.public(task), "attempts": attempts}
+            detail = {**work.tasks.public(task), "attempts": attempts}
+            if task["status"] == "FAILED" and task["current_attempt_id"]:
+                diagnostic = self.failure_diagnostic(task["current_attempt_id"])
+                if diagnostic:
+                    detail["failure_diagnostic"] = diagnostic
+            return detail
+
+    def failure_diagnostic(self, attempt_id):
+        from local_platform.cluster_execution.artifact_store.repository import artifact_ref
+
+        with self.unit_of_work(read_only=True):
+            row = self.db.execute(
+                """SELECT c.attempt_id,c.manifest_digest,u.project_id,u.artifact_id,u.artifact_revision
+                   FROM result_candidates c JOIN artifact_manifests m ON m.digest=c.manifest_digest
+                   JOIN artifact_uploads u ON u.id=c.artifact_upload_id
+                   WHERE c.attempt_id=%s AND c.outcome='failed' AND u.state='SEALED'
+                     AND m.manifest->>'attempt_id'=c.attempt_id AND m.manifest->>'pod_uid'=c.pod_uid""",
+                (attempt_id,),
+            ).fetchone()
+        if row:
+            return {"attempt_id": attempt_id, "artifact_ref": artifact_ref(row["project_id"], row["artifact_id"], row["artifact_revision"]),
+                    "manifest_sha256": row["manifest_digest"], "outcome": "failed"}
+
+    def record_diagnostic(self, attempt_id, manifest, checksum):
+        with self.unit_of_work(attempt_id=attempt_id) as work:
+            task = work.tasks.for_attempt(attempt_id)
+            if task["current_attempt_id"] != attempt_id or task["desired_state"] != "RUN" or task["status"] != "FAILED":
+                raise AttemptFenced("Failure diagnostic belongs to a superseded or cancelled task")
+            attempt = self.get(attempt_id)
+            if not attempt["cleanup_complete"] or attempt["state"] != "failed" or attempt["cancelled_at"]:
+                raise AttemptFenced("Failure diagnostic requires a reclaimed failed worker")
+            candidate = self.db.execute(
+                """SELECT c.attempt_id FROM result_candidates c JOIN artifact_uploads u ON u.id=c.artifact_upload_id
+                   WHERE (c.task_id,c.attempt_id,c.attempt_fence,c.pod_uid,c.result_digest,c.manifest_digest)
+                     =(%s,%s,%s,%s,%s,%s) AND c.outcome='failed' AND u.state='SEALED' FOR UPDATE OF u""",
+                (task["id"], attempt_id, attempt["fencing_token"], attempt["pod_uid"], attempt["result_sha256"], checksum),
+            ).fetchone()
+            if not candidate:
+                raise AttemptFenced("No authenticated failed object candidate matches the verified manifest")
+            written = self.db.execute(
+                """INSERT INTO artifact_manifests(digest,manifest,byte_count,file_count)
+                   VALUES(%s,%s,%s,%s) ON CONFLICT(digest) DO NOTHING RETURNING digest""",
+                (checksum, Jsonb(manifest), manifest["size_bytes"], len(manifest["files"])),
+            ).fetchone()
+            if written:
+                revised = self.db.execute(
+                    "UPDATE tasks SET updated_at=clock_timestamp() WHERE id=%s RETURNING *", (task["id"],)
+                ).fetchone()
+                work.tasks.event(revised, "FAILURE_DIAGNOSTIC_VERIFIED", {"attempt_id": attempt_id, "manifest_sha256": checksum})
 
     def task_events(self, task_id, *, project, cursor, limit):
         with self.unit_of_work(read_only=True) as work:
