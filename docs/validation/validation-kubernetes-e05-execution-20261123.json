@@ -1,0 +1,109 @@
+{
+  "schema_version": "kubernetes-e05-execution-validation.v1",
+  "date": "2026-11-23",
+  "branch": "codex/k8s-e05-queue",
+  "baseline_commit": "c251e4dcf337207a78cf1506de0253188eaf9d72",
+  "implementation_commit": "bec3838ee5ac4121180c2732a638588061787781",
+  "commands": [
+    {
+      "command": ".venv/bin/python -B -m pytest -p no:cacheprovider -q -rs tests",
+      "result": "9368 passed, 1 skipped, 3 warnings in 725.24s (0:12:05)",
+      "skips": [
+        "SKIPPED [1] tests/native_execution/test_libero_metric_reference.py:12: Complete LIBERO metric test needs the dedicated native environment"
+      ]
+    },
+    {
+      "command": ".runtimes/envs/libero/bin/python -B -m pytest --noconftest -p no:cacheprovider -q -rs tests/native_execution/test_libero_metric_reference.py",
+      "result": "2 passed, 14 warnings in 2.11s"
+    },
+    {
+      "command": "bash scripts/dev/test_postgres.sh",
+      "result": "28 passed, 1 warning in 32.33s, using PostgreSQL 16.15 on a private Unix socket."
+    },
+    {
+      "scope": "PostgreSQL scheduler, fenced retries, persisted intent recovery, candidate conflict and restricted API permissions",
+      "result": "21 passed, 1 warning in 9.70s"
+    },
+    {
+      "scope": "cluster execution, split control plane and remote runner software integration",
+      "result": "191 passed, 1 warning in 31.55s"
+    }
+  ],
+  "live_kind_cpu": {
+    "environment": "Single physical host, disposable kind v1.37.0 cluster with a control plane and one worker, PostgreSQL, independent HTTPS API/orchestrator processes, temporary PVs and a CPU-only test image.",
+    "tested_image_digest": "sha256:57877184d66a5a436f1296cb3af410c85b77f7329a0671de3fe447a77c89f844",
+    "tested_image_source": "8a1a256bd5bf00360af7d4062df6381f66eb8216",
+    "source_check": "git diff --exit-code 8a1a256bd5bf00360af7d4062df6381f66eb8216 bec3838ee5ac4121180c2732a638588061787781 -- local_platform tests config returned 0 after the evidence-only rebase.",
+    "commands": [
+      "python -m local_platform.app.orchestrator",
+      "HTTPS submit, GET, cancel and retry on /api/v2/tasks with isolated platform credentials",
+      "kubectl get pod -o json (test namespace), checking UID, phase and worker container termination",
+      "PostgreSQL SELECT of task_attempts, reclamation_evidence, execution_intents and publications"
+    ],
+    "short_api_outage_seconds": 4.304,
+    "lease_seconds": 14,
+    "success": {
+      "attempt_id": "attempt-7b37d086479c42e09cdb459ddce540a5",
+      "job_uid": "241bb7f1-6ae7-45c2-bfe9-d2d3cb2778c8",
+      "pod_uid": "a9b8dbc2-9ee5-457f-97fb-50b5ff580e2c",
+      "result_sha256": "f462202bc75e3932feaaa805676c71f11af2fa5a6719d69abd3832e3e9face2d",
+      "condition": "Survived orchestrator restart and short API process loss, with one final verified publication."
+    },
+    "runtime_cancel": {
+      "attempt_no": 1,
+      "attempt_id": "attempt-5fae60efe6484dd38c5c01ae8ae15003",
+      "fencing_token": 2,
+      "state": "cancelled",
+      "job_uid": "6c3eee28-08dd-44fb-acad-6527531f2fe8",
+      "pod_uid": "ecd9a76f-d98e-449d-a038-74063fd23721",
+      "cleanup_complete": 1,
+      "objects_cleaned": 1
+    },
+    "offline_termination": {
+      "pod_uid": "db6aa3c9-19e1-4745-bfdd-ccb3407dbb22",
+      "phase": "Failed",
+      "worker_exit": 1
+    },
+    "explicit_retry": {
+      "task": "7b8c05bd-5b32-4e2d-846d-30dc048b3dc7",
+      "stop_reason": "LEASE_EXPIRED",
+      "attempts": [
+        {
+          "attempt_no": 1,
+          "attempt_id": "attempt-2bf5769ec0e9493a936ef985d894bbcf",
+          "fencing_token": 3,
+          "state": "cancelled",
+          "job_uid": "5b28ec0e-5301-4182-965d-072414749db9",
+          "pod_uid": "db6aa3c9-19e1-4745-bfdd-ccb3407dbb22",
+          "cleanup_complete": 1,
+          "objects_cleaned": 1
+        },
+        {
+          "attempt_no": 2,
+          "attempt_id": "attempt-707cb6b475d048b2911785cb1c998566",
+          "fencing_token": 4,
+          "state": "cancelled",
+          "job_uid": "3c4f1f58-4f6b-40a1-b155-163766a7cc8a",
+          "pod_uid": "80793d16-4ba5-466e-94e5-6e20ea793c27",
+          "cleanup_complete": 1,
+          "objects_cleaned": 1
+        }
+      ]
+    },
+    "terminal_intents_by_operation": {
+      "CREATE_JOB": 4,
+      "DELETE_OBJECT": 12,
+      "GC_OBJECTS": 4,
+      "STOP_ATTEMPT": 3
+    },
+    "verified_terminations": 4,
+    "committed_publications": 1
+  },
+  "observed_failures": [
+    "An initial short-outage trial used graceful API shutdown. Server draining plus the injected pause exceeded the 14-second lease. The worker expired and was reclaimed. The measured short-outage test used abrupt process loss and a fresh isolated database."
+  ],
+  "limits": [
+    "Software tests used simulated Kubernetes API failures for ambiguous create/delete, UID contention and callback conflicts. The CPU kind trial exercised real process loss, lease expiry, termination and sealed publication.",
+    "This batch covers qualified remote invocations. Global admission across the original business submission routes is tracked separately. Target GPU, multiple physical nodes and production storage remain untested."
+  ]
+}

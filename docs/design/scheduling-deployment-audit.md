@@ -107,3 +107,5 @@ E03 在隔离的 PostgreSQL 16 和 SQLite 数据根完成了迁移、回迁及�
 HTTP 读回、恢复故障与未覆盖范围见[E03 验证记录](../validation/validation-kubernetes-e03-20261123.json)。
 
 E04 在单物理机 kind 上以独立 HTTPS API、编排器及真实 CPU Pod 验证了同一 attempt 跨编排器重启、封存产物读回和运行中取消。两个 Pod 均取得终止证据，只有成功任务有正式发布记录。角色权限、软件回归及环境范围见[E04 验证记录](../validation/validation-kubernetes-e04-20261123.json)。
+
+E05 的远端执行已使用 PostgreSQL 持久意图、分阶段期限和按项目及资源池的准入。单物理机 kind 实测了短时断连后原 attempt 继续、失租 worker 自停，以及同键重试只创建一个新 attempt。命令、Pod 终止与发布记录见[E05 远端执行验证](../validation/validation-kubernetes-e05-execution-20261123.json)。
