@@ -7,7 +7,9 @@ import json
 import os
 from pathlib import Path
 import pwd
+import re
 import subprocess
+import sys
 import tempfile
 
 
@@ -128,6 +130,51 @@ def runtimes():
     target.write_text(json.dumps(bindings) + "\n")
 
 
+def install_registered_sources():
+    inventory = json.loads(Path("/opt/native-build/inventory.json").read_bytes())
+    for entry in inventory["runtimes"]:
+        contract = entry.get("compatibility")
+        if contract is None:
+            continue
+        python = Path("/app/.runtimes/envs") / entry["name"] / "bin/python"
+        selected = []
+        for source in contract["sources"].values():
+            selected.extend(("--editable", str(Path("/app/.runtimes/sources") / source["directory"])))
+        subprocess.run([python, "-m", "pip", "install", "--no-index", "--no-deps", "--no-build-isolation",
+                        "--use-pep517", *selected], check=True)
+
+
+def check_mimicgen_diagnostics(status, output, contract):
+    if status != 1 or sorted(output.splitlines()) != contract["pip_check"]:
+        raise ValueError("pip check differs from the four enrolled robomimic metadata conflicts")
+
+
+def verify_mimicgen():
+    from importlib import import_module, metadata
+
+    inventory = json.loads(Path("/opt/native-build/inventory.json").read_bytes())
+    runtime, = (r for r in inventory["runtimes"] if r.get("compatibility"))
+    contract = runtime["compatibility"]
+    expected_root = Path("/app/.runtimes/envs") / runtime["name"]
+    if Path(sys.prefix) != expected_root:
+        raise ValueError("MimicGen package verification requires its isolated interpreter")
+    observed = {}
+    for dist in metadata.distributions():
+        name = re.sub("[-_.]+", "-", dist.metadata["Name"]).lower()
+        if name in observed and observed[name] != dist.version:
+            raise ValueError("Conflicting installed distribution versions")
+        observed[name] = dist.version
+    if observed != contract["packages"]:
+        raise ValueError("Installed MimicGen distributions differ from the complete frozen package set")
+    outcome = subprocess.run([sys.executable, "-m", "pip", "check"], stdout=subprocess.PIPE, text=True)
+    print(outcome.stdout, end="", flush=True)
+    check_mimicgen_diagnostics(outcome.returncode, outcome.stdout, contract)
+    for module, source in contract["sources"].items():
+        expected = Path("/app/.runtimes/sources") / source["directory"] / module / "__init__.py"
+        if Path(import_module(module).__file__).resolve(strict=True) != expected.resolve(strict=True):
+            raise ValueError("Imported MimicGen module differs from its frozen source: " + module)
+
+
 def verify_sources():
     spec = json.loads(Path("/opt/native-build/inventory.json").read_text())
     for entry in spec["sources"]:
@@ -137,6 +184,13 @@ def verify_sources():
         changes = subprocess.check_output([*prefix, "status", "--porcelain", "--untracked-files=no"])
         if head != entry["commit"] or changes:
             raise ValueError("Image user cannot read the original clean native source commit")
+    for runtime in spec["runtimes"]:
+        if runtime.get("compatibility"):
+            with tempfile.TemporaryDirectory(prefix="mimicgen-verification-") as scratch:
+                python = Path("/app/.runtimes/envs") / runtime["name"] / "bin/python"
+                subprocess.run([python, "-I", __file__, "--verify-mimicgen"], check=True,
+                               env={**os.environ, "HOME": scratch, "MPLCONFIGDIR": scratch, "NUMBA_CACHE_DIR": scratch,
+                                    "PIP_NO_CACHE_DIR": "1", "MUJOCO_GL": "egl", "PYOPENGL_PLATFORM": "egl"})
     planner = spec["catalog_bindings"].get("generation-maniskill")
     if planner is not None:
         from scripts.setup.setup_generation_maniskill import verify_generation_runtime
@@ -152,10 +206,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--system", action="store_true")
     parser.add_argument("--verify-sources", action="store_true")
+    parser.add_argument("--install-sources", action="store_true")
+    parser.add_argument("--verify-mimicgen", action="store_true")
     options = parser.parse_args()
     if options.system:
         system_packages()
     elif options.verify_sources:
         verify_sources()
+    elif options.install_sources:
+        install_registered_sources()
+    elif options.verify_mimicgen:
+        verify_mimicgen()
     else:
         runtimes()

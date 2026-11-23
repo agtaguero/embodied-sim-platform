@@ -1,0 +1,28 @@
+{
+  "schema": "sim-platform-runtime-build.v1",
+  "base_image": "docker.io/library/python@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370",
+  "runtime_python_image": "docker.io/library/python@sha256:4b4c524dc3dce996864e030c7bd9c6b0e517597189fee48f48e05b499442444b",
+  "system_packages": {
+    "lock": "../maniskill/debian-bookworm-amd64.lock.json",
+    "lock_sha256": "5b54cf34c57e3b0f3e681da52453fbebec22f7375c95d64b7aa85bcd958e999f"
+  },
+  "runtimes": [
+    {
+      "name": "generation-robocasa-mimicgen",
+      "catalog_id": "generation-robocasa-mimicgen",
+      "compatibility": "robocasa.OpenFridgeDrawer.mimicgen.v1",
+      "python": "/app/.runtimes/python/worker/bin/python3.11",
+      "version": "3.11",
+      "lock": "mimicgen-linux-amd64-cp311-cu126.lock.txt",
+      "lock_sha256": "3de0012ab2700b179140c323d2bd3e825a1b28b60e7fa278c5f50f27abc063b1",
+      "imports": [
+        "numpy",
+        "torch",
+        "torchvision",
+        "h5py",
+        "mujoco"
+      ]
+    }
+  ],
+  "sources": []
+}

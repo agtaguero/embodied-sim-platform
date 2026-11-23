@@ -1,0 +1,31 @@
+{
+  "python_version": "3.11.16",
+  "source_date_epoch": 1700000000,
+  "build_constraints": {
+    "setuptools": "80.9.0",
+    "wheel": "0.45.1",
+    "packaging": "26.3"
+  },
+  "sdists": [
+    {
+      "name": "evdev",
+      "version": "2.0.0",
+      "url": "https://files.pythonhosted.org/packages/2e/07/eb30593524303d1367f0dc00c1c66582c994dba412a47751e34bad9fa29b/evdev-2.0.0.tar.gz",
+      "source": "evdev-2.0.0.tar.gz",
+      "source_bytes": 33766,
+      "source_sha256": "442fb3f4c8dfc9e61e901133c356220c02d663eca8f34722e0cecdd637eba504",
+      "wheel": "evdev-2.0.0-cp311-cp311-linux_x86_64.whl",
+      "wheel_sha256": "ec9ae915b8a993c19487b6c1a74df950c0fbd787a0d60ca05a5f7ac8a51c6b10"
+    },
+    {
+      "name": "gym",
+      "version": "0.26.2",
+      "url": "https://files.pythonhosted.org/packages/ab/b1/eb05a423eb801ab7d0715d6a3b28d92589e30b437052553df19ca2087240/gym-0.26.2.tar.gz",
+      "source": "gym-0.26.2.tar.gz",
+      "source_bytes": 721689,
+      "source_sha256": "e0d882f4b54f0c65f203104c24ab8a38b039f1289986803c7d02cdbe214fbcc4",
+      "wheel": "gym-0.26.2-py3-none-any.whl",
+      "wheel_sha256": "2c770c573e538ecd853b1cd2577e49961a7ca7663f77dc808acd6d7951ed46d9"
+    }
+  ]
+}

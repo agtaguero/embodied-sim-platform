@@ -311,6 +311,28 @@ python3 scripts/dev/build_capability_image.py native --commit HEAD \
   --wheelhouse "$SIM_PLANNER_WHEEL_DIR" --receipt /tmp/maniskill-planner-receipt.json
 ```
 
+RoboCasa 的 `OpenFridgeDrawer` 示范扩增使用独立 CPython 3.11.16 环境。先在
+Linux amd64 用固定构建依赖编译 `gym` 和 `evdev`，再补齐登记的 157 个 wheel。
+两个步骤都会核对 wheel 摘要。源码目录沿用任务清单中的四个 Git checkout。
+
+```bash
+python3 scripts/dev/prepare_mimicgen_sdists.py \
+  --uv "$SIM_UV" --python "$SIM_TARGET_PYTHON" --cache "$SIM_SDIST_CACHE" \
+  --uv-cache "$SIM_UV_CACHE" --output "$SIM_MIMICGEN_WHEEL_DIR"
+"$SIM_TARGET_PYTHON" scripts/dev/prepare_worker_wheels.py \
+  --lock config/runtime-specs/robocasa/mimicgen-linux-amd64-cp311-cu126.lock.txt \
+  --cache "$SIM_PACKAGE_CACHE" --output "$SIM_MIMICGEN_WHEEL_DIR"
+python3 scripts/dev/build_capability_image.py native --commit HEAD \
+  --native-build config/runtime-specs/robocasa/mimicgen-image-build.json \
+  --source-directory "$SIM_NATIVE_SOURCE_DIR" --wheelhouse "$SIM_MIMICGEN_WHEEL_DIR" \
+  --receipt /tmp/robocasa-mimicgen-image-receipt.json
+```
+
+构建记录保留 `pip check` 对 robomimic 0.3.0 的四项差异，涉及 diffusers、NumPy、
+Torch 和 torchvision。构建器逐项比对登记版本、四个上游提交和实际导入位置。
+诊断增加、减少或变更均会中止构建。该兼容记录仅用于这条固定配方，部署时仍须在
+实际镜像上完成输入身份核对、原生资格和工作台运行验收。
+
 在对象模式中，将 profile 的 `model_artifact` 固定为包含 `checkpoints/maniskill-ppo/`
 和 `assets/maniskill/` 的只读 revision。两个目录保留上游文件布局和摘要。视觉策略
 使用同一 revision 的 `checkpoints/maniskill-visual.json`，注册的权重路径相对于

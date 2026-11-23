@@ -210,6 +210,64 @@ def locked_wheel_requirements(content):
     return lines
 
 
+def mimicgen_contract(context, runtime, locked):
+    directory = context / "config/runtime-specs/robocasa"
+    contract = json.loads((directory / "mimicgen-image-compatibility.json").read_bytes())
+    task = context / "config/generation/robocasa-mimicgen-tasks/OpenFridgeDrawer.json"
+    published = (directory / "mimicgen-packages.lock").read_bytes()
+    wheels = (directory / "mimicgen-linux-amd64-cp311-cu126.lock.txt").read_bytes()
+    if (runtime.get("compatibility") != contract["recipe_id"] or runtime["name"] != "generation-robocasa-mimicgen"
+            or runtime.get("catalog_id") != runtime["name"] or runtime["version"] != "3.11"
+            or sha256(task.read_bytes()).hexdigest() != contract["task_definition_sha256"]
+            or sha256(published).hexdigest() != contract["published_lock_sha256"]
+            or sha256(wheels).hexdigest() != contract["wheel_lock_sha256"]):
+        raise ValueError("MimicGen compatibility requires its enrolled recipe, interpreter and package lock")
+    binding = json.loads(task.read_bytes())["runtime"]
+    if binding["recipe_id"] != contract["recipe_id"] or set(binding["sources"]) != set(contract["source_versions"]):
+        raise ValueError("MimicGen task requires its four frozen source repositories")
+    def versions(lines):
+        pairs = [line.split()[0].split("==") for line in lines if line.strip() and not line.startswith("#")]
+        values = {re.sub("[-_.]+", "-", name).lower(): version for name, version in pairs}
+        if len(values) != len(pairs):
+            raise ValueError("Duplicate distribution in the MimicGen package lock")
+        return values
+    packages = versions(published.decode().splitlines())
+    if versions(locked) != packages or sorted(locked_wheel_requirements(wheels)) != sorted(locked):
+        raise ValueError("Hashed MimicGen wheels differ from the complete registered package set")
+    return {
+        "recipe_id": binding["recipe_id"], "sources": binding["sources"],
+        "packages": {**packages, **contract["source_versions"]},
+        "pip_check": sorted(
+            f"robomimic {contract['source_versions']['robomimic']} has requirement {name}=={wanted}, "
+            f"but you have {name} {packages[name]}." for name, wanted in contract["robomimic_requirements"].items()
+        ),
+    }
+
+
+def stage_mimicgen_sources(contract, directory, materials):
+    if directory is None:
+        raise ValueError("MimicGen needs the registered native source directory")
+    rows = []
+    for module, source in sorted(contract["sources"].items()):
+        name = source_path(source["directory"])
+        checkout = directory / name
+        revision = source["revision"]
+        if git(checkout, "rev-parse", "--verify", revision + "^{commit}") != revision:
+            raise ValueError("MimicGen source commit differs")
+        names = git(checkout, "ls-tree", "-r", "--name-only", revision).splitlines()
+        packaging = {"setup.py", "pyproject.toml", "README.md", "LICENSE", "MANIFEST.in", "requirements.txt"}
+        paths = [p for p in names if p in packaging or (
+            p.startswith(module + "/") and "assets" not in PurePosixPath(p).parts and
+            (p.endswith(".py") or (p.endswith((".json", ".yaml", ".yml")) and
+             any(part in {"config", "configs", "templates"} for part in PurePosixPath(p).parts))))]
+        if "setup.py" not in paths or module + "/__init__.py" not in paths:
+            raise ValueError("MimicGen source lacks its registered package entry points")
+        sparse_source(checkout, revision, paths, materials / "sources" / name)
+        rows.append({"name": name, "destination": name, "catalog": "robocasa",
+                     "component": module, "commit": revision, "paths": paths})
+    return rows
+
+
 def native_materials(descriptor, context, *, source_directory=None, wheelhouse=None):
     spec = json.loads(descriptor.read_text())
     if (
@@ -234,7 +292,7 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
     for runtime in spec["runtimes"]:
         required = {"name", "python", "version", "lock", "lock_sha256", "imports"}
         if (
-            not required <= set(runtime) <= required | {"catalog_id", "pytorch_channel", "install_ffmpeg_tool"}
+            not required <= set(runtime) <= required | {"catalog_id", "pytorch_channel", "install_ffmpeg_tool", "compatibility"}
             or not NAME.fullmatch(runtime["name"])
         ):
             raise ValueError("Invalid native environment description")
@@ -274,7 +332,14 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
         with dest.open("xb") as stream:
             stream.write(content)
         runtime_keys = ("name", "version", "python", "lock_sha256", "imports", "pytorch_channel", "install_ffmpeg_tool")
-        inventory["runtimes"].append({key: runtime[key] for key in runtime_keys if key in runtime})
+        entry = {key: runtime[key] for key in runtime_keys if key in runtime}
+        if "compatibility" in runtime:
+            if len(spec["runtimes"]) != 1 or spec["sources"]:
+                raise ValueError("MimicGen compatibility applies only to its isolated four-source image")
+            contract = mimicgen_contract(context, runtime, lines)
+            inventory["sources"].extend(stage_mimicgen_sources(contract, source_directory, materials))
+            entry["compatibility"] = contract
+        inventory["runtimes"].append(entry)
     for source in spec["sources"]:
         if (
             not {"family", "checkout", "name", "paths"}

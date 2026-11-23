@@ -28,6 +28,7 @@ COPY scripts /app/scripts
 COPY contracts /app/contracts
 COPY docs/validation /app/docs/validation
 COPY --chown=1000:1000 native-materials/sources /app/.runtimes/sources
+RUN --network=none python /opt/native-build/install_native.py --install-sources
 ARG SOURCE_COMMIT
 LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}"
 USER 1000:1000

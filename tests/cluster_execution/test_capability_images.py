@@ -16,6 +16,36 @@ ROOT = Path(__file__).resolve().parents[2]
 build = runpy.run_path(str(ROOT / "scripts/dev/build_capability_image.py"))
 
 
+def test_mimicgen_lock_and_pip_diagnostics_match_only_the_registered_compatibility():
+    lock = ROOT / "config/runtime-specs/robocasa/mimicgen-linux-amd64-cp311-cu126.lock.txt"
+    hashed = build["locked_wheel_requirements"](lock.read_bytes())
+    runtime = {"name": "generation-robocasa-mimicgen", "catalog_id": "generation-robocasa-mimicgen",
+               "version": "3.11", "compatibility": "robocasa.OpenFridgeDrawer.mimicgen.v1"}
+    contract = build["mimicgen_contract"](ROOT, runtime, hashed)
+    assert set(contract["sources"]) == {"mimicgen", "robomimic", "robocasa", "robosuite"}
+    assert contract["packages"]["torch"] == "2.7.1" and contract["packages"]["robomimic"] == "0.3.0"
+    check = runpy.run_path(str(ROOT / "config/kubernetes/images/install_native.py"))["check_mimicgen_diagnostics"]
+    observed = [
+        "robomimic 0.3.0 has requirement diffusers==0.11.1, but you have diffusers 0.40.0.",
+        "robomimic 0.3.0 has requirement numpy==1.23.2, but you have numpy 2.2.5.",
+        "robomimic 0.3.0 has requirement torch==2.0.1, but you have torch 2.7.1.",
+        "robomimic 0.3.0 has requirement torchvision==0.15.2, but you have torchvision 0.22.1.",
+    ]
+    check(1, "\n".join(reversed(observed)) + "\n", contract)
+    for changed in (observed[:-1], observed + ["additional missing dependency"],
+                    [observed[0].replace("0.40.0", "0.41.0"), *observed[1:]]):
+        with pytest.raises(ValueError, match="metadata conflicts"):
+            check(1, "\n".join(changed), contract)
+    with pytest.raises(ValueError, match="metadata conflicts"):
+        check(0, "No broken requirements found.", contract)
+    with pytest.raises(ValueError, match="registered package set"):
+        build["mimicgen_contract"](ROOT, runtime, [row.replace("torch==2.7.1 ", "torch==2.0.1 ") for row in hashed])
+    with pytest.raises(ValueError, match="registered package set"):
+        build["mimicgen_contract"](ROOT, runtime, [hashed[0][:-64] + "f" * 64, *hashed[1:]])
+    with pytest.raises(ValueError, match="enrolled"):
+        build["mimicgen_contract"](ROOT, {**runtime, "catalog_id": "other"}, hashed)
+
+
 def test_prepare_partial_wheelhouse_falls_back_and_rechecks_retained_wheels(tmp_path):
     from io import BytesIO
     from urllib.error import URLError
