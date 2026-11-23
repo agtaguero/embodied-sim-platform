@@ -31,6 +31,8 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
   let effects = []
   const same = (a, b) => a && b && a.length === b.length && a.every((v, i) => Object.is(v, b[i]))
   const React = {
+    createContext(value) { return {defaultValue: value, Provider: 'ContextProvider'} },
+    useContext(context) { return context.defaultValue },
     useState(initial) {
       const index = cursor++
       if (!slots[index]) slots[index] = {value: typeof initial === 'function' ? initial() : initial}

@@ -376,3 +376,33 @@ Schema 11 允许管理员在 `sim_platform.workstation_storage_guard` 登记一�
 工具按 Ready、可调度、污点、节点亲和性、整卡和能力档最大请求量核算，并给可用
 CPU 档预留一个同时派发的名额。它适用于独占的任务资源池；额外驻留负载应计入
 每节点预留量。新增、下线或调整节点后，重新核算。Pod 落点由 Kubernetes 调度。
+
+### 受邀项目入口
+
+每个项目前端使用独立 HTTPS origin，对应一份相同 Chart、专属数据库、Worker
+命名空间和具桶权限的对象存储账号。入口配置见
+[受邀项目配置示例](../../config/kubernetes/invited-projects.example.json)。将示例中
+authority ID 替换为各数据库 `domain_authority.instance_id` 的实测值。
+API 收到的预期身份须与所连接的库一致，否则在业务执行前返回 409。
+
+在身份目录数据库安装平台 schema 后，使用
+`python -m local_platform.identity.directory --credential-file <管理员连接文件> grant <入口角色>`
+配置入口账号。使用同一命令的 `invite --issuer <发行方> --email <受邀邮箱> --project <项目>`
+登记邀请，多个项目分别传入 `--project`。发行方验证邮箱后，首次登录绑定 subject。
+`revoke --issuer <发行方> --email <受邀邮箱>` 撤销该主体后续访问。
+`workbench_access_events` 记录主体摘要、项目、受控操作、方法和状态码。
+
+运行 `python -m local_platform.identity.gateway --config <项目配置> --socket <私有目录/gateway.sock>`。
+为专属 OAuth2 Proxy 配置该 Unix socket 上游、固定 OIDC issuer、TLS、授权码
+PKCE S256、nonce 校验和每个允许的精确回调 URI。保留受信任的身份头替换、
+禁止客户端 Bearer 直通、使用 Secure 和 HttpOnly 会话 cookie。单独的项目域名
+让两个浏览器页签分别固定到各自的项目。前端按当前成员关系列出项目切换入口。
+普通用户可用的 API 方法和路由由管理员结合逐项前端验收发布。内网回调和
+管理端口独立部署。对象版本下载可在配置固定项目 `object_origin` 后由入口流式返回。
+
+项目队列上限在对应数据库的 `queue_limits` 配置，运行时限由该项目的固定 profile
+预算执行。独占资源池的各项目派发和等待额度总和应在工作站分配额内。管理员使用
+`SELECT configure_project_object_quota(<项目键>,<单次上传字节>,<保留字节>)` 登记对象额度。
+已有不可变修订、待传内容和等待清理的放弃上传一并计入。工作台返回 413 或 429，
+已接受的同键请求仍能读回原回执。这个额度按已声明的逻辑字节计量，卷剩余空间
+另由宿主水位控制。在独立项目数据库内，旧业务使用的项目键为 `default`。

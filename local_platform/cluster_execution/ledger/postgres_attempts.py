@@ -103,6 +103,12 @@ class PostgresAttemptDatabase:
                 if exc.sqlstate == "P0503" and exc.diag.message_primary == "STORAGE_ADMISSION_PAUSED":
                     from .errors import AdmissionPaused
                     raise AdmissionPaused("STORAGE_ADMISSION_PAUSED") from exc
+                if exc.sqlstate == "P0413" and exc.diag.message_primary == "PROJECT_UPLOAD_LIMIT":
+                    from .errors import UploadTooLarge
+                    raise UploadTooLarge("PROJECT_UPLOAD_LIMIT") from exc
+                if exc.sqlstate == "P0429" and exc.diag.message_primary == "PROJECT_STORAGE_LIMIT":
+                    from .errors import QueueFull
+                    raise QueueFull("PROJECT_STORAGE_LIMIT") from exc
                 raise
 
     def execute(self, statement, parameters=()):

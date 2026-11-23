@@ -26,7 +26,7 @@ import { dataReturnParams } from './features/data/data-workspace-state'
 import type { GenerationDestination, GenerationNavigation } from './features/generation/generation-navigation'
 import RuntimeInspectionNotice from './features/runs/RuntimeInspectionNotice'
 import ExecutionCapacityPanel from './features/runs/ExecutionCapacityPanel'
-import { LogoutButton } from './features/auth/AccessGate'
+import { LogoutButton, ProjectSelector } from './features/auth/AccessGate'
 import { navigateWorkspace, useWorkspaceRoute, workspaceHref, workspaceSections } from './shared/workspace-navigation'
 import type { WorkspaceSection } from './shared/workspace-navigation'
 import type { Batch, Benchmark, LogLine, Overview, Run, SystemInfo } from './shared/api'
@@ -414,6 +414,7 @@ export default function App() {
             </span>
             <small>v{__APP_VERSION__}</small>
           </span>
+          <ProjectSelector />
           <LogoutButton onError={(message) => showNotice(message, true)} />
         </div>
       </aside>

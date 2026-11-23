@@ -1,0 +1,354 @@
+"""Invited project ingress. OAuth2 Proxy is its exclusive caller over a private Unix socket."""
+
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from hashlib import sha256
+from html import escape
+import json
+import os
+from pathlib import Path
+import re
+import tempfile
+from urllib.parse import urlsplit
+from uuid import UUID
+
+import httpx
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from starlette.background import BackgroundTask
+from starlette.concurrency import run_in_threadpool
+
+from local_platform.persistence.postgres import connect
+
+REQUEST_HEADERS = {
+    "accept",
+    "content-type",
+    "content-length",
+    "range",
+    "if-range",
+    "if-none-match",
+    "if-modified-since",
+    "idempotency-key",
+    "x-capture-revision",
+    "x-capture-token",
+}
+RESPONSE_HEADERS = {
+    "content-type",
+    "content-length",
+    "content-disposition",
+    "content-encoding",
+    "accept-ranges",
+    "content-range",
+    "etag",
+    "last-modified",
+    "retry-after",
+    "x-content-type-options",
+    "x-log-cursor",
+}
+METHODS = {"GET", "HEAD", "POST", "PUT", "DELETE", "PATCH"}
+
+
+def origin(value, *, tls):
+    url = urlsplit(value)
+    schemes = {"https"} if tls else {"http", "https"}
+    if (
+        url.scheme not in schemes
+        or not url.hostname
+        or url.username
+        or url.password
+        or url.path not in {"", "/"}
+        or url.query
+        or url.fragment
+        or not url.netloc.isascii()
+    ):
+        raise ValueError("Configure an explicit origin for each project")
+    return url.scheme + "://" + url.netloc.lower()
+
+
+@dataclass(frozen=True)
+class Project:
+    id: str
+    name: str
+    origin: str
+    upstream: str
+    object_origin: str | None
+    authority_id: str
+    token: str
+    max_upload: int
+
+
+@dataclass(frozen=True)
+class Route:
+    name: str
+    methods: frozenset
+    pattern: re.Pattern
+
+
+def settings(path):
+    data = json.loads(Path(path).read_bytes())
+    issuer = data["issuer"]
+    parts = urlsplit(issuer)
+    if (
+        parts.scheme != "https"
+        or not parts.hostname
+        or parts.username
+        or parts.password
+        or parts.query
+        or parts.fragment
+    ):
+        raise ValueError("Expected the configured TLS OIDC issuer")
+    projects = {}
+    for row in data["projects"]:
+        identity = row["id"]
+        if not re.fullmatch("[a-z0-9][a-z0-9-]{0,62}", identity):
+            raise ValueError("Invalid project ID")
+        token = Path(row["token_file"]).read_text().strip()
+        if len(token) < 32 or any(c.isspace() for c in token):
+            raise ValueError("Missing upstream credential")
+        project = Project(
+            identity,
+            row["name"],
+            origin(row["origin"], tls=True),
+            origin(row["upstream"], tls=False),
+            origin(row["object_origin"], tls=False) if row.get("object_origin") else None,
+            str(UUID(row["authority_id"])),
+            token,
+            row["max_upload_bytes"],
+        )
+        if type(project.max_upload) is not int or project.max_upload <= 0:
+            raise ValueError("Expected a positive project upload limit")
+        host = urlsplit(project.origin).netloc
+        if host in projects or any(
+            p.id == identity or p.authority_id == project.authority_id or p.upstream == project.upstream
+            for p in projects.values()
+        ):
+            raise ValueError("Each project must have its own origin, upstream and durable authority")
+        projects[host] = project
+    routes = []
+    for row in data["routes"]:
+        methods = frozenset(row["methods"])
+        if not methods or not methods <= METHODS or not re.fullmatch(r"[a-z][a-z0-9.-]{0,63}", row["name"]):
+            raise ValueError("Invalid invited route")
+        routes.append(Route(row["name"], methods, re.compile(row["pattern"])))
+    return issuer, Path(data["directory_credential_file"]), projects, routes
+
+
+def membership(credential, issuer, subject, email):
+    with connect(credential) as db:
+        rows = db.execute(
+            "SELECT account_id,project_id FROM resolve_workbench_invite(%s,%s,%s)", (issuer, subject, email)
+        ).fetchall()
+    return (rows[0][0] if rows else None), {project for _, project in rows}
+
+
+def audit(credential, actor_hash, account, project, method, operation, status):
+    with connect(credential) as db:
+        db.execute(
+            """INSERT INTO workbench_access_events(subject_sha256,account_id,project_id,method,operation,status)
+                      VALUES(%s,%s,%s,%s,%s,%s)""",
+            (actor_hash, account, project, method, operation, status),
+        )
+
+
+async def body(request, limit):
+    length = request.headers.get("content-length")
+    if length is not None:
+        if not length.isascii() or not length.isdecimal():
+            raise HTTPException(400, "请求长度无效")
+        if int(length) > limit:
+            raise HTTPException(413, "上传超过项目单次字节额度")
+    staged = tempfile.SpooledTemporaryFile(max_size=min(limit, 1024**2))
+    total = 0
+    try:
+        async for piece in request.stream():
+            total += len(piece)
+            if total > limit:
+                raise HTTPException(413, "上传超过项目单次字节额度")
+            if piece:
+                await run_in_threadpool(staged.write, piece)
+        if length is not None and total != int(length):
+            raise HTTPException(400, "请求内容不完整")
+        staged.seek(0)
+        return staged, total
+    except BaseException:
+        staged.close()
+        raise
+
+
+async def chunks(stream):
+    while piece := await run_in_threadpool(stream.read, 256 * 1024):
+        yield piece
+
+
+def create_gateway(configuration):
+    issuer, credential, projects, routes = settings(configuration)
+
+    @asynccontextmanager
+    async def lifespan(app):
+        async with httpx.AsyncClient(
+            trust_env=False, follow_redirects=False, timeout=httpx.Timeout(120, connect=5)
+        ) as http:
+            app.state.http = http
+            yield
+
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+
+    @app.get("/signed-out")
+    def signed_out():
+        return HTMLResponse(
+            '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>已退出</title>'
+            '<h1>已退出工作台</h1><a href="/oauth2/start?rd=%2F">使用受邀账号登录</a></html>',
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.api_route("/{path:path}", methods=sorted(METHODS))
+    async def workbench(path, request: Request):
+        # Uvicorn supplies no TCP peer for a Unix socket. The CLI below never binds a TCP port.
+        if request.scope.get("client") is not None:
+            raise HTTPException(403, "项目入口需要经过专属身份代理")
+        host = request.headers.get("host", "").lower()
+        project = projects.get(host)
+        if project is None:
+            raise HTTPException(404, "项目入口不存在")
+        subjects = request.headers.getlist("x-forwarded-user")
+        emails = request.headers.getlist("x-forwarded-email")
+        if len(subjects) != 1 or len(emails) != 1 or not subjects[0] or not emails[0]:
+            raise HTTPException(401, "需要邀请登录")
+        subject, email = subjects[0], emails[0]
+        actor_hash = sha256((issuer + "\0" + subject).encode()).hexdigest()
+        account, member_of = await run_in_threadpool(membership, credential, issuer, subject, email)
+        method = request.method
+
+        async def record(operation, code):
+            await run_in_threadpool(audit, credential, actor_hash, account, project.id, method, operation, code)
+
+        if project.id not in member_of:
+            await record("project-access", 403)
+            if method == "GET" and not path:
+                choices = " ".join(
+                    f'<a href="{escape(p.origin, quote=True)}">{escape(p.name)}</a>'
+                    for p in projects.values()
+                    if p.id in member_of
+                )
+                return HTMLResponse(
+                    '<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
+                    "<title>项目访问受限</title><h1>当前邀请没有该项目的访问权限</h1>" + choices + "</html>",
+                    status_code=403,
+                    headers={"Cache-Control": "no-store"},
+                )
+            raise HTTPException(403, "当前邀请没有该项目的访问权限")
+        if method not in {"GET", "HEAD"} and request.headers.get("origin") != project.origin:
+            await record("origin-check", 403)
+            raise HTTPException(403, "请从本项目的 HTTPS 工作台提交操作")
+        if path == "api/auth/session" and method == "GET":
+            return {
+                "authenticated": True,
+                "mode": "oidc",
+                "project": project.id,
+                "projects": [
+                    {"id": p.id, "name": p.name, "origin": p.origin} for p in projects.values() if p.id in member_of
+                ],
+            }
+        if path == "api/auth/logout" and method == "POST":
+            await record("logout", 200)
+            return {"authenticated": False, "redirect": "/oauth2/sign_out?rd=%2Fsigned-out"}
+        path = "/" + path
+        if (
+            not re.fullmatch(r"/[a-zA-Z0-9_./:-]*", path)
+            or "//" in path
+            or any(part in {".", ".."} for part in path.split("/"))
+            or request.scope["raw_path"] != path.encode()
+        ):
+            await record("route-check", 404)
+            raise HTTPException(404, "资源路径不可用")
+        if method in {"GET", "HEAD"} and (path == "/" or path.startswith("/assets/") or path == "/favicon.ico"):
+            operation = "web"
+        else:
+            matched = next((r for r in routes if method in r.methods and r.pattern.fullmatch(path)), None)
+            if not matched or not path.startswith("/api/") or path.startswith("/api/auth/"):
+                await record("route-disabled", 403)
+                raise HTTPException(403, "该功能尚未为受邀项目开放")
+            operation = matched.name
+        headers = {k: v for k, v in request.headers.items() if k in REQUEST_HEADERS}
+        headers["accept-encoding"] = "identity"
+        headers["authorization"] = "Bearer " + project.token
+        headers["x-sim-expected-authority"] = project.authority_id
+        url = httpx.URL(project.upstream + path).copy_with(query=request.scope["query_string"])
+        staged = None
+        response = None
+        try:
+            if method not in {"GET", "HEAD"}:
+                staged, length = await body(request, project.max_upload)
+                headers["content-length"] = str(length)
+            outgoing = httpx.Request(method, url, headers=headers, content=chunks(staged) if staged else None)
+            http = request.app.state.http
+            response = await http.send(outgoing, stream=True)
+            if operation != "web" and response.headers.get("x-sim-authority-id") != project.authority_id:
+                raise HTTPException(503, "项目上游身份待复核")
+            if response.is_redirect:
+                target = urlsplit(response.headers.get("location", ""))
+                if (
+                    not project.object_origin
+                    or method not in {"GET", "HEAD"}
+                    or not target.path.startswith("/")
+                    or target.username
+                    or target.password
+                    or target.fragment
+                    or target.scheme + "://" + target.netloc != project.object_origin
+                ):
+                    raise HTTPException(502, "下载目标与当前项目的对象存储不一致")
+                await response.aclose()
+                download_headers = {k: v for k, v in headers.items() if k in {"range", "if-range", "accept-encoding"}}
+                response = await http.send(
+                    httpx.Request(method, target.geturl(), headers=download_headers), stream=True
+                )
+                if response.is_redirect:
+                    raise HTTPException(502, "固定对象版本下载未完成")
+            await record(operation, response.status_code)
+            exposed = {k: v for k, v in response.headers.items() if k in RESPONSE_HEADERS}
+            exposed["cache-control"] = "private, no-store"
+            return StreamingResponse(
+                response.aiter_raw(),
+                status_code=response.status_code,
+                headers=exposed,
+                background=BackgroundTask(response.aclose),
+            )
+        except HTTPException as exc:
+            if response is not None:
+                await response.aclose()
+            await record(operation, exc.status_code)
+            raise
+        except httpx.HTTPError:
+            if response is not None:
+                await response.aclose()
+            await record(operation, 503)
+            return JSONResponse({"detail": "项目服务暂时无法连接"}, status_code=503)
+        finally:
+            if staged is not None:
+                staged.close()
+
+    return app
+
+
+def main():
+    import argparse
+    import uvicorn
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--socket", type=Path, required=True)
+    args = parser.parse_args()
+    directory = args.socket.parent
+    if (
+        directory.resolve(strict=True) != directory
+        or directory.stat().st_mode & 0o077
+        or directory.stat().st_uid != os.getuid()
+    ):
+        parser.error("The gateway socket requires a private directory owned by this service")
+    uvicorn.run(create_gateway(args.config), uds=str(args.socket), proxy_headers=False, access_log=False)
+
+
+if __name__ == "__main__":
+    main()

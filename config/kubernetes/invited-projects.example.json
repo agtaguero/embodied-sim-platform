@@ -1,0 +1,36 @@
+{
+  "issuer": "https://accounts.example.org/dex",
+  "directory_credential_file": "/run/sim-identity/connection",
+  "projects": [
+    {
+      "id": "team-a",
+      "name": "项目 A",
+      "origin": "https://team-a.example.org",
+      "upstream": "http://team-a-web.team-a.svc",
+      "authority_id": "00000000-0000-4000-8000-000000000001",
+      "token_file": "/run/project-a/token",
+      "max_upload_bytes": 16777216
+    },
+    {
+      "id": "team-b",
+      "name": "项目 B",
+      "origin": "https://team-b.example.org",
+      "upstream": "http://team-b-web.team-b.svc",
+      "authority_id": "00000000-0000-4000-8000-000000000002",
+      "token_file": "/run/project-b/token",
+      "max_upload_bytes": 16777216
+    }
+  ],
+  "routes": [
+    {"name":"overview","methods":["GET"],"pattern":"/api/(health|overview|benchmarks|system|settings|execution-capacity)"},
+    {"name":"task-status","methods":["GET"],"pattern":"/api/v2/tasks/[0-9a-f-]{36}(/events)?"},
+    {"name":"task-cancel","methods":["POST"],"pattern":"/api/v2/tasks/[0-9a-f-]{36}/cancel"},
+    {"name":"run-history","methods":["GET","HEAD"],"pattern":"/api/runs(/[a-zA-Z0-9_./-]+)?"},
+    {"name":"run-create","methods":["POST"],"pattern":"/api/runs"},
+    {"name":"run-cancel","methods":["POST"],"pattern":"/api/runs/[a-zA-Z0-9_-]+/cancel"},
+    {"name":"dataset-browse","methods":["GET","HEAD"],"pattern":"/api/(datasets|data-assets)(/[a-zA-Z0-9_./-]+)?"},
+    {"name":"dataset-import","methods":["POST"],"pattern":"/api/datasets/import"},
+    {"name":"resources-read","methods":["GET","HEAD"],"pattern":"/api/(resources|resource-files|asset-inspections|benchmark-resources)(/[a-zA-Z0-9_./-]+)?"},
+    {"name":"asset-summary","methods":["POST"],"pattern":"/api/asset-capabilities/summaries"}
+  ]
+}

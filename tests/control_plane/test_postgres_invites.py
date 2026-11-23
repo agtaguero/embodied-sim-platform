@@ -1,0 +1,119 @@
+"""Real SQL invite binding, scoped audit, concurrent byte reservations and authority fencing."""
+
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
+from hashlib import sha256
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+import pytest
+
+from local_platform.migration.importer import activate
+from local_platform.persistence.postgres import connect
+from tests.control_plane import test_postgres_artifacts as artifacts
+from tests.control_plane import test_postgres_split as split
+
+base_rig = artifacts.base_rig
+api_db = artifacts.api_db
+controllers = artifacts.controllers
+objects = artifacts.objects
+
+
+def test_verified_subject_is_pinned_and_each_request_obeys_current_membership(postgres_credentials, tmp_path):
+    from psycopg import sql
+    from psycopg.conninfo import make_conninfo
+    from psycopg.errors import InsufficientPrivilege
+    from local_platform.identity.directory import grant_gateway, invite
+    from local_platform.identity.gateway import audit, membership
+
+    owner = postgres_credentials[0]
+    activate(owner, empty=True)
+    role, issuer = "invite_" + uuid4().hex, "https://issuer.test/oidc"
+    path = tmp_path / "invite-reader"
+    path.write_text(make_conninfo(owner.read_text().strip(), options="-c role=" + role))
+    path.chmod(0o600)
+    with connect(owner) as db:
+        db.execute(sql.SQL("CREATE ROLE {}").format(sql.Identifier(role)))
+        try:
+            grant_gateway(owner, role)
+            a = invite(owner, issuer, "A@example.test", ["team-a", "team-b"])
+            b = invite(owner, issuer, "B@example.test", ["team-b"])
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                repeated = list(pool.map(lambda _: membership(path, issuer, "sub-a", "a@example.test"), range(4)))
+            assert all(item == (a, {"team-a", "team-b"}) for item in repeated)
+            assert membership(path, issuer, "sub-b", "b@example.test") == (b, {"team-b"})
+            assert membership(path, issuer, "different-subject", "a@example.test") == (None, set())
+            assert membership(path, "https://other.test/oidc", "sub-a", "a@example.test") == (None, set())
+            db.execute("UPDATE invited_accounts SET active=false WHERE id=%s", (a,))
+            assert membership(path, issuer, "sub-a", "a@example.test") == (None, set())
+            audit(path, sha256(b"subject").hexdigest(), b, "team-a", "GET", "project-access", 403)
+            assert db.execute("SELECT account_id,project_id,status FROM workbench_access_events").fetchone() == (
+                b,
+                "team-a",
+                403,
+            )
+            with connect(path) as limited, pytest.raises(InsufficientPrivilege):
+                limited.execute("UPDATE invited_accounts SET active=true WHERE id=%s", (a,))
+        finally:
+            db.execute(sql.SQL("DROP OWNED BY {}").format(sql.Identifier(role)))
+            db.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(role)))
+
+
+def test_project_limits_fence_the_authority_and_reserve_concurrent_bytes(
+    postgres_credentials, api_db, base_rig, controllers, objects, tmp_path, monkeypatch
+):
+    from local_platform.app.split_api import create_api
+    from local_platform.cluster_execution.artifact_store.garbage import collect_garbage
+    from local_platform.cluster_execution.artifact_store.repository import ArtifactStore
+
+    owner = postgres_credentials[0]
+    activate(owner, empty=True)
+    _, config = split.split_config(base_rig, tmp_path)
+    token = uuid4().hex
+    for key, value in {
+        "SIM_PLATFORM_DATABASE_CREDENTIAL_FILE": api_db[0],
+        "SIM_PLATFORM_AUTH_TOKEN": token,
+        "SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE": objects[0],
+        "SIM_PLATFORM_ARTIFACT_ALLOW_HTTP": "1",
+        "SIM_PLATFORM_CLUSTER_CONFIG": config,
+    }.items():
+        monkeypatch.setenv(key, str(value))
+    with connect(owner) as db, ExitStack() as stack:
+        identity = db.execute("SELECT instance_id::text FROM domain_authority").fetchone()[0]
+        api = []
+        for i in range(2):
+            monkeypatch.setenv("SIM_PLATFORM_DATA", str(tmp_path / ("tenant-api-" + str(i))))
+            api.append(
+                stack.enter_context(
+                    TestClient(
+                        create_api(), headers={"Authorization": "Bearer " + token, "X-Sim-Expected-Authority": identity}
+                    )
+                )
+            )
+
+        def upload(i, key, count, expected=identity):
+            return api[i].post(
+                "/api/v2/artifact-uploads",
+                headers={"Idempotency-Key": key, "X-Sim-Expected-Authority": expected},
+                json={"schema_version": 1, "files": [artifacts.info("bytes", b"x" * count)]},
+            )
+
+        first = upload(0, "prior", 2)
+        assert first.status_code == 201 and first.headers["x-sim-authority-id"] == identity
+        db.execute("SELECT configure_project_object_quota('default',8,11)")
+        assert upload(0, "wrong-authority", 7, str(uuid4())).status_code == 409
+        assert upload(1, "too-large", 9).status_code == 413
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            received = list(pool.map(lambda i: upload(i, "upload-" + str(i), 7), range(2)))
+        assert sorted(r.status_code for r in received) == [201, 429]
+        winner = next(r for r in received if r.status_code == 201)
+        key = "upload-" + str(received.index(winner))
+        assert upload(1, key, 7).json() == winner.json()
+        assert db.execute("SELECT charged_bytes FROM project_object_quotas").fetchone() == (9,)
+        uid = winner.json()["upload_id"]
+        assert api[0].post("/api/v2/artifact-uploads/" + uid + "/discard").status_code == 200
+        assert db.execute("SELECT charged_bytes FROM project_object_quotas").fetchone() == (9,)
+        db.execute("UPDATE artifact_uploads SET expires_at=clock_timestamp()-interval '1 second' WHERE id=%s", (uid,))
+        collect_garbage(ArtifactStore(controllers[0].store, objects[1]))
+        assert db.execute("SELECT charged_bytes FROM project_object_quotas").fetchone() == (2,)
+        assert upload(0, "next", 8).status_code == 201

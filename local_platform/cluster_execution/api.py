@@ -7,7 +7,7 @@ from fastapi import Header, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from .models import AttemptConflict, AttemptFenced, ClusterUnavailable, ObservationPending, PodAlreadyBound, ResultConflict
-from .ledger.errors import AdmissionPaused, QueueFull
+from .ledger.errors import AdmissionPaused, QueueFull, UploadTooLarge
 
 
 class TaskCreate(BaseModel):
@@ -46,6 +46,8 @@ def invoke(call, *args, internal=False, **kwargs):
         return call(*args, **kwargs)
     except ObservationPending as exc:
         raise HTTPException(425, str(exc), headers={"Retry-After": "1"}) from exc
+    except UploadTooLarge as exc:
+        raise HTTPException(413, str(exc)) from exc
     except QueueFull as exc:
         raise HTTPException(429, str(exc)) from exc
     except AdmissionPaused as exc:

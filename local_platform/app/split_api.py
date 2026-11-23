@@ -50,6 +50,9 @@ def create_api():
             )
             from .public_dispatch import PublicDispatch
             sessions = [store.db]
+            app.state.authority_id = store.db.execute(
+                "SELECT instance_id::text FROM domain_authority WHERE singleton"
+            ).fetchone()[0]
             app.state.database_sessions = sessions
             app.state.protocol = PublicDispatch(store, config) if domains else AttemptProtocol(store, config)
             app.state.artifacts = configured_artifacts(store)
@@ -91,6 +94,17 @@ def create_api():
         from local_platform.resource_files.gc_api import ResourceStorageLeaseMiddleware
         app.add_middleware(ResourceStorageLeaseMiddleware, collector=lambda: app.state.resource_files.gc)
         mount_local_middleware(app)
+
+    @app.middleware("http")
+    async def check_project_authority(request, call_next):
+        expected = request.headers.get("x-sim-expected-authority")
+        if expected is not None and expected != app.state.authority_id:
+            from fastapi.responses import JSONResponse
+            return JSONResponse({"detail": "项目存储身份与邀请入口配置不符"}, status_code=409)
+        response = await call_next(request)
+        if expected is not None:
+            response.headers["X-Sim-Authority-ID"] = app.state.authority_id
+        return response
 
     def store():
         return app.state.protocol.store

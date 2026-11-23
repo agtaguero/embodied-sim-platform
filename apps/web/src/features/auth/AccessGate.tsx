@@ -1,13 +1,21 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Box, Eye, EyeOff, LogOut } from 'lucide-react'
 import { api, AUTH_REQUIRED_EVENT } from '../../shared/api'
 import './AccessGate.css'
 
 type Access = 'checking' | 'required' | 'ready' | 'unreachable'
+type Session = {
+  authenticated: boolean
+  mode?: 'oidc'
+  project?: string
+  projects?: { id: string; name: string; origin: string }[]
+}
+const IdentityContext = createContext<Session | null>(null)
 
 /** Shows the workbench only with a session; the token itself never reaches page storage. */
 export default function AccessGate({ children }: { children: ReactNode }) {
   const [access, setAccess] = useState<Access>('checking')
+  const [session, setSession] = useState<Session | null>(null)
   const [token, setToken] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -16,9 +24,12 @@ export default function AccessGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true
-    api<{ authenticated: boolean }>('/auth/session')
+    api<Session>('/auth/session')
       .then((value) => {
-        if (active) setAccess(value.authenticated ? 'ready' : 'required')
+        if (active) {
+          setSession(value)
+          setAccess(value.authenticated ? 'ready' : 'required')
+        }
       })
       .catch((reason: Error) => {
         if (active) {
@@ -52,7 +63,7 @@ export default function AccessGate({ children }: { children: ReactNode }) {
     }
   }
 
-  if (access === 'ready') return <>{children}</>
+  if (access === 'ready') return <IdentityContext.Provider value={session}>{children}</IdentityContext.Provider>
   return (
     <main className="access-gate">
       <section className="access-panel">
@@ -130,12 +141,38 @@ export default function AccessGate({ children }: { children: ReactNode }) {
   )
 }
 
+export function ProjectSelector() {
+  const session = useContext(IdentityContext)
+  if (session?.mode !== 'oidc' || !session.projects?.length) return null
+  return (
+    <label className="project-switch">
+      <span>项目</span>
+      <select
+        aria-label="当前项目"
+        value={session.project}
+        onChange={(event) => {
+          const project = session.projects?.find((item) => item.id === event.target.value)
+          if (project) window.location.assign(project.origin)
+        }}
+      >
+        {session.projects.map((project) => (
+          <option key={project.id} value={project.id}>{project.name}</option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
 export function LogoutButton({ onError }: { onError: (message: string) => void }) {
   const [busy, setBusy] = useState(false)
   const logout = async () => {
     setBusy(true)
     try {
-      await api('/auth/logout', { method: 'POST' })
+      const result = await api<{ redirect?: string }>('/auth/logout', { method: 'POST' })
+      if (result.redirect === '/oauth2/sign_out?rd=%2Fsigned-out') {
+        window.location.assign(result.redirect)
+        return
+      }
       window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT))
     } catch (reason) {
       onError(`退出登录失败，会话仍可能有效：${reason instanceof Error ? reason.message : '请求失败，请重试'}`)

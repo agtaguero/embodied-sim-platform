@@ -73,3 +73,15 @@ test('a failed logout reports the failure and keeps the session UI until a succe
   assert.deepEqual(Array.from(h.events), ['sim-platform:auth-required'])
   h.unmount()
 })
+
+test('an invited login exposes only the server-returned project choices to the workbench', async () => {
+  const h = start()
+  const session = {authenticated: true, mode: 'oidc', project: 'team-b',
+    projects: [{id: 'team-b', name: 'Project B', origin: 'https://team-b.example.test'}]}
+  find(h, '/auth/session')[0].resolve(session)
+  await h.flush()
+  assert.equal(shown(h), true)
+  assert.equal(h.tree.props.value, session)
+  assert.equal(control(h, '访问令牌'), undefined)
+  h.unmount()
+})

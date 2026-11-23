@@ -83,3 +83,15 @@
   margin-left: auto;
   color: var(--danger-text);
 }
+
+.project-switch {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: 0.75rem;
+}
+
+.project-switch select {
+  max-width: 100%;
+  font: inherit;
+}
