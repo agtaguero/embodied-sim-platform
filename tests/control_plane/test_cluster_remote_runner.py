@@ -55,6 +55,67 @@ def remote(tmp_path):
     return runner, store
 
 
+@pytest.mark.parametrize("storage,phase,published,refresh,reuse", [
+    ("fixed", "SUCCEEDED", True, False, True),
+    ("fixed", "SUCCEEDED", True, True, False),
+    ("fixed", "SUCCEEDED", False, False, False),
+    ("fixed", "FAILED", False, False, False),
+    ("mounted", "SUCCEEDED", True, False, False),
+    ("external", "SUCCEEDED", True, False, False),
+])
+def test_capture_catalog_ages_only_mutable_or_unpublished_results(remote, monkeypatch, storage, phase,
+                                                                  published, refresh, reuse):
+    from dataclasses import replace
+    from local_platform.cluster_execution.configuration import ClusterConfiguration, ClusterProfile, Volume
+    from local_platform.cluster_execution.display_probes import DisplayProbes
+    from local_platform.execution_capacity.resources import Resources
+
+    runner, store = remote
+    invocation = {"recipe_ids": ["portable.panda_push_cube.mujoco.capture.v1"]}
+    handle = runner.begin("capture_catalog", "fixture", "capture.catalog", invocation)
+    attempt = handle.attempt
+    profile = ClusterProfile("capture", "lab/capture@sha256:" + "a" * 64, ("capture.catalog",),
+                             Resources(1, 512, 0, 1024),
+                             external_host={"config_path": "trusted/enrollment"} if storage == "external" else None)
+    config = ClusterConfiguration("tests", "https://controller.tests.svc/internal/v1", {profile.id: profile},
+                                  (Volume("materials", "materials", "/material"),) if storage == "mounted" else (),
+                                  artifact_backend="s3")
+    # The read-side ledger snapshot is injected. Ownership and the sealed bytes
+    # are checked by the same runner used elsewhere in this software fixture.
+    config = replace(config, controller_input_root=runner.configuration.controller_input_root,
+                     controller_output_root=runner.configuration.controller_output_root)
+    probes = DisplayProbes(runner.service)
+    probes.runner.configuration = config
+    monkeypatch.setattr(runner.executor, "resolve_profile", lambda route, handler: profile)
+    attempt["envelope"]["profile_sha256"] = profile.sha256
+    attempt["result_sha256"] = attempt["result"]["artifacts"]["manifest_sha256"]
+    row = {"id": "old", "status": phase, "published": published, "current_attempt_id": attempt["attempt_id"],
+           "stop_reason": None, "updated_at": "2024-01-01T00:00:00+00:00", "deadline": None}
+    prefixes = []
+    def latest(scope, prefix):
+        prefixes.append(prefix)
+        return row if prefix == prefixes[0] else None
+    monkeypatch.setattr(probes, "_latest", latest)
+    admitted = []
+    def admit(scope, prefix, seen, handler, payload, selected):
+        admitted.append((scope, seen))
+        return {**row, "id": "new", "status": "QUEUED", "current_attempt_id": None, "published": False}
+    monkeypatch.setattr(probes, "_admit", admit)
+    args = ("capture_catalog", "capture.catalog", invocation)
+    info, result = probes.observe(*args, route="capture.portable", start=True, refresh=refresh, max_age=60)
+    if reuse:
+        assert not admitted and info["task_id"] == "old" and not info["stale"]
+        assert result["value"] == {"answer": 42}
+        probes.runner.configuration = replace(config, runtime_root="/changed-runtime")
+        assert probes.observe(*args, route="capture.portable", max_age=60) == ({}, None)
+        probes.runner.configuration = config
+        attempt["cancelled_at"] = "2024-01-01T00:00:05+00:00"
+        with pytest.raises(AttemptFenced):
+            probes.observe(*args, route="capture.portable", start=True, max_age=60)
+    else:
+        assert admitted == [("capture_catalog", "old")] and info["refreshing"] and result is None
+
+
 def test_runner_freezes_inputs_and_verifies_all_artifacts_before_publishing(remote, tmp_path, monkeypatch):
     runner, store = remote
     source = tmp_path / 'source'

@@ -52,10 +52,15 @@ class DisplayProbes:
         if handler not in {"runtime.probe", "capture.catalog", "dataset.export_capabilities"}:
             raise ValueError("This handler is not a read-only display check")
         profile = self.runner.executor.resolve_profile(route, handler)
-        prefix = "display-" + document_digest([scope, route, handler, invocation, profile.sha256, fingerprint]) + "-"
+        fixed = self.runner.configuration.immutable_input_identity(profile) if handler == "capture.catalog" else None
+        identity = [scope, route, handler, invocation, profile.sha256, fingerprint]
+        if fixed is not None:
+            identity.append(fixed)
+        prefix = "display-" + document_digest(identity) + "-"
         task = self._latest(scope, prefix)
         age = (datetime.now(timezone.utc) - datetime.fromisoformat(task["updated_at"])).total_seconds() if task else 0
-        stale = max_age is not None and age > max_age
+        fixed_publication = fixed is not None and task and task["status"] == "SUCCEEDED" and task["published"]
+        stale = not fixed_publication and max_age is not None and age > max_age
         if start and (task is None or task["status"] in TERMINAL and (refresh or stale)):
             task = self._admit(scope, prefix, task["id"] if task else None, handler, invocation, profile)
         if not task:
@@ -73,9 +78,9 @@ class DisplayProbes:
                 "checked_at": task["updated_at"] if phase == "SUCCEEDED" and not error else None}
         if phase != "SUCCEEDED" or error:
             return info, None
-        info["stale"] = bool(max_age is not None and (
+        info["stale"] = fixed is None and max_age is not None and (
             datetime.now(timezone.utc) - datetime.fromisoformat(info["checked_at"])
-        ).total_seconds() > max_age)
+        ).total_seconds() > max_age
         attempt = self.store.get(task["current_attempt_id"])
         handle = RemoteHandle(self.runner, attempt)
         handle.assert_current(require_completed=True)

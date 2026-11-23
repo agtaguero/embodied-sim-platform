@@ -349,6 +349,12 @@ class ClusterConfiguration:
         if any(key.startswith("execution.sim-platform.io/") for key in self.labels):
             raise ValueError("Deployment labels cannot override attempt ownership labels")
 
+    def immutable_input_identity(self, profile):
+        """Identify worker inputs whose bytes and deployment paths are fixed."""
+        if self.artifact_backend != "s3" or self.volumes or profile.external_host is not None:
+            return None
+        return document_digest([profile.sha256, self.namespace, self.runtime_root, self.input_root, self.output_root])
+
     @classmethod
     def from_dict(cls, value):
         if not isinstance(value, dict) or value.get("schema") != "sim-platform-cluster.v1":
