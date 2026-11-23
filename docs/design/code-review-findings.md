@@ -11,7 +11,7 @@
 
 审计基点（下一轮从这个提交之后开始；只修改本页的提交不计为新提交）：
 
-reviewed-through: 37dfd3a4d0015a4b021a26d336ae387d9befe49a
+reviewed-through: 25c15c1f4d831c032d4b1f360983c21ed8f24804
 
 ## 集群执行与持久化
 
@@ -39,6 +39,23 @@ reviewed-through: 37dfd3a4d0015a4b021a26d336ae387d9befe49a
 | R-20 | 次要 | 推断 | `local_platform/app/public_dispatch.py:136` `serialize_domain_commands` | 每个带幂等键的 POST 都新开一个 PostgreSQL 连接（包括采集每 50 ms 一次的 step 和心跳），并在整个请求期间占用，最长 45–90 s。 | `f2ff431c..37dfd3a4` |
 | R-21 | 次要 | 代码核对 | `local_platform/cluster_execution/store.py:134` | SQLite 也改用 `INSERT ... RETURNING`，需要 SQLite ≥ 3.35，只在链接旧系统 SQLite 时出错。 | `14d27f89..f2ff431c` |
 | R-22 | 次要 | 代码核对 | `scripts/dev/test_postgres.sh:11` | `test -x a && test -x b` 中前一个失败时，`set -e` 不会退出，前置检查等于没做。 | `14d27f89..f2ff431c` |
+| R-52 | 重要 | 代码核对 | `local_platform/cluster_execution/artifact_store/cache.py:41` `limits()` | 对象缓存的容量取 min（临时存储上限, cacheSize），Helm 默认两者都是整个 Pod 的 4Gi，高水位为其 85%；同一卷和同一 Pod 预算里的 `/state/platform`、`/state/home`、`/tmp` 等占用不计入，空闲空间读的又是节点文件系统。缓存涨到约 3.4Gi 时，整个 Pod 超过 4Gi，被 kubelet 驱逐。 | `37dfd3a4..25c15c1f` |
+| R-53 | 重要 | 代码核对 | `local_platform/cluster_execution/artifact_store/cache.py:103` `release_space` | 声明大小超过缓存高水位的 revision 每次都报 ENOSPC，准入时也不比较 profile 的输出预算与缓存容量。这类尝试跑完后在每轮 `awaiting_publication` 都校验失败，直到超过收尾截止时间，GPU 时间白白耗掉。 | `37dfd3a4..25c15c1f` |
+| R-54 | 重要 | 代码核对 | `local_platform/persistence/controller_lease.py:88` `_authority_open` / `local_platform/migration/reverse.py:27` `freeze_target` | 竞选和续租在 statement_timeout（默认约 7.5 s）下对 `domain_authority` 加 FOR SHARE；`freeze_target` 先持有该行的 FOR UPDATE 扫描排空表，最后才检查在线租约。被拒绝的冻结操作也会阻塞主节点续租直至超时，导致任期被撤销；备节点 `campaign()` 抛 QueryCanceled 使进程退出。 | `37dfd3a4..25c15c1f` |
+| R-55 | 次要 | 推断 | `local_platform/cluster_execution/runner.py:63` `VerifiedRemoteResult` | 没有任何地方调用 `close()`，类也不是上下文管理器；缓存 pin 只在对象被垃圾回收时释放。被闭包、traceback 或引用环留住时，revision 一直被占用，后续大校验报 ENOSPC。 | `37dfd3a4..25c15c1f` |
+| R-56 | 次要 | 推断 | `local_platform/cluster_execution/artifact_store/cache.py:100` `release_space` | 下载中条目按完整预留大小计入 pending，而已写入 staging 的字节又已从实际空闲空间里扣掉，同一份占用被算了两次。接近容量时并发下载会误报 ENOSPC。 | `37dfd3a4..25c15c1f` |
+| R-57 | 次要 | 推断 | `local_platform/cluster_execution/artifact_store/cache.py:82` `adopt_existing` | 缓存根目录下任何不符合 `<uuid>@<正整数>` 的非点开头条目（如独立卷上的 `lost+found`）都会让每次 pin 抛 ValueError，该副本上所有对象校验都失败。 | `37dfd3a4..25c15c1f` |
+| R-58 | 次要 | 推断 | `local_platform/cluster_execution/artifact_store/cache.py:62` | 崩溃留下的 `.new-*`、旧版本留下的 `.materialize-*` 临时目录不会被清理，也不计入水位，长期占用有上限的缓存卷。 | `37dfd3a4..25c15c1f` |
+
+## 迁移恢复、观测与原生挂载
+
+| ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
+| --- | --- | --- | --- | --- | --- |
+| R-59 | 重要 | 复现 | `local_platform/app/split_api.py:104` `mount_request_metrics` | 新增的 API `/metrics` 受 TrustedHostMiddleware 约束（只允许 localhost 和配置的 `allowedHosts`）。Prometheus 按 Pod IP 抓取时 Host 是 `<podIP>:8080`，返回 400，API 没有请求指标；改抓 Service 主机名又会把多副本计数混在一起。 | `37dfd3a4..25c15c1f` |
+| R-60 | 重要 | 代码核对 | `local_platform/migration/postgres_backup.py:111` `check_catalogue` | 仍接受 v1 恢复点，但 v1 报告没有 `object_revisions`；而且检查发生在 `pg_restore` 之后（第 200 行先恢复，第 226 行才检查）。有上传对象的实例用 v1 恢复点恢复时，空目标库已被写入后才报“未覆盖全部冻结对象版本”。 | `37dfd3a4..25c15c1f` |
+| R-61 | 重要 | 代码核对 | `local_platform/migration/object_recovery.py:43` `verify_versions` | 未显式传对象存储凭据时，回退使用 `SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE`，运维 shell 里它通常指向生产源桶。restore/resume 会拿错误的存储核对版本并激活恢复库，之后下载和重新物化都会失败。 | `37dfd3a4..25c15c1f` |
+| R-62 | 次要 | 复现 | `local_platform/app/orchestrator_metrics.py:17`、`local_platform/app/api_metrics.py:67` | 指标值用 `:g` 格式化，只保留 6 位有效数字：字节类 gauge 变成 `3.65072e+09`；累计值超过 1e6 后（如响应耗时总和）只能以 10 s 为步长增长，rate 查询结果失真。 | `37dfd3a4..25c15c1f` |
+| R-63 | 次要 | 推断 | `local_platform/native/model_mount.py:9` `frozen_model_root` | 判断从 `if not location` 改成了 `if location is None`：`SIM_PLATFORM_FROZEN_MODEL_ROOT=""` 现在直接报错，而不是视为未挂载；ManiSkill 的 BOOTSTRAP shell 仍把空值当作未设置，两边行为不一致。 | `37dfd3a4..25c15c1f` |
 
 ## Benchmark 资源浏览与场景组合
 
