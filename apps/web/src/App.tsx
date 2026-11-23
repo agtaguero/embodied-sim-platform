@@ -490,7 +490,11 @@ export default function App() {
             }
           >
             {invalidGenerationContext ? null : section === 'resources' ? (
-              <ResourceCenter showNotice={showNotice} refreshToken={modelsRefreshToken} canRegisterResources={canRegisterResources} />
+              <ResourceCenter
+                showNotice={showNotice}
+                refreshToken={modelsRefreshToken}
+                canRegisterResources={canRegisterResources}
+              />
             ) : section === 'data' ? (
               ['sources', 'datasets'].includes(view) ? (
                 <DataAssetCenter

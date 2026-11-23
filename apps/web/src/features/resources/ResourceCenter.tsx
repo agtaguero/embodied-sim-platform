@@ -57,7 +57,11 @@ type ResourcePage = ResourcePageResult<Resource>
 type Usage = { source: Reference; path: string }
 type ExternalUsage = { owner_kind: string; owner_id: string; version_id: string }
 type Change = { path: string; before: unknown; after: unknown }
-type Props = { showNotice: (message: string, error?: boolean) => void; refreshToken?: number; canRegisterResources?: boolean }
+type Props = {
+  showNotice: (message: string, error?: boolean) => void
+  refreshToken?: number
+  canRegisterResources?: boolean
+}
 const kinds: { id: Kind; name: string; description: string }[] = [
   { id: 'asset', name: '资产', description: '机器人、物体与环境的来源和文件清单' },
   { id: 'adaptation', name: '引擎适配', description: '资产对应的引擎版本与转换记录' },
@@ -1493,7 +1497,11 @@ export default function ResourceCenter({ showNotice, refreshToken = 0, canRegist
                     从模板开始
                   </button>
                 )}
-                <button className="button secondary" disabled={busy || !canRegisterResources} onClick={() => openForm(null)}>
+                <button
+                  className="button secondary"
+                  disabled={busy || !canRegisterResources}
+                  onClick={() => openForm(null)}
+                >
                   <Plus size={16} />
                   {['task', 'instance'].includes(kind) ? '登记元数据' : `登记${kindName(kind)}`}
                 </button>
