@@ -1,6 +1,7 @@
 """Official browsing is isolated from editable resources and native admission."""
 import hashlib
 import json
+import sys
 from types import SimpleNamespace
 
 from fastapi import FastAPI, HTTPException
@@ -139,6 +140,46 @@ def test_preview_uses_existing_admission_and_idempotency_not_a_new_worker(browse
     task = service.catalog('robodojo')['tasks'][0]
     with pytest.raises(HTTPException, match='RoboDojo'):
         service.start_preview('robodojo', task['id'], 0, 'key')
+
+
+def test_preview_refresh_replay_and_cancel_use_the_original_run(browser, monkeypatch):
+    from local_platform.runs.api import mount_runs_api
+    from local_platform.runs.manager import Manager
+
+    _, catalog_service, project, _, _ = browser
+    task = catalog_service.catalog('libero')['tasks'][0]
+    manager = Manager(project / 'preview-data')
+    service = BenchmarkResources(manager, project=project)
+    # Only the installed backend and its interpreter are supplied by the fixture.
+    backend = {'id': 'mujoco', 'available': True, 'runtime_id': 'fixture', 'python': sys.executable,
+               'python_version': sys.version.split()[0], 'versions': {}}
+    monkeypatch.setattr(manager, 'inspect', lambda: ([{'id': 'libero', 'backends': [backend],
+        'policies': [{'id': 'zero'}], 'tasks': [{'id': task['native_id']}]}], {}))
+    monkeypatch.setattr('local_platform.runs.bindings.result_packages', lambda spec: ())
+    app = FastAPI()
+    mount_benchmark_resources_api(app, service)
+    mount_runs_api(app, manager)
+    url = f"/api/benchmark-resources/libero/tasks/{task['id']}/previews"
+    key = {'Idempotency-Key': 'selected'}
+    try:
+        with TestClient(app) as client:
+            saved = client.post(url, json={'seed': 7}, headers=key)
+            assert saved.status_code == 202, saved.text
+            run_id = saved.json()['id']
+            other = client.post(url, json={'seed': 8}, headers={'Idempotency-Key': 'other'}).json()['id']
+        with TestClient(app) as reloaded:
+            assert reloaded.get('/api/runs/' + run_id).json()['id'] == run_id
+            assert reloaded.post(url, json={'seed': 7}, headers=key).json()['id'] == run_id
+            conflict = reloaded.post(url, json={'seed': 8}, headers=key)
+            assert conflict.status_code == 409 and '幂等键' in conflict.json()['detail']
+            cancelled = reloaded.post(f'/api/runs/{run_id}/cancel')
+            assert cancelled.status_code == 200 and cancelled.json()['status'] == 'cancelled'
+            assert reloaded.get('/api/runs/' + other).json()['status'] == 'queued'
+            assert {v['id'] for v in reloaded.get(url).json()['items']} == {run_id, other}
+            assert reloaded.get('/api/runs').json()['total'] == 2
+    finally:
+        manager.store.db.close()
+        manager.models.db.close()
 
 
 def test_urdf_dependency_namespace_and_budget(tmp_path):

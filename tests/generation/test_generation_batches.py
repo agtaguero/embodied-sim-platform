@@ -498,14 +498,27 @@ def test_native_validation_batch_preserves_purpose_and_create_retry_after_claim(
     assert saved.status_code == 201, saved.text
     repeated = env.client.post('/api/generation-batches', json=body, headers=headers)
     assert repeated.status_code == 201 and repeated.json()['id'] == saved.json()['id']
+    conflict = env.client.post('/api/generation-batches', json={**body, 'name': 'another batch'}, headers=headers)
+    assert conflict.status_code == 409 and '幂等键' in conflict.json()['detail']
     assert env.gen.list_jobs()['items'] == []
     batch_id = saved.json()['id']
-    assert env.client.post('/api/generation-batches/' + batch_id + '/start').status_code == 202
+    start_url = '/api/generation-batches/' + batch_id + '/start'
+    assert env.client.post(start_url, headers=headers).status_code == 409
+    action_key = {'Idempotency-Key': 'start-native-batch'}
+    assert env.client.post(start_url, headers=action_key).status_code == 202
     detail = env.service.tick(batch_id)
     job = env.gen.job(detail['members'][0]['current_job_id'])
     assert job['purpose'] == 'NATIVE_VALIDATION' and job['plan_id'] == p['id']
     assert env.gen.plan(job['plan_id'])['sha256'] == p['sha256']
     assert len(env.gen.list_jobs()['items']) == 1
+    with TestClient(env.client.app) as reloaded:
+        assert reloaded.post(start_url, headers=action_key).json()['id'] == batch_id
+        member = reloaded.get('/api/generation-batches/' + batch_id).json()['members'][0]
+        assert member['current_job_id'] == job['id']
+        url = '/api/generations/' + member['current_job_id']
+        assert reloaded.get(url).json()['plan_id'] == p['id']
+        logs = reloaded.get(url + '/logs').json()
+        assert logs['lines'] and reloaded.get(url + '/logs', params={'cursor': logs['cursor']}).json()['lines'] == []
 
 
 def test_native_validation_batch_rechecks_dependencies_at_actual_dispatch(env):

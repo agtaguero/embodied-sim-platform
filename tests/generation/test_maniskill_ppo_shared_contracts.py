@@ -90,13 +90,24 @@ OFFICIAL_PPO_PROVIDERS = sorted(path.stem for path in
 
 @pytest.mark.parametrize('provider', OFFICIAL_PPO_PROVIDERS)
 def test_plan_blocks_a_step_budget_shorter_than_the_native_ppo_horizon(provider, tmp_path, execution_capacity):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
     from local_platform.generation.provider_registry import registration
+    from local_platform.generation_control.api import mount_generation_api
     from local_platform.generation_control.service import GenerationService
     horizon = import_module('local_platform.generation.' + registration(provider)['module']).HORIZON
     recipe = {'id': 'unit-ppo', 'available': True, 'identity_sha256': 'fixed', 'method': 'POLICY_ROLLOUT',
               'provider': provider, 'execution': {'python': sys.executable}}
     service = GenerationService(NS(directory=tmp_path, compute_lock=execution_capacity),
                                 lambda: {'items': [recipe], 'coverage': []})
-    short = service.create_plan({'recipe_id': 'unit-ppo', 'max_steps': horizon - 1})
-    assert short['status'] == 'BLOCKED' and f'max_steps 不能少于 {horizon}' in short['reasons'][0]
-    assert service.create_plan({'recipe_id': 'unit-ppo', 'max_steps': horizon})['status'] == 'READY'
+    app = FastAPI()
+    mount_generation_api(app, service)
+    with TestClient(app) as client:
+        response = client.post('/api/generation-plans', json={'recipe_id': 'unit-ppo', 'max_steps': horizon - 1})
+        assert response.status_code == 201
+        short = response.json()
+        assert short['status'] == 'BLOCKED' and f'max_steps 不能少于 {horizon}' in short['reasons'][0]
+        rejected = client.post('/api/generations', json={'plan_id': short['id']})
+        assert rejected.status_code == 409 and not client.get('/api/generations').json()['items']
+        adequate = client.post('/api/generation-plans', json={'recipe_id': 'unit-ppo', 'max_steps': horizon})
+        assert adequate.status_code == 201 and adequate.json()['status'] == 'READY'

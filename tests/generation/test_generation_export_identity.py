@@ -159,3 +159,74 @@ def test_retained_native_evidence_cannot_admit_after_export_code_changes(validat
     assert read_evidence(service.manager.directory, plan['recipe']['id']) == {}
     assert not service.catalog()['items'][0]['available']
     assert service.job(job['id'])['status'] == job['status']
+
+
+@pytest.fixture
+def validation_batches(validation):
+    from local_platform.data_assets.published import PublishedDatasetAssets
+    from local_platform.data_assets.service import DataAssetService
+    from local_platform.generation_batches.api import mount_generation_batches_api
+    from local_platform.generation_batches.controls import BatchMutationGate
+    from local_platform.generation_batches.service import BatchService
+    from local_platform.resources.repository import ResourceRepository
+
+    generation, client, _ = validation
+    manager = generation.manager
+    resources = ResourceRepository(manager.directory)
+    assets = DataAssetService(manager.directory)
+    published = PublishedDatasetAssets(assets, generation)
+    published.start()
+    batches = BatchService(manager, generation, assets, published, resources, BatchMutationGate())
+    batches.start(background=False)
+    mount_generation_batches_api(client.app, batches)
+    try:
+        yield batches
+    finally:
+        batches.close()
+        assets.close()
+        resources.close()
+
+
+def test_warm_display_cannot_admit_a_changed_export_over_http(validation, validation_batches, monkeypatch):
+    from tests.generation.test_generation_display import settled
+
+    service, client, _ = validation
+    frozen, job = native_validation_tests.completed(validation)
+    identity = frozen['execution']['lerobot_export_code_sha256']
+    monkeypatch.setattr(service, 'export_training_dataset',
+                        lambda dataset_id, request: fake_export(service, dataset_id, identity))
+    accepted = client.post('/api/generations/' + job['id'] + '/validation')
+    assert accepted.status_code == 201, accepted.text
+    url = '/api/generation-recipes?background=true'
+    client.get(url)
+    settled(service._catalog_snapshot)
+    assert client.get(url).json()['items'][0]['available']
+    request = {'recipe_id': frozen['recipe']['id']}
+    ready = client.post('/api/generation-plans', json=request).json()
+    assert ready['status'] == 'READY'
+    child = client.post('/api/generation-plans', json={**request, 'seed': 91}).json()
+    batch_request = {'name': 'strict dispatch', 'max_inflight': 1, 'members': [
+        {'kind': 'generation', 'plan_id': child['id'], 'expected_sha256': child['sha256']}]}
+    batch = client.post('/api/generation-batches', json=batch_request)
+    assert batch.status_code == 201, batch.text
+    batch_url = '/api/generation-batches/' + batch.json()['id']
+    archive, _ = service.training_export(accepted.json()['export']['id'])
+    original = archive.read_bytes()
+    archive.write_bytes(original[:-1] + bytes([original[-1] ^ 1]))
+    assert client.get(url).json()['items'][0]['available']
+    before = client.get('/api/generations').json()['items']
+    rejected = client.post('/api/generations', json={'plan_id': ready['id']})
+    assert rejected.status_code == 409 and rejected.json()['detail']
+    blocked = client.post('/api/generation-plans', json=request)
+    assert blocked.status_code == 201 and blocked.json()['status'] == 'BLOCKED'
+    assert client.post(batch_url + '/start').status_code == 202
+    validation_batches.tick(batch.json()['id'])
+    [member] = client.get(batch_url).json()['members']
+    assert member['current_job_id'] is None and member['reason']
+    assert client.get('/api/generations').json()['items'] == before
+    archive.write_bytes(original)
+    restored = client.post('/api/generation-plans', json=request).json()
+    assert restored['status'] == 'READY'
+    admitted = client.post('/api/generations', json={'plan_id': restored['id']})
+    assert admitted.status_code == 202, admitted.text
+    assert native_validation_tests.wait(service, admitted.json()['id'])['status'] == 'succeeded'

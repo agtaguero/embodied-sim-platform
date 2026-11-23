@@ -157,6 +157,34 @@ def test_generation_publishes_independent_training_dataset_and_idempotency(setup
     assert submit(client, p).status_code == 409
 
 
+def test_generation_http_replay_is_scoped_to_operation_and_plan(setup):
+    service, client, _ = setup
+    key = {"Idempotency-Key": "one-user-action"}
+    request = {"recipe_id": "unit-script", "seed": 12}
+    saved = client.post("/api/generation-plans", json=request, headers=key)
+    assert saved.status_code == 201
+    plan_id = saved.json()["id"]
+    other_request = {**request, "seed": 13}
+    conflict = client.post("/api/generation-plans", json=other_request, headers=key)
+    assert conflict.status_code == 409 and "幂等键" in conflict.json()["detail"]
+    other_id = client.post("/api/generation-plans", json=other_request).json()["id"]
+    submitted = client.post("/api/generations", json={"plan_id": plan_id}, headers=key)
+    assert submitted.status_code == 202, submitted.text
+    job_id = submitted.json()["id"]
+    assert wait(service, job_id)["status"] == "succeeded"
+    with TestClient(client.app) as reloaded:
+        assert reloaded.get(f"/api/generation-plans/{plan_id}").json()["id"] == plan_id
+        job = reloaded.get(f"/api/generations/{job_id}").json()
+        assert (job["id"], job["plan_id"], job["accepted_episodes"]) == (job_id, plan_id, 1)
+        assert reloaded.post("/api/generations", json={"plan_id": plan_id}, headers=key).json()["id"] == job_id
+        conflict = reloaded.post("/api/generations", json={"plan_id": other_id}, headers=key)
+        assert conflict.status_code == 409 and "幂等键" in conflict.json()["detail"]
+        url = f"/api/generations/{job_id}/logs"
+        logs = reloaded.get(url).json()
+        assert logs["lines"] and reloaded.get(url, params={"cursor": logs["cursor"]}).json()["lines"] == []
+        assert len(reloaded.get("/api/generations").json()["items"]) == 1
+
+
 def test_capability_and_frozen_identity_block_before_gpu(setup):
     service, client, recipes = setup
     recipes[0]["available"] = False

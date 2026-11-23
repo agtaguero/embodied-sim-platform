@@ -82,12 +82,35 @@ def test_stale_plan_and_missing_robot_do_not_register_partial_resources(workflow
     base = f'/api/benchmark-resources/libero/assets/{identifier}'
     plan = client.get(base + '/reference-plan').json()
     write(source / 'assets/cup/model.xml', OBJECT.replace('.025', '.03'))
-    assert client.post(base + '/references', json={'snapshot_sha256': plan['snapshot_sha256']}).status_code == 409
+    stale = client.post(base + '/references', json={'snapshot_sha256': plan['snapshot_sha256']})
+    assert stale.status_code == 409 and '已变化' in stale.json()['detail']
+    assert service.resources.list()['total'] == 0
     service.panda_root = source / 'absent'
     plan = client.get(base + '/reference-plan').json()
     assert not plan['robot_available']
     assert client.post(base + '/references', json={'snapshot_sha256': plan['snapshot_sha256'], 'create_task': True}).status_code == 422
     assert service.resources.list()['total'] == 0
+
+
+@pytest.mark.parametrize('create_task', [False, True])
+def test_reference_retry_after_lost_response(workflow, create_task):
+    client, service, identifier, _ = workflow
+    url = f'/api/benchmark-resources/libero/assets/{identifier}'
+    body = {'snapshot_sha256': client.get(url + '/reference-plan').json()['snapshot_sha256'],
+            'create_task': create_task}
+    first = client.post(url + '/references', json=body)
+    count = service.resources.list()['total']
+    # A fresh client has no first response and resends the same snapshot.
+    with TestClient(client.app) as reloaded:
+        second = reloaded.post(url + '/references', json=body)
+    assert first.status_code == second.status_code == 201
+    left, right = first.json(), second.json()
+    for field in ('original', 'asset'):
+        assert reference(left[field]) == reference(right[field])
+    if create_task:
+        for field in ('scene', 'task'):
+            assert left[field]['resource_id'] != right[field]['resource_id']
+    assert service.resources.list()['total'] == count + (2 if create_task else 0)
 
 
 def test_graph_is_atomic_and_uses_existing_trial_lifecycle(workflow, monkeypatch):
