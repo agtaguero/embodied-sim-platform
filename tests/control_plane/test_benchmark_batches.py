@@ -236,4 +236,5 @@ def test_batch_runs_store_the_same_record_shape_as_single_runs(client):
     alone = store.get(single.json()["id"], private=True)
     assert set(member) - set(alone) == {"batch_id"}
     assert set(alone) <= set(member)
+    assert member["submission_origin"] == "batch" and alone["submission_origin"] == "run"
     assert member["created_at"] == batch["created_at"] and member["status"] == "queued"

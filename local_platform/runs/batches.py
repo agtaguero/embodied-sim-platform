@@ -106,7 +106,8 @@ def install_routes(app, manager):
             prepared.append((run_spec.model_dump(), manager.prepare(run_spec)))
         identifier, timestamp = uuid.uuid4().hex[:16], now()
         config = manager.config()
-        new_runs = [store.new_run(run_spec, config, binding, created_at=timestamp, batch_id=identifier)
+        new_runs = [store.new_run(run_spec, config, binding, created_at=timestamp, batch_id=identifier,
+                                  submission_origin="batch")
                     for run_spec, binding in prepared]
         value = dict(id=identifier, created_at=timestamp, benchmark_id=spec.benchmark_id, suite=spec.suite,
                      planned_tasks=len(new_runs), planned_episodes=len(new_runs) * spec.episodes,
