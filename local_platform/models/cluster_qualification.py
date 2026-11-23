@@ -88,7 +88,8 @@ class _MemoryModels:
         return deepcopy(self.records[identifier])
 
     def qualification_candidates(self):
-        return [deepcopy(row) for row in self.records.values() if row["status"] in ("VALIDATING", "BLOCKED")]
+        return [deepcopy(row) for row in self.records.values()
+                if row["status"] == "VALIDATING" or row.get("retained_model_artifact")]
 
     def _save(self, table, value):
         if table != "models":
@@ -463,21 +464,28 @@ class ClusterModelQualifications:
             name = name or ("Official " + kind + " cloud qualification")
             training = training_provenance(benchmark)
         with control.models.lock, getattr(control.models, "db", nullcontext()):
-            enrolled = []
+            enrolled, pending = [], None
             archive = getattr(profile, "model_artifact", None)
             for model in control.models.qualification_candidates():
                 if (model.get("cluster_model_kind") == kind and model.get("algorithm") == algorithm
                         and model.get("status") == "VALIDATING" and model.get("cluster_profile_sha256") == profile.sha256
                         and model.get("cluster_image_digest") == profile.image):
-                    return model
+                    pending = model
                 if (archive and model.get("retained_model_artifact") == archive
-                        and model.get("validation_stage") == "target_qualification_required"
-                        and model.get("status") == "BLOCKED" and model.get("algorithm") == algorithm
+                        and model.get("algorithm") == algorithm
                         and model.get("benchmark_id") == benchmark and model.get("execution_profile") == execution_profile):
                     enrolled.append(model)
             if len(enrolled) > 1:
                 raise ValueError("The target profile identifies more than one restored model registration")
             original = enrolled[0] if enrolled else {}
+            if pending and (not original or pending["id"] == original["id"]):
+                return pending
+            if original.get("status") == "VALIDATING":
+                raise ValueError("The restored model already has a pending qualification on a different profile")
+            if original.get("status") == "READY":
+                self.executor.store.verify_qualification(original["id"], original.get("cluster_qualification_sha256"),
+                                                         profile_sha256=profile.sha256, image_digest=profile.image)
+                return original
             identifier = _identifier(original["id"]) if original else uuid.uuid4().hex[:16]
             model = {"id": identifier, "name": original.get("name", name), "created_at": original.get("created_at", now()),
                 "algorithm": algorithm,
@@ -491,6 +499,8 @@ class ClusterModelQualifications:
                 "manifest_sha256": None, "weights_sha256": None}
             if original:
                 model["retained_model_artifact"] = archive
+                prior_round = original.get("qualification_round", 1 if original.get("cluster_model_kind") else 0)
+                model["qualification_round"] = prior_round + 1
             control.models._save("models", model)
         (self.directory / identifier).mkdir(parents=True, exist_ok=True)
         notify_submission(control.queue, identifier, control.compute_lock)
@@ -502,7 +512,18 @@ class ClusterModelQualifications:
         model = control._owned(identifier)
         if model["status"] != "VALIDATING":
             return model
-        cancelled = lambda: control.stop.is_set() or control._owned(identifier)["status"] != "VALIDATING"
+        round_number = model.get("qualification_round", 1)
+        run_id = "qualification-" + identifier
+        if round_number > 1:
+            run_id += f"-round-{round_number}"
+
+        def active(record):
+            return record["status"] == "VALIDATING" and record.get("qualification_round", 1) == round_number
+
+        def cancelled():
+            return control.stop.is_set() or not active(control._owned(identifier))
+
+        verified = None
         try:
             profile = self._profile(kind, model=model)
             from local_platform.vla.resources import require_model_vram
@@ -513,13 +534,13 @@ class ClusterModelQualifications:
             invocation = {"kind": kind, "model_id": identifier, "name": model["name"]}
             if kind == "vla":
                 invocation["algorithm"] = model["algorithm"]
-            verified = RemoteWorkerRunner(self.service).run(SCOPES[kind], "qualification-" + identifier,
+            verified = RemoteWorkerRunner(self.service).run(SCOPES[kind], run_id,
                 HANDLER, invocation, route=SCOPES[kind], profile=profile, cancelled=cancelled)
             proof = verified.result.get("qualification")
             _validate_proof(proof, profile.sha256, profile.image, identifier)
             if verified.json("cluster-qualification.json", max_bytes=MAX_PROOF_BYTES) != proof:
                 raise ValueError("Qualification result differs from its sealed proof file")
-            with control.models.lock:
+            with control.models.lock, getattr(control.models, "db", nullcontext()):
                 if cancelled():
                     raise AttemptFenced("Model qualification was cancelled before publication")
                 verified.assert_current()
@@ -531,7 +552,8 @@ class ClusterModelQualifications:
                 self.executor.store.record_qualification(verified.attempt["attempt_id"], proof)
                 changes = deepcopy(proof["model"])
                 if "retained_model_artifact" in model:
-                    changes.update(retained_model_artifact=model["retained_model_artifact"], created_at=model["created_at"])
+                    changes.update(retained_model_artifact=model["retained_model_artifact"], created_at=model["created_at"],
+                                   qualification_round=round_number)
                 changes.update(cluster_model_kind=kind, cluster_profile_id=profile.id,
                     cluster_profile_sha256=profile.sha256, cluster_image_digest=profile.image,
                     cluster_qualification_sha256=proof["qualification_sha256"],
@@ -541,13 +563,16 @@ class ClusterModelQualifications:
                 control.models._save("models", changes)
                 return changes
         except Exception as exc:
-            with control.models.lock:
+            with control.models.lock, getattr(control.models, "db", nullcontext()):
                 current = control._owned(identifier)
-                if current["status"] == "VALIDATING":
+                if active(current):
                     current.update(status="REJECTED" if kind == "vla" else "BLOCKED", model_ready=False,
                                    validation_stage="failed", error=str(exc)[-3000:], finished_at=now())
                     control.models._save("models", current)
             raise
+        finally:
+            if verified is not None:
+                verified.close()
 
     def binding(self, model_id, profile):
         _identifier(model_id)

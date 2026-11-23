@@ -138,7 +138,7 @@ def test_matching_profile_reregisters_once_across_postgres_api_replicas(
                               qualification={"vla":{"algorithms":["pi05-libero"]}}, gpu_class=SimpleNamespace(memory_mib=24576),
                               resources=SimpleNamespace(gpu_memory_mib=24576))
     service = SimpleNamespace(executor=SimpleNamespace(store=SimpleNamespace(directory=tmp_path),
-                              configuration=SimpleNamespace(routes={}), resolve_profile=lambda *_:profile))
+                              configuration=SimpleNamespace(routes={}, artifact_backend="s3"), resolve_profile=lambda *_:profile))
     facade = ClusterModelQualifications(service)
     monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND","postgresql")
     monkeypatch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE",str(api_db[0]))
@@ -152,6 +152,35 @@ def test_matching_profile_reregisters_once_across_postgres_api_replicas(
                                             compute_lock=SimpleNamespace(public_admission=True)))
         with ThreadPoolExecutor(max_workers=2) as pool:
             responses = list(pool.map(lambda r:facade.submit(r,"vla",algorithm="pi05-libero"),replicas))
+        assert {r['id'] for r in responses} == {identifier}
+        assert all(r["qualification_round"] == 1 for r in responses)
+        profile.sha256 = "e" * 64
+        with pytest.raises(ValueError, match="pending qualification"):
+            facade.submit(replicas[1], "vla", algorithm="pi05-libero")
+        failed = dict(responses[0], status="REJECTED", validation_stage="failed", error="worker stopped")
+        failed.pop("qualification_round")  # A worker created before round numbers were recorded.
+        with replicas[0].models.db:
+            replicas[0].models._save("models", failed)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            retried = list(pool.map(lambda r:facade.submit(r,"vla",algorithm="pi05-libero"),replicas))
+        assert {r['id'] for r in retried} == {identifier}
+        assert all(r["qualification_round"] == 2 and r["cluster_profile_sha256"] == profile.sha256 for r in retried)
+        # A late transport error from round two cannot reject the newly requested third round.
+        from local_platform.cluster_execution.runner import RemoteWorkerRunner
+        replicas[0]._owned = lambda key: replicas[0].models._get("models", key)
+        profile.handlers = ("service.model_qualification",)
+        service.executor.configuration.profiles = {profile.id: profile}
+        def interrupted(runner, scope, source, handler, invocation, *, route, profile, cancelled):
+            assert source == f"qualification-{identifier}-round-2" and not cancelled()
+            replicas[1].models._save("models", dict(retried[0], status="REJECTED", validation_stage="cancelled"))
+            assert facade.submit(replicas[1], "vla", algorithm="pi05-libero")["qualification_round"] == 3
+            assert cancelled()
+            raise ConnectionError("old remote qualification stopped")
+        monkeypatch.setattr(RemoteWorkerRunner, "run", interrupted)
+        with pytest.raises(ConnectionError, match="old remote"):
+            facade.execute(replicas[0], identifier, "vla")
+        latest = replicas[0]._owned(identifier)
+        assert (latest["id"], latest["status"], latest["qualification_round"]) == (identifier, "VALIDATING", 3)
     assert {r["id"] for r in responses} == {identifier}
     assert all(r["status"] == "VALIDATING" and r["retained_model_artifact"] == bound for r in responses)
     assert db.execute("SELECT count(*) FROM sim_models.models").fetchone() == (1,)

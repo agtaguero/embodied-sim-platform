@@ -56,12 +56,15 @@ class ModelControl:
         return [self._model_view(value) for value in values]
 
     def qualification_candidates(self):
-        """Read persisted pending identities without applying UI pagination or runtime projections."""
+        """Find pending qualifications and retained registrations across all pages."""
         import sqlite3
 
-        state = "json_extract(payload,'$.status')" if isinstance(self.db, sqlite3.Connection) else "payload::jsonb->>'status'"
+        if isinstance(self.db, sqlite3.Connection):
+            state, archive = "json_extract(payload,'$.status')", "json_extract(payload,'$.retained_model_artifact')"
+        else:
+            state, archive = "payload::jsonb->>'status'", "payload::jsonb->>'retained_model_artifact'"
         with self.lock:
-            rows = self.db.execute(f"SELECT payload FROM models WHERE {state} IN ('VALIDATING','BLOCKED')").fetchall()
+            rows = self.db.execute(f"SELECT payload FROM models WHERE {state}='VALIDATING' OR {archive} IS NOT NULL").fetchall()
         return [json.loads(row[0]) for row in rows]
 
     def _model_view(self, model):
