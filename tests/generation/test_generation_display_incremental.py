@@ -332,6 +332,25 @@ def test_explicit_refresh_of_changed_restored_recipes_checks_all_rows(recipes):
         restored.close()
 
 
+def test_full_only_loader_reports_the_time_of_its_new_scan(recipes):
+    data, _, calls, context, save = recipes
+    before = save()
+    changed = index_path(data, 'second')
+    changed.parent.mkdir(parents=True)
+    changed.write_text('{}')
+
+    def full_scan(config):
+        return display._native_catalog_loader(config, refresh=True, data_root=str(data), parallel_display=True)
+
+    cache = display.DurableCatalogDisplay(full_scan, context, data / 'catalog-display')
+    try:
+        state = settled(cache)['catalog_status']
+        assert calls == [['first', 'second', 'third']] * 2
+        assert not state['cached'] and state['checked_at'] > before['catalog_status']['checked_at']
+    finally:
+        cache.close()
+
+
 def test_full_refresh_requested_during_an_incremental_scan_runs_once(recipes):
     data, _, calls, context, save = recipes
     before = save()

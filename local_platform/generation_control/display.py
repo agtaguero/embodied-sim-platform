@@ -900,7 +900,7 @@ class DurableCatalogDisplay:
                     self._full_requested = True
                 if (not error and not self._running and self._restoring is None
                         and (self._full_requested or (self._value is None or self._pending is not None) and self._last_attempt is None)):
-                    pending = None if self._full_requested else self._pending
+                    pending = self._pending if not self._full_requested and isinstance(self._loader, CatalogProcessLoader) else None
                     self._full_requested = False
                     self._running = True
                     self._last_attempt = self._clock()
