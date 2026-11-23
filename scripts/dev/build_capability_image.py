@@ -7,6 +7,7 @@ from hashlib import sha256
 import json
 from pathlib import Path, PurePosixPath
 import re
+import shutil
 import subprocess
 import tempfile
 from urllib.parse import urlparse
@@ -164,12 +165,40 @@ def system_lock(descriptor, entry, materials):
     return entry["lock_sha256"]
 
 
-def native_materials(descriptor, context):
+def stage_wheels(wheelhouse, requirements, destination):
+    """Copy only pinned Linux runtime distributions from an operator's wheelhouse."""
+    wheels = {}
+    for path in wheelhouse.glob("*.whl"):
+        fields = path.name.split("-")
+        if len(fields) >= 5 and path.is_file() and not path.is_symlink():
+            name = re.sub(r"[-_.]+", "-", fields[0]).lower()
+            wheels.setdefault((name, fields[1]), []).append(path)
+    for line in requirements:
+        spec, *hashes = line.split()
+        name, version = spec.split("==", 1)
+        key = (re.sub(r"[-_.]+", "-", name.partition("[")[0]).lower(), version)
+        accepted = {item.removeprefix("--hash=sha256:") for item in hashes}
+        found = False
+        for path in wheels.get(key, []):
+            checksum = sha256()
+            with path.open("rb") as stream:
+                for block in iter(lambda: stream.read(1024**2), b""):
+                    checksum.update(block)
+            if checksum.hexdigest() in accepted:
+                target = destination / path.name
+                if not target.exists():
+                    shutil.copyfile(path, target)
+                found = True
+        if not found:
+            raise ValueError("Missing hash-verified wheel for " + spec)
+
+
+def native_materials(descriptor, context, *, source_directory=None, wheelhouse=None):
     spec = json.loads(descriptor.read_text())
     if (
         not {"schema", "base_image", "runtimes", "sources"}
         <= set(spec)
-        <= {"schema", "base_image", "runtimes", "sources", "system_packages"}
+        <= {"schema", "base_image", "runtimes", "sources", "system_packages", "runtime_python_image"}
         or spec["schema"] != "sim-platform-runtime-build.v1"
         or not isinstance(spec["runtimes"], list)
         or not spec["runtimes"]
@@ -178,13 +207,19 @@ def native_materials(descriptor, context):
     materials = context / "native-materials"
     materials.mkdir()
     inventory = {"runtimes": [], "sources": [], "catalog_bindings": {}}
+    (materials / "wheels").mkdir()
+    if "runtime_python_image" in spec:
+        inventory["runtime_python_image"] = pinned(spec["runtime_python_image"])
     if "system_packages" in spec:
         inventory["system_sha256"] = system_lock(descriptor, spec["system_packages"], materials)
     else:
         (materials / "system.json").write_text("{}\n")
     for runtime in spec["runtimes"]:
         required = {"name", "python", "version", "lock", "lock_sha256", "imports"}
-        if not required <= set(runtime) <= required | {"catalog_id"} or not NAME.fullmatch(runtime["name"]):
+        if (
+            not required <= set(runtime) <= required | {"catalog_id", "pytorch_channel", "install_ffmpeg_tool"}
+            or not NAME.fullmatch(runtime["name"])
+        ):
             raise ValueError("Invalid native environment description")
         if "catalog_id" in runtime:
             key = runtime["catalog_id"]
@@ -219,40 +254,68 @@ def native_materials(descriptor, context):
             for s in lines
         ):
             raise ValueError("Native environments require exact, SHA-256 locked wheel requirements")
+        if wheelhouse is not None:
+            stage_wheels(wheelhouse, lines, materials / "wheels")
+        if "pytorch_channel" in runtime and not re.fullmatch(r"cu[0-9]{3}|cpu", runtime["pytorch_channel"]):
+            raise ValueError("Expected an official PyTorch wheel channel")
+        if "install_ffmpeg_tool" in runtime and (
+            runtime["install_ffmpeg_tool"] is not True or "imageio_ffmpeg" not in runtime["imports"]
+            or any(item.get("install_ffmpeg_tool") for item in inventory["runtimes"])
+        ):
+            raise ValueError("One locked imageio-ffmpeg runtime can supply the image media tool")
         dest = materials / "locks" / (runtime["name"] + ".txt")
         dest.parent.mkdir(exist_ok=True)
         with dest.open("xb") as stream:
             stream.write(content)
-        inventory["runtimes"].append({k: runtime[k] for k in ("name", "version", "python", "lock_sha256", "imports")})
+        runtime_keys = ("name", "version", "python", "lock_sha256", "imports", "pytorch_channel", "install_ffmpeg_tool")
+        inventory["runtimes"].append({key: runtime[key] for key in runtime_keys if key in runtime})
     for source in spec["sources"]:
         if (
             not {"family", "checkout", "name", "paths"}
             <= set(source)
-            <= {"family", "checkout", "name", "paths", "component", "destination"}
-            or not NAME.fullmatch(source["family"])
+            <= {"family", "checkout", "name", "paths", "component", "destination", "protocol"}
+            or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,62}", source["family"])
             or not NAME.fullmatch(source["name"])
         ):
             raise ValueError("Invalid native source description")
-        trusted = json.loads((context / "config/runtime-specs" / source["family"] / "source.json").read_text())
+        if "protocol" in source:
+            protocol = source_path(source["protocol"])
+            if "/" in protocol or "component" in source:
+                raise ValueError("Select one registered root source from the evaluation protocol")
+            definition = json.loads((context / "config/evaluation-protocols" / (protocol + ".json")).read_text())
+            registered = [r for r in definition["sources"] if r["id"] == source["family"]]
+            if len(registered) != 1 or not registered[0]["repository"].startswith("https://"):
+                raise ValueError("Native source is absent from the frozen upstream protocol")
+            trusted = registered[0]
+            expected_files = {item["path"]: item["sha256"] for item in trusted["files"]}
+            if set(source["paths"]) - expected_files.keys():
+                raise ValueError("Choose only native source files frozen by the evaluation protocol")
+        else:
+            trusted = json.loads((context / "config/runtime-specs" / source["family"] / "source.json").read_text())
         commit, origin = registered_source(trusted, source.get("component"))
         paths = [source_path(p) for p in source["paths"]]
         if not paths or not re.fullmatch(r"[a-f0-9]{40}", commit):
             raise ValueError("Native sources require a registered commit and explicit checkout paths")
-        checkout = (descriptor.parent / source["checkout"]).resolve()
+        checkout = ((source_directory / source_path(source["checkout"])) if source_directory
+                    else (descriptor.parent / source["checkout"])).resolve()
         if git(checkout, "rev-parse", "--verify", commit + "^{commit}") != commit:
             raise ValueError("Native source commit is absent")
         destination = source_path(source.get("destination", source["name"]))
         target = materials / "sources" / destination
-        if "/" in destination:
-            parent = next((p for p in target.parents if (p / ".git").is_dir()), None)
-            if parent is None or not parent.is_relative_to(materials / "sources"):
-                raise ValueError("Build the registered parent repository before its submodule")
+        parent = next((p for p in target.parents
+                       if p.is_relative_to(materials / "sources") and (p / ".git").is_dir()), None)
+        if parent is not None:
             nested = git(parent, "ls-tree", "HEAD", "--", target.relative_to(parent).as_posix()).split("\t", 1)[0]
             if nested != "160000 commit " + commit:
                 raise ValueError("Native submodule differs from its parent's registered gitlink")
+        elif "/" in destination and "component" in source:
+            raise ValueError("Build the registered parent repository before its submodule")
         if target.exists():
             raise ValueError("Duplicate native source destination")
         sparse_source(checkout, commit, paths, target)
+        if "protocol" in source and any(sha256((target / path).read_bytes()).hexdigest() != expected_files[path]
+                                        for path in paths):
+            raise ValueError("Native source content differs from the registered evaluation protocol")
         inventory["sources"].append(
             {
                 "name": source["name"],
@@ -278,6 +341,8 @@ def main():
     parser.add_argument("--node-image")
     parser.add_argument("--web-image")
     parser.add_argument("--native-build", type=Path)
+    parser.add_argument("--source-directory", type=Path, help="Directory containing the recipe's registered native source checkouts")
+    parser.add_argument("--wheelhouse", type=Path, help="Complete local wheelhouse for installing hash-locked native dependencies offline")
     parser.add_argument("--receipt", type=Path, required=True)
     args = parser.parse_args()
     commit = git(ROOT, "rev-parse", "--verify", "--end-of-options", args.commit + "^{commit}")
@@ -300,8 +365,10 @@ def main():
             if not args.native_build:
                 parser.error("--native-build selects the locked native/provider environments")
             filename = "Dockerfile.native"
-            base, materials = native_materials(args.native_build, context)
+            base, materials = native_materials(args.native_build, context, source_directory=args.source_directory, wheelhouse=args.wheelhouse)
             arguments = {"NATIVE_IMAGE": base}
+            if "runtime_python_image" in materials:
+                arguments["NATIVE_PYTHON_IMAGE"] = materials["runtime_python_image"]
             target = []
         else:
             filename = "Dockerfile.platform"
@@ -334,6 +401,8 @@ def main():
             str(definition),
             *target,
         ]
+        if "NATIVE_PYTHON_IMAGE" in arguments:
+            cmd.extend(["--build-arg", "NATIVE_RUNTIME_STAGE=native-with-python"])
         for name, value in {**arguments, "SOURCE_COMMIT": commit}.items():
             cmd.extend(["--build-arg", name + "=" + value])
         subprocess.run([*cmd, str(context)], check=True)

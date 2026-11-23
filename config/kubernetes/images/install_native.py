@@ -78,6 +78,11 @@ def runtimes():
         env = Path("/app/.runtimes/envs") / runtime["name"]
         subprocess.run([executable, "-m", "venv", str(env)], check=True)
         python = str(env / "bin/python")
+        indexes = []
+        if any(Path("/opt/native-wheels").glob("*.whl")):
+            indexes = ["--no-index", "--find-links", "/opt/native-wheels"]
+        elif "pytorch_channel" in runtime:
+            indexes = ["--extra-index-url", "https://download.pytorch.org/whl/" + runtime["pytorch_channel"]]
         subprocess.run(
             [
                 python,
@@ -86,12 +91,23 @@ def runtimes():
                 "install",
                 "--only-binary=:all:",
                 "--require-hashes",
+                *indexes,
                 "-r",
                 str(base / "locks" / (runtime["name"] + ".txt")),
             ],
             check=True,
         )
         subprocess.run([python, "-m", "pip", "check"], check=True)
+        if runtime.get("install_ffmpeg_tool"):
+            binary = Path(subprocess.check_output(
+                [python, "-I", "-c", "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())"],
+                text=True,
+            ).strip()).resolve(strict=True)
+            if not binary.is_relative_to(env) or not os.access(binary, os.X_OK):
+                raise ValueError("The media tool must come from the locked runtime distribution")
+            target = Path("/app/.runtimes/tools/bin/ffmpeg")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            os.link(binary, target)
         subprocess.run(
             [
                 python,
@@ -107,7 +123,9 @@ def runtimes():
             for key, name in spec["catalog_bindings"].items()
         }
     }
-    Path("/app/config/kubernetes/runtime-bindings.json").write_text(json.dumps(bindings) + "\n")
+    target = Path("/app/config/kubernetes/runtime-bindings.json")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(bindings) + "\n")
 
 
 def verify_sources():

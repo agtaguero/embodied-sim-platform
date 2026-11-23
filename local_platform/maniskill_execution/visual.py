@@ -5,17 +5,29 @@ from pathlib import Path
 
 from ..evaluation_protocols import digest, get_protocol, inspect_sources
 from ..native.input_identity import driver_identity, file_identity, tree_identity
-from ..runtime_paths import runtime_python
+from ..runtime_paths import frozen_model_root, runtime_python
 from .contract import VISUAL_PROTOCOL
-from .native import BOOTSTRAP, runtime_root
+from .native import BOOTSTRAP, asset_root, runtime_root
 from .preflight import implementation_sources, inspect_interpreter
 
 
 def installed(project):
-    registry = runtime_root(project) / ".models/maniskill-visual.json"
+    mount = frozen_model_root()
+    checkpoints = mount / "checkpoints" if mount else runtime_root(project) / ".models"
+    registry = checkpoints / "maniskill-visual.json"
+    if mount and registry.resolve() != registry:
+        raise ValueError("The visual checkpoint registry must belong to its frozen revision")
     models = json.loads(registry.read_text()) if registry.is_file() else {}
     if not isinstance(models, dict):
         raise ValueError("Visual registry must be keyed by trusted model ID")
+    if mount:
+        for model in models.values():
+            relative = Path(model["path"])
+            path = checkpoints / relative
+            if (relative.is_absolute() or ".." in relative.parts or path.resolve() != path
+                    or not path.is_file()):
+                raise ValueError("A frozen visual checkpoint must be a regular file in its revision")
+            model["path"] = str(path)
     return models
 
 
@@ -51,9 +63,9 @@ def freeze(project, streams, model_id):
             for entry in task["task_assets"] + task["robot_assets"][stream["robot_id"]]:
                 key = entry["path"]
                 if key not in assets:
-                    asset_root = root / ".runtimes/assets/maniskill"
-                    path = asset_root / key
-                    if (not path.resolve(strict=True).is_relative_to(asset_root)
+                    directory = asset_root(root)
+                    path = directory / key
+                    if (not path.resolve(strict=True).is_relative_to(directory)
                             or path.with_name(path.name + ".sim-platform-incomplete").exists()
                             or (path / ".sim-platform-incomplete").exists()):
                         raise ValueError(f"Incomplete native asset: {key}")
@@ -64,7 +76,7 @@ def freeze(project, streams, model_id):
     value = {"schema": "maniskill-visual-preflight.v1", "model_id": model_id, "model": model,
              "runtime_root": str(root), "runtime": runtime, "driver": driver_identity(),
              "protocol_sha256": protocol["sha256"], "sources": sources, "external_assets": assets,
-             "physx_library": tree_identity(root / ".runtimes/assets/maniskill/physx"),
+             "physx_library": tree_identity(asset_root(root) / "physx"),
              "native_packages": {name: tree_identity(site / name) for name in packages},
              "ffmpeg": file_identity(root / ".runtimes/tools/bin/ffmpeg"),
              "implementation": {name: file_identity(project / name) for name in implementation_sources(visual=True)}}
@@ -87,7 +99,7 @@ def prepare(spec):
     output = Path(spec["cwd"])
     output.mkdir(parents=True, exist_ok=False)
     (output / "home/.sapien").mkdir(parents=True)
-    (output / "home/.sapien/physx").symlink_to(Path(spec["runtime_root"]) / ".runtimes/assets/maniskill/physx")
+    (output / "home/.sapien/physx").symlink_to(asset_root(Path(spec["runtime_root"])) / "physx")
     (output / "request.json").write_text(json.dumps(spec["visual"]))
 
 

@@ -77,3 +77,38 @@ def test_image_catalog_uses_only_the_built_interpreter(tmp_path):
     bindings.write_text(json.dumps({"runtimes": {"generation-mujoco": {"python": "/outside/python"}}}))
     with pytest.raises(ValueError, match="immutable runtime image"):
         image_runtimes(ctx)
+
+
+def test_offline_wheelhouse_stages_only_the_hash_locked_release(tmp_path):
+    wheelhouse = tmp_path / "wheelhouse"
+    staged = tmp_path / "staged"
+    wheelhouse.mkdir()
+    staged.mkdir()
+    selected = wheelhouse / "native_demo-1.2.3-py3-none-any.whl"
+    selected.write_bytes(b"verified installation material")
+    (wheelhouse / "other-1.0-py3-none-any.whl").write_bytes(b"unrelated")
+    pin = "native-demo==1.2.3 --hash=sha256:" + sha256(selected.read_bytes()).hexdigest()
+    build["stage_wheels"](wheelhouse, [pin], staged)
+    assert [p.name for p in staged.iterdir()] == [selected.name]
+    selected.write_bytes(b"changed installation material")
+    with pytest.raises(ValueError, match="Missing hash-verified wheel"):
+        build["stage_wheels"](wheelhouse, [pin], staged)
+
+
+def test_maniskill_recipe_uses_the_registered_evaluator_and_fixed_runtime():
+    directory = ROOT / "config/runtime-specs/maniskill"
+    recipe = json.loads((directory / "image-build.json").read_bytes())
+    [runtime] = recipe["runtimes"]
+    [source] = recipe["sources"]
+    protocol = ROOT / "config/evaluation-protocols" / (source["protocol"] + ".json")
+    upstream = next(row for row in json.loads(protocol.read_bytes())["sources"] if row["id"] == source["family"])
+    assert set(source["paths"]) == {row["path"] for row in upstream["files"]}
+    assert source["destination"] == "maniskill-ppo-source/v3.0.1"
+    assert runtime["python"].startswith("/app/.runtimes/python/")
+    assert build["pinned"](recipe["runtime_python_image"])
+    for entry in (runtime, recipe["system_packages"]):
+        assert sha256((directory / entry["lock"]).read_bytes()).hexdigest() == entry["lock_sha256"]
+    requirements = set((directory / runtime["lock"]).read_text().splitlines())
+    spec = json.loads((directory / "native-evaluation.json").read_text())
+    for package, version in spec["packages"].items():
+        assert any(line.startswith(package + "==" + version + " --hash=sha256:") for line in requirements)

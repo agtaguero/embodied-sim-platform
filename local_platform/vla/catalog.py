@@ -1,7 +1,6 @@
 """Fixed local model installations. Never accept executable paths from requests."""
 from pathlib import Path
-import os
-from local_platform.runtime_paths import runtime_python, runtime_source
+from local_platform.runtime_paths import frozen_model_root, runtime_python, runtime_source
 from local_platform.integration.native_profile import IO_PROFILE
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,16 +20,6 @@ MODELS = {
         "repository": "https://huggingface.co/moojink/openvla-7b-oft-finetuned-libero-10",
         "access_note": "使用官方公开检查点，辅助张量经受限加载转换为 safetensors。"},
 }
-
-
-def frozen_model_root():
-    location = os.environ.get("SIM_PLATFORM_FROZEN_MODEL_ROOT")
-    if not location:
-        return None
-    root=Path(location)
-    if not root.is_absolute() or root.resolve()!=root or not root.is_dir() or not os.statvfs(root).f_flag & os.ST_RDONLY:
-        raise ValueError("Frozen VLA assets require their canonical read-only Pod mount")
-    return root
 
 
 def observation_fixture(project):

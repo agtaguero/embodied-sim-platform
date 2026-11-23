@@ -1,0 +1,42 @@
+{
+  "schema": "sim-platform-runtime-build.v1",
+  "base_image": "docker.io/library/python@sha256:5be5aaecb962a41567bc8041f1e9e3432cb085b037fe057f9a562630b2e4b370",
+  "runtime_python_image": "docker.io/library/python@sha256:392307d22300de8b5986851a12d9176dfc0fc073e65bf6523ebd7dcbeb23564e",
+  "system_packages": {
+    "lock": "debian-bookworm-amd64.lock.json",
+    "lock_sha256": "5b54cf34c57e3b0f3e681da52453fbebec22f7375c95d64b7aa85bcd958e999f"
+  },
+  "runtimes": [
+    {
+      "name": "maniskill",
+      "catalog_id": "generation-maniskill",
+      "python": "/app/.runtimes/python/worker/bin/python3.12",
+      "version": "3.12",
+      "pytorch_channel": "cu128",
+      "install_ffmpeg_tool": true,
+      "lock": "linux-amd64-cp312-cu128.lock.txt",
+      "lock_sha256": "509f19d1e9ab10ad0488b1217453d3e1f5d0fad43675ec6aa9309d6e907c43de",
+      "imports": [
+        "torch",
+        "sapien",
+        "mani_skill",
+        "h5py",
+        "imageio_ffmpeg"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "family": "maniskill_ppo",
+      "protocol": "maniskill-ppo-readme-example.v1",
+      "name": "maniskill-ppo",
+      "checkout": "ManiSkill",
+      "destination": "maniskill-ppo-source/v3.0.1",
+      "paths": [
+        "examples/baselines/ppo/README.md",
+        "examples/baselines/ppo/ppo.py",
+        "examples/baselines/ppo/ppo_fast.py"
+      ]
+    }
+  ]
+}

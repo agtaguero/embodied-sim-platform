@@ -9,7 +9,7 @@ from local_platform.native.input_identity import file_identity, tree_identity, d
 from local_platform.native.runtime_identity import runtime_identity
 from ..runtime_paths import runtime_python, runtime_source
 from .contract import PROTOCOL_IDS
-from .native import CATALOG, runtime_root, verified_bytes
+from .native import CATALOG, asset_root, runtime_root, verified_bytes
 from local_platform.native.environment import allowed_environment
 
 
@@ -75,6 +75,7 @@ def freeze(project, *, protocol_id, configurations):
         raise ValueError("Fixed native protocol source differs: " + ", ".join(mismatches[:5]))
     native_packages = {name: tree_identity(site / name) for name in specification["native_package_trees"]}
     verified_bytes(installation, catalog["physx_library"])
+    asset_directory = asset_root(installation)
     tasks = {row["id"]: row for row in json.loads((project / "config/runtime-specs/maniskill/tasks.json").read_text())["tasks"]}
     bindings = {row["id"]: row for row in catalog["checkpoints"]}
     assets, selected = {}, {}
@@ -87,8 +88,8 @@ def freeze(project, *, protocol_id, configurations):
         for robot in binding["robot_ids"]:
             required.extend(task["robot_assets"][robot])
         for item in required:
-            path = installation / ".runtimes/assets/maniskill" / item["path"]
-            if not path.resolve(strict=True).is_relative_to(installation / ".runtimes/assets/maniskill"):
+            path = asset_directory / item["path"]
+            if not path.resolve(strict=True).is_relative_to(asset_directory):
                 raise ValueError("Robot asset leaves the canonical asset installation")
             if path.with_name(path.name + ".sim-platform-incomplete").exists() or (path / ".sim-platform-incomplete").exists():
                 raise ValueError(f"Native asset installation is incomplete: {path}")

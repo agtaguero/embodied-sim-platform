@@ -8,7 +8,7 @@ import json
 import os
 from pathlib import Path
 
-from ..runtime_paths import runtime_env
+from ..runtime_paths import frozen_model_root, runtime_env
 from local_platform.native.allocated_entry import entry_argv
 
 CATALOG = "config/runtime-specs/maniskill/ppo-checkpoints.json"
@@ -16,7 +16,11 @@ BOOTSTRAP = '''set -euo pipefail
 source "$1"
 sim_platform_runtime_environment "$2"
 export HOME="$3/home" XDG_CONFIG_HOME="$3/home/.config" XDG_DATA_HOME="$3/home/.local/share"
-export MS_ASSET_DIR="$2/.runtimes/assets/maniskill"
+if [[ -n "${SIM_PLATFORM_FROZEN_MODEL_ROOT:-}" ]]; then
+    export MS_ASSET_DIR="$SIM_PLATFORM_FROZEN_MODEL_ROOT/assets/maniskill"
+else
+    export MS_ASSET_DIR="$2/.runtimes/assets/maniskill"
+fi
 export PATH="$4/bin:$PATH"
 export PYTHONPATH="$5"
 shift 5
@@ -41,9 +45,21 @@ def _integer(value, name, minimum, maximum):
     return value
 
 
+def asset_root(installation):
+    mount = frozen_model_root()
+    return (mount / "assets" if mount else installation / ".runtimes/assets") / "maniskill"
+
+
 def verified_bytes(project, item):
-    path = project / item["path"]
-    if (not path.is_relative_to(project) or path.resolve(strict=True) != path
+    relative = Path(item["path"])
+    root = project
+    mount = frozen_model_root()
+    if mount and relative.is_relative_to(".models/maniskill-ppo"):
+        root, relative = mount / "checkpoints", relative.relative_to(".models")
+    elif mount and relative.is_relative_to(".runtimes/assets/maniskill"):
+        root, relative = mount / "assets", relative.relative_to(".runtimes/assets")
+    path = root / relative
+    if (not path.is_relative_to(root) or path.resolve(strict=True) != path
             or not path.is_file()):
         raise ValueError(f"Native input must be a regular project file: {path}")
     body = path.read_bytes()
@@ -110,7 +126,7 @@ def prepare_workspace(spec):
     verified_bytes(installation, spec["binding"]["metadata"])
     checkpoint = verified_bytes(installation, spec["binding"]["checkpoint"])
     verified_bytes(installation, spec["physx_library"])
-    physx = installation / ".runtimes/assets/maniskill/physx"
+    physx = asset_root(installation) / "physx"
     output.mkdir(parents=True, exist_ok=False)
     (output / "checkpoint.pt").write_bytes(checkpoint)
     (output / "home/.sapien").mkdir(parents=True)

@@ -264,6 +264,24 @@ python3 scripts/dev/build_capability_image.py native --commit HEAD \
   --receipt /tmp/capture-image-receipt.json
 ```
 
+ManiSkill 的锁定配方另含独立 CPython、CUDA PyTorch wheels、SAPIEN 图形库和视频编码器。
+将已核对的官方 ManiSkill Git checkout 放在材料目录的 `ManiSkill/` 下。构建时从
+`maniskill-ppo-readme-example.v1` 读取上游提交和三个 PPO 源文件的摘要。可用
+`--wheelhouse` 指定完整的本地安装材料，每个 wheel 都需匹配锁定的 SHA-256。
+
+```bash
+python3 scripts/dev/build_capability_image.py native --commit HEAD \
+  --native-build config/runtime-specs/maniskill/image-build.json \
+  --source-directory "$SIM_NATIVE_SOURCE_DIR" \
+  --wheelhouse "$SIM_NATIVE_WHEEL_DIR" --receipt /tmp/maniskill-image-receipt.json
+```
+
+在对象模式中，将 profile 的 `model_artifact` 固定为包含 `checkpoints/maniskill-ppo/`
+和 `assets/maniskill/` 的只读 revision。两个目录保留上游文件布局和摘要。视觉策略
+使用同一 revision 的 `checkpoints/maniskill-visual.json`，注册的权重路径相对于
+`checkpoints/`。预检、执行和停止后的证据读回仍按各自协议的粒度进行。部署侧须单独
+完成该镜像、模型版本和 GPU 资源类的资格验证。
+
 在管理员集群配置的 `profiles` 中，v2 项使用 `schema: sim-platform-profile.v2` 和
 `topology: single-worker`。`budgets` 分别声明 `queue_wait_seconds`、`startup_seconds`、
 `wall_seconds`、`termination_seconds` 和 `finalize_seconds`。全局与项目等待上限同样生效。

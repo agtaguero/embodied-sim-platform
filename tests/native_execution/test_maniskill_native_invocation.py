@@ -1,6 +1,7 @@
 """Native commands preserve the official loop and isolate writable outputs."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -148,6 +149,47 @@ def test_runtime_root_change_after_invocation_blocks_before_workspace(private_in
     with pytest.raises(ValueError, match="installation changed"):
         prepare_workspace(private_inputs)
     assert not Path(private_inputs["cwd"]).exists()
+
+
+def test_worker_uses_the_frozen_checkpoint_and_simulator_assets(private_inputs, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    spec = private_inputs
+    project = Path(spec["project"])
+    mount = tmp_path / "staged-model"
+    mount.mkdir()
+    (project / ".models").rename(mount / "checkpoints")
+    (project / ".runtimes/assets").rename(mount / "assets")
+    monkeypatch.setenv("SIM_PLATFORM_FROZEN_MODEL_ROOT", str(mount))
+    with pytest.raises(ValueError, match="read-only"):
+        prepare_workspace(spec)
+    monkeypatch.setattr(os, "statvfs", lambda path: SimpleNamespace(f_flag=os.ST_RDONLY))
+    prepare_workspace(spec)
+    output = Path(spec["cwd"])
+    original = mount / "checkpoints" / Path(spec["binding"]["checkpoint"]["path"]).relative_to(".models")
+    assert (output / "checkpoint.pt").read_bytes() == original.read_bytes()
+    assert (output / "home/.sapien/physx").resolve() == mount / "assets/maniskill/physx"
+    assert (project / spec["source"]["path"]).is_file()
+
+
+def test_frozen_visual_registry_uses_only_weights_inside_its_revision(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from local_platform.maniskill_execution.visual import installed
+    checkpoints = tmp_path / "checkpoints"
+    checkpoints.mkdir()
+    registry = checkpoints / "maniskill-visual.json"
+    weight = checkpoints / "policy.pt"
+    weight.write_bytes(b"fixture")
+    monkeypatch.setenv("SIM_PLATFORM_FROZEN_MODEL_ROOT", str(tmp_path))
+    monkeypatch.setattr(os, "statvfs", lambda path: SimpleNamespace(f_flag=os.ST_RDONLY))
+    registry.write_text(json.dumps({"selected": {"path": "policy.pt"}}))
+    assert installed(tmp_path)["selected"]["path"] == str(weight)
+    registry.write_text(json.dumps({"selected": {"path": "../outside.pt"}}))
+    with pytest.raises(ValueError, match="checkpoint"):
+        installed(tmp_path)
+    (checkpoints / "alias.pt").symlink_to(weight)
+    registry.write_text(json.dumps({"selected": {"path": "alias.pt"}}))
+    with pytest.raises(ValueError, match="checkpoint"):
+        installed(tmp_path)
 
 
 def test_external_runtime_root_does_not_allow_linked_model_escape(private_inputs, tmp_path, monkeypatch):
