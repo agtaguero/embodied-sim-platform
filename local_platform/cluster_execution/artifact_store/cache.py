@@ -9,6 +9,7 @@ import shutil
 import tempfile
 from uuid import UUID
 
+from ..models import resource_quantity
 from .materialize import materialize
 from .repository import parse_ref
 
@@ -32,8 +33,7 @@ def limits(root):
     total, _, free = shutil.disk_usage(path)
     capacity = int(os.environ.get("SIM_PLATFORM_OBJECT_CACHE_LIMIT_BYTES", total))
     if volume := os.environ.get("SIM_PLATFORM_OBJECT_CACHE_VOLUME_SIZE"):
-        from ..executor import _quantity
-        capacity = min(capacity, int(_quantity(volume)))
+        capacity = min(capacity, int(resource_quantity(volume)))
     high = int(os.environ.get("SIM_PLATFORM_OBJECT_CACHE_HIGH_PERCENT", 85))
     low = int(os.environ.get("SIM_PLATFORM_OBJECT_CACHE_LOW_PERCENT", 70))
     if capacity <= 0 or not 0 < low < high < 100:

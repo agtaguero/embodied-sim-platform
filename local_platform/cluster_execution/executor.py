@@ -2,31 +2,18 @@
 from __future__ import annotations
 
 import base64
-from decimal import Decimal
 import json
 from pathlib import PurePosixPath
-import re
 import threading
 import time
 
 from local_platform.execution_capacity.resources import Resources
 from .kubernetes import KubernetesClient, KubernetesTransportUnavailable
 from .models import (JOB_FINALIZER, POD_FINALIZER, AttemptConflict, AttemptFenced,
-                     ClusterUnavailable, canonical_json, internal_callbacks)
+                     ClusterUnavailable, canonical_json, internal_callbacks, resource_quantity)
 from .store import AttemptStore
 from .protocol import AttemptProtocol
 
-
-def _quantity(value):
-    match = re.fullmatch(r"([0-9]+(?:\.[0-9]+)?)([a-zA-Z]*)", str(value))
-    if not match:
-        raise ValueError("Unsupported Kubernetes resource quantity")
-    number, suffix = Decimal(match[1]), match[2]
-    factors = {"": 1, "m": Decimal(".001"), "k": 1000, "K": 1000, "M": 1000**2,
-               "G": 1000**3, "T": 1000**4, "Ki": 1024, "Mi": 1024**2, "Gi": 1024**3, "Ti": 1024**4}
-    if suffix not in factors:
-        raise ValueError("Unsupported Kubernetes resource quantity suffix")
-    return number * factors[suffix]
 
 
 def _contains(actual, expected):
@@ -408,7 +395,7 @@ class ClusterExecutor(AttemptProtocol):
         for volumes in (actual.get("volumes", []), desired["volumes"]):
             for volume in volumes:
                 if "sizeLimit" in volume.get("emptyDir", {}):
-                    volume["emptyDir"]["sizeLimit"] = str(_quantity(volume["emptyDir"]["sizeLimit"]))
+                    volume["emptyDir"]["sizeLimit"] = str(resource_quantity(volume["emptyDir"]["sizeLimit"]))
         if attempt["envelope"].get("profile_snapshot"):
             from .profile_v2 import verify_placement
             verify_placement(actual, desired)
@@ -425,7 +412,7 @@ class ClusterExecutor(AttemptProtocol):
         for kind in ("requests", "limits"):
             values = actual.get(kind, {})
             if set(values) != set(expected[kind]) or any(
-                    _quantity(values[key]) != _quantity(value) for key, value in expected[kind].items()):
+                    resource_quantity(values[key]) != resource_quantity(value) for key, value in expected[kind].items()):
                 raise AttemptFenced("Worker Pod resources differ from its complete frozen reservation")
 
     def start_worker(self, attempt_id, *, fencing_token, pod_uid, token, evidence):

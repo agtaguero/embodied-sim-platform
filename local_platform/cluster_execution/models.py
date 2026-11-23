@@ -1,6 +1,7 @@
 """Versioned, bounded contracts shared by the controller and Pod workers."""
 from __future__ import annotations
 
+from decimal import Decimal
 import hashlib
 import json
 import re
@@ -16,6 +17,18 @@ MAX_DOCUMENT_BYTES = 512 * 1024
 _IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\Z")
 _HANDLER = re.compile(r"[a-z][a-z0-9_.-]{0,95}\Z")
 _DNS_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z")
+
+
+def resource_quantity(value):
+    match = re.fullmatch(r"([0-9]+(?:\.[0-9]+)?)([a-zA-Z]*)", str(value))
+    if not match:
+        raise ValueError("Unsupported Kubernetes resource quantity")
+    number, suffix = Decimal(match[1]), match[2]
+    factors = {"": 1, "m": Decimal(".001"), "k": 1000, "K": 1000, "M": 1000**2,
+               "G": 1000**3, "T": 1000**4, "Ki": 1024, "Mi": 1024**2, "Gi": 1024**3, "Ti": 1024**4}
+    if suffix not in factors:
+        raise ValueError("Unsupported Kubernetes resource quantity suffix")
+    return number * factors[suffix]
 
 
 def internal_callbacks(url):
