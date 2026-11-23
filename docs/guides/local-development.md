@@ -146,7 +146,7 @@ py=.venv/bin/python
 
 ### 隔离环境的版本化对象存储
 
-独立 API 可通过 `SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE` 接入已启用版本控制的 S3 桶。控制器安装 `config/requirements/artifacts.lock.txt` 中锁定的依赖。凭据文件由部署方私下提供，字段包括 `endpoint_url`、`region`、`bucket`、`access_key_id`、`secret_access_key`，临时凭据另含 `session_token`。内外访问地址不同时，`signing_endpoint_url` 指定传输客户端可达的地址。端点默认使用 HTTPS。隔离的 HTTP 测试服务可显式设置 `SIM_PLATFORM_ARTIFACT_ALLOW_HTTP=1`。
+独立 API 可通过 `SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE` 接入已启用版本控制的 S3 桶。控制器安装 `config/requirements/artifacts.lock.txt` 中锁定的依赖。凭据文件由部署方私下提供，字段包括 `endpoint_url`、`region`、`bucket`、`access_key_id`、`secret_access_key`，临时凭据另含 `session_token`。内外访问地址不同时，`signing_endpoint_url` 指定用户下载地址，`worker_endpoint_url` 指定 Pod 可达的签名地址。控制器自身访问 `endpoint_url`。端点默认使用 HTTPS。隔离的 HTTP 测试服务可显式设置 `SIM_PLATFORM_ARTIFACT_ALLOW_HTTP=1`。
 
 上传客户端向 `POST /api/v2/artifact-uploads` 提交幂等键、`schema_version: 1` 及包含相对路径、字节数和 SHA256 的文件清单。通过返回的上传 ID 领取限时单文件或分片传输地址。单文件上传确认对象返回的版本，分片上传可用 `progress` 查询已完成分片并用 `complete-file` 完成原上传。调用 `seal` 后，服务端读取精确版本并核验文件内容。已提交版本可由不同 API 副本按 `artifact://项目/资产UUID@版本` 查询和下载。
 
@@ -156,3 +156,5 @@ py=.venv/bin/python
 "$py" -m local_platform.migration.artifacts --credential-file "$TEST_DB_CREDENTIAL" import-snapshot "$PRIVATE_SNAPSHOT"
 "$py" -m local_platform.migration.artifacts --credential-file "$TEST_DB_CREDENTIAL" collect-garbage
 ```
+
+在独立 API 和编排器的集群配置中选择 `"artifact_backend": "s3"`，并为各自的角色提供对象存储凭据。此模式允许 `"volumes": []`。固定的 init 容器凭经核实的 Pod UID 获取冻结输入，在私有 emptyDir 校验并落盘。worker 只读挂载同一输入目录，在另一份 emptyDir 产生输出。worker 的身份、任务期限、文件预算、对象版本、封存回执和终止证据都满足后，编排器才提交可下载的正式版本。控制器的 `object-cache` 可以从精确版本重建。切换前先排空依赖原 PVC 的任务，再更换部署配置。

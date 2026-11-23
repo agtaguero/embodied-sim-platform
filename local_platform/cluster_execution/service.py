@@ -100,8 +100,7 @@ class ClusterService:
                 raise RuntimeError('Cluster reconciliation is still active')
         # Running Pods retain their attempt records. Restart resumes reconciliation;
         # controller shutdown does not convert remote work into a local interruption.
-        self.executor.client.close()
-        self.executor.store.close()
+        self.executor.close()
 
     def profile_for(self, handler, *, route=None):
         return self.executor.resolve_profile(route or handler, handler)

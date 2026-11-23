@@ -358,10 +358,27 @@ class PublicationRepository:
     def candidate(self, task, attempt, *, exit_seconds):
         result = attempt["result"]
         descriptor = result.get("artifacts") or {}
+        from ..artifacts import OBJECT_SCHEMA
+        upload_id = None
+        payload = attempt["envelope"]["payload"]
+        if payload.get("schema") == OBJECT_SCHEMA:
+            from ..artifact_store.repository import parse_ref
+            artifact,revision = parse_ref(result.get("artifact_ref"),task["project_id"])
+            row = self.db.execute("""SELECT u.id FROM artifact_uploads u JOIN artifact_revisions r ON r.upload_id=u.id
+                WHERE u.project_id=%s AND u.artifact_id=%s AND u.artifact_revision=%s AND u.state='SEALED'
+                AND u.provenance_kind='ATTEMPT' AND u.task_id=%s AND u.attempt_id=%s AND u.attempt_fence=%s
+                AND u.pod_uid=%s AND r.manifest_sha256=%s AND u.provenance->>'input_manifest_sha256'=%s""",
+                (task["project_id"],artifact,revision,task["id"],attempt["attempt_id"],attempt["fencing_token"],
+                 attempt["pod_uid"],result.get("artifact_manifest_sha256"),payload["input_manifest_sha256"])).fetchone()
+            if row is None:
+                raise AttemptFenced("Candidate requires this Pod's sealed object revision")
+            upload_id=row["id"]
+        elif "artifact_ref" in result or "artifact_manifest_sha256" in result:
+            raise AttemptFenced("Object-backed completion differs from the task's frozen storage contract")
         self.db.execute(
             """INSERT INTO result_candidates(attempt_id,task_id,pod_uid,attempt_fence,result_digest,
-            outcome,manifest_digest,receipt_revision,exit_deadline_at)
-            VALUES(%s,%s,%s,%s,%s,%s,%s,%s,clock_timestamp()+make_interval(secs=>%s))
+            outcome,manifest_digest,receipt_revision,exit_deadline_at,artifact_upload_id)
+            VALUES(%s,%s,%s,%s,%s,%s,%s,%s,clock_timestamp()+make_interval(secs=>%s),%s)
             ON CONFLICT(attempt_id) DO NOTHING""",
             (
                 attempt["attempt_id"],
@@ -373,6 +390,7 @@ class PublicationRepository:
                 descriptor.get("sha256"),
                 task["revision"],
                 exit_seconds,
+                upload_id,
             ),
         )
 
@@ -413,11 +431,18 @@ class PublicationRepository:
             (checksum, Jsonb(manifest), manifest["size_bytes"], len(manifest["files"])),
         )
         complete = TaskRepository(self.db).transition(task["id"], "SUCCEEDED", "RESULT_COMMITTED")
-        return self.db.execute(
-            """INSERT INTO publications(task_id,result_slot,attempt_id,manifest_digest,commit_revision)
-            VALUES(%s,'execution-output',%s,%s,%s) RETURNING *""",
-            (task["id"], attempt["attempt_id"], checksum, complete["revision"]),
+        publication = self.db.execute(
+            """INSERT INTO publications(task_id,result_slot,attempt_id,manifest_digest,commit_revision,artifact_upload_id)
+            VALUES(%s,'execution-output',%s,%s,%s,%s) RETURNING *""",
+            (task["id"], attempt["attempt_id"], checksum, complete["revision"],row["artifact_upload_id"]),
         ).fetchone()
+        if row["artifact_upload_id"] is not None:
+            promoted = self.db.execute(
+                "UPDATE artifact_uploads SET state='COMMITTED' WHERE id=%s AND state='SEALED' RETURNING id",
+                (row["artifact_upload_id"],)).fetchone()
+            if promoted is None:
+                raise AttemptFenced("Verified candidate is no longer eligible for publication")
+        return publication
 
 
 class UnitOfWork:

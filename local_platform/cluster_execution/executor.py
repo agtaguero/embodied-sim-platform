@@ -55,6 +55,11 @@ class ClusterExecutor(AttemptProtocol):
         if internal_callbacks(configuration.callback_url) and not hasattr(store, "invalidate_absent_pods"):
             raise ValueError("The internal worker protocol requires the PostgreSQL authority")
         super().__init__(store, configuration)
+        if configuration.artifact_backend == "s3":
+            from .artifact_store.api import configured_artifacts
+            self.artifacts = configured_artifacts(store)
+            if self.artifacts is None:
+                raise ValueError("Object-backed execution requires a configured versioned bucket")
         self.client = client
         self.lock = threading.RLock()
 
@@ -70,6 +75,8 @@ class ClusterExecutor(AttemptProtocol):
 
     def close(self):
         """Stop observing; durable remote attempts are preserved across restarts."""
+        if self.artifacts is not None:
+            self.artifacts.objects.close()
         self.client.close()
         self.store.close()
 
@@ -105,40 +112,57 @@ class ClusterExecutor(AttemptProtocol):
         config = self.configuration
         requirements = Resources.from_dict(envelope["requirements"])
         mounts, volume_specs = [], []
-        output_volume = next(volume for volume in config.volumes if not volume.read_only)
-        output_relative_root = config.output_root.removeprefix(output_volume.mount_path).lstrip("/")
-        output_subpath = "/".join(part for part in (
-            output_volume.sub_path, output_relative_root, "attempts", attempt["attempt_id"]) if part)
-        input_subdirectory = envelope["payload"].get("input_subdirectory")
-        if input_subdirectory is not None:
-            path = PurePosixPath(input_subdirectory)
-            if (not isinstance(input_subdirectory, str) or not input_subdirectory or path.is_absolute()
-                    or ".." in path.parts or str(path) != input_subdirectory or input_subdirectory == "."):
-                raise ValueError("Input bundle requires a canonical private relative directory")
-        input_mounted = False
-        for volume in config.volumes:
-            mount = {"name": volume.name, "mountPath": volume.mount_path, "readOnly": volume.read_only}
-            subpath = volume.sub_path
-            if not volume.read_only:
-                subpath = output_subpath
-                mount["mountPath"] = config.output_root
-            elif config.input_root == volume.mount_path or config.input_root.startswith(volume.mount_path + "/"):
-                if input_subdirectory is None:
-                    continue
-                relative_root = config.input_root.removeprefix(volume.mount_path).lstrip("/")
-                subpath = "/".join(part for part in (subpath, relative_root, input_subdirectory) if part)
-                mount["mountPath"] = config.input_root + "/" + input_subdirectory
-                input_mounted = True
-            if subpath:
-                mount["subPath"] = subpath
-            mounts.append(mount)
-            volume_specs.append({"name": volume.name, "persistentVolumeClaim": {
-                "claimName": volume.claim_name, "readOnly": volume.read_only}})
-        if input_subdirectory is not None and not input_mounted:
-            raise ValueError("Input bundle has no configured read-only PVC mapping")
-        if not input_mounted:
-            mounts.append({"name": "execution-empty-input", "mountPath": config.input_root, "readOnly": True})
-            volume_specs.append({"name": "execution-empty-input", "emptyDir": {"sizeLimit": "1Mi"}})
+        from .artifacts import OBJECT_SCHEMA
+        objects = envelope["payload"].get("schema") == OBJECT_SCHEMA
+        if objects:
+            bound = {"sizeLimit":f"{requirements.ephemeral_storage_mib}Mi"}
+            mounts.extend([{"name":"execution-inputs","mountPath":config.input_root,"readOnly":True},
+                           {"name":"execution-outputs","mountPath":config.output_root}])
+            volume_specs.extend([{"name":"execution-inputs","emptyDir":dict(bound)},
+                                 {"name":"execution-outputs","emptyDir":dict(bound)}])
+            for volume in config.volumes:
+                if not volume.read_only:
+                    raise ValueError("Only read-only runtime volumes may accompany object-backed workers")
+                mount = {"name":volume.name,"mountPath":volume.mount_path,"readOnly":True}
+                if volume.sub_path:
+                    mount["subPath"] = volume.sub_path
+                mounts.append(mount)
+                volume_specs.append({"name":volume.name,"persistentVolumeClaim":{"claimName":volume.claim_name,"readOnly":True}})
+        else:
+            output_volume = next(volume for volume in config.volumes if not volume.read_only)
+            output_relative_root = config.output_root.removeprefix(output_volume.mount_path).lstrip("/")
+            output_subpath = "/".join(part for part in (
+                output_volume.sub_path, output_relative_root, "attempts", attempt["attempt_id"]) if part)
+            input_subdirectory = envelope["payload"].get("input_subdirectory")
+            if input_subdirectory is not None:
+                path = PurePosixPath(input_subdirectory)
+                if (not isinstance(input_subdirectory, str) or not input_subdirectory or path.is_absolute()
+                        or ".." in path.parts or str(path) != input_subdirectory or input_subdirectory == "."):
+                    raise ValueError("Input bundle requires a canonical private relative directory")
+            input_mounted = False
+            for volume in config.volumes:
+                mount = {"name": volume.name, "mountPath": volume.mount_path, "readOnly": volume.read_only}
+                subpath = volume.sub_path
+                if not volume.read_only:
+                    subpath = output_subpath
+                    mount["mountPath"] = config.output_root
+                elif config.input_root == volume.mount_path or config.input_root.startswith(volume.mount_path + "/"):
+                    if input_subdirectory is None:
+                        continue
+                    relative_root = config.input_root.removeprefix(volume.mount_path).lstrip("/")
+                    subpath = "/".join(part for part in (subpath, relative_root, input_subdirectory) if part)
+                    mount["mountPath"] = config.input_root + "/" + input_subdirectory
+                    input_mounted = True
+                if subpath:
+                    mount["subPath"] = subpath
+                mounts.append(mount)
+                volume_specs.append({"name": volume.name, "persistentVolumeClaim": {
+                    "claimName": volume.claim_name, "readOnly": volume.read_only}})
+            if input_subdirectory is not None and not input_mounted:
+                raise ValueError("Input bundle has no configured read-only PVC mapping")
+            if not input_mounted:
+                mounts.append({"name": "execution-empty-input", "mountPath": config.input_root, "readOnly": True})
+                volume_specs.append({"name": "execution-empty-input", "emptyDir": {"sizeLimit": "1Mi"}})
         mounts.extend(({"name": "execution-request", "mountPath": "/var/run/sim-platform", "readOnly": True},
                        {"name": "execution-scratch", "mountPath": "/tmp"}))
         environment = [{"name": "SIM_PLATFORM_JOB_ENVELOPE_PATH", "value": "/var/run/sim-platform/envelope.json"},
@@ -176,17 +200,28 @@ class ClusterExecutor(AttemptProtocol):
         init_resources = _resources(envelope)
         for values in init_resources.values():
             values.pop("nvidia.com/gpu", None)
-        initializer = ("from pathlib import Path; import os; "
-                       "p=Path('/attempt-volume')/" + repr(output_subpath) + "; "
-                       "p.mkdir(parents=True,exist_ok=True,mode=0o700); "
-                       "assert not p.is_symlink() and p.resolve()==p; os.chmod(p,0o700)")
-        pod_spec["initContainers"] = [{"name": "prepare-attempt-output", "image": profile.image,
-            "terminationMessagePolicy": "FallbackToLogsOnError",
-            "imagePullPolicy": "IfNotPresent", "command": [profile.command[0], "-c", initializer],
-            "resources": init_resources, "env": [{"name": "NVIDIA_VISIBLE_DEVICES", "value": "void"},
-                                                   {"name": "CUDA_VISIBLE_DEVICES", "value": ""}],
-            "volumeMounts": [{"name": output_volume.name, "mountPath": "/attempt-volume"}],
-            "securityContext": {"allowPrivilegeEscalation": False, "capabilities": {"drop": ["ALL"]}}}]
+        if objects:
+            init_env = [v for v in environment if v["name"] not in {"NVIDIA_DRIVER_CAPABILITIES","NVIDIA_VISIBLE_DEVICES","CUDA_VISIBLE_DEVICES"}]
+            init_env.extend([{"name":"NVIDIA_VISIBLE_DEVICES","value":"void"},{"name":"CUDA_VISIBLE_DEVICES","value":""}])
+            init_mounts = [dict(v) for v in mounts if v["name"] in {"execution-inputs","execution-request","execution-scratch","callback-ca"}]
+            next(v for v in init_mounts if v["name"]=="execution-inputs")["readOnly"]=False
+            pod_spec["initContainers"] = [{"name":"stage-inputs","image":profile.image,"imagePullPolicy":"IfNotPresent",
+                "terminationMessagePolicy":"FallbackToLogsOnError",
+                "command":[profile.command[0],"-m","local_platform.cluster_execution.artifact_store.worker_io"],
+                "resources":init_resources,"env":init_env,"volumeMounts":init_mounts,
+                "securityContext":{"allowPrivilegeEscalation":False,"capabilities":{"drop":["ALL"]}}}]
+        else:
+            initializer = ("from pathlib import Path; import os; "
+                           "p=Path('/attempt-volume')/" + repr(output_subpath) + "; "
+                           "p.mkdir(parents=True,exist_ok=True,mode=0o700); "
+                           "assert not p.is_symlink() and p.resolve()==p; os.chmod(p,0o700)")
+            pod_spec["initContainers"] = [{"name": "prepare-attempt-output", "image": profile.image,
+                "terminationMessagePolicy": "FallbackToLogsOnError",
+                "imagePullPolicy": "IfNotPresent", "command": [profile.command[0], "-c", initializer],
+                "resources": init_resources, "env": [{"name": "NVIDIA_VISIBLE_DEVICES", "value": "void"},
+                                                       {"name": "CUDA_VISIBLE_DEVICES", "value": ""}],
+                "volumeMounts": [{"name": output_volume.name, "mountPath": "/attempt-volume"}],
+                "securityContext": {"allowPrivilegeEscalation": False, "capabilities": {"drop": ["ALL"]}}}]
         if profile.gpu_class:
             pod_spec["nodeSelector"] = dict(profile.gpu_class.node_selector)
         security = {key: value for key, value in (("runAsUser", profile.run_as_user),

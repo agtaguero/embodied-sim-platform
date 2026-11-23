@@ -15,6 +15,7 @@ import stat
 INPUT_SCHEMA = "sim-platform-inputs.v1"
 PAYLOAD_SCHEMA = "sim-platform-portable-payload.v1"
 BUNDLE_SCHEMA = "sim-platform-portable-payload.v2"
+OBJECT_SCHEMA = "sim-platform-portable-payload.v3"
 MANIFEST_FILE = "input-manifest.json"
 MAX_MANIFEST_BYTES = 128 * 1024**2
 OUTPUT_SCHEMA = "sim-platform-attempt-artifacts.v1"
@@ -105,7 +106,7 @@ def bundle_inputs(payload, directory):
     """Resolve the manifest and the data tree of current or previously submitted Jobs."""
     if payload["schema"] == PAYLOAD_SCHEMA:
         return payload["inputs"], directory
-    if payload["schema"] != BUNDLE_SCHEMA:
+    if payload["schema"] not in {BUNDLE_SCHEMA, OBJECT_SCHEMA}:
         raise ValueError("Unsupported input bundle schema")
     descriptor = payload["inputs"]
     if (not isinstance(descriptor, dict) or set(descriptor) != {"path", "size_bytes", "sha256"}

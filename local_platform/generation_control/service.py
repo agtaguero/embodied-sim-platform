@@ -968,8 +968,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         attempts = [row for row in cluster.executor.store.list() if row["scope"] == "generation" and row["run_id"] == job_id]
         if attempts:
             attempt = max(attempts, key=lambda row: row["fencing_token"])
-            handle = RemoteHandle(runner, attempt, Path(runner.configuration.controller_input_root) /
-                                  attempt["envelope"]["payload"]["input_subdirectory"])
+            handle = RemoteHandle(runner, attempt)
         else:
             handle = runner.begin("generation", job_id, "cli.generation",
                 {"arguments": ["--spec", {"$input": "plan.json"}, "--output-dir", {"$output": "result"}]},

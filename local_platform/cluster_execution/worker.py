@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from .artifacts import (BUNDLE_SCHEMA, PAYLOAD_SCHEMA, bundle_inputs, canonical, file_identity, identifier, localize_inputs, ordinary,
+from .artifacts import (OBJECT_SCHEMA, BUNDLE_SCHEMA, PAYLOAD_SCHEMA, bundle_inputs, canonical, file_identity, identifier, localize_inputs, ordinary,
                         prepare_output, relative, resolve_references, seal_outputs)
 from .models import MAX_DOCUMENT_BYTES, internal_callbacks, validate_envelope
 from .pod import child_environment as handler_environment, reap_descendants
@@ -117,7 +117,9 @@ class ControlClient:
         self.ssl_context = ssl.create_default_context(cafile=ca_file)
 
     def call(self, operation, **fields):
-        if operation not in {"start", "heartbeat", "result"}:
+        object_operation = operation in {"stage-inputs","open-upload","transfer"} and self.internal
+        starting = operation in {"start","stage-inputs"}
+        if not object_operation and operation not in {"start", "heartbeat", "result"}:
             raise ValueError("Unknown controller operation")
         payload = {"fencing_token": self.fencing_token, "pod_uid": self.pod_uid, **fields}
         endpoint = {"start": "grant", "result": "complete"}.get(operation, operation) if self.internal else operation
@@ -131,7 +133,7 @@ class ControlClient:
         delay = 0.2
         while True:
             sent = time.monotonic()
-            deadline = grant_deadline if operation == "start" else self.lease_end
+            deadline = grant_deadline if starting else self.lease_end
             if self.internal and (deadline is None or sent >= deadline):
                 raise TimeoutError("No acknowledged worker lease or startup time remains")
             timeout = min(10, deadline - sent) if self.internal else 10
@@ -142,7 +144,7 @@ class ControlClient:
             except HTTPError as exc:
                 with exc:
                     waiting = (
-                        operation == "start"
+                        starting
                         and exc.code == 425
                         and json.loads(exc.read(512)) == {"detail": "POD_NOT_VERIFIED"}
                     )
@@ -246,8 +248,11 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
     if not isinstance(token, str) or len(token) < 16 or envelope["handler"] not in handler_names:
         raise ValueError("Authenticated worker and fixed handler are required")
     payload = envelope["payload"]
-    if (set(payload) - {"schema", "inputs", "input_subdirectory", "invocation"}
-            or payload.get("schema") not in {PAYLOAD_SCHEMA, BUNDLE_SCHEMA} or not isinstance(payload.get("invocation"), dict)):
+    allowed = {"schema","inputs","input_subdirectory","invocation"}
+    if payload.get("schema") == OBJECT_SCHEMA:
+        allowed.update(("artifact_ref","artifact_manifest_sha256","input_manifest_sha256"))
+    if (set(payload) - allowed
+            or payload.get("schema") not in {PAYLOAD_SCHEMA, BUNDLE_SCHEMA, OBJECT_SCHEMA} or not isinstance(payload.get("invocation"), dict)):
         raise ValueError("A new portable payload is required; historical plans cannot be relocated")
     output = prepare_output(output_root, envelope["scope"], envelope["run_id"], envelope["attempt_id"], pod_uid)
     runtime_root = Path(runtime_root).resolve(strict=True)
@@ -307,11 +312,22 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
         # sessions, are gone. A reclamation exception escapes without a result.
         try:
             reaper()
+            if value is not None:
+                result = _sealed_completion(output, value, envelope, pod_uid, allocated)
+                if payload.get("schema") == OBJECT_SCHEMA:
+                    from .artifact_store.worker_io import upload_outputs
+                    manifest = json.loads((output / "artifact-manifest.json").read_bytes())
+                    result.update(upload_outputs(control,context,output,manifest,result["artifacts"]))
         finally:
             done.set()
             heartbeat.join(timeout=12)
     if heartbeat.is_alive():
         raise RuntimeError("Heartbeat transport remains active; publication is forbidden")
+    control.call("result", result=result)
+    return result
+
+
+def _sealed_completion(output, value, envelope, pod_uid, allocated):
     value["cleanup_complete"] = True
     result_file = output / "attempt-result.json"
     with result_file.open("xb") as stream:
@@ -330,7 +346,6 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
                             **file_identity(manifest_file), "file_count": len(manifest["files"]),
                             "manifest_sha256": manifest["sha256"]},
               "output_directory": str(output), "bootstrap": allocated}
-    control.call("result", result=result)
     return result
 
 

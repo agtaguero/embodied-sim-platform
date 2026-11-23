@@ -82,8 +82,7 @@ def execute_native(cluster, service, run, value, stream, output, cancelled):
         if (attempt["envelope"]["profile_sha256"] != profile.sha256
                 or attempt["envelope"]["image_digest"] != profile.image):
             raise ValueError("Existing native attempt belongs to another frozen model profile")
-        handle = RemoteHandle(runner, attempt, Path(runner.configuration.controller_input_root) /
-                              attempt["envelope"]["payload"]["input_subdirectory"])
+        handle = RemoteHandle(runner, attempt)
     else:
         projected = {key: item for key, item in run.items()
                      if key not in {"_runtime_config", "_command_prefix", "_expected_versions"}}

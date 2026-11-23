@@ -137,7 +137,6 @@ class PublishedDatasetAssets:
             return inspection, receipt
 
     def _sealed_inspection(self, dataset_id, manifest_sha256, receipt):
-        from pathlib import Path
         from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
         from .dataset_inspection import code_identity
         cluster = self._cluster()
@@ -151,8 +150,7 @@ class PublishedDatasetAssets:
                 any(attempt['envelope'].get(key) != receipt[key]
                     for key in ('profile_id', 'profile_sha256', 'image_digest'))):
             raise ValueError('Dataset inspection receipt changed')
-        handle = RemoteHandle(runner, attempt, Path(runner.configuration.controller_input_root) /
-                              attempt['envelope']['payload']['input_subdirectory'])
+        handle = RemoteHandle(runner, attempt)
         verified = runner.verify(handle, attempt)
         response = verified.json('inspection.json', 32 * 1024**2)
         value = response['result']

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from local_platform.cluster_execution.artifact_store.api import configured_artifacts, mount_artifact_api
+from local_platform.cluster_execution.artifact_store.worker_api import mount_worker_artifacts
 from local_platform.cluster_execution.api import invoke, mount_versioned_tasks, mount_worker_callbacks
 from local_platform.cluster_execution.configuration import ClusterConfiguration
 from local_platform.cluster_execution.models import internal_callbacks
@@ -47,6 +48,9 @@ def create_api():
             )
             app.state.protocol = AttemptProtocol(store, config)
             app.state.artifacts = configured_artifacts(store)
+            app.state.protocol.artifacts = app.state.artifacts
+            if config.artifact_backend == "s3" and app.state.artifacts is None:
+                raise ValueError("Object-backed execution requires a versioned bucket")
             if app.state.artifacts is not None:
                 stack.callback(app.state.artifacts.objects.close)
             db = stack.enter_context(closing(DomainConnection(credential, "runs", readonly=True)))
@@ -66,6 +70,7 @@ def create_api():
 
     mount_versioned_tasks(app, store, freeze, orchestrated_stop=True)
     mount_artifact_api(app, lambda: app.state.artifacts)
+    mount_worker_artifacts(app, lambda: app.state.artifacts)
     mount_worker_callbacks(app, "/internal/v1/attempts", lambda: app.state.protocol, internal=True)
     mount_run_queries(app, lambda: app.state.runs, directory)
 

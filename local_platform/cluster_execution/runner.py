@@ -10,7 +10,7 @@ import shutil
 import uuid
 
 from local_platform.read_cache import file_stamp
-from .artifacts import (BUNDLE_SCHEMA, INPUT_SCHEMA, MANIFEST_FILE, MAX_FILES, MAX_MANIFEST_BYTES, OUTPUT_SCHEMA,
+from .artifacts import (OBJECT_SCHEMA, BUNDLE_SCHEMA, INPUT_SCHEMA, MANIFEST_FILE, MAX_FILES, MAX_MANIFEST_BYTES, OUTPUT_SCHEMA,
                         bundle_inputs, canonical, digest, file_identity, ordinary, relative)
 from .models import AttemptFenced, ClusterExecutionError
 
@@ -163,10 +163,14 @@ class VerifiedRemoteResult:
 
 
 class RemoteHandle:
-    def __init__(self, runner, attempt, input_directory):
+    def __init__(self, runner, attempt, input_directory=None):
         self.runner, self.executor = runner, runner.executor
         self.attempt_id = attempt['attempt_id']
         self.fencing_token = attempt['fencing_token']
+        payload = attempt.get("envelope",{}).get("payload",{})
+        local_root = getattr(runner.configuration,"controller_input_root",None)
+        if input_directory is None and payload.get("schema") != OBJECT_SCHEMA and local_root and payload.get("input_subdirectory"):
+            input_directory = ordinary(Path(local_root),payload["input_subdirectory"],exists=False)
         self.input_directory = input_directory
 
     @property
@@ -219,6 +223,8 @@ class RemoteHandle:
             if not attempt['cleanup_complete']:
                 raise ClusterExecutionError('Remote inputs remain in use until reclamation is confirmed')
             payload = attempt['envelope']['payload']
+            if payload.get("schema") == OBJECT_SCHEMA:
+                return False
             subdirectory = payload['input_subdirectory']
             if self.executor.store.references_input_bundle(subdirectory, unreclaimed_only=True):
                 raise ClusterExecutionError('Another remote attempt still references these input bytes')
@@ -246,7 +252,8 @@ class RemoteWorkerRunner:
         self.service = cluster_service
         self.executor = cluster_service.executor
         self.configuration = self.executor.configuration
-        if not self.configuration.controller_input_root or not self.configuration.controller_output_root:
+        self.object_backed = getattr(self.configuration, "artifact_backend", "pvc") == "s3"
+        if not self.object_backed and (not self.configuration.controller_input_root or not self.configuration.controller_output_root):
             raise ValueError('Automatic remote routes require explicit controller input/output PVC mounts')
 
     def begin(self, scope, run_id, handler, invocation, *, inputs=None, route=None, profile=None):
@@ -277,6 +284,14 @@ class RemoteWorkerRunner:
                     raise AttemptFenced("Recovered business invocation differs from its frozen request")
                 return self._bound_handle(retained["id"], spec["payload"]["input_subdirectory"])
         with queue.reserve("task:" + scope, run_id) if queue is not None else nullcontext():
+            if self.object_backed:
+                from .artifact_store.bundles import freeze_inputs
+                payload = freeze_inputs(self.executor.artifacts, inputs, invocation,
+                                        storage_mib=profile.resources.ephemeral_storage_mib)
+                request = self.executor.frozen_request(handler=handler, payload=payload, profile_id=profile.id)
+                from .models import document_digest
+                receipt = store.accept_task(scope, run_id, document_digest([scope,run_id]), request)
+                return self._bound_handle(receipt["task_id"], payload["input_subdirectory"])
             return self._stage(scope, run_id, handler, invocation, inputs, profile)
 
     def _bound_handle(self, task_id, bundle):
@@ -293,7 +308,8 @@ class RemoteWorkerRunner:
                     raise AttemptFenced(task["stop_reason"] or "Business invocation is no longer authorized")
                 if task["current_attempt_id"]:
                     attempt = store.get(task["current_attempt_id"])
-                    return RemoteHandle(self, attempt, Path(self.configuration.controller_input_root) / bundle)
+                    directory = Path(self.configuration.controller_input_root) / bundle if not self.object_backed else None
+                    return RemoteHandle(self, attempt, directory)
             time.sleep(min(1.0, max(.05, self.service.interval)))
 
     def _stage(self, scope, run_id, handler, invocation, inputs, profile):
@@ -382,7 +398,18 @@ class RemoteWorkerRunner:
         expected_worker_path = str(Path(self.configuration.output_root) / relative_output)
         if publication.get('output_directory') != expected_worker_path:
             raise ValueError('Remote result path differs from its attempt-private directory')
-        directory = ordinary(Path(self.configuration.controller_output_root), 'attempts/' + attempt['attempt_id'] + '/' + relative_output)
+        if attempt["envelope"]["payload"].get("schema") == OBJECT_SCHEMA:
+            from .artifact_store.materialize import materialize
+            from .artifact_store.repository import parse_ref
+            ref = publication.get("artifact_ref")
+            artifact,revision = parse_ref(ref,"default")
+            destination = self.executor.store.directory / "object-cache" / artifact / str(revision)
+            directory = materialize(self.executor.artifacts, "default",ref,destination,candidate=handle.attempt_id)
+            fixed = self.executor.artifacts.resolve("default",ref,candidate=handle.attempt_id)
+            if fixed["sha256"] != publication.get("artifact_manifest_sha256"):
+                raise ValueError("Worker object manifest differs from its authenticated completion")
+        else:
+            directory = ordinary(Path(self.configuration.controller_output_root), 'attempts/' + attempt['attempt_id'] + '/' + relative_output)
         descriptor = publication.get('artifacts')
         if not isinstance(descriptor, dict) or descriptor.get('schema') != 'sim-platform-artifact-reference.v1':
             raise ValueError('Remote result lacks its bounded artifact manifest reference')
@@ -407,6 +434,9 @@ class RemoteWorkerRunner:
             if file_identity(ordinary(directory, name)) != {key: row[key] for key in ('sha256', 'size_bytes')}:
                 raise ValueError('Remote output content differs from its sealed artifact manifest')
             total += row['size_bytes']
+        if attempt["envelope"]["payload"].get("schema") == OBJECT_SCHEMA:
+            if {f["path"] for f in fixed["files"]} != seen | {"artifact-manifest.json"}:
+                raise ValueError("Worker object revision contains files outside the sealed output")
         maximum = attempt['envelope']['requirements']['ephemeral_storage_mib'] * 1024**2
         if total != manifest['size_bytes'] or total > maximum:
             raise ValueError('Remote artifacts exceed their reserved storage budget')

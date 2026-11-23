@@ -1,0 +1,194 @@
+"""Real PG, versioned S3 and HTTP callbacks with a simulated Kubernetes lifecycle."""
+
+from contextlib import closing
+from dataclasses import asdict, replace
+import json
+from pathlib import Path
+import secrets
+
+from fastapi.testclient import TestClient
+import httpx
+import pytest
+
+from local_platform.app.orchestrator import Orchestrator
+from local_platform.app.split_api import create_api
+from local_platform.cluster_execution import KubernetesClient
+from local_platform.cluster_execution.artifacts import ordinary
+from local_platform.cluster_execution.artifact_store.bundles import freeze_inputs
+from local_platform.cluster_execution.artifact_store.repository import parse_ref
+from local_platform.cluster_execution.artifact_store.worker_io import stage, upload_outputs
+from local_platform.cluster_execution.worker import _sealed_completion
+from local_platform.migration.importer import activate
+from tests.cluster_execution.test_postgres_tasks import worker_finished
+from tests.control_plane import test_postgres_artifacts as stores
+from tests.control_plane import test_postgres_split as split
+
+objects = stores.objects
+api_db = split.api_db
+base_rig = split.base_rig
+
+
+@pytest.mark.parametrize("cancel", [False, True])
+def test_worker_object_inputs_and_publication_without_shared_controller_disk(
+    objects, postgres_credentials, api_db, base_rig, tmp_path, monkeypatch, cancel
+):
+    credential, signing = postgres_credentials
+    activate(credential, empty=True)
+    object_config, _ = objects
+    cfg, _ = split.split_config(base_rig, tmp_path)
+    cfg = replace(cfg, artifact_backend="s3", volumes=(), controller_input_root=None, controller_output_root=None)
+    document = asdict(cfg)
+    config_file = tmp_path / "object-worker-config.json"
+    config_file.write_text(
+        json.dumps({**document, "schema": "sim-platform-cluster.v1", "profiles": list(document["profiles"].values())})
+    )
+    platform_token = secrets.token_hex(32)
+    public = {"Authorization": "Bearer " + platform_token}
+    for key, value in {
+        "SIM_PLATFORM_ARTIFACT_CREDENTIAL_FILE": object_config,
+        "SIM_PLATFORM_ARTIFACT_ALLOW_HTTP": "1",
+        "SIM_PLATFORM_CLUSTER_CONFIG": config_file,
+        "SIM_PLATFORM_AUTH_TOKEN": platform_token,
+        "SIM_PLATFORM_DATA": tmp_path / "api",
+        "SIM_PLATFORM_DATABASE_CREDENTIAL_FILE": api_db[0],
+    }.items():
+        monkeypatch.setenv(key, str(value))
+    monkeypatch.setattr(
+        KubernetesClient,
+        "from_configuration",
+        staticmethod(
+            lambda cfg: KubernetesClient(
+                "https://kube.example", cfg.namespace, client=httpx.Client(transport=base_rig.kube.transport)
+            )
+        ),
+    )
+    with TestClient(create_api()) as api:
+        monkeypatch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(credential))
+        monkeypatch.setenv("SIM_PLATFORM_ATTEMPT_CREDENTIAL_FILE", str(signing))
+        monkeypatch.setenv("SIM_PLATFORM_DATA", str(tmp_path / "controller-A"))
+        with closing(Orchestrator.from_environment()) as owner:
+            payload = freeze_inputs(
+                owner.executor.artifacts,
+                {"dataset/case.json": b'{"i":7}'},
+                {"case": {"$input": "dataset/case.json"}},
+                storage_mib=1024,
+            )
+            task_request = {"scope": "test", "run_id": "objects", "handler": "cpu.probe", "payload": payload}
+            bad = api.post(
+                "/api/v2/tasks",
+                headers={**public, "Idempotency-Key": "bad"},
+                json={**task_request, "payload": {**payload, "artifact_manifest_sha256": "f" * 64}},
+            )
+            assert bad.status_code == 422
+            created = api.post("/api/v2/tasks", headers={**public, "Idempotency-Key": "probe"}, json=task_request)
+            assert created.status_code == 202, created.text
+            task = created.json()
+            owner.reconcile_once()
+            task = api.get(task["status_url"], headers=public).json()
+            aid = task["current_attempt_id"]
+            attempt = owner.executor.store.get(aid)
+            job = base_rig.kube.objects["jobs"][attempt["job_name"]]
+            pod = base_rig.kube.pod(job, phase="Pending")
+            spec = pod["spec"]
+            assert all("persistentVolumeClaim" not in v for v in spec["volumes"])
+            assert next(v for v in spec["containers"][0]["volumeMounts"] if v["name"] == "execution-inputs")["readOnly"]
+            assert not next(v for v in spec["initContainers"][0]["volumeMounts"] if v["name"] == "execution-inputs")[
+                "readOnly"
+            ]
+            token = owner.executor.store.worker_token(aid)
+            identity = {"fencing_token": attempt["fencing_token"], "pod_uid": pod["metadata"]["uid"]}
+            prefix = "/internal/v1/attempts/" + aid + "/"
+            worker = {"Authorization": "Bearer " + token}
+
+            def post(operation, **fields):
+                return api.post(prefix + operation, headers=worker, json={**identity, **fields})
+
+            class Connection:
+                bootstrap_wait = 60
+
+                def call(self, operation, **fields):
+                    response = post(operation, **fields)
+                    assert response.status_code == 200, (operation, response.status_code, response.json().get("detail"))
+                    return response.json()
+
+            class ActiveWorker:
+                def check(self):
+                    assert post("heartbeat").status_code == 200
+
+            assert post("stage-inputs", offset=0).status_code == 425
+            owner.reconcile_once()
+            assert post("stage-inputs", offset=0, pod_uid="unobserved").status_code == 425
+            assert post("open-upload", files=[]).status_code == 403
+            local = tmp_path / "pod-inputs"
+            local.mkdir()
+            control = Connection()
+            stage(attempt["envelope"], control, local)
+            assert ordinary(local, "bundle/files/dataset/case.json").read_bytes() == b'{"i":7}'
+            stage(attempt["envelope"], control, local)
+            evidence = {
+                "schema": "sim-platform-bootstrap.v1",
+                "cpu_slots": 1,
+                "cpu_quota_slots": 1,
+                "memory_limit_mib": 512,
+                "gpu_devices": [],
+                "cuda_visible_uuids": [],
+                "image_digest": base_rig.profile.image,
+            }
+            pod["status"]["phase"] = "Running"
+            grant = post("grant", evidence=evidence)
+            assert grant.status_code == 200, grant.text
+            assert post("stage-inputs", offset=0).status_code == 403
+            data = tmp_path / "pod-output"
+            data.mkdir()
+            (data / "episode.json").write_bytes(b'{"answer":42}')
+            result = _sealed_completion(
+                data,
+                {"cleanup_complete": True, "status": "succeeded"},
+                attempt["envelope"],
+                identity["pod_uid"],
+                evidence,
+            )
+            manifest = json.loads((data / "artifact-manifest.json").read_bytes())
+            receipt = upload_outputs(control, ActiveWorker(), data, manifest, result["artifacts"])
+            result.update(
+                receipt, output_directory=str(Path(cfg.output_root) / "test" / "objects" / aid / identity["pod_uid"])
+            )
+            artifact, revision = parse_ref(receipt["artifact_ref"], "default")
+            route = f"/api/v2/artifacts/{artifact}/revisions/{revision}"
+            assert api.get(route, headers=public).status_code == 404
+            assert post("complete", result={**result, "artifact_manifest_sha256": "0" * 64}).status_code == 403
+            completed = post("complete", result=result)
+            assert completed.status_code == 200, completed.text
+            assert post("complete", result=result).json() == completed.json()
+            assert api.get(route, headers=public).status_code == 404
+            if cancel:
+                snapshot = api.get(task["status_url"], headers=public).json()
+                assert (
+                    api.post(
+                        task["status_url"] + "/cancel",
+                        headers={**public, "Idempotency-Key": "stop"},
+                        json={"expected_revision": snapshot["revision"]},
+                    ).status_code
+                    == 202
+                )
+                assert post("complete", result=result).status_code == 403
+            worker_finished(base_rig, attempt, pod)
+        monkeypatch.setenv("SIM_PLATFORM_DATA", str(tmp_path / "controller-B"))
+        with closing(Orchestrator.from_environment()) as standby:
+            standby.reconcile_once()
+            standby.reconcile_once()
+            saved = api.get(task["status_url"], headers=public).json()
+            assert saved["current_attempt_id"] == aid and len(saved["attempts"]) == 1
+            assert saved["status"] == ("CANCELLED" if cancel else "SUCCEEDED"), saved
+            with standby.executor.store.unit_of_work(read_only=True):
+                db = standby.executor.store.db
+                assert db.execute("SELECT count(*) FROM publications WHERE artifact_upload_id IS NOT NULL").fetchone()[
+                    0
+                ] == int(not cancel)
+            if cancel:
+                assert api.get(route, headers=public).status_code == 404
+            else:
+                assert api.get(route, headers=public).json()["provenance"]["pod_uid"] == identity["pod_uid"]
+                assert (
+                    tmp_path / "controller-B" / "object-cache" / artifact / str(revision) / "episode.json"
+                ).read_bytes() == b'{"answer":42}'

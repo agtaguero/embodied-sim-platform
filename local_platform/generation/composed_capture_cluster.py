@@ -1,5 +1,4 @@
 """Stage one immutable composed instance for the existing interactive Pod session."""
-from pathlib import Path
 
 from local_platform.cluster_execution.artifacts import canonical
 from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner, stage_tree
@@ -46,6 +45,5 @@ class SubmissionReceipt:
         if envelope['handler'] != 'capture' or envelope['payload'].get('invocation') != expected:
             raise RuntimeError('组合实例采集提交回执属于不同的执行入口')
         runner = RemoteWorkerRunner(self.cluster)
-        directory = Path(runner.configuration.controller_input_root) / envelope['payload']['input_subdirectory']
-        handle = RemoteHandle(runner, attempt, directory)
+        handle = RemoteHandle(runner, attempt)
         CaptureAllocation(handle, 'gpu').release(outcome)

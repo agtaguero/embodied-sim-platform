@@ -65,7 +65,7 @@ class ArtifactStore:
                 (attempt_id, worker["pod_uid"], attempt["job_uid"]),
             ).fetchone()
             if not observed:
-                raise ObservationPending("The orchestrator has not verified this assigned Pod")
+                raise ObservationPending("POD_NOT_VERIFIED")
         else:
             if (
                 task["status"] != "RUNNING"
@@ -122,7 +122,17 @@ class ArtifactStore:
                 task, attempt = self._authorize(work, worker, stage=False)
                 if task["project_id"] != project:
                     raise AttemptFenced("Artifact project differs from task project")
-                resource_bytes = attempt["envelope"]["requirements"]["ephemeral_storage_mib"] * MIB
+                from ..artifacts import OBJECT_SCHEMA
+
+                payload = attempt["envelope"]["payload"]
+                if payload.get("schema") != OBJECT_SCHEMA:
+                    raise AttemptFenced("Worker has no object-backed input and output grant")
+                frozen = self.resolve(project, payload["artifact_ref"])
+                if frozen["sha256"] != payload["artifact_manifest_sha256"]:
+                    raise AttemptFenced("Worker frozen input revision differs")
+                resource_bytes = attempt["envelope"]["requirements"]["ephemeral_storage_mib"] * MIB - sum(
+                    f["size_bytes"] for f in frozen["files"]
+                )
                 if sum(row["size_bytes"] for row in plan) > resource_bytes:
                     raise ValueError("Worker output exceeds its frozen byte budget")
                 metadata.update(

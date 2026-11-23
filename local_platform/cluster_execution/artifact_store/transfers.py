@@ -29,7 +29,8 @@ def uncertain(error):
 
 
 class Transfers:
-    def __init__(self, store):
+    def __init__(self, store, *, controller=False):
+        self.audience = "controller" if controller else "public"
         self.store, self.db, self.objects = store, store.db, store.objects
 
     def _multipart(self, upload, project, actor, path, worker):
@@ -84,7 +85,13 @@ class Transfers:
                 raise ValueError("Single-part upload has no numbered part")
             return {
                 "method": "PUT",
-                "url": self.objects.ticket("put_object", row["object_key"], ttl, ContentLength=size),
+                "url": self.objects.ticket(
+                    "put_object",
+                    row["object_key"],
+                    ttl,
+                    audience="worker" if worker else self.audience,
+                    ContentLength=size,
+                ),
                 "size_bytes": size,
                 "part_size": row["part_size"],
             }
@@ -101,7 +108,13 @@ class Transfers:
         return {
             "method": "PUT",
             "url": self.objects.ticket(
-                "upload_part", row["object_key"], ttl, UploadId=multipart, PartNumber=part, ContentLength=size
+                "upload_part",
+                row["object_key"],
+                ttl,
+                audience="worker" if worker else self.audience,
+                UploadId=multipart,
+                PartNumber=part,
+                ContentLength=size,
             ),
             "size_bytes": size,
             "part": part,

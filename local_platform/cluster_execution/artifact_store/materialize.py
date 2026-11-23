@@ -27,7 +27,7 @@ def import_files(store, project, actor, key, sources, *, metadata, kind="IMPORT"
     )
     if session["state"] == "COMMITTED":
         return session
-    transfers = Transfers(store)
+    transfers = Transfers(store, controller=True)
     for file in files:
         source = sources[file["path"]]
         with closing(io.BytesIO(source) if isinstance(source, bytes) else Path(source).open("rb")) as stream:

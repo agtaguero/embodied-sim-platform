@@ -101,11 +101,20 @@ class S3Versions:
         self.client = boto3.client("s3", endpoint_url=endpoint, **settings)
         signing = _endpoint(config.get("signing_endpoint_url", endpoint), allow_http)
         self.signer = self.client if signing == endpoint else boto3.client("s3", endpoint_url=signing, **settings)
+        worker_endpoint = _endpoint(config.get("worker_endpoint_url", signing), allow_http)
+        if worker_endpoint == signing:
+            self.worker_signer = self.signer
+        elif worker_endpoint == endpoint:
+            self.worker_signer = self.client
+        else:
+            self.worker_signer = boto3.client("s3", endpoint_url=worker_endpoint, **settings)
         if self.client.get_bucket_versioning(Bucket=self.bucket).get("Status") != "Enabled":
             self.close()
             raise ValueError("Artifact storage requires enabled bucket versioning")
 
     def close(self):
+        if self.worker_signer is not self.client and self.worker_signer is not self.signer:
+            self.worker_signer.close()
         self.client.close()
         if self.signer is not self.client:
             self.signer.close()
@@ -127,8 +136,9 @@ class S3Versions:
                 raise ValueError("Stored artifact checksum differs")
         return seen
 
-    def ticket(self, method, key, ttl, **fields):
-        return self.signer.generate_presigned_url(
+    def ticket(self, method, key, ttl, *, audience="public", **fields):
+        signer = {"public": self.signer, "worker": self.worker_signer, "controller": self.client}[audience]
+        return signer.generate_presigned_url(
             method, Params={"Bucket": self.bucket, "Key": key, **fields}, ExpiresIn=ttl
         )
 

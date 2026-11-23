@@ -11,6 +11,7 @@ class AttemptProtocol:
     def __init__(self, store, configuration):
         self.store = store
         self.configuration = configuration
+        self.artifacts = None
 
     def _profile(self, profile_id):
         try:
@@ -34,6 +35,12 @@ class AttemptProtocol:
         profile = self._profile(profile_id)
         if handler not in profile.handlers:
             raise ValueError("Handler is not authorized by the trusted execution profile")
+        from .artifacts import OBJECT_SCHEMA
+        if self.configuration.artifact_backend == "s3" or payload.get("schema") == OBJECT_SCHEMA:
+            from .artifact_store.bundles import validate_bundle
+            if self.configuration.artifact_backend != "s3" or self.artifacts is None:
+                raise ValueError("The selected deployment has no worker object backend")
+            validate_bundle(self.artifacts, payload, profile.resources.ephemeral_storage_mib)
         if handler == "service.model_qualification":
             payload = json.loads(canonical_json(payload))
             invocation = payload.get("invocation", {})

@@ -1,0 +1,93 @@
+"""Freeze portable execution inputs into a single project-scoped object revision."""
+
+import hashlib
+from pathlib import Path
+
+from ..artifacts import (
+    INPUT_SCHEMA,
+    MANIFEST_FILE,
+    MAX_MANIFEST_BYTES,
+    OBJECT_SCHEMA,
+    canonical,
+    digest,
+    file_identity,
+    relative,
+)
+from .materialize import import_files
+from .storage import MIB
+
+
+def freeze_inputs(store, inputs, invocation, *, storage_mib):
+    files = []
+    sources = {}
+    for name, source in sorted(inputs.items()):
+        name = relative(name)
+        item = (
+            {"size_bytes": len(source), "sha256": hashlib.sha256(source).hexdigest()}
+            if isinstance(source, bytes)
+            else file_identity(Path(source))
+        )
+        files.append({"path": name, **item})
+        sources["files/" + name] = source
+    inventory = digest(files)
+    raw = canonical({"schema": INPUT_SCHEMA, "files": files, "sha256": inventory})
+    if len(raw) > MAX_MANIFEST_BYTES or len(raw) + sum(f["size_bytes"] for f in files) >= storage_mib * MIB:
+        raise ValueError("Frozen inputs exceed the execution storage budget")
+    sources[MANIFEST_FILE] = raw
+    uploaded = import_files(
+        store, "default", "input-staging", "inputs:" + inventory, sources, metadata={"type": "worker-inputs"}
+    )
+    revision = store.resolve("default", uploaded["ref"])
+    return {
+        "schema": OBJECT_SCHEMA,
+        "artifact_ref": uploaded["ref"],
+        "artifact_manifest_sha256": revision["sha256"],
+        "input_manifest_sha256": inventory,
+        "input_subdirectory": "bundle",
+        "invocation": invocation,
+        "inputs": {"path": MANIFEST_FILE, "size_bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()},
+    }
+
+
+def validate_bundle(store, payload, storage_mib):
+    if (
+        not isinstance(payload, dict)
+        or set(payload)
+        != {
+            "schema",
+            "artifact_ref",
+            "artifact_manifest_sha256",
+            "input_manifest_sha256",
+            "input_subdirectory",
+            "invocation",
+            "inputs",
+        }
+        or payload["schema"] != OBJECT_SCHEMA
+        or payload["input_subdirectory"] != "bundle"
+        or not isinstance(payload["invocation"], dict)
+    ):
+        raise ValueError("Object-backed tasks require an immutable portable input bundle")
+    revision = store.resolve("default", payload["artifact_ref"])
+    if revision["sha256"] != payload["artifact_manifest_sha256"]:
+        raise ValueError("Object-backed task input manifest differs from its fixed revision")
+    files = []
+    descriptor = None
+    size = 0
+    for f in revision["files"]:
+        size += f["size_bytes"]
+        identity = {k: f[k] for k in ("sha256", "size_bytes")}
+        if f["path"] == MANIFEST_FILE:
+            descriptor = {"path": MANIFEST_FILE, **identity}
+        elif f["path"].startswith("files/"):
+            files.append({"path": relative(f["path"][6:]), **identity})
+        else:
+            raise ValueError("Unknown object in portable input bundle")
+    if (
+        not descriptor
+        or not 0 < descriptor["size_bytes"] <= MAX_MANIFEST_BYTES
+        or descriptor != payload["inputs"]
+        or digest(files) != payload["input_manifest_sha256"]
+        or size >= storage_mib * MIB
+    ):
+        raise ValueError("Portable input inventory, descriptor or storage budget differs from the revision")
+    return revision

@@ -185,8 +185,7 @@ def execute_resource(service, run_id):
     attempts = [row for row in cluster.executor.store.list() if row["scope"] == ROUTE and row["run_id"] == run_id]
     if attempts:
         attempt = max(attempts, key=lambda row: row["fencing_token"])
-        handle = RemoteHandle(runner, attempt, Path(runner.configuration.controller_input_root) /
-                              attempt["envelope"]["payload"]["input_subdirectory"])
+        handle = RemoteHandle(runner, attempt)
     else:
         proof = cluster.model_qualifications.binding(run["model_id"], profile)
         projected_run = {key: value for key, value in run.items()

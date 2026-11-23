@@ -431,8 +431,7 @@ class Manager:
         attempts = [row for row in cluster.executor.store.list() if row["scope"] == "generic_run" and row["run_id"] == run_id]
         if attempts:
             attempt = max(attempts, key=lambda row: row["fencing_token"])
-            handle = RemoteHandle(runner, attempt, Path(runner.configuration.controller_input_root) /
-                                  attempt["envelope"]["payload"]["input_subdirectory"])
+            handle = RemoteHandle(runner, attempt)
         else:
             projected = {key: value for key, value in run.items()
                          if key not in {"_runtime_config", "_command_prefix", "_expected_versions"}}

@@ -182,6 +182,7 @@ class ClusterConfiguration:
     lease_seconds: int = 60
     exit_seconds: int = 60
     finalize_seconds: int = 600
+    artifact_backend: str = "pvc"
 
     def __post_init__(self):
         dns_label(self.namespace, "Kubernetes namespace")
@@ -191,7 +192,17 @@ class ClusterConfiguration:
         _url(self.callback_url, allow_http=self.allow_http_callback)
         if not self.profiles or any(key != profile.id for key, profile in self.profiles.items()):
             raise ValueError("Cluster profiles must be indexed by their trusted identity")
-        if not self.volumes or sum(not volume.read_only for volume in self.volumes) != 1:
+        if self.artifact_backend not in {"pvc","s3"}:
+            raise ValueError("Unknown cluster artifact backend")
+        if self.artifact_backend == "s3":
+            from .models import internal_callbacks
+            if not internal_callbacks(self.callback_url) or any(not volume.read_only for volume in self.volumes):
+                raise ValueError("Object-backed workers require internal callbacks and private writable data volumes")
+            data_roots = [PurePosixPath(p) for p in (self.input_root,self.output_root)]
+            if any(PurePosixPath(v.mount_path).is_relative_to(root) or root.is_relative_to(PurePosixPath(v.mount_path))
+                   for v in self.volumes for root in data_roots):
+                raise ValueError("Object-backed data volumes cannot overlap trusted runtime mounts")
+        elif not self.volumes or sum(not volume.read_only for volume in self.volumes) != 1:
             raise ValueError("Cluster execution requires exactly one writable output PVC mapping")
         if (len({v.name for v in self.volumes}) != len(self.volumes)
                 or len({v.mount_path for v in self.volumes}) != len(self.volumes)):
@@ -207,7 +218,7 @@ class ClusterConfiguration:
             identifier(route, "execution route")
             if profile_id not in self.profiles:
                 raise ValueError("Execution route references an unknown trusted profile")
-        if not any(not volume.read_only and (self.output_root == volume.mount_path
+        if self.artifact_backend == "pvc" and not any(not volume.read_only and (self.output_root == volume.mount_path
                    or self.output_root.startswith(volume.mount_path + "/")) for volume in self.volumes):
             raise ValueError("Cluster output root must be inside an explicitly writable PVC")
         if self.input_root == self.output_root:
