@@ -1,4 +1,4 @@
-"""Build the two source-only public wheels in the enrolled RoboCasa image lock."""
+"""Build source-only public wheels for the selected, enrolled native image lock."""
 from __future__ import annotations
 
 import argparse
@@ -13,7 +13,9 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 
-SPEC = Path(__file__).resolve().parents[2] / "config/runtime-specs/robocasa/mimicgen-build-sdists.json"
+ROOT = Path(__file__).resolve().parents[2] / "config/runtime-specs"
+SPECS = {"robocasa-mimicgen": ROOT / "robocasa/mimicgen-build-sdists.json",
+         "libero-replay": ROOT / "libero/generation-build-sdists.json"}
 MIRROR = "https://pypi.tuna.tsinghua.edu.cn"
 
 
@@ -43,7 +45,7 @@ def archive(row, cache, stage):
 
 
 def prepare(args):
-    spec = json.loads(SPEC.read_bytes())
+    spec = json.loads(SPECS[args.recipe].read_bytes())
     version = subprocess.check_output([args.python, "-I", "-c", "import platform;print(platform.python_version())"],
                                       text=True).strip()
     if version != spec["python_version"]:
@@ -66,7 +68,8 @@ def prepare(args):
                            "--python", args.python, "--build-constraints", constraints, "--cache-dir", args.uv_cache,
                            "--out-dir", stage]
                 for origin in (["--offline"], ["--default-index", MIRROR + "/simple"], ["--default-index", "https://pypi.org/simple"]):
-                    build = subprocess.run([*command, *origin], env=environment)
+                    build = subprocess.run([*command, *origin], env=environment,
+                                           umask=int(spec["wheel_umask"], 8) if "wheel_umask" in spec else -1)
                     if build.returncode == 0:
                         break
                 build.check_returncode()
@@ -84,6 +87,7 @@ def prepare(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--recipe", choices=SPECS, default="robocasa-mimicgen")
     for option in ("uv", "python", "cache", "uv-cache", "output"):
         parser.add_argument("--" + option, type=Path, required=True)
     prepare(parser.parse_args())

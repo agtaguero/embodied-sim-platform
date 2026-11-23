@@ -298,6 +298,15 @@ python3 scripts/dev/build_capability_image.py native --commit HEAD \
   --receipt /tmp/capture-image-receipt.json
 ```
 
+LIBERO 官方示范回放镜像使用 `config/runtime-specs/libero/generation-image-build.json`。
+准备登记的四个源码 wheel 时给 `scripts/dev/prepare_mimicgen_sdists.py` 传 `--recipe libero-replay`，
+再用 `scripts/dev/prepare_worker_wheels.py`、该配方的 CPython 3.10 锁和 `--pytorch-channel cpu` 补齐离线材料。
+构建时将登记 Git checkout 的父目录作为 `--source-directory`，上游目录名为 `libero-source`。
+`python -m local_platform.generation.libero_source_package --runtime-root "$SIM_RUNTIME_ROOT" --source-id "$SIM_LIBERO_SOURCE_ID" --output "$SIM_PACKAGE_DIR/runtime-data.zip"`
+校验官方 HDF5 与回合索引、完整网格、BDDL 和初态树。将这个数据包登记成版本化对象后，按返回的
+文件数和展开大小配置 profile 的 `source_artifact`，布局选 `libero-suite/<登记来源 ID>`。
+Worker 读回固定版本并在私有输入卷校验各树摘要。原生回放使用来源动作及复位条件，软件渲染器须通过 llvmpipe 身份核验。
+
 ManiSkill 的锁定配方另含独立 CPython、CUDA PyTorch wheels、SAPIEN 图形库和视频编码器。
 将已核对的官方 ManiSkill Git checkout 放在材料目录的 `ManiSkill/` 下。构建时从
 `maniskill-ppo-readme-example.v1` 读取上游提交和三个 PPO 源文件的摘要。可用

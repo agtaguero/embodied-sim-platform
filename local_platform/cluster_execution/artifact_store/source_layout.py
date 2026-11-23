@@ -5,6 +5,7 @@ import re
 
 from local_platform.robocasa_assets import MANIFEST, TREES
 from ..artifacts import ordinary, relative
+from . import libero_inputs
 
 ARCHIVE = "runtime-data.zip"
 PREFIX = "robocasa-mimicgen/"
@@ -22,6 +23,8 @@ def task_id(name):
 
 
 def mount_paths(definition, task):
+    if definition.get("benchmark_id") == "libero":
+        return libero_inputs.mounts(definition)
     source_id = definition["source"]["id"]
     if not isinstance(source_id, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", source_id):
         raise ValueError("Invalid registered native source ID")
@@ -45,6 +48,8 @@ def _unique_fields(pairs):
 
 def registration(name):
     """Read the data declaration without importing a simulator or an executable provider."""
+    if isinstance(name, str) and name.startswith(libero_inputs.PREFIX):
+        return libero_inputs.registration(ROOT, name)
     identifier = task_id(name)
     task_path = f"{TASKS}/{identifier}.json"
     data = json.loads(ordinary(ROOT, task_path).read_bytes(), object_pairs_hook=_unique_fields)

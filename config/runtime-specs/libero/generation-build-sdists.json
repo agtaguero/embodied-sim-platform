@@ -1,0 +1,52 @@
+{
+  "python_version": "3.10.12",
+  "source_date_epoch": 1700000000,
+  "build_constraints": {
+    "setuptools": "80.9.0",
+    "wheel": "0.45.1",
+    "packaging": "26.3"
+  },
+  "sdists": [
+    {
+      "name": "bddl",
+      "version": "1.0.1",
+      "url": "https://files.pythonhosted.org/packages/5c/37/0211f82891a9f14efcfd2b2096f8d9e4351398ad637fdd1ee59cfc580b0e/bddl-1.0.1.tar.gz",
+      "source": "bddl-1.0.1.tar.gz",
+      "source_bytes": 164809,
+      "source_sha256": "1fa4e6e5050b93888ff6fd8455c39bfb29d3864ce06b4c37c0f781f513a2ae26",
+      "wheel": "bddl-1.0.1-py3-none-any.whl",
+      "wheel_sha256": "cabfd33f7520bf6b806970c1a25488b20c336923ed80f2a3b981d950ff156c60"
+    },
+    {
+      "name": "easydict",
+      "version": "1.9",
+      "url": "https://files.pythonhosted.org/packages/4c/c5/5757886c4f538c1b3f95f6745499a24bffa389a805dee92d093e2d9ba7db/easydict-1.9.tar.gz",
+      "source": "easydict-1.9.tar.gz",
+      "source_bytes": 6430,
+      "source_sha256": "3f3f0dab07c299f0f4df032db1f388d985bb57fa4c5be30acd25c5f9a516883b",
+      "wheel": "easydict-1.9-py3-none-any.whl",
+      "wheel_sha256": "60925e3638bd74db7a807a56c8b66d807be2d4e0d2e1be45db00e04ed6325bcf"
+    },
+    {
+      "name": "future",
+      "version": "0.18.2",
+      "url": "https://files.pythonhosted.org/packages/45/0b/38b06fd9b92dc2b68d58b75f900e97884c45bedd2ff83203d933cf5851c9/future-0.18.2.tar.gz",
+      "source": "future-0.18.2.tar.gz",
+      "source_bytes": 829220,
+      "source_sha256": "b1bead90b70cf6ec3f0710ae53a525360fa360d306a86583adc6bf83a4db537d",
+      "wheel": "future-0.18.2-py3-none-any.whl",
+      "wheel_sha256": "1120c9b50ae920a0bce58a47ed87f770538d2d4091b6eeedc980b62141ed3d8a"
+    },
+    {
+      "name": "gym",
+      "version": "0.25.2",
+      "url": "https://files.pythonhosted.org/packages/1c/5c/e5c14f3474e91038a51ec794350c7af9635a2faf3873c85989bf9dd127ce/gym-0.25.2.tar.gz",
+      "source": "gym-0.25.2.tar.gz",
+      "source_bytes": 734530,
+      "source_sha256": "c8323f4c6f37363710b519742a0094316deddc9d8fc9e3f6deac08d6da47150c",
+      "wheel": "gym-0.25.2-py3-none-any.whl",
+      "wheel_sha256": "dee6fcb6eb15abf54ef83881e699c07f3872c9234f4be105089bb5a3cd4f6222"
+    }
+  ],
+  "wheel_umask": "022"
+}

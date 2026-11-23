@@ -134,14 +134,25 @@ def install_registered_sources():
     inventory = json.loads(Path("/opt/native-build/inventory.json").read_bytes())
     for entry in inventory["runtimes"]:
         contract = entry.get("compatibility")
-        if contract is None:
+        editable = entry.get("editable_source")
+        if not contract and not editable:
             continue
         python = Path("/app/.runtimes/envs") / entry["name"] / "bin/python"
+        sources = contract["sources"].values() if contract else [editable]
         selected = []
-        for source in contract["sources"].values():
+        for source in sources:
             selected.extend(("--editable", str(Path("/app/.runtimes/sources") / source["directory"])))
         subprocess.run([python, "-m", "pip", "install", "--no-index", "--no-deps", "--no-build-isolation",
                         "--use-pep517", *selected], check=True)
+        if editable:
+            subprocess.run([python, "-I", "-c",
+                "import json,sys; from importlib.metadata import distribution; from pathlib import Path; "
+                "d=distribution(sys.argv[1]); link=json.loads(d.read_text('direct_url.json')); "
+                "assert d.version==sys.argv[2] and link.get('dir_info',{}).get('editable') is True "
+                "and link['url']==Path(sys.argv[3]).as_uri()",
+                editable["distribution"], editable["version"], str(Path("/app/.runtimes/sources")/editable["directory"])],
+                check=True)
+            subprocess.run([python, "-m", "pip", "check"], check=True)
 
 
 def check_mimicgen_diagnostics(status, output, contract):

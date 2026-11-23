@@ -317,7 +317,7 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
     for runtime in spec["runtimes"]:
         required = {"name", "python", "version", "lock", "lock_sha256", "imports"}
         if (
-            not required <= set(runtime) <= required | {"catalog_id", "pytorch_channel", "install_ffmpeg_tool", "compatibility"}
+            not required <= set(runtime) <= required | {"catalog_id", "pytorch_channel", "install_ffmpeg_tool", "compatibility", "editable_source"}
             or not NAME.fullmatch(runtime["name"])
         ):
             raise ValueError("Invalid native environment description")
@@ -358,6 +358,13 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
             stream.write(content)
         runtime_keys = ("name", "version", "python", "lock_sha256", "imports", "pytorch_channel", "install_ffmpeg_tool")
         entry = {key: runtime[key] for key in runtime_keys if key in runtime}
+        if "editable_source" in runtime:
+            package = runtime["editable_source"]
+            if (not isinstance(package, dict) or set(package) != {"directory", "distribution", "version"}
+                    or not NAME.fullmatch(package["directory"]) or not NAME.fullmatch(package["distribution"])
+                    or not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", package["version"]) or "compatibility" in runtime):
+                raise ValueError("An editable runtime package needs a registered source and exact distribution version")
+            entry["editable_source"] = package
         if "compatibility" in runtime:
             if len(spec["runtimes"]) != 1 or spec["sources"]:
                 raise ValueError("MimicGen compatibility applies only to its isolated four-source image")
@@ -424,6 +431,16 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
             }
         )
     (materials / "sources").mkdir(exist_ok=True)
+    for runtime in inventory["runtimes"]:
+        if package := runtime.get("editable_source"):
+            source = next((row for row in inventory["sources"] if row["destination"] == package["directory"]), None)
+            if source is None or not {"setup.py", "pyproject.toml"}.intersection(source["paths"]):
+                raise ValueError("Editable package needs a selected installer from the pinned source checkout")
+            origin = urlparse(source["repository"] or "")
+            if (origin.scheme != "https" or not origin.hostname or origin.username or origin.password
+                    or origin.query or origin.fragment):
+                raise ValueError("An editable package requires a registered credential-free HTTPS origin")
+            git(materials / "sources" / package["directory"], "config", "remote.origin.url", source["repository"])
     (materials / "inventory.json").write_text(json.dumps(inventory, sort_keys=True) + "\n")
     return pinned(spec["base_image"]), inventory
 

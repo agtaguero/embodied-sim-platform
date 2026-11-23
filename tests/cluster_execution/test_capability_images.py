@@ -242,6 +242,30 @@ def test_maniskill_planner_image_binds_the_registered_generation_abi():
     assert "torch==2.9.0+cu128" in requirements
 
 
+def test_libero_demo_image_locks_source_builds_cpu_torch_and_the_native_reader():
+    root = ROOT / "config/runtime-specs/libero"
+    image = json.loads((root / "generation-image-build.json").read_bytes())
+    runtime, = image["runtimes"]
+    source, = image["sources"]
+    assert runtime["catalog_id"] == runtime["name"] == "generation-libero"
+    assert runtime["version"] == "3.10" and runtime["pytorch_channel"] == "cpu"
+    assert runtime["editable_source"] == {"directory": source["name"], "distribution": "libero", "version": "0.1.0"}
+    assert "setup.py" in source["paths"] and source["family"] == "libero"
+    assert all(path.endswith(".py") or path in {"LICENSE", "README.md"} for path in source["paths"])
+    lock = (root / runtime["lock"]).read_bytes()
+    assert sha256(lock).hexdigest() == runtime["lock_sha256"]
+    requirements = set(build["locked_wheel_requirements"](lock))
+    assert any(line.startswith("torch==2.2.2+cpu ") for line in requirements)
+    materials = json.loads((root / "generation-build-sdists.json").read_bytes())
+    assert {row["name"] for row in materials["sdists"]} == {"bddl", "easydict", "future", "gym"}
+    assert all(row["name"] + "==" + row["version"] + " --hash=sha256:" + row["wheel_sha256"] in requirements
+               for row in materials["sdists"])
+    system = image["system_packages"]
+    packages = (root / system["lock"]).read_bytes()
+    assert sha256(packages).hexdigest() == system["lock_sha256"]
+    assert {"git", "libgl1-mesa-dri", "libegl1"} <= {row["name"] for row in json.loads(packages)["packages"]}
+
+
 @pytest.mark.parametrize("role,groups", [
     ("control", {"runtime", "control"}),
     ("cpu-resource", {"runtime"}),

@@ -1,5 +1,6 @@
-"""Versioned data-only inputs for a registered official RoboCasa MimicGen task."""
+"""Versioned data-only inputs for registered simulation and demonstration tasks."""
 from hashlib import sha256
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -9,11 +10,14 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from local_platform.cluster_execution.artifacts import file_identity, relative
 from .source_layout import mount_paths
+from . import libero_inputs
 from local_platform.native.content import digest
 from local_platform.robocasa_assets import MAX_MANIFEST_BYTES, TREES
 
 
 def _records(definition, task, read):
+    if definition.get("benchmark_id") == "libero":
+        return libero_inputs.records(definition, task, read)
     files = {}
 
     def add(name, size, checksum):
@@ -84,8 +88,15 @@ def prepare(runtime_root, task_layout, destination, binding):
             raise ValueError("Registered native input must be an ordinary contained file: " + name)
         return local
 
+    index = libero_inputs.index_bytes(root, *binding) if binding[0].get("benchmark_id") == "libero" else None
+
+    def input_stream(name):
+        if index is not None and name == libero_inputs.INDEX:
+            return BytesIO(index)
+        return source(name).open("rb")
+
     def read(name, limit):
-        with source(name).open("rb") as stream:
+        with input_stream(name) as stream:
             return _read_bounded(stream, limit)
 
     files = _records(*binding, read)
@@ -93,11 +104,10 @@ def prepare(runtime_root, task_layout, destination, binding):
     with tempfile.NamedTemporaryFile(dir=destination.parent) as pending:
         with ZipFile(pending, "w", compression=ZIP_DEFLATED, compresslevel=1) as archive:
             for name, (size, checksum) in sorted(files.items()):
-                local = source(name)
-                actual_size = local.stat().st_size
+                actual_size = len(index) if index is not None and name == libero_inputs.INDEX else source(name).stat().st_size
                 if size is not None and size != actual_size:
                     raise ValueError("On-disk native input differs from its registered size: " + name)
-                with local.open("rb") as reader, archive.open(name, "w", force_zip64=True) as writer:
+                with input_stream(name) as reader, archive.open(name, "w", force_zip64=True) as writer:
                     _copy_verified(reader, writer, checksum, actual_size, name)
                 expanded += actual_size
         pending.flush()
@@ -121,7 +131,8 @@ def unpack(path, destination, binding, deadline_check, registered):
         by_name = {}
         for m in members:
             name = relative(m.filename)
-            if (name in by_name or name.partition("/")[0] not in mounts
+            index = registered[0].get("benchmark_id") == "libero" and name == libero_inputs.INDEX
+            if (name in by_name or (name.partition("/")[0] not in mounts and not index)
                     or stat.S_IFMT(m.external_attr >> 16) not in {0, stat.S_IFREG} or m.flag_bits & 1
                     or m.compress_type not in {ZIP_STORED, ZIP_DEFLATED}):
                 raise ValueError("Native source member must be an ordinary registered file")
