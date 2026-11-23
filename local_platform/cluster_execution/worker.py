@@ -301,7 +301,7 @@ def run(envelope, *, handler_names, handler_runner, token, pod_uid, input_root, 
         invocation = resolve_references(payload["invocation"], inputs, output, runtime_root)
         localization={**inputs.provenance,"image_digest":envelope["image_digest"],"request_sha256":envelope["request_sha256"]}
         if payload.get("source_inputs"):
-            from local_platform.generation.robocasa_source_package import layout
+            from .artifact_store.source_layout import layout
             native_source = payload["source_inputs"]
             for area, path in layout(native_source["layout"]).items():
                 source_root = ordinary(input_root, "source/" + area)

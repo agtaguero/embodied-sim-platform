@@ -1,16 +1,4 @@
-from local_platform.cluster_execution.models import AttemptConflict
+"""Public admission errors shared with the durable queue."""
+from local_platform.execution_errors import AdmissionPaused, AttemptConflict, QueueFull, UploadTooLarge
 
-
-class QueueFull(AttemptConflict):
-    """A project or global queue has no remaining admission capacity."""
-    http_status = 429
-
-
-class AdmissionPaused(AttemptConflict):
-    """The selected project is unavailable for admission."""
-    http_status = 503
-
-
-class UploadTooLarge(AttemptConflict):
-    """A request exceeds the enrolled project's upload budget."""
-    http_status = 413
+__all__ = ["AdmissionPaused", "AttemptConflict", "QueueFull", "UploadTooLarge"]

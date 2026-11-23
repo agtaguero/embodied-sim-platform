@@ -70,7 +70,8 @@ def stage(envelope, control, root):
         used += _stage_area(control, root, "model", model["ref"], model["sha256"], payload, limit - used, deadline)
     source = payload.get("source_inputs")
     if source:
-        from local_platform.generation.robocasa_source_package import ARCHIVE, unpack
+        from .native_package import unpack
+        from .source_layout import ARCHIVE, registration
         if used + source["size_bytes"] + source["expanded_bytes"] >= limit:
             raise ValueError("Native source expansion exceeds the remaining Pod storage")
         _stage_area(control, root, "source-package", source["ref"], source["sha256"], payload, limit - used, deadline)
@@ -79,7 +80,7 @@ def stage(envelope, control, root):
             if time.monotonic() >= deadline:
                 raise TimeoutError("Startup deadline expired during native source expansion")
 
-        unpack(root / "source-package" / ARCHIVE, root / "source", source, check_time)
+        unpack(root / "source-package" / ARCHIVE, root / "source", source, check_time, registration(source["layout"]))
 
 
 def _stage_area(control, root, area, ref, checksum, payload, limit, deadline):

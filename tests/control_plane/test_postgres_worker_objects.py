@@ -169,6 +169,7 @@ def test_worker_object_inputs_and_publication_without_shared_controller_disk(
                 source_mounts = [m for m in pod["spec"]["containers"][0]["volumeMounts"]
                                  if m.get("subPath", "").startswith("source/")]
                 assert len(source_mounts) == 5 and all(m["readOnly"] for m in source_mounts)
+                assert pod["spec"]["initContainers"][0]["command"][-1] == "local_platform.cluster_execution.artifact_store.worker_io"
                 assert not any(m.get("subPath", "").startswith("source/")
                                for m in pod["spec"]["initContainers"][0]["volumeMounts"])
             else:

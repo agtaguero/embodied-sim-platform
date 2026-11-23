@@ -153,7 +153,7 @@ class ClusterProfile:
             parse_ref(self.model_artifact["ref"],"default")
         if self.source_artifact is not None:
             from .artifact_store.repository import parse_ref
-            from local_platform.generation.robocasa_source_package import layout
+            from .artifact_store.source_layout import layout
             binding = self.source_artifact
             if (not isinstance(binding, dict)
                     or set(binding) != {"ref", "sha256", "layout", "file_count", "expanded_bytes"}

@@ -115,7 +115,7 @@ class ClusterExecutor(AttemptProtocol):
             volume_specs.extend([{"name":"execution-inputs","emptyDir":dict(bound)},
                                  {"name":"execution-outputs","emptyDir":dict(bound)}])
             if envelope["payload"].get("source_inputs"):
-                from local_platform.generation.robocasa_source_package import layout
+                from .artifact_store.source_layout import layout
                 for area, path in layout(envelope["payload"]["source_inputs"]["layout"]).items():
                     mounts.append({"name":"execution-inputs", "mountPath":str(PurePosixPath(config.runtime_root) / path),
                                    "subPath":"source/" + area, "readOnly":True})

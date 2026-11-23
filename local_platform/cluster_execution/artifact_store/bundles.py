@@ -107,7 +107,7 @@ def validate_bundle(store, payload, storage_mib, model_artifact=None, source_art
         if "source_inputs" in payload:
             raise ValueError("The task cannot attach an unregistered native source")
         return validated
-    from local_platform.generation.robocasa_source_package import ARCHIVE
+    from .source_layout import ARCHIVE
     source = store.resolve("default", source_artifact["ref"])
     if source["sha256"] != source_artifact["sha256"] or [f["path"] for f in source["files"]] != [ARCHIVE]:
         raise ValueError("Native source differs from its registered archive revision")

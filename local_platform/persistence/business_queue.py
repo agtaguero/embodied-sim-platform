@@ -90,7 +90,7 @@ def admission_errors():
     """Preserve admission statuses for raw domain SQL and ledger transactions."""
     from fastapi import HTTPException
     from psycopg import Error
-    from local_platform.cluster_execution.ledger.errors import AdmissionPaused, QueueFull, UploadTooLarge
+    from local_platform.execution_errors import AdmissionPaused, QueueFull, UploadTooLarge
 
     try:
         yield

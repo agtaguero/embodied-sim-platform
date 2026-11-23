@@ -5,6 +5,7 @@ from zipfile import ZipFile
 import pytest
 
 from local_platform.generation import robocasa_source_package as package
+from local_platform.cluster_execution.artifact_store import source_layout
 from local_platform.native.content import digest
 from local_platform import robocasa_assets
 from local_platform.generation import robocasa_mimicgen_tasks_runtime as runtime
@@ -20,6 +21,7 @@ def miniature_source(tmp_path, monkeypatch):
             "prepared": {"path": preparation + "/prepared.hdf5"}}
     source = {"id": source_id}
     monkeypatch.setattr(package, "task_binding", lambda name: ({"source": source}, task))
+    monkeypatch.setattr(source_layout, "registration", lambda name: ({"source": source}, task))
     mounts = package.layout(binding)
 
     def put(name, raw):
@@ -43,6 +45,15 @@ def miniature_source(tmp_path, monkeypatch):
     archive = tmp_path / package.ARCHIVE
     bound = package.prepare(original, binding, archive)
     return original, archive, bound, task
+
+
+def test_pod_mounts_match_the_registered_native_reader():
+    name = "robocasa-mimicgen/OpenFridgeDrawer"
+    assert source_layout.registration(name) == runtime.task_binding("OpenFridgeDrawer")
+    assert source_layout.layout(name) == package.layout(name)
+    for invalid in ("unknown/OpenFridgeDrawer", "robocasa-mimicgen/../OpenFridgeDrawer"):
+        with pytest.raises(ValueError):
+            source_layout.layout(invalid)
 
 
 def test_registered_source_relocates_only_verified_bytes_and_preserves_its_pinned_manifest(tmp_path, monkeypatch):
