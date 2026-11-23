@@ -196,6 +196,20 @@ def stage_wheels(wheelhouse, requirements, destination):
             raise ValueError("Missing hash-verified wheel for " + spec)
 
 
+def locked_wheel_requirements(content):
+    lines = [
+        line.strip() for line in content.decode().replace("\\\n", " ").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    if not lines or any(
+        not re.fullmatch(
+            r"[A-Za-z0-9_.-]+(?:\[[A-Za-z0-9_,.-]+\])?==[\w.+!-]+(?:\s+--hash=sha256:[a-f0-9]{64})+", line
+        ) for line in lines
+    ):
+        raise ValueError("Native environments require exact, SHA-256 locked wheel requirements")
+    return lines
+
+
 def native_materials(descriptor, context, *, source_directory=None, wheelhouse=None):
     spec = json.loads(descriptor.read_text())
     if (
@@ -245,18 +259,7 @@ def native_materials(descriptor, context, *, source_directory=None, wheelhouse=N
             raise ValueError("Native environment lock differs from its declared digest")
         # Only ordinary exact pins and their approved hashes enter the dependency layer.
         # Source packages and CUDA runtimes can also be built upstream into a pinned base.
-        lines = [
-            s.strip()
-            for s in content.decode().replace("\\\n", " ").splitlines()
-            if s.strip() and not s.lstrip().startswith("#")
-        ]
-        if not lines or any(
-            not re.fullmatch(
-                r"[A-Za-z0-9_.-]+(?:\[[A-Za-z0-9_,.-]+\])?==[\w.+!-]+(?:\s+--hash=sha256:[a-f0-9]{64})+", s
-            )
-            for s in lines
-        ):
-            raise ValueError("Native environments require exact, SHA-256 locked wheel requirements")
+        lines = locked_wheel_requirements(content)
         if wheelhouse is not None:
             stage_wheels(wheelhouse, lines, materials / "wheels")
         if "pytorch_channel" in runtime and not re.fullmatch(r"cu[0-9]{3}|cpu", runtime["pytorch_channel"]):

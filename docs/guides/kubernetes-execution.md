@@ -282,6 +282,16 @@ ManiSkill 的锁定配方另含独立 CPython、CUDA PyTorch wheels、SAPIEN 图
 将已核对的官方 ManiSkill Git checkout 放在材料目录的 `ManiSkill/` 下。构建时从
 `maniskill-ppo-readme-example.v1` 读取上游提交和三个 PPO 源文件的摘要。可用
 `--wheelhouse` 指定完整的本地安装材料，每个 wheel 都需匹配锁定的 SHA-256。
+准备材料时使用与目标镜像相同 Python 版本和平台的解释器。可多次指定
+`--cache`，每个目录只需提供部分原始 wheel。缺项依次从国内 PyPI 镜像和
+PyPI 获取。清单登记专用 PyTorch 渠道时传入相同的 `--pytorch-channel`。
+每次执行都核对现有文件的摘要，输出逐包来源、大小和 SHA-256。
+
+```bash
+"$SIM_TARGET_PYTHON" scripts/dev/prepare_worker_wheels.py \
+  --lock "$SIM_NATIVE_LOCK" --cache "$SIM_PACKAGE_CACHE" \
+  --output "$SIM_NATIVE_WHEEL_DIR"
+```
 
 ```bash
 python3 scripts/dev/build_capability_image.py native --commit HEAD \

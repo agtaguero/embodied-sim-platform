@@ -16,6 +16,72 @@ ROOT = Path(__file__).resolve().parents[2]
 build = runpy.run_path(str(ROOT / "scripts/dev/build_capability_image.py"))
 
 
+def test_prepare_partial_wheelhouse_falls_back_and_rechecks_retained_wheels(tmp_path):
+    from io import BytesIO
+    from urllib.error import URLError
+    from scripts.dev import prepare_worker_wheels as materials
+
+    cache, out = tmp_path / "cache", tmp_path / "out"
+    cache.mkdir()
+    local = cache / "first-1.0-py3-none-any.whl"
+    local.write_bytes(b"registered first")
+    second = b"registered second"
+    lock = tmp_path / "wheels.lock"
+    lock.write_text("first==1.0 --hash=sha256:" + sha256(local.read_bytes()).hexdigest()
+                    + "\nsecond==2.0 --hash=sha256:" + sha256(second).hexdigest())
+    archive = "second-2.0-py3-none-any.whl"
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        if url.startswith(materials.MIRROR):
+            raise URLError("missing")
+        if url == materials.PYPI + "second/":
+            response = BytesIO(f'<a href="{archive}">{archive}</a>'.encode())
+            response.geturl = lambda: url
+            return response
+        assert url == materials.PYPI + "second/" + archive
+        return BytesIO(second)
+
+    rows = materials.prepare(lock, [cache], out, opener=fetch)
+    assert [r["source"] for r in rows] == ["cache", "pypi"]
+    assert calls == [materials.MIRROR + "second/", materials.PYPI + "second/", materials.PYPI + "second/" + archive]
+    calls.clear()
+    assert all(row["source"] == "wheelhouse" for row in materials.prepare(lock, [], out, opener=fetch))
+    assert not calls
+
+    (out / archive).write_bytes(b"wrong")
+    with pytest.raises(ValueError, match="already contains different bytes"):
+        materials.prepare(lock, [cache], out, opener=fetch)
+    assert (out / archive).read_bytes() == b"wrong"
+
+
+def test_prepare_preserves_pytorch_variant_and_rejects_changed_download(tmp_path):
+    from io import BytesIO
+    from scripts.dev import prepare_worker_wheels as materials
+
+    wheel = "torch-2.7.1+cu126-py3-none-any.whl"
+    lock = tmp_path / "wheels.lock"
+    lock.write_text("torch==2.7.1+cu126 --hash=sha256:" + sha256(b"registered").hexdigest())
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    (cache / "torch-2.7.1+cpu-py3-none-any.whl").write_bytes(b"registered")
+    indexes = []
+
+    def fetch(url):
+        if url.endswith("/"):
+            indexes.append(url)
+            data = BytesIO(f'<a href="{wheel}">GPU</a>'.encode())
+            data.geturl = lambda: url
+            return data
+        return BytesIO(b"different digest")
+
+    with pytest.raises(ValueError, match="failed its locked SHA-256"):
+        materials.prepare(lock, [cache], tmp_path / "output", pytorch_channel="cu126", opener=fetch)
+    assert indexes == ["https://download.pytorch.org/whl/cu126/torch/"]
+    assert not list((tmp_path / "output").iterdir())
+
+
 def test_archive_keeps_image_source_readable_under_private_build_umask(tmp_path):
     private = tmp_path / "private"
     private.mkdir(mode=0o700)
