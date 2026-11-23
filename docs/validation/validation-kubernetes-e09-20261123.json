@@ -168,7 +168,8 @@
   "diagnostics": [
     "The API server rejected a Pod preemption override without a compatible PriorityClass and rejected ephemeral-storage in a PriorityClass-scoped quota. The revised chart and profile passed server dry-run and real install.",
     "The first full run on the committed chart exposed a duplicate version in Chart.yaml (9407 passed, 1 failed, 1 dedicated environment skip). Removed the optional Helm appVersion and preserved the canonical application version source.",
-    "The initial rolling verifier requested the result from the task summary. The public attempt detail and cold download then verified the original successful task."
+    "The initial rolling verifier requested the result from the task summary. The public attempt detail and cold download then verified the original successful task.",
+    "Locally reproduced ESRCH with a held process-stat descriptor and a synchronously reaped real child. The added deterministic regression failed before the observer fix. The observer now handles both Linux process-disappearance errors."
   ],
   "previous_integrations": {
     "e07_main": "1730d355511bd3d5f29d07182e9addee2d89e685",
@@ -176,9 +177,34 @@
     "e07_ci_conclusion": "success",
     "e08_main": "47af9efbe5c4c388a5c64a931a5aeae8f764861e",
     "e08_postmerge": "9401 passed, 1 dedicated environment skip, 3 warnings in 870.05s",
-    "e08_ci": "https://github.com/agtaguero/embodied-sim-platform/actions/runs/45127037533"
+    "e08_ci": "https://github.com/agtaguero/embodied-sim-platform/actions/runs/45127037533",
+    "e08_ci_first_attempt": {
+      "conclusion": "failure",
+      "software": {
+        "failed": 1,
+        "passed": 9282,
+        "skipped": 97,
+        "deselected": 22
+      },
+      "failure": "A real external helper was reaped between opening its Linux /proc stat file and reading it. The test observer surfaced ESRCH. The test helper predates the fixed prerelease."
+    }
   },
   "outside_this_verification": [
     "Target GPU qualification, physical multi-node failure domains, production storage and rollout, and external registry publication."
-  ]
+  ],
+  "checks_after_chart_version_fix": {
+    "command": "python -B -m pytest -q -rs tests",
+    "passed": 9408,
+    "skipped": 1,
+    "warnings": 3,
+    "seconds": 953.05,
+    "dedicated_libero_passed": 2
+  },
+  "procfs_regression": {
+    "command": "python -B -m pytest -q tests/models/test_external_policy_sessions.py tests/models/test_external_host_capacity.py",
+    "before": "Real child exited between opening and reading /proc/<pid>/stat; deterministic regression failed with ESRCH.",
+    "first_module_run": "48 passed, 1 unrelated renewal timing failure (0.958 s versus 0.5 s) during a large native image export.",
+    "targeted_recheck": "4 passed with the original timing limit and both host-restart parameters.",
+    "complete_recheck": "49 passed, 1 warning in 54.54 seconds; original timing limit preserved."
+  }
 }

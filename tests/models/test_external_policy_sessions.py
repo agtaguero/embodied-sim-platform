@@ -359,8 +359,23 @@ def test_model_mismatch_worker_failure_and_state_directory_ownership(serve, tmp_
 def process_running(pid):
     try:
         return Path(f'/proc/{pid}/stat').read_text().split()[2] != 'Z'
-    except FileNotFoundError:
+    except (FileNotFoundError, ProcessLookupError):
         return False
+
+
+def test_reaped_child_disappears_between_proc_open_and_read(monkeypatch):
+    with subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.buffer.read(1)"],
+                          stdin=subprocess.PIPE) as child:
+        path = Path(f"/proc/{child.pid}/stat")
+
+        def read_after_exit(target):
+            assert target == path
+            with target.open() as status:
+                child.communicate(input=b"x", timeout=5)
+                return status.read()
+
+        monkeypatch.setattr(Path, "read_text", read_after_exit)
+        assert not process_running(child.pid)
 
 
 def test_crashed_host_kills_child_and_restart_never_adopts_stale_epoch(tmp_path, monkeypatch):
