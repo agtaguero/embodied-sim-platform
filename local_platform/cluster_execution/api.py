@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi import Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from .models import AttemptConflict, AttemptFenced, ClusterUnavailable
+from .models import AttemptConflict, AttemptFenced, ClusterUnavailable, ObservationPending, PodAlreadyBound
 from .ledger.errors import AdmissionPaused, QueueFull
 
 
@@ -41,47 +41,39 @@ class TaskCommand(BaseModel):
     expected_revision: int = Field(ge=1, strict=True)
 
 
-def mount_cluster_execution_api(app, service, *, history_credential=None):
-    def available():
-        if service is None:
-            raise HTTPException(503, '尚未配置 Kubernetes 资源池')
-        return service
+def invoke(call, *args, internal=False, **kwargs):
+    try:
+        return call(*args, **kwargs)
+    except ObservationPending as exc:
+        raise HTTPException(425, str(exc), headers={"Retry-After": "1"}) from exc
+    except QueueFull as exc:
+        raise HTTPException(429, str(exc)) from exc
+    except AdmissionPaused as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except PodAlreadyBound as exc:
+        raise HTTPException(409 if internal else 403, str(exc)) from exc
+    except AttemptFenced as exc:
+        raise HTTPException(403, str(exc)) from exc
+    except AttemptConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ClusterUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(404, '跨节点执行不存在') from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
-    def invoke(call, *args, **kwargs):
-        try:
-            return call(*args, **kwargs)
-        except QueueFull as exc:
-            raise HTTPException(429, str(exc)) from exc
-        except AdmissionPaused as exc:
-            raise HTTPException(503, str(exc)) from exc
-        except AttemptFenced as exc:
-            raise HTTPException(403, str(exc)) from exc
-        except AttemptConflict as exc:
-            raise HTTPException(409, str(exc)) from exc
-        except ClusterUnavailable as exc:
-            raise HTTPException(503, str(exc)) from exc
-        except KeyError as exc:
-            raise HTTPException(404, '跨节点执行不存在') from exc
-        except ValueError as exc:
-            raise HTTPException(422, str(exc)) from exc
+def identity(body, authorization):
+    if not authorization or not authorization.startswith('Bearer ') or not authorization[7:]:
+        raise HTTPException(401, 'Worker bearer token required')
+    return {'fencing_token': body.fencing_token, 'pod_uid': body.pod_uid, 'token': authorization[7:]}
 
-    def identity(body, authorization):
-        if not authorization or not authorization.startswith('Bearer ') or not authorization[7:]:
-            raise HTTPException(401, 'Worker bearer token required')
-        return {'fencing_token': body.fencing_token, 'pod_uid': body.pod_uid, 'token': authorization[7:]}
 
-    def task_store():
-        store = available().executor.store
-        if not hasattr(store, "unit_of_work"):
-            raise HTTPException(503, "任务事务库尚未配置")
-        return store
-
+def mount_versioned_tasks(app, task_store, freeze, *, orchestrated_stop=False):
     @app.post('/api/v2/tasks', status_code=202)
     def versioned_submit(body: TaskCreate, idempotency_key: str = Header(min_length=1, max_length=128)):
         store = task_store()
-        cluster = available()
-        profile = invoke(cluster.profile_for, body.handler, route=body.scope)
-        request = invoke(cluster.executor.frozen_request, handler=body.handler, payload=body.payload, profile_id=profile.id)
+        request = invoke(freeze, body)
         return invoke(store.accept_task, body.scope, body.run_id, idempotency_key, request)
 
     @app.get('/api/v2/tasks/{task_id}')
@@ -91,7 +83,51 @@ def mount_cluster_execution_api(app, service, *, history_credential=None):
     @app.post('/api/v2/tasks/{task_id}/cancel', status_code=202)
     def versioned_cancel(task_id: UUID, body: TaskCommand, idempotency_key: str = Header(min_length=1, max_length=128)):
         return invoke(task_store().request_cancel, str(task_id), project="default", actor="team",
-                      key=idempotency_key, expected_revision=body.expected_revision)
+                      key=idempotency_key, expected_revision=body.expected_revision, orchestrated_stop=orchestrated_stop)
+
+
+def mount_worker_callbacks(app, prefix, callbacks, *, internal=False):
+    grant = "grant" if internal else "start"
+    complete = "complete" if internal else "result"
+
+    def reply(call, attempt_id, body, authorization, **fields):
+        value = invoke(call, attempt_id, internal=internal, **identity(body, authorization), **fields)
+        if not internal:
+            return value
+        return {key: value[key] for key in ("accepted", "attempt_id", "fencing_token", "pod_uid",
+                "worker_lease", "cancelled", "candidate_receipt") if key in value}
+
+    @app.post(prefix + '/{attempt_id}/' + grant)
+    def start(attempt_id: str, body: WorkerStart, authorization: str | None = Header(default=None)):
+        return reply(callbacks().start_worker, attempt_id, body, authorization, evidence=body.evidence)
+
+    @app.post(prefix + '/{attempt_id}/heartbeat')
+    def heartbeat(attempt_id: str, body: WorkerHeartbeat, authorization: str | None = Header(default=None)):
+        return reply(callbacks().heartbeat, attempt_id, body, authorization, evidence=body.evidence)
+
+    @app.post(prefix + '/{attempt_id}/' + complete)
+    def result(attempt_id: str, body: WorkerResult, authorization: str | None = Header(default=None)):
+        return reply(callbacks().publish, attempt_id, body, authorization, result=body.result)
+
+
+def mount_cluster_execution_api(app, service, *, history_credential=None):
+    def available():
+        if service is None:
+            raise HTTPException(503, '尚未配置 Kubernetes 资源池')
+        return service
+
+    def task_store():
+        store = available().executor.store
+        if not hasattr(store, "unit_of_work"):
+            raise HTTPException(503, "任务事务库尚未配置")
+        return store
+
+    def freeze(body):
+        cluster = available()
+        profile = cluster.profile_for(body.handler, route=body.scope)
+        return cluster.executor.frozen_request(handler=body.handler, payload=body.payload, profile_id=profile.id)
+
+    mount_versioned_tasks(app, task_store, freeze)
 
     @app.get('/api/cluster-execution')
     def snapshot():
@@ -112,15 +148,4 @@ def mount_cluster_execution_api(app, service, *, history_credential=None):
     def cancel(attempt_id: str):
         return invoke(available().executor.cancel, attempt_id)
 
-    @app.post('/api/cluster-execution/attempts/{attempt_id}/start')
-    def start(attempt_id: str, body: WorkerStart, authorization: str | None = Header(default=None)):
-        return invoke(available().executor.start_worker, attempt_id,
-                      **identity(body, authorization), evidence=body.evidence)
-
-    @app.post('/api/cluster-execution/attempts/{attempt_id}/heartbeat')
-    def heartbeat(attempt_id: str, body: WorkerHeartbeat, authorization: str | None = Header(default=None)):
-        return invoke(available().executor.heartbeat, attempt_id, **identity(body, authorization), evidence=body.evidence)
-
-    @app.post('/api/cluster-execution/attempts/{attempt_id}/result')
-    def result(attempt_id: str, body: WorkerResult, authorization: str | None = Header(default=None)):
-        return invoke(available().executor.publish, attempt_id, **identity(body, authorization), result=body.result)
+    mount_worker_callbacks(app, '/api/cluster-execution/attempts', lambda: available().executor)

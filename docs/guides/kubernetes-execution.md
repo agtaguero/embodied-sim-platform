@@ -87,6 +87,26 @@ profile，并将对应 `generation.<provider>` route 指向其真实镜像。资
 capture；这些单阶段 handler 便于同镜像调用，不产生完整模型资格。只有
 `service.model_qualification` 完成全部阶段并被控制面登记后，模型才获得执行授权。
 
+## 独立 API 与编排器
+
+独立入口共用已完成迁移的 PostgreSQL 权威库。API 提供任务提交、状态、取消、Run 历史与日志查询，以及内部 worker 回调。单实例入口继续支持现有领域工作流。切换入口前排空旧控制器；同库的新旧编排器争用同一个数据库调度锁。
+
+管理员使用迁移身份为预置的 API 数据库角色授予所需权限。API 只挂该角色的连接文件、所有 API 副本共用的平台认证 Secret、TLS 证书和公开的 profile 配置。API ServiceAccount 关闭自动挂载。编排器单独挂运行库连接文件、attempt 签发密钥及自己的 ServiceAccount；业务 Pod 只获得当前 attempt 的令牌。
+
+```bash
+python -m local_platform.persistence.access --credential-file "$MIGRATION_DSN_FILE" --api-role sim_platform_api
+python -m uvicorn local_platform.app.split_api:create_api --factory --host 0.0.0.0 --port 8443 \
+  --ssl-certfile /etc/sim-platform/tls/tls.crt --ssl-keyfile /etc/sim-platform/tls/tls.key
+```
+
+API 的配置使用 `SIM_PLATFORM_DATABASE_CREDENTIAL_FILE`、`SIM_PLATFORM_AUTH_TOKEN`、`SIM_PLATFORM_CLUSTER_CONFIG`、`SIM_PLATFORM_DATA`。`/livez` 检查进程，`/readyz` 检查数据库及其接单状态。编排器使用独立命令，同时需要 `SIM_PLATFORM_ATTEMPT_CREDENTIAL_FILE`，开启进程前先配置可读写的测试或部署输入及输出卷。
+
+```bash
+python -m local_platform.app.orchestrator
+```
+
+将 `callback_url` 配为 API Service 的 HTTPS 地址并以 `/internal/v1` 结尾。私有签发机构可通过 `callback_ca_config_map` 指定含 `ca.crt` 的 ConfigMap。外部入口仅转发公开的 `/api` 路径。worker 在 `/internal/v1/attempts/{attempt_id}/grant` 提交启动证据，获得授权后才执行冻结的调用；心跳和候选结果分别提交给同一前缀的 `/heartbeat`、`/complete`。API 只有在编排器登记了通过所有权、Pod 规格、资源和 profile 检查的有效观察后才发放执行租约。等待首次观察时返回 HTTP 425 和 `POD_NOT_VERIFIED`。
+
 ## 资源与隔离
 
 CPU、memory、ephemeral-storage 的 requests 与 limits 相等。CPU/RAM 在 worker 启动前

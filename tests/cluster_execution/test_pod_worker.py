@@ -178,3 +178,33 @@ def test_v2_worker_checks_the_bound_data_before_invoking_handler(tmp_path, monke
     assert result["status"] == ("failed" if changed else "succeeded")
     if changed:
         assert "Input content differs" in json.loads((Path(result["output_directory"]) / "attempt-result.json").read_bytes())["error"]
+def test_internal_grant_retries_only_a_confirmed_missing_observation(monkeypatch):
+    import io
+    from urllib.error import HTTPError
+    from local_platform.cluster_execution import worker
+
+    monkeypatch.setenv("SIM_PLATFORM_BOOTSTRAP_WAIT_SECONDS", "5")
+    grant = worker.ControlClient(
+        {"callback_url":"https://api.example/internal/v1","attempt_id":"attempt-probe","fencing_token":1},
+        "fixture-bearer-credential", "pod-1")
+    calls = []
+
+    def not_verified(request, **kwargs):
+        calls.append(request.full_url)
+        if len(calls) == 1:
+            raise HTTPError(request.full_url, 425, "Too early", {}, io.BytesIO(b'{"detail":"POD_NOT_VERIFIED"}'))
+        return io.BytesIO(b'{"accepted":true}')
+
+    monkeypatch.setattr(worker, "urlopen", not_verified)
+    monkeypatch.setattr(worker.time, "sleep", lambda _: None)
+    assert grant.call("start", evidence={})["accepted"]
+    assert calls == ["https://api.example/internal/v1/attempts/attempt-probe/grant"] * 2
+
+    def denied(request, **kwargs):
+        calls.append(request.full_url)
+        raise HTTPError(request.full_url, 403, "Fenced", {}, io.BytesIO(b'{"detail":"ATTEMPT_FENCED"}'))
+
+    monkeypatch.setattr(worker, "urlopen", denied)
+    with pytest.raises(HTTPError) as failure:
+        grant.call("start", evidence={})
+    assert failure.value.code == 403 and len(calls) == 3

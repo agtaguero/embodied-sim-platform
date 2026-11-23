@@ -13,15 +13,28 @@ from .robocasa_evidence import robocasa_video_response
 from .robocasa_observations import observations
 
 
-def mount_runs_api(app, manager):
+def mount_run_queries(app, store, directory):
     @app.get("/api/runs")
     def runs(page: int = Query(default=1, ge=1), page_size: int = Query(default=200, ge=1, le=200),
              status: Literal["all", "queued", "running", "succeeded", "failed", "cancelled"] = "all",
              query: str = Query(default="", max_length=300)):
-        records = manager.store.page(page, page_size, status, query)
-        root = manager.directory / "runs"
+        records = store().page(page, page_size, status, query)
+        root = directory / "runs"
         return {**records, "items": [present_native_run(row, root) for row in records["items"]]}
 
+
+    @app.get("/api/runs/{run_id}")
+    def run(run_id: str):
+        return present_run(store().get(run_id), directory / "runs")
+
+
+    @app.get("/api/runs/{run_id}/logs")
+    def logs(run_id: str, cursor: int = 0):
+        return store().logs(run_id, cursor)
+
+
+def mount_runs_api(app, manager):
+    mount_run_queries(app, lambda: manager.store, manager.directory)
 
     @app.post("/api/runs", status_code=202)
     def submit(spec: RunCreate, idempotency_key: str | None = Header(default=None)):
@@ -30,19 +43,9 @@ def mount_runs_api(app, manager):
         return manager.submit(spec, idempotency_key)
 
 
-    @app.get("/api/runs/{run_id}")
-    def run(run_id: str):
-        return present_run(manager.store.get(run_id), manager.directory / "runs")
-
-
     @app.delete("/api/runs/{run_id}")
     def delete_run(run_id: str):
         return manager.delete(run_id)
-
-
-    @app.get("/api/runs/{run_id}/logs")
-    def logs(run_id: str, cursor: int = 0):
-        return manager.store.logs(run_id, cursor)
 
 
     @app.post("/api/runs/{run_id}/cancel")

@@ -9,11 +9,12 @@ import ssl
 import threading
 import time
 from urllib.parse import urlsplit
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from .artifacts import (BUNDLE_SCHEMA, PAYLOAD_SCHEMA, bundle_inputs, canonical, file_identity, identifier, localize_inputs, ordinary,
                         prepare_output, relative, resolve_references, seal_outputs)
-from .models import MAX_DOCUMENT_BYTES, validate_envelope
+from .models import MAX_DOCUMENT_BYTES, internal_callbacks, validate_envelope
 from .pod import child_environment as handler_environment, reap_descendants
 
 
@@ -97,7 +98,12 @@ class ControlClient:
         if (parsed.scheme not in {"https", "http"} or not parsed.hostname or parsed.username or parsed.password
                 or parsed.query or parsed.fragment):
             raise ValueError("Invalid controller callback URL")
-        self.url = url + "/api/cluster-execution/attempts/" + envelope["attempt_id"]
+        self.internal = internal_callbacks(url)
+        route = "/attempts/" if self.internal else "/api/cluster-execution/attempts/"
+        self.url = url + route + envelope["attempt_id"]
+        self.bootstrap_wait = int(os.environ["SIM_PLATFORM_BOOTSTRAP_WAIT_SECONDS"]) if self.internal else 0
+        if self.internal and not 1 <= self.bootstrap_wait <= 3600:
+            raise ValueError("Invalid configured worker startup deadline")
         self.token, self.pod_uid, self.fencing_token = token, pod_uid, envelope["fencing_token"]
         ca_file = os.environ.get("SIM_PLATFORM_CONTROLLER_CA")
         self.ssl_context = ssl.create_default_context(cafile=ca_file)
@@ -106,12 +112,25 @@ class ControlClient:
         if operation not in {"start", "heartbeat", "result"}:
             raise ValueError("Unknown controller operation")
         payload = {"fencing_token": self.fencing_token, "pod_uid": self.pod_uid, **fields}
-        request = Request(self.url + "/" + operation, data=canonical(payload), method="POST",
+        endpoint = {"start": "grant", "result": "complete"}.get(operation, operation) if self.internal else operation
+        request = Request(self.url + "/" + endpoint, data=canonical(payload), method="POST",
             headers={"Authorization": "Bearer " + self.token, "Content-Type": "application/json"})
-        # No retry: a failed start must never launch work; a failed heartbeat
-        # revokes local permission and an ambiguous result is reconciled remotely.
-        with urlopen(request, timeout=10, context=self.ssl_context) as response:
-            body = response.read(MAX_DOCUMENT_BYTES + 1)
+        deadline = time.monotonic() + self.bootstrap_wait
+        while True:
+            try:
+                with urlopen(request, timeout=10, context=self.ssl_context) as response:
+                    body = response.read(MAX_DOCUMENT_BYTES + 1)
+                break
+            except HTTPError as exc:
+                with exc:
+                    if not self.internal or operation != "start" or exc.code != 425:
+                        raise
+                    if json.loads(exc.read(512)) != {"detail": "POD_NOT_VERIFIED"}:
+                        raise
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError("Worker startup expired before the Pod was verified") from exc
+                time.sleep(min(1, remaining))
         if len(body) > MAX_DOCUMENT_BYTES:
             raise ValueError("Controller response exceeds its budget")
         value = json.loads(body)

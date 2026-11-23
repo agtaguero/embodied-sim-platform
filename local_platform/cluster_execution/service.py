@@ -49,6 +49,9 @@ class ClusterService:
             raise RuntimeError('Cluster model adapters must be attached before reconciliation starts')
         if self.thread is not None:
             raise RuntimeError('Cluster reconciliation already started')
+        claim = getattr(self.executor.store, "claim_scheduler", None)
+        if claim is not None:
+            claim()
         self.thread = threading.Thread(target=self._reconcile, name='cluster-reconciliation', daemon=True)
         self.thread.start()
 

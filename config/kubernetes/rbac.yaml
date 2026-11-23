@@ -12,6 +12,19 @@ metadata:
 apiVersion: v1
 kind: ServiceAccount
 metadata:
+  name: sim-platform-api
+  namespace: sim-platform
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sim-platform-orchestrator
+  namespace: sim-platform
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
   name: sim-platform-worker
   namespace: sim-platform
 automountServiceAccountToken: false
@@ -36,6 +49,9 @@ metadata:
   namespace: sim-platform
 subjects:
   - kind: ServiceAccount
+    name: sim-platform-orchestrator
+    namespace: sim-platform
+  - kind: ServiceAccount
     name: sim-platform-controller
     namespace: sim-platform
 roleRef:
@@ -57,6 +73,9 @@ kind: ClusterRoleBinding
 metadata:
   name: sim-platform-node-inventory
 subjects:
+  - kind: ServiceAccount
+    name: sim-platform-orchestrator
+    namespace: sim-platform
   - kind: ServiceAccount
     name: sim-platform-controller
     namespace: sim-platform

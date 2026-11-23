@@ -47,8 +47,8 @@ class PostgresAttemptDatabase:
 
     def __init__(self, credential, worker_credential):
         self.lock = threading.RLock()
-        self._signing_key = Path(worker_credential).read_bytes()
-        if len(self._signing_key) < 32:
+        self._signing_key = Path(worker_credential).read_bytes() if worker_credential is not None else None
+        if self._signing_key is not None and len(self._signing_key) < 32:
             raise ValueError("Attempt credential key requires at least 32 bytes")
         self.connection = connect(credential, row_factory=ledger_rows)
         try:
@@ -108,6 +108,8 @@ class PostgresAttemptDatabase:
         return None  # Other database sessions may have committed since the last read.
 
     def issue_token(self, attempt_id):
+        if self._signing_key is None:
+            raise AttemptFenced("Only the orchestrator can issue an attempt credential")
         token = hmac.new(
             self._signing_key, b"sim-platform-worker-v1\0" + attempt_id.encode(), hashlib.sha256
         ).hexdigest()

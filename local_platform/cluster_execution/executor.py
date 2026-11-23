@@ -12,8 +12,9 @@ import time
 from local_platform.execution_capacity.resources import Resources
 from .kubernetes import KubernetesClient, KubernetesTransportUnavailable
 from .models import (JOB_FINALIZER, POD_FINALIZER, AttemptConflict, AttemptFenced,
-                     ClusterUnavailable, canonical_json)
+                     ClusterUnavailable, canonical_json, internal_callbacks)
 from .store import AttemptStore
+from .protocol import AttemptProtocol
 
 
 def _quantity(value):
@@ -47,11 +48,14 @@ def _resources(envelope):
     return {"requests": dict(value), "limits": dict(value)}
 
 
-class ClusterExecutor:
+class ClusterExecutor(AttemptProtocol):
     def __init__(self, store: AttemptStore, client: KubernetesClient, configuration):
         if client.namespace != configuration.namespace:
             raise ValueError("Kubernetes client and execution configuration namespaces differ")
-        self.store, self.client, self.configuration = store, client, configuration
+        if internal_callbacks(configuration.callback_url) and not hasattr(store, "invalidate_absent_pods"):
+            raise ValueError("The internal worker protocol requires the PostgreSQL authority")
+        super().__init__(store, configuration)
+        self.client = client
         self.lock = threading.RLock()
 
     @classmethod
@@ -67,24 +71,6 @@ class ClusterExecutor:
         """Stop observing; durable remote attempts are preserved across restarts."""
         self.client.close()
         self.store.close()
-
-    def _profile(self, profile_id):
-        try:
-            return self.configuration.profiles[profile_id]
-        except KeyError as exc:
-            raise ValueError("Execution profile is not in the administrator's trusted registry") from exc
-
-    def resolve_profile(self, route, handler):
-        profile_id = self.configuration.routes.get(route, self.configuration.routes.get(handler))
-        if profile_id is not None:
-            profile = self._profile(profile_id)
-            if handler not in profile.handlers:
-                raise ValueError("Configured execution route does not authorize this handler")
-            return profile
-        matches = [profile for profile in self.configuration.profiles.values() if handler in profile.handlers]
-        if len(matches) != 1:
-            raise ValueError("Execution route requires an unambiguous trusted profile mapping")
-        return matches[0]
 
     def _attempt_profile(self, attempt):
         profile = self._profile(attempt["envelope"]["profile_id"])
@@ -162,6 +148,13 @@ class ClusterExecutor:
             {"name": "SIM_PLATFORM_RUNTIME_ROOT", "value": config.runtime_root},
             {"name": "PYTHONDONTWRITEBYTECODE", "value": "1"},
             {"name": "PYTHONUNBUFFERED", "value": "1"}]
+        if internal_callbacks(envelope["callback_url"]):
+            environment.append({"name": "SIM_PLATFORM_BOOTSTRAP_WAIT_SECONDS", "value": str(config.startup_seconds)})
+        if config.callback_ca_config_map:
+            volume_specs.append({"name": "callback-ca", "configMap": {"name": config.callback_ca_config_map,
+                                 "items": [{"key": "ca.crt", "path": "ca.crt"}]}})
+            mounts.append({"name": "callback-ca", "mountPath": "/var/run/sim-platform-trust", "readOnly": True})
+            environment.append({"name": "SIM_PLATFORM_CONTROLLER_CA", "value": "/var/run/sim-platform-trust/ca.crt"})
         if requirements.gpu_count:
             environment.append({"name": "NVIDIA_DRIVER_CAPABILITIES", "value": "compute,utility,graphics,display"})
         else:
@@ -258,47 +251,6 @@ class ClusterExecutor:
                     or labels.get("nvidia.com/gpu.sharing-strategy") not in {None, "none", "exclusive"}
                     or labels.get("nvidia.com/mig.strategy") not in {None, "none"}):
                 raise ClusterUnavailable("GPU class exposes shared, heterogeneous or insufficient devices")
-
-    def frozen_request(self, *, handler, payload, profile_id):
-        profile = self._profile(profile_id)
-        if handler not in profile.handlers:
-            raise ValueError("Handler is not authorized by the trusted execution profile")
-        if handler == "service.model_qualification":
-            payload = json.loads(canonical_json(payload))
-            invocation = payload.get("invocation", {})
-            if not isinstance(invocation, dict):
-                raise ValueError("Model qualification requires an invocation object")
-            settings = profile.qualification.get(invocation.get("kind"))
-            if settings is None:
-                raise ValueError("Model family has no administrator-owned qualification configuration")
-            if "settings" in invocation and invocation["settings"] != settings:
-                raise ValueError("Requests cannot replace image-owned model qualification settings")
-            invocation["settings"] = settings
-        if handler == "service.external_validation":
-            payload = json.loads(canonical_json(payload))
-            invocation = payload.get("invocation", {})
-            if not isinstance(invocation, dict):
-                raise ValueError("External validation requires an invocation object")
-            settings = profile.external_host
-            if settings is None:
-                raise ValueError("External model host has no administrator-owned image configuration")
-            if "settings" in invocation and invocation["settings"] != settings:
-                raise ValueError("Requests cannot replace image-owned external model host settings")
-            invocation["settings"] = settings
-        if (handler in {"service.evaluation", "service.evaluation_preflight", "service.resource_evaluation",
-                        "service.resource_evaluation_preflight"}
-                and isinstance(payload, dict) and isinstance(payload.get("invocation"), dict)
-                and "external_file" in payload["invocation"]):
-            payload = json.loads(canonical_json(payload))
-            invocation, settings = payload["invocation"], profile.external_host
-            if settings is None:
-                raise ValueError("Managed external evaluation requires administrator-owned host settings")
-            if "external_settings" in invocation and invocation["external_settings"] != settings:
-                raise ValueError("Requests cannot replace image-owned managed evaluation host settings")
-            invocation["external_settings"] = settings
-        return {"profile_id": profile.id, "profile_sha256": profile.sha256, "image_digest": profile.image,
-                   "handler": handler, "payload": payload, "requirements": profile.resources.to_dict(),
-                   "callback_url": self.configuration.callback_url.rstrip("/"), "deadline_seconds": profile.wall_seconds}
 
     def submit(self, scope, run_id, *, handler, payload, profile_id, retry=False):
         request = self.frozen_request(handler=handler, payload=payload, profile_id=profile_id)
@@ -399,36 +351,6 @@ class ClusterExecutor:
                     _quantity(values[key]) != _quantity(value) for key, value in expected[kind].items()):
                 raise AttemptFenced("Worker Pod resources differ from its complete frozen reservation")
 
-    @staticmethod
-    def _validate_evidence(attempt, evidence):
-        if not isinstance(evidence, dict) or evidence.get("schema") != "sim-platform-bootstrap.v1":
-            raise AttemptFenced("Worker supplied no current resource bootstrap evidence")
-        requirements = Resources.from_dict(attempt["envelope"]["requirements"])
-        def numeric(key):
-            value = evidence.get(key)
-            if type(value) not in {int, float} or not 0 < value < float("inf"):
-                raise AttemptFenced("Worker resource bound is missing or non-finite: " + key)
-            return value
-        if (numeric("cpu_slots") < requirements.cpu_slots
-                or not requirements.cpu_slots <= numeric("cpu_quota_slots") <= requirements.cpu_slots + .001
-                or not requirements.memory_mib <= numeric("memory_limit_mib") <= requirements.memory_mib + 1):
-            raise AttemptFenced("Worker cgroup CPU/RAM bounds differ from the reserved profile")
-        if evidence.get("image_digest") != attempt["envelope"]["image_digest"]:
-            raise AttemptFenced("Worker image identity differs from the frozen execution profile")
-        devices, visible = evidence.get("gpu_devices"), evidence.get("cuda_visible_uuids")
-        if not isinstance(devices, list) or not isinstance(visible, list) or len(devices) != requirements.gpu_count:
-            raise AttemptFenced("Worker device count differs from its whole-GPU reservation")
-        if not requirements.gpu_count:
-            if visible:
-                raise AttemptFenced("CPU worker unexpectedly exposes CUDA devices")
-        else:
-            device = devices[0]
-            if (not isinstance(device, dict) or not isinstance(device.get("uuid"), str)
-                    or not device["uuid"].startswith("GPU-") or visible != [device["uuid"]]
-                    or any(type(device.get(key)) is not int or device[key] < requirements.gpu_memory_mib
-                           for key in ("memory_total_mib", "memory_free_mib"))):
-                raise AttemptFenced("Assigned GPU has insufficient VRAM or inconsistent visible identity")
-
     def start_worker(self, attempt_id, *, fencing_token, pod_uid, token, evidence):
         with self.lock:
             attempt = self.store.authenticate(attempt_id, fencing_token=fencing_token, token=token)
@@ -441,41 +363,35 @@ class ClusterExecutor:
             if len(matches) != 1 or matches[0]["metadata"].get("deletionTimestamp"):
                 raise AttemptFenced("Worker Pod UID is not a live child of this attempt")
             pod = matches[0]
-            if (pod.get("status", {}).get("phase") not in {"Pending", "Running"}
-                    or not pod.get("spec", {}).get("nodeName")):
+            if not self._assigned(pod):
                 raise AttemptFenced("Only an assigned live Kubernetes Pod may start an execution attempt")
             # Container startup can reach this callback before the kubelet's
             # asynchronous Running status update. The assigned Pod UID, immutable
             # spec and measured cgroup bounds establish its startup authority.
             self._validate_pod_spec(attempt, pod)
             self._validate_gpu_nodes(self._attempt_profile(attempt))
-            self._validate_evidence(attempt, evidence)
-            self.store.observe_pod(attempt_id, pod)
-            result = self.store.start_worker(attempt_id, fencing_token=fencing_token, pod_uid=pod_uid,
-                                            token=token, evidence=evidence)
-            return {**result, "accepted": True}
+            self.store.observe_pod(attempt_id, pod, eligible=True)
+            return super().start_worker(attempt_id, fencing_token=fencing_token, pod_uid=pod_uid,
+                                        token=token, evidence=evidence)
 
-    def heartbeat(self, attempt_id, *, fencing_token, pod_uid, token, evidence=None):
-        if isinstance(evidence, dict) and "qualification" in evidence:
-            attempt = self.store.authenticate(attempt_id, fencing_token=fencing_token, pod_uid=pod_uid, token=token)
-            proof = evidence["qualification"]
-            if not isinstance(proof, dict) or set(proof) != {"model_id", "qualification_sha256"}:
-                raise AttemptFenced("Invalid model qualification authorization request")
-            self.store.verify_qualification(**proof, profile_sha256=attempt["envelope"]["profile_sha256"],
-                                            image_digest=attempt["envelope"]["image_digest"])
-        if isinstance(evidence, dict) and "external_validation" in evidence:
-            attempt = self.store.authenticate(attempt_id, fencing_token=fencing_token, pod_uid=pod_uid, token=token)
-            proof = evidence["external_validation"]
-            if not isinstance(proof, dict) or set(proof) != {"model_id", "deployment_id", "proof_sha256"}:
-                raise AttemptFenced("Invalid external validation authorization request")
-            self.store.verify_external_validation(**proof, profile_sha256=attempt["envelope"]["profile_sha256"],
-                                                  image_digest=attempt["envelope"]["image_digest"])
-        value = self.store.heartbeat(attempt_id, fencing_token=fencing_token, pod_uid=pod_uid, token=token, evidence=evidence)
-        return {**value, "accepted": True, "cancelled": value["cancel_requested"]}
+    @staticmethod
+    def _assigned(pod):
+        return (not pod["metadata"].get("deletionTimestamp") and pod.get("spec", {}).get("nodeName")
+                and pod.get("status", {}).get("phase") in {"Pending", "Running"})
 
-    def publish(self, attempt_id, *, fencing_token, pod_uid, token, result):
-        value = self.store.publish(attempt_id, fencing_token=fencing_token, pod_uid=pod_uid, token=token, result=result)
-        return {**value, "accepted": True}
+    def _observe_for_callback(self, attempt, job, pod):
+        eligible = (internal_callbacks(attempt["envelope"]["callback_url"])
+                    and attempt["state"] in {"submitted", "running"} and not job["metadata"].get("deletionTimestamp")
+                    and attempt["pod_uid"] in {None, pod["metadata"]["uid"]} and self._assigned(pod))
+        if eligible:
+            try:
+                self._validate_pod_spec(attempt, pod)
+                self._validate_gpu_nodes(self._attempt_profile(attempt))
+            except (AttemptFenced, ClusterUnavailable):
+                self.store.observe_pod(attempt["attempt_id"], pod)
+                raise
+            return self.store.observe_pod(attempt["attempt_id"], pod, eligible=True)
+        return self.store.observe_pod(attempt["attempt_id"], pod)
 
     def cancel(self, attempt_id):
         with self.lock:
@@ -543,6 +459,8 @@ class ClusterExecutor:
                     return attempt
             job = self.client.get_job(attempt["job_name"])
             if job is None:
+                if internal_callbacks(attempt["envelope"]["callback_url"]):
+                    self.store.invalidate_absent_pods(attempt_id, [])
                 if attempt["cleanup_complete"]:
                     if not attempt["objects_cleaned"]:
                         self._cleanup_objects(attempt, None, defer_gc_transport_errors=defer_gc_transport_errors)
@@ -565,7 +483,16 @@ class ClusterExecutor:
                 self._cleanup_objects(attempt, job, defer_gc_transport_errors=defer_gc_transport_errors)
                 return self.store.get(attempt_id)
             attempt = self.store.bind_job(attempt_id, job["metadata"]["uid"])
-            pods = self._owned_pods(attempt)
+            try:
+                pods = self._owned_pods(attempt)
+            except AttemptFenced:
+                if internal_callbacks(attempt["envelope"]["callback_url"]):
+                    self.store.invalidate_absent_pods(attempt_id, [])
+                raise
+            if internal_callbacks(attempt["envelope"]["callback_url"]):
+                live = [] if job["metadata"].get("deletionTimestamp") else [
+                    pod["metadata"]["uid"] for pod in pods if self._assigned(pod)]
+                self.store.invalidate_absent_pods(attempt_id, live)
             pending, termination_errors = [], []
             for pod in pods:
                 for item in (*pod.get("status", {}).get("initContainerStatuses", []),
@@ -578,7 +505,7 @@ class ClusterExecutor:
                             base64.b64encode(token.encode()).decode(), "[redacted]")
                         termination_errors.append(f"{item.get('name', 'container')}: exit {exited.get('exitCode')} "
                                                   f"{exited.get('reason', '')}: {message}")
-                terminal = self.store.observe_pod(attempt_id, pod)
+                terminal = self._observe_for_callback(attempt, job, pod)
                 if terminal:
                     self._remove_finalizer("pod", pod, POD_FINALIZER)
                 else:

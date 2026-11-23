@@ -1,0 +1,131 @@
+"""Trusted task specifications and worker callbacks shared by the two control-plane entry points."""
+from __future__ import annotations
+
+import json
+
+from local_platform.execution_capacity.resources import Resources
+from .models import AttemptFenced, canonical_json
+
+
+class AttemptProtocol:
+    def __init__(self, store, configuration):
+        self.store = store
+        self.configuration = configuration
+
+    def _profile(self, profile_id):
+        try:
+            return self.configuration.profiles[profile_id]
+        except KeyError as exc:
+            raise ValueError("Execution profile is not in the administrator's trusted registry") from exc
+
+    def resolve_profile(self, route, handler):
+        profile_id = self.configuration.routes.get(route, self.configuration.routes.get(handler))
+        if profile_id is not None:
+            profile = self._profile(profile_id)
+            if handler not in profile.handlers:
+                raise ValueError("Configured execution route does not authorize this handler")
+            return profile
+        matches = [profile for profile in self.configuration.profiles.values() if handler in profile.handlers]
+        if len(matches) != 1:
+            raise ValueError("Execution route requires an unambiguous trusted profile mapping")
+        return matches[0]
+
+    def frozen_request(self, *, handler, payload, profile_id):
+        profile = self._profile(profile_id)
+        if handler not in profile.handlers:
+            raise ValueError("Handler is not authorized by the trusted execution profile")
+        if handler == "service.model_qualification":
+            payload = json.loads(canonical_json(payload))
+            invocation = payload.get("invocation", {})
+            if not isinstance(invocation, dict):
+                raise ValueError("Model qualification requires an invocation object")
+            settings = profile.qualification.get(invocation.get("kind"))
+            if settings is None:
+                raise ValueError("Model family has no administrator-owned qualification configuration")
+            if "settings" in invocation and invocation["settings"] != settings:
+                raise ValueError("Requests cannot replace image-owned model qualification settings")
+            invocation["settings"] = settings
+        if handler == "service.external_validation":
+            payload = json.loads(canonical_json(payload))
+            invocation = payload.get("invocation", {})
+            if not isinstance(invocation, dict):
+                raise ValueError("External validation requires an invocation object")
+            settings = profile.external_host
+            if settings is None:
+                raise ValueError("External model host has no administrator-owned image configuration")
+            if "settings" in invocation and invocation["settings"] != settings:
+                raise ValueError("Requests cannot replace image-owned external model host settings")
+            invocation["settings"] = settings
+        if (handler in {"service.evaluation", "service.evaluation_preflight", "service.resource_evaluation",
+                        "service.resource_evaluation_preflight"}
+                and isinstance(payload, dict) and isinstance(payload.get("invocation"), dict)
+                and "external_file" in payload["invocation"]):
+            payload = json.loads(canonical_json(payload))
+            invocation, settings = payload["invocation"], profile.external_host
+            if settings is None:
+                raise ValueError("Managed external evaluation requires administrator-owned host settings")
+            if "external_settings" in invocation and invocation["external_settings"] != settings:
+                raise ValueError("Requests cannot replace image-owned managed evaluation host settings")
+            invocation["external_settings"] = settings
+        return {"profile_id": profile.id, "profile_sha256": profile.sha256, "image_digest": profile.image,
+                   "handler": handler, "payload": payload, "requirements": profile.resources.to_dict(),
+                   "callback_url": self.configuration.callback_url.rstrip("/"), "deadline_seconds": profile.wall_seconds}
+
+    @staticmethod
+    def _validate_evidence(attempt, evidence):
+        if not isinstance(evidence, dict) or evidence.get("schema") != "sim-platform-bootstrap.v1":
+            raise AttemptFenced("Worker supplied no current resource bootstrap evidence")
+        requirements = Resources.from_dict(attempt["envelope"]["requirements"])
+        def numeric(key):
+            value = evidence.get(key)
+            if type(value) not in {int, float} or not 0 < value < float("inf"):
+                raise AttemptFenced("Worker resource bound is missing or non-finite: " + key)
+            return value
+        if (numeric("cpu_slots") < requirements.cpu_slots
+                or not requirements.cpu_slots <= numeric("cpu_quota_slots") <= requirements.cpu_slots + .001
+                or not requirements.memory_mib <= numeric("memory_limit_mib") <= requirements.memory_mib + 1):
+            raise AttemptFenced("Worker cgroup CPU/RAM bounds differ from the reserved profile")
+        if evidence.get("image_digest") != attempt["envelope"]["image_digest"]:
+            raise AttemptFenced("Worker image identity differs from the frozen execution profile")
+        devices, visible = evidence.get("gpu_devices"), evidence.get("cuda_visible_uuids")
+        if not isinstance(devices, list) or not isinstance(visible, list) or len(devices) != requirements.gpu_count:
+            raise AttemptFenced("Worker device count differs from its whole-GPU reservation")
+        if not requirements.gpu_count:
+            if visible:
+                raise AttemptFenced("CPU worker unexpectedly exposes CUDA devices")
+        else:
+            device = devices[0]
+            if (not isinstance(device, dict) or not isinstance(device.get("uuid"), str)
+                    or not device["uuid"].startswith("GPU-") or visible != [device["uuid"]]
+                    or any(type(device.get(key)) is not int or device[key] < requirements.gpu_memory_mib
+                           for key in ("memory_total_mib", "memory_free_mib"))):
+                raise AttemptFenced("Assigned GPU has insufficient VRAM or inconsistent visible identity")
+
+    def start_worker(self, attempt_id, *, fencing_token, pod_uid, token, evidence):
+        attempt = self.store.authenticate(attempt_id, fencing_token=fencing_token, token=token)
+        self._validate_evidence(attempt, evidence)
+        value = self.store.start_worker(attempt_id, fencing_token=fencing_token, pod_uid=pod_uid,
+                                        token=token, evidence=evidence)
+        return {**value, "accepted": True}
+
+    def heartbeat(self, attempt_id, *, fencing_token, pod_uid, token, evidence=None):
+        if isinstance(evidence, dict) and "qualification" in evidence:
+            attempt = self.store.authenticate(attempt_id, fencing_token=fencing_token, pod_uid=pod_uid, token=token)
+            proof = evidence["qualification"]
+            if not isinstance(proof, dict) or set(proof) != {"model_id", "qualification_sha256"}:
+                raise AttemptFenced("Invalid model qualification authorization request")
+            self.store.verify_qualification(**proof, profile_sha256=attempt["envelope"]["profile_sha256"],
+                                            image_digest=attempt["envelope"]["image_digest"])
+        if isinstance(evidence, dict) and "external_validation" in evidence:
+            attempt = self.store.authenticate(attempt_id, fencing_token=fencing_token, pod_uid=pod_uid, token=token)
+            proof = evidence["external_validation"]
+            if not isinstance(proof, dict) or set(proof) != {"model_id", "deployment_id", "proof_sha256"}:
+                raise AttemptFenced("Invalid external validation authorization request")
+            self.store.verify_external_validation(**proof, profile_sha256=attempt["envelope"]["profile_sha256"],
+                                                  image_digest=attempt["envelope"]["image_digest"])
+        value = self.store.heartbeat(attempt_id, fencing_token=fencing_token, pod_uid=pod_uid, token=token, evidence=evidence)
+        return {**value, "accepted": True, "cancelled": value["cancel_requested"]}
+
+    def publish(self, attempt_id, *, fencing_token, pod_uid, token, result):
+        value = self.store.publish(attempt_id, fencing_token=fencing_token, pod_uid=pod_uid, token=token, result=result)
+        return {**value, "accepted": True}

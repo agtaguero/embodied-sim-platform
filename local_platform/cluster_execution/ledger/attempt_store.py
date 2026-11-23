@@ -8,7 +8,7 @@ import json
 
 from psycopg.types.json import Jsonb
 
-from local_platform.cluster_execution.models import AttemptConflict, AttemptFenced, document_digest
+from local_platform.cluster_execution.models import AttemptConflict, AttemptFenced, ObservationPending, PodAlreadyBound, document_digest
 from local_platform.cluster_execution.store import AttemptStore
 from .task_repository import UnitOfWork
 
@@ -38,6 +38,31 @@ class PostgresAttemptStore(AttemptStore):
 
     def guard_attempt(self, attempt_id):
         return self.transaction(attempt_id=attempt_id)
+
+    def claim_scheduler(self):
+        with self.lock:
+            if not self.db.execute("SELECT pg_try_advisory_lock(184923151, 2)").fetchone()[0]:
+                raise AttemptConflict("The database already has an active scheduler")
+
+    def awaiting_publication(self):
+        with self.unit_of_work(read_only=True):
+            return [row[0] for row in self.db.execute(
+                """SELECT a.attempt_id FROM tasks t JOIN remote_attempts a ON t.current_attempt_id=a.attempt_id
+                WHERE t.status='FINALIZING' AND t.desired_state='RUN' AND a.cleanup_complete=1
+                AND a.state='succeeded' ORDER BY t.updated_at,t.id""")]
+
+    def pending_stops(self):
+        with self.unit_of_work(read_only=True):
+            return [row[0] for row in self.db.execute(
+                """SELECT a.attempt_id FROM tasks t JOIN remote_attempts a ON a.attempt_id=t.current_attempt_id
+                WHERE t.status='CANCELLING' AND t.desired_state='CANCEL' AND a.cancelled_at IS NULL
+                ORDER BY t.updated_at,t.id""")]
+
+    def invalidate_absent_pods(self, attempt_id, live_uids):
+        with self.unit_of_work(attempt_id=attempt_id):
+            self.db.execute(
+                """UPDATE observed_pods SET currently_eligible=false,eligible_until=clock_timestamp()
+                WHERE attempt_id=%s AND currently_eligible AND NOT (pod_uid=ANY(%s::text[]))""", (attempt_id, live_uids))
 
     def verify_qualification(self, model_id, qualification_sha256, *, profile_sha256, image_digest):
         with self.transaction(proof=("model", model_id)):
@@ -128,7 +153,7 @@ class PostgresAttemptStore(AttemptStore):
             work.tasks.bind(task["id"], attempt, startup_seconds=self.startup_seconds)
             return self.get(attempt["attempt_id"])
 
-    def observe_pod(self, attempt_id, pod):
+    def observe_pod(self, attempt_id, pod, *, eligible=False):
         with self.unit_of_work(attempt_id=attempt_id):
             attempt = self.get(attempt_id)
             metadata = pod["metadata"]
@@ -142,10 +167,14 @@ class PostgresAttemptStore(AttemptStore):
             spec = pod.get("spec", {})
             pod_uid = metadata["uid"]
             self.db.execute(
-                """INSERT INTO observed_pods(attempt_id,pod_uid,job_uid,node_name,spec_digest)
-                VALUES(%s,%s,%s,%s,%s) ON CONFLICT(attempt_id,pod_uid) DO UPDATE SET
-                node_name=excluded.node_name,spec_digest=excluded.spec_digest,verified_at=clock_timestamp()""",
-                (attempt_id, pod_uid, job_uid, spec.get("nodeName"), document_digest(spec)),
+                """INSERT INTO observed_pods(attempt_id,pod_uid,job_uid,node_name,spec_digest,eligible,currently_eligible,eligible_until)
+                VALUES(%s,%s,%s,%s,%s,%s,%s,clock_timestamp()+make_interval(secs=>%s))
+                ON CONFLICT(attempt_id,pod_uid) DO UPDATE SET node_name=excluded.node_name,
+                spec_digest=excluded.spec_digest,eligible=observed_pods.eligible OR excluded.eligible,
+                currently_eligible=excluded.currently_eligible,eligible_until=excluded.eligible_until,
+                verified_at=clock_timestamp()""",
+                (attempt_id, pod_uid, job_uid, spec.get("nodeName"), document_digest(spec),
+                 eligible and not terminal, eligible and not terminal, self.lease_seconds),
             )
             if terminal:
                 status = pod["status"]
@@ -177,27 +206,38 @@ class PostgresAttemptStore(AttemptStore):
             task = work.tasks.for_attempt(attempt_id)
             if task["current_attempt_id"] != attempt_id or task["desired_state"] != "RUN":
                 raise AttemptFenced("Attempt is no longer authorized to start work")
-            if not self.db.execute(
-                """UPDATE observed_pods SET eligible=true WHERE attempt_id=%s AND pod_uid=%s
-                    AND job_uid=(SELECT job_uid FROM remote_attempts WHERE attempt_id=%s) RETURNING pod_uid""",
+            attempt = self.authenticate(attempt_id, fencing_token=fencing_token, token=token)
+            if attempt["pod_uid"] not in {None, pod_uid}:
+                raise PodAlreadyBound("ATTEMPT_FENCED")
+            if attempt["state"] not in {"submitted", "running"}:
+                raise AttemptFenced("Attempt is no longer authorized to grant this Pod")
+            if attempt["pod_uid"] == pod_uid:
+                replay = super().start_worker(attempt_id, fencing_token=fencing_token, pod_uid=pod_uid,
+                                              token=token, evidence=evidence)
+                work.leases.check(replay, hashlib.sha256(token.encode()).hexdigest())
+                return {**replay, "worker_lease":work.leases.timing(attempt_id)}
+            if task["startup_deadline_at"] and task["status"] == "STARTING" and self.db.execute(
+                "SELECT clock_timestamp() >= %s::timestamptz", (task["startup_deadline_at"],)
+            ).fetchone()[0]:
+                raise AttemptFenced("STARTUP_DEADLINE")
+            observation = self.db.execute(
+                """SELECT currently_eligible,node_name,eligible_until>clock_timestamp() AS fresh FROM observed_pods
+                    WHERE attempt_id=%s AND pod_uid=%s
+                    AND job_uid=(SELECT job_uid FROM remote_attempts WHERE attempt_id=%s)""",
                 (attempt_id, pod_uid, attempt_id),
-            ).fetchone():
-                raise AttemptFenced("No verified observation for the executing Pod")
+            ).fetchone()
+            if observation and observation["node_name"] and not observation["currently_eligible"]:
+                raise AttemptFenced("The orchestrator did not authorize this assigned Pod")
+            if observation is None or not (observation["currently_eligible"] and observation["fresh"]):
+                raise ObservationPending("POD_NOT_VERIFIED")
             attempt = super().start_worker(
                 attempt_id, fencing_token=fencing_token, pod_uid=pod_uid, token=token, evidence=evidence
             )
-            if (
-                task["status"] == "STARTING"
-                and self.db.execute(
-                    "SELECT clock_timestamp() >= %s::timestamptz", (task["startup_deadline_at"],)
-                ).fetchone()[0]
-            ):
-                raise AttemptFenced("STARTUP_DEADLINE")
             work.leases.grant(attempt, hashlib.sha256(token.encode()).hexdigest(), seconds=self.lease_seconds)
             work.tasks.transition(
                 task["id"], "RUNNING", "WORKER_GRANTED", run_seconds=attempt["envelope"]["deadline_seconds"]
             )
-            return attempt
+            return {**attempt, "worker_lease":work.leases.timing(attempt_id)}
 
     def heartbeat(self, attempt_id, *, fencing_token, pod_uid, token, evidence=None):
         with self.unit_of_work(attempt_id=attempt_id) as work:
@@ -206,9 +246,9 @@ class PostgresAttemptStore(AttemptStore):
                 attempt_id, fencing_token=fencing_token, pod_uid=pod_uid, token=token, evidence=evidence
             )
             if attempt["cancel_requested"] or task["desired_state"] != "RUN":
-                return attempt
+                return {**attempt, "cancel_requested": True}
             work.leases.renew(attempt, hashlib.sha256(token.encode()).hexdigest(), seconds=self.lease_seconds)
-            return attempt
+            return {**attempt, "worker_lease":work.leases.timing(attempt_id)}
 
     def publish(self, attempt_id, *, fencing_token, pod_uid, token, result):
         with self.unit_of_work(attempt_id=attempt_id) as work:
@@ -226,9 +266,13 @@ class PostgresAttemptStore(AttemptStore):
                 )
                 work.publications.candidate(task, attempt)
                 work.leases.stop(attempt_id, "RELEASED")
-            return attempt
+            receipt = self.db.execute(
+                """SELECT attempt_id,task_id,pod_uid,attempt_fence,result_digest,manifest_digest,receipt_revision
+                FROM result_candidates WHERE attempt_id=%s""", (attempt_id,)
+            ).fetchone()
+            return {**attempt, "candidate_receipt":receipt}
 
-    def request_cancel(self, task_id, *, project, actor, key, expected_revision):
+    def request_cancel(self, task_id, *, project, actor, key, expected_revision, orchestrated_stop=False):
         with self.unit_of_work() as work:
             target = work.tasks.get(task_id)
             # Order all cross-repository mutations by source and then task/attempt.
@@ -237,7 +281,10 @@ class PostgresAttemptStore(AttemptStore):
                     task_id, project=project, actor=actor, key=key, expected_revision=expected_revision
                 )
                 if changed and receipt["current_attempt_id"]:
-                    self._cancel_attempt(work, receipt["current_attempt_id"])
+                    if orchestrated_stop:
+                        work.leases.stop(receipt["current_attempt_id"], "REVOKED")
+                    else:
+                        self._cancel_attempt(work, receipt["current_attempt_id"])
                 return receipt
 
     def cancel(self, attempt_id):

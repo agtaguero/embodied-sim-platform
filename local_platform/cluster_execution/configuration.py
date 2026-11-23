@@ -178,9 +178,12 @@ class ClusterConfiguration:
     termination_seconds: int = 30
     dispatch_workers: int | None = None
     labels: dict[str, str] = field(default_factory=dict)
+    callback_ca_config_map: str | None = None
 
     def __post_init__(self):
         dns_label(self.namespace, "Kubernetes namespace")
+        if self.callback_ca_config_map is not None:
+            dns_label(self.callback_ca_config_map, "callback CA ConfigMap")
         _url(self.api_url)
         _url(self.callback_url, allow_http=self.allow_http_callback)
         if not self.profiles or any(key != profile.id for key, profile in self.profiles.items()):

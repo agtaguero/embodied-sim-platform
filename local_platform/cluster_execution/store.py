@@ -299,7 +299,7 @@ class AttemptStore:
             self.database.execute("UPDATE remote_attempts SET pending_reason=?,last_error=COALESCE(?,last_error) WHERE attempt_id=?",
                             ((pending_reason or "")[:2000] or None, (error or "")[:4096] or None, attempt_id))
 
-    def observe_pod(self, attempt_id, pod):
+    def observe_pod(self, attempt_id, pod, *, eligible=False):
         metadata, status = pod["metadata"], pod.get("status", {})
         uid, name, phase = metadata["uid"], metadata["name"], status.get("phase", "Unknown")
         # The final Pod phase plus container termination is evidence. A mere

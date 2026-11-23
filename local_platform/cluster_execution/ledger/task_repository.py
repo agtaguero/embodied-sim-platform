@@ -252,6 +252,13 @@ class LeaseRepository:
     def __init__(self, db):
         self.db = db
 
+    def timing(self, attempt_id):
+        return self.db.execute(
+            """WITH observed AS MATERIALIZED (SELECT clock_timestamp() AS server_time)
+            SELECT state,server_time,expires_at,
+            greatest(0,extract(epoch FROM expires_at-server_time))::double precision AS remaining_seconds
+            FROM worker_leases CROSS JOIN observed WHERE attempt_id=%s""", (attempt_id,)).fetchone()
+
     def grant(self, attempt, token_hash, *, seconds):
         self.db.execute(
             """INSERT INTO worker_leases(attempt_id,pod_uid,token_hash,state,expires_at,last_heartbeat_at)

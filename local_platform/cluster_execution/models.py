@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from urllib.parse import urlsplit
 
 
 SCHEMA = "sim-platform-job.v1"
@@ -13,6 +14,10 @@ MAX_DOCUMENT_BYTES = 512 * 1024
 _IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\Z")
 _HANDLER = re.compile(r"[a-z][a-z0-9_.-]{0,95}\Z")
 _DNS_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z")
+
+
+def internal_callbacks(url):
+    return urlsplit(url).path.rstrip("/") == "/internal/v1"
 
 
 class ClusterExecutionError(RuntimeError):
@@ -25,6 +30,14 @@ class AttemptConflict(ClusterExecutionError):
 
 class AttemptFenced(AttemptConflict):
     """The caller is not the current, authenticated worker of this attempt."""
+
+
+class PodAlreadyBound(AttemptFenced):
+    """Another Pod owns the attempt's execution grant."""
+
+
+class ObservationPending(ClusterExecutionError):
+    """A valid bootstrap identity is waiting for the orchestrator's live Pod observation."""
 
 
 class ClusterUnavailable(ClusterExecutionError):

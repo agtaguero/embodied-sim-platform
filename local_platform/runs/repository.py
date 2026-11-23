@@ -16,11 +16,11 @@ from .constants import TERMINAL, WORKER_SCRIPT
 
 
 class Store:
-    def __init__(self, directory: Path):
+    def __init__(self, directory: Path, *, database=None):
         self.directory = directory
         directory.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
-        self.db = connect_domain(directory / "platform.sqlite3", "runs")
+        self.db = database if database is not None else connect_domain(directory / "platform.sqlite3", "runs")
 
 
         local_schema(self.db, """
