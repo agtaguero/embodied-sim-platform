@@ -64,9 +64,12 @@ class DisplayProbes:
         result = None
         expired = max_age is not None and age > max_age
         if fixed_publication and expired and handler == "dataset.export_capabilities":
-            # Older workers also sealed negative results for interrupted reader processes.
             result = self._result(task, profile, invocation)
-            fixed_publication = result["lerobot_v3"]["available"] is True
+            reader = result["lerobot_v3"]
+            # Older negative reports could also mean the reader was interrupted.
+            fixed_publication = reader["available"] is True or (
+                reader["available"] is False and reader.get("probe_outcome") == "interpreter_missing"
+            )
         stale = expired and not fixed_publication
         if start and (task is None or task["status"] in TERMINAL and (refresh or stale)):
             task = self._admit(scope, prefix, task["id"] if task else None, handler, invocation, profile)

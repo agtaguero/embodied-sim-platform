@@ -38,8 +38,13 @@ def reader_capabilities(context):
     from local_platform.cluster_execution.pod import image_python
     unavailable = {"available": False, "version": "0.4.4"}
     python = context.runtime_root / ".runtimes/envs/lerobot-export/bin/python"
-    if not python.is_file():
-        return {**unavailable, "reason": "当前 CPU 镜像未安装登记的 LeRobot 导出环境"}
+    try:
+        python.stat()
+    except FileNotFoundError:
+        missing = {**unavailable, "reason": "当前 CPU 镜像未安装登记的 LeRobot 导出环境"}
+        if python.resolve().is_relative_to(context.runtime_root.resolve()):
+            missing["probe_outcome"] = "interpreter_missing"
+        return missing
     command = [image_python(str(python), context), "-B", "-m", "local_platform.generation.lerobot_export", "--check-runtime"]
     with tempfile.TemporaryDirectory(prefix="reader-cache-", dir=context.output) as cache:
         env = allowed_environment(context.environment, HF_HUB_OFFLINE="1", HF_DATASETS_OFFLINE="1",

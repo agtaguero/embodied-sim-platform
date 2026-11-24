@@ -14,6 +14,21 @@ from local_platform.generation.lerobot_export import inspect_source
 from tests.generation.test_generation_dataops import dataset
 
 
+def test_missing_reader_evidence_is_specific_to_the_image(tmp_path):
+    from types import SimpleNamespace
+    from local_platform.generation.exports import reader_capabilities
+
+    root = tmp_path / "image"
+    root.mkdir()
+    context = SimpleNamespace(runtime_root=root, output=tmp_path, environment={})
+    assert reader_capabilities(context)["probe_outcome"] == "interpreter_missing"
+    reader = root / ".runtimes/envs/lerobot-export/bin/python"
+    reader.parent.mkdir(parents=True)
+    reader.symlink_to(tmp_path / "external-runtime")
+    result = reader_capabilities(context)
+    assert result["available"] is False and "probe_outcome" not in result
+
+
 def test_interrupted_reader_does_not_publish_a_negative_capability(tmp_path, monkeypatch):
     from types import SimpleNamespace
     from local_platform.cluster_pod.handlers import run_handler
