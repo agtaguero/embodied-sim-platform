@@ -106,8 +106,10 @@ class NativeChecks:
                         completion = self.verified(service, row, profile, request)
                     except ReplicaCacheStateError:
                         raise
-                    except (AttemptFenced, ValueError, FileNotFoundError):
+                    except (AttemptFenced, ValueError, FileNotFoundError, KeyError) as exc:
                         if required is not None or keyed:
+                            if isinstance(exc, KeyError):
+                                raise AttemptFenced("原生校验的当前尝试或封存版本缺失") from exc
                             raise
                         # A new request may replace a definitively unusable completion.
                         # A storage outage or access denial must not elect another Worker.

@@ -20,6 +20,8 @@ import uuid
 
 from local_platform.persistence.business_queue import notify_submission
 from local_platform.cluster_execution.models import AttemptFenced
+from local_platform.execution_errors import VersionReadUnavailable
+from local_platform.read_cache import ReadCache
 
 
 SCHEMA = "cluster-model-qualification.v1"
@@ -379,6 +381,7 @@ class ClusterModelQualifications:
     def __init__(self, cluster_service):
         self.service, self.executor = cluster_service, cluster_service.executor
         self.directory = self.executor.store.directory / "models"
+        self.native_manifests = ReadCache(max_entries=16, max_bytes=8 * 1024**2, weight=len)
 
     def _profile(self, kind, *, algorithm=None, model=None):
         if model is not None:
@@ -553,15 +556,16 @@ class ClusterModelQualifications:
                 folder = self.directory / identifier
                 if model.get("previous_qualification_attempt") is not None:
                     folder = folder / "qualifications" / verified.attempt["attempt_id"]
-                verified.copy_file("cluster-qualification.json", folder / "cluster-qualification.json")
+                source = None
                 if proof["manifest"] is not None:
                     source = "qualification/models/" + identifier + "/manifest.json"
-                    verified.copy_file(source, folder / "manifest.json")
                 elif kind != "vla" and proof["model"].get("manifest_sha256"):
                     source = f"qualification/models/{identifier}/{kind}-request.json"
                     if _digest(verified.json(source, max_bytes=1024**2)) != proof["model"]["manifest_sha256"]:
                         raise AttemptFenced("Native request differs from the qualified model manifest")
+                if source is not None:
                     verified.copy_file(source, folder / "manifest.json")
+                verified.copy_file("cluster-qualification.json", folder / "cluster-qualification.json")
                 self.executor.store.record_qualification(verified.attempt["attempt_id"], proof,
                                                          predecessor=model.get("previous_qualification_attempt"))
                 changes = deepcopy(proof["model"])
@@ -611,21 +615,27 @@ class ClusterModelQualifications:
         arguments = {"profile_sha256": proof["profile_sha256"], "image_digest": proof["image_digest"]}
         record = self.executor.store.verify_qualification(model["id"], proof["qualification_sha256"], **arguments)
         attempt = self.executor.store.get(record["attempt_id"])
-        runner = RemoteWorkerRunner(self.service)
-        with runner.verify(RemoteHandle(runner, attempt), attempt) as verified:
-            if verified.result.get("qualification") != proof:
-                raise AttemptFenced("Published model qualification differs from the registered record")
-            name = f"qualification/models/{model['id']}/{kind}-request.json"
-            try:
-                content = verified.path(name, maximum=1024**2).read_bytes()
-                checksum = _digest(json.loads(content))
-            except (KeyError, ValueError) as exc:
-                raise AttemptFenced("Native request is missing or invalid in the sealed output") from exc
-            if checksum != model["manifest_sha256"] or checksum != proof["model"].get("manifest_sha256"):
-                raise AttemptFenced("Native request differs from the registered manifest")
-            verified.assert_current()
-            self.executor.store.verify_qualification(model["id"], proof["qualification_sha256"], **arguments)
-            return content
+        def load():
+            runner = RemoteWorkerRunner(self.service)
+            with runner.verify(RemoteHandle(runner, attempt), attempt) as verified:
+                if verified.result.get("qualification") != proof:
+                    raise AttemptFenced("Published model qualification differs from the registered record")
+                name = f"qualification/models/{model['id']}/{kind}-request.json"
+                try:
+                    content = verified.path(name, maximum=1024**2).read_bytes()
+                    checksum = _digest(json.loads(content))
+                except (KeyError, ValueError) as exc:
+                    raise AttemptFenced("Native request is missing or invalid in the sealed output") from exc
+                if checksum != model["manifest_sha256"] or checksum != proof["model"].get("manifest_sha256"):
+                    raise AttemptFenced("Native request differs from the registered manifest")
+                verified.assert_current()
+                return content
+
+        key = (model["id"], proof["qualification_sha256"], attempt["attempt_id"],
+               attempt["result_sha256"], model["manifest_sha256"])
+        content = self.native_manifests.get(key, load)
+        self.executor.store.verify_qualification(model["id"], proof["qualification_sha256"], **arguments)
+        return content
 
     def _binding_and_directory(self, model_id, profile):
         _identifier(model_id)
@@ -658,6 +668,8 @@ class ClusterModelQualifications:
         if model["status"] == "READY":
             try:
                 self.binding(identifier, self._profile(kind, model=model))
+            except VersionReadUnavailable:
+                raise
             except (OSError, ValueError, AttemptFenced) as exc:
                 model.update(status="BLOCKED", model_ready=False, qualified_status="READY",
                              error="Target-image qualification required: " + str(exc))

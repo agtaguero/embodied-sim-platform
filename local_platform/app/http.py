@@ -8,6 +8,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from local_platform.execution_errors import VersionReadUnavailable
 from local_platform.runs.constants import ROOT
 
 
@@ -33,6 +34,10 @@ class MetricsHostMiddleware(TrustedHostMiddleware):
 
 
 def mount_local_middleware(app):
+    @app.exception_handler(VersionReadUnavailable)
+    async def unavailable_version(request: Request, exc: VersionReadUnavailable):
+        return JSONResponse({"detail": "对象存储暂时无法读取固定版本，请稍后核对原记录"}, status_code=503)
+
     hosts = ["localhost", "127.0.0.1", "[::1]", "testserver"]
     for host in os.environ.get('SIM_PLATFORM_ALLOWED_HOSTS', '').split(','):
         host = host.strip()

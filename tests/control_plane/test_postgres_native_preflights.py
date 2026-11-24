@@ -189,7 +189,7 @@ def test_new_request_replaces_an_ineligible_check_and_replay_keeps_its_receipt(n
         assert db.execute("SELECT count(*) FROM tasks WHERE scope='native_preflight'").fetchone() == (2,)
 
 
-@pytest.mark.parametrize("fault", ["missing-publication", "wrong-result-profile"])
+@pytest.mark.parametrize("fault", ["missing-publication", "missing-result-ref", "wrong-result-profile", "temporary-outage"])
 def test_new_key_recovers_from_an_unusable_completed_check(native_apis, postgres_credentials, base_rig, tmp_path, monkeypatch, fault):
     a, b = native_apis
     plan = create(a, selected=selection("robodojo-simulation42.v2", episodes=1))
@@ -207,11 +207,38 @@ def test_new_key_recovers_from_an_unusable_completed_check(native_apis, postgres
         patch.setattr(KubernetesClient, "from_configuration", staticmethod(lambda cfg:
             KubernetesClient("https://kube.example", cfg.namespace, client=httpx.Client(transport=base_rig.kube.transport))))
         with closing(Orchestrator.from_environment()) as owner:
-            finish_check(a, owner, base_rig.kube, old, tmp_path / "completed", model_id=body["model_id"],
-                         reported_profile="other-profile" if fault == "wrong-result-profile" else None)
+            attempt_id = finish_check(a, owner, base_rig.kube, old, tmp_path / "completed", model_id=body["model_id"],
+                                      reported_profile="other-profile" if fault == "wrong-result-profile" else None)
+            completed_ref = owner.executor.store.get(attempt_id)["result"]["artifact_ref"]
+    if fault == "missing-result-ref":
+        from local_platform.cluster_execution.artifact_store.repository import ArtifactStore
+        resolve = ArtifactStore.resolve
+
+        def resolve_available(store, project, ref, **options):
+            if ref == completed_ref:
+                raise KeyError("the prior registered output revision is missing")
+            return resolve(store, project, ref, **options)
+
+        monkeypatch.setattr(ArtifactStore, "resolve", resolve_available)
     if fault == "missing-publication":
         with connect(credential) as db:
             assert db.execute("DELETE FROM publications WHERE task_id=%s", (old,)).rowcount == 1
+    if fault == "temporary-outage":
+        from local_platform.cluster_execution.runner import RemoteWorkerRunner
+        from local_platform.execution_errors import VersionReadUnavailable
+
+        def offline(*_args, **_kwargs):
+            raise VersionReadUnavailable("synthetic temporary GET failure")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(RemoteWorkerRunner, "verify", offline)
+            assert b.get(first.headers["Location"]).status_code == 503
+            assert a.post(ROOT + "/preview", headers=async_headers, json=body).status_code == 503
+        recovered = b.post(ROOT + "/preview", headers=async_headers, json=body)
+        assert recovered.status_code == 200 and recovered.json()["id"] == old
+        with connect(credential) as db:
+            assert db.execute("SELECT count(*) FROM tasks WHERE scope='native_preflight'").fetchone() == (1,)
+        return
     assert b.get(first.headers["Location"]).status_code == 409
     assert a.post(ROOT, params={"check_id": old}, json=body).status_code == 409
     assert b.post(ROOT + "/preview", json=body, headers=original_key).status_code == 409

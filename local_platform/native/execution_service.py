@@ -9,7 +9,7 @@ import threading
 import uuid
 
 from fastapi import HTTPException
-from local_platform.execution_errors import AttemptFenced
+from local_platform.execution_errors import AttemptFenced, VersionReadUnavailable
 
 from local_platform.persistence.domain import local_schema
 from local_platform.evaluation_protocols import digest
@@ -123,6 +123,8 @@ class NativeExecutionService:
                 if options.get("check_id") is not None:
                     raise HTTPException(409, "原生校验不属于当前部署")
                 preflight = self.freeze(record["plan"], contract["streams"], request)
+        except VersionReadUnavailable:
+            raise
         except (AttemptFenced, OSError, ValueError) as exc:
             raise HTTPException(409, f"{self.label} 原生预检未通过：" + str(exc)) from exc
         return {"request": request, "plan": record["plan"], "plan_name": record["name"],

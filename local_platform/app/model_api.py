@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from local_platform.runs.media_api import artifact_path
 from local_platform.native.serde import bounded_json, digest
 from local_platform.execution_errors import AttemptFenced
+from local_platform.cluster_execution.artifact_store.domain_files import DomainFileTooLarge
 
 
 class NativeModelValidation(BaseModel):
@@ -95,6 +96,8 @@ def mount_model_api(app, manager, robotwin_models, robocasa_models):
                 raise HTTPException(409, "模型产物缺失")
         except AttemptFenced as exc:
             raise HTTPException(409, "模型资格与当前登记不一致") from exc
+        except DomainFileTooLarge as exc:
+            raise HTTPException(409, "模型产物缺失或超出大小限制") from exc
         except ValueError as exc:
             raise HTTPException(404, str(exc)) from exc
         if not path.is_file() or path.stat().st_size > 1024 * 1024:

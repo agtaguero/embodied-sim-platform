@@ -12,6 +12,10 @@ from .materialize import import_files
 from .repository import artifact_ref, parse_ref
 
 
+class DomainFileTooLarge(ValueError):
+    """The registered files exceed this reader's size limit."""
+
+
 class DomainFiles:
     def __init__(self, store, root):
         self.store = store
@@ -98,7 +102,7 @@ class DomainFiles:
             return []
         rows = self.lookup(name, tree=tree)
         if max_bytes is not None and sum(row["size_bytes"] for row in rows) > max_bytes:
-            raise ValueError("Retained domain files exceed the read budget")
+            raise DomainFileTooLarge("Retained domain files exceed the read budget")
         return [self._hydrate(row) for row in rows]
 
     def manifests(self, prefix, filename):

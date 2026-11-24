@@ -1,5 +1,9 @@
 """Execution conflicts shared by persistence and cluster coordination."""
 
+class VersionReadUnavailable(OSError):
+    """A fixed object version could not be checked because its store is unavailable."""
+
+
 class ReplicaCacheStateError(ValueError):
     """The local replica cannot safely materialize a verified object revision."""
 

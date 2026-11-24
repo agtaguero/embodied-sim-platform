@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from .acceptance import NATIVE_POLICY, evidence_meets_minimum
 from .export_identity import verify_code_identity
 from local_platform.data_assets.dataset import atomic_json, iter_episodes, read_json, read_manifest
+from local_platform.execution_errors import VersionReadUnavailable
 from local_platform.native.content import digest, file_digest, safe_path
 from local_platform.read_cache import ReadCache, file_stamp
 
@@ -117,6 +118,8 @@ def read_evidence(data_root, recipe_id, identity_sha256=None, *, job_id=None, re
                 or not archive.is_file() or file_digest(archive) != export['sha256']):
             return {}
         return record
+    except VersionReadUnavailable:
+        raise
     except (OSError, ValueError, KeyError, TypeError):
         return {}
 
@@ -289,6 +292,8 @@ class NativeValidationMixin:
                 record['sha256'] = digest(record)
                 self._publish_native_validation(record)
             return record
+        except VersionReadUnavailable:
+            raise
         except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
             raise HTTPException(409, '原生验收登记失败：' + str(exc)) from exc
         finally:

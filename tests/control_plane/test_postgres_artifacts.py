@@ -57,23 +57,73 @@ def info(path, data):
     return {"path": path, "sha256": hashlib.sha256(data).hexdigest(), "size_bytes": len(data)}
 
 
-def test_exact_version_read_distinguishes_missing_and_temporary_errors(objects):
+@pytest.mark.parametrize("stream", [False, True])
+def test_exact_version_read_distinguishes_missing_and_temporary_errors(objects, stream):
+    from io import BytesIO
     from botocore.exceptions import ClientError
+    from botocore.response import StreamingBody
     from botocore.stub import Stubber
 
     _, storage = objects
     data = b"short read"
     version = storage.client.put_object(Bucket=storage.bucket, Key="sample", Body=data)["VersionId"]
     checksum = hashlib.sha256(data).hexdigest()
+    def read():
+        if stream:
+            return len(b"".join(storage.chunks("sample", version, len(data), checksum)))
+        return storage.exact("sample", version, len(data), checksum)
+
     with Stubber(storage.client) as stub:
-        for code, status, expected in [("ServiceUnavailable", 503, OSError), ("AccessDenied", 403, ClientError)]:
-            stub.add_client_error("get_object", code, http_status_code=status)
+        for code, status, headers, expected in [
+            ("ServiceUnavailable", 503, {}, OSError), ("SlowDown", 429, {}, OSError), ("RequestTimeout", 400, {}, OSError),
+            ("MethodNotAllowed", 405, {"x-amz-delete-marker": "true"}, ValueError),
+            ("AccessDenied", 403, {}, ClientError), ("InvalidRequest", 400, {}, ClientError),
+            ("MethodNotAllowed", 405, {}, ClientError),
+        ]:
+            stub.add_client_error("get_object", code, http_status_code=status, response_meta={"HTTPHeaders": headers})
             with pytest.raises(expected):
-                storage.exact("sample", version, len(data), checksum)
-    assert storage.exact("sample", version, len(data), checksum) == len(data)
+                read()
+        truncated = BytesIO(data[:-1])
+        stub.add_response("get_object", {"VersionId": version, "ContentLength": len(data),
+                                        "Body": StreamingBody(truncated, len(data))})
+        with pytest.raises(OSError, match="interrupted"):
+            read()
+        assert truncated.closed
+    assert read() == len(data)
+    marker = storage.client.delete_object(Bucket=storage.bucket, Key="sample")
+    assert marker["DeleteMarker"] is True
+    with pytest.raises(ValueError, match="version is missing"):
+        storage.exact("sample", marker["VersionId"], 0, hashlib.sha256(b"").hexdigest())
+    assert read() == len(data)
     storage.client.delete_object(Bucket=storage.bucket, Key="sample", VersionId=version)
     with pytest.raises(ValueError, match="version is missing"):
-        storage.exact("sample", version, len(data), checksum)
+        read()
+
+
+@pytest.mark.parametrize("consumer", ["ready-model", "validation-evidence"])
+def test_storage_outage_does_not_invalidate_qualification(objects, tmp_path, monkeypatch, consumer):
+    from types import SimpleNamespace
+    from botocore.stub import Stubber
+    from local_platform.models.cluster_qualification import ClusterModelQualifications
+    from local_platform.generation.native_validation import read_evidence
+
+    storage = objects[1]
+    def unavailable(*_args, **_kwargs):
+        storage.exact("fixture", "fixed-version", 0, hashlib.sha256(b"").hexdigest())
+
+    model = {"status": "READY"}
+    with Stubber(storage.client) as stub:
+        stub.add_client_error("get_object", "ServiceUnavailable", http_status_code=503)
+        with pytest.raises(OSError):
+            if consumer == "ready-model":
+                facade = ClusterModelQualifications(SimpleNamespace(executor=SimpleNamespace(
+                    store=SimpleNamespace(directory=tmp_path))))
+                monkeypatch.setattr(facade, "_profile", lambda *a, **kw: object())
+                monkeypatch.setattr(facade, "binding", unavailable)
+                facade.model(SimpleNamespace(_owned=lambda _: model), "fixture", "vla")
+            else:
+                read_evidence(tmp_path, "fixture", job_id="fixture", domain_files=SimpleNamespace(hydrate=unavailable))
+    assert model == {"status": "READY"}
 
 
 @pytest.mark.parametrize("close", ["discard", "expire"])

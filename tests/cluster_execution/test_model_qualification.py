@@ -81,8 +81,10 @@ def test_model_admission_requires_registered_completed_attempt_and_current_conte
         store.close()
 
 
-@pytest.mark.parametrize("kind", ["vla", "robotwin", "robocasa"])
-def test_retained_ready_model_rotates_only_from_its_registered_proof(tmp_path, monkeypatch, kind):
+@pytest.mark.parametrize("kind,bad_request", [
+    ("vla", False), ("robotwin", False), ("robocasa", False), ("robotwin", True), ("robocasa", True),
+])
+def test_retained_ready_model_rotates_only_from_its_registered_proof(tmp_path, monkeypatch, kind, bad_request):
     from local_platform.cluster_execution.models import AttemptConflict
     from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner, VerifiedRemoteResult
     from local_platform.integration.native_profile import IO_PROFILE
@@ -152,7 +154,7 @@ def test_retained_ready_model_rotates_only_from_its_registered_proof(tmp_path, m
         member.write_text(json.dumps(proof))
         manifest_file = output / "qualification" / "models" / identifier / ("manifest.json" if kind == "vla" else f"{kind}-request.json")
         manifest_file.parent.mkdir(parents=True)
-        manifest_file.write_text(json.dumps(fresh_manifest))
+        manifest_file.write_text(json.dumps({"version": 1} if bad_request else fresh_manifest))
         manifest = {"files": [{"path": str(p.relative_to(output)), **qualification._file_identity(p)}
                               for p in (member, manifest_file)]}
 
@@ -167,17 +169,28 @@ def test_retained_ready_model_rotates_only_from_its_registered_proof(tmp_path, m
                                         {"qualification": proof}, output, manifest)
 
         monkeypatch.setattr(RemoteWorkerRunner, "run", run)
+        if bad_request:
+            with pytest.raises(AttemptFenced, match="Native request"):
+                facade.execute(control, identifier, kind)
+            assert models.model(identifier)["status"] == "BLOCKED"
+            assert store.qualification_record(identifier)["attempt_id"] == previous["attempt_id"]
+            assert not list((prior_path.parent / "qualifications").glob("*/*.json"))
+            assert json.loads(prior_path.read_bytes()) == old
+            return
         current = facade.execute(control, identifier, kind)
         assert current["status"] == "READY" and current["retained_model_artifact"] == retained
         assert current["qualification_round"] == 2 and facade.binding(identifier, profile) == proof
         from fastapi import FastAPI
         from fastapi.testclient import TestClient
         from local_platform.app.model_api import mount_model_api
+        from local_platform.app.http import mount_local_middleware
+        from local_platform.execution_errors import VersionReadUnavailable
 
         app = FastAPI()
         manager = SimpleNamespace(directory=facade.directory.parent, models=models,
                                   cluster_execution=SimpleNamespace(model_qualifications=facade))
         mount_model_api(app, manager, None, None)
+        mount_local_middleware(app)
         prior_path.with_name("manifest.json").write_text('{"version":1}')
         prior_path.with_name("validation.json").write_text('{"passed":true,"round":1}')
         url = f"/api/models/{identifier}/artifacts/manifest.json"
@@ -193,9 +206,22 @@ def test_retained_ready_model_rotates_only_from_its_registered_proof(tmp_path, m
             if kind != "vla":
                 # Historical native publications kept the current request under its original Worker name.
                 (folder / "manifest.json").unlink()
-                monkeypatch.setattr(RemoteWorkerRunner, "verify", lambda _runner, handle, attempt: VerifiedRemoteResult(
-                    handle, attempt, {"qualification": proof}, output, manifest))
-                assert client.get(url).content == manifest_file.read_bytes()
+                reads = []
+
+                def verify(_runner, handle, attempt):
+                    reads.append(attempt["attempt_id"])
+                    if len(reads) == 1:
+                        raise VersionReadUnavailable("temporary storage outage")
+                    return VerifiedRemoteResult(handle, attempt, {"qualification": proof}, output, manifest)
+
+                monkeypatch.setattr(RemoteWorkerRunner, "verify", verify)
+                assert client.get(url).status_code == 503
+                for _ in range(2):
+                    assert client.get(url).content == manifest_file.read_bytes()
+                assert reads == [folder.name, folder.name]
+                models._save("models", dict(current, cluster_qualification_sha256=old["qualification_sha256"]))
+                assert client.get(url).status_code == 409
+                models._save("models", current)
             (folder / "manifest.json").write_text('{"version":1}')
             assert client.get(url).status_code == 409
             models._save("models", dict(current, status="REJECTED"))
@@ -222,6 +248,23 @@ def test_previous_image_or_profile_ready_proof_is_not_reused(tmp_path, changed):
     context.envelope[changed] = "different"
     with pytest.raises(AttemptFenced, match="different image/profile"):
         qualification.verify_proof(proof, context)
+
+
+def test_oversize_retained_manifest_has_the_same_download_contract_as_a_local_file(tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from local_platform.app.model_api import mount_model_api
+    from local_platform.cluster_execution.artifact_store.domain_files import DomainFiles
+
+    model = {"id": "0123456789abcdef", "status": "READY"}
+    domain = DomainFiles(None, tmp_path)
+    monkeypatch.setattr(domain, "lookup", lambda *_a, **_kw: [{"size_bytes": 1024**2 + 1}])
+    manager = SimpleNamespace(directory=tmp_path, models=SimpleNamespace(model=lambda _: model), domain_files=domain)
+    app = FastAPI()
+    mount_model_api(app, manager, None, None)
+    with TestClient(app) as client:
+        response = client.get(f"/api/models/{model['id']}/artifacts/manifest.json")
+        assert response.status_code == 409 and "大小限制" in response.json()["detail"]
 
 
 @pytest.mark.parametrize("kind", ["robotwin", "robocasa"])
