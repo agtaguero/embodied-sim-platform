@@ -81,20 +81,28 @@ def test_model_admission_requires_registered_completed_attempt_and_current_conte
         store.close()
 
 
-def test_retained_ready_model_rotates_only_from_its_registered_proof(tmp_path, monkeypatch):
+@pytest.mark.parametrize("kind", ["vla", "robotwin", "robocasa"])
+def test_retained_ready_model_rotates_only_from_its_registered_proof(tmp_path, monkeypatch, kind):
     from local_platform.cluster_execution.models import AttemptConflict
     from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner, VerifiedRemoteResult
     from local_platform.integration.native_profile import IO_PROFILE
+    from importlib import import_module
+
+    if kind == "vla":
+        algorithm, benchmark, execution_profile = "pi05-libero", "libero", IO_PROFILE
+    else:
+        registry = import_module(f"local_platform.{kind}_execution.model_registry")
+        algorithm, benchmark, execution_profile = registry.ALGORITHM, kind, registry.PROFILE
 
     content = tmp_path / "sample"
     content.write_bytes(b"portable qualification fixture")
     old = proof_for(content)
-    old["kind"] = "vla"
-    old["model"].update(name="restored model", algorithm="pi05-libero", benchmark_id="libero", execution_profile=IO_PROFILE)
+    old["kind"] = kind
+    old["model"].update(name="restored model", algorithm=algorithm, benchmark_id=benchmark, execution_profile=execution_profile)
     old["qualification_sha256"] = qualification._digest({k: v for k, v in old.items() if k != "qualification_sha256"})
     retained = {"ref": "artifact://default/80000000-0000-4000-8000-000000000078@1", "sha256": "c" * 64}
     profile = SimpleNamespace(id="test", sha256=old["profile_sha256"], image=old["image_digest"], model_artifact=retained,
-                              qualification={"vla": {"algorithms": ["pi05-libero"]}}, handlers=(qualification.HANDLER,),
+                              qualification={kind: {"algorithms": [algorithm]}}, handlers=(qualification.HANDLER,),
                               resources=SimpleNamespace(gpu_memory_mib=24576), gpu_class=SimpleNamespace(memory_mib=24576))
     store = AttemptStore(tmp_path / "ledger")
     models = qualification._MemoryModels(tmp_path / "catalog")
@@ -108,25 +116,25 @@ def test_retained_ready_model_rotates_only_from_its_registered_proof(tmp_path, m
     try:
         previous = recorded_attempt(store, old, run_id="qualification-" + identifier)
         store.record_qualification(previous["attempt_id"], old)
-        prior = dict(id=identifier, name="restored model", algorithm="pi05-libero", benchmark_id="libero",
-                     execution_profile=IO_PROFILE, status="READY", model_ready=True, cluster_model_kind="vla",
+        prior = dict(id=identifier, name="restored model", algorithm=algorithm, benchmark_id=benchmark,
+                     execution_profile=execution_profile, status="READY", model_ready=True, cluster_model_kind=kind,
                      cluster_profile_id=profile.id, cluster_image_digest=profile.image, cluster_profile_sha256=profile.sha256,
                      cluster_qualification_sha256=old["qualification_sha256"], retained_model_artifact=retained)
         models._save("models", prior)
         prior_path = facade.directory / identifier / "cluster-qualification.json"
         prior_path.parent.mkdir(parents=True)
         prior_path.write_text(json.dumps(old))
-        assert facade.submit(control, "vla", algorithm="pi05-libero") == prior
+        assert facade.submit(control, kind, algorithm=algorithm) == prior
         assert control.queue.empty()
 
         profile.sha256, profile.image = "e"*64, "image@sha256:"+"f"*64
         models._save("models", dict(prior, cluster_qualification_sha256="0"*64))
         with pytest.raises(AttemptFenced):
-            facade.submit(control, "vla", algorithm="pi05-libero")
+            facade.submit(control, kind, algorithm=algorithm)
         assert control.queue.empty()
         models._save("models", prior)
-        pending = facade.submit(control, "vla", algorithm="pi05-libero")
-        assert facade.submit(control, "vla", algorithm="pi05-libero") == pending
+        pending = facade.submit(control, kind, algorithm=algorithm)
+        assert facade.submit(control, kind, algorithm=algorithm) == pending
         assert pending["id"] == identifier and pending["retained_model_artifact"] == retained
         assert pending["qualification_round"] == 2 and pending["status"] == "VALIDATING" and not pending["model_ready"]
         assert control.queue.get_nowait() == identifier and control.queue.empty()
@@ -134,7 +142,7 @@ def test_retained_ready_model_rotates_only_from_its_registered_proof(tmp_path, m
             facade.binding(identifier, profile)
 
         fresh_manifest = {"id": identifier, "version": 2}
-        proof = dict(old, profile_sha256=profile.sha256, image_digest=profile.image, manifest=fresh_manifest,
+        proof = dict(old, profile_sha256=profile.sha256, image_digest=profile.image, manifest=fresh_manifest if kind == "vla" else None,
                      model={**old["model"], "manifest_sha256": qualification._digest(fresh_manifest),
                             "validation": {"passed": True, "round": 2}})
         proof["qualification_sha256"] = qualification._digest({k: v for k, v in proof.items() if k != "qualification_sha256"})
@@ -142,7 +150,7 @@ def test_retained_ready_model_rotates_only_from_its_registered_proof(tmp_path, m
         output.mkdir()
         member = output / "cluster-qualification.json"
         member.write_text(json.dumps(proof))
-        manifest_file = output / "qualification" / "models" / identifier / "manifest.json"
+        manifest_file = output / "qualification" / "models" / identifier / ("manifest.json" if kind == "vla" else f"{kind}-request.json")
         manifest_file.parent.mkdir(parents=True)
         manifest_file.write_text(json.dumps(fresh_manifest))
         manifest = {"files": [{"path": str(p.relative_to(output)), **qualification._file_identity(p)}
@@ -159,7 +167,7 @@ def test_retained_ready_model_rotates_only_from_its_registered_proof(tmp_path, m
                                         {"qualification": proof}, output, manifest)
 
         monkeypatch.setattr(RemoteWorkerRunner, "run", run)
-        current = facade.execute(control, identifier, "vla")
+        current = facade.execute(control, identifier, kind)
         assert current["status"] == "READY" and current["retained_model_artifact"] == retained
         assert current["qualification_round"] == 2 and facade.binding(identifier, profile) == proof
         from fastapi import FastAPI
@@ -171,6 +179,7 @@ def test_retained_ready_model_rotates_only_from_its_registered_proof(tmp_path, m
                                   cluster_execution=SimpleNamespace(model_qualifications=facade))
         mount_model_api(app, manager, None, None)
         prior_path.with_name("manifest.json").write_text('{"version":1}')
+        prior_path.with_name("validation.json").write_text('{"passed":true,"round":1}')
         url = f"/api/models/{identifier}/artifacts/manifest.json"
         with TestClient(app) as client:
             assert client.get(url).json() == fresh_manifest
@@ -181,6 +190,12 @@ def test_retained_ready_model_rotates_only_from_its_registered_proof(tmp_path, m
             models._save("models", current)
             _, folder = facade.artifact_binding(current)
             assert folder.name == store.qualification_record(identifier)["attempt_id"]
+            if kind != "vla":
+                # Historical native publications kept the current request under its original Worker name.
+                (folder / "manifest.json").unlink()
+                monkeypatch.setattr(RemoteWorkerRunner, "verify", lambda _runner, handle, attempt: VerifiedRemoteResult(
+                    handle, attempt, {"qualification": proof}, output, manifest))
+                assert client.get(url).content == manifest_file.read_bytes()
             (folder / "manifest.json").write_text('{"version":1}')
             assert client.get(url).status_code == 409
             models._save("models", dict(current, status="REJECTED"))
@@ -188,7 +203,7 @@ def test_retained_ready_model_rotates_only_from_its_registered_proof(tmp_path, m
             assert client.get(report_url).status_code == 404
             models._save("models", current)
         assert json.loads(prior_path.read_bytes()) == old and store.get(previous["attempt_id"])["state"] == "succeeded"
-        assert facade.submit(control, "vla", algorithm="pi05-libero") == current and control.queue.empty()
+        assert facade.submit(control, kind, algorithm=algorithm) == current and control.queue.empty()
         with pytest.raises(AttemptFenced):
             store.verify_qualification(identifier, old["qualification_sha256"], profile_sha256=old["profile_sha256"],
                                        image_digest=old["image_digest"])

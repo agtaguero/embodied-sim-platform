@@ -557,6 +557,11 @@ class ClusterModelQualifications:
                 if proof["manifest"] is not None:
                     source = "qualification/models/" + identifier + "/manifest.json"
                     verified.copy_file(source, folder / "manifest.json")
+                elif kind != "vla" and proof["model"].get("manifest_sha256"):
+                    source = f"qualification/models/{identifier}/{kind}-request.json"
+                    if _digest(verified.json(source, max_bytes=1024**2)) != proof["model"]["manifest_sha256"]:
+                        raise AttemptFenced("Native request differs from the qualified model manifest")
+                    verified.copy_file(source, folder / "manifest.json")
                 self.executor.store.record_qualification(verified.attempt["attempt_id"], proof,
                                                          predecessor=model.get("previous_qualification_attempt"))
                 changes = deepcopy(proof["model"])
@@ -588,10 +593,39 @@ class ClusterModelQualifications:
 
     def artifact_binding(self, model):
         """Select the same published qualification as model admission on this replica."""
-        proof, directory = self._binding_and_directory(model["id"], self._profile("vla", model=model))
-        if proof["qualification_sha256"] != model.get("cluster_qualification_sha256"):
+        kind = model.get("cluster_model_kind")
+        if kind not in SCOPES:
+            raise AttemptFenced("Registered model has no supported qualification family")
+        proof, directory = self._binding_and_directory(model["id"], self._profile(kind, model=model))
+        if proof["kind"] != kind or proof["qualification_sha256"] != model.get("cluster_qualification_sha256"):
             raise AttemptFenced("Registered model and current qualification differ")
         return proof, directory
+
+    def retained_native_manifest(self, model, proof):
+        """Older native qualifications retained the request in the sealed Worker output."""
+        from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
+
+        kind = proof["kind"]
+        if kind not in {"robotwin", "robocasa"} or not model.get("manifest_sha256"):
+            raise AttemptFenced("No native request is registered for this qualification")
+        arguments = {"profile_sha256": proof["profile_sha256"], "image_digest": proof["image_digest"]}
+        record = self.executor.store.verify_qualification(model["id"], proof["qualification_sha256"], **arguments)
+        attempt = self.executor.store.get(record["attempt_id"])
+        runner = RemoteWorkerRunner(self.service)
+        with runner.verify(RemoteHandle(runner, attempt), attempt) as verified:
+            if verified.result.get("qualification") != proof:
+                raise AttemptFenced("Published model qualification differs from the registered record")
+            name = f"qualification/models/{model['id']}/{kind}-request.json"
+            try:
+                content = verified.path(name, maximum=1024**2).read_bytes()
+                checksum = _digest(json.loads(content))
+            except (KeyError, ValueError) as exc:
+                raise AttemptFenced("Native request is missing or invalid in the sealed output") from exc
+            if checksum != model["manifest_sha256"] or checksum != proof["model"].get("manifest_sha256"):
+                raise AttemptFenced("Native request differs from the registered manifest")
+            verified.assert_current()
+            self.executor.store.verify_qualification(model["id"], proof["qualification_sha256"], **arguments)
+            return content
 
     def _binding_and_directory(self, model_id, profile):
         _identifier(model_id)

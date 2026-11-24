@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Literal
 
 from fastapi import HTTPException
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from local_platform.runs.media_api import artifact_path
 from local_platform.native.serde import bounded_json, digest
@@ -73,7 +73,8 @@ def mount_model_api(app, manager, robotwin_models, robocasa_models):
             if folder.is_symlink() or folder.resolve().parent != (manager.directory / "models").resolve():
                 raise ValueError("模型目录无效")
             cluster = getattr(manager, "cluster_execution", None)
-            if cluster is not None and registered.get("cluster_model_kind") == "vla":
+            family = registered.get("cluster_model_kind") if cluster is not None else None
+            if family is not None:
                 proof, folder = cluster.model_qualifications.artifact_binding(registered)
                 if name == "validation.json":
                     report = proof["model"].get("validation")
@@ -86,7 +87,11 @@ def mount_model_api(app, manager, robotwin_models, robocasa_models):
                     return response
             path = artifact_path(folder, name)
             files = getattr(manager, "domain_files", None)
-            if files is not None and not files.hydrate(path):
+            available = bool(files.hydrate(path, max_bytes=1024**2)) if files is not None else path.is_file()
+            if not available and family in {"robotwin", "robocasa"} and name == "manifest.json":
+                manifest = cluster.model_qualifications.retained_native_manifest(registered, proof)
+                return Response(manifest, media_type="application/json", headers={"Content-Disposition": f'attachment; filename="{model_id}-{name}"'})
+            if not available:
                 raise HTTPException(409, "模型产物缺失")
         except AttemptFenced as exc:
             raise HTTPException(409, "模型资格与当前登记不一致") from exc
