@@ -64,6 +64,28 @@ def test_catalog_rejects_changed_image_result(tmp_path, monkeypatch):
     assert len(service.held_pins) == 1 and service.held_pins[0].closed
 
 
+def test_display_catalog_keeps_other_recipes_when_one_evidence_read_is_unavailable(tmp_path, monkeypatch):
+    from local_platform.execution_errors import VersionReadUnavailable
+    service, _ = setup_catalog(tmp_path, monkeypatch)
+    reader = catalog.ClusterCatalogReader(service)
+    unavailable = {"two"}
+    def evidence(_, recipe, identity):
+        if recipe in unavailable:
+            raise VersionReadUnavailable("temporary fixed-version read")
+        return {"identity_sha256": identity}
+    monkeypatch.setattr("local_platform.generation.native_validation.service_evidence", evidence)
+    try:
+        with pytest.raises(VersionReadUnavailable):
+            reader.load(None, None)
+        items = {row["id"]: row for row in reader.read_display(refresh=False)["items"]}
+        assert items["one"]["available"] and items["three"]["available"]
+        assert not items["two"]["available"] and not items["two"]["validation_evidence"] and items["two"]["reason"]
+        unavailable.clear()
+        assert all(row["available"] for row in reader.read_display(refresh=True)["items"])
+    finally:
+        reader.close()
+
+
 def test_cloud_display_does_not_start_workstation_scan(tmp_path, monkeypatch):
     from local_platform.generation_control.display import DisplayGenerationService, CatalogProcessLoader
     service, _ = setup_catalog(tmp_path, monkeypatch)

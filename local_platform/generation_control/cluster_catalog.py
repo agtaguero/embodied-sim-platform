@@ -10,6 +10,7 @@ import uuid
 from local_platform.cluster_execution.artifacts import digest
 from local_platform.cluster_execution.models import AttemptFenced, ClusterExecutionError
 from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
+from local_platform.execution_errors import VersionReadUnavailable
 
 
 def catalog_context(service):
@@ -138,7 +139,15 @@ class ClusterCatalogReader:
                     identity = digest({'recipe_identity': recipe['identity_sha256'],
                         'image_digest': execution.image, 'profile_sha256': execution.sha256,
                         'worker_code_sha256': value['worker_code_sha256']})
-                    proof = service_evidence(self.service, recipe['id'], identity)
+                    try:
+                        proof = service_evidence(self.service, recipe['id'], identity)
+                    except VersionReadUnavailable:
+                        if display_refresh is None:
+                            raise
+                        items.append({**recipe, 'identity_sha256': identity, 'validation_evidence': None,
+                                      'available': False, 'validation_status': 'unverified',
+                                      'reason': '暂时无法读取此配方的原生验收记录，请稍后重试'})
+                        continue
                     admitted = bool(proof) and recipe.get('dependencies_ready') is True
                     items.append({**recipe, 'identity_sha256': identity, 'validation_evidence': proof,
                         'available': admitted, 'validation_status': 'validated' if admitted else 'unverified',

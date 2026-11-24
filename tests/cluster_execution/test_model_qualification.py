@@ -13,6 +13,51 @@ from local_platform.cluster_execution.models import AttemptFenced
 from local_platform.cluster_execution.store import AttemptStore
 
 
+def test_model_list_keeps_other_registrations_while_one_proof_is_unreadable(tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from local_platform.app.http import mount_local_middleware
+    from local_platform.app.model_api import mount_model_api
+    from local_platform.execution_errors import VersionReadUnavailable
+    from local_platform.models.control import ModelControl
+    from local_platform.robotwin_execution.model_registry import PROFILE, RoboTwinModelRegistry
+
+    models = ModelControl(tmp_path, None, SimpleNamespace())
+    facade = qualification.ClusterModelQualifications(SimpleNamespace(executor=SimpleNamespace(
+        store=SimpleNamespace(directory=tmp_path))))
+    manager = SimpleNamespace(models=models, directory=tmp_path, compute_lock=models.compute_lock)
+    manager.compute_lock.cluster_execution = SimpleNamespace(model_qualifications=facade)
+    registry = RoboTwinModelRegistry(manager)
+    models.attach_native_registry(registry)
+    native = dict(id="0123456789abcdef", model_kind="vision_language_action", algorithm="pi05-libero",
+                  execution_profile=PROFILE, status="READY", model_ready=True)
+    other = dict(native, id="fedcba9876543210", execution_profile=None)
+    models._save("models", native)
+    models._save("models", other)
+    monkeypatch.setattr(facade, "_profile", lambda *args, **kwargs: "target")
+    def proof(identifier, profile):
+        raise VersionReadUnavailable("temporary fixed-version read")
+    app = FastAPI()
+    mount_local_middleware(app)
+    mount_model_api(app, manager, registry, None)
+    try:
+        with TestClient(app) as client, monkeypatch.context() as fault:
+            fault.setattr(facade, "binding", proof)
+            assert client.get("/api/models/" + native["id"]).status_code == 503
+            with pytest.raises(VersionReadUnavailable):
+                registry.model(native["id"], require_ready=True)
+            response = client.get("/api/models")
+            assert response.status_code == 200
+            rows = {row["id"]: row for row in response.json()["items"]}
+            assert rows[other["id"]] == other
+            assert rows[native["id"]]["status"] == "BLOCKED" and not rows[native["id"]]["model_ready"]
+            assert rows[native["id"]]["error"] and models._get("models", native["id"]) == native
+        monkeypatch.setattr(facade, "binding", lambda *_: {"verified": True})
+        assert {row["status"] for row in models.list()} == {"READY"}
+    finally:
+        models.db.close()
+
+
 def proof_for(path):
     content = [{"path": str(path), **qualification._file_identity(path)}]
     value = {"schema": qualification.SCHEMA, "model_id": "0123456789abcdef", "kind": "robotwin",

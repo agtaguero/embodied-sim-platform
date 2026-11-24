@@ -11,6 +11,7 @@ import subprocess
 import threading
 
 from fastapi import HTTPException
+from local_platform.execution_errors import VersionReadUnavailable
 from local_platform.persistence.domain import connect_domain, local_statement
 from local_platform.native.serde import canonical, digest, bounded_json
 
@@ -52,8 +53,15 @@ class ModelControl:
         assert table == "models"
         with self.lock:
             rows = self.db.execute(f"SELECT payload FROM {table} ORDER BY rowid DESC LIMIT 200").fetchall()
-        values = [json.loads(row[0]) for row in rows]
-        return [self._model_view(value) for value in values]
+        items = []
+        for row in rows:
+            model = json.loads(row[0])
+            try:
+                items.append(self._model_view(model))
+            except VersionReadUnavailable:
+                items.append(dict(model, status="BLOCKED", model_ready=False, qualified_status=model["status"],
+                                  error="暂时无法读取已登记的资格证明，请稍后重试"))
+        return items
 
     def qualification_candidates(self):
         """Find pending qualifications and retained registrations across all pages."""
