@@ -240,9 +240,15 @@ class ClusterService:
             raise HTTPException(503, f"目标镜像的策略目录不可用：{error}")
         return items
 
-    def prepare_native(self, service, record, contract, request):
+    @cached_property
+    def native_checks(self):
+        from .native_checks import NativeChecks
+        return NativeChecks(self) if (getattr(self.executor, "reads_published_only", False) is True
+                                      and self.executor.configuration.artifact_backend == "s3") else None
+
+    def prepare_native(self, service, record, contract, request, **options):
         from .native_adapter import prepare_native
-        return prepare_native(self, service, record, contract, request)
+        return prepare_native(self, service, record, contract, request, **options)
 
     def execute_native(self, service, run, value, stream, output, cancelled):
         from .native_adapter import execute_native

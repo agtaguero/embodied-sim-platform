@@ -1,7 +1,9 @@
 from typing import Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Header, Query
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.encoders import jsonable_encoder
 
 from local_platform.protocol_plans.api import BoundedRoute
 
@@ -17,12 +19,29 @@ def mount_native_execution_api(app, service, *, namespace, create_schema, budget
     def model_options():
         return service.model_options()
 
+    def check_response(result):
+        if result.get("kind") != "native_preflight_check":
+            return result
+        completed = result["status"] in {"SUCCEEDED", "FAILED", "EXPIRED", "CANCELLED", "RECOVERY_REQUIRED"}
+        return JSONResponse(jsonable_encoder(result), status_code=200 if completed else 202, headers={
+            "Location": f"/api/{namespace}-executions/checks/{result['id']}",
+            "Preference-Applied": "respond-async", "Cache-Control": "no-store"})
+
     @router.post("/preview")
-    def preview(spec: create_schema):
+    def preview(spec: create_schema, prefer: str = Header(default=""), idempotency_key: str | None = Header(default=None)):
+        if prefer.strip().lower() == "respond-async":
+            return check_response(service.preview(spec.model_dump(), deferred=True, key=idempotency_key))
         return service.preview(spec.model_dump())
 
+    @router.get("/checks/{identifier}")
+    def read_check(identifier: UUID):
+        check_id = str(identifier)
+        return check_response(service.preview(service.check_request(check_id), deferred=True, check_id=check_id))
+
     @router.post("", status_code=201)
-    def create(spec: create_schema, idempotency_key: str | None = Header(default=None)):
+    def create(spec: create_schema, idempotency_key: str | None = Header(default=None), check_id: UUID | None = None):
+        if check_id is not None:
+            return service.create(spec.model_dump(), idempotency_key, check_id=str(check_id))
         return service.create(spec.model_dump(), idempotency_key)
 
     @router.get("")
@@ -35,11 +54,11 @@ def mount_native_execution_api(app, service, *, namespace, create_schema, budget
 
     @router.post("/{execution_id}/execute-pending")
     def execute_pending(execution_id: str, spec: budget_schema):
-        return service.enqueue_pending(execution_id, spec.model_dump())
+        return service.enqueue_pending(execution_id, spec.model_dump(exclude_unset=True))
 
     @router.post("/{execution_id}/retry-failed")
     def retry_failed(execution_id: str, spec: budget_schema):
-        return service.retry_failed(execution_id, spec.model_dump())
+        return service.retry_failed(execution_id, spec.model_dump(exclude_unset=True))
 
     @router.post("/{execution_id}/cancel")
     def cancel_all(execution_id: str):
@@ -47,11 +66,11 @@ def mount_native_execution_api(app, service, *, namespace, create_schema, budget
 
     @router.post("/{execution_id}/streams/{stream_id}/execute")
     def execute(execution_id: str, stream_id: str, spec: budget_schema):
-        return service.enqueue(execution_id, stream_id, spec.model_dump())
+        return service.enqueue(execution_id, stream_id, spec.model_dump(exclude_unset=True))
 
     @router.post("/{execution_id}/streams/{stream_id}/resume")
     def resume(execution_id: str, stream_id: str, spec: budget_schema):
-        return service.enqueue(execution_id, stream_id, spec.model_dump(), resume=True)
+        return service.enqueue(execution_id, stream_id, spec.model_dump(exclude_unset=True), resume=True)
 
     @router.post("/{execution_id}/streams/{stream_id}/cancel")
     def cancel(execution_id: str, stream_id: str):

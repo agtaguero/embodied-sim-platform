@@ -88,6 +88,18 @@ const validationStages: Record<string, string> = {
   checkpoint_forward: '执行真实模型前向',
 }
 type Page<T> = { items: T[]; total: number }
+type Preview = { requested_cases: number; classification: string; streams?: Stream[] }
+type Check = {
+  kind: 'native_preflight_check'
+  id: string
+  revision: number
+  status: string
+  error: string | null
+  request: { plan_id: string; name?: string; model_id?: string; asset_component?: string }
+  preview?: Preview
+}
+const checkPending = (row: Check) =>
+  !['SUCCEEDED', 'FAILED', 'EXPIRED', 'CANCELLED', 'RECOVERY_REQUIRED'].includes(row.status)
 type Stream = {
   stream_id: string
   configuration_id: string
@@ -116,6 +128,7 @@ type Stream = {
 }
 type DojoMetrics = { success_rate: number; progress_score: number }
 type Execution = {
+  max_wall_seconds?: number
   scores?: {
     success_rate: { mean: number; std: number }
     progress_score: { mean: number; std: number }
@@ -677,7 +690,6 @@ export default function NativeEvaluationsPanel({
   const qualifiedModel = serialModel || benchmark === 'libero',
     sequence = benchmark === 'robocasa' || benchmark === 'libero'
   const base = serialModel ? `/${benchmark}-serial-executions` : `/${benchmark}-executions`
-  const maximumWall = sequence ? 2592000 : 86400
   const id = navigation.get('execution') || ''
   const navigationKey = navigation.toString()
   const scope = `${active}:${navigationKey}`
@@ -686,17 +698,13 @@ export default function NativeEvaluationsPanel({
   const [name, setName] = useState(`${config.label} 原生评测`),
     [asset, setAsset] = useState('assets')
   const [modelId, setModelId] = useState(navigation.get('model') || '')
-  const [wall, setWall] = useState(sequence ? '86400' : '3600'),
+  const [wallEdit, setWallEdit] = useState<{ execution: string; value: string } | null>(null),
     [busy, setBusy] = useState(''),
     [error, setError] = useState('')
-  const [preview, setPreview] = useState<{
-    key: string
-    count: number
-    classification: string
-    supported?: number
-  } | null>(null)
+  const [preview, setPreview] = useState<{ key: string; result: Preview } | null>(null)
   const pending = useRef<AbortController | null>(null),
     key = useRef({ body: '', value: '' })
+  const restored = useRef('')
   const currentScope = useRef(scope)
   currentScope.current = scope
   useEffect(() => {
@@ -716,6 +724,23 @@ export default function NativeEvaluationsPanel({
   const [attemptOffset, setAttemptOffset] = useState(0)
   useEffect(() => setPreview(null), [refreshToken])
   const stamp = `${refreshToken}:${revision}`
+  const checkId = navigation.get('check') || ''
+  const observed = useResource<Check>(
+    checkId ? `${base}/checks/${encode(checkId)}` : '',
+    active && !id,
+    stamp,
+    checkPending,
+  )
+  useEffect(() => {
+    const row = observed.data
+    if (row && restored.current !== row.id) {
+      restored.current = row.id
+      setName(row.request.name ?? '')
+      setPlanId(row.request.plan_id)
+      if (row.request.model_id) setModelId(row.request.model_id)
+      if (row.request.asset_component) setAsset(row.request.asset_component)
+    }
+  }, [observed.data])
   const imageModels = benchmark === 'maniskill' || benchmark === 'simpler'
   const planOptions = useResource<Options>(
     `${base}/options?offset=${planOffset}&limit=${pageSize}${imageModels ? '&defer_models=true' : ''}`,
@@ -743,6 +768,9 @@ export default function NativeEvaluationsPanel({
     hasActiveExecutions,
   )
   const detail = useResource<Execution>(id ? `${base}/${encode(id)}` : '', active && !!id, stamp, hasActiveStreams)
+  const protocolWall = sequence ? 2592000 : 86400
+  const maximumWall = Math.min(protocolWall, detail.data?.max_wall_seconds ?? protocolWall)
+  const wall = wallEdit?.execution === id ? wallEdit.value : String(Math.min(sequence ? 86400 : 3600, maximumWall))
   const stream =
     detail.data?.streams.find((row) => row.stream_id === navigation.get('stream')) || detail.data?.streams[0]
   const streamPath = stream ? `${base}/${encode(id)}/streams/${encode(stream.stream_id)}` : ''
@@ -785,7 +813,22 @@ export default function NativeEvaluationsPanel({
         : benchmark === 'maniskill' || benchmark === 'simpler'
           ? !!protocolId
           : !qualifiedModel || selectedModel?.status === 'READY'
-  const validPreview = preview?.key === body && modelReady ? preview : null
+  const checkMatches =
+    !observed.error &&
+    observed.data &&
+    Object.entries(JSON.parse(body)).every(
+      ([field, value]) => observed.data!.request[field as keyof Check['request']] === value,
+    )
+  const validPreview = modelReady
+    ? ((checkMatches ? observed.data?.preview : undefined) ?? (preview?.key === body ? preview.result : null))
+    : null
+  const supported = validPreview?.streams
+    ?.filter((row) =>
+      matchingPlan
+        ? selectedModel?.robots?.includes(row.robot || '')
+        : selectedModel?.tasks?.includes(row.configuration_id),
+    )
+    .reduce((total, row) => total + row.requested_cases, 0)
 
   async function action<T>(
     label: string,
@@ -793,6 +836,7 @@ export default function NativeEvaluationsPanel({
     payload: unknown,
     done: (data: T) => void,
     idempotency?: string,
+    deferred = false,
   ) {
     if (pending.current) return
     const controller = new AbortController(),
@@ -805,7 +849,11 @@ export default function NativeEvaluationsPanel({
         method: 'POST',
         body: JSON.stringify(payload),
         signal: controller.signal,
-        headers: idempotency ? { 'Idempotency-Key': idempotency } : undefined,
+        persistSubmission: deferred,
+        headers: {
+          ...(idempotency ? { 'Idempotency-Key': idempotency } : {}),
+          ...(deferred ? { Prefer: 'respond-async' } : {}),
+        },
       })
       if (!controller.signal.aborted && origin === currentScope.current) {
         done(data)
@@ -822,25 +870,18 @@ export default function NativeEvaluationsPanel({
   }
   const check = () => {
     setPreview(null)
-    void action<{ requested_cases: number; classification: string; streams?: Stream[] }>(
+    void action<Preview | Check>(
       '正在核验当前安装…',
       base + '/preview',
       JSON.parse(body),
-      (data) =>
-        setPreview({
-          key: body,
-          count: data.requested_cases,
-          classification: data.classification,
-          supported: visualPlan
-            ? data.streams
-                ?.filter((row) =>
-                  matchingPlan
-                    ? selectedModel?.robots?.includes(row.robot || '')
-                    : selectedModel?.tasks?.includes(row.configuration_id),
-                )
-                .reduce((total, row) => total + row.requested_cases, 0)
-            : undefined,
-        }),
+      (data) => {
+        if ('kind' in data) {
+          restored.current = data.id
+          onNavigate({ check: data.id, plan: planId, model: modelId || undefined })
+        } else setPreview({ key: body, result: data })
+      },
+      undefined,
+      true,
     )
   }
   const create = () => {
@@ -848,9 +889,10 @@ export default function NativeEvaluationsPanel({
     if (key.current.body !== body) key.current = { body, value: crypto.randomUUID() }
     void action<{ id: string }>(
       '正在冻结任务…',
-      base,
+      checkMatches && observed.data?.preview ? base + '?check_id=' + encode(checkId) : base,
       JSON.parse(body),
-      (data) => onNavigate({ execution: data.id, plan: undefined, stream: undefined, attempt: undefined }),
+      (data) =>
+        onNavigate({ execution: data.id, plan: undefined, check: undefined, stream: undefined, attempt: undefined }),
       key.current.value,
     )
   }
@@ -1098,9 +1140,34 @@ export default function NativeEvaluationsPanel({
                 冻结并创建任务
               </button>
             </div>
+            {checkId && (
+              <div role="status">
+                校验 {checkId} · {observed.data?.status || '正在读取'}
+                {observed.error || observed.data?.error ? <p>{observed.error || observed.data?.error}</p> : null}
+                {observed.data && checkPending(observed.data) && observed.data.status !== 'CANCELLING' && (
+                  <button
+                    type="button"
+                    className="button secondary"
+                    disabled={!!busy}
+                    onClick={() => {
+                      const row = observed.data!
+                      void action(
+                        '正在取消校验…',
+                        '/v2/tasks/' + encode(row.id) + '/cancel',
+                        { expected_revision: row.revision },
+                        () => {},
+                        'cancel-native-' + row.id + '-' + row.revision,
+                      )
+                    }}
+                  >
+                    取消校验
+                  </button>
+                )}
+              </div>
+            )}
             {validPreview && (
               <p role="status">
-                当前输入核验通过：{validPreview.count}例，
+                当前输入核验通过：{validPreview.requested_cases}例，
                 {validPreview.classification === 'custom'
                   ? '自定义方案'
                   : visualPlan
@@ -1110,7 +1177,7 @@ export default function NativeEvaluationsPanel({
                     : benchmark === 'robodojo'
                       ? 'RoboDojo 默认方案'
                       : '官方参考方案'}
-                。{visualPlan && `所选模型覆盖 ${validPreview.supported ?? 0} 例。`}原生验收仍待执行。
+                。{visualPlan && `所选模型覆盖 ${supported ?? 0} 例。`}原生验收仍待执行。
               </p>
             )}
           </article>
@@ -1303,7 +1370,7 @@ export default function NativeEvaluationsPanel({
                     max={maximumWall}
                     step="1"
                     value={wall}
-                    onChange={(e) => setWall(e.target.value)}
+                    onChange={(e) => setWallEdit({ execution: id, value: e.target.value })}
                   />
                 </label>
                 <div className="native-eval-actions">

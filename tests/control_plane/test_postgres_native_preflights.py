@@ -1,0 +1,154 @@
+"""Native workbench receipts with independent API replicas, real PG and versioned S3."""
+from contextlib import ExitStack, closing
+from pathlib import Path
+from types import SimpleNamespace
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from local_platform.app.orchestrator import Orchestrator
+from local_platform.app.split_api import create_api
+from local_platform.cluster_execution import KubernetesClient
+from local_platform.cluster_execution.artifact_store.worker_io import upload_outputs
+from local_platform.cluster_execution.worker import _sealed_completion
+from local_platform.persistence.postgres import connect
+from tests.cluster_execution.test_postgres_tasks import worker_finished
+from tests.control_plane import test_postgres_public_domains as domains
+from tests.evaluation.test_protocol_plans import create, selection
+
+public_environment = domains.public_environment
+objects = domains.objects
+api_db = domains.api_db
+base_rig = domains.base_rig
+ROOT = "/api/robodojo-executions"
+
+
+@pytest.fixture
+def native_apis(public_environment, base_rig, tmp_path, monkeypatch):
+    path = Path(os.environ["SIM_PLATFORM_CLUSTER_CONFIG"])
+    config = json.loads(path.read_bytes())
+    profile = config["profiles"][0]
+    profile["handlers"].extend(["service.native", "service.native_preflight"])
+    profile["wall_seconds"] = 1800
+    config["routes"]["robodojo_native"] = profile["id"]
+    path.write_text(json.dumps(config))
+    with ExitStack() as stack:
+        replicas = []
+        for name in ("replica-a", "replica-b"):
+            monkeypatch.setenv("SIM_PLATFORM_DATA", str(tmp_path / name))
+            replicas.append(stack.enter_context(TestClient(create_api(), headers=public_environment)))
+        yield replicas
+
+
+def finish_check(api, owner, kube, check_id, directory, *, model_id):
+    """A synthetic Worker result. Callbacks, object publication and fencing run unchanged."""
+    owner.reconcile_once()
+    task = api.get("/api/v2/tasks/" + check_id).json()
+    aid = task["current_attempt_id"]
+    attempt = owner.executor.store.get(aid)
+    envelope = attempt["envelope"]
+    pod = kube.pod(kube.objects["jobs"][attempt["job_name"]], phase="Pending")
+    owner.reconcile_once()
+    evidence = {"schema": "sim-platform-bootstrap.v1", "cpu_slots": 1, "cpu_quota_slots": 1,
+                "memory_limit_mib": 512, "gpu_devices": [], "cuda_visible_uuids": [],
+                "image_digest": envelope["image_digest"]}
+    pod_uid = pod["metadata"]["uid"]
+    token = owner.executor.store.worker_token(aid)
+
+    def call(operation, **fields):
+        result = api.post(f"/internal/v1/attempts/{aid}/{operation}", headers={"Authorization": "Bearer " + token},
+                          json={"pod_uid": pod_uid, "fencing_token": attempt["fencing_token"], **fields})
+        assert result.status_code == 200, (operation, result.text)
+        return result.json()
+
+    pod["status"]["phase"] = "Running"
+    call("grant", evidence=evidence)
+    directory.mkdir()
+    value = {"status": "succeeded", "cleanup_complete": True, "preflight": {"model_id": model_id},
+             "cluster": {key: envelope[key] for key in ("image_digest", "profile_id", "profile_sha256")}}
+    result = _sealed_completion(directory, value, envelope, pod_uid, evidence)
+    manifest = json.loads((directory / "artifact-manifest.json").read_bytes())
+    result.update(upload_outputs(SimpleNamespace(call=call), SimpleNamespace(check=lambda: call("heartbeat")),
+                                 directory, manifest, result["artifacts"]))
+    result["output_directory"] = str(Path(owner.executor.configuration.output_root) / attempt["scope"] /
+                                     attempt["run_id"] / aid / pod_uid)
+    call("complete", result=result)
+    worker_finished(SimpleNamespace(kube=kube), attempt, pod)
+    owner.reconcile_once()
+    owner.reconcile_once()
+    return aid
+
+
+def test_refresh_freeze_and_cancel_use_one_check_per_immutable_input(native_apis, postgres_credentials,
+                                                                     base_rig, tmp_path, monkeypatch):
+    a, b = native_apis
+    plan = create(a, selected=selection("robodojo-simulation42.v2", episodes=1))
+    request = {"plan_id": plan["id"], "model_id": "robodojo-pi05-seed0", "name": "small plan"}
+    headers = {"Prefer": "respond-async", "Idempotency-Key": "native-form"}
+
+    def submit(api):
+        reply = api.post(ROOT + "/preview", json=request, headers=headers)
+        assert reply.status_code == 202, reply.text
+        return reply.headers["Location"], reply.json()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        (location, first), (other_location, second) = list(pool.map(submit, (a, b)))
+    assert location == other_location and first == second and first["status"] == "QUEUED"
+    assert b.get(location).json() == first
+    assert b.get(location.replace("robodojo", "libero")).status_code == 404
+    assert b.post(ROOT, params={"check_id": first["id"]}, json=request).status_code == 409
+    changed = dict(request, asset_component="assets-stack-bowls-seed0")
+    conflict = b.post(ROOT + "/preview", headers=headers, json=changed)
+    assert conflict.status_code == 409 and conflict.headers["Idempotency-Status"] == "terminal"
+    assert b.post(ROOT, params={"check_id": first["id"]}, json=changed).status_code == 409
+
+    credential, signing = postgres_credentials
+    monkeypatch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(credential))
+    monkeypatch.setenv("SIM_PLATFORM_ATTEMPT_CREDENTIAL_FILE", str(signing))
+    monkeypatch.setenv("SIM_PLATFORM_DATA", str(tmp_path / "controller"))
+    monkeypatch.setattr(KubernetesClient, "from_configuration", staticmethod(lambda cfg:
+        KubernetesClient("https://kube.example", cfg.namespace, client=httpx.Client(transport=base_rig.kube.transport))))
+    with closing(Orchestrator.from_environment()) as owner:
+        aid = finish_check(a, owner, base_rig.kube, first["id"], tmp_path / "output", model_id=request["model_id"])
+    verified = b.get(location)
+    assert verified.status_code == 200 and verified.json()["preview"]["ready"], verified.text
+    assert verified.json()["attempt_id"] == aid
+    warm = a.post(ROOT + "/preview", json=request, headers={**headers, "Idempotency-Key": "warm"})
+    assert warm.json() == verified.json()
+    assert b.post(ROOT + "/preview", json=request).json() == verified.json()["preview"]
+    created = b.post(ROOT, params={"check_id": first["id"]}, json=request, headers={"Idempotency-Key": "freeze"})
+    assert created.status_code == 201, created.text
+    execution = created.json()
+    assert execution["max_wall_seconds"] == 1800
+    assert a.post(ROOT, json=request, headers={"Idempotency-Key": "freeze"}).json()["id"] == execution["id"]
+    stream = execution["streams"][0]["stream_id"]
+    for action in ("execute-pending", "retry-failed", f"streams/{stream}/execute", f"streams/{stream}/resume"):
+        rejected = a.post(f"{ROOT}/{execution['id']}/{action}", json={"wall_seconds": 86400})
+        assert rejected.status_code == 422 and "1800" in rejected.text
+    assert not any(row["run_id"] for row in a.get(ROOT + "/" + execution["id"]).json()["streams"])
+    with connect(credential) as db:
+        assert db.execute("SELECT count(*) FROM tasks WHERE scope='native_preflight'").fetchone() == (1,)
+    replacement = b.post(ROOT + "/preview", json=changed, headers={**headers, "Idempotency-Key": "changed"}).json()
+    assert replacement["id"] != first["id"] and replacement["status"] == "QUEUED"
+    cancel = b.post("/api/v2/tasks/" + replacement["id"] + "/cancel",
+                    json={"expected_revision": replacement["revision"]}, headers={"Idempotency-Key": "cancel"})
+    assert cancel.status_code == 202
+    assert a.get(ROOT + "/checks/" + replacement["id"]).json()["status"] == "CANCELLED"
+    assert a.get(location).json() == verified.json()
+    # A replacement image has its own check even with identical form fields.
+    path = Path(os.environ["SIM_PLATFORM_CLUSTER_CONFIG"])
+    updated = json.loads(path.read_bytes())
+    updated["profiles"][0]["image"] = "test/worker@sha256:" + "b" * 64
+    path.write_text(json.dumps(updated))
+    monkeypatch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(native_apis[0].app.state.protocol.store.database.credential))
+    monkeypatch.delenv("SIM_PLATFORM_ATTEMPT_CREDENTIAL_FILE")
+    monkeypatch.setenv("SIM_PLATFORM_DATA", str(tmp_path / "new-image-api"))
+    with TestClient(create_api(), headers=a.headers) as next_api:
+        assert next_api.get(location).status_code == 409
+        assert next_api.post(ROOT, params={"check_id": first["id"]}, json=request).status_code == 409
+        next_check = next_api.post(ROOT + "/preview", headers={"Prefer": "respond-async"}, json=request)
+        assert next_check.status_code == 202 and next_check.json()["id"] != first["id"]

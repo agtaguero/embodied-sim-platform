@@ -126,6 +126,21 @@ def test_changed_admission_is_rejected_before_publishing_queue_entries(fixture):
     assert manager.queue.empty()
 
 
+def test_cluster_wall_limit_preserves_the_native_protocol_and_local_default(fixture, monkeypatch):
+    from types import SimpleNamespace
+
+    manager, service, _, _, _ = fixture
+    profile = SimpleNamespace(sha256="a" * 64, image="lab/native@sha256:" + "b" * 64, wall_seconds=1800)
+    binding = {"cluster": {"profile_sha256": profile.sha256, "image_digest": profile.image}}
+    config = SimpleNamespace(profiles={"trusted": profile})
+    monkeypatch.setattr(manager, "cluster_execution", SimpleNamespace(executor=SimpleNamespace(configuration=config)))
+    assert service.run_budget({}, {})["wall_seconds"] == 86400
+    assert service.run_budget(binding, {})["wall_seconds"] == 1800
+    assert service.run_budget(binding, {"wall_seconds": 1200})["wall_seconds"] == 1200
+    with pytest.raises(HTTPException, match="1800"):
+        service.run_budget(binding, {"wall_seconds": 1801})
+
+
 def test_full_application_mounts_native_libero_and_closes_cleanly(tmp_path):
     app = create_app(tmp_path / 'application')
     with authenticated_client(app) as client:

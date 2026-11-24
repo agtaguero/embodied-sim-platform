@@ -82,6 +82,33 @@ test('RoboTwin uses native v4 and freezes the selected current model', async () 
   h.unmount()
 })
 
+test('an admitted native check survives refresh and freeze quotes its verified ID', async () => {
+  const catalog={plans:{items:[{id:'p',name:'Subset',protocol_id:'robotwin-serial-native.v4',archived:false}],total:1},
+    models:{items:[{id:'m',name:'Qualified',status:'READY'}]}}
+  const receipt={kind:'native_preflight_check',id:'job',status:'QUEUED',revision:1,error:null,
+    request:{plan_id:'p',model_id:'m',name:'RoboTwin 原生评测'}}
+  const h=start('robotwin',{plan:'p',model:'m'})
+  h.requests[0].resolve(catalog);await h.flush()
+  button(h,'核验安装与方案').props.onClick();await h.flush()
+  const submit=find(h,'/robotwin-serial-executions/preview')[0]
+  assert.equal(submit.init.headers.Prefer,'respond-async')
+  assert.equal(submit.init.persistSubmission,true)
+  submit.resolve(receipt);await h.flush()
+  assert.equal(h.moves[0].check,'job');h.unmount()
+  const loaded=start('robotwin',{plan:'p',model:'m',check:'job'})
+  const check='/robotwin-serial-executions/checks/job'
+  find(loaded,'/robotwin-serial-executions/options?offset=0&limit=25')[0].resolve(catalog)
+  find(loaded,check)[0].resolve(receipt);await loaded.flush()
+  assert.match(text(loaded.tree),/校验\s+job/)
+  assert.ok(button(loaded,'取消校验'));assert.equal(button(loaded,'冻结并创建任务').props.disabled,true)
+  assert.equal(find(loaded,'/robotwin-serial-executions/preview').length,0)
+  await loaded.advance(2500)
+  find(loaded,check).at(-1).resolve({...receipt,status:'SUCCEEDED',preview});await loaded.flush()
+  button(loaded,'冻结并创建任务').props.onClick();await loaded.flush()
+  assert.deepEqual(JSON.parse(find(loaded,'/robotwin-serial-executions?check_id=job')[0].init.body),receipt.request)
+  loaded.unmount()
+})
+
 test('RoboTwin does not preflight a loading or validating model ID from navigation', async () => {
   const h = start('robotwin', {plan:'p', model:'m'})
   assert.match(text(h.tree), /正在读取方案和模型资格/)

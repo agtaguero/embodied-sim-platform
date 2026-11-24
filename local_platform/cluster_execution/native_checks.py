@@ -1,0 +1,152 @@
+"""Persistent native preflight receipts backed by the project's normal task queue."""
+from contextlib import nullcontext
+import hashlib
+import json
+from uuid import uuid4
+
+from fastapi import HTTPException
+
+from local_platform.execution_errors import AttemptConflict, AttemptFenced
+from local_platform.persistence.business_queue import BusinessQueue, admission_errors
+from .artifact_store.sealed_files import SealedFiles
+from .artifacts import digest
+from .recipe_freeze import target_lock
+from .runner import RemoteWorkerRunner
+
+SCOPE = "native_preflight"
+HANDLER = "service.native_preflight"
+FAILED = {"FAILED", "CANCELLED", "EXPIRED"}
+
+
+class NativeChecks:
+    def __init__(self, cluster):
+        self.runner = RemoteWorkerRunner(cluster)
+        self.store = cluster.executor.store
+
+    @staticmethod
+    def namespace(service):
+        return "native-check-" + service.namespace + "-"
+
+    def row(self, identifier, service):
+        with self.store.unit_of_work(read_only=True):
+            row = self.store.db.execute(
+                """SELECT t.* FROM tasks t WHERE t.id=%s AND t.project_id='default' AND t.scope=%s
+                   AND EXISTS (SELECT 1 FROM submissions s WHERE s.task_id=t.id AND s.operation=%s)""",
+                (identifier, SCOPE, "native-check:" + service.namespace),
+            ).fetchone()
+            if row is None or not row["source_id"].startswith(self.namespace(service)):
+                raise HTTPException(404, "原生校验不存在")
+            return row
+
+    def request(self, task, service):
+        """Recover only the original form fields from this project's sealed input."""
+        payload = json.loads(task["spec"])["payload"]
+        repo = self.runner.executor.artifacts
+        revision = repo.resolve("default", payload["artifact_ref"])
+        if revision["sha256"] != payload["artifact_manifest_sha256"]:
+            raise AttemptFenced("原生校验输入版本已变化")
+        raw = SealedFiles(repo.objects, revision["files"]).read("files/preflight.json", 64 * 1024**2)
+        document = json.loads(raw)
+        if document["schema"] != "cluster-native-preflight.v1" or document["source"] != service.source:
+            raise AttemptFenced("原生校验来源与执行入口不符")
+        return service.Create.model_validate(document["inputs"]).model_dump()
+
+    def _latest(self, prefix, operation):
+        with self.store.unit_of_work(read_only=True):
+            return self.store.db.execute(
+                """SELECT t.* FROM tasks t WHERE t.project_id='default' AND t.scope=%s AND starts_with(t.source_id,%s)
+                   AND EXISTS (SELECT 1 FROM submissions s WHERE s.task_id=t.id AND s.operation=%s)
+                   ORDER BY t.created_at DESC,t.id DESC LIMIT 1""",
+                (SCOPE, prefix, operation),
+            ).fetchone()
+
+    def _key_task(self, operation, key):
+        if key is None:
+            return None
+        with self.store.unit_of_work(read_only=True):
+            return self.store.db.execute(
+                """SELECT t.* FROM submissions s JOIN tasks t ON t.id=s.task_id
+                   WHERE s.project_id='default' AND s.actor_id='team' AND s.operation=%s AND s.key=%s""",
+                (operation, key),
+            ).fetchone()
+
+    def select(self, service, profile, invocation, inputs, immutable, *, key=None, required=None):
+        """Coalesce only equal immutable invocations. A new key may retry a terminal failure."""
+        inventory = digest([{"path": name, "size_bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+                            for name, raw in sorted(inputs.items())])
+        identity = digest([service.source, HANDLER, profile.id, profile.image, profile.sha256, immutable,
+                           self.runner.configuration.callback_url.rstrip("/"), invocation, inventory])
+        prefix = self.namespace(service) + identity + "-"
+        operation = "native-check:" + service.namespace
+        if key is not None and not 1 <= len(key) <= 128:
+            raise HTTPException(422, "校验幂等键长度应为 1–128")
+        with target_lock(self.store, identity) if required is None else nullcontext():
+            keyed = self._key_task(operation, key)
+            row = self.row(required, service) if required is not None else keyed or self._latest(prefix, operation)
+            if row and not row["source_id"].startswith(prefix):
+                raise HTTPException(409, "原生校验的计划、输入或执行资格已变化",
+                                    headers={"Idempotency-Status": "terminal"} if keyed else None)
+            reuse = row and (required is not None or keyed or row["status"] not in FAILED)
+            if reuse:
+                existing = json.loads(row["spec"])
+                payload = existing["payload"]
+                if payload["input_manifest_sha256"] != inventory or payload["invocation"] != invocation:
+                    raise AttemptFenced("原生校验的冻结输入清单不一致")
+                live = self.runner.executor.frozen_request(handler=HANDLER, payload=payload, profile_id=profile.id)
+                if live != existing:
+                    raise AttemptFenced("原生校验的冻结请求与当前可信配置不一致")
+                if not key or keyed or required is not None:
+                    return row
+                source = row["source_id"]
+            else:
+                source = prefix + uuid4().hex[:16]
+            try:
+                reserve = nullcontext() if reuse else BusinessQueue(self.store).reserve(
+                    "task:" + SCOPE, source, queue_wait_seconds=profile.budget("queue_wait_seconds", None)
+                )
+                with admission_errors(), reserve:
+                    if not reuse:
+                        live = self.runner.freeze_object_request(HANDLER, invocation, profile, inputs)
+                    with self.store.unit_of_work() as work:
+                        accepted = work.tasks.accept("default", "team", key or source, SCOPE, source, live, operation=operation)
+                return self.row(accepted["task_id"], service)
+            except AttemptConflict as exc:
+                raise HTTPException(409, str(exc), headers={"Idempotency-Status": "terminal"}
+                                    if str(exc) == "IDEMPOTENCY_CONFLICT" else None) from exc
+
+    @staticmethod
+    def receipt(row, request):
+        return {"kind": "native_preflight_check", "id": row["id"], "status": row["status"],
+                "revision": row["revision"], "attempt_id": row["current_attempt_id"], "request": request,
+                "error": row["stop_reason"], "created_at": row["created_at"]}
+
+    def verified(self, service, task, profile, request):
+        """Only the latest, reclaimed attempt with a committed publication can authorize freezing."""
+        if task["status"] in FAILED or task["status"] == "RECOVERY_REQUIRED" or task["desired_state"] != "RUN":
+            raise HTTPException(409, task["stop_reason"] or "原生校验已失败或取消")
+        if task["status"] == "SUCCEEDED" and not self._published(task["id"], task["current_attempt_id"]):
+            raise AttemptFenced("原生校验缺少当前尝试的已发布结果")
+        handle = self.runner._bound_handle(task["id"], "bundle")
+        with handle.wait(cancelled=service.manager.stop.is_set) as verified:
+            handle.assert_current(require_completed=True)
+            if not self._published(task["id"], handle.attempt_id):
+                raise AttemptFenced("原生校验缺少当前尝试的已发布结果")
+            return verified_preflight(verified, profile, request)
+
+    def _published(self, task_id, attempt_id):
+        with self.store.unit_of_work(read_only=True):
+            return self.store.db.execute(
+                """SELECT 1 FROM publications p JOIN tasks t ON t.id=p.task_id AND t.current_attempt_id=p.attempt_id
+                   WHERE t.project_id='default' AND t.status='SUCCEEDED' AND t.desired_state='RUN'
+                   AND p.task_id=%s AND p.attempt_id=%s AND p.result_slot='execution-output'""",
+                (task_id, attempt_id),
+            ).fetchone()
+
+
+def verified_preflight(verified, profile, request):
+    result, cloud = verified.result["preflight"], verified.result["cluster"]
+    if (cloud.get("profile_id") != profile.id or cloud["profile_sha256"] != profile.sha256
+            or cloud["image_digest"] != profile.image):
+        raise AttemptFenced("Remote preflight must use the native execution profile")
+    return result, {**cloud, "preflight_attempt_id": verified.attempt["attempt_id"],
+                    "preflight_request": request, "preflight_result_sha256": verified.attempt["result_sha256"]}

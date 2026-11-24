@@ -85,6 +85,15 @@ profile 的 `routes` 为可信业务
 执行前和恢复时重新核对当前模型资格、目标镜像、profile、资源版本及封存产物。身份相符可读回已有预检，
 模型资格或检查输入改变时按新身份验证。
 
+原生评测工作台在分离 API、PostgreSQL 和版本化 S3 的部署中，使用
+`POST /api/{协议入口}-executions/preview` 及 `Prefer: respond-async`。
+目标镜像及输入均可固定时，HTTP 202 携带 Task ID、修订号和可刷新的 `Location`。
+原 Task 支持带修订号的取消。通过后，冻结请求用 `check_id` 指定该次校验。
+服务逐次核对方案、模型资格、镜像摘要、profile、固定输入和当前 attempt 的封存结果。
+输入或镜像变化后重新校验，旧编号用于新输入时返回 409。同步客户端仍可使用原预检与冻结接口。
+运行或重试时，工作台显示目标 profile 的墙钟上限，显式超限的请求在入队前返回 422。
+协议规定的 episode、预热、步数上限和计分沿用已冻结的方案。
+
 在 PostgreSQL 集群上，工作台冻结数据生成配方时也向 `POST /api/generation-plans` 发送
 `Prefer: respond-async`。HTTP 202 携带校验编号，刷新页面后可按 `Location` 查询进度和最终计划编号。
 同步调用沿用 HTTP 201。控制器恢复后继续原校验，同键异参返回 409。只有目标镜像、

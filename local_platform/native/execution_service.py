@@ -9,6 +9,7 @@ import threading
 import uuid
 
 from fastapi import HTTPException
+from local_platform.execution_errors import AttemptFenced
 
 from local_platform.persistence.domain import local_schema
 from local_platform.evaluation_protocols import digest
@@ -102,7 +103,7 @@ class NativeExecutionService:
                 "retry_rule": self.retry_rule,
                 "capacity": self.manager.compute_lock.snapshot(), **DISCLOSURE}
 
-    def _build(self, payload):
+    def _build(self, payload, **options):
         request = self.Create.model_validate(payload).model_dump()
         record = self.plans.get(request["plan_id"], full=True)
         if record["archived"] or any(record["binding"][key] != "current" for key in ("catalog_status", "planner_status")):
@@ -112,22 +113,44 @@ class NativeExecutionService:
             cluster = getattr(self.manager, "cluster_execution", None)
             cloud = None
             if cluster is not None:
-                preflight, cloud = cluster.prepare_native(self, record, contract, request)
+                prepared = cluster.prepare_native(self, record, contract, request, **options)
+                if isinstance(prepared, dict):
+                    if prepared.get("status") == "SUCCEEDED":
+                        prepared["preview"] = self._preview(record["plan"], contract, request["plan_id"])
+                    return prepared
+                preflight, cloud = prepared
             else:
+                if options.get("check_id") is not None:
+                    raise HTTPException(409, "原生校验不属于当前部署")
                 preflight = self.freeze(record["plan"], contract["streams"], request)
-        except (OSError, ValueError) as exc:
+        except (AttemptFenced, OSError, ValueError) as exc:
             raise HTTPException(409, f"{self.label} 原生预检未通过：" + str(exc)) from exc
         return {"request": request, "plan": record["plan"], "plan_name": record["name"],
                 "contract": contract, "preflight": preflight, **({"cluster": cloud} if cloud is not None else {})}
 
-    def preview(self, payload):
-        built = self._build(payload)
-        return {"plan_id": payload["plan_id"], "classification": built["plan"]["classification"],
-                "streams": built["contract"]["streams"], "requested_cases": built["plan"]["requested_cases"],
+    @staticmethod
+    def _preview(plan, contract, plan_id):
+        return {"plan_id": plan_id, "classification": plan["classification"],
+                "streams": contract["streams"], "requested_cases": plan["requested_cases"],
                 "ready": True, "readiness_scope": "inputs_verified_native_validation_pending",
-                "retry_rule": built["contract"]["retry_rule"], **DISCLOSURE}
+                "retry_rule": contract["retry_rule"], **DISCLOSURE}
 
-    def create(self, payload, key=None, *, _prepared=None):
+    def preview(self, payload, **options):
+        built = self._build(payload, **options)
+        if built.get("kind") == "native_preflight_check":
+            return built
+        return self._preview(built["plan"], built["contract"], payload["plan_id"])
+
+    def check_request(self, identifier):
+        checks = getattr(getattr(self.manager, "cluster_execution", None), "native_checks", None)
+        if checks is None:
+            raise HTTPException(404, "原生校验不存在")
+        try:
+            return checks.request(checks.row(identifier, self), self)
+        except (ValueError, AttemptFenced) as exc:
+            raise HTTPException(409, "校验的封存请求不可核验") from exc
+
+    def create(self, payload, key=None, *, _prepared=None, check_id=None):
         request = self.Create.model_validate(payload).model_dump()
         if key is not None and (not isinstance(key, str) or not 1 <= len(key) <= 240):
             raise HTTPException(422, "幂等键长度应为1–240")
@@ -136,7 +159,7 @@ class NativeExecutionService:
             existing = self._idempotent(key, request)
             if existing:
                 return self.get(existing)
-        built = _prepared if _prepared is not None else self._build(request)
+        built = _prepared if _prepared is not None else self._build(request, **({"check_id": check_id} if check_id else {}))
         with self.lock:
             existing = self._idempotent(key, request)
             if existing:
@@ -244,7 +267,9 @@ class NativeExecutionService:
                             "error": latest["error"] if latest else None})
         active_count = sum(row["can_cancel"] or row["status"] == "cleaning_up" for row in streams)
         self.mark_unsupported(value, streams)
+        wall_limit = self._wall_limit(value)
         return {**listing.header(self, value), "streams": streams,
+                **({"max_wall_seconds": wall_limit} if wall_limit is not None else {}),
                 "results_complete": all(row["results_complete"] for row in streams),
                 "active_streams": active_count, **DISCLOSURE}
 
@@ -291,9 +316,29 @@ class NativeExecutionService:
             raise HTTPException(409, "原生源码、模型、资产或运行环境已改变，请创建新执行")
         return current
 
+    def _wall_limit(self, value):
+        binding = value.get("cluster")
+        if not binding:
+            return None
+        cluster = getattr(self.manager, "cluster_execution", None)
+        configuration = getattr(getattr(cluster, "executor", None), "configuration", None)
+        for profile in getattr(configuration, "profiles", {}).values():
+            if profile.sha256 == binding.get("profile_sha256") and profile.image == binding.get("image_digest"):
+                return profile.wall_seconds
+        return None
+
+    def run_budget(self, value, request):
+        budget = self.Budget.model_validate(request).model_dump()
+        ceiling = self._wall_limit(value)
+        if ceiling is not None and budget["wall_seconds"] > ceiling:
+            if "wall_seconds" in request:
+                raise HTTPException(422, f"目标执行配置的墙钟上限为 {ceiling} 秒")
+            budget["wall_seconds"] = ceiling
+        return budget
+
     def enqueue(self, identifier, stream_id, budget, *, resume=False, _preflight=None):
-        budget = self.Budget.model_validate(budget).model_dump()
         value = self._load(identifier)
+        budget = self.run_budget(value, budget)
         stream = self._stream(value, stream_id)
         if _preflight is None:
             self._verify(value)
@@ -315,8 +360,8 @@ class NativeExecutionService:
 
     def enqueue_pending(self, identifier, budget, *, _preflight=None):
         """Atomically enqueue untouched configurations; never retry an attempt."""
-        budget = self.Budget.model_validate(budget).model_dump()
         value = self._load(identifier)
+        budget = self.run_budget(value, budget)
         if _preflight is None:
             self._verify(value)
         else:

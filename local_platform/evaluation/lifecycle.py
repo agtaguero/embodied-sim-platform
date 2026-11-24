@@ -286,10 +286,10 @@ class ExecutionFacade(ExecutionRecordsFacade):
                 "capacity": raw.manager.compute_lock.snapshot(),
                 "models": {"items": [], "deferred": True} if defer_models else self.model_options()}
 
-    def preview(self, payload):
+    def preview(self, payload, **options):
         with self.lifecycle.lock:
             self.lifecycle.assert_available("plan", payload["plan_id"])
-        result = self.service.preview(payload)
+        result = self.service.preview(payload, **options)
         with self.lifecycle.lock:
             self.lifecycle.assert_available("plan", payload["plan_id"])
         return result
@@ -302,14 +302,14 @@ class ExecutionFacade(ExecutionRecordsFacade):
             self.lifecycle.assert_available(self.kind, old[0])
         return old
 
-    def create(self, payload, key=None):
+    def create(self, payload, key=None, *, check_id=None):
         # Idempotent reads do not probe a runtime again. Creation probes run
         # outside control locks, then commit against the current lifecycle.
         with self.lifecycle.mutation(self.service):
             self.lifecycle.assert_available("plan", payload["plan_id"])
             if self._create_key(key):
                 return self.lifecycle.decorate(self.kind, self.service.create(payload, key))
-        prepared = self.service._build(payload)
+        prepared = self.service._build(payload, **({"check_id": check_id} if check_id else {}))
         with self.lifecycle.mutation(self.service):
             self.lifecycle.assert_available("plan", payload["plan_id"])
             if self.service.plans.get(payload["plan_id"])["archived"]:
@@ -322,8 +322,11 @@ class ExecutionFacade(ExecutionRecordsFacade):
         value = self.service._load(identifier)
         self.lifecycle.assert_available("plan", value["plan_id"])
         retry_attempts = None
+        if method == "enqueue":
+            args = (args[0], self.service.run_budget(value, args[1]))
+        elif method in {"enqueue_pending", "retry_failed"}:
+            args = (self.service.run_budget(value, args[0]),)
         if method == "retry_failed":
-            args = (self.service.Budget.model_validate(args[0]).model_dump(),)
             with self.lifecycle.mutation(self.service):
                 self.lifecycle.assert_available(self.kind, identifier)
                 self.lifecycle.assert_available("plan", value["plan_id"])

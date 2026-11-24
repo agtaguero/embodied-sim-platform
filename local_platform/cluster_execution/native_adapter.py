@@ -43,7 +43,8 @@ def read_native_models(cluster, service, profile):
         return result["items"]
 
 
-def prepare_native(cluster, service, record, contract, request):
+def prepare_native(cluster, service, record, contract, request, *, deferred=False, key=None, check_id=None):
+    from fastapi import HTTPException
     from local_platform.cluster_execution.artifacts import canonical
     from local_platform.cluster_execution.runner import RemoteWorkerRunner
     profile = execution_profile(cluster, service, request)
@@ -56,6 +57,28 @@ def prepare_native(cluster, service, record, contract, request):
         qualification = cluster.model_qualifications.binding(request["model_id"], profile)
         inputs["qualification.json"] = canonical(qualification)
         invocation["qualification_file"] = {"$input": "qualification.json"}
+    checks = getattr(cluster, "native_checks", None)
+    immutable = cluster.executor.configuration.immutable_input_identity(profile) if checks is not None else None
+    if immutable is not None:
+        task = checks.select(service, profile, invocation, inputs, immutable, key=key, required=check_id)
+        if deferred:
+            receipt = checks.receipt(task, request)
+            if task["status"] == "SUCCEEDED":
+                checks.verified(service, task, profile, request)
+            return receipt
+        if check_id is not None and task["status"] != "SUCCEEDED":
+            raise HTTPException(409, "需要当前输入已完成的原生校验")
+        result = checks.verified(service, task, profile, request)
+        if task["status"] != "SUCCEEDED":
+            current = execution_profile(cluster, service, request)
+            if current.sha256 != profile.sha256 or current.image != profile.image or (
+                service.source in QUALIFIED_SOURCES and
+                canonical(cluster.model_qualifications.binding(request["model_id"], current)) != inputs["qualification.json"]
+            ):
+                raise HTTPException(409, "原生校验期间执行配置或模型资格已变化")
+        return result
+    if check_id is not None:
+        raise HTTPException(409, "原生校验的可信执行配置已变化")
     inspected = RemoteWorkerRunner(cluster).run("native_preflight", "preflight-" + uuid.uuid4().hex,
         "service.native_preflight", invocation, inputs=inputs, route=service.source, profile=profile,
         cancelled=service.manager.stop.is_set)
