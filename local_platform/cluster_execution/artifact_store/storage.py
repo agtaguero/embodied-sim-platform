@@ -120,9 +120,22 @@ class S3Versions:
             self.signer.close()
 
     def exact(self, key, version, size, sha256, *, output=None):
-        for block in self.chunks(key, version, size, sha256):
-            if output is not None:
-                output.write(block)
+        from botocore.exceptions import ClientError, ConnectionError as S3ConnectionError, HTTPClientError, IncompleteReadError
+
+        try:
+            for block in self.chunks(key, version, size, sha256):
+                if output is not None:
+                    output.write(block)
+        except ClientError as exc:
+            code = exc.response.get("Error", {}).get("Code")
+            status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode", 0)
+            if code in {"NoSuchKey", "NoSuchVersion", "NotFound"}:
+                raise ValueError("The registered object version is missing") from exc
+            if status in {408, 429} or 500 <= status < 600:
+                raise OSError("The versioned object could not be read temporarily") from exc
+            raise
+        except (S3ConnectionError, HTTPClientError, IncompleteReadError) as exc:
+            raise OSError("The versioned object read was interrupted") from exc
         return size
 
     def chunks(self, key, version, size, sha256):

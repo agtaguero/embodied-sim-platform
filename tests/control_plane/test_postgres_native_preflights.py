@@ -162,3 +162,48 @@ def test_refresh_freeze_and_cancel_use_one_check_per_immutable_input(native_apis
         assert next_api.post(ROOT, params={"check_id": first["id"]}, json=request).status_code == 409
         next_check = next_api.post(ROOT + "/preview", headers={"Prefer": "respond-async"}, json=request)
         assert next_check.status_code == 202 and next_check.json()["id"] != first["id"]
+
+
+@pytest.mark.parametrize("phase,desired", [("RECOVERY_REQUIRED", "RUN"), ("RUNNING", "CANCEL")])
+def test_new_request_replaces_an_ineligible_check_and_replay_keeps_its_receipt(native_apis, postgres_credentials, phase, desired):
+    a, b = native_apis
+    plan = create(a, selected=selection("robodojo-simulation42.v2", episodes=1))
+    body = {"plan_id": plan["id"], "model_id": "robodojo-pi05-seed0", "name": "check recovery"}
+    headers = {"Prefer": "respond-async", "Idempotency-Key": "before-stop"}
+    first = a.post(ROOT + "/preview", json=body, headers=headers)
+    assert first.status_code == 202
+    previous = first.json()["id"]
+    # Arrange the two coordinator states without launching a Worker.
+    with connect(postgres_credentials[0]) as db:
+        db.execute("UPDATE tasks SET status=%s,desired_state=%s WHERE id=%s", (phase, desired, previous))
+    prior = b.post(ROOT + "/preview", json=body, headers=headers)
+    assert prior.json()["id"] == previous and prior.json()["status"] == phase
+    assert a.post(ROOT, params={"check_id": previous}, json=body).status_code == 409
+    next_check = b.post(ROOT + "/preview", json=body, headers={"Prefer": "respond-async"})
+    assert next_check.status_code == 202 and next_check.json()["id"] != previous
+    other = a.post(ROOT + "/preview", json=body, headers={**headers, "Idempotency-Key": "after-stop"})
+    assert other.json()["id"] == next_check.json()["id"] and other.json()["status"] == "QUEUED"
+    with connect(postgres_credentials[0]) as db:
+        assert db.execute("SELECT count(*) FROM tasks WHERE scope='native_preflight'").fetchone() == (2,)
+
+
+def test_sealed_form_read_errors_keep_the_same_number(native_apis, monkeypatch):
+    from local_platform.cluster_execution.native_checks import NativeChecks
+
+    a, b = native_apis
+    plan = create(a, selected=selection("robodojo-simulation42.v2", episodes=1))
+    body = {"plan_id": plan["id"], "model_id": "robodojo-pi05-seed0", "name": "receipt"}
+    first = a.post(ROOT + "/preview", json=body, headers={"Prefer": "respond-async"})
+    assert first.status_code == 202
+    path = first.headers["Location"]
+    for failure, code in [(KeyError("artifact_ref"), 409), (OSError("test storage offline"), 503)]:
+        with monkeypatch.context() as patch:
+            def unavailable(self, task, service):
+                assert task["id"] == first.json()["id"]
+                raise failure
+            patch.setattr(NativeChecks, "request", unavailable)
+            answer = b.get(path)
+            assert answer.status_code == code
+            if code == 503:
+                assert answer.headers["Retry-After"] == "2"
+    assert b.get(path).json() == first.json()

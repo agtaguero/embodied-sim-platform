@@ -5,11 +5,13 @@ particular, dense multi-command trajectories are not flattened into actions.
 """
 from __future__ import annotations
 
+import errno
 import importlib.util
 import json
 import os
 from contextlib import contextmanager
 import shutil
+import stat
 import subprocess
 from pathlib import Path
 from typing import Literal
@@ -39,8 +41,14 @@ def reader_capabilities(context):
     unavailable = {"available": False, "version": "0.4.4"}
     python = context.runtime_root / ".runtimes/envs/lerobot-export/bin/python"
     try:
-        python.stat()
-    except FileNotFoundError:
+        installed = stat.S_ISREG(python.stat().st_mode)
+    except (FileNotFoundError, NotADirectoryError):
+        installed = False
+    except OSError as exc:
+        if exc.errno != errno.ELOOP:
+            raise
+        return {**unavailable, "reason": "登记的 LeRobot 解释器路径含符号链接循环"}
+    if not installed:
         missing = {**unavailable, "reason": "当前 CPU 镜像未安装登记的 LeRobot 导出环境"}
         if python.resolve().is_relative_to(context.runtime_root.resolve()):
             missing["probe_outcome"] = "interpreter_missing"

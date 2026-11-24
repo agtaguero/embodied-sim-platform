@@ -147,8 +147,11 @@ class NativeExecutionService:
             raise HTTPException(404, "原生校验不存在")
         try:
             return checks.request(checks.row(identifier, self), self)
-        except (ValueError, AttemptFenced) as exc:
+        except (KeyError, TypeError, ValueError, AttemptFenced) as exc:
             raise HTTPException(409, "校验的封存请求不可核验") from exc
+        except OSError as exc:
+            raise HTTPException(503, "校验的封存请求暂时无法读取，可重读同一编号",
+                                headers={"Retry-After": "2"}) from exc
 
     def create(self, payload, key=None, *, _prepared=None, check_id=None):
         request = self.Create.model_validate(payload).model_dump()

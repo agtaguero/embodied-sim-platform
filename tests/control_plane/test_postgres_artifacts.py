@@ -57,6 +57,25 @@ def info(path, data):
     return {"path": path, "sha256": hashlib.sha256(data).hexdigest(), "size_bytes": len(data)}
 
 
+def test_exact_version_read_distinguishes_missing_and_temporary_errors(objects):
+    from botocore.exceptions import ClientError
+    from botocore.stub import Stubber
+
+    _, storage = objects
+    data = b"short read"
+    version = storage.client.put_object(Bucket=storage.bucket, Key="sample", Body=data)["VersionId"]
+    checksum = hashlib.sha256(data).hexdigest()
+    with Stubber(storage.client) as stub:
+        for code, status, expected in [("ServiceUnavailable", 503, OSError), ("AccessDenied", 403, ClientError)]:
+            stub.add_client_error("get_object", code, http_status_code=status)
+            with pytest.raises(expected):
+                storage.exact("sample", version, len(data), checksum)
+    assert storage.exact("sample", version, len(data), checksum) == len(data)
+    storage.client.delete_object(Bucket=storage.bucket, Key="sample", VersionId=version)
+    with pytest.raises(ValueError, match="version is missing"):
+        storage.exact("sample", version, len(data), checksum)
+
+
 @pytest.mark.parametrize("close", ["discard", "expire"])
 def test_two_replicas_renew_closed_content_uploads_without_reusing_tickets(controllers, objects, close):
     from local_platform.cluster_execution.artifact_store.garbage import discard_upload

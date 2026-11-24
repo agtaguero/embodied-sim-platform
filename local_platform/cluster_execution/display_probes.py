@@ -63,13 +63,19 @@ class DisplayProbes:
         fixed_publication = fixed is not None and task and task["status"] == "SUCCEEDED" and task["published"]
         result = None
         expired = max_age is not None and age > max_age
-        if fixed_publication and expired and handler == "dataset.export_capabilities":
-            result = self._result(task, profile, invocation)
-            reader = result["lerobot_v3"]
-            # Older negative reports could also mean the reader was interrupted.
-            fixed_publication = reader["available"] is True or (
-                reader["available"] is False and reader.get("probe_outcome") == "interpreter_missing"
-            )
+        if fixed_publication and expired and handler == "dataset.export_capabilities" and not (start and refresh):
+            try:
+                result = self._result(task, profile, invocation)
+                reader = result["lerobot_v3"]
+                # Older negative reports could also mean the reader was interrupted.
+                fixed_publication = reader["available"] is True or (
+                    reader["available"] is False and reader.get("probe_outcome") == "interpreter_missing"
+                )
+            except (OSError, KeyError, ValueError):
+                if not start:
+                    raise
+                # No verified capability remains. An elected new check has its own publication.
+                result, fixed_publication = None, False
         stale = expired and not fixed_publication
         if start and (task is None or task["status"] in TERMINAL and (refresh or stale)):
             task = self._admit(scope, prefix, task["id"] if task else None, handler, invocation, profile)

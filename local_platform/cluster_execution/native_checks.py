@@ -16,7 +16,11 @@ from .runner import RemoteWorkerRunner
 
 SCOPE = "native_preflight"
 HANDLER = "service.native_preflight"
-FAILED = {"FAILED", "CANCELLED", "EXPIRED"}
+FAILED = {"FAILED", "CANCELLED", "EXPIRED", "RECOVERY_REQUIRED"}
+
+
+def _eligible(task):
+    return task["status"] not in FAILED and task["desired_state"] == "RUN"
 
 
 class NativeChecks:
@@ -87,7 +91,7 @@ class NativeChecks:
             if row and not row["source_id"].startswith(prefix):
                 raise HTTPException(409, "原生校验的计划、输入或执行资格已变化",
                                     headers={"Idempotency-Status": "terminal"} if keyed else None)
-            reuse = row and (required is not None or keyed or row["status"] not in FAILED)
+            reuse = row and (required is not None or keyed or _eligible(row))
             if reuse:
                 existing = json.loads(row["spec"])
                 payload = existing["payload"]
@@ -123,7 +127,7 @@ class NativeChecks:
 
     def verified(self, service, task, profile, request):
         """Only the latest, reclaimed attempt with a committed publication can authorize freezing."""
-        if task["status"] in FAILED or task["status"] == "RECOVERY_REQUIRED" or task["desired_state"] != "RUN":
+        if not _eligible(task):
             raise HTTPException(409, task["stop_reason"] or "原生校验已失败或取消")
         if task["status"] == "SUCCEEDED" and not self._published(task["id"], task["current_attempt_id"]):
             raise AttemptFenced("原生校验缺少当前尝试的已发布结果")

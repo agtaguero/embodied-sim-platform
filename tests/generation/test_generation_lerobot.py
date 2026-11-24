@@ -42,6 +42,29 @@ def test_interrupted_reader_does_not_publish_a_negative_capability(tmp_path, mon
         run_handler("dataset.export_capabilities", {}, context)
 
 
+@pytest.mark.parametrize("path_kind", ["parent_file", "directory", "cycle"])
+def test_unusable_reader_path_has_an_explicit_capability_result(tmp_path, path_kind):
+    from types import SimpleNamespace
+    from local_platform.generation.exports import reader_capabilities
+
+    reader = tmp_path / ".runtimes/envs/lerobot-export/bin/python"
+    reader.parent.parent.mkdir(parents=True)
+    if path_kind == "parent_file":
+        reader.parent.write_bytes(b"file")
+    else:
+        reader.parent.mkdir()
+        if path_kind == "directory":
+            reader.mkdir()
+        else:
+            reader.symlink_to(reader.name)
+    result = reader_capabilities(SimpleNamespace(runtime_root=tmp_path))
+    assert result["available"] is False and result["reason"]
+    if path_kind == "cycle":
+        assert "probe_outcome" not in result
+    else:
+        assert result["probe_outcome"] == "interpreter_missing"
+
+
 @pytest.mark.native
 @pytest.mark.skipif(not lerobot_python().is_file(), reason="Requires the pinned LeRobot export interpreter")
 def test_cpu_worker_uses_pinned_writer_and_reader(generation_dataops_store, tmp_path):
