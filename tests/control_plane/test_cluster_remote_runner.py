@@ -63,8 +63,8 @@ def remote(tmp_path):
     ("mounted", "SUCCEEDED", True, False, False),
     ("external", "SUCCEEDED", True, False, False),
 ])
-@pytest.mark.parametrize("kind", ["capture", "generation"])
-def test_capture_catalog_ages_only_mutable_or_unpublished_results(remote, monkeypatch, storage, phase,
+@pytest.mark.parametrize("kind", ["capture", "generation", "export"])
+def test_display_checks_age_only_mutable_or_unpublished_results(remote, monkeypatch, storage, phase,
                                                                   published, refresh, reuse, kind):
     from dataclasses import replace
     from local_platform.cluster_execution.configuration import ClusterConfiguration, ClusterProfile, Volume
@@ -74,6 +74,8 @@ def test_capture_catalog_ages_only_mutable_or_unpublished_results(remote, monkey
     runner, store = remote
     invocation = {"recipe_ids": ["portable.panda_push_cube.mujoco.capture.v1"]}
     scope, handler, route = kind + "_catalog", kind + ".catalog", kind + ".portable"
+    if kind == "export":
+        scope, handler, route, invocation = "dataset_export_capabilities", "dataset.export_capabilities", "dataset_export", {}
     handle = runner.begin(scope, "fixture", handler, invocation)
     attempt = handle.attempt
     profile = ClusterProfile(kind, "lab/" + kind + "@sha256:" + "a" * 64, (handler,),

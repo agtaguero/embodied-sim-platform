@@ -52,7 +52,8 @@ class DisplayProbes:
         if handler not in {"runtime.probe", "capture.catalog", "generation.catalog", "dataset.export_capabilities"}:
             raise ValueError("This handler is not a read-only display check")
         profile = self.runner.executor.resolve_profile(route, handler)
-        fixed = self.runner.configuration.immutable_input_identity(profile) if handler in {"capture.catalog", "generation.catalog"} else None
+        fixed_handlers = {"capture.catalog", "generation.catalog", "dataset.export_capabilities"}
+        fixed = self.runner.configuration.immutable_input_identity(profile) if handler in fixed_handlers else None
         identity = [scope, route, handler, invocation, profile.sha256, fingerprint]
         if fixed is not None:
             identity.append(fixed)
