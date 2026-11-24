@@ -85,14 +85,18 @@ class NativeChecks:
         operation = "native-check:" + service.namespace
         if key is not None and not 1 <= len(key) <= 128:
             raise HTTPException(422, "校验幂等键长度应为 1–128")
-        with target_lock(self.store, identity) if required is None else nullcontext():
+        def candidate():
             keyed = self._key_task(operation, key)
             row = self.row(required, service) if required is not None else keyed or self._latest(prefix, operation)
+            return keyed is not None, row
+
+        while True:
+            keyed, row = candidate()
             if row and not row["source_id"].startswith(prefix):
                 raise HTTPException(409, "原生校验的计划、输入或执行资格已变化",
                                     headers={"Idempotency-Status": "terminal"} if keyed else None)
             reuse = row and (required is not None or keyed or _eligible(row))
-            completion = None
+            completion = publication = failure = None
             if reuse:
                 existing = json.loads(row["spec"])
                 payload = existing["payload"]
@@ -102,37 +106,42 @@ class NativeChecks:
                 if document_digest(live) != document_digest(existing):
                     raise AttemptFenced("原生校验的冻结请求与当前可信配置不一致")
                 if row["status"] == "SUCCEEDED":
+                    publication = self._published(row["id"], row["current_attempt_id"])
                     try:
                         completion = self.verified(service, row, profile, request)
                     except ReplicaCacheStateError:
                         raise
                     except (AttemptFenced, ValueError, FileNotFoundError, KeyError) as exc:
-                        if required is not None or keyed:
-                            if isinstance(exc, KeyError):
-                                raise AttemptFenced("原生校验的当前尝试或封存版本缺失") from exc
-                            raise
-                        # A new request may replace a definitively unusable completion.
-                        # A storage outage or access denial must not elect another Worker.
+                        failure = exc
                         reuse = False
-            if reuse:
-                if not key or keyed or required is not None:
+            # The sealed read owns no election transaction. Select again before attaching a key
+            # or electing a replacement: a cancellation, publication or competing election can win.
+            with target_lock(self.store, identity) if required is None else nullcontext():
+                if candidate() != (keyed, row):
+                    continue
+                if row and row["status"] == "SUCCEEDED" and (completion is not None or failure is not None):
+                    if self._published(row["id"], row["current_attempt_id"]) != publication:
+                        continue
+                if failure is not None and (required is not None or keyed):
+                    if isinstance(failure, KeyError):
+                        raise AttemptFenced("原生校验的当前尝试或封存版本缺失") from failure
+                    raise failure
+                if reuse and (not key or keyed or required is not None):
                     return row, completion
-                source = row["source_id"]
-            else:
-                source = prefix + uuid4().hex[:16]
-            try:
-                reserve = nullcontext() if reuse else BusinessQueue(self.store).reserve(
-                    "task:" + SCOPE, source, queue_wait_seconds=profile.budget("queue_wait_seconds", None)
-                )
-                with admission_errors(), reserve:
-                    if not reuse:
-                        live = self.runner.freeze_object_request(HANDLER, invocation, profile, inputs)
-                    with self.store.unit_of_work() as work:
-                        accepted = work.tasks.accept("default", "team", key or source, SCOPE, source, live, operation=operation)
-                return self.row(accepted["task_id"], service), completion
-            except AttemptConflict as exc:
-                raise HTTPException(409, str(exc), headers={"Idempotency-Status": "terminal"}
-                                    if str(exc) == "IDEMPOTENCY_CONFLICT" else None) from exc
+                source = row["source_id"] if reuse else prefix + uuid4().hex[:16]
+                try:
+                    reserve = nullcontext() if reuse else BusinessQueue(self.store).reserve(
+                        "task:" + SCOPE, source, queue_wait_seconds=profile.budget("queue_wait_seconds", None)
+                    )
+                    with admission_errors(), reserve:
+                        if not reuse:
+                            live = self.runner.freeze_object_request(HANDLER, invocation, profile, inputs)
+                        with self.store.unit_of_work() as work:
+                            accepted = work.tasks.accept("default", "team", key or source, SCOPE, source, live, operation=operation)
+                    return self.row(accepted["task_id"], service), completion
+                except AttemptConflict as exc:
+                    raise HTTPException(409, str(exc), headers={"Idempotency-Status": "terminal"}
+                                        if str(exc) == "IDEMPOTENCY_CONFLICT" else None) from exc
 
     @staticmethod
     def receipt(row, request):
@@ -156,7 +165,8 @@ class NativeChecks:
     def _published(self, task_id, attempt_id):
         with self.store.unit_of_work(read_only=True):
             return self.store.db.execute(
-                """SELECT 1 FROM publications p JOIN tasks t ON t.id=p.task_id AND t.current_attempt_id=p.attempt_id
+                """SELECT p.manifest_digest,p.commit_revision FROM publications p
+                   JOIN tasks t ON t.id=p.task_id AND t.current_attempt_id=p.attempt_id
                    WHERE t.project_id='default' AND t.status='SUCCEEDED' AND t.desired_state='RUN'
                    AND p.task_id=%s AND p.attempt_id=%s AND p.result_slot='execution-output'""",
                 (task_id, attempt_id),

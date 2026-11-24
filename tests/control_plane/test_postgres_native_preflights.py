@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
+import threading
 
 import httpx
 import pytest
@@ -189,7 +190,9 @@ def test_new_request_replaces_an_ineligible_check_and_replay_keeps_its_receipt(n
         assert db.execute("SELECT count(*) FROM tasks WHERE scope='native_preflight'").fetchone() == (2,)
 
 
-@pytest.mark.parametrize("fault", ["missing-publication", "missing-result-ref", "wrong-result-profile", "temporary-outage"])
+@pytest.mark.parametrize("fault", [
+    "missing-publication", "missing-result-ref", "wrong-result-profile", "temporary-outage", "publication-during-read",
+])
 def test_new_key_recovers_from_an_unusable_completed_check(native_apis, postgres_credentials, base_rig, tmp_path, monkeypatch, fault):
     a, b = native_apis
     plan = create(a, selected=selection("robodojo-simulation42.v2", episodes=1))
@@ -223,6 +226,39 @@ def test_new_key_recovers_from_an_unusable_completed_check(native_apis, postgres
     if fault == "missing-publication":
         with connect(credential) as db:
             assert db.execute("DELETE FROM publications WHERE task_id=%s", (old,)).rowcount == 1
+    if fault == "publication-during-read":
+        from local_platform.cluster_execution.native_checks import NativeChecks
+        verified = NativeChecks.verified
+        entered, second, release = threading.Event(), threading.Event(), threading.Event()
+        def slow(checks, *args):
+            value = verified(checks, *args)
+            if entered.is_set():
+                second.set()
+            entered.set()
+            assert release.wait(10)
+            return value
+        monkeypatch.setattr(NativeChecks, "verified", slow)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            fresh = pool.submit(a.post, ROOT + "/preview", json=body, headers={**async_headers, "Idempotency-Key": "new"})
+            try:
+                assert entered.wait(5)
+                replay = pool.submit(b.post, ROOT + "/preview", json=body, headers=original_key)
+                with connect(credential) as db:
+                    source = db.execute("SELECT source_id FROM tasks WHERE id=%s", (old,)).fetchone()[0]
+                    target = source.rsplit("-", 2)[-2]
+                    assert len(target) == 64
+                    assert db.execute("SELECT pg_try_advisory_xact_lock(hashtextextended(%s,7342))", (target,)).fetchone()[0]
+                assert second.wait(5)
+                with connect(credential) as db:
+                    assert db.execute("DELETE FROM publications WHERE task_id=%s", (old,)).rowcount == 1
+            finally:
+                release.set()
+            next_check = fresh.result()
+            assert next_check.status_code == 202 and next_check.json()["id"] != old
+            assert replay.result().status_code == 409
+        with connect(credential) as db:
+            assert db.execute("SELECT count(*) FROM tasks WHERE scope='native_preflight'").fetchone() == (2,)
+        return
     if fault == "temporary-outage":
         from local_platform.cluster_execution.runner import RemoteWorkerRunner
         from local_platform.execution_errors import VersionReadUnavailable
