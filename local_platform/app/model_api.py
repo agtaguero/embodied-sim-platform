@@ -24,7 +24,10 @@ def mount_model_api(app, manager, robotwin_models, robocasa_models):
     def validate_native_model(benchmark: Literal["robotwin", "robocasa"], spec: NativeModelValidation,
                               idempotency_key: str | None = Header(None, min_length=1, max_length=128)):
         """Real forward validation of the fixed RoboTwin/RoboCasa model family."""
-        return native_registries[benchmark].submit(name=spec.name, idempotency_key=idempotency_key)
+        registry = native_registries[benchmark]
+        if idempotency_key is None:
+            return registry.submit(name=spec.name)
+        return registry.submit(name=spec.name, idempotency_key=idempotency_key)
 
     @app.get("/api/models")
     def models():
@@ -42,6 +45,8 @@ def mount_model_api(app, manager, robotwin_models, robocasa_models):
 
     @app.post("/api/models/pretrained/{key}/validate", status_code=202)
     def validate_pretrained_model(key: str, idempotency_key: str | None = Header(None, min_length=1, max_length=128)):
+        if idempotency_key is None:
+            return manager.models.pretrained.submit(key)
         return manager.models.pretrained.submit(key, idempotency_key=idempotency_key)
 
 
