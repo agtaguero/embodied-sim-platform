@@ -9,6 +9,47 @@ import sqlite3
 from fastapi.testclient import TestClient
 import pytest
 
+from tests.control_plane import test_postgres_split as split
+
+api_db = split.api_db
+
+
+def test_import_preserves_qualification_receipts_and_fences_ordinary_writes(
+        postgres_credentials, api_db, tmp_path, monkeypatch):
+    from psycopg.errors import ObjectInUse
+    from local_platform.app.factory import create_app
+    from local_platform.migration.importer import import_snapshot
+    from local_platform.migration.snapshot import capture
+    from local_platform.models.control import ModelControl
+    from local_platform.persistence.postgres import connect
+
+    source, vault = tmp_path / "source", tmp_path / "vault"
+    source.mkdir()
+    monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "sqlite")
+    with TestClient(create_app(source)):
+        pass
+    models = ModelControl(source, None, None)
+    identifier = "0123456789abcdef"
+    receipt = ("a" * 64, "b" * 64, identifier, 1)
+    with closing(models.db) as db, db:
+        models._save("models", {"id": identifier, "status": "REJECTED", "qualification_round": 1})
+        db.execute("INSERT INTO qualification_requests VALUES(?,?,?,?)", receipt)
+    capture(source, vault)
+    owner, _ = postgres_credentials
+    import_snapshot(owner, vault)
+    insert = """INSERT INTO sim_models.qualification_requests(key_sha256,request_sha256,model_id,qualification_round)
+                VALUES(%s,%s,%s,%s)"""
+    another = ("c" * 64, *receipt[1:])
+    with connect(owner) as admin, connect(api_db[0]) as api:
+        assert api.execute("SELECT * FROM sim_models.qualification_requests").fetchall() == [receipt]
+        for state in ("IMPORTING", "FROZEN"):
+            admin.execute("UPDATE domain_authority SET state=%s WHERE singleton", (state,))
+            with pytest.raises(ObjectInUse):
+                api.execute(insert, another)
+        with pytest.raises(ObjectInUse):
+            admin.execute(insert, another)
+        assert api.execute("SELECT * FROM sim_models.qualification_requests").fetchall() == [receipt]
+
 
 def test_domain_cutover_preserves_model_history_and_recovers_new_writes(postgres_credentials, tmp_path, monkeypatch):
     from local_platform.app.factory import create_app
