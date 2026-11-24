@@ -29,16 +29,21 @@ def _robodojo(project, root, revision, files, blobs):
     base = root.parent.parent
     if root.parent.name != "Assets" or base.name != revision:
         return False
-    spec = json.loads((project / "config/runtime-specs/robodojo/asset-source.json").read_bytes())
-    if spec["revision"] != revision:
+    try:
+        spec = json.loads((project / "config/runtime-specs/robodojo/asset-source.json").read_bytes())
+        if spec["revision"] != revision:
+            return False
+        path = base / "assets.inventory.json"
+        stat = path.stat()
+        if path.is_symlink() or not path.is_file():
+            return False
+        component = spec["components"]["assets"]
+        rows = _installed_inventory(path, (stat.st_dev, stat.st_ino, stat.st_size, stat.st_ctime_ns),
+                                    component["file_count"], component["total_bytes"], component["inventory_sha256"])
+    except (OSError, ValueError, KeyError, TypeError):
+        # Missing or inconsistent optional component metadata cannot attest a revision.
+        # The caller has already collected the selected asset bytes for the snapshot.
         return False
-    path = base / "assets.inventory.json"
-    stat = path.stat()
-    if path.is_symlink() or not path.is_file():
-        return False
-    component = spec["components"]["assets"]
-    rows = _installed_inventory(path, (stat.st_dev, stat.st_ino, stat.st_size, stat.st_ctime_ns),
-                                component["file_count"], component["total_bytes"], component["inventory_sha256"])
     for file in files:
         name = file["path"]
         row = rows.get((root.relative_to(base) / name).as_posix())
@@ -47,7 +52,7 @@ def _robodojo(project, root, revision, files, blobs):
         if row.get("lfs_sha256"):
             if row["lfs_sha256"] != file["sha256"]:
                 return False
-        elif row["git_blob_sha1"] != _git_blob(blobs[name]):
+        elif row.get("git_blob_sha1") != _git_blob(blobs[name]):
             return False
     return True
 
@@ -87,7 +92,7 @@ def asset_version(project, benchmark, root, source, files, blobs):
                 return revision
             if benchmark == "simpler" and _simpler(root.path, root.key, revision, files, blobs):
                 return revision
-        except (FileNotFoundError, subprocess.TimeoutExpired):
+        except (OSError, UnicodeError, subprocess.TimeoutExpired):
             # Portable installations may contain only the snapshotted assets.
             pass
     return "installed-snapshot:" + digest(files)

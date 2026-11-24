@@ -188,6 +188,18 @@ def test_component_revision_follows_selected_files_and_replays_existing_referenc
     new_plan = client.get(base + "/reference-plan").json()
     amended = client.post(base + "/references", json={"snapshot_sha256":new_plan["snapshot_sha256"]}).json()["original"]
     assert amended["source"]["upstream_version"].startswith("installed-snapshot:")
+    if benchmark == "robodojo":
+        write(asset, raw)
+        for metadata in ({"revision": revision}, {"revision": revision, "components": {"assets": {
+                "file_count": 1, "total_bytes": len(raw), "inventory_sha256": "0"*64}}}):
+            write(spec / "asset-source.json", json.dumps(metadata))
+            snapshot = client.get(base + "/reference-plan")
+            assert snapshot.status_code == 200
+            assert snapshot.json()["snapshot_sha256"] != plan["snapshot_sha256"]
+            saved = client.post(base + "/references", json={"snapshot_sha256": snapshot.json()["snapshot_sha256"]})
+            assert saved.status_code == 201
+            assert saved.json()["original"]["source"]["upstream_version"].startswith("installed-snapshot:")
+        assert service.resources.get(original["resource_id"], original["version_id"])["source"]["upstream_version"] == revision
 
 
 def test_reference_recreates_deleted_fixed_content_alongside_an_edited_version(workflow):
