@@ -326,10 +326,10 @@ class RoboCasaModelRegistry(NativeModelRegistry):
             row["error"] = str(exc)
         return dict(row, training_provenance=training_provenance("robocasa"))
 
-    def submit(self, name=None, *, _identifier=None):
+    def submit(self, name=None, *, _identifier=None, idempotency_key=None):
         cluster = getattr(self.compute_lock, 'cluster_execution', None)
         if cluster is not None:
-            return cluster.model_qualifications.submit(self, 'robocasa', name=name)
+            return cluster.model_qualifications.submit(self, 'robocasa', name=name, idempotency_key=idempotency_key)
         if name is not None and (not isinstance(name, str) or not 1 <= len(name) <= 120):
             raise _http(422, "模型名称需要 1–120 字符")
         if self.stop.is_set():

@@ -109,6 +109,12 @@ profile，并将对应 `generation.<provider>` route 指向其真实镜像。资
 capture；这些单阶段 handler 便于同镜像调用，不产生完整模型资格。只有
 `service.model_qualification` 完成全部阶段并被控制面登记后，模型才获得执行授权。
 
+集群模型验证的两个 POST 入口接受可选的 `Idempotency-Key`。同一项目和模型家族内，
+原键重发可读回同一登记及资格轮次，包括已取消的结果。参数、目标执行配置或资格轮次改变时返回
+HTTP 409。资格 Worker 已成功停机后，若暂时读不到封存对象，登记保持 `VALIDATING`，
+阶段为 `publishing`。存储恢复后继续发布原 attempt。使用拆分部署时，先迁移项目数据库到
+schema 23，再用现有授权命令更新 API 角色对 `sim_models.qualification_requests` 的权限。
+
 ## 独立 API 与编排器
 
 独立入口共用已完成迁移的 PostgreSQL 权威库。API 提供任务提交、状态、取消、Run 历史与日志查询，以及内部 worker 回调。切换入口前排空旧控制器。数据库兼容锁防止旧调度进程与新协议同时领取任务。

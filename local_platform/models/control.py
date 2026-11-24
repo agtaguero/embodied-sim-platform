@@ -23,6 +23,10 @@ class ModelControl:
         self.db = connect_domain(directory / "models.sqlite3", "models", rows=False)
 
         local_statement(self.db, "CREATE TABLE IF NOT EXISTS models(id TEXT PRIMARY KEY,payload TEXT NOT NULL)")
+        local_statement(self.db, """CREATE TABLE IF NOT EXISTS qualification_requests (
+            key_sha256 TEXT PRIMARY KEY, request_sha256 TEXT NOT NULL,
+            model_id TEXT NOT NULL REFERENCES models(id) DEFERRABLE INITIALLY DEFERRED,
+            qualification_round INTEGER NOT NULL CHECK (qualification_round > 0))""")
         self.db.commit()
         from local_platform.vla.control import PretrainedControl
         self.compute_lock = compute_lock

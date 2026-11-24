@@ -85,10 +85,10 @@ class PretrainedControl:
             items.append(row)
         return items
 
-    def submit(self, key, *, _identifier=None):
+    def submit(self, key, *, _identifier=None, idempotency_key=None):
         cluster = getattr(self.compute_lock, 'cluster_execution', None)
         if cluster is not None:
-            return cluster.model_qualifications.submit(self, 'vla', algorithm=key)
+            return cluster.model_qualifications.submit(self, 'vla', algorithm=key, idempotency_key=idempotency_key)
         if key not in MODELS:
             raise HTTPException(404, "未知公开模型")
         if self.stop.is_set():

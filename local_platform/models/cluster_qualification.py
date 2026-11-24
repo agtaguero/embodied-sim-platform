@@ -442,7 +442,8 @@ class ClusterModelQualifications:
             row.update(status=model["status"], error=model.get("error"))
         return row
 
-    def submit(self, control, kind, *, algorithm=None, name=None):
+    def submit(self, control, kind, *, algorithm=None, name=None, idempotency_key=None):
+        from fastapi import HTTPException
         from local_platform.native.serde import now
         from local_platform.benchmarks.context import training_provenance
         if kind not in SCOPES or control.stop.is_set():
@@ -466,7 +467,41 @@ class ClusterModelQualifications:
             algorithm, execution_profile, benchmark = module.ALGORITHM, module.PROFILE, kind
             name = name or ("Official " + kind + " cloud qualification")
             training = training_provenance(benchmark)
+        key_sha = _digest([kind, idempotency_key]) if idempotency_key is not None else None
+        request_sha = _digest([kind, algorithm, name, profile.id, profile.sha256, profile.image])
+
+        def remember(model):
+            if key_sha is not None:
+                control.models.db.execute(
+                    "INSERT INTO qualification_requests(key_sha256,request_sha256,model_id,qualification_round) "
+                    "VALUES(?,?,?,?)", (key_sha, request_sha, model["id"], model.get("qualification_round", 1)))
+            return model
+
         with control.models.lock, getattr(control.models, "db", nullcontext()):
+            if key_sha is not None:
+                db = control.models.db
+                if not db.in_transaction:
+                    db.execute("BEGIN IMMEDIATE")
+                receipt = db.execute("SELECT request_sha256,model_id,qualification_round FROM qualification_requests "
+                                     "WHERE key_sha256=?", (key_sha,)).fetchone()
+                if receipt is not None:
+                    if receipt[0] != request_sha:
+                        raise HTTPException(409, "资格请求的参数或执行配置已改变",
+                                            headers={"Idempotency-Status": "terminal"})
+                    model = control._owned(receipt[1])
+                    if (model.get("qualification_round", 1) != receipt[2]
+                            or model.get("cluster_profile_sha256") != profile.sha256
+                            or model.get("cluster_image_digest") != profile.image):
+                        raise HTTPException(409, "原资格轮次已被替换", headers={"Idempotency-Status": "terminal"})
+                    if model["status"] == "READY":
+                        try:
+                            self.executor.store.verify_qualification(
+                                model["id"], model.get("cluster_qualification_sha256"),
+                                profile_sha256=profile.sha256, image_digest=profile.image)
+                        except AttemptFenced as exc:
+                            raise HTTPException(409, "原资格证明与当前登记不一致",
+                                                headers={"Idempotency-Status": "terminal"}) from exc
+                    return model
             enrolled, pending = [], None
             archive = getattr(profile, "model_artifact", None)
             for model in control.models.qualification_candidates():
@@ -482,7 +517,7 @@ class ClusterModelQualifications:
                 raise ValueError("The target profile identifies more than one restored model registration")
             original = enrolled[0] if enrolled else {}
             if pending and (not original or pending["id"] == original["id"]):
-                return pending
+                return remember(pending)
             if original.get("status") == "VALIDATING":
                 raise ValueError("The restored model already has a pending qualification on a different profile")
             predecessor = original.get("previous_qualification_attempt")
@@ -491,7 +526,7 @@ class ClusterModelQualifications:
                 prior = self.executor.store.verify_qualification(original["id"], original.get("cluster_qualification_sha256"),
                                                                  profile_sha256=old_profile, image_digest=old_image)
                 if (old_profile, old_image) == (profile.sha256, profile.image):
-                    return original
+                    return remember(original)
                 predecessor = prior["attempt_id"]
             identifier = _identifier(original["id"]) if original else uuid.uuid4().hex[:16]
             model = {"id": identifier, "name": original.get("name", name), "created_at": original.get("created_at", now()),
@@ -510,6 +545,8 @@ class ClusterModelQualifications:
                 model["qualification_round"] = prior_round + 1
                 if predecessor is not None:
                     model["previous_qualification_attempt"] = predecessor
+            # The deferred FK commits the receipt together with registration and queue admission.
+            remember(model)
             control.models._save("models", model)
         (self.directory / identifier).mkdir(parents=True, exist_ok=True)
         notify_submission(control.queue, identifier, control.compute_lock)

@@ -13,6 +13,7 @@ from .domain import DOMAIN_FILES
 def grant_api_role(credential, role):
     privileges = (
         "EXECUTE ON FUNCTION storage_admission_open()",
+        "INSERT(key_sha256, request_sha256, model_id, qualification_round) ON sim_models.qualification_requests",
         "SELECT,INSERT(request_id,task_id,archive_sha256) ON dataset_import_requests",
         "SELECT,INSERT(id,request_key,request_sha,request,target_sha) ON resource_plan_checks",
         "SELECT,INSERT(id,request_key,request_sha,request,target_sha) ON generation_plan_checks",

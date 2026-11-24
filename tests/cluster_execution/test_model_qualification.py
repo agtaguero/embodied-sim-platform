@@ -537,6 +537,69 @@ def test_cloud_registry_submission_never_probes_controller_runtime(tmp_path, mon
     assert model["cluster_image_digest"] == profile.image
 
 
+def test_keyed_qualification_replays_its_own_round_across_api_instances(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from contextlib import ExitStack, closing
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from local_platform.app.model_api import mount_model_api
+    from local_platform.models.control import ModelControl
+    from local_platform.robotwin_execution.model_registry import RoboTwinModelRegistry
+
+    with ExitStack() as stack:
+        store = stack.enter_context(closing(AttemptStore(tmp_path / "ledger")))
+        profile = SimpleNamespace(id="test", sha256="a" * 64, image="image@sha256:" + "b" * 64,
+                                  qualification={"robotwin": {}})
+        executor = SimpleNamespace(store=store, configuration=SimpleNamespace(routes={}), resolve_profile=lambda *_: profile)
+        facade = qualification.ClusterModelQualifications(SimpleNamespace(executor=executor))
+        capacity = SimpleNamespace(cluster_execution=SimpleNamespace(model_qualifications=facade))
+        clients = []
+        for _ in range(2):
+            models = ModelControl(tmp_path, None, capacity)
+            stack.callback(models.db.close)
+            manager = SimpleNamespace(models=models, directory=tmp_path, compute_lock=capacity)
+            app = FastAPI()
+            mount_model_api(app, manager, RoboTwinModelRegistry(manager), None)
+            clients.append(stack.enter_context(TestClient(app)))
+        a, b = clients
+        route = "/api/native-models/robotwin/validate"
+        key = {"Idempotency-Key": "same-qualification"}
+        request = {"name": "Test model"}
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            accepted = list(workers.map(lambda client: client.post(route, headers=key, json=request), clients))
+        assert [reply.status_code for reply in accepted] == [202, 202]
+        initial = accepted[0].json()
+        identifier = initial["id"]
+        assert accepted[1].json()["id"] == identifier
+        assert b.post(route, headers=key, json={"name": "Other model"}).status_code == 409
+        cancelled = a.post("/api/models/" + identifier + "/cancel-validation")
+        assert cancelled.status_code == 200 and cancelled.json()["validation_stage"] == "cancelled"
+        assert b.post(route, headers=key, json=request).json() == cancelled.json()
+
+        new_key = {"Idempotency-Key": "deliberate-next-registration"}
+        new = a.post(route, headers=new_key, json=request).json()
+        assert new["id"] != identifier
+        source = tmp_path / "synthetic-input"
+        source.write_bytes(b"fixture")
+        proof = proof_for(source)
+        proof["model_id"] = proof["model"]["id"] = proof["binding"]["model_id"] = new["id"]
+        del proof["qualification_sha256"]
+        proof["qualification_sha256"] = qualification._digest(proof)
+        attempt = recorded_attempt(store, proof)
+        store.record_qualification(attempt["attempt_id"], proof)
+        ready = dict(new, status="READY", model_ready=True, cluster_qualification_sha256=proof["qualification_sha256"])
+        models._save("models", ready)
+        assert b.post(route, headers=new_key, json=request).json() == ready
+        models._save("models", dict(ready, cluster_qualification_sha256="0" * 64))
+        assert a.post(route, headers=new_key, json=request).status_code == 409
+        models._save("models", dict(ready, qualification_round=2))
+        assert b.post(route, headers=new_key, json=request).status_code == 409
+        profile.image = "image@sha256:" + "c" * 64
+        assert a.post(route, headers=key, json=request).status_code == 409
+        assert models.db.execute("SELECT COUNT(*) FROM qualification_requests").fetchone()[0] == 2
+        assert models.db.execute("SELECT COUNT(*) FROM models").fetchone()[0] == 2
+
+
 def test_external_admission_has_separate_fixed_handler_authority(tmp_path):
     source = tmp_path / "fixture"
     source.write_text("not native evidence")
