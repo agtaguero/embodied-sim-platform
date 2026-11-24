@@ -725,10 +725,11 @@ export default function NativeEvaluationsPanel({
   useEffect(() => setPreview(null), [refreshToken])
   const stamp = `${refreshToken}:${revision}`
   const checkId = navigation.get('check') || ''
+  const [checkReadRevision, setCheckReadRevision] = useState(0)
   const observed = useResource<Check>(
     checkId ? `${base}/checks/${encode(checkId)}` : '',
     active && !id,
-    stamp,
+    `${stamp}:${checkReadRevision}`,
     checkPending,
   )
   useEffect(() => {
@@ -1142,27 +1143,35 @@ export default function NativeEvaluationsPanel({
             </div>
             {checkId && (
               <div role="status">
-                校验 {checkId} · {observed.data?.status || '正在读取'}
+                校验 {checkId} · {observed.error ? '状态读取失败' : observed.data?.status || '正在读取'}
                 {observed.error || observed.data?.error ? <p>{observed.error || observed.data?.error}</p> : null}
-                {observed.data && checkPending(observed.data) && observed.data.status !== 'CANCELLING' && (
-                  <button
-                    type="button"
-                    className="button secondary"
-                    disabled={!!busy}
-                    onClick={() => {
-                      const row = observed.data!
-                      void action(
-                        '正在取消校验…',
-                        '/v2/tasks/' + encode(row.id) + '/cancel',
-                        { expected_revision: row.revision },
-                        () => {},
-                        'cancel-native-' + row.id + '-' + row.revision,
-                      )
-                    }}
-                  >
-                    取消校验
+                {observed.error && (
+                  <button type="button" className="button secondary" onClick={() => setCheckReadRevision((v) => v + 1)}>
+                    重新读取校验状态
                   </button>
                 )}
+                {!observed.error &&
+                  observed.data &&
+                  checkPending(observed.data) &&
+                  observed.data.status !== 'CANCELLING' && (
+                    <button
+                      type="button"
+                      className="button secondary"
+                      disabled={!!busy}
+                      onClick={() => {
+                        const row = observed.data!
+                        void action(
+                          '正在取消校验…',
+                          '/v2/tasks/' + encode(row.id) + '/cancel',
+                          { expected_revision: row.revision },
+                          () => {},
+                          'cancel-native-' + row.id + '-' + row.revision,
+                        )
+                      }}
+                    >
+                      取消校验
+                    </button>
+                  )}
               </div>
             )}
             {validPreview && (

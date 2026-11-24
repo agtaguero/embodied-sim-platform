@@ -82,6 +82,24 @@ test('RoboTwin uses native v4 and freezes the selected current model', async () 
   h.unmount()
 })
 
+test('a failed read can retry the same native check without dispatching another task', async () => {
+  const h=start('libero',{plan:'p',model:'m',check:'job'})
+  const path='/libero-executions/checks/job'
+  find(h,path)[0].reject(new Error('冻结请求与当前可信配置不一致'));await h.flush()
+  assert.match(text(h.tree),/校验\s+job\s*·\s*状态读取失败/)
+  assert.doesNotMatch(text(h.tree),/校验\s+job\s*·\s*正在读取/)
+  assert.equal(button(h,'冻结并创建任务').props.disabled,true)
+  button(h,'重新读取校验状态').props.onClick();await h.flush()
+  assert.equal(find(h,path).length,2)
+  assert.equal(find(h,'/libero-executions/preview').length,0)
+  find(h,path)[1].resolve({kind:'native_preflight_check',id:'job',status:'FAILED',revision:2,
+    request:{plan_id:'p',model_id:'m',name:'任务'},error:'Worker input failed'});await h.flush()
+  assert.match(text(h.tree),/校验\s+job\s*·\s*FAILED/)
+  assert.match(text(h.tree),/Worker input failed/)
+  assert.doesNotMatch(text(h.tree),/状态读取失败/)
+  h.unmount()
+})
+
 test('an admitted native check survives refresh and freeze quotes its verified ID', async () => {
   const catalog={plans:{items:[{id:'p',name:'Subset',protocol_id:'robotwin-serial-native.v4',archived:false}],total:1},
     models:{items:[{id:'m',name:'Qualified',status:'READY'}]}}

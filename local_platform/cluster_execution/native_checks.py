@@ -10,6 +10,7 @@ from local_platform.execution_errors import AttemptConflict, AttemptFenced
 from local_platform.persistence.business_queue import BusinessQueue, admission_errors
 from .artifact_store.sealed_files import SealedFiles
 from .artifacts import digest
+from .models import document_digest
 from .recipe_freeze import target_lock
 from .runner import RemoteWorkerRunner
 
@@ -93,7 +94,7 @@ class NativeChecks:
                 if payload["input_manifest_sha256"] != inventory or payload["invocation"] != invocation:
                     raise AttemptFenced("原生校验的冻结输入清单不一致")
                 live = self.runner.executor.frozen_request(handler=HANDLER, payload=payload, profile_id=profile.id)
-                if live != existing:
+                if document_digest(live) != document_digest(existing):
                     raise AttemptFenced("原生校验的冻结请求与当前可信配置不一致")
                 if not key or keyed or required is not None:
                     return row

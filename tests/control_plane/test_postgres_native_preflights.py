@@ -17,6 +17,7 @@ from local_platform.cluster_execution.artifact_store.worker_io import upload_out
 from local_platform.cluster_execution.worker import _sealed_completion
 from local_platform.persistence.postgres import connect
 from tests.cluster_execution.test_postgres_tasks import worker_finished
+from tests.cluster_execution.test_profile_v2 import cpu_profile
 from tests.control_plane import test_postgres_public_domains as domains
 from tests.evaluation.test_protocol_plans import create, selection
 
@@ -27,13 +28,22 @@ base_rig = domains.base_rig
 ROOT = "/api/robodojo-executions"
 
 
-@pytest.fixture
-def native_apis(public_environment, base_rig, tmp_path, monkeypatch):
+@pytest.fixture(params=["legacy", "v2"])
+def native_apis(public_environment, base_rig, tmp_path, monkeypatch, request):
     path = Path(os.environ["SIM_PLATFORM_CLUSTER_CONFIG"])
     config = json.loads(path.read_bytes())
     profile = config["profiles"][0]
+    if request.param == "v2":
+        profile = cpu_profile(base_rig.profile)
+        profile["placement"] = {"priorityClassName": "sim-batch"}
+        base_rig.kube.objects["priorityclasses"] = {
+            "sim-batch": {"metadata": {"name": "sim-batch"}, "preemptionPolicy": "Never"}
+        }
+        profile["budgets"].update(queue_wait_seconds=180, startup_seconds=180, wall_seconds=1800)
+        config["profiles"][0] = profile
+    else:
+        profile["wall_seconds"] = 1800
     profile["handlers"].extend(["service.native", "service.native_preflight"])
-    profile["wall_seconds"] = 1800
     config["routes"]["robodojo_native"] = profile["id"]
     path.write_text(json.dumps(config))
     with ExitStack() as stack:
