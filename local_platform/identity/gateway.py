@@ -142,6 +142,35 @@ def settings(path):
     return issuer, Path(data["directory_credential_file"]), projects, routes, capacity
 
 
+def workbench_reconnecting():
+    # Only the authenticated HTML document probes its own entry point. A new
+    # navigation preserves the fragment and passes through membership again.
+    return HTMLResponse(
+        """<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>工作台正在重新连接</title>
+<h1>工作台正在重新连接</h1><p id="status" role="status">正在等待项目服务恢复。</p>
+<button id="retry" type="button">刷新当前页面</button>
+<script>
+document.getElementById("retry").addEventListener("click", () => location.reload());
+(async () => {
+  for (const delay of [1000, 2000, 3000, 4000, 5000]) {
+    await new Promise(resolve => setTimeout(resolve, delay));
+    try {
+      const response = await fetch("/", {method: "HEAD", mode: "same-origin",
+        cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(2500)});
+      if (response.ok || response.type === "opaqueredirect" || [401, 403, 404].includes(response.status)) {
+        location.reload();
+        return;
+      }
+    } catch {}
+  }
+  document.getElementById("status").textContent = "服务尚未恢复。可以稍后刷新当前页面。";
+})();
+</script></html>""",
+        status_code=503,
+        headers={"Cache-Control": "private, no-store", "Retry-After": "2", "Referrer-Policy": "no-referrer"},
+    )
+
+
 class DirectoryUnavailable(HTTPException):
     """A directory operation could not run, including the audit itself."""
 
@@ -418,10 +447,13 @@ def create_gateway(configuration):
                 await response.aclose()
             await record(operation, exc.status_code)
             raise
-        except httpx.HTTPError:
+        except httpx.HTTPError as exc:
             if response is not None:
                 await response.aclose()
             await record(operation, 503)
+            if method == "GET" and path == "/" and "text/html" in request.headers.get("accept", ""):
+                if isinstance(exc, httpx.TransportError):
+                    return workbench_reconnecting()
             return JSONResponse({"detail": "项目服务暂时无法连接"}, status_code=503)
         finally:
             if staged is not None:

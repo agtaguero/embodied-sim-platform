@@ -112,6 +112,50 @@ def test_invited_session_reports_the_enrolled_resource_create_route(postgres_cre
     assert reply.json()["can_register_resources"] is allowed
 
 
+def test_web_document_reconnects_after_transport_loss_without_resubmitting_api(postgres_credentials, tmp_path):
+    import asyncio
+    import json
+    from pathlib import Path
+    import httpx
+    from local_platform.identity.directory import invite
+    from local_platform.identity.gateway import create_gateway
+
+    owner = postgres_credentials[0]
+    activate(owner, empty=True)
+    issuer, origin = "https://issuer.test/oidc", "https://a.workstation.test"
+    invite(owner, issuer, "tester@example.test", ["team-a"])
+    config = json.loads((Path(__file__).resolve().parents[2] / "config/kubernetes/invited-projects.example.json").read_bytes())
+    token_file = tmp_path / "token"
+    token_file.write_text(uuid4().hex)
+    project = dict(config["projects"][0], origin=origin, upstream="http://127.0.0.1:1",
+                   authority_id=str(uuid4()), token_file=str(token_file))
+    path = tmp_path / "gateway.json"
+    path.write_text(json.dumps(dict(config, issuer=issuer, projects=[project], directory_credential_file=str(owner))))
+    app = create_gateway(path)
+    calls = []
+
+    def disconnected(request):
+        calls.append((request.method, request.url.path))
+        raise httpx.RemoteProtocolError("upstream closed the connection")
+
+    async def visit():
+        headers = {"x-forwarded-user": "registered-test-subject", "x-forwarded-email": "tester@example.test",
+                   "accept": "text/html", "origin": origin}
+        async with app.router.lifespan_context(app), httpx.AsyncClient(transport=httpx.MockTransport(disconnected)) as upstream:
+            app.state.http = upstream
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app, client=None), base_url=origin) as api:
+                page = await api.get("/", headers=headers)
+                assert page.status_code == 503 and page.headers["retry-after"] == "2"
+                assert "工作台正在重新连接" in page.text and 'method: "HEAD"' in page.text
+                assert token_file.read_text() not in page.text
+                data = await api.post("/api/datasets/import", content=b"fixture", headers=headers)
+                assert data.status_code == 503 and data.json()["detail"] == "项目服务暂时无法连接"
+                probe = await api.head("/", headers=headers)
+                assert probe.status_code == 503
+    asyncio.run(visit())
+    assert calls == [("GET", "/"), ("POST", "/api/datasets/import"), ("HEAD", "/")]
+
+
 def test_project_gateway_preserves_the_allowed_async_import_receipt(postgres_credentials, tmp_path):
     import asyncio
     from http.server import BaseHTTPRequestHandler, HTTPServer
