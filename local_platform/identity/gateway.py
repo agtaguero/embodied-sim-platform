@@ -485,6 +485,10 @@ def create_gateway(configuration):
             response = await http.send(outgoing, stream=True)
             if operation != "web" and response.headers.get("x-sim-authority-id") != project.authority_id:
                 raise HTTPException(503, "项目上游身份待复核")
+            if forwarding_write and response.is_redirect:
+                upstream_status = response.status_code
+                await record(operation, upstream_status)
+                return uncertain_write(receipt, upstream_status=upstream_status)
             if response.is_redirect:
                 target = urlsplit(response.headers.get("location", ""))
                 if (
@@ -535,6 +539,17 @@ def create_gateway(configuration):
             raise
         except httpx.HTTPError as exc:
             if forwarding_write:
+                if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)):
+                    reply_headers = {"x-workbench-request-id": str(receipt), "cache-control": "private, no-store"}
+                    try:
+                        await record(operation, 503)
+                    except DirectoryUnavailable:
+                        detail = "写请求未发送，审计回执待确认，请按编号核对"
+                    else:
+                        detail = "写请求未发送，可稍后使用原请求重试"
+                        reply_headers["retry-after"] = "2"
+                    return JSONResponse({"detail": detail, "request_id": str(receipt)},
+                                        status_code=503, headers=reply_headers)
                 return uncertain_write(receipt)
             await record(operation, 503)
             if method == "GET" and path == "/" and "text/html" in request.headers.get("accept", ""):

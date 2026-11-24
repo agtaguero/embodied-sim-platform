@@ -113,7 +113,10 @@ def test_audit_intent_requires_the_upgraded_directory_and_preserves_earlier_even
             (200, None), (102, receipt), (202, receipt)]
 
 
-@pytest.mark.parametrize("fault", ["lost-commit-reply", "audit-offline", "maintenance", "read-timeout", "wrong-authority"])
+@pytest.mark.parametrize("fault", [
+    "lost-commit-reply", "audit-offline", "maintenance", "read-timeout", "wrong-authority",
+    "connect-error", "connect-timeout", "pool-timeout", "write-timeout", "trusted-redirect", "untrusted-redirect",
+])
 def test_mutation_reserves_its_audit_before_forwarding(postgres_credentials, tmp_path, monkeypatch, fault):
     owner = postgres_credentials[0]
     activate(owner, empty=True)
@@ -145,20 +148,27 @@ def test_mutation_reserves_its_audit_before_forwarding(postgres_credentials, tmp
     monkeypatch.setattr(gateway, "audit", lost_commit_reply)
 
     write_headers = {} if fault in {"read-timeout", "wrong-authority"} else {"Idempotency-Key": "one"}
+    pre_send = {"connect-error": httpx.ConnectError, "connect-timeout": httpx.ConnectTimeout, "pool-timeout": httpx.PoolTimeout}
 
     async def submit():
         reached, release = asyncio.Event(), asyncio.Event()
 
         async def upstream(request):
-            received.append(request.headers.get("Idempotency-Key"))
             reached.set()
             await asyncio.wait_for(release.wait(), timeout=8)
+            if fault in pre_send:
+                raise pre_send[fault]("synthetic failure before sending", request=request)
+            received.append(request.headers.get("Idempotency-Key"))
             if fault == "read-timeout":
                 raise httpx.ReadTimeout("synthetic upstream accepted the write but lost its reply", request=request)
+            if fault == "write-timeout":
+                raise httpx.WriteTimeout("transmission interrupted", request=request)
             if fault == "maintenance":
                 with connect(owner) as admin:
                     admin.execute("UPDATE domain_authority SET state='FROZEN'")
-            response_authority = str(uuid4()) if fault == "wrong-authority" else authority
+            response_authority = str(uuid4()) if fault in {"wrong-authority", "untrusted-redirect"} else authority
+            if fault in {"trusted-redirect", "untrusted-redirect"}:
+                return httpx.Response(303, headers={"X-Sim-Authority-ID": response_authority, "Location": "/fixture-target"})
             return httpx.Response(202, headers={"X-Sim-Authority-ID": response_authority, "Location": location},
                                   stream=httpx.ByteStream(b'{"id":"accepted-once"}'))
 
@@ -189,9 +199,15 @@ def test_mutation_reserves_its_audit_before_forwarding(postgres_credentials, tmp
                 else:
                     assert accepted.status_code == 503
                     assert accepted.json()["request_id"] == str(pending[0])
-                    assert "retry-after" not in accepted.headers
+                    if fault in pre_send:
+                        assert accepted.headers.get("Retry-After") == "2" and "未发送" in accepted.json()["detail"]
+                    else:
+                        assert "retry-after" not in accepted.headers and "先读回" in accepted.json()["detail"]
                 assert accepted.headers["x-workbench-request-id"] == str(pending[0])
-                if fault in {"read-timeout", "wrong-authority"}:
+                if fault == "trusted-redirect":
+                    assert accepted.json()["upstream_status"] == 303 and "location" not in accepted.headers
+                    assert "fixture-target" not in accepted.text
+                elif fault in {*pre_send, "read-timeout", "write-timeout", "wrong-authority", "untrusted-redirect"}:
                     assert "location" not in accepted.headers and "upstream_status" not in accepted.json()
                 else:
                     assert accepted.headers["Location"] == location
@@ -199,12 +215,16 @@ def test_mutation_reserves_its_audit_before_forwarding(postgres_credentials, tmp
                         assert accepted.json()["upstream_status"] == 202
 
     asyncio.run(submit())
-    assert received == [write_headers.get("Idempotency-Key")]
+    assert received == ([] if fault in pre_send else [write_headers.get("Idempotency-Key")])
     if fault in {"lost-commit-reply", "audit-offline"}:
         assert len(terminal_writes) == 2 and terminal_writes[0] == terminal_writes[1]
     with connect(owner) as db:
         events = db.execute("SELECT operation,status,request_id FROM workbench_access_events ORDER BY id").fetchall()
-        statuses = [102, 202] if fault == "lost-commit-reply" else [102]
+        statuses = [102]
+        if fault in pre_send:
+            statuses.append(503)
+        elif fault in {"lost-commit-reply", "trusted-redirect"}:
+            statuses.append(303 if fault == "trusted-redirect" else 202)
         assert events == [("dataset-import", status, events[0][2]) for status in statuses]
 
 
