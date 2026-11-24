@@ -381,7 +381,7 @@ class ClusterModelQualifications:
     def __init__(self, cluster_service):
         self.service, self.executor = cluster_service, cluster_service.executor
         self.directory = self.executor.store.directory / "models"
-        self.native_manifests = ReadCache(max_entries=16, max_bytes=8 * 1024**2, weight=len)
+        self.native_manifests = ReadCache(max_entries=16)
 
     def _profile(self, kind, *, algorithm=None, model=None):
         if model is not None:
@@ -647,6 +647,8 @@ class ClusterModelQualifications:
 
     def retained_native_manifest(self, model, proof):
         """Older native qualifications retained the request in the sealed Worker output."""
+        from local_platform.cluster_execution.artifact_store.sealed_files import SealedFiles
+        from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA, ordinary
         from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
 
         kind = proof["kind"]
@@ -657,24 +659,47 @@ class ClusterModelQualifications:
         attempt = self.executor.store.get(record["attempt_id"])
         runner = RemoteWorkerRunner(self.service)
         handle = RemoteHandle(runner, attempt)
+        name = f"qualification/models/{model['id']}/{kind}-request.json"
+        maximum = 1024**2
 
         def load():
             with runner.verify(handle, attempt) as verified:
                 if verified.result.get("qualification") != proof:
                     raise AttemptFenced("Published model qualification differs from the registered record")
-                name = f"qualification/models/{model['id']}/{kind}-request.json"
-                try:
-                    content = verified.path(name, maximum=1024**2).read_bytes()
-                    checksum = _digest(json.loads(content))
-                except (KeyError, ValueError) as exc:
-                    raise AttemptFenced("Native request is missing or invalid in the sealed output") from exc
-                if checksum != model["manifest_sha256"] or checksum != proof["model"].get("manifest_sha256"):
-                    raise AttemptFenced("Native request differs from the registered manifest")
-                return content
+                entry = verified.file_row(name)
+                if entry["size_bytes"] > maximum:
+                    raise AttemptFenced("Native request exceeds the manifest read budget")
+                return verified.directory, entry["size_bytes"], entry["sha256"]
 
         key = (model["id"], proof["qualification_sha256"], attempt["attempt_id"],
                attempt["result_sha256"], model["manifest_sha256"])
-        content = self.native_manifests.get(key, load)
+        handle.assert_current(require_completed=True)
+        try:
+            directory, size, checksum = self.native_manifests.get(key, load)
+            if attempt["envelope"]["payload"].get("schema") == OBJECT_SCHEMA:
+                # Cache full qualification verification only. The requested member must
+                # still be readable from its registered version, even on a warm replica.
+                repo = self.executor.artifacts
+                publication = attempt["result"]
+                candidate = None if getattr(self.executor, "reads_published_only", False) is True else handle.attempt_id
+                revision = repo.resolve("default", publication["artifact_ref"], candidate=candidate)
+                if revision["sha256"] != publication["artifact_manifest_sha256"]:
+                    raise AttemptFenced("Native request belongs to a different object revision")
+                objects = SealedFiles(repo.objects, revision["files"])
+                entry = objects.row(name)
+                if (entry["size_bytes"], entry["sha256"]) != (size, checksum):
+                    raise AttemptFenced("Native request differs from its sealed member")
+                content = objects.read(name, maximum)
+            else:
+                with ordinary(directory, name).open("rb") as stream:
+                    content = stream.read(size + 1)
+                if len(content) != size or hashlib.sha256(content).hexdigest() != checksum:
+                    raise AttemptFenced("Native request differs from its sealed member")
+            registered = _digest(json.loads(content))
+            if registered != model["manifest_sha256"] or registered != proof["model"].get("manifest_sha256"):
+                raise AttemptFenced("Native request differs from the registered manifest")
+        except (KeyError, FileNotFoundError, ValueError) as exc:
+            raise AttemptFenced("Native request is missing or invalid in the sealed output") from exc
         handle.assert_current(require_completed=True)
         self.executor.store.verify_qualification(model["id"], proof["qualification_sha256"], **arguments)
         return content

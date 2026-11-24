@@ -464,6 +464,76 @@ def test_cold_replica_reads_exact_model_proof_and_requires_live_qualification(
     assert local.read_bytes() == encoded
 
 
+def test_historical_native_manifest_rechecks_only_its_exact_member(objects, controllers, tmp_path, monkeypatch, request):
+    from types import SimpleNamespace
+    from botocore.stub import Stubber
+    from local_platform.cluster_execution.artifacts import OBJECT_SCHEMA, canonical, digest
+    from local_platform.cluster_execution.runner import RemoteWorkerRunner
+    from local_platform.cluster_execution.store import AttemptStore
+    from local_platform.execution_errors import AttemptFenced, VersionReadUnavailable
+    from local_platform.models.cluster_qualification import ClusterModelQualifications
+    from tests.cluster_execution.sealed_result import sealed_probe_result
+    from tests.cluster_execution.test_model_qualification import proof_for, recorded_attempt
+
+    storage = objects[1]
+    repo = ArtifactStore(controllers[0].store, storage)
+    source = tmp_path / "synthetic"
+    source.write_bytes(b"bounded fixture")
+    proof = proof_for(source)
+    document = {"version": 2, "family": "robotwin"}
+    model = dict(proof["model"], manifest_sha256=digest(document))
+    proof.update(model=model)
+    proof["qualification_sha256"] = digest({k: v for k, v in proof.items() if k != "qualification_sha256"})
+    member = "qualification/models/" + model["id"] + "/robotwin-request.json"
+    config = SimpleNamespace(artifact_backend="s3", controller_output_root=tmp_path / "staged", output_root="/outputs")
+    def produce(attempt):
+        fields = {"status": "succeeded", "cleanup_complete": True, "qualification": proof}
+        result = sealed_probe_result(config, attempt, output_files={member: document, "attempt-result.json": fields})
+        folder = next(config.controller_output_root.rglob("artifact-manifest.json")).parent
+        sources = {p.relative_to(folder).as_posix(): p for p in folder.rglob("*") if p.is_file()}
+        ref = import_files(repo, "default", "fixture", "output", sources, metadata={})["ref"]
+        return dict(result, artifact_ref=ref, artifact_manifest_sha256=repo.resolve("default", ref)["sha256"])
+
+    store = AttemptStore(tmp_path / "qualification-ledger")
+    request.addfinalizer(store.close)
+    original = recorded_attempt(store, proof, payload={"schema": OBJECT_SCHEMA, "invocation": {"model_id": model["id"]}},
+                                result=produce)
+    store.record_qualification(original["attempt_id"], proof)
+    def replica(controller):
+        return ClusterModelQualifications(SimpleNamespace(executor=SimpleNamespace(store=store,
+            configuration=config, reads_published_only=True, artifacts=ArtifactStore(controller.store, storage))))
+
+    warm, cold = map(replica, controllers)
+    full_reads = []
+    verify = RemoteWorkerRunner.verify
+    def count(runner, *args, **kwargs):
+        full_reads.append(True)
+        return verify(runner, *args, **kwargs)
+    monkeypatch.setattr(RemoteWorkerRunner, "verify", count)
+    assert warm.retained_native_manifest(model, proof) == canonical(document)
+    result = store.get(original["attempt_id"])["result"]
+    fixed = repo.resolve("default", result["artifact_ref"])
+    selected = next(f for f in fixed["files"] if f["path"] == member)
+    fetched = []
+    get = storage.client.get_object
+    def tracked(**kw):
+        fetched.append((kw["Key"], kw["VersionId"]))
+        return get(**kw)
+    monkeypatch.setattr(storage.client, "get_object", tracked)
+    assert warm.retained_native_manifest(model, proof) == canonical(document)
+    assert fetched == [(selected["object_key"], selected["version_id"])] and len(full_reads) == 1
+    for facade in (warm, cold):
+        with Stubber(storage.client) as stub:
+            stub.add_client_error("get_object", "ServiceUnavailable", http_status_code=503)
+            with pytest.raises(VersionReadUnavailable):
+                facade.retained_native_manifest(model, proof)
+        assert facade.retained_native_manifest(model, proof) == canonical(document)
+    storage.client.delete_object(Bucket=storage.bucket, Key=selected["object_key"], VersionId=selected["version_id"])
+    for facade in (warm, replica(controllers[1])):
+        with pytest.raises(AttemptFenced):
+            facade.retained_native_manifest(model, proof)
+
+
 def test_new_user_upload_prevents_lossy_sqlite_reverse(
     objects, controllers, postgres_credentials, tmp_path, monkeypatch
 ):

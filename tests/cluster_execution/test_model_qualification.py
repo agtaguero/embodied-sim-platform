@@ -80,6 +80,8 @@ def recorded_attempt(store, proof, *, handler=qualification.HANDLER, run_id="fix
     store.bind_job(value["attempt_id"], "job-uid")
     auth = {"fencing_token": value["fencing_token"], "pod_uid": "pod-uid", "token": store.worker_token(value["attempt_id"])}
     store.start_worker(value["attempt_id"], evidence={}, **auth)
+    if callable(result):
+        result = result(store.get(value["attempt_id"]))
     store.publish(value["attempt_id"], result={"status": "succeeded", "cleanup_complete": True, **(result or {})}, **auth)
     store.observe_pod(value["attempt_id"], {"metadata": {"uid": "pod-uid", "name": "pod"},
         "status": {"phase": "Succeeded", "containerStatuses": [{"state": {"terminated": {"exitCode": 0}}}]}})
