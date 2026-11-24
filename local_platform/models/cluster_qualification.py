@@ -584,6 +584,16 @@ class ClusterModelQualifications:
                 verified.close()
 
     def binding(self, model_id, profile):
+        return self._binding_and_directory(model_id, profile)[0]
+
+    def artifact_binding(self, model):
+        """Select the same published qualification as model admission on this replica."""
+        proof, directory = self._binding_and_directory(model["id"], self._profile("vla", model=model))
+        if proof["qualification_sha256"] != model.get("cluster_qualification_sha256"):
+            raise AttemptFenced("Registered model and current qualification differ")
+        return proof, directory
+
+    def _binding_and_directory(self, model_id, profile):
         _identifier(model_id)
         root = self.directory / model_id
         record = self.executor.store.qualification_record(model_id)
@@ -592,6 +602,8 @@ class ClusterModelQualifications:
             from local_platform.cluster_execution.models import identifier
             paths.insert(0, root / "qualifications" / identifier(record["attempt_id"]) / "cluster-qualification.json")
         for path in paths:
+            if path.resolve() != path.absolute():
+                raise AttemptFenced("Model qualification path contains a symbolic link")
             if getattr(self.executor.configuration, "artifact_backend", "pvc") == "s3":
                 if self.executor.artifacts.domain_files.hydrate(path, max_bytes=MAX_PROOF_BYTES) == [path]:
                     break
@@ -605,7 +617,7 @@ class ClusterModelQualifications:
         require_model_vram(profile, proof["model"])
         self.executor.store.verify_qualification(model_id, proof["qualification_sha256"],
                                                 profile_sha256=profile.sha256, image_digest=profile.image)
-        return proof
+        return proof, path.parent
 
     def model(self, control, identifier, kind, *, require_ready=False):
         model = control._owned(identifier)

@@ -133,13 +133,20 @@ def test_retained_ready_model_rotates_only_from_its_registered_proof(tmp_path, m
         with pytest.raises(AttemptFenced):
             facade.binding(identifier, profile)
 
-        proof = dict(old, profile_sha256=profile.sha256, image_digest=profile.image)
+        fresh_manifest = {"id": identifier, "version": 2}
+        proof = dict(old, profile_sha256=profile.sha256, image_digest=profile.image, manifest=fresh_manifest,
+                     model={**old["model"], "manifest_sha256": qualification._digest(fresh_manifest),
+                            "validation": {"passed": True, "round": 2}})
         proof["qualification_sha256"] = qualification._digest({k: v for k, v in proof.items() if k != "qualification_sha256"})
         output = tmp_path / "qualified-worker"
         output.mkdir()
         member = output / "cluster-qualification.json"
         member.write_text(json.dumps(proof))
-        manifest = {"files": [{"path": member.name, **qualification._file_identity(member)}]}
+        manifest_file = output / "qualification" / "models" / identifier / "manifest.json"
+        manifest_file.parent.mkdir(parents=True)
+        manifest_file.write_text(json.dumps(fresh_manifest))
+        manifest = {"files": [{"path": str(p.relative_to(output)), **qualification._file_identity(p)}
+                              for p in (member, manifest_file)]}
 
         def run(runner, scope, run_id, handler, invocation, *, route, profile, cancelled):
             assert not cancelled() and handler == qualification.HANDLER
@@ -155,6 +162,31 @@ def test_retained_ready_model_rotates_only_from_its_registered_proof(tmp_path, m
         current = facade.execute(control, identifier, "vla")
         assert current["status"] == "READY" and current["retained_model_artifact"] == retained
         assert current["qualification_round"] == 2 and facade.binding(identifier, profile) == proof
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+        from local_platform.app.model_api import mount_model_api
+
+        app = FastAPI()
+        manager = SimpleNamespace(directory=facade.directory.parent, models=models,
+                                  cluster_execution=SimpleNamespace(model_qualifications=facade))
+        mount_model_api(app, manager, None, None)
+        prior_path.with_name("manifest.json").write_text('{"version":1}')
+        url = f"/api/models/{identifier}/artifacts/manifest.json"
+        with TestClient(app) as client:
+            assert client.get(url).json() == fresh_manifest
+            report_url = url.replace("manifest.json", "validation.json")
+            assert client.get(report_url).json() == current["validation"]
+            models._save("models", dict(current, validation={"passed": False}))
+            assert client.get(report_url).status_code == 409
+            models._save("models", current)
+            _, folder = facade.artifact_binding(current)
+            assert folder.name == store.qualification_record(identifier)["attempt_id"]
+            (folder / "manifest.json").write_text('{"version":1}')
+            assert client.get(url).status_code == 409
+            models._save("models", dict(current, status="REJECTED"))
+            assert client.get(url).status_code == 404
+            assert client.get(report_url).status_code == 404
+            models._save("models", current)
         assert json.loads(prior_path.read_bytes()) == old and store.get(previous["attempt_id"])["state"] == "succeeded"
         assert facade.submit(control, "vla", algorithm="pi05-libero") == current and control.queue.empty()
         with pytest.raises(AttemptFenced):

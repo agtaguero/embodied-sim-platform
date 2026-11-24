@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from local_platform.runs.media_api import artifact_path
 from local_platform.native.serde import bounded_json, digest
+from local_platform.execution_errors import AttemptFenced
 
 
 class NativeModelValidation(BaseModel):
@@ -71,10 +72,24 @@ def mount_model_api(app, manager, robotwin_models, robocasa_models):
         try:
             if folder.is_symlink() or folder.resolve().parent != (manager.directory / "models").resolve():
                 raise ValueError("模型目录无效")
+            cluster = getattr(manager, "cluster_execution", None)
+            if cluster is not None and registered.get("cluster_model_kind") == "vla":
+                proof, folder = cluster.model_qualifications.artifact_binding(registered)
+                if name == "validation.json":
+                    report = proof["model"].get("validation")
+                    if not isinstance(report, dict) or not report or report != registered.get("validation"):
+                        raise HTTPException(409, "验证报告与当前封存资格不一致")
+                    response = JSONResponse(report, headers={"Content-Disposition":
+                        f'attachment; filename="{model_id}-{name}"'})
+                    if len(response.body) > 1024 * 1024:
+                        raise HTTPException(409, "模型产物超出大小限制")
+                    return response
             path = artifact_path(folder, name)
             files = getattr(manager, "domain_files", None)
             if files is not None and not files.hydrate(path):
                 raise HTTPException(409, "模型产物缺失")
+        except AttemptFenced as exc:
+            raise HTTPException(409, "模型资格与当前登记不一致") from exc
         except ValueError as exc:
             raise HTTPException(404, str(exc)) from exc
         if not path.is_file() or path.stat().st_size > 1024 * 1024:
