@@ -14,6 +14,19 @@ from local_platform.generation.lerobot_export import inspect_source
 from tests.generation.test_generation_dataops import dataset
 
 
+def test_interrupted_reader_does_not_publish_a_negative_capability(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from local_platform.cluster_pod.handlers import run_handler
+    reader = tmp_path / ".runtimes/envs/lerobot-export/bin/python"
+    reader.parent.mkdir(parents=True)
+    reader.touch()
+    monkeypatch.setattr("local_platform.cluster_execution.pod.image_python", lambda path, context: path)
+    monkeypatch.setattr("local_platform.generation.exports.subprocess.run", lambda *args, **kw: SimpleNamespace(returncode=-9))
+    context = SimpleNamespace(runtime_root=tmp_path, output=tmp_path, environment={}, check=lambda: None)
+    with pytest.raises(RuntimeError, match="信号 9"):
+        run_handler("dataset.export_capabilities", {}, context)
+
+
 @pytest.mark.native
 @pytest.mark.skipif(not lerobot_python().is_file(), reason="Requires the pinned LeRobot export interpreter")
 def test_cpu_worker_uses_pinned_writer_and_reader(generation_dataops_store, tmp_path):

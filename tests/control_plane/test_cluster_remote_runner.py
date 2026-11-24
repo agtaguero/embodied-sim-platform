@@ -63,7 +63,7 @@ def remote(tmp_path):
     ("mounted", "SUCCEEDED", True, False, False),
     ("external", "SUCCEEDED", True, False, False),
 ])
-@pytest.mark.parametrize("kind", ["capture", "generation", "export"])
+@pytest.mark.parametrize("kind", ["capture", "generation", "export", "unavailable_export"])
 def test_display_checks_age_only_mutable_or_unpublished_results(remote, monkeypatch, storage, phase,
                                                                   published, refresh, reuse, kind):
     from dataclasses import replace
@@ -74,8 +74,14 @@ def test_display_checks_age_only_mutable_or_unpublished_results(remote, monkeypa
     runner, store = remote
     invocation = {"recipe_ids": ["portable.panda_push_cube.mujoco.capture.v1"]}
     scope, handler, route = kind + "_catalog", kind + ".catalog", kind + ".portable"
-    if kind == "export":
+    if kind in {"export", "unavailable_export"}:
         scope, handler, route, invocation = "dataset_export_capabilities", "dataset.export_capabilities", "dataset_export", {}
+        body = {"status": "succeeded", "cleanup_complete": True, "value": {"answer": 42},
+                "lerobot_v3": {"available": kind == "export", "version": "0.4.4"}}
+        seal = sealed_probe_result
+        monkeypatch.setattr(__name__ + ".sealed_probe_result", lambda config, identity:
+                            seal(config, identity, output_files={"attempt-result.json": body}))
+        reuse = reuse and kind == "export"
     handle = runner.begin(scope, "fixture", handler, invocation)
     attempt = handle.attempt
     profile = ClusterProfile(kind, "lab/" + kind + "@sha256:" + "a" * 64, (handler,),

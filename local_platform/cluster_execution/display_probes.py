@@ -61,9 +61,16 @@ class DisplayProbes:
         task = self._latest(scope, prefix)
         age = (datetime.now(timezone.utc) - datetime.fromisoformat(task["updated_at"])).total_seconds() if task else 0
         fixed_publication = fixed is not None and task and task["status"] == "SUCCEEDED" and task["published"]
-        stale = not fixed_publication and max_age is not None and age > max_age
+        result = None
+        expired = max_age is not None and age > max_age
+        if fixed_publication and expired and handler == "dataset.export_capabilities":
+            # Older workers also sealed negative results for interrupted reader processes.
+            result = self._result(task, profile, invocation)
+            fixed_publication = result["lerobot_v3"]["available"] is True
+        stale = expired and not fixed_publication
         if start and (task is None or task["status"] in TERMINAL and (refresh or stale)):
             task = self._admit(scope, prefix, task["id"] if task else None, handler, invocation, profile)
+            result, stale = None, False
         if not task:
             return {}, None
         phase = task["status"]
@@ -79,9 +86,10 @@ class DisplayProbes:
                 "checked_at": task["updated_at"] if phase == "SUCCEEDED" and not error else None}
         if phase != "SUCCEEDED" or error:
             return info, None
-        info["stale"] = fixed is None and max_age is not None and (
-            datetime.now(timezone.utc) - datetime.fromisoformat(info["checked_at"])
-        ).total_seconds() > max_age
+        info["stale"] = bool(stale)
+        return info, result if result is not None else self._result(task, profile, invocation)
+
+    def _result(self, task, profile, invocation):
         attempt = self.store.get(task["current_attempt_id"])
         handle = RemoteHandle(self.runner, attempt)
         handle.assert_current(require_completed=True)
@@ -92,4 +100,4 @@ class DisplayProbes:
             with self.runner.verify(handle, attempt) as verified:
                 return verified.result
 
-        return info, deepcopy(self.results.get((task["id"], attempt["attempt_id"], attempt["result_sha256"]), load))
+        return deepcopy(self.results.get((task["id"], attempt["attempt_id"], attempt["result_sha256"]), load))

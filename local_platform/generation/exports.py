@@ -47,6 +47,8 @@ def reader_capabilities(context):
         env.pop("PYTHONPATH", None)
         checked = subprocess.run(command, cwd=context.runtime_root, env=env, stdin=subprocess.DEVNULL,
                                  capture_output=True, timeout=60, text=True)
+    if checked.returncode < 0:
+        raise RuntimeError(f"LeRobot 读写环境检查进程因信号 {-checked.returncode} 退出")
     if checked.returncode:
         return {**unavailable, "reason": "CPU 镜像中的锁定 LeRobot 官方读写环境未通过加载检查"}
     if json.loads(checked.stdout) != {"lerobot_version": "0.4.4", "format_version": "v3.0"}:
