@@ -517,6 +517,7 @@ class ClusterModelQualifications:
 
     def execute(self, control, identifier, kind):
         from local_platform.native.serde import now
+        from local_platform.cluster_execution.models import document_digest
         from local_platform.cluster_execution.runner import CompletedResultUnavailable, RemoteHandle, RemoteWorkerRunner
         from local_platform.persistence.business_queue import ControllerDetached, current_work
         model = control._owned(identifier)
@@ -546,9 +547,12 @@ class ClusterModelQualifications:
 
             def completed_handle(attempt):
                 envelope = attempt["envelope"]
-                if (attempt["scope"] != scope or attempt["run_id"] != run_id or envelope["handler"] != HANDLER
-                        or envelope["profile_sha256"] != profile.sha256 or envelope["image_digest"] != profile.image
-                        or envelope["payload"]["invocation"] != invocation):
+                # Use the same trusted reconstruction as a recovered business submission.
+                # It includes the image-owned settings that were added to the caller's invocation.
+                request = self.executor.frozen_request(handler=HANDLER, profile_id=profile.id,
+                                                        payload=dict(envelope["payload"], invocation=invocation))
+                if (attempt["scope"] != scope or attempt["run_id"] != run_id
+                        or document_digest({"scope": scope, "run_id": run_id, **request}) != attempt["request_sha256"]):
                     raise AttemptFenced("Qualification publication differs from the original accepted work")
                 return RemoteHandle(runner, attempt).assert_current(require_completed=True)
 

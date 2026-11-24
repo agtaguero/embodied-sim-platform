@@ -71,12 +71,12 @@ def proof_for(path):
 
 
 def recorded_attempt(store, proof, *, handler=qualification.HANDLER, run_id="fixture", retry=False,
-                     scope="robotwin_model_validation", payload=None, result=None):
+                     scope="robotwin_model_validation", payload=None, result=None, frozen=None):
     request = {"profile_id": "test", "profile_sha256": proof["profile_sha256"], "image_digest": proof["image_digest"],
         "handler": handler, "payload": payload or {"invocation": {"model_id": proof["model_id"]}},
         "requirements": {"cpu_slots": 1, "memory_mib": 512, "gpu_memory_mib": 1024, "ephemeral_storage_mib": 1024},
         "callback_url": "https://controller.example", "deadline_seconds": 3600}
-    value = store.create(scope=scope, run_id=run_id, namespace="test", request=request, retry=retry)
+    value = store.create(scope=scope, run_id=run_id, namespace="test", request=frozen or request, retry=retry)
     store.bind_job(value["attempt_id"], "job-uid")
     auth = {"fencing_token": value["fencing_token"], "pod_uid": "pod-uid", "token": store.worker_token(value["attempt_id"])}
     store.start_worker(value["attempt_id"], evidence={}, **auth)
@@ -130,10 +130,13 @@ def test_model_admission_requires_registered_completed_attempt_and_current_conte
 
 
 @pytest.mark.parametrize("kind,after_failure", [
-    ("vla", "retry"), ("vla", "wait"), ("vla", "before_start"), ("robotwin", "restart"), ("robocasa", "cancel"),
+    ("vla", "retry"), ("vla", "wait"), ("vla", "before_start"), ("vla", "wrong_settings"),
+    ("robotwin", "restart"), ("robocasa", "cancel"),
 ])
 def test_qualification_publication_reuses_completed_attempt(tmp_path, monkeypatch, kind, after_failure):
+    from local_platform.cluster_execution.protocol import AttemptProtocol
     from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner, VerifiedRemoteResult
+    from local_platform.execution_capacity.resources import Resources
     from local_platform.execution_errors import VersionReadUnavailable
     from local_platform.models.control import ModelControl
 
@@ -148,14 +151,17 @@ def test_qualification_publication_reuses_completed_attempt(tmp_path, monkeypatc
     proof["qualification_sha256"] = qualification._digest({k: v for k, v in proof.items() if k != "qualification_sha256"})
     profile = SimpleNamespace(id="test", sha256=proof["profile_sha256"], image=proof["image_digest"],
         handlers=(qualification.HANDLER,), qualification={kind: {"algorithms": ["pi05-libero"]}},
-        resources=SimpleNamespace(gpu_memory_mib=24576), gpu_class=SimpleNamespace(memory_mib=24576))
+        resources=Resources(1, 512, 24576, 1024), gpu_class=SimpleNamespace(memory_mib=24576),
+        policy=None, wall_seconds=3600)
     store = AttemptStore(tmp_path / "ledger")
     models = ModelControl(tmp_path, None, SimpleNamespace())
     control = SimpleNamespace(models=models, _owned=lambda key: models._get("models", key),
                               stop=threading.Event(), queue=queue.Queue(), compute_lock=SimpleNamespace())
     executor = SimpleNamespace(store=store, configuration=SimpleNamespace(profiles={"test": profile}, routes={},
+                               artifact_backend="pvc", callback_url="https://controller.example",
                                controller_input_root=tmp_path / "inputs", controller_output_root=tmp_path / "outputs"),
                                resolve_profile=lambda *_: profile, wait=lambda attempt_id, **_: store.get(attempt_id))
+    executor.frozen_request = AttemptProtocol(store, executor.configuration).frozen_request
     service = SimpleNamespace(executor=executor)
     facade = qualification.ClusterModelQualifications(service)
     calls = []
@@ -177,8 +183,11 @@ def test_qualification_publication_reuses_completed_attempt(tmp_path, monkeypatc
         assert not calls and source == run_id + "-round-2"
         if after_failure == "before_start":
             raise VersionReadUnavailable("unable to freeze inputs before submission")
-        attempt = recorded_attempt(store, proof, scope=scope, run_id=source,
-                                   payload={"invocation": invocation, "input_subdirectory": "bundles/fixture"})
+        frozen = executor.frozen_request(handler=handler, profile_id=profile.id,
+            payload={"invocation": invocation, "input_subdirectory": "bundles/fixture"})
+        if after_failure == "wrong_settings":
+            frozen["payload"]["invocation"]["settings"] = {"algorithms": ["unregistered"]}
+        attempt = recorded_attempt(store, proof, scope=scope, run_id=source, frozen=frozen)
         calls.append(attempt["attempt_id"])
         return RemoteHandle(runner, attempt)
 
@@ -211,6 +220,12 @@ def test_qualification_publication_reuses_completed_attempt(tmp_path, monkeypatc
             rejected = control._owned(identifier)
             assert rejected["status"] == "REJECTED" and not rejected.get("publication_attempt_id")
             assert not calls and store.qualification_record(identifier)["attempt_id"] == prior["attempt_id"]
+            return
+        if after_failure == "wrong_settings":
+            with pytest.raises(AttemptFenced, match="original accepted work"):
+                facade.execute(control, identifier, kind)
+            assert not control._owned(identifier).get("publication_attempt_id")
+            assert store.qualification_record(identifier)["attempt_id"] == prior["attempt_id"]
             return
         try:
             result = facade.execute(control, identifier, kind)
