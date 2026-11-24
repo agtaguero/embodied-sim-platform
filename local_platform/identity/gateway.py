@@ -182,6 +182,16 @@ class DirectoryMaintenance(DirectoryUnavailable):
         super().__init__(503, "项目邀请目录正在维护，请稍后重试", headers={"Retry-After": "5"})
 
 
+def uncertain_write(receipt, *, upstream_status=None, location=None):
+    headers = {"x-workbench-request-id": str(receipt), "cache-control": "private, no-store"}
+    content = {"detail": "写操作结果待确认，请先读回原操作", "request_id": str(receipt)}
+    if upstream_status is not None:
+        content["upstream_status"] = upstream_status
+    if location:
+        headers["location"] = location
+    return JSONResponse(content, status_code=503, headers=headers)
+
+
 class DirectoryConnections:
     """Borrow a session only for one fenced directory transaction."""
 
@@ -197,7 +207,8 @@ class DirectoryConnections:
     @contextmanager
     def connection(self):
         from psycopg import OperationalError
-        from psycopg.errors import QueryCanceled
+        from psycopg.errors import LockNotAvailable, QueryCanceled
+        from psycopg.pq import TransactionStatus
 
         if self.closing.is_set():
             raise DirectoryMaintenance()
@@ -224,8 +235,15 @@ class DirectoryConnections:
             if db is None or db.closed:
                 db = connect(self.credential, connect_timeout=5, keepalives=1, keepalives_idle=10,
                              keepalives_interval=3, keepalives_count=2, tcp_user_timeout=5000)
-            yield db
-            returned = (identity, db, monotonic())
+            try:
+                yield db
+            except (DirectoryUnavailable, LockNotAvailable, QueryCanceled):
+                # The directory transaction rolls back before returning its lease.
+                if not db.closed and db.info.transaction_status == TransactionStatus.IDLE:
+                    returned = (identity, db, monotonic())
+                raise
+            else:
+                returned = (identity, db, monotonic())
         except OperationalError as exc:
             raise DirectoryUnavailable(503, "项目邀请目录暂不可达", headers={"Retry-After": "2"}) from exc
         finally:
@@ -444,9 +462,11 @@ def create_gateway(configuration):
         url = httpx.URL(project.upstream + path).copy_with(query=request.scope["query_string"] or None)
         staged = None
         response = None
+        upstream_status = None
         receipt_location = None
         permit = False
         handed_off = False
+        forwarding_write = False
         try:
             if method not in {"GET", "HEAD"}:
                 staged, length = await body(request, project.max_upload)
@@ -460,6 +480,7 @@ def create_gateway(configuration):
                 await record(operation, 102)
             outgoing = httpx.Request(method, url, headers=headers, content=chunks(staged) if staged else None)
             http = request.app.state.http
+            forwarding_write = receipt is not None
             response = await http.send(outgoing, stream=True)
             if operation != "web" and response.headers.get("x-sim-authority-id") != project.authority_id:
                 raise HTTPException(503, "项目上游身份待复核")
@@ -482,6 +503,7 @@ def create_gateway(configuration):
                 )
                 if response.is_redirect:
                     raise HTTPException(502, "固定对象版本下载未完成")
+            upstream_status = response.status_code
             location = response.headers.get("location", "")
             if (response.status_code in {200, 202} and location.startswith("/api/")
                     and any("GET" in r.methods and r.pattern.fullmatch(location) for r in routes)):
@@ -501,20 +523,18 @@ def create_gateway(configuration):
             )
             handed_off = True
             return downstream
-        except DirectoryUnavailable as exc:
-            if receipt is None or response is None or isinstance(exc, DirectoryMaintenance):
+        except DirectoryUnavailable:
+            if not forwarding_write:
                 raise
-            recovery_headers = {**(exc.headers or {}), "x-workbench-request-id": str(receipt),
-                                "cache-control": "private, no-store"}
-            if receipt_location:
-                recovery_headers["location"] = receipt_location
-            return JSONResponse({"detail": "上游已返回，目录暂时无法确认审计终态，请先读回原操作",
-                                 "upstream_status": response.status_code, "request_id": str(receipt)},
-                                status_code=503, headers=recovery_headers)
+            return uncertain_write(receipt, upstream_status=upstream_status, location=receipt_location)
         except HTTPException as exc:
+            if forwarding_write:
+                return uncertain_write(receipt)
             await record(operation, exc.status_code)
             raise
         except httpx.HTTPError as exc:
+            if forwarding_write:
+                return uncertain_write(receipt)
             await record(operation, 503)
             if method == "GET" and path == "/" and "text/html" in request.headers.get("accept", ""):
                 if isinstance(exc, httpx.TransportError):
