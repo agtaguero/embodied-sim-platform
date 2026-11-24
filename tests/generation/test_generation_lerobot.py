@@ -27,6 +27,9 @@ def test_missing_reader_evidence_is_specific_to_the_image(tmp_path):
     reader.symlink_to(tmp_path / "external-runtime")
     result = reader_capabilities(context)
     assert result["available"] is False and "probe_outcome" not in result
+    (tmp_path / "external-runtime").symlink_to("external-runtime")
+    result = reader_capabilities(context)
+    assert result["available"] is False and "probe_outcome" not in result
 
 
 def test_interrupted_reader_does_not_publish_a_negative_capability(tmp_path, monkeypatch):
@@ -56,11 +59,12 @@ def test_unusable_reader_path_has_an_explicit_capability_result(tmp_path, path_k
         if path_kind == "directory":
             reader.mkdir()
         else:
-            reader.symlink_to(reader.name)
+            reader.symlink_to("second")
+            reader.with_name("second").symlink_to(reader.name)
     result = reader_capabilities(SimpleNamespace(runtime_root=tmp_path))
     assert result["available"] is False and result["reason"]
     if path_kind == "cycle":
-        assert "probe_outcome" not in result
+        assert result["probe_outcome"] == "interpreter_symlink_loop"
     else:
         assert result["probe_outcome"] == "interpreter_missing"
 

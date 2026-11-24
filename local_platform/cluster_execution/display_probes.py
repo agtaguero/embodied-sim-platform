@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from local_platform.persistence.business_queue import BusinessQueue
+from local_platform.execution_errors import AttemptFenced
 from local_platform.persistence.postgres import connect
 from local_platform.read_cache import ReadCache
 from .models import document_digest
@@ -13,6 +14,15 @@ from .runner import RemoteHandle, RemoteWorkerRunner
 
 
 TERMINAL = {"SUCCEEDED", "FAILED", "EXPIRED", "CANCELLED"}
+
+
+def _object_access_denied(exc):
+    # PVC-only deployments do not depend on the S3 client.
+    response = getattr(exc, "response", None)
+    if not isinstance(response, dict) or response.get("ResponseMetadata", {}).get("HTTPStatusCode") != 403:
+        return False
+    from botocore.exceptions import ClientError
+    return isinstance(exc, ClientError)
 
 
 class DisplayProbes:
@@ -62,6 +72,7 @@ class DisplayProbes:
         age = (datetime.now(timezone.utc) - datetime.fromisoformat(task["updated_at"])).total_seconds() if task else 0
         fixed_publication = fixed is not None and task and task["status"] == "SUCCEEDED" and task["published"]
         result = None
+        read_denied = False
         expired = max_age is not None and age > max_age
         if fixed_publication and expired and handler == "dataset.export_capabilities" and not (start and refresh):
             try:
@@ -69,21 +80,23 @@ class DisplayProbes:
                 reader = result["lerobot_v3"]
                 # Older negative reports could also mean the reader was interrupted.
                 fixed_publication = reader["available"] is True or (
-                    reader["available"] is False and reader.get("probe_outcome") == "interpreter_missing"
+                    reader["available"] is False and reader.get("probe_outcome") in {
+                        "interpreter_missing", "interpreter_symlink_loop",
+                    }
                 )
-            except (OSError, KeyError, ValueError):
-                if not start:
+            except Exception as exc:
+                read_denied = _object_access_denied(exc)
+                if not read_denied and (not start or not isinstance(exc, (OSError, KeyError, ValueError, AttemptFenced))):
                     raise
-                # No verified capability remains. An elected new check has its own publication.
                 result, fixed_publication = None, False
         stale = expired and not fixed_publication
-        if start and (task is None or task["status"] in TERMINAL and (refresh or stale)):
+        if start and not read_denied and (task is None or task["status"] in TERMINAL and (refresh or stale)):
             task = self._admit(scope, prefix, task["id"] if task else None, handler, invocation, profile)
             result, stale = None, False
         if not task:
             return {}, None
         phase = task["status"]
-        error = None
+        error = "对象存储拒绝读取已发布的导出检查，请核对项目读取权限" if read_denied else None
         if phase in {"FAILED", "EXPIRED", "CANCELLED"} or (
             phase == "RECOVERY_REQUIRED" and task["stop_reason"] not in {"STOP_AFTER_COMPLETE", "FINALIZE_DEADLINE"}
         ):

@@ -63,7 +63,8 @@ def remote(tmp_path):
     ("mounted", "SUCCEEDED", True, False, False),
     ("external", "SUCCEEDED", True, False, False),
 ])
-@pytest.mark.parametrize("kind", ["capture", "generation", "export", "unavailable_export", "missing_reader", "unreadable_export"])
+@pytest.mark.parametrize("kind", ["capture", "generation", "export", "unavailable_export", "missing_reader",
+                                  "loop_reader", "unreadable_export", "fenced_export", "denied_export"])
 def test_display_checks_age_only_mutable_or_unpublished_results(remote, monkeypatch, storage, phase,
                                                                   published, refresh, reuse, kind):
     from dataclasses import replace
@@ -74,16 +75,19 @@ def test_display_checks_age_only_mutable_or_unpublished_results(remote, monkeypa
     runner, store = remote
     invocation = {"recipe_ids": ["portable.panda_push_cube.mujoco.capture.v1"]}
     scope, handler, route = kind + "_catalog", kind + ".catalog", kind + ".portable"
-    if kind in {"export", "unavailable_export", "missing_reader", "unreadable_export"}:
+    broken = {"unreadable_export", "fenced_export", "denied_export"}
+    if kind not in {"capture", "generation"}:
         scope, handler, route, invocation = "dataset_export_capabilities", "dataset.export_capabilities", "dataset_export", {}
         body = {"status": "succeeded", "cleanup_complete": True, "value": {"answer": 42},
                 "lerobot_v3": {"available": kind == "export", "version": "0.4.4"}}
         if kind == "missing_reader":
             body["lerobot_v3"]["probe_outcome"] = "interpreter_missing"
+        if kind == "loop_reader":
+            body["lerobot_v3"]["probe_outcome"] = "interpreter_symlink_loop"
         seal = sealed_probe_result
         monkeypatch.setattr(__name__ + ".sealed_probe_result", lambda config, identity:
                             seal(config, identity, output_files={"attempt-result.json": body}))
-        reuse = reuse and kind not in {"unavailable_export", "unreadable_export"}
+        reuse = reuse and kind not in broken and kind != "unavailable_export"
     handle = runner.begin(scope, "fixture", handler, invocation)
     attempt = handle.attempt
     profile = ClusterProfile(kind, "lab/" + kind + "@sha256:" + "a" * 64, (handler,),
@@ -115,13 +119,25 @@ def test_display_checks_age_only_mutable_or_unpublished_results(remote, monkeypa
     monkeypatch.setattr(probes, "_admit", admit)
     args = (scope, handler, invocation)
     old_reads = []
-    if kind == "unreadable_export":
+    if kind in broken:
         def unreadable(*_args, **_kwargs):
             old_reads.append(True)
+            if kind == "fenced_export":
+                raise AttemptFenced("fixture no longer has a verified completion")
+            if kind == "denied_export":
+                errors = pytest.importorskip("botocore.exceptions")
+                raise errors.ClientError({"Error": {"Code": "AccessDenied"},
+                    "ResponseMetadata": {"HTTPStatusCode": 403}}, "GetObject")
             raise OSError("temporary object read failure")
         monkeypatch.setattr(probes.runner, "verify", unreadable)
+    if kind == "denied_export" and storage == "fixed" and phase == "SUCCEEDED" and published and not refresh:
+        for _ in range(2):
+            info, result = probes.observe(*args, route=route, start=True, max_age=60)
+            assert result is None and not admitted and info["task_id"] == "old"
+            assert "权限" in info["error"] and not info["refreshing"] and not info["checked_at"]
+        return
     info, result = probes.observe(*args, route=route, start=True, refresh=refresh, max_age=60)
-    if kind == "unreadable_export" and refresh:
+    if kind in broken and refresh:
         assert not old_reads
     if reuse:
         assert not admitted and info["task_id"] == "old" and not info["stale"]
@@ -142,7 +158,13 @@ def test_display_checks_age_only_mutable_or_unpublished_results(remote, monkeypa
         probes.runner.configuration = config
         attempt["cancelled_at"] = "2024-01-01T00:00:05+00:00"
         with pytest.raises(AttemptFenced):
-            probes.observe(*args, route=route, start=True, max_age=60)
+            probes.observe(*args, route=route, start=False, max_age=60)
+        if handler == "dataset.export_capabilities":
+            info, result = probes.observe(*args, route=route, start=True, max_age=60)
+            assert result is None and info["task_id"] == "new" and admitted == [(scope, "old")]
+        else:
+            with pytest.raises(AttemptFenced):
+                probes.observe(*args, route=route, start=True, max_age=60)
     else:
         assert admitted == [(scope, "old")] and info["refreshing"] and result is None
 

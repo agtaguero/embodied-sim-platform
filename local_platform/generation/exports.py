@@ -36,6 +36,38 @@ def lerobot_python():
         Path(__file__).resolve().parents[2] / ".runtimes/envs/lerobot-export/bin/python")))
 
 
+def _image_link_cycle(root, reader):
+    """Prove a repeated link during resolution without following a target outside the image."""
+    pending = reader.relative_to(root).parts
+    root = root.resolve(strict=True)
+    current, visited = root, set()
+    while pending:
+        part, *rest = pending
+        pending = tuple(rest)
+        if part == "..":
+            if current == root:
+                return False
+            current = current.parent
+            continue
+        current = current / part
+        if not current.is_symlink():
+            continue
+        state = (current, pending)
+        if state in visited:
+            return True
+        if len(visited) >= 40:
+            return False
+        visited.add(state)
+        target = current.readlink()
+        current = current.parent
+        if target.is_absolute():
+            if not target.is_relative_to(root):
+                return False
+            target, current = target.relative_to(root), root
+        pending = target.parts + pending
+    return False
+
+
 def reader_capabilities(context):
     from local_platform.cluster_execution.pod import image_python
     unavailable = {"available": False, "version": "0.4.4"}
@@ -47,7 +79,10 @@ def reader_capabilities(context):
     except OSError as exc:
         if exc.errno != errno.ELOOP:
             raise
-        return {**unavailable, "reason": "登记的 LeRobot 解释器路径含符号链接循环"}
+        info = {**unavailable, "reason": "登记的 LeRobot 解释器路径含符号链接循环或超过解析上限"}
+        if _image_link_cycle(context.runtime_root, python):
+            info["probe_outcome"] = "interpreter_symlink_loop"
+        return info
     if not installed:
         missing = {**unavailable, "reason": "当前 CPU 镜像未安装登记的 LeRobot 导出环境"}
         if python.resolve().is_relative_to(context.runtime_root.resolve()):
