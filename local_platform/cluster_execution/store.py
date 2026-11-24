@@ -359,7 +359,12 @@ class AttemptStore:
                 WHERE attempt_id=?""", (state, self.database.now(), self.database.now(), failed_reason, attempt_id))
             return self._public(self._row(attempt_id))
 
-    def record_qualification(self, attempt_id, proof):
+    def qualification_record(self, model_id):
+        with self.lock:
+            row = self.database.execute("SELECT * FROM remote_model_qualifications WHERE model_id=?", (model_id,)).fetchone()
+            return dict(row) if row is not None else None
+
+    def record_qualification(self, attempt_id, proof, *, predecessor=None):
         """Called after the controller has verified the sealed qualification artifact."""
         with self.transaction(attempt_id=attempt_id, proof=("model", proof.get("model_id"))):
             row = self._row(attempt_id)
@@ -371,12 +376,31 @@ class AttemptStore:
                     or proof.get("image_digest") != envelope["image_digest"]
                     or proof.get("real_model_forward") is not True):
                 raise AttemptFenced("Only a completed fixed qualification attempt may grant model admission")
-            previous = self.database.execute("SELECT * FROM remote_model_qualifications WHERE model_id=?",
-                                       (proof["model_id"],)).fetchone()
-            if previous is not None and previous["qualification_sha256"] != proof["qualification_sha256"]:
-                raise AttemptConflict("A model qualification is immutable; register a new model identity")
-            self.database.execute("INSERT INTO remote_model_qualifications VALUES(?,?,?,?,?,?) ON CONFLICT(model_id) DO NOTHING",
-                (proof["model_id"], attempt_id, proof["qualification_sha256"], proof["profile_sha256"], proof["image_digest"], self.database.now()))
+            model_id = proof["model_id"]
+            previous = self.qualification_record(model_id)
+            values = (attempt_id, proof["qualification_sha256"], proof["profile_sha256"], proof["image_digest"],
+                      self.database.now())
+            if previous is None:
+                if predecessor is not None:
+                    raise AttemptConflict("Previous qualification is missing")
+                self.database.execute("INSERT INTO remote_model_qualifications VALUES(?,?,?,?,?,?)", (model_id, *values))
+            elif previous["qualification_sha256"] != proof["qualification_sha256"]:
+                if previous["attempt_id"] != predecessor:
+                    raise AttemptConflict("Model qualification belongs to a different attempt")
+                # Only an explicitly requested later round can replace the active pointer.
+                # Both completed attempts and their sealed output revisions remain immutable.
+                earlier = self._row(predecessor)
+                first = "qualification-" + model_id
+                prefix = first + "-round-"
+                old_round = "1" if earlier["run_id"] == first else earlier["run_id"].removeprefix(prefix)
+                new_round = row["run_id"].removeprefix(prefix)
+                if (earlier["scope"] != row["scope"] or not (earlier["run_id"] == first or earlier["run_id"].startswith(prefix))
+                        or not row["run_id"].startswith(prefix)
+                        or not old_round.isdecimal() or not new_round.isdecimal() or int(new_round) <= int(old_round)):
+                    raise AttemptFenced("Model qualification requires a later round on the same registered model")
+                self.database.execute("""UPDATE remote_model_qualifications SET attempt_id=?,qualification_sha256=?,
+                    profile_sha256=?,image_digest=?,created_at=? WHERE model_id=? AND attempt_id=?""",
+                    (*values, model_id, predecessor))
 
     def mark_objects_cleaned(self, attempt_id):
         with self.transaction(attempt_id=attempt_id):
@@ -387,7 +411,7 @@ class AttemptStore:
 
     def verify_qualification(self, model_id, qualification_sha256, *, profile_sha256, image_digest):
         with self.lock:
-            row = self.database.execute("SELECT * FROM remote_model_qualifications WHERE model_id=?", (model_id,)).fetchone()
+            row = self.qualification_record(model_id)
             if (row is None or row["qualification_sha256"] != qualification_sha256
                     or row["profile_sha256"] != profile_sha256 or row["image_digest"] != image_digest):
                 raise AttemptFenced("Model has no registered real qualification for this execution image/profile")

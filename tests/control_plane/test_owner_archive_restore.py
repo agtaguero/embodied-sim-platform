@@ -221,3 +221,46 @@ def test_workbench_catalogue_displays_fixed_inputs_without_granting_qualificatio
     profile.model_artifact = dict(bound, sha256="f"*64)
     invalid = {r["key"]:r for r in catalog(registry)}
     assert invalid["pi05-libero"]["installation_status"] == "NOT_INSTALLED"
+
+
+def test_only_one_rotated_qualification_can_replace_the_registered_postgres_attempt(controllers, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from local_platform.cluster_execution.models import AttemptConflict, AttemptFenced
+    from local_platform.cluster_execution.store import AttemptStore
+    from local_platform.models.cluster_qualification import _digest
+    from tests.cluster_execution.test_model_qualification import proof_for, recorded_attempt
+
+    # Exercise the shared proof repository on two real PG connections. The test
+    # creates private synthetic completed attempts and never opens a model file.
+    stores = [AttemptStore(tmp_path, database=c.store.database) for c in controllers]
+    fixture = tmp_path / "observation"
+    fixture.write_bytes(b"portable fixture")
+    old = proof_for(fixture)
+    first = "qualification-" + old["model_id"]
+    previous = recorded_attempt(stores[0], old, run_id=first)["attempt_id"]
+    stores[0].record_qualification(previous, old)
+
+    def candidate(store, n):
+        proof = dict(old, profile_sha256=str(n)*64)
+        proof["qualification_sha256"] = _digest({k: v for k, v in proof.items() if k != "qualification_sha256"})
+        return recorded_attempt(store, proof, run_id=f"{first}-round-{n}")["attempt_id"], proof
+
+    samples = [candidate(stores[0], 2), candidate(stores[1], 3)]
+    def publish(index):
+        attempt, proof = samples[index]
+        try:
+            stores[index].record_qualification(attempt, proof, predecessor=previous)
+        except AttemptConflict:
+            return False
+        return True
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(publish, range(2)))
+    assert sorted(results) == [False, True]
+    attempt, proof = samples[results.index(True)]
+    fields = {"profile_sha256": proof["profile_sha256"], "image_digest": proof["image_digest"]}
+    assert stores[1].verify_qualification(proof["model_id"], proof["qualification_sha256"], **fields)["attempt_id"] == attempt
+    stores[1].record_qualification(attempt, proof, predecessor=previous)
+    with pytest.raises(AttemptFenced):
+        stores[0].record_qualification(previous, old, predecessor=attempt)
+    assert stores[0].get(previous)["state"] == "succeeded"

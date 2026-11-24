@@ -482,10 +482,14 @@ class ClusterModelQualifications:
                 return pending
             if original.get("status") == "VALIDATING":
                 raise ValueError("The restored model already has a pending qualification on a different profile")
+            predecessor = original.get("previous_qualification_attempt")
             if original.get("status") == "READY":
-                self.executor.store.verify_qualification(original["id"], original.get("cluster_qualification_sha256"),
-                                                         profile_sha256=profile.sha256, image_digest=profile.image)
-                return original
+                old_profile, old_image = original.get("cluster_profile_sha256"), original.get("cluster_image_digest")
+                prior = self.executor.store.verify_qualification(original["id"], original.get("cluster_qualification_sha256"),
+                                                                 profile_sha256=old_profile, image_digest=old_image)
+                if (old_profile, old_image) == (profile.sha256, profile.image):
+                    return original
+                predecessor = prior["attempt_id"]
             identifier = _identifier(original["id"]) if original else uuid.uuid4().hex[:16]
             model = {"id": identifier, "name": original.get("name", name), "created_at": original.get("created_at", now()),
                 "algorithm": algorithm,
@@ -501,6 +505,8 @@ class ClusterModelQualifications:
                 model["retained_model_artifact"] = archive
                 prior_round = original.get("qualification_round", 1 if original.get("cluster_model_kind") else 0)
                 model["qualification_round"] = prior_round + 1
+                if predecessor is not None:
+                    model["previous_qualification_attempt"] = predecessor
             control.models._save("models", model)
         (self.directory / identifier).mkdir(parents=True, exist_ok=True)
         notify_submission(control.queue, identifier, control.compute_lock)
@@ -545,11 +551,14 @@ class ClusterModelQualifications:
                     raise AttemptFenced("Model qualification was cancelled before publication")
                 verified.assert_current()
                 folder = self.directory / identifier
+                if model.get("previous_qualification_attempt") is not None:
+                    folder = folder / "qualifications" / verified.attempt["attempt_id"]
                 verified.copy_file("cluster-qualification.json", folder / "cluster-qualification.json")
                 if proof["manifest"] is not None:
                     source = "qualification/models/" + identifier + "/manifest.json"
                     verified.copy_file(source, folder / "manifest.json")
-                self.executor.store.record_qualification(verified.attempt["attempt_id"], proof)
+                self.executor.store.record_qualification(verified.attempt["attempt_id"], proof,
+                                                         predecessor=model.get("previous_qualification_attempt"))
                 changes = deepcopy(proof["model"])
                 if "retained_model_artifact" in model:
                     changes.update(retained_model_artifact=model["retained_model_artifact"], created_at=model["created_at"],
@@ -576,10 +585,20 @@ class ClusterModelQualifications:
 
     def binding(self, model_id, profile):
         _identifier(model_id)
-        path = self.directory / model_id / "cluster-qualification.json"
-        if getattr(self.executor.configuration, "artifact_backend", "pvc") == "s3":
-            if self.executor.artifacts.domain_files.hydrate(path, max_bytes=MAX_PROOF_BYTES) != [path]:
-                raise AttemptFenced("Model has no retained target qualification proof")
+        root = self.directory / model_id
+        record = self.executor.store.qualification_record(model_id)
+        paths = [root / "cluster-qualification.json"]
+        if record and (record["profile_sha256"], record["image_digest"]) == (profile.sha256, profile.image):
+            from local_platform.cluster_execution.models import identifier
+            paths.insert(0, root / "qualifications" / identifier(record["attempt_id"]) / "cluster-qualification.json")
+        for path in paths:
+            if getattr(self.executor.configuration, "artifact_backend", "pvc") == "s3":
+                if self.executor.artifacts.domain_files.hydrate(path, max_bytes=MAX_PROOF_BYTES) == [path]:
+                    break
+            elif path.is_file():
+                break
+        else:
+            raise AttemptFenced("Model has no retained target qualification proof")
         proof = _read(path)
         _validate_proof(proof, profile.sha256, profile.image, model_id)
         from local_platform.vla.resources import require_model_vram

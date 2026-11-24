@@ -81,6 +81,91 @@ def test_model_admission_requires_registered_completed_attempt_and_current_conte
         store.close()
 
 
+def test_retained_ready_model_rotates_only_from_its_registered_proof(tmp_path, monkeypatch):
+    from local_platform.cluster_execution.models import AttemptConflict
+    from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner, VerifiedRemoteResult
+    from local_platform.integration.native_profile import IO_PROFILE
+
+    content = tmp_path / "sample"
+    content.write_bytes(b"portable qualification fixture")
+    old = proof_for(content)
+    old["kind"] = "vla"
+    old["model"].update(name="restored model", algorithm="pi05-libero", benchmark_id="libero", execution_profile=IO_PROFILE)
+    old["qualification_sha256"] = qualification._digest({k: v for k, v in old.items() if k != "qualification_sha256"})
+    retained = {"ref": "artifact://default/80000000-0000-4000-8000-000000000078@1", "sha256": "c" * 64}
+    profile = SimpleNamespace(id="test", sha256=old["profile_sha256"], image=old["image_digest"], model_artifact=retained,
+                              qualification={"vla": {"algorithms": ["pi05-libero"]}}, handlers=(qualification.HANDLER,),
+                              resources=SimpleNamespace(gpu_memory_mib=24576), gpu_class=SimpleNamespace(memory_mib=24576))
+    store = AttemptStore(tmp_path / "ledger")
+    models = qualification._MemoryModels(tmp_path / "catalog")
+    identifier = old["model_id"]
+    control = SimpleNamespace(models=models, _owned=models.model, stop=threading.Event(), queue=queue.Queue(),
+                              compute_lock=SimpleNamespace())
+    executor = SimpleNamespace(store=store, configuration=SimpleNamespace(routes={}, profiles={profile.id: profile},
+                               controller_input_root=tmp_path / "inputs", controller_output_root=tmp_path / "outputs"),
+                               resolve_profile=lambda *_: profile)
+    facade = qualification.ClusterModelQualifications(SimpleNamespace(executor=executor))
+    try:
+        previous = recorded_attempt(store, old, run_id="qualification-" + identifier)
+        store.record_qualification(previous["attempt_id"], old)
+        prior = dict(id=identifier, name="restored model", algorithm="pi05-libero", benchmark_id="libero",
+                     execution_profile=IO_PROFILE, status="READY", model_ready=True, cluster_model_kind="vla",
+                     cluster_profile_id=profile.id, cluster_image_digest=profile.image, cluster_profile_sha256=profile.sha256,
+                     cluster_qualification_sha256=old["qualification_sha256"], retained_model_artifact=retained)
+        models._save("models", prior)
+        prior_path = facade.directory / identifier / "cluster-qualification.json"
+        prior_path.parent.mkdir(parents=True)
+        prior_path.write_text(json.dumps(old))
+        assert facade.submit(control, "vla", algorithm="pi05-libero") == prior
+        assert control.queue.empty()
+
+        profile.sha256, profile.image = "e"*64, "image@sha256:"+"f"*64
+        models._save("models", dict(prior, cluster_qualification_sha256="0"*64))
+        with pytest.raises(AttemptFenced):
+            facade.submit(control, "vla", algorithm="pi05-libero")
+        assert control.queue.empty()
+        models._save("models", prior)
+        pending = facade.submit(control, "vla", algorithm="pi05-libero")
+        assert facade.submit(control, "vla", algorithm="pi05-libero") == pending
+        assert pending["id"] == identifier and pending["retained_model_artifact"] == retained
+        assert pending["qualification_round"] == 2 and pending["status"] == "VALIDATING" and not pending["model_ready"]
+        assert control.queue.get_nowait() == identifier and control.queue.empty()
+        with pytest.raises(AttemptFenced):
+            facade.binding(identifier, profile)
+
+        proof = dict(old, profile_sha256=profile.sha256, image_digest=profile.image)
+        proof["qualification_sha256"] = qualification._digest({k: v for k, v in proof.items() if k != "qualification_sha256"})
+        output = tmp_path / "qualified-worker"
+        output.mkdir()
+        member = output / "cluster-qualification.json"
+        member.write_text(json.dumps(proof))
+        manifest = {"files": [{"path": member.name, **qualification._file_identity(member)}]}
+
+        def run(runner, scope, run_id, handler, invocation, *, route, profile, cancelled):
+            assert not cancelled() and handler == qualification.HANDLER
+            assert invocation["model_id"] == identifier and run_id == f"qualification-{identifier}-round-2"
+            attempt = recorded_attempt(store, proof, run_id=run_id)
+            # No unrequested worker may replace the existing admission.
+            with pytest.raises(AttemptConflict):
+                store.record_qualification(attempt["attempt_id"], proof)
+            return VerifiedRemoteResult(RemoteHandle(runner, attempt), store.get(attempt["attempt_id"]),
+                                        {"qualification": proof}, output, manifest)
+
+        monkeypatch.setattr(RemoteWorkerRunner, "run", run)
+        current = facade.execute(control, identifier, "vla")
+        assert current["status"] == "READY" and current["retained_model_artifact"] == retained
+        assert current["qualification_round"] == 2 and facade.binding(identifier, profile) == proof
+        assert json.loads(prior_path.read_bytes()) == old and store.get(previous["attempt_id"])["state"] == "succeeded"
+        assert facade.submit(control, "vla", algorithm="pi05-libero") == current and control.queue.empty()
+        with pytest.raises(AttemptFenced):
+            store.verify_qualification(identifier, old["qualification_sha256"], profile_sha256=old["profile_sha256"],
+                                       image_digest=old["image_digest"])
+        with pytest.raises(AttemptConflict):
+            store.record_qualification(previous["attempt_id"], old)
+    finally:
+        store.close()
+
+
 @pytest.mark.parametrize("changed", ["image_digest", "profile_sha256"])
 def test_previous_image_or_profile_ready_proof_is_not_reused(tmp_path, changed):
     source = tmp_path / "input"
