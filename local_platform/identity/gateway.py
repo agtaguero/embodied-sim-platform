@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from contextlib import AsyncExitStack, asynccontextmanager, contextmanager, nullcontext
+import asyncio
+from contextlib import asynccontextmanager, contextmanager, nullcontext
 from dataclasses import dataclass
 from hashlib import sha256
 from html import escape
@@ -15,11 +16,10 @@ import tempfile
 from threading import Event, Lock
 from time import monotonic
 from urllib.parse import urlsplit
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.concurrency import contextmanager_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
@@ -249,17 +249,25 @@ class DirectoryConnections:
 
 @contextmanager
 def active_directory(credential):
+    from psycopg import OperationalError
+    from psycopg.errors import LockNotAvailable, QueryCanceled
+
     if isinstance(credential, DirectoryConnections):
         session = credential.connection()
     elif isinstance(credential, (str, os.PathLike)):
         session = connect(credential)
     else:
         session = nullcontext(credential)
-    with session as db, db.transaction():
-        state = db.execute("SELECT state FROM domain_authority WHERE singleton FOR SHARE").fetchone()
-        if state != ("ACTIVE",):
-            raise DirectoryMaintenance()
-        yield db
+    try:
+        with session as db, db.transaction():
+            db.execute("SET LOCAL statement_timeout = '2s'")
+            db.execute("SET LOCAL lock_timeout = '1s'")
+            state = db.execute("SELECT state FROM domain_authority WHERE singleton FOR SHARE").fetchone()
+            if state != ("ACTIVE",):
+                raise DirectoryMaintenance()
+            yield db
+    except (OperationalError, LockNotAvailable, QueryCanceled) as exc:
+        raise DirectoryUnavailable(503, "项目邀请目录暂不可达", headers={"Retry-After": "2"}) from exc
 
 
 def membership(credential, issuer, subject, email):
@@ -270,11 +278,19 @@ def membership(credential, issuer, subject, email):
     return (rows[0][0] if rows else None), {project for _, project in rows}
 
 
-def audit(credential, actor_hash, account, project, method, operation, status):
+def audit(credential, actor_hash, account, project, method, operation, status, request_id=None):
     with active_directory(credential) as db:
+        if request_id is not None:
+            bound = db.execute(
+                """SELECT set_config('sim_platform.workbench_request_id',%s,true) FROM pg_catalog.pg_index
+                   WHERE indexrelid=to_regclass('sim_platform.workbench_access_request_phase') AND indisvalid""",
+                (str(request_id),),
+            ).fetchone()
+            if bound is None:
+                raise DirectoryUnavailable(503, "项目邀请目录待升级，写操作尚未开放")
         db.execute(
             """INSERT INTO workbench_access_events(subject_sha256,account_id,project_id,method,operation,status)
-                      VALUES(%s,%s,%s,%s,%s,%s)""",
+                      VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING""",
             (actor_hash, account, project, method, operation, status),
         )
 
@@ -321,6 +337,7 @@ def create_gateway(configuration):
             app.state.http = http
             sessions = DirectoryConnections(credential, capacity)
             app.state.directory = sessions
+            app.state.pending_writes = asyncio.BoundedSemaphore(capacity)
             try:
                 yield
             finally:
@@ -356,9 +373,19 @@ def create_gateway(configuration):
         directory = app.state.directory
         account, member_of = await run_in_threadpool(membership, directory, issuer, subject, email)
         method = request.method
+        receipt = None
 
         async def record(operation, code):
-            await run_in_threadpool(audit, directory, actor_hash, account, project.id, method, operation, code)
+            args = (directory, actor_hash, account, project.id, method, operation, code, receipt)
+            try:
+                await run_in_threadpool(audit, *args)
+            except DirectoryMaintenance:
+                raise
+            except DirectoryUnavailable:
+                if receipt is None or code == 102:
+                    raise
+                # Only the audit is retried. Its terminal event is unique even after a lost commit reply.
+                await run_in_threadpool(audit, *args)
 
         if project.id not in member_of:
             await record("project-access", 403)
@@ -417,14 +444,20 @@ def create_gateway(configuration):
         url = httpx.URL(project.upstream + path).copy_with(query=request.scope["query_string"] or None)
         staged = None
         response = None
-        audit_slot = AsyncExitStack()
+        receipt_location = None
+        permit = False
+        handed_off = False
         try:
             if method not in {"GET", "HEAD"}:
                 staged, length = await body(request, project.max_upload)
                 headers["content-length"] = str(length)
-                # A busy audit pool must fail before an upstream mutation. Membership
-                # and audit still use separate, authority-fenced short transactions.
-                directory = await audit_slot.enter_async_context(contextmanager_in_threadpool(directory.connection()))
+                try:
+                    await asyncio.wait_for(app.state.pending_writes.acquire(), timeout=2)
+                except asyncio.TimeoutError:
+                    raise DirectoryUnavailable(503, "项目写请求繁忙，请稍后重试", headers={"Retry-After": "2"}) from None
+                permit = True
+                receipt = uuid4()
+                await record(operation, 102)
             outgoing = httpx.Request(method, url, headers=headers, content=chunks(staged) if staged else None)
             http = request.app.state.http
             response = await http.send(outgoing, stream=True)
@@ -449,40 +482,53 @@ def create_gateway(configuration):
                 )
                 if response.is_redirect:
                     raise HTTPException(502, "固定对象版本下载未完成")
-            await record(operation, response.status_code)
-            exposed = {k: v for k, v in response.headers.items() if k in RESPONSE_HEADERS}
             location = response.headers.get("location", "")
             if (response.status_code in {200, 202} and location.startswith("/api/")
                     and any("GET" in r.methods and r.pattern.fullmatch(location) for r in routes)):
-                exposed["location"] = location
+                receipt_location = location
+            await record(operation, response.status_code)
+            exposed = {k: v for k, v in response.headers.items() if k in RESPONSE_HEADERS}
+            if receipt_location:
+                exposed["location"] = receipt_location
             exposed["cache-control"] = "private, no-store"
-            return StreamingResponse(
+            if receipt is not None:
+                exposed["x-workbench-request-id"] = str(receipt)
+            downstream = StreamingResponse(
                 response.aiter_raw(),
                 status_code=response.status_code,
                 headers=exposed,
                 background=BackgroundTask(response.aclose),
             )
-        except DirectoryUnavailable:
-            if response is not None:
-                await response.aclose()
-            raise
+            handed_off = True
+            return downstream
+        except DirectoryUnavailable as exc:
+            if receipt is None or response is None or isinstance(exc, DirectoryMaintenance):
+                raise
+            recovery_headers = {**(exc.headers or {}), "x-workbench-request-id": str(receipt),
+                                "cache-control": "private, no-store"}
+            if receipt_location:
+                recovery_headers["location"] = receipt_location
+            return JSONResponse({"detail": "上游已返回，目录暂时无法确认审计终态，请先读回原操作",
+                                 "upstream_status": response.status_code, "request_id": str(receipt)},
+                                status_code=503, headers=recovery_headers)
         except HTTPException as exc:
-            if response is not None:
-                await response.aclose()
             await record(operation, exc.status_code)
             raise
         except httpx.HTTPError as exc:
-            if response is not None:
-                await response.aclose()
             await record(operation, 503)
             if method == "GET" and path == "/" and "text/html" in request.headers.get("accept", ""):
                 if isinstance(exc, httpx.TransportError):
                     return workbench_reconnecting()
             return JSONResponse({"detail": "项目服务暂时无法连接"}, status_code=503)
         finally:
-            await audit_slot.aclose()
-            if staged is not None:
-                staged.close()
+            try:
+                if response is not None and not handed_off:
+                    await response.aclose()
+            finally:
+                if permit:
+                    app.state.pending_writes.release()
+                if staged is not None:
+                    staged.close()
 
     return app
 

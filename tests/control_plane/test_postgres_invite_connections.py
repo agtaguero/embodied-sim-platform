@@ -27,6 +27,8 @@ def test_directory_capacity_returns_a_retryable_response_and_recovers(postgres_c
     try:
         with ThreadPoolExecutor(max_workers=1) as executor, gateway.active_directory(sessions) as held:
             pid = held.info.backend_pid
+            assert held.execute("SHOW lock_timeout").fetchone() == ("1s",)
+            assert held.execute("SHOW statement_timeout").fetchone() == ("2s",)
             with pytest.raises(gateway.DirectoryUnavailable) as busy:
                 executor.submit(get_pid).result(timeout=5)
             assert busy.value.status_code == 503 and busy.value.headers["Retry-After"] == "2"
@@ -61,7 +63,47 @@ def test_idle_directory_session_expires_and_shutdown_leaves_borrower_in_charge(p
     assert active.closed
 
 
-def test_mutation_reserves_its_audit_before_forwarding(postgres_credentials, tmp_path):
+def test_directory_read_returns_during_a_maintenance_lock_and_recovers(postgres_credentials):
+    owner = postgres_credentials[0]
+    activate(owner, empty=True)
+    sessions = gateway.DirectoryConnections(owner, 1)
+    try:
+        with connect(owner) as admin, admin.transaction():
+            admin.execute("SELECT state FROM domain_authority WHERE singleton FOR UPDATE")
+            with pytest.raises(gateway.DirectoryUnavailable) as pending:
+                with gateway.active_directory(sessions):
+                    pytest.fail("crossed the maintenance fence")
+            assert pending.value.status_code == 503 and pending.value.headers["Retry-After"] == "2"
+        with gateway.active_directory(sessions) as available:
+            assert available.execute("SELECT 1").fetchone() == (1,)
+    finally:
+        sessions.close()
+
+
+def test_audit_intent_requires_the_upgraded_directory_and_preserves_earlier_events(empty_postgres_target, monkeypatch):
+    from local_platform.persistence import postgres
+
+    owner = empty_postgres_target
+    versions = postgres._versions()
+    with monkeypatch.context() as patch:
+        patch.setattr(postgres, "_versions", lambda: versions[:21])
+        assert postgres.migrate(owner) == 21
+        activate(owner, empty=True)
+    fields = (owner, "a" * 64, None, "test", "POST", "dataset-import")
+    gateway.audit(*fields, 200)
+    receipt = uuid4()
+    with pytest.raises(gateway.DirectoryUnavailable, match="待升级"):
+        gateway.audit(*fields, 102, receipt)
+    assert postgres.migrate(owner) >= 22
+    gateway.audit(*fields, 102, receipt)
+    gateway.audit(*fields, 202, receipt)
+    with connect(owner) as db:
+        assert db.execute("SELECT status,request_id FROM workbench_access_events ORDER BY id").fetchall() == [
+            (200, None), (102, receipt), (202, receipt)]
+
+
+@pytest.mark.parametrize("terminal_available", [True, False])
+def test_mutation_reserves_its_audit_before_forwarding(postgres_credentials, tmp_path, monkeypatch, terminal_available):
     owner = postgres_credentials[0]
     activate(owner, empty=True)
     issuer, origin = "https://issuer.test/oidc", "https://a.workstation.test"
@@ -76,6 +118,20 @@ def test_mutation_reserves_its_audit_before_forwarding(postgres_credentials, tmp
                                     directory_credential_file=str(owner))))
     app = gateway.create_gateway(path)
     received = []
+    terminal_writes = []
+    persist = gateway.audit
+    location = "/api/dataset-imports/import-" + "a" * 32
+
+    def lost_commit_reply(*args):
+        if args[-2] == 202:
+            terminal_writes.append(args[-1])
+            if not terminal_available:
+                raise gateway.DirectoryUnavailable(503, "合成审计断开", headers={"Retry-After": "2"})
+        persist(*args)
+        if args[-2] == 202:
+            if len(terminal_writes) == 1:
+                raise gateway.DirectoryUnavailable(503, "合成审计提交回执丢失")
+    monkeypatch.setattr(gateway, "audit", lost_commit_reply)
 
     async def submit():
         reached, release = asyncio.Event(), asyncio.Event()
@@ -84,7 +140,7 @@ def test_mutation_reserves_its_audit_before_forwarding(postgres_credentials, tmp
             received.append(request.headers["Idempotency-Key"])
             reached.set()
             await asyncio.wait_for(release.wait(), timeout=8)
-            return httpx.Response(202, headers={"X-Sim-Authority-ID": authority},
+            return httpx.Response(202, headers={"X-Sim-Authority-ID": authority, "Location": location},
                                   stream=httpx.ByteStream(b'{"id":"accepted-once"}'))
 
         headers = {"x-forwarded-user": "member", "x-forwarded-email": "member@example.test", "origin": origin}
@@ -96,17 +152,33 @@ def test_mutation_reserves_its_audit_before_forwarding(postgres_credentials, tmp
                 first = asyncio.create_task(client.post(route, content=b"fixture", headers={"Idempotency-Key": "one"}))
                 try:
                     await asyncio.wait_for(reached.wait(), timeout=4)
+                    assert app.state.directory.slots.qsize() == 1
+                    assert (await client.get("/api/auth/session")).status_code == 200
+                    with connect(owner) as observer:
+                        pending = observer.execute("SELECT request_id,status FROM workbench_access_events").fetchone()
+                        assert pending[0] is not None and pending[1] == 102
+                    # Only our idle test gateway connection is closed. The pending business write retains its permit.
+                    with app.state.directory.connection() as idle:
+                        idle.close()
                     rejected = await client.post(route, content=b"fixture", headers={"Idempotency-Key": "two"})
                     assert rejected.status_code == 503 and rejected.headers["Retry-After"] == "2"
                 finally:
                     release.set()
                     accepted = await first
-                assert accepted.status_code == 202 and accepted.json()["id"] == "accepted-once"
+                if terminal_available:
+                    assert accepted.status_code == 202 and accepted.json()["id"] == "accepted-once"
+                else:
+                    assert accepted.status_code == 503 and accepted.json()["upstream_status"] == 202
+                    assert accepted.json()["request_id"] == str(pending[0])
+                assert accepted.headers["x-workbench-request-id"] == str(pending[0])
+                assert accepted.headers["Location"] == location
 
     asyncio.run(submit())
-    assert received == ["one"]
+    assert received == ["one"] and len(terminal_writes) == 2 and terminal_writes[0] == terminal_writes[1]
     with connect(owner) as db:
-        assert db.execute("SELECT operation,status FROM workbench_access_events").fetchall() == [("dataset-import", 202)]
+        statuses = [102, 202] if terminal_available else [102]
+        assert db.execute("SELECT operation,status,request_id FROM workbench_access_events ORDER BY id").fetchall() == [
+            ("dataset-import", status, terminal_writes[0]) for status in statuses]
 
 
 def test_gateway_reuses_directory_sessions_and_rechecks_every_grant(postgres_credentials, tmp_path, monkeypatch):

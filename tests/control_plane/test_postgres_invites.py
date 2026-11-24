@@ -64,6 +64,11 @@ def test_verified_subject_is_pinned_and_each_request_obeys_current_membership(po
                 "team-a",
                 403,
             )
+            receipt = uuid4()
+            for status in (102, 202, 202):
+                audit(path, sha256(b"subject").hexdigest(), b, "team-b", "POST", "dataset-import", status, receipt)
+            assert db.execute("SELECT status FROM workbench_access_events WHERE request_id=%s ORDER BY id",
+                              (receipt,)).fetchall() == [(102,), (202,)]
             db.execute("UPDATE domain_authority SET state='FROZEN' WHERE singleton")
             with pytest.raises(HTTPException) as blocked:
                 membership(path, issuer, "sub-b", "b@example.test")
@@ -71,7 +76,7 @@ def test_verified_subject_is_pinned_and_each_request_obeys_current_membership(po
             with pytest.raises(HTTPException) as blocked:
                 audit(path, sha256(b"subject").hexdigest(), b, "team-b", "GET", "web", 200)
             assert blocked.value.status_code == 503
-            assert db.execute("SELECT count(*) FROM workbench_access_events").fetchone() == (1,)
+            assert db.execute("SELECT count(*) FROM workbench_access_events").fetchone() == (3,)
             with connect(path) as limited, pytest.raises(InsufficientPrivilege):
                 limited.execute("UPDATE invited_accounts SET active=true WHERE id=%s", (a,))
         finally:
