@@ -177,6 +177,8 @@ class ExternalSessions:
                 or response.get('budgets') != request['budgets']):
             raise RuntimeError('External session response differs from the frozen request')
         if response.get('closing'):
+            if response.get('state') == 'STARTING' and response.get('error') == 'startup_timeout':
+                raise RuntimeError('External policy session loading timed out and is awaiting worker termination')
             raise RuntimeError('External policy session is awaiting worker termination')
         if response.get('state') not in {'STARTING', 'READY', *TERMINAL}:
             raise RuntimeError('External session returned an invalid lifecycle state')

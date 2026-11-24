@@ -487,6 +487,47 @@ def test_startup_deadline_closes_loading_worker(serve, tmp_path):
     assert control.describe_model() == descriptor()
 
 
+def test_host_startup_deadline_during_status_read_preserves_cause_and_cleanup(serve, tmp_path, monkeypatch):
+    host, control, config = serve(load_delay=3)
+    config.update(startup_timeout_seconds=1, lease_seconds=10, control_timeout_seconds=5)
+    sessions = ExternalSessions(tmp_path / 'platform')
+    timeout_seen = threading.Event()
+    status_read = threading.Event()
+    confirmed, query = host._cleanup_confirmed, host.query
+    observed = []
+
+    def hold_receipt(record):
+        if record.get('error') == 'startup_timeout' and not status_read.is_set():
+            timeout_seen.set()
+            return False
+        return confirmed(record)
+
+    def read_during_shutdown(identifier):
+        # Let the host's real startup deadline expire while this HTTP GET is in flight.
+        assert timeout_seen.wait(4)
+        with host.lock:
+            view = query(identifier)
+            observed.append((view, host.processes[identifier]))
+        status_read.set()
+        return view
+
+    with monkeypatch.context() as patch:
+        patch.setattr(host, '_cleanup_confirmed', hold_receipt)
+        patch.setattr(host, 'query', read_during_shutdown)
+        try:
+            with pytest.raises(RuntimeError, match='loading timed out'):
+                with sessions.session(config):
+                    pytest.fail('a closing worker cannot start a policy session')
+        finally:
+            status_read.set()
+    (view, process), = observed
+    assert (view['state'], view['closing'], view['error']) == ('STARTING', True, 'startup_timeout')
+    assert 'token' not in view and 'endpoint' not in view
+    assert process.poll() is not None and not host.processes
+    assert sessions.cleanup_confirmed(view['id'])
+    assert control.query(view['id'])['state'] == 'FAILED'
+
+
 def test_delete_applied_but_http_reply_lost_requires_confirmed_recovery(serve, tmp_path, monkeypatch):
     from local_platform.external_policy.host import ControlHandler
     host, control, config = serve()

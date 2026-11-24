@@ -169,7 +169,7 @@ class SessionHost:
             ready = record['ready']
             result.update({key: ready[key] for key in ('endpoint', 'protocol_version', 'validation', 'startup_seconds')})
             result['token'] = record['token']
-        elif record.get('error'):
+        if record.get('error') and result['state'] != 'READY':
             result['error'] = record['error']
         return clone(result)
 
