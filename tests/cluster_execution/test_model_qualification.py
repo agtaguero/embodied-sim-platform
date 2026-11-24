@@ -25,12 +25,12 @@ def proof_for(path):
     return value
 
 
-def recorded_attempt(store, proof, *, handler=qualification.HANDLER, run_id="fixture"):
+def recorded_attempt(store, proof, *, handler=qualification.HANDLER, run_id="fixture", retry=False):
     request = {"profile_id": "test", "profile_sha256": proof["profile_sha256"], "image_digest": proof["image_digest"],
         "handler": handler, "payload": {"invocation": {"model_id": proof["model_id"]}},
         "requirements": {"cpu_slots": 1, "memory_mib": 512, "gpu_memory_mib": 1024, "ephemeral_storage_mib": 1024},
         "callback_url": "https://controller.example", "deadline_seconds": 3600}
-    value = store.create(scope="robotwin_model_validation", run_id=run_id, namespace="test", request=request)
+    value = store.create(scope="robotwin_model_validation", run_id=run_id, namespace="test", request=request, retry=retry)
     store.bind_job(value["attempt_id"], "job-uid")
     auth = {"fencing_token": value["fencing_token"], "pod_uid": "pod-uid", "token": store.worker_token(value["attempt_id"])}
     store.start_worker(value["attempt_id"], evidence={}, **auth)
@@ -235,6 +235,31 @@ def test_retained_ready_model_rotates_only_from_its_registered_proof(tmp_path, m
                                        image_digest=old["image_digest"])
         with pytest.raises(AttemptConflict):
             store.record_qualification(previous["attempt_id"], old)
+        if kind != "vla":
+            (folder / "manifest.json").unlink()
+            run_id = store.get(folder.name)["run_id"]
+            if kind == "robotwin":
+                # The registration stays the same, but the run now has a newer fencing token.
+                replacement = recorded_attempt(store, proof, run_id=run_id, retry=True)
+            else:
+                # A new qualification may retain the same manifest bytes while the old download is in progress.
+                later = deepcopy(proof)
+                later["model"]["validation"]["round"] = 3
+                later["qualification_sha256"] = qualification._digest({k: v for k, v in later.items() if k != "qualification_sha256"})
+                replacement = recorded_attempt(store, later, run_id=f"qualification-{identifier}-round-3")
+                cached = facade.native_manifests.get
+
+                def rotate_on_read(key, load):
+                    value = cached(key, load)
+                    store.record_qualification(replacement["attempt_id"], later, predecessor=folder.name)
+                    return value
+
+                monkeypatch.setattr(facade.native_manifests, "get", rotate_on_read)
+            assert replacement["attempt_id"] != folder.name
+            assert store.qualification_record(identifier)["attempt_id"] == folder.name
+            with TestClient(app) as client:
+                assert client.get(url).status_code == 409
+            assert reads == [folder.name, folder.name]
     finally:
         store.close()
 

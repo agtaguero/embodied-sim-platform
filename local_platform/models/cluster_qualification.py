@@ -615,9 +615,11 @@ class ClusterModelQualifications:
         arguments = {"profile_sha256": proof["profile_sha256"], "image_digest": proof["image_digest"]}
         record = self.executor.store.verify_qualification(model["id"], proof["qualification_sha256"], **arguments)
         attempt = self.executor.store.get(record["attempt_id"])
+        runner = RemoteWorkerRunner(self.service)
+        handle = RemoteHandle(runner, attempt)
+
         def load():
-            runner = RemoteWorkerRunner(self.service)
-            with runner.verify(RemoteHandle(runner, attempt), attempt) as verified:
+            with runner.verify(handle, attempt) as verified:
                 if verified.result.get("qualification") != proof:
                     raise AttemptFenced("Published model qualification differs from the registered record")
                 name = f"qualification/models/{model['id']}/{kind}-request.json"
@@ -628,12 +630,12 @@ class ClusterModelQualifications:
                     raise AttemptFenced("Native request is missing or invalid in the sealed output") from exc
                 if checksum != model["manifest_sha256"] or checksum != proof["model"].get("manifest_sha256"):
                     raise AttemptFenced("Native request differs from the registered manifest")
-                verified.assert_current()
                 return content
 
         key = (model["id"], proof["qualification_sha256"], attempt["attempt_id"],
                attempt["result_sha256"], model["manifest_sha256"])
         content = self.native_manifests.get(key, load)
+        handle.assert_current(require_completed=True)
         self.executor.store.verify_qualification(model["id"], proof["qualification_sha256"], **arguments)
         return content
 
