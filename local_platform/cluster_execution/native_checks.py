@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
-from local_platform.execution_errors import AttemptConflict, AttemptFenced
+from local_platform.execution_errors import AttemptConflict, AttemptFenced, ReplicaCacheStateError
 from local_platform.persistence.business_queue import BusinessQueue, admission_errors
 from .artifact_store.sealed_files import SealedFiles
 from .artifacts import digest
@@ -75,7 +75,7 @@ class NativeChecks:
                 (operation, key),
             ).fetchone()
 
-    def select(self, service, profile, invocation, inputs, immutable, *, key=None, required=None):
+    def select(self, service, profile, invocation, inputs, immutable, request, *, key=None, required=None):
         """Coalesce only equal immutable invocations. A new key may retry a terminal failure."""
         inventory = digest([{"path": name, "size_bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
                             for name, raw in sorted(inputs.items())])
@@ -92,6 +92,7 @@ class NativeChecks:
                 raise HTTPException(409, "原生校验的计划、输入或执行资格已变化",
                                     headers={"Idempotency-Status": "terminal"} if keyed else None)
             reuse = row and (required is not None or keyed or _eligible(row))
+            completion = None
             if reuse:
                 existing = json.loads(row["spec"])
                 payload = existing["payload"]
@@ -100,8 +101,20 @@ class NativeChecks:
                 live = self.runner.executor.frozen_request(handler=HANDLER, payload=payload, profile_id=profile.id)
                 if document_digest(live) != document_digest(existing):
                     raise AttemptFenced("原生校验的冻结请求与当前可信配置不一致")
+                if row["status"] == "SUCCEEDED":
+                    try:
+                        completion = self.verified(service, row, profile, request)
+                    except ReplicaCacheStateError:
+                        raise
+                    except (AttemptFenced, ValueError, FileNotFoundError):
+                        if required is not None or keyed:
+                            raise
+                        # A new request may replace a definitively unusable completion.
+                        # A storage outage or access denial must not elect another Worker.
+                        reuse = False
+            if reuse:
                 if not key or keyed or required is not None:
-                    return row
+                    return row, completion
                 source = row["source_id"]
             else:
                 source = prefix + uuid4().hex[:16]
@@ -114,7 +127,7 @@ class NativeChecks:
                         live = self.runner.freeze_object_request(HANDLER, invocation, profile, inputs)
                     with self.store.unit_of_work() as work:
                         accepted = work.tasks.accept("default", "team", key or source, SCOPE, source, live, operation=operation)
-                return self.row(accepted["task_id"], service)
+                return self.row(accepted["task_id"], service), completion
             except AttemptConflict as exc:
                 raise HTTPException(409, str(exc), headers={"Idempotency-Status": "terminal"}
                                     if str(exc) == "IDEMPOTENCY_CONFLICT" else None) from exc
@@ -149,9 +162,9 @@ class NativeChecks:
 
 
 def verified_preflight(verified, profile, request):
-    result, cloud = verified.result["preflight"], verified.result["cluster"]
-    if (cloud.get("profile_id") != profile.id or cloud["profile_sha256"] != profile.sha256
-            or cloud["image_digest"] != profile.image):
+    result, cloud = verified.result.get("preflight"), verified.result.get("cluster")
+    if (not isinstance(result, dict) or not isinstance(cloud, dict) or cloud.get("profile_id") != profile.id
+            or cloud.get("profile_sha256") != profile.sha256 or cloud.get("image_digest") != profile.image):
         raise AttemptFenced("Remote preflight must use the native execution profile")
     return result, {**cloud, "preflight_attempt_id": verified.attempt["attempt_id"],
                     "preflight_request": request, "preflight_result_sha256": verified.attempt["result_sha256"]}

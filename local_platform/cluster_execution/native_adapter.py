@@ -60,15 +60,14 @@ def prepare_native(cluster, service, record, contract, request, *, deferred=Fals
     checks = getattr(cluster, "native_checks", None)
     immutable = cluster.executor.configuration.immutable_input_identity(profile) if checks is not None else None
     if immutable is not None:
-        task = checks.select(service, profile, invocation, inputs, immutable, key=key, required=check_id)
+        task, completion = checks.select(service, profile, invocation, inputs, immutable, request, key=key, required=check_id)
         if deferred:
-            receipt = checks.receipt(task, request)
-            if task["status"] == "SUCCEEDED":
+            if task["status"] == "SUCCEEDED" and completion is None:
                 checks.verified(service, task, profile, request)
-            return receipt
+            return checks.receipt(task, request)
         if check_id is not None and task["status"] != "SUCCEEDED":
             raise HTTPException(409, "需要当前输入已完成的原生校验")
-        result = checks.verified(service, task, profile, request)
+        result = completion if completion is not None else checks.verified(service, task, profile, request)
         if task["status"] != "SUCCEEDED":
             current = execution_profile(cluster, service, request)
             if current.sha256 != profile.sha256 or current.image != profile.image or (

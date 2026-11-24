@@ -54,7 +54,7 @@ def native_apis(public_environment, base_rig, tmp_path, monkeypatch, request):
         yield replicas
 
 
-def finish_check(api, owner, kube, check_id, directory, *, model_id):
+def finish_check(api, owner, kube, check_id, directory, *, model_id, reported_profile=None):
     """A synthetic Worker result. Callbacks, object publication and fencing run unchanged."""
     owner.reconcile_once()
     task = api.get("/api/v2/tasks/" + check_id).json()
@@ -80,6 +80,8 @@ def finish_check(api, owner, kube, check_id, directory, *, model_id):
     directory.mkdir()
     value = {"status": "succeeded", "cleanup_complete": True, "preflight": {"model_id": model_id},
              "cluster": {key: envelope[key] for key in ("image_digest", "profile_id", "profile_sha256")}}
+    if reported_profile is not None:
+        value["cluster"]["profile_id"] = reported_profile
     result = _sealed_completion(directory, value, envelope, pod_uid, evidence)
     manifest = json.loads((directory / "artifact-manifest.json").read_bytes())
     result.update(upload_outputs(SimpleNamespace(call=call), SimpleNamespace(check=lambda: call("heartbeat")),
@@ -184,6 +186,42 @@ def test_new_request_replaces_an_ineligible_check_and_replay_keeps_its_receipt(n
     other = a.post(ROOT + "/preview", json=body, headers={**headers, "Idempotency-Key": "after-stop"})
     assert other.json()["id"] == next_check.json()["id"] and other.json()["status"] == "QUEUED"
     with connect(postgres_credentials[0]) as db:
+        assert db.execute("SELECT count(*) FROM tasks WHERE scope='native_preflight'").fetchone() == (2,)
+
+
+@pytest.mark.parametrize("fault", ["missing-publication", "wrong-result-profile"])
+def test_new_key_recovers_from_an_unusable_completed_check(native_apis, postgres_credentials, base_rig, tmp_path, monkeypatch, fault):
+    a, b = native_apis
+    plan = create(a, selected=selection("robodojo-simulation42.v2", episodes=1))
+    body = {"plan_id": plan["id"], "model_id": "robodojo-pi05-seed0", "name": "recover completed check"}
+    async_headers = {"Prefer": "respond-async"}
+    original_key = {**async_headers, "Idempotency-Key": "original"}
+    first = a.post(ROOT + "/preview", json=body, headers=original_key)
+    assert first.status_code == 202
+    old = first.json()["id"]
+    credential, signing = postgres_credentials
+    with monkeypatch.context() as patch:
+        patch.setenv("SIM_PLATFORM_DATABASE_CREDENTIAL_FILE", str(credential))
+        patch.setenv("SIM_PLATFORM_ATTEMPT_CREDENTIAL_FILE", str(signing))
+        patch.setenv("SIM_PLATFORM_DATA", str(tmp_path / "controller"))
+        patch.setattr(KubernetesClient, "from_configuration", staticmethod(lambda cfg:
+            KubernetesClient("https://kube.example", cfg.namespace, client=httpx.Client(transport=base_rig.kube.transport))))
+        with closing(Orchestrator.from_environment()) as owner:
+            finish_check(a, owner, base_rig.kube, old, tmp_path / "completed", model_id=body["model_id"],
+                         reported_profile="other-profile" if fault == "wrong-result-profile" else None)
+    if fault == "missing-publication":
+        with connect(credential) as db:
+            assert db.execute("DELETE FROM publications WHERE task_id=%s", (old,)).rowcount == 1
+    assert b.get(first.headers["Location"]).status_code == 409
+    assert a.post(ROOT, params={"check_id": old}, json=body).status_code == 409
+    assert b.post(ROOT + "/preview", json=body, headers=original_key).status_code == 409
+    # A fresh key and an unkeyed request on another API must elect only one replacement.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        replies = list(pool.map(lambda args: args[0].post(ROOT + "/preview", json=body, headers=args[1]),
+                                [(a, {**async_headers, "Idempotency-Key": "replacement"}), (b, async_headers)]))
+    assert [r.status_code for r in replies] == [202, 202]
+    assert replies[0].json()["id"] == replies[1].json()["id"] != old
+    with connect(credential) as db:
         assert db.execute("SELECT count(*) FROM tasks WHERE scope='native_preflight'").fetchone() == (2,)
 
 
