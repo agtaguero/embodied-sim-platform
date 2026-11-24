@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from contextlib import asynccontextmanager, contextmanager
+from contextlib import AsyncExitStack, asynccontextmanager, contextmanager, nullcontext
 from dataclasses import dataclass
 from hashlib import sha256
 from html import escape
@@ -12,12 +12,14 @@ from pathlib import Path
 from queue import Empty, LifoQueue
 import re
 import tempfile
-from threading import Event
+from threading import Event, Lock
+from time import monotonic
 from urllib.parse import urlsplit
 from uuid import UUID
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import contextmanager_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
@@ -188,12 +190,14 @@ class DirectoryConnections:
         self.capacity = capacity
         self.slots = LifoQueue(maxsize=capacity)
         self.closing = Event()
+        self.return_lock = Lock()
         for _ in range(capacity):
             self.slots.put_nowait(None)
 
     @contextmanager
     def connection(self):
         from psycopg import OperationalError
+        from psycopg.errors import QueryCanceled
 
         if self.closing.is_set():
             raise DirectoryMaintenance()
@@ -208,33 +212,49 @@ class DirectoryConnections:
                 raise DirectoryMaintenance()
             stat = self.credential.stat()
             identity = (stat.st_dev, stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size)
-            if previous and previous[0] != identity:
+            if previous and (previous[0] != identity or monotonic() - previous[2] >= 60):
                 db.close()
             if db is not None and not db.closed:
                 try:
-                    db.execute("SELECT 1")
-                except OperationalError:
+                    with db.transaction():
+                        db.execute("SET LOCAL statement_timeout = '2s'")
+                        db.execute("SELECT 1")
+                except (OperationalError, QueryCanceled):
                     db.close()
             if db is None or db.closed:
-                db = connect(self.credential, connect_timeout=5)
+                db = connect(self.credential, connect_timeout=5, keepalives=1, keepalives_idle=10,
+                             keepalives_interval=3, keepalives_count=2, tcp_user_timeout=5000)
             yield db
-            returned = (identity, db)
+            returned = (identity, db, monotonic())
+        except OperationalError as exc:
+            raise DirectoryUnavailable(503, "项目邀请目录暂不可达", headers={"Retry-After": "2"}) from exc
         finally:
-            if returned is None and db is not None:
-                db.close()
-            self.slots.put_nowait(returned)
+            with self.return_lock:
+                if not self.closing.is_set():
+                    self.slots.put_nowait(returned)
+                if (self.closing.is_set() or returned is None) and db is not None:
+                    db.close()
 
     def close(self):
-        self.closing.set()
-        for _ in range(self.capacity):
-            session = self.slots.get()
-            if session is not None:
-                session[1].close()
+        with self.return_lock:
+            self.closing.set()
+            while True:
+                try:
+                    session = self.slots.get_nowait()
+                except Empty:
+                    break
+                if session is not None:
+                    session[1].close()
 
 
 @contextmanager
 def active_directory(credential):
-    session = credential.connection() if isinstance(credential, DirectoryConnections) else connect(credential)
+    if isinstance(credential, DirectoryConnections):
+        session = credential.connection()
+    elif isinstance(credential, (str, os.PathLike)):
+        session = connect(credential)
+    else:
+        session = nullcontext(credential)
     with session as db, db.transaction():
         state = db.execute("SELECT state FROM domain_authority WHERE singleton FOR SHARE").fetchone()
         if state != ("ACTIVE",):
@@ -397,10 +417,14 @@ def create_gateway(configuration):
         url = httpx.URL(project.upstream + path).copy_with(query=request.scope["query_string"] or None)
         staged = None
         response = None
+        audit_slot = AsyncExitStack()
         try:
             if method not in {"GET", "HEAD"}:
                 staged, length = await body(request, project.max_upload)
                 headers["content-length"] = str(length)
+                # A busy audit pool must fail before an upstream mutation. Membership
+                # and audit still use separate, authority-fenced short transactions.
+                directory = await audit_slot.enter_async_context(contextmanager_in_threadpool(directory.connection()))
             outgoing = httpx.Request(method, url, headers=headers, content=chunks(staged) if staged else None)
             http = request.app.state.http
             response = await http.send(outgoing, stream=True)
@@ -456,6 +480,7 @@ def create_gateway(configuration):
                     return workbench_reconnecting()
             return JSONResponse({"detail": "项目服务暂时无法连接"}, status_code=503)
         finally:
+            await audit_slot.aclose()
             if staged is not None:
                 staged.close()
 

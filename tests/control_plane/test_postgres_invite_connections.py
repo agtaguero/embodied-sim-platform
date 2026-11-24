@@ -37,6 +37,78 @@ def test_directory_capacity_returns_a_retryable_response_and_recovers(postgres_c
         sessions.close()
 
 
+def test_idle_directory_session_expires_and_shutdown_leaves_borrower_in_charge(postgres_credentials, monkeypatch):
+    owner = postgres_credentials[0]
+    clock = [100.0]
+    monkeypatch.setattr(gateway, "monotonic", lambda: clock[0])
+    sessions = gateway.DirectoryConnections(owner, 1)
+    with sessions.connection() as first:
+        pid = first.info.backend_pid
+        options = first.info.get_parameters()
+        assert options["tcp_user_timeout"] == "5000" and options["connect_timeout"] == "5"
+    with sessions.connection() as reused:
+        assert reused.info.backend_pid == pid
+    clock[0] += 61
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with sessions.connection() as active:
+            assert first.closed and active.info.backend_pid != pid
+            stopped = pool.submit(sessions.close)
+            stopped.result(timeout=1)
+            assert active.execute("SELECT 1").fetchone() == (1,)
+            with pytest.raises(gateway.DirectoryMaintenance):
+                with sessions.connection():
+                    pytest.fail("closing directory admitted a caller")
+    assert active.closed
+
+
+def test_mutation_reserves_its_audit_before_forwarding(postgres_credentials, tmp_path):
+    owner = postgres_credentials[0]
+    activate(owner, empty=True)
+    issuer, origin = "https://issuer.test/oidc", "https://a.workstation.test"
+    invite(owner, issuer, "member@example.test", ["team-a"])
+    token = tmp_path / "token"
+    token.write_text(uuid4().hex)
+    config = json.loads((Path(__file__).resolve().parents[2] / "config/kubernetes/invited-projects.example.json").read_bytes())
+    authority = str(uuid4())
+    project = dict(config["projects"][0], origin=origin, authority_id=authority, token_file=str(token))
+    path = tmp_path / "gateway.json"
+    path.write_text(json.dumps(dict(config, issuer=issuer, projects=[project], directory_max_connections=1,
+                                    directory_credential_file=str(owner))))
+    app = gateway.create_gateway(path)
+    received = []
+
+    async def submit():
+        reached, release = asyncio.Event(), asyncio.Event()
+
+        async def upstream(request):
+            received.append(request.headers["Idempotency-Key"])
+            reached.set()
+            await asyncio.wait_for(release.wait(), timeout=8)
+            return httpx.Response(202, headers={"X-Sim-Authority-ID": authority},
+                                  stream=httpx.ByteStream(b'{"id":"accepted-once"}'))
+
+        headers = {"x-forwarded-user": "member", "x-forwarded-email": "member@example.test", "origin": origin}
+        async with app.router.lifespan_context(app), httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as peer:
+            app.state.http = peer
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app, client=None),
+                                         base_url=origin, headers=headers) as client:
+                route = "/api/datasets/import"
+                first = asyncio.create_task(client.post(route, content=b"fixture", headers={"Idempotency-Key": "one"}))
+                try:
+                    await asyncio.wait_for(reached.wait(), timeout=4)
+                    rejected = await client.post(route, content=b"fixture", headers={"Idempotency-Key": "two"})
+                    assert rejected.status_code == 503 and rejected.headers["Retry-After"] == "2"
+                finally:
+                    release.set()
+                    accepted = await first
+                assert accepted.status_code == 202 and accepted.json()["id"] == "accepted-once"
+
+    asyncio.run(submit())
+    assert received == ["one"]
+    with connect(owner) as db:
+        assert db.execute("SELECT operation,status FROM workbench_access_events").fetchall() == [("dataset-import", 202)]
+
+
 def test_gateway_reuses_directory_sessions_and_rechecks_every_grant(postgres_credentials, tmp_path, monkeypatch):
     from psycopg import sql
     from psycopg.conninfo import make_conninfo
