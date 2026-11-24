@@ -409,3 +409,24 @@ test('validation form cannot infer readiness from an old status or available fla
     h.unmount()
   }
 })
+
+test('a retained dataset draft does not erase the receipt for an official source during a catalog reload', async () => {
+  const data=new Map(), testStorage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}
+  const local={...officialMimicgen,id:'fixture.dataset',source_kind:'dataset'}
+  const recipes=[local,officialMimicgen]
+  const h=harness('GenerationCenter.tsx',{...props,recipes,testStorage,checking:false,refreshing:false},undefined,'GenerationForm')
+  toParameters(h,local)
+  choose(h,'源示范数据集','prior-dataset')
+  choose(h,'后端配方',officialMimicgen.id)
+  next(h)
+  actionButton(h,'检查并冻结计划').props.onClick()
+  const submit=find(h,'/generation-plans')[0],id='gcheck-'+'e'.repeat(64)
+  assert.equal(JSON.parse(submit.init.body).source_dataset_id,undefined)
+  submit.resolve({kind:'generation_plan_check',id,status:'queued',plan_id:null});await h.flush()
+  h.update({recipes:[],checking:true});await h.flush()
+  h.update({recipes,checking:false});await h.flush()
+  assert.match(text(h.tree),new RegExp(id))
+  assert.ok([...data.values()].some(v=>v.includes(id)))
+  assert.equal(find(h,'/generation-plans').length,1)
+  h.unmount()
+})

@@ -591,7 +591,9 @@ function GenerationForm({
       : '已有合格成功轨迹，数量目标尚未达成。')
   const officialMimicGen = method === 'DEMO_AUGMENT' && recipe?.source_kind === 'official'
   const requiresSource = needsDataset(recipe)
-  const planSource = recipe ? (requiresSource ? source : '') : source
+  // While the catalog is loading, the accepted request identifies its own source.
+  const pendingSource = restored?.recipe_id === recipeId ? restored.source_dataset_id || '' : source
+  const planSource = recipe ? (requiresSource ? source : '') : pendingSource
   const form = useMemo<GenerationRequest>(
     () => ({
       recipe_id: recipeId,

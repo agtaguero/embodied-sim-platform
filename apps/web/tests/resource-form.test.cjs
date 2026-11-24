@@ -5,9 +5,9 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 const source = fs.readFileSync(path.join(__dirname, 'polling.test.cjs'), 'utf8'), holder = {exports: {}}
 const prefix = source.slice(0, source.indexOf("test('"))
   .replaceAll('(type, props) => ({type, props})', '(type, props, key) => ({type, props, key})')
-  .replace('const context = {', 'const context = {crypto:{randomUUID:()=>"draft-key"},')
+  .replace('const context = {', 'const context = {setTimeout:window.setTimeout,clearTimeout:window.clearTimeout,crypto:{randomUUID:()=>"draft-key"},')
   .replace("if (dependency === './api')", `
-    if (['./resource-pages', './asset-capabilities', './generation-navigation'].includes(dependency)) return load(dependency.slice(2) + '.ts')
+    if (['./resource-pages', './asset-capabilities', './generation-navigation', './external-models'].includes(dependency)) return load(dependency.slice(2) + '.ts')
     if (['./ResourceRelations', './NativeResourceWorkbench', './ComposedTaskPanel', './ResourceEvaluationPanel', './ResourceFiles', './ResourcePackages', './ResourceByteGC', './AssetCapabilityCard', './AssetPreview', './SceneEditor'].includes(dependency)) return shallow(dependency.slice(2))
     if (dependency === './api')`)
 vm.runInNewContext(prefix + '\nmodule.exports = {harness,nodes,text,find};', {require,module:holder,__dirname,setImmediate,AbortController,URLSearchParams,console,Error})
@@ -125,4 +125,32 @@ test('an invited project that disallows new resource registration shows the reas
   assert.match(text(h.tree),/当前受邀项目未开放新资源登记/)
   assert.equal(button(h,'查询').props.disabled,false)
   h.unmount()
+})
+
+test('a fixed instance tracks its accepted check when session storage is denied', async () => {
+  const instance = {resource_id:'scene', version_id:'instance-version', kind:'instance', content_sha256:'fixed'}
+  const testStorage = Object.fromEntries(['getItem','setItem','removeItem'].map(op => [op, () => {
+    throw new DOMException('Storage is disabled', 'SecurityError')
+  }]))
+  const notices = []
+  const startPanel = () => harness('ResourceEvaluationPanel.tsx', {
+    resource:instance,busy:false,onBusy(){},showNotice:message=>notices.push(message),testStorage,
+  })
+  const h = startPanel(), list = '/resource-evaluation/plan-checks?version_id=instance-version'
+  find(h,'/resource-evaluation/options')[0].resolve({models:[{id:'registered',algorithm:'pi05-libero'}],
+    instances:[{instance,task:{version_id:'task-version'},name:'sample',task_name:'sample',max_steps:8}],
+    defaults:{instruction_text:'Push',policy_seed:7,max_steps:8}, limits:{max_instances:1,max_steps:8}})
+  find(h,list)[0].resolve({items:[]});await h.flush()
+  submit(h);const post = h.requests.find(r=>r.url==='/resource-evaluation/plans' && r.init.method==='POST')
+  const receipt={kind:'resource_plan_check',id:'check-fixed-instance',status:'queued',created_at:'2026-11-24'}
+  post.resolve(receipt);await h.flush()
+  assert.match(text(h.tree), /check-fixed-instance/)
+  assert.equal(find(h,'/resource-evaluation/plan-checks/'+receipt.id).length,1)
+  assert.equal(h.requests.filter(r=>r.init.method==='POST').length,1)
+  assert.deepEqual(notices,[])
+  h.unmount()
+  const reopened=startPanel();find(reopened,list)[0].resolve({items:[receipt]});await reopened.flush()
+  assert.match(text(reopened.tree),/check-fixed-instance/)
+  assert.equal(reopened.requests.filter(r=>r.init.method==='POST').length,0)
+  reopened.unmount()
 })

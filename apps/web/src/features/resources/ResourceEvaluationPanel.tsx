@@ -53,6 +53,24 @@ type PlanCheck = {
   finished_at?: string | null
 }
 const checking = (value: PlanCheck | null) => value?.status === 'queued' || value?.status === 'running'
+
+function storedCheck(key: string) {
+  try {
+    return sessionStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function rememberCheck(key: string, id: string | null) {
+  try {
+    if (id === null) sessionStorage.removeItem(key)
+    else sessionStorage.setItem(key, id)
+  } catch {
+    // The API lists pending checks for this resource even when browser storage is disabled.
+  }
+}
+
 type Case = {
   case_id: string
   instance: Reference
@@ -194,7 +212,7 @@ export default function ResourceEvaluationPanel({ resource, busy, onBusy, showNo
     )
       .then(({ items }) => {
         if (controller.signal.aborted) return
-        const saved = sessionStorage.getItem(checkStorage)
+        const saved = storedCheck(checkStorage)
         const previous = items.find((item) => item.id === saved) || items.find(checking)
         if (previous) setCheck((current) => current || previous)
       })
@@ -309,7 +327,7 @@ export default function ResourceEvaluationPanel({ resource, busy, onBusy, showNo
     if (!value.request.instances.some((ref) => ref.version_id === resource.version_id))
       throw new Error('此计划不包含当前实例，请在对应实例中打开。')
     setCheck(null)
-    sessionStorage.removeItem(checkStorage)
+    rememberCheck(checkStorage, null)
     setPlan(value)
     setSelected(value.request.instances.map((ref) => ref.version_id))
     setModelId(value.request.model_id)
@@ -429,8 +447,8 @@ export default function ResourceEvaluationPanel({ resource, busy, onBusy, showNo
                     { Prefer: 'respond-async' },
                   )
                   if ('kind' in value) {
-                    sessionStorage.setItem(checkStorage, value.id)
                     setCheck(value)
+                    rememberCheck(checkStorage, value.id)
                     setPlan(null)
                   } else {
                     setCheck(null)
@@ -607,7 +625,7 @@ export default function ResourceEvaluationPanel({ resource, busy, onBusy, showNo
                     disabled={busy || active(batch)}
                     onClick={() => {
                       setCheck(null)
-                      sessionStorage.removeItem(checkStorage)
+                      rememberCheck(checkStorage, null)
                       setPlan(null)
                       setBatch(null)
                       setResult(null)
