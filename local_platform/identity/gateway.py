@@ -183,8 +183,9 @@ class DirectoryMaintenance(DirectoryUnavailable):
 
 
 def uncertain_write(receipt, *, upstream_status=None, location=None):
-    headers = {"x-workbench-request-id": str(receipt), "cache-control": "private, no-store"}
-    content = {"detail": "写操作结果待确认，请先读回原操作", "request_id": str(receipt)}
+    request_id = str(receipt)
+    headers = {"x-workbench-request-id": request_id, "cache-control": "private, no-store"}
+    content = {"detail": f"写操作结果待确认，请先读回原操作。核对编号 {request_id}", "request_id": request_id}
     if upstream_status is not None:
         content["upstream_status"] = upstream_status
     if location:

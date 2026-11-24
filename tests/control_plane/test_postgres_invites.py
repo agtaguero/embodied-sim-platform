@@ -156,8 +156,8 @@ def test_web_document_reconnects_after_transport_loss_without_resubmitting_api(p
                 data = await api.post("/api/datasets/import", content=b"fixture", headers=headers)
                 assert data.status_code == 503
                 receipt = data.json()
-                assert receipt["detail"] == "写操作结果待确认，请先读回原操作"
                 assert receipt["request_id"] and receipt["request_id"] == data.headers["x-workbench-request-id"]
+                assert "请先读回原操作" in receipt["detail"] and receipt["request_id"] in receipt["detail"]
                 assert "retry-after" not in data.headers
                 probe = await api.head("/", headers=headers)
                 assert probe.status_code == 503
