@@ -726,9 +726,11 @@ export default function NativeEvaluationsPanel({
   const stamp = `${refreshToken}:${revision}`
   const checkId = navigation.get('check') || ''
   const [checkReadRevision, setCheckReadRevision] = useState(0)
+  const [pausedCheck, setPausedCheck] = useState('')
+  const paused = !!checkId && pausedCheck === checkId
   const observed = useResource<Check>(
     checkId ? `${base}/checks/${encode(checkId)}` : '',
-    active && !id,
+    active && !id && !paused,
     `${stamp}:${checkReadRevision}`,
     checkPending,
   )
@@ -815,6 +817,7 @@ export default function NativeEvaluationsPanel({
           ? !!protocolId
           : !qualifiedModel || selectedModel?.status === 'READY'
   const checkMatches =
+    !paused &&
     !observed.error &&
     observed.data &&
     Object.entries(JSON.parse(body)).every(
@@ -870,6 +873,7 @@ export default function NativeEvaluationsPanel({
     }
   }
   const check = () => {
+    setPausedCheck('')
     setPreview(null)
     void action<Preview | Check>(
       '正在核验当前安装…',
@@ -1143,21 +1147,34 @@ export default function NativeEvaluationsPanel({
             </div>
             {checkId && (
               <div role="status">
-                校验 {checkId} · {observed.error ? '状态读取失败' : observed.data?.status || '正在读取'}
+                校验 {checkId} ·{' '}
+                {paused ? '本页已停止等待' : observed.error ? '状态读取失败' : observed.data?.status || '正在读取'}
+                {paused && (
+                  <button type="button" className="button secondary" onClick={() => setPausedCheck('')}>
+                    继续查看此校验
+                  </button>
+                )}
                 {observed.error || observed.data?.error ? <p>{observed.error || observed.data?.error}</p> : null}
                 {observed.error && (
                   <button type="button" className="button secondary" onClick={() => setCheckReadRevision((v) => v + 1)}>
                     重新读取校验状态
                   </button>
                 )}
-                {!observed.error &&
-                  observed.data &&
-                  checkPending(observed.data) &&
-                  observed.data.status !== 'CANCELLING' && (
+                {!paused && !observed.error && observed.data && checkPending(observed.data) && (
+                  <>
+                    <p>项目内的相同输入共用此编号。取消项目校验会影响其他正在等待的页面。</p>
                     <button
                       type="button"
                       className="button secondary"
                       disabled={!!busy}
+                      onClick={() => setPausedCheck(checkId)}
+                    >
+                      停止本页等待
+                    </button>
+                    <button
+                      type="button"
+                      className="button secondary"
+                      disabled={!!busy || observed.data.status === 'CANCELLING'}
                       onClick={() => {
                         const row = observed.data!
                         void action(
@@ -1169,9 +1186,10 @@ export default function NativeEvaluationsPanel({
                         )
                       }}
                     >
-                      取消校验
+                      取消项目共享校验
                     </button>
-                  )}
+                  </>
+                )}
               </div>
             )}
             {validPreview && (

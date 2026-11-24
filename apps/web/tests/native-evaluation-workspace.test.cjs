@@ -118,13 +118,32 @@ test('an admitted native check survives refresh and freeze quotes its verified I
   find(loaded,'/robotwin-serial-executions/options?offset=0&limit=25')[0].resolve(catalog)
   find(loaded,check)[0].resolve(receipt);await loaded.flush()
   assert.match(text(loaded.tree),/校验\s+job/)
-  assert.ok(button(loaded,'取消校验'));assert.equal(button(loaded,'冻结并创建任务').props.disabled,true)
+  assert.ok(button(loaded,'取消项目共享校验'));assert.equal(button(loaded,'冻结并创建任务').props.disabled,true)
   assert.equal(find(loaded,'/robotwin-serial-executions/preview').length,0)
   await loaded.advance(2500)
   find(loaded,check).at(-1).resolve({...receipt,status:'SUCCEEDED',preview});await loaded.flush()
   button(loaded,'冻结并创建任务').props.onClick();await loaded.flush()
   assert.deepEqual(JSON.parse(find(loaded,'/robotwin-serial-executions?check_id=job')[0].init.body),receipt.request)
   loaded.unmount()
+})
+
+test('stopping this page leaves the project check running and can resume by its original number', async () => {
+  const h=start('libero',{plan:'p',model:'m',check:'job'})
+  const path='/libero-executions/checks/job'
+  const row={kind:'native_preflight_check',id:'job',status:'QUEUED',revision:3,
+    request:{plan_id:'p',model_id:'m',name:'shared check'}}
+  find(h,path)[0].resolve(row);await h.flush()
+  button(h,'停止本页等待').props.onClick();await h.flush()
+  await h.advance(5000)
+  assert.match(text(h.tree),/本页已停止等待/);assert.equal(find(h,path).length,1)
+  assert.equal(find(h,'/v2/tasks/job/cancel').length,0);assert.equal(h.moves.length,0)
+  button(h,'继续查看此校验').props.onClick();await h.flush()
+  find(h,path)[1].resolve({...row,status:'RUNNING',revision:4});await h.flush()
+  assert.match(text(h.tree),/取消项目校验会影响其他正在等待的页面/)
+  button(h,'取消项目共享校验').props.onClick();await h.flush()
+  assert.deepEqual(JSON.parse(find(h,'/v2/tasks/job/cancel')[0].init.body),{expected_revision:4})
+  assert.equal(find(h,'/libero-executions/preview').length,0)
+  h.unmount()
 })
 
 test('RoboTwin does not preflight a loading or validating model ID from navigation', async () => {
