@@ -100,6 +100,48 @@ def test_exact_version_read_distinguishes_missing_and_temporary_errors(objects, 
         read()
 
 
+@pytest.mark.parametrize("expired", [False, True])
+def test_export_probe_rechecks_its_published_version_after_a_read_error(objects, monkeypatch, expired):
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+    from botocore.stub import Stubber
+    from local_platform.cluster_execution.display_probes import DisplayProbes
+
+    storage = objects[1]
+    raw = b"fixed reader proof"
+    checksum = hashlib.sha256(raw).hexdigest()
+    version = storage.client.put_object(Bucket=storage.bucket, Key="reader", Body=raw)["VersionId"]
+    profile = SimpleNamespace(sha256="f" * 64)
+    config = SimpleNamespace(artifact_backend="s3", immutable_input_identity=lambda _: "immutable")
+    probes = DisplayProbes(SimpleNamespace(executor=SimpleNamespace(store=object(), configuration=config,
+                           resolve_profile=lambda *_: profile)))
+    stamp = "2024-01-01T00:00:00+00:00" if expired else datetime.now(timezone.utc).isoformat()
+    row = dict(id="completed", current_attempt_id="original", status="SUCCEEDED", published=True,
+               updated_at=stamp, deadline=None, stop_reason=None)
+    monkeypatch.setattr(probes, "_latest", lambda *_: row)
+    monkeypatch.setattr(probes, "_admit", lambda *_: pytest.fail("storage read elected a new Worker"))
+    def published(*_):
+        storage.exact("reader", version, len(raw), checksum)
+        return {"lerobot_v3": {"available": True}}
+    monkeypatch.setattr(probes, "_result", published)
+    def observe():
+        return probes.observe("export", "dataset.export_capabilities", {}, route="dataset_export", start=True, max_age=300)
+
+    for status, code, explanation in [
+        (503, "ServiceUnavailable", "暂时"), (403, "AccessDenied", "权限"), (403, "RequestTimeTooSkewed", "时间"),
+        (403, "ExpiredToken", "过期"), (403, "InvalidObjectState", "归档"), (403, "Unknown", "拒绝"),
+    ]:
+        for _ in range(2):
+            with Stubber(storage.client) as stub:
+                stub.add_client_error("get_object", code, http_status_code=status)
+                info, result = observe()
+                stub.assert_no_pending_responses()
+            assert result is None and info["task_id"] == "completed" and info["attempt_id"] == "original"
+            assert explanation in info["error"] and not info["checked_at"] and not info["refreshing"]
+        info, result = observe()
+        assert result["lerobot_v3"]["available"] and info["checked_at"] == stamp
+
+
 @pytest.mark.parametrize("consumer", ["ready-model", "validation-evidence"])
 def test_storage_outage_does_not_invalidate_qualification(objects, tmp_path, monkeypatch, consumer):
     from types import SimpleNamespace

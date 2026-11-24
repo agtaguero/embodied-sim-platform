@@ -130,11 +130,12 @@ def test_display_checks_age_only_mutable_or_unpublished_results(remote, monkeypa
                     "ResponseMetadata": {"HTTPStatusCode": 403}}, "GetObject")
             raise OSError("temporary object read failure")
         monkeypatch.setattr(probes.runner, "verify", unreadable)
-    if kind == "denied_export" and storage == "fixed" and phase == "SUCCEEDED" and published and not refresh:
+    if kind in {"denied_export", "unreadable_export"} and storage == "fixed" and phase == "SUCCEEDED" and published and not refresh:
         for _ in range(2):
             info, result = probes.observe(*args, route=route, start=True, max_age=60)
             assert result is None and not admitted and info["task_id"] == "old"
-            assert "权限" in info["error"] and not info["refreshing"] and not info["checked_at"]
+            assert ("权限" if kind == "denied_export" else "暂时") in info["error"]
+            assert not info["refreshing"] and not info["checked_at"]
         return
     info, result = probes.observe(*args, route=route, start=True, refresh=refresh, max_age=60)
     if kind in broken and refresh:
@@ -157,12 +158,17 @@ def test_display_checks_age_only_mutable_or_unpublished_results(remote, monkeypa
         assert probes.observe(*args, route=route, max_age=60) == ({}, None)
         probes.runner.configuration = config
         attempt["cancelled_at"] = "2024-01-01T00:00:05+00:00"
-        with pytest.raises(AttemptFenced):
-            probes.observe(*args, route=route, start=False, max_age=60)
         if handler == "dataset.export_capabilities":
+            for max_age in (None, 60):
+                info, result = probes.observe(*args, route=route, start=False, max_age=max_age)
+                assert info["error"] and info["task_id"] == "old" and result is None and not admitted
+            info, result = probes.observe(*args, route=route, start=True)
+            assert info["error"] and not admitted and result is None
             info, result = probes.observe(*args, route=route, start=True, max_age=60)
             assert result is None and info["task_id"] == "new" and admitted == [(scope, "old")]
         else:
+            with pytest.raises(AttemptFenced):
+                probes.observe(*args, route=route, start=False, max_age=60)
             with pytest.raises(AttemptFenced):
                 probes.observe(*args, route=route, start=True, max_age=60)
     else:

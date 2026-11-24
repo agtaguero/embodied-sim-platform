@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from local_platform.persistence.business_queue import BusinessQueue
-from local_platform.execution_errors import AttemptFenced
+from local_platform.execution_errors import AttemptFenced, ReplicaCacheStateError
 from local_platform.persistence.postgres import connect
 from local_platform.read_cache import ReadCache
 from .models import document_digest
@@ -16,13 +16,23 @@ from .runner import RemoteHandle, RemoteWorkerRunner
 TERMINAL = {"SUCCEEDED", "FAILED", "EXPIRED", "CANCELLED"}
 
 
-def _object_access_denied(exc):
-    # PVC-only deployments do not depend on the S3 client.
+def _storage_denial(exc):
     response = getattr(exc, "response", None)
     if not isinstance(response, dict) or response.get("ResponseMetadata", {}).get("HTTPStatusCode") != 403:
-        return False
+        return None
     from botocore.exceptions import ClientError
-    return isinstance(exc, ClientError)
+    if not isinstance(exc, ClientError):
+        return None
+    code = response.get("Error", {}).get("Code")
+    if code in {"AccessDenied", "AllAccessDisabled"}:
+        return "对象存储拒绝读取已发布的导出检查，请核对项目读取权限"
+    if code == "RequestTimeTooSkewed":
+        return "对象存储报告请求时间偏差，请核对服务时钟后重新读取"
+    if code in {"ExpiredToken", "RequestExpired", "TokenRefreshRequired"}:
+        return "对象存储报告读取凭证或请求已过期，请在恢复后重新读取"
+    if code == "InvalidObjectState":
+        return "对象当前不可读，请核对归档或恢复状态后重新读取"
+    return "对象存储拒绝读取该版本的导出检查"
 
 
 class DisplayProbes:
@@ -71,38 +81,37 @@ class DisplayProbes:
         task = self._latest(scope, prefix)
         age = (datetime.now(timezone.utc) - datetime.fromisoformat(task["updated_at"])).total_seconds() if task else 0
         fixed_publication = fixed is not None and task and task["status"] == "SUCCEEDED" and task["published"]
-        result = None
-        read_denied = False
+        export = handler == "dataset.export_capabilities"
+        result = error = None
+        replaceable = True
         expired = max_age is not None and age > max_age
-        if fixed_publication and expired and handler == "dataset.export_capabilities" and not (start and refresh):
-            try:
-                result = self._result(task, profile, invocation)
+        if (export and task and task["status"] == "SUCCEEDED" and task["published"]
+                and (fixed_publication or not expired) and not (start and refresh)):
+            result, error, replaceable = self._read_export(task, profile, invocation)
+            if fixed_publication and expired and result is not None:
                 reader = result["lerobot_v3"]
-                # Older negative reports could also mean the reader was interrupted.
                 fixed_publication = reader["available"] is True or (
                     reader["available"] is False and reader.get("probe_outcome") in {
                         "interpreter_missing", "interpreter_symlink_loop",
                     }
                 )
-            except Exception as exc:
-                read_denied = _object_access_denied(exc)
-                if not read_denied and (not start or not isinstance(exc, (OSError, KeyError, ValueError, AttemptFenced))):
-                    raise
-                result, fixed_publication = None, False
+            if error:
+                fixed_publication = False
         stale = expired and not fixed_publication
-        if start and not read_denied and (task is None or task["status"] in TERMINAL and (refresh or stale)):
+        if start and replaceable and (task is None or task["status"] in TERMINAL and (refresh or stale)):
             task = self._admit(scope, prefix, task["id"] if task else None, handler, invocation, profile)
-            result, stale = None, False
+            result, error, stale = None, None, False
         if not task:
             return {}, None
         phase = task["status"]
-        error = "对象存储拒绝读取已发布的导出检查，请核对项目读取权限" if read_denied else None
         if phase in {"FAILED", "EXPIRED", "CANCELLED"} or (
             phase == "RECOVERY_REQUIRED" and task["stop_reason"] not in {"STOP_AFTER_COMPLETE", "FINALIZE_DEADLINE"}
         ):
             error = task["stop_reason"] or phase
         if phase == "SUCCEEDED" and not task["published"]:
             error = "已结束的检查缺少已发布结果"
+        if export and phase == "SUCCEEDED" and not error and result is None:
+            result, error, _ = self._read_export(task, profile, invocation)
         info = {"task_id": task["id"], "attempt_id": task["current_attempt_id"], "phase": phase,
                 "refreshing": phase not in TERMINAL and not error, "error": error, "deadline_at": task["deadline"],
                 "checked_at": task["updated_at"] if phase == "SUCCEEDED" and not error else None}
@@ -110,6 +119,26 @@ class DisplayProbes:
             return info, None
         info["stale"] = bool(stale)
         return info, result if result is not None else self._result(task, profile, invocation)
+
+    def _read_export(self, task, profile, invocation):
+        """Only a definitively unusable completion is eligible for automatic replacement."""
+        try:
+            result = self._result(task, profile, invocation)
+            reader = result.get("lerobot_v3")
+            if not isinstance(reader, dict) or type(reader.get("available")) is not bool:
+                raise ValueError("Published export check lacks the reader result")
+            return result, None, True
+        except ReplicaCacheStateError:
+            return None, "当前副本无法安全读取已发布的导出检查", False
+        except (AttemptFenced, FileNotFoundError, KeyError, ValueError):
+            return None, "导出检查的尝试或已封存结果已失效", True
+        except OSError:
+            return None, "已发布的导出检查暂时无法读取，存储恢复后可重新读取", False
+        except Exception as exc:
+            reason = _storage_denial(exc)
+            if reason is None:
+                raise
+            return None, reason, False
 
     def _result(self, task, profile, invocation):
         attempt = self.store.get(task["current_attempt_id"])
