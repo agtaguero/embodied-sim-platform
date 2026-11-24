@@ -517,7 +517,8 @@ class ClusterModelQualifications:
 
     def execute(self, control, identifier, kind):
         from local_platform.native.serde import now
-        from local_platform.cluster_execution.runner import RemoteWorkerRunner
+        from local_platform.cluster_execution.runner import CompletedResultUnavailable, RemoteHandle, RemoteWorkerRunner
+        from local_platform.persistence.business_queue import ControllerDetached, current_work
         model = control._owned(identifier)
         if model["status"] != "VALIDATING":
             return model
@@ -532,54 +533,56 @@ class ClusterModelQualifications:
         def cancelled():
             return control.stop.is_set() or not active(control._owned(identifier))
 
-        verified = None
         try:
             profile = self._profile(kind, model=model)
             from local_platform.vla.resources import require_model_vram
             require_model_vram(profile, model)
-            if (model.get("cluster_profile_sha256") != profile.sha256
-                    or model.get("cluster_image_digest") != profile.image):
-                raise AttemptFenced("Qualification profile changed while queued; register a new model")
+            scope = SCOPES[kind]
             invocation = {"kind": kind, "model_id": identifier, "name": model["name"]}
             if kind == "vla":
                 invocation["algorithm"] = model["algorithm"]
-            verified = RemoteWorkerRunner(self.service).run(SCOPES[kind], run_id,
-                HANDLER, invocation, route=SCOPES[kind], profile=profile, cancelled=cancelled)
-            proof = verified.result.get("qualification")
-            _validate_proof(proof, profile.sha256, profile.image, identifier)
-            if verified.json("cluster-qualification.json", max_bytes=MAX_PROOF_BYTES) != proof:
-                raise ValueError("Qualification result differs from its sealed proof file")
-            with control.models.lock, getattr(control.models, "db", nullcontext()):
-                if cancelled():
-                    raise AttemptFenced("Model qualification was cancelled before publication")
-                verified.assert_current()
-                folder = self.directory / identifier
-                if model.get("previous_qualification_attempt") is not None:
-                    folder = folder / "qualifications" / verified.attempt["attempt_id"]
-                source = None
-                if proof["manifest"] is not None:
-                    source = "qualification/models/" + identifier + "/manifest.json"
-                elif kind != "vla" and proof["model"].get("manifest_sha256"):
-                    source = f"qualification/models/{identifier}/{kind}-request.json"
-                    if _digest(verified.json(source, max_bytes=1024**2)) != proof["model"]["manifest_sha256"]:
-                        raise AttemptFenced("Native request differs from the qualified model manifest")
-                if source is not None:
-                    verified.copy_file(source, folder / "manifest.json")
-                verified.copy_file("cluster-qualification.json", folder / "cluster-qualification.json")
-                self.executor.store.record_qualification(verified.attempt["attempt_id"], proof,
-                                                         predecessor=model.get("previous_qualification_attempt"))
-                changes = deepcopy(proof["model"])
-                if "retained_model_artifact" in model:
-                    changes.update(retained_model_artifact=model["retained_model_artifact"], created_at=model["created_at"],
-                                   qualification_round=round_number)
-                changes.update(cluster_model_kind=kind, cluster_profile_id=profile.id,
-                    cluster_profile_sha256=profile.sha256, cluster_image_digest=profile.image,
-                    cluster_qualification_sha256=proof["qualification_sha256"],
-                    qualification_sha256=proof["qualification_sha256"],
-                    qualification_path=str(folder / "cluster-qualification.json"),
-                    status="READY", model_ready=True, validation_stage="complete", finished_at=now())
-                control.models._save("models", changes)
-                return changes
+            runner = RemoteWorkerRunner(self.service)
+            publication_attempt = model.get("publication_attempt_id")
+
+            def completed_handle(attempt):
+                envelope = attempt["envelope"]
+                if (attempt["scope"] != scope or attempt["run_id"] != run_id or envelope["handler"] != HANDLER
+                        or envelope["profile_sha256"] != profile.sha256 or envelope["image_digest"] != profile.image
+                        or envelope["payload"]["invocation"] != invocation):
+                    raise AttemptFenced("Qualification publication differs from the original accepted work")
+                return RemoteHandle(runner, attempt).assert_current(require_completed=True)
+
+            while True:
+                if current_work() is not None and getattr(self.service, "detaching", False) is True:
+                    raise ControllerDetached()
+                try:
+                    if publication_attempt is None:
+                        result = runner.run(scope, run_id, HANDLER, invocation, route=scope, profile=profile,
+                                            cancelled=cancelled)
+                    else:
+                        self._profile(kind, model=model)
+                        attempt = self.executor.store.get(publication_attempt)
+                        result = runner.verify(completed_handle(attempt), attempt)
+                    with result as verified:
+                        publication_attempt = verified.attempt["attempt_id"]
+                        return self._publish(control, model, kind, profile, verified, cancelled)
+                except VersionReadUnavailable as exc:
+                    if publication_attempt is None:
+                        if not isinstance(exc, CompletedResultUnavailable):
+                            raise
+                        publication_attempt = exc.attempt_id
+                    attempt = self.executor.store.get(publication_attempt)
+                    completed_handle(attempt)
+                    with control.models.lock, getattr(control.models, "db", nullcontext()):
+                        current = control._owned(identifier)
+                        if not active(current):
+                            return current
+                        if current.get("publication_attempt_id") != publication_attempt:
+                            current.update(publication_attempt_id=publication_attempt, validation_stage="publishing",
+                                           model_ready=False, error="资格结果已封存，正在等对象存储恢复后发布")
+                            control.models._save("models", current)
+                    if control.stop.wait(1) or not active(control._owned(identifier)):
+                        return control._owned(identifier)
         except Exception as exc:
             with control.models.lock, getattr(control.models, "db", nullcontext()):
                 current = control._owned(identifier)
@@ -588,9 +591,46 @@ class ClusterModelQualifications:
                                    validation_stage="failed", error=str(exc)[-3000:], finished_at=now())
                     control.models._save("models", current)
             raise
-        finally:
-            if verified is not None:
-                verified.close()
+
+    def _publish(self, control, model, kind, profile, verified, cancelled):
+        from local_platform.native.serde import now
+        identifier = model["id"]
+        round_number = model.get("qualification_round", 1)
+        proof = verified.result.get("qualification")
+        _validate_proof(proof, profile.sha256, profile.image, identifier)
+        if verified.json("cluster-qualification.json", max_bytes=MAX_PROOF_BYTES) != proof:
+            raise ValueError("Qualification result differs from its sealed proof file")
+        with control.models.lock, getattr(control.models, "db", nullcontext()):
+            if cancelled():
+                raise AttemptFenced("Model qualification was cancelled before publication")
+            verified.assert_current()
+            folder = self.directory / identifier
+            if model.get("previous_qualification_attempt") is not None:
+                folder = folder / "qualifications" / verified.attempt["attempt_id"]
+            source = None
+            if proof["manifest"] is not None:
+                source = "qualification/models/" + identifier + "/manifest.json"
+            elif kind != "vla" and proof["model"].get("manifest_sha256"):
+                source = f"qualification/models/{identifier}/{kind}-request.json"
+                if _digest(verified.json(source, max_bytes=1024**2)) != proof["model"]["manifest_sha256"]:
+                    raise AttemptFenced("Native request differs from the qualified model manifest")
+            if source is not None:
+                verified.copy_file(source, folder / "manifest.json")
+            verified.copy_file("cluster-qualification.json", folder / "cluster-qualification.json")
+            self.executor.store.record_qualification(verified.attempt["attempt_id"], proof,
+                                                     predecessor=model.get("previous_qualification_attempt"))
+            changes = deepcopy(proof["model"])
+            if "retained_model_artifact" in model:
+                changes.update(retained_model_artifact=model["retained_model_artifact"], created_at=model["created_at"],
+                               qualification_round=round_number)
+            changes.update(cluster_model_kind=kind, cluster_profile_id=profile.id,
+                cluster_profile_sha256=profile.sha256, cluster_image_digest=profile.image,
+                cluster_qualification_sha256=proof["qualification_sha256"],
+                qualification_sha256=proof["qualification_sha256"],
+                qualification_path=str(folder / "cluster-qualification.json"),
+                status="READY", model_ready=True, validation_stage="complete", finished_at=now())
+            control.models._save("models", changes)
+            return changes
 
     def binding(self, model_id, profile):
         return self._binding_and_directory(model_id, profile)[0]

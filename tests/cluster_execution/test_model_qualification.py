@@ -70,16 +70,17 @@ def proof_for(path):
     return value
 
 
-def recorded_attempt(store, proof, *, handler=qualification.HANDLER, run_id="fixture", retry=False):
+def recorded_attempt(store, proof, *, handler=qualification.HANDLER, run_id="fixture", retry=False,
+                     scope="robotwin_model_validation", payload=None, result=None):
     request = {"profile_id": "test", "profile_sha256": proof["profile_sha256"], "image_digest": proof["image_digest"],
-        "handler": handler, "payload": {"invocation": {"model_id": proof["model_id"]}},
+        "handler": handler, "payload": payload or {"invocation": {"model_id": proof["model_id"]}},
         "requirements": {"cpu_slots": 1, "memory_mib": 512, "gpu_memory_mib": 1024, "ephemeral_storage_mib": 1024},
         "callback_url": "https://controller.example", "deadline_seconds": 3600}
-    value = store.create(scope="robotwin_model_validation", run_id=run_id, namespace="test", request=request, retry=retry)
+    value = store.create(scope=scope, run_id=run_id, namespace="test", request=request, retry=retry)
     store.bind_job(value["attempt_id"], "job-uid")
     auth = {"fencing_token": value["fencing_token"], "pod_uid": "pod-uid", "token": store.worker_token(value["attempt_id"])}
     store.start_worker(value["attempt_id"], evidence={}, **auth)
-    store.publish(value["attempt_id"], result={"status": "succeeded", "cleanup_complete": True}, **auth)
+    store.publish(value["attempt_id"], result={"status": "succeeded", "cleanup_complete": True, **(result or {})}, **auth)
     store.observe_pod(value["attempt_id"], {"metadata": {"uid": "pod-uid", "name": "pod"},
         "status": {"phase": "Succeeded", "containerStatuses": [{"state": {"terminated": {"exitCode": 0}}}]}})
     store.mark_reclaimed(value["attempt_id"])
@@ -123,6 +124,120 @@ def test_model_admission_requires_registered_completed_attempt_and_current_conte
             qualification.verify_proof(forged, context)
         assert calls and set(calls) == {"heartbeat"}
     finally:
+        store.close()
+
+
+@pytest.mark.parametrize("kind,after_failure", [
+    ("vla", "retry"), ("vla", "wait"), ("vla", "before_start"), ("robotwin", "restart"), ("robocasa", "cancel"),
+])
+def test_qualification_publication_reuses_completed_attempt(tmp_path, monkeypatch, kind, after_failure):
+    from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner, VerifiedRemoteResult
+    from local_platform.execution_errors import VersionReadUnavailable
+    from local_platform.models.control import ModelControl
+
+    sample = tmp_path / "input"
+    sample.write_bytes(b"synthetic model input")
+    old = proof_for(sample)
+    old["kind"] = kind
+    old["qualification_sha256"] = qualification._digest({k: v for k, v in old.items() if k != "qualification_sha256"})
+    identifier = old["model_id"]
+    run_id = "qualification-" + identifier
+    proof = dict(old, kind=kind, profile_sha256="c" * 64, model=dict(old["model"], name="fixture"))
+    proof["qualification_sha256"] = qualification._digest({k: v for k, v in proof.items() if k != "qualification_sha256"})
+    profile = SimpleNamespace(id="test", sha256=proof["profile_sha256"], image=proof["image_digest"],
+        handlers=(qualification.HANDLER,), qualification={kind: {"algorithms": ["pi05-libero"]}},
+        resources=SimpleNamespace(gpu_memory_mib=24576), gpu_class=SimpleNamespace(memory_mib=24576))
+    store = AttemptStore(tmp_path / "ledger")
+    models = ModelControl(tmp_path, None, SimpleNamespace())
+    control = SimpleNamespace(models=models, _owned=lambda key: models._get("models", key),
+                              stop=threading.Event(), queue=queue.Queue(), compute_lock=SimpleNamespace())
+    executor = SimpleNamespace(store=store, configuration=SimpleNamespace(profiles={"test": profile}, routes={},
+                               controller_input_root=tmp_path / "inputs", controller_output_root=tmp_path / "outputs"),
+                               resolve_profile=lambda *_: profile, wait=lambda attempt_id, **_: store.get(attempt_id))
+    service = SimpleNamespace(executor=executor)
+    facade = qualification.ClusterModelQualifications(service)
+    calls = []
+    output = tmp_path / "sealed"
+    output.mkdir()
+    member = output / "cluster-qualification.json"
+    member.write_text(json.dumps(proof))
+    manifest = {"files": [{"path": member.name, **qualification._file_identity(member)}]}
+    executor.configuration.controller_input_root.mkdir()
+    failed = []
+
+    def verify(runner, handle, attempt, **_):
+        if after_failure == "wait" and not failed:
+            failed.append(handle.attempt_id)
+            raise VersionReadUnavailable("first read after worker stop")
+        return VerifiedRemoteResult(handle, attempt, {"qualification": proof}, output, manifest)
+
+    def begin(runner, scope, source, handler, invocation, **_):
+        assert not calls and source == run_id + "-round-2"
+        if after_failure == "before_start":
+            raise VersionReadUnavailable("unable to freeze inputs before submission")
+        attempt = recorded_attempt(store, proof, scope=scope, run_id=source,
+                                   payload={"invocation": invocation, "input_subdirectory": "bundles/fixture"})
+        calls.append(attempt["attempt_id"])
+        return RemoteHandle(runner, attempt)
+
+    copy = VerifiedRemoteResult.copy_file
+    def copy_after_outage(verified, name, target, **options):
+        if not failed:
+            failed.append(verified.attempt["attempt_id"])
+            if after_failure != "retry":
+                control.stop.set()
+            raise VersionReadUnavailable("temporary sealed object read")
+        assert control._owned(identifier)["validation_stage"] == "publishing"
+        return copy(verified, name, target, **options)
+
+    monkeypatch.setattr(RemoteWorkerRunner, "begin", begin)
+    monkeypatch.setattr(RemoteWorkerRunner, "verify", verify)
+    monkeypatch.setattr(VerifiedRemoteResult, "copy_file", copy_after_outage)
+    try:
+        prior = recorded_attempt(store, old, run_id=run_id, scope=qualification.SCOPES[kind])
+        store.record_qualification(prior["attempt_id"], old)
+        model = dict(id=identifier, name="fixture", algorithm="pi05-libero", status="VALIDATING", model_ready=False,
+                     cluster_model_kind=kind, cluster_profile_id="test", cluster_profile_sha256=profile.sha256,
+                     cluster_image_digest=profile.image, qualification_round=2, previous_qualification_attempt=prior["attempt_id"])
+        if kind == "robocasa":
+            from local_platform.robocasa_execution.model_registry import PROFILE
+            model["execution_profile"] = PROFILE
+        models._save("models", model)
+        if after_failure == "before_start":
+            with pytest.raises(VersionReadUnavailable):
+                facade.execute(control, identifier, kind)
+            rejected = control._owned(identifier)
+            assert rejected["status"] == "REJECTED" and not rejected.get("publication_attempt_id")
+            assert not calls and store.qualification_record(identifier)["attempt_id"] == prior["attempt_id"]
+            return
+        try:
+            result = facade.execute(control, identifier, kind)
+        finally:
+            assert control._owned(identifier)["status"] in {"VALIDATING", "READY"}
+        if after_failure in {"restart", "cancel"}:
+            assert result["status"] == "VALIDATING" and not result["model_ready"]
+            assert result["publication_attempt_id"] == calls[0] and result["validation_stage"] == "publishing"
+            assert store.qualification_record(identifier)["attempt_id"] == prior["attempt_id"]
+            models.db.close()
+            models = ModelControl(tmp_path, None, SimpleNamespace())
+            control.models, control.stop = models, threading.Event()
+            facade = qualification.ClusterModelQualifications(service)
+            assert facade.submit(control, kind, algorithm="pi05-libero") == result and control.queue.empty()
+            if after_failure == "cancel":
+                from local_platform.models.native_registry import NativeModelRegistry
+                from local_platform.robocasa_execution.model_registry import RoboCasaModelRegistry
+                result = NativeModelRegistry.cancel(RoboCasaModelRegistry(SimpleNamespace(
+                    models=models, compute_lock=control.compute_lock)), identifier)
+                assert result["validation_stage"] == "cancelled"
+                assert facade.execute(control, identifier, kind)["status"] == "BLOCKED"
+                assert store.qualification_record(identifier)["attempt_id"] == prior["attempt_id"]
+                return
+            result = facade.execute(control, identifier, kind)
+        assert result["status"] == "READY" and result["model_ready"]
+        assert failed == calls == [store.qualification_record(identifier)["attempt_id"]]
+        assert json.loads(Path(result["qualification_path"]).read_bytes()) == proof
+    finally:
+        models.db.close()
         store.close()
 
 

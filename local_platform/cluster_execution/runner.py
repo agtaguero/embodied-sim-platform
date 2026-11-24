@@ -11,9 +11,18 @@ import shutil
 import uuid
 
 from local_platform.read_cache import file_stamp
+from local_platform.execution_errors import VersionReadUnavailable
 from .artifacts import (OBJECT_SCHEMA, BUNDLE_SCHEMA, INPUT_SCHEMA, MANIFEST_FILE, MAX_FILES, MAX_MANIFEST_BYTES, OUTPUT_SCHEMA,
                         bundle_inputs, canonical, digest, file_identity, ordinary, relative)
 from .models import AttemptFenced, ClusterExecutionError, document_digest
+
+
+class CompletedResultUnavailable(VersionReadUnavailable):
+    """Reading the sealed result failed after this exact attempt's verified stop."""
+
+    def __init__(self, attempt_id, cause):
+        super().__init__(str(cause))
+        self.attempt_id = attempt_id
 
 
 def stage_tree(directory, prefix='inputs'):
@@ -329,7 +338,10 @@ class RemoteHandle:
         if attempt['state'] != 'succeeded' and not allow_failure:
             raise ClusterExecutionError('Remote attempt ' + attempt['state'] + ': ' + str(attempt.get('last_error') or 'worker failed'))
         self.assert_current(require_completed=True, allow_terminal_failure=allow_failure)
-        return self.runner.verify(self, attempt, allow_failure=allow_failure)
+        try:
+            return self.runner.verify(self, attempt, allow_failure=allow_failure)
+        except VersionReadUnavailable as exc:
+            raise CompletedResultUnavailable(self.attempt_id, exc) from exc
 
     def readback(self, destination):
         with self.runner.verify(self, self.attempt) as verified:
