@@ -11,7 +11,7 @@ import shutil
 import uuid
 
 from local_platform.read_cache import file_stamp
-from local_platform.execution_errors import VersionReadUnavailable
+from local_platform.execution_errors import ReplicaCacheStateError, VersionReadUnavailable
 from .artifacts import (OBJECT_SCHEMA, BUNDLE_SCHEMA, INPUT_SCHEMA, MANIFEST_FILE, MAX_FILES, MAX_MANIFEST_BYTES, OUTPUT_SCHEMA,
                         bundle_inputs, canonical, digest, file_identity, ordinary, relative)
 from .models import AttemptFenced, ClusterExecutionError, document_digest
@@ -19,6 +19,14 @@ from .models import AttemptFenced, ClusterExecutionError, document_digest
 
 class CompletedResultUnavailable(VersionReadUnavailable):
     """Reading the sealed result failed after this exact attempt's verified stop."""
+
+    def __init__(self, attempt_id, cause):
+        super().__init__(str(cause))
+        self.attempt_id = attempt_id
+
+
+class CompletedReplicaCacheError(ReplicaCacheStateError):
+    """The completed attempt could not be read safely from this replica's cache."""
 
     def __init__(self, attempt_id, cause):
         super().__init__(str(cause))
@@ -340,6 +348,8 @@ class RemoteHandle:
         self.assert_current(require_completed=True, allow_terminal_failure=allow_failure)
         try:
             return self.runner.verify(self, attempt, allow_failure=allow_failure)
+        except ReplicaCacheStateError as exc:
+            raise CompletedReplicaCacheError(self.attempt_id, exc) from exc
         except VersionReadUnavailable as exc:
             raise CompletedResultUnavailable(self.attempt_id, exc) from exc
 

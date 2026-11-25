@@ -132,12 +132,13 @@ def test_model_admission_requires_registered_completed_attempt_and_current_conte
 @pytest.mark.parametrize("kind,after_failure", [
     ("vla", "retry"), ("vla", "wait"), ("vla", "before_start"), ("vla", "wrong_settings"),
     ("robotwin", "restart"), ("robocasa", "cancel"), ("robotwin", "dispatch"),
+    ("robotwin", "cache_copy"), ("vla", "cache_wait"), ("vla", "cache_before_start"),
 ])
 def test_qualification_publication_reuses_completed_attempt(tmp_path, monkeypatch, kind, after_failure):
     from local_platform.cluster_execution.protocol import AttemptProtocol
     from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner, VerifiedRemoteResult
     from local_platform.execution_capacity.resources import Resources
-    from local_platform.execution_errors import VersionReadUnavailable
+    from local_platform.execution_errors import ReplicaCacheStateError, VersionReadUnavailable
     from local_platform.models.control import ModelControl
 
     sample = tmp_path / "input"
@@ -175,13 +176,17 @@ def test_qualification_publication_reuses_completed_attempt(tmp_path, monkeypatc
     outage, observed = threading.Event(), threading.Event()
 
     def verify(runner, handle, attempt, **_):
-        if after_failure == "wait" and not failed:
+        if after_failure in {"wait", "cache_wait"} and not failed:
             failed.append(handle.attempt_id)
+            if after_failure == "cache_wait":
+                raise ReplicaCacheStateError("fixture cache index unavailable")
             raise VersionReadUnavailable("first read after worker stop")
         return VerifiedRemoteResult(handle, attempt, {"qualification": proof}, output, manifest)
 
     def begin(runner, scope, source, handler, invocation, **_):
         assert not calls and source == run_id + "-round-2"
+        if after_failure == "cache_before_start":
+            raise ReplicaCacheStateError("fixture input cache unavailable before submission")
         if after_failure == "before_start":
             raise VersionReadUnavailable("unable to freeze inputs before submission")
         frozen = executor.frozen_request(handler=handler, profile_id=profile.id,
@@ -203,6 +208,8 @@ def test_qualification_publication_reuses_completed_attempt(tmp_path, monkeypatc
             failed.append(verified.attempt["attempt_id"])
             if after_failure != "retry":
                 control.stop.set()
+            if after_failure == "cache_copy":
+                raise ReplicaCacheStateError("fixture cache unavailable during publication")
             raise VersionReadUnavailable("temporary sealed object read")
         assert control._owned(identifier)["validation_stage"] == "publishing"
         return copy(verified, name, target, **options)
@@ -247,8 +254,8 @@ def test_qualification_publication_reuses_completed_attempt(tmp_path, monkeypatc
                 outage.set()
                 pool.close()
             return
-        if after_failure == "before_start":
-            with pytest.raises(VersionReadUnavailable):
+        if after_failure in {"before_start", "cache_before_start"}:
+            with pytest.raises(ReplicaCacheStateError if after_failure == "cache_before_start" else VersionReadUnavailable):
                 facade.execute(control, identifier, kind)
             rejected = control._owned(identifier)
             assert rejected["status"] == "REJECTED" and not rejected.get("publication_attempt_id")
@@ -264,7 +271,7 @@ def test_qualification_publication_reuses_completed_attempt(tmp_path, monkeypatc
             result = facade.execute(control, identifier, kind)
         finally:
             assert control._owned(identifier)["status"] in {"VALIDATING", "READY"}
-        if after_failure in {"restart", "cancel"}:
+        if after_failure in {"restart", "cancel", "cache_copy"}:
             assert result["status"] == "VALIDATING" and not result["model_ready"]
             assert result["publication_attempt_id"] == calls[0] and result["validation_stage"] == "publishing"
             assert store.qualification_record(identifier)["attempt_id"] == prior["attempt_id"]
@@ -661,6 +668,45 @@ def test_keyed_qualification_replays_its_own_round_across_api_instances(tmp_path
         assert a.post(route, headers={"Idempotency-Key": "new-unconfigured"}, json=request).status_code == 422
         assert models.db.execute("SELECT COUNT(*) FROM qualification_requests").fetchone()[0] == 2
         assert models.db.execute("SELECT COUNT(*) FROM models").fetchone()[0] == 2
+
+
+@pytest.mark.parametrize("duplicate", [False, True])
+def test_restored_registration_conflict_returns_409_without_new_receipt(tmp_path, duplicate):
+    from contextlib import closing
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from local_platform.app.model_api import mount_model_api
+    from local_platform.models.control import ModelControl
+    from local_platform.robotwin_execution.model_registry import RoboTwinModelRegistry
+
+    retained = {"ref": "fixture", "sha256": "c" * 64}
+    profile = SimpleNamespace(id="test", sha256="a" * 64, image="image@sha256:" + "b" * 64,
+                              qualification={"robotwin": {}}, model_artifact=retained)
+    with closing(AttemptStore(tmp_path / "ledger")) as store:
+        executor = SimpleNamespace(store=store, configuration=SimpleNamespace(routes={}), resolve_profile=lambda *_: profile)
+        cluster = SimpleNamespace(executor=executor)
+        cluster.model_qualifications = qualification.ClusterModelQualifications(cluster)
+        capacity = SimpleNamespace(cluster_execution=cluster)
+        models = ModelControl(tmp_path, None, capacity)
+        with closing(models.db):
+            manager = SimpleNamespace(models=models, directory=tmp_path, compute_lock=capacity)
+            app = FastAPI()
+            mount_model_api(app, manager, RoboTwinModelRegistry(manager), None)
+            with TestClient(app, raise_server_exceptions=False) as client:
+                route = "/api/native-models/robotwin/validate"
+                response = client.post(route, json={}, headers={"Idempotency-Key": "original"})
+                assert response.status_code == 202
+                record = dict(response.json(), retained_model_artifact=retained)
+                models._save("models", record)
+                if duplicate:
+                    models._save("models", dict(record, id="1234567890abcdef"))
+                profile.sha256 = "d" * 64
+                for _ in range(2):
+                    conflict = client.post(route, json={}, headers={"Idempotency-Key": "changed"})
+                    assert conflict.status_code == 409
+                    assert conflict.json()["detail"]
+                assert models._get("models", record["id"]) == record
+                assert models.db.execute("SELECT COUNT(*) FROM qualification_requests").fetchone()[0] == 1
 
 
 def test_vla_key_preserves_receipt_when_algorithm_authorization_is_withdrawn(tmp_path):

@@ -8,6 +8,10 @@ class ReplicaCacheStateError(ValueError):
     """The local replica cannot safely materialize a verified object revision."""
 
 
+class QualificationRegistrationConflict(ValueError):
+    """The selected model registration cannot accept another qualification."""
+
+
 class QualificationProfileError(ValueError):
     """The trusted execution profile cannot qualify the requested model."""
 

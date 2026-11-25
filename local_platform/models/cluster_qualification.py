@@ -20,7 +20,8 @@ import uuid
 
 from local_platform.persistence.business_queue import notify_submission
 from local_platform.cluster_execution.models import AttemptFenced
-from local_platform.execution_errors import QualificationProfileError, ReplicaCacheStateError, VersionReadUnavailable
+from local_platform.execution_errors import (QualificationProfileError, QualificationRegistrationConflict,
+                                             ReplicaCacheStateError, VersionReadUnavailable)
 from local_platform.read_cache import ReadCache
 
 
@@ -527,12 +528,12 @@ class ClusterModelQualifications:
                         and model.get("benchmark_id") == benchmark and model.get("execution_profile") == execution_profile):
                     enrolled.append(model)
             if len(enrolled) > 1:
-                raise ValueError("The target profile identifies more than one restored model registration")
+                raise QualificationRegistrationConflict("The target profile identifies more than one restored model registration")
             original = enrolled[0] if enrolled else {}
             if pending and (not original or pending["id"] == original["id"]):
                 return remember(pending)
             if original.get("status") == "VALIDATING":
-                raise ValueError("The restored model already has a pending qualification on a different profile")
+                raise QualificationRegistrationConflict("The restored model already has a pending qualification on a different profile")
             predecessor = original.get("previous_qualification_attempt")
             if original.get("status") == "READY":
                 old_profile, old_image = original.get("cluster_profile_sha256"), original.get("cluster_image_digest")
@@ -568,7 +569,8 @@ class ClusterModelQualifications:
     def execute(self, control, identifier, kind):
         from local_platform.native.serde import now
         from local_platform.cluster_execution.models import document_digest
-        from local_platform.cluster_execution.runner import CompletedResultUnavailable, RemoteHandle, RemoteWorkerRunner
+        from local_platform.cluster_execution.runner import (CompletedReplicaCacheError, CompletedResultUnavailable,
+                                                             RemoteHandle, RemoteWorkerRunner)
         from local_platform.persistence.business_queue import ControllerDetached, current_work
         model = control._owned(identifier)
         if model["status"] != "VALIDATING":
@@ -622,9 +624,9 @@ class ClusterModelQualifications:
                     with result as verified:
                         publication_attempt = verified.attempt["attempt_id"]
                         return self._publish(control, model, kind, profile, verified, cancelled)
-                except VersionReadUnavailable as exc:
+                except (VersionReadUnavailable, ReplicaCacheStateError) as exc:
                     if publication_attempt is None:
-                        if not isinstance(exc, CompletedResultUnavailable):
+                        if not isinstance(exc, (CompletedResultUnavailable, CompletedReplicaCacheError)):
                             raise
                         publication_attempt = exc.attempt_id
                     attempt = self.executor.store.get(publication_attempt)
@@ -638,7 +640,7 @@ class ClusterModelQualifications:
                                 or current.get("publication_retry_seconds") != delay):
                             current.update(publication_attempt_id=publication_attempt, validation_stage="publishing",
                                            publication_retry_seconds=delay,
-                                           model_ready=False, error="资格结果已封存，正在等对象存储恢复后发布")
+                                           model_ready=False, error="资格结果已封存，待可安全读取后继续发布")
                             control.models._save("models", current)
                     pool = getattr(control, "dispatch_pool", None)
                     if pool is not None:

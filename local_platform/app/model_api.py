@@ -8,7 +8,8 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from local_platform.runs.media_api import artifact_path
 from local_platform.native.serde import bounded_json, digest
-from local_platform.execution_errors import AttemptFenced, QualificationProfileError, ReplicaCacheStateError
+from local_platform.execution_errors import (AttemptFenced, QualificationProfileError, QualificationRegistrationConflict,
+                                             ReplicaCacheStateError)
 from local_platform.cluster_execution.artifact_store.domain_files import DomainFileTooLarge
 
 
@@ -25,6 +26,8 @@ def mount_model_api(app, manager, robotwin_models, robocasa_models):
             parameters["idempotency_key"] = idempotency_key
         try:
             return register(*args, **parameters)
+        except QualificationRegistrationConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
         except QualificationProfileError as exc:
             raise HTTPException(422, str(exc)) from exc
 
