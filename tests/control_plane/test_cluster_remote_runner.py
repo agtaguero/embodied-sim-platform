@@ -113,7 +113,7 @@ def test_display_checks_age_only_mutable_or_unpublished_results(remote, monkeypa
         return row if prefix == prefixes[0] else None
     monkeypatch.setattr(probes, "_latest", latest)
     admitted = []
-    def admit(scope, prefix, seen, handler, payload, selected):
+    def admit(scope, prefix, seen, handler, payload, selected, repair=False):
         admitted.append((scope, seen))
         row.update(id="new", status="QUEUED", current_attempt_id=None, published=False)
         return row

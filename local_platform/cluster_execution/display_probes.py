@@ -18,18 +18,24 @@ TERMINAL = {"SUCCEEDED", "FAILED", "EXPIRED", "CANCELLED"}
 
 def _storage_denial(exc):
     try:
-        from botocore.exceptions import ClientError, CredentialRetrievalError, NoCredentialsError, PartialCredentialsError
+        from botocore.exceptions import (ClientError, CredentialRetrievalError, NoCredentialsError,
+                                         ParamValidationError, PartialCredentialsError)
     except ImportError:
         return None
     if isinstance(exc, (CredentialRetrievalError, NoCredentialsError, PartialCredentialsError)):
         return "对象存储读取凭证不可用，恢复后可重新读取"
+    if isinstance(exc, ParamValidationError):
+        return "对象存储读取参数无效，请核对存储配置"
     if not isinstance(exc, ClientError):
         return None
     response = exc.response
     code = response.get("Error", {}).get("Code")
     status = response.get("ResponseMetadata", {}).get("HTTPStatusCode")
     if status != 403:
-        return {"NoSuchBucket": "无法找到导出检查的存储桶，请核对存储配置",
+        return {"404": "对象存储未确认该版本是否可读，请核对存储配置",
+                "AuthorizationHeaderMalformed": "对象存储未接受读取签名，请核对区域和端点",
+                "InvalidRequest": "对象存储拒绝读取请求，请核对存储配置",
+                "NoSuchBucket": "无法找到导出检查的存储桶，请核对存储配置",
                 "PermanentRedirect": "对象存储端点已更改，请核对存储配置",
                 "InvalidArgument": "对象存储拒绝此次读取请求，请核对存储配置"}.get(code)
     if code in {"AccessDenied", "AllAccessDisabled"}:
@@ -62,7 +68,7 @@ class DisplayProbes:
                    ORDER BY created_at DESC,id DESC LIMIT 1""", (scope, prefix + "%")
             ).fetchone()
 
-    def _admit(self, scope, prefix, seen_id, handler, invocation, profile):
+    def _admit(self, scope, prefix, seen_id, handler, invocation, profile, repair=False):
         # Only duplicate requests for this display fingerprint share a lock. No
         # authority, task or queue row is held while the empty input is sealed.
         with connect(self.store.database.credential) as election, election.transaction():
@@ -70,7 +76,8 @@ class DisplayProbes:
             current = self._latest(scope, prefix)
             if current and (current["id"] != seen_id or current["status"] not in TERMINAL):
                 return current
-            source = prefix + uuid4().hex
+            # Other replicas can recognize an automatic replacement after it finishes.
+            source = prefix + ("repair-" if repair else "") + uuid4().hex
             with BusinessQueue(self.store).reserve("task:" + scope, source,
                         queue_wait_seconds=profile.budget("queue_wait_seconds", None)):
                 self.runner.accept_object_task(scope, source, handler, invocation, profile, {})
@@ -90,11 +97,12 @@ class DisplayProbes:
         age = (datetime.now(timezone.utc) - datetime.fromisoformat(task["updated_at"])).total_seconds() if task else 0
         fixed_publication = fixed is not None and task and task["status"] == "SUCCEEDED" and task["published"]
         export = handler == "dataset.export_capabilities"
+        repair_task = task and task.get("source_id", "").startswith(prefix + "repair-")
         result = error = None
         replaceable = True
         expired = max_age is not None and age > max_age
         if (export and task and task["status"] == "SUCCEEDED" and task["published"]
-                and (fixed_publication or not expired) and not (start and refresh)):
+                and (fixed_publication or not expired or repair_task) and not (start and refresh)):
             result, error, replaceable = self._read_export(task, profile, invocation)
             if fixed_publication and expired and result is not None:
                 reader = result["lerobot_v3"]
@@ -106,8 +114,10 @@ class DisplayProbes:
             if error:
                 fixed_publication = False
         stale = expired and not fixed_publication
-        if start and replaceable and (task is None or task["status"] in TERMINAL and (refresh or stale or error)):
-            task = self._admit(scope, prefix, task["id"] if task else None, handler, invocation, profile)
+        immediate_repair = error and not repair_task
+        if start and replaceable and (task is None or task["status"] in TERMINAL and (refresh or stale or immediate_repair)):
+            task = self._admit(scope, prefix, task["id"] if task else None, handler, invocation, profile,
+                               bool(error and not refresh))
             result, error, stale = None, None, False
         if not task:
             return {}, None

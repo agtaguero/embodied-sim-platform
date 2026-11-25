@@ -131,6 +131,7 @@ def test_export_probe_rechecks_its_published_version_after_a_read_error(objects,
         (503, "ServiceUnavailable", "暂时"), (403, "AccessDenied", "权限"), (403, "RequestTimeTooSkewed", "时间"),
         (403, "ExpiredToken", "过期"), (403, "InvalidObjectState", "归档"), (403, "Unknown", "拒绝"),
         (404, "NoSuchBucket", "存储桶"), (400, "InvalidArgument", "请求"), (301, "PermanentRedirect", "端点"),
+        (404, "404", "版本"), (400, "AuthorizationHeaderMalformed", "签名"), (400, "InvalidRequest", "请求"),
     ]:
         for _ in range(2):
             with Stubber(storage.client) as stub:
@@ -141,6 +142,17 @@ def test_export_probe_rechecks_its_published_version_after_a_read_error(objects,
             assert explanation in info["error"] and not info["checked_at"] and not info["refreshing"]
         info, result = observe()
         assert result["lerobot_v3"]["available"] and info["checked_at"] == stamp
+
+    # Exercise the SDK's client-side parameter check, without making a network request.
+    def invalid_version(*_):
+        return storage.client.get_object(Bucket=storage.bucket, Key="reader", VersionId=1)
+
+    with monkeypatch.context() as invalid:
+        invalid.setattr(probes, "_result", invalid_version)
+        for _ in range(2):
+            info, result = observe()
+            assert result is None and info["task_id"] == "completed" and "参数" in info["error"]
+    assert observe()[1]["lerobot_v3"]["available"]
 
     # Remove credentials only from this fixture's signer. A normal signed read
     # after restoration must recover the same published version.
@@ -188,6 +200,71 @@ def test_retired_export_check_is_replaced_once_even_while_fresh(monkeypatch, max
         status, result = observe()
         assert status["task_id"] == "replacement" and status["phase"] == "QUEUED" and result is None
     assert admissions == ["first"]
+
+
+@pytest.mark.parametrize("fixed_identity", ["fixed", None])
+def test_repeated_invalid_export_completion_bounds_replacement_across_replicas(controllers, monkeypatch, fixed_identity):
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace
+    from local_platform.cluster_execution.display_probes import DisplayProbes
+
+    config = SimpleNamespace(artifact_backend="s3", immutable_input_identity=lambda _: fixed_identity)
+    profile = SimpleNamespace(sha256="c" * 64, budget=lambda *_: None)
+    finished = {}
+    tasks_created = []
+    valid = set()
+
+    def replica(controller):
+        executor = SimpleNamespace(store=controller.store, configuration=config, resolve_profile=lambda *_: profile)
+        probes = DisplayProbes(SimpleNamespace(executor=executor))
+        latest = probes._latest
+
+        def read(scope, prefix):
+            row = latest(scope, prefix)
+            if row and row["id"] in finished:
+                return dict(row, status="SUCCEEDED", published=True, updated_at=finished[row["id"]])
+            return row
+
+        def accept(scope, source, *_):
+            response = tasks.create(controller, source)
+            assert response.status_code == 202, response.text
+            tasks_created.append(response.json()["id"])
+
+        monkeypatch.setattr(probes, "_latest", read)
+        monkeypatch.setattr(probes, "_result", lambda task, *_: {
+            "lerobot_v3": {"available": True} if task["id"] in valid else {}})
+        monkeypatch.setattr(probes.runner, "accept_object_task", accept)
+        return probes
+
+    def read(probe, *, start=True, refresh=False):
+        return probe.observe("test", "dataset.export_capabilities", {}, route="export", start=start, refresh=refresh, max_age=300)
+
+    first, second = map(replica, controllers)
+    now = datetime.now(timezone.utc)
+    initial = read(first)[0]["task_id"]
+    finished[initial] = now.isoformat()
+    assert read(second, start=False)[0]["task_id"] == initial
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        replies = list(workers.map(read, (first, second)))
+    replacement = replies[0][0]["task_id"]
+    assert replies[1][0]["task_id"] == replacement
+    assert tasks_created == [initial, replacement] and replacement != initial
+    finished[replacement] = now.isoformat()
+    for client in (first, second, first):
+        info, result = read(client)
+        assert info["task_id"] == replacement and info["error"] and result is None
+    assert tasks_created == [initial, replacement]
+    finished[replacement] = (now - timedelta(seconds=301)).isoformat()
+    assert read(first, start=False)[0]["task_id"] == replacement
+    next_id = read(second)[0]["task_id"]
+    finished[next_id] = now.isoformat()
+    assert read(first)[0]["task_id"] == next_id
+    valid.add(next_id)
+    info, result = read(first)
+    assert info["task_id"] == next_id and result["lerobot_v3"]["available"] is True
+    assert tasks_created == [initial, replacement, next_id]
+    manual = read(second, refresh=True)[0]["task_id"]
+    assert tasks_created == [initial, replacement, next_id, manual]
 
 
 @pytest.mark.parametrize("consumer", ["ready-model", "validation-evidence"])
