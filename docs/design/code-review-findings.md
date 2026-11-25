@@ -11,7 +11,7 @@
 
 审计基点（下一轮从这个提交之后开始；只修改本页的提交不计为新提交）：
 
-reviewed-through: 35f145d3dc66bb4b568e53c596ee652fb8785c03
+reviewed-through: c640c23e644dfa34536b94aeaa228ecff29bc046
 
 ## 集群执行与持久化
 
@@ -22,15 +22,15 @@ reviewed-through: 35f145d3dc66bb4b568e53c596ee652fb8785c03
 | R-66 | 次要 | 代码核对 | `local_platform/cluster_execution/artifact_store/garbage.py:20` `retire_diagnostic`（039e7f87） | 已校验的失败诊断现在只能由运维逐个审阅后，用 `retire-diagnostic` 按确切版本退役，没有自动期限；有配额的项目仍可能被累积的失败诊断占满，新上传报 `PROJECT_STORAGE_LIMIT`。 | `25c15c1f..1d66e247` |
 | R-76 | 重要 | 代码核对 | `local_platform/cluster_execution/executor.py:453` `_observe_for_callback` | Kubernetes API 瞬时失败时调用 `self.store.expire_pod_observation(...)`，但只有 PostgreSQL 版 `ledger/attempt_store.py` 定义了它，默认的 `AttemptStore` 没有。非 PostgreSQL 后端上，worker 的 start/heartbeat 回调遇到 API 503 或断连时抛 AttributeError，返回 500，而不是可重试的 ClusterUnavailable。 | `1d66e247..039e7f87` |
 | R-92 | 次要 | 推断 | `local_platform/cluster_execution/display_probes.py:70` | 除 `interpreter_missing` 外，所有 `available: false` 的导出结果都会在 300 s 后过期，包括镜像本身检查失败（退出码 1）这类确定性结果。对不可变镜像来说，打开导出对话框时会每 5 分钟启动一个得出同样结论的 Kubernetes Job。 | `cfaff13c..a35b5869` |
-| R-118 | 次要 | 推断 | `local_platform/cluster_execution/display_probes.py:138` `_read_export` | 只有 403 经 `_storage_denial` 分类，其他原始 ClientError（NoSuchBucket 404、400 InvalidArgument、301 PermanentRedirect）和未映射的 BotoCoreError（NoCredentialsError 等）仍被重新抛出。控制面丢失 S3 凭据或桶被改名时，导出选项接口每次都返回 500。此问题在本范围之前已存在。 | `a9e77ee9..35f145d3` |
-| R-124 | 次要 | 推断 | `local_platform/cluster_execution/display_probes.py:101` | `_read_export` 对尝试被取代或封存结果已退役的检查返回 `replaceable=True`，但重新排队仍要求已过期或显式刷新：一个 30 s 前成功、随后失效的检查，在剩余约 270 s 内导出对话框一直显示“已失效”、LeRobot 不可用；`max_age=None` 时永不刷新，与“可自动替换”的说明不符。 | `a9e77ee9..35f145d3` |
+| R-118 | 次要 | 推断 | `local_platform/cluster_execution/display_probes.py:31` `_storage_denial`（c640c23e） | 已映射凭据错误和 NoSuchBucket、PermanentRedirect、InvalidArgument 等错误码，但其余非 403 的 ClientError（如代码只为 `404` 的 HEAD、400 AuthorizationHeaderMalformed/InvalidRequest）和其他 BotoCoreError（如 ParamValidationError）仍被重新抛出。S3 区域或凭据头配置错误时，导出选项接口每次都返回 500。此问题在本范围之前已存在。 | `a9e77ee9..35f145d3` |
+| R-127 | 重要 | 代码核对 | `local_platform/cluster_execution/display_probes.py:109` `observe()` | 重新排队条件加了 `or error`：只要 `_read_export` 返回可替换的错误，即使结果仍新鲜也立即替换，且没有退避、也不记录同一原因已替换过。若镜像返回的 `lerobot_v3` 缺少布尔 `available`（镜像与控制面版本不一致），或封存输出读为 NoSuchKey，每次完成的检查都会在下一次导出选项轮询时再启动一个 Kubernetes Job，只要有人开着对话框就不停；此前最多每 300 s 一次。 | `35f145d3..c640c23e` |
+| R-129 | 重要 | 代码核对 | `local_platform/worker_resources.py:146` `_resume_publications` | 逐条处理到期的延期发布时没有按条目捕获异常，出错的条目不会被移除；`_dispatch` 新增的 `except Exception: ...; continue` 又让每轮都跳过派发。SQLite 后端集群上，某个延期模型的 `still_current()` 一旦持续抛错（如所有权不再匹配的 409），调度器每秒记录一次“无法恢复发布”，新排队的资格永远不会启动。`_dispatch_durable` 里的 `retry_claim` 同样缺少隔离。 | `35f145d3..c640c23e` |
 
 ## 迁移恢复、观测与原生挂载
 
 | ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
 | --- | --- | --- | --- | --- | --- |
 | R-77 | 重要 | 代码核对 | `local_platform/migration/artifacts.py:119`、`local_platform/cluster_execution/artifact_store/garbage.py:56` | `retire_diagnostic` 返回的 `upload_id` 是数据库 uuid 值（psycopg 返回 `uuid.UUID`），CLI 直接 `json.dumps` 时抛 TypeError：运维拿不到需要核对的 manifest 摘要；带 `--manifest-sha256` 时 DISCARDED 已提交，命令却以 traceback 结束。 | `1d66e247..039e7f87` |
-| R-125 | 次要 | 推断 | `local_platform/migration/reverse.py:172` | 反向迁移只复制旧库 SQLite 快照里存在的表，本范围之前的快照没有 `qualification_requests`，PostgreSQL 中的资格请求回执会被静默丢弃。回退后用同一 Idempotency-Key 重试，会创建新的登记而不是重放原结果；应像“新的已填充领域”那样拒绝反向迁移。 | `a9e77ee9..35f145d3` |
 
 ## Benchmark 资源浏览与场景组合
 
@@ -44,7 +44,8 @@ reviewed-through: 35f145d3dc66bb4b568e53c596ee652fb8785c03
 | --- | --- | --- | --- | --- | --- |
 | R-41 | 重要 | 推断 | `local_platform/runs/robocasa_evidence.py:184` | 判断文件是否已稳定，拿的是写入方时钟产生的 mtime/ctime 和本机时钟比较。共享卷服务器时钟落后超过 2 s 时，正在收尾的文件会被当成已稳定，同一时间刻度内同尺寸的原地改写就会被缓存住。 | `8eb8fe87..5d2e7feb` |
 | R-50 | 次要 | 推断 | `local_platform/robocasa_execution/observations.py:41` | 在时限之后才首次成功的回合，轨迹里没有成功点，录像文件名却是 success。 | `8eb8fe87..5d2e7feb` |
-| R-117 | 重要 | 代码核对 | `local_platform/generation_control/cluster_catalog.py:144` | 展示目录扫描时某配方的验收证据读取遇到 S3 短暂故障（VersionReadUnavailable），该配方被记为 `available: false` 后扫描照常成功；`DurableCatalogDisplay` 把这份降级目录以 ready、无错误、新的 `checked_at` 保存，并按未变的证据索引键写入磁盘。展示读取只在显式刷新时重扫，S3 恢复后该配方仍显示不可用（跨控制面重启也一样），直到有人点刷新。 | `a9e77ee9..35f145d3` |
+| R-128 | 重要 | 推断 | `local_platform/generation_control/display.py:909` `read()` | 只要有配方的证据处于 `temporarily_unavailable`，普通目录读取每个 TTL（60 s）就自动全量重扫；`_missing_proofs` 只在成功投影后清零，扫描失败后仍继续重试。对没有 `immutable_input_identity` 的 profile，每次重试都会启动新的 `generation.catalog` Job；不可变镜像上次目录任务失败时也会每次重新排队。S3 故障期间每个 API 副本每分钟启动一个注定失败的 Job，打破了“普通读取不重扫”的约定。 | `35f145d3..c640c23e` |
+| R-134 | 次要 | 推断 | `local_platform/generation_control/display.py:990` `_refresh` | 缺少证据时提前返回，没有清除 `_storage_error`，也丢弃了 `reused_at`；上一次扫描写盘失败（如磁盘满）的存储错误会和 EVIDENCE_UNAVAILABLE 一起继续显示，尽管这次有意没有写盘。 | `35f145d3..c640c23e` |
 
 ## 数据集导入导出、资产检查与身份
 
@@ -56,9 +57,8 @@ reviewed-through: 35f145d3dc66bb4b568e53c596ee652fb8785c03
 | ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
 | --- | --- | --- | --- | --- | --- |
 | R-79 | 重要 | 推断 | `config/kubernetes/images/install_native.py:160` | `--install-sources` 在 `python3.10 -m venv` 创建的环境里执行 `pip install --editable --no-build-isolation`，该环境只有 ensurepip 自带的 setuptools 65.5，LIBERO 锁文件也没有 `wheel` 或更新的 setuptools，可编辑安装很可能报 `invalid command 'bdist_wheel'`，LIBERO 原生镜像构建中止；需真实构建确认。 | `1d66e247..039e7f87` |
-| R-119 | 次要 | 推断 | `local_platform/models/cluster_qualification.py:585` `completed_handle` | 恢复发布时把重建的完整 frozen request 与尝试的 `request_sha256` 比较，其中包含 profile 摘要不覆盖、Worker 停止后也无关的 `configuration.callback_url`。模型在 publishing 状态等待期间控制面换了回调地址，恢复时抛 AttemptFenced，已通过资格的模型被标为 REJECTED/BLOCKED，需要重新登记并再跑一次 GPU 资格。 | `a9e77ee9..35f145d3` |
-| R-120 | 次要 | 推断 | `local_platform/models/cluster_qualification.py:742` | `native_manifests.get` 外层把所有 ValueError 转成 AttemptFenced，其中包括 `runner.verify` 抛出的 ReplicaCacheStateError（ValueError 子类）；某个副本的本地缓存故障会让下载历史原生 manifest 返回 409“模型资格与当前登记不一致”，而其他副本正常。 | `a9e77ee9..35f145d3` |
-| R-121 | 次要 | 推断 | `local_platform/app/model_api.py:95` | 工作站部署（没有 `cluster_execution`）下，RoboTwin/RoboCasa/预训练模型登记接口接受 Idempotency-Key 却直接忽略。首次请求已完成后客户端用同一个键重试超时的 POST，会创建第二条登记，与接口和指南描述的重放语义不符；应明确拒绝该请求头或在本地路径实现重放。 | `a9e77ee9..35f145d3` |
-| R-122 | 次要 | 推断 | `local_platform/models/cluster_qualification.py:449` `submit()` | 幂等回执在停止标志、`_profile()`、`require_model_vram` 和 VLA 算法授权检查之后才查询，这些检查抛的 ValueError 没有处理。管理员移除某算法授权后，带键重试得到 500（非终态），客户端会一直重试，而指南承诺的是 409 + `Idempotency-Status: terminal`。 | `a9e77ee9..35f145d3` |
-| R-123 | 次要 | 推断 | `local_platform/models/cluster_qualification.py:625` | publishing 状态的恢复在 worker 内每秒重试一次完整的 `runner.verify` 和发布，没有退避和上限。长时间 S3 故障时每个已完成的资格占住一个调度 worker，占满 `remote_dispatch_limit` 后新提交的资格无法调度，S3 也会每秒收到每个模型一次完整校验。 | `a9e77ee9..35f145d3` |
-| R-126 | 次要 | 推断 | `local_platform/app/model_api.py:28,48` | 两个 validate 路由按 `idempotency_key is None` 分支调用 `submit()`，只为兼容不接受该参数的调用方；而所有实际实现都已接受 `idempotency_key=None`。这属于 AGENTS.md 禁止的“为假设风险添加兼容层”，应直接传参并更新测试替身。 | `a9e77ee9..35f145d3` |
+| R-126 | 次要 | 推断 | `local_platform/app/model_api.py:24` `submit_qualification`（c640c23e） | 按 `idempotency_key is None` 区分调用参数的兼容分支只是移进了 `submit_qualification`；所有实际的 `submit()` 都已接受 `idempotency_key=None`，这个分支只为测试替身保留，属于 AGENTS.md 禁止的“为假设风险添加兼容层”。 | `a9e77ee9..35f145d3` |
+| R-130 | 重要 | 推断 | `local_platform/models/cluster_qualification.py:621` `execute()` | 发布期间只有 VersionReadUnavailable 被延期处理；`runner.verify`/`copy_file` 抛出的 ReplicaCacheStateError（缓存索引不安全或无效）仍被外层 `except Exception` 当作终态失败，已通过的资格被保存为 BLOCKED，用户需要重新登记并重跑 GPU 资格。本范围已为 manifest 下载识别该错误，但发布路径没有。此问题在本范围之前已存在。 | `35f145d3..c640c23e` |
+| R-131 | 次要 | 推断 | `local_platform/models/cluster_qualification.py:535` `submit()` | “恢复的模型登记不止一条”“已在其他 profile 上有待处理的资格”等冲突仍抛普通 ValueError，到客户端是 500；新的 `submit_qualification` 只把 QualificationProfileError 映射为 422。例如恢复模型在 profile A 上 VALIDATING 时管理员切换到 profile B，客户端会无限重试。此问题在本范围之前已存在。 | `35f145d3..c640c23e` |
+| R-132 | 次要 | 推断 | `local_platform/models/cluster_qualification.py:471` | profile 或授权检查失败时，带键重试得到 409 + `Idempotency-Status: terminal`；但恢复配置后同一个键会重放原登记（测试也如此断言）。遵循 terminal 的客户端会放弃一个实际可恢复的请求；回执查询也在回执事务之外，并发的原请求在途时会得到 422。 | `35f145d3..c640c23e` |
+| R-133 | 次要 | 推断 | `local_platform/models/cluster_qualification.py:650` | `control.dispatch_pool` 为 None 时的线程内 `control.stop.wait(delay)` 重试仍保留，而所有生产 control 都会在 `start()` 中设置调度池，这条路径只有测试能走到，并保留了本范围想去掉的“等待时占用调度名额”行为，违反 AGENTS.md 关于清理无真实支持场景回退的要求。 | `35f145d3..c640c23e` |
