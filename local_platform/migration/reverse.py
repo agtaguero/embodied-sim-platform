@@ -110,6 +110,16 @@ def restore_table(db, target, table):
     target.execute("DROP TABLE reversing_keys")
 
 
+def require_template_tables(db, domain, represented):
+    schema = "sim_" + domain
+    existing = db.execute("SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname=%s", (schema,)).fetchall()
+    for (name,) in existing:
+        if name not in represented and db.execute(
+            sql.SQL("SELECT 1 FROM {} LIMIT 1").format(sql.Identifier(schema, name))
+        ).fetchone():
+            raise ValueError(f"A new populated domain table has no verified legacy template: {domain}.{name}")
+
+
 def reverse(credential, vault, current_files, destination):
     vault = Path(vault).resolve(strict=True)
     manifest = read_manifest(vault)
@@ -151,16 +161,7 @@ def reverse(credential, vault, current_files, destination):
             for domain, relative in DOMAIN_FILES.items():
                 input_record = manifest["databases"].get(domain)
                 if input_record is None:
-                    occupied = db.execute(
-                        """SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname=%s""", ("sim_" + domain,)
-                    ).fetchall()
-                    if any(
-                        db.execute(
-                            sql.SQL("SELECT 1 FROM {} LIMIT 1").format(sql.Identifier("sim_" + domain, t))
-                        ).fetchone()
-                        for (t,) in occupied
-                    ):
-                        raise ValueError("A new populated domain has no verified legacy template: " + domain)
+                    require_template_tables(db, domain, set())
                     continue
                 path = tmp / relative
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -170,6 +171,7 @@ def reverse(credential, vault, current_files, destination):
                 ):
                     base.backup(target)
                     tables = list(source_tables(target, db, "sim_" + domain))
+                    require_template_tables(db, domain, {table.name for table in tables})
                     target.execute("PRAGMA foreign_keys=ON")
                     with target:
                         target.execute("BEGIN IMMEDIATE")

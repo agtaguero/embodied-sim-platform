@@ -51,6 +51,54 @@ def test_import_preserves_qualification_receipts_and_fences_ordinary_writes(
         assert api.execute("SELECT * FROM sim_models.qualification_requests").fetchall() == [receipt]
 
 
+@pytest.mark.parametrize("old_template,new_receipt", [(True, True), (True, False), (False, True)])
+def test_reverse_requires_a_template_for_populated_qualification_receipts(
+        postgres_credentials, tmp_path, monkeypatch, old_template, new_receipt):
+    from local_platform.app.factory import create_app
+    from local_platform.migration.importer import activate, import_snapshot
+    from local_platform.migration.materialize import materialize
+    from local_platform.migration.reverse import freeze_target, reverse
+    from local_platform.migration.snapshot import capture
+    from local_platform.models.control import ModelControl
+    from local_platform.persistence.postgres import connect
+
+    source, vault, files, restored = (tmp_path / name for name in ("source", "vault", "files", "restored"))
+    monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "sqlite")
+    with TestClient(create_app(source)):
+        pass
+    model = ModelControl(source, None, None)
+    identifier = "0123456789abcdef"
+    with closing(model.db) as db, db:
+        model._save("models", {"id": identifier, "status": "READY", "qualification_round": 1})
+        if old_template:
+            db.execute("DROP TABLE qualification_requests")
+    credential, _ = postgres_credentials
+    snapshot = capture(source, vault)
+    import_snapshot(credential, vault)
+    materialize(vault, files)
+    activate(credential, source_id=snapshot["source_id"])
+    receipt = ("a" * 64, "b" * 64, identifier, 1)
+    if new_receipt:
+        with connect(credential) as pg:
+            pg.execute("INSERT INTO sim_models.qualification_requests VALUES(%s,%s,%s,%s)", receipt)
+    monkeypatch.setenv("SIM_PLATFORM_DOMAIN_BACKEND", "postgresql")
+    from local_platform.persistence.freeze import claim_application_root
+    claim_application_root(files).close()
+    freeze_target(credential, files)
+    if old_template and new_receipt:
+        with pytest.raises(ValueError, match="qualification_requests"):
+            reverse(credential, vault, files, restored)
+        assert not restored.exists()
+        with connect(credential) as pg:
+            assert pg.execute("SELECT * FROM sim_models.qualification_requests").fetchall() == [receipt]
+    else:
+        reverse(credential, vault, files, restored)
+        with closing(sqlite3.connect(restored / "models.sqlite3")) as db:
+            assert db.execute("SELECT count(*) FROM models").fetchone() == (1,)
+            if new_receipt:
+                assert db.execute("SELECT * FROM qualification_requests").fetchall() == [receipt]
+
+
 def test_domain_cutover_preserves_model_history_and_recovers_new_writes(postgres_credentials, tmp_path, monkeypatch):
     from local_platform.app.factory import create_app
     from local_platform.migration.importer import activate, import_snapshot
