@@ -568,6 +568,13 @@ python -m local_platform.identity.directory --credential-file <管理员连接�
 旧网关回退时只能读到普通成员；保留已升级目录与审计记录。需要撤回该绑定时使用上述 `revoke`，
 下一次成员检查将拒绝访问。普通 `invite` 不会将已绑定的仅会话成员升级。
 
+在专用登录项目的网关配置 `projects[]` 中设置 `"session_only_landing": true`。
+从 `/signed-out` 登录或重新登录会回到 `/api/auth/session`。浏览器导航显示独立会话页，
+只用此项目原有的六条登录路径。同源退出表单由站内网关以 303 交给 OAuth2 Proxy，
+完成代理登出后才回到登录页。API 客户端仍可索取 JSON 并跟随返回的固定登出地址。
+该配置需要可撤销的服务端会话存储和未登录返回 401 的会话 API。验收时在第二个隔离的
+合成浏览器上下文保留退出前的会话，确认登出完成后读回 401，且服务端记录已撤销。
+
 运行 `python -m local_platform.identity.gateway --config <项目配置> --socket <私有目录/gateway.sock>`。
 为专属 OAuth2 Proxy 配置该 Unix socket 上游、固定 OIDC issuer、TLS、授权码
 PKCE S256、nonce 校验和每个允许的精确回调 URI。保留受信任的身份头替换、

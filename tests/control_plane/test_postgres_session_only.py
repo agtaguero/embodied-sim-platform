@@ -141,6 +141,7 @@ def test_session_only_http_permissions_and_audit(postgres_credentials, tmp_path)
     token.write_text(uuid4().hex)
     for project in config["projects"]:
         project["token_file"] = str(token)
+    config["projects"][0]["session_only_landing"] = True
     config["routes"].append(dict(name="register-resource", methods=["POST"], pattern="/api/resources"))
     config_path = tmp_path / "gateway.json"
     config_path.write_text(json.dumps(dict(config, issuer=ISSUER, directory_credential_file=str(owner))))
@@ -171,6 +172,18 @@ def test_session_only_http_permissions_and_audit(postgres_credentials, tmp_path)
                 assert session.json() == dict(authenticated=True, mode="oidc", access_mode="session_only", project="team-a",
                                               can_register_resources=False, projects=[
                                                   {k: project[k] for k in ("id", "name", "origin")}])
+                navigation = {"accept": "text/html,application/xhtml+xml", "sec-fetch-mode": "navigate"}
+                page = await api.get("/api/auth/session", headers=claims | navigation)
+                assert page.status_code == 200 and '<form method="post" action="/api/auth/logout">' in page.text
+                assert "退出登录" in page.text and "no-store" in page.headers["cache-control"]
+                login = await api.get("/signed-out", headers=navigation)
+                assert 'href="/oauth2/start?rd=%2Fapi%2Fauth%2Fsession"' in login.text
+                assert "已退出工作台" not in login.text
+                assert "form-action 'self'" in login.headers["content-security-policy"]
+                ordinary_landing = await api.get(other["origin"] + "/signed-out", headers=navigation)
+                assert 'href="/oauth2/start?rd=%2F"' in ordinary_landing.text
+                finish = await api.post("/api/auth/logout", headers=claims | navigation)
+                assert finish.status_code == 303 and finish.headers["location"] == "/oauth2/sign_out?rd=%2Fsigned-out"
                 for method, path in denied:
                     assert (await api.request(method, path, headers=claims)).status_code == 403, (method, path)
                 assert (await api.get(other["origin"] + "/api/auth/session", headers=claims)).status_code == 403
@@ -191,5 +204,6 @@ def test_session_only_http_permissions_and_audit(postgres_credentials, tmp_path)
                               (account,)).fetchall()
         assert observed == [
             ("team-a","ADMIN","session-only-bind",201), ("team-a","GET","session-only-session",200),
+            ("team-a","GET","session-only-session",200), ("team-a","POST","logout",303),
             *(("team-a",method,"session-only-denied",403) for method, _ in denied),
             ("team-b","GET","project-access",403), ("team-a","POST","origin-check",403), ("team-a","POST","logout",200)]

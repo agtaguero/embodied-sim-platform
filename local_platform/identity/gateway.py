@@ -20,10 +20,11 @@ from uuid import UUID, uuid4
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
+from local_platform.identity.session_pages import login_page, session_page
 from local_platform.persistence.postgres import connect
 
 REQUEST_HEADERS = {
@@ -83,6 +84,7 @@ class Project:
     authority_id: str
     token: str
     max_upload: int
+    session_only_landing: bool = False
 
 
 @dataclass(frozen=True)
@@ -122,7 +124,10 @@ def settings(path):
             str(UUID(row["authority_id"])),
             token,
             row["max_upload_bytes"],
+            row.get("session_only_landing", False),
         )
+        if type(project.session_only_landing) is not bool:
+            raise ValueError("Expected a boolean session_only_landing setting")
         if type(project.max_upload) is not int or project.max_upload <= 0:
             raise ValueError("Expected a positive project upload limit")
         host = urlsplit(project.origin).netloc
@@ -384,7 +389,10 @@ def create_gateway(configuration):
     app.state.directory = credential
 
     @app.get("/signed-out")
-    def signed_out():
+    def signed_out(request: Request):
+        project = projects.get(request.headers.get("host", "").lower())
+        if project and project.session_only_landing:
+            return login_page()
         return HTMLResponse(
             '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>已退出</title>'
             '<h1>已退出工作台</h1><a href="/oauth2/start?rd=%2F">使用受邀账号登录</a></html>',
@@ -442,9 +450,16 @@ def create_gateway(configuration):
         if method not in {"GET", "HEAD"} and request.headers.get("origin") != project.origin:
             await record("origin-check", 403)
             raise HTTPException(403, "请从本项目的 HTTPS 工作台提交操作")
+        browser_session = (
+            mode == "session_only" and project.session_only_landing
+            and request.headers.get("sec-fetch-mode", "navigate") == "navigate"
+            and request.headers.get("accept", "").partition(",")[0].strip().lower() == "text/html"
+        )
         if path == "api/auth/session" and method == "GET":
             if mode == "session_only":
                 await record("session-only-session", 200)
+                if browser_session:
+                    return session_page(project.name)
             return JSONResponse({
                 "authenticated": True,
                 "mode": "oidc",
@@ -455,10 +470,13 @@ def create_gateway(configuration):
                     {"id": p.id, "name": p.name, "origin": p.origin} for p in projects.values()
                     if p.id == project.id or (mode == "member" and member_of.get(p.id) == "member")
                 ],
-            }, headers={"Cache-Control": "private, no-store"})
+            }, headers={"Cache-Control": "private, no-store", "Vary": "Accept, Sec-Fetch-Mode"})
         if path == "api/auth/logout" and method == "POST":
-            await record("logout", 200)
-            return {"authenticated": False, "redirect": "/oauth2/sign_out?rd=%2Fsigned-out"}
+            await record("logout", 303 if browser_session else 200)
+            target = "/oauth2/sign_out?rd=%2Fsigned-out"
+            if browser_session:
+                return RedirectResponse(target, status_code=303, headers={"Cache-Control": "private, no-store"})
+            return {"authenticated": False, "redirect": target}
         if mode == "session_only":
             await record("session-only-denied", 403)
             raise HTTPException(403, "当前项目成员仅可检查登录会话和退出")
