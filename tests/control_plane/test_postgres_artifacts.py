@@ -130,6 +130,7 @@ def test_export_probe_rechecks_its_published_version_after_a_read_error(objects,
     for status, code, explanation in [
         (503, "ServiceUnavailable", "暂时"), (403, "AccessDenied", "权限"), (403, "RequestTimeTooSkewed", "时间"),
         (403, "ExpiredToken", "过期"), (403, "InvalidObjectState", "归档"), (403, "Unknown", "拒绝"),
+        (404, "NoSuchBucket", "存储桶"), (400, "InvalidArgument", "请求"), (301, "PermanentRedirect", "端点"),
     ]:
         for _ in range(2):
             with Stubber(storage.client) as stub:
@@ -140,6 +141,49 @@ def test_export_probe_rechecks_its_published_version_after_a_read_error(objects,
             assert explanation in info["error"] and not info["checked_at"] and not info["refreshing"]
         info, result = observe()
         assert result["lerobot_v3"]["available"] and info["checked_at"] == stamp
+
+
+@pytest.mark.parametrize("max_age", [None, 300])
+def test_retired_export_check_is_replaced_once_even_while_fresh(monkeypatch, max_age):
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+    from botocore.exceptions import NoCredentialsError
+    from local_platform.cluster_execution.display_probes import DisplayProbes
+    from local_platform.execution_errors import AttemptFenced
+
+    config = SimpleNamespace(artifact_backend="s3", immutable_input_identity=lambda _: "fixed")
+    profile = SimpleNamespace(sha256="a" * 64)
+    probes = DisplayProbes(SimpleNamespace(executor=SimpleNamespace(store=object(), configuration=config,
+                           resolve_profile=lambda *_: profile)))
+    current = dict(id="first", current_attempt_id="sealed", status="SUCCEEDED", published=True,
+                   updated_at=datetime.now(timezone.utc).isoformat(), deadline=None, stop_reason=None)
+    admissions = []
+
+    def admit(*args):
+        admissions.append(args[2])
+        current.update(id="replacement", current_attempt_id=None, status="QUEUED", published=False)
+        return current
+
+    def observe():
+        return probes.observe("export", "dataset.export_capabilities", {}, route="export", start=True, max_age=max_age)
+
+    failure = AttemptFenced("superseded attempt")
+    def read(*_):
+        raise failure
+
+    monkeypatch.setattr(probes, "_result", read)
+    monkeypatch.setattr(probes, "_latest", lambda *_: current)
+    monkeypatch.setattr(probes, "_admit", admit)
+    for _ in range(2):
+        status, result = observe()
+        assert status["task_id"] == "replacement" and status["phase"] == "QUEUED" and result is None
+    assert admissions == ["first"]
+    failure = NoCredentialsError()
+    current.update(id="replacement", current_attempt_id="new-attempt", status="SUCCEEDED", published=True)
+    for _ in range(2):
+        status, result = observe()
+        assert status["task_id"] == "replacement" and "凭证" in status["error"] and result is None
+    assert admissions == ["first"]
 
 
 @pytest.mark.parametrize("consumer", ["ready-model", "validation-evidence"])

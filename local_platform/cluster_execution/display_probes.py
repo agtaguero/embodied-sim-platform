@@ -17,13 +17,21 @@ TERMINAL = {"SUCCEEDED", "FAILED", "EXPIRED", "CANCELLED"}
 
 
 def _storage_denial(exc):
-    response = getattr(exc, "response", None)
-    if not isinstance(response, dict) or response.get("ResponseMetadata", {}).get("HTTPStatusCode") != 403:
+    try:
+        from botocore.exceptions import ClientError, CredentialRetrievalError, NoCredentialsError, PartialCredentialsError
+    except ImportError:
         return None
-    from botocore.exceptions import ClientError
+    if isinstance(exc, (CredentialRetrievalError, NoCredentialsError, PartialCredentialsError)):
+        return "对象存储读取凭证不可用，恢复后可重新读取"
     if not isinstance(exc, ClientError):
         return None
+    response = exc.response
     code = response.get("Error", {}).get("Code")
+    status = response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+    if status != 403:
+        return {"NoSuchBucket": "无法找到导出检查的存储桶，请核对存储配置",
+                "PermanentRedirect": "对象存储端点已更改，请核对存储配置",
+                "InvalidArgument": "对象存储拒绝此次读取请求，请核对存储配置"}.get(code)
     if code in {"AccessDenied", "AllAccessDisabled"}:
         return "对象存储拒绝读取已发布的导出检查，请核对项目读取权限"
     if code == "RequestTimeTooSkewed":
@@ -98,7 +106,7 @@ class DisplayProbes:
             if error:
                 fixed_publication = False
         stale = expired and not fixed_publication
-        if start and replaceable and (task is None or task["status"] in TERMINAL and (refresh or stale)):
+        if start and replaceable and (task is None or task["status"] in TERMINAL and (refresh or stale or error)):
             task = self._admit(scope, prefix, task["id"] if task else None, handler, invocation, profile)
             result, error, stale = None, None, False
         if not task:
