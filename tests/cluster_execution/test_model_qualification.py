@@ -631,8 +631,47 @@ def test_keyed_qualification_replays_its_own_round_across_api_instances(tmp_path
         assert b.post(route, headers=new_key, json=request).status_code == 409
         profile.image = "image@sha256:" + "c" * 64
         assert a.post(route, headers=key, json=request).status_code == 409
+        profile.qualification.clear()
+        revoked = b.post(route, headers=key, json=request)
+        assert revoked.status_code == 409 and revoked.headers["Idempotency-Status"] == "terminal"
+        assert a.post(route, headers={"Idempotency-Key": "new-unconfigured"}, json=request).status_code == 422
         assert models.db.execute("SELECT COUNT(*) FROM qualification_requests").fetchone()[0] == 2
         assert models.db.execute("SELECT COUNT(*) FROM models").fetchone()[0] == 2
+
+
+def test_vla_key_preserves_receipt_when_algorithm_authorization_is_withdrawn(tmp_path):
+    from contextlib import closing
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from local_platform.app.model_api import mount_model_api
+    from local_platform.execution_capacity.resources import Resources
+    from local_platform.models.control import ModelControl
+
+    profile = SimpleNamespace(id="policy", sha256="a" * 64, image="image@sha256:" + "b" * 64,
+                              resources=Resources(1, 512, 24576, 1024), gpu_class=SimpleNamespace(memory_mib=24576),
+                              qualification={"vla": {"algorithms": ["pi05-libero"]}})
+    with closing(AttemptStore(tmp_path / "ledger")) as store:
+        executor = SimpleNamespace(store=store, configuration=SimpleNamespace(routes={}), resolve_profile=lambda *_: profile)
+        cluster = SimpleNamespace(executor=executor)
+        cluster.model_qualifications = qualification.ClusterModelQualifications(cluster)
+        models = ModelControl(tmp_path, None, SimpleNamespace(cluster_execution=cluster))
+        app = FastAPI()
+        mount_model_api(app, SimpleNamespace(models=models), None, None)
+        with closing(models.db), TestClient(app) as client:
+            url, key = "/api/models/pretrained/pi05-libero/validate", {"Idempotency-Key": "request"}
+            original = client.post(url, headers=key)
+            assert original.status_code == 202
+            models.pretrained.stop.set()
+            assert client.post(url, headers=key).status_code == 503
+            models.pretrained.stop.clear()
+            profile.qualification["vla"]["algorithms"].clear()
+            conflict = client.post(url, headers=key)
+            assert conflict.status_code == 409 and conflict.headers["Idempotency-Status"] == "terminal"
+            assert client.post(url, headers={"Idempotency-Key": "other"}).status_code == 422
+            profile.qualification["vla"]["algorithms"].append("pi05-libero")
+            assert client.post(url, headers=key).json()["id"] == original.json()["id"]
+            assert len(models.list()) == 1
+            assert models.db.execute("SELECT count(*) FROM qualification_requests").fetchone()[0] == 1
 
 
 def test_external_admission_has_separate_fixed_handler_authority(tmp_path):

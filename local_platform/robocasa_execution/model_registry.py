@@ -334,10 +334,12 @@ class RoboCasaModelRegistry(NativeModelRegistry):
             raise _http(422, "模型名称需要 1–120 字符")
         if self.stop.is_set():
             raise _http(409, "资格服务正在停止")
-        with self.models.lock:
+        with self.models.local_qualification_request("robocasa", idempotency_key, name) as (previous, remember):
+            if previous is not None:
+                return previous
             for old in self.models.list():
                 if self.owns(old) and old["status"] == "VALIDATING":
-                    return old
+                    return remember(old)
             identifier = _identifier or uuid.uuid4().hex[:16]
             folder = self._folder(identifier)
             folder.mkdir(parents=True)
@@ -366,7 +368,7 @@ class RoboCasaModelRegistry(NativeModelRegistry):
                              weights_sha256=binding.get("checkpoint_manifest_sha256"), request_sha256=digest(request))
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 model.update(status="BLOCKED", validation_stage="installation", error=str(exc), finished_at=now())
-            self.models._save("models", model)
+            self.models._save("models", remember(model))
             if model["status"] == "VALIDATING":
                 notify_submission(self.queue, identifier, self.compute_lock)
             return model

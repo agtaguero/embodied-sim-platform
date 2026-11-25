@@ -7,6 +7,52 @@ from local_platform.app.factory import create_app
 from tests.control_plane.authenticated import authenticated_client
 
 
+@pytest.mark.parametrize("family", ["robotwin", "robocasa", "vla"])
+def test_local_qualification_key_recovers_the_original_registration(tmp_path, monkeypatch, family):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from types import SimpleNamespace
+    from local_platform.app.model_api import mount_model_api
+    from local_platform.models.control import ModelControl
+    from local_platform.robocasa_execution.model_registry import RoboCasaModelRegistry
+    from local_platform.robotwin_execution.model_registry import RoboTwinModelRegistry
+    from local_platform.vla.catalog import owns_model, IO_PROFILE
+
+    key = {"Idempotency-Key": "local-qualification"}
+    route = ("/api/models/pretrained/pi05-libero/validate" if family == "vla"
+             else f"/api/native-models/{family}/validate")
+    for restart in (False, True):
+        models = ModelControl(tmp_path, None, None)
+        manager = SimpleNamespace(models=models, directory=tmp_path, compute_lock=None)
+        twin, casa = RoboTwinModelRegistry(manager), RoboCasaModelRegistry(manager)
+        try:
+            if family != "vla":
+                def missing():
+                    raise ValueError("No native installation in this private test")
+                monkeypatch.setattr(twin if family == "robotwin" else casa, "_config", missing)
+            elif not restart:
+                pending = dict(id="0123456789abcdef", name="test", algorithm="pi05-libero",
+                               model_kind="vision_language_action", execution_profile=IO_PROFILE, status="VALIDATING")
+                assert owns_model(pending)
+                models._save("models", pending)
+            app = FastAPI()
+            mount_model_api(app, manager, twin, casa)
+            with TestClient(app) as client:
+                answer = client.post(route, headers=key, json={"name": "first"})
+                assert answer.status_code == 202, answer.text
+                if not restart:
+                    identifier = answer.json()["id"]
+                    if family == "vla":
+                        models._save("models", dict(answer.json(), status="REJECTED"))
+                else:
+                    assert answer.json()["id"] == identifier and len(models.list()) == 1
+                    changed = ("/api/models/pretrained/oft-libero10/validate" if family == "vla" else route)
+                    conflict = client.post(changed, headers=key, json={"name": "different"})
+                    assert conflict.status_code == 409 and conflict.headers["Idempotency-Status"] == "terminal"
+        finally:
+            models.db.close()
+
+
 def registered_fixture(manager, key, status="READY"):
     manifest = {"id": "report-fixture", "name": "Explicit test-only model metadata",
         "algorithm": key, "model_kind": "vision_language_action", "weights_sha256": "b" * 64}

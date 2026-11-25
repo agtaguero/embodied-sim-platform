@@ -93,10 +93,12 @@ class PretrainedControl:
             raise HTTPException(404, "未知公开模型")
         if self.stop.is_set():
             raise HTTPException(409, "模型验证服务正在停止")
-        with self.models.lock:
+        with self.models.local_qualification_request("vla", idempotency_key, key) as (previous, remember):
+            if previous is not None:
+                return previous
             for model in self.models.list():
                 if model.get("algorithm") == key and owns_model(model) and model["status"] == "VALIDATING":
-                    return model
+                    return remember(model)
             try:
                 locations = paths(key)
                 installation, weights = validate_installation(locations["checkpoint_dir"], key)
@@ -124,7 +126,7 @@ class PretrainedControl:
             atomic_json(folder / "manifest.json", manifest)
             model = dict(manifest, status="VALIDATING", manifest_sha256=digest(manifest), validation=None,
                          validation_stage="queued", error=None)
-            self.models._save("models", model)
+            self.models._save("models", remember(model))
             notify_submission(self.queue, identifier, self.compute_lock)
             return model
 

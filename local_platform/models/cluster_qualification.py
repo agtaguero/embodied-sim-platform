@@ -446,18 +446,32 @@ class ClusterModelQualifications:
         from fastapi import HTTPException
         from local_platform.native.serde import now
         from local_platform.benchmarks.context import training_provenance
-        if kind not in SCOPES or control.stop.is_set():
-            raise ValueError("Model qualification is unavailable or stopping")
+        if kind not in SCOPES:
+            raise ValueError("Unknown qualification family")
+        if control.stop.is_set():
+            raise HTTPException(503, "模型验证服务正在停止", headers={"Retry-After": "2"})
         if name is not None and (not isinstance(name, str) or not 1 <= len(name) <= 120):
             raise ValueError("Model name must contain 1..120 characters")
-        profile = self._profile(kind, algorithm=algorithm)
+        key_sha = _digest([kind, idempotency_key]) if idempotency_key is not None else None
         from local_platform.vla.resources import require_model_vram
-        require_model_vram(profile, {"algorithm": algorithm})
+        try:
+            profile = self._profile(kind, algorithm=algorithm)
+            require_model_vram(profile, {"algorithm": algorithm})
+            if kind == "vla":
+                from local_platform.vla.catalog import MODELS, PUBLIC_PRETRAINED
+                if algorithm not in MODELS or algorithm not in profile.qualification[kind]["algorithms"]:
+                    raise ValueError("VLA algorithm is not authorized by this execution profile")
+        except ValueError as exc:
+            if key_sha is not None:
+                with control.models.lock:
+                    accepted = control.models.db.execute(
+                        "SELECT 1 FROM qualification_requests WHERE key_sha256=?", (key_sha,)).fetchone()
+                if accepted:
+                    raise HTTPException(409, "原资格请求已不符合当前执行配置",
+                                        headers={"Idempotency-Status": "terminal"}) from exc
+            raise HTTPException(422, str(exc)) from exc
         if kind == "vla":
-            from local_platform.vla.catalog import MODELS, PUBLIC_PRETRAINED
             from local_platform.integration.native_profile import IO_PROFILE
-            if algorithm not in MODELS or algorithm not in profile.qualification[kind]["algorithms"]:
-                raise ValueError("VLA algorithm is not authorized by this execution profile")
             execution_profile, benchmark = IO_PROFILE, "libero"
             name = MODELS[algorithm]["name"]
             training = dict(PUBLIC_PRETRAINED)
@@ -467,7 +481,6 @@ class ClusterModelQualifications:
             algorithm, execution_profile, benchmark = module.ALGORITHM, module.PROFILE, kind
             name = name or ("Official " + kind + " cloud qualification")
             training = training_provenance(benchmark)
-        key_sha = _digest([kind, idempotency_key]) if idempotency_key is not None else None
         request_sha = _digest([kind, algorithm, name, profile.id, profile.sha256, profile.image])
 
         def remember(model):
