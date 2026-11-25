@@ -53,7 +53,7 @@ def retire_diagnostic(store, project, attempt_id, *, expected_manifest=None):
                     expires_at=greatest(expires_at,clock_timestamp()+make_interval(secs=>%s)) WHERE id=%s""",
                     (MAX_TICKET_SECONDS,row["id"]))
                 state = "DISCARDED"
-        return {"project":project,"attempt_id":attempt_id,"upload_id":row["id"],"ref":ref,"state":state,
+        return {"project":project,"attempt_id":attempt_id,"upload_id":str(row["id"]),"ref":ref,"state":state,
                 "manifest_sha256":row["manifest_digest"],"bytes":row["declared_bytes"],"files":files}
 
 

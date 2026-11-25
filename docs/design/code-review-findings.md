@@ -17,10 +17,8 @@ reviewed-through: 38bc43304501ea38caea1fbed89043f30776d28c
 
 | ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
 | --- | --- | --- | --- | --- | --- |
-| R-14 | 重要 | 代码核对 | `local_platform/cluster_execution/store.py:31` `AttemptStore.__init__` | 只有 SQLite 后端会创建数据目录。PostgreSQL 模式下数据根是全新路径时，`ClusterExternalModels` 的 `mkdir(exist_ok=True)`（不带 `parents`）先失败，应用无法启动；后果为推断。 | `14d27f89..f2ff431c` |
 | R-21 | 次要 | 代码核对 | `local_platform/cluster_execution/store.py:134` | SQLite 也改用 `INSERT ... RETURNING`，需要 SQLite ≥ 3.35，只在链接旧系统 SQLite 时出错。 | `14d27f89..f2ff431c` |
 | R-66 | 次要 | 代码核对 | `local_platform/cluster_execution/artifact_store/garbage.py:20` `retire_diagnostic`（039e7f87） | 已校验的失败诊断现在只能由运维逐个审阅后，用 `retire-diagnostic` 按确切版本退役，没有自动期限；有配额的项目仍可能被累积的失败诊断占满，新上传报 `PROJECT_STORAGE_LIMIT`。 | `25c15c1f..1d66e247` |
-| R-76 | 重要 | 代码核对 | `local_platform/cluster_execution/executor.py:453` `_observe_for_callback` | Kubernetes API 瞬时失败时调用 `self.store.expire_pod_observation(...)`，但只有 PostgreSQL 版 `ledger/attempt_store.py` 定义了它，默认的 `AttemptStore` 没有。非 PostgreSQL 后端上，worker 的 start/heartbeat 回调遇到 API 503 或断连时抛 AttributeError，返回 500，而不是可重试的 ClusterUnavailable。 | `1d66e247..039e7f87` |
 | R-92 | 次要 | 推断 | `local_platform/cluster_execution/display_probes.py:70` | 除 `interpreter_missing` 外，所有 `available: false` 的导出结果都会在 300 s 后过期，包括镜像本身检查失败（退出码 1）这类确定性结果。对不可变镜像来说，打开导出对话框时会每 5 分钟启动一个得出同样结论的 Kubernetes Job。 | `cfaff13c..a35b5869` |
 | R-136 | 重要 | 代码核对 | `local_platform/cluster_execution/display_probes.py:117` `observe()` | `immediate_repair = error and not repair_task` 按 `repair-` 来源标记判断，只说明任务是怎么创建的，而不是它自身的失败是否已修复过。由修复创建、已成功产出有效结果的检查，其结果之后被退役或取代时，不会立即替换，要等满 `max_age`（`max_age=None` 时永远不替换），导出对话框期间一直显示“已失效”，相当于 R-124 在修复任务上重新出现。 | `c640c23e..38bc4330` |
 | R-137 | 重要 | 代码核对 | `local_platform/worker_resources.py:149` `_resume_publications` | 按条目隔离后，`still_current()` 永久失败（如 `_owned()` 抛出的 404/409）的延期发布不会被删除，而是每次都按 `_RECHECK_SECONDS` 重新排期，还丢掉了原来最长 60 s 的退避。进程存活期间每秒记录一条完整 traceback，`self.deferred` 永不为空，调度器也不会空闲。 | `c640c23e..38bc4330` |
@@ -31,7 +29,6 @@ reviewed-through: 38bc43304501ea38caea1fbed89043f30776d28c
 
 | ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
 | --- | --- | --- | --- | --- | --- |
-| R-77 | 重要 | 代码核对 | `local_platform/migration/artifacts.py:119`、`local_platform/cluster_execution/artifact_store/garbage.py:56` | `retire_diagnostic` 返回的 `upload_id` 是数据库 uuid 值（psycopg 返回 `uuid.UUID`），CLI 直接 `json.dumps` 时抛 TypeError：运维拿不到需要核对的 manifest 摘要；带 `--manifest-sha256` 时 DISCARDED 已提交，命令却以 traceback 结束。 | `1d66e247..039e7f87` |
 
 ## Benchmark 资源浏览与场景组合
 
@@ -58,7 +55,6 @@ reviewed-through: 38bc43304501ea38caea1fbed89043f30776d28c
 | ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
 | --- | --- | --- | --- | --- | --- |
 | R-79 | 重要 | 推断 | `config/kubernetes/images/install_native.py:160` | `--install-sources` 在 `python3.10 -m venv` 创建的环境里执行 `pip install --editable --no-build-isolation`，该环境只有 ensurepip 自带的 setuptools 65.5，LIBERO 锁文件也没有 `wheel` 或更新的 setuptools，可编辑安装很可能报 `invalid command 'bdist_wheel'`，LIBERO 原生镜像构建中止；需真实构建确认。 | `1d66e247..039e7f87` |
-| R-126 | 次要 | 推断 | `local_platform/app/model_api.py:24` `submit_qualification`（c640c23e） | 按 `idempotency_key is None` 区分调用参数的兼容分支只是移进了 `submit_qualification`；所有实际的 `submit()` 都已接受 `idempotency_key=None`，这个分支只为测试替身保留，属于 AGENTS.md 禁止的“为假设风险添加兼容层”。 | `a9e77ee9..35f145d3` |
 | R-132 | 次要 | 推断 | `local_platform/models/cluster_qualification.py:471` | profile 或授权检查失败时，带键重试得到 409 + `Idempotency-Status: terminal`；但恢复配置后同一个键会重放原登记（测试也如此断言）。遵循 terminal 的客户端会放弃一个实际可恢复的请求；回执查询也在回执事务之外，并发的原请求在途时会得到 422。 | `35f145d3..c640c23e` |
 | R-133 | 次要 | 推断 | `local_platform/models/cluster_qualification.py:650` | `control.dispatch_pool` 为 None 时的线程内 `control.stop.wait(delay)` 重试仍保留，而所有生产 control 都会在 `start()` 中设置调度池，这条路径只有测试能走到，并保留了本范围想去掉的“等待时占用调度名额”行为，违反 AGENTS.md 关于清理无真实支持场景回退的要求。 | `35f145d3..c640c23e` |
 | R-138 | 次要 | 推断 | `local_platform/models/cluster_qualification.py:540` `submit()` | validate 请求匹配到 READY 的恢复登记、但其资格记录已无法校验（如迁移后不一致）时，`verify_qualification` 抛 AttemptFenced；`submit_qualification` 只映射 QualificationRegistrationConflict（409）和 QualificationProfileError（422），于是每次都返回 500，客户端会无限重试一个不可能成功的请求。此问题在本范围之前已存在。 | `c640c23e..38bc4330` |

@@ -334,6 +334,9 @@ class AttemptStore:
                 (attempt_id, uid, name, pod.get("spec", {}).get("nodeName"), phase, int(terminal), self.database.now()))
         return terminal
 
+    def expire_pod_observation(self, attempt_id, pod_uid):
+        """The single-owner ledger checks live Pod placement without caching eligibility."""
+
     def pods(self, attempt_id):
         with self.lock:
             return [dict(row) for row in self.database.execute("SELECT * FROM remote_pods WHERE attempt_id=?", (attempt_id,))]

@@ -22,10 +22,8 @@ def mount_model_api(app, manager, robotwin_models, robocasa_models):
     native_registries = {"robotwin": robotwin_models, "robocasa": robocasa_models}
 
     def submit_qualification(register, *args, idempotency_key, **parameters):
-        if idempotency_key is not None:
-            parameters["idempotency_key"] = idempotency_key
         try:
-            return register(*args, **parameters)
+            return register(*args, idempotency_key=idempotency_key, **parameters)
         except QualificationRegistrationConflict as exc:
             raise HTTPException(409, str(exc)) from exc
         except QualificationProfileError as exc:

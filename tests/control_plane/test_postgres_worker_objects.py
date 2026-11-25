@@ -345,6 +345,7 @@ def exercise_object_worker(objects, postgres_credentials, api_db, base_rig, tmp_
                                  database=PostgresAttemptDatabase(credential, None))) as maintenance:
                         store = ArtifactStore(maintenance, objects[1])
                         preview = retire_diagnostic(store, "default", aid)
+                        assert json.loads(json.dumps(preview))["upload_id"] == preview["upload_id"]
                         assert preview["state"] == "SEALED" and preview["bytes"] == sum(f["size_bytes"] for f in preview["files"])
                         assert preview["manifest_sha256"] == saved["failure_diagnostic"]["manifest_sha256"]
                         assert all(f["version_id"] and f["sha256"] for f in preview["files"])
