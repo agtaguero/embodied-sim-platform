@@ -115,7 +115,8 @@ def test_display_checks_age_only_mutable_or_unpublished_results(remote, monkeypa
     admitted = []
     def admit(scope, prefix, seen, handler, payload, selected):
         admitted.append((scope, seen))
-        return {**row, "id": "new", "status": "QUEUED", "current_attempt_id": None, "published": False}
+        row.update(id="new", status="QUEUED", current_attempt_id=None, published=False)
+        return row
     monkeypatch.setattr(probes, "_admit", admit)
     args = (scope, handler, invocation)
     old_reads = []
@@ -163,7 +164,7 @@ def test_display_checks_age_only_mutable_or_unpublished_results(remote, monkeypa
                 info, result = probes.observe(*args, route=route, start=False, max_age=max_age)
                 assert info["error"] and info["task_id"] == "old" and result is None and not admitted
             info, result = probes.observe(*args, route=route, start=True)
-            assert info["error"] and not admitted and result is None
+            assert result is None and info["task_id"] == "new" and info["refreshing"] and admitted == [(scope, "old")]
             info, result = probes.observe(*args, route=route, start=True, max_age=60)
             assert result is None and info["task_id"] == "new" and admitted == [(scope, "old")]
         else:
