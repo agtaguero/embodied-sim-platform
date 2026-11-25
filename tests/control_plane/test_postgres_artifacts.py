@@ -554,6 +554,13 @@ def test_historical_native_manifest_rechecks_only_its_exact_member(objects, cont
         full_reads.append(True)
         return verify(runner, *args, **kwargs)
     monkeypatch.setattr(RemoteWorkerRunner, "verify", count)
+    from local_platform.execution_errors import ReplicaCacheStateError
+    def cache_unavailable(*_args, **_kwargs):
+        raise ReplicaCacheStateError("local replica unavailable")
+    with monkeypatch.context() as local:
+        local.setattr(RemoteWorkerRunner, "verify", cache_unavailable)
+        with pytest.raises(ReplicaCacheStateError):
+            cold.retained_native_manifest(model, proof)
     assert warm.retained_native_manifest(model, proof) == canonical(document)
     result = store.get(original["attempt_id"])["result"]
     fixed = repo.resolve("default", result["artifact_ref"])

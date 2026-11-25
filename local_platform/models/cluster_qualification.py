@@ -20,7 +20,7 @@ import uuid
 
 from local_platform.persistence.business_queue import notify_submission
 from local_platform.cluster_execution.models import AttemptFenced
-from local_platform.execution_errors import VersionReadUnavailable
+from local_platform.execution_errors import ReplicaCacheStateError, VersionReadUnavailable
 from local_platform.read_cache import ReadCache
 
 
@@ -588,6 +588,8 @@ class ClusterModelQualifications:
                 # It includes the image-owned settings that were added to the caller's invocation.
                 request = self.executor.frozen_request(handler=HANDLER, profile_id=profile.id,
                                                         payload=dict(envelope["payload"], invocation=invocation))
+                # The stopped worker used the callback in its sealed envelope.
+                request["callback_url"] = envelope["callback_url"]
                 if (attempt["scope"] != scope or attempt["run_id"] != run_id
                         or document_digest({"scope": scope, "run_id": run_id, **request}) != attempt["request_sha256"]):
                     raise AttemptFenced("Qualification publication differs from the original accepted work")
@@ -618,11 +620,21 @@ class ClusterModelQualifications:
                         current = control._owned(identifier)
                         if not active(current):
                             return current
-                        if current.get("publication_attempt_id") != publication_attempt:
+                        delay = min(60, 2 * current.get("publication_retry_seconds", 1))
+                        if (current.get("publication_attempt_id") != publication_attempt
+                                or current.get("publication_retry_seconds") != delay):
                             current.update(publication_attempt_id=publication_attempt, validation_stage="publishing",
+                                           publication_retry_seconds=delay,
                                            model_ready=False, error="资格结果已封存，正在等对象存储恢复后发布")
                             control.models._save("models", current)
-                    if control.stop.wait(1) or not active(control._owned(identifier)):
+                    pool = getattr(control, "dispatch_pool", None)
+                    if pool is not None:
+                        def still_current():
+                            latest = control._owned(identifier)
+                            return active(latest) and latest.get("publication_attempt_id") == publication_attempt
+                        pool.defer_publication(identifier, delay, still_current)
+                        return current
+                    if control.stop.wait(delay) or not active(control._owned(identifier)):
                         return control._owned(identifier)
         except Exception as exc:
             with control.models.lock, getattr(control.models, "db", nullcontext()):
@@ -739,6 +751,8 @@ class ClusterModelQualifications:
             registered = _digest(json.loads(content))
             if registered != model["manifest_sha256"] or registered != proof["model"].get("manifest_sha256"):
                 raise AttemptFenced("Native request differs from the registered manifest")
+        except ReplicaCacheStateError:
+            raise
         except (KeyError, FileNotFoundError, ValueError) as exc:
             raise AttemptFenced("Native request is missing or invalid in the sealed output") from exc
         handle.assert_current(require_completed=True)

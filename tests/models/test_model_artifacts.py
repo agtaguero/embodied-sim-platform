@@ -54,3 +54,36 @@ def test_retired_entries_do_not_load_or_register_algorithms(tmp_path, method, pa
     with authenticated_client(create_app(tmp_path)) as client:
         assert getattr(client, method)(path).status_code == (405 if method == "post" else 404)
         assert client.get("/api/models").json()["items"] == []
+
+
+def test_retained_manifest_cache_error_can_be_retried_on_the_same_download(tmp_path):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from types import SimpleNamespace
+    from local_platform.app.model_api import mount_model_api
+    from local_platform.execution_errors import ReplicaCacheStateError
+
+    identifier = "0123456789abcdef"
+    record = dict(id=identifier, status="READY", cluster_model_kind="robotwin")
+    folder = tmp_path / "models" / identifier
+    folder.mkdir(parents=True)
+    proof = {"model": record}
+    available = False
+    def retained(model, qualification):
+        assert model == record and qualification == proof
+        if not available:
+            raise ReplicaCacheStateError("replica index unavailable")
+        return b'{"family":"robotwin"}'
+
+    facade = SimpleNamespace(artifact_binding=lambda _: (proof, folder), retained_native_manifest=retained)
+    manager = SimpleNamespace(directory=tmp_path, models=SimpleNamespace(model=lambda _: record),
+                              cluster_execution=SimpleNamespace(model_qualifications=facade))
+    app = FastAPI()
+    mount_model_api(app, manager, None, None)
+    with TestClient(app) as client:
+        url = f"/api/models/{identifier}/artifacts/manifest.json"
+        failed = client.get(url)
+        assert failed.status_code == 503 and failed.headers["Retry-After"] == "2"
+        available = True
+        recovered = client.get(url)
+        assert recovered.status_code == 200 and recovered.json() == {"family": "robotwin"}

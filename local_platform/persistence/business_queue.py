@@ -174,6 +174,13 @@ class BusinessQueue:
             return row["state"]
         return None
 
+    def retry_claim(self, lane, work_id, owner):
+        """Make this owner's still-open work eligible for the ordinary claim order."""
+        with self.store.unit_of_work():
+            self.db.execute(
+                "UPDATE business_work SET claimed_by=NULL WHERE id=%s AND lane=%s AND claimed_by=%s "
+                "AND state IN ('DISPATCHED','ACTIVE')", (work_id, lane, owner))
+
     def work_round(self):
         parent = current_work()
         if parent is None:

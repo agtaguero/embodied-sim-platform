@@ -131,7 +131,7 @@ def test_model_admission_requires_registered_completed_attempt_and_current_conte
 
 @pytest.mark.parametrize("kind,after_failure", [
     ("vla", "retry"), ("vla", "wait"), ("vla", "before_start"), ("vla", "wrong_settings"),
-    ("robotwin", "restart"), ("robocasa", "cancel"),
+    ("robotwin", "restart"), ("robocasa", "cancel"), ("robotwin", "dispatch"),
 ])
 def test_qualification_publication_reuses_completed_attempt(tmp_path, monkeypatch, kind, after_failure):
     from local_platform.cluster_execution.protocol import AttemptProtocol
@@ -172,6 +172,7 @@ def test_qualification_publication_reuses_completed_attempt(tmp_path, monkeypatc
     manifest = {"files": [{"path": member.name, **qualification._file_identity(member)}]}
     executor.configuration.controller_input_root.mkdir()
     failed = []
+    outage, observed = threading.Event(), threading.Event()
 
     def verify(runner, handle, attempt, **_):
         if after_failure == "wait" and not failed:
@@ -193,6 +194,11 @@ def test_qualification_publication_reuses_completed_attempt(tmp_path, monkeypatc
 
     copy = VerifiedRemoteResult.copy_file
     def copy_after_outage(verified, name, target, **options):
+        if after_failure == "dispatch" and not outage.is_set():
+            if not failed:
+                failed.append(verified.attempt["attempt_id"])
+            observed.set()
+            raise VersionReadUnavailable("temporary publication outage")
         if not failed:
             failed.append(verified.attempt["attempt_id"])
             if after_failure != "retry":
@@ -214,6 +220,33 @@ def test_qualification_publication_reuses_completed_attempt(tmp_path, monkeypatc
             from local_platform.robocasa_execution.model_registry import PROFILE
             model["execution_profile"] = PROFILE
         models._save("models", model)
+        if after_failure == "dispatch":
+            from local_platform.worker_resources import DispatchPool
+            independent, published = threading.Event(), threading.Event()
+            executor.configuration.dispatch_workers = 1
+            capacity = SimpleNamespace(cluster_execution=service, assert_owner=lambda: None)
+            def execute(item):
+                if item == "independent":
+                    independent.set()
+                elif facade.execute(control, item, kind)["status"] == "READY":
+                    published.set()
+            pool = DispatchPool(control.queue, execute, capacity, control.stop, "publishing-fixture")
+            control.dispatch_pool = pool
+            pool.start()
+            try:
+                control.queue.put(identifier)
+                assert observed.wait(4)
+                control.queue.put("independent")
+                assert independent.wait(2), "sealed publication occupied the only dispatcher"
+                assert control._owned(identifier)["publication_attempt_id"] == calls[0]
+                assert store.qualification_record(identifier)["attempt_id"] == prior["attempt_id"]
+                outage.set()
+                assert published.wait(10)
+                assert calls == [store.qualification_record(identifier)["attempt_id"]]
+            finally:
+                outage.set()
+                pool.close()
+            return
         if after_failure == "before_start":
             with pytest.raises(VersionReadUnavailable):
                 facade.execute(control, identifier, kind)
@@ -238,6 +271,8 @@ def test_qualification_publication_reuses_completed_attempt(tmp_path, monkeypatc
             models.db.close()
             models = ModelControl(tmp_path, None, SimpleNamespace())
             control.models, control.stop = models, threading.Event()
+            if after_failure == "restart":
+                executor.configuration.callback_url = "https://restored-controller.example"
             facade = qualification.ClusterModelQualifications(service)
             assert facade.submit(control, kind, algorithm="pi05-libero") == result and control.queue.empty()
             if after_failure == "cancel":

@@ -144,6 +144,39 @@ def test_dispatch_after_lost_wakeup_and_cancel_linked_worker(active, controllers
                 pytest.fail("cancelled parent obtained new input staging")
 
 
+def test_deferred_publication_reclaims_the_same_durable_work_after_another_dispatch(active, controllers, monkeypatch):
+    from local_platform.persistence.domain_postgres import DomainConnection
+    first, _ = controllers
+    monkeypatch.setattr("local_platform.worker_resources.remote_dispatch_limit", lambda _: 1)
+    capacity = SimpleNamespace(cluster_execution=first.service, assert_owner=lambda: None)
+    order = []
+    finished = threading.Event()
+    with closing(DomainConnection(active, "runs")) as domain:
+        with domain:
+            for identifier in ("first", "second"):
+                domain.execute("INSERT INTO runs(id,status,created_at,payload) VALUES(?,'queued','date',?)",
+                               (identifier, '{"id":"' + identifier + '","status":"queued"}'))
+
+        def dispatch(identifier):
+            order.append((identifier, current_work()))
+            if len(order) == 1:
+                pool.defer_publication(identifier, .2, lambda: pytest.fail("durable claims use their original owner"))
+            elif len(order) == 3:
+                finished.set()
+
+        pool = DispatchPool(queue.Queue(), dispatch, capacity, threading.Event(), "deferred-pg", business_lane="run")
+        pool.start()
+        try:
+            assert finished.wait(6)
+            assert [source for source, _ in order] == ["first", "second", "first"]
+            assert order[0][1] == order[2][1] != order[1][1]
+            ledger = BusinessQueue(first.store)
+            assert ledger.latest("run", "first")["round"] == 1
+            assert ledger.read("run", "first")["rounds"][0]["tasks"] == []
+        finally:
+            pool.close()
+
+
 def test_bulk_native_admission_rolls_back_every_stream(active, controllers, request):
     from tests.native_execution.test_maniskill_native_service import multi_seed_execution
 

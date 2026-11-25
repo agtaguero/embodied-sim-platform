@@ -91,6 +91,7 @@ class DispatchPool:
         self.condition = threading.Condition()
         self.workers = set()
         self.worker_modes = {}
+        self.deferred = {}
         from local_platform.persistence.business_queue import for_capacity
         self.business_queue = for_capacity(capacity) if business_lane else None
         self.business_lane = business_lane
@@ -128,6 +129,26 @@ class DispatchPool:
                 self.condition.notify_all()
             self.queue.put(_WAKE)
 
+    def defer_publication(self, item, delay, still_current):
+        from local_platform.persistence.business_queue import current_work
+        with self.condition:
+            self.deferred[item] = (time.monotonic() + delay, current_work(), still_current)
+        self.queue.put(_WAKE)
+
+    def _resume_publications(self):
+        now = time.monotonic()
+        with self.condition:
+            due = [(item, retry) for item, retry in self.deferred.items() if retry[0] <= now]
+        for item, retry in due:
+            _, work_id, still_current = retry
+            if self.business_queue is not None:
+                self.business_queue.retry_claim(self.business_lane, work_id, self.dispatch_owner)
+            elif still_current():
+                self.queue.put(item)
+            with self.condition:
+                if self.deferred.get(item) is retry:
+                    del self.deferred[item]
+
     def _dispatch_durable(self):
         # Notifications are hints. A committed row remains discoverable after a
         # process exit or a missed wakeup, including work submitted on another API.
@@ -135,6 +156,7 @@ class DispatchPool:
         while not self.stop.is_set():
             try:
                 self.capacity.assert_owner()
+                self._resume_publications()
                 with self.condition:
                     while len(self.workers) < limit and not self.stop.is_set():
                         item = self.business_queue.claim(self.business_lane, self.dispatch_owner)
@@ -158,7 +180,10 @@ class DispatchPool:
         pending = []
         while not self.stop.is_set():
             try:
-                item = self.queue.get(timeout=_RECHECK_SECONDS) if pending else self.queue.get()
+                self._resume_publications()
+                with self.condition:
+                    waiting = bool(self.deferred)
+                item = self.queue.get(timeout=_RECHECK_SECONDS if pending or waiting else None)
                 while True:
                     if item is None:
                         return
@@ -167,6 +192,10 @@ class DispatchPool:
                     item = self.queue.get_nowait()
             except queue_module.Empty:
                 pass
+            except Exception:
+                logging.getLogger(__name__).exception("%s could not resume publication", self.name)
+                self.stop.wait(_RECHECK_SECONDS)
+                continue
             if not pending:
                 continue
             try:
