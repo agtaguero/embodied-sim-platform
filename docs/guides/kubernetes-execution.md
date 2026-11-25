@@ -575,6 +575,13 @@ python -m local_platform.identity.directory --credential-file <管理员连接�
 该配置需要可撤销的服务端会话存储和未登录返回 401 的会话 API。验收时在第二个隔离的
 合成浏览器上下文保留退出前的会话，确认登出完成后读回 401，且服务端记录已撤销。
 
+专属 TLS 源站使用 Nginx 时，在已受访问控制的原有精确 `/oauth2/sign_out` location
+内包含[代理错误处理](../../config/kubernetes/session-only/sign-out.location.conf)，并在该专属
+server 内包含[内部重试页](../../config/kubernetes/session-only/retry.server.conf)。
+上游会话存储删除失败时，代理可同时返回 500 和过期 Cookie。源站此时返回 503
+和原生重试表单，让同一浏览器保留票据。重试成功后正常转发代理的清除 Cookie 与
+302 跳转。部署时验证同浏览器重试和原会话失效，保留现有 TLS、身份检查与六条公开路径。
+
 运行 `python -m local_platform.identity.gateway --config <项目配置> --socket <私有目录/gateway.sock>`。
 为专属 OAuth2 Proxy 配置该 Unix socket 上游、固定 OIDC issuer、TLS、授权码
 PKCE S256、nonce 校验和每个允许的精确回调 URI。保留受信任的身份头替换、
