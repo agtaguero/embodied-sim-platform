@@ -144,30 +144,49 @@ def test_dispatch_after_lost_wakeup_and_cancel_linked_worker(active, controllers
                 pytest.fail("cancelled parent obtained new input staging")
 
 
-def test_deferred_publication_reclaims_the_same_durable_work_after_another_dispatch(active, controllers, monkeypatch):
+@pytest.mark.parametrize("temporarily_unavailable", [False, True])
+def test_deferred_publication_reclaims_the_same_durable_work_after_another_dispatch(
+    active, controllers, monkeypatch, temporarily_unavailable
+):
     from local_platform.persistence.domain_postgres import DomainConnection
     first, _ = controllers
     monkeypatch.setattr("local_platform.worker_resources.remote_dispatch_limit", lambda _: 1)
     capacity = SimpleNamespace(cluster_execution=first.service, assert_owner=lambda: None)
     order = []
-    finished = threading.Event()
+    failed, second_ran, finished = threading.Event(), threading.Event(), threading.Event()
     with closing(DomainConnection(active, "runs")) as domain:
-        with domain:
-            for identifier in ("first", "second"):
+        def submit(identifier):
+            with domain:
                 domain.execute("INSERT INTO runs(id,status,created_at,payload) VALUES(?,'queued','date',?)",
                                (identifier, '{"id":"' + identifier + '","status":"queued"}'))
+
+        submit("first")
+        if not temporarily_unavailable:
+            submit("second")
 
         def dispatch(identifier):
             order.append((identifier, current_work()))
             if len(order) == 1:
                 pool.defer_publication(identifier, .2, lambda: pytest.fail("durable claims use their original owner"))
+            elif identifier == "second":
+                second_ran.set()
             elif len(order) == 3:
                 finished.set()
 
         pool = DispatchPool(queue.Queue(), dispatch, capacity, threading.Event(), "deferred-pg", business_lane="run")
+        retry = pool.business_queue.retry_claim
+        def retry_when_readable(*args):
+            if temporarily_unavailable and not second_ran.is_set():
+                failed.set()
+                raise OSError("fixture temporary failure before reopening owned work")
+            return retry(*args)
+        monkeypatch.setattr(pool.business_queue, "retry_claim", retry_when_readable)
         pool.start()
         try:
-            assert finished.wait(6)
+            if temporarily_unavailable:
+                assert failed.wait(4)
+                submit("second")
+            assert finished.wait(8)
             assert [source for source, _ in order] == ["first", "second", "first"]
             assert order[0][1] == order[2][1] != order[1][1]
             ledger = BusinessQueue(first.store)

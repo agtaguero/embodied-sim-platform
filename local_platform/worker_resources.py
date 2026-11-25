@@ -141,10 +141,17 @@ class DispatchPool:
             due = [(item, retry) for item, retry in self.deferred.items() if retry[0] <= now]
         for item, retry in due:
             _, work_id, still_current = retry
-            if self.business_queue is not None:
-                self.business_queue.retry_claim(self.business_lane, work_id, self.dispatch_owner)
-            elif still_current():
-                self.queue.put(item)
+            try:
+                if self.business_queue is not None:
+                    self.business_queue.retry_claim(self.business_lane, work_id, self.dispatch_owner)
+                elif still_current():
+                    self.queue.put(item)
+            except Exception:
+                logging.getLogger(__name__).exception("%s could not resume publication for %s", self.name, item)
+                with self.condition:
+                    if self.deferred.get(item) is retry:
+                        self.deferred[item] = (time.monotonic() + _RECHECK_SECONDS, work_id, still_current)
+                continue
             with self.condition:
                 if self.deferred.get(item) is retry:
                     del self.deferred[item]
@@ -192,10 +199,6 @@ class DispatchPool:
                     item = self.queue.get_nowait()
             except queue_module.Empty:
                 pass
-            except Exception:
-                logging.getLogger(__name__).exception("%s could not resume publication", self.name)
-                self.stop.wait(_RECHECK_SECONDS)
-                continue
             if not pending:
                 continue
             try:

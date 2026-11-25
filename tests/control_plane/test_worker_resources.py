@@ -219,3 +219,30 @@ def test_remote_dispatch_uses_configured_controller_budget_without_local_gpu_lim
         release.set()
         pool.close()
         capacity.close()
+
+
+def test_unreadable_deferred_item_leaves_unrelated_work_runnable(tmp_path, monkeypatch):
+    monkeypatch.setattr("local_platform.worker_resources._RECHECK_SECONDS", .05)
+    capacity = ExecutionCapacity(tmp_path, cpu_slots=1).start()
+    pending, stop, failed, restored = queue.Queue(), threading.Event(), threading.Event(), threading.Event()
+    ran = []
+
+    def current():
+        if not restored.is_set():
+            failed.set()
+            raise OSError("fixture publication state temporarily unreadable")
+        return True
+
+    pool = DispatchPool(pending, ran.append, capacity, stop, "publication-state").start()
+    try:
+        pool.defer_publication("publication", 0, current)
+        assert failed.wait(2)
+        pending.put("independent")
+        wait_until(lambda: ran == ["independent"])
+        assert "publication" in pool.deferred
+        restored.set()
+        wait_until(lambda: ran == ["independent", "publication"])
+    finally:
+        restored.set()
+        pool.close()
+        capacity.close()
