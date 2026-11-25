@@ -26,6 +26,8 @@ def mount_model_api(app, manager, robotwin_models, robocasa_models):
             return register(*args, idempotency_key=idempotency_key, **parameters)
         except QualificationRegistrationConflict as exc:
             raise HTTPException(409, str(exc)) from exc
+        except AttemptFenced as exc:
+            raise HTTPException(409, "资格请求与当前登记不一致，请核对资格证明") from exc
         except QualificationProfileError as exc:
             raise HTTPException(422, str(exc)) from exc
 

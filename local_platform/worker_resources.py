@@ -17,6 +17,7 @@ from local_platform.execution_capacity.configuration import dispatch_workers
 _WAKE = object()
 # Capacity configuration or device changes have no event; re-check this often.
 _RECHECK_SECONDS = 1.0
+_MAX_DEFERRED_RETRY_SECONDS = 60.0
 
 
 def reap_process(process):
@@ -132,7 +133,7 @@ class DispatchPool:
     def defer_publication(self, item, delay, still_current):
         from local_platform.persistence.business_queue import current_work
         with self.condition:
-            self.deferred[item] = (time.monotonic() + delay, current_work(), still_current)
+            self.deferred[item] = (time.monotonic() + delay, current_work(), still_current, max(delay, _RECHECK_SECONDS))
         self.queue.put(_WAKE)
 
     def _resume_publications(self):
@@ -140,7 +141,7 @@ class DispatchPool:
         with self.condition:
             due = [(item, retry) for item, retry in self.deferred.items() if retry[0] <= now]
         for item, retry in due:
-            _, work_id, still_current = retry
+            _, work_id, still_current, delay = retry
             try:
                 if self.business_queue is not None:
                     self.business_queue.retry_claim(self.business_lane, work_id, self.dispatch_owner)
@@ -150,7 +151,8 @@ class DispatchPool:
                 logging.getLogger(__name__).exception("%s could not resume publication for %s", self.name, item)
                 with self.condition:
                     if self.deferred.get(item) is retry:
-                        self.deferred[item] = (time.monotonic() + _RECHECK_SECONDS, work_id, still_current)
+                        delay = min(2 * delay, _MAX_DEFERRED_RETRY_SECONDS)
+                        self.deferred[item] = (time.monotonic() + delay, work_id, still_current, delay)
                 continue
             with self.condition:
                 if self.deferred.get(item) is retry:

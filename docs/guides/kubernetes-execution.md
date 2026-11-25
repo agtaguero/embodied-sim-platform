@@ -112,10 +112,18 @@ capture；这些单阶段 handler 便于同镜像调用，不产生完整模型�
 模型验证 POST 入口接受可选的 `Idempotency-Key`。工作站按项目、模型家族与提交参数保存回执，
 重发可读回原登记，包括已取消的结果。同键异参或资格轮次改变返回 HTTP 409。工作站重放只比对
 登记参数与轮次，执行时核验当前安装。集群回执还绑定执行 profile 和镜像摘要，
-配置改变或原资格失效时，原键重发返回 HTTP 409 和 `Idempotency-Status: terminal`。
-集群资格 Worker 已成功停机后，若暂时读不到封存对象，登记保持 `VALIDATING`，
-阶段为 `publishing`。控制器按退避间隔继续发布原 attempt，期间可调度其他登记。使用拆分部署时，先迁移项目数据库到
-schema 23，再用现有授权命令更新 API 角色对 `sim_models.qualification_requests` 的权限。
+已受理回执的参数、执行配置或资格证明不再匹配时，原键重发返回 HTTP 409 和
+`Idempotency-Status: terminal`。新请求遇到已恢复登记冲突时也返回 HTTP 409，响应省略该标头，
+数据库不写入新回执。核对重复登记、进行中的资格或恢复后的证明，再重试提交。
+
+集群资格 Worker 成功停机后，封存对象暂时不可读或控制器副本无法安全读取缓存时，
+登记保持 `VALIDATING`，阶段为 `publishing`。控制器按退避间隔重试原 attempt 的发布，仍可调度其他登记。
+同一次发布连续六次因副本缓存失败时，发布结束并保留原 attempt。工作台显示失败原因，
+VLA 登记为 `REJECTED`，RoboTwin 和 RoboCasa 登记为 `BLOCKED`。运维可按登记的发布 attempt
+查询编排器日志，检查对应副本的缓存目录和索引。
+
+使用拆分部署时，先迁移项目数据库到 schema 23，再用现有授权命令更新 API 角色对
+`sim_models.qualification_requests` 的权限。
 
 ## 独立 API 与编排器
 

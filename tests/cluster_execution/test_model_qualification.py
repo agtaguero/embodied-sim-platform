@@ -133,6 +133,7 @@ def test_model_admission_requires_registered_completed_attempt_and_current_conte
     ("vla", "retry"), ("vla", "wait"), ("vla", "before_start"), ("vla", "wrong_settings"),
     ("robotwin", "restart"), ("robocasa", "cancel"), ("robotwin", "dispatch"),
     ("robotwin", "cache_copy"), ("vla", "cache_wait"), ("vla", "cache_before_start"),
+    ("robotwin", "cache_exhausted"), ("robotwin", "owner_missing"), ("robotwin", "owner_changed"),
 ])
 def test_qualification_publication_reuses_completed_attempt(tmp_path, monkeypatch, kind, after_failure):
     from local_platform.cluster_execution.protocol import AttemptProtocol
@@ -176,6 +177,9 @@ def test_qualification_publication_reuses_completed_attempt(tmp_path, monkeypatc
     outage, observed = threading.Event(), threading.Event()
 
     def verify(runner, handle, attempt, **_):
+        if after_failure in {"cache_exhausted", "owner_missing", "owner_changed"}:
+            failed.append(handle.attempt_id)
+            raise ReplicaCacheStateError("fixture cache cannot safely read a sealed result")
         if after_failure in {"wait", "cache_wait"} and not failed:
             failed.append(handle.attempt_id)
             if after_failure == "cache_wait":
@@ -227,6 +231,39 @@ def test_qualification_publication_reuses_completed_attempt(tmp_path, monkeypatc
             from local_platform.robocasa_execution.model_registry import PROFILE
             model["execution_profile"] = PROFILE
         models._save("models", model)
+        if after_failure in {"cache_exhausted", "owner_missing", "owner_changed"}:
+            from fastapi import HTTPException
+
+            retries = []
+            control.dispatch_pool = SimpleNamespace(defer_publication=lambda *args: retries.append(args))
+            if after_failure != "cache_exhausted":
+                result = facade.execute(control, identifier, kind)
+                assert result["validation_stage"] == "publishing"
+                assert retries[0][2]()
+                def lost_owner(_):
+                    raise HTTPException(404 if after_failure == "owner_missing" else 409)
+                control._owned = lost_owner
+                assert not retries[0][2]()
+                assert calls == failed and len(calls) == 1
+                return
+
+            for expected in range(1, qualification.MAX_PUBLICATION_CACHE_FAILURES + 1):
+                result = facade.execute(control, identifier, kind)
+                assert result["publication_attempt_id"] == calls[0]
+                assert result["publication_cache_failures"] == expected
+                if expected == 3:
+                    models.db.close()
+                    models = ModelControl(tmp_path, None, SimpleNamespace())
+                    control.models = models
+                    facade = qualification.ClusterModelQualifications(service)
+            assert [item[1] for item in retries] == [2, 4, 8, 16, 32]
+            assert not retries[-1][2]()
+            assert result["status"] == "BLOCKED" and result["validation_stage"] == "failed"
+            assert not result["model_ready"] and "缓存" in result["error"]
+            assert failed == calls * qualification.MAX_PUBLICATION_CACHE_FAILURES
+            assert store.qualification_record(identifier)["attempt_id"] == prior["attempt_id"]
+            assert facade.execute(control, identifier, kind) == result
+            return
         if after_failure == "dispatch":
             from local_platform.worker_resources import DispatchPool
             independent, published = threading.Event(), threading.Event()
@@ -670,8 +707,8 @@ def test_keyed_qualification_replays_its_own_round_across_api_instances(tmp_path
         assert models.db.execute("SELECT COUNT(*) FROM models").fetchone()[0] == 2
 
 
-@pytest.mark.parametrize("duplicate", [False, True])
-def test_restored_registration_conflict_returns_409_without_new_receipt(tmp_path, duplicate):
+@pytest.mark.parametrize("conflict", ["pending", "duplicate", "unverifiable"])
+def test_restored_registration_conflict_returns_409_without_new_receipt(tmp_path, conflict):
     from contextlib import closing
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
@@ -697,14 +734,18 @@ def test_restored_registration_conflict_returns_409_without_new_receipt(tmp_path
                 response = client.post(route, json={}, headers={"Idempotency-Key": "original"})
                 assert response.status_code == 202
                 record = dict(response.json(), retained_model_artifact=retained)
+                if conflict == "unverifiable":
+                    record.update(status="READY", model_ready=True, cluster_qualification_sha256="0" * 64)
                 models._save("models", record)
-                if duplicate:
+                if conflict == "duplicate":
                     models._save("models", dict(record, id="1234567890abcdef"))
                 profile.sha256 = "d" * 64
-                for _ in range(2):
-                    conflict = client.post(route, json={}, headers={"Idempotency-Key": "changed"})
-                    assert conflict.status_code == 409
-                    assert conflict.json()["detail"]
+                for headers in ({"Idempotency-Key": "changed"}, {"Idempotency-Key": "changed"}, {}):
+                    response = client.post(route, json={}, headers=headers)
+                    assert response.status_code == 409 and "Idempotency-Status" not in response.headers
+                    assert response.json()["detail"]
+                    if conflict == "unverifiable":
+                        assert "资格证明" in response.json()["detail"]
                 assert models._get("models", record["id"]) == record
                 assert models.db.execute("SELECT COUNT(*) FROM qualification_requests").fetchone()[0] == 1
 

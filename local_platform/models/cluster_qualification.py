@@ -29,6 +29,7 @@ SCHEMA = "cluster-model-qualification.v1"
 HANDLER = "service.model_qualification"
 SCOPES = {"vla": "model_validation", "robotwin": "robotwin_model_validation", "robocasa": "robocasa_model_validation"}
 MAX_PROOF_BYTES = 16 * 1024**2
+MAX_PUBLICATION_CACHE_FAILURES = 6
 
 
 def _canonical(value):
@@ -567,6 +568,7 @@ class ClusterModelQualifications:
         return model
 
     def execute(self, control, identifier, kind):
+        from fastapi import HTTPException
         from local_platform.native.serde import now
         from local_platform.cluster_execution.models import document_digest
         from local_platform.cluster_execution.runner import (CompletedReplicaCacheError, CompletedResultUnavailable,
@@ -586,6 +588,7 @@ class ClusterModelQualifications:
         def cancelled():
             return control.stop.is_set() or not active(control._owned(identifier))
 
+        failure_status = "REJECTED" if kind == "vla" else "BLOCKED"
         try:
             profile = self._profile(kind, model=model)
             from local_platform.vla.resources import require_model_vram
@@ -635,17 +638,32 @@ class ClusterModelQualifications:
                         current = control._owned(identifier)
                         if not active(current):
                             return current
+                        cache_failure = isinstance(exc, ReplicaCacheStateError)
+                        cache_failures = current.get("publication_cache_failures", 0) + 1 if cache_failure else 0
+                        if cache_failures >= MAX_PUBLICATION_CACHE_FAILURES:
+                            current.update(status=failure_status, model_ready=False, validation_stage="failed",
+                                           publication_cache_failures=cache_failures, finished_at=now(),
+                                           error="资格结果已封存，副本缓存持续无法安全读取。请由运维检查对应副本的缓存目录和索引")
+                            return control.models._save("models", current)
                         delay = min(60, 2 * current.get("publication_retry_seconds", 1))
+                        reason = ("资格结果已封存，待副本缓存恢复后继续发布" if cache_failure
+                                  else "资格结果已封存，待可安全读取后继续发布")
                         if (current.get("publication_attempt_id") != publication_attempt
-                                or current.get("publication_retry_seconds") != delay):
+                                or current.get("publication_retry_seconds") != delay
+                                or current.get("publication_cache_failures", 0) != cache_failures):
                             current.update(publication_attempt_id=publication_attempt, validation_stage="publishing",
-                                           publication_retry_seconds=delay,
-                                           model_ready=False, error="资格结果已封存，待可安全读取后继续发布")
+                                           publication_retry_seconds=delay, publication_cache_failures=cache_failures,
+                                           model_ready=False, error=reason)
                             control.models._save("models", current)
                     pool = getattr(control, "dispatch_pool", None)
                     if pool is not None:
                         def still_current():
-                            latest = control._owned(identifier)
+                            try:
+                                latest = control._owned(identifier)
+                            except HTTPException as exc:
+                                if exc.status_code in {404, 409}:
+                                    return False
+                                raise
                             return active(latest) and latest.get("publication_attempt_id") == publication_attempt
                         pool.defer_publication(identifier, delay, still_current)
                         return current
@@ -655,7 +673,7 @@ class ClusterModelQualifications:
             with control.models.lock, getattr(control.models, "db", nullcontext()):
                 current = control._owned(identifier)
                 if active(current):
-                    current.update(status="REJECTED" if kind == "vla" else "BLOCKED", model_ready=False,
+                    current.update(status=failure_status, model_ready=False,
                                    validation_stage="failed", error=str(exc)[-3000:], finished_at=now())
                     control.models._save("models", current)
             raise

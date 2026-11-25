@@ -246,3 +246,29 @@ def test_unreadable_deferred_item_leaves_unrelated_work_runnable(tmp_path, monke
         restored.set()
         pool.close()
         capacity.close()
+
+
+def test_deferred_publication_state_read_backs_off_and_drops_retired_work(monkeypatch):
+    from types import SimpleNamespace
+
+    clock, reads = [100.], []
+    monkeypatch.setattr("local_platform.worker_resources.time", SimpleNamespace(monotonic=lambda: clock[0]))
+    pending = queue.Queue()
+    pool = DispatchPool(pending, lambda _: None, None, threading.Event(), "publication-state")
+
+    def current():
+        reads.append(clock[0])
+        if len(reads) < 6:
+            raise OSError("fixture publication state is temporarily unavailable")
+        return False
+
+    pool.defer_publication("waiting", 2, current)
+    pending.get_nowait()  # The deferred entry wakes the dispatcher once.
+    for index, due in enumerate((102, 106, 114, 130, 162, 222)):
+        clock[0] = due - 0.5
+        pool._resume_publications()
+        assert len(reads) == index
+        clock[0] = due
+        pool._resume_publications()
+        assert reads[-1] == due
+    assert pending.empty() and not pool.deferred
