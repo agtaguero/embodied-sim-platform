@@ -214,7 +214,7 @@ test('catalog loading polls until ready then stops without requesting jobs', asy
   h.unmount()
 })
 
-test('explicit catalog refresh uses refresh=true once, keeps snapshot, then reads ordinary snapshots', async () => {
+test('explicit catalog refresh waits through an old replica snapshot without restarting the check', async () => {
   const h = generation()
   find(h, catalogUrl)[0].resolve(ready([{id: 'previous'}])); await h.flush()
   form(h).props.onRefresh(); await h.flush()
@@ -226,8 +226,39 @@ test('explicit catalog refresh uses refresh=true once, keeps snapshot, then read
   await h.advance(2000)
   assert.equal(find(h, `${catalogUrl}&refresh=true`).length, 1)
   assert.equal(find(h, catalogUrl).length, 2)
-  find(h, catalogUrl)[1].resolve(ready([{id: 'new'}])); await h.flush()
+  find(h, catalogUrl)[1].resolve(ready([{id: 'previous'}])); await h.flush()
+  assert.equal(form(h).props.recipes[0].id, 'previous')
+  assert.equal(form(h).props.checking, true)
+  await h.advance(2000)
+  const updated = ready([{id: 'new'}])
+  updated.catalog_status.checked_at = '2026-10-26T00:00:18Z'
+  find(h, catalogUrl)[2].resolve(updated); await h.flush()
   assert.equal(form(h).props.recipes[0].id, 'new')
+  assert.equal(form(h).props.checking, false)
+  await h.advance(2000)
+  assert.equal(find(h, catalogUrl).length, 3)
+  assert.equal(find(h, `${catalogUrl}&refresh=true`).length, 1)
+  h.unmount()
+})
+
+test('explicit catalog refresh stops if ordinary reads only find the old replica snapshot', async () => {
+  const h = generation()
+  const old = ready([{id: 'previous'}])
+  find(h, catalogUrl)[0].resolve(old); await h.flush()
+  form(h).props.onRefresh(); await h.flush()
+  const force = `${catalogUrl}&refresh=true`
+  find(h, force)[0].resolve({...old, catalog_status: {...old.catalog_status, refreshing: true}})
+  await h.flush()
+  for (let read = 1; read <= 12; read += 1) {
+    await h.advance(2000)
+    find(h, catalogUrl)[read].resolve(old); await h.flush()
+  }
+  assert.equal(form(h).props.recipes[0].id, 'previous')
+  assert.equal(form(h).props.checking, false)
+  assert.match(form(h).props.catalogError, /暂未读到刷新结果/)
+  await h.advance(6000)
+  assert.equal(find(h, catalogUrl).length, 13)
+  assert.equal(find(h, force).length, 1)
   h.unmount()
 })
 
