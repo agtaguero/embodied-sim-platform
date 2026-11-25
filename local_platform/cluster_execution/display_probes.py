@@ -9,6 +9,7 @@ from local_platform.persistence.business_queue import BusinessQueue
 from local_platform.execution_errors import AttemptFenced, ReplicaCacheStateError
 from local_platform.persistence.postgres import connect
 from local_platform.read_cache import ReadCache
+from .artifact_store.storage import ObjectVersionMissing
 from .models import document_digest
 from .runner import RemoteHandle, RemoteWorkerRunner
 
@@ -98,12 +99,11 @@ class DisplayProbes:
         fixed_publication = fixed is not None and task and task["status"] == "SUCCEEDED" and task["published"]
         export = handler == "dataset.export_capabilities"
         repair_task = task and task.get("source_id", "").startswith(prefix + "repair-")
-        result = error = None
-        replaceable = True
+        result = error = failure = None
         expired = max_age is not None and age > max_age
         if (export and task and task["status"] == "SUCCEEDED" and task["published"]
-                and (fixed_publication or not expired or repair_task) and not (start and refresh)):
-            result, error, replaceable = self._read_export(task, profile, invocation)
+                and (fixed_publication or not expired) and not (start and refresh)):
+            result, error, failure = self._read_export(task, profile, invocation)
             if fixed_publication and expired and result is not None:
                 reader = result["lerobot_v3"]
                 fixed_publication = reader["available"] is True or (
@@ -114,10 +114,13 @@ class DisplayProbes:
             if error:
                 fixed_publication = False
         stale = expired and not fixed_publication
-        immediate_repair = error and not repair_task
-        if start and replaceable and (task is None or task["status"] in TERMINAL and (refresh or stale or immediate_repair)):
+        immediate_repair = failure == "retired" or (failure == "invalid" and not repair_task)
+        if (start and failure != "unavailable" and
+                (task is None or task["status"] in TERMINAL and (refresh or stale or immediate_repair))):
+            # An aged repair keeps the cooldown even when its old result was skipped.
+            repair = not refresh and (error is not None or bool(repair_task))
             task = self._admit(scope, prefix, task["id"] if task else None, handler, invocation, profile,
-                               bool(error and not refresh))
+                               repair)
             result, error, stale = None, None, False
         if not task:
             return {}, None
@@ -145,18 +148,20 @@ class DisplayProbes:
             reader = result.get("lerobot_v3")
             if not isinstance(reader, dict) or type(reader.get("available")) is not bool:
                 raise ValueError("Published export check lacks the reader result")
-            return result, None, True
+            return result, None, None
         except ReplicaCacheStateError:
-            return None, "当前副本无法安全读取已发布的导出检查", False
-        except (AttemptFenced, FileNotFoundError, KeyError, ValueError):
-            return None, "导出检查的尝试或已封存结果已失效", True
+            return None, "当前副本无法安全读取已发布的导出检查", "unavailable"
+        except (AttemptFenced, ObjectVersionMissing):
+            return None, "导出检查的尝试或已封存结果已失效", "retired"
+        except (FileNotFoundError, KeyError, ValueError):
+            return None, "导出检查的尝试或已封存结果已失效", "invalid"
         except OSError:
-            return None, "已发布的导出检查暂时无法读取，存储恢复后可重新读取", False
+            return None, "已发布的导出检查暂时无法读取，存储恢复后可重新读取", "unavailable"
         except Exception as exc:
             reason = _storage_denial(exc)
             if reason is None:
                 raise
-            return None, reason, False
+            return None, reason, "unavailable"
 
     def _result(self, task, profile, invocation):
         attempt = self.store.get(task["current_attempt_id"])

@@ -14,7 +14,7 @@ import httpx
 import pytest
 
 from local_platform.cluster_execution.artifact_store.materialize import import_files, materialize
-from local_platform.cluster_execution.artifact_store.storage import MIB, S3Versions
+from local_platform.cluster_execution.artifact_store.storage import MIB, ObjectVersionMissing, S3Versions
 from local_platform.cluster_execution.artifact_store.repository import ArtifactStore, parse_ref
 from local_platform.cluster_execution.artifact_store.transfers import Transfers
 from local_platform.migration.importer import activate
@@ -76,7 +76,8 @@ def test_exact_version_read_distinguishes_missing_and_temporary_errors(objects, 
     with Stubber(storage.client) as stub:
         for code, status, headers, expected in [
             ("ServiceUnavailable", 503, {}, OSError), ("SlowDown", 429, {}, OSError), ("RequestTimeout", 400, {}, OSError),
-            ("MethodNotAllowed", 405, {"x-amz-delete-marker": "true"}, ValueError),
+            ("MethodNotAllowed", 405, {"x-amz-delete-marker": "true"}, ObjectVersionMissing),
+            ("NoSuchVersion", 404, {}, ObjectVersionMissing), ("404", 404, {}, ClientError),
             ("AccessDenied", 403, {}, ClientError), ("InvalidRequest", 400, {}, ClientError),
             ("MethodNotAllowed", 405, {}, ClientError),
         ]:
@@ -168,7 +169,8 @@ def test_export_probe_rechecks_its_published_version_after_a_read_error(objects,
 
 
 @pytest.mark.parametrize("max_age", [None, 300])
-def test_retired_export_check_is_replaced_once_even_while_fresh(monkeypatch, max_age):
+@pytest.mark.parametrize("repaired,retired", [(False, "attempt"), (True, "attempt"), (True, "version")])
+def test_retired_export_check_is_replaced_once_even_while_fresh(monkeypatch, max_age, repaired, retired):
     from datetime import datetime, timezone
     from types import SimpleNamespace
     from local_platform.cluster_execution.display_probes import DisplayProbes
@@ -191,15 +193,47 @@ def test_retired_export_check_is_replaced_once_even_while_fresh(monkeypatch, max
         return probes.observe("export", "dataset.export_capabilities", {}, route="export", start=True, max_age=max_age)
 
     def read(*_):
+        if retired == "version":
+            raise ObjectVersionMissing("retired object version")
         raise AttemptFenced("superseded attempt")
 
+    def latest(_, prefix):
+        current.setdefault("source_id", prefix + ("repair-" if repaired else "") + "original")
+        return current
+
     monkeypatch.setattr(probes, "_result", read)
-    monkeypatch.setattr(probes, "_latest", lambda *_: current)
+    monkeypatch.setattr(probes, "_latest", latest)
     monkeypatch.setattr(probes, "_admit", admit)
     for _ in range(2):
         status, result = observe()
         assert status["task_id"] == "replacement" and status["phase"] == "QUEUED" and result is None
     assert admissions == ["first"]
+
+
+def test_expired_mutable_export_repair_checks_current_dependencies_without_reading_the_old_result(monkeypatch):
+    from types import SimpleNamespace
+    from local_platform.cluster_execution.display_probes import DisplayProbes
+
+    profile = SimpleNamespace(sha256="a" * 64)
+    config = SimpleNamespace(artifact_backend="s3", immutable_input_identity=lambda _: None)
+    probes = DisplayProbes(SimpleNamespace(executor=SimpleNamespace(store=object(), configuration=config,
+                           resolve_profile=lambda *_: profile)))
+    admissions = []
+
+    def latest(_, prefix):
+        return dict(id="old", source_id=prefix + "repair-previous", status="SUCCEEDED", published=True,
+                    updated_at="2024-01-01T00:00:00+00:00", current_attempt_id="old-attempt", deadline=None)
+
+    def admit(_, prefix, seen, *args):
+        admissions.append((seen, args[-1]))
+        return dict(id="new", source_id=prefix + "new", status="QUEUED", current_attempt_id=None, deadline=None)
+
+    monkeypatch.setattr(probes, "_latest", latest)
+    monkeypatch.setattr(probes, "_admit", admit)
+    monkeypatch.setattr(probes, "_result", lambda *_: pytest.fail("the expired mutable result was read"))
+    info, result = probes.observe("export", "dataset.export_capabilities", {}, route="export", start=True, max_age=300)
+    assert admissions == [("old", True)]
+    assert info["task_id"] == "new" and info["refreshing"] and result is None
 
 
 @pytest.mark.parametrize("fixed_identity", ["fixed", None])
@@ -213,6 +247,7 @@ def test_repeated_invalid_export_completion_bounds_replacement_across_replicas(c
     finished = {}
     tasks_created = []
     valid = set()
+    retired = set()
 
     def replica(controller):
         executor = SimpleNamespace(store=controller.store, configuration=config, resolve_profile=lambda *_: profile)
@@ -231,8 +266,13 @@ def test_repeated_invalid_export_completion_bounds_replacement_across_replicas(c
             tasks_created.append(response.json()["id"])
 
         monkeypatch.setattr(probes, "_latest", read)
-        monkeypatch.setattr(probes, "_result", lambda task, *_: {
-            "lerobot_v3": {"available": True} if task["id"] in valid else {}})
+        def published(task, *_):
+            from local_platform.execution_errors import AttemptFenced
+            if task["id"] in retired:
+                raise AttemptFenced("superseded verified export check")
+            return {"lerobot_v3": {"available": True}} if task["id"] in valid else {}
+
+        monkeypatch.setattr(probes, "_result", published)
         monkeypatch.setattr(probes.runner, "accept_object_task", accept)
         return probes
 
@@ -263,8 +303,14 @@ def test_repeated_invalid_export_completion_bounds_replacement_across_replicas(c
     info, result = read(first)
     assert info["task_id"] == next_id and result["lerobot_v3"]["available"] is True
     assert tasks_created == [initial, replacement, next_id]
+    retired.add(next_id)
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        replies = list(workers.map(read, (first, second)))
+    renewed = replies[0][0]["task_id"]
+    assert renewed != next_id and replies[1][0]["task_id"] == renewed
+    finished[renewed] = now.isoformat()
     manual = read(second, refresh=True)[0]["task_id"]
-    assert tasks_created == [initial, replacement, next_id, manual]
+    assert tasks_created == [initial, replacement, next_id, renewed, manual]
 
 
 @pytest.mark.parametrize("consumer", ["ready-model", "validation-evidence"])

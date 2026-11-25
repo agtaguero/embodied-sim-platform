@@ -15,6 +15,10 @@ MIB = 1024**2
 MAX_PARTS = 10000
 
 
+class ObjectVersionMissing(ValueError):
+    """The storage response confirmed that the exact version is gone."""
+
+
 def version_identity(value):
     if (
         not isinstance(value, str)
@@ -138,7 +142,7 @@ class S3Versions:
             status = metadata.get("HTTPStatusCode", 0)
             marker = metadata.get("HTTPHeaders", {}).get("x-amz-delete-marker") == "true"
             if code in {"NoSuchKey", "NoSuchVersion", "NotFound"} or (status == 405 and marker):
-                raise ValueError("The registered object version is missing") from exc
+                raise ObjectVersionMissing("The registered object version is missing") from exc
             timed_out = status == 400 and code in {"RequestTimeout", "RequestTimeoutException"}
             if timed_out or status in {408, 429} or 500 <= status < 600:
                 raise VersionReadUnavailable("The versioned object could not be read temporarily") from exc
