@@ -72,6 +72,35 @@ test('server rejection stays visible and retry requires another confirmation',as
   assert.match(h.hash,/^#\/data\/sources/);submit(h);assert.equal(h.requests.length,2);h.unmount()
 })
 
+const oversizedZipMessage =
+  'ZIP 文件超过当前上传入口的大小限制。请减少包内轨迹，或拆成可分别导入的较小 ZIP 后重试。'
+
+for (const [label, status, contentType, body, expected] of [
+  ['an HTML 413', 413, 'text/html', '<html><p>Edge response</p></html>', oversizedZipMessage],
+  ['a text 413', 413, 'text/plain', 'Request Entity Too Large', oversizedZipMessage],
+  ['an empty 413', 413, 'text/plain', null, oversizedZipMessage],
+  ['a structured JSON 413', 413, 'application/json', '{"detail":"导入文件上限为 512 MiB"}', '导入文件上限为 512 MiB'],
+  ['an HTML 502', 502, 'text/html', '<html><p>Upstream response</p></html>', '导入响应无法解析（HTTP 502）。请在数据集列表核对导入结果。'],
+]) {
+  test(`upload displays a safe error for ${label} and creates no receipt`, async () => {
+    const { h, notices } = create()
+    const start = h.hash
+    select(h, zip)
+    await h.flush()
+    submit(h)
+    h.requests[0].resolve(new Response(body, { status, headers: { 'Content-Type': contentType } }))
+    await h.flush()
+
+    const alert = nodes(h.tree).find((node) => node?.props?.role === 'alert')
+    assert.equal(alert?.props.children, expected)
+    assert.equal(h.hash, start)
+    assert.equal(h.requests.length, 1)
+    assert.deepEqual(notices, [])
+    assert.equal(nodes(h.tree).find((node) => node?.type === 'button').props.disabled, false)
+    h.unmount()
+  })
+}
+
 test('leaving an upload aborts and a late success cannot redirect or notify',async()=>{
   const {h,notices}=create();select(h,zip);await h.flush();submit(h);h.unmount()
   assert.equal(h.requests[0].init.signal.aborted,true)

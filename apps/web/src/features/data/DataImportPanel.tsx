@@ -112,7 +112,11 @@ export default function DataImportPanel({
         body: file,
         signal: controller.signal,
       })
-      const value = await response.json()
+      const value = await response.json().catch(() => {
+        if (response.status === 413)
+          throw new Error('ZIP 文件超过当前上传入口的大小限制。请减少包内轨迹，或拆成可分别导入的较小 ZIP 后重试。')
+        throw new Error(`导入响应无法解析（HTTP ${response.status}）。请在数据集列表核对导入结果。`)
+      })
       if (!response.ok) throw new Error(typeof value.detail === 'string' ? value.detail : '示范数据校验失败')
       if (typeof value.id !== 'string' || !value.id)
         throw new Error('服务没有返回有效数据集，请刷新数据集列表核对导入结果。')
