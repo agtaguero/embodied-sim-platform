@@ -1,6 +1,6 @@
 """Supervised registration for the three fixed public checkpoints, without ML imports."""
 from local_platform.persistence.business_queue import notify_submission
-from local_platform.models.control import local_qualification_request
+from local_platform.qualification_requests import local_qualification_request
 import json
 import queue
 import subprocess

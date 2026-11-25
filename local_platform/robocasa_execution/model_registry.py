@@ -10,7 +10,7 @@ established model-registry lifecycle without changing RoboTwin qualification.
 from __future__ import annotations
 
 from local_platform.persistence.business_queue import notify_submission
-from local_platform.models.control import local_qualification_request
+from local_platform.qualification_requests import local_qualification_request
 from local_platform.native.source_identity import execution_sources
 import argparse
 import json
