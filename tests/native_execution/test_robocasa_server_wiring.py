@@ -100,10 +100,15 @@ def test_public_model_versions_use_robocasa_readiness_without_rewriting_historic
 def test_qualification_routes_preserve_other_pi05_profiles_and_reject_command_injection(app, monkeypatch):
     manager, registry = app.state.manager, app.state.robocasa_models
     submitted = []
-    monkeypatch.setattr(registry, "submit", lambda name=None: submitted.append(name) or {"status": "VALIDATING", "name": name})
+
+    def submit(name=None, *, idempotency_key=None):
+        submitted.append((name, idempotency_key))
+        return {"status": "VALIDATING", "name": name}
+
+    monkeypatch.setattr(registry, "submit", submit)
     with authenticated_client(app) as client:
         response = client.post("/api/native-models/robocasa/validate", json={"name": "Explicit RoboCasa check"})
-        assert response.status_code == 202 and submitted == ["Explicit RoboCasa check"]
+        assert response.status_code == 202 and submitted == [("Explicit RoboCasa check", None)]
         for payload in ({"command": ["python"]}, {"binding_path": "/tmp/arbitrary"}, {"name": "x" * 121}):
             assert client.post("/api/native-models/robocasa/validate", json=payload).status_code == 422
         native = model("d" * 16)
