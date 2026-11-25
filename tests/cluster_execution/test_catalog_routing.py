@@ -57,6 +57,69 @@ def test_catalog_groups_images_and_never_reuses_old_image_admission(tmp_path, mo
         reader.load(None, None)
 
 
+def test_partial_catalog_recovers_on_normal_read_without_saving_a_false_success(tmp_path, monkeypatch):
+    from local_platform.execution_errors import VersionReadUnavailable
+    from local_platform.generation_control.display import DisplayStore, DurableCatalogDisplay, digest
+    from datetime import datetime, timezone
+    from tests.generation.test_generation_display import settled
+
+    service, _ = setup_catalog(tmp_path, monkeypatch)
+    clock = [0.]
+    unavailable = {"two"}
+    reads = []
+
+    def evidence(_, recipe, identity):
+        reads.append(recipe)
+        if recipe in unavailable:
+            raise VersionReadUnavailable("temporary fixed-version read")
+        return {"identity_sha256": identity}
+
+    monkeypatch.setattr("local_platform.generation.native_validation.service_evidence", evidence)
+    directory = tmp_path / "display"
+
+    def display():
+        return DurableCatalogDisplay(catalog.ClusterCatalogReader(service), lambda: catalog.catalog_context(service),
+                                     directory, ttl_seconds=10, clock=lambda: clock[0])
+
+    cache = display()
+    try:
+        partial = settled(cache, timeout=15)
+        assert {r["id"] for r in partial["items"] if r["available"]} == {"one", "three"}
+        assert partial["catalog_status"]["stale"] and partial["catalog_status"]["error"]
+        assert partial["catalog_status"]["checked_at"] is None
+        assert not (directory / "last-success.json").exists()
+        before = list(reads)
+        for _ in range(3):
+            assert not cache.read()["catalog_status"]["refreshing"]
+        assert reads == before
+        unavailable.clear()
+        clock[0] += 11
+        recovered = settled(cache)
+        assert all(r["available"] for r in recovered["items"])
+        assert recovered["catalog_status"]["state"] == "ready"
+        assert (directory / "last-success.json").is_file()
+    finally:
+        cache.close()
+    restarted = display()
+    try:
+        before = list(reads)
+        assert all(r["available"] for r in settled(restarted)["items"])
+        assert reads == before
+    finally:
+        restarted.close()
+    # The previous writer labeled the partial row unverified and wrote it as a success.
+    directory = tmp_path / "previous-version"
+    historical = {k: partial[k] for k in ("schema_version", "items", "coverage")}
+    next(row for row in historical["items"] if row["id"] == "two")["validation_status"] = "unverified"
+    DisplayStore(directory).write(digest(catalog.catalog_context(service)), historical, datetime.now(timezone.utc).isoformat())
+    previous = display()
+    try:
+        assert all(r["available"] for r in settled(previous)["items"])
+        assert len(reads) > len(before)
+    finally:
+        previous.close()
+
+
 def test_catalog_rejects_changed_image_result(tmp_path, monkeypatch):
     service, _ = setup_catalog(tmp_path, monkeypatch, changed=True)
     with pytest.raises(AttemptFenced):

@@ -12,6 +12,8 @@ from local_platform.cluster_execution.models import AttemptFenced, ClusterExecut
 from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRunner
 from local_platform.execution_errors import VersionReadUnavailable
 
+EVIDENCE_UNAVAILABLE = '暂时无法读取此配方的原生验收记录，请稍后重试'
+
 
 def catalog_context(service):
     configuration = service.manager.cluster_execution.executor.configuration
@@ -145,8 +147,8 @@ class ClusterCatalogReader:
                         if display_refresh is None:
                             raise
                         items.append({**recipe, 'identity_sha256': identity, 'validation_evidence': None,
-                                      'available': False, 'validation_status': 'unverified',
-                                      'reason': '暂时无法读取此配方的原生验收记录，请稍后重试'})
+                                      'available': False,
+                                      'reason': EVIDENCE_UNAVAILABLE, 'validation_status': 'temporarily_unavailable'})
                         continue
                     admitted = bool(proof) and recipe.get('dependencies_ready') is True
                     items.append({**recipe, 'identity_sha256': identity, 'validation_evidence': proof,

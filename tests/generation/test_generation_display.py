@@ -27,8 +27,8 @@ def context(version='A'):
     return {'config': {'version': version}, 'code': 'code', 'root': 'runtime', 'data': 'data'}
 
 
-def settled(cache):
-    end = time.monotonic() + 4
+def settled(cache, timeout=4):
+    end = time.monotonic() + timeout
     while time.monotonic() < end:
         result = cache.read()
         if not result['catalog_status']['refreshing']:

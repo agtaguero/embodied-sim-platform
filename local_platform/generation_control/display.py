@@ -32,7 +32,7 @@ from local_platform.read_cache import ReadCache, file_stamp
 from local_platform.generation.catalog import get_catalog as _native_catalog_loader
 from local_platform.generation.catalog_snapshot import public_catalog
 from local_platform.generation_control.service import GenerationService
-from local_platform.generation_control.cluster_catalog import ClusterCatalogReader
+from local_platform.generation_control.cluster_catalog import ClusterCatalogReader, EVIDENCE_UNAVAILABLE
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = 'generation-display-cache.v1'
@@ -780,6 +780,7 @@ class DurableCatalogDisplay:
         self._pending = None
         self._full_requested = False
         self._verified = None
+        self._missing_proofs = 0
         self._error = self._storage_error = None
         self._epoch = 0
         self._revision = uuid.uuid4().hex
@@ -793,6 +794,7 @@ class DurableCatalogDisplay:
         self._key = key
         self._value = self._checked_at = self._last_attempt = None
         self._pending = None
+        self._missing_proofs = 0
         self._full_requested = False
         self._error = self._storage_error = None
         self._cached = False
@@ -821,7 +823,8 @@ class DurableCatalogDisplay:
             'refreshing': refreshing, 'cached': self._cached,
             'stale': self._cached or expired or bool(message) or refreshing,
             'storage_error': self._storage_error,
-            'checked_recipe_count': len(self._value['items']) - len(self._pending or ()) if self._value is not None else 0,
+            'checked_recipe_count': len(self._value['items']) - len(self._pending or ()) - self._missing_proofs
+                                    if self._value is not None else 0,
         }
         return result
 
@@ -878,6 +881,11 @@ class DurableCatalogDisplay:
                         saved = catalog, verified['checked_at']
                 else:
                     saved = self._store.read(key)
+                    # Older versions persisted partial cluster results as last-success.
+                    if saved is not None and isinstance(self._loader, ClusterCatalogReader) and any(
+                            not row.get('available') and row.get('reason') == EVIDENCE_UNAVAILABLE
+                            for row in saved[0]['items']):
+                        saved = None
                 with self._lock:
                     if self._closed:
                         return self._snapshot(known_revision)
@@ -898,18 +906,19 @@ class DurableCatalogDisplay:
                     return self._snapshot(known_revision)
                 if self._epoch != epoch:
                     continue
-                # TTL only marks the snapshot stale; subsequent scans require an
-                # explicit refresh so ordinary reads do not repeatedly scan assets.
+                retry_missing = self._missing_proofs and self._clock() - self._last_attempt >= self._ttl
                 if refresh and not error:
                     self._full_requested = True
                 if (not error and not self._running and self._restoring is None
-                        and (self._full_requested or (self._value is None or self._pending is not None) and self._last_attempt is None)):
+                        and (self._full_requested or retry_missing
+                             or (self._value is None or self._pending is not None) and self._last_attempt is None)):
                     force = self._full_requested
                     pending = self._pending if not force and isinstance(self._loader, CatalogProcessLoader) else None
                     self._full_requested = False
                     self._running = True
                     self._last_attempt = self._clock()
-                    self._error = None
+                    if not self._missing_proofs:
+                        self._error = None
                     try:
                         threading.Thread(target=self._run_refresh, args=(epoch, key, context, pending, self._value, force),
                                          daemon=True, name='generation-catalog-display').start()
@@ -975,6 +984,11 @@ class DurableCatalogDisplay:
                 return
             self._value = value
             self._revision = uuid.uuid4().hex
+            self._missing_proofs = sum(row.get('validation_status') == 'temporarily_unavailable'
+                                       for row in value['items'])
+            if self._missing_proofs:
+                self._checked_at, self._cached, self._error = None, False, EVIDENCE_UNAVAILABLE
+                return
             if pending is None:
                 self._cached = reused_at is not None
                 self._checked_at = reused_at or datetime.now(timezone.utc).isoformat()
