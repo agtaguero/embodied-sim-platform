@@ -8,6 +8,10 @@ class ReplicaCacheStateError(ValueError):
     """The local replica cannot safely materialize a verified object revision."""
 
 
+class QualificationProfileError(ValueError):
+    """The trusted execution profile cannot qualify the requested model."""
+
+
 class ClusterExecutionError(RuntimeError):
     """A remote attempt could not satisfy its execution contract."""
 

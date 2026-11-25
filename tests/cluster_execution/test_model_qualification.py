@@ -692,6 +692,7 @@ def test_vla_key_preserves_receipt_when_algorithm_authorization_is_withdrawn(tmp
             conflict = client.post(url, headers=key)
             assert conflict.status_code == 409 and conflict.headers["Idempotency-Status"] == "terminal"
             assert client.post(url, headers={"Idempotency-Key": "other"}).status_code == 422
+            assert client.post(url).status_code == 422
             profile.qualification["vla"]["algorithms"].append("pi05-libero")
             assert client.post(url, headers=key).json()["id"] == original.json()["id"]
             assert len(models.list()) == 1

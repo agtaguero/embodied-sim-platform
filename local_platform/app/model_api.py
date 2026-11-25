@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from local_platform.runs.media_api import artifact_path
 from local_platform.native.serde import bounded_json, digest
-from local_platform.execution_errors import AttemptFenced, ReplicaCacheStateError
+from local_platform.execution_errors import AttemptFenced, QualificationProfileError, ReplicaCacheStateError
 from local_platform.cluster_execution.artifact_store.domain_files import DomainFileTooLarge
 
 
@@ -20,14 +20,20 @@ class NativeModelValidation(BaseModel):
 def mount_model_api(app, manager, robotwin_models, robocasa_models):
     native_registries = {"robotwin": robotwin_models, "robocasa": robocasa_models}
 
+    def submit_qualification(register, *args, idempotency_key, **parameters):
+        if idempotency_key is not None:
+            parameters["idempotency_key"] = idempotency_key
+        try:
+            return register(*args, **parameters)
+        except QualificationProfileError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
     @app.post("/api/native-models/{benchmark}/validate", status_code=202)
     def validate_native_model(benchmark: Literal["robotwin", "robocasa"], spec: NativeModelValidation,
                               idempotency_key: str | None = Header(None, min_length=1, max_length=128)):
         """Real forward validation of the fixed RoboTwin/RoboCasa model family."""
         registry = native_registries[benchmark]
-        if idempotency_key is None:
-            return registry.submit(name=spec.name)
-        return registry.submit(name=spec.name, idempotency_key=idempotency_key)
+        return submit_qualification(registry.submit, name=spec.name, idempotency_key=idempotency_key)
 
     @app.get("/api/models")
     def models():
@@ -45,9 +51,7 @@ def mount_model_api(app, manager, robotwin_models, robocasa_models):
 
     @app.post("/api/models/pretrained/{key}/validate", status_code=202)
     def validate_pretrained_model(key: str, idempotency_key: str | None = Header(None, min_length=1, max_length=128)):
-        if idempotency_key is None:
-            return manager.models.pretrained.submit(key)
-        return manager.models.pretrained.submit(key, idempotency_key=idempotency_key)
+        return submit_qualification(manager.models.pretrained.submit, key, idempotency_key=idempotency_key)
 
 
     @app.post("/api/models/{model_id}/cancel-validation")

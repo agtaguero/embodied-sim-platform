@@ -20,7 +20,7 @@ import uuid
 
 from local_platform.persistence.business_queue import notify_submission
 from local_platform.cluster_execution.models import AttemptFenced
-from local_platform.execution_errors import ReplicaCacheStateError, VersionReadUnavailable
+from local_platform.execution_errors import QualificationProfileError, ReplicaCacheStateError, VersionReadUnavailable
 from local_platform.read_cache import ReadCache
 
 
@@ -469,7 +469,7 @@ class ClusterModelQualifications:
                 if accepted:
                     raise HTTPException(409, "原资格请求已不符合当前执行配置",
                                         headers={"Idempotency-Status": "terminal"}) from exc
-            raise HTTPException(422, str(exc)) from exc
+            raise QualificationProfileError(str(exc)) from exc
         if kind == "vla":
             from local_platform.integration.native_profile import IO_PROFILE
             execution_profile, benchmark = IO_PROFILE, "libero"
