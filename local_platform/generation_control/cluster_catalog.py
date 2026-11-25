@@ -13,6 +13,7 @@ from local_platform.cluster_execution.runner import RemoteHandle, RemoteWorkerRu
 from local_platform.execution_errors import VersionReadUnavailable
 
 EVIDENCE_UNAVAILABLE = '暂时无法读取此配方的原生验收记录，请稍后重试'
+CATALOG_SOURCE_RETIRED = '上次目录检查已失效，等待新结果或手动刷新目录'
 
 
 def catalog_context(service):
@@ -60,15 +61,21 @@ class ClusterCatalogReader:
     def __call__(self, _config):
         return self.load(None, None)
 
-    def read_display(self, *, refresh):
-        return self.load(None, None, display_refresh=refresh)
+    def read_display(self, *, refresh, reuse_only=False):
+        try:
+            with self._reading():
+                return self._load(refresh, reuse_only=reuse_only)
+        except AttemptFenced as exc:
+            if not reuse_only:
+                raise
+            raise ClusterExecutionError(CATALOG_SOURCE_RETIRED) from exc
 
     def cancelled(self):
         return self.stopped.is_set() or self.service.stop.is_set()
 
-    def load(self, _context, _key, *, display_refresh=None):
+    def load(self, _context, _key):
         with self._reading():
-            return self._load(display_refresh)
+            return self._load(None)
 
     @contextmanager
     def _reading(self):
@@ -84,14 +91,16 @@ class ClusterCatalogReader:
                 self.condition.notify_all()
 
     @contextmanager
-    def _group_result(self, cluster, inspection, route, invocation, display_refresh):
+    def _group_result(self, cluster, inspection, route, invocation, display_refresh, *, reuse_only=False):
         probes = getattr(cluster, "display_probes", None) if display_refresh is not None else None
         if probes is not None and cluster.executor.configuration.immutable_input_identity(inspection) is not None:
             from .display import DISPLAY_SCAN_TIMEOUT_SECONDS
 
             args = ("generation_catalog", "generation.catalog", invocation)
             deadline = time.monotonic() + DISPLAY_SCAN_TIMEOUT_SECONDS
-            info, result = probes.observe(*args, route=route, start=True, refresh=display_refresh, max_age=0)
+            info, result = probes.observe(*args, route=route, start=not reuse_only, refresh=display_refresh, max_age=0)
+            if reuse_only and result is None:
+                raise ClusterExecutionError(CATALOG_SOURCE_RETIRED)
             reused_at = datetime.fromisoformat(info["checked_at"]) if result is not None else None
             while result is None:
                 if not info.get("refreshing"):
@@ -110,6 +119,8 @@ class ClusterCatalogReader:
             handle = RemoteHandle(probes.runner, attempt)
             yield result, reused_at, handle
             handle.assert_current(require_completed=True)
+        elif reuse_only:
+            raise ClusterExecutionError(CATALOG_SOURCE_RETIRED)
         else:
             checked = RemoteWorkerRunner(cluster).run("generation_catalog", "catalog-" + uuid.uuid4().hex,
                 "generation.catalog", invocation, route=route, cancelled=self.cancelled)
@@ -122,7 +133,7 @@ class ClusterCatalogReader:
                 finally:
                     checked.close()
 
-    def _load(self, display_refresh):
+    def _load(self, display_refresh, *, reuse_only=False):
         from local_platform.generation.catalog import recipe_definitions
         cluster = self.service.manager.cluster_execution
         groups, routes, items = defaultdict(list), {}, []
@@ -151,7 +162,8 @@ class ClusterCatalogReader:
             execution = cluster.executor.configuration.profiles[key[0]]
             inspection = cluster.profile_for('generation.catalog', route=route)
             invocation = {'recipe_ids': [row['id'] for row in declarations]}
-            with self._group_result(cluster, inspection, route, invocation, display_refresh) as (value, reused_at, handle):
+            with self._group_result(cluster, inspection, route, invocation, display_refresh,
+                                    reuse_only=reuse_only) as (value, reused_at, handle):
                 if reused_at is not None:
                     reused_checks.append(reused_at)
                 if value.get('cluster') != {'image_digest': inspection.image, 'profile_sha256': inspection.sha256}:

@@ -28,6 +28,7 @@ if __name__ == '__main__' and not __package__:
     __package__ = 'local_platform.generation_control'
 
 from local_platform.native.environment import allowed_environment
+from local_platform.execution_errors import AttemptFenced
 from local_platform.read_cache import ReadCache, file_stamp
 from local_platform.generation.catalog import get_catalog as _native_catalog_loader
 from local_platform.generation.catalog_snapshot import public_catalog
@@ -782,6 +783,7 @@ class DurableCatalogDisplay:
         self._verified = None
         self._missing_proofs = 0
         self._error = self._storage_error = None
+        self._explicit_refresh_error = None
         self._epoch = 0
         self._revision = uuid.uuid4().hex
         self._restoring = None
@@ -797,6 +799,7 @@ class DurableCatalogDisplay:
         self._missing_proofs = 0
         self._full_requested = False
         self._error = self._storage_error = None
+        self._explicit_refresh_error = None
         self._cached = False
         self._restoring = None
 
@@ -815,7 +818,7 @@ class DurableCatalogDisplay:
             result = deepcopy(self._value) if self._value is not None else {
                 'schema_version': 'generation-catalog.v1', 'items': [], 'coverage': []}
         result['catalog_revision'] = self._revision
-        message = '生成能力目录服务已停止' if self._closed else self._error
+        message = '生成能力目录服务已停止' if self._closed else self._explicit_refresh_error or self._error
         refreshing = (self._running or self._restoring is not None) and not self._closed
         result['catalog_status'] = {
             'state': 'error' if message else 'ready' if self._value is not None and self._pending is None else 'loading',
@@ -968,7 +971,11 @@ class DurableCatalogDisplay:
                         row.get('validation_status') == 'temporarily_unavailable' for row in prior['items']):
                     with self._lock:
                         reused_at = self._checked_at
-                    loaded = self._loader.reread_evidence(prior)
+                    try:
+                        loaded = self._loader.reread_evidence(prior)
+                    except AttemptFenced:
+                        loaded = self._loader.read_display(refresh=False, reuse_only=True)
+                        reused_at = loaded.get('reused_worker_checked_at')
                 else:
                     loaded = self._loader.read_display(refresh=force)
                     reused_at = loaded.get('reused_worker_checked_at')
@@ -985,6 +992,8 @@ class DurableCatalogDisplay:
             if not self._matches(epoch, key) or not matches:
                 return
             self._last_attempt = self._clock()
+            if force and isinstance(self._loader, ClusterCatalogReader):
+                self._explicit_refresh_error = error
             self._error = error
             if error is not None:
                 return

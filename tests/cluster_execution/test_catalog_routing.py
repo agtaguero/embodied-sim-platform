@@ -160,12 +160,126 @@ def test_partial_catalog_rechecks_worker_ownership_without_admitting_new_work(tm
             service.retired_scans.add(service.scan_ids[0])
         clock[0] = 11
         snapshot = settled(cache)
-        assert "superseded" in snapshot["catalog_status"]["error"]
+        assert snapshot["catalog_status"]["error"] == catalog.CATALOG_SOURCE_RETIRED
         assert not next(row for row in snapshot["items"] if row["id"] == "two")["available"]
         assert len(scans) == 2 and not (tmp_path / "display" / "last-success.json").exists()
         cache.read(refresh=True)
         assert all(row["available"] for row in settled(cache)["items"])
         assert len(scans) == 4
+    finally:
+        cache.close()
+
+
+@pytest.mark.parametrize("retire", ["replaced", "forgotten"])
+def test_partial_catalog_reuses_new_shared_receipts_without_admitting_work(tmp_path, monkeypatch, retire):
+    from local_platform.execution_errors import VersionReadUnavailable
+    from local_platform.generation_control.display import DurableCatalogDisplay
+    from tests.generation.test_generation_display import settled
+
+    service, scans = setup_catalog(tmp_path, monkeypatch)
+    reader = catalog.ClusterCatalogReader(service)
+    cluster = service.manager.cluster_execution
+    clock = [0.]
+    attempts, values, current, reads = {}, {}, {}, []
+    stamp = "2026-11-25T12:00:00+00:00"
+
+    def publish(profile, invocation, suffix):
+        attempt_id = profile.id + suffix
+        attempts[attempt_id] = {"scope": "generation_catalog", "envelope": {
+            "handler": "generation.catalog", "image_digest": profile.image}, "attempt_id": attempt_id}
+        values[attempt_id] = {"cluster": {"image_digest": profile.image, "profile_sha256": profile.sha256},
+            "worker_code_sha256": "shared-code", "catalog": {"items": [
+                {"id": name, "task_id": name, "benchmark_id": "libero", "method": "SOURCE_REPLAY",
+                 "identity_sha256": name + "-identity", "dependencies_ready": True}
+                for name in invocation["recipe_ids"]]}}
+        current[profile.id] = attempt_id
+
+    def observe(scope, handler, invocation, *, route, start, **_):
+        profile = cluster.profile_for(handler, route=route)
+        if profile.id not in current:
+            assert start
+            publish(profile, invocation, "-original")
+        reads.append(start)
+        attempt_id = current[profile.id]
+        return {"attempt_id": attempt_id, "checked_at": stamp}, values[attempt_id]
+
+    class Handle:
+        def __init__(self, _, attempt):
+            self.attempt_id = attempt["attempt_id"]
+
+        def assert_current(self, *, require_completed):
+            assert require_completed
+            if self.attempt_id not in current.values():
+                raise AttemptFenced("peer published a newer catalog attempt")
+
+    def evidence(_, recipe, identity):
+        if clock[0] == 0 and recipe == "two":
+            raise VersionReadUnavailable("temporary evidence read")
+        return {"identity_sha256": identity}
+
+    monkeypatch.setattr(catalog, "RemoteHandle", Handle)
+    monkeypatch.setattr("local_platform.generation.native_validation.service_evidence", evidence)
+    cluster.executor.configuration.immutable_input_identity = lambda _: "image-owned"
+    cluster.display_probes = SimpleNamespace(store=attempts, runner=None, observe=observe)
+    cache = DurableCatalogDisplay(reader, lambda: catalog.catalog_context(service), tmp_path / "display",
+                                  ttl_seconds=10, clock=lambda: clock[0])
+    try:
+        assert settled(cache)["catalog_status"]["error"] == catalog.EVIDENCE_UNAVAILABLE
+        if retire == "forgotten":
+            reader._partial_handles.clear()
+        first = cluster.executor.configuration.profiles["first"]
+        publish(first, {"recipe_ids": ["one", "two"]}, "-peer")
+        clock[0] = 11
+        recovered = settled(cache)
+        assert recovered["catalog_status"]["state"] == "ready"
+        assert recovered["catalog_status"]["checked_at"] == stamp
+        assert all(row["available"] for row in recovered["items"])
+        assert reads == [True, True, False, False] and not scans
+    finally:
+        cache.close()
+
+
+def test_partial_evidence_recovery_preserves_the_explicit_refresh_failure(tmp_path, monkeypatch):
+    from local_platform.execution_errors import VersionReadUnavailable
+    from local_platform.generation_control.display import DurableCatalogDisplay
+    from tests.generation.test_generation_display import settled
+
+    service, scans = setup_catalog(tmp_path, monkeypatch)
+    reader = catalog.ClusterCatalogReader(service)
+    clock, refresh_failed = [0.], [True]
+    stamp = "2026-11-25T12:00:00+00:00"
+    reason = "目标镜像目录扫描失败"
+    read_display = reader.read_display
+
+    def evidence(_, recipe, identity):
+        if clock[0] == 0 and recipe == "two":
+            raise VersionReadUnavailable("temporary fixed version read")
+        return {"identity_sha256": identity}
+
+    def read(*, refresh):
+        if refresh and refresh_failed[0]:
+            raise OSError(reason)
+        value = read_display(refresh=refresh)
+        return value if refresh else dict(value, reused_worker_checked_at=stamp)
+
+    monkeypatch.setattr("local_platform.generation.native_validation.service_evidence", evidence)
+    monkeypatch.setattr(reader, "read_display", read)
+    cache = DurableCatalogDisplay(reader, lambda: catalog.catalog_context(service), tmp_path / "display",
+                                  ttl_seconds=10, clock=lambda: clock[0])
+    try:
+        assert settled(cache)["catalog_status"]["checked_at"] is None
+        cache.read(refresh=True)
+        assert settled(cache)["catalog_status"]["error"] == reason
+        clock[0] = 11
+        recovered = settled(cache)
+        status = recovered["catalog_status"]
+        assert all(row["available"] for row in recovered["items"]) and len(scans) == 2
+        assert status["checked_at"] == stamp and status["cached"] and status["stale"]
+        assert status["state"] == "error" and status["error"] == reason
+        refresh_failed[0] = False
+        cache.read(refresh=True)
+        status = settled(cache)["catalog_status"]
+        assert status["state"] == "ready" and status["error"] is None and status["checked_at"] != stamp
     finally:
         cache.close()
 
