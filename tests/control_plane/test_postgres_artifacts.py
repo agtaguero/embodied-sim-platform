@@ -142,12 +142,23 @@ def test_export_probe_rechecks_its_published_version_after_a_read_error(objects,
         info, result = observe()
         assert result["lerobot_v3"]["available"] and info["checked_at"] == stamp
 
+    # Remove credentials only from this fixture's signer. A normal signed read
+    # after restoration must recover the same published version.
+    with monkeypatch.context() as signer:
+        signer.setattr(storage.client._request_signer, "_credentials", None)
+        for _ in range(2):
+            info, result = observe()
+            assert result is None and info["task_id"] == "completed" and info["attempt_id"] == "original"
+            assert "凭证" in info["error"] and not info["checked_at"] and not info["refreshing"]
+    info, result = observe()
+    assert info["task_id"] == "completed" and info["attempt_id"] == "original"
+    assert result["lerobot_v3"]["available"] and info["checked_at"] == stamp
+
 
 @pytest.mark.parametrize("max_age", [None, 300])
 def test_retired_export_check_is_replaced_once_even_while_fresh(monkeypatch, max_age):
     from datetime import datetime, timezone
     from types import SimpleNamespace
-    from botocore.exceptions import NoCredentialsError
     from local_platform.cluster_execution.display_probes import DisplayProbes
     from local_platform.execution_errors import AttemptFenced
 
@@ -167,9 +178,8 @@ def test_retired_export_check_is_replaced_once_even_while_fresh(monkeypatch, max
     def observe():
         return probes.observe("export", "dataset.export_capabilities", {}, route="export", start=True, max_age=max_age)
 
-    failure = AttemptFenced("superseded attempt")
     def read(*_):
-        raise failure
+        raise AttemptFenced("superseded attempt")
 
     monkeypatch.setattr(probes, "_result", read)
     monkeypatch.setattr(probes, "_latest", lambda *_: current)
@@ -177,12 +187,6 @@ def test_retired_export_check_is_replaced_once_even_while_fresh(monkeypatch, max
     for _ in range(2):
         status, result = observe()
         assert status["task_id"] == "replacement" and status["phase"] == "QUEUED" and result is None
-    assert admissions == ["first"]
-    failure = NoCredentialsError()
-    current.update(id="replacement", current_attempt_id="new-attempt", status="SUCCEEDED", published=True)
-    for _ in range(2):
-        status, result = observe()
-        assert status["task_id"] == "replacement" and "凭证" in status["error"] and result is None
     assert admissions == ["first"]
 
 
