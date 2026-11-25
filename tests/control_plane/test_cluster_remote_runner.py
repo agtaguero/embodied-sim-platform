@@ -150,7 +150,8 @@ def test_display_checks_age_only_mutable_or_unpublished_results(remote, monkeypa
             reader = ClusterCatalogReader(SimpleNamespace(stop=threading.Event()))
             cluster = SimpleNamespace(display_probes=probes, executor=SimpleNamespace(configuration=config))
             with pytest.raises(AttemptFenced):
-                with reader._group_result(cluster, profile, route, invocation, False) as (sealed, reused_at):
+                with reader._group_result(cluster, profile, route, invocation, False) as (sealed, reused_at, handle):
+                    assert handle.attempt_id == attempt["attempt_id"]
                     assert sealed["value"] == {"answer": 42}
                     assert reused_at.isoformat() == row["updated_at"]
                     attempt["cancelled_at"] = "2024-01-01T00:00:05+00:00"

@@ -32,12 +32,30 @@ def catalog_context(service):
             'evidence_index': evidence}
 
 
+def _catalog(items):
+    from local_platform.generation.catalog import ACTIVE_BENCHMARKS, manifest
+
+    coverage = []
+    for benchmark in ACTIVE_BENCHMARKS:
+        recipes = [row for row in items if row['benchmark_id'] == benchmark]
+        row = {'benchmark_id': benchmark, 'total_tasks': len(manifest(benchmark)['tasks']),
+               'remaining_reason': '目录仅用于展示；执行必须重新预检目标镜像和原生资格。'}
+        for key, method in [('script', 'SCRIPT_PLANNER'), ('policy', 'POLICY_ROLLOUT'),
+                            ('augmentation', 'DEMO_AUGMENT'), ('source_replay', 'SOURCE_REPLAY')]:
+            row['implemented_' + key + '_tasks'] = len({item['task_id'] for item in recipes if item['method'] == method})
+            row['validated_' + key + '_tasks'] = len({item['task_id'] for item in recipes
+                if item['method'] == method and item['available']})
+        coverage.append(row)
+    return {'schema_version': 'generation-catalog.v1', 'items': items, 'coverage': coverage}
+
+
 class ClusterCatalogReader:
     def __init__(self, service):
         self.service = service
         self.stopped = threading.Event()
         self.condition = threading.Condition()
         self.active = 0
+        self._partial_handles = {}
 
     def __call__(self, _config):
         return self.load(None, None)
@@ -49,12 +67,17 @@ class ClusterCatalogReader:
         return self.stopped.is_set() or self.service.stop.is_set()
 
     def load(self, _context, _key, *, display_refresh=None):
+        with self._reading():
+            return self._load(display_refresh)
+
+    @contextmanager
+    def _reading(self):
         with self.condition:
             if self.cancelled():
                 raise RuntimeError('Cloud catalog reader is closed')
             self.active += 1
         try:
-            return self._load(display_refresh)
+            yield
         finally:
             with self.condition:
                 self.active -= 1
@@ -85,13 +108,13 @@ class ClusterCatalogReader:
                     or envelope["image_digest"] != inspection.image):
                 raise AttemptFenced("Published catalog belongs to a different handler or image")
             handle = RemoteHandle(probes.runner, attempt)
-            yield result, reused_at
+            yield result, reused_at, handle
             handle.assert_current(require_completed=True)
         else:
             checked = RemoteWorkerRunner(cluster).run("generation_catalog", "catalog-" + uuid.uuid4().hex,
                 "generation.catalog", invocation, route=route, cancelled=self.cancelled)
             try:
-                yield checked.result, None
+                yield checked.result, None, checked.handle
                 checked.assert_current()
             finally:
                 try:
@@ -100,11 +123,11 @@ class ClusterCatalogReader:
                     checked.close()
 
     def _load(self, display_refresh):
-        from local_platform.generation.catalog import recipe_definitions, ACTIVE_BENCHMARKS, manifest
-        from local_platform.generation.native_validation import service_evidence
+        from local_platform.generation.catalog import recipe_definitions
         cluster = self.service.manager.cluster_execution
         groups, routes, items = defaultdict(list), {}, []
         reused_checks = []
+        partial_handles = {}
         for recipe, _ in recipe_definitions():
             route = 'generation.' + recipe['provider']
             try:
@@ -128,7 +151,7 @@ class ClusterCatalogReader:
             execution = cluster.executor.configuration.profiles[key[0]]
             inspection = cluster.profile_for('generation.catalog', route=route)
             invocation = {'recipe_ids': [row['id'] for row in declarations]}
-            with self._group_result(cluster, inspection, route, invocation, display_refresh) as (value, reused_at):
+            with self._group_result(cluster, inspection, route, invocation, display_refresh) as (value, reused_at, handle):
                 if reused_at is not None:
                     reused_checks.append(reused_at)
                 if value.get('cluster') != {'image_digest': inspection.image, 'profile_sha256': inspection.sha256}:
@@ -141,35 +164,63 @@ class ClusterCatalogReader:
                     identity = digest({'recipe_identity': recipe['identity_sha256'],
                         'image_digest': execution.image, 'profile_sha256': execution.sha256,
                         'worker_code_sha256': value['worker_code_sha256']})
-                    try:
-                        proof = service_evidence(self.service, recipe['id'], identity)
-                    except VersionReadUnavailable:
-                        if display_refresh is None:
-                            raise
-                        items.append({**recipe, 'identity_sha256': identity, 'validation_evidence': None,
-                                      'available': False,
-                                      'reason': EVIDENCE_UNAVAILABLE, 'validation_status': 'temporarily_unavailable'})
-                        continue
-                    admitted = bool(proof) and recipe.get('dependencies_ready') is True
-                    items.append({**recipe, 'identity_sha256': identity, 'validation_evidence': proof,
-                        'available': admitted, 'validation_status': 'validated' if admitted else 'unverified',
-                        'reason': '' if admitted else recipe.get('dependency_reason') or
-                                  '目标镜像尚无当前原生生成与官方导出验收，请执行实时预检'})
-        coverage = []
-        for benchmark in ACTIVE_BENCHMARKS:
-            recipes = [row for row in items if row['benchmark_id'] == benchmark]
-            row = {'benchmark_id': benchmark, 'total_tasks': len(manifest(benchmark)['tasks']),
-                   'remaining_reason': '目录仅用于展示；执行必须重新预检目标镜像和原生资格。'}
-            for key, method in [('script', 'SCRIPT_PLANNER'), ('policy', 'POLICY_ROLLOUT'),
-                                ('augmentation', 'DEMO_AUGMENT'), ('source_replay', 'SOURCE_REPLAY')]:
-                row['implemented_' + key + '_tasks'] = len({item['task_id'] for item in recipes if item['method'] == method})
-                row['validated_' + key + '_tasks'] = len({item['task_id'] for item in recipes
-                    if item['method'] == method and item['available']})
-            coverage.append(row)
-        catalog = {'schema_version': 'generation-catalog.v1', 'items': items, 'coverage': coverage}
+                    item = self._with_evidence(recipe, identity, display=display_refresh is not None)
+                    items.append(item)
+                    if item['validation_status'] == 'temporarily_unavailable':
+                        partial_handles[(item['id'], identity)] = handle
+        catalog = _catalog(items)
+        if display_refresh is not None:
+            with self.condition:
+                # Keep the attempt identity only. The verified result and its cache pin are closed.
+                self._partial_handles = partial_handles
         if reused_checks:
             catalog['reused_worker_checked_at'] = min(reused_checks).isoformat()
         return catalog
+
+    def _with_evidence(self, recipe, identity, *, display):
+        from local_platform.generation.native_validation import service_evidence
+
+        try:
+            proof = service_evidence(self.service, recipe['id'], identity)
+        except VersionReadUnavailable:
+            if not display:
+                raise
+            return {**recipe, 'identity_sha256': identity, 'validation_evidence': None, 'available': False,
+                    'reason': EVIDENCE_UNAVAILABLE, 'validation_status': 'temporarily_unavailable'}
+        admitted = bool(proof) and recipe.get('dependencies_ready') is True
+        return {**recipe, 'identity_sha256': identity, 'validation_evidence': proof, 'available': admitted,
+                'validation_status': 'validated' if admitted else 'unverified',
+                'reason': '' if admitted else recipe.get('dependency_reason') or
+                          '目标镜像尚无当前原生生成与官方导出验收，请执行实时预检'}
+
+    def reread_evidence(self, catalog):
+        """Retry only unreadable admissions against their original observed recipe identities."""
+        from local_platform.generation.acceptance import evidence_meets_minimum
+
+        items = []
+        with self._reading():
+            with self.condition:
+                handles = self._partial_handles
+            checked = {}
+            for item in catalog['items']:
+                if self.cancelled():
+                    raise RuntimeError('Cloud catalog read cancelled')
+                if item.get('validation_status') == 'temporarily_unavailable':
+                    handle = handles.get((item['id'], item['identity_sha256']))
+                    if handle is None:
+                        raise AttemptFenced('Missing source attempt for catalog evidence')
+                    if handle.attempt_id not in checked:
+                        handle.assert_current(require_completed=True)
+                        checked[handle.attempt_id] = handle
+                    item = self._with_evidence(item, item['identity_sha256'], display=True)
+                    proof = item['validation_evidence'] or {}
+                    item['validation_evidence_verified'] = bool(
+                        proof.get('identity_sha256') == item['identity_sha256'] and
+                        evidence_meets_minimum(proof, official_mimicgen=item.get('method') == 'DEMO_AUGMENT'))
+                items.append(item)
+            for handle in checked.values():
+                handle.assert_current(require_completed=True)
+            return _catalog(items)
 
     def stop(self):
         self.stopped.set()

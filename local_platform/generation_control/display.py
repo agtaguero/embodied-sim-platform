@@ -819,7 +819,7 @@ class DurableCatalogDisplay:
         refreshing = (self._running or self._restoring is not None) and not self._closed
         result['catalog_status'] = {
             'state': 'error' if message else 'ready' if self._value is not None and self._pending is None else 'loading',
-            'checked_at': self._checked_at, 'error': message,
+            'checked_at': None if self._missing_proofs else self._checked_at, 'error': message,
             'refreshing': refreshing, 'cached': self._cached,
             'stale': self._cached or expired or bool(message) or refreshing,
             'storage_error': self._storage_error,
@@ -964,8 +964,14 @@ class DurableCatalogDisplay:
             elif isinstance(self._loader, CatalogProcessLoader):
                 loaded = self._loader.load(deepcopy(context), key)
             elif isinstance(self._loader, ClusterCatalogReader):
-                loaded = self._loader.read_display(refresh=force)
-                reused_at = loaded.get('reused_worker_checked_at')
+                if not force and prior is not None and any(
+                        row.get('validation_status') == 'temporarily_unavailable' for row in prior['items']):
+                    with self._lock:
+                        reused_at = self._checked_at
+                    loaded = self._loader.reread_evidence(prior)
+                else:
+                    loaded = self._loader.read_display(refresh=force)
+                    reused_at = loaded.get('reused_worker_checked_at')
             else:
                 loaded = self._loader(deepcopy(context['config']))
             value, error = projection(loaded), None
@@ -986,8 +992,11 @@ class DurableCatalogDisplay:
             self._revision = uuid.uuid4().hex
             self._missing_proofs = sum(row.get('validation_status') == 'temporarily_unavailable'
                                        for row in value['items'])
+            self._storage_error = None
             if self._missing_proofs:
-                self._checked_at, self._cached, self._error = None, False, EVIDENCE_UNAVAILABLE
+                # Keep the original scan time for later proof recovery. Partial rows are never persisted.
+                self._checked_at = reused_at or datetime.now(timezone.utc).isoformat()
+                self._cached, self._error = reused_at is not None, EVIDENCE_UNAVAILABLE
                 return
             if pending is None:
                 self._cached = reused_at is not None
@@ -1004,7 +1013,6 @@ class DurableCatalogDisplay:
             if 'recipe_evidence' in context:
                 self._verified = dict(key=key, recipe_evidence=context['recipe_evidence'], catalog=value,
                                       checked_at=checked_at, attempted=None if self._cached else self._last_attempt)
-            self._storage_error = None
 
         def publish(replace):
             # Recheck after potentially slow preparation/fsync. Invalidation or

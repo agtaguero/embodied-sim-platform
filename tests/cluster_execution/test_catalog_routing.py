@@ -37,9 +37,13 @@ def setup_catalog(tmp_path, monkeypatch, *, changed=False):
             from tests.cluster_execution.sealed_result import worker_result
             pin = (tmp_path / "catalog-reader").open("ab")
             service.held_pins.append(pin)
+            def assert_current(**_):
+                if identifier in service.retired_scans:
+                    raise AttemptFenced("catalog scan was superseded")
+            service.scan_ids.append(identifier)
             return worker_result(value, pin=pin, handle=SimpleNamespace(
-                assert_current=lambda **_: None, cleanup_inputs=lambda: None))
-    service.held_pins = []
+                attempt_id=identifier, assert_current=assert_current, cleanup_inputs=lambda: None))
+    service.held_pins, service.scan_ids, service.retired_scans = [], [], set()
     monkeypatch.setattr(catalog, 'RemoteWorkerRunner', Runner)
     return service, calls
 
@@ -63,7 +67,7 @@ def test_partial_catalog_recovers_on_normal_read_without_saving_a_false_success(
     from datetime import datetime, timezone
     from tests.generation.test_generation_display import settled
 
-    service, _ = setup_catalog(tmp_path, monkeypatch)
+    service, scans = setup_catalog(tmp_path, monkeypatch)
     clock = [0.]
     unavailable = {"two"}
     reads = []
@@ -92,11 +96,22 @@ def test_partial_catalog_recovers_on_normal_read_without_saving_a_false_success(
         for _ in range(3):
             assert not cache.read()["catalog_status"]["refreshing"]
         assert reads == before
+        original_scans = list(scans)
+        assert len(original_scans) == 2
+        for _ in range(2):
+            clock[0] += 11
+            current = settled(cache)
+            assert current["catalog_status"]["error"] and not (directory / "last-success.json").exists()
+            assert scans == original_scans
+        assert reads == before + ["two", "two"]
         unavailable.clear()
         clock[0] += 11
         recovered = settled(cache)
         assert all(r["available"] for r in recovered["items"])
         assert recovered["catalog_status"]["state"] == "ready"
+        assert reads == before + ["two", "two", "two"] and scans == original_scans
+        assert recovered["catalog_status"]["cached"]
+        assert recovered["coverage"][0]["validated_source_replay_tasks"] == 3
         assert (directory / "last-success.json").is_file()
     finally:
         cache.close()
@@ -118,6 +133,83 @@ def test_partial_catalog_recovers_on_normal_read_without_saving_a_false_success(
         assert len(reads) > len(before)
     finally:
         previous.close()
+
+
+@pytest.mark.parametrize("retire", ["before", "during"])
+def test_partial_catalog_rechecks_worker_ownership_without_admitting_new_work(tmp_path, monkeypatch, retire):
+    from local_platform.execution_errors import VersionReadUnavailable
+    from local_platform.generation_control.display import DurableCatalogDisplay
+    from tests.generation.test_generation_display import settled
+
+    service, scans = setup_catalog(tmp_path, monkeypatch)
+    clock = [0.]
+    def evidence(_, recipe, identity):
+        if recipe == "two":
+            if clock[0] == 0:
+                raise VersionReadUnavailable("fixture unavailable fixed version")
+            if retire == "during":
+                service.retired_scans.add(service.scan_ids[0])
+        return {"identity_sha256": identity}
+
+    monkeypatch.setattr("local_platform.generation.native_validation.service_evidence", evidence)
+    cache = DurableCatalogDisplay(catalog.ClusterCatalogReader(service), lambda: catalog.catalog_context(service),
+                                 tmp_path / "display", ttl_seconds=10, clock=lambda: clock[0])
+    try:
+        assert settled(cache)["catalog_status"]["error"] == catalog.EVIDENCE_UNAVAILABLE
+        if retire == "before":
+            service.retired_scans.add(service.scan_ids[0])
+        clock[0] = 11
+        snapshot = settled(cache)
+        assert "superseded" in snapshot["catalog_status"]["error"]
+        assert not next(row for row in snapshot["items"] if row["id"] == "two")["available"]
+        assert len(scans) == 2 and not (tmp_path / "display" / "last-success.json").exists()
+        cache.read(refresh=True)
+        assert all(row["available"] for row in settled(cache)["items"])
+        assert len(scans) == 4
+    finally:
+        cache.close()
+
+
+def test_new_partial_catalog_reports_its_own_evidence_and_storage_state(tmp_path, monkeypatch):
+    from local_platform.execution_errors import VersionReadUnavailable
+    from local_platform.generation_control.display import DurableCatalogDisplay
+    from tests.generation.test_generation_display import settled
+
+    service, _ = setup_catalog(tmp_path, monkeypatch)
+    unavailable = set()
+    def evidence(_, recipe, identity):
+        if recipe in unavailable:
+            raise VersionReadUnavailable("fixture retained version temporarily unavailable")
+        return {"identity_sha256": identity}
+
+    monkeypatch.setattr("local_platform.generation.native_validation.service_evidence", evidence)
+    reader = catalog.ClusterCatalogReader(service)
+    read_display = reader.read_display
+    stamp = "2025-01-12T12:00:00+00:00"
+    clock = [0.]
+    def reused(*, refresh):
+        return {**read_display(refresh=refresh), "reused_worker_checked_at": stamp}
+
+    monkeypatch.setattr(reader, "read_display", reused)
+    cache = DurableCatalogDisplay(reader, lambda: catalog.catalog_context(service), tmp_path / "display",
+                                 ttl_seconds=10, clock=lambda: clock[0])
+    try:
+        def full(*args, **kwargs):
+            raise OSError("prior snapshot could not be saved")
+        monkeypatch.setattr(cache._store, "write", full)
+        assert settled(cache)["catalog_status"]["storage_error"] == "prior snapshot could not be saved"
+        unavailable.add("two")
+        cache.read(refresh=True)
+        status = settled(cache)["catalog_status"]
+        assert status["checked_at"] is None and status["error"] == catalog.EVIDENCE_UNAVAILABLE
+        assert status["storage_error"] is None and status["cached"]
+        unavailable.clear()
+        clock[0] = 11
+        recovered = settled(cache)["catalog_status"]
+        assert recovered["state"] == "ready" and recovered["cached"] and recovered["checked_at"] == stamp
+        assert recovered["storage_error"] == "prior snapshot could not be saved"
+    finally:
+        cache.close()
 
 
 def test_catalog_rejects_changed_image_result(tmp_path, monkeypatch):
