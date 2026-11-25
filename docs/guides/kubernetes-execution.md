@@ -551,6 +551,23 @@ API 收到的预期身份须与所连接的库一致，否则在业务执行前�
 `revoke --issuer <发行方> --email <受邀邮箱>` 撤销该主体后续访问。
 `workbench_access_events` 记录主体摘要、项目、受控操作、方法和状态码。
 
+仅需验收登录时，先在邀请目录应用 schema 24。管理员核对目录实例、唯一受邀邮箱与已验证的回调，
+在可信主机使用下列子命令。回调文件由可信登录代理在验证后写入属主专用目录；目录和普通文件均须
+属于执行该命令的操作账号，仅属主可访问，
+只含 `project`、`issuer`、`verified_email`、`subject`；脱敏运维回执供核对，不能代替绑定输入。
+
+```bash
+python -m local_platform.identity.directory --credential-file <管理员连接文件> bind-session-only \
+  --authority <邀请目录实例UUID> --project <项目> --issuer <发行方> \
+  --email <已核实的受邀邮箱> --verified-callback-file <私有回调记录文件>
+```
+
+该命令将唯一主体、单个项目和 `session_only` 成员权限与审计事件在同一事务登记；重复执行保留原记录，
+身份、项目或既有权限冲突时终止。该成员可 GET `/api/auth/session` 和从项目同源 POST
+`/api/auth/logout`。首页、静态文件和所有业务路由都在转发前拒绝。OAuth2 Proxy 仍负责销毁登录会话。
+旧网关回退时只能读到普通成员；保留已升级目录与审计记录。需要撤回该绑定时使用上述 `revoke`，
+下一次成员检查将拒绝访问。普通 `invite` 不会将已绑定的仅会话成员升级。
+
 运行 `python -m local_platform.identity.gateway --config <项目配置> --socket <私有目录/gateway.sock>`。
 为专属 OAuth2 Proxy 配置该 Unix socket 上游、固定 OIDC issuer、TLS、授权码
 PKCE S256、nonce 校验和每个允许的精确回调 URI。保留受信任的身份头替换、

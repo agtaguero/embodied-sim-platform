@@ -297,6 +297,23 @@ def membership(credential, issuer, subject, email):
     return (rows[0][0] if rows else None), {project for _, project in rows}
 
 
+def project_access(credential, issuer, subject, email):
+    from psycopg.errors import UndefinedFunction
+
+    try:
+        with active_directory(credential) as db:
+            rows = db.execute(
+                "SELECT account_id,project_id,access_mode FROM resolve_workbench_access(%s,%s,%s)",
+                (issuer, subject, email),
+            ).fetchall()
+    except UndefinedFunction:
+        # An older directory can grant ordinary membership only. After migration
+        # its legacy resolver continues to exclude every session-only membership.
+        account, projects = membership(credential, issuer, subject, email)
+        return account, dict.fromkeys(projects, "member")
+    return (rows[0][0] if rows else None), {project: mode for _, project, mode in rows}
+
+
 def audit(credential, actor_hash, account, project, method, operation, status, request_id=None):
     with active_directory(credential) as db:
         if request_id is not None:
@@ -390,7 +407,8 @@ def create_gateway(configuration):
         subject, email = subjects[0], emails[0]
         actor_hash = sha256((issuer + "\0" + subject).encode()).hexdigest()
         directory = app.state.directory
-        account, member_of = await run_in_threadpool(membership, directory, issuer, subject, email)
+        account, member_of = await run_in_threadpool(project_access, directory, issuer, subject, email)
+        mode = member_of.get(project.id)
         method = request.method
         receipt = None
 
@@ -406,13 +424,13 @@ def create_gateway(configuration):
                 # Only the audit is retried. Its terminal event is unique even after a lost commit reply.
                 await run_in_threadpool(audit, *args)
 
-        if project.id not in member_of:
+        if mode not in {"member", "session_only"}:
             await record("project-access", 403)
             if method == "GET" and not path:
                 choices = " ".join(
                     f'<a href="{escape(p.origin, quote=True)}">{escape(p.name)}</a>'
                     for p in projects.values()
-                    if p.id in member_of
+                    if member_of.get(p.id) == "member"
                 )
                 return HTMLResponse(
                     '<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
@@ -425,18 +443,25 @@ def create_gateway(configuration):
             await record("origin-check", 403)
             raise HTTPException(403, "请从本项目的 HTTPS 工作台提交操作")
         if path == "api/auth/session" and method == "GET":
-            return {
+            if mode == "session_only":
+                await record("session-only-session", 200)
+            return JSONResponse({
                 "authenticated": True,
                 "mode": "oidc",
+                **({"access_mode": "session_only"} if mode == "session_only" else {}),
                 "project": project.id,
-                "can_register_resources": can_register_resources,
+                "can_register_resources": mode == "member" and can_register_resources,
                 "projects": [
-                    {"id": p.id, "name": p.name, "origin": p.origin} for p in projects.values() if p.id in member_of
+                    {"id": p.id, "name": p.name, "origin": p.origin} for p in projects.values()
+                    if p.id == project.id or (mode == "member" and member_of.get(p.id) == "member")
                 ],
-            }
+            }, headers={"Cache-Control": "private, no-store"})
         if path == "api/auth/logout" and method == "POST":
             await record("logout", 200)
             return {"authenticated": False, "redirect": "/oauth2/sign_out?rd=%2Fsigned-out"}
+        if mode == "session_only":
+            await record("session-only-denied", 403)
+            raise HTTPException(403, "当前项目成员仅可检查登录会话和退出")
         path = "/" + path
         if (
             not re.fullmatch(r"/[a-zA-Z0-9_./:-]*", path)

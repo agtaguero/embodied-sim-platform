@@ -1,8 +1,13 @@
 """Database privileges and administrator-issued project memberships."""
 
 from contextlib import closing
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import stat
 
-from psycopg import sql
+from psycopg import Error, sql
 from psycopg.errors import UniqueViolation
 
 from local_platform.persistence.postgres import connect, require_schema
@@ -14,6 +19,7 @@ def grant_gateway(credential, role):
         for privilege in (
             "USAGE ON SCHEMA sim_platform",
             "EXECUTE ON FUNCTION resolve_workbench_invite(text,text,text)",
+            "EXECUTE ON FUNCTION resolve_workbench_access(text,text,text)",
             "INSERT(subject_sha256,account_id,project_id,method,operation,status) ON workbench_access_events",
             "USAGE ON SEQUENCE workbench_access_events_id_seq",
             "SELECT(singleton,state),UPDATE(singleton) ON domain_authority",
@@ -34,15 +40,83 @@ def invite(credential, issuer, email, projects):
             if error.diag.constraint_name != "invited_accounts_active_subject":
                 raise
             raise ValueError("This issuer subject already has an active invitation under another mailbox") from None
+        if db.execute("SELECT 1 FROM invited_project_members WHERE account_id=%s AND access_mode='session_only'",
+                      (account,)).fetchone():
+            raise ValueError("A session-only binding cannot be replaced by an ordinary invitation")
         db.execute("DELETE FROM invited_project_members WHERE account_id=%s", (account,))
         for project in sorted(set(projects)):
             db.execute("INSERT INTO invited_project_members VALUES(%s,%s)", (account, project))
         return account
 
 
+def _read_verified_callback(path):
+    path = Path(path)
+    folder = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        parent = os.fstat(folder)
+        if parent.st_uid != os.geteuid() or parent.st_mode & 0o077:
+            raise ValueError("Expected the operator's private callback directory")
+        fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(fd)
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
+                    or info.st_mode & 0o077 or info.st_size > 8192):
+                raise ValueError("Expected a private verified callback file")
+            return json.loads(stream.read(8193))
+    finally:
+        os.close(folder)
+
+
+def bind_session_only(credential, *, authority, issuer, email, project, verified_callback):
+    """Consume the operator's private, verified callback observation without replaying OIDC."""
+    observed = _read_verified_callback(verified_callback)
+    if not isinstance(observed, dict):
+        raise ValueError("Expected one verified callback")
+    subject = observed.get("subject")
+    if (not isinstance(subject, str) or not 0 < len(subject) <= 512 or "\x00" in subject
+            or observed != dict(project=project, issuer=issuer, verified_email=email, subject=subject)):
+        raise ValueError("Verified callback does not match the authorized identity and project")
+    with connect(credential) as db, db.transaction():
+        require_schema(db)
+        target = db.execute("SELECT instance_id::text,state FROM domain_authority WHERE singleton FOR SHARE").fetchone()
+        if target != (str(authority), "ACTIVE"):
+            raise ValueError("Expected the selected active invitation directory")
+        try:
+            row = db.execute(
+                """INSERT INTO invited_accounts(issuer,email,subject) VALUES(%s,lower(%s),%s)
+                   ON CONFLICT(issuer,email) DO NOTHING RETURNING id""", (issuer, email, subject)
+            ).fetchone()
+        except UniqueViolation:
+            raise ValueError("Subject already has an active invitation") from None
+        if row is None:
+            existing = db.execute(
+                "SELECT id,active,subject FROM invited_accounts WHERE issuer=%s AND email=lower(%s) FOR UPDATE",
+                (issuer, email),
+            ).fetchone()
+            if not existing or existing[1:] != (True, subject):
+                raise ValueError("An existing invitation differs from the single authorized binding")
+            links = db.execute(
+                "SELECT project_id,access_mode FROM invited_project_members WHERE account_id=%s",
+                (existing[0],),
+            ).fetchall()
+            if links != [(project, "session_only")]:
+                raise ValueError("An existing invitation differs from the single authorized binding")
+            return existing[0]
+        account = row[0]
+        db.execute(
+            "INSERT INTO invited_project_members(account_id,project_id,access_mode) VALUES(%s,%s,'session_only')",
+            (account, project),
+        )
+        db.execute(
+            """INSERT INTO workbench_access_events(subject_sha256,account_id,project_id,method,operation,status)
+               VALUES(%s,%s,%s,'ADMIN','session-only-bind',201)""",
+            (sha256((issuer + "\0" + subject).encode()).hexdigest(), account, project),
+        )
+        return account
+
+
 def main():
     import argparse
-    from pathlib import Path
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--credential-file", type=Path, required=True)
@@ -53,6 +127,12 @@ def main():
     members.add_argument("--issuer", required=True)
     members.add_argument("--email", required=True)
     members.add_argument("--project", action="append", required=True)
+    binding = commands.add_parser("bind-session-only")
+    binding.add_argument("--authority", required=True)
+    binding.add_argument("--issuer", required=True)
+    binding.add_argument("--email", required=True)
+    binding.add_argument("--project", required=True)
+    binding.add_argument("--verified-callback-file", type=Path, required=True)
     revoke = commands.add_parser("revoke")
     revoke.add_argument("--issuer", required=True)
     revoke.add_argument("--email", required=True)
@@ -61,6 +141,14 @@ def main():
         grant_gateway(args.credential_file, args.role)
     elif args.command == "invite":
         invite(args.credential_file, args.issuer, args.email, args.project)
+    elif args.command == "bind-session-only":
+        try:
+            bind_session_only(args.credential_file, authority=args.authority, issuer=args.issuer,
+                              email=args.email, project=args.project, verified_callback=args.verified_callback_file)
+        except (Error, OSError, ValueError, RuntimeError) as error:
+            # Database diagnostics can contain a row or identity. Only the error class is safe to print.
+            parser.exit(1, f"Session-only binding rejected ({type(error).__name__}).\n")
+        print("Session-only binding verified.")
     else:
         with connect(args.credential_file) as db:
             db.execute(
