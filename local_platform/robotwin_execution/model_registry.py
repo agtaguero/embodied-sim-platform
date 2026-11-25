@@ -10,6 +10,7 @@ not a completed native policy episode or a benchmark score.
 from __future__ import annotations
 
 from local_platform.persistence.business_queue import notify_submission
+from local_platform.models.control import local_qualification_request
 from local_platform.native.source_identity import execution_sources
 import argparse
 import numpy as np
@@ -190,7 +191,7 @@ class RoboTwinModelRegistry(NativeModelRegistry):
             raise _http(422, "模型名称需要 1–120 字符")
         if self.stop.is_set():
             raise _http(409, "资格服务正在停止")
-        with self.models.local_qualification_request("robotwin", idempotency_key, name) as (previous, remember):
+        with local_qualification_request(self.models, "robotwin", idempotency_key, name) as (previous, remember):
             if previous is not None:
                 return previous
             for model in self.models.list():

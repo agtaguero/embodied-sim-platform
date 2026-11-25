@@ -1,5 +1,6 @@
 """Supervised registration for the three fixed public checkpoints, without ML imports."""
 from local_platform.persistence.business_queue import notify_submission
+from local_platform.models.control import local_qualification_request
 import json
 import queue
 import subprocess
@@ -93,7 +94,7 @@ class PretrainedControl:
             raise HTTPException(404, "未知公开模型")
         if self.stop.is_set():
             raise HTTPException(409, "模型验证服务正在停止")
-        with self.models.local_qualification_request("vla", idempotency_key, key) as (previous, remember):
+        with local_qualification_request(self.models, "vla", idempotency_key, key) as (previous, remember):
             if previous is not None:
                 return previous
             for model in self.models.list():

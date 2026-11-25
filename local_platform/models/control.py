@@ -17,6 +17,40 @@ from local_platform.persistence.domain import connect_domain, local_statement
 from local_platform.native.serde import canonical, digest, bounded_json
 
 
+@contextmanager
+def local_qualification_request(models, family, key, parameters):
+    """Bind a workstation submission to its registration in the same transaction."""
+    if key is None:
+        with models.lock:
+            yield None, lambda model: model
+        return
+    key_sha = digest([family, key])
+    request_sha = digest(["workstation", family, parameters])
+    with models.lock, models.db:
+        if not models.db.in_transaction:
+            models.db.execute("BEGIN IMMEDIATE")
+        row = models.db.execute("SELECT request_sha256,model_id,qualification_round FROM qualification_requests "
+                              "WHERE key_sha256=?", (key_sha,)).fetchone()
+        previous = None
+        if row is not None:
+            previous = models._get("models", row[1])
+            if (row[0] != request_sha or row[2] != previous.get("qualification_round", 1)
+                    or previous.get("cluster_model_kind")):
+                raise HTTPException(409, "资格请求的参数或执行配置已改变",
+                                    headers={"Idempotency-Status": "terminal"})
+
+        def remember(model):
+            models.db.execute("INSERT INTO qualification_requests(key_sha256,request_sha256,model_id,qualification_round) "
+                            "VALUES(?,?,?,?)", (key_sha, request_sha, model["id"], model.get("qualification_round", 1)))
+            return model
+
+        if previous is None:
+            yield None, remember
+            return
+    # Native ready views check their current evidence without holding the receipt writer.
+    yield models._model_view(previous), None
+
+
 class ModelControl:
     def __init__(self, directory: Path, terminate, compute_lock):
         self.directory, self.terminate = directory, terminate
@@ -45,39 +79,6 @@ class ModelControl:
         with self.lock, self.db:
             self.db.execute(f"INSERT INTO {table} VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload", (item["id"], canonical(item)))
         return item
-
-    @contextmanager
-    def local_qualification_request(self, family, key, parameters):
-        """Bind a workstation submission to its registration in the same transaction."""
-        if key is None:
-            with self.lock:
-                yield None, lambda model: model
-            return
-        key_sha = digest([family, key])
-        request_sha = digest(["workstation", family, parameters])
-        with self.lock, self.db:
-            if not self.db.in_transaction:
-                self.db.execute("BEGIN IMMEDIATE")
-            row = self.db.execute("SELECT request_sha256,model_id,qualification_round FROM qualification_requests "
-                                  "WHERE key_sha256=?", (key_sha,)).fetchone()
-            previous = None
-            if row is not None:
-                previous = self._get("models", row[1])
-                if (row[0] != request_sha or row[2] != previous.get("qualification_round", 1)
-                        or previous.get("cluster_model_kind")):
-                    raise HTTPException(409, "资格请求的参数或执行配置已改变",
-                                        headers={"Idempotency-Status": "terminal"})
-
-            def remember(model):
-                self.db.execute("INSERT INTO qualification_requests(key_sha256,request_sha256,model_id,qualification_round) "
-                                "VALUES(?,?,?,?)", (key_sha, request_sha, model["id"], model.get("qualification_round", 1)))
-                return model
-
-            if previous is None:
-                yield None, remember
-                return
-        # Native ready views check their current evidence without holding the receipt writer.
-        yield self._model_view(previous), None
 
     def _get(self, table, identifier):
         assert table == "models"

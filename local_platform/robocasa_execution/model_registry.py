@@ -10,6 +10,7 @@ established model-registry lifecycle without changing RoboTwin qualification.
 from __future__ import annotations
 
 from local_platform.persistence.business_queue import notify_submission
+from local_platform.models.control import local_qualification_request
 from local_platform.native.source_identity import execution_sources
 import argparse
 import json
@@ -334,7 +335,7 @@ class RoboCasaModelRegistry(NativeModelRegistry):
             raise _http(422, "模型名称需要 1–120 字符")
         if self.stop.is_set():
             raise _http(409, "资格服务正在停止")
-        with self.models.local_qualification_request("robocasa", idempotency_key, name) as (previous, remember):
+        with local_qualification_request(self.models, "robocasa", idempotency_key, name) as (previous, remember):
             if previous is not None:
                 return previous
             for old in self.models.list():

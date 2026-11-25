@@ -504,6 +504,30 @@ def test_oversize_retained_manifest_has_the_same_download_contract_as_a_local_fi
         assert response.status_code == 409 and "大小限制" in response.json()["detail"]
 
 
+@pytest.mark.parametrize("kind", ["vla", "robotwin", "robocasa"])
+def test_worker_registration_reaches_installation_checks_without_a_receipt_database(tmp_path, monkeypatch, kind):
+    from fastapi import HTTPException
+    from local_platform.robocasa_execution.model_registry import RoboCasaModelRegistry
+    from local_platform.robotwin_execution.model_registry import RoboTwinModelRegistry
+    from local_platform.vla import control as vla
+
+    def missing(*_):
+        raise ValueError("synthetic installation missing")
+
+    context = SimpleNamespace(output=tmp_path, runtime_root=Path(qualification.__file__).resolve().parents[2],
+                              envelope={"deadline_seconds": 60, "requirements": {"gpu_memory_mib": 24576}})
+    invocation = {"kind": kind, "model_id": "0123456789abcdef", "name": "fixture"}
+    if kind == "vla":
+        invocation.update(algorithm="pi05-libero", settings={"algorithms": ["pi05-libero"]})
+        monkeypatch.setattr(vla, "paths", missing)
+    else:
+        invocation["settings"] = {key: "fixture" for key in ("binding_path", "model_python", "native_python", "native_source")}
+        registry = RoboTwinModelRegistry if kind == "robotwin" else RoboCasaModelRegistry
+        monkeypatch.setattr(registry, "_config", missing)
+    with pytest.raises((ValueError, HTTPException), match="synthetic installation missing"):
+        qualification.run_qualification(invocation, context)
+
+
 @pytest.mark.parametrize("kind", ["robotwin", "robocasa"])
 def test_whole_pipeline_runs_once_inside_one_pod_and_exports_content_not_inode(tmp_path, monkeypatch, kind):
     from importlib import import_module
