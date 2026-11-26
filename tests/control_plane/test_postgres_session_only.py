@@ -187,12 +187,17 @@ def test_session_only_http_permissions_and_audit(active_invitation, tmp_path):
     app = gateway.create_gateway(config_path)
     project, other = config["projects"]
     outbound = []
+    catalog_item = "a" * 32
+    catalog = "/api/benchmark-resources/libero"
+    package = f"/api/resource-packages/res_{'b' * 32}/versions/ver_{'c' * 32}/export"
+    qualification = "/api/models/pretrained/pi05-libero/validate"
     denied = [
         ("GET", "/"), ("HEAD", "/"), ("GET", "/assets/main.js"), ("HEAD", "/assets/main.css"),
         ("GET", "/favicon.ico"), ("GET", "/api/overview"), ("GET", "/api/v2/tasks/" + str(uuid4())),
         ("POST", "/api/runs"), ("POST", "/api/v2/tasks/" + str(uuid4()) + "/cancel"),
         ("GET", "/api/resources"), ("POST", "/api/resources"), ("GET", "/api/resource-files/sample"),
         ("GET", "/api/datasets"), ("GET", "/api/auth/logout"), ("POST", "/api/auth/session"),
+        ("GET", f"{catalog}/asset/{catalog_item}"), ("GET", package), ("POST", qualification),
     ]
 
     def upstream(request):
@@ -237,6 +242,10 @@ def test_session_only_http_permissions_and_audit(active_invitation, tmp_path):
                 assert landing.status_code == 303 and landing.headers["location"] == "/"
                 allowed = [
                     ("GET", "/"), ("GET", "/assets/main.js"), ("GET", "/api/resources"),
+                    ("GET", f"{catalog}/asset/{catalog_item}"), ("GET", f"{catalog}/task/{catalog_item}"),
+                    ("GET", f"{catalog}/assets/{catalog_item}/bundle"),
+                    ("GET", f"{catalog}/tasks/{catalog_item}/previews"), ("GET", package),
+                    ("POST", qualification),
                     ("POST", "/api/libero-executions/exec-a/streams/stream-b/execute"),
                     ("GET", "/api/runs/run-a/logs"), ("POST", "/api/generations"),
                     ("GET", "/api/datasets/dataset-a/episodes/episode-a/frame"),
@@ -245,7 +254,12 @@ def test_session_only_http_permissions_and_audit(active_invitation, tmp_path):
                 for method, path in allowed:
                     assert (await api.request(method, path, headers=normal | {"origin": project["origin"]})).status_code == 200
                 for method, path in (("PUT", "/api/settings"), ("POST", "/api/v2/tasks"),
-                                     ("POST", "/api/capture-sessions"), ("GET", "/api/v2/artifacts/a/revisions/1")):
+                                     ("POST", "/api/capture-sessions"), ("GET", "/api/v2/artifacts/a/revisions/1"),
+                                     ("GET", f"{catalog}/task-packs/{catalog_item}"), ("GET", f"{catalog}/asset/bad-id"),
+                                     ("POST", f"{catalog}/tasks/{catalog_item}/previews"),
+                                     ("POST", "/api/resource-packages/import"),
+                                     ("POST", "/api/models/pretrained/other/validate"),
+                                     ("POST", "/api/native-models/libero/validate")):
                     assert (await api.request(method, path, headers=normal | {"origin": project["origin"]})).status_code == 403
                 assert outbound == allowed
 
