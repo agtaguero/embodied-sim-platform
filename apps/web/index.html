@@ -6,6 +6,24 @@
     <meta name="theme-color" content="#fcfcfd" />
     <meta name="description" content="具身仿真工作台：资产与场景、模型评测与数据合成。" />
     <title>SimLab 仿真工作台</title>
+    <style>
+      .workbench-startup {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        margin: 0;
+        padding: 1rem;
+        background: var(--bg, #fcfcfd);
+        color: var(--text-muted, #51566a);
+        font:
+          1rem/1.5 system-ui,
+          sans-serif;
+      }
+    </style>
   </head>
-  <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
+  <body>
+    <div id="root"><p class="workbench-startup" role="status">正在加载 SimLab 工作台…</p></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>

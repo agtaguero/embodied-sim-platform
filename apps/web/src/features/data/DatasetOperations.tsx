@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Download, LoaderCircle } from 'lucide-react'
 import { api } from '../../shared/api'
+import TrainingExportDownload, { trainingExportReceipt, type TrainingExportReceipt } from './TrainingExportDownload'
 
 type ExportOptions = {
   hdf5_available: boolean
@@ -52,7 +53,7 @@ export function DatasetOperations({ id, onDeleted }: { id: string; onDeleted: ()
   const [observations, setObservations] = useState<string[]>([])
   const [low, setLow] = useState('')
   const [high, setHigh] = useState('')
-  const [download, setDownload] = useState('')
+  const [receipt, setReceipt] = useState<TrainingExportReceipt | null>(null)
   const [preview, setPreview] = useState<DeletionPreview | null>(null)
   const [confirmation, setConfirmation] = useState('')
   const [busy, setBusy] = useState(false)
@@ -87,12 +88,12 @@ export function DatasetOperations({ id, onDeleted }: { id: string; onDeleted: ()
     }
   }, [base, exportOpen])
   useEffect(() => {
-    setDownload('')
+    setReceipt(null)
   }, [format, action, observations, low, high])
   const exportData = async () => {
     setBusy(true)
     setError('')
-    setDownload('')
+    setReceipt(null)
     try {
       const bounds = (value: string) => {
         const parts = value.split(',').map((part) => part.trim())
@@ -100,7 +101,7 @@ export function DatasetOperations({ id, onDeleted }: { id: string; onDeleted: ()
           throw new Error('请填写逗号分隔的有限动作上下界')
         return parts.map(Number)
       }
-      const result = await api<{ download_url: string }>(`${base}/exports`, {
+      const result = await api<{ download_url: string; size_bytes?: number }>(`${base}/exports`, {
         method: 'POST',
         body: JSON.stringify({
           format,
@@ -109,7 +110,7 @@ export function DatasetOperations({ id, onDeleted }: { id: string; onDeleted: ()
             : {}),
         }),
       })
-      setDownload(result.download_url)
+      setReceipt(trainingExportReceipt(result, format))
     } catch (err) {
       setError(message(err))
     } finally {
@@ -295,14 +296,10 @@ export function DatasetOperations({ id, onDeleted }: { id: string; onDeleted: ()
               >
                 {busy ? <LoaderCircle size={14} className="spin" /> : <Download size={14} />}生成导出文件
               </button>
-              {download && (
-                <a className="button secondary" href={download}>
-                  {format === 'lerobot_v3' ? '下载 LeRobot v3 ZIP' : '下载 HDF5'}
-                </a>
-              )}
             </div>
           </>
         )}
+        {exportOpen && <TrainingExportDownload receipt={receipt} />}
       </details>
       <details>
         <summary>保留与删除</summary>

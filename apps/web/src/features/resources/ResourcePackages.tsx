@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Download, LoaderCircle, Package, Upload } from 'lucide-react'
 import { api, fetchApi } from '../../shared/api'
+import { downloadFilename } from '../../shared/downloads'
 import type { Resource } from './ResourceCenter'
 import './ResourcePackages.css'
 
@@ -46,20 +47,6 @@ async function responseError(response: Response): Promise<string> {
           ? value.detail.message
           : ''
   return detail || value?.message || value?.error || `资源包下载失败（HTTP ${response.status}）`
-}
-
-function downloadFilename(disposition: string | null, fallback: string): string {
-  const encoded = disposition?.match(/filename\*\s*=\s*UTF-8''([^;]+)/i)?.[1]
-  const plain = disposition?.match(/filename\s*=\s*(?:"([^"]*)"|([^;]+))/i)
-  let filename = plain?.[1] || plain?.[2] || fallback
-  if (encoded) {
-    try {
-      filename = decodeURIComponent(encoded.trim())
-    } catch {
-      filename = fallback
-    }
-  }
-  return filename.trim().replace(/[\\/\x00-\x1f\x7f]/g, '_') || fallback
 }
 
 export function ResourcePackageExport({ resource, busy, onBusy, showNotice }: TransferProps & { resource: Resource }) {
