@@ -73,6 +73,15 @@ def test_upgrade_binding_audit_and_gateway_rollback(empty_postgres_target, tmp_p
                 directory.invite(owner, ISSUER, EMAIL, ["team-a"])
             assert db.execute("SELECT account_id,operation,status FROM workbench_access_events").fetchall() == [
                 (account, "session-only-bind", 201)]
+            other_mailbox = "other-mailbox@example.test"
+            other_callback = tmp_path / "other-verified-callback.json"
+            other_callback.write_text(json.dumps(dict(issuer=ISSUER, verified_email=other_mailbox,
+                                                       subject="subject-one", project="team-b")))
+            other_callback.chmod(0o600)
+            with pytest.raises(ValueError, match="existing invitation"):
+                directory.bind_session_only(owner, **(inputs | dict(
+                    email=other_mailbox, project="team-b", verified_callback=other_callback)))
+            assert db.execute("SELECT count(*) FROM invited_accounts WHERE subject='subject-one'").fetchone() == (1,)
             with postgres.connect(limited) as gw:
                 assert not gw.execute("SELECT has_table_privilege(current_user,'invited_accounts','INSERT')").fetchone()[0]
             monkeypatch.setattr(sys, "argv", ["directory", "--credential-file", str(owner), "revoke",

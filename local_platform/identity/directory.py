@@ -82,13 +82,12 @@ def bind_session_only(credential, *, authority, issuer, email, project, verified
         target = db.execute("SELECT instance_id::text,state FROM domain_authority WHERE singleton FOR SHARE").fetchone()
         if target != (str(authority), "ACTIVE"):
             raise ValueError("Expected the selected active invitation directory")
-        try:
-            row = db.execute(
-                """INSERT INTO invited_accounts(issuer,email,subject) VALUES(%s,lower(%s),%s)
-                   ON CONFLICT(issuer,email) DO NOTHING RETURNING id""", (issuer, email, subject)
-            ).fetchone()
-        except UniqueViolation:
-            raise ValueError("Subject already has an active invitation") from None
+        # The same concurrent binding can encounter either unique index.
+        # On conflict, accept only the exact verified account and project below.
+        row = db.execute(
+            """INSERT INTO invited_accounts(issuer,email,subject) VALUES(%s,lower(%s),%s)
+               ON CONFLICT DO NOTHING RETURNING id""", (issuer, email, subject)
+        ).fetchone()
         if row is None:
             existing = db.execute(
                 "SELECT id,active,subject FROM invited_accounts WHERE issuer=%s AND email=lower(%s) FOR UPDATE",
