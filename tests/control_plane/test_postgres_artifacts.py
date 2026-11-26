@@ -232,7 +232,7 @@ def test_expired_mutable_export_repair_checks_current_dependencies_without_readi
     monkeypatch.setattr(probes, "_admit", admit)
     monkeypatch.setattr(probes, "_result", lambda *_: pytest.fail("the expired mutable result was read"))
     info, result = probes.observe("export", "dataset.export_capabilities", {}, route="export", start=True, max_age=300)
-    assert admissions == [("old", True)]
+    assert admissions == [("old", "repair-")]
     assert info["task_id"] == "new" and info["refreshing"] and result is None
 
 
@@ -309,6 +309,11 @@ def test_repeated_invalid_export_completion_bounds_replacement_across_replicas(c
     renewed = replies[0][0]["task_id"]
     assert renewed != next_id and replies[1][0]["task_id"] == renewed
     finished[renewed] = now.isoformat()
+    retired.add(renewed)
+    # A second missing version from the replacement must not start a Job per poll.
+    for client in (first, second):
+        info, result = read(client)
+        assert info["task_id"] == renewed and info["error"] and result is None
     manual = read(second, refresh=True)[0]["task_id"]
     assert tasks_created == [initial, replacement, next_id, renewed, manual]
 

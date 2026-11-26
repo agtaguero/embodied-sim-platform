@@ -69,7 +69,7 @@ class DisplayProbes:
                    ORDER BY created_at DESC,id DESC LIMIT 1""", (scope, prefix + "%")
             ).fetchone()
 
-    def _admit(self, scope, prefix, seen_id, handler, invocation, profile, repair=False):
+    def _admit(self, scope, prefix, seen_id, handler, invocation, profile, repair_marker=""):
         # Only duplicate requests for this display fingerprint share a lock. No
         # authority, task or queue row is held while the empty input is sealed.
         with connect(self.store.database.credential) as election, election.transaction():
@@ -78,7 +78,7 @@ class DisplayProbes:
             if current and (current["id"] != seen_id or current["status"] not in TERMINAL):
                 return current
             # Other replicas can recognize an automatic replacement after it finishes.
-            source = prefix + ("repair-" if repair else "") + uuid4().hex
+            source = prefix + repair_marker + uuid4().hex
             with BusinessQueue(self.store).reserve("task:" + scope, source,
                         queue_wait_seconds=profile.budget("queue_wait_seconds", None)):
                 self.runner.accept_object_task(scope, source, handler, invocation, profile, {})
@@ -114,13 +114,16 @@ class DisplayProbes:
             if error:
                 fixed_publication = False
         stale = expired and not fixed_publication
-        immediate_repair = failure == "retired" or (failure == "invalid" and not repair_task)
+        retired_repair = repair_task and task["source_id"].startswith(prefix + "repair-retired-")
+        immediate_repair = (failure == "retired" and not retired_repair) or (failure == "invalid" and not repair_task)
         if (start and failure != "unavailable" and
                 (task is None or task["status"] in TERMINAL and (refresh or stale or immediate_repair))):
             # An aged repair keeps the cooldown even when its old result was skipped.
-            repair = not refresh and (error is not None or bool(repair_task))
+            repair_marker = ""
+            if not refresh and (error is not None or repair_task):
+                repair_marker = "repair-retired-" if failure == "retired" or retired_repair else "repair-"
             task = self._admit(scope, prefix, task["id"] if task else None, handler, invocation, profile,
-                               repair)
+                               repair_marker)
             result, error, stale = None, None, False
         if not task:
             return {}, None
