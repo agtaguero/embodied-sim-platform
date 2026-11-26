@@ -6,14 +6,17 @@ const prefix = base.slice(0, base.indexOf("test('"))
   .replace('const context = {', 'const context = {Error, fetch:api, crypto:require("node:crypto").webcrypto,')
 vm.runInNewContext(prefix + '\nmodule.exports = {harness,nodes,text};', {require,module:holder,__dirname,setImmediate,AbortController,URLSearchParams,console,Error})
 const {harness,nodes,text} = holder.exports
-const create = () => {
+const create = (props = {}) => {
   const notices = []
-  const h = harness('DataImportPanel.tsx', {routeHash:'#/data/sources?action=import&return_to=%23%2Fdata%2Ftasks%3Fkind%3Dbatch%26batch_id%3Db1',showNotice:value=>notices.push(value)})
+  const h = harness('DataImportPanel.tsx', {routeHash:'#/data/sources?action=import&return_to=%23%2Fdata%2Ftasks%3Fkind%3Dbatch%26batch_id%3Db1',showNotice:value=>notices.push(value), ...props})
   return {h,notices}
 }
 const select = (h, file) => nodes(h.tree).find(n=>n?.type==='input').props.onChange({target:{files:file?[file]:[]}})
 const submit = h => nodes(h.tree).find(n=>n?.type==='button').props.onClick()
 const zip = {name:'demo.zip',size:1024}
+const trialId = 'import-' + 'b'.repeat(64)
+const trialLocation = '/api/dataset-imports/' + trialId
+const trialSession = (statusUrl) => Response.json({ access_mode: 'trial_dataset_import', trial_import_status_url: statusUrl })
 
 test('accepted import polls its durable identity after refresh and never posts again', async () => {
   const {h} = create()
@@ -129,4 +132,60 @@ test('an expired session on ZIP upload requests login instead of trapping the us
   assert.deepEqual(Array.from(h.events), ['sim-platform:auth-required'])
   assert.equal(notices.length,0)
   h.unmount()
+})
+
+for (const [status, detail] of [[409, '本次试用已有一次导入提交'], [422, '示范清单缺失'], [503, '写操作结果待确认']]) {
+  test(`trial HTTP ${status} opens its scoped receipt and retries only its status GET`, async () => {
+    const {h} = create({singleImportTrial:true})
+    assert.equal(h.requests[0].url, '/api/auth/session')
+    assert.equal(nodes(h.tree).find(n => n?.type === 'input').props.disabled, true)
+    h.requests[0].resolve(trialSession())
+    await h.flush()
+    select(h, zip)
+    submit(h)
+    const post = h.requests[1]
+    assert.equal(post.init.method, 'POST')
+    post.resolve(Response.json({ detail }, { status, headers: { Location: trialLocation } }))
+    await h.flush()
+    assert.equal(new URLSearchParams(h.hash.split('?')[1]).get('import_id'), trialId)
+    assert.equal(h.requests[2].url, trialLocation)
+    h.requests[2].resolve(Response.json({}, { status: 404 }))
+    await h.flush()
+    assert.ok(text(h.tree).includes(detail))
+    assert.match(text(h.tree), /暂未查到导入记录/)
+    assert.equal(nodes(h.tree).find(n => n?.type === 'input').props.disabled, true)
+    nodes(h.tree).find(n => n?.type === 'button' && n.props.children === '重新读取状态').props.onClick()
+    await h.flush()
+    assert.equal(h.requests[3].url, trialLocation)
+    h.requests[3].resolve(Response.json({ id: trialId, status: 'READY', dataset_id: 'dataset-trial' }))
+    await h.flush()
+    const params = new URLSearchParams(h.hash.split('?')[1])
+    assert.equal(params.get('dataset_id'), 'dataset-trial')
+    assert.equal(params.get('return_to'), '#/data/sources')
+    assert.deepEqual(Array.from(h.requests, r => r.init.method || 'GET'), ['GET', 'POST', 'GET', 'GET'])
+    h.unmount()
+  })
+}
+
+test('a trial reload after a lost upload response finds the receipt from the scoped session', async () => {
+  const {h} = create({singleImportTrial:true})
+  h.requests[0].resolve(trialSession())
+  await h.flush()
+  select(h, zip)
+  submit(h)
+  h.requests[1].reject(new TypeError('network failed'))
+  await h.flush()
+  assert.deepEqual(Array.from(h.requests, r => r.init.method || 'GET'), ['GET', 'POST', 'GET'])
+  assert.equal(h.requests[2].url, '/api/auth/session')
+  assert.equal(new URLSearchParams(h.hash.split('?')[1]).has('import_id'), false)
+
+  const saved = h.hash
+  h.unmount()
+  const {h: reload} = create({routeHash:saved, singleImportTrial:true})
+  reload.requests[0].resolve(trialSession(trialLocation))
+  await reload.flush()
+  assert.equal(new URLSearchParams(reload.hash.split('?')[1]).get('import_id'), trialId)
+  assert.equal(reload.requests[1].url, trialLocation)
+  assert.ok(reload.requests.every(r => r.init.method !== 'POST'))
+  reload.unmount()
 })

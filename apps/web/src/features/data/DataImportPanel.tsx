@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { fetchApi } from '../../shared/api'
+import { fetchApi, readJsonResponse } from '../../shared/api'
 import { LoaderCircle, Upload } from 'lucide-react'
 import type { GenerationNavigation } from '../generation/generation-navigation'
 import { dataReturnParams } from './data-workspace-state'
@@ -15,6 +15,12 @@ const importPhases: Record<string, string> = {
   CANCELLING: '正在取消',
 }
 
+function trialImportId(location: unknown) {
+  return typeof location === 'string'
+    ? /^\/api\/dataset-imports\/(import-[a-f0-9]{64})$/.exec(location)?.[1]
+    : undefined
+}
+
 export default function DataImportPanel({
   navigation,
   showNotice,
@@ -28,17 +34,49 @@ export default function DataImportPanel({
   const [file, setFile] = useState<File | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
+    [submissionError, setSubmissionError] = useState(''),
     [phase, setPhase] = useState(''),
-    [retry, setRetry] = useState(0)
+    [retry, setRetry] = useState(0),
+    [trialScope, setTrialScope] = useState<'checking' | 'ready' | 'error'>('checking')
   const request = useRef<AbortController | null>(null)
   const submissionKey = useRef('')
   const notice = useRef(showNotice)
   notice.current = showNotice
   const importId = route.params.get('import_id') || ''
+  const canChooseFile = !singleImportTrial || (!importId && trialScope === 'ready')
+  const canReadAgain = importId
+    ? !!error
+    : singleImportTrial && (trialScope === 'error' || (trialScope === 'ready' && !!submissionError))
   const returnTo = importId
     ? route.params.get('return_to') || workspaceHref('data', 'sources', { action: 'import' })
     : dataReturnParams(route).return_to
   useEffect(() => () => request.current?.abort(), [])
+  useEffect(() => {
+    if (!singleImportTrial || route.view !== 'sources' || importId) return
+    const controller = new AbortController()
+    setTrialScope('checking')
+    async function readTrialScope() {
+      try {
+        const response = await fetchApi('/api/auth/session', { signal: controller.signal })
+        const session = await readJsonResponse<{ access_mode?: string; trial_import_status_url?: string }>(response)
+        if (controller.signal.aborted) return
+        if (session.access_mode !== 'trial_dataset_import') throw new Error('当前试用已结束或已撤回。')
+        const original = trialImportId(session.trial_import_status_url)
+        if (session.trial_import_status_url !== undefined && !original) throw new Error('试用导入回执地址无效。')
+        if (original) {
+          navigateWorkspace('data', 'sources', { action: 'import', return_to: returnTo, import_id: original }, true)
+        } else {
+          setTrialScope('ready')
+        }
+      } catch (err) {
+        if (controller.signal.aborted) return
+        setTrialScope('error')
+        setError(err instanceof Error ? err.message : '读取试用导入回执失败')
+      }
+    }
+    void readTrialScope()
+    return () => controller.abort()
+  }, [importId, retry, returnTo, route.view, singleImportTrial])
   useEffect(() => {
     if (!importId) return
     if (!/^import-(?:[a-f0-9]{32}|[a-f0-9]{64})$/.test(importId)) {
@@ -52,9 +90,12 @@ export default function DataImportPanel({
     const poll = async () => {
       try {
         const response = await fetchApi('/api/dataset-imports/' + importId, { signal: controller.signal })
+        if (singleImportTrial && response.status === 404)
+          throw new Error('暂未查到导入记录。可重新读取状态，或向项目管理员提供导入编号。')
         const status = await response.json()
         if (controller.signal.aborted) return
         if (!response.ok || status.id !== importId) throw new Error(status.detail || '未读到该导入请求')
+        setSubmissionError('')
         if (status.status === 'FAILED') throw new Error(status.error || '示范导入失败')
         if (status.status === 'READY' && status.dataset_id) {
           setBusy(false)
@@ -65,7 +106,15 @@ export default function DataImportPanel({
               }`,
               true,
             )
-          navigateWorkspace('data', 'datasets', { return_to: returnTo, dataset_id: status.dataset_id })
+          navigateWorkspace(
+            'data',
+            'datasets',
+            {
+              return_to: singleImportTrial ? workspaceHref('data', 'sources') : returnTo,
+              dataset_id: status.dataset_id,
+            },
+            singleImportTrial,
+          )
           return
         }
         setPhase(importPhases[status.status] || String(status.status))
@@ -83,7 +132,9 @@ export default function DataImportPanel({
     }
   }, [importId, retry, returnTo, singleImportTrial])
   const select = (value?: File) => {
+    if (!canChooseFile) return
     setError('')
+    setSubmissionError('')
     setFile(null)
     if (!value) return
     if (!value.name.toLowerCase().endsWith('.zip')) {
@@ -99,11 +150,12 @@ export default function DataImportPanel({
     if (importId) navigateWorkspace('data', 'sources', { action: 'import', return_to: returnTo }, true)
   }
   const upload = async () => {
-    if (!file || request.current) return
+    if (!file || request.current || !canChooseFile) return
     const controller = new AbortController()
     request.current = controller
     setBusy(true)
     setError('')
+    setSubmissionError('')
     try {
       submissionKey.current ||= crypto.randomUUID()
       const response = await fetchApi('/api/datasets/import', {
@@ -116,15 +168,24 @@ export default function DataImportPanel({
         body: file,
         signal: controller.signal,
       })
+      const trialReceipt = singleImportTrial ? trialImportId(response.headers?.get('Location')) : undefined
       const value = await response.json().catch(() => {
+        if (trialReceipt) return null
         if (response.status === 413)
           throw new Error('ZIP 文件超过当前上传入口的大小限制。请减少包内轨迹，或拆成可分别导入的较小 ZIP 后重试。')
         throw new Error(`导入响应无法解析（HTTP ${response.status}）。请在数据集列表核对导入结果。`)
       })
+      if (controller.signal.aborted) return
+      if (trialReceipt) {
+        if (!response.ok)
+          setSubmissionError(typeof value?.detail === 'string' ? value.detail : `导入响应 HTTP ${response.status}。`)
+        if (value?.status) setPhase(importPhases[value.status] || String(value.status))
+        navigateWorkspace('data', 'sources', { action: 'import', return_to: returnTo, import_id: trialReceipt }, true)
+        return
+      }
       if (!response.ok) throw new Error(typeof value.detail === 'string' ? value.detail : '示范数据校验失败')
       if (typeof value.id !== 'string' || !value.id)
         throw new Error('服务没有返回有效数据集，请刷新数据集列表核对导入结果。')
-      if (controller.signal.aborted) return
       if (value.status_url === '/api/dataset-imports/' + value.id && value.task_id) {
         setPhase(importPhases[value.status] || String(value.status))
         navigateWorkspace('data', 'sources', { action: 'import', return_to: returnTo, import_id: value.id })
@@ -140,7 +201,13 @@ export default function DataImportPanel({
       )
       navigateWorkspace('data', 'datasets', { ...dataReturnParams(route), dataset_id: value.id })
     } catch (err) {
-      if (!controller.signal.aborted) setError(err instanceof Error ? err.message : '导入失败，请重试。')
+      if (controller.signal.aborted) return
+      const message = err instanceof Error ? err.message : '导入失败，请重试。'
+      if (singleImportTrial) {
+        setSubmissionError(message)
+        setTrialScope('checking')
+        setRetry((attempt) => attempt + 1)
+      } else setError(message)
     } finally {
       if (!controller.signal.aborted) setBusy(false)
       if (request.current === controller) request.current = null
@@ -172,7 +239,7 @@ export default function DataImportPanel({
             aria-label="示范 ZIP"
             type="file"
             accept=".zip,application/zip"
-            disabled={busy}
+            disabled={busy || !canChooseFile}
             onChange={(event) => select(event.target.files?.[0])}
           />
         </label>
@@ -182,10 +249,13 @@ export default function DataImportPanel({
             {singleImportTrial ? `${(file.size / 1024).toFixed(1)} KiB` : `${(file.size / 1024 ** 2).toFixed(1)} MiB`}
           </p>
         )}
-        {error && (
+        {(error || submissionError) && (
           <p className="registry-error" role="alert">
-            {error}
+            {[submissionError, error].filter(Boolean).join(' ')}
           </p>
+        )}
+        {singleImportTrial && !importId && trialScope === 'checking' && (
+          <p role="status">正在核对本次试用的导入回执…</p>
         )}
         {importId && (
           <p role="status">
@@ -193,12 +263,23 @@ export default function DataImportPanel({
           </p>
         )}
         <div className="registry-actions">
-          {importId && error && (
-            <button className="button" onClick={() => setRetry(retry + 1)}>
+          {canReadAgain && (
+            <button
+              className="button"
+              onClick={() => {
+                setError('')
+                if (!importId) setTrialScope('checking')
+                setRetry((attempt) => attempt + 1)
+              }}
+            >
               重新读取状态
             </button>
           )}
-          <button className="button primary" disabled={!file || busy || !!importId} onClick={() => void upload()}>
+          <button
+            className="button primary"
+            disabled={!file || busy || !!importId || !canChooseFile}
+            onClick={() => void upload()}
+          >
             {busy ? <LoaderCircle size={16} className="spin" /> : <Upload size={16} />}{' '}
             {busy ? '正在导入并检查…' : '确认导入'}
           </button>

@@ -200,10 +200,11 @@ class DirectoryMaintenance(DirectoryUnavailable):
         super().__init__(503, "项目邀请目录正在维护，请稍后重试", headers={"Retry-After": "5"})
 
 
-def uncertain_write(receipt, *, upstream_status=None, location=None):
+def uncertain_write(receipt, *, upstream_status=None, location=None, detail=None):
     request_id = str(receipt)
     headers = {"x-workbench-request-id": request_id, "cache-control": "private, no-store"}
-    content = {"detail": f"写操作结果待确认，请先读回原操作。核对编号 {request_id}", "request_id": request_id}
+    detail = detail or "写操作结果待确认，请先读回原操作。"
+    content = {"detail": f"{detail}核对编号 {request_id}", "request_id": request_id}
     if upstream_status is not None:
         content["upstream_status"] = upstream_status
     if location:
@@ -348,17 +349,24 @@ def audit(credential, actor_hash, account, project, method, operation, status, r
         )
 
 
+def _import_trial_scope(db, account, project):
+    return db.execute("SELECT deadline,import_id FROM workbench_import_trial_scope(%s,%s)", (account, project)).fetchone()
+
+
 def import_trial_scope(credential, account, project):
     with active_directory(credential) as db:
-        return db.execute("SELECT deadline,import_id FROM workbench_import_trial_scope(%s,%s)", (account, project)).fetchone()
+        return _import_trial_scope(db, account, project)
 
 
 def admit_import_trial(credential, account, issuer, subject, email, project, deadline, key_sha, archive_sha):
     with active_directory(credential) as db:
-        return db.execute(
+        decision, request_id = db.execute(
             "SELECT decision,request_id FROM admit_workbench_import_trial(%s,%s,%s,%s,%s,%s,%s,%s,%s)",
             (account, issuer, subject, email, project, deadline, key_sha, archive_sha, uuid4()),
         ).fetchone()
+        # Keep the scope lookup inside the admission transaction while its grant row is locked.
+        scope = _import_trial_scope(db, account, project) if decision == "different" else None
+        return decision, request_id, scope[1] if scope else None
 
 
 async def body(request, limit):
@@ -394,6 +402,13 @@ async def chunks(stream):
 def create_gateway(configuration):
     issuer, credential, projects, routes, capacity = settings(configuration)
     can_register_resources = any("POST" in r.methods and r.pattern.fullmatch("/api/resources") for r in routes)
+
+    def import_status_location(import_id):
+        if import_id:
+            location = IMPORT_STATUS_PREFIX + import_id
+            if any("GET" in route.methods and route.pattern.fullmatch(location) for route in routes):
+                return location
+        return None
 
     @asynccontextmanager
     async def lifespan(app):
@@ -491,7 +506,7 @@ def create_gateway(configuration):
                     return session_page(project.name)
             if mode in {"member", TRIAL_MODE, IMPORT_TRIAL} and browser_landing:
                 return RedirectResponse("/", status_code=303, headers={"Cache-Control": "private, no-store"})
-            return JSONResponse({
+            session = {
                 "authenticated": True,
                 "mode": "oidc",
                 **({"access_mode": mode} if mode != "member" else {}),
@@ -501,7 +516,13 @@ def create_gateway(configuration):
                     {"id": p.id, "name": p.name, "origin": p.origin} for p in projects.values()
                     if p.id == project.id or (mode == "member" and member_of.get(p.id) == "member")
                 ],
-            }, headers={"Cache-Control": "private, no-store", "Vary": "Accept, Sec-Fetch-Mode"})
+            }
+            if mode == IMPORT_TRIAL:
+                trial = await run_in_threadpool(import_trial_scope, directory, account, project.id)
+                location = import_status_location(trial[1]) if trial else None
+                if location:
+                    session["trial_import_status_url"] = location
+            return JSONResponse(session, headers={"Cache-Control": "private, no-store", "Vary": "Accept, Sec-Fetch-Mode"})
         if path == "api/auth/logout" and method == "POST":
             await record("logout", 303 if browser_session else 200)
             target = "/oauth2/sign_out?rd=%2Fsigned-out"
@@ -559,8 +580,8 @@ def create_gateway(configuration):
                 await record("trial-import-denied", 415)
                 raise HTTPException(415, "请上传一份示范 ZIP")
             key_sha = sha256(key.encode()).hexdigest()
-            trial_location = IMPORT_STATUS_PREFIX + "import-" + key_sha
-            if not any("GET" in route.methods and route.pattern.fullmatch(trial_location) for route in routes):
+            trial_location = import_status_location("import-" + key_sha)
+            if not trial_location:
                 await record("trial-import-denied", 403)
                 raise HTTPException(403, "当前试用未配置导入结果读取")
             operation = "trial-dataset-import"
@@ -588,11 +609,18 @@ def create_gateway(configuration):
                 if trial_upload:
                     archive_sha = sha256(await run_in_threadpool(staged.read)).hexdigest()
                     staged.seek(0)
-                    decision, request_id = await run_in_threadpool(
+                    decision, request_id, original_import_id = await run_in_threadpool(
                         admit_import_trial, directory, account, issuer, subject, email, project.id, trial[0], key_sha, archive_sha
                     )
                     if decision == "different":
-                        raise HTTPException(409, "本次试用已保留一次导入，请使用原文件和回执")
+                        await record(operation, 409)
+                        location = import_status_location(original_import_id)
+                        content = {"detail": "本次试用已有一次导入提交，请读取原导入状态。"}
+                        exposed = {"cache-control": "private, no-store"}
+                        if location:
+                            content["import_id"] = original_import_id
+                            exposed["location"] = location
+                        return JSONResponse(content, status_code=409, headers=exposed)
                     if decision == "replay":
                         replayed_receipt = request_id
                         operation = "trial-import-readback"
@@ -646,8 +674,10 @@ def create_gateway(configuration):
                     raise HTTPException(502, "固定对象版本下载未完成")
             upstream_status = response.status_code
             location = response.headers.get("location", "")
-            if (response.status_code in {200, 202} and location.startswith("/api/")
-                    and any("GET" in r.methods and r.pattern.fullmatch(location) for r in routes)):
+            if trial_upload and forwarding_write:
+                receipt_location = trial_location
+            elif (response.status_code in {200, 202} and location.startswith("/api/")
+                  and any("GET" in r.methods and r.pattern.fullmatch(location) for r in routes)):
                 receipt_location = location
             await record(operation, response.status_code)
             exposed = {k: v for k, v in response.headers.items() if k in RESPONSE_HEADERS}
@@ -669,14 +699,21 @@ def create_gateway(configuration):
                 return uncertain_write(receipt or replayed_receipt, upstream_status=upstream_status,
                                        location=trial_location or receipt_location)
             raise
-        except HTTPException as exc:
-            if forwarding_write or replayed_receipt is not None:
-                return uncertain_write(receipt or replayed_receipt, location=trial_location)
-            await record(operation, exc.status_code)
-            raise
-        except httpx.HTTPError as exc:
+        except (HTTPException, httpx.HTTPError) as exc:
             if trial_upload and (forwarding_write or replayed_receipt is not None):
-                return uncertain_write(receipt or replayed_receipt, location=trial_location)
+                try:
+                    await record(operation, 503)
+                except DirectoryUnavailable:
+                    pass
+                detail = None
+                if forwarding_write and isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)):
+                    detail = "连接项目服务失败，本次试用的导入回执已记录。"
+                return uncertain_write(receipt or replayed_receipt, location=trial_location, detail=detail)
+            if isinstance(exc, HTTPException):
+                if forwarding_write:
+                    return uncertain_write(receipt)
+                await record(operation, exc.status_code)
+                raise
             if forwarding_write:
                 if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)):
                     reply_headers = {"x-workbench-request-id": str(receipt), "cache-control": "private, no-store"}

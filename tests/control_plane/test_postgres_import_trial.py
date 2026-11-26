@@ -176,6 +176,7 @@ def test_no_second_write_across_gateway_instances_and_exact_result_scope(active_
                     session = (await first.get("/api/auth/session")).json()
                     assert session["access_mode"] == "trial_dataset_import" and not session["can_register_resources"]
                     assert [entry["id"] for entry in session["projects"]] == ["team-a"]
+                    assert "trial_import_status_url" not in session
                     assert (await first.get(other["origin"] + "/")).status_code == 403
                     assert (await first.post("/api/runs", headers=headers)).status_code == 403
                     assert (await first.get(receipt_path)).status_code == 403
@@ -188,7 +189,18 @@ def test_no_second_write_across_gateway_instances_and_exact_result_scope(active_
                     await asyncio.wait_for(inflight.wait(), 5)
                     try:
                         other_key = headers | {"Idempotency-Key": "concurrent-upload"}
-                        assert (await second.post(PATH, content=b"synthetic", headers=other_key)).status_code == 409
+                        conflict = await second.post(PATH, content=b"synthetic", headers=other_key)
+                        assert conflict.status_code == 409
+                        assert conflict.headers["Location"] == receipt_path
+                        assert conflict.json()["import_id"] == import_id()
+                        session = await second.get("/api/auth/session")
+                        assert session.headers["cache-control"] == "private, no-store"
+                        assert session.json()["trial_import_status_url"] == receipt_path
+                        for denied in (
+                            await second.get(other["origin"] + "/api/auth/session"),
+                            await second.get("/api/auth/session", headers={"x-forwarded-email": "other@example.test"}),
+                        ):
+                            assert denied.status_code == 403 and "trial_import_status_url" not in denied.json()
                     finally:
                         finish.set()
                     accepted = await pending
@@ -204,11 +216,13 @@ def test_no_second_write_across_gateway_instances_and_exact_result_scope(active_
                     assert [r.status_code for r in (repeated, changed, new, own_read)] == [200, 409, 409, 200]
                     assert repeated.headers["x-workbench-request-id"] == receipt
                     assert repeated.headers["Location"] == receipt_path
+                    assert changed.headers["Location"] == new.headers["Location"] == receipt_path
                     assert (await first.get(gateway.IMPORT_STATUS_PREFIX + import_id("other"))).status_code == 403
                     assert writes == [b"synthetic"] and reads == [receipt_path, receipt_path]
                     assert directory.set_import_trial(owner, **binding, expires_at=assigned, start=False)
                     assert (await post(second, content=b"synthetic")).status_code == 403
                     assert (await first.get(receipt_path)).status_code == 403
+                    assert "trial_import_status_url" not in (await first.get("/api/auth/session")).json()
                     return receipt
 
             receipt = asyncio.run(verify())
@@ -265,19 +279,26 @@ def test_pending_body_cannot_enter_a_replacement_grant_or_pass_expiry(active_inv
     assert not calls
 
 
-def test_gateway_opt_in_and_unconfirmed_submission_only_read_back(active_invitation, tmp_path):
+@pytest.mark.parametrize(("failure", "initial_status"), [(httpx.ConnectError, 503), (httpx.ReadTimeout, 503), (None, 422)])
+def test_gateway_opt_in_and_unconfirmed_submission_only_read_back(active_invitation, tmp_path, failure, initial_status):
     owner = active_invitation
     account, binding = bind(owner, tmp_path)
     assigned = deadline()
     directory.set_import_trial(owner, **binding, expires_at=assigned, start=True)
     path, project, _ = setup_gateway(tmp_path, owner, enabled=False)
     calls = []
+    receipt_path = gateway.IMPORT_STATUS_PREFIX + import_id()
 
     async def peer(request):
         calls.append((request.method, request.url.path))
         if request.method == "POST":
-            raise httpx.ReadTimeout("synthetic missing response")
-        return httpx.Response(404, headers={"x-sim-authority-id": project["authority_id"]}, stream=httpx.ByteStream(b"{}"))
+            if failure:
+                raise failure("synthetic transport failure")
+            return httpx.Response(422, headers={"x-sim-authority-id": project["authority_id"]},
+                                  stream=httpx.ByteStream(b'{"detail":"synthetic rejected archive"}'))
+        if len(calls) == 2:
+            return httpx.Response(404, headers={"x-sim-authority-id": project["authority_id"]}, stream=httpx.ByteStream(b"{}"))
+        raise httpx.ConnectTimeout("synthetic failed status readback")
 
     async def verify():
         headers = dict(UPLOAD, origin=project["origin"])
@@ -289,12 +310,26 @@ def test_gateway_opt_in_and_unconfirmed_submission_only_read_back(active_invitat
         async with client(gateway.create_gateway(enabled_path), project, peer) as browser:
             first = await browser.post(PATH, headers=headers, content=b"fixture")
             retry = await browser.post(PATH, headers=headers, content=b"fixture")
-            assert first.status_code == retry.status_code == 503
-            assert first.headers["x-workbench-request-id"] == retry.headers["x-workbench-request-id"]
-            assert first.headers["Location"] == retry.headers["Location"] == gateway.IMPORT_STATUS_PREFIX + import_id()
+            failed_readback = await browser.post(PATH, headers=headers, content=b"fixture")
+            assert first.status_code == initial_status
+            assert retry.status_code == failed_readback.status_code == 503
+            assert retry.json()["upstream_status"] == 404
+            receipt = first.headers["x-workbench-request-id"]
+            for response in (first, retry, failed_readback):
+                assert response.headers["x-workbench-request-id"] == receipt
+                assert response.headers["Location"] == receipt_path
+            return receipt
 
-    asyncio.run(verify())
-    assert calls == [("POST", PATH), ("GET", gateway.IMPORT_STATUS_PREFIX + import_id())]
+    receipt = asyncio.run(verify())
+    assert calls == [("POST", PATH), ("GET", receipt_path), ("GET", receipt_path)]
+    with postgres.connect(owner) as db:
+        assert db.execute("""SELECT operation,status,request_id::text,trial_import_id FROM workbench_access_events
+                             WHERE operation IN ('trial-dataset-import','trial-import-readback') ORDER BY id""").fetchall() == [
+            ("trial-dataset-import", 102, receipt, import_id()),
+            ("trial-dataset-import", initial_status, receipt, None),
+            ("trial-import-readback", 404, None, None),
+            ("trial-import-readback", 503, None, None),
+        ]
 
 
 def test_async_admission_creates_one_task_and_private_cancel_drains_queue(
