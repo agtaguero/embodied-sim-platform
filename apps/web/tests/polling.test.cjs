@@ -76,11 +76,21 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
   }
   const api = (url, init = {}) => new Promise((resolve, reject) => requests.push({url, init, resolve, reject}))
   const listeners = new Map()
-  let hash = initialProps.routeHash || (entry === 'GenerationCenter.tsx' ? `#/data/${initialProps.view === 'datasets' ? 'datasets' : 'recipes'}` : '#/overview/home')
+  let hash = initialProps.routeHash ?? (entry === 'GenerationCenter.tsx' ? `#/data/${initialProps.view === 'datasets' ? 'datasets' : 'recipes'}` : '#/overview/home')
+  let documentPath = initialProps.documentPath ?? '/'
+  const reloads = []
   const window = {
     scrollTo() {},
-    location: {get hash() { return hash }, set hash(value) { hash = value; window.dispatchEvent({type: 'hashchange'}) }},
-    history: {replaceState(_state, _unused, value) { hash = value }},
+    sessionStorage: initialProps.testStorage,
+    location: {
+      get hash() { return hash },
+      set hash(value) { hash = value; window.dispatchEvent({type: 'hashchange'}) },
+      reload() { reloads.push(documentPath + hash) },
+    },
+    history: {replaceState(_state, _unused, value) {
+      if (value.startsWith('#')) hash = value
+      else { documentPath = value; hash = '' }
+    }},
     addEventListener(name, fn) {if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn)},
     removeEventListener(name, fn) {listeners.get(name)?.delete(fn)},
     dispatchEvent(event) {events.push(event.type); listeners.get(event.type)?.forEach(fn => fn())},
@@ -150,6 +160,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
   return {
     route(value) {window.location.hash = value; return render()}, get hash() {return hash},
     emit(type) {window.dispatchEvent({type}); return render()},
+    reloads,
     requests, timers, events, get tree() { return render() }, flush,
     update(next) { props = {...props, ...next}; dirty = true; return render() },
     async advance(ms) {

@@ -5,9 +5,16 @@ const source = fs.readFileSync(path.join(__dirname, 'polling.test.cjs'), 'utf8')
 vm.runInNewContext(source.slice(0, source.indexOf("test('")).replace('const context = {', 'const context = {Error,') + '\nmodule.exports={harness,nodes,text,find};', {require, module: holder, __dirname, setImmediate, AbortController, URLSearchParams, Event, console, Error})
 const {harness, nodes, text, find} = holder.exports
 const workbench = {type: 'Workbench', props: {}}
-const start = () => harness('AccessGate.tsx', {children: workbench})
+const start = (props = {}) => harness('AccessGate.tsx', {children: workbench, ...props})
 const shown = h => nodes(h.tree).some(node => node?.type === 'Workbench')
 const control = (h, label) => nodes(h.tree).find(node => node?.props?.['aria-label'] === label)
+const projectSession = {authenticated: true, mode: 'oidc', project: 'team-b'}
+const returnRouteKey = 'sim-platform.auth.return-route'
+const signIn = h => nodes(h.tree).find(node => node?.type === 'button' && text(node).includes('使用本人账号登录'))
+const tabStorage = () => {
+  const values = new Map()
+  return {getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key)}
+}
 
 test('the workbench stays hidden until the session check confirms access', async () => {
   const h = start()
@@ -40,13 +47,69 @@ test('a rejected token keeps the form; the correct token opens the workbench', a
   h.unmount()
 })
 
-test('any later 401 returns to the login form', async () => {
+test('a later 401 in a local-token session returns to the token form', async () => {
   const h = start()
   find(h, '/auth/session')[0].resolve({authenticated: true}); await h.flush()
   assert.equal(shown(h), true)
   h.emit('sim-platform:auth-required'); await h.flush()
   assert.equal(shown(h), false)
   assert.ok(control(h, '访问令牌'))
+  assert.equal(signIn(h), undefined)
+  h.unmount()
+})
+
+test('an expired OIDC session reopens the root login and recovers the route once in the same tab', async () => {
+  const testStorage = tabStorage()
+  const routeHash = '#/data/create?method=recipe&recipe_id=draft'
+  const h = start({testStorage, routeHash, documentPath: '/?from=workbench'})
+  find(h, '/auth/session')[0].resolve(projectSession)
+  await h.flush()
+  h.emit('sim-platform:auth-required')
+  assert.equal(shown(h), false)
+  assert.equal(control(h, '访问令牌'), undefined)
+  assert.equal(testStorage.getItem(returnRouteKey), null)
+  control(h, '平台登录').props.onSubmit({preventDefault() {}})
+  signIn(h).props.onClick()
+  assert.deepEqual(Array.from(h.reloads), ['/'])
+  assert.equal(find(h, '/auth/login').length, 0)
+  h.unmount()
+
+  const reopened = start({testStorage, routeHash: ''})
+  find(reopened, '/auth/session')[0].resolve(projectSession)
+  await reopened.flush()
+  assert.equal(shown(reopened), true)
+  assert.equal(reopened.hash, routeHash)
+  assert.equal(testStorage.getItem(returnRouteKey), null)
+  reopened.unmount()
+})
+
+test('OIDC recovery keeps an explicit route and discards another project or an external address', async () => {
+  for (const [project, savedHash, currentHash] of [
+    ['team-b', '#/data/create', '#/resources/assets'],
+    ['team-other', '#/data/create', ''],
+    ['team-b', '//external.example.test/', ''],
+  ]) {
+    const testStorage = tabStorage()
+    testStorage.setItem(returnRouteKey, JSON.stringify({project, hash: savedHash}))
+    const h = start({testStorage, routeHash: currentHash})
+    find(h, '/auth/session')[0].resolve(projectSession)
+    await h.flush()
+    assert.equal(shown(h), true)
+    assert.equal(h.hash, currentHash)
+    assert.equal(testStorage.getItem(returnRouteKey), null)
+    h.unmount()
+  }
+})
+
+test('OIDC login is available when the browser blocks tab storage', async () => {
+  const h = start()
+  find(h, '/auth/session')[0].resolve({...projectSession, authenticated: false})
+  await h.flush()
+  assert.equal(shown(h), false)
+  assert.equal(control(h, '访问令牌'), undefined)
+  signIn(h).props.onClick()
+  assert.deepEqual(Array.from(h.reloads), ['/'])
+  assert.equal(find(h, '/auth/login').length, 0)
   h.unmount()
 })
 

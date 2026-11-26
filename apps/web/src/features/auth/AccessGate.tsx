@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type FormEvent, type Re
 import { Box, Eye, EyeOff, LogOut } from 'lucide-react'
 import { api, AUTH_REQUIRED_EVENT } from '../../shared/api'
 import { rememberQueuedCapture } from '../../shared/pending-capture'
+import { workspaceSections, type WorkspaceSection } from '../../shared/workspace-navigation'
 import './AccessGate.css'
 
 type Access = 'checking' | 'required' | 'ready' | 'unreachable'
@@ -13,6 +14,47 @@ type Session = {
   projects?: { id: string; name: string; origin: string }[]
 }
 const IdentityContext = createContext<Session | null>(null)
+const returnRouteKey = 'sim-platform.auth.return-route'
+
+function isWorkspaceHash(hash: unknown): hash is string {
+  if (typeof hash !== 'string' || !hash.startsWith('#/')) return false
+  const [section, view, rest] = hash.slice(2).split('?', 1)[0].split('/')
+  return (
+    rest === undefined &&
+    Object.hasOwn(workspaceSections, section) &&
+    Object.hasOwn(workspaceSections[section as WorkspaceSection].views, view)
+  )
+}
+
+function reopenProjectLogin(project?: string) {
+  try {
+    const { hash } = window.location
+    if (project && isWorkspaceHash(hash)) {
+      window.sessionStorage.setItem(returnRouteKey, JSON.stringify({ project, hash }))
+    } else {
+      window.sessionStorage.removeItem(returnRouteKey)
+    }
+  } catch {
+    // The entry page is available even if the browser blocks storage.
+  }
+  // The root document owns login. Keep the route in this tab across its fixed callback.
+  window.history.replaceState(null, '', '/')
+  window.location.reload()
+}
+
+function restoreProjectRoute(project: string) {
+  try {
+    const saved = window.sessionStorage.getItem(returnRouteKey)
+    if (!saved) return
+    window.sessionStorage.removeItem(returnRouteKey)
+    const { project: savedProject, hash } = JSON.parse(saved)
+    if (savedProject === project && !window.location.hash && isWorkspaceHash(hash)) {
+      window.history.replaceState(null, '', hash)
+    }
+  } catch {
+    // Continue at the current address when storage is unavailable or invalid.
+  }
+}
 
 /** Shows the workbench only with a session; the token itself never reaches page storage. */
 export default function AccessGate({ children }: { children: ReactNode }) {
@@ -29,6 +71,7 @@ export default function AccessGate({ children }: { children: ReactNode }) {
     api<Session>('/auth/session')
       .then((value) => {
         if (active) {
+          if (value.authenticated && value.mode === 'oidc' && value.project) restoreProjectRoute(value.project)
           setSession(value)
           setAccess(value.authenticated ? 'ready' : 'required')
         }
@@ -53,8 +96,12 @@ export default function AccessGate({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(AUTH_REQUIRED_EVENT, required)
   }, [])
 
+  const oidc = session?.mode === 'oidc'
+  const oidcRequired = access === 'required' && oidc
+  const tokenRequired = access === 'required' && !oidc
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (oidc) return
     setBusy(true)
     setError('')
     try {
@@ -82,7 +129,8 @@ export default function AccessGate({ children }: { children: ReactNode }) {
           <div>
             <h1>登录</h1>
             {access === 'checking' && <p role="status">正在检查登录状态…</p>}
-            {access === 'required' && (
+            {oidcRequired && <p role="status">请重新登录工作台。</p>}
+            {tokenRequired && (
               <p>
                 使用部署方提供的令牌，或数据根目录下 <code>auth-token</code> 文件中的令牌。
               </p>
@@ -104,7 +152,12 @@ export default function AccessGate({ children }: { children: ReactNode }) {
               </button>
             </p>
           )}
-          {access === 'required' && (
+          {oidcRequired && (
+            <button className="button primary" type="button" onClick={() => reopenProjectLogin(session?.project)}>
+              使用本人账号登录
+            </button>
+          )}
+          {tokenRequired && (
             <>
               <label className="access-field">
                 <span>访问令牌</span>
