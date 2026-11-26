@@ -1,7 +1,7 @@
 """Database privileges and administrator-issued project memberships."""
 
 from contextlib import closing
-from datetime import datetime
+from datetime import datetime, timedelta
 from hashlib import sha256
 import json
 import os
@@ -21,6 +21,8 @@ def grant_gateway(credential, role):
             "USAGE ON SCHEMA sim_platform",
             "EXECUTE ON FUNCTION resolve_workbench_invite(text,text,text)",
             "EXECUTE ON FUNCTION resolve_workbench_access(text,text,text)",
+            "EXECUTE ON FUNCTION workbench_import_trial_scope(uuid,text)",
+            "EXECUTE ON FUNCTION admit_workbench_import_trial(uuid,text,text,text,text,timestamptz,text,text,uuid)",
             "INSERT(subject_sha256,account_id,project_id,method,operation,status) ON workbench_access_events",
             "USAGE ON SEQUENCE workbench_access_events_id_seq",
             "SELECT(singleton,state),UPDATE(singleton) ON domain_authority",
@@ -116,10 +118,21 @@ def bind_session_only(credential, *, authority, issuer, email, project, verified
 
 
 def set_read_only_trial(credential, *, authority, issuer, email, project, expires_at, start):
-    """Change one previously verified binding and its audit together. Return whether it changed."""
+    return _set_trial(credential, authority=authority, issuer=issuer, email=email, project=project,
+                      expires_at=expires_at, start=start, mode="trial_read_only")
+
+
+def set_import_trial(credential, *, authority, issuer, email, project, expires_at, start):
+    return _set_trial(credential, authority=authority, issuer=issuer, email=email, project=project,
+                      expires_at=expires_at, start=start, mode="trial_dataset_import")
+
+
+def _set_trial(credential, *, authority, issuer, email, project, expires_at, start, mode):
+    """Change one previously verified binding and its audit together."""
     if expires_at.utcoffset() is None:
         raise ValueError("The trial deadline requires an explicit timezone")
-    operation = "trial-read-only-start" if start else "trial-read-only-end"
+    event = {"trial_read_only": "trial-read-only", "trial_dataset_import": "trial-import"}[mode]
+    operation = event + ("-start" if start else "-end")
     with connect(credential) as db, db.transaction():
         require_schema(db)
         active = db.execute(
@@ -136,13 +149,13 @@ def set_read_only_trial(credential, *, authority, issuer, email, project, expire
             raise ValueError("Expected an active, verified account binding")
         account, subject = principal
         links = db.execute(
-            """SELECT project_id,access_mode,trial_expires_at FROM invited_project_members
+            """SELECT project_id,access_mode,trial_expires_at,trial_import_key_sha256 FROM invited_project_members
                 WHERE account_id=%s FOR UPDATE""",
             (account,),
         ).fetchall()
-        if len(links) != 1 or links[0][0] != project or links[0][1] not in {"session_only", "trial_read_only"}:
+        if len(links) != 1 or links[0][0] != project or links[0][1] not in {"session_only", mode}:
             raise ValueError("Expected a restricted binding to exactly the selected project")
-        _, mode, current_deadline = links[0]
+        _, current_mode, current_deadline, upload_key = links[0]
         subject_hash = sha256((issuer + "\0" + subject).encode()).hexdigest()
         events = db.execute(
             """SELECT operation FROM workbench_access_events
@@ -154,26 +167,31 @@ def set_read_only_trial(credential, *, authority, issuer, email, project, expire
         if "session-only-bind" not in known:
             raise ValueError("The audited session-only binding is missing")
         if start:
-            if not db.execute("SELECT %s > clock_timestamp()", (expires_at,)).fetchone()[0]:
+            now = db.execute("SELECT clock_timestamp()").fetchone()[0]
+            if expires_at <= now:
                 raise ValueError("The trial deadline has passed")
-            if mode == "trial_read_only" and current_deadline == expires_at and operation in known:
+            if mode == "trial_dataset_import" and expires_at > now + timedelta(minutes=15):
+                raise ValueError("The import trial may last at most 15 minutes")
+            if current_mode == mode and current_deadline == expires_at and operation in known:
                 return False
-            if mode != "session_only" or operation in known:
+            if current_mode != "session_only" or operation in known:
                 raise ValueError("End the current trial and use a new deadline")
-        elif mode == "session_only" and operation in known:
+        elif current_mode == "session_only" and operation in known:
             return False
-        elif mode != "trial_read_only" or current_deadline != expires_at:
+        elif current_mode != mode or current_deadline != expires_at:
             raise ValueError("The deadline does not identify the current trial")
         db.execute(
-            """UPDATE invited_project_members SET access_mode=%s,trial_expires_at=%s
+            """UPDATE invited_project_members SET access_mode=%s,trial_expires_at=%s,trial_import_key_sha256=NULL,
+                    trial_import_archive_sha256=NULL,trial_import_request_id=NULL
                 WHERE account_id=%s AND project_id=%s""",
-            ("trial_read_only" if start else "session_only", expires_at if start else None, account, project),
+            (mode if start else "session_only", expires_at if start else None, account, project),
         )
         db.execute(
             """INSERT INTO workbench_access_events
-                (subject_sha256,account_id,project_id,method,operation,status,trial_expires_at)
-                VALUES(%s,%s,%s,'ADMIN',%s,%s,%s)""",
-            (subject_hash, account, project, operation, 201 if start else 200, expires_at),
+                (subject_sha256,account_id,project_id,method,operation,status,trial_expires_at,trial_import_id)
+                VALUES(%s,%s,%s,'ADMIN',%s,%s,%s,%s)""",
+            (subject_hash, account, project, operation, 201 if start else 200, expires_at,
+             "import-" + upload_key if upload_key else None),
         )
         return True
 
@@ -196,7 +214,11 @@ def main():
     binding.add_argument("--email", required=True)
     binding.add_argument("--project", required=True)
     binding.add_argument("--verified-callback-file", type=Path, required=True)
-    for command in ("start-read-only-trial", "end-read-only-trial"):
+    trial_commands = {
+        "start-read-only-trial": set_read_only_trial, "end-read-only-trial": set_read_only_trial,
+        "start-import-trial": set_import_trial, "end-import-trial": set_import_trial,
+    }
+    for command in trial_commands:
         trial = commands.add_parser(command)
         trial.add_argument("--authority", required=True)
         trial.add_argument("--issuer", required=True)
@@ -219,18 +241,20 @@ def main():
             # Database diagnostics can contain a row or identity. Only the error class is safe to print.
             parser.exit(1, f"Session-only binding rejected ({type(error).__name__}).\n")
         print("Session-only binding verified.")
-    elif args.command in {"start-read-only-trial", "end-read-only-trial"}:
+    elif args.command in trial_commands:
+        action = trial_commands[args.command]
+        label = "Import trial" if action is set_import_trial else "Read-only trial"
         try:
             value = args.expires_at
             if value.endswith("Z"):
                 value = value[:-1] + "+00:00"
             deadline = datetime.fromisoformat(value)
-            changed = set_read_only_trial(args.credential_file, authority=args.authority, issuer=args.issuer,
-                                          email=args.email, project=args.project, expires_at=deadline,
-                                          start=args.command == "start-read-only-trial")
+            changed = action(args.credential_file, authority=args.authority, issuer=args.issuer,
+                             email=args.email, project=args.project, expires_at=deadline,
+                             start=args.command.startswith("start-"))
         except (Error, OSError, ValueError, RuntimeError) as error:
-            parser.exit(1, f"Read-only trial change rejected ({type(error).__name__}).\n")
-        print("Read-only trial state changed." if changed else "Read-only trial state already verified.")
+            parser.exit(1, f"{label} change rejected ({type(error).__name__}).\n")
+        print(f"{label} state changed." if changed else f"{label} state already verified.")
     else:
         with connect(args.credential_file) as db:
             db.execute(

@@ -603,6 +603,41 @@ server 内包含[内部重试页](../../config/kubernetes/session-only/retry.ser
 和原生重试表单，让同一浏览器保留票据。重试成功后正常转发代理的清除 Cookie 与
 302 跳转。部署时验证同浏览器重试和原会话失效，保留现有 TLS、身份检查与六条公开路径。
 
+### 单项目单次示范导入试用
+
+在原入口关闭时将独立邀请目录从 schema 25 迁至 26，保留原目录、ACL 和审计的恢复点。
+网关使用支持 `trial_dataset_import` 的版本。只有获准项目的私有网关配置才设置
+`"allow_import_trial": true`。该项目使用独立业务库、专用 Worker 命名空间和版本化对象桶。
+完整业务 Helm 只启用锁定的 CPU 导入 profile，单编排器、单派发线程，命名空间限制 1 个 Job、1 个
+Pod、GPU 为零。项目队列容量设为 1，限制对象上传和保留总量。确认项目 authority、实际异步导入、
+HTTPS 回调 Service 的端口和 CA，以及 Worker 所在命名空间对版本化对象端点的 DNS、端口和策略。
+用指定对象版本做一次写、读、删探针。公网入口的允许路径与截止由一次单独批准的操作设置。
+
+管理员只对已经核实且仅属于一个项目的 `session_only` 绑定启用试用，最长 15 分钟。
+省略项目开关、路由没同时配置、目录状态异常或身份不符时，拒绝导入。
+
+```bash
+python -m local_platform.identity.directory --credential-file "$DIRECTORY_CREDENTIAL" start-import-trial \
+  --authority "$DIRECTORY_AUTHORITY" --issuer "$VERIFIED_ISSUER" --email "$VERIFIED_EMAIL" \
+  --project "$PROJECT_ID" --expires-at "$AUTHORIZED_DEADLINE_WITH_TIMEZONE"
+```
+
+工作台唯一写入路径是 `POST /api/datasets/import`，要求 `application/zip`、`Prefer: respond-async`
+和现有幂等键。网关按配置和 64 KiB 中的较小字节数限制实际上传。转发前重新核对初次观察的截止、绑定身份
+和项目。事务同时保留幂等键摘要、文件摘要与 102 审计。同键同文件的重复提交只读取原导入状态，
+回送同一个 `X-Workbench-Request-Id` 和已配置的 `Location`。换键或换文件返回 409。初次返回不确定时，
+按原回执核对，即使原任务暂未找到也只读取，不另发 POST。同项目读取限于导入用的目录、数据集预览和版本，
+且导入状态只允许读取本次试用的回执。正式试用项目中的内容须在授权的可读范围内。
+
+撤回时先关入口，再用 `end-import-trial` 和同一个绝对截止清除试用权限。自然到期也立即禁止新请求，
+恢复会话权限。审计中以 `trial_import_id` 关联原任务，查 `request_id` 的 102 和终态。
+撤回权限后，已受理任务由专用业务端继续执行或按运营选择停止。取消时从私有 API 读回任务修订，
+同一任务调用 `POST /api/v2/tasks/<任务UUID>/cancel`，传 `expected_revision` 和取消幂等键。
+最终核对任务终态、Job／Pod、租约、对象上传及回收回执。在回退数据库或删除临时桶之前记录已发布
+对象的准确版本并保全需保留的结果。孤立且已到期的上传使用
+`python -m local_platform.migration.artifacts --credential-file "$BUSINESS_CREDENTIAL" collect-garbage --upload-id "$UPLOAD_ID"`
+按既有 GC 规则回收，保留正常发布版本。正式入口仍须验证外部撤回与实际相同作用域的写入。
+
 运行 `python -m local_platform.identity.gateway --config <项目配置> --socket <私有目录/gateway.sock>`。
 为专属 OAuth2 Proxy 配置该 Unix socket 上游、固定 OIDC issuer、TLS、授权码
 PKCE S256、nonce 校验和每个允许的精确回调 URI。保留受信任的身份头替换、

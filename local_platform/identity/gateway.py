@@ -57,6 +57,15 @@ RESPONSE_HEADERS = {
 METHODS = {"GET", "HEAD", "POST", "PUT", "DELETE", "PATCH"}
 TRIAL_MODE = "trial_read_only"
 TRIAL_READ_PATHS = {"/api/overview", "/api/runs"}
+IMPORT_TRIAL = "trial_dataset_import"
+IMPORT_TRIAL_BYTES = 64 * 1024
+DATASET_IMPORT_PATH = "/api/datasets/import"
+IMPORT_STATUS_PREFIX = "/api/dataset-imports/"
+IMPORT_TRIAL_READ_PATH = re.compile(
+    r"/api/(?:overview|data-asset-sources|data-assets/(?:browse|data-asset-[a-f0-9]{32})"
+    r"|data-asset-versions/data-version-[a-f0-9]{32}|dataset-imports/import-[a-f0-9]{64}"
+    r"|datasets/dataset-[a-f0-9]{16,32}(?:/episodes/[A-Za-z0-9_-]{1,80}(?:/frame)?)?)"
+)
 
 
 def origin(value, *, tls):
@@ -87,6 +96,7 @@ class Project:
     token: str
     max_upload: int
     session_only_landing: bool = False
+    allow_import_trial: bool = False
 
 
 @dataclass(frozen=True)
@@ -127,9 +137,10 @@ def settings(path):
             token,
             row["max_upload_bytes"],
             row.get("session_only_landing", False),
+            row.get("allow_import_trial", False),
         )
-        if type(project.session_only_landing) is not bool:
-            raise ValueError("Expected a boolean session_only_landing setting")
+        if type(project.session_only_landing) is not bool or type(project.allow_import_trial) is not bool:
+            raise ValueError("Expected boolean session_only_landing and allow_import_trial settings")
         if type(project.max_upload) is not int or project.max_upload <= 0:
             raise ValueError("Expected a positive project upload limit")
         host = urlsplit(project.origin).netloc
@@ -337,6 +348,19 @@ def audit(credential, actor_hash, account, project, method, operation, status, r
         )
 
 
+def import_trial_scope(credential, account, project):
+    with active_directory(credential) as db:
+        return db.execute("SELECT deadline,import_id FROM workbench_import_trial_scope(%s,%s)", (account, project)).fetchone()
+
+
+def admit_import_trial(credential, account, issuer, subject, email, project, deadline, key_sha, archive_sha):
+    with active_directory(credential) as db:
+        return db.execute(
+            "SELECT decision,request_id FROM admit_workbench_import_trial(%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            (account, issuer, subject, email, project, deadline, key_sha, archive_sha, uuid4()),
+        ).fetchone()
+
+
 async def body(request, limit):
     length = request.headers.get("content-length")
     if length is not None:
@@ -418,6 +442,8 @@ def create_gateway(configuration):
         directory = app.state.directory
         account, member_of = await run_in_threadpool(project_access, directory, issuer, subject, email)
         mode = member_of.get(project.id)
+        if mode == IMPORT_TRIAL and not project.allow_import_trial:
+            mode = "session_only"
         method = request.method
         receipt = None
 
@@ -433,13 +459,14 @@ def create_gateway(configuration):
                 # Only the audit is retried. Its terminal event is unique even after a lost commit reply.
                 await run_in_threadpool(audit, *args)
 
-        if mode not in {"member", "session_only", TRIAL_MODE}:
+        if mode not in {"member", "session_only", TRIAL_MODE, IMPORT_TRIAL}:
             await record("project-access", 403)
             if method == "GET" and not path:
                 choices = " ".join(
                     f'<a href="{escape(p.origin, quote=True)}">{escape(p.name)}</a>'
                     for p in projects.values()
                     if member_of.get(p.id) in {"member", TRIAL_MODE}
+                    or (member_of.get(p.id) == IMPORT_TRIAL and p.allow_import_trial)
                 )
                 return HTMLResponse(
                     '<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
@@ -462,7 +489,7 @@ def create_gateway(configuration):
                 await record("session-only-session", 200)
                 if browser_session:
                     return session_page(project.name)
-            if mode == TRIAL_MODE and browser_landing:
+            if mode in {TRIAL_MODE, IMPORT_TRIAL} and browser_landing:
                 return RedirectResponse("/", status_code=303, headers={"Cache-Control": "private, no-store"})
             return JSONResponse({
                 "authenticated": True,
@@ -498,6 +525,10 @@ def create_gateway(configuration):
         if mode == TRIAL_MODE and not (read and (web or path in TRIAL_READ_PATHS)):
             await record("trial-read-only-denied", 403)
             raise HTTPException(403, "试用期间只能查看项目概览和运行记录")
+        trial_upload = mode == IMPORT_TRIAL and method == "POST" and path == DATASET_IMPORT_PATH
+        if mode == IMPORT_TRIAL and not (trial_upload or (read and (web or IMPORT_TRIAL_READ_PATH.fullmatch(path)))):
+            await record("trial-import-denied", 403)
+            raise HTTPException(403, "当前试用只允许导入一份小型示范 ZIP 及相关读取")
         if web:
             operation = "web"
         else:
@@ -506,12 +537,33 @@ def create_gateway(configuration):
                 await record("route-disabled", 403)
                 raise HTTPException(403, "该功能尚未为受邀项目开放")
             operation = matched.name
+        trial = None
+        if mode == IMPORT_TRIAL and (trial_upload or path.startswith(IMPORT_STATUS_PREFIX)):
+            trial = await run_in_threadpool(import_trial_scope, directory, account, project.id)
+            if trial is None or (not trial_upload and path != IMPORT_STATUS_PREFIX + (trial[1] or "")):
+                await record("trial-import-denied", 403)
+                raise HTTPException(403, "当前试用没有这条导入回执")
         headers = {k: v for k, v in request.headers.items() if k in REQUEST_HEADERS}
         if method == "POST" and request.headers.get("prefer", "").strip().lower() == "respond-async":
             headers["prefer"] = "respond-async"
         headers["accept-encoding"] = "identity"
         headers["authorization"] = "Bearer " + project.token
         headers["x-sim-expected-authority"] = project.authority_id
+        trial_location = None
+        if trial_upload:
+            key = headers.get("idempotency-key", "")
+            if not key.isascii() or not 1 <= len(key) <= 128 or headers.get("prefer") != "respond-async":
+                await record("trial-import-denied", 400)
+                raise HTTPException(400, "请使用工作台的异步导入及原幂等键")
+            if headers.get("content-type", "").partition(";")[0].strip().lower() != "application/zip":
+                await record("trial-import-denied", 415)
+                raise HTTPException(415, "请上传一份示范 ZIP")
+            key_sha = sha256(key.encode()).hexdigest()
+            trial_location = IMPORT_STATUS_PREFIX + "import-" + key_sha
+            if not any("GET" in route.methods and route.pattern.fullmatch(trial_location) for route in routes):
+                await record("trial-import-denied", 403)
+                raise HTTPException(403, "当前试用未配置导入结果读取")
+            operation = "trial-dataset-import"
         url = httpx.URL(project.upstream + path).copy_with(query=request.scope["query_string"] or None)
         staged = None
         response = None
@@ -520,27 +572,59 @@ def create_gateway(configuration):
         permit = False
         handed_off = False
         forwarding_write = False
+        replayed_receipt = None
         try:
-            if method not in {"GET", "HEAD"}:
-                staged, length = await body(request, project.max_upload)
+            if not read:
+                limit = min(project.max_upload, IMPORT_TRIAL_BYTES) if trial_upload else project.max_upload
+                staged, length = await body(request, limit)
+                if trial_upload and not length:
+                    raise HTTPException(400, "请选择一份非空示范 ZIP")
                 headers["content-length"] = str(length)
                 try:
                     await asyncio.wait_for(app.state.pending_writes.acquire(), timeout=2)
                 except asyncio.TimeoutError:
                     raise DirectoryUnavailable(503, "项目写请求繁忙，请稍后重试", headers={"Retry-After": "2"}) from None
                 permit = True
-                receipt = uuid4()
-                await record(operation, 102)
-            outgoing = httpx.Request(method, url, headers=headers, content=chunks(staged) if staged else None)
+                if trial_upload:
+                    archive_sha = sha256(await run_in_threadpool(staged.read)).hexdigest()
+                    staged.seek(0)
+                    decision, request_id = await run_in_threadpool(
+                        admit_import_trial, directory, account, issuer, subject, email, project.id, trial[0], key_sha, archive_sha
+                    )
+                    if decision == "different":
+                        raise HTTPException(409, "本次试用已保留一次导入，请使用原文件和回执")
+                    if decision == "replay":
+                        replayed_receipt = request_id
+                        operation = "trial-import-readback"
+                    elif decision == "admitted":
+                        receipt = request_id
+                    else:
+                        raise HTTPException(403, "导入试用已到期或已撤回")
+                else:
+                    receipt = uuid4()
+                    await record(operation, 102)
+            if replayed_receipt is None:
+                outgoing = httpx.Request(method, url, headers=headers, content=chunks(staged) if staged else None)
+            else:
+                lookup_headers = {k: headers[k] for k in ("authorization", "x-sim-expected-authority", "accept-encoding")}
+                outgoing = httpx.Request("GET", project.upstream + trial_location, headers=lookup_headers)
             http = request.app.state.http
             forwarding_write = receipt is not None
             response = await http.send(outgoing, stream=True)
             if operation != "web" and response.headers.get("x-sim-authority-id") != project.authority_id:
                 raise HTTPException(503, "项目上游身份待复核")
-            if forwarding_write and response.is_redirect:
+            if replayed_receipt is not None:
+                if response.status_code != 200:
+                    await record(operation, response.status_code)
+                    return uncertain_write(replayed_receipt, upstream_status=response.status_code, location=trial_location)
+                receipt_location = trial_location
+            if forwarding_write and (
+                response.is_redirect or (trial_upload and response.is_success and
+                    (response.status_code not in {200, 202} or response.headers.get("location") != trial_location))
+            ):
                 upstream_status = response.status_code
                 await record(operation, upstream_status)
-                return uncertain_write(receipt, upstream_status=upstream_status)
+                return uncertain_write(receipt, upstream_status=upstream_status, location=trial_location)
             if response.is_redirect:
                 target = urlsplit(response.headers.get("location", ""))
                 if (
@@ -570,8 +654,8 @@ def create_gateway(configuration):
             if receipt_location:
                 exposed["location"] = receipt_location
             exposed["cache-control"] = "private, no-store"
-            if receipt is not None:
-                exposed["x-workbench-request-id"] = str(receipt)
+            if receipt is not None or replayed_receipt is not None:
+                exposed["x-workbench-request-id"] = str(receipt or replayed_receipt)
             downstream = StreamingResponse(
                 response.aiter_raw(),
                 status_code=response.status_code,
@@ -581,15 +665,18 @@ def create_gateway(configuration):
             handed_off = True
             return downstream
         except DirectoryUnavailable:
-            if not forwarding_write:
-                raise
-            return uncertain_write(receipt, upstream_status=upstream_status, location=receipt_location)
+            if forwarding_write or replayed_receipt is not None:
+                return uncertain_write(receipt or replayed_receipt, upstream_status=upstream_status,
+                                       location=trial_location or receipt_location)
+            raise
         except HTTPException as exc:
-            if forwarding_write:
-                return uncertain_write(receipt)
+            if forwarding_write or replayed_receipt is not None:
+                return uncertain_write(receipt or replayed_receipt, location=trial_location)
             await record(operation, exc.status_code)
             raise
         except httpx.HTTPError as exc:
+            if trial_upload and (forwarding_write or replayed_receipt is not None):
+                return uncertain_write(receipt or replayed_receipt, location=trial_location)
             if forwarding_write:
                 if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)):
                     reply_headers = {"x-workbench-request-id": str(receipt), "cache-control": "private, no-store"}

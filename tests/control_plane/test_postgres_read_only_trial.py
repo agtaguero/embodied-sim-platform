@@ -35,7 +35,7 @@ def test_trial_cli_transition_requires_bound_account_and_is_reversible(empty_pos
         activate(owner, empty=True)
         account, inputs = bind(owner, tmp_path)
         ordinary = directory.invite(owner, ISSUER, "ordinary@example.test", ["team-b"])
-    assert postgres.migrate(owner) == 25
+    assert postgres.migrate(owner) == len(versions)
     claims = (owner, ISSUER, "subject-one", EMAIL)
     assert gateway.project_access(*claims) == (account, {"team-a": "session_only"})
     assert gateway.membership(owner, ISSUER, "ordinary-sub", "ordinary@example.test") == (ordinary, {"team-b"})
