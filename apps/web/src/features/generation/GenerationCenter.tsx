@@ -12,7 +12,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { api } from '../../shared/api'
-import { catalogPath, catalogPending, useGenerationCatalog } from './generation-catalog'
+import { catalogPath, catalogPending, useGenerationCatalog, type CatalogRefreshReceipt } from './generation-catalog'
 import './generation.css'
 import GenerationCapabilitiesPanel from './GenerationCapabilitiesPanel'
 import GenerationBatchWorkbench from './GenerationBatchWorkbench'
@@ -70,6 +70,7 @@ type CatalogStatus = {
   declared_only?: boolean
   cached?: boolean
   stale?: boolean
+  explicit_refresh?: CatalogRefreshReceipt
 }
 type Catalog = { items: Recipe[]; coverage: Coverage[]; catalog_status: CatalogStatus }
 type GenerationPurpose = 'DATASET' | 'NATIVE_VALIDATION'
@@ -335,6 +336,7 @@ export default function GenerationCenter({
             historical={!!(catalog.data?.catalog_status.cached || catalog.data?.catalog_status.stale)}
             declaredOnly={catalog.data?.catalog_status.declared_only === true}
             checkedAt={catalog.data?.catalog_status.checked_at || null}
+            refreshReceipt={catalog.data?.catalog_status.explicit_refresh}
             refreshing={catalog.refreshing || checkingCatalog}
             onRefresh={() => void catalog.refresh(catalogPath + '&refresh=true')}
             onCreated={(job) => navigateWorkspace('data', 'jobs', { job_id: job.id })}
@@ -521,6 +523,7 @@ function GenerationForm({
   historical,
   declaredOnly,
   checkedAt,
+  refreshReceipt,
   refreshing,
   onRefresh,
   onCreated,
@@ -536,6 +539,7 @@ function GenerationForm({
   historical?: boolean
   declaredOnly?: boolean
   checkedAt: string | null
+  refreshReceipt?: CatalogRefreshReceipt
   refreshing: boolean
   onRefresh: () => void
   onCreated: (job: Job) => void
@@ -928,11 +932,21 @@ function GenerationForm({
                 : '正在检查本机配方，作业和数据集可先查看。'
               : checkedAt
                 ? `${historical ? '历史展示快照，上次检查' : '配方检查时间'}：${date(checkedAt)}。`
-                : '配方尚未完成检查。'}
+                : refreshReceipt?.outcome === 'partial'
+                  ? '部分配方验收证据暂不可读。'
+                  : '配方尚未完成检查。'}
             {checkedAt && checking && ` 上次检查：${date(checkedAt)}。`}
+            {!checking && refreshReceipt?.completed_at && ` 最近一次刷新于 ${date(refreshReceipt.completed_at)} 结束。`}
             {(checking || historical) && ' 冻结计划和执行前会再次核验。'}
           </p>
-          {catalogError && <ResourceError text={`配方检查失败：${catalogError}`} onRetry={refreshRecipes} />}
+          {catalogError && (
+            <ResourceError
+              text={
+                refreshReceipt?.outcome === 'partial' && !checkedAt ? catalogError : `配方检查失败：${catalogError}`
+              }
+              onRetry={refreshRecipes}
+            />
+          )}
           {current === 1 && (
             <>
               <div className="generation-form-grid">

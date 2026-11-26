@@ -784,6 +784,7 @@ class DurableCatalogDisplay:
         self._missing_proofs = 0
         self._error = self._storage_error = None
         self._explicit_refresh_error = None
+        self._explicit_refresh = None
         self._epoch = 0
         self._revision = uuid.uuid4().hex
         self._restoring = None
@@ -800,6 +801,7 @@ class DurableCatalogDisplay:
         self._full_requested = False
         self._error = self._storage_error = None
         self._explicit_refresh_error = None
+        self._explicit_refresh = None
         self._cached = False
         self._restoring = None
 
@@ -829,6 +831,8 @@ class DurableCatalogDisplay:
             'checked_recipe_count': len(self._value['items']) - len(self._pending or ()) - self._missing_proofs
                                     if self._value is not None else 0,
         }
+        if self._explicit_refresh is not None:
+            result['catalog_status']['explicit_refresh'] = dict(self._explicit_refresh)
         return result
 
     def read(self, *, refresh=False, known_revision=None):
@@ -912,6 +916,10 @@ class DurableCatalogDisplay:
                 retry_missing = self._missing_proofs and self._clock() - self._last_attempt >= self._ttl
                 if refresh and not error:
                     self._full_requested = True
+                    if self._explicit_refresh is None or self._explicit_refresh['completed_at'] is not None:
+                        self._explicit_refresh = dict(id=uuid.uuid4().hex, outcome='running', completed_at=None)
+                        self._explicit_refresh_error = None
+                        self._error = EVIDENCE_UNAVAILABLE if self._missing_proofs else None
                 if (not error and not self._running and self._restoring is None
                         and (self._full_requested or retry_missing
                              or (self._value is None or self._pending is not None) and self._last_attempt is None)):
@@ -927,6 +935,7 @@ class DurableCatalogDisplay:
                                          daemon=True, name='generation-catalog-display').start()
                     except RuntimeError as exc:
                         self._running, self._error = False, str(exc)
+                        self._finish_explicit_refresh('failed')
                 return self._snapshot(known_revision)
         return {'schema_version': 'generation-catalog.v1', 'items': [], 'coverage': [],
                 'catalog_status': {'state': 'error', 'checked_at': None, 'error': '目录配置正在变化，请重试',
@@ -935,16 +944,25 @@ class DurableCatalogDisplay:
     def _matches(self, epoch, key):
         return not self._closed and epoch == self._epoch and key == self._key
 
+    def _finish_explicit_refresh(self, outcome):
+        if self._explicit_refresh is not None and self._explicit_refresh['completed_at'] is None:
+            self._explicit_refresh.update(outcome=outcome, completed_at=datetime.now(timezone.utc).isoformat())
+
     def _run_refresh(self, epoch, key, context, pending, prior, force):
         try:
             while True:
-                self._refresh(epoch, key, context, pending, prior, force)
+                outcome = self._refresh(epoch, key, context, pending, prior, force)
                 with self._lock:
                     current = self._matches(epoch, key)
                     full_scan = pending is None and (force or not isinstance(self._loader, ClusterCatalogReader))
                     if full_scan or not self._full_requested or not current:
                         if current:
                             self._full_requested = False
+                            if outcome is not None:
+                                self._finish_explicit_refresh(outcome)
+                            elif self._explicit_refresh is not None and self._explicit_refresh['completed_at'] is None:
+                                self._error = '目录配置正在变化，请重试'
+                                self._finish_explicit_refresh('failed')
                         self._running = False
                         return
                     # An explicit refresh arrived during incremental work. The
@@ -952,8 +970,12 @@ class DurableCatalogDisplay:
                     pending = None
                     force = True
                     self._full_requested = False
-        except BaseException:
+                    self._error = EVIDENCE_UNAVAILABLE if self._missing_proofs else None
+        except BaseException as exc:
             with self._lock:
+                if self._matches(epoch, key):
+                    self._error = str(exc)[:1000] or type(exc).__name__
+                    self._finish_explicit_refresh('failed')
                 self._running = False
             raise
 
@@ -996,7 +1018,7 @@ class DurableCatalogDisplay:
                 self._explicit_refresh_error = error
             self._error = error
             if error is not None:
-                return
+                return 'failed'
             self._value = value
             self._revision = uuid.uuid4().hex
             self._missing_proofs = sum(row.get('validation_status') == 'temporarily_unavailable'
@@ -1006,7 +1028,7 @@ class DurableCatalogDisplay:
                 # Keep the original scan time for later proof recovery. Partial rows are never persisted.
                 self._checked_at = reused_at or datetime.now(timezone.utc).isoformat()
                 self._cached, self._error = reused_at is not None, EVIDENCE_UNAVAILABLE
-                return
+                return 'partial'
             if pending is None:
                 self._cached = reused_at is not None
                 self._checked_at = reused_at or datetime.now(timezone.utc).isoformat()
@@ -1043,12 +1065,15 @@ class DurableCatalogDisplay:
             with self._lock:
                 if self._matches(epoch, key):
                     self._storage_error = str(exc)[:1000]
+        return 'complete'
+
     def stop(self):
         with self._lock:
             self._closed = True
             self._revision = uuid.uuid4().hex
             self._epoch += 1
             self._restoring = None
+            self._finish_explicit_refresh('failed')
         if isinstance(self._loader, CatalogProcessLoader):
             self._loader.stop()
 

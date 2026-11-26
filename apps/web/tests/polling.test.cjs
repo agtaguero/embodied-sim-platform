@@ -241,6 +241,85 @@ test('explicit catalog refresh waits through an old replica snapshot without res
   h.unmount()
 })
 
+test('explicit catalog refresh requires its receipt and replaces old rows with a completed partial result', async () => {
+  const h = generation()
+  const old = { ...ready([{ id: 'previous' }]), catalog_revision: 'api-a-1' }
+  const poll = `${catalogUrl}&known_revision=api-a-1`
+  const force = `${catalogUrl}&refresh=true&known_revision=api-a-1`
+  const running = { id: 'requested-refresh', outcome: 'running', completed_at: null }
+  const completedAt = '2026-10-26T00:00:10Z'
+  find(h, catalogUrl)[0].resolve(old)
+  await h.flush()
+  form(h).props.onRefresh()
+  await h.flush()
+  find(h, force)[0].resolve({
+    unchanged: true, catalog_revision: old.catalog_revision,
+    catalog_status: { ...old.catalog_status, refreshing: true, explicit_refresh: running },
+  })
+  await h.flush()
+  await h.advance(2000)
+  find(h, poll)[0].resolve({
+    ...ready([{ id: 'other-replica' }]), catalog_revision: 'api-b-2',
+    catalog_status: { ...old.catalog_status, checked_at: '2026-10-26T00:00:20Z', explicit_refresh: {
+      id: 'other-refresh', outcome: 'complete', completed_at: '2026-10-26T00:00:20Z',
+    } },
+  })
+  await h.flush()
+  assert.equal(form(h).props.recipes[0].id, 'previous')
+  assert.equal(form(h).props.checking, true)
+  await h.advance(2000)
+  find(h, poll)[1].resolve({
+    ...old, catalog_status: { ...old.catalog_status, state: 'error', error: 'previous scan failed',
+      refreshing: true, explicit_refresh: running },
+  })
+  await h.flush()
+  assert.equal(form(h).props.catalogError, '')
+  assert.equal(form(h).props.checking, true)
+  await h.advance(2000)
+  const partial = { ...ready([{ id: 'readable' }, { id: 'unreadable', available: false }]), catalog_revision: 'api-a-2' }
+  find(h, poll)[2].resolve({
+    ...partial, catalog_status: { ...partial.catalog_status, state: 'error', error: 'proof unreadable', checked_at: null,
+      explicit_refresh: { ...running, outcome: 'partial', completed_at: completedAt } },
+  })
+  await h.flush()
+  assert.equal(form(h).props.recipes[0].id, 'readable')
+  assert.equal(form(h).props.recipes[1].available, false)
+  assert.equal(form(h).props.checkedAt, null)
+  assert.equal(form(h).props.refreshReceipt.completed_at, completedAt)
+  assert.equal(form(h).props.catalogError, 'proof unreadable')
+  assert.equal(form(h).props.checking, false)
+  await h.advance(6000)
+  assert.equal(find(h, poll).length, 3)
+  assert.equal(find(h, force).length, 1)
+  h.unmount()
+})
+
+test('legacy catalog refresh ignores the prior failure while the same replica is still checking', async () => {
+  const h = generation()
+  const old = { ...ready([{ id: 'previous' }]), catalog_revision: 'legacy' }
+  const poll = `${catalogUrl}&known_revision=legacy`
+  const force = `${catalogUrl}&refresh=true&known_revision=legacy`
+  const failed = { ...old.catalog_status, state: 'error', error: 'old failure' }
+  find(h, catalogUrl)[0].resolve({ ...old, catalog_status: failed })
+  await h.flush()
+  form(h).props.onRefresh()
+  await h.flush()
+  const pending = { ...old, catalog_status: { ...failed, refreshing: true } }
+  find(h, force)[0].resolve(pending)
+  await h.flush()
+  await h.advance(2000)
+  find(h, poll)[0].resolve(pending)
+  await h.flush()
+  assert.equal(form(h).props.checking, true)
+  assert.equal(form(h).props.catalogError, '')
+  await h.advance(2000)
+  find(h, poll)[1].resolve({ ...old, catalog_status: { ...failed, error: 'new failure' } })
+  await h.flush()
+  assert.equal(form(h).props.checking, false)
+  assert.equal(form(h).props.catalogError, 'new failure')
+  h.unmount()
+})
+
 test('explicit catalog refresh stops if ordinary reads only find the old replica snapshot', async () => {
   const h = generation()
   const old = ready([{id: 'previous'}])

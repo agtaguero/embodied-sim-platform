@@ -1,3 +1,4 @@
+from datetime import datetime
 from types import SimpleNamespace
 import threading
 
@@ -282,6 +283,78 @@ def test_partial_evidence_recovery_preserves_the_explicit_refresh_failure(tmp_pa
         assert status["state"] == "ready" and status["error"] is None and status["checked_at"] != stamp
     finally:
         cache.close()
+
+
+def test_explicit_refresh_receipt_finishes_a_partial_scan_and_clears_prior_failure(tmp_path, monkeypatch):
+    from local_platform.execution_errors import VersionReadUnavailable
+    from local_platform.generation_control.display import DurableCatalogDisplay
+    from tests.generation.test_generation_display import settled
+
+    service, _ = setup_catalog(tmp_path, monkeypatch)
+    reader = catalog.ClusterCatalogReader(service)
+    read_display = reader.read_display
+    entered, release = threading.Event(), threading.Event()
+    mode = ["fail"]
+
+    def evidence(_, recipe, identity):
+        if mode[0] == "partial" and recipe == "two":
+            raise VersionReadUnavailable("synthetic unreadable evidence")
+        return {"identity_sha256": identity}
+
+    def read(*, refresh):
+        if refresh:
+            if mode[0] == "fail":
+                raise OSError("old scan failure")
+            entered.set()
+            assert release.wait(3)
+        return read_display(refresh=refresh)
+
+    monkeypatch.setattr("local_platform.generation.native_validation.service_evidence", evidence)
+    monkeypatch.setattr(reader, "read_display", read)
+    context = lambda: catalog.catalog_context(service)
+    cache = DurableCatalogDisplay(reader, context, tmp_path / "display")
+    peer = DurableCatalogDisplay(catalog.ClusterCatalogReader(service), context, tmp_path / "peer")
+    try:
+        initial = settled(cache)
+        accepted = cache.read(refresh=True)["catalog_status"]["explicit_refresh"]
+        failed = settled(cache)
+        status = failed["catalog_status"]
+        assert status["error"] == "old scan failure" and not status["refreshing"]
+        assert status["explicit_refresh"]["id"] == accepted["id"]
+        assert status["explicit_refresh"]["outcome"] == "failed"
+        assert datetime.fromisoformat(status["explicit_refresh"]["completed_at"]).tzinfo
+        assert failed["catalog_revision"] == initial["catalog_revision"]
+
+        mode[0] = "partial"
+        pending = cache.read(refresh=True, known_revision=failed["catalog_revision"])
+        assert entered.wait(2)
+        assert pending["unchanged"]
+        status = pending["catalog_status"]
+        assert status["refreshing"] and status["error"] is None
+        receipt = status["explicit_refresh"]
+        assert receipt == {"id": receipt["id"], "outcome": "running", "completed_at": None}
+        assert receipt["id"] != accepted["id"]
+        assert cache.read(refresh=True)["catalog_status"]["explicit_refresh"] == receipt
+        elsewhere = settled(peer)
+        assert elsewhere["catalog_revision"] != pending["catalog_revision"]
+        assert "explicit_refresh" not in elsewhere["catalog_status"]
+
+        release.set()
+        partial = settled(cache)
+        status = partial["catalog_status"]
+        assert partial["catalog_revision"] != failed["catalog_revision"]
+        assert status["checked_at"] is None and status["checked_recipe_count"] == 2
+        assert status["error"] == catalog.EVIDENCE_UNAVAILABLE and not status["refreshing"]
+        finished = status["explicit_refresh"]
+        assert finished["id"] == receipt["id"] and finished["outcome"] == "partial"
+        assert datetime.fromisoformat(finished["completed_at"]).tzinfo
+        delta = cache.read(known_revision=partial["catalog_revision"])
+        assert delta["unchanged"] and delta["catalog_status"]["explicit_refresh"] == finished
+        assert [(row["id"], row["available"]) for row in partial["items"]] == [("one", True), ("two", False), ("three", True)]
+    finally:
+        release.set()
+        cache.close()
+        peer.close()
 
 
 def test_new_partial_catalog_reports_its_own_evidence_and_storage_state(tmp_path, monkeypatch):

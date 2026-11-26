@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { needsDataset, useSourceDatasets } from './source-datasets'
 import { api } from '../../shared/api'
 import { isGenerationPlanCheck, readCheckedPlan, type GenerationPlanCheck } from './plan-check'
-import { catalogPath, catalogPending, useGenerationCatalog } from './generation-catalog'
+import { catalogPath, catalogPending, useGenerationCatalog, type CatalogRefreshReceipt } from './generation-catalog'
 import { useDataDraft } from '../data/data-workspace-state'
 import { workspaceHref } from '../../shared/workspace-navigation'
 import './GenerationBatchWorkbench.css'
@@ -26,10 +26,12 @@ type Catalog = {
   catalog_status: {
     state: string
     refreshing: boolean
+    checked_at?: string | null
     cached?: boolean
     stale?: boolean
     declared_only?: boolean
     error?: string
+    explicit_refresh?: CatalogRefreshReceipt
   }
 }
 type Budget = {
@@ -154,7 +156,10 @@ export default function NativeValidationWorkbench({ refreshToken = 0 }: { refres
     recipes.filter((item) => selected.has(item.id) && needsDataset(item)).map((item) => item.task_id),
     refreshToken,
   )
-  const catalogError = catalog.error || catalog.data?.catalog_status.error
+  const catalogStatus = catalog.data?.catalog_status
+  const catalogError = catalog.error || catalogStatus?.error
+  const refreshReceipt = catalogStatus?.explicit_refresh
+  const partial = refreshReceipt?.outcome === 'partial' && catalogStatus?.checked_at === null && !catalog.error
   const checking = catalog.loading || catalog.refreshing || !!(catalog.data && catalogPending(catalog.data))
   const missingCatalog = !recipes.length
   const checked = prepared?.signature === signature ? prepared.items : []
@@ -395,15 +400,19 @@ export default function NativeValidationWorkbench({ refreshToken = 0 }: { refres
           </button>
         </div>
         {checking && <p role="status">正在检查原生目录…</p>}
+        {!checking && refreshReceipt?.completed_at && (
+          <p role="status">最近一次刷新于 {new Date(refreshReceipt.completed_at).toLocaleString('zh-CN')} 结束。</p>
+        )}
         {catalogError && (
           <p role="alert" className="generation-error">
-            目录读取失败：{catalogError}
+            {partial ? catalogError : `目录读取失败：${catalogError}`}
           </p>
         )}
-        {catalog.data?.catalog_status.declared_only ? (
+        {catalogStatus?.declared_only ? (
           <p className="gb-note">当前仅显示配方定义，依赖和验收状态尚未检查；可以选择配方并执行实时预检。</p>
         ) : (
-          (catalog.data?.catalog_status.cached || catalog.data?.catalog_status.stale) && (
+          !partial &&
+          (catalogStatus?.cached || catalogStatus?.stale) && (
             <p className="gb-note">当前显示历史快照；冻结计划和实际启动时会重新核验依赖与身份。</p>
           )
         )}

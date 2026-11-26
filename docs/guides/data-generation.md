@@ -18,6 +18,12 @@
 仓库基线位于 `config/generation/capability-gate.json`，新证据保存在当前实例数据根；
 `docs/validation/validation-generation-capabilities.json` 是历史索引，不作为新证据写入目标。
 
+配方向导和批量原生验收的显式刷新由接受请求的 API 实例返回 `catalog_status.explicit_refresh` 回执。状态查询
+以同一个回执 ID 和 `completed_at` 确认完成，等待期间保留已读目录。其他副本的目录 revision 只用于
+该副本的快照读回。长期读不到原回执时，界面保留已读目录并提示暂未确认结果。
+结果为 `partial` 时更新可读配方，保留缺失证据的说明，完整证据检查时间 `checked_at` 仍为空。
+回执记录刷新检查何时结束，冻结和执行仍按当前身份逐项复核。
+
 批次/生产计划复用冻结的单项计划，管理整体预算、派发与进度；保存不等于启动。
 批次并发数不保证跨服务互斥，资源模式以[执行容量](local-execution-capacity.md)为准。
 取消、失败和重试保留原尝试，发布前再次核对当前身份与来源引用。

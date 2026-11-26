@@ -2,8 +2,20 @@ import { useMemo } from 'react'
 import { api } from '../../shared/api'
 import { usePolledResource } from '../../shared/usePolledResource'
 
+export type CatalogRefreshReceipt = {
+  id: string
+  outcome: 'running' | 'complete' | 'partial' | 'failed'
+  completed_at: string | null
+}
+
 type Snapshot = {
-  catalog_status: { state: string; refreshing: boolean; checked_at?: string | null; error?: string | null }
+  catalog_status: {
+    state: string
+    refreshing: boolean
+    checked_at?: string | null
+    error?: string | null
+    explicit_refresh?: CatalogRefreshReceipt
+  }
   catalog_revision?: string
 }
 
@@ -36,8 +48,12 @@ function readError<T extends Snapshot>(catalog: T, error: string): T {
   return { ...catalog, catalog_status: { ...catalog.catalog_status, state: 'error', refreshing: false, error } }
 }
 
+function checking<T extends Snapshot>(catalog: T): T {
+  return { ...catalog, catalog_status: { ...catalog.catalog_status, refreshing: true, error: null } }
+}
+
 function catalogReader<T extends Snapshot>() {
-  let waiting: { checkedAt: number; revision?: string; staleReads: number } | null = null
+  let waiting: { receiptId?: string; checkedAt: number; revision?: string; staleReads: number } | null = null
   return async (path: string, signal: AbortSignal, previous?: T): Promise<T> => {
     let catalog: T
     try {
@@ -48,36 +64,49 @@ function catalogReader<T extends Snapshot>() {
       return readError(previous, error instanceof Error ? error.message : '目录读取失败')
     }
     if (signal.aborted) return catalog
+    const status = catalog.catalog_status
+    const receipt = status.explicit_refresh
     if (path === refreshPath) {
-      waiting = catalog.catalog_status.refreshing
+      waiting = (receipt ? receipt.outcome === 'running' : status.refreshing)
         ? {
+            receiptId: receipt?.id,
             checkedAt: Math.max(checkedAt(previous), checkedAt(catalog)),
             revision: catalog.catalog_revision,
             staleReads: 0,
           }
         : null
-      return catalog
+      return waiting ? checking(previous && checkedAt(previous) > checkedAt(catalog) ? previous : catalog) : catalog
     }
     if (!waiting) return catalog
-    const status = catalog.catalog_status
-    if (
-      checkedAt(catalog) > waiting.checkedAt ||
-      (status.state === 'error' && catalog.catalog_revision === waiting.revision)
-    ) {
-      waiting = null
-      return catalog
+    if (waiting.receiptId) {
+      if (receipt?.id === waiting.receiptId) {
+        if (!status.refreshing && receipt.outcome !== 'running' && receipt.completed_at) {
+          waiting = null
+          return catalog
+        }
+        waiting.staleReads = 0
+        return checking(previous ?? catalog)
+      }
+    } else if (!receipt) {
+      // A pre-receipt server can still report later verified evidence or a settled failure on the same snapshot.
+      if (status.refreshing) return checking(catalog)
+      if (
+        checkedAt(catalog) > waiting.checkedAt ||
+        (status.state === 'error' && waiting.revision && catalog.catalog_revision === waiting.revision)
+      ) {
+        waiting = null
+        return catalog
+      }
     }
-    if (status.refreshing) return catalog
 
-    // A different API replica can still return the old completed snapshot
-    // while the replica handling the refresh publishes the new one.
-    const lastChecked = previous && checkedAt(previous) > checkedAt(catalog) ? previous : catalog
+    // Catalog revisions belong to a process. Keep the last observed rows until the requested scan settles.
+    const lastChecked = previous ?? catalog
     waiting.staleReads += 1
     if (waiting.staleReads >= staleReadLimit) {
       waiting = null
       return readError(lastChecked, '暂未读到刷新结果，仍显示上次检查')
     }
-    return { ...lastChecked, catalog_status: { ...lastChecked.catalog_status, refreshing: true } }
+    return checking(lastChecked)
   }
 }
 
