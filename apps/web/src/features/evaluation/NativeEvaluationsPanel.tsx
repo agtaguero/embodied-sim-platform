@@ -81,6 +81,11 @@ const names: Record<string, string> = {
   incomplete: '未完成',
   execution_failed: '执行异常',
 }
+function executionPhase({ status, phase }: { status: string; phase: string }) {
+  // A remote attempt can advance the run before it publishes a native phase.
+  const current = phase === 'queued' && status !== 'queued' ? status : phase
+  return names[current] || current
+}
 const validationStages: Record<string, string> = {
   queued: '等待计算资源',
   installation_identity: '核验权重、源码与环境',
@@ -223,7 +228,7 @@ export function NativeExecutionProgress({
         <p>
           当前配置：
           {active
-            .map((row) => `${row.configuration_id} / ${seedLabel} ${row.eval_seed} / ${names[row.phase] || row.phase}`)
+            .map((row) => `${row.configuration_id} / ${seedLabel} ${row.eval_seed} / ${executionPhase(row)}`)
             .join('；')}
         </p>
       )}
@@ -1455,7 +1460,8 @@ export default function NativeEvaluationsPanel({
                         </p>
                       )}
                       <p role="status">
-                        {names[row.status] || row.status} / {names[row.phase] || row.phase}
+                        {names[row.status] || row.status}
+                        {executionPhase(row) !== (names[row.status] || row.status) && ` / ${executionPhase(row)}`}
                       </p>
                       <p>
                         已记录 {row.evaluated_cases}例
@@ -1519,7 +1525,7 @@ export default function NativeEvaluationsPanel({
                   {attempt.data && !attempt.data.run_deleted && (
                     <>
                       <p>
-                        尝试 {runId} / {names[attempt.data.phase] || attempt.data.phase} /{' '}
+                        尝试 {runId} / {executionPhase(attempt.data)} /{' '}
                         <a href={workspaceHref('runs', 'history', { run: runId })}>查看运行记录</a>
                       </p>
                       {benchmark === 'robocasa' && (

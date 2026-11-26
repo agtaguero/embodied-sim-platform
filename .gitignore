@@ -7,6 +7,7 @@ __pycache__/
 *.pyc
 apps/web/node_modules/
 apps/web/dist/
+apps/web/dist-single-import-trial/
 validation-local/
 MUJOCO_LOG.TXT
 *.tsbuildinfo

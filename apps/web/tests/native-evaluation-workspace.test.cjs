@@ -50,17 +50,20 @@ test('execution progress separates configuration completion, task results, and c
     {configuration_id:'completed',eval_seed:0,status:'succeeded',phase:'finished',evaluated_cases:10,successes:0},
     {configuration_id:'cleanup',eval_seed:2,status:'succeeded',phase:'cleaning_up',evaluated_cases:10},
     {configuration_id:'queued',eval_seed:0,status:'queued',phase:'queued',evaluated_cases:0},
+    {configuration_id:'remote',eval_seed:7,status:'running',phase:'queued',evaluated_cases:0},
     {configuration_id:'failed',eval_seed:0,status:'failed',phase:'finished',evaluated_cases:0},
     {configuration_id:'new',eval_seed:0,status:'pending',phase:'pending',evaluated_cases:0},
   ]}
   const h = harness('NativeEvaluationsPanel.tsx',{execution,seedLabel:'策略 RNG'},undefined,'NativeExecutionProgress')
-  assert.match(text(h.tree),/配置完成\s+1\s+\/\s+5/)
+  assert.match(text(h.tree),/配置完成\s+1\s+\/\s+6/)
   assert.match(text(h.tree),/已记录案例\s+20\s+\/\s+50/)
   assert.match(text(h.tree),/正在清理\s+1/)
   assert.match(text(h.tree),/排队中\s+1/)
   assert.match(text(h.tree),/执行失败\s+1/)
   assert.match(text(h.tree),/尚未开始\s+1/)
   assert.match(text(h.tree),/cleanup \/ 策略 RNG 2 \/ 正在清理/)
+  assert.match(text(h.tree),/remote \/ 策略 RNG 7 \/ 执行中/)
+  assert.doesNotMatch(text(h.tree),/remote \/ 策略 RNG 7 \/ 排队中/)
   assert.match(text(h.tree),/配置完成不等于任务成功/)
   assert.equal(nodes(h.tree).find(n=>n?.type==='progress').props.value,1)
   h.unmount()

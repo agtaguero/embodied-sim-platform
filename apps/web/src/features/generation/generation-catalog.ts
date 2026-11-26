@@ -60,8 +60,10 @@ function catalogReader<T extends Snapshot>() {
     }
     if (!waiting) return catalog
     const status = catalog.catalog_status
-    if (checkedAt(catalog) > waiting.checkedAt ||
-      (status.state === 'error' && catalog.catalog_revision === waiting.revision)) {
+    if (
+      checkedAt(catalog) > waiting.checkedAt ||
+      (status.state === 'error' && catalog.catalog_revision === waiting.revision)
+    ) {
       waiting = null
       return catalog
     }
