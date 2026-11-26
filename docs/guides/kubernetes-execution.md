@@ -572,6 +572,27 @@ python -m local_platform.identity.directory --credential-file <管理员连接�
 从 `/signed-out` 登录或重新登录会回到 `/api/auth/session`。浏览器导航显示独立会话页，
 只用此项目原有的六条登录路径。同源退出表单由站内网关以 303 交给 OAuth2 Proxy，
 完成代理登出后才回到登录页。API 客户端仍可索取 JSON 并跟随返回的固定登出地址。
+
+### 单项目只读试用
+
+试用需要邀请目录 schema 25 及支持 `trial_read_only` 的网关。保持业务库使用其对应版本，
+首轮仍关闭任务接单。管理员核对现有 `session_only` 绑定的发行方、邮箱、唯一项目、
+目录实例和原绑定审计，只在获准的截止时间内运行以下命令。
+
+```bash
+python -m local_platform.identity.directory --credential-file "$DIRECTORY_CREDENTIAL" start-read-only-trial \
+  --authority "$DIRECTORY_AUTHORITY" --issuer "$VERIFIED_ISSUER" --email "$VERIFIED_EMAIL" \
+  --project "$PROJECT_ID" --expires-at "$AUTHORIZED_DEADLINE_WITH_TIMEZONE"
+```
+
+只读试用可以打开本项目工作台。业务读操作仅有网关同时允许的 `/api/overview` 和 `/api/runs`。
+其他业务读取、提交、上传和跨项目访问均拒绝。本项目的队列、Worker 和对象配额维持部署配置。
+通过普通登录入口仍可检查会话及退出，试用不会添加项目成员关系或更换主体。角色变更和管理员审计
+在同一事务记录，审计含项目、主体摘要、操作、状态和授权截止。重复执行相同授权不会重复写入。
+
+到期后，新请求按原 `session_only` 处理。提前结束或清理已到期的试用时，将子命令换为
+`end-read-only-trial`，使用同一条授权截止。结束后原登录绑定仍有效，同一截止无法重新启用试用。
+结束并验证权限后可回退网关。旧的成员解析接口不会把受限试用当作普通成员。
 该配置需要可撤销的服务端会话存储和未登录返回 401 的会话 API。验收时在第二个隔离的
 合成浏览器上下文保留退出前的会话，确认登出完成后读回 401，且服务端记录已撤销。
 

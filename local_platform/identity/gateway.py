@@ -55,6 +55,8 @@ RESPONSE_HEADERS = {
     "x-log-cursor",
 }
 METHODS = {"GET", "HEAD", "POST", "PUT", "DELETE", "PATCH"}
+TRIAL_MODE = "trial_read_only"
+TRIAL_READ_PATHS = {"/api/overview", "/api/runs"}
 
 
 def origin(value, *, tls):
@@ -312,8 +314,7 @@ def project_access(credential, issuer, subject, email):
                 (issuer, subject, email),
             ).fetchall()
     except UndefinedFunction:
-        # An older directory can grant ordinary membership only. After migration
-        # its legacy resolver continues to exclude every session-only membership.
+        # The legacy resolver returns ordinary members only after either migration.
         account, projects = membership(credential, issuer, subject, email)
         return account, dict.fromkeys(projects, "member")
     return (rows[0][0] if rows else None), {project: mode for _, project, mode in rows}
@@ -432,13 +433,13 @@ def create_gateway(configuration):
                 # Only the audit is retried. Its terminal event is unique even after a lost commit reply.
                 await run_in_threadpool(audit, *args)
 
-        if mode not in {"member", "session_only"}:
+        if mode not in {"member", "session_only", TRIAL_MODE}:
             await record("project-access", 403)
             if method == "GET" and not path:
                 choices = " ".join(
                     f'<a href="{escape(p.origin, quote=True)}">{escape(p.name)}</a>'
                     for p in projects.values()
-                    if member_of.get(p.id) == "member"
+                    if member_of.get(p.id) in {"member", TRIAL_MODE}
                 )
                 return HTMLResponse(
                     '<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
@@ -450,20 +451,23 @@ def create_gateway(configuration):
         if method not in {"GET", "HEAD"} and request.headers.get("origin") != project.origin:
             await record("origin-check", 403)
             raise HTTPException(403, "请从本项目的 HTTPS 工作台提交操作")
-        browser_session = (
-            mode == "session_only" and project.session_only_landing
+        browser_landing = (
+            project.session_only_landing
             and request.headers.get("sec-fetch-mode", "navigate") == "navigate"
             and request.headers.get("accept", "").partition(",")[0].strip().lower() == "text/html"
         )
+        browser_session = mode == "session_only" and browser_landing
         if path == "api/auth/session" and method == "GET":
             if mode == "session_only":
                 await record("session-only-session", 200)
                 if browser_session:
                     return session_page(project.name)
+            if mode == TRIAL_MODE and browser_landing:
+                return RedirectResponse("/", status_code=303, headers={"Cache-Control": "private, no-store"})
             return JSONResponse({
                 "authenticated": True,
                 "mode": "oidc",
-                **({"access_mode": "session_only"} if mode == "session_only" else {}),
+                **({"access_mode": mode} if mode != "member" else {}),
                 "project": project.id,
                 "can_register_resources": mode == "member" and can_register_resources,
                 "projects": [
@@ -489,7 +493,12 @@ def create_gateway(configuration):
         ):
             await record("route-check", 404)
             raise HTTPException(404, "资源路径不可用")
-        if method in {"GET", "HEAD"} and (path == "/" or path.startswith("/assets/") or path == "/favicon.ico"):
+        read = method in {"GET", "HEAD"}
+        web = read and (path == "/" or path.startswith("/assets/") or path == "/favicon.ico")
+        if mode == TRIAL_MODE and not (read and (web or path in TRIAL_READ_PATHS)):
+            await record("trial-read-only-denied", 403)
+            raise HTTPException(403, "试用期间只能查看项目概览和运行记录")
+        if web:
             operation = "web"
         else:
             matched = next((r for r in routes if method in r.methods and r.pattern.fullmatch(path)), None)

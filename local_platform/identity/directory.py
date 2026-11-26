@@ -1,6 +1,7 @@
 """Database privileges and administrator-issued project memberships."""
 
 from contextlib import closing
+from datetime import datetime
 from hashlib import sha256
 import json
 import os
@@ -40,12 +41,12 @@ def invite(credential, issuer, email, projects):
             if error.diag.constraint_name != "invited_accounts_active_subject":
                 raise
             raise ValueError("This issuer subject already has an active invitation under another mailbox") from None
-        if db.execute("SELECT 1 FROM invited_project_members WHERE account_id=%s AND access_mode='session_only'",
+        if db.execute("SELECT 1 FROM invited_project_members WHERE account_id=%s AND access_mode<>'member'",
                       (account,)).fetchone():
-            raise ValueError("A session-only binding cannot be replaced by an ordinary invitation")
+            raise ValueError("A restricted binding cannot be replaced by an ordinary invitation")
         db.execute("DELETE FROM invited_project_members WHERE account_id=%s", (account,))
         for project in sorted(set(projects)):
-            db.execute("INSERT INTO invited_project_members VALUES(%s,%s)", (account, project))
+            db.execute("INSERT INTO invited_project_members(account_id,project_id) VALUES(%s,%s)", (account, project))
         return account
 
 
@@ -115,6 +116,69 @@ def bind_session_only(credential, *, authority, issuer, email, project, verified
         return account
 
 
+def set_read_only_trial(credential, *, authority, issuer, email, project, expires_at, start):
+    """Change one previously verified binding and its audit together. Return whether it changed."""
+    if expires_at.utcoffset() is None:
+        raise ValueError("The trial deadline requires an explicit timezone")
+    operation = "trial-read-only-start" if start else "trial-read-only-end"
+    with connect(credential) as db, db.transaction():
+        require_schema(db)
+        active = db.execute(
+            "SELECT instance_id::text,state FROM domain_authority WHERE singleton FOR SHARE"
+        ).fetchone()
+        if active != (str(authority), "ACTIVE"):
+            raise ValueError("Expected the selected active invitation directory")
+        principal = db.execute(
+            """SELECT id,subject FROM invited_accounts
+                WHERE issuer=%s AND email=lower(%s) AND active AND subject IS NOT NULL FOR UPDATE""",
+            (issuer, email),
+        ).fetchone()
+        if not principal:
+            raise ValueError("Expected an active, verified account binding")
+        account, subject = principal
+        links = db.execute(
+            """SELECT project_id,access_mode,trial_expires_at FROM invited_project_members
+                WHERE account_id=%s FOR UPDATE""",
+            (account,),
+        ).fetchall()
+        if len(links) != 1 or links[0][0] != project or links[0][1] not in {"session_only", "trial_read_only"}:
+            raise ValueError("Expected a restricted binding to exactly the selected project")
+        _, mode, current_deadline = links[0]
+        subject_hash = sha256((issuer + "\0" + subject).encode()).hexdigest()
+        events = db.execute(
+            """SELECT operation FROM workbench_access_events
+                WHERE account_id=%s AND project_id=%s AND subject_sha256=%s AND method='ADMIN'
+                  AND ((operation='session-only-bind' AND status=201) OR trial_expires_at=%s)""",
+            (account, project, subject_hash, expires_at),
+        ).fetchall()
+        known = {event for (event,) in events}
+        if "session-only-bind" not in known:
+            raise ValueError("The audited session-only binding is missing")
+        if start:
+            if not db.execute("SELECT %s > clock_timestamp()", (expires_at,)).fetchone()[0]:
+                raise ValueError("The trial deadline has passed")
+            if mode == "trial_read_only" and current_deadline == expires_at and operation in known:
+                return False
+            if mode != "session_only" or operation in known:
+                raise ValueError("End the current trial and use a new deadline")
+        elif mode == "session_only" and operation in known:
+            return False
+        elif mode != "trial_read_only" or current_deadline != expires_at:
+            raise ValueError("The deadline does not identify the current trial")
+        db.execute(
+            """UPDATE invited_project_members SET access_mode=%s,trial_expires_at=%s
+                WHERE account_id=%s AND project_id=%s""",
+            ("trial_read_only" if start else "session_only", expires_at if start else None, account, project),
+        )
+        db.execute(
+            """INSERT INTO workbench_access_events
+                (subject_sha256,account_id,project_id,method,operation,status,trial_expires_at)
+                VALUES(%s,%s,%s,'ADMIN',%s,%s,%s)""",
+            (subject_hash, account, project, operation, 201 if start else 200, expires_at),
+        )
+        return True
+
+
 def main():
     import argparse
 
@@ -133,6 +197,13 @@ def main():
     binding.add_argument("--email", required=True)
     binding.add_argument("--project", required=True)
     binding.add_argument("--verified-callback-file", type=Path, required=True)
+    for command in ("start-read-only-trial", "end-read-only-trial"):
+        trial = commands.add_parser(command)
+        trial.add_argument("--authority", required=True)
+        trial.add_argument("--issuer", required=True)
+        trial.add_argument("--email", required=True)
+        trial.add_argument("--project", required=True)
+        trial.add_argument("--expires-at", required=True, help="Match the trial deadline with an ISO 8601 timezone")
     revoke = commands.add_parser("revoke")
     revoke.add_argument("--issuer", required=True)
     revoke.add_argument("--email", required=True)
@@ -149,6 +220,18 @@ def main():
             # Database diagnostics can contain a row or identity. Only the error class is safe to print.
             parser.exit(1, f"Session-only binding rejected ({type(error).__name__}).\n")
         print("Session-only binding verified.")
+    elif args.command in {"start-read-only-trial", "end-read-only-trial"}:
+        try:
+            value = args.expires_at
+            if value.endswith("Z"):
+                value = value[:-1] + "+00:00"
+            deadline = datetime.fromisoformat(value)
+            changed = set_read_only_trial(args.credential_file, authority=args.authority, issuer=args.issuer,
+                                          email=args.email, project=args.project, expires_at=deadline,
+                                          start=args.command == "start-read-only-trial")
+        except (Error, OSError, ValueError, RuntimeError) as error:
+            parser.exit(1, f"Read-only trial change rejected ({type(error).__name__}).\n")
+        print("Read-only trial state changed." if changed else "Read-only trial state already verified.")
     else:
         with connect(args.credential_file) as db:
             db.execute(
