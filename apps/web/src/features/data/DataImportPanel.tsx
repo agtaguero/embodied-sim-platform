@@ -18,9 +18,11 @@ const importPhases: Record<string, string> = {
 export default function DataImportPanel({
   navigation,
   showNotice,
+  singleImportTrial = false,
 }: {
   navigation?: GenerationNavigation | null
   showNotice: (text: string, error?: boolean) => void
+  singleImportTrial?: boolean
 }) {
   const route = useWorkspaceRoute()
   const [file, setFile] = useState<File | null>(null),
@@ -58,7 +60,9 @@ export default function DataImportPanel({
           setBusy(false)
           if (status.data_asset_registration_error)
             notice.current(
-              `数据已导入，资产关联失败：${status.data_asset_registration_error}。可在数据集详情重试关联。`,
+              `数据已导入，资产关联失败：${status.data_asset_registration_error}。${
+                singleImportTrial ? '请保留导入编号。' : '可在数据集详情重试关联。'
+              }`,
               true,
             )
           navigateWorkspace('data', 'datasets', { return_to: returnTo, dataset_id: status.dataset_id })
@@ -77,7 +81,7 @@ export default function DataImportPanel({
       controller.abort()
       window.clearTimeout(timer)
     }
-  }, [importId, retry, returnTo])
+  }, [importId, retry, returnTo, singleImportTrial])
   const select = (value?: File) => {
     setError('')
     setFile(null)
@@ -86,8 +90,8 @@ export default function DataImportPanel({
       setError('请选择平台示范格式的 ZIP 文件。')
       return
     }
-    if (value.size > 512 * 1024 ** 2) {
-      setError('单个 ZIP 不能超过 512 MiB，请拆分后导入。')
+    if (value.size > (singleImportTrial ? 64 * 1024 : 512 * 1024 ** 2)) {
+      setError(singleImportTrial ? '本次试用的 ZIP 不能超过 64 KiB。' : '单个 ZIP 不能超过 512 MiB，请拆分后导入。')
       return
     }
     setFile(value)
@@ -128,7 +132,9 @@ export default function DataImportPanel({
       }
       showNotice(
         value.data_asset_registration_error
-          ? `数据已导入，但资产关联失败：${value.data_asset_registration_error}。数据文件已保留，请在数据集详情重试关联，无需重复导入。`
+          ? `数据已导入，但资产关联失败：${value.data_asset_registration_error}。数据文件已保留，${
+              singleImportTrial ? '无需重复导入。' : '请在数据集详情重试关联，无需重复导入。'
+            }`
           : '数据已导入并通过格式检查；原生任务结果尚未验证。',
         !!value.data_asset_registration_error,
       )
@@ -155,7 +161,11 @@ export default function DataImportPanel({
             来源任务：{navigation.task_name}。实际任务与控制格式将按数据包内容核对。
           </p>
         )}
-        <p className="registry-section-note">单个文件上限 512 MiB；官方数据获取请使用来源管理中的官方来源入口。</p>
+        <p className="registry-section-note">
+          {singleImportTrial
+            ? '请选择本次提供的 FrozenLake ZIP。文件上限为 64 KiB，只能导入一次。'
+            : '单个文件上限 512 MiB；官方数据获取请使用来源管理中的官方来源入口。'}
+        </p>
         <label className="registry-field">
           示范 ZIP
           <input
@@ -168,7 +178,8 @@ export default function DataImportPanel({
         </label>
         {file && (
           <p>
-            {shown(file.name)} / {(file.size / 1024 ** 2).toFixed(1)} MiB
+            {shown(file.name)} /{' '}
+            {singleImportTrial ? `${(file.size / 1024).toFixed(1)} KiB` : `${(file.size / 1024 ** 2).toFixed(1)} MiB`}
           </p>
         )}
         {error && (

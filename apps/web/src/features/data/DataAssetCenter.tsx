@@ -103,6 +103,7 @@ type Props = {
   navigation?: GenerationNavigation | null
   showNotice: (message: string, error?: boolean) => void
   refreshToken?: number
+  singleImportTrial?: boolean
 }
 const purposeNames: Record<Purpose, string> = {
   PRETRAIN: '预训练',
@@ -1370,7 +1371,13 @@ function DatasetCards({
   )
 }
 
-export default function DataAssetCenter({ showNotice, refreshToken = 0, navigation, mode = 'sources' }: Props) {
+export default function DataAssetCenter({
+  showNotice,
+  refreshToken = 0,
+  navigation,
+  mode = 'sources',
+  singleImportTrial = false,
+}: Props) {
   const route = useWorkspaceRoute()
   const selectedId = route.params.get('asset_id') || '',
     versionId = route.params.get('version_id') || '',
@@ -1580,7 +1587,9 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
           />
         </section>
       )}
-      {action === 'import' && <DataImportPanel navigation={navigation} showNotice={showNotice} />}
+      {action === 'import' && (
+        <DataImportPanel navigation={navigation} showNotice={showNotice} singleImportTrial={singleImportTrial} />
+      )}
       {action === 'compose' && (
         <>
           <p className="registry-section-note">仅可组合原生成功已核验、任务与格式兼容的托管轨迹，不含历史模型回合。</p>
@@ -1665,6 +1674,7 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
             id={datasetId}
             refreshToken={refreshToken + revision}
             onClose={browse}
+            previewOnly={singleImportTrial}
             onDeleted={() => {
               reload()
               browse()
@@ -1708,7 +1718,13 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
               ))}
             </select>
             <div className="registry-actions data-toolbar-actions">
-              {isDatasets ? (
+              {singleImportTrial ? (
+                !isDatasets && (
+                  <button className="button secondary" onClick={() => selectAction('import')}>
+                    导入数据
+                  </button>
+                )
+              ) : isDatasets ? (
                 <>
                   <button className="button secondary" onClick={() => selectAction('retention')}>
                     数据保留策略
@@ -1824,7 +1840,7 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
                 <div className="registry-tabs" aria-label="数据版本详情页签">
                   {Object.entries({
                     overview: '概况',
-                    trajectories: isDatasets ? '轨迹与导出' : '获取与文件',
+                    trajectories: singleImportTrial ? '轨迹与文件' : isDatasets ? '轨迹与导出' : '获取与文件',
                     versions: '来源与版本',
                     checks: '校验记录',
                   }).map(([id, name]) => (
@@ -1885,11 +1901,13 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
                           </p>
                         )}
                         <p className="registry-section-note">
-                          {version.rollout_binding
-                            ? '此版本保存一个完整模型回合，可查看与下载；任务失败回合保留真实结果，目前不能加入托管数据组合。'
-                            : managedId
-                              ? '此版本关联托管数据集，可查看轨迹和可用导出；组合发布仍需服务端核验兼容性与原生成功。'
-                              : '此版本是来源或处理说明登记；文件获取、可读轨迹与任务成功分别验证。'}
+                          {singleImportTrial && managedId
+                            ? '此固定版本关联本次导入数据，可查看轨迹与文件清单。'
+                            : version.rollout_binding
+                              ? '此版本保存一个完整模型回合，可查看与下载；任务失败回合保留真实结果，目前不能加入托管数据组合。'
+                              : managedId
+                                ? '此版本关联托管数据集，可查看轨迹和可用导出；组合发布仍需服务端核验兼容性与原生成功。'
+                                : '此版本是来源或处理说明登记；文件获取、可读轨迹与任务成功分别验证。'}
                         </p>
                         <div className="registry-table-wrap">
                           <table className="registry-table">
@@ -1925,7 +1943,10 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
                             refreshToken={refreshToken + revision}
                             onClose={() => selectTab('overview')}
                             onDeleted={reload}
+                            previewOnly={singleImportTrial}
                           />
+                        ) : singleImportTrial ? (
+                          <p>该版本暂无可预览的导入轨迹。</p>
                         ) : version.rollout_binding ? (
                           <RolloutStatus key={version.id} version={version} onChanged={reload} />
                         ) : (
@@ -2057,21 +2078,23 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
                             })}
                           </pre>
                         </details>
-                        <button
-                          className="button secondary"
-                          disabled={busy || version.archived}
-                          onClick={() =>
-                            navigateWorkspace('data', mode, {
-                              ...Object.fromEntries(route.params),
-                              asset_id: asset.id,
-                              version_id: version.id,
-                              action: 'derive',
-                            })
-                          }
-                        >
-                          <GitBranch size={16} />
-                          登记派生说明
-                        </button>
+                        {!singleImportTrial && (
+                          <button
+                            className="button secondary"
+                            disabled={busy || version.archived}
+                            onClick={() =>
+                              navigateWorkspace('data', mode, {
+                                ...Object.fromEntries(route.params),
+                                asset_id: asset.id,
+                                version_id: version.id,
+                                action: 'derive',
+                              })
+                            }
+                          >
+                            <GitBranch size={16} />
+                            登记派生说明
+                          </button>
+                        )}
                       </>
                     )}
                     {tab === 'checks' && (
@@ -2104,18 +2127,22 @@ export default function DataAssetCenter({ showNotice, refreshToken = 0, navigati
                           显示上次检查结果；检查时间：
                           {version.last_checked_at ? date(version.last_checked_at) : '未记录'}。本次查询未重新验证文件。
                         </p>
-                        <ManagedDatasetStatus
-                          key={version.id}
-                          version={version}
-                          busy={busy}
-                          onBusy={setBusy}
-                          onChecked={reload}
-                          showNotice={showNotice}
-                        />
-                        {version.rollout_binding && (
-                          <RolloutStatus key={version.id} version={version} onChanged={reload} />
+                        {!singleImportTrial && (
+                          <>
+                            <ManagedDatasetStatus
+                              key={version.id}
+                              version={version}
+                              busy={busy}
+                              onBusy={setBusy}
+                              onChecked={reload}
+                              showNotice={showNotice}
+                            />
+                            {version.rollout_binding && (
+                              <RolloutStatus key={version.id} version={version} onChanged={reload} />
+                            )}
+                          </>
                         )}
-                        {descriptor.publication.kind === 'OFFICIAL_RELEASE' && (
+                        {!singleImportTrial && descriptor.publication.kind === 'OFFICIAL_RELEASE' && (
                           <>
                             <p>获取与独立检查操作位于“获取与文件”。</p>
                             <details>

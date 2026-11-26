@@ -45,11 +45,13 @@ export function DatasetDetail({
   onClose,
   onDeleted,
   refreshToken = 0,
+  previewOnly = false,
 }: {
   id: string
   onClose: () => void
   onDeleted: () => void
   refreshToken?: number
+  previewOnly?: boolean
 }) {
   const [dataset, setDataset] = useState<Dataset | null>(null)
   const [episodeId, setEpisodeId] = useState('')
@@ -125,10 +127,12 @@ export function DatasetDetail({
           <p>{id}</p>
         </div>
         <div className="generation-actions">
-          <a className="button secondary" href={`/api/datasets/${encodeURIComponent(id)}/download`}>
-            <Download size={14} />
-            下载 ZIP
-          </a>
+          {!previewOnly && (
+            <a className="button secondary" href={`/api/datasets/${encodeURIComponent(id)}/download`}>
+              <Download size={14} />
+              下载 ZIP
+            </a>
+          )}
           <button className="text-button" onClick={onClose}>
             收起
           </button>
@@ -159,9 +163,11 @@ export function DatasetDetail({
             {dataset.data_asset_registration_error && (
               <p className="generation-error" role="alert">
                 数据文件已保留，资产关联失败：{dataset.data_asset_registration_error}。
-                <button className="text-button" onClick={() => setBindingRevision((value) => value + 1)}>
-                  重试资产关联
-                </button>
+                {!previewOnly && (
+                  <button className="text-button" onClick={() => setBindingRevision((value) => value + 1)}>
+                    重试资产关联
+                  </button>
+                )}
               </p>
             )}
             <div className="generation-form-grid">
@@ -240,7 +246,7 @@ export function DatasetDetail({
                 <pre>{JSON.stringify({ fields: detail.fields, metadata: detail.metadata }, null, 2)}</pre>
               </details>
             )}
-            <DatasetOperations id={id} onDeleted={onDeleted} />
+            {!previewOnly && <DatasetOperations id={id} onDeleted={onDeleted} />}
           </>
         )}
       </div>
