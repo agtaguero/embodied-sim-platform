@@ -16,7 +16,7 @@ from local_platform.persistence.postgres import connect, require_schema
 
 def grant_gateway(credential, role):
     with closing(connect(credential)) as db, db.transaction():
-        require_schema(db)
+        require_schema(db, scope="identity")
         for privilege in (
             "USAGE ON SCHEMA sim_platform",
             "EXECUTE ON FUNCTION resolve_workbench_invite(text,text,text)",
@@ -32,7 +32,7 @@ def grant_gateway(credential, role):
 
 def invite(credential, issuer, email, projects):
     with connect(credential) as db, db.transaction():
-        require_schema(db)
+        require_schema(db, scope="identity")
         try:
             account = db.execute(
                 """INSERT INTO invited_accounts(issuer,email) VALUES(%s,lower(%s))
@@ -80,7 +80,7 @@ def bind_session_only(credential, *, authority, issuer, email, project, verified
             or observed != dict(project=project, issuer=issuer, verified_email=email, subject=subject)):
         raise ValueError("Verified callback does not match the authorized identity and project")
     with connect(credential) as db, db.transaction():
-        require_schema(db)
+        require_schema(db, scope="identity")
         target = db.execute("SELECT instance_id::text,state FROM domain_authority WHERE singleton FOR SHARE").fetchone()
         if target != (str(authority), "ACTIVE"):
             raise ValueError("Expected the selected active invitation directory")
@@ -127,6 +127,62 @@ def set_import_trial(credential, *, authority, issuer, email, project, expires_a
                       expires_at=expires_at, start=start, mode="trial_dataset_import")
 
 
+def set_workbench_member(credential, *, authority, issuer, email, project, enable):
+    """Change the scope of one audited session binding without changing its identity."""
+    old_mode, new_mode = ("session_only", "member") if enable else ("member", "session_only")
+    operation = "workbench-member-enable" if enable else "workbench-member-revert"
+    with connect(credential) as db, db.transaction():
+        require_schema(db, scope="identity")
+        account, subject, link = _locked_binding(db, authority, issuer, email, project, {"session_only", "member"})
+        subject_hash = sha256((issuer + "\0" + subject).encode()).hexdigest()
+        events = [row[0] for row in db.execute(
+            """SELECT operation FROM workbench_access_events
+               WHERE account_id=%s AND project_id=%s AND subject_sha256=%s AND method='ADMIN'
+                 AND ((operation='session-only-bind' AND status=201)
+                   OR (operation='workbench-member-enable' AND status=201)
+                   OR (operation='workbench-member-revert' AND status=200))
+               ORDER BY id""", (account, project, subject_hash),
+        )]
+        if not events or events[0] != "session-only-bind":
+            raise ValueError("The audited session-only binding is missing")
+        mode = link[1]
+        if mode == new_mode and events[-1] == operation:
+            return False
+        last_mode = "member" if events[-1] == "workbench-member-enable" else "session_only"
+        if mode != old_mode or mode != last_mode:
+            raise ValueError("Current project scope differs from the audited binding")
+        db.execute("UPDATE invited_project_members SET access_mode=%s WHERE account_id=%s AND project_id=%s",
+                   (new_mode, account, project))
+        db.execute(
+            """INSERT INTO workbench_access_events
+                (subject_sha256,account_id,project_id,method,operation,status)
+                VALUES(%s,%s,%s,'ADMIN',%s,%s)""",
+            (subject_hash, account, project, operation, 201 if enable else 200),
+        )
+        return True
+
+
+def _locked_binding(db, authority, issuer, email, project, modes):
+    active = db.execute("SELECT instance_id::text,state FROM domain_authority WHERE singleton FOR SHARE").fetchone()
+    if active != (str(authority), "ACTIVE"):
+        raise ValueError("Expected the selected active invitation directory")
+    principal = db.execute(
+        """SELECT id,subject FROM invited_accounts
+            WHERE issuer=%s AND email=lower(%s) AND active AND subject IS NOT NULL FOR UPDATE""",
+        (issuer, email),
+    ).fetchone()
+    if not principal:
+        raise ValueError("Expected an active, verified account binding")
+    account, subject = principal
+    links = db.execute(
+        """SELECT project_id,access_mode,trial_expires_at,trial_import_key_sha256 FROM invited_project_members
+           WHERE account_id=%s FOR UPDATE""", (account,),
+    ).fetchall()
+    if len(links) != 1 or links[0][0] != project or links[0][1] not in modes:
+        raise ValueError("Expected a binding with the required scope in exactly the selected project")
+    return account, subject, links[0]
+
+
 def _set_trial(credential, *, authority, issuer, email, project, expires_at, start, mode):
     """Change one previously verified binding and its audit together."""
     if expires_at.utcoffset() is None:
@@ -134,28 +190,10 @@ def _set_trial(credential, *, authority, issuer, email, project, expires_at, sta
     event = {"trial_read_only": "trial-read-only", "trial_dataset_import": "trial-import"}[mode]
     operation = event + ("-start" if start else "-end")
     with connect(credential) as db, db.transaction():
-        require_schema(db)
-        active = db.execute(
-            "SELECT instance_id::text,state FROM domain_authority WHERE singleton FOR SHARE"
-        ).fetchone()
-        if active != (str(authority), "ACTIVE"):
-            raise ValueError("Expected the selected active invitation directory")
-        principal = db.execute(
-            """SELECT id,subject FROM invited_accounts
-                WHERE issuer=%s AND email=lower(%s) AND active AND subject IS NOT NULL FOR UPDATE""",
-            (issuer, email),
-        ).fetchone()
-        if not principal:
-            raise ValueError("Expected an active, verified account binding")
-        account, subject = principal
-        links = db.execute(
-            """SELECT project_id,access_mode,trial_expires_at,trial_import_key_sha256 FROM invited_project_members
-                WHERE account_id=%s FOR UPDATE""",
-            (account,),
-        ).fetchall()
-        if len(links) != 1 or links[0][0] != project or links[0][1] not in {"session_only", mode}:
-            raise ValueError("Expected a restricted binding to exactly the selected project")
-        _, current_mode, current_deadline, upload_key = links[0]
+        require_schema(db, scope="identity")
+        account, subject, (_, current_mode, current_deadline, upload_key) = _locked_binding(
+            db, authority, issuer, email, project, {"session_only", mode}
+        )
         subject_hash = sha256((issuer + "\0" + subject).encode()).hexdigest()
         events = db.execute(
             """SELECT operation FROM workbench_access_events
@@ -225,6 +263,13 @@ def main():
         trial.add_argument("--email", required=True)
         trial.add_argument("--project", required=True)
         trial.add_argument("--expires-at", required=True, help="Match the trial deadline with an ISO 8601 timezone")
+    workbench_commands = {"enable-workbench-member": True, "revert-workbench-member": False}
+    for command in workbench_commands:
+        member = commands.add_parser(command)
+        member.add_argument("--authority", required=True)
+        member.add_argument("--issuer", required=True)
+        member.add_argument("--email", required=True)
+        member.add_argument("--project", required=True)
     revoke = commands.add_parser("revoke")
     revoke.add_argument("--issuer", required=True)
     revoke.add_argument("--email", required=True)
@@ -255,6 +300,13 @@ def main():
         except (Error, OSError, ValueError, RuntimeError) as error:
             parser.exit(1, f"{label} change rejected ({type(error).__name__}).\n")
         print(f"{label} state changed." if changed else f"{label} state already verified.")
+    elif args.command in workbench_commands:
+        try:
+            changed = set_workbench_member(args.credential_file, authority=args.authority, issuer=args.issuer,
+                                           email=args.email, project=args.project, enable=workbench_commands[args.command])
+        except (Error, OSError, ValueError, RuntimeError) as error:
+            parser.exit(1, f"Workbench member change rejected ({type(error).__name__}).\n")
+        print("Workbench member state changed." if changed else "Workbench member state already verified.")
     else:
         with connect(args.credential_file) as db:
             db.execute(

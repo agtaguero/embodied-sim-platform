@@ -62,3 +62,14 @@ def empty_postgres_target(tmp_path):
             yield path
         finally:
             admin.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(database)))
+
+
+@pytest.fixture
+def active_invitation(empty_postgres_target):
+    from local_platform.migration.importer import activate
+    from local_platform.persistence.postgres import migrate
+
+    credential = empty_postgres_target
+    migrate(credential, scope="identity")
+    activate(credential, empty=True, scope="identity")
+    return credential

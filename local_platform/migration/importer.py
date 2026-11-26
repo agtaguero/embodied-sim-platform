@@ -173,9 +173,9 @@ def verify_relations(db):
         raise ValueError("Historical generation job refers to a missing plan")
 
 
-def activate(credential, *, source_id=None, empty=False):
+def activate(credential, *, source_id=None, empty=False, scope="business"):
     with connect(credential) as db, db.transaction():
-        require_schema(db)
+        require_schema(db, scope=scope)
         db.execute("SELECT pg_advisory_xact_lock(184923151,3)")
         state, current = db.execute(
             "SELECT state,source_id::text FROM domain_authority WHERE singleton FOR UPDATE"

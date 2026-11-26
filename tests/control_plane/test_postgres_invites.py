@@ -19,7 +19,7 @@ controllers = artifacts.controllers
 objects = artifacts.objects
 
 
-def test_verified_subject_is_pinned_and_each_request_obeys_current_membership(postgres_credentials, tmp_path):
+def test_verified_subject_is_pinned_and_each_request_obeys_current_membership(active_invitation, tmp_path):
     from psycopg import sql
     from psycopg.conninfo import make_conninfo
     from psycopg.errors import InsufficientPrivilege
@@ -27,8 +27,7 @@ def test_verified_subject_is_pinned_and_each_request_obeys_current_membership(po
     from local_platform.identity.directory import grant_gateway, invite
     from local_platform.identity.gateway import audit, membership
 
-    owner = postgres_credentials[0]
-    activate(owner, empty=True)
+    owner = active_invitation
     role, issuer = "invite_" + uuid4().hex, "https://issuer.test/oidc"
     path = tmp_path / "invite-reader"
     path.write_text(make_conninfo(owner.read_text().strip(), options="-c role=" + role))
@@ -85,7 +84,7 @@ def test_verified_subject_is_pinned_and_each_request_obeys_current_membership(po
 
 
 @pytest.mark.parametrize("allowed", [False, True])
-def test_invited_session_reports_the_enrolled_resource_create_route(postgres_credentials, tmp_path, allowed):
+def test_invited_session_reports_the_enrolled_resource_create_route(active_invitation, tmp_path, allowed):
     import asyncio
     import json
     from pathlib import Path
@@ -93,8 +92,7 @@ def test_invited_session_reports_the_enrolled_resource_create_route(postgres_cre
     from local_platform.identity.directory import invite
     from local_platform.identity.gateway import create_gateway
 
-    owner = postgres_credentials[0]
-    activate(owner, empty=True)
+    owner = active_invitation
     issuer, origin = "https://issuer.test/oidc", "https://a.workstation.test"
     invite(owner, issuer, "tester@example.test", ["team-a"])
     config = json.loads((Path(__file__).resolve().parents[2] / "config/kubernetes/invited-projects.example.json").read_bytes())
@@ -117,7 +115,7 @@ def test_invited_session_reports_the_enrolled_resource_create_route(postgres_cre
     assert reply.json()["can_register_resources"] is allowed
 
 
-def test_web_document_reconnects_after_transport_loss_without_resubmitting_api(postgres_credentials, tmp_path):
+def test_web_document_reconnects_after_transport_loss_without_resubmitting_api(active_invitation, tmp_path):
     import asyncio
     import json
     from pathlib import Path
@@ -125,8 +123,7 @@ def test_web_document_reconnects_after_transport_loss_without_resubmitting_api(p
     from local_platform.identity.directory import invite
     from local_platform.identity.gateway import create_gateway
 
-    owner = postgres_credentials[0]
-    activate(owner, empty=True)
+    owner = active_invitation
     issuer, origin = "https://issuer.test/oidc", "https://a.workstation.test"
     invite(owner, issuer, "tester@example.test", ["team-a"])
     config = json.loads((Path(__file__).resolve().parents[2] / "config/kubernetes/invited-projects.example.json").read_bytes())
@@ -165,7 +162,7 @@ def test_web_document_reconnects_after_transport_loss_without_resubmitting_api(p
     assert calls == [("GET", "/"), ("POST", "/api/datasets/import"), ("HEAD", "/")]
 
 
-def test_project_gateway_preserves_the_allowed_async_import_receipt(postgres_credentials, tmp_path):
+def test_project_gateway_preserves_the_allowed_async_import_receipt(active_invitation, tmp_path):
     import asyncio
     from http.server import BaseHTTPRequestHandler, HTTPServer
     import json
@@ -175,8 +172,7 @@ def test_project_gateway_preserves_the_allowed_async_import_receipt(postgres_cre
     from local_platform.identity.directory import invite
     from local_platform.identity.gateway import create_gateway
 
-    owner = postgres_credentials[0]
-    activate(owner, empty=True)
+    owner = active_invitation
     issuer, origin = "https://issuer.test/oidc", "https://a.workstation.test"
     invite(owner, issuer, "tester@example.test", ["team-a"])
     authority, request_id = str(uuid4()), "import-" + uuid4().hex

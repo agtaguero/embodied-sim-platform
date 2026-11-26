@@ -28,14 +28,14 @@ def bind(owner, tmp_path):
 
 def test_trial_cli_transition_requires_bound_account_and_is_reversible(empty_postgres_target, tmp_path, monkeypatch, capsys):
     owner = empty_postgres_target
-    versions = postgres._versions()
+    versions = postgres._versions("identity")
     with monkeypatch.context() as patch:
-        patch.setattr(postgres, "_versions", lambda: versions[:24])
-        assert postgres.migrate(owner) == 24
-        activate(owner, empty=True)
+        patch.setattr(postgres, "_versions", lambda scope: versions[:24])
+        assert postgres.migrate(owner, scope="identity") == 24
+        activate(owner, empty=True, scope="identity")
         account, inputs = bind(owner, tmp_path)
         ordinary = directory.invite(owner, ISSUER, "ordinary@example.test", ["team-b"])
-    assert postgres.migrate(owner) == len(versions)
+    assert postgres.migrate(owner, scope="identity") == len(versions)
     claims = (owner, ISSUER, "subject-one", EMAIL)
     assert gateway.project_access(*claims) == (account, {"team-a": "session_only"})
     assert gateway.membership(owner, ISSUER, "ordinary-sub", "ordinary@example.test") == (ordinary, {"team-b"})
@@ -103,9 +103,8 @@ def test_trial_cli_transition_requires_bound_account_and_is_reversible(empty_pos
     ]
 
 
-def test_trial_expires_to_session_only_without_management_work(postgres_credentials, tmp_path):
-    owner = postgres_credentials[0]
-    activate(owner, empty=True)
+def test_trial_expires_to_session_only_without_management_work(active_invitation, tmp_path):
+    owner = active_invitation
     account, inputs = bind(owner, tmp_path)
     claims = (owner, ISSUER, "subject-one", EMAIL)
     with postgres.connect(owner) as db:
@@ -120,9 +119,8 @@ def test_trial_expires_to_session_only_without_management_work(postgres_credenti
         assert directory.set_read_only_trial(owner, **inputs, expires_at=deadline, start=False)
 
 
-def test_trial_http_intersects_normal_route_configuration(postgres_credentials, tmp_path):
-    owner = postgres_credentials[0]
-    activate(owner, empty=True)
+def test_trial_http_intersects_normal_route_configuration(active_invitation, tmp_path):
+    owner = active_invitation
     account, inputs = bind(owner, tmp_path)
     deadline = datetime.now(timezone.utc) + timedelta(minutes=5)
     assert directory.set_read_only_trial(owner, **inputs, expires_at=deadline, start=True)

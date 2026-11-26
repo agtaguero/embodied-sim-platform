@@ -6,6 +6,8 @@ import argparse
 import json
 from pathlib import Path
 
+from local_platform.persistence.postgres import SCHEMA_SCOPES
+
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
@@ -22,6 +24,7 @@ def main(argv=None):
     files.add_argument("--destination", type=Path, required=True)
     active = commands.add_parser("activate", help="Allow writes to a verified PostgreSQL authority")
     active.add_argument("--credential-file", type=Path, required=True)
+    active.add_argument("--scope", choices=SCHEMA_SCOPES, default="business")
     choice = active.add_mutually_exclusive_group(required=True)
     choice.add_argument("--source-id")
     choice.add_argument("--empty", action="store_true", help="Initialize an explicitly new, empty database")
@@ -77,7 +80,7 @@ def main(argv=None):
     elif args.operation == "activate":
         from .importer import activate
 
-        activate(args.credential_file, source_id=args.source_id, empty=args.empty)
+        activate(args.credential_file, source_id=args.source_id, empty=args.empty, scope=args.scope)
         report = {"state": "ACTIVE", "source_id": args.source_id}
     elif args.operation == "freeze":
         from .reverse import freeze_target

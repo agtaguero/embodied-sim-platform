@@ -97,7 +97,7 @@ def test_audit_intent_requires_the_upgraded_directory_and_preserves_earlier_even
     owner = empty_postgres_target
     versions = postgres._versions()
     with monkeypatch.context() as patch:
-        patch.setattr(postgres, "_versions", lambda: versions[:21])
+        patch.setattr(postgres, "_versions", lambda scope: versions[:21])
         assert postgres.migrate(owner) == 21
         activate(owner, empty=True)
     fields = (owner, "a" * 64, None, "test", "POST", "dataset-import")
@@ -117,9 +117,8 @@ def test_audit_intent_requires_the_upgraded_directory_and_preserves_earlier_even
     "lost-commit-reply", "audit-offline", "maintenance", "read-timeout", "wrong-authority",
     "connect-error", "connect-timeout", "pool-timeout", "write-timeout", "trusted-redirect", "untrusted-redirect",
 ])
-def test_mutation_reserves_its_audit_before_forwarding(postgres_credentials, tmp_path, monkeypatch, fault):
-    owner = postgres_credentials[0]
-    activate(owner, empty=True)
+def test_mutation_reserves_its_audit_before_forwarding(active_invitation, tmp_path, monkeypatch, fault):
+    owner = active_invitation
     issuer, origin = "https://issuer.test/oidc", "https://a.workstation.test"
     invite(owner, issuer, "member@example.test", ["team-a"])
     token = tmp_path / "token"
@@ -228,12 +227,11 @@ def test_mutation_reserves_its_audit_before_forwarding(postgres_credentials, tmp
         assert events == [("dataset-import", status, events[0][2]) for status in statuses]
 
 
-def test_gateway_reuses_directory_sessions_and_rechecks_every_grant(postgres_credentials, tmp_path, monkeypatch):
+def test_gateway_reuses_directory_sessions_and_rechecks_every_grant(active_invitation, tmp_path, monkeypatch):
     from psycopg import sql
     from psycopg.conninfo import make_conninfo
 
-    owner = postgres_credentials[0]
-    activate(owner, empty=True)
+    owner = active_invitation
     issuer, origin = "https://issuer.test/oidc", "https://a.workstation.test"
     role = "gateway_test_" + uuid4().hex
     account = invite(owner, issuer, "member@example.test", ["team-a"])

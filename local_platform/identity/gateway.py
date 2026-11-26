@@ -489,7 +489,7 @@ def create_gateway(configuration):
                 await record("session-only-session", 200)
                 if browser_session:
                     return session_page(project.name)
-            if mode in {TRIAL_MODE, IMPORT_TRIAL} and browser_landing:
+            if mode in {"member", TRIAL_MODE, IMPORT_TRIAL} and browser_landing:
                 return RedirectResponse("/", status_code=303, headers={"Cache-Control": "private, no-store"})
             return JSONResponse({
                 "authenticated": True,

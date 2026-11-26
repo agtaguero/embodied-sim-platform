@@ -544,14 +544,23 @@ API 收到的预期身份须与所连接的库一致，否则在业务执行前�
 复用前的数据库探活语句限时 2 秒。
 连接空闲满 60 秒或连接配置文件已替换时，下一次借用会重新连接。
 
-在身份目录数据库安装平台 schema 后，使用
+身份目录和业务库使用独立的连接配置。业务库使用默认迁移范围，受邀网关使用身份目录迁移范围。
+已有目录升级时只选目录的连接配置，按维护流程先备份并验证实例身份。迁移保留已有目录的版本和 SQL 摘要。
+对全新邀请目录执行下列命令。已有活动目录只执行迁移命令。
+
+```bash
+python -m local_platform.persistence.postgres --scope identity --credential-file "$DIRECTORY_CREDENTIAL"
+python -m local_platform.migration activate --scope identity --empty --credential-file "$DIRECTORY_CREDENTIAL"
+```
+
+迁移后使用
 `python -m local_platform.identity.directory --credential-file <管理员连接文件> grant <入口角色>`
 配置入口账号。使用同一命令的 `invite --issuer <发行方> --email <受邀邮箱> --project <项目>`
 登记邀请，多个项目分别传入 `--project`。发行方验证邮箱后，首次登录绑定 subject。
 `revoke --issuer <发行方> --email <受邀邮箱>` 撤销该主体后续访问。
 `workbench_access_events` 记录主体摘要、项目、受控操作、方法和状态码。
 
-仅需验收登录时，先在邀请目录应用 schema 24。管理员核对目录实例、唯一受邀邮箱与已验证的回调，
+仅需验收登录时，也使用当前邀请目录迁移版本。管理员核对目录实例、唯一受邀邮箱与已验证的回调，
 在可信主机使用下列子命令。回调文件由可信登录代理在验证后写入属主专用目录；目录和普通文件均须
 属于执行该命令的操作账号，仅属主可访问，
 只含 `project`、`issuer`、`verified_email`、`subject`；脱敏运维回执供核对，不能代替绑定输入。
@@ -572,6 +581,28 @@ python -m local_platform.identity.directory --credential-file <管理员连接�
 从 `/signed-out` 登录或重新登录会回到 `/api/auth/session`。浏览器导航显示独立会话页，
 只用此项目原有的六条登录路径。同源退出表单由站内网关以 303 交给 OAuth2 Proxy，
 完成代理登出后才回到登录页。API 客户端仍可索取 JSON 并跟随返回的固定登出地址。
+
+### 正式工作台授权
+
+已完成 `session_only` 绑定的账号需要正式操作权限时，按获准的发行方、邮箱、唯一项目和目录实例执行下列命令。
+命令核对原绑定审计，在同一事务变更成员权限并记录新审计。再次执行会读回同一次变更。
+收到正式放行确认后再执行。生效范围由正式网关的路由表、业务项目和资源配额共同约束。
+
+```bash
+python -m local_platform.identity.directory --credential-file "$DIRECTORY_CREDENTIAL" enable-workbench-member \
+  --authority "$DIRECTORY_AUTHORITY" --issuer "$VERIFIED_ISSUER" --email "$VERIFIED_EMAIL" --project "$PROJECT_ID"
+```
+
+恢复原权限时先关闭入口和新业务准入，然后以相同作用域调用 `revert-workbench-member`。
+普通 `invite` 用于其他明确批准的账号和项目。每位需要数据隔离的用户使用独立项目。
+
+[正式工作台路由](../../config/kubernetes/invited-workbench-routes.json)覆盖 r7 的 LIBERO 评测、
+合成、数据集、资源页和训练导出。先按获准范围审核方法及路径，再写入私有网关配置的 `routes`。
+网关验证项目成员和业务实例，入口代理负责登录和静态资源，Worker 回调走独立 mTLS Service。
+同一域名切换前应验证正向读写和未获准操作的拒绝，包括运行环境修改、通用内部任务和实时采集。
+正式工作台前端用 `npm --prefix apps/web run build` 生成 `dist/index.html`。
+单次导入用 `npm --prefix apps/web run build:trial` 生成 `dist-single-import-trial/single-import-trial.html`，
+只随单次导入门闸发布该入口及匹配资源。试用的 64 KiB 验收与正式上传额度分别记录。
 
 ### 单项目只读试用
 

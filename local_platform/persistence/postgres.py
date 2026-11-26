@@ -9,6 +9,9 @@ import os
 from pathlib import Path
 
 MIGRATIONS = Path(__file__).with_name("migrations")
+IDENTITY_MIGRATIONS = Path(__file__).with_name("identity_migrations")
+IDENTITY_BASE_VERSION = 23
+SCHEMA_SCOPES = ("business", "identity")
 _application_connections = ContextVar("application_connections", default=None)
 
 
@@ -54,9 +57,19 @@ def connect(credential, *, controller_term=None, **options):
         raise
 
 
-def _versions():
+def _versions(scope="business"):
+    if scope not in SCHEMA_SCOPES:
+        raise ValueError("Unknown PostgreSQL schema scope")
+    pattern = "[0-9][0-9][0-9]_*.sql"
+    paths = sorted(MIGRATIONS.glob(pattern))
+    if scope == "identity":
+        # Existing directory databases retain the shared 1–23 digests and their
+        # original identity migration numbers. Later business DDL is independent.
+        if len(paths) < IDENTITY_BASE_VERSION:
+            raise RuntimeError("The invitation directory baseline is incomplete")
+        paths = paths[:IDENTITY_BASE_VERSION] + sorted(IDENTITY_MIGRATIONS.glob(pattern))
     versions = []
-    for path in sorted(MIGRATIONS.glob("[0-9][0-9][0-9]_*.sql")):
+    for path in paths:
         version = int(path.name.split("_", 1)[0])
         if version != len(versions) + 1:
             raise RuntimeError("PostgreSQL schema migration versions must be consecutive")
@@ -65,8 +78,8 @@ def _versions():
     return versions
 
 
-def require_schema(connection):
-    versions = _versions()
+def require_schema(connection, *, scope="business"):
+    versions = _versions(scope)
     expected = [(version, digest) for version, digest, _ in versions]
     with connection.cursor() as cursor:
         from psycopg.rows import tuple_row
@@ -80,14 +93,14 @@ def require_schema(connection):
             raise RuntimeError("Incompatible PostgreSQL schema version or migration digest")
 
 
-def migrate(credential):
+def migrate(credential, *, scope="business"):
     with connect(credential) as connection, connection.transaction():
         # Serialize first installation as well as concurrent version upgrades.
         connection.execute("SELECT pg_advisory_xact_lock(184923151, 1)")
         connection.execute("CREATE SCHEMA IF NOT EXISTS sim_platform")
         connection.execute("""CREATE TABLE IF NOT EXISTS sim_platform.schema_migrations (
             version integer PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT clock_timestamp())""")
-        versions = _versions()
+        versions = _versions(scope)
         applied = connection.execute(
             "SELECT version,sha256 FROM sim_platform.schema_migrations ORDER BY version"
         ).fetchall()
@@ -108,7 +121,8 @@ if __name__ == "__main__":
         description="Apply versioned platform migrations to the selected PostgreSQL database"
     )
     parser.add_argument("--credential-file", type=Path, default=credential_path())
+    parser.add_argument("--scope", choices=SCHEMA_SCOPES, default="business")
     args = parser.parse_args()
     if args.credential_file is None:
         parser.error("a database credential file is required")
-    print(f"PostgreSQL schema version {migrate(args.credential_file)}")
+    print(f"PostgreSQL schema version {migrate(args.credential_file, scope=args.scope)}")

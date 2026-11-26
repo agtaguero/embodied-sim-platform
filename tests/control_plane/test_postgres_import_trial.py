@@ -77,21 +77,21 @@ def import_id(key=UPLOAD["Idempotency-Key"]):
 
 def test_schema26_grant_revoke_is_audited_and_fenced(empty_postgres_target, tmp_path, monkeypatch):
     owner = empty_postgres_target
-    versions = postgres._versions()
+    versions = postgres._versions("identity")
     role = "trial_acl_" + uuid4().hex
     with postgres.connect(owner) as db:
         db.execute(sql.SQL("CREATE ROLE {}").format(sql.Identifier(role)))
         try:
             with monkeypatch.context() as patch:
-                patch.setattr(postgres, "_versions", lambda: versions[:25])
-                assert postgres.migrate(owner) == 25
-                activate(owner, empty=True)
+                patch.setattr(postgres, "_versions", lambda scope: versions[:25])
+                assert postgres.migrate(owner, scope="identity") == 25
+                activate(owner, empty=True, scope="identity")
                 account, binding = bind(owner, tmp_path)
                 for grant in ("USAGE ON SCHEMA sim_platform",
                               "EXECUTE ON FUNCTION resolve_workbench_access(text,text,text)",
                               "SELECT(singleton,state),UPDATE(singleton) ON domain_authority"):
                     db.execute(sql.SQL("GRANT " + grant + " TO {}").format(sql.Identifier(role)))
-            assert postgres.migrate(owner) == 26
+            assert postgres.migrate(owner, scope="identity") == 26
             assert db.execute("SELECT has_function_privilege(%s,'workbench_import_trial_scope(uuid,text)','EXECUTE')",
                               (role,)).fetchone() == (True,)
             grant = dict(binding, expires_at=deadline(), start=True)
@@ -133,9 +133,8 @@ def test_schema26_grant_revoke_is_audited_and_fenced(empty_postgres_target, tmp_
             db.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(role)))
 
 
-def test_no_second_write_across_gateway_instances_and_exact_result_scope(postgres_credentials, tmp_path):
-    owner = postgres_credentials[0]
-    activate(owner, empty=True)
+def test_no_second_write_across_gateway_instances_and_exact_result_scope(active_invitation, tmp_path):
+    owner = active_invitation
     account, binding = bind(owner, tmp_path)
     with postgres.connect(owner) as db:
         role = "test_trial_gateway"
@@ -228,9 +227,8 @@ def test_no_second_write_across_gateway_instances_and_exact_result_scope(postgre
             db.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(role)))
 
 
-def test_pending_body_cannot_enter_a_replacement_grant_or_pass_expiry(postgres_credentials, tmp_path):
-    owner = postgres_credentials[0]
-    activate(owner, empty=True)
+def test_pending_body_cannot_enter_a_replacement_grant_or_pass_expiry(active_invitation, tmp_path):
+    owner = active_invitation
     account, binding = bind(owner, tmp_path)
     path, project, _ = setup_gateway(tmp_path, owner)
     original = deadline()
@@ -267,9 +265,8 @@ def test_pending_body_cannot_enter_a_replacement_grant_or_pass_expiry(postgres_c
     assert not calls
 
 
-def test_gateway_opt_in_and_unconfirmed_submission_only_read_back(postgres_credentials, tmp_path):
-    owner = postgres_credentials[0]
-    activate(owner, empty=True)
+def test_gateway_opt_in_and_unconfirmed_submission_only_read_back(active_invitation, tmp_path):
+    owner = active_invitation
     account, binding = bind(owner, tmp_path)
     assigned = deadline()
     directory.set_import_trial(owner, **binding, expires_at=assigned, start=True)
@@ -301,14 +298,12 @@ def test_gateway_opt_in_and_unconfirmed_submission_only_read_back(postgres_crede
 
 
 def test_async_admission_creates_one_task_and_private_cancel_drains_queue(
-        postgres_credentials, empty_postgres_target, tmp_path, monkeypatch, base_rig, api_db, objects):
+        postgres_credentials, active_invitation, tmp_path, monkeypatch, base_rig, api_db, objects):
     from local_platform.app.split_api import create_api
 
     owner = postgres_credentials[0]
     activate(owner, empty=True)
-    invitation = empty_postgres_target
-    postgres.migrate(invitation)
-    activate(invitation, empty=True)
+    invitation = active_invitation
     _, binding = bind(invitation, tmp_path)
     assigned = deadline()
     assert directory.set_import_trial(invitation, **binding, expires_at=assigned, start=True)
