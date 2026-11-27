@@ -32,8 +32,8 @@
   当前manifest SHA `d93080944c2c26fe84aea79b03a02b3e6a351871629eb0bcb720b0a11080c504`；
   新联合恢复后07:27:56Z复核仍为Helm8，原两队列准入恢复，业务ACTIVE、无在途/未回收任务或输入预留。
   c402的新正式训练独立记录为T2，不继承c3/cf未重跑的现场通过范围。
-- 拟发布 `workstation-2026.11.27-rc.1`，标记prerelease、latest=false；远端已核对该名称无冲突，实际发布、
-  训练/交付分支清理：**待补**。首份交付记录 `cc8bf3808721f41b48ae94bcac51f49b4b636cb8`
+- 拟发布 `workstation-2026.11.27-rc.1`，标记 prerelease、latest=false，远端已核对该名称无冲突，实际发布仍待完成。
+  训练和交付改动均已进入 `main`，对应分支和工作树已清理。首份交付记录 `cc8bf3808721f41b48ae94bcac51f49b4b636cb8`
   已线性合入并普通推送，远端精确一致，合后8项文档/布局检查通过。
   现有 [workstation-2026.11.26](https://github.com/agtaguero/embodied-sim-platform/releases/tag/workstation-2026.11.26) 保留。
 
@@ -275,8 +275,9 @@ c3联合恢复通过后完成一轮限定清理；c402新点与GPU后续仍有�
 `.models/`不展开。既有运行、回退、恢复及构建引用保留，禁止全局prune。
 已完成的export/native/web-lazy工作树及分支按清单普通remove/branch-d清理，释放329,977,856实占字节（314.691MiB）；
 先清理95项自建忽略缓存，未删历史证据、共享依赖或镜像。旧536训练validator树已清理，可从固定提交重建；
-当前保留delivery树及c402 Web任务树，后者供新联合恢复/GPU校验使用。以上存储数是中间恢复点退役后的阶段快照，
-后续构建和恢复会改变占用，最终收尾需另作各根独立盘点。
+表中数字记录中间恢复点退役时的占用。当时为发布草案和联合恢复保留的两个工作树已退役。
+发布草案从 Git 读取固定提交 `6e34a884` 的验收文档。本次分支、工作树和磁盘核对记录位于本机
+`.local-data/maintenance/main-only-20261127/result.json`。
 
 本机证据根为 `/home/byd/Projects/sim-platform/.local-data/maintenance/round2-20261127/`，
 下面路径相对该根；它们不是可由Git克隆恢复的附件。安全发布摘要不含凭据、原始日志、数据库或媒体。
@@ -322,8 +323,9 @@ data1当前072736恢复点、历史033001/11/26点及现场回退记录保留。
 
 
 恢复工具依赖不是操作系统默认组件：需重建锁定Python环境、PG16客户端及驱动，再核对恢复脚本摘要。
-当前训练检查器固定源码为 `c402579ce1392aa90d4c92dff86f5af243ecd54d`，
-保留在 `/tmp/sim-platform-training-ui-20261127`；c402包核对commit与所用源码SHA，旧新模型在各自task目录中验证。
+当前训练检查器使用固定提交 `c402579ce1392aa90d4c92dff86f5af243ecd54d`。
+在本机仓库根目录，将 `.local-data/maintenance/main-only-20261127/with-c402-source` 放在需要该源码的原命令前。
+启动器在命令执行期间提供 `/tmp/sim-platform-training-ui-20261127`。恢复包照常核对提交与源码摘要，旧新模型分别在各自任务目录中验证。
 历史033001包使用 `536964969b187f02a1b6d4cc7d9b900e02781f41`，对应源码仍可从Git重建。
 灾后应按所选包重建准确提交与锁定依赖，再
 使用锁定的 `.runtimes/envs/lerobot-export/bin/python` 执行
