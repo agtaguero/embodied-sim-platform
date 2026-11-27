@@ -11,7 +11,7 @@
 
 审计基点（下一轮从这个提交之后开始；只修改本页的提交不计为新提交）：
 
-reviewed-through: 6e34a8845a60bcabf73ba848cf21c26ab8588589
+reviewed-through: eb9c581e635b1c4adf5c32a31690d81ce09ce872
 
 2026-11-27 全工程审查的七项问题已关闭，复现与回归结果见[修复验收](../validation/platform-review-fixes-20261128.md)。
 
@@ -45,6 +45,25 @@ reviewed-through: 6e34a8845a60bcabf73ba848cf21c26ab8588589
 | R-161 | 次要 | 推断 | `apps/web/src/features/auth/AccessGate.tsx:21` `isWorkspaceHash` | 要求 hash 同时带 section 和已知 view，`#/data`、`#/overview` 这类只有 section 的合法路由会被拒绝、保存的路由被丢弃；会话过期后重新登录，用户回到首页而不是原工作区。 | `90785a28..1671a28b` |
 | R-173 | 次要 | 推断 | `apps/web/src/shared/WorkbenchErrorBoundary.tsx:12` | `failed` 状态从不重置，React.lazy 又缓存了失败的 import promise；令牌模式下懒加载分块失败、重新输入令牌后 AccessGate 重新挂载子树，同一个懒加载组件再次抛错，用户又看到“当前页面未能加载”，只能手动刷新。边界也没有 `componentDidCatch`，失败时没有诊断信息。 | `1671a28b..cf018941` |
 | R-182 | 次要 | 推断 | `apps/web/src/features/data/TrainingExportDownload.tsx:185` | 在“已有导出编号”输入框里输入字符，也会清除为刚生成回执准备好、已校验 SHA 的下载（撤销对象 URL 并清除错误和交付提示），尽管它们与手动编号无关；用户准备好 7 MiB 的 ZIP 后误触输入框，保存链接和 SHA 就消失，只能重新读取回执。 | `cf018941..6e34a884` |
+| R-190 | 重要 | 代码核对 | `local_platform/generation_control/service.py:1443` `import_archive` | 集群部署下，带 Idempotency-Key 的同步导入把由键派生的 `import_id` 直接用作远程 `RemoteWorkerRunner.run("dataset_import", import_id, ...)` 的运行 ID。首个远程尝试因 Pod 被驱逐、超时等暂时原因失败且未写回执时，同键重试要么挂回失败的旧任务再次失败，要么因每次重提的暂存包和摘要不同被 `tasks.accept` 拒绝（AttemptConflict→500）；换成修正后的 ZIP 又在 `publish_import` 报“远程导入属于不同输入字节”，这个键从此不可用。 | `6e34a884..eb9c581e` |
+| R-195 | 次要 | 推断 | `local_platform/generation_control/records.py:43` `import_key` | PostgreSQL 下 `import_key` 在专用连接上为整个同步导入（worker 校验、远程排队和发布）保持一个打开的事务。设置了 `idle_in_transaction_session_timeout` 或连接中断时，会话在导入中途被终止、锁被释放，允许并发的重复导入，最后的提交又在数据集和回执已写入后失败返回 500。 | `6e34a884..eb9c581e` |
+| R-198 | 次要 | 推断 | `local_platform/generation_control/records.py:46` | 本地存储下每个不同的同步导入 Idempotency-Key 都会留下一个永久的 `generation/keys/<sha>.lock` 文件，没有任何清理；Web 端每选一个文件就生成一个随机 UUID 键，目录随导入次数无限增长。 | `6e34a884..eb9c581e` |
+
+## 评测比较与运行批次
+
+| ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
+| --- | --- | --- | --- | --- | --- |
+| R-191 | 重要 | 代码核对 | `local_platform/evaluation/comparison/reports.py:465` | PostgreSQL 模式下升级前的 `comparison-reports/` 目录从不清理（`_entries`/`_make_room` 只扫描 `.replica`）；对 `identity()` 判为不存在的任何报告 ID（包括已过期的）都会走旧版回退，在持有副本独占发布锁的情况下先 `files.hydrate` 下载最多 512 MiB 的保留文件，之后 `_open_unlocked` 才检查过期。新副本上打开一个超过 24 h 的旧报告链接，会在锁内下载整份报告、阻塞该副本所有比较读取，最后返回 410 并把文件留在所有配额之外。 | `6e34a884..eb9c581e` |
+| R-192 | 次要 | 推断 | `local_platform/evaluation/comparison/reports.py:474` | 每次冷读取（以及每个等到独占锁的线程）都先调用 `self._entries(clean_staging=False)`，在 475 行的复查之前重新哈希本地缓存中的全部报告（最多 16 份、2 GiB），期间该副本其他读取全部阻塞；共享模式下 `create()` 也在独占锁内哈希全部本地条目却不使用结果。 | `6e34a884..eb9c581e` |
+| R-193 | 次要 | 推断 | `local_platform/evaluation/comparison/reports.py:443` | 共享模式下快速路径只要 `_verified[report_id]` 摘要匹配且目录存在就直接使用；`_open_unlocked` 完整性检查失败抛 409 时 `_verified` 不更新，之后每次读取仍走快速路径。本地副本某个字节损坏后，该副本上这份报告的读取、分页和导出一直返回 409“报告缓存完整性校验失败”，直到进程重启，尽管 PostgreSQL 里有完好的副本。 | `6e34a884..eb9c581e` |
+| R-194 | 次要 | 推断 | `local_platform/runs/batches.py:31` `snapshot` | 新的 PostgreSQL 批次投影用 `r.payload::jsonb` 转换整个运行负载；jsonb 不接受 `json.dumps` 为 NUL 字符写出的 `\u0000`。某个批次成员的错误文本（如子进程输出）含 NUL 时，`/api/batches` 和 `/api/batches/{id}` 返回 500“unsupported Unicode escape sequence”，最近 50 个批次的列表整体不可用；SQLite 工作站不受影响。 | `6e34a884..eb9c581e` |
+| R-196 | 次要 | 推断 | `local_platform/evaluation/comparison/shared_reports.py:18` `identity()` | 每次报告读取都通过 `identity()` 新开一个 PostgreSQL 连接（慢路径三个），`Store.submission_lock` 和 `import_key` 也是每个带键请求一个，每次都重复连接和 `SET search_path`/`SET TIME ZONE`；翻阅 100 页报告就是 100 多次连接建立，PostgreSQL 短暂故障切换期间已缓存、已校验的本地报告也全部返回 500。 | `6e34a884..eb9c581e` |
+
+## 迁移恢复
+
+| ID | 级别 | 核实 | 位置 | 问题与失败场景 | 来源 |
+| --- | --- | --- | --- | --- | --- |
+| R-197 | 次要 | 推断 | `local_platform/migration/files.py:45` `walk_sources` | `os.walk(..., onerror=_walk_error)` 让文件根下任何不可读目录都中止整个迁移快照，且无法排除系统目录。`datasets/` 或 `runs/` 单独挂载为 ext4 卷时，root 拥有的 `lost+found` 会让 `capture()` 报 PermissionError，必须先删除或修改系统目录权限才能迁移。 | `6e34a884..eb9c581e` |
 
 ## 模型资格、镜像构建与资源评测
 
